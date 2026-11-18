@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import make_url, text
@@ -7,9 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import settings
 from app.db import Base
-from app.deps import get_now, get_session
+from app.deps import get_http, get_now, get_profile_client, get_session
 from app.main import app
 from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
+from tests.fakes import VALID, FakeClient, open_meteo
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 
@@ -52,10 +54,24 @@ async def client(session, set_now):
         async with AsyncSession(session.bind, expire_on_commit=False) as request_session:
             yield request_session
 
-    app.dependency_overrides[get_session] = get_request_session
+    async def get_mock_http():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(open_meteo)) as http:
+            yield http
+
+    profile_client = FakeClient(result=VALID)
+    overrides = {get_session: get_request_session, get_http: get_mock_http, get_profile_client: lambda: profile_client}
+    app.dependency_overrides.update(overrides)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
-    del app.dependency_overrides[get_session]
+    for dependency in overrides:
+        del app.dependency_overrides[dependency]
+
+
+@pytest.fixture
+def failing_profile_client(client):
+    profile_client = FakeClient(error=RuntimeError("no key"))
+    app.dependency_overrides[get_profile_client] = lambda: profile_client
+    return profile_client
 
 
 @pytest.fixture

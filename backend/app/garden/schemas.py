@@ -1,0 +1,130 @@
+from typing import Annotated, Any
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from app.models import Category, PotSize, Stage, Sun
+from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
+
+Coordinate = Annotated[float, AfterValidator(lambda value: round(value, 2))]
+AreaSide = Annotated[int, Field(ge=1, le=60)]
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ProfileSummary(Out):
+    id: int
+    display_name: str
+    category: Category
+    water_interval_days: float
+    min_temp_f: int
+    max_temp_f: int
+    max_wind_mph: int
+    needs_review: bool
+
+
+class ProfileOut(ProfileSummary):
+    species_key: str
+    details: dict[str, Any]
+
+
+class PlantOut(Out):
+    id: int
+    pot_id: int
+    name: str
+    variety: str | None
+    stage: Stage
+    profile: ProfileSummary = Field(validation_alias="care_profile")
+
+
+class PotOut(Out):
+    id: int
+    area_id: int
+    x: int
+    y: int
+    size: PotSize
+    sheltered: bool
+    plants: list[PlantOut]
+
+
+class AreaOut(Out):
+    id: int
+    name: str
+    width_ft: int
+    depth_ft: int
+    sun: Sun
+    rain_reaches: bool
+    pots: list[PotOut]
+
+
+class GardenOut(Out):
+    id: int
+    name: str
+    latitude: float
+    longitude: float
+    timezone: str
+    coins: int
+    areas: list[AreaOut]
+
+
+class GardenCreate(BaseModel):
+    name: str
+    latitude: Coordinate
+    longitude: Coordinate
+    timezone: str
+
+
+class AreaCreate(BaseModel):
+    name: str
+    width_ft: AreaSide
+    depth_ft: AreaSide
+    sun: Sun
+    rain_reaches: bool
+
+
+class PotCreate(BaseModel):
+    x: int
+    y: int
+    size: PotSize
+
+
+class PlantCreate(BaseModel):
+    name: str
+    variety: str | None = None
+    stage: Stage
+
+
+class Patch(BaseModel):
+    """Fields that cannot be null keep their plain type with a None default: an explicit null is a 422,
+    and a field left out is absent from `changes()`."""
+
+    def changes(self) -> dict[str, Any]:
+        return self.model_dump(exclude_unset=True)
+
+
+class AreaPatch(Patch):
+    name: str = Field(default=None)
+    width_ft: AreaSide = Field(default=None)
+    depth_ft: AreaSide = Field(default=None)
+    sun: Sun = Field(default=None)
+    rain_reaches: bool = Field(default=None)
+
+
+class PotPatch(Patch):
+    x: int = Field(default=None)
+    y: int = Field(default=None)
+    size: PotSize = Field(default=None)
+
+
+class PlantPatch(Patch):
+    name: str = Field(default=None)
+    variety: str | None = None
+
+
+class ProfilePatch(Patch):
+    category: Category = Field(default=None)
+    water_interval_days: WaterIntervalDays = Field(default=None)
+    min_temp_f: MinTempF = Field(default=None)
+    max_temp_f: MaxTempF = Field(default=None)
+    max_wind_mph: MaxWindMph = Field(default=None)
