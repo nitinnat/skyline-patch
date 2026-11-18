@@ -74,7 +74,7 @@ class ClaudeProfileClient:
 
     async def complete(self, name: str) -> dict:
         # An empty key would be sent as a blank credential; None makes the SDK fail before any request.
-        async with AsyncAnthropic(api_key=self.api_key or None) as client:
+        async with AsyncAnthropic(api_key=self.api_key or None, timeout=30.0, max_retries=1) as client:
             response = await client.messages.create(
                 model=self.model,
                 max_tokens=16000,

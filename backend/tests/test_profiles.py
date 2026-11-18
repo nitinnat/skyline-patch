@@ -1,6 +1,8 @@
 import logging
 
+import httpx2
 import pytest
+from anthropic import APITimeoutError
 
 from app.models import Category
 from app.profiles.generator import ProfileData, default_profile, generate_profile, species_key
@@ -58,6 +60,13 @@ async def test_out_of_range_values_fall_back():
 async def test_client_error_falls_back():
     data, review = await generate_profile("basil", FakeClient(error=RuntimeError("no key")))
     assert review is True and data == default_profile("basil")
+
+
+async def test_request_timeout_falls_back(caplog):
+    error = APITimeoutError(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages"))
+    data, review = await generate_profile("basil", FakeClient(error=error))
+    assert review is True and data == default_profile("basil")
+    assert len(warnings(caplog)) == 1 and "APITimeoutError" in warnings(caplog)[0]
 
 
 @pytest.mark.parametrize(
