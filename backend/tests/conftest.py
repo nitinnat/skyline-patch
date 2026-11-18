@@ -9,6 +9,7 @@ from app.config import settings
 from app.db import Base
 from app.deps import get_now, get_session
 from app.main import app
+from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 
@@ -55,3 +56,56 @@ async def client(session, set_now):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
     del app.dependency_overrides[get_session]
+
+
+@pytest.fixture
+async def garden(session):
+    garden = Garden(name="Test Garden", latitude=40.0, longitude=-100.0, timezone="America/Chicago", coins=0)
+    session.add(garden)
+    await session.commit()
+    return garden
+
+
+@pytest.fixture
+async def area(session, garden):
+    area = Area(garden_id=garden.id, name="Balcony", width_ft=10, depth_ft=3, sun=Sun.SE, rain_reaches=True, sort_order=0)
+    session.add(area)
+    await session.commit()
+    return area
+
+
+@pytest.fixture
+async def pot(session, area):
+    pot = Pot(area_id=area.id, x=0, y=0, size=PotSize.M, created_at=DEFAULT_NOW)
+    session.add(pot)
+    await session.commit()
+    return pot
+
+
+@pytest.fixture
+async def other_pot(session, area, pot):
+    other_pot = Pot(area_id=area.id, x=1, y=0, size=PotSize.M, created_at=DEFAULT_NOW)
+    session.add(other_pot)
+    await session.commit()
+    return other_pot
+
+
+@pytest.fixture
+async def plant(session, pot):
+    profile = CareProfile(
+        species_key="basil",
+        display_name="Basil",
+        category=Category.leafy_herb,
+        water_interval_days=3,
+        min_temp_f=40,
+        max_temp_f=95,
+        max_wind_mph=30,
+        details={},
+        needs_review=False,
+    )
+    session.add(profile)
+    await session.flush()
+    plant = Plant(pot_id=pot.id, care_profile_id=profile.id, name="basil", stage=Stage.growing)
+    session.add(plant)
+    await session.commit()
+    return plant
