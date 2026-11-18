@@ -7,22 +7,7 @@ from anthropic import APITimeoutError
 from app.models import Category
 from app.profiles.generator import ProfileData, default_profile, generate_profile, species_key
 from app.profiles.service import get_or_create_profile
-
-VALID = {"display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2,
-         "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "details": {"light": "full sun"}}
-
-
-class FakeClient:
-    def __init__(self, result=None, error=None):
-        self.result = result
-        self.error = error
-        self.calls = 0
-
-    async def complete(self, name: str) -> dict:
-        self.calls += 1
-        if self.error:
-            raise self.error
-        return self.result
+from tests.fakes import VALID, FakeClient
 
 
 def warnings(caplog) -> list[str]:

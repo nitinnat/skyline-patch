@@ -79,7 +79,7 @@ class Garden(Base):
     timezone: Mapped[str]
     coins: Mapped[int] = mapped_column(default=0)
 
-    areas: Mapped[list["Area"]] = relationship()
+    areas: Mapped[list["Area"]] = relationship(order_by="Area.sort_order, Area.id")
 
 
 class Area(Base):
@@ -94,7 +94,7 @@ class Area(Base):
     rain_reaches: Mapped[bool]
     sort_order: Mapped[int]
 
-    pots: Mapped[list["Pot"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+    pots: Mapped[list["Pot"]] = relationship(order_by="Pot.id", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class Pot(Base):
@@ -110,7 +110,7 @@ class Pot(Base):
     interval_factor: Mapped[float] = mapped_column(default=1.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    plants: Mapped[list["Plant"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+    plants: Mapped[list["Plant"]] = relationship(order_by="Plant.id", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class CareProfile(Base):

@@ -1,6 +1,6 @@
 import json
 import logging
-from typing import Protocol
+from typing import Annotated, Protocol
 
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel, Field
@@ -53,13 +53,19 @@ ANSWER_SCHEMA = {
 }
 
 
+WaterIntervalDays = Annotated[float, Field(ge=1, le=30)]
+MinTempF = Annotated[int, Field(ge=-20, le=60)]
+MaxTempF = Annotated[int, Field(ge=70, le=120)]
+MaxWindMph = Annotated[int, Field(ge=10, le=60)]
+
+
 class ProfileData(BaseModel):
     display_name: str
     category: Category
-    water_interval_days: float = Field(ge=1, le=30)
-    min_temp_f: int = Field(ge=-20, le=60)
-    max_temp_f: int = Field(ge=70, le=120)
-    max_wind_mph: int = Field(ge=10, le=60)
+    water_interval_days: WaterIntervalDays
+    min_temp_f: MinTempF
+    max_temp_f: MaxTempF
+    max_wind_mph: MaxWindMph
     details: dict
 
 
