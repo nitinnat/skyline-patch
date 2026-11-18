@@ -47,7 +47,11 @@ def set_now():
 
 @pytest.fixture
 async def client(session, set_now):
-    app.dependency_overrides[get_session] = lambda: session
+    async def get_request_session():
+        async with AsyncSession(session.bind, expire_on_commit=False) as request_session:
+            yield request_session
+
+    app.dependency_overrides[get_session] = get_request_session
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
     del app.dependency_overrides[get_session]
