@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -9,6 +10,7 @@ from app.config import settings
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 USABLE = ("name", "latitude", "longitude", "timezone")
+FETCH_SECONDS = 5
 
 
 class Place(BaseModel):
@@ -62,23 +64,25 @@ async def search_places(q: str, http: httpx.AsyncClient) -> list[Place]:
 
 
 async def fetch_daily(lat: float, lon: float, tz: str, http: httpx.AsyncClient) -> list[DayWeather]:
-    """Raises httpx.HTTPError when the request fails and ValueError when the answer is not a daily forecast.
+    """Raises httpx.HTTPError when the request fails, TimeoutError when it takes longer than FETCH_SECONDS in all
+    (httpx only bounds each phase) and ValueError when the answer is not a daily forecast.
     Open-Meteo sends null for a value it does not have, and a day with one is left out."""
-    response = await http.get(
-        f"{settings.weather_base_url}/v1/forecast",
-        params={
-            "latitude": lat,
-            "longitude": lon,
-            "timezone": tz,
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max",
-            "past_days": 2,
-            "forecast_days": 4,
-            "temperature_unit": "fahrenheit",
-            "wind_speed_unit": "mph",
-            "precipitation_unit": "inch",
-        },
-        timeout=5,
-    )
+    async with asyncio.timeout(FETCH_SECONDS):
+        response = await http.get(
+            f"{settings.weather_base_url}/v1/forecast",
+            params={
+                "latitude": lat,
+                "longitude": lon,
+                "timezone": tz,
+                "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max",
+                "past_days": 2,
+                "forecast_days": 4,
+                "temperature_unit": "fahrenheit",
+                "wind_speed_unit": "mph",
+                "precipitation_unit": "inch",
+            },
+            timeout=FETCH_SECONDS,
+        )
     response.raise_for_status()
     daily = Forecast.model_validate_json(response.content).daily
     rows = zip(daily.time, daily.temperature_2m_min, daily.temperature_2m_max, daily.precipitation_sum,
