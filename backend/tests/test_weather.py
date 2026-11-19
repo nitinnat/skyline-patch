@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import UTC, date, datetime, timedelta
@@ -9,8 +10,9 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.models import WeatherDay
+from app.weather import client
 from app.weather.client import DayWeather, fetch_daily
-from app.weather.service import get_weather
+from app.weather.service import get_weather, retry_at
 from tests.fakes import forecast_body
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "open_meteo.json").read_text())
@@ -42,6 +44,8 @@ FAILURES = {
     "not a number": (200, json.dumps(with_daily(temperature_2m_max=[float("nan")] * 6))),
     "not a date": with_daily(time=["soon"] * 6),
     "repeated day": with_daily(time=[TODAY.isoformat()] * 6),
+    "every day has a null": with_daily(precipitation_sum=[None] * 6),
+    "no days": with_daily(**{name: [] for name in ["time", *VARIABLES]}),
 }
 failures = pytest.mark.parametrize("answer", FAILURES.values(), ids=list(FAILURES))
 
@@ -72,6 +76,10 @@ async def meteo():
 
 def warnings(caplog) -> list[str]:
     return [record.getMessage() for record in caplog.records if record.levelno == logging.WARNING]
+
+
+def failed(reason: str) -> list[str]:
+    return [f"[get_weather] garden=1 fetch failed ({reason}), no retry before 2026-01-15T18:10:00+00:00"]
 
 
 async def cached_rows(session) -> int:
@@ -237,6 +245,11 @@ async def test_fetch_failure_returns_cached_rows(session, garden, meteo, caplog,
     assert warning.startswith("[get_weather]") and "\n" not in warning
     assert "40.0" not in warning and "-100.0" not in warning
 
+    meteo.answer = forecast_body(TODAY)
+    await get_weather(session, garden, NOW + timedelta(hours=4, minutes=5), meteo.http)
+
+    assert len(meteo.requests) == 2
+
 
 @failures
 async def test_fetch_failure_with_no_cache_returns_empty(session, garden, meteo, caplog, answer):
@@ -247,22 +260,74 @@ async def test_fetch_failure_with_no_cache_returns_empty(session, garden, meteo,
     assert len(warnings(caplog)) == 1 and warnings(caplog)[0].startswith("[get_weather]")
 
 
-async def test_failed_fetch_is_tried_again_on_the_next_call(session, garden, meteo):
+async def test_failed_fetch_is_not_retried_for_ten_minutes(session, garden, meteo, caplog):
+    meteo.answer = forecast_body(TODAY)
+    await get_weather(session, garden, NOW, meteo.http)
+    failed = NOW + timedelta(hours=4)
+    meteo.answer = httpx.ReadTimeout("slow")
+    await get_weather(session, garden, failed, meteo.http)
+    meteo.answer = forecast_body(TODAY, temp_min_f={0: 28.0})
+
+    inside = await get_weather(session, garden, failed + timedelta(minutes=9, seconds=59), meteo.http)
+
+    assert inside == MILD
+    assert len(meteo.requests) == 2
+    assert len(warnings(caplog)) == 1
+
+    after = await get_weather(session, garden, failed + timedelta(minutes=10), meteo.http)
+
+    assert after[TODAY].temp_min_f == 28.0
+    assert len(meteo.requests) == 3
+
+
+async def test_backoff_holds_with_no_cache(session, garden, meteo):
     meteo.answer = httpx.ConnectError("refused")
     await get_weather(session, garden, NOW, meteo.http)
     meteo.answer = forecast_body(TODAY)
 
-    assert await get_weather(session, garden, NOW + timedelta(minutes=1), meteo.http) == MILD
+    assert await get_weather(session, garden, NOW + timedelta(minutes=9, seconds=59), meteo.http) == {}
+    assert len(meteo.requests) == 1
+
+    assert await get_weather(session, garden, NOW + timedelta(minutes=10), meteo.http) == MILD
+    assert len(meteo.requests) == 2
 
 
-async def test_answer_with_no_usable_day_keeps_the_cache(session, garden, meteo):
-    meteo.answer = forecast_body(TODAY)
+async def test_success_clears_the_backoff(session, garden, meteo):
+    meteo.answer = httpx.ConnectError("refused")
     await get_weather(session, garden, NOW, meteo.http)
-    meteo.answer = with_daily(precipitation_sum=[None] * 6)
+    assert retry_at == {garden.id: NOW + timedelta(minutes=10)}
+    meteo.answer = forecast_body(TODAY)
 
-    assert await get_weather(session, garden, NOW + timedelta(hours=4), meteo.http) == MILD
+    await get_weather(session, garden, NOW + timedelta(minutes=10), meteo.http)
 
-    meteo.answer = with_daily(**{name: [] for name in ["time", *VARIABLES]})
+    assert retry_at == {}
 
-    assert await get_weather(session, garden, NOW + timedelta(hours=8), meteo.http) == MILD
-    assert len(meteo.requests) == 3
+
+async def test_answer_with_no_usable_day_says_so(session, garden, meteo, caplog):
+    meteo.answer = FAILURES["every day has a null"]
+
+    await get_weather(session, garden, NOW, meteo.http)
+
+    assert warnings(caplog) == failed("no usable days")
+
+
+async def test_status_failure_logs_the_status_code(session, garden, meteo, caplog):
+    meteo.answer = (503, "<html>Busy</html>")
+
+    await get_weather(session, garden, NOW, meteo.http)
+
+    assert warnings(caplog) == failed("HTTPStatusError 503")
+
+
+async def test_one_attempt_is_bounded_in_total(session, garden, caplog, monkeypatch):
+    async def hang(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(1)
+        return httpx.Response(200, json=forecast_body(TODAY))
+
+    monkeypatch.setattr(client, "FETCH_SECONDS", 0.01)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(hang)) as http:
+        assert await get_weather(session, garden, NOW, http) == {}
+
+    assert warnings(caplog) == failed("TimeoutError")
+    assert retry_at == {garden.id: NOW + timedelta(minutes=10)}

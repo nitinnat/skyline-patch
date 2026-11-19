@@ -11,6 +11,7 @@ from app.db import Base
 from app.deps import get_http, get_now, get_profile_client, get_session
 from app.main import app
 from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
+from app.weather.service import retry_at
 from tests.fakes import VALID, FakeClient, open_meteo
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
@@ -36,6 +37,11 @@ async def session(engine):
     if tables:
         async with engine.begin() as conn:
             await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+
+
+@pytest.fixture(autouse=True)
+def forget_failed_fetches():
+    retry_at.clear()
 
 
 @pytest.fixture
