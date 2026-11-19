@@ -41,6 +41,7 @@ class PotFacts:
     plants: tuple[PlantFacts, ...]
     last_watered_on: date | None
     last_soil_wet_on: date | None
+    shelter_changed_on: date | None = None
 
 
 @dataclass(frozen=True)
@@ -57,8 +58,15 @@ Weather = Mapping[date, DayWeather]
 DAY = timedelta(days=1)
 
 
+def out_on(pot: PotFacts, day: date) -> bool:
+    """Only the latest shelter change is known, so the pot is taken to have been the other way before it."""
+    if pot.shelter_changed_on is None:
+        return not pot.sheltered
+    return (day < pot.shelter_changed_on) == pot.sheltered
+
+
 def rained_on(pot: PotFacts, weather: Weather, day: date) -> bool:
-    return pot.rain_reaches and not pot.sheltered and day in weather and weather[day].precip_in >= RAIN_RESET_IN
+    return pot.rain_reaches and out_on(pot, day) and day in weather and weather[day].precip_in >= RAIN_RESET_IN
 
 
 def watering_interval_days(pot: PotFacts, weather: Weather, today: date) -> int:
@@ -90,6 +98,8 @@ def rest_reason(pot: PotFacts, weather: Weather, today: date) -> str | None:
         return None
     if pot.last_soil_wet_on in (today, today - DAY):
         return "You found the soil still wet."
+    if pot.sheltered:
+        return None
     if rained_on(pot, weather, today - DAY):
         return "Rain reached this pot yesterday."
     if rained_on(pot, weather, today):
