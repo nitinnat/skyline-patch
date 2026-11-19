@@ -12,7 +12,7 @@ from app.deps import get_http, get_now, get_profile_client, get_session
 from app.main import app
 from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
 from app.weather.service import retry_at
-from tests.fakes import VALID, FakeClient, open_meteo
+from tests.fakes import HANDLERS, VALID, WEATHER_HOST, FakeClient, forecast, open_meteo, refuse
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 
@@ -78,6 +78,27 @@ def failing_profile_client(client):
     profile_client = FakeClient(error=RuntimeError("no key"))
     app.dependency_overrides[get_profile_client] = lambda: profile_client
     return profile_client
+
+
+@pytest.fixture
+def set_weather(monkeypatch):
+    """Changes single days of the shared transport's forecast, as field={days from today: value}.
+    The app caches weather for three hours, so call it before the first request or move the clock on."""
+
+    def set_weather(**overrides: dict[int, float | None]) -> None:
+        monkeypatch.setitem(HANDLERS, WEATHER_HOST, forecast(**overrides))
+
+    return set_weather
+
+
+@pytest.fixture
+def frosty_http(set_weather):
+    set_weather(temp_min_f={1: 28.0})
+
+
+@pytest.fixture
+def failing_http(monkeypatch):
+    monkeypatch.setitem(HANDLERS, WEATHER_HOST, refuse)
 
 
 @pytest.fixture

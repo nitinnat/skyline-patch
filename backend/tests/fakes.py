@@ -2,6 +2,11 @@ from datetime import date, timedelta
 
 import httpx
 
+from app.clock import garden_today
+from app.deps import get_now
+from app.main import app
+from app.weather.client import PAST_DAYS
+
 VALID = {"display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2,
          "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "details": {"light": "full sun"}}
 
@@ -9,19 +14,20 @@ PLACE = {"id": 1, "name": "Plainview", "admin1": "Nebraska", "country": "United 
          "latitude": 40.0, "longitude": -100.0, "elevation": 800.0, "timezone": "America/Chicago"}
 
 
-FORECAST_OFFSETS = range(-2, 4)
+FORECAST_DAYS = 4
 FORECAST_FIELDS = {"temp_min_f": ("temperature_2m_min", 50.0), "temp_max_f": ("temperature_2m_max", 75.0),
                    "precip_in": ("precipitation_sum", 0.0), "wind_gust_mph": ("wind_gusts_10m_max", 5.0)}
 
 
-def forecast_body(today: date, **overrides: dict[int, float | None]) -> dict:
-    """An Open-Meteo forecast answer for two days before `today` through three days after, mild and dry.
+def forecast_body(today: date, past_days: int = PAST_DAYS, **overrides: dict[int, float | None]) -> dict:
+    """An Open-Meteo forecast answer for `past_days` before `today` through three days after, mild and dry.
     An override maps a DayWeather field to {days from today: value}, e.g. temp_min_f={0: 28.0, 1: None}."""
-    daily = {"time": [(today + timedelta(days=offset)).isoformat() for offset in FORECAST_OFFSETS]}
-    daily |= {name: [default] * len(FORECAST_OFFSETS) for name, default in FORECAST_FIELDS.values()}
+    offsets = range(-past_days, FORECAST_DAYS)
+    daily = {"time": [(today + timedelta(days=offset)).isoformat() for offset in offsets]}
+    daily |= {name: [default] * len(offsets) for name, default in FORECAST_FIELDS.values()}
     for field, by_offset in overrides.items():
         for offset, value in by_offset.items():
-            daily[FORECAST_FIELDS[field][0]][FORECAST_OFFSETS.index(offset)] = value
+            daily[FORECAST_FIELDS[field][0]][offsets.index(offset)] = value
     return {"daily": daily}
 
 
@@ -48,7 +54,23 @@ def geocoding(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"results": [PLACE], "generationtime_ms": 0.5})
 
 
-HANDLERS = {"geocoding-api.open-meteo.com": geocoding}
+def forecast(**overrides: dict[int, float | None]):
+    """A handler answering the days asked for around the garden date of the current `set_now` value."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        today = garden_today(params["timezone"], app.dependency_overrides[get_now]())
+        return httpx.Response(200, json=forecast_body(today, int(params["past_days"]), **overrides))
+
+    return handler
+
+
+def refuse(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError("refused")
+
+
+WEATHER_HOST = "api.open-meteo.com"
+HANDLERS = {"geocoding-api.open-meteo.com": geocoding, WEATHER_HOST: forecast()}
 
 
 def open_meteo(request: httpx.Request) -> httpx.Response:

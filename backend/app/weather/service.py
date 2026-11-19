@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.models import Garden, WeatherDay
-from app.weather.client import DayWeather, fetch_daily
+from app.weather.client import PAST_DAYS, DayWeather, fetch_daily
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ async def get_weather(
             WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph
         )
         .where(WeatherDay.garden_id == garden.id)
-        .where(WeatherDay.day.between(today - timedelta(days=2), today + timedelta(days=3)))
+        .where(WeatherDay.day.between(today - timedelta(days=PAST_DAYS), today + timedelta(days=3)))
         .order_by(WeatherDay.day)
     )
     return {row.day: DayWeather(*row) for row in rows}
