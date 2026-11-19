@@ -399,18 +399,41 @@ def test_rain_before_the_pot_existed_does_not_count():
     assert last_wet_on(pot(**slow), five_ago, D) == ago(5)
 
 
-def test_a_forecast_that_never_arrives_defers_watering_by_one_day():
-    def forecast(day):
-        days = {i: day + timedelta(days=i) for i in range(-2, 4)}
-        return {d: DayWeather(d, 70, 93, 0.3 if i >= 0 else 0.0, 5) for i, d in days.items()}
+def false_forecast(day, hi):
+    days = {i: day + timedelta(days=i) for i in range(-2, 4)}
+    return {d: DayWeather(d, 70, hi, 0.3 if i >= 0 else 0.0, 5) for i, d in days.items()}
 
-    small = pot(size=PotSize.S, sun=Sun.S, watered=ago(1))
 
-    assert watering_interval_days(small, forecast(D), D) == 1
-    assert rest_reason(small, forecast(D), D) == RAIN_TODAY
-    assert [q.kind for q in generate_quests([small], forecast(D), D)] == [QuestKind.look_in]
-    assert rest_reason(small, forecast(TOMORROW), TOMORROW) is None
-    assert QuestKind.water in {q.kind for q in generate_quests([small], forecast(TOMORROW), TOMORROW)}
+def test_a_pot_watered_daily_never_rests_on_a_forecast():
+    watered = ago(1)
+    for n in range(7):
+        day = D + timedelta(days=n)
+        small = pot(size=PotSize.S, sun=Sun.S, watered=watered)
+
+        assert watering_interval_days(small, false_forecast(day, 93), day) == 1
+        assert rest_reason(small, false_forecast(day, 93), day) is None
+        assert QuestKind.water in {q.kind for q in generate_quests([small], false_forecast(day, 93), day)}
+        watered = day
+
+
+def test_a_forecast_that_never_arrives_defers_a_two_day_pot_by_one_day():
+    due_today = pot(plants=(plant(interval=2),), watered=ago(2))
+
+    assert watering_interval_days(due_today, false_forecast(D, 75), D) == 2
+    assert rest_reason(due_today, false_forecast(D, 75), D) == RAIN_TODAY
+    assert [q.kind for q in generate_quests([due_today], false_forecast(D, 75), D)] == [QuestKind.look_in]
+    assert rest_reason(due_today, false_forecast(TOMORROW, 75), TOMORROW) is None
+    assert QuestKind.water in {q.kind for q in generate_quests([due_today], false_forecast(TOMORROW, 75), TOMORROW)}
+
+
+def test_a_pot_on_a_one_day_interval_only_because_of_todays_heat_does_not_rest():
+    two_day = pot(plants=(plant(interval=2),), watered=ago(1))
+
+    assert watering_interval_days(two_day, false_forecast(D, 75), D) == 2
+    assert rest_reason(two_day, false_forecast(D, 75), D) == RAIN_TODAY
+    assert watering_interval_days(two_day, false_forecast(D, 93), D) == 1
+    assert rest_reason(two_day, false_forecast(D, 93), D) is None
+    assert water_due(two_day, false_forecast(D, 93), D)
 
 
 def test_forecast_rain_rests_only_a_pot_that_is_not_overdue():

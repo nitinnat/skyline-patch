@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
     BRING_OUT_CLEAR_DAYS,
+    FORECAST_REST_MIN_INTERVAL,
     MAX_INTERVAL_DAYS,
     MIN_INTERVAL_DAYS,
     RAIN_RESET_IN,
@@ -98,10 +99,11 @@ def last_wet_on(pot: PotFacts, weather: Weather, today: date) -> date | None:
     return max(wet, default=None)
 
 
-def overdue(pot: PotFacts, weather: Weather, today: date) -> bool:
-    """A pot past its interval, or never wet, is not made to wait on a forecast."""
+def can_wait_for_rain(pot: PotFacts, weather: Weather, today: date) -> bool:
+    """A forecast may not arrive, so a pot watered daily, past its interval or never wet is not made to wait on one."""
     wet = last_wet_on(pot, weather, today)
-    return wet is None or (today - wet).days > watering_interval_days(pot, weather, today)
+    interval = watering_interval_days(pot, weather, today)
+    return wet is not None and interval >= FORECAST_REST_MIN_INTERVAL and (today - wet).days <= interval
 
 
 def rest_reason(pot: PotFacts, weather: Weather, today: date) -> str | None:
@@ -113,7 +115,7 @@ def rest_reason(pot: PotFacts, weather: Weather, today: date) -> str | None:
         return None
     if rained_on(pot, weather, today - DAY):
         return "Rain reached this pot yesterday."
-    if rained_on(pot, weather, today) and not overdue(pot, weather, today):
+    if rained_on(pot, weather, today) and can_wait_for_rain(pot, weather, today):
         return "Rain is expected today."
     return None
 
