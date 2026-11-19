@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Literal
 
@@ -27,6 +28,7 @@ from app.profiles.generator import ProfileClient
 from app.profiles.service import get_or_create_profile
 from app.weather.client import Place, search_places
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 LIVE_PLANTS = selectinload(Pot.plants.and_(Plant.removed_at.is_(None))).selectinload(Plant.care_profile)
@@ -100,7 +102,8 @@ async def create_garden(body: GardenCreate, session: AsyncSession = Depends(get_
 async def geocode(q: str, http: httpx.AsyncClient = Depends(get_http)) -> list[Place]:
     try:
         return await search_places(q, http)
-    except httpx.HTTPError:
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("[geocode] place search failed with %s", type(exc).__name__)
         raise HTTPException(502, "Place search is unavailable.") from None
 
 

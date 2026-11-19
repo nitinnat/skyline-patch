@@ -12,6 +12,7 @@ from app.models import (
     CareLog,
     CareProfile,
     Category,
+    Garden,
     LogAction,
     Plant,
     Pot,
@@ -24,6 +25,7 @@ from app.models import (
 from tests.fakes import VALID, FakeClient
 
 NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
+GARDEN = {"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
 AREA = {"name": "Balcony", "width_ft": 10, "depth_ft": 3, "sun": "SE", "rain_reaches": True}
 PROFILE_SUMMARY = {"id": 1, "display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2.0,
                    "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "needs_review": False}
@@ -49,6 +51,31 @@ async def test_create_garden_rounds_coordinates(client):
 async def test_second_garden_rejected(client, garden):
     r = await client.post("/api/garden", json={"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"})
     assert r.status_code == 409 and r.json()["detail"] == "A garden already exists."
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"timezone": "Mars/Olympus"},
+        {"timezone": ""},
+        {"latitude": 90.01},
+        {"latitude": -90.01},
+        {"longitude": 180.01},
+        {"longitude": -180.01},
+        {"name": ""},
+        {"name": "   "},
+    ],
+)
+async def test_garden_needs_a_real_place_and_a_name(client, session, change):
+    r = await client.post("/api/garden", json={**GARDEN, **change})
+
+    assert r.status_code == 422
+    assert await session.scalar(select(func.count()).select_from(Garden)) == 0
+
+
+async def test_garden_name_is_trimmed_and_edge_coordinates_are_kept(client):
+    r = await client.post("/api/garden", json={**GARDEN, "name": "  Home ", "latitude": -90, "longitude": 180})
+    assert r.status_code == 201 and (r.json()["name"], r.json()["latitude"], r.json()["longitude"]) == ("Home", -90, 180)
 
 
 async def test_routes_need_a_garden(client):
@@ -88,6 +115,27 @@ async def test_create_area_takes_the_next_sort_order(client, session, area):
 @pytest.mark.parametrize("size", [{"width_ft": 0}, {"width_ft": 61}, {"depth_ft": 0}, {"depth_ft": 61}, {"width_ft": 2.5}])
 async def test_area_size_must_be_whole_feet_from_1_to_60(client, garden, size):
     assert (await client.post("/api/areas", json={**AREA, **size})).status_code == 422
+
+
+@pytest.mark.parametrize("name", ["", "  "])
+async def test_names_cannot_be_blank(client, session, area, pot, plant, name):
+    assert (await client.post("/api/areas", json={**AREA, "name": name})).status_code == 422
+    assert (await client.patch(f"/api/areas/{area.id}", json={"name": name})).status_code == 422
+    assert (await client.post(f"/api/pots/{pot.id}/plants", json={"name": name, "stage": "growing"})).status_code == 422
+    assert (await client.patch(f"/api/plants/{plant.id}", json={"name": name})).status_code == 422
+
+    assert await session.scalar(select(func.count()).select_from(Area)) == 1
+    assert await session.scalar(select(func.count()).select_from(Plant)) == 1
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1
+    assert (await session.scalar(select(Area.name)), await session.scalar(select(Plant.name))) == ("Balcony", "basil")
+
+
+async def test_names_are_trimmed(client, session, area, pot, plant):
+    assert (await client.post("/api/areas", json={**AREA, "name": " Porch "})).json()["name"] == "Porch"
+    assert (await client.patch(f"/api/areas/{area.id}", json={"name": " Deck "})).json()["name"] == "Deck"
+    added = await client.post(f"/api/pots/{pot.id}/plants", json={"name": " Mint ", "stage": "growing"})
+    assert added.json()["name"] == "Mint"
+    assert (await client.patch(f"/api/plants/{plant.id}", json={"name": " Thai basil "})).json()["name"] == "Thai basil"
 
 
 async def test_update_area(client, session, area, pot):
@@ -316,6 +364,14 @@ async def test_geocode_with_no_matches_is_empty(client):
     assert r.status_code == 200 and r.json() == []
 
 
+async def test_geocode_skips_results_a_garden_cannot_use(client):
+    r = await client.get("/api/geocode", params={"q": "partial"})
+
+    assert r.status_code == 200
+    place = {"name": "Plainview", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
+    assert r.json() == [{**place, "region": "Nebraska", "country": "United States"}, {**place, "region": None, "country": None}]
+
+
 async def test_geocode_asks_open_meteo_for_five_matches(client):
     seen = []
 
@@ -335,7 +391,18 @@ async def test_geocode_asks_open_meteo_for_five_matches(client):
     assert dict(seen[0].params) == {"name": "plain view", "count": "5"}
 
 
-@pytest.mark.parametrize("failure", [httpx.Response(500), httpx.ConnectError("down")])
+@pytest.mark.parametrize(
+    "failure",
+    [
+        httpx.Response(500),
+        httpx.ConnectError("down"),
+        httpx.Response(200, text="<html>Service unavailable</html>"),
+        httpx.Response(200, json=["unexpected"]),
+        httpx.Response(200, json={"results": "unexpected"}),
+        httpx.Response(200, json={"results": [{"name": "Plainview", "latitude": "north", "longitude": -100.0,
+                                               "timezone": "America/Chicago"}]}),
+    ],
+)
 async def test_geocode_failure_is_502(client, failure):
     def handler(request: httpx.Request) -> httpx.Response:
         if isinstance(failure, Exception):

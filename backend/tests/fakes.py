@@ -23,6 +23,10 @@ class FakeClient:
 def geocoding(request: httpx.Request) -> httpx.Response:
     if request.url.params["name"] == "nowhere":
         return httpx.Response(200, json={"generationtime_ms": 0.5})
+    if request.url.params["name"] == "partial":
+        bare = {key: PLACE[key] for key in ["name", "latitude", "longitude", "timezone"]}
+        unusable = [{key: value for key, value in PLACE.items() if key != missing} for missing in bare]
+        return httpx.Response(200, json={"results": [PLACE, *unusable, {**PLACE, "timezone": None}, bare]})
     return httpx.Response(200, json={"results": [PLACE], "generationtime_ms": 0.5})
 
 

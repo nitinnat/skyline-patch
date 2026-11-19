@@ -1,11 +1,26 @@
 from typing import Annotated, Any
+from zoneinfo import available_timezones
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models import Category, PotSize, Stage, Sun
 from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
 
-Coordinate = Annotated[float, AfterValidator(lambda value: round(value, 2))]
+
+def two_decimals(value: float) -> float:
+    return round(value, 2)
+
+
+def known_timezone(value: str) -> str:
+    if value not in available_timezones():
+        raise ValueError("Unknown timezone.")
+    return value
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Latitude = Annotated[float, Field(ge=-90, le=90), AfterValidator(two_decimals)]
+Longitude = Annotated[float, Field(ge=-180, le=180), AfterValidator(two_decimals)]
+Timezone = Annotated[str, AfterValidator(known_timezone)]
 AreaSide = Annotated[int, Field(ge=1, le=60)]
 
 
@@ -69,14 +84,14 @@ class GardenOut(Out):
 
 
 class GardenCreate(BaseModel):
-    name: str
-    latitude: Coordinate
-    longitude: Coordinate
-    timezone: str
+    name: Name
+    latitude: Latitude
+    longitude: Longitude
+    timezone: Timezone
 
 
 class AreaCreate(BaseModel):
-    name: str
+    name: Name
     width_ft: AreaSide
     depth_ft: AreaSide
     sun: Sun
@@ -90,7 +105,7 @@ class PotCreate(BaseModel):
 
 
 class PlantCreate(BaseModel):
-    name: str
+    name: Name
     variety: str | None = None
     stage: Stage
 
@@ -104,7 +119,7 @@ class Patch(BaseModel):
 
 
 class AreaPatch(Patch):
-    name: str = Field(default=None)
+    name: Name = Field(default=None)
     width_ft: AreaSide = Field(default=None)
     depth_ft: AreaSide = Field(default=None)
     sun: Sun = Field(default=None)
@@ -118,7 +133,7 @@ class PotPatch(Patch):
 
 
 class PlantPatch(Patch):
-    name: str = Field(default=None)
+    name: Name = Field(default=None)
     variety: str | None = None
 
 
