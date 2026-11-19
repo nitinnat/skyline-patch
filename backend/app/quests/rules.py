@@ -41,7 +41,8 @@ class PotFacts:
     plants: tuple[PlantFacts, ...]
     last_watered_on: date | None
     last_soil_wet_on: date | None
-    shelter_changed_on: date | None = None
+    created_on: date | None = None
+    sheltered_spans: tuple[tuple[date, date | None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -59,10 +60,14 @@ DAY = timedelta(days=1)
 
 
 def out_on(pot: PotFacts, day: date) -> bool:
-    """Only the latest shelter change is known, so the pot is taken to have been the other way before it."""
-    if pot.shelter_changed_on is None:
-        return not pot.sheltered
-    return (day < pot.shelter_changed_on) == pot.sheltered
+    """Read from the pot's history alone. The sheltered flag speaks only for today, see out_today."""
+    if pot.created_on is not None and day < pot.created_on:
+        return False
+    return not any(start <= day and (end is None or day < end) for start, end in pot.sheltered_spans)
+
+
+def out_today(pot: PotFacts, today: date) -> bool:
+    return not pot.sheltered and out_on(pot, today)
 
 
 def rained_on(pot: PotFacts, weather: Weather, day: date) -> bool:
@@ -93,16 +98,22 @@ def last_wet_on(pot: PotFacts, weather: Weather, today: date) -> date | None:
     return max(wet, default=None)
 
 
+def overdue(pot: PotFacts, weather: Weather, today: date) -> bool:
+    """A pot past its interval, or never wet, is not made to wait on a forecast."""
+    wet = last_wet_on(pot, weather, today)
+    return wet is None or (today - wet).days > watering_interval_days(pot, weather, today)
+
+
 def rest_reason(pot: PotFacts, weather: Weather, today: date) -> str | None:
     if not pot.plants:
         return None
     if pot.last_soil_wet_on in (today, today - DAY):
         return "You found the soil still wet."
-    if pot.sheltered:
+    if not out_today(pot, today):
         return None
     if rained_on(pot, weather, today - DAY):
         return "Rain reached this pot yesterday."
-    if rained_on(pot, weather, today):
+    if rained_on(pot, weather, today) and not overdue(pot, weather, today):
         return "Rain is expected today."
     return None
 
@@ -153,7 +164,7 @@ def within_limits(plant: PlantFacts, day: DayWeather) -> bool:
 
 
 def bring_out_ready(pot: PotFacts, weather: Weather, today: date) -> bool:
-    if not pot.sheltered or not pot.plants:
+    if not pot.sheltered or not pot.plants or (today, None) in pot.sheltered_spans:
         return False
     days = [weather.get(today + n * DAY) for n in range(BRING_OUT_CLEAR_DAYS)]
     return all(day is not None and within_limits(plant, day) for day in days for plant in pot.plants)
