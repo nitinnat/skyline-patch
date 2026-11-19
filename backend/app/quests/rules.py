@@ -1,0 +1,187 @@
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from app.models import PotSize, QuestKind, Stage, Sun
+from app.quests.economy import (
+    BRING_OUT_CLEAR_DAYS,
+    MAX_INTERVAL_DAYS,
+    MIN_INTERVAL_DAYS,
+    RAIN_RESET_IN,
+    REWARD,
+    SHELTERED_SUN_FACTOR,
+    SIZE_FACTOR,
+    STAGE_FACTOR,
+    SUN_FACTOR,
+    temp_factor,
+)
+from app.weather.client import DayWeather
+
+
+@dataclass(frozen=True)
+class PlantFacts:
+    id: int
+    name: str
+    stage: Stage
+    water_interval_days: float
+    min_temp_f: int
+    max_temp_f: int
+    max_wind_mph: int
+    last_looked_on: date | None
+
+
+@dataclass(frozen=True)
+class PotFacts:
+    id: int
+    size: PotSize
+    sheltered: bool
+    interval_factor: float
+    sun: Sun
+    rain_reaches: bool
+    plants: tuple[PlantFacts, ...]
+    last_watered_on: date | None
+    last_soil_wet_on: date | None
+
+
+@dataclass(frozen=True)
+class QuestDraft:
+    kind: QuestKind
+    pot_id: int
+    plant_id: int
+    reason: str
+    reward_coins: int
+
+
+Weather = Mapping[date, DayWeather]
+
+DAY = timedelta(days=1)
+
+
+def rained_on(pot: PotFacts, weather: Weather, day: date) -> bool:
+    return pot.rain_reaches and not pot.sheltered and day in weather and weather[day].precip_in >= RAIN_RESET_IN
+
+
+def watering_interval_days(pot: PotFacts, weather: Weather, today: date) -> int:
+    """An empty pot has nothing to water, so it gets the longest interval rather than an error."""
+    if not pot.plants:
+        return MAX_INTERVAL_DAYS
+    max_today = None if pot.sheltered or today not in weather else weather[today].temp_max_f
+    days = (
+        min(plant.water_interval_days * STAGE_FACTOR[plant.stage] for plant in pot.plants)
+        * SIZE_FACTOR[pot.size]
+        * temp_factor(max_today)
+        * (SHELTERED_SUN_FACTOR if pot.sheltered else SUN_FACTOR[pot.sun])
+        * pot.interval_factor
+    )
+    return round(min(max(days, MIN_INTERVAL_DAYS), MAX_INTERVAL_DAYS))
+
+
+def last_wet_on(pot: PotFacts, weather: Weather, today: date) -> date | None:
+    if not pot.plants:
+        return None
+    wet = [day for day in (today - DAY, today - 2 * DAY) if rained_on(pot, weather, day)]
+    if pot.last_watered_on is not None:
+        wet.append(pot.last_watered_on)
+    return max(wet, default=None)
+
+
+def rest_reason(pot: PotFacts, weather: Weather, today: date) -> str | None:
+    if not pot.plants:
+        return None
+    if pot.last_soil_wet_on in (today, today - DAY):
+        return "You found the soil still wet."
+    if rained_on(pot, weather, today - DAY):
+        return "Rain reached this pot yesterday."
+    if rained_on(pot, weather, today):
+        return "Rain is expected today."
+    return None
+
+
+def water_due(pot: PotFacts, weather: Weather, today: date) -> bool:
+    if not pot.plants or rest_reason(pot, weather, today) is not None:
+        return False
+    wet = last_wet_on(pot, weather, today)
+    return wet is None or (today - wet).days >= watering_interval_days(pot, weather, today)
+
+
+def breach(plant: PlantFacts, weather: Weather, today: date) -> tuple[float, str] | None:
+    """The size of the plant's first breached limit and the reason that names it."""
+    now = weather.get(today)
+    low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
+    if low is not None and low < plant.min_temp_f:
+        return plant.min_temp_f - low, (
+            f"Shelter the {plant.name}: low of {round(low)}F coming, it suffers below {plant.min_temp_f}F."
+        )
+    if now is not None and now.temp_max_f > plant.max_temp_f:
+        return now.temp_max_f - plant.max_temp_f, (
+            f"Shelter the {plant.name}: high of {round(now.temp_max_f)}F today, it suffers above {plant.max_temp_f}F."
+        )
+    if now is not None and now.wind_gust_mph > plant.max_wind_mph:
+        return now.wind_gust_mph - plant.max_wind_mph, (
+            f"Shelter the {plant.name}: gusts of {round(now.wind_gust_mph)} mph today, "
+            f"it suffers above {plant.max_wind_mph} mph."
+        )
+    return None
+
+
+def protect_reason(pot: PotFacts, weather: Weather, today: date) -> tuple[int, str] | None:
+    if pot.sheltered:
+        return None
+    found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today)) is not None}
+    if not found:
+        return None
+    plant_id = min(found, key=lambda plant_id: (-found[plant_id][0], plant_id))
+    return plant_id, found[plant_id][1]
+
+
+def within_limits(plant: PlantFacts, day: DayWeather) -> bool:
+    return (
+        day.temp_min_f >= plant.min_temp_f
+        and day.temp_max_f <= plant.max_temp_f
+        and day.wind_gust_mph <= plant.max_wind_mph
+    )
+
+
+def bring_out_ready(pot: PotFacts, weather: Weather, today: date) -> bool:
+    if not pot.sheltered or not pot.plants:
+        return False
+    days = [weather.get(today + n * DAY) for n in range(BRING_OUT_CLEAR_DAYS)]
+    return all(day is not None and within_limits(plant, day) for day in days for plant in pot.plants)
+
+
+def least_recently_seen(pots: Sequence[PotFacts]) -> tuple[PotFacts, PlantFacts] | None:
+    return min(
+        ((pot, plant) for pot in pots for plant in pot.plants),
+        key=lambda found: (found[1].last_looked_on or date.min, found[1].id),
+        default=None,
+    )
+
+
+def pick_look_in(pots: Sequence[PotFacts]) -> tuple[int, int] | None:
+    found = least_recently_seen(pots)
+    return found and (found[0].id, found[1].id)
+
+
+def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraft:
+    return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
+
+
+def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> list[QuestDraft]:
+    drafts = []
+    for pot in pots:
+        if not pot.plants:
+            continue
+        first = min(pot.plants, key=lambda plant: plant.id)
+        if water_due(pot, weather, today):
+            drafts.append(
+                draft(QuestKind.water, pot.id, first.id, f"The {first.name} is due for water. Check the soil first.")
+            )
+        if (protect := protect_reason(pot, weather, today)) is not None:
+            drafts.append(draft(QuestKind.protect, pot.id, *protect))
+        elif bring_out_ready(pot, weather, today):
+            drafts.append(
+                draft(QuestKind.bring_out, pot.id, first.id, "The forecast is clear for the next three days.")
+            )
+    if (look := least_recently_seen(pots)) is not None:
+        drafts.append(draft(QuestKind.look_in, look[0].id, look[1].id, f"How does the {look[1].name} look today?"))
+    return drafts
