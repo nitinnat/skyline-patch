@@ -26,8 +26,8 @@ def wx(offset=0, lo=50, hi=75, rain=0.0, gust=5): return DayWeather(D + timedelt
 MILD = {wx(i).day: wx(i) for i in range(-2, 4)}
 def plant(id=1, name="basil", stage=Stage.growing, interval=3, lo=40, hi=95, wind=30, looked=None):
     return PlantFacts(id, name, stage, interval, lo, hi, wind, looked)
-def pot(id=1, size=PotSize.M, sheltered=False, factor=1.0, sun=Sun.SE, rain=True, plants=None, watered=None, soil_wet=None):
-    return PotFacts(id, size, sheltered, factor, sun, rain, (plant(),) if plants is None else plants, watered, soil_wet)
+def pot(id=1, size=PotSize.M, sheltered=False, factor=1.0, sun=Sun.SE, rain=True, plants=None, watered=None, soil_wet=None, shelter_changed=None):
+    return PotFacts(id, size, sheltered, factor, sun, rain, (plant(),) if plants is None else plants, watered, soil_wet, shelter_changed)
 
 def test_new_pot_is_due(): assert water_due(pot(), MILD, D)
 def test_not_due_before_interval(): assert not water_due(pot(watered=ago(2)), MILD, D)
@@ -299,6 +299,80 @@ def test_last_wet_ignores_rain_that_cannot_reach_the_pot():
     assert last_wet_on(pot(rain=False, watered=ago(5)), w, D) == ago(5)
     assert last_wet_on(pot(sheltered=True, watered=ago(5)), w, D) == ago(5)
     assert last_wet_on(pot(sheltered=True), w, D) is None
+
+
+def test_shelter_change_date_defaults_to_never():
+    assert PotFacts(1, PotSize.M, False, 1.0, Sun.SE, True, (plant(),), None, None).shelter_changed_on is None
+
+
+def test_rain_while_sheltered_is_ignored_once_the_pot_is_back_out():
+    w = {**MILD, ago(3): wx(-3, rain=1.0)}
+    long_wait = dict(plants=(plant(interval=10),), watered=ago(12))
+
+    assert last_wet_on(pot(**long_wait, shelter_changed=ago(1)), w, D) == ago(12)
+    assert water_due(pot(**long_wait, shelter_changed=ago(1)), w, D)
+    assert QuestKind.water in {q.kind for q in generate_quests([pot(**long_wait, shelter_changed=ago(1))], w, D)}
+    assert last_wet_on(pot(shelter_changed=ago(1)), w, D) is None
+    assert not water_due(pot(**long_wait), w, D)
+
+
+def test_rain_while_out_still_counts_once_the_pot_is_sheltered():
+    w = {**MILD, ago(3): wx(-3, rain=1.0)}
+    long_wait = dict(sheltered=True, plants=(plant(interval=10),), watered=ago(20))
+
+    assert watering_interval_days(pot(**long_wait), w, D) == 12
+    assert last_wet_on(pot(**long_wait, shelter_changed=ago(1)), w, D) == ago(3)
+    assert rest_reason(pot(**long_wait, shelter_changed=ago(1)), w, D) is None
+    assert not water_due(pot(**long_wait, shelter_changed=ago(1)), w, D)
+    assert water_due(pot(**long_wait, shelter_changed=ago(1)), MILD, D)
+    assert water_due(pot(**long_wait, shelter_changed=ago(1), rain=False), w, D)
+
+
+def test_rain_on_the_day_the_shelter_state_changed():
+    w = {**MILD, ago(3): wx(-3, rain=1.0)}
+
+    assert last_wet_on(pot(shelter_changed=ago(3)), w, D) == ago(3)
+    assert last_wet_on(pot(shelter_changed=ago(2)), w, D) is None
+    assert last_wet_on(pot(shelter_changed=ago(4)), w, D) == ago(3)
+    assert last_wet_on(pot(sheltered=True, shelter_changed=ago(3)), w, D) is None
+    assert last_wet_on(pot(sheltered=True, shelter_changed=ago(2)), w, D) == ago(3)
+    assert last_wet_on(pot(sheltered=True, shelter_changed=ago(4)), w, D) is None
+
+
+def test_only_rain_on_the_right_side_of_the_shelter_change_counts():
+    w = {**MILD, ago(6): wx(-6, rain=1.0), ago(2): wx(-2, rain=1.0)}
+
+    assert last_wet_on(pot(shelter_changed=ago(4)), w, D) == ago(2)
+    assert last_wet_on(pot(sheltered=True, shelter_changed=ago(4)), w, D) == ago(6)
+    assert last_wet_on(pot(sheltered=True, shelter_changed=ago(4), watered=ago(5)), w, D) == ago(5)
+    assert last_wet_on(pot(rain=False, shelter_changed=ago(4)), w, D) is None
+    assert last_wet_on(pot(rain=False, sheltered=True, shelter_changed=ago(4)), w, D) is None
+
+
+def test_a_pot_whose_shelter_never_changed_was_always_where_it_is_now():
+    w = {**MILD, ago(6): wx(-6, rain=1.0), ago(2): wx(-2, rain=1.0)}
+
+    assert last_wet_on(pot(), w, D) == ago(2)
+    assert last_wet_on(pot(sheltered=True), w, D) is None
+    assert last_wet_on(pot(sheltered=True, watered=ago(9)), w, D) == ago(9)
+
+
+def test_brought_out_today_after_rain_yesterday_while_inside():
+    w = {**MILD, ago(1): wx(-1, rain=1.0)}
+
+    assert rest_reason(pot(watered=ago(5), shelter_changed=D), w, D) is None
+    assert last_wet_on(pot(watered=ago(5), shelter_changed=D), w, D) == ago(5)
+    assert water_due(pot(watered=ago(5), shelter_changed=D), w, D)
+    assert rest_reason(pot(shelter_changed=ago(1)), w, D) == RAIN_YESTERDAY
+    assert rest_reason(pot(shelter_changed=D), {**MILD, D: wx(0, rain=1.0)}, D) == RAIN_TODAY
+
+
+def test_sheltered_today_after_rain_yesterday_while_out():
+    w = {**MILD, ago(1): wx(-1, rain=1.0), D: wx(0, rain=1.0)}
+
+    assert rest_reason(pot(sheltered=True, shelter_changed=D), w, D) is None
+    assert last_wet_on(pot(sheltered=True, shelter_changed=D), w, D) == ago(1)
+    assert not water_due(pot(sheltered=True, shelter_changed=D), w, D)
 
 
 def test_rain_two_days_ago_resets_without_a_rest_reason():
