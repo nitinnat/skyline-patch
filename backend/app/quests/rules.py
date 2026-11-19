@@ -79,7 +79,7 @@ def watering_interval_days(pot: PotFacts, weather: Weather, today: date) -> int:
 def last_wet_on(pot: PotFacts, weather: Weather, today: date) -> date | None:
     if not pot.plants:
         return None
-    wet = [day for day in (today - DAY, today - 2 * DAY) if rained_on(pot, weather, day)]
+    wet = [day for day in weather if day < today and rained_on(pot, weather, day)]
     if pot.last_watered_on is not None:
         wet.append(pot.last_watered_on)
     return max(wet, default=None)

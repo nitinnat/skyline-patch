@@ -247,10 +247,50 @@ def test_last_wet_is_the_later_of_watering_and_recent_rain():
     assert last_wet_on(pot(watered=D), both, D) == D
 
 
-def test_last_wet_ignores_rain_today_and_rain_three_days_ago():
-    w = {**MILD, ago(3): wx(-3, rain=1.0), D: wx(0, rain=1.0)}
+def test_rain_today_or_later_is_never_past_rain():
+    w = {**MILD, **{D + timedelta(days=i): wx(i, rain=1.0) for i in range(4)}}
 
     assert last_wet_on(pot(watered=ago(5)), w, D) == ago(5)
+    assert last_wet_on(pot(), w, D) is None
+    assert water_due(pot(watered=ago(5)), {**MILD, TOMORROW: wx(1, rain=1.0)}, D)
+
+
+def test_rain_is_remembered_for_as_long_as_the_weather_is_known():
+    long_wait = dict(plants=(plant(interval=10),), watered=ago(12))
+    w = {**MILD, ago(5): wx(-5, rain=0.25)}
+
+    assert last_wet_on(pot(**long_wait), w, D) == ago(5)
+    assert rest_reason(pot(**long_wait), w, D) is None
+    assert not water_due(pot(**long_wait), w, D)
+    assert water_due(pot(**long_wait), {**MILD, ago(5): wx(-5, rain=0.24)}, D)
+    assert water_due(pot(**long_wait), MILD, D)
+    assert last_wet_on(pot(), {ago(29): wx(-29, rain=0.4)}, D) == ago(29)
+
+
+def test_the_latest_past_rain_day_counts():
+    w = {**MILD, ago(9): wx(-9, rain=0.4), ago(4): wx(-4, rain=0.4), ago(6): wx(-6, rain=0.4)}
+
+    assert last_wet_on(pot(), w, D) == ago(4)
+
+
+def test_later_watering_beats_earlier_rain_and_later_rain_beats_earlier_watering():
+    w = {**MILD, ago(5): wx(-5, rain=0.4)}
+
+    assert last_wet_on(pot(watered=ago(3)), w, D) == ago(3)
+    assert last_wet_on(pot(watered=ago(8)), w, D) == ago(5)
+
+
+def test_rain_three_days_ago_keeps_a_long_interval_pot_from_being_due():
+    cold = {day: replace(weather, temp_max_f=45) for day, weather in MILD.items()}
+    w = {**cold, ago(3): wx(-3, hi=45, rain=1.0)}
+    dormant = dict(plants=(plant(stage=Stage.dormant),), watered=ago(26))
+
+    assert watering_interval_days(pot(**dormant), w, D) == 18
+    assert not water_due(pot(**dormant), w, D)
+    assert QuestKind.water not in {q.kind for q in generate_quests([pot(**dormant)], w, D)}
+    assert water_due(pot(**dormant), cold, D)
+    assert water_due(pot(**dormant, rain=False), w, D)
+    assert water_due(pot(**dormant, sheltered=True), w, D)
 
 
 def test_last_wet_ignores_rain_that_cannot_reach_the_pot():
