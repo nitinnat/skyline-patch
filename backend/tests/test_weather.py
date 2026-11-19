@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy import func, select
 
 from app.config import settings
-from app.models import WeatherDay
+from app.models import PotSize, Sun, WeatherDay
+from app.quests.economy import MAX_INTERVAL_DAYS
+from app.quests.rules import PotFacts, rained_on
 from app.weather import client
 from app.weather.client import DayWeather, fetch_daily
 from app.weather.service import get_weather, retry_at
@@ -18,7 +20,8 @@ from tests.fakes import forecast_body
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "open_meteo.json").read_text())
 NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 TODAY = date(2026, 1, 15)
-WINDOW = [TODAY + timedelta(days=offset) for offset in range(-2, 4)]
+WINDOW = [TODAY + timedelta(days=offset) for offset in range(-30, 4)]
+DAYS = len(WINDOW)
 MILD = {day: DayWeather(day, temp_min_f=50.0, temp_max_f=75.0, precip_in=0.0, wind_gust_mph=5.0) for day in WINDOW}
 VARIABLES = ["temperature_2m_max", "temperature_2m_min", "precipitation_sum", "wind_gusts_10m_max"]
 
@@ -39,12 +42,12 @@ FAILURES = {
     "no daily block": {"error": True, "reason": "Too many requests"},
     "daily is null": {"daily": None},
     "missing variable": {"daily": {key: value for key, value in with_daily()["daily"].items() if key != VARIABLES[3]}},
-    "arrays of unequal length": with_daily(precipitation_sum=[0.0] * 5),
-    "text for a number": with_daily(temperature_2m_min=["cold"] * 6),
-    "not a number": (200, json.dumps(with_daily(temperature_2m_max=[float("nan")] * 6))),
-    "not a date": with_daily(time=["soon"] * 6),
-    "repeated day": with_daily(time=[TODAY.isoformat()] * 6),
-    "every day has a null": with_daily(precipitation_sum=[None] * 6),
+    "arrays of unequal length": with_daily(precipitation_sum=[0.0] * (DAYS - 1)),
+    "text for a number": with_daily(temperature_2m_min=["cold"] * DAYS),
+    "not a number": (200, json.dumps(with_daily(temperature_2m_max=[float("nan")] * DAYS))),
+    "not a date": with_daily(time=["soon"] * DAYS),
+    "repeated day": with_daily(time=[TODAY.isoformat()] * DAYS),
+    "every day has a null": with_daily(precipitation_sum=[None] * DAYS),
     "no days": with_daily(**{name: [] for name in ["time", *VARIABLES]}),
 }
 failures = pytest.mark.parametrize("answer", FAILURES.values(), ids=list(FAILURES))
@@ -105,7 +108,7 @@ async def test_fetch_daily_parses_open_meteo(meteo):
         "longitude": "-100.0",
         "timezone": "America/Chicago",
         "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max",
-        "past_days": "2",
+        "past_days": "30",
         "forecast_days": "4",
         "temperature_unit": "fahrenheit",
         "wind_speed_unit": "mph",
@@ -124,8 +127,22 @@ async def test_null_values_skip_the_day(meteo, variable):
     assert [day.day.day for day in days] == [13, 14, 15, 17, 18]
 
 
+def test_past_days_cover_the_longest_watering_interval():
+    assert client.PAST_DAYS >= MAX_INTERVAL_DAYS
+
+
+def test_forecast_body_answers_the_days_the_app_asks_for():
+    body = forecast_body(TODAY, temp_min_f={1: 28.0}, precip_in={-30: 0.6})
+
+    assert body["daily"]["time"] == [day.isoformat() for day in WINDOW]
+    assert body["daily"]["temperature_2m_min"] == [50.0] * 31 + [28.0, 50.0, 50.0]
+    assert body["daily"]["temperature_2m_max"] == [75.0] * DAYS
+    assert body["daily"]["precipitation_sum"] == [0.6] + [0.0] * 33
+    assert body["daily"]["wind_gusts_10m_max"] == [5.0] * DAYS
+
+
 def test_forecast_body_has_the_shape_of_a_real_answer():
-    body = forecast_body(TODAY, temp_min_f={0: 28.0, 3: None}, precip_in={-2: 0.6})
+    body = forecast_body(TODAY, past_days=2, temp_min_f={0: 28.0, 3: None}, precip_in={-2: 0.6})
 
     assert body["daily"].keys() == FIXTURE["daily"].keys()
     assert body["daily"]["time"] == FIXTURE["daily"]["time"]
@@ -135,7 +152,7 @@ def test_forecast_body_has_the_shape_of_a_real_answer():
     assert body["daily"]["wind_gusts_10m_max"] == [5.0] * 6
 
 
-@pytest.mark.parametrize("overrides", [{"temp_min": {0: 28.0}}, {"temp_min_f": {4: 28.0}}, {"temp_min_f": {-3: 28.0}}])
+@pytest.mark.parametrize("overrides", [{"temp_min": {0: 28.0}}, {"temp_min_f": {4: 28.0}}, {"temp_min_f": {-31: 28.0}}])
 def test_forecast_body_rejects_a_field_or_day_it_does_not_have(overrides):
     with pytest.raises((KeyError, ValueError)):
         forecast_body(TODAY, **overrides)
@@ -185,7 +202,7 @@ async def test_refetch_replaces_the_cached_days(session, garden, meteo):
         TODAY: DayWeather(TODAY, temp_min_f=28.0, temp_max_f=75.0, precip_in=0.0, wind_gust_mph=5.0),
         yesterday: DayWeather(yesterday, temp_min_f=50.0, temp_max_f=75.0, precip_in=0.6, wind_gust_mph=5.0),
     }
-    assert (await session.scalars(select(WeatherDay.fetched_at))).all() == [later] * 6
+    assert (await session.scalars(select(WeatherDay.fetched_at))).all() == [later] * DAYS
 
 
 async def test_a_day_with_a_null_is_not_cached(session, garden, meteo):
@@ -204,11 +221,24 @@ async def test_days_outside_the_window_are_left_out(session, garden, meteo):
     weather = await get_weather(session, garden, NOW + timedelta(days=2), meteo.http)
 
     assert list(weather) == [day + timedelta(days=2) for day in WINDOW]
-    assert await cached_rows(session) == 8
+    assert await cached_rows(session) == DAYS + 2
+
+
+async def test_a_forecast_for_a_day_now_past_is_replaced_by_the_measured_value(session, garden, meteo):
+    rainy = TODAY + timedelta(days=1)
+    pot = PotFacts(1, PotSize.M, False, 1.0, Sun.SE, True, (), None, None, TODAY, ())
+    meteo.answer = forecast_body(TODAY, precip_in={1: 0.6})
+    forecast = await get_weather(session, garden, NOW, meteo.http)
+    meteo.answer = forecast_body(TODAY + timedelta(days=10))
+
+    measured = await get_weather(session, garden, NOW + timedelta(days=10), meteo.http)
+
+    assert forecast[rainy].precip_in == 0.6 and rained_on(pot, forecast, rainy)
+    assert measured[rainy].precip_in == 0.0 and not rained_on(pot, measured, rainy)
 
 
 async def test_today_is_the_gardens_date(session, garden, meteo):
-    for offset in range(-5, 8):
+    for offset in range(-33, 8):
         day = TODAY + timedelta(days=offset)
         session.add(WeatherDay(garden_id=garden.id, day=day, temp_min_f=50.0, temp_max_f=75.0, precip_in=0.0,
                                wind_gust_mph=5.0, fetched_at=datetime(2026, 1, 16, 5, 0, tzinfo=UTC)))

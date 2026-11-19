@@ -11,6 +11,8 @@ from app.config import settings
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 USABLE = ("name", "latitude", "longitude", "timezone")
 FETCH_SECONDS = 5
+# Rain is remembered this far back, so it must cover the longest watering interval, MAX_INTERVAL_DAYS.
+PAST_DAYS = 30
 
 
 class Place(BaseModel):
@@ -75,7 +77,7 @@ async def fetch_daily(lat: float, lon: float, tz: str, http: httpx.AsyncClient) 
                 "longitude": lon,
                 "timezone": tz,
                 "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max",
-                "past_days": 2,
+                "past_days": PAST_DAYS,
                 "forecast_days": 4,
                 "temperature_unit": "fahrenheit",
                 "wind_speed_unit": "mph",
