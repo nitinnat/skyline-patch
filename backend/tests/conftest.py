@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.config import settings
 from app.db import Base
 from app.deps import get_http, get_now, get_profile_client, get_session
-from app.main import app
-from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
+from app.main import app, media
+from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
 from app.weather.service import retry_at
 from tests.fakes import HANDLERS, VALID, WEATHER_HOST, FakeClient, forecast, open_meteo, refuse
 
@@ -42,6 +42,15 @@ async def session(engine):
 @pytest.fixture(autouse=True)
 def forget_failed_fetches():
     retry_at.clear()
+
+
+@pytest.fixture(autouse=True)
+def media_dir(tmp_path, monkeypatch):
+    """Nothing a test uploads reaches the real media volume, and `/media` serves what the test stored."""
+    monkeypatch.setattr(settings, "media_dir", tmp_path)
+    monkeypatch.setattr(media, "directory", tmp_path)
+    monkeypatch.setattr(media, "all_directories", [tmp_path])
+    return tmp_path
 
 
 @pytest.fixture
@@ -152,3 +161,31 @@ async def plant(session, pot):
     session.add(plant)
     await session.commit()
     return plant
+
+
+async def add_log(session, pot: Pot, action: LogAction, before: timedelta) -> None:
+    session.add(CareLog(garden_id=1, pot_id=pot.id, action=action, created_at=DEFAULT_NOW - before))
+    await session.commit()
+
+
+@pytest.fixture
+async def watered_yesterday(session, pot):
+    await add_log(session, pot, LogAction.watered, timedelta(days=1))
+
+
+@pytest.fixture
+async def watered_two_days_ago(session, pot):
+    await add_log(session, pot, LogAction.watered, timedelta(days=2))
+
+
+@pytest.fixture
+async def soil_wet_today(session, pot):
+    await add_log(session, pot, LogAction.soil_wet, timedelta(hours=2))
+
+
+@pytest.fixture
+async def sheltered_pot(session, pot):
+    """Sheltered two days ago: Bring back out is not offered on the day a pot was sheltered."""
+    pot.sheltered = True
+    await add_log(session, pot, LogAction.sheltered, timedelta(days=2))
+    return pot
