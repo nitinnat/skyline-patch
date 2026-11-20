@@ -130,11 +130,13 @@ class PotPatch(Patch):
     x: int = Field(default=None)
     y: int = Field(default=None)
     size: PotSize = Field(default=None)
+    sheltered: bool = Field(default=None)
 
 
 class PlantPatch(Patch):
     name: Name = Field(default=None)
     variety: str | None = None
+    stage: Stage = Field(default=None)
 
 
 class ProfilePatch(Patch):

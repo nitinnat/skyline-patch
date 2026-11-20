@@ -1,17 +1,19 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
+from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, UploadFile
+from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_http, get_now, get_session
-from app.garden.router import POTS
-from app.models import Area, Garden, Plant, Quest, QuestKind, QuestStatus
+from app.garden.router import POTS, get_pot
+from app.models import Area, Garden, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.quests.actions import attach_photo, complete_quest, pot_history, water_pot
 from app.quests.economy import RAIN_RESET_IN
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import TodayOut
+from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PhotoOut, TodayOut, WaterIn
 from app.quests.sync import sync_quests
 from app.weather.client import DayWeather
 
@@ -84,3 +86,54 @@ async def read_today(
             # A pot another request added since the sync has no facts yet, and no plants to rest.
             pot.rest_reason = resting.get(pot.id)
     return payload
+
+
+@router.post("/pots/{pot_id}/water", response_model=ActionOut)
+async def water(
+    pot_id: int,
+    body: WaterIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
+) -> ActionOut:
+    synced = await sync_quests(session, garden, now, http)
+    result = await water_pot(session, garden, synced, pot_id, body, now)
+    await session.commit()
+    return result
+
+
+@router.post("/quests/{quest_id}/complete", response_model=ActionOut)
+async def complete(
+    quest_id: int,
+    body: CompleteIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
+) -> ActionOut:
+    synced = await sync_quests(session, garden, now, http)
+    result = await complete_quest(session, garden, synced, quest_id, body, now)
+    await session.commit()
+    return result
+
+
+@router.post("/care-log/{log_id}/photo", response_model=PhotoOut)
+async def add_photo(
+    log_id: int,
+    file: UploadFile,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> PhotoOut:
+    photo_url = await attach_photo(session, garden, log_id, file)
+    await session.commit()
+    return PhotoOut(photo_url=photo_url)
+
+
+@router.get("/pots/{pot_id}/history", response_model=list[HistoryEntry])
+async def read_history(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    pot: Pot = Depends(get_pot),
+    session: AsyncSession = Depends(get_session),
+) -> Sequence[RowMapping]:
+    return await pot_history(session, pot.id, limit)

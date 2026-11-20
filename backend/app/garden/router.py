@@ -23,7 +23,7 @@ from app.garden.schemas import (
     PotOut,
     PotPatch,
 )
-from app.models import Area, Garden, Plant, Pot
+from app.models import Area, CareLog, Garden, LogAction, Plant, Pot
 from app.profiles.generator import ProfileClient
 from app.profiles.service import get_or_create_profile
 from app.weather.client import Place, search_places
@@ -151,11 +151,23 @@ async def create_pot(
 
 
 @router.patch("/pots/{pot_id}", response_model=PotOut)
-async def update_pot(body: PotPatch, pot: Pot = Depends(get_pot), session: AsyncSession = Depends(get_session)) -> Pot:
+async def update_pot(
+    body: PotPatch,
+    pot: Pot = Depends(get_pot),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> Pot:
     area = await session.get_one(Area, pot.area_id)
-    for field, value in body.changes().items():
+    changes = body.changes()
+    moved = changes.get("sheltered", pot.sheltered) != pot.sheltered
+    for field, value in changes.items():
         setattr(pot, field, value)
     require_inside(pot, area)
+    if moved:
+        # The watering rules rebuild the days a pot spent inside from these rows: one for each change of the flag.
+        action = LogAction.sheltered if pot.sheltered else LogAction.unsheltered
+        session.add(CareLog(garden_id=area.garden_id, pot_id=pot.id, action=action, created_at=now))
+        logger.info("[shelter] pot=%s action=%s", pot.id, action)
     await commit_pot(session)
     return pot
 
@@ -182,9 +194,26 @@ async def create_plant(
 
 @router.patch("/plants/{plant_id}", response_model=PlantOut)
 async def update_plant(
-    body: PlantPatch, plant: Plant = Depends(get_plant), session: AsyncSession = Depends(get_session)
+    body: PlantPatch,
+    plant: Plant = Depends(get_plant),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
 ) -> Plant:
-    for field, value in body.changes().items():
+    changes = body.changes()
+    if changes.get("stage", plant.stage) != plant.stage:
+        session.add(
+            CareLog(
+                garden_id=garden.id,
+                pot_id=plant.pot_id,
+                plant_id=plant.id,
+                action=LogAction.stage_changed,
+                note=changes["stage"].value,
+                created_at=now,
+            )
+        )
+        logger.info("[stage] plant=%s stage=%s", plant.id, changes["stage"])
+    for field, value in changes.items():
         setattr(plant, field, value)
     await session.commit()
     return plant

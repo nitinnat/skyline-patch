@@ -1,9 +1,10 @@
-from datetime import date
+from datetime import date, datetime
+from typing import Literal
 
-from pydantic import AliasPath, Field
+from pydantic import AliasPath, BaseModel, Field
 
 from app.garden.schemas import Out
-from app.models import Category, PotSize, QuestKind, QuestStatus, Stage, Sun
+from app.models import Category, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
 
 
 class GardenToday(Out):
@@ -66,3 +67,33 @@ class TodayOut(Out):
     weather: WeatherToday | None
     areas: list[AreaToday]
     quests: list[QuestOut]
+
+
+class WaterIn(BaseModel):
+    answer: Literal["watered", "soil_wet"]
+    note: str | None = None
+
+
+class CompleteIn(BaseModel):
+    answer: Literal["done", "looks_good", "something_off"]
+    note: str | None = None
+
+
+class ActionOut(BaseModel):
+    log_id: int
+    coins_earned: int
+    coins: int
+    message: str
+
+
+class PhotoOut(BaseModel):
+    photo_url: str
+
+
+class HistoryEntry(Out):
+    id: int
+    action: LogAction
+    note: str | None
+    photo_url: str | None
+    plant_name: str | None
+    created_at: datetime
