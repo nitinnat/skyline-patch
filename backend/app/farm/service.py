@@ -1,0 +1,173 @@
+import logging
+from collections import defaultdict
+from dataclasses import asdict
+from datetime import datetime
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.clock import garden_today
+from app.farm.catalogue import CATALOGUE, ITEMS
+from app.farm.layout import Building, FarmLayout, build_layout, can_place
+from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus
+from app.quests.titles import quest_title
+
+logger = logging.getLogger(__name__)
+
+# The garden router imports this module, so the loader it already has cannot be imported from there.
+LIVE_PLANTS = selectinload(Pot.plants.and_(Plant.removed_at.is_(None))).selectinload(Plant.care_profile)
+
+
+async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
+    areas = await session.execute(
+        select(Area.id, Area.width_ft, Area.depth_ft)
+        .where(Area.garden_id == garden.id)
+        .order_by(Area.sort_order, Area.id)
+    )
+    return build_layout(areas.all())
+
+
+async def lock_farm(session: AsyncSession, garden: Garden) -> None:
+    """Placing a decoration and redrawing the yards queue on the garden row, so each sees what the other committed.
+    FOR NO KEY UPDATE, as for the pot in `water_pot`: rows that reference the garden can still be inserted."""
+    await session.execute(select(Garden.id).where(Garden.id == garden.id).with_for_update(key_share=True))
+
+
+def building_out(building: Building) -> dict[str, Any]:
+    return {**asdict(building.rect), "door": building.door}
+
+
+async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dict[str, Any]:
+    layout = await load_layout(session, garden)
+    pots = await session.scalars(
+        select(Pot)
+        .join(Area)
+        .where(Area.garden_id == garden.id)
+        .order_by(Area.sort_order, Area.id, Pot.id)
+        .options(LIVE_PLANTS)
+    )
+    last_care = await session.execute(
+        select(CareLog.pot_id, CareLog.action, CareLog.created_at)
+        .where(CareLog.garden_id == garden.id, CareLog.pot_id.is_not(None))
+        .ext(distinct_on(CareLog.pot_id))
+        .order_by(CareLog.pot_id, CareLog.created_at.desc(), CareLog.id.desc())
+    )
+    last_care_of = {row.pot_id: row for row in last_care}
+    quests = await session.execute(
+        select(Quest.pot_id, Quest.kind, Plant.name)
+        .join(Plant, Plant.id == Quest.plant_id)
+        .where(Quest.garden_id == garden.id, Quest.day == garden_today(garden.timezone, now))
+        .where(Quest.status == QuestStatus.open, Plant.removed_at.is_(None))
+        .order_by(Quest.id)
+    )
+    open_quests = defaultdict(list)
+    for pot_id, kind, plant_name in quests:
+        open_quests[pot_id].append(quest_title(kind, plant_name))
+    decorations = await session.scalars(
+        select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id).order_by(OwnedDecoration.id)
+    )
+    return {
+        "coins": garden.coins,
+        "layout": {
+            "width": layout.width,
+            "height": layout.height,
+            "rows": layout.rows,
+            "yards": [{"area_id": area_id, **asdict(yard)} for area_id, yard in layout.yards.items()],
+            "cottage": building_out(layout.cottage),
+            "shop": building_out(layout.shop),
+            "shed": building_out(layout.shed),
+            "spawn": layout.spawn,
+        },
+        "pots": [
+            {
+                "id": pot.id,
+                "tile_x": layout.yards[pot.area_id].x + pot.x,
+                "tile_y": layout.yards[pot.area_id].y + pot.y,
+                "size": pot.size,
+                "sheltered": pot.sheltered,
+                "plants": pot.plants,
+                "last_care": last_care_of.get(pot.id),
+                "open_quests": open_quests[pot.id],
+            }
+            for pot in pots
+        ],
+        "catalogue": CATALOGUE,
+        "decorations": decorations.all(),
+    }
+
+
+async def buy_item(session: AsyncSession, garden: Garden, item_key: str) -> dict[str, Any]:
+    item = ITEMS.get(item_key)
+    if item is None:
+        raise HTTPException(404, "Item not found.")
+    # The only place coins go down. The balance is checked and lowered in one statement, so it never goes negative.
+    coins = await session.scalar(
+        update(Garden)
+        .where(Garden.id == garden.id, Garden.coins >= item.price)
+        .values(coins=Garden.coins - item.price)
+        .returning(Garden.coins)
+        .execution_options(synchronize_session=False)
+    )
+    if coins is None:
+        raise HTTPException(409, "Not enough coins.")
+    decoration = OwnedDecoration(garden_id=garden.id, item_key=item.key)
+    session.add(decoration)
+    await session.flush()
+    logger.info(
+        "[buy] garden=%s item=%s price=%s coins=%s decoration=%s", garden.id, item.key, item.price, coins, decoration.id
+    )
+    return {"coins": coins, "decoration": decoration}
+
+
+async def get_decoration(session: AsyncSession, garden: Garden, decoration_id: int) -> OwnedDecoration:
+    decoration = await session.scalar(
+        select(OwnedDecoration).where(OwnedDecoration.id == decoration_id, OwnedDecoration.garden_id == garden.id)
+    )
+    if decoration is None:
+        raise HTTPException(404, "Decoration not found.")
+    return decoration
+
+
+async def place_decoration(
+    session: AsyncSession, garden: Garden, decoration_id: int, x: int, y: int
+) -> OwnedDecoration:
+    decoration = await get_decoration(session, garden, decoration_id)
+    await lock_farm(session, garden)
+    others = await session.execute(
+        select(OwnedDecoration.x, OwnedDecoration.y).where(
+            OwnedDecoration.garden_id == garden.id, OwnedDecoration.id != decoration.id, OwnedDecoration.x.is_not(None)
+        )
+    )
+    if not can_place(await load_layout(session, garden), x, y, {(other.x, other.y) for other in others}):
+        raise HTTPException(409, "That spot is taken.")
+    decoration.x, decoration.y = x, y
+    logger.info(
+        "[place] garden=%s decoration=%s item=%s x=%s y=%s", garden.id, decoration.id, decoration.item_key, x, y
+    )
+    return decoration
+
+
+async def store_decoration(session: AsyncSession, garden: Garden, decoration_id: int) -> OwnedDecoration:
+    decoration = await get_decoration(session, garden, decoration_id)
+    decoration.x = decoration.y = None
+    logger.info("[store] garden=%s decoration=%s item=%s", garden.id, decoration.id, decoration.item_key)
+    return decoration
+
+
+async def reconcile_decorations(session: AsyncSession, garden: Garden) -> None:
+    await lock_farm(session, garden)
+    layout = await load_layout(session, garden)
+    placed = await session.scalars(
+        select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
+    )
+    returned = [decoration for decoration in placed if not can_place(layout, decoration.x, decoration.y, set())]
+    for decoration in returned:
+        decoration.x = decoration.y = None
+    logger.info(
+        "[reconcile_decorations] garden=%s size=%sx%s returned=%s",
+        garden.id, layout.width, layout.height, [decoration.id for decoration in returned],
+    )

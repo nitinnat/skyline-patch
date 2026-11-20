@@ -9,27 +9,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.router import POTS, get_pot
-from app.models import Area, Garden, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import attach_photo, complete_quest, pot_history, water_pot
 from app.quests.economy import RAIN_RESET_IN
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PhotoOut, TodayOut, WaterIn
 from app.quests.sync import sync_quests
+from app.quests.titles import quest_title
 from app.weather.client import DayWeather
 
 router = APIRouter()
 
-TITLES = {
-    QuestKind.water: "Water the {}",
-    QuestKind.protect: "Shelter the {}",
-    QuestKind.bring_out: "Bring the {} back out",
-    QuestKind.look_in: "Look in on the {}",
-}
 FROST_F, HEAT_F, WINDY_MPH = 32, 95, 30
-
-
-def quest_title(kind: QuestKind, plant_name: str) -> str:
-    return TITLES[kind].format(plant_name)
 
 
 def headline(weather: Mapping[date, DayWeather], today: date) -> str | None:

@@ -7,7 +7,8 @@ from sqlalchemy import func, select, update
 
 from app.models import CareLog, LogAction, Quest, QuestKind, QuestStatus, WeatherDay
 from app.quests import sync
-from app.quests.router import headline, quest_title
+from app.quests.router import headline
+from app.quests.titles import quest_title
 from app.weather.client import DayWeather
 from tests.conftest import DEFAULT_NOW
 
