@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.deps import current_garden, get_http, get_now, get_profile_client, get_session
+from app.farm.service import reconcile_decorations
 from app.garden.schemas import (
     AreaCreate,
     AreaOut,
@@ -114,25 +115,35 @@ async def create_area(
     count = await session.scalar(select(func.count()).select_from(Area).where(Area.garden_id == garden.id))
     area = Area(garden_id=garden.id, sort_order=count, pots=[], **body.model_dump())
     session.add(area)
+    await reconcile_decorations(session, garden)
     await session.commit()
     return area
 
 
 @router.patch("/areas/{area_id}", response_model=AreaOut)
 async def update_area(
-    body: AreaPatch, area: Area = Depends(get_area), session: AsyncSession = Depends(get_session)
+    body: AreaPatch,
+    area: Area = Depends(get_area),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
 ) -> Area:
     for field, value in body.changes().items():
         setattr(area, field, value)
     if any(pot.x >= area.width_ft or pot.y >= area.depth_ft for pot in area.pots):
         raise HTTPException(409, "Move or remove the pots outside the new size first.")
+    await reconcile_decorations(session, garden)
     await session.commit()
     return area
 
 
 @router.delete("/areas/{area_id}", status_code=204)
-async def delete_area(area: Area = Depends(get_area), session: AsyncSession = Depends(get_session)) -> None:
+async def delete_area(
+    area: Area = Depends(get_area),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> None:
     await session.delete(area)
+    await reconcile_decorations(session, garden)
     await session.commit()
 
 
