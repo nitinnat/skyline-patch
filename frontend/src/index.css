@@ -1,12 +1,13 @@
 @import 'tailwindcss';
 
-/* Colours from art/palette.json (w, k, d, G and y), so the interface matches the sprites. */
+/* Colours from art/palette.json (w, k, d, G, y and s), so the interface matches the sprites. */
 @theme {
   --color-paper: #fdf6e3;
   --color-ink: #3a2a2c;
   --color-wood: #6e4a34;
   --color-leaf: #356b3c;
   --color-coin: #f4c64f;
+  --color-floor: #f1dcae;
   --spacing-nav: calc(3.5rem + env(safe-area-inset-bottom));
 }
 
