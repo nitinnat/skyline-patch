@@ -302,6 +302,31 @@ async def test_farm_lists_owned_decorations(client, placed_bench, owned_lantern)
     ]
 
 
+@pytest.mark.parametrize("where", ["fence", "yard gate", "yard ring", "path"])
+async def test_reading_the_farm_returns_a_decoration_on_an_unusable_tile_to_the_shed(
+    client, session, garden, area, placed_bench, where
+):
+    stranded = await own(session, garden, "lantern", UNUSABLE[where])
+
+    payload = await farm(client)
+
+    assert payload["decorations"] == [
+        {"id": placed_bench.id, "item_key": "bench", "x": 10, "y": 20},
+        {"id": stranded.id, "item_key": "lantern", "x": None, "y": None},
+    ]
+    assert await spots(session) == [("bench", 10, 20), ("lantern", None, None)]
+    assert (await farm(client))["decorations"] == payload["decorations"]
+
+
+async def test_reading_the_farm_keeps_legal_decorations_where_they_are(client, session, garden, area, placed_bench):
+    await own(session, garden, "lantern", (ONE_AREA.yards[1].x - 3, ONE_AREA.yards[1].y))
+
+    payload = await farm(client)
+
+    assert [(d["x"], d["y"]) for d in payload["decorations"]] == [(10, 20), (2, 9)]
+    assert await spots(session) == [("bench", 10, 20), ("lantern", 2, 9)]
+
+
 async def test_buy_deducts_coins(client, session, garden):
     await give(session, 100)
 
