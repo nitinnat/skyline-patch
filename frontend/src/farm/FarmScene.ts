@@ -9,6 +9,7 @@ import {
   type Direction,
   DIRECTIONS,
   directionTo,
+  type Interaction,
   owned,
   placeable,
   type Point,
@@ -46,6 +47,7 @@ export class FarmScene extends Phaser.Scene {
   private foot = 0
   private walking = false
   private placing: number | null = null
+  private asked: Interaction | null = null
 
   constructor(farm: FarmOut) {
     super('farm')
@@ -109,7 +111,7 @@ export class FarmScene extends Phaser.Scene {
   }
 
   private onward() {
-    const step = arrival(this.farm, this.blocked, this.tile, this.held(), this.route)
+    const step = arrival(this.farm, this.blocked, this.tile, this.held(), this.route, this.asked)
     this.route.shift()
     return step
   }
@@ -162,11 +164,16 @@ export class FarmScene extends Phaser.Scene {
   private tap(at: Point) {
     const action = tapAction(this.farm, this.blocked, this.tile, at, this.placing)
     if ('place' in action) bridge.emit('tile-tap', action.place)
-    else this.route = action.route ?? this.route
+    else if ('show' in action) {
+      this.route = []
+      this.asked = action.show
+      if (!this.walking) bridge.emit('interact', action.show)
+    } else this.route = action.route ?? this.route
   }
 
   private walk(hero: Image, next: Point) {
     this.walking = true
+    this.asked = null
     this.foot = 1 - this.foot
     hero.setFrame(`hero_${directionTo(this.tile, next)}_${this.foot}`).setDepth(Math.max(this.tile.y, next.y) + 1.5)
     this.tile = next

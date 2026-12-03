@@ -29,6 +29,7 @@ const moved = ({ x, y }: Point, direction: Direction): Point => ({
   y: y + STEPS[direction].y,
 })
 const neighbours = (at: Point) => DIRECTIONS.map((direction) => moved(at, direction))
+const potAt = (farm: FarmOut, at: Point) => farm.pots.find((pot) => same(at, { x: pot.tile_x, y: pot.tile_y }))
 
 export const pointOf = ([x, y]: [number, number]): Point => ({ x, y })
 
@@ -97,23 +98,25 @@ export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
   if (same(at, pointOf(farm.layout.shop.door))) return { kind: 'shop' }
   if (same(at, pointOf(farm.layout.shed.door))) return { kind: 'shed' }
   for (const beside of neighbours(at)) {
-    const pot = farm.pots.find((candidate) => same(beside, { x: candidate.tile_x, y: candidate.tile_y }))
+    const pot = potAt(farm, beside)
     if (pot) return { kind: 'plant', potId: pot.id }
   }
   return null
 }
 
 // What the end of a step leads to: the step that follows at once (a held key wins over a tap route), or, when none
-// does, what the hero has come to rest at. A door or a pot he only passes is never announced.
+// does, what the hero has come to rest at. A door or a pot he only passes is never announced. `asked` is a card a
+// tap asked for (see tapAction): it is what shows at rest, wherever the hero is.
 export function arrival(
   farm: FarmOut,
   blocked: Set<string>,
   at: Point,
   held: Direction | undefined,
   route: Point[],
+  asked: Interaction | null = null,
 ): { next: Point | null; interaction: Interaction | null } {
   const next = held ? stepFrom(farm, blocked, at, held) : (route.at(0) ?? null)
-  return { next, interaction: next ? null : interactionAt(farm, at) }
+  return { next, interaction: next ? null : (asked ?? interactionAt(farm, at)) }
 }
 
 export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
@@ -123,16 +126,19 @@ export const placeable = (farm: FarmOut, hero: Point, at: Point, moving: number 
   freeForDecoration(farm, at, moving) && !same(at, hero)
 
 // `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
-export const tapAction = (
+// A pot the hero cannot get next to, such as one with pots on every side, shows its card from where he stands.
+export function tapAction(
   farm: FarmOut,
   blocked: Set<string>,
   hero: Point,
   at: Point,
   placing: number | null,
-): { place: Point } | { route: Point[] | null } =>
-  placing !== null && placeable(farm, hero, at, placing)
-    ? { place: at }
-    : { route: tapRoute(farm, blocked, hero, at) }
+): { place: Point } | { show: Interaction } | { route: Point[] | null } {
+  if (placing !== null && placeable(farm, hero, at, placing)) return { place: at }
+  const route = tapRoute(farm, blocked, hero, at)
+  const pot = route === null && potAt(farm, at)
+  return pot ? { show: { kind: 'plant', potId: pot.id } } : { route }
+}
 
 export const zoomFor = (width: number, height: number) =>
   Math.max(MIN_ZOOM, Math.floor(Math.min(width, height) / (TILES_ACROSS * TILE)))
