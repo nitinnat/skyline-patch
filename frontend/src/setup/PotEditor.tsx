@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import type { PlantCreate, Pot, PotSize, Stage } from '../api/types'
 import { PotSprite } from '../components/PotSprite'
+import { andIts, Button, Confirm, ErrorText, Field, NOT_BLANK, Select, Sheet } from '../components/ui'
 import { keysOf, SIZE_LABELS, spot, STAGE_LABELS } from '../labels'
 import { PlantRow } from './PlantRow'
-import { andIts, Button, Confirm, ErrorText, Field, NOT_BLANK, Select, Sheet } from './ui'
 import { useGardenMutation } from './useGardenMutation'
 
 export function SizeButtons({

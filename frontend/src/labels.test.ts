@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
+import type { LogAction } from './api/types'
 import { demoGarden } from './test/handlers'
-import { careSummary, keysOf, STAGE_LABELS } from './labels'
+import { careSummary, careWords, dayLabel, keysOf, plantNames, STAGE_LABELS } from './labels'
 
 const [{ profile }] = demoGarden.areas[0].pots[0].plants
 
@@ -21,4 +22,37 @@ test('the stages are listed from seedling to dormant', () => {
     'Flowering or fruiting',
     'Dormant',
   ])
+})
+
+test.each<[LogAction, string | null, string]>([
+  ['watered', null, 'Watered'],
+  ['soil_wet', null, 'Soil was still wet'],
+  ['sheltered', null, 'Moved to shelter'],
+  ['unsheltered', null, 'Brought back out'],
+  ['looked_ok', null, 'Looked good'],
+  ['looked_off', 'Yellow leaves.', 'Something was off'],
+  ['stage_changed', 'growing', 'Stage changed to Growing'],
+  ['stage_changed', 'blooming', 'Stage changed to Flowering or fruiting'],
+])('a %s entry with the note %s reads "%s"', (action, note, words) => {
+  expect(careWords({ action, note })).toBe(words)
+})
+
+test.each([
+  ['2026-06-15T13:05:00Z', 'Today'],
+  ['2026-06-15T05:00:00Z', 'Today'],
+  ['2026-06-15T04:59:59Z', 'Yesterday'],
+  ['2026-06-14T05:00:00Z', 'Yesterday'],
+  ['2026-06-12T23:40:00Z', '3 days ago'],
+  ['2026-05-16T12:00:00Z', '30 days ago'],
+])('an entry logged at %s is "%s" on June 15 in Chicago', (at, label) => {
+  expect(dayLabel(at, '2026-06-15', 'America/Chicago')).toBe(label)
+})
+
+test('the day is counted in the timezone of the garden, not in UTC', () => {
+  expect(dayLabel('2026-06-14T23:30:00Z', '2026-06-15', 'Asia/Tokyo')).toBe('Today')
+})
+
+test('plant names are joined with commas', () => {
+  expect(plantNames(demoGarden.areas[0].pots[1].plants)).toBe('Tomato, Marigold')
+  expect(plantNames([])).toBe('')
 })

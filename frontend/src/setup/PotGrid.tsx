@@ -3,9 +3,9 @@ import { api } from '../api/client'
 import type { Area, PotSize } from '../api/types'
 import { AreaGrid, spriteScale } from '../components/AreaGrid'
 import { PotSprite } from '../components/PotSprite'
+import { Button, ErrorText, Sheet } from '../components/ui'
 import { spot } from '../labels'
 import { PotEditor, SizeButtons } from './PotEditor'
-import { Button, ErrorText, Sheet } from './ui'
 import { useGardenMutation } from './useGardenMutation'
 
 type Mode = { kind: 'idle' } | { kind: 'add'; x: number; y: number } | { kind: 'edit' | 'move'; potId: number }

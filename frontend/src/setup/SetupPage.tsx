@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { Garden } from '../api/types'
+import { Button } from '../components/ui'
 import { AreaEditor, AreaRow } from './AreaEditor'
 import { GardenForm } from './GardenForm'
 import { PotGrid } from './PotGrid'
-import { Button } from './ui'
 
 export function SetupPage({ garden }: { garden: Garden | null }) {
   const [areaId, setAreaId] = useState<number>()

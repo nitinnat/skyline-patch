@@ -1,4 +1,4 @@
-import type { Category, PotSize, ProfileSummary, Stage, Sun } from './api/types'
+import type { Category, HistoryEntry, LogAction, PotSize, ProfileSummary, QuestKind, Stage, Sun } from './api/types'
 
 export const STAGE_LABELS: Record<Stage, string> = {
   seedling: 'Seedling',
@@ -29,6 +29,26 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   generic: 'Other',
 }
 
+export type Mark = QuestKind | 'rest'
+
+export const MARK_LABELS: Record<Mark, string> = {
+  water: 'Water quest',
+  protect: 'Protect quest',
+  bring_out: 'Bring out quest',
+  look_in: 'Look in quest',
+  rest: 'Resting',
+}
+
+export const ACTION_LABELS: Record<LogAction, string> = {
+  watered: 'Watered',
+  soil_wet: 'Soil was still wet',
+  sheltered: 'Moved to shelter',
+  unsheltered: 'Brought back out',
+  looked_ok: 'Looked good',
+  looked_off: 'Something was off',
+  stage_changed: 'Stage changed',
+}
+
 export function keysOf<K extends string>(labels: Record<K, string>) {
   const keys: K[] = []
   for (const key in labels) keys.push(key)
@@ -42,3 +62,18 @@ export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 
 export const careSummary = ({ water_interval_days, min_temp_f, max_temp_f, max_wind_mph }: ProfileSummary) =>
   `Water about every ${count(water_interval_days, 'day')}. ` +
   `Happy between ${min_temp_f}°F and ${max_temp_f}°F. Shelter above ${max_wind_mph} mph wind.`
+
+export const plantNames = (plants: { name: string }[]) => plants.map(({ name }) => name).join(', ')
+
+export function careWords({ action, note }: Pick<HistoryEntry, 'action' | 'note'>) {
+  const stage = action === 'stage_changed' && keysOf(STAGE_LABELS).find((key) => key === note)
+  return stage ? `${ACTION_LABELS[action]} to ${STAGE_LABELS[stage]}` : ACTION_LABELS[action]
+}
+
+const DAY_MS = 86_400_000
+
+export function dayLabel(at: string, today: string, timeZone: string) {
+  const days =
+    (Date.parse(today) - Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at)))) / DAY_MS
+  return days < 1 ? 'Today' : days === 1 ? 'Yesterday' : `${count(days, 'day')} ago`
+}

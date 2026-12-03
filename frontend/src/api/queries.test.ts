@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { expect, test } from 'vitest'
 import { ApiError } from './client'
-import { invalidateCoinsAndQuests, invalidateGarden, keys, retry } from './queries'
+import { invalidateCoinsAndQuests, invalidateGarden, invalidateHistory, keys, retry } from './queries'
 
 function seededClient() {
   const client = new QueryClient()
@@ -40,6 +40,15 @@ test('a change to the garden also invalidates the garden', async () => {
   await invalidateGarden(client)
 
   expect(stale(client)).toEqual([['garden'], ['today'], ['farm']])
+})
+
+test('a new log entry invalidates the history of its pot only', async () => {
+  const client = seededClient()
+  client.setQueryData(keys.history(3), {})
+
+  await invalidateHistory(client, 2)
+
+  expect(stale(client)).toEqual([['history', 2]])
 })
 
 test.each([
