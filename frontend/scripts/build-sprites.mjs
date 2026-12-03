@@ -60,6 +60,7 @@ export function packFrames(frames) {
     x += w
     shelf = Math.max(shelf, h)
   }
+  atlas.meta = { size: { w: SHEET_WIDTH, h: y + shelf } }
   const rgba = new Uint8Array(SHEET_WIDTH * (y + shelf) * 4)
   for (const frame of frames) {
     const at = atlas.frames[frame.name].frame
