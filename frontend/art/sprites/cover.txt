@@ -1,0 +1,16 @@
+.....hhhhhh.....
+...hhw.w.w.hh...
+..hhw.w.w.w.hh..
+.hhw.w.w.w.w.hh.
+.hw.w.w.w.w.w.n.
+hw.w.w.w.w.w.w.n
+h.w.w.w.w.w.w.wn
+hw.w.w.w.w.w.w.n
+h.w.w.w.w.w.w.wn
+hw.w.w.w.w.w.w.n
+h.w.w.w.w.w.w.wn
+.h.w.w.w.w.w.wn.
+.hh.w.w.w.w.wnn.
+..hh.w.w.w.wnn..
+...hn.w.w.wnn...
+.....nnnnnn.....
