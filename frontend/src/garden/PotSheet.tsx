@@ -108,7 +108,12 @@ export function PotSheet({
               </div>
             ))}
           <ErrorText error={care.error} />
-          <PhotoInput key={photoLogId} potId={pot.id} logId={photoLogId} />
+          <PhotoInput
+            key={photoLogId}
+            potId={pot.id}
+            logId={photoLogId}
+            hasPhoto={history?.some(({ id, photo_url }) => id === photoLogId && photo_url)}
+          />
         </>
       ) : (
         <p>This pot is empty. Add a plant in Setup.</p>
