@@ -82,12 +82,10 @@ export class FarmScene extends Phaser.Scene {
         scrollFor(hero.x + TILE / 2, camera.width, this.farm.layout.width * TILE, zoom),
         scrollFor(hero.y + TILE / 2, camera.height, this.farm.layout.height * TILE, zoom),
       )
-    if (this.walking) return
     const held = this.keys.find(({ keys }) => keys.some((key) => key.isDown))?.direction
-    if (held) {
-      this.route = []
-      hero.setFrame(`hero_${held}_${this.foot}`)
-    }
+    if (held) this.route = []
+    if (this.walking) return
+    if (held) hero.setFrame(`hero_${held}_${this.foot}`)
     const next = held ? stepFrom(this.farm, this.blocked, this.tile, held) : this.route.shift()
     if (next) this.walk(hero, next)
   }
