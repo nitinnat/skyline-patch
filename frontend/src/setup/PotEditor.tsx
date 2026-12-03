@@ -95,7 +95,10 @@ export function PotEditor({ pot, onClose, onMove }: { pot: Pot; onClose: () => v
         <Button onClick={onMove}>Move</Button>
         <Confirm
           label="Delete pot"
-          question={`Delete this pot${andIts(pot.plants.length, 'plant')}?`}
+          question={
+            `Delete this pot${andIts(pot.plants.length, 'plant')}? ` +
+            `${pot.plants.length ? 'Their' : 'Its'} care history goes too.`
+          }
           choices={{ Delete: () => api.deletePot(pot.id) }}
         />
       </div>

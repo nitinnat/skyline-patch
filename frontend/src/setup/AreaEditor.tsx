@@ -5,6 +5,9 @@ import { andIts, Button, Confirm, ErrorText, Field, NOT_BLANK, Select } from '..
 import { SUN_LABELS } from '../labels'
 import { useGardenMutation } from './useGardenMutation'
 
+const alsoGoes = (pots: number) =>
+  pots ? ` ${pots === 1 ? 'Its' : 'Their'} plants and care history go too.` : ''
+
 const side: ComponentProps<'input'> = { type: 'number', inputMode: 'numeric', min: 1, max: 60, step: 1, required: true }
 
 export function AreaEditor({ area, onClose }: { area?: Area; onClose?: () => void }) {
@@ -55,7 +58,7 @@ export function AreaEditor({ area, onClose }: { area?: Area; onClose?: () => voi
         {area && (
           <Confirm
             label="Delete area"
-            question={`Delete ${area.name}${andIts(area.pots.length, 'pot')}?`}
+            question={`Delete ${area.name}${andIts(area.pots.length, 'pot')}?${alsoGoes(area.pots.length)}`}
             choices={{ Delete: () => api.deleteArea(area.id) }}
           />
         )}

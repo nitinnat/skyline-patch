@@ -182,10 +182,10 @@ test('Cancel on a delete sends no request', async () => {
   await user.click(await screen.findByRole('button', { name: 'Edit Front yard' }))
   const form = within(screen.getByRole('form', { name: 'Front yard' }))
   await user.click(form.getByRole('button', { name: 'Delete area' }))
-  expect(form.getByText('Delete Front yard and its 3 pots?')).toBeInTheDocument()
+  expect(form.getByText('Delete Front yard and its 3 pots? Their plants and care history go too.')).toBeInTheDocument()
   await user.click(form.getByRole('button', { name: 'Cancel' }))
 
-  expect(form.queryByText('Delete Front yard and its 3 pots?')).not.toBeInTheDocument()
+  expect(form.queryByText('Delete Front yard and its 3 pots? Their plants and care history go too.')).not.toBeInTheDocument()
   expect(form.getByRole('button', { name: 'Delete area' })).toBeInTheDocument()
   expect(deleted).not.toHaveBeenCalled()
 })
@@ -352,13 +352,39 @@ test('deleting a pot asks first and counts its plants', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Pot at column 3, row 2: Tomato, Marigold' }))
   await user.click(screen.getByRole('button', { name: 'Delete pot' }))
-  expect(screen.getByText('Delete this pot and its 2 plants?')).toBeInTheDocument()
+  expect(screen.getByText('Delete this pot and its 2 plants? Their care history goes too.')).toBeInTheDocument()
   expect(deleted).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: 'Delete' }))
 
   expect(await screen.findByRole('button', { name: 'Empty spot, column 3, row 2' })).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(deleted).toHaveBeenCalledWith('2')
+})
+
+test.each([
+  [1, 'Delete Front yard and its 1 pot? Its plants and care history go too.'],
+  [0, 'Delete Front yard?'],
+])('the question before deleting an area with %i pots says what goes with it', async (pots, question) => {
+  serveGarden().areas[0].pots.length = pots
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Front yard' }))
+  await user.click(screen.getByRole('button', { name: 'Delete area' }))
+
+  expect(within(screen.getByRole('group', { name: 'Delete area' })).getByText(question)).toBeInTheDocument()
+})
+
+test.each([
+  [1, 'Delete this pot and its 1 plant? Their care history goes too.'],
+  [0, 'Delete this pot? Its care history goes too.'],
+])('the question before deleting a pot with %i plants says what goes with it', async (plants, question) => {
+  serveGarden().areas[0].pots[0].plants.length = plants
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: /^Pot at column 1, row 1:/ }))
+  await user.click(screen.getByRole('button', { name: 'Delete pot' }))
+
+  expect(within(screen.getByRole('group', { name: 'Delete pot' })).getByText(question)).toBeInTheDocument()
 })
 
 test('removing a plant asks whether it died', async () => {
