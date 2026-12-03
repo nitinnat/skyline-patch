@@ -84,7 +84,8 @@ export const api = {
     body.append('file', file)
     return json<PhotoOut>(`/care-log/${logId}/photo`, { method: 'POST', body })
   },
-  getHistory: (potId: number) => json<HistoryEntry[]>(`/pots/${potId}/history`),
+  getHistory: (potId: number, limit?: number) =>
+    json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),
   getFarm: () => json<FarmOut>('/farm'),
   buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
   placeDecoration: (id: number, x: number, y: number) =>

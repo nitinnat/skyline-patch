@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { useGarden, useToday } from './api/queries'
+import { GardenPage } from './garden/GardenPage'
 import { SetupPage } from './setup/SetupPage'
 
 const tabs = [
@@ -48,7 +49,7 @@ export default function App() {
         <Routes>
           {garden.data && (
             <>
-              <Route path="/" element={placeholder('Garden')} />
+              <Route path="/" element={<GardenPage timezone={garden.data.timezone} />} />
               <Route path="/farm" element={placeholder('Farm')} />
             </>
           )}

@@ -1,8 +1,8 @@
 import { type ComponentProps, useState } from 'react'
 import { api } from '../api/client'
 import type { Area, AreaCreate, Sun } from '../api/types'
+import { andIts, Button, Confirm, ErrorText, Field, NOT_BLANK, Select } from '../components/ui'
 import { SUN_LABELS } from '../labels'
-import { andIts, Button, Confirm, ErrorText, Field, NOT_BLANK, Select } from './ui'
 import { useGardenMutation } from './useGardenMutation'
 
 const side: ComponentProps<'input'> = { type: 'number', inputMode: 'numeric', min: 1, max: 60, step: 1, required: true }

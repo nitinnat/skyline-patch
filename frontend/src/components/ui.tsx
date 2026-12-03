@@ -1,6 +1,6 @@
 import { type ComponentProps, type ReactNode, useState } from 'react'
 import { count, keysOf } from '../labels'
-import { useGardenMutation } from './useGardenMutation'
+import { useGardenMutation } from '../setup/useGardenMutation'
 
 export const NOT_BLANK = '.*\\S.*'
 

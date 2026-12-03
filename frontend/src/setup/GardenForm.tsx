@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, keys } from '../api/queries'
 import type { Place } from '../api/types'
-import { Button, ErrorText, Field, NOT_BLANK } from './ui'
+import { Button, ErrorText, Field, NOT_BLANK } from '../components/ui'
 
 const placeLabel = ({ name, region, country }: Place) => [name, region, country].filter(Boolean).join(', ')
 

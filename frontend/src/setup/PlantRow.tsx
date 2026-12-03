@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { api } from '../api/client'
 import type { Plant, Stage } from '../api/types'
+import { Button, Confirm, ErrorText, Select } from '../components/ui'
 import { careSummary, STAGE_LABELS } from '../labels'
 import { ProfileEditor } from './ProfileEditor'
-import { Button, Confirm, ErrorText, Select } from './ui'
 import { useGardenMutation } from './useGardenMutation'
 
 export function PlantRow({ plant }: { plant: Plant }) {

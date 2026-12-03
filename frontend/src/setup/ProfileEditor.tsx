@@ -1,8 +1,8 @@
 import { type ComponentProps, useState } from 'react'
 import { api } from '../api/client'
 import type { ProfilePatch, ProfileSummary } from '../api/types'
+import { Button, ErrorText, Field, Select } from '../components/ui'
 import { CATEGORY_LABELS } from '../labels'
-import { Button, ErrorText, Field, Select } from './ui'
 import { useGardenMutation } from './useGardenMutation'
 
 export function ProfileEditor({ profile, onClose }: { profile: ProfileSummary; onClose: () => void }) {

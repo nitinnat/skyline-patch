@@ -68,6 +68,7 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     demoAction,
   ],
   ['getHistory', 'GET', '/api/pots/2/history', () => api.getHistory(2), undefined, demoHistory],
+  ['getHistory', 'GET', '/api/pots/2/history?limit=10', () => api.getHistory(2, 10), undefined, demoHistory],
   ['getFarm', 'GET', '/api/farm', () => api.getFarm(), undefined, demoFarm],
   ['buyItem', 'POST', '/api/farm/buy', () => api.buyItem('fence'), { item_key: 'fence' }, demoBuy],
   [
