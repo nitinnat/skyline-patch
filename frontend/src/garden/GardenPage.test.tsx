@@ -364,6 +364,7 @@ test('a care action that fails is sent once and shows the server message', async
       posted()
       return HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })
     }),
+    http.get('/api/pots/:id/history', () => HttpResponse.json([])),
   )
   const user = renderGarden()
   const sheet = await openPot(user, BASIL, 'Basil')
@@ -399,13 +400,14 @@ test('closing the sheet while the request runs still shows the toast', async () 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-test('the photo input is disabled before an action and uploads to the returned log id after one', async () => {
+test('with nothing logged yet the photo input is disabled, and after an action it uploads to the returned log id', async () => {
   const uploaded = vi.fn()
   server.use(
     http.post('/api/care-log/:id/photo', async ({ params, request }) => {
       uploaded(params.id, (await request.formData()).get('file'))
       return HttpResponse.json(demoPhoto)
     }),
+    http.get('/api/pots/:id/history', () => HttpResponse.json([])),
   )
   const user = renderGarden()
   const sheet = await openPot(user, BASIL, 'Basil')
@@ -426,6 +428,40 @@ test('the photo input is disabled before an action and uploads to the returned l
     String(demoAction.log_id),
     expect.objectContaining({ type: 'image/jpeg', size: 4 }),
   )
+})
+
+test('a photo can go with the latest history entry without logging anything new', async () => {
+  const uploaded = vi.fn()
+  const watered = vi.fn()
+  server.use(
+    http.post('/api/care-log/:id/photo', ({ params }) => {
+      uploaded(params.id)
+      return HttpResponse.json(demoPhoto)
+    }),
+    http.post('/api/pots/:id/water', () => {
+      watered()
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderGarden()
+  const sheet = await openPot(user, BASIL, 'Basil')
+
+  await waitFor(() => expect(sheet.getByLabelText('Add photo')).toBeEnabled())
+  expect(sheet.getByText('Goes with the latest entry in the history below.')).toBeInTheDocument()
+  await user.upload(sheet.getByLabelText('Add photo'), new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
+
+  expect(await sheet.findByText('Photo saved.')).toBeInTheDocument()
+  expect(uploaded).toHaveBeenCalledExactlyOnceWith(String(demoHistory[0].id))
+  expect(watered).not.toHaveBeenCalled()
+})
+
+test('the sheet says why each quest is there and where a note goes', async () => {
+  const user = renderGarden()
+  const basil = await openPot(user, BASIL, 'Basil')
+  const water = demoToday.quests.find((quest) => quest.kind === 'water' && quest.status === 'open')
+
+  expect(basil.getByText(water!.reason)).toBeInTheDocument()
+  expect(basil.getByText('Goes with the next thing you log.')).toBeInTheDocument()
 })
 
 test('a photo the server refuses shows its message', async () => {

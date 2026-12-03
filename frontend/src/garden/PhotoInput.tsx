@@ -28,7 +28,9 @@ export function PhotoInput({ potId, logId }: { potId: number; logId: number | un
           }}
         />
       </label>
-      {!logId && <p className="text-sm">Log something first, then add a photo of it.</p>}
+      <p className="text-sm">
+        {logId ? 'Goes with the latest entry in the history below.' : 'Log something first, then add a photo of it.'}
+      </p>
       {upload.isSuccess && <p className="text-sm font-semibold text-leaf">Photo saved.</p>}
       <ErrorText error={upload.error} />
     </div>
