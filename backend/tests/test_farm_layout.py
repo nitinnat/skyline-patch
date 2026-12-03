@@ -20,36 +20,36 @@ all_gardens = pytest.mark.parametrize("areas", GARDENS.values(), ids=GARDENS.key
 
 WALKABLE = "gpy"
 TWO_AREAS = """
-tttttttttttttttttttttttttttttttttttttttt
-tttttttttttttttttttttttttttttttttttttttt
-ttgCCCCCggHHHgggggggggggggggggSSSSSgggtt
-ttgCCCCCggHHHgggggggggggggggggSSSSSgggtt
-ttgCCCCCggHHHgggggggggggggggggSSSSSgggtt
-ttgggpgggggpggggggggggggggggggggpgggggtt
-ttpppppppppppppppppppppppppppppppgggggtt
-ttgffffffpfffffggfffffpfffffggggggggggtt
-ttgfyyyyyyyyyyfggfyyyyyyyyyfggggggggggtt
-ttgfyyyyyyyyyyfggfyyyyyyyyyfggggggggggtt
-ttgfyyyyyyyyyyfggfyyyyyyyyyfggggggggggtt
-ttgffffffffffffggfyyyyyyyyyfggggggggggtt
-ttgggggggggggggggfyyyyyyyyyfggggggggggtt
-ttgggggggggggggggfyyyyyyyyyfggggggggggtt
-ttgggggggggggggggfyyyyyyyyyfggggggggggtt
-ttgggggggggggggggfyyyyyyyyyfggggggggggtt
-ttgggggggggggggggfyyyyyyyyyfggggggggggtt
-ttgggggggggggggggfffffffffffggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-ttggggggggggggggggggggggggggggggggggggtt
-tttttttttttttttttttttttttttttttttttttttt
-tttttttttttttttttttttttttttttttttttttttt
+tttttttttttttttttttttttttttttttttttttttttt
+tttttttttttttttttttttttttttttttttttttttttt
+ttgCCCCCggHHHgggggggggggggggggggggSSSSSgtt
+ttgCCCCCggHHHgggggggggggggggggggggSSSSSgtt
+ttgCCCCCggHHHgggggggggggggggggggggSSSSSgtt
+ttgggpgggggpggggggggggggggggggggggggpgggtt
+ttpppppppppppppppppppppppppppppppppppgggtt
+ttgfffffffpffffffggffffffpffffffggggggggtt
+ttgfyyyyyyyyyyyyfggfyyyyyyyyyyyfggggggggtt
+ttgfyyyyyyyyyyyyfggfyyyyyyyyyyyfggggggggtt
+ttgfyyyyyyyyyyyyfggfyyyyyyyyyyyfggggggggtt
+ttgfyyyyyyyyyyyyfggfyyyyyyyyyyyfggggggggtt
+ttgfyyyyyyyyyyyyfggfyyyyyyyyyyyfggggggggtt
+ttgffffffffffffffggfyyyyyyyyyyyfggggggggtt
+ttgggggggggggggggggfyyyyyyyyyyyfggggggggtt
+ttgggggggggggggggggfyyyyyyyyyyyfggggggggtt
+ttgggggggggggggggggfyyyyyyyyyyyfggggggggtt
+ttgggggggggggggggggfyyyyyyyyyyyfggggggggtt
+ttgggggggggggggggggfyyyyyyyyyyyfggggggggtt
+ttgggggggggggggggggfffffffffffffggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+ttggggggggggggggggggggggggggggggggggggggtt
+tttttttttttttttttttttttttttttttttttttttttt
+tttttttttttttttttttttttttttttttttttttttttt
 """
 BUILDING_TILES = {"cottage": "C", "shop": "S", "shed": "H"}
 
@@ -62,28 +62,41 @@ def tiles(rect: Rect) -> set[tuple[int, int]]:
     return {(x, y) for x in range(rect.x, rect.x + rect.w) for y in range(rect.y, rect.y + rect.h)}
 
 
-def fenced(yard: Rect) -> Rect:
+def ringed(yard: Rect) -> Rect:
     return Rect(yard.x - 1, yard.y - 1, yard.w + 2, yard.h + 2)
+
+
+def fenced(yard: Rect) -> Rect:
+    return ringed(ringed(yard))
 
 
 def buildings(layout: FarmLayout) -> dict[str, Building]:
     return {name: getattr(layout, name) for name in BUILDING_TILES}
 
 
-def reachable(layout: FarmLayout, start: tuple[int, int], walkable: str = WALKABLE) -> set[tuple[int, int]]:
+def beside(spot: tuple[int, int]) -> list[tuple[int, int]]:
+    x, y = spot
+    return [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+
+
+def reachable(
+    layout: FarmLayout,
+    start: tuple[int, int],
+    walkable: str = WALKABLE,
+    blocked: frozenset[tuple[int, int]] = frozenset(),
+) -> set[tuple[int, int]]:
     seen, queue = {start}, deque([start])
     while queue:
-        x, y = queue.popleft()
-        for step in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+        for step in beside(queue.popleft()):
             inside = 0 <= step[0] < layout.width and 0 <= step[1] < layout.height
-            if inside and step not in seen and tile(layout, step) in walkable:
+            if inside and step not in seen | blocked and tile(layout, step) in walkable:
                 seen.add(step)
                 queue.append(step)
     return seen
 
 
 def gaps(layout: FarmLayout, yard: Rect) -> list[tuple[int, int]]:
-    return sorted(spot for spot in tiles(fenced(yard)) - tiles(yard) if tile(layout, spot) != "f")
+    return sorted(spot for spot in tiles(fenced(yard)) - tiles(ringed(yard)) if tile(layout, spot) != "f")
 
 
 def assert_grid(layout: FarmLayout) -> None:
@@ -102,13 +115,13 @@ def assert_yards(layout: FarmLayout, areas: list[tuple[int, int, int]]) -> None:
     for area_id, width_ft, depth_ft in areas:
         yard = layout.yards[area_id]
         assert (yard.w, yard.h) == (width_ft, depth_ft)
-        assert {tile(layout, spot) for spot in tiles(yard)} == {"y"}
+        assert {tile(layout, spot) for spot in tiles(ringed(yard))} == {"y"}
         assert tiles(fenced(yard)) <= tiles(Rect(2, 2, layout.width - 4, layout.height - 4))
         (gap,) = gaps(layout, yard)
-        assert gap[1] == yard.y - 1 and yard.x <= gap[0] < yard.x + yard.w
+        assert gap == (yard.x + yard.w // 2, yard.y - 2)
         assert tile(layout, gap) == "p" and tile(layout, (gap[0], gap[1] - 1)) == "p"
-    assert "".join(layout.rows).count("y") == sum(width_ft * depth_ft for _, width_ft, depth_ft in areas)
-    assert "".join(layout.rows).count("f") == sum(2 * (w + d) + 4 - 1 for _, w, d in areas)
+    assert "".join(layout.rows).count("y") == sum((w + 2) * (d + 2) for _, w, d in areas)
+    assert "".join(layout.rows).count("f") == sum(2 * (w + d) + 12 - 1 for _, w, d in areas)
 
 
 def assert_buildings(layout: FarmLayout) -> None:
@@ -133,7 +146,7 @@ def assert_reachable(layout: FarmLayout) -> None:
     walked = reachable(layout, layout.spawn, walkable="py")
     assert {layout.cottage.door, layout.shop.door, layout.shed.door} <= walked
     for yard in layout.yards.values():
-        assert tiles(yard) <= walked
+        assert tiles(ringed(yard)) <= walked
 
 
 def open_rows_at_the_bottom(layout: FarmLayout) -> int:
@@ -204,6 +217,7 @@ def test_can_place_rules():
     assert not can_place(layout, 1, 10, set())
     assert not can_place(layout, layout.width - 2, 10, set())
     assert not can_place(layout, 10, layout.height - 2, set())
+    assert not can_place(layout, yard.x - 2, yard.y - 2, set())
     assert not can_place(layout, yard.x - 1, yard.y - 1, set())
     assert not can_place(layout, yard.x, yard.y, set())
     assert not can_place(layout, *path, set())
@@ -257,15 +271,27 @@ def test_layout_holds_for_any_garden(areas):
     assert layout == build_layout(areas)
 
 
+@all_gardens
+def test_a_yard_full_of_pots_can_still_be_walked_round(areas):
+    layout = build_layout(areas)
+    pots = frozenset().union(*(tiles(yard) for yard in layout.yards.values()))
+    walked = reachable(layout, layout.spawn, blocked=pots)
+
+    for yard in layout.yards.values():
+        edge = tiles(yard) - tiles(Rect(yard.x + 1, yard.y + 1, yard.w - 2, yard.h - 2))
+        assert tiles(ringed(yard)) - tiles(yard) <= walked
+        assert all(walked & set(beside(pot)) for pot in edge)
+
+
 @pytest.mark.parametrize(
     ("areas", "size"),
     [
         ([], (40, 30)),
         ([(1, 1, 1)], (40, 30)),
-        (TWO, (40, 30)),
-        ([(1, 30, 20)], (45, 37)),
-        ([(1, 60, 60)], (75, 77)),
-        (MIXED, (113, 77)),
+        (TWO, (42, 30)),
+        ([(1, 30, 20)], (47, 39)),
+        ([(1, 60, 60)], (77, 79)),
+        (MIXED, (123, 79)),
     ],
 )
 def test_map_grows_only_as_far_as_needed(areas, size):
@@ -277,10 +303,10 @@ def test_map_grows_only_as_far_as_needed(areas, size):
 @all_gardens
 def test_six_open_rows_below_the_yards(areas):
     layout = build_layout(areas)
-    deepest = max((yard.y + yard.h for yard in layout.yards.values()), default=0)
+    lowest_fence = max((yard.y + yard.h + 1 for yard in layout.yards.values()), default=0)
 
     assert open_rows_at_the_bottom(layout) >= 6
-    assert layout.height - 2 - open_rows_at_the_bottom(layout) > deepest
+    assert layout.height - 2 - open_rows_at_the_bottom(layout) > lowest_fence
     assert reachable(layout, layout.spawn) >= {(x, layout.height - 3) for x in range(2, layout.width - 2)}
 
 
@@ -288,7 +314,7 @@ def test_six_open_rows_below_the_yards(areas):
 def test_buildings_and_path_follow_the_recipe(areas):
     layout, empty = build_layout(areas), build_layout([])
     path_y = layout.cottage.door[1] + 1
-    last_fence = max((yard.x + yard.w for yard in layout.yards.values()), default=0)
+    last_fence = max((yard.x + yard.w + 1 for yard in layout.yards.values()), default=0)
 
     assert (layout.cottage, layout.shed, layout.spawn) == (empty.cottage, empty.shed, empty.spawn)
     assert layout.cottage.rect.x < layout.shed.rect.x < layout.shop.rect.x
@@ -299,7 +325,7 @@ def test_buildings_and_path_follow_the_recipe(areas):
     for building in buildings(layout).values():
         assert building.rect.y + building.rect.h <= path_y
     for yard in layout.yards.values():
-        assert yard.y - 1 > path_y
+        assert fenced(yard).y == path_y + 1
 
 
 @all_gardens
@@ -307,7 +333,7 @@ def test_yards_run_left_to_right_from_a_fixed_origin(areas):
     layout = build_layout(areas)
     yards = list(layout.yards.values())
 
-    assert all(left.x + left.w + 1 < right.x - 1 for left, right in zip(yards, yards[1:]))
+    assert all(fenced(left).x + fenced(left).w + 2 == fenced(right).x for left, right in zip(yards, yards[1:]))
     assert len({yard.y for yard in yards}) <= 1
     if yards:
         assert (yards[0].x, yards[0].y) == (build_layout(TWO).yards[1].x, build_layout(TWO).yards[1].y)
@@ -319,10 +345,10 @@ def test_yards_run_left_to_right_from_a_fixed_origin(areas):
 def test_two_area_example_as_a_picture():
     layout = build_layout(TWO)
 
-    assert layout.yards == {1: Rect(4, 8, 10, 3), 2: Rect(18, 8, 9, 9)}
+    assert layout.yards == {1: Rect(5, 9, 10, 3), 2: Rect(21, 9, 9, 9)}
     assert layout.cottage == Building(Rect(3, 2, 5, 3), (5, 5))
     assert layout.shed == Building(Rect(10, 2, 3, 3), (11, 5))
-    assert layout.shop == Building(Rect(30, 2, 5, 3), (32, 5))
+    assert layout.shop == Building(Rect(34, 2, 5, 3), (36, 5))
     assert layout.spawn == (5, 6)
-    assert (layout.width, layout.height) == (40, 30)
+    assert (layout.width, layout.height) == (42, 30)
     assert layout.rows == tuple(TWO_AREAS.split())

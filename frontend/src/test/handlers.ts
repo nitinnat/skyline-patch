@@ -260,8 +260,8 @@ export const demoHistory: HistoryEntry[] = [
 ]
 
 const yards: Yard[] = [
-  { area_id: 1, x: 4, y: 8, w: 6, h: 4 },
-  { area_id: 2, x: 14, y: 8, w: 4, h: 3 },
+  { area_id: 1, x: 5, y: 9, w: 6, h: 4 },
+  { area_id: 2, x: 17, y: 9, w: 4, h: 3 },
 ]
 const lastCare: Partial<Record<number, LastCare>> = {
   1: { action: 'watered', created_at: '2026-06-13T14:10:00Z' },
@@ -270,8 +270,6 @@ const lastCare: Partial<Record<number, LastCare>> = {
   4: { action: 'sheltered', created_at: '2026-06-11T22:30:00Z' },
   5: { action: 'sheltered', created_at: '2026-06-14T23:15:00Z' },
 }
-const trees = 't'.repeat(40)
-
 // The map the backend's build_layout draws for the demo garden's two areas.
 export const demoFarm: FarmOut = {
   coins: demoGarden.coins,
@@ -279,22 +277,40 @@ export const demoFarm: FarmOut = {
     width: 40,
     height: 30,
     rows: [
-      trees,
-      trees,
-      ...Array<string>(3).fill('ttgCCCCCggHHHggggggggSSSSSggggggggggggtt'),
-      'ttgggpgggggpgggggggggggpggggggggggggggtt',
-      'ttppppppppppppppppppppppggggggggggggggtt',
-      'ttgffffpfffggfffpffgggggggggggggggggggtt',
-      ...Array<string>(3).fill('ttgfyyyyyyfggfyyyyfgggggggggggggggggggtt'),
-      'ttgfyyyyyyfggffffffgggggggggggggggggggtt',
-      'ttgffffffffgggggggggggggggggggggggggggtt',
-      ...Array<string>(15).fill(`tt${'g'.repeat(36)}tt`),
-      trees,
-      trees,
+      'tttttttttttttttttttttttttttttttttttttttt',
+      'tttttttttttttttttttttttttttttttttttttttt',
+      'ttgCCCCCggHHHggggggggggggSSSSSggggggggtt',
+      'ttgCCCCCggHHHggggggggggggSSSSSggggggggtt',
+      'ttgCCCCCggHHHggggggggggggSSSSSggggggggtt',
+      'ttgggpgggggpgggggggggggggggpggggggggggtt',
+      'ttppppppppppppppppppppppppppggggggggggtt',
+      'ttgfffffpffffggffffpfffgggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggtt',
+      'ttgfyyyyyyyyfggffffffffgggggggggggggggtt',
+      'ttgffffffffffgggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggtt',
+      'tttttttttttttttttttttttttttttttttttttttt',
+      'tttttttttttttttttttttttttttttttttttttttt',
     ],
     yards,
     cottage: { x: 3, y: 2, w: 5, h: 3, door: [5, 5] },
-    shop: { x: 21, y: 2, w: 5, h: 3, door: [23, 5] },
+    shop: { x: 25, y: 2, w: 5, h: 3, door: [27, 5] },
     shed: { x: 10, y: 2, w: 3, h: 3, door: [11, 5] },
     spawn: [5, 6],
   },
@@ -323,7 +339,7 @@ export const demoFarm: FarmOut = {
     { key: 'well', name: 'Well', price: 120, sprite: 'deco_well', walkable: false },
   ],
   decorations: [
-    { id: 1, item_key: 'bench', x: 8, y: 14 },
+    { id: 1, item_key: 'bench', x: 8, y: 16 },
     { id: 2, item_key: 'lantern', x: null, y: null },
   ],
 }

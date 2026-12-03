@@ -41,9 +41,10 @@ CATALOGUE = [
 UNUSABLE = {
     "tree corner": (0, 0),
     "inner tree ring": (1, 20),
-    "fence": (ONE_AREA.yards[1].x - 1, ONE_AREA.yards[1].y),
+    "fence": (ONE_AREA.yards[1].x - 2, ONE_AREA.yards[1].y),
+    "yard ring": (ONE_AREA.yards[1].x - 1, ONE_AREA.yards[1].y),
     "yard": (ONE_AREA.yards[1].x, ONE_AREA.yards[1].y),
-    "yard gate": (ONE_AREA.yards[1].x + 5, ONE_AREA.yards[1].y - 1),
+    "yard gate": (ONE_AREA.yards[1].x + 5, ONE_AREA.yards[1].y - 2),
     "path": (12, ONE_AREA.spawn[1]),
     "cottage": (ONE_AREA.cottage.rect.x, ONE_AREA.cottage.rect.y),
     "shop": (ONE_AREA.shop.rect.x, ONE_AREA.shop.rect.y),
@@ -132,7 +133,7 @@ async def placed_bench(session, garden):
 async def placed_bench_below_yard(session, garden, area):
     """Two rows below the yard's fence: open grass now, yard floor once the area is 12 ft deep."""
     yard = build_layout([(area.id, area.width_ft, area.depth_ft)]).yards[area.id]
-    return await own(session, garden, "bench", (yard.x, yard.y + yard.h + 2))
+    return await own(session, garden, "bench", (yard.x, yard.y + yard.h + 3))
 
 
 async def test_farm_needs_a_garden(client):
@@ -146,11 +147,11 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     yard = payload["layout"]["yards"][0]
 
     assert set(payload) == {"coins", "layout", "pots", "catalogue", "decorations"}
-    assert yard == {"area_id": 1, "x": 4, "y": 8, "w": 10, "h": 3}
+    assert yard == {"area_id": 1, "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"
     assert payload["pots"] == [
-        {"id": 1, "tile_x": 4, "tile_y": 8, "size": "M", "sheltered": False,
+        {"id": 1, "tile_x": 5, "tile_y": 9, "size": "M", "sheltered": False,
          "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb"}],
          "last_care": None, "open_quests": []}
     ]
@@ -172,12 +173,12 @@ async def test_farm_layout_is_built_from_the_areas(client, area, other_area):
     layout = build_layout([(1, 10, 3), (2, 9, 9)])
 
     assert (await farm(client))["layout"] == {
-        "width": 40,
+        "width": 42,
         "height": 30,
         "rows": list(layout.rows),
-        "yards": [{"area_id": 1, "x": 4, "y": 8, "w": 10, "h": 3}, {"area_id": 2, "x": 18, "y": 8, "w": 9, "h": 9}],
+        "yards": [{"area_id": 1, "x": 5, "y": 9, "w": 10, "h": 3}, {"area_id": 2, "x": 21, "y": 9, "w": 9, "h": 9}],
         "cottage": {"x": 3, "y": 2, "w": 5, "h": 3, "door": [5, 5]},
-        "shop": {"x": 30, "y": 2, "w": 5, "h": 3, "door": [32, 5]},
+        "shop": {"x": 34, "y": 2, "w": 5, "h": 3, "door": [36, 5]},
         "shed": {"x": 10, "y": 2, "w": 3, "h": 3, "door": [11, 5]},
         "spawn": [5, 6],
     }
@@ -206,9 +207,9 @@ async def test_pot_tiles_are_offset_by_their_own_yard(client, session, pot, othe
     pots = (await farm(client))["pots"]
 
     assert [(p["id"], p["tile_x"], p["tile_y"], p["size"], p["sheltered"]) for p in pots] == [
-        (1, 4, 8, "M", False),
-        (2, 11, 10, "L", True),
-        (3, 21, 16, "S", False),
+        (1, 5, 9, "M", False),
+        (2, 12, 11, "L", True),
+        (3, 24, 17, "S", False),
     ]
 
 
@@ -391,9 +392,9 @@ async def test_place_on_an_unusable_tile(client, session, area, owned_lantern, s
 async def test_place_next_to_the_fence(client, session, area, owned_lantern):
     yard = ONE_AREA.yards[1]
 
-    response = await place(client, owned_lantern, (yard.x - 2, yard.y))
+    response = await place(client, owned_lantern, (yard.x - 3, yard.y))
 
-    assert response.status_code == 200 and await spots(session) == [("lantern", 2, 8)]
+    assert response.status_code == 200 and await spots(session) == [("lantern", 2, 9)]
 
 
 async def test_two_decorations_placed_on_one_tile_at_once(client, session, garden, owned_lantern):
@@ -475,13 +476,13 @@ async def test_decorations_clear_of_a_changed_area_stay(client, session, garden,
 async def test_area_update_without_a_size_change_keeps_decorations(client, session, area, placed_bench_below_yard):
     response = await client.patch(f"/api/areas/{area.id}", json={"name": "Deck"})
 
-    assert response.status_code == 200 and await spots(session) == [("bench", 4, 13)]
+    assert response.status_code == 200 and await spots(session) == [("bench", 5, 15)]
 
 
 async def test_refused_area_update_keeps_decorations(client, session, area, other_pot, placed_bench_below_yard):
     response = await client.patch(f"/api/areas/{area.id}", json={"width_ft": 1, "depth_ft": 12})
 
-    assert response.status_code == 409 and await spots(session) == [("bench", 4, 13)]
+    assert response.status_code == 409 and await spots(session) == [("bench", 5, 15)]
 
 
 async def test_decoration_returns_to_shed_when_a_new_yard_covers_it(client, session, garden):
@@ -514,7 +515,7 @@ async def test_decoration_returns_to_shed_when_the_map_shrinks(client, session, 
     await session.commit()
     await own(session, garden, "bench", (41, 20))
     await own(session, garden, "lantern", (10, 33))
-    await own(session, garden, "barrel", (38, 20))
+    await own(session, garden, "barrel", (39, 20))
 
     response = await client.patch(f"/api/areas/{area.id}", json={"width_ft": 10, "depth_ft": 3})
 

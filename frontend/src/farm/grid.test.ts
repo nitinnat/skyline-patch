@@ -212,7 +212,20 @@ test('freeForDecoration agrees with the backend rule on every tile of the demo f
 
   expect(disagreements).toEqual([])
   expect(free).toBe(demoFarm.layout.rows.join('').split('g').length - 2)
-  expect(freeForDecoration(demoFarm, { x: 8, y: 14 })).toBe(false)
+  expect(freeForDecoration(demoFarm, { x: 8, y: 16 })).toBe(false)
+})
+
+test('with a pot on every cell of the demo farm, the hero can still walk all the way round every yard', () => {
+  const { yards, spawn } = demoFarm.layout
+  const cells = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
+    Array.from({ length: w * h }, (_, index) => at(x + (index % w), y + Math.floor(index / w)))
+  const full: FarmOut = { ...demoFarm, pots: yards.flatMap(cells).map(({ x, y }, index) => pot(index, x, y)) }
+  const ring = yards
+    .flatMap(({ x, y, w, h }) => cells({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }))
+    .filter((tile) => !full.pots.some((taken) => taken.tile_x === tile.x && taken.tile_y === tile.y))
+
+  expect(ring).toHaveLength(42)
+  expect(ring.filter((tile) => route(at(...spawn), tile, full) === null)).toEqual([])
 })
 
 test('in place mode every free tile can be chosen except the one the hero stands on', () => {
