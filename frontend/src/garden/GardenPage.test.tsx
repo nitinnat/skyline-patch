@@ -311,7 +311,7 @@ test("Something's off sends the typed note", async () => {
   const posted = vi.fn()
   const answer: ActionOut = {
     ...demoAction,
-    message: 'Thanks for looking. +5 coins. Add a note or photo so you remember what you saw.',
+    message: 'Thanks for looking. +5 coins. Your note is saved.',
   }
   server.use(
     http.post('/api/quests/:id/complete', async ({ params, request }) => {

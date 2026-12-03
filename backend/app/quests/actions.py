@@ -21,6 +21,7 @@ PAID_FOR_ANSWER = {
     "soil_wet": "Good check. +{} coins. I'll wait longer next time.",
     "something_off": "Thanks for looking. +{} coins. Add a note or photo so you remember what you saw.",
 }
+NOTE_SAVED = "Thanks for looking. +{} coins. Your note is saved."
 LOGGED = "Logged."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."
@@ -141,11 +142,9 @@ async def complete_quest(
         "[complete] quest=%s kind=%s answer=%s pot=%s plant=%s coins=%s",
         quest.id, quest.kind, body.answer, quest.pot_id, quest.plant_id, quest.reward_coins,
     )
+    message = NOTE_SAVED if body.answer == "something_off" and body.note else PAID_FOR_ANSWER.get(body.answer, PAID)
     return ActionOut(
-        log_id=log_id,
-        coins_earned=quest.reward_coins,
-        coins=coins,
-        message=PAID_FOR_ANSWER.get(body.answer, PAID).format(quest.reward_coins),
+        log_id=log_id, coins_earned=quest.reward_coins, coins=coins, message=message.format(quest.reward_coins)
     )
 
 

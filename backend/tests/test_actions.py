@@ -366,11 +366,29 @@ async def test_look_in_something_off(client, session, plant):
         "log_id": 1,
         "coins_earned": 5,
         "coins": 5,
-        "message": "Thanks for looking. +5 coins. Add a note or photo so you remember what you saw.",
+        "message": "Thanks for looking. +5 coins. Your note is saved.",
     }
     assert await logs(session) == [(LogAction.looked_off, 1, 1, look["id"], "yellow leaves")]
     await session.refresh(plant)
     assert plant.last_looked_on == date(2026, 1, 15)
+
+
+@pytest.mark.parametrize("extra", [{}, {"note": None}, {"note": ""}], ids=["no note", "null note", "empty note"])
+async def test_look_in_something_off_without_a_note_asks_for_one(client, session, plant, extra):
+    look = await open_quest(client, "look_in")
+
+    r = (await complete(client, look["id"], "something_off", **extra)).json()
+
+    assert r["message"] == "Thanks for looking. +5 coins. Add a note or photo so you remember what you saw."
+    assert r["coins_earned"] == 5 and r["coins"] == 5
+
+
+async def test_a_note_does_not_change_the_message_of_other_answers(client, session, plant):
+    look = await open_quest(client, "look_in")
+
+    r = (await complete(client, look["id"], "looks_good", note="new leaves")).json()
+
+    assert r["message"] == "Nice work. +5 coins."
 
 
 async def test_look_in_looks_good(client, session, plant):
