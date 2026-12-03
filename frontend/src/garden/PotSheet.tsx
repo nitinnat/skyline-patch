@@ -118,7 +118,13 @@ export function PotSheet({
       ) : (
         <p>This pot is empty. Add a plant in Setup.</p>
       )}
-      <ShelterSwitch pot={pot} />
+      <ShelterSwitch
+        pot={pot}
+        asked={quests.some(
+          ({ pot_id, status, kind }) =>
+            pot_id === pot.id && status === 'open' && (kind === 'protect' || kind === 'bring_out'),
+        )}
+      />
       <History potId={pot.id} day={day} timezone={timezone} />
     </Sheet>
   )

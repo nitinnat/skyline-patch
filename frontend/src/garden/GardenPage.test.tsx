@@ -620,6 +620,39 @@ test('the Sheltered switch sends the patch', async () => {
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
+test.each([
+  ['Protect', 'Front yard', TOMATO, 'Tomato, Marigold'],
+  ['Bring back out', 'Balcony', ROSEMARY, 'Rosemary'],
+])('the Sheltered switch gives way to an open %s quest', async (_, area, pot, title) => {
+  const patched = vi.fn()
+  server.use(
+    http.patch('/api/pots/:id', () => {
+      patched()
+      return HttpResponse.json(demoGarden.areas[0].pots[0])
+    }),
+  )
+  const user = renderGarden()
+  await user.click(await screen.findByRole('tab', { name: area }))
+  const sheet = await openPot(user, pot, title)
+  const toggle = sheet.getByRole('switch', { name: 'Sheltered' })
+
+  expect(toggle).toBeDisabled()
+  expect(toggle).toHaveAccessibleDescription('Answer the quest above instead.')
+  await user.click(toggle)
+
+  expect(patched).not.toHaveBeenCalled()
+})
+
+test('the Sheltered switch works again once the quest is answered', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  const sheet = await openPot(renderGarden(), TOMATO, 'Tomato, Marigold')
+  const toggle = sheet.getByRole('switch', { name: 'Sheltered' })
+
+  expect(toggle).toBeEnabled()
+  expect(toggle).toHaveAccessibleDescription('Moved indoors or under cover.')
+})
+
 test('an empty pot shows no care buttons', async () => {
   const user = renderGarden()
   await user.click(await screen.findByRole('tab', { name: 'Balcony' }))

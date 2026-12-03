@@ -334,16 +334,30 @@ async def test_protect_sets_sheltered(client, session, pot, plant, frosty_http):
     assert (await client.get("/api/today")).json()["areas"][0]["pots"][0]["sheltered"] is True
 
 
-async def test_protect_on_a_pot_already_sheltered_by_hand(client, session, pot, plant, frosty_http):
+async def test_protect_on_a_pot_already_sheltered_by_hand_is_closed(client, session, pot, plant, frosty_http):
     protect = await open_quest(client, "protect")
     await client.patch(f"/api/pots/{pot.id}", json={"sheltered": True})
 
-    r = (await complete(client, protect["id"], "done")).json()
+    r = await complete(client, protect["id"], "done")
 
-    assert r["coins_earned"] == 15 and r["coins"] == 15
-    assert await session.scalar(select(Pot.sheltered)) is True
-    assert [row[0] for row in await logs(session)] == [LogAction.sheltered, LogAction.sheltered]
-    assert (await client.get("/api/today")).json()["areas"][0]["pots"][0]["sheltered"] is True
+    assert r.status_code == 409 and r.json() == {"detail": "This quest is already closed."}
+    assert await coins(session) == 0 and await session.scalar(select(Pot.sheltered)) is True
+    assert await logs(session) == [(LogAction.sheltered, 1, None, None, None)]
+
+
+async def test_a_quest_withdrawn_in_the_same_request_cannot_be_completed(
+    client, session, plant, set_now, set_weather
+):
+    set_weather(temp_min_f={1: 28.0})
+    protect = await open_quest(client, "protect")
+    set_weather()
+    set_now(DEFAULT_NOW + timedelta(hours=4))
+
+    r = await complete(client, protect["id"], "done")
+
+    assert r.status_code == 409 and r.json() == {"detail": "This quest is already closed."}
+    assert await coins(session) == 0 and await logs(session) == []
+    assert await session.scalar(select(Pot.sheltered)) is False
 
 
 async def test_bring_out_clears_sheltered(client, session, sheltered_pot, plant):
