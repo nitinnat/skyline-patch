@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/queries'
 import type { ActionOut, CompleteIn, Quest, QuestKind, TodayPot } from '../api/types'
 import { Button, ErrorText, Field, Sheet } from '../components/ui'
-import { plantNames } from '../labels'
+import { dayLabel, plantNames } from '../labels'
 import { History, usePotHistory } from './History'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
@@ -39,8 +39,11 @@ export function PotSheet({
   const client = useQueryClient()
   const [draft, setDraft] = useState('')
   const [logId, setLogId] = useState<number>()
-  const latestLogId = usePotHistory(pot.id).data?.[0]?.id
-  const photoLogId = logId ?? latestLogId
+  const history = usePotHistory(pot.id).data
+  const photoLogId = logId ?? history?.[0]?.id
+  const wateredToday = history?.some(
+    ({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today',
+  )
   const care = useMutation({
     mutationFn: (send: Send) => send(draft.trim() || null),
     onSuccess: ({ log_id, message }) => {
@@ -86,6 +89,7 @@ export function PotSheet({
             .map((quest) => (
               <p key={quest.id}>{quest.reason}</p>
             ))}
+          {wateredToday && <p>Watered today.</p>}
           <div className="grid grid-cols-2 gap-2">
             {answer('Watered', (note) => api.waterPot(pot.id, { answer: 'watered', note }))}
             {answer('Soil still wet', (note) => api.waterPot(pot.id, { answer: 'soil_wet', note }))}

@@ -1,10 +1,27 @@
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import atlas from '../sprites/atlas.json'
 import { AreaGrid } from './AreaGrid'
 import { PotSprite } from './PotSprite'
 
+const HINT = 'Swipe sideways to see the rest.'
+
 afterEach(() => vi.unstubAllGlobals())
+
+function measured() {
+  let resize = (_entries: { contentRect: { width: number } }[]) => {}
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: typeof resize) {
+        resize = callback
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  return (width: number) => act(() => resize([{ contentRect: { width } }]))
+}
 
 function drawn(container: HTMLElement, name: keyof typeof atlas.frames, scale: number) {
   const { x, y, w } = atlas.frames[name].frame
@@ -37,25 +54,55 @@ test.each([
   [1000, 64, 4],
   [100, 48, 3],
 ])('a %i pixel container gives 6 columns of %i pixels with sprites at scale %i', (width, cellSize, scale) => {
-  let resize = (_entries: { contentRect: { width: number } }[]) => {}
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(callback: typeof resize) {
-        resize = callback
-      }
-      observe() {}
-      disconnect() {}
-    },
-  )
+  const resize = measured()
   const renderCell = vi.fn(() => null)
   const { container } = render(<AreaGrid width_ft={6} depth_ft={1} renderCell={renderCell} />)
 
-  act(() => resize([{ contentRect: { width } }]))
+  resize(width)
 
   expect(renderCell).toHaveBeenLastCalledWith(5, 0, cellSize)
   expect(drawn(container, 'tile_balcony', scale)).toHaveLength(12)
   expect(drawn(container, 'tile_railing', scale)).toHaveLength(6)
+})
+
+test.each([
+  [10, 358],
+  [10, 479],
+  [3, 100],
+])('a %i foot grid in a %i pixel container says it can be swiped', (width_ft, width) => {
+  const resize = measured()
+  render(<AreaGrid width_ft={width_ft} depth_ft={1} renderCell={() => null} />)
+
+  resize(width)
+
+  expect(screen.getByText(HINT)).toBeInTheDocument()
+})
+
+test.each([
+  [10, 480],
+  [10, 576],
+  [6, 358],
+  [6, 384],
+])('a %i foot grid that fits a %i pixel container has no hint', (width_ft, width) => {
+  const resize = measured()
+  render(<AreaGrid width_ft={width_ft} depth_ft={1} renderCell={() => null} />)
+
+  resize(width)
+
+  expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+})
+
+test('the hint goes when the container grows and is not there before the first measurement', () => {
+  const resize = measured()
+  render(<AreaGrid width_ft={10} depth_ft={1} renderCell={() => null} />)
+
+  expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+
+  resize(358)
+  expect(screen.getByText(HINT)).toBeInTheDocument()
+
+  resize(600)
+  expect(screen.queryByText(HINT)).not.toBeInTheDocument()
 })
 
 test('a pot is drawn with its first plant on top', () => {

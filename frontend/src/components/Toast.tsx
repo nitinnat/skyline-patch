@@ -15,8 +15,8 @@ export function useToast() {
       <p
         role="status"
         className={
-          'pointer-events-none fixed inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 mx-auto max-w-md ' +
-          'rounded-md bg-ink px-4 py-3 text-center font-semibold text-paper shadow-lg'
+          'pointer-events-none fixed inset-x-4 top-header z-20 mx-auto mt-2 max-w-md rounded-md bg-ink px-4 py-3 ' +
+          'text-center font-semibold text-paper shadow-lg'
         }
       >
         {toast.message}

@@ -9,6 +9,7 @@
   --color-coin: #f4c64f;
   --color-floor: #f1dcae;
   --spacing-nav: calc(3.5rem + env(safe-area-inset-bottom));
+  --spacing-header: calc(3.25rem + env(safe-area-inset-top));
 }
 
 @layer base {

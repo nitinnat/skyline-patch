@@ -40,7 +40,11 @@ export default function App() {
     )
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between gap-4 bg-wood px-4 pt-[env(safe-area-inset-top)] text-paper">
+      <header
+        className={
+          'flex h-header items-center justify-between gap-4 bg-wood px-4 pt-[env(safe-area-inset-top)] text-paper'
+        }
+      >
         <h1 className="truncate py-3 text-lg font-semibold">{garden.data?.name ?? 'Garden Game'}</h1>
         {garden.data && <Coins />}
       </header>

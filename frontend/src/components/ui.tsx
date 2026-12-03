@@ -138,18 +138,15 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={
-          'mx-auto grid max-h-[85dvh] w-full max-w-xl gap-4 overflow-y-auto rounded-t-xl bg-paper p-4 ' +
-          'pb-[calc(1rem+env(safe-area-inset-bottom))]'
-        }
+        className="mx-auto flex max-h-[85dvh] w-full max-w-xl flex-col rounded-t-xl bg-paper"
       >
-        <header className="flex items-center justify-between gap-4">
+        <header className="flex items-center justify-between gap-4 p-4">
           <h3 className="text-lg font-semibold">{title}</h3>
           <Button autoFocus onClick={onClose}>
             {close}
           </Button>
         </header>
-        {children}
+        <div className="grid gap-4 overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
       </section>
     </div>
   )

@@ -226,6 +226,50 @@ test('Watered posts the answer and toasts the server message', async () => {
   expect(markers(screen.getByRole('button', { name: BASIL }))).toEqual([])
 })
 
+test('the toast sits below the header and above the open sheet', async () => {
+  const user = renderGarden()
+  const sheet = await openPot(user, BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+
+  expect(await screen.findByRole('status')).toHaveClass('top-header', 'z-20')
+  expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveClass('h-header')
+  expect(screen.getByRole('dialog').parentElement).toHaveClass('z-10')
+})
+
+test('a pot watered today says so just above the water buttons, which stay enabled', async () => {
+  const sheet = await openPot(renderGarden(), BASIL, 'Basil')
+
+  const cue = await sheet.findByText('Watered today.')
+
+  expect(cue.nextElementSibling).toContainElement(sheet.getByRole('button', { name: 'Watered' }))
+  expect(sheet.getByRole('button', { name: 'Watered' })).toBeEnabled()
+  expect(sheet.getByRole('button', { name: 'Soil still wet' })).toBeEnabled()
+})
+
+test.each<[string, HistoryEntry[]]>([
+  ['watered yesterday', [{ ...demoHistory[0], created_at: '2026-06-15T03:30:00Z' }]],
+  ['only checked today', [{ ...demoHistory[0], action: 'soil_wet' }]],
+  ['with no history', []],
+])('a pot %s has no Watered today. line', async (_, entries) => {
+  server.use(http.get('/api/pots/:id/history', () => HttpResponse.json(entries)))
+  const sheet = await openPot(renderGarden(), BASIL, 'Basil')
+
+  await (entries.length ? sheet.findByRole('listitem') : sheet.findByText('Nothing logged for this pot yet.'))
+
+  expect(sheet.queryByText('Watered today.')).not.toBeInTheDocument()
+})
+
+test('the title and Close of a sheet stay outside the part that scrolls', async () => {
+  const sheet = await openPot(renderGarden(), BASIL, 'Basil')
+  const scrolls = (element: HTMLElement) => element.closest<HTMLElement>('.overflow-y-auto')
+
+  expect(scrolls(sheet.getByRole('heading', { name: 'Basil' }))).toBeNull()
+  expect(scrolls(sheet.getByRole('button', { name: 'Close' }))).toBeNull()
+  expect(screen.getByRole('dialog')).toContainElement(scrolls(sheet.getByRole('heading', { name: 'History' })))
+  expect(scrolls(sheet.getByRole('button', { name: 'Watered' }))).not.toBeNull()
+})
+
 test('Soil still wet posts the answer and toasts the server message', async () => {
   const posted = vi.fn()
   const answer: ActionOut = { ...demoAction, message: "Good check. +10 coins. I'll wait longer next time." }
