@@ -1,0 +1,1 @@
+Every sprite under frontend/art/sprites/ is original work made for this project, drawn as a text grid in the colours of frontend/art/palette.json. No third-party art is included at this time. If an outside art pack is added later, it goes under frontend/art/vendor/ and its name, source and licence are recorded here.
