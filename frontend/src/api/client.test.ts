@@ -141,6 +141,19 @@ test('a body that is not JSON gives the status text', async () => {
   expect(error).toMatchObject({ status: 502, detail: 'Bad Gateway' })
 })
 
+test.each([
+  ['a body that is not JSON', '<h1>Bad Gateway</h1>'],
+  ['an empty list detail', '{"detail": []}'],
+  ['a body with no detail', '{}'],
+])('%s with no status text still gives a message', async (_, body) => {
+  const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(body, { status: 502 }))
+
+  const error = await api.getToday().catch((caught: unknown) => caught)
+  fetched.mockRestore()
+
+  expect(error).toMatchObject({ status: 502, detail: 'Something went wrong (502).' })
+})
+
 test('a request that never reaches the server has status 0', async () => {
   server.use(http.get('/api/farm', () => HttpResponse.error()))
 

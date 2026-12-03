@@ -1,5 +1,4 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router'
-import { ApiError } from './api/client'
 import { useGarden, useToday } from './api/queries'
 import { SetupPage } from './setup/SetupPage'
 
@@ -26,7 +25,7 @@ function Coins() {
 export default function App() {
   const garden = useGarden()
   if (garden.isPending) return <p className="grid min-h-dvh place-items-center">Loading...</p>
-  if (!garden.data && !(garden.error instanceof ApiError && garden.error.status === 404))
+  if (garden.isError)
     return (
       <div className="grid min-h-dvh place-content-center justify-items-center gap-4 p-4 text-center">
         <p>{garden.error.message}</p>

@@ -5,7 +5,7 @@ import { GardenForm } from './GardenForm'
 import { PotGrid } from './PotGrid'
 import { Button } from './ui'
 
-export function SetupPage({ garden }: { garden?: Garden }) {
+export function SetupPage({ garden }: { garden: Garden | null }) {
   const [areaId, setAreaId] = useState<number>()
   const [adding, setAdding] = useState(false)
   if (!garden) return <GardenForm />

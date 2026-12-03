@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { MemoryRouter, useLocation } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import App from './App'
+import { useGarden } from './api/queries'
 import { demoGarden, demoToday, server } from './test/handlers'
 
 function Path() {
@@ -60,6 +61,30 @@ test.each(['/', '/farm', '/nowhere'])('redirects %s to setup when there is no ga
   expect(screen.getByTestId('path')).toHaveTextContent('/setup')
   expect(screen.queryByText(String(demoToday.garden.coins))).not.toBeInTheDocument()
   expect(today).not.toHaveBeenCalled()
+})
+
+test('a screen that reads the garden itself still loads when there is no garden', async () => {
+  server.use(noGarden)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  function Reader() {
+    return <p>{useGarden().data === null ? 'no garden' : 'waiting'}</p>
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await screen.findByRole('heading', { level: 1, name: 'Garden Game' })
+  render(
+    <QueryClientProvider client={client}>
+      <Reader />
+    </QueryClientProvider>,
+  )
+
+  expect(await screen.findByText('no garden')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Garden Game' })).toBeInTheDocument()
 })
 
 test('shows the error with Try again instead of redirecting when the garden request fails', async () => {
