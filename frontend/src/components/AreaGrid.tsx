@@ -21,8 +21,8 @@ export function AreaGrid({
     observer.observe(container)
     return () => observer.disconnect()
   }, [])
-  const cellSize = Math.min(Math.max(Math.floor(containerWidth / width_ft), 40), 64)
-  const scale = spriteScale(cellSize)
+  const scale = Math.min(Math.max(Math.floor(containerWidth / width_ft / 16), 3), 4)
+  const cellSize = 16 * scale
   const cell = { width: cellSize, height: cellSize }
   const columns = Array.from({ length: width_ft }, (_, x) => x)
   return (
