@@ -30,7 +30,7 @@ export function StageSelect({ potId, plant }: { potId: number; plant: TodayPlant
   )
 }
 
-export function ShelterSwitch({ pot }: { pot: TodayPot }) {
+export function ShelterSwitch({ pot, asked }: { pot: TodayPot; asked: boolean }) {
   const hint = useId()
   const shelter = usePotChange(pot.id, (sheltered: boolean) => api.updatePot(pot.id, { sheltered }))
   return (
@@ -42,13 +42,13 @@ export function ShelterSwitch({ pot }: { pot: TodayPot }) {
           className="size-6 accent-leaf"
           aria-describedby={hint}
           checked={shelter.isPending ? shelter.variables : pot.sheltered}
-          disabled={shelter.isPending}
+          disabled={asked || shelter.isPending}
           onChange={(event) => shelter.mutate(event.target.checked)}
         />
         Sheltered
       </label>
       <p id={hint} className="text-sm">
-        Moved indoors or under cover.
+        {asked ? 'Answer the quest above instead.' : 'Moved indoors or under cover.'}
       </p>
       <ErrorText error={shelter.error} />
     </div>
