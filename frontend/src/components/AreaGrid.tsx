@@ -26,26 +26,31 @@ export function AreaGrid({
   const cell = { width: cellSize, height: cellSize }
   const columns = Array.from({ length: width_ft }, (_, x) => x)
   return (
-    <div ref={measure} className="overflow-x-auto">
-      <div
-        className="mx-auto grid w-max bg-floor"
-        style={{ gridTemplateColumns: `repeat(${width_ft}, ${cellSize}px)` }}
-      >
-        {columns.map((x) => (
-          <div key={x} className="grid place-items-center" style={cell}>
-            <Sprite name="tile_balcony" scale={scale} className={stacked} />
-            <Sprite name="tile_railing" scale={scale} className={stacked} />
-          </div>
-        ))}
-        {Array.from({ length: depth_ft }, (_, y) =>
-          columns.map((x) => (
-            <div key={`${x},${y}`} className="grid place-items-center" style={cell}>
+    <div className="grid gap-1">
+      <div ref={measure} className="overflow-x-auto">
+        <div
+          className="mx-auto grid w-max bg-floor"
+          style={{ gridTemplateColumns: `repeat(${width_ft}, ${cellSize}px)` }}
+        >
+          {columns.map((x) => (
+            <div key={x} className="grid place-items-center" style={cell}>
               <Sprite name="tile_balcony" scale={scale} className={stacked} />
-              <div className={`${stacked} size-full`}>{renderCell(x, y, cellSize)}</div>
+              <Sprite name="tile_railing" scale={scale} className={stacked} />
             </div>
-          )),
-        )}
+          ))}
+          {Array.from({ length: depth_ft }, (_, y) =>
+            columns.map((x) => (
+              <div key={`${x},${y}`} className="grid place-items-center" style={cell}>
+                <Sprite name="tile_balcony" scale={scale} className={stacked} />
+                <div className={`${stacked} size-full`}>{renderCell(x, y, cellSize)}</div>
+              </div>
+            )),
+          )}
+        </div>
       </div>
+      {containerWidth > 0 && width_ft * cellSize > containerWidth && (
+        <p className="px-4 text-center text-sm">Swipe sideways to see the rest.</p>
+      )}
     </div>
   )
 }
