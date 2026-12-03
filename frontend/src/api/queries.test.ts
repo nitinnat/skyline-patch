@@ -1,7 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
-import { expect, test } from 'vitest'
+import { onlineManager, QueryClient } from '@tanstack/react-query'
+import { expect, test, vi } from 'vitest'
 import { ApiError } from './client'
-import { invalidateCoinsAndQuests, invalidateGarden, invalidateHistory, keys, retry } from './queries'
+import { defaultOptions, invalidateCoinsAndQuests, invalidateGarden, invalidateHistory, keys, retry } from './queries'
 
 function seededClient() {
   const client = new QueryClient()
@@ -60,4 +60,22 @@ test.each([
   [0, 1, false],
 ])('a %i response after %i failures is retried: %s', (status, failures, expected) => {
   expect(retry(failures, new ApiError(status, 'detail'))).toBe(expected)
+})
+
+test('a change made while the browser says it is offline is sent at once, not parked for later', async () => {
+  onlineManager.setOnline(false)
+  const client = new QueryClient({ defaultOptions })
+  const sent = vi.fn(() => Promise.reject(new ApiError(0, 'Could not reach the garden. Check your connection.')))
+
+  const outcome = client
+    .getMutationCache()
+    .build(client, { mutationFn: sent })
+    .execute(undefined)
+    .catch((error: unknown) => error)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const sentWhileOffline = sent.mock.calls.length
+  onlineManager.setOnline(true)
+
+  expect(sentWhileOffline).toBe(1)
+  expect(await outcome).toMatchObject({ status: 0 })
 })

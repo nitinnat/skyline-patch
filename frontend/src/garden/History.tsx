@@ -7,9 +7,12 @@ import { careWords, dayLabel } from '../labels'
 
 const SHOWN = 10
 
+export const usePotHistory = (potId: number) =>
+  useQuery({ queryKey: keys.history(potId), queryFn: () => api.getHistory(potId, SHOWN) })
+
 export function History({ potId, day, timezone }: { potId: number; day: string; timezone: string }) {
   const heading = useId()
-  const history = useQuery({ queryKey: keys.history(potId), queryFn: () => api.getHistory(potId, SHOWN) })
+  const history = usePotHistory(potId)
   return (
     <section className="grid gap-2">
       <h4 id={heading} className="font-semibold">

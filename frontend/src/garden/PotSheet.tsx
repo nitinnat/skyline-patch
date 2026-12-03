@@ -5,7 +5,7 @@ import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/querie
 import type { ActionOut, CompleteIn, Quest, QuestKind, TodayPot } from '../api/types'
 import { Button, ErrorText, Field, Sheet } from '../components/ui'
 import { plantNames } from '../labels'
-import { History } from './History'
+import { History, usePotHistory } from './History'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
 
@@ -39,6 +39,8 @@ export function PotSheet({
   const client = useQueryClient()
   const [draft, setDraft] = useState('')
   const [logId, setLogId] = useState<number>()
+  const latestLogId = usePotHistory(pot.id).data?.[0]?.id
+  const photoLogId = logId ?? latestLogId
   const care = useMutation({
     mutationFn: (send: Send) => send(draft.trim() || null),
     onSuccess: ({ log_id, message }) => {
@@ -75,6 +77,15 @@ export function PotSheet({
               <p className="text-sm">No need to water today.</p>
             </div>
           )}
+          <div className="grid gap-1">
+            <Field label="Note (optional)" value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <p className="text-sm">Goes with the next thing you log.</p>
+          </div>
+          {quests
+            .filter((quest) => quest.pot_id === pot.id && quest.status === 'open' && quest.kind === 'water')
+            .map((quest) => (
+              <p key={quest.id}>{quest.reason}</p>
+            ))}
           <div className="grid grid-cols-2 gap-2">
             {answer('Watered', (note) => api.waterPot(pot.id, { answer: 'watered', note }))}
             {answer('Soil still wet', (note) => api.waterPot(pot.id, { answer: 'soil_wet', note }))}
@@ -84,6 +95,7 @@ export function PotSheet({
             .map((quest) => (
               <div key={quest.id} role="group" aria-label={quest.title} className="grid gap-2">
                 <p className="font-semibold">{quest.title}</p>
+                <p>{quest.reason}</p>
                 <div className="grid auto-cols-fr grid-flow-col gap-2">
                   {ANSWERS[quest.kind].map(([choice, label]) =>
                     answer(label, (note) => api.completeQuest(quest.id, { answer: choice, note })),
@@ -92,8 +104,7 @@ export function PotSheet({
               </div>
             ))}
           <ErrorText error={care.error} />
-          <Field label="Note (optional)" value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <PhotoInput key={logId} potId={pot.id} logId={logId} />
+          <PhotoInput key={photoLogId} potId={pot.id} logId={photoLogId} />
         </>
       ) : (
         <p>This pot is empty. Add a plant in Setup.</p>
