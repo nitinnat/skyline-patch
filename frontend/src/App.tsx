@@ -1,6 +1,7 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { ApiError } from './api/client'
 import { useGarden, useToday } from './api/queries'
+import { SetupPage } from './setup/SetupPage'
 
 const tabs = [
   { to: '/', label: 'Garden' },
@@ -52,7 +53,7 @@ export default function App() {
               <Route path="/farm" element={placeholder('Farm')} />
             </>
           )}
-          <Route path="/setup" element={placeholder('Setup')} />
+          <Route path="/setup" element={<SetupPage garden={garden.data} />} />
           <Route path="*" element={<Navigate to={garden.data ? '/' : '/setup'} replace />} />
         </Routes>
       </main>
