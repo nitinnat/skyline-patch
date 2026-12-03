@@ -13,27 +13,29 @@ function drawn(container: HTMLElement, name: keyof typeof atlas.frames, scale: n
   )
 }
 
-test('without layout it draws a railing row and one 40 pixel cell per foot', () => {
+test('without layout it draws a railing row and one 48 pixel cell per foot', () => {
   const renderCell = vi.fn((x: number, y: number) => `${x},${y}`)
   const { container } = render(<AreaGrid width_ft={3} depth_ft={2} renderCell={renderCell} />)
 
   expect(renderCell.mock.calls).toEqual([
-    [0, 0, 40],
-    [1, 0, 40],
-    [2, 0, 40],
-    [0, 1, 40],
-    [1, 1, 40],
-    [2, 1, 40],
+    [0, 0, 48],
+    [1, 0, 48],
+    [2, 0, 48],
+    [0, 1, 48],
+    [1, 1, 48],
+    [2, 1, 48],
   ])
-  expect(drawn(container, 'tile_railing', 2)).toHaveLength(3)
-  expect(drawn(container, 'tile_balcony', 2)).toHaveLength(9)
+  expect(drawn(container, 'tile_railing', 3)).toHaveLength(3)
+  expect(drawn(container, 'tile_balcony', 3)).toHaveLength(9)
   expect(container).toHaveTextContent('2,1')
 })
 
 test.each([
-  [330, 55, 3],
+  [330, 48, 3],
+  [383, 48, 3],
+  [384, 64, 4],
   [1000, 64, 4],
-  [100, 40, 2],
+  [100, 48, 3],
 ])('a %i pixel container gives 6 columns of %i pixels with sprites at scale %i', (width, cellSize, scale) => {
   let resize = (_entries: { contentRect: { width: number } }[]) => {}
   vi.stubGlobal(

@@ -49,7 +49,7 @@ export function PotGrid({ area }: { area: Area }) {
           return (
             <button
               type="button"
-              className={`grid size-full place-items-center ${chosen ? 'inset-ring-4 inset-ring-leaf' : ''}`}
+              className={`grid size-full place-items-center ${chosen ? 'inset-ring-4 inset-ring-leaf' : 'inset-ring inset-ring-wood/25'}`}
               aria-label={
                 pot
                   ? `Pot at ${spot(x, y)}: ${pot.plants.map(({ name }) => name).join(', ') || 'empty pot'}`
