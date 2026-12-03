@@ -321,11 +321,12 @@ test('the walk from the spawn to the shop of the demo farm crosses the shed door
   const { spawn, shop, shed } = demoFarm.layout
   const blocked = blockedTiles(demoFarm)
   const steps = tap(pointOf(spawn), pointOf(shop.door), demoFarm) ?? []
+  const announced = steps.map(
+    (tile, index) => arrival(demoFarm, blocked, tile, undefined, steps.slice(index + 1)).interaction,
+  )
 
   expect(steps).toContainEqual(pointOf(shed.door))
-  expect(
-    steps.flatMap((tile, index) => arrival(demoFarm, blocked, tile, undefined, steps.slice(index + 1)).interaction ?? []),
-  ).toEqual([{ kind: 'shop' }])
+  expect(announced.filter(Boolean)).toEqual([{ kind: 'shop' }])
 })
 
 test('a tap on a blocked tile the hero already stands next to goes nowhere', () => {

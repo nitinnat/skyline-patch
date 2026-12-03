@@ -109,9 +109,9 @@ export class FarmScene extends Phaser.Scene {
   }
 
   private onward() {
-    const onward = arrival(this.farm, this.blocked, this.tile, this.held(), this.route)
+    const step = arrival(this.farm, this.blocked, this.tile, this.held(), this.route)
     this.route.shift()
-    return onward
+    return step
   }
 
   private draw(land: boolean) {
