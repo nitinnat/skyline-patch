@@ -3,18 +3,18 @@ import type { FarmOut } from '../api/types'
 import atlas from '../sprites/atlas.json'
 import { bridge } from './bridge'
 import {
+  arrival,
   blockedTiles,
+  BUILDINGS,
   type Direction,
   DIRECTIONS,
   directionTo,
-  interactionAt,
   owned,
   placeable,
   type Point,
   pointOf,
   scrollFor,
-  stepFrom,
-  tapRoute,
+  tapAction,
   TILE,
   trapped,
   zoomFor,
@@ -26,7 +26,6 @@ const SHEET = 'sprites'
 const STEP_MS = 120
 const FREE_TINT = 0x3c3410
 const GROUND: Partial<Record<string, string>> = { t: 'tile_tree', p: 'tile_path', f: 'tile_fence', y: 'tile_yard' }
-const BUILDINGS = ['cottage', 'shop', 'shed'] as const
 const KEYS: Record<Direction, string[]> = {
   up: ['UP', 'W'],
   left: ['LEFT', 'A'],
@@ -46,7 +45,7 @@ export class FarmScene extends Phaser.Scene {
   private route: Point[] = []
   private foot = 0
   private walking = false
-  private placing = false
+  private placing: number | null = null
 
   constructor(farm: FarmOut) {
     super('farm')
@@ -82,12 +81,14 @@ export class FarmScene extends Phaser.Scene {
         scrollFor(hero.x + TILE / 2, camera.width, this.farm.layout.width * TILE, zoom),
         scrollFor(hero.y + TILE / 2, camera.height, this.farm.layout.height * TILE, zoom),
       )
-    const held = this.keys.find(({ keys }) => keys.some((key) => key.isDown))?.direction
+    const held = this.held()
     if (held) this.route = []
     if (this.walking) return
     if (held) hero.setFrame(`hero_${held}_${this.foot}`)
-    const next = held ? stepFrom(this.farm, this.blocked, this.tile, held) : this.route.shift()
-    if (next) this.walk(hero, next)
+    const { next } = this.onward()
+    if (!next) return
+    bridge.emit('interact', null)
+    this.walk(hero, next)
   }
 
   setFarm(farm: FarmOut) {
@@ -98,9 +99,19 @@ export class FarmScene extends Phaser.Scene {
     if (trapped(farm, this.blocked, this.tile)) this.stand(this.hero, pointOf(farm.layout.spawn))
   }
 
-  setPlaceMode(on: boolean) {
-    this.placing = on
+  setPlaceMode(placing: number | null) {
+    this.placing = placing
     this.tint()
+  }
+
+  private held() {
+    return this.keys.find(({ keys }) => keys.some((key) => key.isDown))?.direction
+  }
+
+  private onward() {
+    const onward = arrival(this.farm, this.blocked, this.tile, this.held(), this.route)
+    this.route.shift()
+    return onward
   }
 
   private draw(land: boolean) {
@@ -143,14 +154,15 @@ export class FarmScene extends Phaser.Scene {
 
   private tint() {
     for (const { at, image } of this.ground)
-      if (this.placing && placeable(this.farm, this.tile, at))
+      if (this.placing !== null && placeable(this.farm, this.tile, at, this.placing))
         image.setTint(FREE_TINT).setTintMode(Phaser.TintModes.ADD)
       else image.clearTint()
   }
 
   private tap(at: Point) {
-    if (!this.placing) this.route = tapRoute(this.farm, this.blocked, this.tile, at) ?? this.route
-    else if (placeable(this.farm, this.tile, at)) bridge.emit('tile-tap', at)
+    const action = tapAction(this.farm, this.blocked, this.tile, at, this.placing)
+    if ('place' in action) bridge.emit('tile-tap', action.place)
+    else this.route = action.route ?? this.route
   }
 
   private walk(hero: Image, next: Point) {
@@ -177,7 +189,9 @@ export class FarmScene extends Phaser.Scene {
   private arrive(hero: Image) {
     this.walking = false
     hero.setDepth(this.tile.y + 1.5)
-    bridge.emit('interact', interactionAt(this.farm, this.tile))
-    if (this.placing) this.tint()
+    if (this.placing !== null) this.tint()
+    const { next, interaction } = this.onward()
+    if (next) this.walk(hero, next)
+    else bridge.emit('interact', interaction)
   }
 }

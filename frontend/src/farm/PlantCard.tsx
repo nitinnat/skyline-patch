@@ -29,8 +29,8 @@ export function PlantCard({ pot, timezone }: { pot: FarmPot; timezone: string })
             <div>
               <p>Waiting in the garden:</p>
               <ul className="list-disc pl-5">
-                {pot.open_quests.map((title) => (
-                  <li key={title}>{title}</li>
+                {pot.open_quests.map((title, index) => (
+                  <li key={index}>{title}</li>
                 ))}
               </ul>
             </div>

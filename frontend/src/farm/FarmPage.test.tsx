@@ -34,6 +34,11 @@ function heard(event: 'set-farm' | 'set-place-mode') {
   return listener
 }
 
+function loadGame(factory: () => object | Promise<object>) {
+  vi.doMock('./game', factory)
+  cleanups.push(() => vi.doMock('./game', () => ({ startGame })))
+}
+
 function serveFarm(change: (farm: FarmOut) => void = () => {}) {
   const farm = structuredClone(demoFarm)
   change(farm)
@@ -68,16 +73,16 @@ function held() {
   return { gate, release }
 }
 
-async function renderFarm(wrap = (app: ReactNode) => app) {
-  const view = render(
-    wrap(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={['/farm']}>
-          <App />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    ),
-  )
+const app = () => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={['/farm']}>
+      <App />
+    </MemoryRouter>
+  </QueryClientProvider>
+)
+
+async function renderFarm(wrap = (page: ReactNode) => page) {
+  const view = render(wrap(app()))
   await waitFor(() => expect(startGame).toHaveBeenCalled())
   await screen.findByText(String(demoFarm.coins))
   return { ...view, user: userEvent.setup() }
@@ -104,7 +109,7 @@ test('starts one game in the canvas holder with the farm and stops it on unmount
 })
 
 test('a strict-mode double mount leaves exactly one game running', async () => {
-  const { unmount } = await renderFarm((app) => <StrictMode>{app}</StrictMode>)
+  const { unmount } = await renderFarm((page) => <StrictMode>{page}</StrictMode>)
 
   expect(vi.mocked(startGame).mock.calls.length - stop.mock.calls.length).toBe(1)
 
@@ -113,15 +118,44 @@ test('a strict-mode double mount leaves exactly one game running', async () => {
   expect(stop.mock.calls.length).toBe(vi.mocked(startGame).mock.calls.length)
 })
 
+test('says Loading the farm... until the game has loaded', async () => {
+  const { gate, release } = held()
+  loadGame(async () => {
+    await gate
+    return { startGame }
+  })
+  render(app())
+
+  expect(await screen.findByText('Loading the farm...')).toBeInTheDocument()
+  expect(startGame).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startGame).toHaveBeenCalledOnce())
+  expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
+})
+
+test('a game that fails to load says so, and Try again loads it', async () => {
+  loadGame(() => {
+    throw new Error('offline')
+  })
+  render(app())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The farm could not load.')
+  expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
+  expect(startGame).not.toHaveBeenCalled()
+
+  vi.doMock('./game', () => ({ startGame }))
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() => expect(startGame).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm))
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
 test('shows the error with Try again when the farm does not load', async () => {
   server.use(http.get('/api/farm', () => HttpResponse.json({ detail: 'The farm is asleep.' }, { status: 500 })))
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={['/farm']}>
-        <App />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
+  render(app())
 
   expect(await screen.findByRole('alert')).toHaveTextContent('The farm is asleep.')
   expect(startGame).not.toHaveBeenCalled()
@@ -306,14 +340,14 @@ test('placing sends the tapped tile', async () => {
 
   expect(screen.getByText(BANNER)).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Shed' })).not.toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[true]])
+  expect(mode.mock.calls).toEqual([[lantern.id]])
   expect(posted).not.toHaveBeenCalled()
 
   await tap()
 
   await waitFor(() => expect(screen.queryByText(BANNER)).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), SPOT)
-  expect(mode.mock.calls).toEqual([[true], [false]])
+  expect(mode.mock.calls).toEqual([[lantern.id], [null]])
   expect(reads).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('region', { name: 'Shed' })).toBeInTheDocument()
 })
@@ -329,7 +363,7 @@ test('a rejected placement shows That spot is taken.', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('That spot is taken.')
   expect(screen.getByText(BANNER)).toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[true]])
+  expect(mode.mock.calls).toEqual([[lantern.id]])
 
   await tap({ x: 13, y: 15 })
 
@@ -363,14 +397,16 @@ test('a tap while a placement is pending sends nothing more, and Cancel waits', 
   expect(posted).toHaveBeenCalledOnce()
 })
 
-test('Move places a decoration that is already out', async () => {
+test('Move places a decoration that is already out, and tells the farm which one is moving', async () => {
   const posted = servePlace()
   const { user } = await renderFarm()
+  const mode = heard('set-place-mode')
   await stand(SHED)
 
   await user.click(panel('Shed').getByRole('button', { name: 'Move Bench' }))
 
   expect(screen.getByText('Tap a free spot for the Bench.')).toBeInTheDocument()
+  expect(mode.mock.calls).toEqual([[bench.id]])
 
   await tap()
 
@@ -389,7 +425,7 @@ test('Cancel in place mode sends nothing', async () => {
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
   expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[true], [false]])
+  expect(mode.mock.calls).toEqual([[lantern.id], [null]])
   expect(screen.getByRole('region', { name: 'Shed' })).toBeInTheDocument()
 
   await tap()
@@ -481,6 +517,21 @@ test('a sheltered pot says so, and a pot with nothing waiting lists nothing', as
 
   expect(panel('Aloe').queryByText('Sheltered')).not.toBeInTheDocument()
   expect(panel('Aloe').queryByText('Waiting in the garden:')).not.toBeInTheDocument()
+})
+
+test('two plants and two quests with the same name are both listed, with no duplicate keys', async () => {
+  const errors = vi.spyOn(console, 'error')
+  cleanups.push(() => errors.mockRestore())
+  serveFarm((farm) => {
+    farm.pots[1].plants[1].name = 'Tomato'
+    farm.pots[1].open_quests = ['Water the Tomato', 'Water the Tomato']
+  })
+  await renderFarm()
+
+  await stand({ kind: 'plant', potId: 2 })
+
+  expect(panel('Tomato, Tomato').getAllByText('Water the Tomato')).toHaveLength(2)
+  expect(errors).not.toHaveBeenCalled()
 })
 
 test('a pot with no care says No care logged yet.', async () => {
