@@ -11,12 +11,12 @@ export function parseGrid(text, palette) {
   const rgba = new Uint8Array(w * rows.length * 4)
   rows.forEach((row, y) => {
     if (row.length !== w) throw new Error(`row ${y + 1} is ${row.length} wide, expected ${w}`)
-    ;[...row].forEach((key, x) => {
-      if (key === '.') return
+    for (const [x, key] of [...row].entries()) {
+      if (key === '.') continue
       const hex = palette[key]
       if (!hex) throw new Error(`unknown palette key "${key}" at row ${y + 1}, column ${x + 1}`)
-      rgba.set([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).concat(255), (y * w + x) * 4)
-    })
+      rgba.set([...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), 255], (y * w + x) * 4)
+    }
   })
   return { w, h: rows.length, rgba }
 }
