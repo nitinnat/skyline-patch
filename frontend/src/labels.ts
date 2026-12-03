@@ -59,6 +59,8 @@ export const spot = (x: number, y: number) => `column ${x + 1}, row ${y + 1}`
 
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
+export const withArticle = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
+
 export const careSummary = ({ water_interval_days, min_temp_f, max_temp_f, max_wind_mph }: ProfileSummary) =>
   `Water about every ${count(water_interval_days, 'day')}. ` +
   `Happy between ${min_temp_f}°F and ${max_temp_f}°F. Shelter above ${max_wind_mph} mph wind.`

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { LogAction } from './api/types'
 import { demoGarden } from './test/handlers'
-import { careSummary, careWords, dayLabel, keysOf, plantNames, STAGE_LABELS } from './labels'
+import { careSummary, careWords, dayLabel, keysOf, plantNames, STAGE_LABELS, withArticle } from './labels'
 
 const [{ profile }] = demoGarden.areas[0].pots[0].plants
 
@@ -55,4 +55,13 @@ test('the day is counted in the timezone of the garden, not in UTC', () => {
 test('plant names are joined with commas', () => {
   expect(plantNames(demoGarden.areas[0].pots[1].plants)).toBe('Tomato, Marigold')
   expect(plantNames([])).toBe('')
+})
+
+test.each([
+  ['Bench', 'a Bench'],
+  ['Stepping stone', 'a Stepping stone'],
+  ['Urn', 'an Urn'],
+  ['iron gate', 'an iron gate'],
+])('%s takes the article in "%s"', (name, phrase) => {
+  expect(withArticle(name)).toBe(phrase)
 })

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -7,6 +7,8 @@ import { expect, test, vi } from 'vitest'
 import App from './App'
 import { useGarden } from './api/queries'
 import { demoGarden, demoToday, server } from './test/handlers'
+
+vi.mock('./farm/game', () => ({ startGame: () => () => {} }))
 
 function Path() {
   return <output data-testid="path">{useLocation().pathname}</output>
@@ -38,7 +40,7 @@ test('shows Loading, then the garden name', async () => {
 
   expect(screen.getByText('Loading...')).toBeInTheDocument()
   expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
-  expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument())
   expect(screen.getByTestId('path')).toHaveTextContent('/farm')
 })
 

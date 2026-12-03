@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { useGarden, useToday } from './api/queries'
+import { FarmPage } from './farm/FarmPage'
 import { GardenPage } from './garden/GardenPage'
 import { SetupPage } from './setup/SetupPage'
 
@@ -8,8 +9,6 @@ const tabs = [
   { to: '/farm', label: 'Farm' },
   { to: '/setup', label: 'Setup' },
 ]
-
-const placeholder = (label: string) => <h2 className="p-4 text-lg font-semibold">{label}</h2>
 
 function Coins() {
   const { data } = useToday()
@@ -45,12 +44,12 @@ export default function App() {
         <h1 className="truncate py-3 text-lg font-semibold">{garden.data?.name ?? 'Garden Game'}</h1>
         {garden.data && <Coins />}
       </header>
-      <main className="flex-1 pb-nav">
+      <main className="relative flex-1 pb-nav">
         <Routes>
           {garden.data && (
             <>
               <Route path="/" element={<GardenPage timezone={garden.data.timezone} />} />
-              <Route path="/farm" element={placeholder('Farm')} />
+              <Route path="/farm" element={<FarmPage timezone={garden.data.timezone} />} />
             </>
           )}
           <Route path="/setup" element={<SetupPage garden={garden.data} />} />
