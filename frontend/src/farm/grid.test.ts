@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type { Decoration, FarmOut, FarmPot } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import {
+  arrival,
   blockedTiles,
   type Direction,
   directionTo,
@@ -11,8 +12,10 @@ import {
   owned,
   placeable,
   type Point,
+  pointOf,
   scrollFor,
   stepFrom,
+  tapAction,
   tapRoute,
   trapped,
   zoomFor,
@@ -69,6 +72,8 @@ const at = (x: number, y: number): Point => ({ x, y })
 const SPAWN = at(1, 3)
 const route = (from: Point, to: Point, map = farm) => findPath(map, blockedTiles(map), from, to)
 const tap = (from: Point, to: Point, map = farm) => tapRoute(map, blockedTiles(map), from, to)
+const cells = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
+  Array.from({ length: w * h }, (_, index) => at(x + (index % w), y + Math.floor(index / w)))
 
 test('walks around a fence', () => {
   expect(route(at(1, 5), at(3, 6))).toEqual([
@@ -215,10 +220,16 @@ test('freeForDecoration agrees with the backend rule on every tile of the demo f
   expect(freeForDecoration(demoFarm, { x: 8, y: 16 })).toBe(false)
 })
 
+test('the tile of the decoration being moved counts as free, as the backend leaves it out of the taken set', () => {
+  expect(freeForDecoration(farm, at(4, 8), BENCH.id)).toBe(true)
+  expect(freeForDecoration(farm, at(2, 8), BENCH.id)).toBe(false)
+  expect(freeForDecoration(farm, at(4, 8), STORED.id)).toBe(false)
+  expect(placeable(farm, at(1, 5), at(4, 8), BENCH.id)).toBe(true)
+  expect(placeable(farm, at(1, 5), at(1, 5), BENCH.id)).toBe(false)
+})
+
 test('with a pot on every cell of the demo farm, the hero can still walk all the way round every yard', () => {
   const { yards, spawn } = demoFarm.layout
-  const cells = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
-    Array.from({ length: w * h }, (_, index) => at(x + (index % w), y + Math.floor(index / w)))
   const full: FarmOut = { ...demoFarm, pots: yards.flatMap(cells).map(({ x, y }, index) => pot(index, x, y)) }
   const ring = yards
     .flatMap(({ x, y, w, h }) => cells({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }))
@@ -245,6 +256,76 @@ test('a tap on a blocked tile walks to its nearest reachable walkable neighbour'
   expect(tap(SPAWN, at(2, 6))).toEqual([at(1, 4), at(1, 5), at(1, 6)])
   expect(tap(SPAWN, at(4, 1))?.at(-1)).toEqual(at(4, 2))
   expect(tap(SPAWN, at(4, 1))).toHaveLength(4)
+})
+
+test('a tap on any tile of a building walks to its door', () => {
+  const { cottage, shop, shed, spawn } = demoFarm.layout
+
+  for (const building of [cottage, shop, shed])
+    expect(cells(building).map((tile) => tap(pointOf(spawn), tile, demoFarm)?.at(-1))).toEqual(
+      cells(building).map(() => pointOf(building.door)),
+    )
+  expect(tap(SPAWN, at(3, 1))).toEqual(route(SPAWN, at(4, 2)))
+  expect(tap(at(4, 2), at(5, 1))).toEqual([])
+})
+
+test('in place mode a tap on a tile that can take the decoration chooses it', () => {
+  const blocked = blockedTiles(farm)
+
+  expect(tapAction(farm, blocked, SPAWN, at(1, 6), STORED.id)).toEqual({ place: at(1, 6) })
+  expect(tapAction(farm, blocked, SPAWN, at(4, 8), BENCH.id)).toEqual({ place: at(4, 8) })
+})
+
+test('in place mode a tap on any other tile walks there as it does outside place mode', () => {
+  const blocked = blockedTiles(farm)
+
+  for (const tile of [at(4, 5), at(3, 3), at(4, 8), at(3, 5), at(7, 1), at(0, 0)])
+    expect(tapAction(farm, blocked, SPAWN, tile, STORED.id)).toEqual({ route: tap(SPAWN, tile) })
+  expect(tapAction(farm, blocked, at(1, 5), at(1, 5), STORED.id)).toEqual({ route: [] })
+})
+
+test('outside place mode a tap on free grass walks there', () => {
+  expect(tapAction(farm, blockedTiles(farm), SPAWN, at(1, 6), null)).toEqual({ route: tap(SPAWN, at(1, 6)) })
+})
+
+test('a step that ends on a door or beside a pot announces nothing while the route goes on', () => {
+  const blocked = blockedTiles(farm)
+
+  expect(arrival(farm, blocked, at(4, 2), undefined, [at(4, 3), at(4, 4)])).toEqual({
+    next: at(4, 3),
+    interaction: null,
+  })
+  expect(arrival(farm, blocked, at(4, 5), undefined, [at(4, 6)])).toEqual({ next: at(4, 6), interaction: null })
+})
+
+test('the hero coming to rest announces what is there, or nothing on open ground', () => {
+  const blocked = blockedTiles(farm)
+
+  expect(arrival(farm, blocked, at(4, 2), undefined, [])).toEqual({ next: null, interaction: { kind: 'shop' } })
+  expect(arrival(farm, blocked, at(4, 5), undefined, [])).toEqual({
+    next: null,
+    interaction: { kind: 'plant', potId: 1 },
+  })
+  expect(arrival(farm, blocked, SPAWN, undefined, [])).toEqual({ next: null, interaction: null })
+})
+
+test('a held key keeps the hero walking past a door, and a blocked step brings him to rest', () => {
+  const blocked = blockedTiles(farm)
+
+  expect(arrival(farm, blocked, at(4, 2), 'down', [])).toEqual({ next: at(4, 3), interaction: null })
+  expect(arrival(farm, blocked, at(4, 2), 'left', [at(4, 3)])).toEqual({ next: at(3, 2), interaction: null })
+  expect(arrival(farm, blocked, at(4, 2), 'up', [])).toEqual({ next: null, interaction: { kind: 'shop' } })
+})
+
+test('the walk from the spawn to the shop of the demo farm crosses the shed door and opens only the shop', () => {
+  const { spawn, shop, shed } = demoFarm.layout
+  const blocked = blockedTiles(demoFarm)
+  const steps = tap(pointOf(spawn), pointOf(shop.door), demoFarm) ?? []
+
+  expect(steps).toContainEqual(pointOf(shed.door))
+  expect(
+    steps.flatMap((tile, index) => arrival(demoFarm, blocked, tile, undefined, steps.slice(index + 1)).interaction ?? []),
+  ).toEqual([{ kind: 'shop' }])
 })
 
 test('a tap on a blocked tile the hero already stands next to goes nowhere', () => {

@@ -18,7 +18,7 @@ export function startGame(parent: HTMLElement, farm: FarmOut) {
   })
   const offs = [
     bridge.on('set-farm', (next) => scene.setFarm(next)),
-    bridge.on('set-place-mode', (on) => scene.setPlaceMode(on)),
+    bridge.on('set-place-mode', (placing) => scene.setPlaceMode(placing)),
   ]
   return () => {
     offs.forEach((off) => off())

@@ -5,7 +5,7 @@ type Events = {
   interact: Interaction | null
   'tile-tap': Point
   'set-farm': FarmOut
-  'set-place-mode': boolean
+  'set-place-mode': number | null
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 

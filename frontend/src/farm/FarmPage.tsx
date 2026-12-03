@@ -16,6 +16,8 @@ function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [closed, setClosed] = useState(false)
   const [placing, setPlacing] = useState<Owned>()
+  const [game, setGame] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
   const { toast, show } = useToast()
 
   useEffect(() => {
@@ -25,14 +27,21 @@ function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
   useEffect(() => {
     let stop: (() => void) | undefined
     let gone = false
-    import('./game').then(({ startGame }) => {
-      if (!gone && holder.current) stop = startGame(holder.current, latest.current)
-    })
+    import('./game').then(
+      ({ startGame }) => {
+        if (gone || !holder.current) return
+        stop = startGame(holder.current, latest.current)
+        setGame('ready')
+      },
+      () => {
+        if (!gone) setGame('failed')
+      },
+    )
     return () => {
       gone = true
       stop?.()
     }
-  }, [])
+  }, [attempt])
   useEffect(
     () =>
       bridge.on('interact', (next) => {
@@ -55,6 +64,26 @@ function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
   return (
     <div className="absolute inset-x-0 top-0 bottom-nav overflow-hidden bg-leaf">
       <div ref={holder} className="size-full touch-none [&_canvas]:block [&_canvas]:touch-none" />
+      {game !== 'ready' && (
+        <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 p-4 text-paper">
+          {game === 'loading' ? (
+            <p>Loading the farm...</p>
+          ) : (
+            <>
+              <p role="alert">The farm could not load.</p>
+              <Button
+                look="coin"
+                onClick={() => {
+                  setGame('loading')
+                  setAttempt(attempt + 1)
+                }}
+              >
+                Try again
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       <div className="pointer-events-none absolute inset-x-0 top-[55%] bottom-0 flex items-end justify-center p-2">
         {overlay()}
       </div>

@@ -17,6 +17,7 @@ const STEPS: Record<Direction, Point> = {
   down: { x: 0, y: 1 },
 }
 export const DIRECTIONS: Direction[] = ['up', 'left', 'right', 'down']
+export const BUILDINGS = ['cottage', 'shop', 'shed'] as const
 
 const key = ({ x, y }: Point) => `${x},${y}`
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
@@ -65,6 +66,10 @@ export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: P
 }
 
 export function tapRoute(farm: FarmOut, blocked: Set<string>, from: Point, tap: Point): Point[] | null {
+  const building = BUILDINGS.map((name) => farm.layout[name]).find(
+    ({ x, y, w, h }) => tap.x >= x && tap.x < x + w && tap.y >= y && tap.y < y + h,
+  )
+  if (building) return findPath(farm, blocked, from, pointOf(building.door))
   if (open(farm, blocked, tap)) return findPath(farm, blocked, from, tap)
   return (
     neighbours(tap)
@@ -98,10 +103,36 @@ export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
   return null
 }
 
-export const freeForDecoration = (farm: FarmOut, at: Point) =>
-  tileAt(farm, at) === 'g' && !farm.decorations.some(({ x, y }) => x === at.x && y === at.y)
+// What the end of a step leads to: the step that follows at once (a held key wins over a tap route), or, when none
+// does, what the hero has come to rest at. A door or a pot he only passes is never announced.
+export function arrival(
+  farm: FarmOut,
+  blocked: Set<string>,
+  at: Point,
+  held: Direction | undefined,
+  route: Point[],
+): { next: Point | null; interaction: Interaction | null } {
+  const next = held ? stepFrom(farm, blocked, at, held) : (route.at(0) ?? null)
+  return { next, interaction: next ? null : interactionAt(farm, at) }
+}
 
-export const placeable = (farm: FarmOut, hero: Point, at: Point) => freeForDecoration(farm, at) && !same(at, hero)
+export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
+  tileAt(farm, at) === 'g' && !farm.decorations.some(({ id, x, y }) => id !== moving && x === at.x && y === at.y)
+
+export const placeable = (farm: FarmOut, hero: Point, at: Point, moving: number | null = null) =>
+  freeForDecoration(farm, at, moving) && !same(at, hero)
+
+// `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
+export const tapAction = (
+  farm: FarmOut,
+  blocked: Set<string>,
+  hero: Point,
+  at: Point,
+  placing: number | null,
+): { place: Point } | { route: Point[] | null } =>
+  placing !== null && placeable(farm, hero, at, placing)
+    ? { place: at }
+    : { route: tapRoute(farm, blocked, hero, at) }
 
 export const zoomFor = (width: number, height: number) =>
   Math.max(MIN_ZOOM, Math.floor(Math.min(width, height) / (TILES_ACROSS * TILE)))
