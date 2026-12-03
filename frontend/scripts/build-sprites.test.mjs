@@ -113,6 +113,10 @@ test('packFrames copies each frame to its place in the sheet', () => {
   expect(at(packed.atlas.frames.blue.frame)).toEqual(BLUE)
 })
 
+test('the atlas records the size of the sheet', () => {
+  expect(sheet.atlas.meta.size).toEqual({ w: sheet.width, h: sheet.height })
+})
+
 test('the palette holds at most 16 colours', () => {
   const colours = Object.values(palette)
   expect(colours.length).toBeLessThanOrEqual(16)

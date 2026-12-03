@@ -1,0 +1,365 @@
+import { http, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import type {
+  ActionOut,
+  BuyOut,
+  CareProfile,
+  FarmOut,
+  Garden,
+  HistoryEntry,
+  LastCare,
+  PhotoOut,
+  Place,
+  ProfileSummary,
+  TodayOut,
+  Yard,
+} from '../api/types'
+
+const basil: ProfileSummary = {
+  id: 1,
+  display_name: 'Basil',
+  category: 'leafy_herb',
+  water_interval_days: 2,
+  min_temp_f: 50,
+  max_temp_f: 95,
+  max_wind_mph: 35,
+  needs_review: false,
+}
+const tomato: ProfileSummary = { ...basil, id: 2, display_name: 'Tomato', category: 'fruiting', max_wind_mph: 30 }
+const marigold: ProfileSummary = { ...basil, id: 3, display_name: 'Marigold', category: 'flowering', min_temp_f: 40 }
+const aloe: ProfileSummary = {
+  ...basil,
+  id: 4,
+  display_name: 'Aloe',
+  category: 'succulent',
+  water_interval_days: 14,
+  max_temp_f: 105,
+  max_wind_mph: 40,
+}
+const rosemary: ProfileSummary = {
+  ...basil,
+  id: 5,
+  display_name: 'Rosemary',
+  category: 'shrub',
+  water_interval_days: 7,
+  min_temp_f: 20,
+  max_wind_mph: 45,
+}
+const cutting: ProfileSummary = {
+  id: 6,
+  display_name: 'Mystery cutting',
+  category: 'generic',
+  water_interval_days: 3,
+  min_temp_f: 40,
+  max_temp_f: 95,
+  max_wind_mph: 30,
+  needs_review: true,
+}
+
+export const demoGarden: Garden = {
+  id: 1,
+  name: 'Demo garden',
+  latitude: 40.0,
+  longitude: -100.0,
+  timezone: 'America/Chicago',
+  coins: 120,
+  areas: [
+    {
+      id: 1,
+      name: 'Front yard',
+      width_ft: 6,
+      depth_ft: 4,
+      sun: 'S',
+      rain_reaches: true,
+      pots: [
+        {
+          id: 1,
+          area_id: 1,
+          x: 0,
+          y: 0,
+          size: 'M',
+          sheltered: false,
+          plants: [{ id: 1, pot_id: 1, name: 'Basil', variety: 'Genovese', stage: 'growing', profile: basil }],
+        },
+        {
+          id: 2,
+          area_id: 1,
+          x: 2,
+          y: 1,
+          size: 'L',
+          sheltered: false,
+          plants: [
+            { id: 2, pot_id: 2, name: 'Tomato', variety: 'Cherry', stage: 'blooming', profile: tomato },
+            { id: 3, pot_id: 2, name: 'Marigold', variety: null, stage: 'seedling', profile: marigold },
+          ],
+        },
+        {
+          id: 3,
+          area_id: 1,
+          x: 4,
+          y: 2,
+          size: 'S',
+          sheltered: false,
+          plants: [{ id: 4, pot_id: 3, name: 'Aloe', variety: null, stage: 'dormant', profile: aloe }],
+        },
+      ],
+    },
+    {
+      id: 2,
+      name: 'Balcony',
+      width_ft: 4,
+      depth_ft: 3,
+      sun: 'E',
+      rain_reaches: false,
+      pots: [
+        {
+          id: 4,
+          area_id: 2,
+          x: 1,
+          y: 0,
+          size: 'M',
+          sheltered: true,
+          plants: [{ id: 5, pot_id: 4, name: 'Rosemary', variety: null, stage: 'growing', profile: rosemary }],
+        },
+        {
+          id: 5,
+          area_id: 2,
+          x: 3,
+          y: 2,
+          size: 'S',
+          sheltered: true,
+          plants: [{ id: 6, pot_id: 5, name: 'Mystery cutting', variety: null, stage: 'seedling', profile: cutting }],
+        },
+        { id: 6, area_id: 2, x: 0, y: 2, size: 'S', sheltered: false, plants: [] },
+      ],
+    },
+  ],
+}
+
+export const demoPlaces: Place[] = [
+  {
+    name: 'Demo Town',
+    region: 'Nebraska',
+    country: 'United States',
+    latitude: 40.0,
+    longitude: -100.0,
+    timezone: 'America/Chicago',
+  },
+  { name: 'Demo Springs', region: null, country: null, latitude: 40.0, longitude: -100.0, timezone: 'America/Chicago' },
+]
+
+export const demoProfile: CareProfile = {
+  ...basil,
+  species_key: 'basil',
+  details: {
+    light: 'Six or more hours of direct sun.',
+    feeding: 'A light liquid feed every two weeks.',
+    stages: 'Grows fast in warm weather and flowers in midsummer.',
+    harvest: 'Pinch the tips often to keep it bushy.',
+    pests: 'Watch for aphids under the leaves.',
+    notes: 'Bring it inside before the first cold night.',
+  },
+}
+
+const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil still wet.' }
+
+export const demoToday: TodayOut = {
+  garden: { name: demoGarden.name, coins: demoGarden.coins },
+  day: '2026-06-15',
+  headline: 'Windy today',
+  weather: { temp_min_f: 58, temp_max_f: 84, precip_in: 0, wind_gust_mph: 34 },
+  areas: demoGarden.areas.map(({ pots, ...area }) => ({
+    ...area,
+    pots: pots.map(({ area_id, plants, ...pot }) => ({
+      ...pot,
+      rest_reason: restReasons[pot.id] ?? null,
+      plants: plants.map(({ pot_id, profile, ...plant }) => ({
+        ...plant,
+        category: profile.category,
+        profile_id: profile.id,
+        needs_review: profile.needs_review,
+      })),
+    })),
+  })),
+  quests: [
+    {
+      id: 1,
+      kind: 'water',
+      pot_id: 1,
+      plant_id: 1,
+      title: 'Water the Basil',
+      reason: 'The Basil is due for water. Check the soil first.',
+      reward_coins: 10,
+      status: 'open',
+    },
+    {
+      id: 3,
+      kind: 'protect',
+      pot_id: 2,
+      plant_id: 2,
+      title: 'Shelter the Tomato',
+      reason: 'Shelter the Tomato: gusts of 34 mph today, it suffers above 30 mph.',
+      reward_coins: 15,
+      status: 'open',
+    },
+    {
+      id: 4,
+      kind: 'bring_out',
+      pot_id: 4,
+      plant_id: 5,
+      title: 'Bring the Rosemary back out',
+      reason: 'The forecast is clear for the next three days.',
+      reward_coins: 10,
+      status: 'open',
+    },
+    {
+      id: 5,
+      kind: 'look_in',
+      pot_id: 2,
+      plant_id: 3,
+      title: 'Look in on the Marigold',
+      reason: 'How does the Marigold look today?',
+      reward_coins: 5,
+      status: 'open',
+    },
+    {
+      id: 2,
+      kind: 'water',
+      pot_id: 2,
+      plant_id: 2,
+      title: 'Water the Tomato',
+      reason: 'The Tomato is due for water. Check the soil first.',
+      reward_coins: 10,
+      status: 'done',
+    },
+  ],
+}
+
+export const demoAction: ActionOut = { log_id: 7, coins_earned: 10, coins: 130, message: 'Nice work. +10 coins.' }
+
+export const demoPhoto: PhotoOut = { photo_url: '/media/demo.jpg' }
+
+export const demoHistory: HistoryEntry[] = [
+  { id: 6, action: 'watered', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z' },
+  {
+    id: 4,
+    action: 'looked_off',
+    note: 'Yellow lower leaves.',
+    photo_url: demoPhoto.photo_url,
+    plant_name: 'Tomato',
+    created_at: '2026-06-12T23:40:00Z',
+  },
+  {
+    id: 2,
+    action: 'stage_changed',
+    note: 'blooming',
+    photo_url: null,
+    plant_name: 'Tomato',
+    created_at: '2026-06-10T15:00:00Z',
+  },
+]
+
+const yards: Yard[] = [
+  { area_id: 1, x: 4, y: 8, w: 6, h: 4 },
+  { area_id: 2, x: 14, y: 8, w: 4, h: 3 },
+]
+const lastCare: Partial<Record<number, LastCare>> = {
+  1: { action: 'watered', created_at: '2026-06-13T14:10:00Z' },
+  2: { action: 'watered', created_at: '2026-06-15T13:05:00Z' },
+  3: { action: 'soil_wet', created_at: '2026-06-14T13:20:00Z' },
+  4: { action: 'sheltered', created_at: '2026-06-11T22:30:00Z' },
+  5: { action: 'sheltered', created_at: '2026-06-14T23:15:00Z' },
+}
+const trees = 't'.repeat(40)
+
+// The map the backend's build_layout draws for the demo garden's two areas.
+export const demoFarm: FarmOut = {
+  coins: demoGarden.coins,
+  layout: {
+    width: 40,
+    height: 30,
+    rows: [
+      trees,
+      trees,
+      ...Array<string>(3).fill('ttgCCCCCggHHHggggggggSSSSSggggggggggggtt'),
+      'ttgggpgggggpgggggggggggpggggggggggggggtt',
+      'ttppppppppppppppppppppppggggggggggggggtt',
+      'ttgffffpfffggfffpffgggggggggggggggggggtt',
+      ...Array<string>(3).fill('ttgfyyyyyyfggfyyyyfgggggggggggggggggggtt'),
+      'ttgfyyyyyyfggffffffgggggggggggggggggggtt',
+      'ttgffffffffgggggggggggggggggggggggggggtt',
+      ...Array<string>(15).fill(`tt${'g'.repeat(36)}tt`),
+      trees,
+      trees,
+    ],
+    yards,
+    cottage: { x: 3, y: 2, w: 5, h: 3, door: [5, 5] },
+    shop: { x: 21, y: 2, w: 5, h: 3, door: [23, 5] },
+    shed: { x: 10, y: 2, w: 3, h: 3, door: [11, 5] },
+    spawn: [5, 6],
+  },
+  pots: demoGarden.areas.flatMap((area, index) =>
+    area.pots.map((pot) => ({
+      id: pot.id,
+      tile_x: yards[index].x + pot.x,
+      tile_y: yards[index].y + pot.y,
+      size: pot.size,
+      sheltered: pot.sheltered,
+      plants: pot.plants.map(({ id, name, stage, profile }) => ({ id, name, stage, category: profile.category })),
+      last_care: lastCare[pot.id] ?? null,
+      open_quests: demoToday.quests
+        .filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
+        .map((quest) => quest.title),
+    })),
+  ),
+  catalogue: [
+    { key: 'fence', name: 'Fence', price: 30, sprite: 'deco_fence', walkable: false },
+    { key: 'stepping_stone', name: 'Stepping stone', price: 30, sprite: 'deco_stepping_stone', walkable: true },
+    { key: 'flower_bed', name: 'Flower bed', price: 40, sprite: 'deco_flower_bed', walkable: false },
+    { key: 'signpost', name: 'Signpost', price: 40, sprite: 'deco_signpost', walkable: false },
+    { key: 'barrel', name: 'Barrel', price: 50, sprite: 'deco_barrel', walkable: false },
+    { key: 'lantern', name: 'Lantern', price: 60, sprite: 'deco_lantern', walkable: false },
+    { key: 'bench', name: 'Bench', price: 80, sprite: 'deco_bench', walkable: false },
+    { key: 'well', name: 'Well', price: 120, sprite: 'deco_well', walkable: false },
+  ],
+  decorations: [
+    { id: 1, item_key: 'bench', x: 8, y: 14 },
+    { id: 2, item_key: 'lantern', x: null, y: null },
+  ],
+}
+
+export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null } }
+
+const [demoArea] = demoGarden.areas
+const [demoPot] = demoArea.pots
+const [demoPlant] = demoPot.plants
+const [placed, stored] = demoFarm.decorations
+const noContent = () => new HttpResponse(null, { status: 204 })
+
+export const handlers = [
+  http.get('/api/garden', () => HttpResponse.json(demoGarden)),
+  http.post('/api/garden', () => HttpResponse.json(demoGarden, { status: 201 })),
+  http.get('/api/geocode', () => HttpResponse.json(demoPlaces)),
+  http.post('/api/areas', () => HttpResponse.json(demoArea, { status: 201 })),
+  http.patch('/api/areas/:id', () => HttpResponse.json(demoArea)),
+  http.delete('/api/areas/:id', noContent),
+  http.post('/api/areas/:id/pots', () => HttpResponse.json(demoPot, { status: 201 })),
+  http.patch('/api/pots/:id', () => HttpResponse.json(demoPot)),
+  http.delete('/api/pots/:id', noContent),
+  http.post('/api/pots/:id/plants', () => HttpResponse.json(demoPlant, { status: 201 })),
+  http.patch('/api/plants/:id', () => HttpResponse.json(demoPlant)),
+  http.delete('/api/plants/:id', noContent),
+  http.get('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),
+  http.patch('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),
+  http.get('/api/today', () => HttpResponse.json(demoToday)),
+  http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction)),
+  http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)),
+  http.post('/api/care-log/:id/photo', () => HttpResponse.json(demoPhoto)),
+  http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
+  http.get('/api/farm', () => HttpResponse.json(demoFarm)),
+  http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
+  http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
+  http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
+]
+
+export const server = setupServer(...handlers)

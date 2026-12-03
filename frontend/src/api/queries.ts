@@ -1,0 +1,23 @@
+import { type QueryClient, useQuery } from '@tanstack/react-query'
+import { api, ApiError } from './client'
+
+export const keys = {
+  garden: ['garden'],
+  today: ['today'],
+  farm: ['farm'],
+  history: (potId: number) => ['history', potId],
+  profile: (id: number) => ['profile', id],
+}
+
+export const retry = (failures: number, error: Error) =>
+  failures < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500)
+
+export const invalidateCoinsAndQuests = (client: QueryClient) =>
+  Promise.all([keys.today, keys.farm].map((queryKey) => client.invalidateQueries({ queryKey })))
+
+export const invalidateGarden = (client: QueryClient) =>
+  Promise.all([client.invalidateQueries({ queryKey: keys.garden }), invalidateCoinsAndQuests(client)])
+
+export const useGarden = () => useQuery({ queryKey: keys.garden, queryFn: api.getGarden })
+export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getToday })
+export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })

@@ -1,0 +1,90 @@
+import type {
+  ActionOut,
+  Area,
+  AreaCreate,
+  AreaPatch,
+  BuyOut,
+  CareProfile,
+  CompleteIn,
+  Decoration,
+  FarmOut,
+  Garden,
+  GardenCreate,
+  HistoryEntry,
+  PhotoOut,
+  Place,
+  Plant,
+  PlantCreate,
+  PlantPatch,
+  Pot,
+  PotCreate,
+  PotPatch,
+  ProfilePatch,
+  TodayOut,
+  WaterIn,
+} from './types'
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+  ) {
+    super(detail)
+    this.name = 'ApiError'
+  }
+}
+
+async function errorDetail(response: Response): Promise<string> {
+  const body: { detail?: string | { msg: string }[] } | null = await response.json().catch(() => null)
+  const detail = body?.detail
+  if (typeof detail === 'string') return detail
+  return Array.isArray(detail) ? detail.map(({ msg }) => msg).join(' ') : response.statusText
+}
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(`/api${path}`, init).catch(() => {
+    throw new ApiError(0, 'Could not reach the garden. Check your connection.')
+  })
+  if (!response.ok) throw new ApiError(response.status, await errorDetail(response))
+  return response
+}
+
+const json = async <T>(path: string, init?: RequestInit): Promise<T> => (await request(path, init)).json()
+
+const send = <T>(method: string, path: string, body: unknown) =>
+  json<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+const remove = async (path: string) => {
+  await request(path, { method: 'DELETE' })
+}
+
+export const api = {
+  getGarden: () => json<Garden>('/garden'),
+  createGarden: (body: GardenCreate) => send<Garden>('POST', '/garden', body),
+  geocode: (q: string) => json<Place[]>(`/geocode?${new URLSearchParams({ q })}`),
+  createArea: (body: AreaCreate) => send<Area>('POST', '/areas', body),
+  updateArea: (id: number, body: AreaPatch) => send<Area>('PATCH', `/areas/${id}`, body),
+  deleteArea: (id: number) => remove(`/areas/${id}`),
+  createPot: (areaId: number, body: PotCreate) => send<Pot>('POST', `/areas/${areaId}/pots`, body),
+  updatePot: (id: number, body: PotPatch) => send<Pot>('PATCH', `/pots/${id}`, body),
+  deletePot: (id: number) => remove(`/pots/${id}`),
+  addPlant: (potId: number, body: PlantCreate) => send<Plant>('POST', `/pots/${potId}/plants`, body),
+  updatePlant: (id: number, body: PlantPatch) => send<Plant>('PATCH', `/plants/${id}`, body),
+  removePlant: (id: number, reason: 'died' | 'removed') => remove(`/plants/${id}?reason=${reason}`),
+  getProfile: (id: number) => json<CareProfile>(`/care-profiles/${id}`),
+  updateProfile: (id: number, body: ProfilePatch) => send<CareProfile>('PATCH', `/care-profiles/${id}`, body),
+  getToday: () => json<TodayOut>('/today'),
+  waterPot: (potId: number, body: WaterIn) => send<ActionOut>('POST', `/pots/${potId}/water`, body),
+  completeQuest: (questId: number, body: CompleteIn) => send<ActionOut>('POST', `/quests/${questId}/complete`, body),
+  uploadPhoto: (logId: number, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return json<PhotoOut>(`/care-log/${logId}/photo`, { method: 'POST', body })
+  },
+  getHistory: (potId: number) => json<HistoryEntry[]>(`/pots/${potId}/history`),
+  getFarm: () => json<FarmOut>('/farm'),
+  buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
+  placeDecoration: (id: number, x: number, y: number) =>
+    send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
+  storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+}
