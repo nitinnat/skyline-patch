@@ -19,7 +19,7 @@ DUPLICATE_WINDOW = timedelta(seconds=10)
 PAID = "Nice work. +{} coins."
 PAID_FOR_ANSWER = {
     "soil_wet": "Good check. +{} coins. I'll wait longer next time.",
-    "something_off": "Thanks for looking. +{} coins. Add a note or photo so you remember what you saw.",
+    "something_off": "Thanks for looking. +{} coins. Add a photo so you remember what you saw.",
 }
 NOTE_SAVED = "Thanks for looking. +{} coins. Your note is saved."
 LOGGED = "Logged."

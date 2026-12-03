@@ -388,12 +388,12 @@ async def test_look_in_something_off(client, session, plant):
 
 
 @pytest.mark.parametrize("extra", [{}, {"note": None}, {"note": ""}], ids=["no note", "null note", "empty note"])
-async def test_look_in_something_off_without_a_note_asks_for_one(client, session, plant, extra):
+async def test_look_in_something_off_without_a_note_asks_for_a_photo(client, session, plant, extra):
     look = await open_quest(client, "look_in")
 
     r = (await complete(client, look["id"], "something_off", **extra)).json()
 
-    assert r["message"] == "Thanks for looking. +5 coins. Add a note or photo so you remember what you saw."
+    assert r["message"] == "Thanks for looking. +5 coins. Add a photo so you remember what you saw."
     assert r["coins_earned"] == 5 and r["coins"] == 5
 
 
