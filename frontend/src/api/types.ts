@@ -26,7 +26,7 @@ export interface ProfileSummary {
 
 export interface CareProfile extends ProfileSummary {
   species_key: string
-  details: Record<string, string>
+  details: Partial<Record<string, string>>
 }
 
 export interface Plant {

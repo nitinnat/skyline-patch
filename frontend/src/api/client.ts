@@ -37,8 +37,11 @@ export class ApiError extends Error {
 async function errorDetail(response: Response): Promise<string> {
   const body: { detail?: string | { msg: string }[] } | null = await response.json().catch(() => null)
   const detail = body?.detail
-  if (typeof detail === 'string') return detail
-  return Array.isArray(detail) ? detail.map(({ msg }) => msg).join(' ') : response.statusText
+  return (
+    (typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(({ msg }) => msg).join(' ') : '') ||
+    response.statusText ||
+    `Something went wrong (${response.status}).`
+  )
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {

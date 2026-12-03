@@ -18,6 +18,12 @@ export const invalidateCoinsAndQuests = (client: QueryClient) =>
 export const invalidateGarden = (client: QueryClient) =>
   Promise.all([client.invalidateQueries({ queryKey: keys.garden }), invalidateCoinsAndQuests(client)])
 
-export const useGarden = () => useQuery({ queryKey: keys.garden, queryFn: api.getGarden })
+const gardenIfAny = () =>
+  api.getGarden().catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  })
+
+export const useGarden = () => useQuery({ queryKey: keys.garden, queryFn: gardenIfAny })
 export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getToday })
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
