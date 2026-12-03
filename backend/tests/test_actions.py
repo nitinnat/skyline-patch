@@ -515,6 +515,11 @@ async def test_stage_change_logged(client, session, plant):
 async def test_photo_attaches_to_log(client, plant, media_dir):
     log_id = (await water(client)).json()["log_id"]
 
+    assert (await upload(client, log_id, "notes.txt", b"just some text", "text/plain")).status_code == 415
+    assert (await upload(client, log_id, "big.png", PNG + bytes(11 * 1024 * 1024), "image/png")).status_code == 413
+    assert list(media_dir.iterdir()) == []
+    assert (await client.get("/api/pots/1/history")).json()[0]["photo_url"] is None
+
     r = await upload(client, log_id, "leaf.png", PNG, "image/png")
 
     assert r.status_code == 200
@@ -523,11 +528,6 @@ async def test_photo_attaches_to_log(client, plant, media_dir):
     assert [path.name for path in media_dir.iterdir()] == [url.removeprefix("/media/")]
     served = await client.get(url)
     assert served.content == PNG and served.headers["content-type"] == "image/png"
-    assert (await client.get("/api/pots/1/history")).json()[0]["photo_url"] == url
-
-    assert (await upload(client, log_id, "notes.txt", b"just some text", "text/plain")).status_code == 415
-    assert (await upload(client, log_id, "big.png", PNG + bytes(11 * 1024 * 1024), "image/png")).status_code == 413
-    assert len(list(media_dir.iterdir())) == 1
     assert (await client.get("/api/pots/1/history")).json()[0]["photo_url"] == url
 
 
@@ -569,22 +569,38 @@ async def test_photo_at_the_size_limit_is_kept(client, plant, media_dir):
     log_id = (await water(client)).json()["log_id"]
     limit = 10 * 1024 * 1024
 
-    assert (await upload(client, log_id, "a.png", PNG + bytes(limit - len(PNG)), "image/png")).status_code == 200
     r = await upload(client, log_id, "b.png", PNG + bytes(limit - len(PNG) + 1), "image/png")
+    assert (await upload(client, log_id, "a.png", PNG + bytes(limit - len(PNG)), "image/png")).status_code == 200
 
     assert r.status_code == 413 and r.json() == {"detail": "Photos can be at most 10 MB."}
     assert [path.stat().st_size for path in media_dir.iterdir()] == [limit]
 
 
-async def test_second_photo_replaces_the_reference(client, session, plant, media_dir):
+async def test_a_second_photo_is_refused_and_the_first_is_untouched(client, session, plant, media_dir):
     log_id = (await water(client)).json()["log_id"]
     first = (await upload(client, log_id, "a.png", PNG, "image/png")).json()["photo_url"]
 
-    second = (await upload(client, log_id, "b.jpg", JPEG, "image/jpeg")).json()["photo_url"]
+    r = await upload(client, log_id, "b.jpg", JPEG, "image/jpeg")
 
-    assert second != first and second.endswith(".jpg")
-    assert await session.scalar(select(CareLog.photo_path)) == second.removeprefix("/media/")
-    assert len(list(media_dir.iterdir())) == 2
+    assert r.status_code == 409 and r.json() == {"detail": "This entry already has a photo."}
+    assert await session.scalar(select(CareLog.photo_path)) == first.removeprefix("/media/")
+    assert [(path.name, path.read_bytes()) for path in media_dir.iterdir()] == [(first.removeprefix("/media/"), PNG)]
+    assert (await client.get(first)).content == PNG
+    assert (await client.get("/api/pots/1/history")).json()[0]["photo_url"] == first
+
+
+async def test_two_photos_at_once_keep_one(client, session, plant, media_dir):
+    log_id = (await water(client)).json()["log_id"]
+
+    async with asyncio.timeout(10):
+        first, second = await asyncio.gather(
+            upload(client, log_id, "a.png", PNG, "image/png"), upload(client, log_id, "b.jpg", JPEG, "image/jpeg")
+        )
+
+    assert sorted(r.status_code for r in (first, second)) == [200, 409]
+    kept = next(r for r in (first, second) if r.status_code == 200).json()["photo_url"].removeprefix("/media/")
+    assert await session.scalar(select(CareLog.photo_path)) == kept
+    assert [path.name for path in media_dir.iterdir()] == [kept]
 
 
 async def test_photo_for_unknown_log(client, plant, media_dir):

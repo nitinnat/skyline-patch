@@ -499,6 +499,52 @@ test('a photo can go with the latest history entry without logging anything new'
   expect(watered).not.toHaveBeenCalled()
 })
 
+test('an entry that already has a photo takes no second one', async () => {
+  const uploaded = vi.fn()
+  server.use(
+    http.post('/api/care-log/:id/photo', () => {
+      uploaded()
+      return HttpResponse.json(demoPhoto)
+    }),
+    http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory.slice(1))),
+  )
+  const user = renderGarden()
+  const sheet = await openPot(user, BASIL, 'Basil')
+
+  expect(
+    await sheet.findByText('This entry already has a photo. Log something new to add another.'),
+  ).toBeInTheDocument()
+  expect(sheet.getByLabelText('Add photo')).toBeDisabled()
+  expect(sheet.queryByText('Goes with the latest entry in the history below.')).not.toBeInTheDocument()
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+
+  await waitFor(() => expect(sheet.getByLabelText('Add photo')).toBeEnabled())
+  expect(sheet.getByText('Goes with the latest entry in the history below.')).toBeInTheDocument()
+  expect(uploaded).not.toHaveBeenCalled()
+})
+
+test('after a photo is saved the same entry takes no second one', async () => {
+  const uploaded = vi.fn()
+  server.use(
+    http.post('/api/care-log/:id/photo', () => {
+      uploaded()
+      return HttpResponse.json(demoPhoto)
+    }),
+  )
+  const user = renderGarden()
+  const sheet = await openPot(user, BASIL, 'Basil')
+  await waitFor(() => expect(sheet.getByLabelText('Add photo')).toBeEnabled())
+
+  await user.upload(sheet.getByLabelText('Add photo'), new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
+
+  expect(await sheet.findByText('Photo saved.')).toBeInTheDocument()
+  expect(sheet.getByLabelText('Add photo')).toBeDisabled()
+  expect(sheet.getByText('This entry already has a photo. Log something new to add another.')).toBeInTheDocument()
+  expect(sheet.queryByText('Goes with the latest entry in the history below.')).not.toBeInTheDocument()
+  expect(uploaded).toHaveBeenCalledOnce()
+})
+
 test('the sheet says why each quest is there and where a note goes', async () => {
   const user = renderGarden()
   const basil = await openPot(user, BASIL, 'Basil')

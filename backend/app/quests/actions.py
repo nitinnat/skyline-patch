@@ -149,9 +149,14 @@ async def complete_quest(
 
 
 async def attach_photo(session: AsyncSession, garden: Garden, log_id: int, file: UploadFile) -> str:
-    log = await session.scalar(select(CareLog).where(CareLog.id == log_id, CareLog.garden_id == garden.id))
+    # Two uploads to one entry queue on its row, so the second finds the first one's photo and stores nothing.
+    log = await session.scalar(
+        select(CareLog).where(CareLog.id == log_id, CareLog.garden_id == garden.id).with_for_update()
+    )
     if log is None:
         raise HTTPException(404, "Care log entry not found.")
+    if log.photo_path is not None:
+        raise HTTPException(409, "This entry already has a photo.")
     log.photo_path = await save_photo(file)
     logger.info("[photo] log=%s file=%s bytes=%s", log.id, log.photo_path, file.size)
     return f"{MEDIA_URL}/{log.photo_path}"
