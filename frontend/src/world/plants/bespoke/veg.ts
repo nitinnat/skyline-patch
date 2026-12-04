@@ -196,9 +196,11 @@ export const okra: Recipe = (b, c) => {
     const end = p.clone().addScaledVector(dir, W * 0.28 * (1 - t * 0.4))
     stem(b, [p, p.clone().lerp(end, 0.5).add(v3(0, 0.02, 0)), end], 0.006, 0.004, '#7a7f3a', 4)
     b.add(palmLeaf({ ...leafSpec, color: leafTones[k % 3] }), orient(end, dirFrom(k * 2.4, -0.1), 0, W * 0.5 * (1 - t * 0.4)))
-    if (c.bloom && t > 0.35) {
-      if (k % 3 === 0) flatFlower(b, facing(p.clone().addScaledVector(dir, 0.03), v3(dir.x, 0.9, dir.z)), { color: c.flower, size: 0.1, center: '#6a1f2a' })
-      else ribbedPod(b, facing(p.clone().addScaledVector(dir, 0.015), v3(dir.x * 0.35, 1, dir.z * 0.35)), c.fruit(t < 0.6 ? 1 : 0.2), 0.24 * c.fruitSize, 0.03)
+    if (c.bloom && t > 0.3) {
+      const side = dirFrom(k * 2.4 + Math.PI * 0.8, 0)
+      const at0 = p.clone().addScaledVector(side, 0.035)
+      if (k % 3 === 0) flatFlower(b, facing(at0.clone().addScaledVector(side, 0.03), v3(side.x, 0.8, side.z).normalize()), { color: c.flower, size: 0.13, center: '#6a1f2a' })
+      else ribbedPod(b, facing(at0, v3(side.x * 0.45, 1, side.z * 0.45).normalize()), c.fruit(t < 0.6 ? 1 : 0.2), 0.3 * c.fruitSize, 0.035)
     }
   }
 }
