@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { PlannedBuilding } from './farmPlan'
 
 const geometries = new Map<string, THREE.BufferGeometry>()
@@ -207,10 +208,44 @@ function shop({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow, 
   return group
 }
 
+// A static model drawn as one mesh per material and shadow setting, so a building costs a few draw calls, not dozens.
+interface Part {
+  material: THREE.Material
+  shadow: boolean
+  geometries: THREE.BufferGeometry[]
+}
+
+function merged(model: THREE.Group) {
+  model.updateMatrixWorld(true)
+  const parts = new Map<string, Part>()
+  const lights: THREE.PointLight[] = []
+  model.traverse((child) => {
+    if (child instanceof THREE.PointLight) lights.push(child)
+    if (!(child instanceof THREE.Mesh) || Array.isArray(child.material)) return
+    const key = `${child.material.uuid}-${child.castShadow}`
+    const part: Part = parts.get(key) ?? { material: child.material, shadow: child.castShadow, geometries: [] }
+    const geometry: THREE.BufferGeometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone()
+    part.geometries.push(geometry.applyMatrix4(child.matrixWorld))
+    parts.set(key, part)
+  })
+  const out = new THREE.Group()
+  for (const { material, shadow, geometries } of parts.values()) {
+    const mesh = new THREE.Mesh(mergeGeometries(geometries), material)
+    mesh.castShadow = shadow
+    mesh.receiveShadow = true
+    out.add(mesh)
+  }
+  for (const light of lights) {
+    light.position.setFromMatrixPosition(light.matrixWorld)
+    out.add(light)
+  }
+  return out
+}
+
 export function buildingModel(building: PlannedBuilding, glow: Glow, sign: Sign) {
-  if (building.name === 'cottage') return cottage(building, glow)
-  if (building.name === 'shed') return shed(building, glow)
-  return shop(building, glow, sign)
+  if (building.name === 'cottage') return merged(cottage(building, glow))
+  if (building.name === 'shed') return merged(shed(building, glow))
+  return merged(shop(building, glow, sign))
 }
 
 export function gate(name: string, sign: Sign) {
@@ -224,7 +259,7 @@ export function gate(name: string, sign: Sign) {
     plate.rotation.y = side > 0 ? 0 : Math.PI
     group.add(plate)
   }
-  return group
+  return merged(group)
 }
 
 export const FENCE = {
