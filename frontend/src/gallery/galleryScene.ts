@@ -28,15 +28,15 @@ async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
   if (entry.kind === 'hero')
     return Promise.all(
       (['everyday', 'weekend', 'gardening'] as const).map(async (outfit, k) => {
-      const slot = new THREE.Group()
-      const hero = await buildHero({ outfit, beard: k !== 1 })
-      hero.object.rotation.y = (1 - k) * 0.3
-      hero.play(k === 0 ? 'walk' : k === 1 ? 'water' : 'wave')
-      heroes[k] = hero
-      slot.add(hero.object)
-      slot.userData.width = 1.1
-      return slot
-    }),
+        const slot = new THREE.Group()
+        const hero = await buildHero({ outfit, beard: k !== 1 })
+        hero.object.rotation.y = (1 - k) * 0.3
+        hero.play(k === 0 ? 'walk' : k === 1 ? 'water' : 'wave')
+        heroes[k] = hero
+        slot.add(hero.object)
+        slot.userData.width = 1.1
+        return slot
+      }),
     )
   return POTS.map(({ size, glaze, mark, cloche }) => {
     const slot = new THREE.Group()
