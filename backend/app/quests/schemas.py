@@ -3,8 +3,8 @@ from typing import Literal
 
 from pydantic import AliasPath, BaseModel, Field
 
-from app.garden.schemas import Out
-from app.models import Category, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
+from app.garden.schemas import Out, PlantLook
+from app.models import LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
 
 
 class GardenToday(Out):
@@ -19,12 +19,11 @@ class WeatherToday(Out):
     wind_gust_mph: float
 
 
-class PlantToday(Out):
+class PlantToday(PlantLook):
     id: int
     name: str
     variety: str | None
     stage: Stage
-    category: Category = Field(validation_alias=AliasPath("care_profile", "category"))
     profile_id: int = Field(validation_alias="care_profile_id")
     needs_review: bool = Field(validation_alias=AliasPath("care_profile", "needs_review"))
 

@@ -1,7 +1,9 @@
 from typing import Annotated, Any
 from zoneinfo import available_timezones
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, AliasPath, BaseModel, ConfigDict, Field, StringConstraints
+
+from app.catalogue.schemas import Light, ModelId, ShownForm, ShownLook
 
 from app.models import Category, PotSize, Stage, Sun
 from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
@@ -37,6 +39,28 @@ class ProfileSummary(Out):
     max_temp_f: int
     max_wind_mph: int
     needs_review: bool
+    catalogue_key: str | None
+    model: ModelId | None
+    form: ShownForm
+    look: ShownLook
+    light: Light | None
+    notes: str | None
+    estimated: bool = Field(validation_alias="needs_review")
+
+
+def on_profile(field: str):
+    return Field(validation_alias=AliasPath("care_profile", field))
+
+
+class PlantLook(Out):
+    category: Category = on_profile("category")
+    catalogue_key: str | None = on_profile("catalogue_key")
+    model: ModelId | None = on_profile("model")
+    form: ShownForm = on_profile("form")
+    look: ShownLook = on_profile("look")
+    light: Light | None = on_profile("light")
+    notes: str | None = on_profile("notes")
+    estimated: bool = on_profile("needs_review")
 
 
 class ProfileOut(ProfileSummary):

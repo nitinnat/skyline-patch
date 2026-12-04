@@ -4,7 +4,20 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.models import CareLog, CareProfile, Category, LogAction, Plant, Pot, PotSize, Quest, QuestKind, QuestStatus
+from app.models import (
+    AreaKind,
+    CareLog,
+    CareProfile,
+    Category,
+    LogAction,
+    Outfit,
+    Plant,
+    Pot,
+    PotSize,
+    Quest,
+    QuestKind,
+    QuestStatus,
+)
 
 NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 DAY = date(2026, 1, 15)
@@ -44,6 +57,33 @@ async def test_pot_cell_unique_per_area(session, area):
     )
     with pytest.raises(IntegrityError, match="uq_pots_area_cell"):
         await session.flush()
+
+
+async def test_a_removed_pot_frees_its_cell(session, area):
+    session.add_all(
+        [
+            Pot(area_id=area.id, x=1, y=1, size=PotSize.M, created_at=NOW, removed_at=NOW),
+            Pot(area_id=area.id, x=1, y=1, size=PotSize.M, created_at=NOW, removed_at=NOW),
+            Pot(area_id=area.id, x=1, y=1, size=PotSize.S, created_at=NOW),
+        ]
+    )
+    await session.flush()
+
+    assert await session.scalar(select(func.count()).select_from(Pot)) == 3
+
+
+async def test_garden_and_area_defaults(session, garden, area):
+    await session.refresh(garden)
+    await session.refresh(area)
+    assert (garden.outfit, garden.beard, area.kind, area.removed_at) == (Outfit.everyday, True, AreaKind.balcony, None)
+
+
+async def test_profile_look_columns_start_empty(session):
+    basil = profile("basil")
+    session.add(basil)
+    await session.flush()
+
+    assert (basil.catalogue_key, basil.model, basil.form, basil.look, basil.light, basil.notes) == (None,) * 6
 
 
 async def test_species_key_unique(session):

@@ -70,13 +70,19 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     decorations = await session.scalars(
         select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id).order_by(OwnedDecoration.id)
     )
+    areas = {row.id: row for row in await session.execute(select(Area.id, Area.name, Area.kind).where(Area.garden_id == garden.id))}
     return {
         "coins": garden.coins,
+        "outfit": garden.outfit,
+        "beard": garden.beard,
         "layout": {
             "width": layout.width,
             "height": layout.height,
             "rows": layout.rows,
-            "yards": [{"area_id": area_id, **asdict(yard)} for area_id, yard in layout.yards.items()],
+            "yards": [
+                {"area_id": area_id, "name": areas[area_id].name, "kind": areas[area_id].kind, **asdict(yard)}
+                for area_id, yard in layout.yards.items()
+            ],
             "cottage": building_out(layout.cottage),
             "shop": building_out(layout.shop),
             "shed": building_out(layout.shed),
