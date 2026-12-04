@@ -5,15 +5,14 @@ Revises: 0001
 Create Date: 2026-12-04 10:00:00
 
 """
+import json
 import logging
+from pathlib import Path
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
-
-from app.catalogue import match_name
-from app.catalogue.service import missing_columns
 
 revision: str = '0002'
 down_revision: Union[str, Sequence[str], None] = '0001'
@@ -22,6 +21,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 logger = logging.getLogger("alembic.runtime.migration")
 TEXT_COLUMNS = ("catalogue_key", "model", "form", "light", "notes")
+PLANTS = Path(__file__).resolve().parents[2] / "app" / "catalogue" / "plants"
 
 
 def upgrade() -> None:
@@ -38,25 +38,38 @@ def upgrade() -> None:
     link_profiles()
 
 
+def fold(name: str) -> str:
+    return " ".join(name.lower().split())
+
+
 def link_profiles() -> None:
-    profiles = sa.table(
-        'care_profiles',
-        sa.column('id'),
-        sa.column('species_key'),
-        *(sa.column(column) for column in TEXT_COLUMNS),
-        sa.column('look', postgresql.JSONB),
-    )
+    """Self-contained on purpose: it reads the plant files as they are when it runs, not through the app's code."""
+    keys = {}
+    for path in sorted(PLANTS.glob("*.json")):
+        for entry in json.loads(path.read_text()):
+            for name in (entry["name"], *entry.get("aliases", [])):
+                keys.setdefault(fold(name), entry["key"])
+    profiles = sa.table('care_profiles', sa.column('id'), sa.column('species_key'), sa.column('catalogue_key'))
     bind = op.get_bind()
     linked = []
-    for row in bind.execute(sa.select(profiles)).mappings().all():
-        entry = match_name(row['species_key'])
-        if entry is not None:
-            bind.execute(profiles.update().where(profiles.c.id == row['id']).values(missing_columns(row, entry)))
-            linked.append(f"{row['species_key']}={entry.key}")
+    for profile_id, species_key in bind.execute(sa.select(profiles.c.id, profiles.c.species_key)).all():
+        key = keys.get(fold(species_key))
+        if key is not None:
+            bind.execute(profiles.update().where(profiles.c.id == profile_id).values(catalogue_key=key))
+            linked.append(f"{species_key}={key}")
     logger.info("[0002] linked %s care profiles to the catalogue: %s", len(linked), ", ".join(linked))
 
 
 def downgrade() -> None:
+    pots, areas = op.get_bind().execute(sa.text(
+        "SELECT (SELECT count(*) FROM pots WHERE removed_at IS NOT NULL), "
+        "(SELECT count(*) FROM areas WHERE removed_at IS NOT NULL)"
+    )).one()
+    if pots or areas:
+        raise RuntimeError(
+            f"Refusing to downgrade: {pots} removed pots and {areas} removed areas would come back as live ones, "
+            "or break the one pot to a cell rule. Nothing was changed."
+        )
     op.drop_index('uq_pots_area_cell', table_name='pots', postgresql_where=sa.text('removed_at IS NULL'))
     op.create_unique_constraint('uq_pots_area_cell', 'pots', ['area_id', 'x', 'y'])
     op.drop_column('pots', 'removed_at')

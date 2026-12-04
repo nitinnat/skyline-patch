@@ -3,7 +3,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue import Entry, match_name
-from app.catalogue.service import LOOK_COLUMNS, missing_columns
 from app.models import CareProfile
 from app.profiles.generator import default_profile, species_key
 
@@ -22,8 +21,8 @@ async def insert_profile(session: AsyncSession, profile: CareProfile) -> CarePro
 
 async def get_or_create_profile(session: AsyncSession, source: Entry | str) -> CareProfile:
     """A name that the catalogue knows is that catalogue entry. A profile already made for an entry, under its key
-    or any of its names, keeps its numbers and gains the look columns it lacks. Any other name gets the standard
-    numbers, marked for review."""
+    or any of its names, keeps its numbers and is linked to the entry, which says how it looks. Any other name gets
+    the standard numbers, marked for review."""
     entry = match_name(source) if isinstance(source, str) else source
     if entry is None:
         key = species_key(source)
@@ -48,7 +47,6 @@ async def get_or_create_profile(session: AsyncSession, source: Entry | str) -> C
                 **entry.model_dump(include=NUMBERS),
             ),
         )
-    current = {column: getattr(profile, column) for column in LOOK_COLUMNS}
-    for column, value in missing_columns(current, entry).items():
-        setattr(profile, column, value)
+    if profile.catalogue_key is None:
+        profile.catalogue_key = entry.key
     return profile

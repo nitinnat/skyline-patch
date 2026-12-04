@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, ValidationInfo, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models import Category
 from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
@@ -168,19 +168,3 @@ DEFAULT_LOOKS = {
 
 def default_look(category: Category) -> tuple[Form, Look]:
     return DEFAULT_LOOKS[category]
-
-
-def form_or_default(form: Form | None, info: ValidationInfo) -> Form:
-    return form if form is not None else default_look(info.data["category"])[0]
-
-
-def stored_look(look: dict | None, category: Category) -> Look:
-    return Look.model_validate(look) if look is not None else default_look(category)[1]
-
-
-def look_or_default(look: dict | None, info: ValidationInfo) -> Look:
-    return stored_look(look, info.data["category"])
-
-
-ShownForm = Annotated[Form, BeforeValidator(form_or_default)]
-ShownLook = Annotated[Look, BeforeValidator(look_or_default)]

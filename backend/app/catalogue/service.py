@@ -1,19 +1,17 @@
 import re
 from collections import Counter
-from collections.abc import Mapping
 from functools import cache
 from itertools import chain
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import TypeAdapter
+from pydantic import BeforeValidator, TypeAdapter, ValidationInfo
 
-from app.catalogue.schemas import Entry, Look, stored_look
-from app.models import CareProfile
+from app.catalogue.schemas import Entry, Form, Light, Look, ModelId, default_look
+from app.models import CareProfile, Category
 from app.profiles.generator import species_key
 
 PLANTS_DIR = Path(__file__).parent / "plants"
-LOOK_COLUMNS = ("catalogue_key", "model", "form", "look", "light", "notes")
 ENTRIES = TypeAdapter(list[Entry])
 
 
@@ -104,17 +102,30 @@ def match_name(name: str) -> Entry | None:
     return catalogue().match_name(name)
 
 
+def shown(field: str, stored: Any, catalogue_key: str | None, category: Category) -> Any:
+    """How a profile looks is read from its catalogue entry each time it is shown, so the catalogue's latest word wins.
+    The stored columns speak only for a profile with no entry (an online estimate), then the category default."""
+    entry = get(catalogue_key) if catalogue_key else None
+    if entry is not None:
+        return getattr(entry, field)
+    if stored is None and field in ("form", "look"):
+        return dict(zip(("form", "look"), default_look(category)))[field]
+    return stored
+
+
 def look_for(profile: CareProfile) -> Look:
-    return stored_look(profile.look, profile.category)
+    return Look.model_validate(shown("look", profile.look, profile.catalogue_key, profile.category))
 
 
-def missing_columns(current: Mapping[str, Any], entry: Entry) -> dict[str, Any]:
-    columns = {
-        "catalogue_key": entry.key,
-        "model": entry.model,
-        "form": entry.form,
-        "look": entry.look.model_dump(mode="json", exclude_none=True),
-        "light": entry.light,
-        "notes": entry.notes,
-    }
-    return {column: value for column, value in columns.items() if current[column] is None}
+def shown_from_profile(field: str) -> BeforeValidator:
+    def pick(stored: Any, info: ValidationInfo) -> Any:
+        return shown(field, stored, info.data["catalogue_key"], info.data["category"])
+
+    return BeforeValidator(pick)
+
+
+ShownModel = Annotated[ModelId | None, shown_from_profile("model")]
+ShownForm = Annotated[Form, shown_from_profile("form")]
+ShownLook = Annotated[Look, shown_from_profile("look")]
+ShownLight = Annotated[Light | None, shown_from_profile("light")]
+ShownNotes = Annotated[str | None, shown_from_profile("notes")]

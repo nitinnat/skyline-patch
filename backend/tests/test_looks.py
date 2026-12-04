@@ -1,47 +1,95 @@
 import pytest
 from sqlalchemy import update
 
-from app.catalogue import look_for
+from app.catalogue import look_for, service
 from app.catalogue.schemas import default_look
-from app.catalogue.service import missing_columns, validate_entries
+from app.catalogue.service import Catalogue, validate_entries
 from app.models import Area, AreaKind, CareProfile, Category, Garden, Outfit
 from tests.fakes import HERB_LOOK
 
 TULSI_LOOK = {"leaf": "oval", "leaf_color": "#4a7f3a", "leaf_size": 0.8, "height_in": 24, "spread_in": 18,
               "density": 0.8, "flower_shape": "spike", "flower_color": "#b48ac9", "fruit_shape": "none"}
-TULSI = {"catalogue_key": "tulsi", "model": "tulsi", "form": "bushy_herb", "light": "full_sun",
-         "notes": "Pinch the flower spikes to keep the leaves coming."}
+TULSI = {"key": "tulsi", "name": "Tulsi", "scientific_name": "Ocimum tenuiflorum", "category": "leafy_herb",
+         "water_interval_days": 2, "min_temp_f": 50, "max_temp_f": 100, "max_wind_mph": 25, "light": "full_sun",
+         "notes": "Pinch the flower spikes.", "model": "tulsi", "form": "bushy_herb", "look": TULSI_LOOK}
+FERN_LOOK = {"leaf": "frond", "leaf_color": "#3f7a3a", "leaf_size": 1.2, "height_in": 20, "spread_in": 24,
+             "density": 0.9, "flower_shape": "none", "fruit_shape": "none"}
+STORED = {"model": "basil", "form": "fern", "look": FERN_LOOK, "light": "shade", "notes": "A stored copy."}
 
 
-def shown(look: dict) -> dict:
+def full(look: dict) -> dict:
     return {"flower_color": None, "fruit_color": None, "fruit_unripe_color": None, "fruit_size": None, **look}
 
 
-@pytest.fixture
-async def tulsi_profile(session, plant):
-    await session.execute(update(CareProfile).values(look=TULSI_LOOK, needs_review=True, **TULSI))
-    await session.commit()
+def shown(entry: dict) -> dict:
+    return {key: entry[key] for key in ["model", "form", "light", "notes"]} | {"look": full(entry["look"])}
 
 
 def picked(source: dict) -> dict:
-    return {key: source[key] for key in HERB_LOOK}
+    return {key: source[key] for key in ["model", "form", "look", "light", "notes"]}
+
+
+@pytest.fixture
+def use_catalogue(monkeypatch):
+    def use(*entries: dict) -> None:
+        monkeypatch.setattr(service, "catalogue", lambda: Catalogue(validate_entries(list(entries))))
+
+    return use
+
+
+async def store(session, **columns) -> None:
+    await session.execute(update(CareProfile).values(**columns))
+    await session.commit()
+
+
+async def everywhere(client) -> list[dict]:
+    return [
+        (await client.get("/api/garden")).json()["areas"][0]["pots"][0]["plants"][0]["profile"],
+        (await client.get("/api/today")).json()["areas"][0]["pots"][0]["plants"][0],
+        (await client.get("/api/farm")).json()["pots"][0]["plants"][0],
+        (await client.get("/api/care-profiles/1")).json(),
+    ]
 
 
 async def test_a_profile_without_a_catalogue_link_shows_its_category_default(client, plant):
     profile = (await client.get("/api/garden")).json()["areas"][0]["pots"][0]["plants"][0]["profile"]
-    assert picked(profile) == HERB_LOOK
+    assert {key: profile[key] for key in HERB_LOOK} == HERB_LOOK
 
 
-async def test_a_linked_profile_shows_its_own_look_everywhere(client, tulsi_profile):
-    expected = {**TULSI, "look": shown(TULSI_LOOK), "estimated": True}
+async def test_a_linked_profile_shows_the_catalogue_not_its_stored_copy(client, session, plant, use_catalogue):
+    use_catalogue(TULSI)
+    await store(session, catalogue_key="tulsi", needs_review=True, **STORED)
 
-    garden = (await client.get("/api/garden")).json()["areas"][0]["pots"][0]["plants"][0]["profile"]
-    today = (await client.get("/api/today")).json()["areas"][0]["pots"][0]["plants"][0]
-    farm = (await client.get("/api/farm")).json()["pots"][0]["plants"][0]
-    profile = (await client.get("/api/care-profiles/1")).json()
+    shown_everywhere = await everywhere(client)
 
-    assert picked(garden) == picked(today) == picked(farm) == picked(profile) == expected
-    assert today["needs_review"] is True and today["category"] == farm["category"] == "leafy_herb"
+    assert [picked(view) for view in shown_everywhere] == [shown(TULSI)] * 4
+    assert all(view["catalogue_key"] == "tulsi" and view["estimated"] is True for view in shown_everywhere)
+
+
+async def test_changing_a_catalogue_entry_changes_what_a_linked_profile_shows(client, session, plant, use_catalogue):
+    use_catalogue(TULSI)
+    await store(session, catalogue_key="tulsi")
+    before = picked((await everywhere(client))[0])
+
+    changed = {**TULSI, "model": None, "form": "flower_spike", "light": "part_sun", "notes": "",
+               "look": {**TULSI_LOOK, "flower_color": "#ffffff"}}
+    use_catalogue(changed)
+
+    assert before == shown(TULSI)
+    assert [picked(view) for view in await everywhere(client)] == [shown(changed)] * 4
+
+
+async def test_an_unlinked_profile_shows_its_stored_estimate(client, session, plant):
+    await store(session, **STORED)
+
+    assert [picked(view) for view in await everywhere(client)] == [shown(STORED)] * 4
+
+
+async def test_a_link_to_an_entry_that_is_gone_falls_back_to_the_stored_look(client, session, plant, use_catalogue):
+    use_catalogue(TULSI)
+    await store(session, catalogue_key="holy-basil", **STORED)
+
+    assert picked((await everywhere(client))[0]) == shown(STORED)
 
 
 async def test_the_default_follows_an_edited_category(client, session, plant):
@@ -74,21 +122,12 @@ async def test_farm_carries_the_hero_outfit_and_beard(client, session, garden):
     assert (payload["outfit"], payload["beard"]) == ("gardening", False)
 
 
-def test_missing_columns_fills_only_empty_columns():
-    [tulsi] = validate_entries([{**{k: v for k, v in TULSI.items() if k != "catalogue_key"}, "key": "tulsi", "name": "Tulsi", "scientific_name": "Ocimum tenuiflorum",
-                                 "category": "leafy_herb", "water_interval_days": 2, "min_temp_f": 50, "max_temp_f": 100,
-                                 "max_wind_mph": 25, "look": TULSI_LOOK}])
-    empty = dict.fromkeys(["catalogue_key", "model", "form", "look", "light", "notes"])
+def test_look_for_a_profile_is_its_catalogue_look_then_its_stored_look_then_its_category_default(use_catalogue):
+    use_catalogue(TULSI)
+    linked = CareProfile(category=Category.leafy_herb, catalogue_key="tulsi", look=FERN_LOOK)
+    estimated = CareProfile(category=Category.leafy_herb, catalogue_key=None, look=FERN_LOOK)
+    bare = CareProfile(category=Category.succulent, catalogue_key=None, look=None)
 
-    assert missing_columns(empty, tulsi) == {**TULSI, "look": TULSI_LOOK}
-    filled = missing_columns({**empty, "notes": "Mine.", "light": "shade"}, tulsi)
-    assert filled == {"catalogue_key": "tulsi", "model": "tulsi", "form": "bushy_herb", "look": TULSI_LOOK}
-    assert missing_columns(dict.fromkeys(empty, "x"), tulsi) == {}
-
-
-def test_look_for_a_profile_is_its_stored_look_or_its_category_default():
-    stored = CareProfile(category=Category.leafy_herb, look=TULSI_LOOK)
-    bare = CareProfile(category=Category.succulent, look=None)
-
-    assert look_for(stored).model_dump(exclude_none=True) == TULSI_LOOK
+    assert look_for(linked).model_dump(exclude_none=True) == TULSI_LOOK
+    assert look_for(estimated).model_dump(exclude_none=True) == FERN_LOOK
     assert look_for(bare) == default_look(Category.succulent)[1]
