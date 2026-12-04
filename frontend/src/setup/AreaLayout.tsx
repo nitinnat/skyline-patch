@@ -74,7 +74,7 @@ export function AreaLayout({ area, drawn = area }: { area: Area; drawn?: SceneAr
       <div className={column}>
         {selection ? (
           <div className="flex flex-wrap items-center gap-2 rounded-md border-2 border-leaf p-2 pl-3">
-            <p className="flex-1 font-semibold">
+            <p className="min-w-56 flex-1 font-semibold">
               {selection.w} by {selection.h} feet from {spot(selection.x, selection.y)}
             </p>
             <Button look="primary" onClick={() => setMode({ kind: 'pick', target: { kind: 'spot', ...selection } })}>
