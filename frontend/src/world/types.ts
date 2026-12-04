@@ -85,11 +85,11 @@ export interface PlantLook {
   spread_in: number
   density: number
   flower_shape: FlowerShape
-  flower_color?: string
+  flower_color?: string | null
   fruit_shape: FruitShape
-  fruit_color?: string
-  fruit_unripe_color?: string
-  fruit_size?: number
+  fruit_color?: string | null
+  fruit_unripe_color?: string | null
+  fruit_size?: number | null
 }
 
 export interface PlantKind {

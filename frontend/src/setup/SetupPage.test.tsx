@@ -27,6 +27,26 @@ const thyme: ProfileSummary = {
   max_temp_f: 95,
   max_wind_mph: 30,
   needs_review: false,
+  catalogue_key: 'thyme',
+  model: 'thyme',
+  form: 'bushy_herb',
+  look: {
+    leaf: 'round',
+    leaf_color: '#5a7a5a',
+    leaf_size: 0.3,
+    height_in: 8,
+    spread_in: 12,
+    density: 0.85,
+    flower_shape: 'cluster',
+    flower_color: '#c8a0d0',
+    fruit_shape: 'none',
+    fruit_color: null,
+    fruit_unripe_color: null,
+    fruit_size: null,
+  },
+  light: 'full_sun',
+  notes: 'Likes gritty soil and dry spells.',
+  estimated: false,
 }
 
 const noContent = () => new HttpResponse(null, { status: 204 })
@@ -110,7 +130,7 @@ test('adding an area posts its fields', async () => {
   const posted = vi.fn()
   server.use(
     http.post<never, AreaCreate>('/api/areas', async ({ request }) => {
-      const area: Area = { ...(await request.json()), id: 3, pots: [] }
+      const area: Area = { kind: 'balcony', ...(await request.json()), id: 3, pots: [] }
       posted(area)
       garden.areas.push(area)
       return HttpResponse.json(area, { status: 201 })
@@ -135,6 +155,7 @@ test('adding an area posts its fields', async () => {
     depth_ft: 2,
     sun: 'NW',
     rain_reaches: true,
+    kind: 'balcony',
     pots: [],
   })
   await waitFor(() => expect(screen.queryByRole('form', { name: 'New area' })).not.toBeInTheDocument())
