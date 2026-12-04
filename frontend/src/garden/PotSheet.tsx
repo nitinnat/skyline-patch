@@ -27,6 +27,7 @@ export function PotSheet({
   day,
   timezone,
   onToast,
+  onPaid,
   onClose,
 }: {
   pot: TodayPot
@@ -34,6 +35,7 @@ export function PotSheet({
   day: string
   timezone: string
   onToast: (message: string) => void
+  onPaid: () => void
   onClose: () => void
 }) {
   const client = useQueryClient()
@@ -46,10 +48,11 @@ export function PotSheet({
   )
   const care = useMutation({
     mutationFn: (send: Send) => send(draft.trim() || null),
-    onSuccess: ({ log_id, message }) => {
+    onSuccess: ({ log_id, message, coins_earned }) => {
       setDraft('')
       setLogId(log_id)
       onToast(message)
+      if (coins_earned) onPaid()
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, pot.id)])
     },
     onError: () => {

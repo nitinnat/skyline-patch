@@ -17,7 +17,7 @@ function Coins() {
   const { data } = useToday()
   if (!data) return null
   return (
-    <p className="flex items-center gap-1.5 font-semibold tabular-nums">
+    <p data-coins className="flex items-center gap-1.5 font-semibold tabular-nums">
       <span aria-hidden className="size-3.5 rounded-full bg-coin ring-1 ring-ink" />
       {data.garden.coins}
       <span className="sr-only"> coins</span>

@@ -14,8 +14,32 @@ const ALOE = 'Aloe, column 5, row 3'
 const ROSEMARY = 'Rosemary, column 2, row 1'
 const EMPTY = 'Empty pot, column 1, row 3'
 
+const device = vi.hoisted(() => ({ webgl: true }))
+
+vi.mock('../world', async (importOriginal) => {
+  const THREE = await import('three')
+  const world = await importOriginal<typeof import('../world')>()
+  return {
+    ...world,
+    createStage: () => {
+      if (!device.webgl) throw new world.NoWebGL()
+      return {
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(35, 1, 0.05, 400),
+      frame() {},
+      pick: () => null,
+      onTick: () => () => {},
+      invalidate() {},
+      pause() {},
+      dispose() {},
+      }
+    },
+  }
+})
+
 afterEach(() => {
   vi.useRealTimers()
+  device.webgl = true
 })
 
 function serveToday() {
@@ -46,15 +70,15 @@ async function openPot(user: ReturnType<typeof userEvent.setup>, pot: string, ti
   return within(screen.getByRole('dialog', { name: title }))
 }
 
-const markers = (pot: HTMLElement) =>
-  within(pot)
-    .queryAllByRole('img')
-    .map((marker) => marker.getAttribute('aria-label'))
+const markers = (pot: HTMLElement) => {
+  const described = pot.getAttribute('aria-describedby')
+  return described ? (document.getElementById(described)?.textContent?.split(', ') ?? []) : []
+}
 
 test('shows a water marker on a pot with an open water quest', async () => {
   renderGarden()
 
-  expect(markers(await screen.findByRole('button', { name: BASIL }))).toEqual(['Water quest'])
+  expect(await screen.findByRole('button', { name: BASIL })).toHaveAccessibleDescription('Water quest')
   expect(screen.getByRole('tab', { name: 'Front yard' })).toHaveAttribute('aria-selected', 'true')
   expect(screen.getByRole('tab', { name: 'Balcony' })).toHaveAttribute('aria-selected', 'false')
 })
@@ -104,6 +128,57 @@ test('only pots are buttons on the map', async () => {
   await screen.findByRole('button', { name: BASIL })
 
   expect(screen.getAllByRole('button', { name: /, column \d+, row \d+$/ })).toHaveLength(3)
+})
+
+test('without WebGL the scene is a plain message and the list still answers', async () => {
+  device.webgl = false
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/water', async ({ params, request }) => {
+      posted(params.id, await request.json())
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderGarden()
+
+  expect(await screen.findByText('This device cannot show the 3D view. The list below still works.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: BASIL })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /^Water the Basil/ }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Basil' })).getByRole('button', { name: 'Watered' }))
+
+  expect(posted).toHaveBeenCalledExactlyOnceWith('1', { answer: 'watered', note: null })
+})
+
+test('zoom buttons step in and out within their limits', async () => {
+  const user = renderGarden()
+
+  const zoomIn = await screen.findByRole('button', { name: 'Zoom in' })
+  const zoomOut = screen.getByRole('button', { name: 'Zoom out' })
+  expect(zoomOut).toBeDisabled()
+  await user.click(zoomIn)
+  await user.click(zoomIn)
+
+  expect(zoomIn).toBeDisabled()
+  expect(zoomOut).toBeEnabled()
+  expect(screen.getByRole('button', { name: BASIL })).toBeInTheDocument()
+})
+
+test('a paid answer sends coins from the pot to the counter, an unpaid one does not', async () => {
+  server.use(http.post('/api/pots/:id/water', () => HttpResponse.json({ ...demoAction, coins_earned: 0 })))
+  const user = renderGarden()
+  const coins = () => document.querySelectorAll('.fixed.z-30 > span')
+
+  let sheet = await openPot(user, BASIL, 'Basil')
+  await user.click(sheet.getByRole('button', { name: 'Soil still wet' }))
+  await screen.findByRole('status')
+  expect(coins()).toHaveLength(0)
+
+  server.use(http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)))
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+  sheet = await openPot(user, TOMATO, 'Tomato, Marigold')
+  await user.click(within(sheet.getByRole('group', { name: 'Shelter the Tomato' })).getByRole('button', { name: 'Sheltered it' }))
+
+  await waitFor(() => expect(coins()).toHaveLength(5))
 })
 
 test('shows the high, the low and the headline', async () => {

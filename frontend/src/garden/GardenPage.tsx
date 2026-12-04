@@ -3,9 +3,11 @@ import { Link } from 'react-router'
 import { useToday } from '../api/queries'
 import { useToast } from '../components/Toast'
 import { Button, ErrorText } from '../components/ui'
-import { AreaMap } from './AreaMap'
+import { AreaScene } from './AreaScene'
+import { CoinFlight, type Flight, flightFrom } from './CoinFlight'
 import { PotSheet } from './PotSheet'
 import { QuestList } from './QuestList'
+import { todayPots } from './sceneModel'
 import { WeatherBar } from './WeatherBar'
 
 const toSetup = (
@@ -18,6 +20,8 @@ export function GardenPage({ timezone }: { timezone: string }) {
   const today = useToday()
   const [areaId, setAreaId] = useState<number>()
   const [potId, setPotId] = useState<number>()
+  const [flight, setFlight] = useState<Flight>()
+  const [landed] = useState(() => () => setFlight(undefined))
   const { toast, show } = useToast()
   if (!today.data)
     return today.isError ? (
@@ -51,7 +55,13 @@ export function GardenPage({ timezone }: { timezone: string }) {
             ))}
           </div>
           {shown.pots.length ? (
-            <AreaMap area={shown} quests={quests} onSelect={setPotId} />
+            <AreaScene
+              area={shown}
+              pots={todayPots(shown.pots, quests)}
+              selectedPotId={pot?.id}
+              covered={!!pot}
+              onPotTap={setPotId}
+            />
           ) : (
             <p className="px-4">No pots here yet. {toSetup}</p>
           )}
@@ -75,10 +85,12 @@ export function GardenPage({ timezone }: { timezone: string }) {
           day={day}
           timezone={timezone}
           onToast={show}
+          onPaid={() => setFlight(flightFrom(pot.id))}
           onClose={() => setPotId(undefined)}
         />
       )}
       {toast}
+      {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
     </div>
   )
 }
