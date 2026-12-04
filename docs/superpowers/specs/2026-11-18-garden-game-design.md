@@ -383,6 +383,16 @@ Shop and shed panels, lists and sheets keep the 2D sprites as icons, so the spri
 
 The 3D screens take over the Garden, Farm and Setup routes. There is no switch back to the flat versions. The Phaser scene, the flat garden map and the flat grid editor stay in the repository with their tests, no longer routed, until the owner has played the 3D version and agreed to their removal. Git holds them in any case.
 
+## Arranging the garden (owner feedback, 2026-12-04)
+
+- A pot or planting spot covers a rectangle of cells: `x`, `y`, `w`, `h`, at least 1 by 1. A big pot or a wide plant can take 2 by 2 or more. Footprints may not overlap or leave the area.
+- The layout is edited on the 3D area itself, from Setup and from the Garden tab through an "Edit layout" button:
+  - Click a free cell, or press and drag across free cells to select a rectangle. The selection shows on the floor. Then "Add plant here" opens the plant picker with stage and pot-size choices, and the pot is made with that footprint.
+  - Drag a pot to move it. It snaps to cells, shows red where it cannot go, and saves on release.
+  - Tap a pot for its sheet; its footprint can be changed there.
+- The camera is easy to move: drag to orbit (left button or one finger outside edit mode), scroll or pinch to zoom, right-drag or two fingers to pan, and a reset button. In edit mode a one-finger or left-button drag selects or moves, and the camera uses two fingers, right-drag, scroll and the buttons.
+- The farm draws each pot over its whole footprint, and those tiles are blocked for walking and decorations.
+
 ## Area kinds
 
 - Areas gain `kind`: `balcony` (default, all existing areas) or `bed`. Set when the area is made, changeable later.
