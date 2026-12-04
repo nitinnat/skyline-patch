@@ -85,6 +85,7 @@ export function createLightRig(scene: THREE.Scene) {
       sun.shadow.camera.updateProjectionMatrix()
     },
     apply(light: Light) {
+      scene.userData.glow = light.glow
       hemi.color.setHex(light.sky)
       hemi.groundColor.setHex(light.ground)
       hemi.intensity = light.hemi
