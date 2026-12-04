@@ -45,7 +45,6 @@
       "jaswand",
       "chembarathi",
       "sembaruthi",
-      "mandaram",
       "dasavala",
       "joba",
       "gurhal",
@@ -2928,7 +2927,7 @@
     "name": "Dragon wing begonia",
     "scientific_name": "Begonia × hybrida 'Dragon Wing'",
     "aliases": [
-      "angel wing begonia"
+      "dragon wing"
     ],
     "category": "flowering",
     "water_interval_days": 3,
@@ -4681,6 +4680,462 @@
       "density": 0.8,
       "flower_color": "#e05a8a",
       "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "yarrow",
+    "name": "Yarrow",
+    "scientific_name": "Achillea millefolium",
+    "aliases": [
+      "milfoil",
+      "common yarrow"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Flat flower heads over feathery leaves; very tough.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 24,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2e070",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bee-balm",
+    "name": "Bee balm",
+    "scientific_name": "Monarda didyma",
+    "aliases": [
+      "bergamot",
+      "oswego tea"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Shaggy scented flowers loved by bees.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 30,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#d02a4a",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "speedwell",
+    "name": "Speedwell",
+    "scientific_name": "Veronica spicata",
+    "aliases": [
+      "spiked speedwell",
+      "veronica"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Slender blue spikes all summer.",
+    "model": null,
+    "form": "flower_spike",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#4a5ad0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "penstemon",
+    "name": "Penstemon",
+    "scientific_name": "Penstemon hybrids",
+    "aliases": [
+      "beardtongue"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 15,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Tubular bells on upright stems.",
+    "model": null,
+    "form": "flower_spike",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 24,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#c02a5a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "catmint",
+    "name": "Catmint",
+    "scientific_name": "Nepeta × faassenii",
+    "aliases": [
+      "nepeta"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Grey-green mounds with lavender-blue spikes.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7f9a8a",
+      "leaf_size": 0.6,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#8a7ad0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "russian-sage",
+    "name": "Russian sage",
+    "scientific_name": "Salvia yangii",
+    "aliases": [
+      "perovskia"
+    ],
+    "category": "flowering",
+    "water_interval_days": 4,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Silver stems and hazy blue spikes; loves heat.",
+    "model": null,
+    "form": "flower_spike",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#9aa8a0",
+      "leaf_size": 0.6,
+      "height_in": 30,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#7a8ad8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lambs-ear",
+    "name": "Lamb's ear",
+    "scientific_name": "Stachys byzantina",
+    "aliases": [
+      "woolly hedgenettle"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Soft silver leaves you want to stroke.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#c0c8c0",
+      "leaf_size": 1.2,
+      "height_in": 10,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#c090c8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "columbine",
+    "name": "Columbine",
+    "scientific_name": "Aquilegia vulgaris",
+    "aliases": [
+      "granny's bonnet",
+      "aquilegia"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Spurred nodding flowers in spring shade.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#7a9a9a",
+      "leaf_size": 0.9,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#7a5ac8",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "canterbury-bells",
+    "name": "Canterbury bells",
+    "scientific_name": "Campanula medium",
+    "aliases": [
+      "bellflower"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Big bells on tall spikes.",
+    "model": null,
+    "form": "flower_spike",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 24,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#7a7ad8",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "burning-bush",
+    "name": "Burning bush",
+    "scientific_name": "Bassia scoparia",
+    "aliases": [
+      "kochia",
+      "summer cypress"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A soft green globe that turns red in autumn.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6faa48",
+      "leaf_size": 0.9,
+      "height_in": 30,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cineraria",
+    "name": "Cineraria",
+    "scientific_name": "Pericallis × hybrida",
+    "aliases": [
+      "florist's cineraria"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 80,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Dense mounds of daisies for the cool season.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 1.4,
+      "height_in": 12,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#6a3ab0",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pocketbook-plant",
+    "name": "Pocketbook plant",
+    "scientific_name": "Calceolaria herbeohybrida",
+    "aliases": [
+      "calceolaria",
+      "slipper flower"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 75,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Pouched flowers for cool shade.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 10,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2c01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "poor-mans-orchid",
+    "name": "Poor man's orchid",
+    "scientific_name": "Schizanthus × wisetonensis",
+    "aliases": [
+      "butterfly flower",
+      "schizanthus"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 80,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Orchid-like flowers in winter.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 14,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#d070b0",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "swan-river-daisy",
+    "name": "Swan River daisy",
+    "scientific_name": "Brachyscome iberidifolia",
+    "aliases": [
+      "brachycome"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Small blue daisies on feathery foliage.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 10,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#7a7ad8",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cape-marigold",
+    "name": "Cape marigold",
+    "scientific_name": "Dimorphotheca sinuata",
+    "aliases": [
+      "dimorphotheca",
+      "star of the veldt"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Satiny daisies that open in sun.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 12,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2a01e",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "english-daisy",
+    "name": "English daisy",
+    "scientific_name": "Bellis perennis",
+    "aliases": [
+      "lawn daisy",
+      "bellis"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 15,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Button daisies for cool weather.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 6,
+      "spread_in": 8,
+      "density": 0.8,
+      "flower_color": "#f6f0f2",
+      "flower_shape": "pom",
       "fruit_shape": "none"
     }
   }
