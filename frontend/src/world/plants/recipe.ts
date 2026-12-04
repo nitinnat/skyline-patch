@@ -53,5 +53,7 @@ export function make(recipe: Recipe, look: PlantLook, stage: Stage, key: string)
     parts = b.geometries()
     built.set(id, parts)
   }
-  return meshes(parts)
+  const group = meshes(parts)
+  if (stage === 'seedling') group.scale.setScalar(1.5)
+  return group
 }

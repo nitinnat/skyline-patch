@@ -214,7 +214,7 @@ export function cotyledons(b: Builder, top: THREE.Vector3, size: number, color =
 }
 
 export function seedlingStem(b: Builder, height: number, color = '#79a855') {
-  stem(b, [v3(0, 0, 0), v3(0.003, height * 0.5, 0), v3(0, height, 0.004)], 0.012, 0.009, color, 5)
+  stem(b, [v3(0, 0, 0), v3(0.003, height * 0.5, 0), v3(0, height, 0.004)], 0.007, 0.005, color, 5)
   return v3(0, height, 0.004)
 }
 
@@ -276,4 +276,89 @@ export function frond(b: Builder, m: THREE.Matrix4, spec: FrondSpec) {
       b.add(leaf(pinna), mul(m, orient(p, dir, side * 0.4, len)))
     }
   }
+}
+
+export function bellFruit(b: Builder, m: THREE.Matrix4, color: string, r: number) {
+  const g = revolve(
+    'bell',
+    (t) => {
+      const body = t < 0.12 ? 0.55 + (t / 0.12) * 0.4 : t > 0.85 ? 0.95 * Math.sqrt(Math.max(0, 1 - ((t - 0.85) / 0.15) ** 2)) : 0.95 + 0.05 * Math.sin(t * 3)
+      return [body, -t * 1.35]
+    },
+    { rings: 16, sides: 24, mod: (t, a) => 1 + 0.13 * Math.cos(4 * a) * Math.min(1, t * 4) },
+  )
+  b.add(g, mul(m, at(ORIGIN, r)), 'gloss', color)
+  b.add(sphereGeo(8), mul(m, at(v3(0, 0.02 * r, 0), v3(r * 0.35, r * 0.12, r * 0.35))), 'matte', '#4f7a32')
+  stem(b, [v3(0, 0.02 * r, 0), v3(0.05 * r, 0.35 * r, 0), v3(0.15 * r, 0.5 * r, 0)].map((p) => p.applyMatrix4(m)), r * 0.09, r * 0.07, '#4f7a32', 6)
+}
+
+export function ribbedPod(b: Builder, m: THREE.Matrix4, color: string, length: number, width: number) {
+  const g = revolve('okra', (t) => [Math.min(1, t * 6) * (1 - t) ** 0.7, t], { rings: 14, sides: 20, mod: (_t, a) => 1 + 0.16 * Math.abs(Math.cos(2.5 * a)) })
+  b.add(g, mul(m, at(ORIGIN, v3(width, length, width))), 'waxy', color)
+  b.add(sphereGeo(8), mul(m, at(ORIGIN, v3(width * 0.7, width * 0.5, width * 0.7))), 'matte', '#4f7a32')
+}
+
+export function cucumberFruit(b: Builder, m: THREE.Matrix4, color: string, length: number, width: number) {
+  const g = revolve('cuke', (t) => [Math.sin(Math.min(1, t * 1.02) * Math.PI) ** 0.25 * (1 - 0.1 * t), -t], {
+    rings: 18,
+    sides: 16,
+    mod: (t, a) => 1 + 0.04 * Math.sin(a * 7 + t * 23) * Math.sin(t * 37),
+  })
+  const dark = new THREE.Color(color)
+  const light = new THREE.Color(color).offsetHSL(0.02, -0.05, 0.12)
+  const c = new THREE.Color()
+  const painted = paintBy(g, (p) => {
+    const a = Math.atan2(p.z, p.x)
+    return c.copy(dark).lerp(light, Math.max(0, Math.sin(a * 5)) ** 3 * 0.6 + Math.max(0, -p.y - 0.75) * 1.2)
+  })
+  b.add(painted, mul(m, at(ORIGIN, v3(width, length, width))), 'waxy')
+}
+
+export function tendril(b: Builder, from: THREE.Vector3, dir: THREE.Vector3, length: number, color = '#7aa84a') {
+  const side = new THREE.Vector3(0, 1, 0).cross(dir).normalize()
+  const up = dir.clone().cross(side).normalize()
+  const pts: THREE.Vector3[] = []
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14
+    const coil = t > 0.4 ? (t - 0.4) * 1.6 : 0
+    const a = coil * Math.PI * 6
+    pts.push(
+      from
+        .clone()
+        .addScaledVector(dir, length * Math.min(t, 0.5))
+        .addScaledVector(side, Math.sin(a) * length * 0.12 * coil)
+        .addScaledVector(up, (Math.cos(a) - 1) * length * 0.12 * coil),
+    )
+  }
+  stem(b, pts, 0.004, 0.002, color, 3)
+}
+
+export function recolor(geometry: THREE.BufferGeometry, fn: (p: THREE.Vector3, color: THREE.Color) => void) {
+  const g = geometry.clone()
+  const pos = g.attributes.position
+  const colors = g.attributes.color
+  const p = new THREE.Vector3()
+  const c = new THREE.Color()
+  for (let i = 0; i < pos.count; i++) {
+    c.fromBufferAttribute(colors, i)
+    fn(p.fromBufferAttribute(pos, i), c)
+    colors.setXYZ(i, c.r, c.g, c.b)
+  }
+  return g
+}
+
+export function fleshyLeaf(key: string, { teeth = 0, flat = 0.45, speckle = '', color }: { teeth?: number; flat?: number; speckle?: string; color: string }) {
+  const g = revolve(
+    `fleshy-${key}-${teeth}`,
+    (t) => [Math.min(1, t * 8) * (1 - t) ** 0.9 * 0.5 + 0.002, t],
+    { rings: 18, sides: 14, mod: (t, a) => 1 + (teeth ? 0.22 * ((t * teeth) % 1) ** 3 * Math.abs(Math.cos(a)) ** 10 : 0) },
+  ).clone()
+  g.scale(1, 1, flat)
+  const base = new THREE.Color(color)
+  const spot = new THREE.Color(speckle || color)
+  const c = new THREE.Color()
+  return paintBy(g, (p) => {
+    const hit = speckle && Math.sin(p.y * 61 + Math.atan2(p.z, p.x) * 5) * Math.sin(p.y * 23 - p.x * 40) > 0.75
+    return c.copy(base).offsetHSL(0, 0, (p.y - 0.5) * 0.06).lerp(spot, hit ? 0.6 : 0)
+  })
 }

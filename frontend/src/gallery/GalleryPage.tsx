@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { STAGE_LABELS } from '../labels'
+import { NoWebGL } from '../world'
 import { type Entry, galleryEntries } from './entries'
 
 const STAGES = ['seedling', 'growing', 'blooming', 'dormant'] as const
@@ -32,7 +33,8 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
         const target = canvas.current
         stop = mountCard(target, entry, when)
         requestAnimationFrame(() => requestAnimationFrame(() => (target.dataset.drawn = 'yes')))
-      } catch {
+      } catch (error) {
+        if (!(error instanceof NoWebGL)) throw error
         onFail()
       }
     }, onFail)
@@ -53,7 +55,7 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
           <ol className="pointer-events-none absolute inset-0 grid grid-cols-2 grid-rows-2 text-xs text-wood @min-[560px]:grid-cols-4 @min-[560px]:grid-rows-1">
             {STAGES.map((stage) => (
               <li key={stage} className="flex items-end justify-center pb-1 text-center">
-                {STAGE_LABELS[stage]}
+                <span className="rounded-full bg-paper/80 px-2">{STAGE_LABELS[stage]}</span>
               </li>
             ))}
           </ol>
