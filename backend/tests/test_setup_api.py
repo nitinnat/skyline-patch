@@ -22,13 +22,13 @@ from app.models import (
     Stage,
     Sun,
 )
-from tests.fakes import VALID, FakeClient
+from tests.fakes import HERB_LOOK, VALID, FakeClient
 
 NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 GARDEN = {"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
 AREA = {"name": "Balcony", "width_ft": 10, "depth_ft": 3, "sun": "SE", "rain_reaches": True}
 PROFILE_SUMMARY = {"id": 1, "display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2.0,
-                   "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "needs_review": False}
+                   "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "needs_review": False, **HERB_LOOK}
 
 
 def profile_row(**overrides) -> CareProfile:
@@ -101,7 +101,7 @@ async def test_garden_lists_areas_pots_and_live_plants_in_order(client, session,
         "plants": [{"id": plant.id, "pot_id": pot.id, "name": "basil", "variety": None, "stage": "growing",
                     "profile": {"id": plant.care_profile_id, "display_name": "Basil", "category": "leafy_herb",
                                 "water_interval_days": 3.0, "min_temp_f": 40, "max_temp_f": 95, "max_wind_mph": 30,
-                                "needs_review": False}}],
+                                "needs_review": False, **HERB_LOOK}}],
     }
 
 

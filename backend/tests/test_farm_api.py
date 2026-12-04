@@ -21,6 +21,7 @@ from app.models import (
     WeatherDay,
 )
 from tests.conftest import DEFAULT_NOW, add_log
+from tests.fakes import HERB_LOOK
 
 TODAY = date(2026, 1, 15)
 FREE = (10, 20)
@@ -146,13 +147,13 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     payload = await farm(client)
     yard = payload["layout"]["yards"][0]
 
-    assert set(payload) == {"coins", "layout", "pots", "catalogue", "decorations"}
-    assert yard == {"area_id": 1, "x": 5, "y": 9, "w": 10, "h": 3}
+    assert set(payload) == {"coins", "outfit", "beard", "layout", "pots", "catalogue", "decorations"}
+    assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"
     assert payload["pots"] == [
         {"id": 1, "tile_x": 5, "tile_y": 9, "size": "M", "sheltered": False,
-         "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb"}],
+         "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb", **HERB_LOOK}],
          "last_care": None, "open_quests": []}
     ]
     assert payload["coins"] == 0 and payload["decorations"] == []
@@ -176,7 +177,10 @@ async def test_farm_layout_is_built_from_the_areas(client, area, other_area):
         "width": 42,
         "height": 30,
         "rows": list(layout.rows),
-        "yards": [{"area_id": 1, "x": 5, "y": 9, "w": 10, "h": 3}, {"area_id": 2, "x": 21, "y": 9, "w": 9, "h": 9}],
+        "yards": [
+            {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3},
+            {"area_id": 2, "name": "Patio", "kind": "balcony", "x": 21, "y": 9, "w": 9, "h": 9},
+        ],
         "cottage": {"x": 3, "y": 2, "w": 5, "h": 3, "door": [5, 5]},
         "shop": {"x": 34, "y": 2, "w": 5, "h": 3, "door": [36, 5]},
         "shed": {"x": 10, "y": 2, "w": 3, "h": 3, "door": [11, 5]},
@@ -193,8 +197,9 @@ async def test_yards_follow_sort_order_then_id(client, session, area, other_area
     layout = (await farm(client))["layout"]
 
     assert [yard["area_id"] for yard in layout["yards"]] == [2, 3, 1]
+    names = {1: "Balcony", 2: "Patio", 3: "Porch"}
     assert layout["yards"] == [
-        {"area_id": area_id, "x": yard.x, "y": yard.y, "w": yard.w, "h": yard.h}
+        {"area_id": area_id, "name": names[area_id], "kind": "balcony", "x": yard.x, "y": yard.y, "w": yard.w, "h": yard.h}
         for area_id, yard in build_layout([(2, 9, 9), (3, 2, 2), (1, 10, 3)]).yards.items()
     ]
 
@@ -224,7 +229,7 @@ async def test_pot_without_a_live_plant_is_still_listed(client, session, pot, ot
 
     assert [p["id"] for p in pots] == [1, 2, 3]
     assert pots[0]["plants"] == [] and pots[2]["plants"] == []
-    assert pots[1]["plants"] == [{"id": 2, "name": "mint", "stage": "seedling", "category": "leafy_herb"}]
+    assert pots[1]["plants"] == [{"id": 2, "name": "mint", "stage": "seedling", "category": "leafy_herb", **HERB_LOOK}]
 
 
 async def test_farm_does_not_sync_quests(client, session, plant):

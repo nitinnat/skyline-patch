@@ -2,7 +2,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint, text, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,6 +24,17 @@ class PotSize(StrEnum):
     S = "S"
     M = "M"
     L = "L"
+
+
+class Outfit(StrEnum):
+    everyday = "everyday"
+    weekend = "weekend"
+    gardening = "gardening"
+
+
+class AreaKind(StrEnum):
+    balcony = "balcony"
+    bed = "bed"
 
 
 class Category(StrEnum):
@@ -78,6 +89,8 @@ class Garden(Base):
     longitude: Mapped[float]
     timezone: Mapped[str]
     coins: Mapped[int] = mapped_column(default=0)
+    outfit: Mapped[Outfit] = mapped_column(str_enum(Outfit), default=Outfit.everyday, server_default=Outfit.everyday)
+    beard: Mapped[bool] = mapped_column(default=True, server_default=true())
 
     areas: Mapped[list["Area"]] = relationship(order_by="Area.sort_order, Area.id")
 
@@ -93,13 +106,17 @@ class Area(Base):
     sun: Mapped[Sun] = mapped_column(str_enum(Sun))
     rain_reaches: Mapped[bool]
     sort_order: Mapped[int]
+    kind: Mapped[AreaKind] = mapped_column(str_enum(AreaKind), default=AreaKind.balcony, server_default=AreaKind.balcony)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     pots: Mapped[list["Pot"]] = relationship(order_by="Pot.id", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class Pot(Base):
     __tablename__ = "pots"
-    __table_args__ = (UniqueConstraint("area_id", "x", "y", name="uq_pots_area_cell"),)
+    __table_args__ = (
+        Index("uq_pots_area_cell", "area_id", "x", "y", unique=True, postgresql_where=text("removed_at IS NULL")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     area_id: Mapped[int] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"))
@@ -109,6 +126,7 @@ class Pot(Base):
     sheltered: Mapped[bool] = mapped_column(default=False)
     interval_factor: Mapped[float] = mapped_column(default=1.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     plants: Mapped[list["Plant"]] = relationship(order_by="Plant.id", cascade="all, delete-orphan", passive_deletes=True)
 
@@ -127,6 +145,12 @@ class CareProfile(Base):
     max_wind_mph: Mapped[int]
     details: Mapped[dict[str, Any]] = mapped_column(JSONB)
     needs_review: Mapped[bool]
+    catalogue_key: Mapped[str | None]
+    model: Mapped[str | None]
+    form: Mapped[str | None]
+    look: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    light: Mapped[str | None]
+    notes: Mapped[str | None]
 
 
 class Plant(Base):

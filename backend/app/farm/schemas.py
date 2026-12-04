@@ -1,13 +1,15 @@
 from datetime import datetime
 
-from pydantic import AliasPath, BaseModel, Field
+from pydantic import BaseModel
 
-from app.garden.schemas import Out
-from app.models import Category, LogAction, PotSize, Stage
+from app.garden.schemas import Out, PlantLook
+from app.models import AreaKind, LogAction, Outfit, PotSize, Stage
 
 
 class YardOut(BaseModel):
     area_id: int
+    name: str
+    kind: AreaKind
     x: int
     y: int
     w: int
@@ -33,11 +35,10 @@ class LayoutOut(BaseModel):
     spawn: tuple[int, int]
 
 
-class FarmPlant(Out):
+class FarmPlant(PlantLook):
     id: int
     name: str
     stage: Stage
-    category: Category = Field(validation_alias=AliasPath("care_profile", "category"))
 
 
 class LastCare(Out):
@@ -73,6 +74,8 @@ class DecorationOut(Out):
 
 class FarmOut(BaseModel):
     coins: int
+    outfit: Outfit
+    beard: bool
     layout: LayoutOut
     pots: list[FarmPot]
     catalogue: list[ItemOut]

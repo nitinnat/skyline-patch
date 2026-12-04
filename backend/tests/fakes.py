@@ -10,6 +10,19 @@ from app.weather.client import PAST_DAYS
 VALID = {"display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2,
          "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "details": {"light": "full sun"}}
 
+# How a leafy herb profile with no catalogue link is drawn: the category default.
+HERB_LOOK = {
+    "catalogue_key": None,
+    "model": None,
+    "form": "bushy_herb",
+    "look": {"leaf": "oval", "leaf_color": "#5a9a40", "leaf_size": 1.0, "height_in": 12.0, "spread_in": 12.0,
+             "density": 0.7, "flower_shape": "none", "flower_color": None, "fruit_shape": "none", "fruit_color": None,
+             "fruit_unripe_color": None, "fruit_size": None},
+    "light": None,
+    "notes": None,
+    "estimated": False,
+}
+
 PLACE = {"id": 1, "name": "Plainview", "admin1": "Nebraska", "country": "United States", "country_code": "US",
          "latitude": 40.0, "longitude": -100.0, "elevation": 800.0, "timezone": "America/Chicago"}
 
