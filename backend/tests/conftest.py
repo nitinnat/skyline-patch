@@ -11,7 +11,7 @@ from app.db import Base
 from app.deps import get_http, get_now, get_profile_client, get_session
 from app.main import app, media
 from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
-from app.weather.service import retry_at
+from app.weather.service import current_cache, retry_at
 from tests.fakes import HANDLERS, VALID, WEATHER_HOST, FakeClient, forecast, open_meteo, refuse
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
@@ -42,6 +42,7 @@ async def session(engine):
 @pytest.fixture(autouse=True)
 def forget_failed_fetches():
     retry_at.clear()
+    current_cache.clear()
 
 
 @pytest.fixture(autouse=True)

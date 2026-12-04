@@ -26,6 +26,7 @@ import type {
   ProfilePatch,
   TodayOut,
   WaterIn,
+  WeatherNow,
 } from './types'
 
 export class ApiError extends Error {
@@ -70,6 +71,9 @@ export const api = {
   createGarden: (body: GardenCreate) => send<Garden>('POST', '/garden', body),
   updateGarden: (body: GardenPatch) => send<Garden>('PATCH', '/garden', body),
   geocode: (q: string) => json<Place[]>(`/geocode?${new URLSearchParams({ q })}`),
+  timezoneAt: (lat: number, lon: number) =>
+    json<{ timezone: string }>(`/timezone?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
+  weatherNow: () => json<WeatherNow>('/weather/now'),
   createArea: (body: AreaCreate) => send<Area>('POST', '/areas', body),
   updateArea: (id: number, body: AreaPatch) => send<Area>('PATCH', `/areas/${id}`, body),
   deleteArea: (id: number) => remove(`/areas/${id}`),

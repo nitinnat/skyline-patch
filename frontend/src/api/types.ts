@@ -131,6 +131,29 @@ export interface Weather {
   wind_gust_mph: number
 }
 
+export type Condition =
+  | 'clear'
+  | 'partly_cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'drizzle'
+  | 'rain'
+  | 'heavy_rain'
+  | 'snow'
+  | 'storm'
+  | 'unknown'
+
+export interface WeatherNow {
+  condition: Condition
+  temperature_f: number | null
+  cloud_cover: number | null
+  precipitation_in: number | null
+  wind_mph: number | null
+  wind_direction_deg: number | null
+  is_day: boolean | null
+  observed_at: string | null
+}
+
 export interface Quest {
   id: number
   kind: QuestKind

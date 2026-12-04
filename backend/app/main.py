@@ -10,6 +10,7 @@ from app.garden.router import router as garden_router
 from app.profiles.router import router as profiles_router
 from app.quests.photos import MEDIA_URL
 from app.quests.router import router as quests_router
+from app.weather.router import router as weather_router
 
 # INFO for the app's own lines only: httpx logs each request URL at INFO, and the weather URL holds the coordinates.
 logging.basicConfig()
@@ -21,6 +22,7 @@ app.include_router(profiles_router, prefix="/api")
 app.include_router(quests_router, prefix="/api")
 app.include_router(farm_router, prefix="/api")
 app.include_router(catalogue_router, prefix="/api")
+app.include_router(weather_router, prefix="/api")
 media = StaticFiles(directory=settings.media_dir)
 app.mount(MEDIA_URL, media)
 
