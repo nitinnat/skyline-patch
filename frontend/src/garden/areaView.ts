@@ -12,20 +12,24 @@ import {
   soilHeight,
   type Stage,
 } from '../world'
-import { lightFor } from '../world/light'
 import { sunPhase } from '../world/sun'
 import {
-  type Box,
   cellAt,
   facingYaw,
-  fitBox,
+  cornersOf,
   fitCamera,
+  FOV,
   floorHeight,
   hitTarget,
+  MARKER_SCALE,
+  PLANT_SCALE,
+  type Point,
+  POT_SCALE,
   plantSpots,
   type Rect,
   type SceneArea,
   type ScenePot,
+  skyFor,
   ZOOMS,
 } from './sceneModel'
 
@@ -38,10 +42,8 @@ export interface Target {
   layer: number
 }
 
-const RAIL_HEIGHT = 2.5
+const RAIL_HEIGHT = 2.6
 const WALL_HEIGHT = 8
-
-const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`
 
 export function screenRect(box: THREE.Box3, camera: THREE.Camera, width: number, height: number): Rect {
   const corner = new THREE.Vector3()
@@ -106,66 +108,68 @@ function balcony(kit: Kit, width: number, depth: number) {
   for (let y = 0; y < depth; y++)
     for (let x = 0; x < width; x++) {
       tiles.push(at(x + 0.5 - width / 2, -0.03, y + 0.5 - depth / 2))
-      tones.push(new THREE.Color((x + y) % 2 ? 0xd8b48c : 0xcda57c).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.05))
+      tones.push(new THREE.Color((x + y) % 2 ? 0xf1dfc3 : 0xe6cfae).offsetHSL(0, 0, (noise(x, y) - 0.5) * 0.04))
     }
-  group.add(kit.many(new THREE.BoxGeometry(0.965, 0.06, 0.965), kit.paint(0xffffff, 0.7), tiles, tones))
-  const slab = kit.solid(new THREE.BoxGeometry(width + 0.3, 0.4, depth + 0.3), kit.paint(0xbdb3a4, 0.95), false)
-  slab.position.set(0, -0.26, 0.15)
-  group.add(slab)
+  group.add(kit.many(new THREE.BoxGeometry(0.965, 0.06, 0.965), kit.paint(0xffffff, 0.75), tiles, tones))
+  const base = kit.paint(0xcdb593, 0.9)
+  const slab = kit.solid(new THREE.BoxGeometry(width + 0.3, 0.55, depth + 0.3), base, false)
+  slab.position.set(0, -0.335, 0.15)
+  const lip = kit.solid(new THREE.BoxGeometry(width + 0.3, 0.12, 0.16), base)
+  lip.position.set(0, 0.0, depth / 2 + 0.22)
+  group.add(slab, lip)
 
-  const metal = kit.paint(0x3c4247, 0.5, { metalness: 0.3 })
-  const wood = kit.paint(0x8a5a3b, 0.6)
-  const faded = { transparent: true, opacity: 0.32, depthWrite: false }
-  const glassMetal = kit.paint(0x3c4247, 0.5, { metalness: 0.3, ...faded })
-  const glassWood = kit.paint(0x8a5a3b, 0.6, faded)
-  const front = depth / 2 + 0.15
-  const side = width / 2 + 0.06
-  const runs: [number, number, number, number, THREE.Material, THREE.Material][] = [
-    [-side, -depth / 2, -side, front, metal, wood],
-    [side, -depth / 2, side, front, metal, wood],
-    [-side, front, side, front, glassMetal, glassWood],
-  ]
-  for (const [x0, z0, x1, z1, bar, rail] of runs) {
-    const length = Math.hypot(x1 - x0, z1 - z0)
-    const along = (k: number, count: number) =>
-      at(x0 + ((x1 - x0) * k) / count, RAIL_HEIGHT / 2, z0 + ((z1 - z0) * k) / count)
+  const metal = kit.paint(0x3a3f45, 0.45, { metalness: 0.35 })
+  const side = width / 2 + 0.08
+  for (const x of [-side, side]) {
+    const length = depth + 0.3
+    const along = (k: number, count: number) => at(x, RAIL_HEIGHT / 2, -depth / 2 + (length * k) / count)
     const postCount = Math.max(1, Math.ceil(length / 2.5))
-    const barCount = Math.round(length / 0.36)
+    const barCount = Math.round(length / 0.4)
     const posts = Array.from({ length: postCount + 1 }, (_, k) => along(k, postCount))
     const bars = Array.from({ length: barCount - 1 }, (_, k) => along(k + 1, barCount))
-    const turnY = Math.atan2(x1 - x0, z1 - z0)
-    for (const [y, size, material] of [
-      [RAIL_HEIGHT, 0.12, rail],
-      [0.22, 0.06, bar],
-    ] as const) {
-      const beam = kit.solid(new THREE.BoxGeometry(size * 1.3, size * 0.7, length + 0.12), material)
-      beam.position.set((x0 + x1) / 2, y, (z0 + z1) / 2)
-      beam.rotation.y = turnY
-      group.add(beam)
+    group.add(kit.many(new THREE.BoxGeometry(0.09, RAIL_HEIGHT, 0.09), metal, posts))
+    group.add(kit.many(new THREE.CylinderGeometry(0.018, 0.018, RAIL_HEIGHT, 6), metal, bars))
+    for (const [y, thick] of [
+      [RAIL_HEIGHT, 0.08],
+      [0.2, 0.05],
+    ]) {
+      const rail = kit.solid(new THREE.BoxGeometry(thick, thick, length + 0.05), metal)
+      rail.position.set(x, y, -depth / 2 + length / 2)
+      group.add(rail)
     }
-    group.add(kit.many(new THREE.BoxGeometry(0.1, RAIL_HEIGHT, 0.1), bar, posts))
-    group.add(kit.many(new THREE.CylinderGeometry(0.02, 0.02, RAIL_HEIGHT, 6), bar, bars))
   }
 
-  const wall = kit.solid(new THREE.BoxGeometry(width + 40, WALL_HEIGHT, 0.5), kit.paint(0xeee3d1, 0.95), false)
-  wall.position.set(0, WALL_HEIGHT / 2 - 0.46, -depth / 2 - 0.25)
-  const below = kit.solid(new THREE.BoxGeometry(width + 40, 30, 0.5), kit.paint(0xd6c8b1, 0.95), false)
-  below.position.set(0, -15.46, -depth / 2 - 0.25)
-  const skirting = kit.solid(new THREE.BoxGeometry(width + 0.12, 0.3, 0.06), kit.paint(0xc9b79c, 0.8), false)
-  skirting.position.set(0, 0.15, -depth / 2 + 0.02)
-  group.add(wall, below, skirting)
-  const doorWidth = Math.min(3, width * 0.45)
-  const frame = kit.solid(new THREE.BoxGeometry(doorWidth + 0.3, 7.15, 0.08), kit.paint(0xf7f3ea, 0.6), false)
-  frame.position.set(0, 3.57, -depth / 2 + 0.03)
-  const glass = kit.solid(
-    new THREE.BoxGeometry(doorWidth, 6.9, 0.1),
-    kit.paint(0x7f9cae, 0.15, { metalness: 0.2, envMapIntensity: 1.5 }),
-    false,
-  )
-  glass.position.set(0, 3.5, -depth / 2 + 0.03)
-  const mullion = kit.solid(new THREE.BoxGeometry(0.1, 6.9, 0.12), kit.paint(0xf7f3ea, 0.6), false)
-  mullion.position.set(0, 3.5, -depth / 2 + 0.04)
-  group.add(frame, glass, mullion)
+  const back = -depth / 2
+  const wallWidth = width + 0.6
+  const wall = kit.solid(new THREE.BoxGeometry(wallWidth, WALL_HEIGHT, 0.5), kit.paint(0xead8b8, 0.95), false)
+  wall.position.set(0, WALL_HEIGHT / 2 - 0.6, back - 0.25)
+  const plinth = kit.solid(new THREE.BoxGeometry(wallWidth + 0.04, 0.5, 0.54), kit.paint(0xd2b48c, 0.9), false)
+  plinth.position.set(0, -0.35, back - 0.25)
+  const coping = kit.solid(new THREE.BoxGeometry(wallWidth + 0.5, 0.32, 0.95), kit.paint(0xc4553b, 0.7))
+  coping.position.set(0, WALL_HEIGHT - 0.44, back - 0.2)
+  const band = kit.solid(new THREE.BoxGeometry(wallWidth + 0.1, 0.12, 0.58), kit.paint(0xf4e8d2, 0.8), false)
+  band.position.set(0, WALL_HEIGHT - 0.85, back - 0.25)
+  group.add(wall, plinth, coping, band)
+
+  const frameWood = kit.paint(0x5b3b28, 0.6)
+  const glass = kit.paint(0xb9d3df, 0.12, { metalness: 0.15, envMapIntensity: 1.6 })
+  const opening = (x: number, y: number, w: number, h: number, sill: boolean) => {
+    const frame = kit.solid(new THREE.BoxGeometry(w + 0.24, h + 0.24, 0.1), frameWood, false)
+    frame.position.set(x, y, back + 0.02)
+    const pane = kit.solid(new THREE.BoxGeometry(w, h, 0.12), glass, false)
+    pane.position.set(x, y, back + 0.03)
+    const bar = kit.solid(new THREE.BoxGeometry(0.07, h, 0.14), frameWood, false)
+    bar.position.set(x, y, back + 0.04)
+    group.add(frame, pane, bar)
+    if (!sill) return
+    const ledge = kit.solid(new THREE.BoxGeometry(w + 0.5, 0.1, 0.32), kit.paint(0xf4e8d2, 0.8))
+    ledge.position.set(x, y - h / 2 - 0.17, back + 0.12)
+    group.add(ledge)
+  }
+  const doorWidth = Math.min(2.6, width * 0.35)
+  const doorX = width >= 6 ? -width / 4 : 0
+  opening(doorX, 3.3, doorWidth, 6.6, false)
+  if (width >= 6) opening(width / 4, 4.3, Math.min(3, width * 0.3), 2.6, true)
   return group
 }
 
@@ -181,7 +185,7 @@ function picket() {
 
 function bed(kit: Kit, width: number, depth: number) {
   const group = new THREE.Group()
-  const reach = Math.max(width, depth) / 2 + 14
+  const reach = Math.max(width, depth) / 2 + 70
   const grassGeometry = new THREE.CircleGeometry(reach, 48, 0, Math.PI * 2).rotateX(-Math.PI / 2)
   const tint = new THREE.Color()
   const grassColors: number[] = []
@@ -235,7 +239,7 @@ function bed(kit: Kit, width: number, depth: number) {
   group.add(kit.many(new THREE.BoxGeometry(0.22, borderHeight + 0.08, 0.22), post, corners))
 
   const fenceZ = -depth / 2 - 1.6
-  const fenceHalf = width / 2 + 3
+  const fenceHalf = width / 2 + 12
   const pickets: THREE.Matrix4[] = []
   for (let x = -fenceHalf; x <= fenceHalf + 0.01; x += 0.45)
     pickets.push(at(x, 0, fenceZ, 1, 0.75 + 0.06 * Math.cos(x * 0.9), 1))
@@ -253,17 +257,17 @@ function potModel(pot: ScenePot, kind: SceneArea['kind']) {
   const group = new THREE.Group()
   const base = floorHeight(kind)
   const inPot = kind === 'balcony'
-  if (inPot) group.add(buildPot(pot.size, pot.id % 3))
-  else {
-    const patch = buildBedPatch(pot.size)
-    patch.position.y = base
-    group.add(patch)
-  }
-  const soil = inPot ? soilHeight(pot.size) : base + 0.04
-  const reach = POT_DIMS[pot.size].radius * (inPot ? 0.55 : 0.75)
+  const scale = POT_SCALE[pot.size]
+  const vessel = inPot ? buildPot(pot.size, pot.id % 3) : buildBedPatch(pot.size)
+  vessel.scale.setScalar(scale)
+  vessel.position.y = base
+  group.add(vessel)
+  const soil = inPot ? soilHeight(pot.size) * scale : base + 0.04
+  const reach = POT_DIMS[pot.size].radius * scale * (inPot ? 0.55 : 0.75)
   const spots = plantSpots(pot.plants.length)
   pot.plants.forEach((plant, i) => {
     const model = buildPlant(plant, plant.stage)
+    model.scale.setScalar(PLANT_SCALE)
     model.position.set(spots[i][0] * reach * 2, soil, spots[i][1] * reach * 2)
     group.add(model)
   })
@@ -281,8 +285,8 @@ function potModel(pot: ScenePot, kind: SceneArea['kind']) {
   const box = new THREE.Box3().setFromObject(group)
   if (pot.mark) {
     const marker = buildMarker(pot.mark)
-    marker.scale.setScalar(1.6)
-    marker.position.y = box.max.y + 0.45
+    marker.scale.setScalar(MARKER_SCALE)
+    marker.position.y = box.max.y + 0.4
     group.add(marker)
   }
   return { group, box }
@@ -300,8 +304,7 @@ export function mountArea(
     if (error instanceof NoWebGL) return null
     throw error
   }
-  const light = lightFor(sunPhase(place.latitude, place.longitude, new Date()))
-  canvas.style.background = `linear-gradient(${hex(light.sky)}, ${hex(light.fog)})`
+  canvas.style.background = skyFor(sunPhase(place.latitude, place.longitude, new Date()))
 
   const root = new THREE.Group()
   stage.scene.add(root)
@@ -314,7 +317,7 @@ export function mountArea(
   const cellPlane = new THREE.PlaneGeometry(0.88, 0.88).rotateX(-Math.PI / 2)
 
   let area: SceneArea | null = null
-  let framed: Box = fitBox('balcony', 1, 1, 1)
+  let framed: Point[] = []
   let boxes = new Map<number, THREE.Box3>()
   let angle = 0
   let zoom = ZOOMS[0]
@@ -327,15 +330,16 @@ export function mountArea(
     const { width, height } = size()
     const camera = stage.camera
     camera.aspect = width / height
+    camera.fov = FOV
     const yaw = facingYaw(area.sun)
-    const fit = fitCamera(framed, { fov: camera.fov, aspect: camera.aspect, angle })
+    const fit = fitCamera(framed, { fov: camera.fov, aspect: camera.aspect, angle, zoom })
     const turnToWorld = (p: [number, number, number]) =>
       new THREE.Vector3(...p).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw)
     camera.position.copy(turnToWorld(fit.position))
     camera.lookAt(turnToWorld(fit.target))
     camera.zoom = zoom
     camera.near = 0.2
-    camera.far = fit.distance + 80
+    camera.far = fit.distance + 120
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     stage.invalidate()
@@ -370,16 +374,23 @@ export function mountArea(
       root.add(kind === 'bed' ? bed(kit, width, depth) : balcony(kit, width, depth))
       const base = floorHeight(kind)
       const placed: [number, THREE.Object3D, THREE.Box3][] = []
-      let tallest = base + 1.4
+      const [below, above] = kind === 'balcony' ? [-0.3, RAIL_HEIGHT] : [0, 1]
+      framed = [-1, 1].flatMap((side): Point[] => [
+        [(side * width) / 2, base, -depth / 2],
+        [(side * width) / 2, base + below, depth / 2],
+        [(side * width) / 2, base + above, depth / 2],
+      ])
       for (const pot of pots) {
         const { group, box } = potModel(pot, kind)
         group.position.set(pot.x + 0.5 - width / 2, 0, pot.y + 0.5 - depth / 2)
         root.add(group)
         placed.push([pot.id, group, box])
-        tallest = Math.max(tallest, box.max.y)
+        const local = box.clone().translate(group.position)
+        framed.push(...cornersOf({ min: local.min.toArray(), max: local.max.toArray() }))
+        if (pot.mark) framed.push([group.position.x, local.max.y + 0.7, group.position.z])
         if (pot.id === selectedPotId) {
           const selected = ring.clone()
-          selected.scale.setScalar(POT_DIMS[pot.size].radius * 1.45)
+          selected.scale.setScalar(POT_DIMS[pot.size].radius * POT_SCALE[pot.size] * 1.45)
           selected.position.set(group.position.x, base + 0.02, group.position.z)
           root.add(selected)
         }
@@ -395,8 +406,7 @@ export function mountArea(
       }
       root.updateMatrixWorld(true)
       boxes = new Map(placed.map(([id, group, box]) => [id, box.clone().applyMatrix4(group.matrixWorld)]))
-      framed = fitBox(kind, width, depth, tallest)
-      const frame = new THREE.Box3(new THREE.Vector3(...framed.min), new THREE.Vector3(...framed.max))
+      const frame = new THREE.Box3().setFromPoints(framed.map((point) => new THREE.Vector3(...point)))
       stage.frame(frame.applyMatrix4(root.matrixWorld))
       if (pots.some((pot) => pot.mark)) stopTick = stage.onTick(() => {})
       place3d()

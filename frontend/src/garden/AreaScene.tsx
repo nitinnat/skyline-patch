@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useGarden } from '../api/queries'
 import { MARK_LABELS } from '../labels'
 import type { AreaView, Target } from './areaView'
-import { potLabel, type SceneArea, type ScenePot, sceneAspect, turn, ZOOMS } from './sceneModel'
+import { potLabel, type SceneArea, type ScenePot, turn, ZOOMS } from './sceneModel'
 
 interface Cell {
   x: number
@@ -86,8 +86,7 @@ export function AreaScene({
 
   return (
     <div
-      className="relative mx-4 max-h-[26rem] min-h-52 touch-pan-y overflow-hidden rounded-lg select-none"
-      style={{ aspectRatio: sceneAspect(area) }}
+      className="relative mx-4 h-80 touch-pan-y overflow-hidden rounded-xl select-none lg:h-[58vh]"
       onPointerDown={(event) => {
         drag.current = { x: event.clientX, from: angle }
         dragged.current = false

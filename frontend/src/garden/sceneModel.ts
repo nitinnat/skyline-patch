@@ -60,7 +60,8 @@ export function cellAt(localX: number, localZ: number, width: number, depth: num
 
 export const TURN_LIMIT = 0.55
 export const ZOOMS = [1, 1.5, 2.2]
-export const TILT = 0.74
+export const TILT = 0.96
+export const FOV = 26
 export const MIN_TARGET = 48
 
 export const turn = (from: number, dx: number, width: number) =>
@@ -77,6 +78,7 @@ export interface View {
   angle: number
   tilt?: number
   margin?: number
+  zoom?: number
 }
 
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -95,11 +97,11 @@ export function cameraBasis(angle: number, tilt = TILT) {
   return { back, forward, right, up }
 }
 
-const cornersOf = ({ min, max }: Box): Point[] =>
+export const cornersOf = ({ min, max }: Box): Point[] =>
   [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [k & 1 ? max[0] : min[0], k & 2 ? max[1] : min[1], k & 4 ? max[2] : min[2]])
 
 function onScreen(
-  corners: Point[],
+  points: Point[],
   target: Point,
   distance: number,
   angle: number,
@@ -108,8 +110,8 @@ function onScreen(
   tanV: number,
 ) {
   const { forward, right, up } = cameraBasis(angle, tilt)
-  return corners.map((corner) => {
-    const p = sub(corner, target)
+  return points.map((point) => {
+    const p = sub(point, target)
     const depth = distance + dot(p, forward)
     return [dot(p, right) / (depth * tanH), dot(p, up) / (depth * tanV)]
   })
@@ -120,46 +122,48 @@ const span = (points: number[][], axis: number) => {
   return [Math.min(...values), Math.max(...values)]
 }
 
-export function fitCamera(box: Box, { fov, aspect, angle, tilt = TILT, margin = 0.94 }: View) {
+export function fitCamera(points: Point[], { fov, aspect, angle, tilt = TILT, margin = 0.9, zoom = 1 }: View) {
   const { back, forward, right, up } = cameraBasis(angle, tilt)
   const tanV = Math.tan((fov * Math.PI) / 360) * margin
   const tanH = tanV * aspect
-  const corners = cornersOf(box)
-  let target: Point = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2]
+  const centre = (axis: number) => {
+    const [low, high] = span(points, axis)
+    return (low + high) / 2
+  }
+  let target: Point = [centre(0), centre(1), centre(2)]
   const distanceFor = (from: Point) =>
     Math.max(
-      ...corners.map((corner) => {
-        const p = sub(corner, from)
+      ...points.map((point) => {
+        const p = sub(point, from)
         return Math.max(Math.abs(dot(p, right)) / tanH, Math.abs(dot(p, up)) / tanV) - dot(p, forward)
       }),
     )
   for (let pass = 0; pass < 6; pass++) {
     const distance = distanceFor(target)
-    const screen = onScreen(corners, target, distance, angle, tilt, tanH, tanV)
+    const screen = onScreen(points, target, distance, angle, tilt, tanH, tanV)
     const [x0, x1] = span(screen, 0)
     const [y0, y1] = span(screen, 1)
     target = add(add(target, right, ((x0 + x1) / 2) * distance * tanH), up, ((y0 + y1) / 2) * distance * tanV)
   }
   const distance = distanceFor(target)
+  const [low, high] = span(onScreen(points, target, distance, angle, tilt, tanH, tanV), 1)
+  if ((high - low) * zoom < 2) target = add(target, up, (low + 1 / zoom) * distance * tanV)
   return { target, position: add(target, back, distance), distance }
 }
 
-export function fitBox(kind: AreaKind, width: number, depth: number, top: number): Box {
-  const base = floorHeight(kind)
-  const edge = kind === 'bed' ? 0.2 : 0.25
-  return { min: [-width / 2 - edge, base - 0.2, -depth / 2], max: [width / 2 + edge, top, depth / 2 + edge] }
+export const POT_SCALE: Record<PotSize, number> = { S: 1.35, M: 1.2, L: 1.02 }
+export const PLANT_SCALE = 1.45
+export const MARKER_SCALE = 1.25
+
+const SKIES = {
+  day: ['#86c9fb', '#cfeaff', '#f6eedd'],
+  dusk: ['#2a2350', '#7a4a78', '#e79a68'],
+  night: ['#0e1430', '#1f2a55', '#3c4a7a'],
 }
 
-export const FOV = 35
-
-export function sceneAspect({ kind, width_ft, depth_ft }: Pick<SceneArea, 'kind' | 'width_ft' | 'depth_ft'>) {
-  const box = fitBox(kind, width_ft, depth_ft, floorHeight(kind) + 2.2)
-  const tan = Math.tan((FOV * Math.PI) / 360)
-  const { target, distance } = fitCamera(box, { fov: FOV, aspect: 1, angle: 0 })
-  const screen = onScreen(cornersOf(box), target, distance, 0, TILT, tan, tan)
-  const [x0, x1] = span(screen, 0)
-  const [y0, y1] = span(screen, 1)
-  return Math.min(2, Math.max(0.85, (x1 - x0) / (y1 - y0)))
+export function skyFor(sun: { day: number; dusk: number; night: number }) {
+  const [top, middle, bottom] = sun.day >= 0.5 ? SKIES.day : sun.dusk >= sun.night ? SKIES.dusk : SKIES.night
+  return `linear-gradient(${top}, ${middle} 60%, ${bottom})`
 }
 
 export interface Rect {
