@@ -203,3 +203,221 @@ Each stage ends with something playable.
 - **Art coverage.** No free pack will have a sprite for every plant, so category sprites must look acceptable.
 - **Fun.** Stage 1 has few plant quests in winter, so the farm side has to carry it.
 - **Watering accuracy.** Without sensors, "due" is an estimate. The "Soil still wet" answer is what keeps it honest.
+
+---
+
+# Revision 1 (2026-12-03): 3D look, plant catalogue, easier setup
+
+Written after stage 1 was built and the owner had seen it. It changes how the game looks and how the garden is entered. It replaces the "Setup" paragraph, the "Care Profiles" and "Art" bullets under "How it is built", and the stage 1 art decisions. Everything about quests, rewards, weather and the farm's rules stands.
+
+## Intent
+
+Two things came out of the owner's first look:
+
+- **Entering the garden felt like a chore.** Areas, pots and plants went in one at a time through forms, and each plant name had to be typed. The owner wants to pick plants from a large built-in list, and have a plant that is missing looked up online.
+- **The owner wants the game in 3D.** A throwaway mock-up of a low-poly farm and balcony was shown and liked. Fun is still the test: the 3D world is the reward side, so it has to look like somewhere worth walking around.
+
+## Decided by the owner
+
+- No AI model at runtime, for now. This drops both the AI care profile writer and the idea of describing the garden to a model.
+- Setup stays manual, with a better interface.
+- Plants are chosen from a large internal database. A plant that is not in it is searched online and its details added.
+- The 3D look of the mock-up, for both modes. Confirmed on 2026-12-04 ("just build the game").
+- Each area is set up as the kind of real garden it is: a balcony of pots, or a ground bed in a yard. The 3D world draws each kind its own way.
+- One character only: the player, who is the owner, a man in his thirties, Indian. No other characters. Stylised, not childish.
+- Nothing is downloaded: no art packs, no models. Every model is built in code.
+
+## Claude's calls, for the owner to check
+
+- The care numbers in the catalogue are written by the build agents from general horticultural knowledge and spot-checked, because no open dataset has them.
+- A plant found online gets estimated numbers, labelled as such.
+- Removing a pot, a plant or an area never erases its history (see part 2). This settles a question stage 1 left open.
+- Garden mode shows only real things: no invented furniture on the balcony.
+- Lists, the shop and the shed keep their flat icons.
+- The old flat screens and the AI writer stay in the repository, unused, until the owner agrees to their removal.
+- "Smooth" means 30 frames a second on the owner's own phone.
+
+## Goals
+
+- Adding a plant is two taps and no typing for any common plant: tap a tile, tap the plant.
+- A balcony of ten pots can be entered in a couple of minutes.
+- The real garden and its real location can replace the demo garden without resetting the database.
+- Garden mode and farm mode are 3D, recognisably the same world, and run smoothly on a recent phone.
+- A plant in 3D looks like its kind: a tomato has red fruit when fruiting, lavender has purple spikes.
+- Logging care outdoors is at least as fast as it is today.
+
+## Non-goals
+
+- Any AI model, local or hosted, at runtime.
+- Photos of the garden as a way to enter it.
+- Weather or seasons shown in the 3D world (still stage 3). Day and evening light are in scope.
+- New quest kinds, levels, album (still stage 2).
+- Downloaded 3D models or textures. Every model is built from code, so all of it is original.
+- A 3D Setup screen beyond the area editor described below, and 3D thumbnails in lists.
+
+## Anti-goals
+
+- A wrong plant added silently. An online match is always chosen by the owner from a list, never taken automatically.
+- Estimated care numbers presented as facts. Anything not from the catalogue is labelled as an estimate and is editable.
+- A 3D scene that makes logging slower or needs a precise tap on a small pot. The flat quest list stays.
+- Anything of the owner's deleted by the change: no care history, coins, decorations or photos are lost, and no code is removed without asking.
+
+## Constraints
+
+- The owner's standing rules: everything in Docker; nothing deleted, overwritten or reset without asking; no personal data or real location in the repository; secrets only in the environment.
+- Requests to outside services carry a generic client name and nothing about the owner.
+- The game must still load and take care answers when the laptop has no internet.
+- All art, names and world stay original. Nothing is taken from any existing game.
+- Stage 1's seams stay: the backend owns the farm layout and every rule; the frontend keeps decisions in pure, tested functions and the drawing layer thin.
+
+## Approaches
+
+Where plant data comes from:
+
+- **A hand-written catalogue plus a keyless online lookup with estimates (chosen).** Research on 2026-12-03 found no open dataset with the four care numbers the rules need. So the catalogue is written once, at build time, from general horticultural knowledge and spot-checked against a university plant database. A missing plant is found by name on a keyless service and its numbers are estimated from its botany. No key, works offline for nearly every plant; the numbers are not from a citable source.
+- **A plant-data service as the source.** Needs a free key the owner signs up for. The one with a watering figure allows 100 requests a day and forbids keeping a copy. Rejected for now; it could later improve the estimates.
+- **Open data only.** Not workable: the numbers are not there.
+
+How the 3D is built:
+
+- **three.js directly, behind the existing seams (chosen).** The farm's Phaser scene is the only game-engine code, and it is already thin. A three.js scene takes its place and keeps using the same pure functions and the same bridge. The balcony view is a second small scene sharing one kit of models.
+- **react-three-fiber.** Tidier for the pot views, but a second style next to the farm's frame loop, and a larger dependency surface.
+- **Another engine.** A rewrite of the front end for no gain.
+
+## Part 1: the plant catalogue
+
+### What the owner sees
+
+In Setup, tapping an empty tile opens a plant picker: a search box over a scrolling list. Each row shows the common name, the scientific name in small type and a kind icon. Typing filters as you go and matches common names, other names and scientific names. Recently added plants are listed first when the box is empty. Under the list is a row of stage chips (Growing is preselected) and pot size chips (Medium is preselected). Tapping a plant adds it.
+
+When nothing fits, the last row reads `Not here? Search online for "<text>"`. That shows up to eight matches from the online service, each with its common and scientific name. The owner picks one. The plant is added with numbers marked `Estimated`, and the existing `Check these numbers` button on the plant leads to the existing care editor. If the search cannot be reached the picker says so and offers `Add "<text>" with standard numbers`, which is what stage 1 did when the AI writer failed.
+
+### The catalogue
+
+- About 1,000 plants a balcony, patio or windowsill gardener might own: herbs, vegetables, fruit, flowers, houseplants that go outside, succulents and cacti, shrubs, small trees, climbers, grasses, bulbs.
+- One entry per plant the owner would think of as distinct. Cherry tomato and beefsteak tomato are two entries; cultivars beyond that are the plant's free-text `variety`.
+- A data file in the backend, loaded into memory at start-up, with a test suite that fails on a bad entry. It is not a database table: it ships with the code.
+- Each entry has:
+  - `key`: stable, lower-case, for example `tomato-cherry`
+  - `name`, `scientific_name`, `aliases` (other common names and spellings)
+  - `category`: the existing six, used by the rules
+  - `water_interval_days`, `min_temp_f`, `max_temp_f`, `max_wind_mph`: same meaning and ranges as the existing care profile
+  - `light`: one of full sun, part sun or shade
+  - `notes`: one optional short sentence worth knowing
+  - Stage 1's six free-text detail keys are dropped; nothing ever displayed them. `light` and `notes` are shown under the plant's name on the pot sheet and on the farm's plant card, and `light` in the picker row.
+  - `form`: which 3D model to use (see part 3)
+  - `accent`: the colour of its flower or fruit, when it has one
+- The care profile table gains nullable `catalogue_key`, `form`, `accent`, `light` and `notes` columns. A profile row is created from the entry the first time that plant is added, with `needs_review` false. The owner's later edits live on that row, as now.
+- If a profile for the same plant name already exists (the demo garden's Basil, for example), it is reused: its numbers are kept as they are, and its empty catalogue columns are filled from the entry. A one-off step in the migration does the same for every existing profile whose name matches an entry, so plants added before the catalogue get their proper look. No number on an existing profile is changed.
+- The numbers are written by the build agents from horticultural knowledge. Every entry is range-checked by tests, and a sample of at least one entry in ten is compared with the NC State Extension Plant Toolbox page for that plant (hardiness zone and light). Disagreements are fixed or recorded. The file's header says plainly where the numbers come from.
+- A new plant in a pot the owner already answers quests for is tuned by those answers, as now. The catalogue is a starting point.
+
+### The online lookup
+
+- Names: iNaturalist's taxon autocomplete, restricted to plants. No key. Results are shown to the owner; the first hit is often wrong for everyday names, which is why the owner picks.
+- Botany: a slimmed copy of Kew's World Checklist of Vascular Plants, bundled with the backend (species, family, life form, climate; about 3 MB compressed; licence CC BY 3.0, credited in the repository). The chosen scientific name is looked up in it. The full checklist downloaded without trouble on the build machine on 2026-12-03 (`https://sftp.kew.org/pub/data-repositories/WCVP/wcvp.zip`, 84 MB). If a download is refused during the build, the builder stops and reports; the refusal is not worked around.
+- A short description: the first sentence or two of the Wikipedia summary for the species, stored as the profile's `notes`, shown with a link to the article. Skipped without fuss if it fails.
+- Test fakes for both services are copied from one real answer each.
+- Numbers, by fixed and tested rules:
+  - `category` from life form and family, with a hand list of fruiting genera
+  - `min_temp_f` from climate (tropical plants are tender, temperate ones hardy), biased towards sheltering too early over too late
+  - `max_temp_f` from climate; `max_wind_mph` from life form; `water_interval_days` from life form and climate
+  - `form` and `accent` from category and life form
+- The profile is saved with `needs_review` true, which the interface words as `Estimated`.
+- A species missing from the checklist gets the standard numbers and the same label.
+
+### What happens to the AI writer
+
+It is switched off: nothing calls it. Its code and the `anthropic` dependency stay in place until the owner says to remove them, because removal is a deletion.
+
+## Part 2: easier setup
+
+- **Garden details can be edited.** Name and place, with the same place search as first-run. Changing the place replaces the stored forecast with one for the new place on the next load and re-runs today's quests. Completed quests and the care log are never touched.
+- **The demo garden is replaced by editing, not by a reset.** The owner changes the place, removes the demo areas and adds their own. Coins and bought decorations carry over.
+- **Areas** are made with a name, steppers for width and depth, a compass for the facing and a rain toggle. The area is drawn in 3D as the numbers change.
+- **Pots and plants are placed on the 3D area**, the same view garden mode uses, with the tile grid visible:
+  - tap an empty tile: the plant picker; choosing a plant puts a pot there with that plant in it
+  - tap a pot: its sheet, with `Add another plant`, stage, pot size, `Move` (then tap a tile) and `Remove`
+- **Removing never erases.** Removing a plant works as it does now: it is marked removed with a reason and kept. Removing a pot marks the pot removed, marks its plants removed, frees its tile and closes its open quests; its care log, photos and finished quests stay attached. Removing an area does the same for every pot in it and hides the area. Removed things appear nowhere in the game and take no part in the rules or the farm layout. Stage 1's hard deletes of pots and areas go away. Nothing offers to bring a removed thing back yet; that belongs with stage 2's album.
+  - `Add several`: choose plants in the picker with a count each; they are placed on free tiles from the back row, left to right, in one request, and can then be moved
+- **First run** is three steps on one page: where the garden is, the first area, its plants.
+- The flat grid editor of stage 1 is replaced by this (see "The old screens during the trial").
+
+## Part 3: the 3D look
+
+### Shared kit
+
+- three.js, loaded on demand as Phaser is today. Low-poly, flat-shaded, soft shadows from one sun, a warm palette. The mock-up at `docs/superpowers/specs/mockups/` is the look to match, not code to keep.
+- Models are functions that return geometry: pots in three sizes and three glazes; plants by `form` and stage; buildings; fence; trees; the eight decorations; the hero.
+- The hero is the sculpted character in `frontend/public/mockup-characters.html` (approved by the owner on 2026-12-04): each part is a signed-distance sculpture meshed with three.js's marching cubes, with hair and beard as shells over the head. Three outfits (everyday, weekend, gardening) and a beard switch, chosen in Setup and stored with the garden. The sculpture is built once on load and cached; meshing must stay under about a second on a phone, or be done once and the geometry stored.
+- Plant forms, about twelve: bushy herb, upright shrub, staked fruiting vine, low fruiting bush, flower clump, flower spike, rosette succulent, column cactus, fern, grass tuft, trailing vine, small tree, broadleaf tropical. Each has the four stages: seedling is a sprout, growing is foliage, flowering or fruiting adds blooms or fruit in the entry's `accent`, dormant is smaller and faded. Stage 1's six categories map to default forms for plants that have no catalogue entry.
+- A sheltered pot wears a glass cloche. A quest shows as a marker floating over the pot: a drop for Water, a gem for Look in, a shield for Protect, a sun for Bring back out. The rest marker is a small leaf.
+- Light follows the real day at the garden's place: sunrise and sunset are computed in the browser from latitude, longitude and date by a pure, tested function. Evening brings lit windows, lanterns and fireflies.
+- Phones: device pixel ratio capped at 2, one shadow map, instanced tiles, fences and trees, and no rendering while the page is hidden or a sheet covers the scene. A device without WebGL gets a plain message in place of the scene, and garden mode's quest list still works.
+
+### Garden mode
+
+- One area at a time, drawn as its kind. A balcony: one floor tile per foot, a railing on three sides, the house wall behind. A ground bed: soil in a raised wooden border, one foot per cell, set in grass with a low fence behind. Pots on a balcony stand on the tiles; plants in a bed grow straight from the soil, with no pot. Only what is real is shown: no invented furniture.
+- The camera is fitted to the area and tilted. Dragging sideways turns it within a limit; buttons zoom. Vertical drags scroll the page.
+- Tapping a pot opens the existing pot sheet. Each pot's tap target is at least 48 pixels on screen whatever the zoom.
+- The quest list under the scene stays as flat buttons and is unchanged, so every answer can be given without touching the 3D view. Answering sends coins flying from the pot to the counter.
+- Several areas: the existing area tabs.
+
+### Farm mode
+
+- The scene is built from the backend's layout exactly as the Phaser scene was: every tile kind, the three buildings on their footprints, the yards with their rings and gates, pots on their cells, decorations on their tiles. The layout recipe and the farm's rules do not change. The farm and today responses gain what the 3D needs: each plant's `form`, `accent`, `light` and `notes`, and each yard's area name.
+- `grid.ts` keeps every decision (routes, what a tap means, what the hero is standing next to, where a decoration may go) and its tests. The bridge and its events stay. The React panels (shop, shed, plant card, place banner) stay.
+- The hero walks by tap or arrow keys, and the camera follows from above and behind. Dragging turns the view; buttons zoom.
+- Place mode tints the tiles that can take the decoration.
+- Each yard's gate carries the area's name on a sign.
+
+### What stays flat
+
+Shop and shed panels, lists and sheets keep the 2D sprites as icons, so the sprite pipeline stays.
+
+### The old screens during the trial
+
+The 3D screens take over the Garden, Farm and Setup routes. There is no switch back to the flat versions. The Phaser scene, the flat garden map and the flat grid editor stay in the repository with their tests, no longer routed, until the owner has played the 3D version and agreed to their removal. Git holds them in any case.
+
+## Area kinds
+
+- Areas gain `kind`: `balcony` (default, all existing areas) or `bed`. Set when the area is made, changeable later.
+- In a bed, a "pot" is a planting spot: the same row in the database, the same quests and rules, drawn as a patch of soil with no pot. Its size means the spot's spread.
+- The farm draws a bed area's yard with soil instead of yard floor. The layout recipe does not change.
+
+## How it is built, and in what order
+
+1. Catalogue file, its tests, search endpoint, adding a plant by catalogue key. (Backend, independent of the rest.)
+2. Online lookup: name search, checklist table, estimate rules, endpoint.
+3. Garden details edit, removal that keeps history, and the batch placement endpoint.
+4. The 3D kit: pots, plant forms and stages, markers, light, and the hero from the approved mock-up.
+5. Garden mode in 3D.
+6. Setup on the 3D area, with the picker.
+7. Farm mode in 3D.
+8. The owner plays it. Then, with their yes, the removals named above.
+
+Steps 1 to 3 and step 4 can run side by side.
+
+## Testing
+
+- Catalogue: every entry valid, in range, unique by key, name and alias; search ranking for a fixed list of everyday names (the twenty names the research used, at least).
+- Estimate rules: a table of known species with the category and the temperature band each must land in.
+- Outside services are faked in tests. No test calls the network.
+- 3D: the scene is described by pure functions that turn game data into plain descriptions of what to draw and where; those are unit-tested. The drawing itself is checked by loading the running app in a headless browser at phone and laptop sizes, by day and by evening, and looking at the screenshots.
+- Frame rate: a readout switched on by a URL flag. Both scenes must hold 30 frames a second on the owner's own phone before step 8 is called done. If they do not, shadows and model detail are cut until they do.
+
+## Left to the builder
+
+- The catalogue's file format, the exact list of plants and the search ranking.
+- The exact estimate rules and their numbers, within "shelter too early over too late".
+- The list of plant forms (about twelve) and every model's geometry and palette.
+- Camera angles, limits and zoom steps; the sunrise formula; how light blends at dusk.
+- Whether the two scenes share one renderer.
+- The batch endpoint's shape.
+
+## Risks
+
+- **The catalogue's numbers are judgement, not data.** A wrong cold limit means a missed frost warning. Mitigations: the sample check, the bias towards sheltering early, and the owner's edits.
+- **3D on a phone outdoors.** Glare and small targets. Mitigation: the flat quest list, and large tap targets.
+- **Model count.** Twelve forms in four stages, eight decorations, three buildings and the hero is a lot of hand-built geometry. Forms can ship in two batches if needed, with categories as the fallback.
+- **Two looks at once.** Flat icons inside a 3D game may jar. To be judged at step 8.
