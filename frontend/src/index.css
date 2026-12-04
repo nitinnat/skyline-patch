@@ -1,19 +1,251 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/nunito/wght.css';
 
-/* Colours from art/palette.json (w, k, d, G, y and s), so the interface matches the sprites. */
 @theme {
-  --color-paper: #fdf6e3;
-  --color-ink: #3a2a2c;
-  --color-wood: #6e4a34;
-  --color-leaf: #356b3c;
-  --color-coin: #f4c64f;
-  --color-floor: #f1dcae;
-  --spacing-nav: calc(3.5rem + env(safe-area-inset-bottom));
-  --spacing-header: calc(3.25rem + env(safe-area-inset-top));
+  --font-sans: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', ui-serif, Georgia, serif;
+
+  --color-paper: #fbf5ea;
+  --color-cream: #fffbf3;
+  --color-ink: #2f2520;
+  --color-ink-soft: #6b5a4e;
+  --color-wood: #7a5a43;
+  --color-line: rgb(74 52 37 / 0.12);
+  --color-leaf: #3d7a4c;
+  --color-leaf-deep: #2b5c38;
+  --color-leaf-soft: #e3efdc;
+  --color-coin: #f4bd3f;
+  --color-coin-deep: #b9811a;
+  --color-coin-soft: #fdf0cc;
+  --color-floor: #f1e3c6;
+  --color-clay: #c4693f;
+  --color-berry: #b0453a;
+  --color-water: #2f8fe6;
+  --color-water-soft: #e1f0fc;
+  --color-gem: #9a5ce6;
+  --color-gem-soft: #f0e6fc;
+  --color-shield: #4672c8;
+  --color-shield-soft: #e3eafa;
+  --color-sun: #e9a514;
+  --color-sun-soft: #fdf1d2;
+  --color-rest: #5f9a4c;
+  --color-rest-soft: #e5f1de;
+
+  --radius-chip: 0.75rem;
+  --radius-card: 1.125rem;
+  --radius-panel: 1.5rem;
+  --radius-sheet: 1.75rem;
+
+  --shadow-chip: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(47 37 32 / 0.08), 0 2px 6px rgb(47 37 32 / 0.06);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 2px 4px rgb(47 37 32 / 0.06), 0 8px 20px rgb(47 37 32 / 0.08);
+  --shadow-float: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 6px 16px rgb(30 22 18 / 0.14), 0 18px 40px rgb(30 22 18 / 0.16);
+  --shadow-press: 0 1px 2px rgb(30 22 18 / 0.25) inset;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(0, 0.18 7%, 0.59 17%, 0.86 26%, 1.01 35%, 1.06 43%, 1.04 52%, 1.01 62%, 0.995 75%, 1);
+
+  --spacing-nav: calc(4.75rem + env(safe-area-inset-bottom));
+  --spacing-header: calc(4rem + env(safe-area-inset-top));
+  --spacing-safe-t: env(safe-area-inset-top);
+  --spacing-safe-b: env(safe-area-inset-bottom);
+
+  --animate-reward-in: reward-in 520ms var(--ease-out) both;
+  --animate-pop: pop 360ms var(--ease-spring) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+}
+
+@keyframes reward-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.94);
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.85);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes sparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.6);
+  }
+}
+
+@keyframes route-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
 }
 
 @layer base {
-  body {
-    @apply overflow-x-hidden bg-paper text-ink;
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+    font-feature-settings: 'ss01';
   }
+
+  body {
+    @apply overflow-x-hidden bg-paper font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-variation-settings:
+      'SOFT' 100,
+      'WONK' 0;
+    letter-spacing: -0.015em;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  button,
+  a,
+  [role='button'],
+  [role='tab'],
+  label {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role='button'],
+  [role='tab'] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-coin);
+    outline-offset: 2px;
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  font-variation-settings:
+    'SOFT' 100,
+    'WONK' 0;
+  letter-spacing: -0.015em;
+}
+
+@utility glass {
+  background: rgb(255 251 243 / 0.78);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.55) inset,
+    var(--shadow-float);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-cream);
+    backdrop-filter: none;
+  }
+}
+
+@utility glass-dark {
+  background: rgb(36 28 24 / 0.55);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.12) inset,
+    0 8px 24px rgb(0 0 0 / 0.2);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: rgb(36 28 24 / 0.92);
+    backdrop-filter: none;
+  }
+}
+
+@utility pressable {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, rgb(74 52 37 / 0.06) 25%, rgb(74 52 37 / 0.12) 50%, rgb(74 52 37 / 0.06) 75%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.farm-scene > div:has(> button[aria-label^='Zoom']) {
+  top: 50%;
+  right: 0.75rem;
+  transform: translateY(-50%);
+}
+
+.farm-scene > div:has(> button[aria-label^='Zoom']) > button {
+  background: rgb(255 251 243 / 0.78);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.55) inset,
+    var(--shadow-float);
+  color: var(--color-ink);
+  font-size: 1.375rem;
+  font-weight: 700;
+  transition: transform 140ms var(--ease-out);
+}
+
+.farm-scene > div:has(> button[aria-label^='Zoom']) > button:active {
+  transform: scale(0.94);
 }

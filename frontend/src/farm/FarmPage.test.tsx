@@ -76,7 +76,7 @@ function held() {
 
 const app = () => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={['/farm']}>
+    <MemoryRouter initialEntries={['/']}>
       <App />
     </MemoryRouter>
   </QueryClientProvider>
@@ -85,7 +85,7 @@ const app = () => (
 async function renderFarm(wrap = (page: ReactNode) => page) {
   const view = render(wrap(app()))
   await waitFor(() => expect(startFarm).toHaveBeenCalled())
-  await screen.findByText(String(demoFarm.coins))
+  await screen.findByRole('navigation', { name: 'Game' })
   return { ...view, user: userEvent.setup() }
 }
 
@@ -187,14 +187,14 @@ test('a shop interaction opens the shop', async () => {
 
   expect(screen.getByRole('heading', { name: 'Shop' })).toBeInTheDocument()
   expect(rows('Shop')).toEqual([
-    'Fence30 coinsBuy',
-    'Stepping stone30 coinsBuy',
-    'Flower bed40 coinsBuy',
-    'Signpost40 coinsBuy',
-    'Barrel50 coinsBuy',
-    'Lantern60 coinsBuy',
-    'Bench80 coinsBuy',
-    'Well120 coinsBuy',
+    'Fence30Buy',
+    'Stepping stone30Buy',
+    'Flower bed40Buy',
+    'Signpost40Buy',
+    'Barrel50Buy',
+    'Lantern60Buy',
+    'Bench80Buy',
+    'Well120Buy',
   ])
   expect(screen.queryByRole('region', { name: 'Shed' })).not.toBeInTheDocument()
 })
@@ -288,9 +288,7 @@ test('a refused purchase shows the reason next to that item', async () => {
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Barrel' }))
 
   expect(await panel('Shop').findByRole('alert')).toHaveTextContent('Not enough coins.')
-  expect(rows('Shop').filter((row) => row?.includes('Not enough coins.'))).toEqual([
-    'Barrel50 coinsBuyNot enough coins.',
-  ])
+  expect(rows('Shop').filter((row) => row?.includes('Not enough coins.'))).toEqual(['Barrel50BuyNot enough coins.'])
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
@@ -327,7 +325,7 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
   await stand(SHED)
 
   expect(screen.getByRole('heading', { name: 'Shed' })).toBeInTheDocument()
-  expect(rows('Shed')).toEqual(['BenchMovePut away', 'LanternPlace'])
+  expect(rows('Shed')).toEqual(['BenchOn the farmMovePut away', 'LanternIn the shedPlace'])
 })
 
 test('an empty shed points to the shop', async () => {
@@ -472,7 +470,7 @@ test('Put away stores the decoration and reads the farm again', async () => {
 
   await user.click(panel('Shed').getByRole('button', { name: 'Put away Bench' }))
 
-  await waitFor(() => expect(rows('Shed')).toEqual(['BenchPlace', 'LanternPlace']))
+  await waitFor(() => expect(rows('Shed')).toEqual(['BenchIn the shedPlace', 'LanternIn the shedPlace']))
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id))
   expect(reads).toHaveBeenCalledTimes(2)
 })
@@ -487,92 +485,20 @@ test('a failed Put away shows the reason', async () => {
   expect(await panel('Shed').findByRole('alert')).toHaveTextContent('Decoration not found.')
 })
 
-test('the plant card shows each plant, the last care and what is waiting, with no buttons', async () => {
-  await renderFarm()
-
-  await stand({ kind: 'plant', potId: 2 })
-
-  const card = panel('Tomato, Marigold')
-  expect(await card.findByText('Watered today')).toBeInTheDocument()
-  expect(card.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-    'TomatoFlowering or fruiting',
-    'MarigoldSeedling',
-    'Shelter the Tomato',
-    'Look in on the Marigold',
-  ])
-  expect(card.getByText('Waiting in the garden:')).toBeInTheDocument()
-  expect(card.getByText('Care is logged in Garden.')).toBeInTheDocument()
-  expect(card.queryByText('Sheltered')).not.toBeInTheDocument()
-  expect(card.queryByRole('button')).not.toBeInTheDocument()
-})
-
-test.each([
-  [1, 'Basil', 'Watered 2 days ago'],
-  [3, 'Aloe', 'Soil was still wet yesterday'],
-  [4, 'Rosemary', 'Moved to shelter 4 days ago'],
-])('the card for pot %i (%s) reads "%s"', async (potId, name, care) => {
-  await renderFarm()
-
-  await stand({ kind: 'plant', potId })
-
-  expect(await panel(name).findByText(care)).toBeInTheDocument()
-})
-
-test('a sheltered pot says so, and a pot with nothing waiting lists nothing', async () => {
+test('a plant interaction or a pot tap opens the pot sheet', async () => {
   await renderFarm()
 
   await stand({ kind: 'plant', potId: 4 })
 
-  expect(panel('Rosemary').getByText('Sheltered')).toBeInTheDocument()
-  expect(panel('Rosemary').getByText('Bring the Rosemary back out')).toBeInTheDocument()
-
-  await stand({ kind: 'plant', potId: 3 })
-
-  expect(panel('Aloe').queryByText('Sheltered')).not.toBeInTheDocument()
-  expect(panel('Aloe').queryByText('Waiting in the garden:')).not.toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'Rosemary' })).toBeInTheDocument()
 })
 
-test('two plants and two quests with the same name are both listed, with no duplicate keys', async () => {
-  const errors = vi.spyOn(console, 'error')
-  cleanups.push(() => errors.mockRestore())
-  serveFarm((farm) => {
-    farm.pots[1].plants[1].name = 'Tomato'
-    farm.pots[1].open_quests = ['Water the Tomato', 'Water the Tomato']
-  })
-  await renderFarm()
+test('the Shop button in the dock opens and closes the shop without walking there', async () => {
+  const { user } = await renderFarm()
 
-  await stand({ kind: 'plant', potId: 2 })
+  await user.click(screen.getByRole('button', { name: 'Shop' }))
 
-  expect(panel('Tomato, Tomato').getAllByText('Water the Tomato')).toHaveLength(2)
-  expect(errors).not.toHaveBeenCalled()
-})
-
-test('a pot with no care says No care logged yet.', async () => {
-  serveFarm((farm) => {
-    farm.pots[0].last_care = null
-  })
-  await renderFarm()
-
-  await stand({ kind: 'plant', potId: 1 })
-
-  expect(await panel('Basil').findByText('No care logged yet.')).toBeInTheDocument()
-})
-
-test('an empty pot reads An empty pot.', async () => {
-  await renderFarm()
-
-  await stand({ kind: 'plant', potId: 6 })
-
-  expect(panel('Empty pot').getByText('An empty pot.')).toBeInTheDocument()
-  expect(panel('Empty pot').queryByText('No care logged yet.')).not.toBeInTheDocument()
-  expect(panel('Empty pot').queryByRole('button')).not.toBeInTheDocument()
-})
-
-test('walking away from a pot closes its card', async () => {
-  await renderFarm()
-  await stand({ kind: 'plant', potId: 1 })
-
-  await stand(null)
-
-  expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Shop' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Shop' }))
+  expect(screen.queryByRole('region', { name: 'Shop' })).not.toBeInTheDocument()
 })

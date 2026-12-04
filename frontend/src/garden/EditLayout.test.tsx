@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import App from '../App'
 import { demoGarden, server } from '../test/handlers'
+import { GardenPage } from './GardenPage'
 
 interface SceneProps {
   area: { width_ft: number; depth_ft: number }
@@ -41,7 +41,7 @@ function renderGarden() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/']}>
-        <App />
+        <GardenPage timezone={demoGarden.timezone} />
       </MemoryRouter>
     </QueryClientProvider>,
   )

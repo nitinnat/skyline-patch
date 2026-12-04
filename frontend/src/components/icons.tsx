@@ -1,0 +1,589 @@
+import { type ComponentProps, type ReactNode, useId } from 'react'
+import type { Stage } from '../api/types'
+import type { Mark } from '../labels'
+
+type IconProps = Omit<ComponentProps<'svg'>, 'children'> & { size?: number }
+
+function Line({ size = 24, children, ...props }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      {...props}
+    >
+      {children}
+    </svg>
+  )
+}
+
+export const CloseIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </Line>
+)
+
+export const PlusIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Line>
+)
+
+export const MinusIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M5 12h14" />
+  </Line>
+)
+
+export const CheckIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Line>
+)
+
+export const ChevronIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M9 5l7 7-7 7" />
+  </Line>
+)
+
+export const SearchIcon = (p: IconProps) => (
+  <Line {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M20 20l-4.2-4.2" />
+  </Line>
+)
+
+export const CameraIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.2l1.4-2h5.8l1.4 2h1.2A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" />
+    <circle cx="12" cy="12.5" r="3.5" />
+  </Line>
+)
+
+export const NoteIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M14.5 4.5l5 5L9 20H4v-5z" />
+    <path d="M12.5 6.5l5 5" />
+  </Line>
+)
+
+export const TrashIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12" />
+    <path d="M10 11v6M14 11v6" />
+  </Line>
+)
+
+export const MoveIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" />
+  </Line>
+)
+
+export const LayoutIcon = (p: IconProps) => (
+  <Line {...p}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+    <path d="M3.5 12h17M12 3.5v17" strokeDasharray="2 2.6" />
+  </Line>
+)
+
+export const PinIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+    <circle cx="12" cy="10" r="2.4" />
+  </Line>
+)
+
+export const ThermometerIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M10 13.6V5a2 2 0 0 1 4 0v8.6a4 4 0 1 1-4 0z" />
+    <path d="M12 10v6" />
+  </Line>
+)
+
+export const WindIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7" />
+  </Line>
+)
+
+export const RainIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M7 15a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6 1.5A3.3 3.3 0 0 1 17 15z" />
+    <path d="M9 18l-1 2.5M13 18l-1 2.5M17 18l-1 2.5" />
+  </Line>
+)
+
+export const ShelterIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M6 18V12a6 6 0 0 1 12 0v6M4 18h16M12 4.5V6" />
+    <path d="M9 11.5a3.2 3.2 0 0 1 2-2.3" />
+  </Line>
+)
+
+export const ShopIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M4 9.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9.5" />
+    <path d="M3 9.5l1.6-5h14.8l1.6 5a2.6 2.6 0 0 1-4.5 1.7 2.7 2.7 0 0 1-4.5 0 2.7 2.7 0 0 1-4.5 0A2.6 2.6 0 0 1 3 9.5z" />
+    <path d="M10 20v-5h4v5" />
+  </Line>
+)
+
+export const ShedIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3.5 10L12 4l8.5 6M5.5 9v11h13V9" />
+    <path d="M9 20v-7h6v7M9 13l6 7M15 13l-6 7" />
+  </Line>
+)
+
+export const GardenIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M6 14h12l-1.6 6.2a1 1 0 0 1-1 .8H8.6a1 1 0 0 1-1-.8z" />
+    <path d="M12 14V9" />
+    <path d="M12 10c0-3.2-2.4-5.2-5.6-5 0 3.2 2.3 5.2 5.6 5zM12 9c0-2.8 2-4.6 4.8-4.4C16.8 7.4 14.8 9.2 12 9z" />
+  </Line>
+)
+
+export const FarmIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3 20h18M5 20v-8.5L10 7l5 4.5V20" />
+    <path d="M8.5 20v-4h3v4" />
+    <circle cx="18" cy="12.5" r="2.6" />
+    <path d="M18 15.1V20" />
+  </Line>
+)
+
+export const BuildIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M14.5 4.2l5.3 5.3-2.2 2.2-5.3-5.3z" />
+    <path d="M13.4 8.6L4.6 17.4a1.6 1.6 0 0 0 2.3 2.3l8.8-8.8" />
+  </Line>
+)
+
+export const QuestsIcon = (p: IconProps) => (
+  <Line {...p}>
+    <rect x="4.5" y="4" width="15" height="16.5" rx="3" />
+    <path d="M8.5 9.5l1.5 1.5 3-3M8.5 15.5h7" />
+  </Line>
+)
+
+export const ResetIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+    <path d="M4.5 4.5v4h4" />
+  </Line>
+)
+
+export const SoundIcon = ({ muted, ...p }: IconProps & { muted?: boolean }) => (
+  <Line {...p}>
+    <path d="M4 9.5h3l4.5-4v13L7 14.5H4z" />
+    {muted ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}
+  </Line>
+)
+
+const STAGE_PATHS: Record<Stage, ReactNode> = {
+  seedling: (
+    <>
+      <path d="M12 20v-6" />
+      <path d="M12 14c0-2.6-1.8-4.2-4.6-4 0 2.6 1.8 4.2 4.6 4zM12 14c0-2.6 1.8-4.2 4.6-4 0 2.6-1.8 4.2-4.6 4z" />
+      <path d="M8 20h8" />
+    </>
+  ),
+  growing: (
+    <>
+      <path d="M12 20V7" />
+      <path d="M12 12c0-3-2.2-5-5.4-4.8 0 3 2.2 5 5.4 4.8zM12 9.5c0-3 2.2-5 5.4-4.8 0 3-2.2 5-5.4 4.8zM12 16c0-2.4 1.8-4 4.4-3.8 0 2.4-1.8 4-4.4 3.8z" />
+    </>
+  ),
+  blooming: (
+    <>
+      <path d="M12 20v-7" />
+      <circle cx="12" cy="8" r="1.7" />
+      <path d="M12 6.3a2.4 2.4 0 1 1 3.3 1.9 2.4 2.4 0 1 1-1.3 3.9 2.4 2.4 0 1 1-4 0 2.4 2.4 0 1 1-1.3-3.9A2.4 2.4 0 1 1 12 6.3z" />
+      <path d="M12 17c-1.2-1.8-3-2.4-4.8-2 .6 1.8 2.4 2.6 4.8 2z" />
+    </>
+  ),
+  dormant: (
+    <>
+      <path d="M12 20v-9M12 14l-3.5-3M12 12.5l3-2.5M8.5 11l-1-2M15 10l1.5-1.5" />
+      <path d="M17.5 4.5a3 3 0 1 0 2 4.6 2.4 2.4 0 0 1-2-4.6z" />
+    </>
+  ),
+}
+
+export const StageIcon = ({ stage, ...p }: IconProps & { stage: Stage }) => <Line {...p}>{STAGE_PATHS[stage]}</Line>
+
+function Game({ size = 24, children, ...props }: IconProps & { children: (id: string) => ReactNode }) {
+  const id = useId().replace(/:/g, '')
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden {...props}>
+      {children(id)}
+    </svg>
+  )
+}
+
+export const CoinIcon = (p: IconProps) => (
+  <Game {...p}>
+    {(id) => (
+      <>
+        <defs>
+          <radialGradient id={`${id}c`} cx="35%" cy="30%" r="80%">
+            <stop offset="0" stopColor="#fff2b8" />
+            <stop offset="0.45" stopColor="#f6c64a" />
+            <stop offset="1" stopColor="#c98a12" />
+          </radialGradient>
+        </defs>
+        <circle cx="12" cy="12.6" r="9.4" fill="#a8700c" />
+        <circle cx="12" cy="11.6" r="9.4" fill={`url(#${id}c)`} />
+        <circle cx="12" cy="11.6" r="6.6" fill="none" stroke="#c98a12" strokeOpacity="0.55" strokeWidth="1.2" />
+        <path
+          d="M12 15.6V10.6M12 11.8c0-2-1.5-3.2-3.5-3 0 2 1.5 3.2 3.5 3zM12 11c0-1.8 1.3-2.9 3.2-2.8 0 1.8-1.3 2.9-3.2 2.8z"
+          fill="#fff6d2"
+          stroke="#b47a10"
+          strokeWidth="0.9"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M6.2 8.4a7 7 0 0 1 4-3.4"
+          stroke="#fff"
+          strokeOpacity="0.8"
+          strokeWidth="1.3"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </>
+    )}
+  </Game>
+)
+
+export const DropIcon = (p: IconProps) => (
+  <Game {...p}>
+    {(id) => (
+      <>
+        <defs>
+          <linearGradient id={`${id}d`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#8fd0ff" />
+            <stop offset="1" stopColor="#1f78d1" />
+          </linearGradient>
+        </defs>
+        <path d="M12 2.8c3.4 4.4 6.6 8.2 6.6 11.6a6.6 6.6 0 0 1-13.2 0C5.4 11 8.6 7.2 12 2.8z" fill={`url(#${id}d)`} />
+        <path
+          d="M8.6 14.2a3.6 3.6 0 0 0 2.6 3.6"
+          stroke="#fff"
+          strokeOpacity="0.85"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </>
+    )}
+  </Game>
+)
+
+export const GemIcon = (p: IconProps) => (
+  <Game {...p}>
+    {() => (
+      <>
+        <path d="M7 4h10l4 5.2L12 21 3 9.2z" fill="#9a5ce6" />
+        <path d="M3 9.2h18L12 21z" fill="#7a3fc8" />
+        <path d="M7 4l1.8 5.2L12 4l3.2 5.2L17 4z" fill="#c9a2ff" />
+        <path d="M8.8 9.2L12 21l3.2-11.8z" fill="#a874f0" />
+        <path d="M5.4 8.4L7.6 5.2" stroke="#fff" strokeOpacity="0.8" strokeWidth="1.2" strokeLinecap="round" />
+      </>
+    )}
+  </Game>
+)
+
+export const ShieldIcon = (p: IconProps) => (
+  <Game {...p}>
+    {(id) => (
+      <>
+        <defs>
+          <linearGradient id={`${id}s`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#6f97e4" />
+            <stop offset="1" stopColor="#3459a8" />
+          </linearGradient>
+        </defs>
+        <path d="M12 2.6l7.6 2.8v5.8c0 4.8-3.2 8.4-7.6 10.2-4.4-1.8-7.6-5.4-7.6-10.2V5.4z" fill="#f0c34a" />
+        <path d="M12 4.6l5.8 2.1v4.5c0 3.8-2.4 6.6-5.8 8.1-3.4-1.5-5.8-4.3-5.8-8.1V6.7z" fill={`url(#${id}s)`} />
+        <path d="M8.4 8.2v2.6" stroke="#fff" strokeOpacity="0.8" strokeWidth="1.4" strokeLinecap="round" />
+      </>
+    )}
+  </Game>
+)
+
+export const SunIcon = (p: IconProps) => (
+  <Game {...p}>
+    {(id) => (
+      <>
+        <defs>
+          <radialGradient id={`${id}u`} cx="40%" cy="35%" r="70%">
+            <stop offset="0" stopColor="#fff1a8" />
+            <stop offset="1" stopColor="#f5a90f" />
+          </radialGradient>
+        </defs>
+        <g stroke="#f2b01e" strokeWidth="2.2" strokeLinecap="round">
+          <path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8" />
+        </g>
+        <circle cx="12" cy="12" r="5.4" fill={`url(#${id}u)`} />
+      </>
+    )}
+  </Game>
+)
+
+export const LeafIcon = (p: IconProps) => (
+  <Game {...p}>
+    {(id) => (
+      <>
+        <defs>
+          <linearGradient id={`${id}l`} x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stopColor="#3f8a3a" />
+            <stop offset="1" stopColor="#8fcf6a" />
+          </linearGradient>
+        </defs>
+        <path d="M4.5 19.5C4 11 9 4.6 20 4c.2 10.6-6 15.8-15.5 15.5z" fill={`url(#${id}l)`} />
+        <path
+          d="M4.5 19.5C8 14.5 11.5 11 16 8.2"
+          stroke="#2f6a2c"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </>
+    )}
+  </Game>
+)
+
+export const MoonIcon = (p: IconProps) => (
+  <Game {...p}>
+    {() => (
+      <>
+        <path d="M15.5 3.2a8.6 8.6 0 1 0 5.3 13.2A7.2 7.2 0 0 1 15.5 3.2z" fill="#c9c3f2" />
+        <circle cx="10" cy="14" r="1.2" fill="#a59dde" />
+        <circle cx="13.5" cy="17.5" r="0.8" fill="#a59dde" />
+      </>
+    )}
+  </Game>
+)
+
+export const CloudIcon = (p: IconProps) => (
+  <Game {...p}>
+    {() => (
+      <>
+        <path d="M7 18.5a4.5 4.5 0 0 1-.7-8.9 6 6 0 0 1 11.6 1.6 3.7 3.7 0 0 1-.4 7.3z" fill="#e9eef5" />
+        <path d="M7 18.5a4.5 4.5 0 0 1-2.9-1.1h15.2a3.7 3.7 0 0 1-1.8 1.1z" fill="#c8d2df" />
+      </>
+    )}
+  </Game>
+)
+
+const cloudPath = 'M7 18.5a4.5 4.5 0 0 1-.7-8.9 6 6 0 0 1 11.6 1.6 3.7 3.7 0 0 1-.4 7.3z'
+
+function Cloud({ dark, dy = 0 }: { dark?: boolean; dy?: number }) {
+  return (
+    <g transform={`translate(0 ${dy})`}>
+      <path d={cloudPath} fill={dark ? '#aab4c4' : '#eef2f7'} />
+      <path d="M7 18.5a4.5 4.5 0 0 1-2.9-1.1h15.2a3.7 3.7 0 0 1-1.8 1.1z" fill={dark ? '#8794a8' : '#c8d2df'} />
+    </g>
+  )
+}
+
+export const PartlyCloudyIcon = ({ night, ...p }: IconProps & { night?: boolean }) => (
+  <Game {...p}>
+    {() => (
+      <>
+        {night ? (
+          <path d="M13 2.5a6 6 0 1 0 6.4 8.4A5 5 0 0 1 13 2.5z" fill="#c9c3f2" />
+        ) : (
+          <>
+            <g stroke="#f2b01e" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M15 1.6v1.8M20.6 4l-1.3 1.3M22.4 9.4h-1.8M9.4 4l1.3 1.3" />
+            </g>
+            <circle cx="15" cy="9.4" r="4.2" fill="#f7b928" />
+          </>
+        )}
+        <g transform="translate(-2 2) scale(0.95)">
+          <Cloud />
+        </g>
+      </>
+    )}
+  </Game>
+)
+
+export const FogIcon = (p: IconProps) => (
+  <Game {...p}>
+    {() => (
+      <>
+        <Cloud dy={-3} />
+        <g stroke="#b5bfcc" strokeWidth="2" strokeLinecap="round">
+          <path d="M4 19h12M8 22h12" />
+        </g>
+      </>
+    )}
+  </Game>
+)
+
+function Drops({ heavy }: { heavy?: boolean }) {
+  return (
+    <g stroke="#3f9be8" strokeWidth={heavy ? 2.2 : 1.8} strokeLinecap="round">
+      <path d={heavy ? 'M8 18.5l-1.2 3M12 18.5l-1.2 3M16 18.5l-1.2 3' : 'M9 19l-.8 2M15 19l-.8 2'} />
+    </g>
+  )
+}
+
+export const RainCloudIcon = ({ heavy, light, ...p }: IconProps & { heavy?: boolean; light?: boolean }) => (
+  <Game {...p}>
+    {() => (
+      <>
+        <Cloud dark={heavy} dy={-3} />
+        <Drops heavy={heavy && !light} />
+      </>
+    )}
+  </Game>
+)
+
+export const SnowIcon = (p: IconProps) => (
+  <Game {...p}>
+    {() => (
+      <>
+        <Cloud dy={-3} />
+        <g fill="#9fd0f5">
+          <circle cx="8.5" cy="19.8" r="1.3" />
+          <circle cx="12.5" cy="21.6" r="1.3" />
+          <circle cx="16.5" cy="19.8" r="1.3" />
+        </g>
+      </>
+    )}
+  </Game>
+)
+
+export const StormIcon = (p: IconProps) => (
+  <Game {...p}>
+    {() => (
+      <>
+        <Cloud dark dy={-3} />
+        <path
+          d="M12.5 15.5l-3 4.5h2.6l-1.6 3.6 4.6-5.3h-2.7l1.6-2.8z"
+          fill="#f7c331"
+          stroke="#c98a12"
+          strokeWidth="0.6"
+          strokeLinejoin="round"
+        />
+      </>
+    )}
+  </Game>
+)
+
+export function ConditionIcon({ condition, night, ...p }: IconProps & { condition: string; night?: boolean }) {
+  if (condition === 'partly_cloudy') return <PartlyCloudyIcon night={night} {...p} />
+  if (condition === 'cloudy') return <CloudIcon {...p} />
+  if (condition === 'fog') return <FogIcon {...p} />
+  if (condition === 'drizzle') return <RainCloudIcon light {...p} />
+  if (condition === 'rain') return <RainCloudIcon {...p} />
+  if (condition === 'heavy_rain') return <RainCloudIcon heavy {...p} />
+  if (condition === 'snow') return <SnowIcon {...p} />
+  if (condition === 'storm') return <StormIcon {...p} />
+  return night ? <MoonIcon {...p} /> : <SunIcon {...p} />
+}
+
+const MARK_ICONS = { water: DropIcon, look_in: GemIcon, protect: ShieldIcon, bring_out: SunIcon, rest: LeafIcon }
+
+export const MARK_TINTS: Record<Mark, string> = {
+  water: 'bg-water-soft',
+  look_in: 'bg-gem-soft',
+  protect: 'bg-shield-soft',
+  bring_out: 'bg-sun-soft',
+  rest: 'bg-rest-soft',
+}
+
+export function MarkIcon({ mark, ...p }: IconProps & { mark: Mark }) {
+  const Icon = MARK_ICONS[mark]
+  return <Icon {...p} />
+}
+
+const DECORATIONS: Record<string, ReactNode> = {
+  fence: (
+    <>
+      <path d="M5 20V7l2-2.5L9 7v13M15 20V7l2-2.5L19 7v13" fill="#f6efe2" stroke="#8a6a4f" />
+      <path d="M2.5 10h19M2.5 16h19" stroke="#8a6a4f" strokeWidth="2.2" />
+    </>
+  ),
+  stepping_stone: (
+    <>
+      <ellipse cx="9" cy="15" rx="6" ry="4" fill="#b9b2a6" stroke="#7c7468" />
+      <ellipse cx="16.5" cy="8.5" rx="4.5" ry="3" fill="#cfc8bc" stroke="#7c7468" />
+    </>
+  ),
+  flower_bed: (
+    <>
+      <path d="M3 16h18l-1.5 4.5h-15z" fill="#8a5a3c" />
+      <path d="M7 16v-4M12 16v-6M17 16v-4" stroke="#3f8a3a" />
+      <circle cx="7" cy="10.5" r="2" fill="#ef7aa5" />
+      <circle cx="12" cy="8.5" r="2.2" fill="#f4c64f" />
+      <circle cx="17" cy="10.5" r="2" fill="#a77ae8" />
+    </>
+  ),
+  signpost: (
+    <>
+      <path d="M11 21V4" stroke="#7a5236" strokeWidth="2.2" />
+      <path d="M5 6h12l2.5 2.2L17 10.5H5z" fill="#c99a6a" stroke="#7a5236" />
+      <path d="M19 12H8l-2.5 2.2L8 16.5h11z" fill="#d9b080" stroke="#7a5236" />
+    </>
+  ),
+  barrel: (
+    <>
+      <path d="M6.5 4h11c1.6 5.4 1.6 10.6 0 16h-11c-1.6-5.4-1.6-10.6 0-16z" fill="#b27646" stroke="#6e4527" />
+      <path d="M5.4 8.5h13.2M5.4 15.5h13.2" stroke="#5c5f66" strokeWidth="1.8" />
+      <path d="M12 4v16" stroke="#8c5a33" strokeOpacity="0.6" />
+    </>
+  ),
+  lantern: (
+    <>
+      <path d="M12 2.5v2M9 4.5h6" stroke="#3b3a3e" />
+      <path d="M8 7h8l-1 10H9z" fill="#ffd97a" stroke="#3b3a3e" />
+      <path d="M7 7h10M7.5 17h9v2.5h-9z" fill="#3b3a3e" stroke="#3b3a3e" />
+      <circle cx="12" cy="12" r="2" fill="#fff4c4" />
+    </>
+  ),
+  bench: (
+    <>
+      <path d="M3 10h18v3H3z" fill="#c38a58" stroke="#6e4527" />
+      <path d="M4 6h16v2.5H4z" fill="#d49d6a" stroke="#6e4527" />
+      <path d="M5.5 13v6M18.5 13v6M5.5 8.5V10M18.5 8.5V10" stroke="#3b3a3e" strokeWidth="2" />
+    </>
+  ),
+  well: (
+    <>
+      <path d="M4 9l8-5.5L20 9z" fill="#b5523a" stroke="#6e3122" />
+      <path d="M6 9v6M18 9v6" stroke="#6e4527" strokeWidth="1.8" />
+      <path d="M4.5 14h15v6.5h-15z" fill="#bdb6aa" stroke="#7c7468" />
+      <path d="M4.5 17h15M9.5 14v3M14.5 14v3M7 17v3.5M12 17v3.5M17 17v3.5" stroke="#7c7468" />
+      <path d="M12 9v3" stroke="#6e4527" />
+      <path d="M10.5 12h3v2h-3z" fill="#8c5a33" />
+    </>
+  ),
+}
+
+export function DecorationIcon({ item, size = 40, ...props }: IconProps & { item: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      strokeWidth={1.3}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      {...props}
+    >
+      {DECORATIONS[item] ?? <circle cx="12" cy="12" r="7" fill="#c99a6a" />}
+    </svg>
+  )
+}

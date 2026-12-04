@@ -14,6 +14,7 @@ import type {
   Place,
   ProfileSummary,
   TodayOut,
+  WeatherNow,
   Yard,
 } from '../api/types'
 
@@ -514,6 +515,17 @@ export const demoOnline: OnlinePlant[] = [
 
 export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null } }
 
+export const demoWeatherNow: WeatherNow = {
+  condition: 'partly_cloudy',
+  temperature_f: 71.6,
+  cloud_cover: 40,
+  precipitation_in: 0,
+  wind_mph: 8.1,
+  wind_direction_deg: 200,
+  is_day: true,
+  observed_at: '2026-06-15T18:00:00Z',
+}
+
 const [demoArea] = demoGarden.areas
 const [demoPot] = demoArea.pots
 const [demoPlant] = demoPot.plants
@@ -548,6 +560,8 @@ export const handlers = [
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
+  http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
+  http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),
 ]
 
 export const server = setupServer(...handlers)

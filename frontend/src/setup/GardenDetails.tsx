@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, keys } from '../api/queries'
 import type { Garden, GardenPatch, Place } from '../api/types'
-import { Button, ErrorText, Field, NOT_BLANK } from '../components/ui'
+import { PinIcon } from '../components/icons'
+import { Button, ErrorText, Field, NOT_BLANK, Toggle } from '../components/ui'
 import { OUTFIT_LABELS } from '../labels'
 import { Chips } from './controls'
 import { HeroPreview } from './HeroPreview'
@@ -59,7 +60,7 @@ function GardenForm({ garden, onClose }: { garden: Garden; onClose: () => void }
   return (
     <form
       aria-label="Garden details"
-      className="grid gap-4 rounded-xl border-2 border-wood p-4"
+      className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault()
         const moved = place && { latitude: place.latitude, longitude: place.longitude, timezone: place.timezone }
@@ -78,20 +79,12 @@ function GardenForm({ garden, onClose }: { garden: Garden; onClose: () => void }
         current={`The weather is read at ${degrees(garden.latitude, 'N', 'S')}, ${degrees(garden.longitude, 'E', 'W')}. Search to move the garden.`}
         onPick={setPlace}
       />
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="flex flex-wrap items-stretch gap-4 rounded-card bg-paper p-3 ring-1 ring-line">
         <HeroPreview outfit={outfit} beard={beard} />
-        <div className="grid gap-4">
-          <p className="text-sm">You in the game.</p>
+        <div className="grid min-w-48 flex-1 content-center gap-4">
+          <p className="font-display text-lg font-semibold">You in the game</p>
           <Chips label="Outfit" options={OUTFIT_LABELS} value={outfit} onChange={setOutfit} />
-          <label className="flex min-h-11 items-center gap-3 font-semibold">
-            <input
-              type="checkbox"
-              className="size-5 accent-leaf"
-              checked={beard}
-              onChange={(event) => setBeard(event.target.checked)}
-            />
-            Beard
-          </label>
+          <Toggle label="Beard" checked={beard} onChange={setBeard} />
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -109,14 +102,28 @@ export function GardenDetails({ garden }: { garden: Garden }) {
   const [editing, setEditing] = useState(false)
   if (editing) return <GardenForm garden={garden} onClose={() => setEditing(false)} />
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-wood/40 p-3">
-      <div className="min-w-0">
-        <h2 className="truncate text-lg font-semibold">{garden.name}</h2>
-        <p className="text-sm">
-          {OUTFIT_LABELS[garden.outfit]} outfit, {garden.beard ? 'with a beard' : 'clean-shaven'}
-        </p>
+    <div className="grid gap-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-xl font-semibold">{garden.name}</h2>
+          <p className="flex items-center gap-1.5 text-sm text-ink-soft">
+            <PinIcon size={16} />
+            {degrees(garden.latitude, 'N', 'S')}, {degrees(garden.longitude, 'E', 'W')}
+          </p>
+        </div>
+        <Button size="sm" onClick={() => setEditing(true)}>
+          Edit garden
+        </Button>
       </div>
-      <Button onClick={() => setEditing(true)}>Edit garden</Button>
+      <div className="flex items-center gap-4 rounded-card bg-paper p-3 ring-1 ring-line">
+        <HeroPreview outfit={garden.outfit} beard={garden.beard} />
+        <div className="grid gap-1">
+          <p className="font-display text-lg font-semibold">You in the game</p>
+          <p className="text-sm text-ink-soft">
+            {OUTFIT_LABELS[garden.outfit]} outfit, {garden.beard ? 'with a beard' : 'clean-shaven'}
+          </p>
+        </div>
+      </div>
     </div>
   )
 }

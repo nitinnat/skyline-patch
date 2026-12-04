@@ -1,0 +1,174 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api } from '../api/client'
+import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/queries'
+import type { ActionOut, CompleteIn, Quest, QuestKind } from '../api/types'
+import { CoinIcon, MARK_TINTS, MarkIcon } from '../components/icons'
+import { play } from '../components/sound'
+import { Button } from '../components/ui'
+import type { Mark } from '../labels'
+
+export type Send = (note: string | null) => Promise<ActionOut>
+
+export interface Answer {
+  label: string
+  send: Send
+  primary?: boolean
+}
+
+export interface CareEvents {
+  onToast: (message: string, coins?: number) => void
+  onPaid: (from: Element | null) => void
+}
+
+const SOUNDS: Partial<Record<QuestKind, 'water' | 'look' | 'shelter'>> = {
+  water: 'water',
+  look_in: 'look',
+  protect: 'shelter',
+  bring_out: 'shelter',
+}
+
+const QUEST_ANSWERS: Record<QuestKind, [CompleteIn['answer'], string][]> = {
+  water: [],
+  protect: [['done', 'Sheltered it']],
+  bring_out: [['done', 'Brought it out']],
+  look_in: [
+    ['looks_good', 'Looks good'],
+    ['something_off', "Something's off"],
+  ],
+}
+
+export const waterAnswers = (potId: number): Answer[] => [
+  { label: 'Watered', primary: true, send: (note) => api.waterPot(potId, { answer: 'watered', note }) },
+  { label: 'Soil still wet', send: (note) => api.waterPot(potId, { answer: 'soil_wet', note }) },
+]
+
+export const questAnswers = (quest: Quest): Answer[] =>
+  quest.kind === 'water'
+    ? waterAnswers(quest.pot_id)
+    : QUEST_ANSWERS[quest.kind].map(([answer, label], index) => ({
+        label,
+        primary: index === 0,
+        send: (note) => api.completeQuest(quest.id, { answer, note }),
+      }))
+
+export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged?: (logId: number) => void) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ send, note }: { send: Send; note: string | null; from: Element | null; kind: QuestKind }) =>
+      send(note),
+    onMutate: ({ kind }) => play(SOUNDS[kind] ?? 'tap'),
+    onSuccess: ({ log_id, message, coins_earned }, { from }) => {
+      onLogged?.(log_id)
+      onToast(message, coins_earned)
+      if (coins_earned) {
+        play('coins')
+        onPaid(from)
+      }
+      return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
+    },
+    onError: () => {
+      play('deny')
+      client.invalidateQueries({ queryKey: keys.today })
+    },
+  })
+}
+
+export function CoinPill({ coins, done }: { coins: number; done?: boolean }) {
+  return (
+    <span
+      className={
+        'tabular inline-flex shrink-0 items-center gap-1 rounded-full py-1 pr-2.5 pl-1 text-sm font-extrabold ' +
+        (done ? 'bg-ink/[0.06] text-ink-soft' : 'bg-coin-soft text-[#7a5408] ring-1 ring-coin/40')
+      }
+    >
+      <CoinIcon size={18} />
+      {done ? 'Done' : `+${coins}`}
+    </span>
+  )
+}
+
+export function MarkBadge({ mark, size = 'lg' }: { mark: Mark; size?: 'lg' | 'sm' }) {
+  return (
+    <span
+      aria-hidden
+      className={
+        `grid shrink-0 place-items-center ${MARK_TINTS[mark]} ` +
+        (size === 'lg' ? 'size-12 rounded-[0.95rem]' : 'size-10 rounded-[0.8rem]')
+      }
+    >
+      <MarkIcon mark={mark} size={size === 'lg' ? 28 : 22} />
+    </span>
+  )
+}
+
+export function QuestCard({
+  mark,
+  title,
+  reason,
+  reward,
+  answers,
+  pending,
+  onAnswer,
+  note,
+  onOpen,
+  openLabel,
+  className = '',
+}: {
+  mark: Mark
+  title: string
+  reason?: string | null
+  reward?: number
+  answers: Answer[]
+  pending: boolean
+  onAnswer: (answer: Answer, from: Element) => void
+  note?: string
+  onOpen?: () => void
+  openLabel?: string
+  className?: string
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      className={`grid gap-3 rounded-card bg-cream p-3.5 shadow-card ring-1 ring-line ${className}`}
+    >
+      <div className="relative flex items-start gap-3">
+        <MarkBadge mark={mark} />
+        <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
+          <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
+            {onOpen ? (
+              <button
+                type="button"
+                aria-label={openLabel}
+                className="text-left after:absolute after:-inset-1.5 after:rounded-[0.9rem] hover:underline"
+                onClick={onOpen}
+              >
+                {title}
+              </button>
+            ) : (
+              title
+            )}
+            {reward !== undefined && <CoinPill coins={reward} />}
+          </p>
+          {reason && <p className="text-sm leading-snug text-ink-soft">{reason}</p>}
+          {note && <p className="text-sm font-bold text-leaf-deep">{note}</p>}
+        </div>
+      </div>
+      {answers.length > 0 && (
+        <div className="grid auto-cols-fr grid-flow-col gap-2">
+          {answers.map((answer) => (
+            <Button
+              key={answer.label}
+              look={answer.primary ? 'primary' : 'quiet'}
+              size="lg"
+              disabled={pending}
+              onClick={(event) => onAnswer(answer, event.currentTarget)}
+            >
+              {answer.label}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

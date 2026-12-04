@@ -6,9 +6,9 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import App from './App'
 import { useGarden } from './api/queries'
-import { demoGarden, demoToday, server } from './test/handlers'
+import { demoFarm, demoGarden, demoToday, server } from './test/handlers'
 
-vi.mock('./farm/game', () => ({ startGame: () => () => {} }))
+vi.mock('./farm/FarmScene3D', () => ({ startFarm: () => () => {} }))
 
 function Path() {
   return <output data-testid="path">{useLocation().pathname}</output>
@@ -27,31 +27,36 @@ function renderApp(path = '/') {
 
 const noGarden = http.get('/api/garden', () => HttpResponse.json({ detail: 'No garden yet.' }, { status: 404 }))
 
-test('shows the Garden, Farm and Setup nav links', async () => {
+test('the farm is home, its dock links to Setup, and Setup links back to the garden', async () => {
   renderApp()
 
+  expect(await screen.findByRole('link', { name: 'Setup' })).toHaveAttribute('href', '/setup')
+  await userEvent.click(screen.getByRole('link', { name: 'Setup' }))
+
   expect(await screen.findByRole('link', { name: 'Garden' })).toHaveAttribute('href', '/')
-  expect(screen.getByRole('link', { name: 'Farm' })).toHaveAttribute('href', '/farm')
-  expect(screen.getByRole('link', { name: 'Setup' })).toHaveAttribute('href', '/setup')
+  expect(screen.getByTestId('path')).toHaveTextContent('/setup')
+})
+
+test.each(['/farm', '/garden'])('the old %s route goes to the farm', async (path) => {
+  renderApp(path)
+
+  await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/))
 })
 
 test('shows Loading, then the garden name', async () => {
-  renderApp('/farm')
+  renderApp()
 
   expect(screen.getByText('Loading...')).toBeInTheDocument()
   expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument())
-  expect(screen.getByTestId('path')).toHaveTextContent('/farm')
+  expect(screen.getByTestId('path')).toHaveTextContent('/')
 })
 
-test('shows the coin count from today', async () => {
-  server.use(
-    http.get('/api/today', () => HttpResponse.json({ ...demoToday, garden: { ...demoToday.garden, coins: 77 } })),
-  )
+test('shows the coin count from the farm', async () => {
+  server.use(http.get('/api/farm', () => HttpResponse.json({ ...demoFarm, coins: 77 })))
   renderApp()
 
-  expect(await screen.findByText('77')).toBeInTheDocument()
-  expect(screen.queryByText(String(demoGarden.coins))).not.toBeInTheDocument()
+  expect(await screen.findByText('77 coins')).toBeInTheDocument()
 })
 
 test.each(['/', '/farm', '/nowhere'])('redirects %s to setup when there is no garden', async (path) => {
@@ -91,16 +96,16 @@ test('a screen that reads the garden itself still loads when there is no garden'
 
 test('shows the error with Try again instead of redirecting when the garden request fails', async () => {
   server.use(http.get('/api/garden', () => HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })))
-  renderApp('/farm')
+  renderApp('/setup')
 
   expect(await screen.findByText('The garden is napping.')).toBeInTheDocument()
-  expect(screen.getByTestId('path')).toHaveTextContent('/farm')
+  expect(screen.getByTestId('path')).toHaveTextContent('/setup')
 
   server.resetHandlers()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-  expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
-  expect(screen.getByTestId('path')).toHaveTextContent('/farm')
+  expect(await screen.findByRole('heading', { level: 2, name: demoGarden.name })).toBeInTheDocument()
+  expect(screen.getByTestId('path')).toHaveTextContent('/setup')
 })
 
 test('says the garden could not be reached when the request never arrives', async () => {
