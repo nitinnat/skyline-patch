@@ -1,7 +1,7 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 from zoneinfo import available_timezones
 
-from pydantic import AfterValidator, AliasPath, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, AliasPath, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.catalogue.schemas import Light, ModelId, ShownForm, ShownLook
 
@@ -129,9 +129,16 @@ class PotCreate(BaseModel):
 
 
 class PlantCreate(BaseModel):
-    name: Name
+    name: Name | None = None
+    catalogue_key: str | None = None
     variety: str | None = None
     stage: Stage
+
+    @model_validator(mode="after")
+    def one_plant(self) -> Self:
+        if (self.name is None) == (self.catalogue_key is None):
+            raise ValueError("Give either a name or a catalogue key.")
+        return self
 
 
 class Patch(BaseModel):

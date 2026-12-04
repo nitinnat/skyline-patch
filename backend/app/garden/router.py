@@ -9,7 +9,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.deps import current_garden, get_http, get_now, get_profile_client, get_session
+from app.catalogue.schemas import Entry
+from app.catalogue.service import catalogue
+from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.service import reconcile_decorations
 from app.garden.schemas import (
     AreaCreate,
@@ -25,8 +27,7 @@ from app.garden.schemas import (
     PotPatch,
 )
 from app.models import Area, CareLog, Garden, LogAction, Plant, Pot
-from app.profiles.generator import ProfileClient
-from app.profiles.service import get_or_create_profile
+from app.profiles.service import get_or_create_profile, profile_for_entry
 from app.weather.client import Place, search_places
 
 logger = logging.getLogger(__name__)
@@ -189,15 +190,23 @@ async def delete_pot(pot: Pot = Depends(get_pot), session: AsyncSession = Depend
     await session.commit()
 
 
+def catalogue_entry(key: str) -> Entry:
+    entry = catalogue().by_key.get(key)
+    if entry is None:
+        raise HTTPException(422, "That plant is not in the catalogue.")
+    return entry
+
+
 @router.post("/pots/{pot_id}/plants", response_model=PlantOut, status_code=201)
 async def create_plant(
-    body: PlantCreate,
-    pot: Pot = Depends(get_pot),
-    session: AsyncSession = Depends(get_session),
-    profile_client: ProfileClient = Depends(get_profile_client),
+    body: PlantCreate, pot: Pot = Depends(get_pot), session: AsyncSession = Depends(get_session)
 ) -> Plant:
-    profile = await get_or_create_profile(session, body.name, profile_client)
-    plant = Plant(pot_id=pot.id, care_profile=profile, **body.model_dump())
+    if body.catalogue_key is None:
+        name, profile = body.name, await get_or_create_profile(session, body.name)
+    else:
+        entry = catalogue_entry(body.catalogue_key)
+        name, profile = entry.name, await profile_for_entry(session, entry)
+    plant = Plant(pot_id=pot.id, care_profile=profile, name=name, variety=body.variety, stage=body.stage)
     session.add(plant)
     await session.commit()
     return plant
