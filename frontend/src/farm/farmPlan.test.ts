@@ -101,3 +101,21 @@ test('only placed decorations are drawn, each on its tile', () => {
 
   expect(decorations).toEqual([{ id: 1, key: 'bench', x: 8.5, z: 16.5 }])
 })
+
+test('each pot shows the marker of its most pressing open quest, and none without one', () => {
+  const marks = planFarm(demoFarm).pots.map(({ pot, mark }) => [pot.id, mark])
+  const ordered: FarmOut = {
+    ...demoFarm,
+    pots: demoFarm.pots.map((pot) => ({ ...pot, open_quest_kinds: ['look_in', 'bring_out', 'water'] })),
+  }
+
+  expect(marks).toEqual([
+    [1, 'water'],
+    [2, 'protect'],
+    [3, null],
+    [4, 'bring_out'],
+    [5, null],
+    [6, null],
+  ])
+  expect(planFarm(ordered).pots.every(({ mark }) => mark === 'water')).toBe(true)
+})

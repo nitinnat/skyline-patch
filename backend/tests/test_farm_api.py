@@ -154,7 +154,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     assert payload["pots"] == [
         {"id": 1, "tile_x": 5, "tile_y": 9, "size": "M", "sheltered": False,
          "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb", **HERB_LOOK}],
-         "last_care": None, "open_quests": []}
+         "last_care": None, "open_quests": [], "open_quest_kinds": []}
     ]
     assert payload["coins"] == 0 and payload["decorations"] == []
 
@@ -252,7 +252,8 @@ async def test_open_quests_are_todays_open_ones(client, session, plant, other_po
     pots = (await farm(client))["pots"]
 
     assert pots[0]["open_quests"] == ["Water the basil", "Look in on the basil"]
-    assert pots[1]["open_quests"] == []
+    assert pots[0]["open_quest_kinds"] == ["water", "look_in"]
+    assert pots[1]["open_quests"] == [] and pots[1]["open_quest_kinds"] == []
 
 
 async def test_open_quests_skip_removed_plants(client, session, pot, plant):
@@ -263,7 +264,8 @@ async def test_open_quests_skip_removed_plants(client, session, pot, plant):
     await add_quest(session, mint, QuestKind.protect)
     await add_quest(session, plant, QuestKind.water)
 
-    assert (await farm(client))["pots"][0]["open_quests"] == ["Water the basil"]
+    pot_out = (await farm(client))["pots"][0]
+    assert pot_out["open_quests"] == ["Water the basil"] and pot_out["open_quest_kinds"] == ["water"]
 
 
 async def test_open_quests_use_the_garden_date(client, session, plant, set_now):

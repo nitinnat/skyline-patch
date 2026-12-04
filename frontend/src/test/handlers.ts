@@ -386,6 +386,10 @@ const lastCare: Partial<Record<number, LastCare>> = {
   4: { action: 'sheltered', created_at: '2026-06-11T22:30:00Z' },
   5: { action: 'sheltered', created_at: '2026-06-14T23:15:00Z' },
 }
+const openQuests = (potId: number) => {
+  const open = demoToday.quests.filter((quest) => quest.pot_id === potId && quest.status === 'open')
+  return { open_quests: open.map((quest) => quest.title), open_quest_kinds: open.map((quest) => quest.kind) }
+}
 // The map the backend's build_layout draws for the demo garden's two areas.
 export const demoFarm: FarmOut = {
   coins: demoGarden.coins,
@@ -444,9 +448,7 @@ export const demoFarm: FarmOut = {
         return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated }
       }),
       last_care: lastCare[pot.id] ?? null,
-      open_quests: demoToday.quests
-        .filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
-        .map((quest) => quest.title),
+      ...openQuests(pot.id),
     })),
   ),
   catalogue: [
