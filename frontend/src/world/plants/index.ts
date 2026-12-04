@@ -31,3 +31,5 @@ export function buildPlant(plant: PlantInput, stage: Stage): THREE.Object3D {
   if (isModel(plant.model)) return make(BESPOKE[plant.model], look, stage, `model:${plant.model}`)
   return make(FORM_RECIPES[form], look, stage, `form:${form}`)
 }
+
+export { setPlantSway, setWind } from './kit'

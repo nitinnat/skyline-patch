@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { STAGE_LABELS } from '../labels'
-import { NoWebGL } from '../world'
+import { NoWebGL, setWind } from '../world'
 import { type Entry, galleryEntries } from './entries'
 
 const STAGES = ['seedling', 'growing', 'blooming', 'dormant'] as const
+const ACTIONS: Record<Entry['kind'], string[]> = { plant: ['Pop in', 'Splash'], pots: ['Pop markers', 'Splash'], hero: [] }
 const TIMES: Record<string, string> = {
   day: '2026-06-21T18:00:00Z',
   evening: '2026-06-22T02:40:00Z',
@@ -13,6 +14,7 @@ const TIMES: Record<string, string> = {
 
 function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: boolean; onFail: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const actions = useRef<Record<string, () => void>>({})
   const [near, setNear] = useState(false)
 
   useEffect(() => {
@@ -30,10 +32,11 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
     import('./galleryScene')
       .then(({ mountCard }) => (gone || !canvas.current ? undefined : mountCard(canvas.current, entry, when)))
       .then(
-        (stopCard) => {
+        (card) => {
           const target = canvas.current
-          if (gone || !target) return stopCard?.()
-          stop = stopCard
+          if (gone || !target) return card?.stop()
+          stop = card?.stop
+          actions.current = card?.actions ?? {}
           requestAnimationFrame(() => requestAnimationFrame(() => (target.dataset.drawn = 'yes')))
         },
         (error: unknown) => {
@@ -49,9 +52,16 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
 
   return (
     <section className="@container overflow-hidden rounded-lg border-2 border-wood/30 bg-white/60">
-      <h2 className="px-3 pt-2 font-semibold">
-        {entry.title} <span className="text-xs font-normal text-wood">{entry.detail}</span>
-      </h2>
+      <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
+        <h2 className="mr-auto font-semibold">
+          {entry.title} <span className="text-xs font-normal text-wood">{entry.detail}</span>
+        </h2>
+        {ACTIONS[entry.kind].map((label) => (
+          <button key={label} type="button" className="min-h-8 rounded-md border-2 border-wood/40 px-2 text-xs" onClick={() => actions.current[label]?.()}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className={`relative ${tall ? 'h-[520px]' : entry.kind === 'plant' ? 'h-90 @min-[560px]:h-64' : 'h-72'}`}>
         <canvas ref={canvas} className="absolute inset-0 size-full" />
         {entry.kind === 'plant' && (
@@ -74,6 +84,8 @@ export default function GalleryPage() {
   const [entries] = useState(() => galleryEntries(only?.split(',')))
   const [when] = useState(() => new Date(TIMES[params.get('time') ?? 'day'] ?? TIMES.day))
   const [failed, setFailed] = useState(false)
+  const wind = params.get('wind')
+  useEffect(() => setWind(wind === null ? undefined : Number(wind)), [wind])
   const [onFail] = useState(() => () => setFailed(true))
 
   return (
