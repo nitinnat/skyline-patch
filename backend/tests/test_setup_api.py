@@ -5,7 +5,8 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import get_http, get_profile_client
+from app.catalogue.service import catalogue
+from app.deps import get_http
 from app.main import app
 from app.models import (
     Area,
@@ -22,7 +23,8 @@ from app.models import (
     Stage,
     Sun,
 )
-from tests.fakes import HERB_LOOK, VALID, FakeClient
+from app.profiles import service
+from tests.fakes import HERB_LOOK, VALID
 
 NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 GARDEN = {"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
@@ -207,45 +209,109 @@ async def test_update_pot(client, session, pot, other_pot, plant):
     assert (pot.x, pot.y) == (9, 2)
 
 
-async def test_add_plant_creates_profile(client, session, pot):
-    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "Sweet Basil", "variety": "Genovese", "stage": "seedling"})
+def catalogue_profile(key: str) -> dict:
+    entry = catalogue().by_key[key]
+    return {
+        "display_name": entry.name, "category": entry.category, "water_interval_days": entry.water_interval_days,
+        "min_temp_f": entry.min_temp_f, "max_temp_f": entry.max_temp_f, "max_wind_mph": entry.max_wind_mph,
+        "needs_review": False, "catalogue_key": entry.key, "model": entry.model, "form": entry.form,
+        "look": {**dict.fromkeys(["flower_color", "fruit_color", "fruit_unripe_color", "fruit_size"]),
+                 **entry.look.model_dump(mode="json", exclude_none=True)},
+        "light": entry.light, "notes": entry.notes, "estimated": False,
+    }
+
+
+def without_id(profile: dict) -> dict:
+    return {key: value for key, value in profile.items() if key != "id"}
+
+
+async def test_add_plant_by_catalogue_key(client, session, pot):
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": "tulsi", "variety": "Krishna", "stage": "seedling"})
 
     assert r.status_code == 201
-    assert r.json() == {"id": 1, "pot_id": pot.id, "name": "Sweet Basil", "variety": "Genovese", "stage": "seedling",
-                        "profile": PROFILE_SUMMARY}
-    assert r.json()["profile"]["category"] == "leafy_herb" and r.json()["profile"]["needs_review"] is False
-    assert await session.scalar(select(CareProfile.species_key)) == "sweet basil"
-    assert await session.scalar(select(Plant.care_profile_id)) == 1
+    assert (r.json()["name"], r.json()["variety"], r.json()["stage"]) == ("Tulsi", "Krishna", "seedling")
+    assert without_id(r.json()["profile"]) == catalogue_profile("tulsi")
+    assert await session.scalar(select(CareProfile.species_key)) == "tulsi"
 
-    again = await client.post(f"/api/pots/{pot.id}/plants", json={"name": " sweet  basil ", "stage": "growing"})
-    assert again.status_code == 201 and again.json()["variety"] is None and again.json()["profile"] == PROFILE_SUMMARY
+    again = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": "tulsi", "stage": "growing"})
+    assert again.status_code == 201 and again.json()["profile"]["id"] == r.json()["profile"]["id"]
     assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1
 
 
-async def test_add_plant_rejects_unknown_stage_and_pot(client, pot):
-    assert (await client.post(f"/api/pots/{pot.id}/plants", json={"name": "basil", "stage": "huge"})).status_code == 422
+async def test_add_plant_by_a_catalogue_name_or_alias_uses_the_catalogue(client, session, pot):
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": " Holy  Basil ", "variety": "Rama", "stage": "seedling"})
+
+    assert r.status_code == 201 and (r.json()["name"], r.json()["variety"]) == ("Holy  Basil", "Rama")
+    assert without_id(r.json()["profile"]) == catalogue_profile("tulsi")
+
+    again = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": "tulsi", "stage": "growing"})
+    assert again.json()["profile"]["id"] == r.json()["profile"]["id"]
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1
+
+
+async def test_an_existing_profile_keeps_its_numbers_and_gains_the_look(client, session, pot):
+    session.add(profile_row(species_key="aloe", display_name="Aloe", category=Category.succulent, water_interval_days=10,
+                            needs_review=False))
+    await session.commit()
+
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": "aloe-vera", "stage": "growing"})
+
+    expected = catalogue_profile("aloe-vera")
+    assert r.status_code == 201 and r.json()["profile"]["id"] == 1
+    assert without_id(r.json()["profile"]) == {**expected, **{key: VALID[key] for key in ["min_temp_f", "max_temp_f", "max_wind_mph"]},
+                                               "display_name": "Aloe", "category": "succulent", "water_interval_days": 10.0}
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1
+
+
+async def test_a_name_outside_the_catalogue_gets_standard_numbers_marked_estimated(client, session, pot, failing_profile_client):
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "Moonflower vine", "stage": "growing"})
+
+    assert r.status_code == 201
+    profile = r.json()["profile"]
+    assert (profile["display_name"], profile["category"], profile["estimated"], profile["catalogue_key"]) == (
+        "Moonflower vine", "generic", True, None)
+    assert (profile["water_interval_days"], profile["min_temp_f"], profile["max_temp_f"], profile["max_wind_mph"]) == (3, 40, 95, 30)
+    assert failing_profile_client.calls == 0
+    assert await session.scalar(select(CareProfile.species_key)) == "moonflower vine"
+
+    again = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "moonflower  VINE", "stage": "growing"})
+    assert again.json()["profile"]["id"] == profile["id"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"catalogue_key": "banana-tree", "stage": "growing"},
+        {"name": "basil", "catalogue_key": "basil", "stage": "growing"},
+        {"stage": "growing"},
+        {"name": "basil", "stage": "huge"},
+    ],
+)
+async def test_add_plant_needs_one_known_plant_and_stage(client, session, pot, body):
+    r = await client.post(f"/api/pots/{pot.id}/plants", json=body)
+
+    assert r.status_code == 422
+    assert await session.scalar(select(func.count()).select_from(Plant)) == 0
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 0
+
+
+async def test_add_plant_to_an_unknown_pot(client, garden):
     assert (await client.post("/api/pots/99/plants", json={"name": "basil", "stage": "growing"})).status_code == 404
 
 
-async def test_add_plant_survives_profile_failure(client, session, pot, failing_profile_client):
-    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "basil", "stage": "growing"})
+@pytest.mark.parametrize("body", [{"name": "basil"}, {"name": "moonflower"}, {"catalogue_key": "basil"}])
+async def test_add_plant_uses_the_profile_another_request_just_created(client, session, pot, monkeypatch, body):
+    insert_profile = service.insert_profile
 
-    assert r.status_code == 201 and r.json()["profile"]["needs_review"] is True
-    assert r.json()["profile"]["category"] == "generic" and failing_profile_client.calls == 1
-    assert await session.scalar(select(func.count()).select_from(Plant)) == 1
+    async def racing(request_session, profile):
+        async with AsyncSession(session.bind) as other_request:
+            other_request.add(profile_row(species_key=profile.species_key, display_name="Theirs"))
+            await other_request.commit()
+        return await insert_profile(request_session, profile)
 
+    monkeypatch.setattr(service, "insert_profile", racing)
 
-async def test_add_plant_uses_the_profile_another_request_just_created(client, session, pot):
-    class RacingClient(FakeClient):
-        async def complete(self, name: str) -> dict:
-            async with AsyncSession(session.bind) as other_request:
-                other_request.add(profile_row(display_name="Theirs"))
-                await other_request.commit()
-            return await super().complete(name)
-
-    app.dependency_overrides[get_profile_client] = lambda: RacingClient(result=VALID)
-
-    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "basil", "stage": "growing"})
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={**body, "stage": "growing"})
 
     assert r.status_code == 201 and r.json()["profile"]["display_name"] == "Theirs"
     assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1

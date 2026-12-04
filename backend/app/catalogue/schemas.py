@@ -84,7 +84,7 @@ ModelId = StrEnum(
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Key = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
 Colour = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
-Multiplier = Annotated[float, Field(ge=0.25, le=3)]
+Multiplier = Annotated[float, Field(ge=0.1, le=3)]
 Inches = Annotated[float, Field(gt=0, le=240)]
 
 

@@ -93,7 +93,7 @@ def test_entries_outside_the_contract_are_rejected(bad):
         with_look(leaf="spiky"),
         with_look(leaf_color="red"),
         with_look(leaf_color="#12345"),
-        with_look(leaf_size=0),
+        with_look(leaf_size=0.05),
         with_look(leaf_size=4),
         with_look(height_in=0),
         with_look(density=1.1),

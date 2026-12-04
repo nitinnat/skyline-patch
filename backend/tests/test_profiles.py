@@ -4,6 +4,7 @@ import httpx2
 import pytest
 from anthropic import APITimeoutError
 
+from app.catalogue.service import catalogue
 from app.models import Category
 from app.profiles.generator import ProfileData, default_profile, generate_profile, species_key
 from app.profiles.service import get_or_create_profile
@@ -85,20 +86,21 @@ async def test_client_error_logs_one_warning_line(caplog):
 
 
 async def test_profile_reused_by_species_key(session):
-    c = FakeClient(result=VALID)
-    a = await get_or_create_profile(session, " Basil ", c)
-    b = await get_or_create_profile(session, "basil", c)
-    assert a.id == b.id and c.calls == 1
+    a = await get_or_create_profile(session, " Moonflower ")
+    b = await get_or_create_profile(session, "moonflower")
+    assert a.id == b.id
 
 
-async def test_created_profile_stores_the_generated_values(session):
-    profile = await get_or_create_profile(session, " Sweet  Basil ", FakeClient(result=VALID))
-    assert profile.species_key == "sweet basil" and profile.needs_review is False
-    assert profile.category is Category.leafy_herb and profile.water_interval_days == 2
-    assert profile.details == {"light": "full sun"}
+async def test_a_name_outside_the_catalogue_gets_the_default_profile_for_review(session):
+    profile = await get_or_create_profile(session, " moonflower  vine ")
+    assert profile.id is not None and profile.species_key == "moonflower vine" and profile.needs_review is True
+    assert profile.category is Category.generic and profile.display_name == "Moonflower  vine"
+    assert (profile.catalogue_key, profile.form, profile.look) == (None, None, None)
 
 
-async def test_failed_generation_still_creates_a_profile_for_review(session):
-    profile = await get_or_create_profile(session, "basil", FakeClient(error=RuntimeError("no key")))
-    assert profile.id is not None and profile.needs_review is True
-    assert profile.category is Category.generic and profile.display_name == "Basil"
+async def test_a_catalogue_name_or_alias_gets_the_catalogue_profile(session):
+    mint = catalogue().by_key["mint"]
+    profile = await get_or_create_profile(session, "PUDINA")
+    assert (profile.species_key, profile.display_name, profile.catalogue_key, profile.needs_review) == ("mint", "Mint", "mint", False)
+    assert (profile.water_interval_days, profile.min_temp_f, profile.form) == (mint.water_interval_days, mint.min_temp_f, mint.form)
+    assert (await get_or_create_profile(session, "mint")).id == profile.id
