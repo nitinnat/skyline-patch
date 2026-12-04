@@ -52,11 +52,13 @@ const STORED: Decoration = { id: 3, item_key: 'lantern', x: null, y: null }
 
 const farm: FarmOut = {
   coins: 0,
+  outfit: 'everyday',
+  beard: true,
   layout: {
     width: 9,
     height: 10,
     rows: ROWS,
-    yards: [{ area_id: 1, x: 3, y: 5, w: 3, h: 2 }],
+    yards: [{ area_id: 1, name: 'Yard', kind: 'balcony', x: 3, y: 5, w: 3, h: 2 }],
     cottage: { x: 1, y: 1, w: 1, h: 1, door: [1, 2] },
     shop: { x: 3, y: 1, w: 3, h: 1, door: [4, 2] },
     shed: { x: 7, y: 1, w: 1, h: 1, door: [7, 2] },

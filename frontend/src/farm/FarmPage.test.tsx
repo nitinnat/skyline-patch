@@ -7,14 +7,15 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
-import { demoBuy, demoFarm, server } from '../test/handlers'
+import { demoBuy, demoFarm, demoGarden, server } from '../test/handlers'
 import { bridge } from './bridge'
-import { startGame } from './game'
+import { startFarm } from './FarmScene3D'
 import type { Interaction } from './grid'
 
 const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
-vi.mock('./game', () => ({ startGame: vi.fn(() => stop) }))
+vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 
+const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude }
 const SHOP: Interaction = { kind: 'shop' }
 const SHED: Interaction = { kind: 'shed' }
 const SPOT = { x: 12, y: 15 }
@@ -35,8 +36,8 @@ function heard(event: 'set-farm' | 'set-place-mode') {
 }
 
 function loadGame(factory: () => object | Promise<object>) {
-  vi.doMock('./game', factory)
-  cleanups.push(() => vi.doMock('./game', () => ({ startGame })))
+  vi.doMock('./FarmScene3D', factory)
+  cleanups.push(() => vi.doMock('./FarmScene3D', () => ({ startFarm })))
 }
 
 function serveFarm(change: (farm: FarmOut) => void = () => {}) {
@@ -83,7 +84,7 @@ const app = () => (
 
 async function renderFarm(wrap = (page: ReactNode) => page) {
   const view = render(wrap(app()))
-  await waitFor(() => expect(startGame).toHaveBeenCalled())
+  await waitFor(() => expect(startFarm).toHaveBeenCalled())
   await screen.findByText(String(demoFarm.coins))
   return { ...view, user: userEvent.setup() }
 }
@@ -99,7 +100,7 @@ const rows = (name: string) =>
 test('starts one game in the canvas holder with the farm and stops it on unmount', async () => {
   const { unmount } = await renderFarm()
 
-  expect(startGame).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm)
+  expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE)
   expect(stop).not.toHaveBeenCalled()
   expect(screen.queryByRole('region')).not.toBeInTheDocument()
 
@@ -111,27 +112,27 @@ test('starts one game in the canvas holder with the farm and stops it on unmount
 test('a strict-mode double mount leaves exactly one game running', async () => {
   const { unmount } = await renderFarm((page) => <StrictMode>{page}</StrictMode>)
 
-  expect(vi.mocked(startGame).mock.calls.length - stop.mock.calls.length).toBe(1)
+  expect(vi.mocked(startFarm).mock.calls.length - stop.mock.calls.length).toBe(1)
 
   unmount()
 
-  expect(stop.mock.calls.length).toBe(vi.mocked(startGame).mock.calls.length)
+  expect(stop.mock.calls.length).toBe(vi.mocked(startFarm).mock.calls.length)
 })
 
 test('says Loading the farm... until the game has loaded', async () => {
   const { gate, release } = held()
   loadGame(async () => {
     await gate
-    return { startGame }
+    return { startFarm }
   })
   render(app())
 
   expect(await screen.findByText('Loading the farm...')).toBeInTheDocument()
-  expect(startGame).not.toHaveBeenCalled()
+  expect(startFarm).not.toHaveBeenCalled()
 
   release()
 
-  await waitFor(() => expect(startGame).toHaveBeenCalledOnce())
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
   expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
 })
 
@@ -143,13 +144,25 @@ test('a game that fails to load says so, and Try again loads it', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('The farm could not load.')
   expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
-  expect(startGame).not.toHaveBeenCalled()
+  expect(startFarm).not.toHaveBeenCalled()
 
-  vi.doMock('./game', () => ({ startGame }))
+  vi.doMock('./FarmScene3D', () => ({ startFarm }))
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await waitFor(() => expect(startGame).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm))
+  await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
+test('a device without WebGL gets a plain message and no Try again', async () => {
+  loadGame(() => ({
+    startFarm: () => {
+      throw Object.assign(new Error('This device cannot show the 3D view.'), { name: 'NoWebGL' })
+    },
+  }))
+  render(app())
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('This device cannot show the 3D farm.')
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })
 
@@ -158,12 +171,12 @@ test('shows the error with Try again when the farm does not load', async () => {
   render(app())
 
   expect(await screen.findByRole('alert')).toHaveTextContent('The farm is asleep.')
-  expect(startGame).not.toHaveBeenCalled()
+  expect(startFarm).not.toHaveBeenCalled()
 
   server.resetHandlers()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await waitFor(() => expect(startGame).toHaveBeenCalledOnce())
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -264,7 +277,7 @@ test('buying posts the item, toasts and reads the farm again', async () => {
   await waitFor(() => expect(sent).toHaveBeenLastCalledWith(farm))
   await waitFor(() => expect(panel('Shop').getByRole('button', { name: 'Buy Well' })).toBeDisabled())
   expect(panel('Shop').getByRole('button', { name: 'Buy Bench' })).toBeEnabled()
-  expect(startGame).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenCalledOnce()
 })
 
 test('a refused purchase shows the reason next to that item', async () => {

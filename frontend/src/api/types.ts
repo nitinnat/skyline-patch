@@ -188,6 +188,8 @@ export interface PlantLooks {
 
 export interface Yard {
   area_id: number
+  name: string
+  kind: AreaKind
   x: number
   y: number
   w: number
@@ -213,11 +215,10 @@ export interface Layout {
   spawn: [number, number]
 }
 
-export interface FarmPlant {
+export interface FarmPlant extends PlantLooks {
   id: number
   name: string
   stage: Stage
-  category: Category
 }
 
 export interface LastCare {
@@ -253,6 +254,8 @@ export interface Decoration {
 
 export interface FarmOut {
   coins: number
+  outfit: Outfit
+  beard: boolean
   layout: Layout
   pots: FarmPot[]
   catalogue: CatalogueItem[]

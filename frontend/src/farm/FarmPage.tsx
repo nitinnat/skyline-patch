@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFarm } from '../api/queries'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, Garden } from '../api/types'
 import { useToast } from '../components/Toast'
 import { Button, ErrorText } from '../components/ui'
 import { bridge } from './bridge'
@@ -10,15 +10,16 @@ import { PlantCard } from './PlantCard'
 import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
 
-function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
+function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(farm)
   const [interaction, setInteraction] = useState<Interaction | null>(null)
   const [closed, setClosed] = useState(false)
   const [placing, setPlacing] = useState<Owned>()
-  const [game, setGame] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [game, setGame] = useState<'loading' | 'ready' | 'failed' | 'no-webgl'>('loading')
   const [attempt, setAttempt] = useState(0)
   const { toast, show } = useToast()
+  const { latitude, longitude } = garden
 
   useEffect(() => {
     latest.current = farm
@@ -27,21 +28,20 @@ function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
   useEffect(() => {
     let stop: (() => void) | undefined
     let gone = false
-    import('./game').then(
-      ({ startGame }) => {
+    import('./FarmScene3D')
+      .then(({ startFarm }) => {
         if (gone || !holder.current) return
-        stop = startGame(holder.current, latest.current)
+        stop = startFarm(holder.current, latest.current, { latitude, longitude })
         setGame('ready')
-      },
-      () => {
-        if (!gone) setGame('failed')
-      },
-    )
+      })
+      .catch((error: Error) => {
+        if (!gone) setGame(error.name === 'NoWebGL' ? 'no-webgl' : 'failed')
+      })
     return () => {
       gone = true
       stop?.()
     }
-  }, [attempt])
+  }, [attempt, latitude, longitude])
   useEffect(
     () =>
       bridge.on('interact', (next) => {
@@ -55,7 +55,7 @@ function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
   const close = () => setClosed(true)
   const overlay = () => {
     if (placing) return <PlaceBanner chosen={placing} onDone={() => setPlacing(undefined)} />
-    if (pot) return <PlantCard pot={pot} timezone={timezone} />
+    if (pot) return <PlantCard pot={pot} timezone={garden.timezone} />
     if (closed) return null
     if (interaction?.kind === 'shop') return <ShopPanel farm={farm} onToast={show} onClose={close} />
     if (interaction?.kind === 'shed') return <ShedPanel farm={farm} onPlace={setPlacing} onClose={close} />
@@ -68,6 +68,8 @@ function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
         <div className="absolute inset-0 grid place-content-center justify-items-center gap-3 p-4 text-paper">
           {game === 'loading' ? (
             <p>Loading the farm...</p>
+          ) : game === 'no-webgl' ? (
+            <p role="alert">This device cannot show the 3D farm.</p>
           ) : (
             <>
               <p role="alert">The farm could not load.</p>
@@ -92,7 +94,7 @@ function Farm({ farm, timezone }: { farm: FarmOut; timezone: string }) {
   )
 }
 
-export function FarmPage({ timezone }: { timezone: string }) {
+export function FarmPage({ garden }: { garden: Garden }) {
   const farm = useFarm()
   if (!farm.data)
     return farm.isError ? (
@@ -103,5 +105,5 @@ export function FarmPage({ timezone }: { timezone: string }) {
     ) : (
       <p className="p-4">Loading...</p>
     )
-  return <Farm farm={farm.data} timezone={timezone} />
+  return <Farm farm={farm.data} garden={garden} />
 }
