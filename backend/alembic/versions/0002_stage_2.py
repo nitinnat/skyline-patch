@@ -12,7 +12,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-from app.catalogue.service import catalogue, missing_columns
+from app.catalogue import match_name
+from app.catalogue.service import missing_columns
 
 revision: str = '0002'
 down_revision: Union[str, Sequence[str], None] = '0001'
@@ -48,7 +49,7 @@ def link_profiles() -> None:
     bind = op.get_bind()
     linked = []
     for row in bind.execute(sa.select(profiles)).mappings().all():
-        entry = catalogue().find(row['species_key'])
+        entry = match_name(row['species_key'])
         if entry is not None:
             bind.execute(profiles.update().where(profiles.c.id == row['id']).values(missing_columns(row, entry)))
             linked.append(f"{row['species_key']}={entry.key}")

@@ -1,28 +1,14 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 import httpx
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogue.service import catalogue
+from app.catalogue import get
 from app.deps import get_http
 from app.main import app
-from app.models import (
-    Area,
-    CareLog,
-    CareProfile,
-    Category,
-    Garden,
-    LogAction,
-    Plant,
-    Pot,
-    Quest,
-    QuestKind,
-    QuestStatus,
-    Stage,
-    Sun,
-)
+from app.models import Area, CareProfile, Category, Garden, Plant, Pot, Stage, Sun
 from app.profiles import service
 from tests.fakes import HERB_LOOK, VALID
 
@@ -46,7 +32,7 @@ async def test_create_garden_rounds_coordinates(client):
     r = await client.post("/api/garden", json={"name": "Home", "latitude": 40.12345, "longitude": -100.98765, "timezone": "America/Chicago"})
     assert r.status_code == 201 and r.json()["latitude"] == 40.12 and r.json()["longitude"] == -100.99
     assert r.json() == {"id": 1, "name": "Home", "latitude": 40.12, "longitude": -100.99,
-                        "timezone": "America/Chicago", "coins": 0, "areas": []}
+                        "timezone": "America/Chicago", "coins": 0, "outfit": "everyday", "beard": True, "areas": []}
     assert (await client.get("/api/garden")).json() == r.json()
 
 
@@ -96,7 +82,7 @@ async def test_garden_lists_areas_pots_and_live_plants_in_order(client, session,
 
     assert [a["name"] for a in body["areas"]] == ["Porch", "Balcony"]
     assert body["areas"][0] == {"id": first.id, "name": "Porch", "width_ft": 4, "depth_ft": 4, "sun": "N",
-                                "rain_reaches": False, "pots": []}
+                                "rain_reaches": False, "kind": "balcony", "pots": []}
     assert [p["id"] for p in body["areas"][1]["pots"]] == [pot.id, other_pot.id]
     assert body["areas"][1]["pots"][0] == {
         "id": pot.id, "area_id": area.id, "x": 0, "y": 0, "size": "M", "sheltered": False,
@@ -110,7 +96,7 @@ async def test_garden_lists_areas_pots_and_live_plants_in_order(client, session,
 async def test_create_area_takes_the_next_sort_order(client, session, area):
     r = await client.post("/api/areas", json={**AREA, "name": "Porch"})
 
-    assert r.status_code == 201 and r.json() == {"id": 2, **AREA, "name": "Porch", "pots": []}
+    assert r.status_code == 201 and r.json() == {"id": 2, **AREA, "name": "Porch", "kind": "balcony", "pots": []}
     assert await session.scalar(select(Area.sort_order).where(Area.id == 2)) == 1
 
 
@@ -145,6 +131,7 @@ async def test_update_area(client, session, area, pot):
 
     assert r.status_code == 200
     assert r.json() == {"id": area.id, "name": "Porch", "width_ft": 10, "depth_ft": 1, "sun": "W", "rain_reaches": False,
+                        "kind": "balcony",
                         "pots": [{"id": pot.id, "area_id": area.id, "x": 0, "y": 0, "size": "M", "sheltered": False, "plants": []}]}
     await session.refresh(area)
     assert (area.name, area.depth_ft) == ("Porch", 1)
@@ -160,15 +147,6 @@ async def test_shrinking_area_below_pots_rejected(client, session, area):
     assert (await client.patch(f"/api/areas/{area.id}", json={"depth_ft": 2})).status_code == 409
     await session.refresh(area)
     assert (area.width_ft, area.depth_ft) == (10, 3)
-
-
-async def test_delete_area_removes_its_pots(client, session, area, pot, plant):
-    assert (await client.delete(f"/api/areas/{area.id}")).status_code == 204
-
-    assert await session.scalar(select(func.count()).select_from(Area)) == 0
-    assert await session.scalar(select(func.count()).select_from(Pot)) == 0
-    assert await session.scalar(select(func.count()).select_from(Plant)) == 0
-    assert (await client.delete(f"/api/areas/{area.id}")).status_code == 404
 
 
 async def test_pot_must_fit_area(client, session, area):
@@ -210,7 +188,7 @@ async def test_update_pot(client, session, pot, other_pot, plant):
 
 
 def catalogue_profile(key: str) -> dict:
-    entry = catalogue().by_key[key]
+    entry = get(key)
     return {
         "display_name": entry.name, "category": entry.category, "water_interval_days": entry.water_interval_days,
         "min_temp_f": entry.min_temp_f, "max_temp_f": entry.max_temp_f, "max_wind_mph": entry.max_wind_mph,
@@ -347,25 +325,6 @@ async def test_remove_plant_is_soft(client, session, plant):
 async def test_remove_plant_needs_a_known_reason(client, session, plant, params):
     assert (await client.delete(f"/api/plants/{plant.id}", params=params)).status_code == 422
     assert await session.scalar(select(Plant.removed_at)) is None
-
-
-async def test_delete_pot_removes_open_quests_keeps_log(client, session, garden, pot, plant):
-    quest = Quest(garden_id=garden.id, day=date(2026, 1, 15), kind=QuestKind.water, pot_id=pot.id, plant_id=plant.id,
-                  reason="Because.", reward_coins=10, status=QuestStatus.open)
-    session.add(quest)
-    await session.flush()
-    log = CareLog(garden_id=garden.id, pot_id=pot.id, plant_id=plant.id, quest_id=quest.id, action=LogAction.watered,
-                  created_at=NOW)
-    session.add(log)
-    await session.commit()
-
-    assert (await client.delete(f"/api/pots/{pot.id}")).status_code == 204
-
-    assert await session.scalar(select(func.count()).select_from(Quest)) == 0
-    assert await session.scalar(select(func.count()).select_from(Pot)) == 0
-    await session.refresh(log)
-    assert (log.pot_id, log.plant_id, log.quest_id, log.action) == (None, None, None, LogAction.watered)
-    assert (await client.delete(f"/api/pots/{pot.id}")).status_code == 404
 
 
 async def test_get_profile(client, session):

@@ -1,8 +1,10 @@
 import pytest
 from sqlalchemy import update
 
-from app.catalogue.service import catalogue, missing_columns
-from app.models import Area, AreaKind, CareProfile, Garden, Outfit
+from app.catalogue import look_for
+from app.catalogue.schemas import default_look
+from app.catalogue.service import missing_columns, validate_entries
+from app.models import Area, AreaKind, CareProfile, Category, Garden, Outfit
 from tests.fakes import HERB_LOOK
 
 TULSI_LOOK = {"leaf": "oval", "leaf_color": "#4a7f3a", "leaf_size": 0.8, "height_in": 24, "spread_in": 18,
@@ -73,10 +75,20 @@ async def test_farm_carries_the_hero_outfit_and_beard(client, session, garden):
 
 
 def test_missing_columns_fills_only_empty_columns():
-    tulsi = catalogue().by_key["tulsi"]
+    [tulsi] = validate_entries([{**{k: v for k, v in TULSI.items() if k != "catalogue_key"}, "key": "tulsi", "name": "Tulsi", "scientific_name": "Ocimum tenuiflorum",
+                                 "category": "leafy_herb", "water_interval_days": 2, "min_temp_f": 50, "max_temp_f": 100,
+                                 "max_wind_mph": 25, "look": TULSI_LOOK}])
     empty = dict.fromkeys(["catalogue_key", "model", "form", "look", "light", "notes"])
 
     assert missing_columns(empty, tulsi) == {**TULSI, "look": TULSI_LOOK}
     filled = missing_columns({**empty, "notes": "Mine.", "light": "shade"}, tulsi)
     assert filled == {"catalogue_key": "tulsi", "model": "tulsi", "form": "bushy_herb", "look": TULSI_LOOK}
     assert missing_columns(dict.fromkeys(empty, "x"), tulsi) == {}
+
+
+def test_look_for_a_profile_is_its_stored_look_or_its_category_default():
+    stored = CareProfile(category=Category.leafy_herb, look=TULSI_LOOK)
+    bare = CareProfile(category=Category.succulent, look=None)
+
+    assert look_for(stored).model_dump(exclude_none=True) == TULSI_LOOK
+    assert look_for(bare) == default_look(Category.succulent)[1]

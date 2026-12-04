@@ -4,7 +4,7 @@ import httpx2
 import pytest
 from anthropic import APITimeoutError
 
-from app.catalogue.service import catalogue
+from app.catalogue import get
 from app.models import Category
 from app.profiles.generator import ProfileData, default_profile, generate_profile, species_key
 from app.profiles.service import get_or_create_profile
@@ -99,7 +99,7 @@ async def test_a_name_outside_the_catalogue_gets_the_default_profile_for_review(
 
 
 async def test_a_catalogue_name_or_alias_gets_the_catalogue_profile(session):
-    mint = catalogue().by_key["mint"]
+    mint = get("mint")
     profile = await get_or_create_profile(session, "PUDINA")
     assert (profile.species_key, profile.display_name, profile.catalogue_key, profile.needs_review) == ("mint", "Mint", "mint", False)
     assert (profile.water_interval_days, profile.min_temp_f, profile.form) == (mint.water_interval_days, mint.min_temp_f, mint.form)

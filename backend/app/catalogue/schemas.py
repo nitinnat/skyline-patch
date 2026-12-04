@@ -174,8 +174,12 @@ def form_or_default(form: Form | None, info: ValidationInfo) -> Form:
     return form if form is not None else default_look(info.data["category"])[0]
 
 
-def look_or_default(look: dict | None, info: ValidationInfo) -> dict | Look:
-    return look if look is not None else default_look(info.data["category"])[1]
+def stored_look(look: dict | None, category: Category) -> Look:
+    return Look.model_validate(look) if look is not None else default_look(category)[1]
+
+
+def look_or_default(look: dict | None, info: ValidationInfo) -> Look:
+    return stored_look(look, info.data["category"])
 
 
 ShownForm = Annotated[Form, BeforeValidator(form_or_default)]

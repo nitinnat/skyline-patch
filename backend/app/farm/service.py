@@ -25,7 +25,7 @@ LIVE_PLANTS = selectinload(Pot.plants.and_(Plant.removed_at.is_(None))).selectin
 async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
     areas = await session.execute(
         select(Area.id, Area.width_ft, Area.depth_ft)
-        .where(Area.garden_id == garden.id)
+        .where(Area.garden_id == garden.id, Area.removed_at.is_(None))
         .order_by(Area.sort_order, Area.id)
     )
     return build_layout(areas.all())
@@ -46,7 +46,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     pots = await session.scalars(
         select(Pot)
         .join(Area)
-        .where(Area.garden_id == garden.id)
+        .where(Area.garden_id == garden.id, Pot.removed_at.is_(None))
         .order_by(Area.sort_order, Area.id, Pot.id)
         .options(LIVE_PLANTS)
     )

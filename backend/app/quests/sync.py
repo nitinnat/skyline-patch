@@ -77,7 +77,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches)
         .join(Area)
-        .where(Area.garden_id == garden.id)
+        .where(Area.garden_id == garden.id, Pot.removed_at.is_(None))
         .order_by(Pot.id)
         .options(LIVE_PLANTS)
     )

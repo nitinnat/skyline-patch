@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import AliasPath, BaseModel, Field
 
 from app.garden.schemas import Out, PlantLook
-from app.models import LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
+from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
 
 
 class GardenToday(Out):
@@ -45,6 +45,7 @@ class AreaToday(Out):
     depth_ft: int
     sun: Sun
     rain_reaches: bool
+    kind: AreaKind
     pots: list[PotToday]
 
 

@@ -8,7 +8,8 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
-from app.catalogue.schemas import Entry
+from app.catalogue.schemas import Entry, Look, stored_look
+from app.models import CareProfile
 from app.profiles.generator import species_key
 
 PLANTS_DIR = Path(__file__).parent / "plants"
@@ -68,6 +69,9 @@ class Catalogue:
         self.by_name = {species_key(text): entry for entry in entries for text in (entry.name, *entry.aliases)}
         self.by_key = {entry.key: entry for entry in entries}
 
+    def get(self, key: str) -> Entry | None:
+        return self.by_key.get(key)
+
     def search(self, q: str, limit: int = 20) -> list[Entry]:
         query = species_key(q)
         if not query:
@@ -79,13 +83,29 @@ class Catalogue:
                 ranked.append((min(tiers), position, entry))
         return [entry for *_, entry in sorted(ranked)[:limit]]
 
-    def find(self, name: str) -> Entry | None:
+    def match_name(self, name: str) -> Entry | None:
         return self.by_name.get(species_key(name))
 
 
 @cache
 def catalogue() -> Catalogue:
     return Catalogue(load_entries(PLANTS_DIR))
+
+
+def search(q: str, limit: int = 20) -> list[Entry]:
+    return catalogue().search(q, limit)
+
+
+def get(key: str) -> Entry | None:
+    return catalogue().get(key)
+
+
+def match_name(name: str) -> Entry | None:
+    return catalogue().match_name(name)
+
+
+def look_for(profile: CareProfile) -> Look:
+    return stored_look(profile.look, profile.category)
 
 
 def missing_columns(current: Mapping[str, Any], entry: Entry) -> dict[str, Any]:
