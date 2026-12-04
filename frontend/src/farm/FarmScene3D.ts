@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { sfx } from '../audio'
 import type { FarmOut } from '../api/types'
 import {
   buildBedPatch,
@@ -38,6 +39,7 @@ import {
   type Direction,
   directionTo,
   type Interaction,
+  interactionAt,
   placeable,
   type Point,
   pointOf,
@@ -474,12 +476,16 @@ export class FarmScene3D {
     this.step.to.set(x, 0.02, z)
     this.step.t = 0
     this.tile = next
+    sfx.play('step', { surface: this.farm.layout.rows[next.y]?.[next.x] === 'g' ? 'grass' : 'path' })
   }
 
   private advance(dt: number) {
     this.step.t = Math.min(1, this.step.t + dt / STEP_S)
     this.body.position.lerpVectors(this.step.from, this.step.to, this.step.t)
-    if (this.step.t === 1) this.arrive()
+    if (this.step.t < 1) return
+    this.arrive()
+    const door = !this.walking && interactionAt(this.farm, this.tile)
+    if (door && door.kind !== 'plant') sfx.play('door', { bell: door.kind === 'shop' })
   }
 
   private stand(tile: Point) {
