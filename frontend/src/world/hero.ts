@@ -175,7 +175,7 @@ function character(key: Outfit, { geometries, anchors }: Parts) {
 
   const neck = group(body, 0, 0.86, 0)
   const head = group(neck, 0, 0.27, 0)
-  place(head, part('face'), mat(SKIN, 0.55, 0.15))
+  const face = place(head, part('face'), mat(SKIN, 0.55, 0.15))
   place(head, part('hair'), mat(HAIR, 0.42))
   const beardMesh = place(head, part('beard'), mat(BEARD, 0.9))
   place(head, part('brows'), mat(HAIR, 0.7))
@@ -206,9 +206,11 @@ function character(key: Outfit, { geometries, anchors }: Parts) {
   place(can, cached('can-handle', () => new THREE.TorusGeometry(0.055, 0.011, 10, 28, Math.PI)), mat(0x4c7a68, 0.35), 0, 0.02, 0.02)
   place(can, cached('can-spout', () => new THREE.CylinderGeometry(0.009, 0.018, 0.2, 14)), mat(0x5d8f7b, 0.35), 0, -0.05, 0.13).rotation.x = 1.05
 
-  return { root, body, neck, arms, legs, eyes: eyeGroups, beard: beardMesh, can }
+  return { root, body, neck, arms, legs, face, eyes: eyeGroups, beard: beardMesh, can }
 }
 
+const FACE = new THREE.Vector3(0, 1.13, 0)
+const FILL = 1.2
 const dropGeo = new THREE.SphereGeometry(0.011, 8, 6)
 const dropMat = new THREE.MeshStandardMaterial({ color: 0x9ad3ff, roughness: 0.2, transparent: true, opacity: 0.85 })
 
@@ -226,6 +228,15 @@ export interface Hero {
 export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
   const rig = character(outfit, await loadHeroParts())
   const { root, body, neck, arms, legs, can } = rig
+  const fill = new THREE.PointLight(0xffd6ae, 0, 2, 2)
+  root.add(fill)
+  const viewer = new THREE.Vector3(0, FACE.y, 1)
+  const size = new THREE.Vector3()
+  let dark = 0
+  rig.face.onBeforeRender = (_renderer, scene, camera) => {
+    root.worldToLocal(viewer.setFromMatrixPosition(camera.matrixWorld))
+    dark = Number(scene.userData.glow ?? 0)
+  }
   rig.beard.visible = beard
   let state: AnimState = initialAnim()
   let t = 0
@@ -240,6 +251,10 @@ export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
     },
     update(dt: number) {
       t += dt
+      const scale = root.getWorldScale(size).x
+      fill.position.copy(viewer).setY(Math.max(viewer.y, FACE.y)).sub(FACE).setLength(0.8).add(FACE)
+      fill.distance = 2 * scale
+      fill.intensity = FILL * dark * scale * scale
       state = advance(state, dt)
       const mix = weights(state)
       const j = blendPose(mix, t)
