@@ -8,11 +8,12 @@ interface Palette {
   fog: number
   hemi: number
   power: number
+  env: number
 }
 
-const DAY: Palette = { sky: 0xe4f1ff, ground: 0xa08f6c, sun: 0xfff0d8, fog: 0xd7efff, hemi: 1, power: 2.5 }
-const DUSK: Palette = { sky: 0x8f86d0, ground: 0x4a3a5a, sun: 0xff9a5a, fog: 0x6a5288, hemi: 0.9, power: 2 }
-const NIGHT: Palette = { sky: 0x4a5a96, ground: 0x1c1d33, sun: 0xa8bcff, fog: 0x1f2444, hemi: 0.55, power: 0.7 }
+const DAY: Palette = { sky: 0xe4f1ff, ground: 0xa08f6c, sun: 0xfff0d8, fog: 0xd7efff, hemi: 1, power: 2.5, env: 0.3 }
+const DUSK: Palette = { sky: 0x7f7dd0, ground: 0x3a2f55, sun: 0xff8f4f, fog: 0x5a4780, hemi: 0.7, power: 1.7, env: 0.12 }
+const NIGHT: Palette = { sky: 0x4a4290, ground: 0x1c1524, sun: 0x948ee0, fog: 0x211933, hemi: 0.42, power: 0.42, env: 0.06 }
 
 export interface Light {
   sky: number
@@ -21,6 +22,7 @@ export interface Light {
   fog: number
   hemi: number
   power: number
+  env: number
   glow: number
   direction: [number, number, number]
 }
@@ -58,6 +60,7 @@ export function lightFor(sun: SunPhase): Light {
     fog: mixColor(sun, (p) => p.fog),
     hemi: mix(sun, (p) => p.hemi),
     power: mix(sun, (p) => p.power),
+    env: mix(sun, (p) => p.env),
     glow: Math.min(1, sun.dusk * 0.7 + sun.night),
     direction: [direction[0] / length, direction[1] / length, direction[2] / length],
   }
@@ -88,6 +91,7 @@ export function createLightRig(scene: THREE.Scene) {
       sun.color.setHex(light.sun)
       sun.intensity = light.power
       sun.position.set(...light.direction).multiplyScalar(reach * 2.5).add(sun.target.position)
+      scene.environmentIntensity = light.env
       if (scene.fog) scene.fog.color.setHex(light.fog)
     },
   }

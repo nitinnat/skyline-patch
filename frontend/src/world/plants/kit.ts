@@ -48,40 +48,56 @@ export function paint(geometry: THREE.BufferGeometry, color: THREE.ColorRepresen
   return geometry
 }
 
+interface Batch {
+  positions: number[]
+  normals: number[]
+  colors: number[]
+  indices: number[]
+}
+
+const vertex = new THREE.Vector3()
+const normal = new THREE.Vector3()
+const normalMatrix = new THREE.Matrix3()
+const fill = new THREE.Color()
+
 export class Builder {
-  private parts = new Map<Finish, THREE.BufferGeometry[]>()
+  private batches = new Map<Finish, Batch>()
   constructor(private fade = 0) {}
 
   add(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, finish: Finish = 'matte', color?: THREE.ColorRepresentation) {
-    const g = geometry.clone()
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name)
-    if (color !== undefined || !g.attributes.color) paint(g, color ?? 0xffffff)
-    if (!g.attributes.normal) g.computeVertexNormals()
-    if (!g.index) {
-      const n = g.attributes.position.count
-      const index = new Uint32Array(n)
-      for (let i = 0; i < n; i++) index[i] = i
-      g.setIndex(new THREE.BufferAttribute(index, 1))
+    let batch = this.batches.get(finish)
+    if (!batch) this.batches.set(finish, (batch = { positions: [], normals: [], colors: [], indices: [] }))
+    const source = geometry.attributes.normal ? geometry : geometry.clone()
+    if (!source.attributes.normal) source.computeVertexNormals()
+    const pos = source.attributes.position
+    const nor = source.attributes.normal
+    const col = color === undefined ? source.attributes.color : undefined
+    fill.set(color ?? 0xffffff)
+    normalMatrix.getNormalMatrix(matrix)
+    const base = batch.positions.length / 3
+    for (let i = 0; i < pos.count; i++) {
+      vertex.fromBufferAttribute(pos, i).applyMatrix4(matrix)
+      normal.fromBufferAttribute(nor, i).applyMatrix3(normalMatrix).normalize()
+      tmp.copy(col ? tmp.fromBufferAttribute(col, i) : fill)
+      if (this.fade) tmp.lerp(STRAW, this.fade)
+      batch.positions.push(vertex.x, vertex.y, vertex.z)
+      batch.normals.push(normal.x, normal.y, normal.z)
+      batch.colors.push(tmp.r, tmp.g, tmp.b)
     }
-    g.applyMatrix4(matrix)
-    if (this.fade) {
-      const colors = g.attributes.color
-      for (let i = 0; i < colors.count; i++) {
-        tmp.fromBufferAttribute(colors, i).lerp(STRAW, this.fade)
-        colors.setXYZ(i, tmp.r, tmp.g, tmp.b)
-      }
-    }
-    let list = this.parts.get(finish)
-    if (!list) this.parts.set(finish, (list = []))
-    list.push(g)
+    const index = source.index
+    if (index) for (let i = 0; i < index.count; i++) batch.indices.push(base + index.getX(i))
+    else for (let i = 0; i < pos.count; i++) batch.indices.push(base + i)
   }
 
   geometries() {
     const out: [Finish, THREE.BufferGeometry][] = []
-    for (const [finish, list] of this.parts) {
-      const merged = mergeGeometries(list)
-      for (const g of list) g.dispose()
-      if (merged) out.push([finish, merged])
+    for (const [finish, { positions, normals, colors, indices }] of this.batches) {
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+      g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+      g.setIndex(indices)
+      out.push([finish, g])
     }
     return out
   }
@@ -434,4 +450,13 @@ export function facing(origin: THREE.Vector3, dir: THREE.Vector3, scale: number 
   const q = new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize())
   q.multiply(new THREE.Quaternion().setFromAxisAngle(UP, spin))
   return new THREE.Matrix4().compose(origin, q, typeof scale === 'number' ? new THREE.Vector3(scale, scale, scale) : scale)
+}
+
+export function baked(key: string, draw: (b: Builder) => void) {
+  return memo(`baked${key}`, () => {
+    const inner = new Builder()
+    draw(inner)
+    const parts = inner.geometries().map(([, g]) => g)
+    return (parts.length === 1 ? parts[0] : mergeGeometries(parts)) ?? new THREE.BufferGeometry()
+  })
 }

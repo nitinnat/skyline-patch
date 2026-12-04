@@ -227,7 +227,9 @@ export class FarmScene3D {
   private placing: number | null = null
   private asked: Interaction | null = null
   private held: Direction[] = []
-  private readonly hero: Hero
+  private hero: Hero | null = null
+  private readonly body = new THREE.Group()
+  private gone = false
   private readonly glow = new Glow()
   private readonly textures: THREE.Texture[] = []
   private readonly flies: ReturnType<typeof fireflies>
@@ -257,8 +259,14 @@ export class FarmScene3D {
     this.tile = pointOf(farm.layout.spawn)
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
-    this.hero = buildHero({ outfit: farm.outfit, beard: farm.beard })
-    this.hero.object.scale.setScalar(HERO_SCALE)
+    buildHero({ outfit: farm.outfit, beard: farm.beard }).then((hero) => {
+      if (this.gone) return
+      hero.object.scale.setScalar(HERO_SCALE)
+      hero.play(this.pose)
+      this.body.add(hero.object)
+      this.hero = hero
+      stage.invalidate()
+    })
     this.flies = fireflies(70, farm.layout.width, farm.layout.height)
     this.tint = instanced(
       new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2),
@@ -267,7 +275,7 @@ export class FarmScene3D {
       false,
     )
     this.tint.count = 0
-    scene.add(this.land, this.things, this.hero.object, this.flies.points, this.tint)
+    scene.add(this.land, this.things, this.body, this.flies.points, this.tint)
     this.draw()
     this.stand(this.tile)
   }
@@ -331,18 +339,18 @@ export class FarmScene3D {
       }
     }
     const pose = this.walking ? 'walk' : 'idle'
-    if (pose !== this.pose) this.hero.play(pose)
+    if (pose !== this.pose) this.hero?.play(pose)
     this.pose = pose
-    const hero = this.hero.object
+    const hero = this.body
     hero.rotation.y += shortestTurn(hero.rotation.y, this.facing) * Math.min(1, dt * 14)
-    this.hero.update(dt)
+    this.hero?.update(dt)
     this.flies.update(this.clock, this.glowLevel)
     this.follow(dt)
   }
 
   private follow(dt: number) {
     const { camera, scene } = this.stage
-    const hero = this.hero.object.position
+    const hero = this.body.position
     const { clientWidth, clientHeight } = this.canvas
     const across = tilesAcross(this.view.zoom, Math.min(clientWidth, clientHeight))
     const wanted = distanceFor(across, camera.fov, camera.aspect)
@@ -445,7 +453,7 @@ export class FarmScene3D {
     this.walking = true
     this.asked = null
     this.facing = FACING[directionTo(this.tile, next)]
-    this.step.from.copy(this.hero.object.position)
+    this.step.from.copy(this.body.position)
     const { x, z } = centre(next)
     this.step.to.set(x, 0.02, z)
     this.step.t = 0
@@ -454,14 +462,14 @@ export class FarmScene3D {
 
   private advance(dt: number) {
     this.step.t = Math.min(1, this.step.t + dt / STEP_S)
-    this.hero.object.position.lerpVectors(this.step.from, this.step.to, this.step.t)
+    this.body.position.lerpVectors(this.step.from, this.step.to, this.step.t)
     if (this.step.t === 1) this.arrive()
   }
 
   private stand(tile: Point) {
     this.tile = tile
     const { x, z } = centre(tile)
-    this.hero.object.position.set(x, 0.02, z)
+    this.body.position.set(x, 0.02, z)
     this.step.t = 1
     this.arrive()
   }
@@ -475,6 +483,7 @@ export class FarmScene3D {
   }
 
   dispose() {
+    this.gone = true
     this.textures.forEach((texture) => texture.dispose())
   }
 }

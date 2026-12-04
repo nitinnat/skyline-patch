@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {
   at,
+  baked,
   blob,
   Builder,
   coneGeo,
@@ -62,7 +63,7 @@ export function daisy(b: Builder, m: THREE.Matrix4, { color, size, center = '#e0
   b.add(sphereGeo(10), mul(m, at(ORIGIN, v3(size * 0.3, size * 0.14, size * 0.3))), 'petal', center)
 }
 
-export function pom(b: Builder, m: THREE.Matrix4, { color, size, center }: FlowerSpec, ruffle = 0.08) {
+function drawPom(b: Builder, m: THREE.Matrix4, { color, size, center }: FlowerSpec, ruffle: number) {
   const rings = 5
   const deep = shade(color, -0.08, 0.05)
   for (let r = 0; r < rings; r++) {
@@ -100,7 +101,7 @@ export function trumpet(b: Builder, m: THREE.Matrix4, { color, size, center, pet
   b.add(paintBy(g, (p) => c.copy(throat).lerp(body, Math.min(1, p.y * 1.6))), mul(m, at(ORIGIN, size)), 'petal')
 }
 
-export function spike(b: Builder, m: THREE.Matrix4, { color, size }: FlowerSpec, whorls = 9, floret = 0.12, stalkColor = '#5d7a3a') {
+function drawSpike(b: Builder, m: THREE.Matrix4, { color, size }: FlowerSpec, whorls: number, floret: number, stalkColor: string) {
   stem(b, [v3(0, 0, 0), v3(0, size, 0)].map((p) => p.applyMatrix4(m)), size * 0.025, size * 0.012, stalkColor, 5)
   const deep = shade(color, -0.1, 0.05).getStyle()
   for (let w = 0; w < whorls; w++) {
@@ -113,7 +114,7 @@ export function spike(b: Builder, m: THREE.Matrix4, { color, size }: FlowerSpec,
   }
 }
 
-export function cluster(b: Builder, m: THREE.Matrix4, { color, size, petals = 5 }: FlowerSpec, count = 12, floret = 0.22) {
+function drawCluster(b: Builder, m: THREE.Matrix4, { color, size, petals = 5 }: FlowerSpec, count: number, floret: number) {
   const light = shade(color, 0.06).getStyle()
   for (let k = 0; k < count; k++) {
     const yaw = k * 2.4
@@ -126,7 +127,7 @@ export function cluster(b: Builder, m: THREE.Matrix4, { color, size, petals = 5 
   }
 }
 
-export function rose(b: Builder, m: THREE.Matrix4, { color, size }: FlowerSpec) {
+function drawRose(b: Builder, m: THREE.Matrix4, { color, size }: FlowerSpec) {
   const deep = shade(color, -0.08, 0.05).getStyle()
   for (let k = 0; k < 16; k++) {
     const inner = k / 16
@@ -361,4 +362,24 @@ export function fleshyLeaf(key: string, { teeth = 0, flat = 0.45, speckle = '', 
     const hit = speckle && Math.sin(p.y * 61 + Math.atan2(p.z, p.x) * 5) * Math.sin(p.y * 23 - p.x * 40) > 0.75
     return c.copy(base).offsetHSL(0, 0, (p.y - 0.5) * 0.06).lerp(spot, hit ? 0.6 : 0)
   })
+}
+
+const UNIT = new THREE.Matrix4()
+const sized = (m: THREE.Matrix4, size: number) => m.clone().multiply(new THREE.Matrix4().makeScale(size, size, size))
+
+export function spike(b: Builder, m: THREE.Matrix4, spec: FlowerSpec, whorls = 9, floret = 0.12, stalkColor = '#5d7a3a') {
+  const g = baked(`spike|${spec.color}|${whorls}|${floret}|${stalkColor}`, (inner) => drawSpike(inner, UNIT, { ...spec, size: 1 }, whorls, floret, stalkColor))
+  b.add(g, sized(m, spec.size), 'petal')
+}
+
+export function pom(b: Builder, m: THREE.Matrix4, spec: FlowerSpec, ruffle = 0.08) {
+  b.add(baked(`pom|${spec.color}|${spec.center}|${ruffle}`, (inner) => drawPom(inner, UNIT, { ...spec, size: 1 }, ruffle)), sized(m, spec.size), 'petal')
+}
+
+export function cluster(b: Builder, m: THREE.Matrix4, spec: FlowerSpec, count = 12, floret = 0.22) {
+  b.add(baked(`cluster|${spec.color}|${spec.petals}|${count}|${floret}`, (inner) => drawCluster(inner, UNIT, { ...spec, size: 1 }, count, floret)), sized(m, spec.size), 'petal')
+}
+
+export function rose(b: Builder, m: THREE.Matrix4, spec: FlowerSpec) {
+  b.add(baked(`rose|${spec.color}`, (inner) => drawRose(inner, UNIT, { ...spec, size: 1 })), sized(m, spec.size), 'petal')
 }

@@ -11,6 +11,8 @@ test('day is brighter than dusk, and dusk than night', () => {
   expect(day.power).toBeGreaterThan(dusk.power)
   expect(dusk.power).toBeGreaterThan(night.power)
   expect(day.hemi).toBeGreaterThan(night.hemi)
+  expect(day.env).toBeGreaterThan(dusk.env)
+  expect(dusk.env).toBeGreaterThan(night.env)
 })
 
 test('lamps glow only once the sun is going down', () => {
@@ -34,4 +36,12 @@ test('morning light comes from the east and evening light from the west', () => 
 
 test('noon light in the northern hemisphere comes from the south', () => {
   expect(at('2026-06-21T18:42:00Z').direction[2]).toBeGreaterThan(0)
+})
+
+test('night is warm purple, not blue-green', () => {
+  const night = at('2026-06-21T06:42:00Z')
+  const [r, g, b] = [16, 8, 0].map((shift) => (night.sky >> shift) & 255)
+  expect(b).toBeGreaterThan(g)
+  expect(r).toBeGreaterThan(g * 0.8)
+  expect(r + g + b).toBeLessThan(3 * 128)
 })

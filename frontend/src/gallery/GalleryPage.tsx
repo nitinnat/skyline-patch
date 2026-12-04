@@ -27,17 +27,20 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
     if (!near) return
     let stop: (() => void) | undefined
     let gone = false
-    import('./galleryScene').then(({ mountCard }) => {
-      if (gone || !canvas.current) return
-      try {
-        const target = canvas.current
-        stop = mountCard(target, entry, when)
-        requestAnimationFrame(() => requestAnimationFrame(() => (target.dataset.drawn = 'yes')))
-      } catch (error) {
-        if (!(error instanceof NoWebGL)) throw error
-        onFail()
-      }
-    }, onFail)
+    import('./galleryScene')
+      .then(({ mountCard }) => (gone || !canvas.current ? undefined : mountCard(canvas.current, entry, when)))
+      .then(
+        (stopCard) => {
+          const target = canvas.current
+          if (gone || !target) return stopCard?.()
+          stop = stopCard
+          requestAnimationFrame(() => requestAnimationFrame(() => (target.dataset.drawn = 'yes')))
+        },
+        (error: unknown) => {
+          if (!(error instanceof NoWebGL)) throw error
+          onFail()
+        },
+      )
     return () => {
       gone = true
       stop?.()
