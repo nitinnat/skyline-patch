@@ -895,7 +895,7 @@
   {
     "key": "curry-leaf",
     "name": "Curry leaf",
-    "scientific_name": "Murraya koenigii",
+    "scientific_name": "Bergera koenigii",
     "aliases": [
       "kadi patta",
       "curry patta",
@@ -905,7 +905,8 @@
       "kadipatta",
       "meetha neem",
       "karivepaku",
-      "curry leaves"
+      "curry leaves",
+      "murraya koenigii"
     ],
     "category": "shrub",
     "water_interval_days": 3,
@@ -934,7 +935,7 @@
   {
     "key": "dwarf-curry-leaf",
     "name": "Dwarf curry leaf",
-    "scientific_name": "Murraya koenigii",
+    "scientific_name": "Bergera koenigii",
     "aliases": [
       "gamthi curry leaf",
       "gamthi kadi patta"
