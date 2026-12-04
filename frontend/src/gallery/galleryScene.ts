@@ -14,7 +14,7 @@ const POTS: { size: PotSize; glaze: number; mark: QuestKind | 'rest'; cloche?: b
   { size: 'S', glaze: 2, mark: 'rest' },
 ]
 
-function slotsFor(entry: Entry, heroes: Hero[]) {
+async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
   if (entry.kind === 'plant')
     return STAGES.map((stage) => {
       const slot = new THREE.Group()
@@ -26,16 +26,18 @@ function slotsFor(entry: Entry, heroes: Hero[]) {
       return slot
     })
   if (entry.kind === 'hero')
-    return (['everyday', 'weekend', 'gardening'] as const).map((outfit, k) => {
+    return Promise.all(
+      (['everyday', 'weekend', 'gardening'] as const).map(async (outfit, k) => {
       const slot = new THREE.Group()
-      const hero = buildHero({ outfit, beard: k !== 1 })
+      const hero = await buildHero({ outfit, beard: k !== 1 })
       hero.object.rotation.y = (1 - k) * 0.3
       hero.play(k === 0 ? 'walk' : k === 1 ? 'water' : 'wave')
-      heroes.push(hero)
+      heroes[k] = hero
       slot.add(hero.object)
       slot.userData.width = 1.1
       return slot
-    })
+    }),
+    )
   return POTS.map(({ size, glaze, mark, cloche }) => {
     const slot = new THREE.Group()
     slot.add(buildPot(size, glaze))
@@ -53,10 +55,10 @@ function slotsFor(entry: Entry, heroes: Hero[]) {
   })
 }
 
-export function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date) {
+export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date) {
   const stage = createStage(canvas, { latitude: 40, longitude: -100 }, { when: () => when })
   const heroes: Hero[] = []
-  const slots = slotsFor(entry, heroes)
+  const slots = await slotsFor(entry, heroes)
   stage.scene.add(...slots)
   const floor = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.06, 64), new THREE.MeshStandardMaterial({ color: 0xe6dccb, roughness: 0.95 }))
   floor.receiveShadow = true

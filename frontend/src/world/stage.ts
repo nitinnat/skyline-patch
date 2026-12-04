@@ -38,7 +38,6 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
   scene.environment = environment
-  scene.environmentIntensity = 0.3
   scene.fog = new THREE.Fog(0xd7efff, 60, 160)
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400)
