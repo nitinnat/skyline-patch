@@ -393,6 +393,23 @@ The owner: "I just like the farm... the farm aesthetic is just way better done. 
 - Setup keeps garden details, the character, and the areas list (name, size, facing, rain, kind). Planting and arranging happen on the farm.
 - The section below still applies, with "the 3D area" read as "the pot's yard on the farm".
 
+## Live weather in the world (owner request, 2026-12-04)
+
+Brought forward from stage 3.
+- Setup's place picker gains "Use my location". It asks the browser for permission and is used only after the owner allows it. The coordinates and the timezone found for them are saved on the garden (database only, never in code), and the existing place search stays as the alternative.
+- The backend serves current conditions for the garden's place: weather code, temperature, cloud cover, precipitation, wind speed and direction, and day or night. They come from the same free service as the forecast, cached for about 10 minutes, and fail quietly to "unknown".
+- The world shows them, updated every 10 to 15 minutes while the game is open:
+  - rain with a wet sheen and puddles, drizzle lighter;
+  - snow;
+  - clouds that dim the sun;
+  - fog;
+  - storms with distant flashes;
+  - wind driving the plant sway;
+  - clear skies.
+  The sky and light follow the real time of day there.
+- Sound follows: rain, wind and storm ambience. A small HUD chip shows the condition and temperature.
+- Unknown weather shows a calm clear day. Reduced motion lightens the particles.
+
 ## Arranging the garden (owner feedback, 2026-12-04)
 
 - A pot or planting spot covers a rectangle of cells: `x`, `y`, `w`, `h`, at least 1 by 1. A big pot or a wide plant can take 2 by 2 or more. Footprints may not overlap or leave the area.
