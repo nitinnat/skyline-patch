@@ -45,3 +45,15 @@ test('night is warm purple, not blue-green', () => {
   expect(r).toBeGreaterThan(g * 0.8)
   expect(r + g + b).toBeLessThan(3 * 128)
 })
+
+test('clouds dim the sun and grey the sky, a flash lights it, and no clouds changes nothing', () => {
+  const sun = sunPhase(40, -100, new Date('2026-06-21T18:42:00Z'))
+  const clear = lightFor(sun)
+  expect(lightFor(sun, { cloud: 0, flash: 0 })).toEqual(clear)
+  const grey = lightFor(sun, { cloud: 1, flash: 0 })
+  expect(grey.power).toBeLessThan(clear.power * 0.5)
+  expect(grey.env).toBeLessThan(clear.env)
+  const saturation = (hex: number) => Math.max(hex >> 16, (hex >> 8) & 255, hex & 255) - Math.min(hex >> 16, (hex >> 8) & 255, hex & 255)
+  expect(saturation(grey.sky)).toBeLessThan(saturation(clear.sky))
+  expect(lightFor(sun, { cloud: 1, flash: 1 }).hemi).toBeGreaterThan(grey.hemi + 1)
+})

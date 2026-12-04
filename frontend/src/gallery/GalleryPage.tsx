@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { STAGE_LABELS } from '../labels'
-import { NoWebGL, setWind } from '../world'
+import { type Condition, NoWebGL, setWind } from '../world'
 import { type Entry, galleryEntries } from './entries'
 
 const STAGES = ['seedling', 'growing', 'blooming', 'dormant'] as const
@@ -12,7 +12,9 @@ const TIMES: Record<string, string> = {
   night: '2026-06-22T06:00:00Z',
 }
 
-function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: boolean; onFail: () => void }) {
+const CONDITIONS: Condition[] = ['clear', 'partly_cloudy', 'cloudy', 'fog', 'drizzle', 'rain', 'heavy_rain', 'snow', 'storm']
+
+function Card({ entry, when, tall, weather, onFail }: { entry: Entry; when: Date; tall: boolean; weather: Condition; onFail: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const actions = useRef<Record<string, () => void>>({})
   const [near, setNear] = useState(false)
@@ -30,7 +32,7 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
     let stop: (() => void) | undefined
     let gone = false
     import('./galleryScene')
-      .then(({ mountCard }) => (gone || !canvas.current ? undefined : mountCard(canvas.current, entry, when)))
+      .then(({ mountCard }) => (gone || !canvas.current ? undefined : mountCard(canvas.current, entry, when, weather)))
       .then(
         (card) => {
           const target = canvas.current
@@ -48,7 +50,7 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
       gone = true
       stop?.()
     }
-  }, [near, entry, when, onFail])
+  }, [near, entry, when, weather, onFail])
 
   return (
     <section className="@container overflow-hidden rounded-lg border-2 border-wood/30 bg-white/60">
@@ -79,7 +81,8 @@ function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: b
 }
 
 export default function GalleryPage() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const weather = CONDITIONS.find((condition) => condition === params.get('weather')) ?? 'clear'
   const only = params.get('only')
   const [entries] = useState(() => galleryEntries(only?.split(',')))
   const [when] = useState(() => new Date(TIMES[params.get('time') ?? 'day'] ?? TIMES.day))
@@ -94,6 +97,24 @@ export default function GalleryPage() {
       <p className="mt-1 text-sm text-wood">
         Every bespoke plant model and every growth form, in all four stages. Drag a picture sideways to turn it.
       </p>
+      <label className="mt-3 flex items-center gap-2 text-sm">
+        Weather
+        <select
+          className="min-h-9 rounded-md border-2 border-wood/40 bg-white px-2"
+          value={weather}
+          onChange={(event) => {
+            const next = new URLSearchParams(params)
+            next.set('weather', event.target.value)
+            setParams(next)
+          }}
+        >
+          {CONDITIONS.map((condition) => (
+            <option key={condition} value={condition}>
+              {condition.replace('_', ' ')}
+            </option>
+          ))}
+        </select>
+      </label>
       {failed ? (
         <p role="alert" className="mt-4">
           This device cannot show the 3D view.
@@ -101,7 +122,7 @@ export default function GalleryPage() {
       ) : (
         <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {entries.map((entry) => (
-            <Card key={entry.id} entry={entry} when={when} tall={params.has('tall')} onFail={onFail} />
+            <Card key={entry.id} entry={entry} when={when} tall={params.has('tall')} weather={weather} onFail={onFail} />
           ))}
         </div>
       )}

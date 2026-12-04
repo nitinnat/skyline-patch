@@ -10,6 +10,8 @@ import {
   buildPlant,
   buildPot,
   createStage,
+  type Condition,
+  createWeather,
   type Hero,
   playWaterSplash,
   popMarker,
@@ -76,7 +78,7 @@ async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
   })
 }
 
-export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date) {
+export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date, condition: Condition) {
   const stage = createStage(canvas, { latitude: 40, longitude: -100 }, { when: () => when })
   const heroes: Hero[] = []
   const slots = await slotsFor(entry, heroes)
@@ -134,7 +136,9 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
   })
   const crowd = new THREE.Box3()
   for (const slot of slots) crowd.expandByObject(slot)
-  const life = entry.kind === 'hero' ? addAmbientLife(stage.scene, crowd.expandByScalar(0.2)) : null
+  const life = entry.kind === 'hero' ? addAmbientLife(stage.scene, crowd.clone().expandByScalar(0.2)) : null
+  const weather = createWeather(stage, new THREE.Box3(crowd.min.clone().setY(0), crowd.max.clone()).expandByVector(new THREE.Vector3(1, 0, 1)))
+  weather.set({ condition, wind_mph: 12, wind_direction_deg: 250 })
 
   const splash = () => {
     const slot = slots[entry.kind === 'plant' ? 2 : 0]
@@ -166,6 +170,7 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
     actions,
     stop() {
       stopTick()
+      weather.dispose()
       life?.dispose()
       observer.disconnect()
       controls.dispose()
