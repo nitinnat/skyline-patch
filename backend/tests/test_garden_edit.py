@@ -84,6 +84,20 @@ async def test_the_next_today_fetches_the_new_place(client, session, garden, sto
     assert TODAY in await stored_days(session)
 
 
+@pytest.mark.parametrize(("before", "after"), [("America/Chicago", "Asia/Tokyo"), ("Asia/Tokyo", "America/Chicago")])
+async def test_a_move_across_the_date_line_keeps_every_day_that_is_past_for_either_place(
+    client, session, garden, stored_forecast, before, after
+):
+    garden.timezone = before
+    await session.commit()
+
+    await client.patch("/api/garden", json={"timezone": after})
+
+    assert await stored_days(session) == [TODAY + timedelta(days=offset) for offset in (-2, -1, 0)]
+    assert (await client.get("/api/today")).status_code == 200
+    assert TODAY + timedelta(days=1) in await stored_days(session)
+
+
 async def test_the_same_place_keeps_the_forecast(client, session, garden, stored_forecast):
     await client.patch("/api/garden", json={"name": "Home", "latitude": 40.001, "timezone": "America/Chicago"})
 

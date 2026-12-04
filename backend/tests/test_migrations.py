@@ -51,7 +51,7 @@ def stage_one_garden() -> None:
         "INSERT INTO care_profiles (species_key, display_name, category, water_interval_days, min_temp_f, max_temp_f, "
         "max_wind_mph, details, needs_review) VALUES "
         "('pudina', 'Pudina', 'leafy_herb', 4, 33, 91, 22, '{}', false), "
-        "('moonflower', 'Moonflower', 'generic', 3, 40, 95, 30, '{}', true)",
+        "('mystery cutting', 'Mystery cutting', 'generic', 3, 40, 95, 30, '{}', true)",
     )
 
 
@@ -64,7 +64,7 @@ def test_upgrade_links_stage_one_profiles_and_keeps_their_numbers(scratch_databa
     assert sql(
         "SELECT species_key, catalogue_key, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, look, form "
         "FROM care_profiles ORDER BY id"
-    ) == [("pudina", "mint", 4.0, 33, 91, 22, None, None), ("moonflower", None, 3.0, 40, 95, 30, None, None)]
+    ) == [("pudina", "mint", 4.0, 33, 91, 22, None, None), ("mystery cutting", None, 3.0, 40, 95, 30, None, None)]
     assert sql("SELECT outfit, beard FROM gardens") == [("everyday", True)]
     assert sql("SELECT kind, removed_at FROM areas") == [("balcony", None)]
 

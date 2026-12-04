@@ -76,7 +76,8 @@ class Catalogue:
             return []
         ranked = []
         for position, (entry, texts) in enumerate(zip(self.entries, self.texts)):
-            tiers = [t for t in (tier(query, text) for text in texts) if t is not None]
+            # Each kind of match counts twice: a scientific name (texts[1]) ranks just below a common name or alias.
+            tiers = [2 * t + (index == 1) for index, t in enumerate(tier(query, text) for text in texts) if t is not None]
             if tiers:
                 ranked.append((min(tiers), position, entry))
         return [entry for *_, entry in sorted(ranked)[:limit]]

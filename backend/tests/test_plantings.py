@@ -1,6 +1,8 @@
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.garden import router
 from app.models import Area, CareProfile, Plant, Pot, PotSize, Sun
 from tests.conftest import DEFAULT_NOW
 
@@ -49,6 +51,24 @@ async def test_plantings_exactly_filling_the_area(client, session, small_area):
 
     assert r.status_code == 201 and len(r.json()) == 6
     assert [(pot["x"], pot["y"]) for pot in r.json()] == [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)]
+
+
+async def test_plantings_are_one_transaction(client, session, small_area, monkeypatch):
+    get_or_create_profile = router.get_or_create_profile
+
+    async def then_someone_takes_a_cell(request_session, source):
+        profile = await get_or_create_profile(request_session, source)
+        async with AsyncSession(session.bind) as other_request:
+            other_request.add(Pot(area_id=small_area.id, x=1, y=1, size=PotSize.S, created_at=DEFAULT_NOW))
+            await other_request.commit()
+        return profile
+
+    monkeypatch.setattr(router, "get_or_create_profile", then_someone_takes_a_cell)
+
+    r = await client.post(f"/api/areas/{small_area.id}/plantings", json={"items": [{**BASIL, "count": 5}]})
+
+    assert r.status_code == 409 and r.json() == {"detail": "That spot already has a pot."}
+    assert await counts(session) == (1, 0, 0)
 
 
 @pytest.mark.parametrize(

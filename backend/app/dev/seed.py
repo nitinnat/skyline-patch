@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalogue import match_name
 from app.db import SessionLocal, engine
 from app.deps import get_now
 from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
@@ -51,6 +52,11 @@ class GardenExists(Exception):
     pass
 
 
+def catalogue_key(name: str) -> str | None:
+    entry = match_name(name)
+    return entry.key if entry else None
+
+
 async def seed(session: AsyncSession, now: datetime) -> None:
     if await session.scalar(select(Garden.id).limit(1)) is not None:
         raise GardenExists("A garden already exists. Nothing was seeded.")
@@ -65,6 +71,7 @@ async def seed(session: AsyncSession, now: datetime) -> None:
             max_wind_mph=gust,
             details={},
             needs_review=False,
+            catalogue_key=catalogue_key(name),
         )
         for name, (category, interval, coldest, hottest, gust) in PROFILES.items()
     }
