@@ -35,10 +35,13 @@ const ROWS = [
 ]
 const NO_GATE = ROWS.map((row, y) => (y === 4 ? 'tgfffffgt' : row))
 
-const pot = (id: number, tile_x: number, tile_y: number): FarmPot => ({
+const pot = (id: number, tile_x: number, tile_y: number, w = 1, h = 1): FarmPot => ({
   id,
   tile_x,
   tile_y,
+  w,
+  h,
+  tiles: Array.from({ length: w * h }, (_, i): [number, number] => [tile_x + (i % w), tile_y + Math.floor(i / w)]),
   size: 'M',
   sheltered: false,
   plants: [],
@@ -117,6 +120,37 @@ test('pot tiles block', () => {
   expect(blocked.has('5,6')).toBe(true)
   expect(blocked.has('4,5')).toBe(false)
   expect(route(SPAWN, at(3, 5))).toBeNull()
+})
+
+test('a pot covering several cells blocks every tile of its footprint', () => {
+  const wide: FarmOut = { ...farm, pots: [pot(7, 3, 5, 3, 1)] }
+  const blocked = blockedTiles(wide)
+
+  expect(['3,5', '4,5', '5,5'].every((tile) => blocked.has(tile))).toBe(true)
+  expect(blocked.has('4,6')).toBe(false)
+  expect(findPath(wide, blocked, SPAWN, at(4, 6))).toBeNull()
+  expect(stepFrom(wide, blocked, at(4, 4), 'down')).toBeNull()
+})
+
+test('standing next to any tile of a wide pot gives that pot, and a tap on any of its tiles walks beside it', () => {
+  const wide: FarmOut = { ...farm, pots: [pot(7, 3, 5, 2, 1)] }
+  const blocked = blockedTiles(wide)
+
+  expect(interactionAt(wide, at(3, 6))).toEqual({ kind: 'plant', potId: 7 })
+  expect(interactionAt(wide, at(4, 6))).toEqual({ kind: 'plant', potId: 7 })
+  expect(interactionAt(wide, at(5, 5))).toEqual({ kind: 'plant', potId: 7 })
+  expect(interactionAt(wide, at(5, 6))).toBeNull()
+  expect(tapAction(wide, blocked, SPAWN, at(4, 5), null)).toEqual({ route: findPath(wide, blocked, SPAWN, at(4, 4)) })
+  expect(arrival(wide, blocked, at(5, 5), undefined, [])).toEqual({ next: null, interaction: { kind: 'plant', potId: 7 } })
+})
+
+test('no decoration goes on a tile under a pot', () => {
+  const onGrass: FarmOut = { ...farm, pots: [pot(8, 1, 5, 1, 2)] }
+
+  expect(freeForDecoration(onGrass, at(1, 5))).toBe(false)
+  expect(freeForDecoration(onGrass, at(1, 6))).toBe(false)
+  expect(freeForDecoration(onGrass, at(1, 7))).toBe(true)
+  expect(placeable(onGrass, SPAWN, at(1, 6))).toBe(false)
 })
 
 test('trees, fences and buildings block, and grass, path and yard do not', () => {

@@ -9,6 +9,7 @@ import {
   buildPot,
   createStage,
   type Hero,
+  POT_DIMS,
   soilHeight,
   type Stage,
 } from '../world'
@@ -16,7 +17,8 @@ import { lightFor } from '../world/light'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { buildingModel, decoration, FENCE, fireflies, gate, Glow, paint, part, TREE } from './farmModels'
-import { centre, type FarmPlan, planFarm, type PlannedPot } from './farmPlan'
+import { plantSpots } from '../garden/sceneModel'
+import { centre, type FarmPlan, footprintScale, planFarm, type PlannedPot } from './farmPlan'
 import {
   approach,
   distanceFor,
@@ -198,22 +200,36 @@ function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, sign: ReturnType<t
 
 function potModel({ pot, bed, mark }: PlannedPot) {
   const group = new THREE.Group()
-  const base = bed ? 0.03 : soilHeight(pot.size)
-  group.add(bed ? buildBedPatch(pot.size) : buildPot(pot.size, pot.id))
-  pot.plants.forEach((plant, i, all) => {
+  const { pot: [sx, sy, sz], plant: grown } = footprintScale(pot)
+  const vessel = bed ? buildBedPatch(pot.size) : buildPot(pot.size, pot.id)
+  const across = POT_DIMS[pot.size].radius * 2.5
+  if (bed) vessel.scale.set((pot.w * 0.96) / across, 1, (pot.h * 0.96) / across)
+  else vessel.scale.set(sx, sy, sz)
+  group.add(vessel)
+  const base = bed ? 0.03 : soilHeight(pot.size) * sy
+  const reach = bed ? 0.42 : POT_DIMS[pot.size].radius * 1.1
+  const spots = plantSpots(pot.plants.length)
+  pot.plants.forEach((plant, i) => {
     const model = buildPlant(plant, plant.stage)
-    model.position.set(all.length > 1 ? (i ? 1 : -1) * 0.12 : 0, base, 0)
-    if (all.length > 1) model.scale.setScalar(0.8)
+    model.scale.setScalar(grown)
+    const [dx, dz] = spots[i]
+    model.position.set(dx * reach * (bed ? pot.w : sx), base, dz * reach * (bed ? pot.h : sz))
     group.add(model)
   })
-  if (pot.sheltered) group.add(buildCloche(pot.size))
+  if (pot.sheltered) {
+    const cloche = buildCloche(pot.size)
+    const bell = new THREE.Box3().setFromObject(cloche).max.y
+    const plants = new THREE.Box3().setFromObject(group).max.y
+    cloche.scale.set(sx, Math.max(1, (plants + 0.08) / bell), sz)
+    group.add(cloche)
+  }
   if (mark) {
     const marker = buildMarker(mark)
     marker.scale.setScalar(MARKER_SCALE)
     marker.position.y = new THREE.Box3().setFromObject(group).max.y + 0.4
     group.add(marker)
   }
-  part(group, HIT, HIDDEN, 0, 0.7, 0, false)
+  part(group, HIT, HIDDEN, 0, 0.7, 0, false).scale.set(pot.w, 1, pot.h)
   return group
 }
 

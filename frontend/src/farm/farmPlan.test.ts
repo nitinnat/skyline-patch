@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
-import { planFarm } from './farmPlan'
+import { footprintScale, planFarm } from './farmPlan'
 
 const { rows, width, height, yards } = demoFarm.layout
 const tiles = (kind: string) => rows.flatMap((row, y) => [...row].flatMap((tile, x) => (tile === kind ? [{ x, y }] : [])))
@@ -118,4 +118,20 @@ test('each pot shows the marker of its most pressing open quest, and none withou
     [6, null],
   ])
   expect(planFarm(ordered).pots.every(({ mark }) => mark === 'water')).toBe(true)
+})
+
+test('a pot covering several cells stands at the middle of its footprint, stretched over it', () => {
+  const [first, ...rest] = demoFarm.pots
+  const wide: FarmOut = {
+    ...demoFarm,
+    pots: [{ ...first, w: 3, h: 2, tiles: [[5, 9], [6, 9], [7, 9], [5, 10], [6, 10], [7, 10]] }, ...rest],
+  }
+  const [planned] = planFarm(wide).pots
+
+  expect([planned.x, planned.z]).toEqual([first.tile_x + 1.5, first.tile_y + 1])
+  expect(footprintScale({ w: 1, h: 1 })).toEqual({ pot: [1, 1, 1], plant: 1 })
+  const { pot, plant } = footprintScale({ w: 3, h: 2 })
+  expect([pot[0], pot[2]]).toEqual([3, 2])
+  expect(pot[1]).toBeCloseTo(2 ** 0.7)
+  expect(plant).toBeCloseTo(2 ** 0.4)
 })

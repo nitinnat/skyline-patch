@@ -73,6 +73,13 @@ const inside = ({ x, y, w, h }: Yard, at: Point) => at.x >= x && at.x < x + w &&
 
 export const centre = ({ x, y }: Point) => ({ x: x + 0.5, z: y + 0.5 })
 
+// How a pot covering several cells is shaped, as garden mode does it: the pot stretched over its footprint and a
+// little taller, the plants a little larger.
+export const footprintScale = ({ w, h }: { w: number; h: number }) => ({
+  pot: [w, Math.min(w, h) ** 0.7, h] as const,
+  plant: Math.min(w, h) ** 0.4,
+})
+
 export function planFarm(farm: FarmOut): FarmPlan {
   const { rows, yards, width, height } = farm.layout
   const tile = (x: number, y: number) => rows[y]?.[x]
@@ -91,8 +98,9 @@ export function planFarm(farm: FarmOut): FarmPlan {
     }),
     pots: farm.pots.map((pot) => {
       const at = { x: pot.tile_x, y: pot.tile_y }
+      const middle = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
       const mark = MARKS.find((kind) => pot.open_quest_kinds.includes(kind)) ?? null
-      return { pot, ...centre(at), bed: beds.some((yard) => inside(yard, at)), mark }
+      return { pot, ...middle, bed: beds.some((yard) => inside(yard, at)), mark }
     }),
     decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y } }) =>
       x === null || y === null ? [] : [{ id, key: item_key, ...centre({ x, y }) }],
