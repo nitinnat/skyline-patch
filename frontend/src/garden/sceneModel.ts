@@ -94,10 +94,6 @@ export function fits(
 export const potAt = (pots: ScenePot[], cell: Cell) =>
   pots.find((pot) => overlaps(footprintOf(pot), { ...cell, w: 1, h: 1 }))
 
-export function moveTo(start: Footprint, grab: Cell, now: Cell): Footprint {
-  return { ...start, x: start.x + now.x - grab.x, y: start.y + now.y - grab.y }
-}
-
 export const footprintCentre = ({ x, y, w, h }: Footprint, width: number, depth: number): [number, number] => [
   x + w / 2 - width / 2,
   y + h / 2 - depth / 2,
@@ -110,9 +106,25 @@ export function potScale(size: PotSize, { w, h }: Footprint): Point {
 
 export const plantScale = ({ w, h }: Footprint) => PLANT_SCALE * Math.min(w, h) ** 0.4
 
-export const TILT = 0.96
+export const TILT = 0.8
+export const RAIL_HEIGHT = 2.6
+export const WALL_HEIGHT = 8
+export const FENCE_BACK = 1.6
+
+export function framePoints({ kind, width_ft: width, depth_ft: depth }: Omit<SceneArea, 'sun'>): Point[] {
+  return kind === 'balcony'
+    ? [-1, 1].flatMap((side): Point[] => [
+        [(side * width) / 2, -0.6, depth / 2 + 0.3],
+        [side * (width / 2 + 0.1), RAIL_HEIGHT, depth / 2 + 0.3],
+        [side * (width / 2 + 0.5), WALL_HEIGHT - 0.28, -depth / 2 + 0.75],
+      ])
+    : [-1, 1].flatMap((side): Point[] => [
+        [side * (width / 2 + 0.3), 0, depth / 2 + 0.3],
+        [side * (width / 2 + 0.3), 1.9, -depth / 2 - FENCE_BACK],
+      ])
+}
+export const VIEW_ANGLE = 0.24
 export const FOV = 26
-export const MIN_TARGET = 48
 
 
 export interface Box {
@@ -169,7 +181,7 @@ const span = (points: number[][], axis: number) => {
   return [Math.min(...values), Math.max(...values)]
 }
 
-export function fitCamera(points: Point[], { fov, aspect, angle, tilt = TILT, margin = 0.9 }: View) {
+export function fitCamera(points: Point[], { fov, aspect, angle, tilt = TILT, margin = 0.92 }: View) {
   const { back, forward, right, up } = cameraBasis(angle, tilt)
   const tanV = Math.tan((fov * Math.PI) / 360) * margin
   const tanH = tanV * aspect
@@ -193,62 +205,23 @@ export function fitCamera(points: Point[], { fov, aspect, angle, tilt = TILT, ma
     target = add(add(target, right, ((x0 + x1) / 2) * distance * tanH), up, ((y0 + y1) / 2) * distance * tanV)
   }
   const distance = distanceFor(target)
-  const middle = target
-  const [low] = span(onScreen(points, target, distance, angle, tilt, tanH, tanV), 1)
-  target = add(target, up, (low + 1) * distance * tanV)
-  return { centre: middle, target, position: add(target, back, distance), distance }
+  return { target, position: add(target, back, distance), distance }
 }
 
-export interface Orbit {
-  angle: number
-  tilt: number
-  zoom: number
-  pan: [number, number]
+export function snapMove(start: Footprint, dx: number, dz: number): Footprint {
+  return { ...start, x: start.x + Math.round(dx), y: start.y + Math.round(dz) }
 }
 
-export const HOME: Orbit = { angle: 0, tilt: TILT, zoom: 1, pan: [0, 0] }
-
-export const LIMITS = { angle: 1.25, tilt: [0.2, 1.3], zoom: [0.75, 4] }
-
-const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
-
-interface Fit {
-  centre: Point
-  target: Point
-  distance: number
+export interface Spring {
+  value: number
+  velocity: number
 }
 
-const lift = (fit: Fit, zoom: number) => add(fit.centre, sub(fit.target, fit.centre), 1 / Math.max(zoom, 1))
-
-export function clampOrbit({ angle, tilt, zoom, pan }: Orbit, width: number, depth: number, fit: Fit): Orbit {
-  const held = clamp(zoom, LIMITS.zoom[0], LIMITS.zoom[1])
-  const [x, , z] = lift(fit, held)
-  return {
-    angle: clamp(angle, -LIMITS.angle, LIMITS.angle),
-    tilt: clamp(tilt, LIMITS.tilt[0], LIMITS.tilt[1]),
-    zoom: held,
-    pan: [clamp(pan[0], -width / 2 - x, width / 2 - x), clamp(pan[1], -depth / 2 - z, depth / 2 - z)],
-  }
-}
-
-export function orbitCamera(fit: Fit, { angle, tilt, zoom, pan }: Orbit) {
-  const lifted = lift(fit, zoom)
-  const target: Point = [lifted[0] + pan[0], lifted[1], lifted[2] + pan[1]]
-  const distance = fit.distance / zoom
-  return { target, position: add(target, cameraBasis(angle, tilt).back, distance), distance }
-}
-
-export function panBy(orbit: Orbit, dx: number, dy: number, feetPerPixel: number): Orbit {
-  const { angle } = orbit
-  const right = [Math.cos(angle), -Math.sin(angle)]
-  const away = [-Math.sin(angle), -Math.cos(angle)]
-  return {
-    ...orbit,
-    pan: [
-      orbit.pan[0] + (-dx * right[0] + dy * away[0]) * feetPerPixel,
-      orbit.pan[1] + (-dx * right[1] + dy * away[1]) * feetPerPixel,
-    ],
-  }
+export function springStep({ value, velocity }: Spring, target: number, dt: number, response = 0.32, damping = 0.86) {
+  const stiffness = ((2 * Math.PI) / response) ** 2
+  const friction = (4 * Math.PI * damping) / response
+  const next = velocity + (-stiffness * (value - target) - friction * velocity) * dt
+  return { value: value + next * dt, velocity: next }
 }
 
 export const POT_SCALE: Record<PotSize, number> = { S: 1.35, M: 1.2, L: 1.02 }
@@ -273,8 +246,5 @@ export interface Rect {
   bottom: number
 }
 
-export function hitTarget({ left, top, right, bottom }: Rect, min = MIN_TARGET) {
-  const width = Math.max(min, right - left)
-  const height = Math.max(min, bottom - top)
-  return { left: (left + right - width) / 2, top: (top + bottom - height) / 2, width, height }
-}
+export const potUnder = (hit: number | null, cell: Cell | null, pots: ScenePot[]) =>
+  hit ?? (cell ? (potAt(pots, cell)?.id ?? null) : null)

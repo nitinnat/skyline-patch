@@ -6,20 +6,13 @@ import {
   cameraBasis,
   cellAt,
   cornersOf,
-  clampOrbit,
   facingYaw,
   type Footprint,
   footprintCentre,
   footprintOf,
   fits,
   fitCamera,
-  HOME,
-  hitTarget,
-  LIMITS,
-  moveTo,
-  type Orbit,
-  orbitCamera,
-  panBy,
+  framePoints,
   plantScale,
   plantSpots,
   type Point,
@@ -27,10 +20,16 @@ import {
   potAt,
   potLabel,
   potScale,
+  potUnder,
   rectFrom,
+  type SceneArea,
   type ScenePot,
   skyFor,
+  snapMove,
+  springStep,
   todayPots,
+  VIEW_ANGLE,
+  WALL_HEIGHT,
 } from './sceneModel'
 
 const [front] = demoToday.areas
@@ -118,17 +117,30 @@ const floor = (width: number, depth: number): Point[] => [
 ]
 
 test.each<[string, Point[], number, number]>([
-  ['a long balcony on a phone', [...floor(10, 3), ...cornersOf({ min: [-0.5, 0, 0], max: [0.5, 3.4, 1] })], 358 / 354, 0],
-  ['a square balcony on a laptop', [...floor(9, 9), [0, 2.2, 0], [3.5, 1.5, 3.5]], 1408 / 522, 0],
+  ['a long balcony on a phone', [...floor(10, 3), ...cornersOf({ min: [-0.5, 0, 0], max: [0.5, 3.4, 1] })], 358 / 320, 0],
+  ['a square balcony on a laptop', [...floor(9, 9), [0, 2.2, 0], [3.5, 1.5, 3.5]], 1408 / 522, VIEW_ANGLE],
   ['a turned bed', [...floor(6, 4), ...cornersOf({ min: [-3, 0.45, -2], max: [-2, 2.4, -1] })], 1.2, 0.5],
-])('the camera fits %s inside the margin, fills it and sits it on the bottom edge', (_, points, aspect, angle) => {
-  const screen = onScreen(points, 35, aspect, angle)
+])('the camera fits %s inside the margin, fills it and centres it', (_, points, aspect, angle) => {
+  const screen = onScreen(points, 26, aspect, angle)
   const xs = screen.map(([x]) => x)
   const ys = screen.map(([, y]) => y)
-  for (const v of [...xs, ...ys]) expect(Math.abs(v)).toBeLessThanOrEqual(0.92)
-  expect(Math.max(...xs.map(Math.abs), ...ys.map(Math.abs))).toBeCloseTo(0.9, 1)
+  for (const v of [...xs, ...ys]) expect(Math.abs(v)).toBeLessThanOrEqual(0.92 + 1e-6)
+  expect(Math.max(...xs.map(Math.abs), ...ys.map(Math.abs))).toBeCloseTo(0.92, 2)
   expect(Math.max(...xs) + Math.min(...xs)).toBeCloseTo(0, 1)
-  expect(Math.min(...ys)).toBeCloseTo(-0.9, 1)
+  expect(Math.max(...ys) + Math.min(...ys)).toBeCloseTo(0, 1)
+})
+
+test.each<[string, Omit<SceneArea, 'sun'>, number]>([
+  ['a 10 by 3 balcony on a phone', { kind: 'balcony', width_ft: 10, depth_ft: 3 }, 358 / 320],
+  ['a 9 by 9 balcony on a laptop', { kind: 'balcony', width_ft: 9, depth_ft: 9 }, 1408 / 522],
+  ['a 6 by 4 bed on a phone', { kind: 'bed', width_ft: 6, depth_ft: 4 }, 358 / 320],
+])('the fixed three-quarter view shows all of %s, the wall top and railings included', (_, area, aspect) => {
+  const points = framePoints(area)
+  for (const [x, y] of onScreen(points, 26, aspect, VIEW_ANGLE)) {
+    expect(Math.abs(x)).toBeLessThanOrEqual(0.92 + 1e-6)
+    expect(Math.abs(y)).toBeLessThanOrEqual(0.92 + 1e-6)
+  }
+  if (area.kind === 'balcony') expect(Math.max(...points.map(([, y]) => y))).toBeGreaterThan(WALL_HEIGHT - 0.5)
 })
 
 const pot = (id: number, x: number, y: number, w?: number, h?: number): ScenePot => ({
@@ -172,11 +184,30 @@ test.each<[string, Footprint, number | null, boolean]>([
   expect(fits(rect, balcony, crowd, ignore)).toBe(legal)
 })
 
-test('a dragged pot follows the pointer by whole cells from where it was grabbed', () => {
+test('a dragged pot snaps to the nearest whole cell from where it started', () => {
   const start = { x: 2, y: 1, w: 2, h: 2 }
-  expect(moveTo(start, { x: 3, y: 2 }, { x: 3, y: 2 })).toEqual(start)
-  expect(moveTo(start, { x: 3, y: 2 }, { x: 5, y: 3 })).toEqual({ x: 4, y: 2, w: 2, h: 2 })
-  expect(moveTo(start, { x: 2, y: 1 }, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, w: 2, h: 2 })
+  expect(snapMove(start, 0.3, -0.4)).toEqual(start)
+  expect(snapMove(start, 1.6, 0.51)).toEqual({ x: 4, y: 2, w: 2, h: 2 })
+  expect(snapMove(start, -2.2, -1.4)).toEqual({ x: 0, y: 0, w: 2, h: 2 })
+})
+
+test('a released pot springs into its cell quickly and settles without a big overshoot', () => {
+  let spring = { value: 0, velocity: 0 }
+  let peak = 0
+  let time = 0
+  while (time < 1.2) {
+    spring = springStep(spring, 1, 1 / 120)
+    peak = Math.max(peak, spring.value)
+    time += 1 / 120
+  }
+  expect(spring.value).toBeCloseTo(1, 3)
+  expect(peak).toBeLessThan(1.05)
+  let quick = { value: 0, velocity: 0 }
+  for (let k = 0; k < 36; k++) quick = springStep(quick, 1, 1 / 120)
+  expect(quick.value).toBeGreaterThan(0.8)
+  let thrown = { value: 0, velocity: 6 }
+  for (let k = 0; k < 240; k++) thrown = springStep(thrown, 0, 1 / 120)
+  expect(Math.abs(thrown.value)).toBeLessThan(0.001)
 })
 
 test('a footprint is drawn centred over its rectangle, and a big footprint makes a big planter', () => {
@@ -196,54 +227,14 @@ test('a footprint is drawn centred over its rectangle, and a big footprint makes
   expect(plantScale({ x: 0, y: 0, w: 2, h: 2 })).toBeGreaterThan(plantScale({ x: 0, y: 0, w: 1, h: 1 }))
 })
 
-const fitted = fitCamera(floor(6, 4), { fov: 26, aspect: 1.5, angle: 0 })
-
-test('the camera stays within its limits: never under the floor, never behind the wall, never off the area', () => {
-  const wild: Orbit = { angle: 9, tilt: 3, zoom: 40, pan: [50, -50] }
-  const held = clampOrbit(wild, 6, 4, fitted)
-  expect(held.angle).toBe(LIMITS.angle)
-  expect(held.tilt).toBe(LIMITS.tilt[1])
-  expect(held.zoom).toBe(LIMITS.zoom[1])
-  const { target } = orbitCamera(fitted, held)
-  expect(target[0]).toBeCloseTo(3)
-  expect(target[2]).toBeCloseTo(-2)
-  for (const angle of [-LIMITS.angle, 0, LIMITS.angle])
-    for (const tilt of LIMITS.tilt)
-      for (const zoom of LIMITS.zoom) {
-        const corner = clampOrbit({ angle, tilt, zoom, pan: [-50, -50] }, 6, 4, fitted)
-        const { position } = orbitCamera(fitted, corner)
-        expect(position[1]).toBeGreaterThan(0.3)
-        expect(position[2]).toBeGreaterThan(-2)
-      }
-  expect(clampOrbit({ ...HOME, zoom: 0.01 }, 6, 4, fitted).zoom).toBe(LIMITS.zoom[0])
-})
-
-test('home is the fitted view, and zooming in moves towards the middle of the content', () => {
-  const home = orbitCamera(fitted, HOME)
-  expect(home.position.map((v) => +v.toFixed(6))).toEqual(fitted.position.map((v) => +v.toFixed(6)))
-  const near = orbitCamera(fitted, { ...HOME, zoom: 2 })
-  expect(near.distance).toBeCloseTo(fitted.distance / 2)
-  expect(near.target[1]).toBeCloseTo((fitted.centre[1] + fitted.target[1]) / 2)
-})
-
-test('panning drags the ground with the pointer', () => {
-  const right = panBy(HOME, 100, 0, 0.01)
-  expect(right.pan[0]).toBeCloseTo(-1)
-  expect(right.pan[1]).toBeCloseTo(0)
-  const down = panBy(HOME, 0, 100, 0.01)
-  expect(down.pan[1]).toBeCloseTo(-1)
-  const turned = panBy({ ...HOME, angle: Math.PI / 2 }, 100, 0, 0.01)
-  expect(turned.pan[1]).toBeCloseTo(1)
-})
-
-test('the camera looks down on the area from the front, about 35 degrees up', () => {
+test('the fixed camera looks down on the area from the front, about 45 degrees up', () => {
   const fit = fitCamera(floor(4, 2), { fov: 35, aspect: 1, angle: 0 })
   const [dx, dy, dz] = fit.position.map((v, i) => v - fit.target[i])
   expect(dx).toBeCloseTo(0)
   expect(dz).toBeGreaterThan(0)
   const elevation = (Math.atan2(dy, dz) * 180) / Math.PI
-  expect(elevation).toBeGreaterThanOrEqual(30)
-  expect(elevation).toBeLessThanOrEqual(40)
+  expect(elevation).toBeGreaterThanOrEqual(40)
+  expect(elevation).toBeLessThanOrEqual(48)
 })
 
 test('pots grow for readability but stay inside their one-foot cell', () => {
@@ -261,11 +252,20 @@ test('the sky follows the time of day', () => {
   expect(skyFor({ day: 0, dusk: 0.2, night: 0.8 })).toContain('#0e1430')
 })
 
-test('a small pot on screen still gets a 48 pixel target around its centre', () => {
-  expect(hitTarget({ left: 100, top: 200, right: 120, bottom: 230 })).toEqual({ left: 86, top: 191, width: 48, height: 48 })
-})
-
-test('a pot drawn larger than 48 pixels keeps its own size', () => {
-  expect(hitTarget({ left: 10, top: 20, right: 90, bottom: 40 })).toEqual({ left: 10, top: 6, width: 80, height: 48 })
-  expect(hitTarget({ left: 10, top: 20, right: 90, bottom: 140 })).toEqual({ left: 10, top: 20, width: 80, height: 120 })
+test('a tap opens a pot only on its meshes or its own footprint, never on empty cells beside or between pots', () => {
+  const row = [pot(1, 0, 0), pot(2, 2, 0), pot(3, 4, 1, 2, 2)]
+  expect(potUnder(2, null, row)).toBe(2)
+  expect(potUnder(null, { x: 0, y: 0 }, row)).toBe(1)
+  expect(potUnder(null, { x: 5, y: 2 }, row)).toBe(3)
+  for (const empty of [
+    { x: 1, y: 0 },
+    { x: 0, y: 1 },
+    { x: 1, y: 1 },
+    { x: 3, y: 0 },
+    { x: 3, y: 1 },
+    { x: 4, y: 0 },
+    { x: 5, y: 0 },
+  ])
+    expect(potUnder(null, empty, row)).toBeNull()
+  expect(potUnder(null, null, row)).toBeNull()
 })

@@ -16,29 +16,34 @@ import { sunPhase } from '../world/sun'
 import {
   type Cell,
   cellAt,
-  clampOrbit,
   cornersOf,
   facingYaw,
+  fits,
   type Footprint,
   footprintCentre,
   footprintOf,
   fitCamera,
+  FENCE_BACK,
   FOV,
+  framePoints,
   floorHeight,
-  HOME,
-  hitTarget,
   MARKER_SCALE,
-  type Orbit,
-  orbitCamera,
-  panBy,
   plantScale,
   plantSpots,
   type Point,
   potScale,
+  potUnder,
+  RAIL_HEIGHT,
   type Rect,
+  rectFrom,
   type SceneArea,
   type ScenePot,
   skyFor,
+  snapMove,
+  type Spring,
+  springStep,
+  VIEW_ANGLE,
+  WALL_HEIGHT,
 } from './sceneModel'
 
 export interface Target {
@@ -50,8 +55,7 @@ export interface Target {
   layer: number
 }
 
-const RAIL_HEIGHT = 2.6
-const WALL_HEIGHT = 8
+const STOREY = 10
 
 export function screenRect(box: THREE.Box3, camera: THREE.Camera, width: number, height: number): Rect {
   const corner = new THREE.Vector3()
@@ -148,16 +152,33 @@ function balcony(kit: Kit, width: number, depth: number) {
   }
 
   const back = -depth / 2
-  const wallWidth = width + 0.6
-  const wall = kit.solid(new THREE.BoxGeometry(wallWidth, WALL_HEIGHT, 0.5), kit.paint(0xead8b8, 0.95), false)
-  wall.position.set(0, WALL_HEIGHT / 2 - 0.6, back - 0.25)
-  const plinth = kit.solid(new THREE.BoxGeometry(wallWidth + 0.04, 0.5, 0.54), kit.paint(0xd2b48c, 0.9), false)
-  plinth.position.set(0, -0.35, back - 0.25)
-  const coping = kit.solid(new THREE.BoxGeometry(wallWidth + 0.5, 0.32, 0.95), kit.paint(0xc4553b, 0.7))
-  coping.position.set(0, WALL_HEIGHT - 0.44, back - 0.2)
-  const band = kit.solid(new THREE.BoxGeometry(wallWidth + 0.1, 0.12, 0.58), kit.paint(0xf4e8d2, 0.8), false)
-  band.position.set(0, WALL_HEIGHT - 0.85, back - 0.25)
-  group.add(wall, plinth, coping, band)
+  const span = width + 44
+  const top = WALL_HEIGHT - 0.6
+  const bottom = -STOREY * 2.2
+  const facade = new THREE.PlaneGeometry(span, top - bottom, 1, 12)
+  const tint = new THREE.Color()
+  const colours: number[] = []
+  const position = facade.attributes.position
+  for (let i = 0; i < position.count; i++) {
+    const height = position.getY(i) + (top - bottom) / 2 + bottom
+    const low = Math.min(1, Math.max(0, -height / (STOREY * 2)))
+    tint.set(0xecdcbd).lerp(new THREE.Color(0xd9cab0), low)
+    colours.push(tint.r, tint.g, tint.b)
+  }
+  facade.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
+  const wall = kit.solid(facade, kit.paint(0xffffff, 0.95, { vertexColors: true }), false)
+  wall.position.set(0, (top + bottom) / 2, back)
+  const trim = kit.paint(0xf4e8d2, 0.8)
+  const coping = kit.solid(new THREE.BoxGeometry(span, 0.32, 0.95), kit.paint(0xc4553b, 0.7))
+  coping.position.set(0, WALL_HEIGHT - 0.44, back + 0.3)
+  const band = kit.solid(new THREE.BoxGeometry(span, 0.12, 0.1), trim, false)
+  band.position.set(0, WALL_HEIGHT - 0.85, back + 0.05)
+  group.add(wall, coping, band)
+  for (const level of [0, -STOREY]) {
+    const floorBand = kit.solid(new THREE.BoxGeometry(span, 0.5, 0.14), kit.paint(0xd8c4a3, 0.9), false)
+    floorBand.position.set(0, level - 0.36, back + 0.07)
+    group.add(floorBand)
+  }
 
   const frameWood = kit.paint(0x5b3b28, 0.6)
   const glass = kit.paint(0xb9d3df, 0.12, { metalness: 0.15, envMapIntensity: 1.6 })
@@ -170,7 +191,7 @@ function balcony(kit: Kit, width: number, depth: number) {
     bar.position.set(x, y, back + 0.04)
     group.add(frame, pane, bar)
     if (!sill) return
-    const ledge = kit.solid(new THREE.BoxGeometry(w + 0.5, 0.1, 0.32), kit.paint(0xf4e8d2, 0.8))
+    const ledge = kit.solid(new THREE.BoxGeometry(w + 0.5, 0.1, 0.32), trim)
     ledge.position.set(x, y - h / 2 - 0.17, back + 0.12)
     group.add(ledge)
   }
@@ -178,6 +199,11 @@ function balcony(kit: Kit, width: number, depth: number) {
   const doorX = width >= 6 ? -width / 4 : 0
   opening(doorX, 3.3, doorWidth, 6.6, false)
   if (width >= 6) opening(width / 4, 4.3, Math.min(3, width * 0.3), 2.6, true)
+  for (const x of [-1, 1].map((side) => side * (width / 2 + 3.6))) {
+    opening(x, 4.3, 2.8, 3, true)
+    opening(x, 4.3 - STOREY, 2.8, 3, true)
+  }
+  for (const x of width >= 6 ? [-width / 4, width / 4] : [0]) opening(x, 4.3 - STOREY, 2.8, 3, true)
   return group
 }
 
@@ -246,7 +272,7 @@ function bed(kit: Kit, width: number, depth: number) {
   )
   group.add(kit.many(new THREE.BoxGeometry(0.22, borderHeight + 0.08, 0.22), post, corners))
 
-  const fenceZ = -depth / 2 - 1.6
+  const fenceZ = -depth / 2 - FENCE_BACK
   const fenceHalf = width / 2 + 12
   const pickets: THREE.Matrix4[] = []
   for (let x = -fenceHalf; x <= fenceHalf + 0.01; x += 0.45)
@@ -278,21 +304,28 @@ function potModel(pot: ScenePot, kind: SceneArea['kind']) {
   const soil = inPot ? soilHeight(pot.size) * sy : base + 0.04
   const reach = inPot ? POT_DIMS[pot.size].radius * 1.1 : 0.42
   const spots = plantSpots(pot.plants.length)
+  const leaves = new THREE.Box3()
   pot.plants.forEach((plant, i) => {
     const model = buildPlant(plant, plant.stage)
     model.scale.setScalar(plantScale(footprint))
     const [dx, dz] = spots[i]
     model.position.set(dx * reach * (inPot ? sx : footprint.w), soil, dz * reach * (inPot ? sz : footprint.h))
     group.add(model)
+    leaves.expandByObject(model)
   })
   if (pot.sheltered) {
     const cloche = buildCloche(pot.size)
     const bell = new THREE.Box3().setFromObject(cloche)
-    const plants = new THREE.Box3().setFromObject(group)
-    const tall = Math.max(1, (plants.max.y - base + 0.08) / bell.max.y)
-    const wideX = Math.max(1, (Math.max(-plants.min.x, plants.max.x) * 1.04) / bell.max.x)
-    const wideZ = Math.max(1, (Math.max(-plants.min.z, plants.max.z) * 1.04) / bell.max.z)
-    cloche.scale.set(wideX, tall, wideZ)
+    const lip = POT_DIMS[pot.size].radius * 1.12
+    const rim = inPot ? [lip * sx, lip * sz] : [footprint.w * 0.48, footprint.h * 0.48]
+    const reachOf = (low: number, high: number) => Math.max(-low, high) * 0.72
+    const spread = leaves.isEmpty() ? [0, 0] : [reachOf(leaves.min.x, leaves.max.x), reachOf(leaves.min.z, leaves.max.z)]
+    const top = leaves.isEmpty() ? soil + 0.3 : leaves.max.y
+    cloche.scale.set(
+      Math.max(rim[0], spread[0]) / bell.max.x,
+      (top - base + 0.08) / bell.max.y,
+      Math.max(rim[1], spread[1]) / bell.max.z,
+    )
     cloche.position.y = base
     group.add(cloche)
   }
@@ -315,6 +348,47 @@ function gridLines(width: number, depth: number, y: number) {
 
 const LEGAL = 0x8fdc5a
 const ILLEGAL = 0xf0705a
+
+function blobShadow() {
+  const size = 64
+  const paper = document.createElement('canvas')
+  paper.width = paper.height = size
+  const ink = paper.getContext('2d')
+  if (ink) {
+    const fade = ink.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+    fade.addColorStop(0, 'rgba(40, 30, 20, 0.45)')
+    fade.addColorStop(1, 'rgba(40, 30, 20, 0)')
+    ink.fillStyle = fade
+    ink.fillRect(0, 0, size, size)
+  }
+  const texture = new THREE.CanvasTexture(paper)
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }),
+  )
+  mesh.renderOrder = 2
+  return { mesh, texture }
+}
+
+const LIFT = 0.32
+
+interface Held {
+  potId: number
+  start: Footprint
+  grab: [number, number]
+  rect: Footprint
+  legal: boolean
+  last: [number, number, number]
+  velocity: [number, number]
+}
+
+interface Settling {
+  group: THREE.Object3D
+  x: Spring
+  z: Spring
+  y: Spring
+  to: [number, number]
+}
 
 export function mountArea(
   canvas: HTMLCanvasElement,
@@ -340,35 +414,36 @@ export function mountArea(
   const glow = new THREE.MeshBasicMaterial({ color: 0xa8ec6e, transparent: true, opacity: 0.5, depthWrite: false })
   const cellPlane = new THREE.PlaneGeometry(0.88, 0.88).rotateX(-Math.PI / 2)
   const lines = new THREE.LineBasicMaterial({ color: 0x3b2a1a, transparent: true, opacity: 0.45 })
-  const shade = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false })
+  const shade = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false })
   const marquee = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade)
   marquee.renderOrder = 3
+  const shadow = blobShadow()
 
   let area: SceneArea | null = null
-  let areaKey = ''
+  let pots: ScenePot[] = []
   let framed: Point[] = []
-  let fit = fitCamera([[0, 0, 0], [1, 1, 1]], { fov: FOV, aspect: 1, angle: 0 })
   let boxes = new Map<number, THREE.Box3>()
   let footprints = new Map<number, THREE.Box3>()
-  let editingNow = false
-  let groups = new Map<number, { group: THREE.Object3D; home: THREE.Vector3 }>()
-  let orbit = HOME
-  let stopTick = () => {}
+  let groups = new Map<number, THREE.Object3D>()
+  let held: Held | null = null
+  let hovered: number | null = null
+  const settling = new Map<number, Settling>()
+  let stopMarkers = () => {}
+  let stopSprings = () => {}
 
   const size = () => ({ width: Math.max(canvas.clientWidth, 1), height: Math.max(canvas.clientHeight, 1) })
   const camera = stage.camera
 
   const targets = (): Target[] => {
     const { width, height } = size()
+    const shown = footprints
     const distance = (box: THREE.Box3) => box.getCenter(new THREE.Vector3()).distanceTo(camera.position)
-    const shown = editingNow ? footprints : boxes
     const farFirst = [...shown].sort(([, a], [, b]) => distance(b) - distance(a))
     const layers = new Map(farFirst.map(([potId], layer) => [potId, layer]))
-    return [...shown].map(([potId, box]) => ({
-      potId,
-      layer: layers.get(potId) ?? 0,
-      ...hitTarget(screenRect(box, camera, width, height)),
-    }))
+    return [...shown].map(([potId, box]) => {
+      const { left, top, right, bottom } = screenRect(box, camera, width, height)
+      return { potId, layer: layers.get(potId) ?? 0, left, top, width: right - left, height: bottom - top }
+    })
   }
 
   const place3d = () => {
@@ -376,9 +451,7 @@ export function mountArea(
     const { width, height } = size()
     camera.aspect = width / height
     camera.fov = FOV
-    fit = fitCamera(framed, { fov: FOV, aspect: camera.aspect, angle: 0 })
-    orbit = clampOrbit(orbit, area.width_ft, area.depth_ft, fit)
-    const view = orbitCamera(fit, orbit)
+    const view = fitCamera(framed, { fov: FOV, aspect: camera.aspect, angle: VIEW_ANGLE })
     const yaw = facingYaw(area.sun)
     const toWorld = (p: Point) => new THREE.Vector3(...p).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw)
     camera.position.copy(toWorld(view.position))
@@ -392,34 +465,92 @@ export function mountArea(
     onTargets(targets())
   }
 
-  const steer = (next: Orbit) => {
-    orbit = next
-    place3d()
-  }
-
   const observer = new ResizeObserver(() => place3d())
   observer.observe(canvas)
 
-  const atFloor = (rect: Footprint, mesh: THREE.Object3D, lift: number) => {
+  const floorPoint = (clientX: number, clientY: number) => {
+    if (!area) return null
+    const rect = canvas.getBoundingClientRect()
+    const raycaster = new THREE.Raycaster()
+    raycaster.setFromCamera(
+      new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1),
+      camera,
+    )
+    const ray = raycaster.ray.clone().applyMatrix4(root.matrixWorld.clone().invert())
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -floorHeight(area.kind))
+    const hit = ray.intersectPlane(floor, new THREE.Vector3())
+    return hit && ([hit.x, hit.z] as const)
+  }
+
+  const homeOf = (rect: Footprint): [number, number] =>
+    area ? footprintCentre(rect, area.width_ft, area.depth_ft) : [0, 0]
+
+  const mark = (rect: Footprint | null, legal = true) => {
+    marquee.visible = Boolean(rect)
+    if (rect && area) {
+      shade.color.setHex(legal ? LEGAL : ILLEGAL)
+      marquee.scale.set(rect.w - 0.06, 1, rect.h - 0.06)
+      const [x, z] = homeOf(rect)
+      marquee.position.set(x, floorHeight(area.kind) + 0.02, z)
+    }
+    stage.invalidate()
+  }
+
+  const placeShadow = (group: THREE.Object3D, rect: Footprint, lift: number) => {
     if (!area) return
-    const [x, z] = footprintCentre(rect, area.width_ft, area.depth_ft)
-    mesh.position.set(x, floorHeight(area.kind) + lift, z)
+    shadow.mesh.visible = lift > 0.01
+    const spread = Math.max(rect.w, rect.h) * (1 + lift)
+    shadow.mesh.scale.set(spread, 1, spread)
+    shadow.mesh.position.set(group.position.x, floorHeight(area.kind) + 0.015, group.position.z)
+  }
+
+  const springs = (dt: number) => {
+    for (const [potId, motion] of settling) {
+      motion.x = springStep(motion.x, motion.to[0], dt)
+      motion.z = springStep(motion.z, motion.to[1], dt)
+      motion.y = springStep(motion.y, 0, dt)
+      motion.group.position.set(motion.x.value, motion.y.value, motion.z.value)
+      const rect = pots.find(({ id }) => id === potId)
+      if (rect) placeShadow(motion.group, footprintOf(rect), motion.y.value)
+      const resting = [motion.x, motion.z, motion.y].every(
+        (spring, i) => Math.abs(spring.velocity) < 0.01 && Math.abs(spring.value - [motion.to[0], motion.to[1], 0][i]) < 0.002,
+      )
+      if (resting) {
+        motion.group.position.set(motion.to[0], 0, motion.to[1])
+        settling.delete(potId)
+        shadow.mesh.visible = false
+      }
+    }
+    if (!settling.size) {
+      stopSprings()
+      stopSprings = () => {}
+    }
+  }
+
+  const settle = (potId: number, to: [number, number], velocity: [number, number]) => {
+    const group = groups.get(potId)
+    if (!group) return
+    const { x, y, z } = group.position
+    settling.set(potId, {
+      group,
+      x: { value: x, velocity: velocity[0] },
+      z: { value: z, velocity: velocity[1] },
+      y: { value: y, velocity: 0 },
+      to,
+    })
+    if (settling.size === 1) stopSprings = stage.onTick(springs)
   }
 
   return {
-    show(
-      next: SceneArea,
-      pots: ScenePot[],
-      selectedPotId: number | null,
-      highlight: Cell[],
-      editing: boolean,
-    ) {
-      const key = `${next.kind}:${next.width_ft}:${next.depth_ft}:${next.sun}`
-      if (key !== areaKey) orbit = HOME
-      areaKey = key
+    show(next: SceneArea, nextPots: ScenePot[], selectedPotId: number | null, highlight: Cell[], editing: boolean) {
       area = next
-      editingNow = editing
-      stopTick()
+      pots = nextPots
+      held = null
+      hovered = null
+      settling.clear()
+      stopSprings()
+      stopSprings = () => {}
+      stopMarkers()
       root.clear()
       kit.dispose()
       kit = makeKit()
@@ -428,19 +559,14 @@ export function mountArea(
       root.add(kind === 'bed' ? bed(kit, width, depth) : balcony(kit, width, depth))
       const base = floorHeight(kind)
       const placed: [number, THREE.Object3D, THREE.Box3][] = []
-      const [below, above] = kind === 'balcony' ? [-0.3, RAIL_HEIGHT] : [0, 1]
-      framed = [-1, 1].flatMap((side): Point[] => [
-        [(side * width) / 2, base, -depth / 2],
-        [(side * width) / 2, base + below, depth / 2],
-        [(side * width) / 2, base + above, depth / 2],
-      ])
+      framed = framePoints(next)
       groups = new Map()
-      for (const pot of pots) {
+      for (const pot of nextPots) {
         const { group, box } = potModel(pot, kind)
         const [x, z] = footprintCentre(footprintOf(pot), width, depth)
         group.position.set(x, 0, z)
         root.add(group)
-        groups.set(pot.id, { group, home: group.position.clone() })
+        groups.set(pot.id, group)
         placed.push([pot.id, group, box])
         const local = box.clone().translate(group.position)
         framed.push(...cornersOf({ min: local.min.toArray(), max: local.max.toArray() }))
@@ -462,13 +588,17 @@ export function mountArea(
         cells.castShadow = false
         root.add(cells)
       }
-      if (editing) root.add(new THREE.LineSegments(kit.keep(gridLines(width, depth, base + (kind === 'bed' ? 0.04 : 0.006))), lines))
+      if (editing) {
+        const lift = base + (kind === 'bed' ? 0.04 : 0.006)
+        root.add(new THREE.LineSegments(kit.keep(gridLines(width, depth, lift)), lines))
+      }
       marquee.visible = false
-      root.add(marquee)
+      shadow.mesh.visible = false
+      root.add(marquee, shadow.mesh)
       root.updateMatrixWorld(true)
       boxes = new Map(placed.map(([id, group, box]) => [id, box.clone().applyMatrix4(group.matrixWorld)]))
       footprints = new Map(
-        pots.map((pot) => {
+        nextPots.map((pot) => {
           const { x, y, w, h } = footprintOf(pot)
           const floor = new THREE.Box3(
             new THREE.Vector3(x - width / 2, base, y - depth / 2),
@@ -479,59 +609,93 @@ export function mountArea(
       )
       const frame = new THREE.Box3().setFromPoints(framed.map((point) => new THREE.Vector3(...point)))
       stage.frame(frame.applyMatrix4(root.matrixWorld))
-      if (pots.some((pot) => pot.mark)) stopTick = stage.onTick(() => {})
+      stopMarkers = nextPots.some((pot) => pot.mark) ? stage.onTick(() => {}) : () => {}
       place3d()
     },
-    orbit(dx: number, dy: number) {
-      const { width, height } = size()
-      steer({ ...orbit, angle: orbit.angle - (dx / width) * Math.PI, tilt: orbit.tilt - (dy / height) * 1.6 })
-    },
-    turn(radians: number) {
-      steer({ ...orbit, angle: orbit.angle - radians })
-    },
-    pan(dx: number, dy: number) {
-      const { height } = size()
-      const feetPerPixel = (2 * orbitCamera(fit, orbit).distance * Math.tan((FOV * Math.PI) / 360)) / height
-      steer(panBy(orbit, dx, dy, feetPerPixel))
-    },
-    zoomBy(factor: number) {
-      steer({ ...orbit, zoom: orbit.zoom * factor })
-    },
-    reset() {
-      steer(HOME)
-    },
     cellAt(clientX: number, clientY: number, clamp = false) {
-      if (!area) return null
-      const rect = canvas.getBoundingClientRect()
-      const raycaster = new THREE.Raycaster()
-      raycaster.setFromCamera(
-        new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1),
-        camera,
-      )
-      const inverse = root.matrixWorld.clone().invert()
-      const ray = raycaster.ray.clone().applyMatrix4(inverse)
-      const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -floorHeight(area.kind))
-      const hit = ray.intersectPlane(floor, new THREE.Vector3())
-      return hit && cellAt(hit.x, hit.z, area.width_ft, area.depth_ft, clamp)
+      const point = floorPoint(clientX, clientY)
+      return point && area && cellAt(point[0], point[1], area.width_ft, area.depth_ft, clamp)
     },
-    mark(rect: Footprint | null, legal = true) {
-      marquee.visible = Boolean(rect)
-      if (rect) {
-        shade.color.setHex(legal ? LEGAL : ILLEGAL)
-        marquee.scale.set(rect.w - 0.06, 1, rect.h - 0.06)
-        atFloor(rect, marquee, 0.02)
+    pick(clientX: number, clientY: number) {
+      const hit = stage.pick(clientX, clientY, [...groups.values()])
+      const id = [...groups].find(([, group]) => group === hit)?.[0] ?? null
+      const point = floorPoint(clientX, clientY)
+      const cell = point && area && cellAt(point[0], point[1], area.width_ft, area.depth_ft)
+      return potUnder(id, cell, pots)
+    },
+    hover(potId: number | null) {
+      if (potId === hovered) return
+      for (const id of [hovered, potId]) {
+        const group = id === null ? undefined : groups.get(id)
+        if (group && !settling.has(id ?? -1) && held?.potId !== id) group.position.y = id === potId ? 0.07 : 0
       }
+      hovered = potId
       stage.invalidate()
     },
-    lift(potId: number, rect: Footprint | null) {
-      const found = groups.get(potId)
-      if (!found || !area) return
-      if (!rect) found.group.position.copy(found.home)
-      else {
-        const [x, z] = footprintCentre(rect, area.width_ft, area.depth_ft)
-        found.group.position.set(x, 0.15, z)
+    select(from: Cell, clientX: number, clientY: number) {
+      const point = floorPoint(clientX, clientY)
+      if (!point || !area) return null
+      const rect = rectFrom(from, cellAt(point[0], point[1], area.width_ft, area.depth_ft, true) ?? from)
+      const legal = fits(rect, area, pots)
+      mark(rect, legal)
+      return { rect, legal }
+    },
+    clearMark() {
+      mark(null)
+    },
+    grab(potId: number, clientX: number, clientY: number) {
+      const pot = pots.find(({ id }) => id === potId)
+      const group = groups.get(potId)
+      const point = floorPoint(clientX, clientY)
+      if (!pot || !group || !point) return false
+      settling.delete(potId)
+      const start = footprintOf(pot)
+      held = {
+        potId,
+        start,
+        grab: [point[0] - group.position.x, point[1] - group.position.z],
+        rect: start,
+        legal: true,
+        last: [group.position.x, group.position.z, performance.now()],
+        velocity: [0, 0],
       }
-      stage.invalidate()
+      group.position.y = LIFT
+      group.scale.setScalar(1.04)
+      placeShadow(group, start, LIFT)
+      mark(start, true)
+      return true
+    },
+    drag(clientX: number, clientY: number) {
+      const point = floorPoint(clientX, clientY)
+      const group = held && groups.get(held.potId)
+      if (!held || !group || !point || !area) return
+      const x = point[0] - held.grab[0]
+      const z = point[1] - held.grab[1]
+      const now = performance.now()
+      const dt = Math.max((now - held.last[2]) / 1000, 0.001)
+      held.velocity = [(x - held.last[0]) / dt, (z - held.last[1]) / dt]
+      held.last = [x, z, now]
+      group.position.set(x, LIFT, z)
+      const [hx, hz] = homeOf(held.start)
+      held.rect = snapMove(held.start, x - hx, z - hz)
+      held.legal = fits(held.rect, area, pots, held.potId)
+      placeShadow(group, held.start, LIFT)
+      mark(held.rect, held.legal)
+    },
+    drop(commit: boolean) {
+      if (!held) return null
+      const { potId, rect, start, legal, velocity } = held
+      held = null
+      const group = groups.get(potId)
+      group?.scale.setScalar(1)
+      mark(null)
+      const moved = commit && legal && (rect.x !== start.x || rect.y !== start.y)
+      settle(potId, homeOf(moved ? rect : start), velocity)
+      return moved ? rect : null
+    },
+    revert(potId: number) {
+      const pot = pots.find(({ id }) => id === potId)
+      if (pot) settle(potId, homeOf(footprintOf(pot)), [0, 0])
     },
     cover(on: boolean) {
       if (!on) return stage.pause(false)
@@ -540,7 +704,8 @@ export function mountArea(
     },
     dispose() {
       observer.disconnect()
-      stopTick()
+      stopMarkers()
+      stopSprings()
       kit.dispose()
       ring.geometry.dispose()
       ring.material.dispose()
@@ -549,6 +714,9 @@ export function mountArea(
       lines.dispose()
       shade.dispose()
       marquee.geometry.dispose()
+      shadow.texture.dispose()
+      shadow.mesh.geometry.dispose()
+      shadow.mesh.material.dispose()
       stage.dispose()
     },
   }
