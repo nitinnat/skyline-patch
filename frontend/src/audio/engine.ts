@@ -1,0 +1,96 @@
+import type { Phase } from '../world/sun'
+import { type Scene, startBed, startWeather, type Weather, weatherMood } from './ambience'
+import type { Settings } from './settings'
+import { type Bus, buildBus, MASTER } from './synth'
+import { type SoundName, type SoundOptions, voice } from './voices'
+
+const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
+const REPEAT_MS = 35
+
+// Nothing touches Web Audio until a gesture, a play or an unmute arrives while sound is on, so browsers that block
+// autoplay never see a context created too early, and a muted player never gets one at all.
+export function createEngine(settings: Settings, make: () => AudioContext | null, enabled: boolean) {
+  let ctx: AudioContext | null = null
+  let bus: Bus | null = null
+  let missing = false
+  let wanted: { scene: Scene; phase: Phase } | null = null
+  let weather: Weather = { condition: 'clear', wind_mph: 0 }
+  let playing = ''
+  let playingWeather = ''
+  let stopBed: (() => void) | null = null
+  let stopWeather: (() => void) | null = null
+  let foot = 1
+  const last = new Map<SoundName, number>()
+  const level = () => settings.get().volume * MASTER
+
+  function wake() {
+    if (!enabled || missing || settings.get().muted) return
+    if (!ctx) {
+      ctx = make()
+      if (!ctx) {
+        missing = true
+        return
+      }
+      bus = buildBus(ctx)
+      bus.master.gain.value = level()
+      applyAmbience()
+    }
+    if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
+  }
+
+  // The weather plays only under a bed, and restarts only when its condition or its gust strength (in 5 mph steps)
+  // changes, so small wind updates never interrupt it.
+  function applyAmbience() {
+    if (!ctx || !bus) return
+    const key = wanted ? `${wanted.scene}:${wanted.phase}` : ''
+    if (key !== playing) {
+      stopBed?.()
+      stopBed = wanted && startBed(ctx, bus, wanted.scene, wanted.phase, () => weatherMood(weather.condition).birds)
+      playing = key
+    }
+    const weatherKey = wanted ? `${weather.condition}:${Math.round(weather.wind_mph / 5)}` : ''
+    if (weatherKey === playingWeather) return
+    stopWeather?.()
+    stopWeather = wanted && startWeather(ctx, bus, weather)
+    playingWeather = weatherKey
+    bus.wind.gain.setTargetAtTime(weatherMood(weather.condition).wind, ctx.currentTime, 1)
+  }
+
+  if (enabled) {
+    GESTURES.forEach((type) => window.addEventListener(type, wake, { capture: true, passive: true }))
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void ctx?.suspend()
+      else wake()
+    })
+    settings.subscribe(() => {
+      const { muted } = settings.get()
+      if (ctx && bus) bus.master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03)
+      if (!muted) wake()
+      else
+        window.setTimeout(() => {
+          if (settings.get().muted) void ctx?.suspend()
+        }, 200)
+    })
+  }
+
+  return {
+    play(name: SoundName, options: SoundOptions = {}) {
+      if (!enabled || settings.get().muted) return
+      wake()
+      if (!ctx || !bus || document.hidden) return
+      const now = performance.now()
+      if (now - (last.get(name) ?? -Infinity) < REPEAT_MS) return
+      last.set(name, now)
+      if (name === 'step') foot = -foot
+      voice(name, { ctx, at: ctx.currentTime + 0.005, dry: bus.sfx, wet: bus.wet }, { ...options, foot })
+    },
+    setAmbience(scene: Scene | null, phase: Phase) {
+      wanted = scene && { scene, phase }
+      applyAmbience()
+    },
+    setWeather(next: Weather) {
+      weather = next
+      applyAmbience()
+    },
+  }
+}

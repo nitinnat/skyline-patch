@@ -6,6 +6,7 @@ import { GardenPage } from './garden/GardenPage'
 import { Setup } from './setup/Setup'
 
 const GalleryPage = lazy(() => import('./gallery/GalleryPage'))
+const SoundPage = lazy(() => import('./audio/SoundPage'))
 
 const tabs = [
   { to: '/', label: 'Garden' },
@@ -28,10 +29,10 @@ function Coins() {
 export default function App() {
   const garden = useGarden()
   const { pathname } = useLocation()
-  if (pathname === '/gallery')
+  if (pathname === '/gallery' || pathname === '/sound')
     return (
       <Suspense fallback={<p className="grid min-h-dvh place-items-center">Loading...</p>}>
-        <GalleryPage />
+        {pathname === '/sound' ? <SoundPage /> : <GalleryPage />}
       </Suspense>
     )
   if (garden.isPending) return <p className="grid min-h-dvh place-items-center">Loading...</p>
