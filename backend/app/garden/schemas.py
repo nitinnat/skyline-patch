@@ -145,13 +145,16 @@ class PlantingsCreate(BaseModel):
 class PlantCreate(BaseModel):
     name: Name | None = None
     catalogue_key: str | None = None
+    scientific_name: Name | None = None
+    common_name: Name | None = None
+    inat_id: int | None = None
     variety: str | None = None
     stage: Stage
 
     @model_validator(mode="after")
     def one_plant(self) -> Self:
-        if (self.name is None) == (self.catalogue_key is None):
-            raise ValueError("Give either a name or a catalogue key.")
+        if [self.name, self.catalogue_key, self.scientific_name].count(None) != 2:
+            raise ValueError("Give one of a name, a catalogue key or a scientific name.")
         return self
 
 

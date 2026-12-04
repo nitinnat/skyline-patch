@@ -10,7 +10,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.catalogue import Entry, get
+from app.catalogue import Entry, get, match_scientific_name
+from app.catalogue.lookup import OnlinePlant, look_up
 from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.service import reconcile_decorations
 from app.garden.schemas import (
@@ -273,11 +274,30 @@ async def delete_pot(
     await session.commit()
 
 
+async def plant_source(body: PlantCreate, http: httpx.AsyncClient) -> Entry | OnlinePlant | str:
+    if body.catalogue_key is not None:
+        return catalogue_entry(body.catalogue_key)
+    if body.scientific_name is None:
+        return body.name
+    entry = match_scientific_name(body.scientific_name, body.common_name)
+    if entry is not None:
+        return entry
+    plant = await look_up(body.scientific_name, body.common_name, http)
+    logger.info(
+        "[create_plant] online pick inat_id=%s species=%s matched=%s notes=%s",
+        body.inat_id, plant.scientific_name, plant.estimate.matched, plant.notes is not None,
+    )
+    return plant
+
+
 @router.post("/pots/{pot_id}/plants", response_model=PlantOut, status_code=201)
 async def create_plant(
-    body: PlantCreate, pot: Pot = Depends(get_pot), session: AsyncSession = Depends(get_session)
+    body: PlantCreate,
+    pot: Pot = Depends(get_pot),
+    session: AsyncSession = Depends(get_session),
+    http: httpx.AsyncClient = Depends(get_http),
 ) -> Plant:
-    source = body.name if body.catalogue_key is None else catalogue_entry(body.catalogue_key)
+    source = await plant_source(body, http)
     name = source if isinstance(source, str) else source.name
     profile = await get_or_create_profile(session, source)
     plant = Plant(pot_id=pot.id, care_profile=profile, name=name, variety=body.variety, stage=body.stage)

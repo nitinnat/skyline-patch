@@ -66,6 +66,9 @@ class Catalogue:
         ]
         self.by_name = {species_key(text): entry for entry in entries for text in (entry.name, *entry.aliases)}
         self.by_key = {entry.key: entry for entry in entries}
+        self.by_scientific_name: dict[str, Entry] = {}
+        for entry in entries:
+            self.by_scientific_name.setdefault(species_key(entry.scientific_name), entry)
 
     def get(self, key: str) -> Entry | None:
         return self.by_key.get(key)
@@ -84,6 +87,14 @@ class Catalogue:
 
     def match_name(self, name: str) -> Entry | None:
         return self.by_name.get(species_key(name))
+
+    def match_scientific_name(self, scientific_name: str, common_name: str | None) -> Entry | None:
+        """Several entries can share a scientific name: the one named by the common name wins, else the first in the
+        files."""
+        named = self.match_name(common_name) if common_name else None
+        if named is not None and species_key(named.scientific_name) == species_key(scientific_name):
+            return named
+        return self.by_scientific_name.get(species_key(scientific_name))
 
 
 @cache
@@ -112,6 +123,10 @@ def shown(field: str, stored: Any, catalogue_key: str | None, category: Category
     if stored is None and field in ("form", "look"):
         return dict(zip(("form", "look"), default_look(category)))[field]
     return stored
+
+
+def match_scientific_name(scientific_name: str, common_name: str | None = None) -> Entry | None:
+    return catalogue().match_scientific_name(scientific_name, common_name)
 
 
 def look_for(profile: CareProfile) -> Look:
