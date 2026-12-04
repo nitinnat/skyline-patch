@@ -44,7 +44,9 @@ POTS = selectinload(Area.pots.and_(Pot.removed_at.is_(None))).options(LIVE_PLANT
 async def get_area(
     area_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> Area:
-    area = await session.scalar(select(Area).where(Area.id == area_id, Area.garden_id == garden.id, Area.removed_at.is_(None)).options(POTS))
+    area = await session.scalar(
+        select(Area).where(Area.id == area_id, Area.garden_id == garden.id, Area.removed_at.is_(None)).options(POTS)
+    )
     if area is None:
         raise HTTPException(404, "Area not found.")
     return area
