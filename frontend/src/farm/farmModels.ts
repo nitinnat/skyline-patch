@@ -1,0 +1,472 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type { PlannedBuilding } from './farmPlan'
+
+const geometries = new Map<string, THREE.BufferGeometry>()
+function geo(key: string, make: () => THREE.BufferGeometry) {
+  let found = geometries.get(key)
+  if (!found) {
+    found = make()
+    geometries.set(key, found)
+  }
+  return found
+}
+
+const materials = new Map<string, THREE.MeshStandardMaterial>()
+export function paint(color: number, roughness = 0.85) {
+  const key = `${color}-${roughness}`
+  let found = materials.get(key)
+  if (!found) {
+    found = new THREE.MeshStandardMaterial({ color, roughness })
+    materials.set(key, found)
+  }
+  return found
+}
+
+export const rounded = (w: number, h: number, d: number, r = 0.04) =>
+  geo(`box-${w}-${h}-${d}-${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)))
+const cylinder = (top: number, bottom: number, h: number, segments = 20) =>
+  geo(`cyl-${top}-${bottom}-${h}-${segments}`, () => new THREE.CylinderGeometry(top, bottom, h, segments))
+const ball = (r: number) => geo(`ball-${r}`, () => new THREE.SphereGeometry(r, 18, 12))
+const lathe = (key: string, points: [number, number][], segments = 32) =>
+  geo(key, () => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments))
+
+export function part(
+  parent: THREE.Object3D,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  x = 0,
+  y = 0,
+  z = 0,
+  shadow = true,
+) {
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.position.set(x, y, z)
+  mesh.castShadow = shadow
+  mesh.receiveShadow = true
+  parent.add(mesh)
+  return mesh
+}
+
+const WOOD = 0x9b6b43
+const DARK_WOOD = 0x6b4a2f
+const METAL = 0x3c434d
+
+// Everything that lights up in the evening: window glass, lamp glass and the few lamps that cast light.
+export class Glow {
+  private materials: { material: THREE.MeshStandardMaterial; peak: number }[] = []
+  private lights: { light: THREE.PointLight; peak: number }[] = []
+  readonly window = this.material(0x4a5a66, 0xff8a1e, 0.7)
+  readonly lamp = this.material(0xf3e6c4, 0xffb347, 1.6)
+
+  material(color: number, emissive: number, peak: number) {
+    const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
+    this.materials.push({ material, peak })
+    return material
+  }
+
+  light(parent: THREE.Object3D, x: number, y: number, z: number, peak: number, distance: number) {
+    const light = new THREE.PointLight(0xffc66b, 0, distance, 1.6)
+    light.position.set(x, y, z)
+    parent.add(light)
+    this.lights.push({ light, peak })
+  }
+
+  set(level: number) {
+    for (const { material, peak } of this.materials) material.emissiveIntensity = level * peak
+    for (const { light, peak } of this.lights) light.intensity = level * peak
+  }
+}
+
+function prism(span: number, rise: number, length: number) {
+  return geo(`prism-${span}-${rise}-${length}`, () => {
+    const shape = new THREE.Shape()
+    shape.moveTo(-span / 2, 0)
+    shape.lineTo(span / 2, 0)
+    shape.lineTo(0, rise)
+    shape.closePath()
+    return new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false })
+      .rotateY(Math.PI / 2)
+      .translate(-length / 2, 0, 0)
+  })
+}
+
+// A pitched roof with its ridge along x, sitting on walls `span` deep at height `y`, with gable ends filled in.
+function roof(parent: THREE.Object3D, length: number, span: number, rise: number, color: number, wall: number, y: number) {
+  part(parent, prism(span, rise, length - 0.04), paint(wall), 0, y, 0)
+  const half = span / 2 + 0.28
+  const slope = Math.hypot(half, rise)
+  for (const side of [-1, 1]) {
+    const slab = part(parent, rounded(length + 0.45, 0.14, slope + 0.08, 0.05), paint(color, 0.7), 0, y + rise / 2, (side * half) / 2)
+    slab.rotation.x = side * Math.atan2(rise, half)
+  }
+}
+
+function door(parent: THREE.Object3D, x: number, front: number, base: number, color = DARK_WOOD) {
+  part(parent, rounded(0.78, 1.42, 0.09, 0.03), paint(color), x, base + 0.71, front + 0.02)
+  part(parent, ball(0.045), paint(0xe3c36b, 0.4), x + 0.25, base + 0.7, front + 0.09, false)
+  part(parent, rounded(1.05, 0.1, 0.42, 0.03), paint(0xb0a89a), x, 0.05, front + 0.24)
+}
+
+function window(parent: THREE.Object3D, glow: Glow, x: number, y: number, front: number, w = 0.72, h = 0.68) {
+  part(parent, rounded(w + 0.16, h + 0.16, 0.08, 0.03), paint(DARK_WOOD), x, y, front + 0.01)
+  part(parent, rounded(w, h, 0.06, 0.01), glow.window, x, y, front + 0.04, false)
+  part(parent, rounded(0.05, h, 0.08, 0.01), paint(DARK_WOOD), x, y, front + 0.06, false)
+  part(parent, rounded(w, 0.05, 0.08, 0.01), paint(DARK_WOOD), x, y, front + 0.06, false)
+  part(parent, rounded(w + 0.3, 0.07, 0.16, 0.02), paint(0xe9dcc4), x, y - h / 2 - 0.1, front + 0.07)
+}
+
+function wallLamp(parent: THREE.Object3D, glow: Glow, x: number, y: number, front: number) {
+  part(parent, rounded(0.06, 0.06, 0.2, 0.02), paint(METAL, 0.5), x, y + 0.2, front + 0.1)
+  part(parent, rounded(0.2, 0.26, 0.2, 0.04), glow.lamp, x, y, front + 0.2, false)
+  part(parent, cylinder(0.02, 0.17, 0.12, 4), paint(METAL, 0.5), x, y + 0.19, front + 0.2).rotation.y = Math.PI / 4
+  glow.light(parent, x, y, front + 0.7, 9, 9)
+}
+
+function flowerBox(parent: THREE.Object3D, x: number, y: number, front: number) {
+  part(parent, rounded(0.95, 0.18, 0.24, 0.03), paint(0x8f6238), x, y, front + 0.14)
+  const blooms = [0xff8fab, 0xffd166, 0xffffff, 0xff8fab, 0xffd166]
+  blooms.forEach((color, k) => {
+    part(parent, ball(0.09), paint(0x4f9e3f), x - 0.36 + k * 0.18, y + 0.12, front + 0.12, false)
+    part(parent, ball(0.06), paint(color, 0.6), x - 0.36 + k * 0.18, y + 0.2, front + 0.16, false)
+  })
+}
+
+function cottage({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow) {
+  const group = new THREE.Group()
+  const w = width - 0.3
+  const d = depth - 0.6
+  const base = 0.22
+  const top = base + 2.1
+  part(group, rounded(w + 0.2, base, d + 0.2, 0.06), paint(0x9c958a), 0, base / 2, 0)
+  part(group, rounded(w, 2.1, d, 0.08), paint(0xf1e4cc), 0, base + 1.05, 0)
+  roof(group, w, d, 1.35, 0xb8553e, 0xf1e4cc, top)
+  part(group, rounded(0.46, 1.4, 0.46, 0.06), paint(0xa0715f), w / 2 - 0.9, top + 1, -0.3)
+  const front = d / 2
+  door(group, doorX, front, base)
+  window(group, glow, doorX - 1.45, 1.5, front)
+  window(group, glow, doorX + 1.45, 1.5, front)
+  flowerBox(group, doorX + 1.45, 0.95, front)
+  wallLamp(group, glow, doorX + 0.7, 1.75, front)
+  return group
+}
+
+function shed({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow) {
+  const group = new THREE.Group()
+  const w = width - 0.5
+  const d = depth - 0.6
+  const top = 1.95
+  part(group, rounded(w + 0.16, 0.12, d + 0.16, 0.04), paint(0x9c958a), 0, 0.06, 0)
+  part(group, rounded(w, top, d, 0.06), paint(0xb07c4f), 0, top / 2, 0)
+  for (let k = 1; k < 7; k++)
+    part(group, rounded(0.03, top - 0.1, 0.03, 0.01), paint(0x8f6238), -w / 2 + (k * w) / 7, top / 2, d / 2 + 0.01, false)
+  const gable = new THREE.Group()
+  gable.position.y = top
+  gable.rotation.y = Math.PI / 2
+  roof(gable, d, w, 0.9, 0x5f6b73, 0xb07c4f, 0)
+  group.add(gable)
+  part(group, cylinder(0.17, 0.17, 0.06, 24), glow.window, 0, top + 0.35, d / 2 + 0.01, false).rotation.x = Math.PI / 2
+  part(group, rounded(1.0, 1.4, 0.09, 0.03), paint(0x7a4e2c), doorX, 0.72, d / 2 + 0.02)
+  for (const side of [-1, 1])
+    part(group, rounded(0.07, 1.55, 0.04, 0.01), paint(0x5e3d22), doorX, 0.72, d / 2 + 0.08, false).rotation.z = side * 0.62
+  return group
+}
+
+type Sign = (text: string, w: number, h: number) => THREE.Mesh
+
+function shop({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow, sign: Sign) {
+  const group = new THREE.Group()
+  const w = width - 0.3
+  const d = depth - 0.6
+  const base = 0.22
+  const top = base + 2.8
+  part(group, rounded(w + 0.2, base, d + 0.2, 0.06), paint(0x9c958a), 0, base / 2, 0)
+  part(group, rounded(w, 2.8, d, 0.08), paint(0x86b8ae), 0, base + 1.4, 0)
+  roof(group, w, d, 1.2, 0x4f5d80, 0x86b8ae, top)
+  const front = d / 2
+  door(group, doorX, front, base, 0x5b4636)
+  window(group, glow, doorX - 1.45, 1.35, front, 0.95, 0.8)
+  window(group, glow, doorX + 1.45, 1.35, front, 0.95, 0.8)
+  const stripes = 9
+  for (let k = 0; k < stripes; k++) {
+    const stripe = part(
+      group,
+      rounded(w / stripes + 0.01, 0.05, 0.7, 0.02),
+      paint(k % 2 ? 0xfaf3e3 : 0xd9534f, 0.8),
+      -w / 2 + (k + 0.5) * (w / stripes),
+      2.05,
+      front + 0.32,
+    )
+    stripe.rotation.x = 0.38
+  }
+  part(group, rounded(2.3, 0.56, 0.08, 0.03), paint(DARK_WOOD), doorX, top - 0.48, front + 0.03)
+  const plate = sign('Shop', 2.1, 0.42)
+  plate.position.set(doorX, top - 0.48, front + 0.075)
+  group.add(plate)
+  wallLamp(group, glow, doorX + 0.75, 1.7, front)
+  return group
+}
+
+export function buildingModel(building: PlannedBuilding, glow: Glow, sign: Sign) {
+  if (building.name === 'cottage') return cottage(building, glow)
+  if (building.name === 'shed') return shed(building, glow)
+  return shop(building, glow, sign)
+}
+
+export function gate(name: string, sign: Sign) {
+  const group = new THREE.Group()
+  for (const side of [-1, 1]) part(group, rounded(0.16, 2.3, 0.16, 0.04), paint(WOOD), side * 0.6, 1.15, 0)
+  part(group, rounded(1.62, 0.14, 0.2, 0.04), paint(WOOD), 0, 2.25, 0)
+  part(group, rounded(2.5, 0.62, 0.1, 0.04), paint(DARK_WOOD), 0, 2.64, 0)
+  for (const side of [-1, 1]) {
+    const plate = sign(name, 2.32, 0.46)
+    plate.position.set(0, 2.64, side * 0.055)
+    plate.rotation.y = side > 0 ? 0 : Math.PI
+    group.add(plate)
+  }
+  return group
+}
+
+export const FENCE = {
+  post: () => rounded(0.13, 0.78, 0.13, 0.03),
+  rail: () => rounded(1, 0.07, 0.05, 0.02),
+  material: () => paint(WOOD),
+}
+
+function crown(key: string, r: number, y: number, dx: number, dz: number, squash = 0.85) {
+  return geo(`crown-${key}`, () => {
+    const sphere = new THREE.SphereGeometry(r, 16, 12)
+    const position = sphere.attributes.position
+    const v = new THREE.Vector3()
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i)
+      const bump = 1 + 0.07 * Math.sin(v.x * 9 + v.y * 4) * Math.cos(v.z * 8 - v.y * 3)
+      position.setXYZ(i, v.x * bump + dx, v.y * bump * squash + y, v.z * bump + dz)
+    }
+    sphere.computeVertexNormals()
+    return sphere
+  })
+}
+
+const pineLayer = (k: number) =>
+  geo(`pine-${k}`, () => new THREE.ConeGeometry(0.95 - k * 0.24, 1.25, 14).translate(0, 1.45 + k * 0.72, 0))
+
+export const TREE = {
+  trunk: () => geo('trunk', () => new THREE.CylinderGeometry(0.1, 0.17, 1.2, 10).translate(0, 0.6, 0)),
+  round: () => [crown('a', 0.95, 1.65, 0, 0), crown('b', 0.72, 2.25, 0.18, -0.1), crown('c', 0.52, 2.78, -0.08, 0.06)],
+  roundColors: [0x3f8f4f, 0x4fa35a, 0x66b86a],
+  pine: () => [0, 1, 2].map(pineLayer),
+  pineColors: [0x2f7d55, 0x38906a, 0x45a57a],
+}
+
+function picketFence() {
+  const group = new THREE.Group()
+  const white = paint(0xf2ece0, 0.7)
+  for (const x of [-0.42, 0.42]) part(group, rounded(0.1, 0.72, 0.1, 0.03), white, x, 0.36, 0)
+  for (const y of [0.24, 0.5]) part(group, rounded(0.9, 0.06, 0.04, 0.02), white, 0, y, 0.05)
+  for (let k = 0; k < 4; k++) {
+    part(group, rounded(0.1, 0.58, 0.035, 0.02), white, -0.27 + k * 0.18, 0.31, 0.08)
+    part(group, cylinder(0, 0.07, 0.1, 4), white, -0.27 + k * 0.18, 0.65, 0.08).rotation.y = Math.PI / 4
+  }
+  return group
+}
+
+function steppingStones() {
+  const group = new THREE.Group()
+  const stones: [number, number, number, number, number][] = [
+    [-0.18, -0.2, 0.26, 0.2, 0xb8b3a8],
+    [0.2, 0.05, 0.22, 0.18, 0xa9a49a],
+    [-0.1, 0.28, 0.2, 0.16, 0xc2bdb2],
+  ]
+  for (const [x, z, sx, sz, color] of stones) {
+    const stone = part(group, ball(1), paint(color, 0.95), x, 0, z, false)
+    stone.scale.set(sx, 0.05, sz)
+  }
+  return group
+}
+
+function flowerBed() {
+  const group = new THREE.Group()
+  part(group, rounded(0.86, 0.22, 0.86, 0.05), paint(0x8f6238), 0, 0.11, 0)
+  part(group, rounded(0.74, 0.04, 0.74, 0.02), paint(0x4a3426, 1), 0, 0.22, 0, false)
+  const petals = [0xff8fab, 0xffd166, 0xffffff, 0xb39ddb, 0xff6f61]
+  for (let k = 0; k < 9; k++) {
+    const x = ((k % 3) - 1) * 0.23 + (k % 2 ? 0.04 : -0.03)
+    const z = (Math.floor(k / 3) - 1) * 0.23
+    part(group, ball(0.09), paint(0x4f9e3f), x, 0.29, z, false).scale.y = 0.7
+    part(group, cylinder(0.01, 0.01, 0.16, 6), paint(0x4f9e3f), x, 0.36, z, false)
+    part(group, ball(0.055), paint(petals[k % petals.length], 0.6), x, 0.45, z)
+  }
+  return group
+}
+
+function arrowBoard() {
+  return geo('arrow-board', () => {
+    const shape = new THREE.Shape()
+    shape.moveTo(-0.3, -0.08)
+    shape.lineTo(0.2, -0.08)
+    shape.lineTo(0.32, 0)
+    shape.lineTo(0.2, 0.08)
+    shape.lineTo(-0.3, 0.08)
+    shape.closePath()
+    const bevel = { bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 }
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.04, ...bevel }).translate(0, 0, -0.02)
+  })
+}
+
+function signpost() {
+  const group = new THREE.Group()
+  part(group, rounded(0.1, 1.3, 0.1, 0.03), paint(WOOD), 0, 0.65, 0)
+  const boards: [number, number, number][] = [
+    [1.12, 0.12, 0.25],
+    [0.88, -0.1, -0.5],
+  ]
+  for (const [y, x, turn] of boards) {
+    const board = part(group, arrowBoard(), paint(0xd9b98a, 0.8), x, y, 0)
+    board.rotation.y = turn
+    if (x < 0) board.rotation.y += Math.PI
+  }
+  return group
+}
+
+function barrel() {
+  const group = new THREE.Group()
+  const profile: [number, number][] = [
+    [0.001, 0],
+    [0.24, 0],
+    [0.29, 0.18],
+    [0.3, 0.3],
+    [0.29, 0.42],
+    [0.24, 0.6],
+    [0.001, 0.6],
+  ]
+  part(group, lathe('barrel', profile), paint(0x9b6a3f, 0.8))
+  for (const [y, r] of [[0.1, 0.27], [0.3, 0.3], [0.5, 0.27]]) {
+    const hoop = geo(`hoop-${r}`, () => new THREE.TorusGeometry(r, 0.018, 8, 32).rotateX(Math.PI / 2))
+    part(group, hoop, paint(0x4a4f57, 0.5), 0, y, 0, false)
+  }
+  part(group, cylinder(0.22, 0.22, 0.02, 24), paint(0x7d5432), 0, 0.6, 0, false)
+  return group
+}
+
+function lantern(glow: Glow) {
+  const group = new THREE.Group()
+  part(group, cylinder(0.14, 0.18, 0.12, 16), paint(0x9aa0a6, 0.9), 0, 0.06, 0)
+  part(group, cylinder(0.035, 0.045, 1.3, 12), paint(METAL, 0.5), 0, 0.75, 0)
+  part(group, rounded(0.24, 0.04, 0.24, 0.01), paint(METAL, 0.5), 0, 1.4, 0)
+  part(group, rounded(0.2, 0.28, 0.2, 0.03), glow.lamp, 0, 1.56, 0, false)
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
+    part(group, rounded(0.025, 0.3, 0.025, 0.01), paint(METAL, 0.5), x * 0.1, 1.56, z * 0.1, false)
+  part(group, cylinder(0.02, 0.2, 0.14, 4), paint(METAL, 0.5), 0, 1.77, 0).rotation.y = Math.PI / 4
+  part(group, ball(0.03), paint(METAL, 0.5), 0, 1.86, 0, false)
+  return group
+}
+
+function bench() {
+  const group = new THREE.Group()
+  const wood = paint(0xb07c4f, 0.8)
+  for (let k = 0; k < 3; k++) part(group, rounded(0.92, 0.05, 0.11, 0.02), wood, 0, 0.4, -0.12 + k * 0.12)
+  for (let k = 0; k < 2; k++) part(group, rounded(0.92, 0.1, 0.04, 0.02), wood, 0, 0.6 + k * 0.15, -0.2).rotation.x = -0.12
+  for (const x of [-0.4, 0.4]) {
+    part(group, rounded(0.06, 0.4, 0.06, 0.02), paint(0x5e3d22), x, 0.2, 0.12)
+    part(group, rounded(0.06, 0.78, 0.06, 0.02), paint(0x5e3d22), x, 0.39, -0.2)
+    part(group, rounded(0.06, 0.05, 0.38, 0.02), paint(0x5e3d22), x, 0.36, -0.03)
+  }
+  return group
+}
+
+function well() {
+  const group = new THREE.Group()
+  const ring: [number, number][] = [
+    [0.27, 0],
+    [0.4, 0],
+    [0.42, 0.06],
+    [0.4, 0.5],
+    [0.43, 0.54],
+    [0.4, 0.58],
+    [0.27, 0.58],
+    [0.27, 0],
+  ]
+  part(group, lathe('well-ring', ring, 40), paint(0xa9a49a, 0.95))
+  part(group, cylinder(0.27, 0.27, 0.02, 32), paint(0x2f6f9a, 0.15), 0, 0.42, 0, false)
+  for (const x of [-0.36, 0.36]) part(group, rounded(0.08, 1.15, 0.08, 0.02), paint(WOOD), x, 1.0, 0)
+  part(group, cylinder(0.035, 0.035, 0.8, 10), paint(DARK_WOOD), 0, 1.25, 0).rotation.z = Math.PI / 2
+  const top = new THREE.Group()
+  top.position.y = 1.5
+  for (const side of [-1, 1]) {
+    const slab = part(top, rounded(1.0, 0.06, 0.5, 0.02), paint(0xb8553e, 0.7), 0, 0.14, side * 0.2)
+    slab.rotation.x = side * 0.62
+  }
+  group.add(top)
+  part(group, cylinder(0.008, 0.008, 0.45, 6), paint(0x8a7a5a), 0, 1.02, 0, false)
+  const bucket: [number, number][] = [[0.001, 0], [0.07, 0], [0.09, 0.14], [0.085, 0.14], [0.065, 0.01], [0.001, 0.01]]
+  part(group, lathe('bucket', bucket, 20), paint(0x7d5432), 0, 0.72, 0)
+  return group
+}
+
+export function decoration(key: string, glow: Glow): THREE.Object3D {
+  if (key === 'fence') return picketFence()
+  if (key === 'stepping_stone') return steppingStones()
+  if (key === 'flower_bed') return flowerBed()
+  if (key === 'signpost') return signpost()
+  if (key === 'barrel') return barrel()
+  if (key === 'lantern') return lantern(glow)
+  if (key === 'bench') return bench()
+  return well()
+}
+
+function softDot() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const context = canvas.getContext('2d')
+  if (context) {
+    const fade = context.createRadialGradient(32, 32, 0, 32, 32, 32)
+    fade.addColorStop(0, 'rgba(255,255,255,1)')
+    fade.addColorStop(0.3, 'rgba(255,250,200,0.8)')
+    fade.addColorStop(1, 'rgba(255,240,150,0)')
+    context.fillStyle = fade
+    context.fillRect(0, 0, 64, 64)
+  }
+  return new THREE.CanvasTexture(canvas)
+}
+
+export function fireflies(count: number, width: number, depth: number) {
+  const seeds = Array.from({ length: count }, (_, i) => {
+    const r = (salt: number) => {
+      const n = Math.sin(i * 91.7 + salt * 37.3) * 43758.5453
+      return n - Math.floor(n)
+    }
+    return [2.5 + r(1) * (width - 5), 0.5 + r(2) * 1.8, 2.5 + r(3) * (depth - 5), r(4) * 6] as const
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
+  const material = new THREE.PointsMaterial({
+    map: softDot(),
+    color: 0xfff2a0,
+    size: 0.32,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const points = new THREE.Points(geometry, material)
+  points.frustumCulled = false
+  return {
+    points,
+    update(t: number, level: number) {
+      points.visible = level > 0.02
+      material.opacity = level
+      if (!points.visible) return
+      const position = geometry.attributes.position
+      seeds.forEach(([x, y, z, phase], i) =>
+        position.setXYZ(
+          i,
+          x + Math.sin(t * 0.5 + phase) * 1.3,
+          y + Math.sin(t * 0.9 + phase * 2) * 0.35,
+          z + Math.cos(t * 0.4 + phase) * 1.3,
+        ),
+      )
+      position.needsUpdate = true
+    },
+  }
+}

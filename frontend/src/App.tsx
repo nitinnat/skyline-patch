@@ -63,7 +63,7 @@ export default function App() {
           {garden.data && (
             <>
               <Route path="/" element={<GardenPage timezone={garden.data.timezone} />} />
-              <Route path="/farm" element={<FarmPage timezone={garden.data.timezone} />} />
+              <Route path="/farm" element={<FarmPage garden={garden.data} />} />
             </>
           )}
           <Route path="/setup" element={<SetupPage garden={garden.data} />} />

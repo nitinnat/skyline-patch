@@ -373,9 +373,12 @@ export const demoHistory: HistoryEntry[] = [
 ]
 
 const yards: Yard[] = [
-  { area_id: 1, x: 5, y: 9, w: 6, h: 4 },
-  { area_id: 2, x: 17, y: 9, w: 4, h: 3 },
-]
+  { x: 5, y: 9, w: 6, h: 4 },
+  { x: 17, y: 9, w: 4, h: 3 },
+].map((cells, index) => {
+  const { id, name, kind } = demoGarden.areas[index]
+  return { area_id: id, name, kind, ...cells }
+})
 const lastCare: Partial<Record<number, LastCare>> = {
   1: { action: 'watered', created_at: '2026-06-13T14:10:00Z' },
   2: { action: 'watered', created_at: '2026-06-15T13:05:00Z' },
@@ -386,6 +389,8 @@ const lastCare: Partial<Record<number, LastCare>> = {
 // The map the backend's build_layout draws for the demo garden's two areas.
 export const demoFarm: FarmOut = {
   coins: demoGarden.coins,
+  outfit: demoGarden.outfit,
+  beard: demoGarden.beard,
   layout: {
     width: 40,
     height: 30,
@@ -434,7 +439,10 @@ export const demoFarm: FarmOut = {
       tile_y: yards[index].y + pot.y,
       size: pot.size,
       sheltered: pot.sheltered,
-      plants: pot.plants.map(({ id, name, stage, profile }) => ({ id, name, stage, category: profile.category })),
+      plants: pot.plants.map(({ id, name, stage, profile }) => {
+        const { category, catalogue_key, model, form, look, light, notes, estimated } = profile
+        return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated }
+      }),
       last_care: lastCare[pot.id] ?? null,
       open_quests: demoToday.quests
         .filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
