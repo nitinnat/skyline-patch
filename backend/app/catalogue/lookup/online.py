@@ -11,7 +11,7 @@ SPECIES_RANK_LEVEL = 10
 MAX_CANDIDATES = 8
 HEADERS = {"User-Agent": "garden-game/0.1"}
 TIMEOUT = httpx.Timeout(4.0)
-SENTENCE_END = re.compile(r"(?<=[a-z)]{2}[.!?])\s+(?=[A-Z])")
+SENTENCE_END = re.compile(r"(?<=[a-z0-9)]{2}[.!?])\s+(?=[A-Z])")
 
 
 class Candidate(BaseModel):

@@ -170,6 +170,16 @@ async def test_summary_is_the_first_two_sentences():
     assert requests[0].headers["user-agent"] == "garden-game/0.1"
 
 
+async def test_summary_sentences_may_end_in_a_year_but_not_an_author_initial():
+    extract = ("Bergera koenigii (L.) Spreng. is a tree in the family Rutaceae. It was first described in 1767. "
+               "It is native to Asia.")
+    answer = {**WIKIPEDIA_ANSWER, "extract": extract}
+
+    async with fake_client(lambda request: httpx.Response(200, json=answer)) as client:
+        assert await fetch_summary("Bergera koenigii", client) == (
+            "Bergera koenigii (L.) Spreng. is a tree in the family Rutaceae. It was first described in 1767.")
+
+
 @pytest.mark.parametrize(
     "handler",
     [
