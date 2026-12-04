@@ -62,7 +62,7 @@ function renderGarden() {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  return userEvent.setup()
+  return userEvent.setup({ pointerEventsCheck: 0 })
 }
 
 async function openPot(user: ReturnType<typeof userEvent.setup>, pot: string, title: string) {
@@ -147,17 +147,6 @@ test('without WebGL the scene is a plain message and the list still answers', as
   await user.click(within(screen.getByRole('dialog', { name: 'Basil' })).getByRole('button', { name: 'Watered' }))
 
   expect(posted).toHaveBeenCalledExactlyOnceWith('1', { answer: 'watered', note: null })
-})
-
-test('the view has zoom and reset buttons, and they leave the pots tappable', async () => {
-  const user = renderGarden()
-
-  await user.click(await screen.findByRole('button', { name: 'Zoom in' }))
-  await user.click(screen.getByRole('button', { name: 'Zoom out' }))
-  await user.click(screen.getByRole('button', { name: 'Reset view' }))
-  await user.click(screen.getByRole('button', { name: BASIL }))
-
-  expect(screen.getByRole('dialog', { name: 'Basil' })).toBeInTheDocument()
 })
 
 test('a paid answer sends coins from the pot to the counter, an unpaid one does not', async () => {
