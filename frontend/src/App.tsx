@@ -1,8 +1,11 @@
-import { Navigate, NavLink, Route, Routes } from 'react-router'
+import { lazy, Suspense } from 'react'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { useGarden, useToday } from './api/queries'
 import { FarmPage } from './farm/FarmPage'
 import { GardenPage } from './garden/GardenPage'
 import { SetupPage } from './setup/SetupPage'
+
+const GalleryPage = lazy(() => import('./gallery/GalleryPage'))
 
 const tabs = [
   { to: '/', label: 'Garden' },
@@ -24,6 +27,13 @@ function Coins() {
 
 export default function App() {
   const garden = useGarden()
+  const { pathname } = useLocation()
+  if (pathname === '/gallery')
+    return (
+      <Suspense fallback={<p className="grid min-h-dvh place-items-center">Loading...</p>}>
+        <GalleryPage />
+      </Suspense>
+    )
   if (garden.isPending) return <p className="grid min-h-dvh place-items-center">Loading...</p>
   if (garden.isError)
     return (

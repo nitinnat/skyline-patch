@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { STAGE_LABELS } from '../labels'
+import { type Entry, galleryEntries } from './entries'
+
+const STAGES = ['seedling', 'growing', 'blooming', 'dormant'] as const
+const TIMES: Record<string, string> = {
+  day: '2026-06-21T18:00:00Z',
+  evening: '2026-06-22T02:40:00Z',
+  night: '2026-06-22T06:00:00Z',
+}
+
+function Card({ entry, when, tall, onFail }: { entry: Entry; when: Date; tall: boolean; onFail: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [near, setNear] = useState(false)
+
+  useEffect(() => {
+    const target = canvas.current
+    if (!target) return
+    const observer = new IntersectionObserver(([seen]) => setNear(seen.isIntersecting), { rootMargin: '300px 0px' })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!near) return
+    let stop: (() => void) | undefined
+    let gone = false
+    import('./galleryScene').then(({ mountCard }) => {
+      if (gone || !canvas.current) return
+      try {
+        const target = canvas.current
+        stop = mountCard(target, entry, when)
+        requestAnimationFrame(() => requestAnimationFrame(() => (target.dataset.drawn = 'yes')))
+      } catch {
+        onFail()
+      }
+    }, onFail)
+    return () => {
+      gone = true
+      stop?.()
+    }
+  }, [near, entry, when, onFail])
+
+  return (
+    <section className="@container overflow-hidden rounded-lg border-2 border-wood/30 bg-white/60">
+      <h2 className="px-3 pt-2 font-semibold">
+        {entry.title} <span className="text-xs font-normal text-wood">{entry.detail}</span>
+      </h2>
+      <div className={`relative ${tall ? 'h-[520px]' : entry.kind === 'plant' ? 'h-90 @min-[560px]:h-64' : 'h-72'}`}>
+        <canvas ref={canvas} className="absolute inset-0 size-full" />
+        {entry.kind === 'plant' && (
+          <ol className="pointer-events-none absolute inset-0 grid grid-cols-2 grid-rows-2 text-xs text-wood @min-[560px]:grid-cols-4 @min-[560px]:grid-rows-1">
+            {STAGES.map((stage) => (
+              <li key={stage} className="flex items-end justify-center pb-1 text-center">
+                {STAGE_LABELS[stage]}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export default function GalleryPage() {
+  const [params] = useSearchParams()
+  const only = params.get('only')
+  const [entries] = useState(() => galleryEntries(only?.split(',')))
+  const [when] = useState(() => new Date(TIMES[params.get('time') ?? 'day'] ?? TIMES.day))
+  const [failed, setFailed] = useState(false)
+  const [onFail] = useState(() => () => setFailed(true))
+
+  return (
+    <div className="min-h-dvh bg-paper px-4 py-4">
+      <h1 className="text-xl font-semibold">Plant gallery</h1>
+      <p className="mt-1 text-sm text-wood">
+        Every bespoke plant model and every growth form, in all four stages. Drag a picture sideways to turn it.
+      </p>
+      {failed ? (
+        <p role="alert" className="mt-4">
+          This device cannot show the 3D view.
+        </p>
+      ) : (
+        <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          {entries.map((entry) => (
+            <Card key={entry.id} entry={entry} when={when} tall={params.has('tall')} onFail={onFail} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
