@@ -207,6 +207,15 @@ def test_search_ranks_exact_then_prefix_then_word_prefix_then_substring():
     assert [e.key for e in RANKED.search("pea")] == ["pea", "peach", "peanut", "sweet-pea", "chickpea"]
 
 
+def test_a_scientific_name_match_ranks_below_a_common_name_match_of_the_same_kind():
+    plants = Catalogue(validate_entries([entry("pea", "Garden pea", [], "Pisum sativum"),
+                                         entry("pistachio", "Pistachio", [], "Pistacia vera"),
+                                         entry("sativa", "Sativa grass", [], "Festuca rubra")]))
+
+    assert [e.key for e in plants.search("pis")] == ["pistachio", "pea"]
+    assert [e.key for e in plants.search("sativ")] == ["sativa", "pea"]
+
+
 def test_search_ignores_case_and_spacing_and_matches_scientific_names():
     assert [e.key for e in RANKED.search("  PUDINA ")] == ["mint"]
     assert [e.key for e in RANKED.search("mentha")] == ["mint"]

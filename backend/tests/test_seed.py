@@ -2,6 +2,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
+from app.catalogue import match_name
 from app.dev.seed import GardenExists, seed
 from app.models import Area, CareLog, CareProfile, Category, Garden, Plant, Pot, Quest, Stage, Sun
 from app.profiles.generator import ProfileData, species_key
@@ -74,6 +75,13 @@ async def test_one_reviewed_profile_per_species(session, seeded):
     assert sorted(profile.species_key for profile in profiles) == sorted({species_key(plant.name) for plant in plants})
     assert all(plant.care_profile.species_key == species_key(plant.name) for plant in plants)
     assert not any(profile.needs_review for profile in profiles)
+
+
+async def test_profiles_are_linked_to_the_catalogue_where_the_names_match(session, seeded):
+    links = dict((await session.execute(select(CareProfile.species_key, CareProfile.catalogue_key))).all())
+
+    assert links == {key: getattr(match_name(key), "key", None) for key in links}
+    assert (links["basil"], links["aloe"], links["mint"]) == ("basil", "aloe-vera", "mint")
 
 
 async def test_profile_numbers_are_within_the_limits_setup_accepts(session, seeded):

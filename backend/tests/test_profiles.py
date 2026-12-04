@@ -86,15 +86,15 @@ async def test_client_error_logs_one_warning_line(caplog):
 
 
 async def test_profile_reused_by_species_key(session):
-    a = await get_or_create_profile(session, " Moonflower ")
-    b = await get_or_create_profile(session, "moonflower")
+    a = await get_or_create_profile(session, " Mystery cutting ")
+    b = await get_or_create_profile(session, "mystery cutting")
     assert a.id == b.id
 
 
 async def test_a_name_outside_the_catalogue_gets_the_default_profile_for_review(session):
-    profile = await get_or_create_profile(session, " moonflower  vine ")
-    assert profile.id is not None and profile.species_key == "moonflower vine" and profile.needs_review is True
-    assert profile.category is Category.generic and profile.display_name == "Moonflower  vine"
+    profile = await get_or_create_profile(session, " mystery  cutting ")
+    assert profile.id is not None and profile.species_key == "mystery cutting" and profile.needs_review is True
+    assert profile.category is Category.generic and profile.display_name == "Mystery  cutting"
     assert (profile.catalogue_key, profile.form, profile.look) == (None, None, None)
 
 

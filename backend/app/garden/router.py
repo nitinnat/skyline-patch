@@ -138,7 +138,7 @@ async def update_garden(
     for field, value in body.changes().items():
         setattr(garden, field, value)
     if (garden.latitude, garden.longitude, garden.timezone) != place:
-        await forget_forecast(session, garden, now)
+        await forget_forecast(session, garden, now, place[2])
     await session.commit()
     return await garden_tree(session, garden)
 

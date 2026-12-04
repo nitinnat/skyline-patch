@@ -51,7 +51,7 @@ async def get_weather(
 ) -> dict[date, DayWeather]:
     today = garden_today(garden.timezone, now)
     newest = await session.scalar(
-        select(func.max(WeatherDay.fetched_at)).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= today)
+        select(func.max(WeatherDay.fetched_at)).where(WeatherDay.garden_id == garden.id, WeatherDay.day > today)
     )
     if (newest is None or now - newest > STALE_AFTER) and now >= retry_at.get(garden.id, now):
         await refresh(session, garden, now, http)
@@ -66,9 +66,10 @@ async def get_weather(
     return {row.day: DayWeather(*row) for row in rows}
 
 
-async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime) -> None:
-    """For a garden that moved: past days stay, as the rain that fell there is still in its pots."""
-    today = garden_today(garden.timezone, now)
-    await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= today))
+async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, old_timezone: str) -> None:
+    """For a garden that moved: a day that is past for either the old place or the new one stays, as the rain that
+    fell then is still in the pots. With every future day gone, the next read fetches the new place."""
+    since = max(garden_today(old_timezone, now), garden_today(garden.timezone, now))
+    await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= since))
     retry_at.pop(garden.id, None)
-    logger.info("[forget_forecast] garden=%s from=%s", garden.id, today)
+    logger.info("[forget_forecast] garden=%s from=%s", garden.id, since)

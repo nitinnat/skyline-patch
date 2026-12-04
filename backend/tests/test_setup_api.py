@@ -242,17 +242,17 @@ async def test_an_existing_profile_keeps_its_numbers_and_gains_the_look(client, 
 
 
 async def test_a_name_outside_the_catalogue_gets_standard_numbers_marked_estimated(client, session, pot, failing_profile_client):
-    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "Moonflower vine", "stage": "growing"})
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "Mystery cutting", "stage": "growing"})
 
     assert r.status_code == 201
     profile = r.json()["profile"]
     assert (profile["display_name"], profile["category"], profile["estimated"], profile["catalogue_key"]) == (
-        "Moonflower vine", "generic", True, None)
+        "Mystery cutting", "generic", True, None)
     assert (profile["water_interval_days"], profile["min_temp_f"], profile["max_temp_f"], profile["max_wind_mph"]) == (3, 40, 95, 30)
     assert failing_profile_client.calls == 0
-    assert await session.scalar(select(CareProfile.species_key)) == "moonflower vine"
+    assert await session.scalar(select(CareProfile.species_key)) == "mystery cutting"
 
-    again = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "moonflower  VINE", "stage": "growing"})
+    again = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "mystery  CUTTING", "stage": "growing"})
     assert again.json()["profile"]["id"] == profile["id"]
 
 
@@ -277,7 +277,7 @@ async def test_add_plant_to_an_unknown_pot(client, garden):
     assert (await client.post("/api/pots/99/plants", json={"name": "basil", "stage": "growing"})).status_code == 404
 
 
-@pytest.mark.parametrize("body", [{"name": "basil"}, {"name": "moonflower"}, {"catalogue_key": "basil"}])
+@pytest.mark.parametrize("body", [{"name": "basil"}, {"name": "mystery cutting"}, {"catalogue_key": "basil"}])
 async def test_add_plant_uses_the_profile_another_request_just_created(client, session, pot, monkeypatch, body):
     insert_profile = service.insert_profile
 
