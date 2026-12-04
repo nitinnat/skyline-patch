@@ -4078,5 +4078,92 @@
       "flower_shape": "pom",
       "fruit_shape": "none"
     }
+  },
+  {
+    "key": "horseradish",
+    "name": "Horseradish",
+    "scientific_name": "Armoracia rusticana",
+    "aliases": [
+      "horse radish"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 15,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Big leaves and a fiery root; spreads, so keep it potted.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "yam-bean",
+    "name": "Yam bean",
+    "scientific_name": "Pachyrhizus erosus",
+    "aliases": [
+      "jicama",
+      "shankalu",
+      "mishrikand",
+      "sankalu"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 55,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A climbing bean grown for its crisp root; remove the flowers.",
+    "model": null,
+    "form": "climber",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 60,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_color": "#9a7ad0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "arrowroot",
+    "name": "Arrowroot",
+    "scientific_name": "Maranta arundinacea",
+    "aliases": [
+      "koova",
+      "araroot",
+      "kuvai"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 55,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Starchy rhizomes under tall leafy stems.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 36,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
   }
 ]

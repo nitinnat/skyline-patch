@@ -1,0 +1,1939 @@
+[
+  {
+    "key": "tuberose",
+    "name": "Tuberose",
+    "scientific_name": "Polianthes tuberosa",
+    "aliases": [
+      "rajnigandha",
+      "nishigandha",
+      "sugandharaja",
+      "sambangi",
+      "rajanigandha"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Intensely fragrant evening spikes; keep the soil moist while it flowers.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 30,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "double-tuberose",
+    "name": "Double tuberose",
+    "scientific_name": "Polianthes tuberosa 'Flore Pleno'",
+    "aliases": [
+      "double rajnigandha",
+      "pearl tuberose"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Fully double fragrant spikes.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 30,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "asiatic-lily",
+    "name": "Asiatic lily",
+    "scientific_name": "Lilium asiatic hybrids",
+    "aliases": [
+      "lily",
+      "asiatic lilies"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 90,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Upward-facing flowers; plant bulbs deep.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 30,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f08a1e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "oriental-lily",
+    "name": "Oriental lily",
+    "scientific_name": "Lilium oriental hybrids",
+    "aliases": [
+      "stargazer lily",
+      "oriental lilies"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 85,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Huge fragrant flowers.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#e0508a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "easter-lily",
+    "name": "Easter lily",
+    "scientific_name": "Lilium longiflorum",
+    "aliases": [
+      "white trumpet lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 90,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Fragrant white trumpets.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 30,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "rain-lily",
+    "name": "Rain lily",
+    "scientific_name": "Zephyranthes rosea",
+    "aliases": [
+      "pink rain lily",
+      "zephyranthes",
+      "fairy lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Flowers burst open a few days after rain.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.5,
+      "height_in": 8,
+      "spread_in": 6,
+      "density": 0.6,
+      "flower_color": "#f080b0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "white-rain-lily",
+    "name": "White rain lily",
+    "scientific_name": "Zephyranthes candida",
+    "aliases": [
+      "white zephyr lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Crocus-like white flowers after rain.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.4,
+      "height_in": 8,
+      "spread_in": 6,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "yellow-rain-lily",
+    "name": "Yellow rain lily",
+    "scientific_name": "Zephyranthes citrina",
+    "aliases": [
+      "golden rain lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Golden cups after summer rain.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.4,
+      "height_in": 8,
+      "spread_in": 6,
+      "density": 0.6,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "spider-lily",
+    "name": "Spider lily",
+    "scientific_name": "Hymenocallis littoralis",
+    "aliases": [
+      "beach spider lily",
+      "hymenocallis"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Spidery fragrant white flowers.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 24,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "red-spider-lily",
+    "name": "Red spider lily",
+    "scientific_name": "Lycoris radiata",
+    "aliases": [
+      "lycoris",
+      "hurricane lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Red spidery flowers on bare stems in autumn.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#d0203a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "crinum-lily",
+    "name": "Crinum lily",
+    "scientific_name": "Crinum asiaticum",
+    "aliases": [
+      "poison bulb",
+      "sudarshan",
+      "giant crinum",
+      "nagdamani"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Big rosette of strap leaves; the bulb is poisonous.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.8,
+      "height_in": 36,
+      "spread_in": 36,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "amaryllis",
+    "name": "Amaryllis",
+    "scientific_name": "Hippeastrum hybrids",
+    "aliases": [
+      "hippeastrum",
+      "amaryllis lily",
+      "barbados lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Giant trumpets on a tall stalk; rest the bulb after flowering.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 24,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#d0203a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "blood-lily",
+    "name": "Blood lily",
+    "scientific_name": "Scadoxus multiflorus",
+    "aliases": [
+      "football lily",
+      "fireball lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "A red ball of flowers before the leaves.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#e0302a",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "gladiolus",
+    "name": "Gladiolus",
+    "scientific_name": "Gladiolus × hortulanus",
+    "aliases": [
+      "sword lily",
+      "gladioli",
+      "glads"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 90,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "Stake the tall spikes against wind.",
+    "model": null,
+    "form": "flower_spike",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#e05a6a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "canna",
+    "name": "Canna",
+    "scientific_name": "Canna indica",
+    "aliases": [
+      "canna lily",
+      "sarvajaya",
+      "kardal",
+      "indian shot"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Big paddle leaves and bright flowers; very thirsty in summer.",
+    "model": null,
+    "form": "broadleaf_tropical",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.8,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.6,
+      "flower_color": "#e0302a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "dwarf-canna",
+    "name": "Dwarf canna",
+    "scientific_name": "Canna × generalis",
+    "aliases": [
+      "dwarf canna lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "A shorter canna for pots.",
+    "model": null,
+    "form": "broadleaf_tropical",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#f08a1e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "calla-lily",
+    "name": "Calla lily",
+    "scientific_name": "Zantedeschia aethiopica",
+    "aliases": [
+      "arum lily",
+      "calla"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 85,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "White spathes; likes damp soil.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 24,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "coloured-calla",
+    "name": "Coloured calla",
+    "scientific_name": "Zantedeschia hybrids",
+    "aliases": [
+      "yellow calla",
+      "pink calla"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 85,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Smaller callas in bright colours.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f0a020",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "tulip",
+    "name": "Tulip",
+    "scientific_name": "Tulipa gesneriana",
+    "aliases": [
+      "tulips",
+      "garden tulip"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Needs a cold spell; treat as a one-season bulb in warm places.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 14,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#e0303a",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "daffodil",
+    "name": "Daffodil",
+    "scientific_name": "Narcissus pseudonarcissus",
+    "aliases": [
+      "narcissus",
+      "nargis",
+      "trumpet narcissus"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Cheerful yellow trumpets in spring.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 14,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f2d01e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "paperwhite",
+    "name": "Paperwhite",
+    "scientific_name": "Narcissus papyraceus",
+    "aliases": [
+      "paperwhite narcissus"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 30,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Fragrant white clusters; no chilling needed.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 14,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "hyacinth",
+    "name": "Hyacinth",
+    "scientific_name": "Hyacinthus orientalis",
+    "aliases": [
+      "dutch hyacinth"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Dense fragrant spikes in spring.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#7a6ad0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "grape-hyacinth",
+    "name": "Grape hyacinth",
+    "scientific_name": "Muscari armeniacum",
+    "aliases": [
+      "muscari"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Little cobalt cones.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.5,
+      "height_in": 6,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#4a4ab0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "crocus",
+    "name": "Crocus",
+    "scientific_name": "Crocus vernus",
+    "aliases": [
+      "spring crocus",
+      "dutch crocus"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Cups that open in late winter sun.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.4,
+      "height_in": 4,
+      "spread_in": 4,
+      "density": 0.6,
+      "flower_color": "#8a5ac0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "saffron",
+    "name": "Saffron",
+    "scientific_name": "Crocus sativus",
+    "aliases": [
+      "kesar",
+      "zafran",
+      "kumkuma puvvu",
+      "kungumapoo"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 90,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Pick the three red threads from each autumn flower.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.4,
+      "height_in": 6,
+      "spread_in": 4,
+      "density": 0.6,
+      "flower_color": "#9a6ad0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "freesia",
+    "name": "Freesia",
+    "scientific_name": "Freesia hybrids",
+    "aliases": [
+      "freesias"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 30,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Fragrant arching sprays in cool weather.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 14,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f2d01e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bearded-iris",
+    "name": "Bearded iris",
+    "scientific_name": "Iris germanica",
+    "aliases": [
+      "flag iris",
+      "german iris"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Plant the rhizome half above the soil.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#7a5ac8",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "dutch-iris",
+    "name": "Dutch iris",
+    "scientific_name": "Iris × hollandica",
+    "aliases": [
+      "dutch irises"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 85,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Slender cut-flower irises.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#4a5ad0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "daylily",
+    "name": "Daylily",
+    "scientific_name": "Hemerocallis fulva",
+    "aliases": [
+      "day lily",
+      "orange daylily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Each flower lasts a day; very tough.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#f08a1e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "agapanthus",
+    "name": "Agapanthus",
+    "scientific_name": "Agapanthus praecox",
+    "aliases": [
+      "lily of the nile",
+      "african lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Blue globes on tall stems.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 30,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#6a8ad8",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "clivia",
+    "name": "Clivia",
+    "scientific_name": "Clivia miniata",
+    "aliases": [
+      "bush lily",
+      "natal lily"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "shade",
+    "notes": "Orange trumpets in shade; flowers best pot-bound.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.4,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f08a2a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ranunculus",
+    "name": "Ranunculus",
+    "scientific_name": "Ranunculus asiaticus",
+    "aliases": [
+      "persian buttercup"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Layered petals; a cool-season corm.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 14,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f08a5a",
+      "flower_shape": "rose",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "anemone",
+    "name": "Anemone",
+    "scientific_name": "Anemone coronaria",
+    "aliases": [
+      "windflower",
+      "poppy anemone"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Silky cups with dark centres.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 12,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#c0304a",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cyclamen",
+    "name": "Cyclamen",
+    "scientific_name": "Cyclamen persicum",
+    "aliases": [
+      "florist's cyclamen",
+      "persian violet"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Swept-back flowers; rests in summer.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#2f5a3a",
+      "leaf_size": 1.0,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#e0508a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ornamental-allium",
+    "name": "Ornamental allium",
+    "scientific_name": "Allium giganteum",
+    "aliases": [
+      "giant onion",
+      "giant allium"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Purple globes on tall bare stems.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#8a5ac0",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "amazon-lily",
+    "name": "Amazon lily",
+    "scientific_name": "Eucharis amazonica",
+    "aliases": [
+      "eucharis"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 55,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "shade",
+    "notes": "Fragrant white flowers above glossy leaves; likes shade.",
+    "model": null,
+    "form": "bulb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.4,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ginger-lily",
+    "name": "Ginger lily",
+    "scientific_name": "Hedychium coronarium",
+    "aliases": [
+      "butterfly ginger",
+      "sontakka",
+      "kalyana sougandhikam",
+      "dolon champa"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Fragrant white butterflies on tall leafy canes; keep moist.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "aromatic-ginger",
+    "name": "Aromatic ginger",
+    "scientific_name": "Kaempferia galanga",
+    "aliases": [
+      "kachoram",
+      "sand ginger",
+      "chandramula",
+      "kacholam"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 55,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Flat round leaves lie on the soil; the rhizome is used in cooking.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 4,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "galangal",
+    "name": "Galangal",
+    "scientific_name": "Alpinia galanga",
+    "aliases": [
+      "kulanjan",
+      "thai ginger",
+      "greater galangal",
+      "perarathai"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "A tall ginger relative with a peppery rhizome.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lotus",
+    "name": "Lotus",
+    "scientific_name": "Nelumbo nucifera",
+    "aliases": [
+      "kamal",
+      "padma",
+      "thamarai",
+      "tavare",
+      "pankaj",
+      "sacred lotus"
+    ],
+    "category": "flowering",
+    "water_interval_days": 1,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "Grow in a wide bowl of mud under a few inches of standing water.",
+    "model": null,
+    "form": "broadleaf_tropical",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#4f8a4a",
+      "leaf_size": 2.0,
+      "height_in": 30,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_color": "#f080a0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "water-lily",
+    "name": "Water lily",
+    "scientific_name": "Nymphaea nouchali",
+    "aliases": [
+      "kumudini",
+      "neelkamal",
+      "ambal",
+      "alli",
+      "shapla"
+    ],
+    "category": "flowering",
+    "water_interval_days": 1,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "Floating pads in a water bowl; needs full sun to flower.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#4f8a4a",
+      "leaf_size": 2.0,
+      "height_in": 4,
+      "spread_in": 24,
+      "density": 0.6,
+      "flower_color": "#6a8ad8",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "umbrella-sedge",
+    "name": "Umbrella sedge",
+    "scientific_name": "Cyperus alternifolius",
+    "aliases": [
+      "umbrella palm",
+      "umbrella papyrus"
+    ],
+    "category": "generic",
+    "water_interval_days": 1,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 20,
+    "light": "part_sun",
+    "notes": "Grows standing in water.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4f8a4a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "papyrus",
+    "name": "Papyrus",
+    "scientific_name": "Cyperus papyrus",
+    "aliases": [
+      "egyptian papyrus"
+    ],
+    "category": "generic",
+    "water_interval_days": 1,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "Tall stems topped with green starbursts.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4f8a4a",
+      "leaf_size": 1.4,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "horsetail",
+    "name": "Horsetail",
+    "scientific_name": "Equisetum hyemale",
+    "aliases": [
+      "scouring rush"
+    ],
+    "category": "generic",
+    "water_interval_days": 1,
+    "min_temp_f": 0,
+    "max_temp_f": 105,
+    "max_wind_mph": 20,
+    "light": "part_sun",
+    "notes": "Jointed green stems for a water pot.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 0.6,
+      "height_in": 30,
+      "spread_in": 12,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fountain-grass",
+    "name": "Fountain grass",
+    "scientific_name": "Cenchrus setaceus",
+    "aliases": [
+      "african fountain grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 30,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Arching clumps with soft plumes.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.8,
+      "height_in": 30,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_color": "#d0b0a0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "purple-fountain-grass",
+    "name": "Purple fountain grass",
+    "scientific_name": "Cenchrus setaceus 'Rubrum'",
+    "aliases": [
+      "red fountain grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Burgundy blades and plumes.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#6a2a3a",
+      "leaf_size": 0.8,
+      "height_in": 30,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_color": "#a06a7a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mondo-grass",
+    "name": "Mondo grass",
+    "scientific_name": "Ophiopogon japonicus",
+    "aliases": [
+      "dwarf lilyturf",
+      "monkey grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 15,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "shade",
+    "notes": "A dark green tuft for shade.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#2f4a2f",
+      "leaf_size": 0.4,
+      "height_in": 6,
+      "spread_in": 8,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "black-mondo-grass",
+    "name": "Black mondo grass",
+    "scientific_name": "Ophiopogon planiscapus 'Nigrescens'",
+    "aliases": [
+      "black lilyturf"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Near-black grassy leaves.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#1f1f24",
+      "leaf_size": 0.4,
+      "height_in": 6,
+      "spread_in": 8,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "liriope",
+    "name": "Liriope",
+    "scientific_name": "Liriope muscari",
+    "aliases": [
+      "lilyturf",
+      "big blue lilyturf"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 15,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Grassy clumps with violet spikes.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#2f5a2f",
+      "leaf_size": 0.5,
+      "height_in": 12,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_color": "#8a6ad0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mexican-feather-grass",
+    "name": "Mexican feather grass",
+    "scientific_name": "Nassella tenuissima",
+    "aliases": [
+      "ponytail grass",
+      "angel hair grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 5,
+    "min_temp_f": 15,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Silky, swaying blonde threads.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#c8c890",
+      "leaf_size": 0.8,
+      "height_in": 18,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "blue-fescue",
+    "name": "Blue fescue",
+    "scientific_name": "Festuca glauca",
+    "aliases": [
+      "blue fescue grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 5,
+    "min_temp_f": 10,
+    "max_temp_f": 90,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Tidy blue-grey tufts.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#8ab0c0",
+      "leaf_size": 0.8,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "zebra-grass",
+    "name": "Zebra grass",
+    "scientific_name": "Miscanthus sinensis 'Zebrinus'",
+    "aliases": [
+      "porcupine grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Leaves banded gold.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#a8b850",
+      "leaf_size": 0.8,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "maiden-grass",
+    "name": "Maiden grass",
+    "scientific_name": "Miscanthus sinensis 'Gracillimus'",
+    "aliases": [
+      "chinese silver grass",
+      "eulalia"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Fine arching blades.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.8,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pampas-grass",
+    "name": "Pampas grass",
+    "scientific_name": "Cortaderia selloana",
+    "aliases": [
+      "pampas"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 15,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Huge silvery plumes; give it a big tub.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.8,
+      "height_in": 72,
+      "spread_in": 48,
+      "density": 0.8,
+      "flower_color": "#f0e8d8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "japanese-forest-grass",
+    "name": "Japanese forest grass",
+    "scientific_name": "Hakonechloa macra",
+    "aliases": [
+      "hakone grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 10,
+    "max_temp_f": 90,
+    "max_wind_mph": 35,
+    "light": "shade",
+    "notes": "Cascading golden grass for shade.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#c8c040",
+      "leaf_size": 0.8,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "japanese-sedge",
+    "name": "Japanese sedge",
+    "scientific_name": "Carex oshimensis 'Evergold'",
+    "aliases": [
+      "sedge",
+      "evergold sedge"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Cream-striped evergreen tufts.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#a8b850",
+      "leaf_size": 0.5,
+      "height_in": 10,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ornamental-millet",
+    "name": "Ornamental millet",
+    "scientific_name": "Pennisetum glaucum 'Purple Majesty'",
+    "aliases": [
+      "purple millet",
+      "purple majesty millet"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Purple corn-like leaves and dark spikes.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4a2a3a",
+      "leaf_size": 1.4,
+      "height_in": 48,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#3a1f2a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "new-zealand-flax",
+    "name": "New Zealand flax",
+    "scientific_name": "Phormium tenax",
+    "aliases": [
+      "phormium",
+      "flax lily"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Stiff bronze or striped swords.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#6a3a3a",
+      "leaf_size": 1.6,
+      "height_in": 36,
+      "spread_in": 30,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "wheatgrass",
+    "name": "Wheatgrass",
+    "scientific_name": "Triticum aestivum",
+    "aliases": [
+      "wheat grass",
+      "gehun jawara"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Snip young blades for juice; resow weekly.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#6fbf4a",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 8,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "sugarcane",
+    "name": "Sugarcane",
+    "scientific_name": "Saccharum officinarum",
+    "aliases": [
+      "ganna",
+      "kabbu",
+      "karumbu",
+      "cheruku",
+      "akh",
+      "ikshu"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Needs a deep tub, heat and plenty of water.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 1.6,
+      "height_in": 84,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "durva-grass",
+    "name": "Durva grass",
+    "scientific_name": "Cynodon dactylon",
+    "aliases": [
+      "doob",
+      "durva",
+      "arugampul",
+      "garike",
+      "garika",
+      "bermuda grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A tough running grass; snip blades for puja.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.3,
+      "height_in": 4,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kusha-grass",
+    "name": "Kusha grass",
+    "scientific_name": "Desmostachya bipinnata",
+    "aliases": [
+      "kusha",
+      "darbha",
+      "dharbai",
+      "halfa grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 5,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A tough sacred grass with stiff leaves.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.8,
+      "height_in": 30,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "korean-grass",
+    "name": "Korean grass",
+    "scientific_name": "Zoysia tenuifolia",
+    "aliases": [
+      "korean lawn grass",
+      "zoysia",
+      "mascarene grass"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A soft, mounding fine grass for shallow trays.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.8,
+      "height_in": 3,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "golden-bamboo",
+    "name": "Golden bamboo",
+    "scientific_name": "Phyllostachys aurea",
+    "aliases": [
+      "fishpole bamboo"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Running bamboo; keep it confined in a strong tub.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#7a9a3a",
+      "leaf_size": 0.8,
+      "height_in": 84,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "buddha-belly-bamboo",
+    "name": "Buddha belly bamboo",
+    "scientific_name": "Bambusa ventricosa",
+    "aliases": [
+      "buddha bamboo"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Swollen internodes when grown hard in a pot.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.8,
+      "height_in": 72,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "painted-bamboo",
+    "name": "Painted bamboo",
+    "scientific_name": "Bambusa vulgaris 'Vittata'",
+    "aliases": [
+      "yellow bamboo",
+      "golden hawaiian bamboo"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Gold canes striped with green.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#6a9a3a",
+      "leaf_size": 0.8,
+      "height_in": 84,
+      "spread_in": 30,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "baby-bamboo",
+    "name": "Baby bamboo",
+    "scientific_name": "Pogonatherum paniceum",
+    "aliases": [
+      "house bamboo",
+      "bamboo grass",
+      "miniature bamboo"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "A soft bamboo-like grass for small pots.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.4,
+      "height_in": 14,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  }
+]
