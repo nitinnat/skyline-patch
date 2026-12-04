@@ -1,3 +1,5 @@
+import type { Outfit, PlantLook } from '../world/types'
+
 export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export type PotSize = 'S' | 'M' | 'L'
 export type Category = 'leafy_herb' | 'fruiting' | 'flowering' | 'succulent' | 'shrub' | 'generic'
@@ -13,10 +15,9 @@ export type LogAction =
   | 'looked_off'
   | 'stage_changed'
 
-export interface ProfileSummary {
+export interface ProfileSummary extends PlantLooks {
   id: number
   display_name: string
-  category: Category
   water_interval_days: number
   min_temp_f: number
   max_temp_f: number
@@ -55,6 +56,7 @@ export interface Area {
   depth_ft: number
   sun: Sun
   rain_reaches: boolean
+  kind: AreaKind
   pots: Pot[]
 }
 
@@ -65,6 +67,8 @@ export interface Garden {
   longitude: number
   timezone: string
   coins: number
+  outfit: Outfit
+  beard: boolean
   areas: Area[]
 }
 
@@ -78,20 +82,21 @@ export interface Place {
 }
 
 export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone'>
-export type AreaCreate = Omit<Area, 'id' | 'pots'>
+export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
 export type AreaPatch = Partial<AreaCreate>
 export type PotCreate = Pick<Pot, 'x' | 'y' | 'size'>
 export type PotPatch = Partial<PotCreate & Pick<Pot, 'sheltered'>>
 export type PlantCreate = Pick<Plant, 'name' | 'stage'> & { variety?: string | null }
 export type PlantPatch = Partial<PlantCreate>
-export type ProfilePatch = Partial<Omit<ProfileSummary, 'id' | 'display_name' | 'needs_review'>>
+export type ProfilePatch = Partial<
+  Pick<ProfileSummary, 'category' | 'water_interval_days' | 'min_temp_f' | 'max_temp_f' | 'max_wind_mph'>
+>
 
-export interface TodayPlant {
+export interface TodayPlant extends PlantLooks {
   id: number
   name: string
   variety: string | null
   stage: Stage
-  category: Category
   profile_id: number
   needs_review: boolean
 }
@@ -165,6 +170,20 @@ export interface HistoryEntry {
   photo_url: string | null
   plant_name: string | null
   created_at: string
+}
+
+export type AreaKind = 'balcony' | 'bed'
+export type Light = 'full_sun' | 'part_sun' | 'shade'
+
+export interface PlantLooks {
+  category: Category
+  catalogue_key: string | null
+  model: string | null
+  form: string
+  look: PlantLook
+  light: Light | null
+  notes: string | null
+  estimated: boolean
 }
 
 export interface Yard {

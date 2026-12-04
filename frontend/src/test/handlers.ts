@@ -15,6 +15,8 @@ import type {
   Yard,
 } from '../api/types'
 
+const fruitless = { fruit_shape: 'none', fruit_color: null, fruit_unripe_color: null, fruit_size: null } as const
+
 const basil: ProfileSummary = {
   id: 1,
   display_name: 'Basil',
@@ -24,9 +26,71 @@ const basil: ProfileSummary = {
   max_temp_f: 95,
   max_wind_mph: 35,
   needs_review: false,
+  catalogue_key: 'basil',
+  model: 'basil',
+  form: 'bushy_herb',
+  look: {
+    leaf: 'oval',
+    leaf_color: '#4f9a3a',
+    leaf_size: 1.3,
+    height_in: 18,
+    spread_in: 14,
+    density: 0.8,
+    flower_shape: 'spike',
+    flower_color: '#f2eef2',
+    ...fruitless,
+  },
+  light: 'full_sun',
+  notes: 'Pinch the tips to keep it bushy and harvest before it flowers.',
+  estimated: false,
 }
-const tomato: ProfileSummary = { ...basil, id: 2, display_name: 'Tomato', category: 'fruiting', max_wind_mph: 30 }
-const marigold: ProfileSummary = { ...basil, id: 3, display_name: 'Marigold', category: 'flowering', min_temp_f: 40 }
+const tomato: ProfileSummary = {
+  ...basil,
+  id: 2,
+  display_name: 'Tomato',
+  category: 'fruiting',
+  max_wind_mph: 30,
+  catalogue_key: 'tomato',
+  model: 'tomato',
+  form: 'staked_vine',
+  look: {
+    leaf: 'compound',
+    leaf_color: '#4f8a3c',
+    leaf_size: 1,
+    height_in: 48,
+    spread_in: 20,
+    density: 0.7,
+    flower_shape: 'star',
+    flower_color: '#f2c230',
+    fruit_shape: 'round',
+    fruit_color: '#d8322a',
+    fruit_unripe_color: '#7fae4a',
+    fruit_size: 0.8,
+  },
+  notes: 'Stake it early and water deeply and evenly to avoid cracked fruit.',
+}
+const marigold: ProfileSummary = {
+  ...basil,
+  id: 3,
+  display_name: 'Marigold',
+  category: 'flowering',
+  min_temp_f: 40,
+  catalogue_key: 'marigold',
+  model: 'marigold',
+  form: 'flower_clump',
+  look: {
+    leaf: 'compound',
+    leaf_color: '#4c8a3a',
+    leaf_size: 0.8,
+    height_in: 24,
+    spread_in: 16,
+    density: 0.8,
+    flower_shape: 'pom',
+    flower_color: '#f59a1b',
+    ...fruitless,
+  },
+  notes: 'Deadhead spent blooms for more flowers.',
+}
 const aloe: ProfileSummary = {
   ...basil,
   id: 4,
@@ -35,6 +99,21 @@ const aloe: ProfileSummary = {
   water_interval_days: 14,
   max_temp_f: 105,
   max_wind_mph: 40,
+  catalogue_key: 'aloe-vera',
+  model: 'aloe',
+  form: 'rosette_succulent',
+  look: {
+    leaf: 'succulent',
+    leaf_color: '#7fa36a',
+    leaf_size: 1.2,
+    height_in: 18,
+    spread_in: 18,
+    density: 0.6,
+    flower_shape: 'spike',
+    flower_color: '#f0a030',
+    ...fruitless,
+  },
+  notes: 'Water deeply, and only when the soil is dry.',
 }
 const rosemary: ProfileSummary = {
   ...basil,
@@ -44,6 +123,21 @@ const rosemary: ProfileSummary = {
   water_interval_days: 7,
   min_temp_f: 20,
   max_wind_mph: 45,
+  catalogue_key: 'rosemary',
+  model: 'rosemary',
+  form: 'upright_shrub',
+  look: {
+    leaf: 'needle',
+    leaf_color: '#4a6f52',
+    leaf_size: 0.6,
+    height_in: 30,
+    spread_in: 24,
+    density: 0.7,
+    flower_shape: 'star',
+    flower_color: '#8aa0d8',
+    ...fruitless,
+  },
+  notes: 'Water only when the top inch is dry; it hates wet feet.',
 }
 const cutting: ProfileSummary = {
   id: 6,
@@ -54,6 +148,23 @@ const cutting: ProfileSummary = {
   max_temp_f: 95,
   max_wind_mph: 30,
   needs_review: true,
+  catalogue_key: null,
+  model: null,
+  form: 'bushy_herb',
+  look: {
+    leaf: 'round',
+    leaf_color: '#5f9446',
+    leaf_size: 1,
+    height_in: 14,
+    spread_in: 14,
+    density: 0.7,
+    flower_shape: 'none',
+    flower_color: null,
+    ...fruitless,
+  },
+  light: null,
+  notes: null,
+  estimated: true,
 }
 
 export const demoGarden: Garden = {
@@ -63,6 +174,8 @@ export const demoGarden: Garden = {
   longitude: -100.0,
   timezone: 'America/Chicago',
   coins: 120,
+  outfit: 'everyday',
+  beard: true,
   areas: [
     {
       id: 1,
@@ -71,6 +184,7 @@ export const demoGarden: Garden = {
       depth_ft: 4,
       sun: 'S',
       rain_reaches: true,
+      kind: 'balcony',
       pots: [
         {
           id: 1,
@@ -111,6 +225,7 @@ export const demoGarden: Garden = {
       depth_ft: 3,
       sun: 'E',
       rain_reaches: false,
+      kind: 'balcony',
       pots: [
         {
           id: 4,
@@ -173,12 +288,10 @@ export const demoToday: TodayOut = {
     pots: pots.map(({ area_id, plants, ...pot }) => ({
       ...pot,
       rest_reason: restReasons[pot.id] ?? null,
-      plants: plants.map(({ pot_id, profile, ...plant }) => ({
-        ...plant,
-        category: profile.category,
-        profile_id: profile.id,
-        needs_review: profile.needs_review,
-      })),
+      plants: plants.map(({ pot_id, profile, ...plant }) => {
+        const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
+        return { ...plant, ...looks, profile_id: id }
+      }),
     })),
   })),
   quests: [
