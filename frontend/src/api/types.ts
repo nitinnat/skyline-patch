@@ -261,9 +261,9 @@ export interface FarmPot {
   id: number
   tile_x: number
   tile_y: number
-  w?: number
-  h?: number
-  tiles?: [number, number][]
+  w: number
+  h: number
+  tiles: [number, number][]
   size: PotSize
   sheltered: boolean
   plants: FarmPlant[]

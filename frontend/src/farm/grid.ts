@@ -29,9 +29,8 @@ const moved = ({ x, y }: Point, direction: Direction): Point => ({
   y: y + STEPS[direction].y,
 })
 const neighbours = (at: Point) => DIRECTIONS.map((direction) => moved(at, direction))
-const potAt = (farm: FarmOut, at: Point) => farm.pots.find((pot) => same(at, { x: pot.tile_x, y: pot.tile_y }))
-
 export const pointOf = ([x, y]: [number, number]): Point => ({ x, y })
+const potAt = (farm: FarmOut, at: Point) => farm.pots.find(({ tiles }) => tiles.some((tile) => same(at, pointOf(tile))))
 
 export const owned = (farm: FarmOut): Owned[] =>
   farm.decorations.flatMap((decoration) => {
@@ -40,7 +39,7 @@ export const owned = (farm: FarmOut): Owned[] =>
   })
 
 export function blockedTiles(farm: FarmOut): Set<string> {
-  const blocked = new Set(farm.pots.map((pot) => key({ x: pot.tile_x, y: pot.tile_y })))
+  const blocked = new Set(farm.pots.flatMap(({ tiles }) => tiles.map((tile) => key(pointOf(tile)))))
   farm.layout.rows.forEach((row, y) =>
     [...row].forEach((tile, x) => {
       if (!WALKABLE.includes(tile)) blocked.add(key({ x, y }))
@@ -120,7 +119,9 @@ export function arrival(
 }
 
 export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
-  tileAt(farm, at) === 'g' && !farm.decorations.some(({ id, x, y }) => id !== moving && x === at.x && y === at.y)
+  tileAt(farm, at) === 'g' &&
+  !potAt(farm, at) &&
+  !farm.decorations.some(({ id, x, y }) => id !== moving && x === at.x && y === at.y)
 
 export const placeable = (farm: FarmOut, hero: Point, at: Point, moving: number | null = null) =>
   freeForDecoration(farm, at, moving) && !same(at, hero)

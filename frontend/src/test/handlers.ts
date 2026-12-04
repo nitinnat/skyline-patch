@@ -443,6 +443,9 @@ export const demoFarm: FarmOut = {
       id: pot.id,
       tile_x: yards[index].x + pot.x,
       tile_y: yards[index].y + pot.y,
+      w: 1,
+      h: 1,
+      tiles: [[yards[index].x + pot.x, yards[index].y + pot.y]],
       size: pot.size,
       sheltered: pot.sheltered,
       plants: pot.plants.map(({ id, name, stage, profile }) => {
