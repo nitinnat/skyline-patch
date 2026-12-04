@@ -48,20 +48,35 @@ const mixColor = (sun: SunPhase, pick: (p: Palette) => number) =>
     .add(part.setHex(pick(NIGHT)).multiplyScalar(sun.night))
     .getHex()
 
-export function lightFor(sun: SunPhase): Light {
+export interface Sky {
+  cloud: number
+  flash: number
+}
+
+const FLASH = new THREE.Color(0xdfe6ff)
+const overcast = (hex: number, cloud: number, flash = 0) => {
+  const c = new THREE.Color(hex)
+  const grey = c.r * 0.3 + c.g * 0.59 + c.b * 0.11
+  return c
+    .lerp(new THREE.Color(grey * 0.9, grey * 0.92, grey * 0.97), cloud * 0.75)
+    .lerp(FLASH, flash * 0.6)
+    .getHex()
+}
+
+export function lightFor(sun: SunPhase, { cloud, flash }: Sky = { cloud: 0, flash: 0 }): Light {
   const solar = toward(sun.azimuth, Math.min(50, Math.max(sun.elevation, 14)))
   const moon = toward((sun.azimuth + 180) % 360, 50)
   const direction = solar.map((v, i) => v * (1 - sun.night) + moon[i] * sun.night)
   const length = Math.hypot(...direction)
   return {
-    sky: mixColor(sun, (p) => p.sky),
-    ground: mixColor(sun, (p) => p.ground),
-    sun: mixColor(sun, (p) => p.sun),
-    fog: mixColor(sun, (p) => p.fog),
-    hemi: mix(sun, (p) => p.hemi),
-    power: mix(sun, (p) => p.power),
-    env: mix(sun, (p) => p.env),
-    glow: Math.min(1, sun.dusk * 0.7 + sun.night),
+    sky: overcast(mixColor(sun, (p) => p.sky), cloud, flash),
+    ground: overcast(mixColor(sun, (p) => p.ground), cloud),
+    sun: overcast(mixColor(sun, (p) => p.sun), cloud),
+    fog: overcast(mixColor(sun, (p) => p.fog), Math.min(1, cloud * 1.3), flash),
+    hemi: mix(sun, (p) => p.hemi) * (1 - 0.15 * cloud) + flash * 1.5,
+    power: mix(sun, (p) => p.power) * (1 - 0.75 * cloud),
+    env: mix(sun, (p) => p.env) * (1 - 0.35 * cloud),
+    glow: Math.min(1, sun.dusk * 0.7 + sun.night + cloud * cloud * 0.2),
     direction: [direction[0] / length, direction[1] / length, direction[2] / length],
   }
 }

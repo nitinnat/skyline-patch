@@ -39,11 +39,23 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
   scene.environment = environment
-  scene.fog = new THREE.Fog(0xd7efff, 60, 160)
+  const fog = new THREE.Fog(0xd7efff, 60, 160)
+  scene.fog = fog
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400)
   const rig = createLightRig(scene)
-  const relight = () => rig.apply(lightFor(sunPhase(place.latitude, place.longitude, when())))
+  const sky = { cloud: 0, flash: 0, fog: 0 }
+  const relight = () => {
+    rig.apply(lightFor(sunPhase(place.latitude, place.longitude, when()), sky))
+  }
+  const draw = () => {
+    const { near, far } = fog
+    fog.near = near * (1 - 0.85 * sky.fog)
+    fog.far = far * (1 - 0.68 * sky.fog)
+    renderer.render(scene, camera)
+    fog.near = near
+    fog.far = far
+  }
   relight()
 
   const tickers = new Set<(dt: number) => void>()
@@ -59,7 +71,7 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
     last = now
     const moving = runMotion(clockNow())
     for (const tick of tickers) tick(dt)
-    if (dirty || tickers.size || moving) renderer.render(scene, camera)
+    if (dirty || tickers.size || moving) draw()
     dirty = false
     if (tickers.size || moving) schedule()
   }
@@ -118,10 +130,8 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
       camera.near = Math.max(0.05, distance - radius * 3)
       camera.far = distance + radius * 4
       camera.updateProjectionMatrix()
-      if (scene.fog instanceof THREE.Fog) {
-        scene.fog.near = distance + radius
-        scene.fog.far = distance + radius * 6
-      }
+      fog.near = distance + radius
+      fog.far = distance + radius * 6
       rig.fit(center, radius * 1.2)
       relight()
       invalidate()
@@ -143,6 +153,11 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
       }
     },
     invalidate,
+    setSky(next: { cloud: number; fog: number; flash: number }) {
+      Object.assign(sky, next)
+      relight()
+      invalidate()
+    },
     pause(on: boolean) {
       paused = on
       if (on) stop()
