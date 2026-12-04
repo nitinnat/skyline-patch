@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.catalogue.router import router as catalogue_router
 from app.config import settings
 from app.farm.router import router as farm_router
 from app.garden.router import router as garden_router
@@ -19,6 +20,7 @@ app.include_router(garden_router, prefix="/api")
 app.include_router(profiles_router, prefix="/api")
 app.include_router(quests_router, prefix="/api")
 app.include_router(farm_router, prefix="/api")
+app.include_router(catalogue_router, prefix="/api")
 media = StaticFiles(directory=settings.media_dir)
 app.mount(MEDIA_URL, media)
 

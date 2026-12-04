@@ -77,3 +77,7 @@
   - Design decisions before real data goes in: an undo for a mis-tapped answer; whether deleting a pot or plant should keep its history (and moving a pot between areas); `Soil still wet` earning more per week than `Watered`; frost warnings worded after the cold has passed; what `Sheltered` means when the pot stays outdoors; a retry for a failed AI care profile.
 - Parked minor findings of the closing re-review: `GET /api/farm` can return a coin balance one refresh old after waiting behind another request; a reopened quest keeps its first reason text; the photo input stays enabled after a 409 until the history refreshes; the farm scene recomputes the resting interaction every frame.
 - Every ruling made during the build, and every deferred minor finding per task, is in the build ledger: `.superpowers/sdd/2026-11-18-garden-game-stage-1/progress.md` (git-ignored, on the build machine only).
+
+## 2026-12-04 (stage 2)
+
+- Task A, catalogue: `backend/app/catalogue/` holds the plant catalogue contract (`schemas.py`: entry, look, enums, `default_look(category)`), loading of every `plants/*.json` once with per-file and cross-file checks (unique keys, names and aliases; no alias equal to another entry's name), ranked search (exact name or alias, prefix, word prefix, substring; ties by name; scientific names searched too) and `GET /api/catalogue?q=&limit=`. `plants/seed.json` holds 20 everyday plants until task C's files cover them. Backend 649 tests pass.
