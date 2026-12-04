@@ -1,0 +1,197 @@
+import { Menu } from '@base-ui/react/menu'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { api } from '../api/client'
+import { invalidateGarden } from '../api/queries'
+import type { Area } from '../api/types'
+import { CheckIcon, LayoutIcon, PlusIcon } from '../components/icons'
+import { play } from '../components/sound'
+import { Button, ErrorText } from '../components/ui'
+import { spot } from '../labels'
+import { type Rect, unless409 } from '../setup/footprint'
+import { type PickerTarget, PlantPicker } from '../setup/PlantPicker'
+import { PotPanel } from '../setup/PotPanel'
+import { bridge } from './bridge'
+
+type Mode =
+  | { kind: 'idle' }
+  | { kind: 'pot'; potId: number }
+  | { kind: 'pick'; areaId: number; target: PickerTarget; back?: number }
+  | { kind: 'move'; potId: number }
+
+const NO_ROOM = "The pot can't go there: that space is taken or off the edge."
+
+const menuItem =
+  'flex min-h-11 cursor-default items-center rounded-[0.75rem] px-3 font-bold outline-none data-highlighted:bg-leaf-soft'
+
+function AddSeveral({ areas, onPick }: { areas: Area[]; onPick: (areaId: number) => void }) {
+  if (areas.length === 1)
+    return (
+      <Button look="quiet" size="sm" onClick={() => onPick(areas[0].id)}>
+        <PlusIcon size={16} /> Add several
+      </Button>
+    )
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        render={
+          <Button look="quiet" size="sm">
+            <PlusIcon size={16} /> Add several
+          </Button>
+        }
+      />
+      <Menu.Portal>
+        <Menu.Positioner sideOffset={8} align="start" className="z-50">
+          <Menu.Popup
+            className={
+              'glass grid min-w-48 origin-(--transform-origin) gap-0.5 rounded-[1rem] p-1.5 outline-none ' +
+              'transition-[transform,opacity] duration-150 ease-(--ease-out) data-ending-style:scale-95 ' +
+              'data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
+            }
+          >
+            {areas.map((area) => (
+              <Menu.Item key={area.id} className={menuItem} onClick={() => onPick(area.id)}>
+                {area.name}
+              </Menu.Item>
+            ))}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => void }) {
+  const client = useQueryClient()
+  const [mode, setMode] = useState<Mode>({ kind: 'idle' })
+  const [selection, setSelection] = useState<{ areaId: number } & Rect>()
+  const idle = () => setMode({ kind: 'idle' })
+  const move = useMutation({
+    mutationFn: ({ id, x, y }: { id: number; x: number; y: number }) => api.updatePot(id, { x, y }),
+    onSettled: () => invalidateGarden(client),
+    onSuccess: () => {
+      play('drop')
+      idle()
+    },
+    onError: () => play('deny'),
+  })
+  const moveTo = (id: number, x: number, y: number) => {
+    move.reset()
+    move.mutate({ id, x, y })
+  }
+  const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
+  const chosen = mode.kind === 'pot' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
+  const moving = mode.kind === 'move' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
+
+  useEffect(() => {
+    const offs = [
+      bridge.on('select-cells', ({ areaId, ...rect }) => {
+        if (moving) {
+          if (moving.area.id === areaId) moveTo(moving.pot.id, rect.x, rect.y)
+          return
+        }
+        play('pick')
+        setSelection({ areaId, ...rect })
+      }),
+      bridge.on('move-pot', ({ potId, x, y }) => moveTo(potId, x, y)),
+      bridge.on('open-pot', (potId) => {
+        if (moving) return
+        play('open')
+        setMode({ kind: 'pot', potId })
+      }),
+    ]
+    return () => offs.forEach((off) => off())
+  })
+
+  const area = selection && areas.find(({ id }) => id === selection.areaId)
+  return (
+    <>
+      <div className="glass pointer-events-auto grid w-full max-w-xl gap-2 rounded-[1.25rem] p-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
+            <LayoutIcon size={22} />
+          </span>
+          <div className="grid min-w-0 flex-1 leading-tight">
+            <p className="font-display text-[1.0625rem] font-semibold">{moving ? 'Move the pot' : 'Edit layout'}</p>
+            <p role="status" className="text-[0.8125rem] font-semibold text-ink-soft">
+              {moving
+                ? 'Tap a free spot in the same yard.'
+                : 'Drag across free squares to plant. Drag a pot to move it, or tap it to change it.'}
+            </p>
+          </div>
+          {moving ? (
+            <Button size="sm" onClick={idle}>
+              Cancel
+            </Button>
+          ) : (
+            <Button look="primary" size="sm" onClick={onDone}>
+              <CheckIcon size={16} /> Done
+            </Button>
+          )}
+        </div>
+        {!moving && areas.length > 0 && (
+          <div className="flex justify-start">
+            <AddSeveral
+              areas={areas}
+              onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
+            />
+          </div>
+        )}
+        <ErrorText error={unless409(move.error, NO_ROOM)} />
+      </div>
+      {selection && area && (
+        <div className="glass pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-safe-b)+6rem)] z-30 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-[1.25rem] p-2.5 pl-4 animate-[card-in_300ms_var(--ease-out)_both] motion-reduce:animate-none">
+          <p className="min-w-48 flex-1 leading-tight font-bold">
+            {selection.w} by {selection.h} feet in {area.name}
+            <span className="block text-[0.8125rem] font-semibold text-ink-soft">
+              From {spot(selection.x, selection.y)}
+            </span>
+          </p>
+          <Button
+            look="primary"
+            onClick={() => setMode({ kind: 'pick', areaId: area.id, target: { kind: 'spot', ...selection } })}
+          >
+            Add plant here
+          </Button>
+          <Button look="ghost" onClick={() => setSelection(undefined)}>
+            Clear
+          </Button>
+        </div>
+      )}
+      {chosen && (
+        <PotPanel
+          key={chosen.pot.id}
+          pot={chosen.pot}
+          area={chosen.area}
+          onClose={idle}
+          onMove={() => {
+            move.reset()
+            setMode({ kind: 'move', potId: chosen.pot.id })
+          }}
+          onAddPlant={() =>
+            setMode({
+              kind: 'pick',
+              areaId: chosen.area.id,
+              target: { kind: 'pot', potId: chosen.pot.id },
+              back: chosen.pot.id,
+            })
+          }
+        />
+      )}
+      {mode.kind === 'pick' && (
+        <PlantPicker
+          areaId={mode.areaId}
+          target={mode.target}
+          onClose={() => setMode(mode.back ? { kind: 'pot', potId: mode.back } : { kind: 'idle' })}
+          onAdded={(plant) => {
+            play('plant')
+            setSelection(undefined)
+            if (mode.back) setMode({ kind: 'pot', potId: mode.back })
+            else if (plant?.profile.estimated) setMode({ kind: 'pot', potId: plant.pot_id })
+            else idle()
+          }}
+        />
+      )}
+    </>
+  )
+}

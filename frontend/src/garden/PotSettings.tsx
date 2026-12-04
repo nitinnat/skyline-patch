@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, invalidateHistory } from '../api/queries'
 import type { Stage, TodayPlant, TodayPot } from '../api/types'
-import { ErrorText, Select } from '../components/ui'
+import { ShelterIcon, StageIcon } from '../components/icons'
+import { ErrorText, Segmented, Toggle } from '../components/ui'
 import { STAGE_LABELS } from '../labels'
 
 function usePotChange<Variables>(potId: number, mutationFn: (variables: Variables) => Promise<unknown>) {
@@ -16,41 +16,42 @@ function usePotChange<Variables>(potId: number, mutationFn: (variables: Variable
 
 export function StageSelect({ potId, plant }: { potId: number; plant: TodayPlant }) {
   const restage = usePotChange(potId, (stage: Stage) => api.updatePlant(plant.id, { stage }))
+  const label = `${plant.name} stage`
   return (
-    <>
-      <Select
-        label={`${plant.name} stage`}
+    <div className="grid gap-1.5">
+      <p aria-hidden className="text-[0.8125rem] font-bold text-ink-soft">
+        {label}
+      </p>
+      <Segmented
+        label={label}
         value={restage.isPending ? restage.variables : plant.stage}
         options={STAGE_LABELS}
+        icon={(stage) => <StageIcon stage={stage} size={22} />}
         disabled={restage.isPending}
         onChange={restage.mutate}
       />
       <ErrorText error={restage.error} />
-    </>
+    </div>
   )
 }
 
 export function ShelterSwitch({ pot, asked }: { pot: TodayPot; asked: boolean }) {
-  const hint = useId()
   const shelter = usePotChange(pot.id, (sheltered: boolean) => api.updatePot(pot.id, { sheltered }))
   return (
-    <div>
-      <label className="flex min-h-11 items-center gap-3 font-semibold">
-        <input
-          type="checkbox"
-          role="switch"
-          className="size-6 accent-leaf"
-          aria-describedby={hint}
-          checked={shelter.isPending ? shelter.variables : pot.sheltered}
-          disabled={asked || shelter.isPending}
-          onChange={(event) => shelter.mutate(event.target.checked)}
-        />
-        Sheltered
-      </label>
-      <p id={hint} className="text-sm">
-        {asked ? 'Answer the quest above instead.' : 'Moved indoors or under cover.'}
-      </p>
+    <>
+      <Toggle
+        label="Sheltered"
+        hint={asked ? 'Answer the quest above instead.' : 'Moved indoors or under cover.'}
+        icon={
+          <span className="grid size-10 place-items-center rounded-[0.8rem] bg-shield-soft text-shield">
+            <ShelterIcon size={22} />
+          </span>
+        }
+        checked={shelter.isPending ? shelter.variables : pot.sheltered}
+        disabled={asked || shelter.isPending}
+        onChange={shelter.mutate}
+      />
       <ErrorText error={shelter.error} />
-    </div>
+    </>
   )
 }

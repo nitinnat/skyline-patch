@@ -1,24 +1,55 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api } from '../api/client'
-import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/queries'
-import type { ActionOut, CompleteIn, Quest, QuestKind, TodayPot } from '../api/types'
-import { Button, ErrorText, Field, Sheet } from '../components/ui'
-import { dayLabel, plantNames } from '../labels'
+import type { Quest, TodayPot } from '../api/types'
+import { NoteIcon } from '../components/icons'
+import { PlantThumb } from '../components/PlantThumb'
+import { ErrorText, Pill, Sheet } from '../components/ui'
+import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
+import { type Answer, type CareEvents, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, usePotHistory } from './History'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
 
-type Send = (note: string | null) => Promise<ActionOut>
-
-const ANSWERS: Record<QuestKind, [CompleteIn['answer'], string][]> = {
-  water: [],
-  protect: [['done', 'Sheltered it']],
-  bring_out: [['done', 'Brought it out']],
-  look_in: [
-    ['looks_good', 'Looks good'],
-    ['something_off', "Something's off"],
-  ],
+function NoteField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="contents">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="pressable order-1 flex min-h-11 items-center justify-center gap-2 rounded-full bg-cream py-1 pr-4 pl-1 text-sm font-bold text-ink shadow-chip ring-1 ring-line"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="grid size-9 place-items-center rounded-full bg-sun-soft text-[#7a5408]">
+          <NoteIcon size={18} />
+        </span>
+        {open ? 'Hide the note' : value ? 'Edit the note' : 'Add a note'}
+      </button>
+      <div
+        className={
+          'order-3 col-span-2 grid transition-[grid-template-rows,opacity] duration-300 ease-(--ease-out) motion-reduce:transition-none ' +
+          (open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')
+        }
+        inert={!open}
+      >
+        <div className="overflow-hidden">
+          <label className="mt-1 grid gap-1.5 px-0.5 pb-1 text-[0.8125rem] font-bold text-ink-soft">
+            Note (optional)
+            <textarea
+              rows={2}
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              placeholder="Yellow lower leaves, new buds..."
+              className={
+                'w-full resize-none rounded-[0.875rem] bg-cream px-3.5 py-3 font-semibold text-ink ring-1 ring-line ' +
+                'outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60'
+              }
+            />
+          </label>
+          <p className="px-0.5 pb-1 text-[0.8125rem] font-semibold text-ink-soft">Goes with the next thing you log.</p>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function PotSheet({
@@ -29,97 +60,99 @@ export function PotSheet({
   onToast,
   onPaid,
   onClose,
-}: {
+}: CareEvents & {
   pot: TodayPot
   quests: Quest[]
   day: string
   timezone: string
-  onToast: (message: string) => void
-  onPaid: () => void
   onClose: () => void
 }) {
-  const client = useQueryClient()
   const [draft, setDraft] = useState('')
   const [logId, setLogId] = useState<number>()
   const history = usePotHistory(pot.id).data
   const photoLogId = logId ?? history?.[0]?.id
+  const photo = history?.find(({ id }) => id === photoLogId)?.photo_url
   const wateredToday = history?.some(
     ({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today',
   )
-  const care = useMutation({
-    mutationFn: (send: Send) => send(draft.trim() || null),
-    onSuccess: ({ log_id, message, coins_earned }) => {
-      setDraft('')
-      setLogId(log_id)
-      onToast(message)
-      if (coins_earned) onPaid()
-      return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, pot.id)])
-    },
-    onError: () => {
-      client.invalidateQueries({ queryKey: keys.today })
-    },
+  const care = useCare(pot.id, { onToast, onPaid }, (id) => {
+    setDraft('')
+    setLogId(id)
   })
-  const answer = (label: string, send: Send) => (
-    <Button
-      key={label}
-      look="primary"
-      className="h-14 text-lg"
-      disabled={care.isPending}
-      onClick={() => care.mutate(send)}
-    >
-      {label}
-    </Button>
+  const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
+  const water = open.find((quest) => quest.kind === 'water')
+  const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) =>
+    care.mutate({ send: choice.send, note: draft.trim() || null, from, kind: quest.kind })
+  const [lead] = pot.plants
+  const subtitle = pot.plants.length > 0 && (
+    <div className="flex flex-wrap gap-1.5">
+      {lead.light && <Pill className="bg-sun-soft text-[#7a5408]">{LIGHT_LABELS[lead.light]}</Pill>}
+      {pot.plants.some(({ estimated }) => estimated) && (
+        <Pill className="bg-coin-soft text-[#7a5408] ring-1 ring-coin/40">Estimated</Pill>
+      )}
+      {pot.sheltered && <Pill className="bg-shield-soft text-shield">Sheltered</Pill>}
+    </div>
   )
   return (
-    <Sheet title={plantNames(pot.plants) || 'Empty pot'} onClose={onClose}>
-      {pot.plants.map((plant) => (
-        <StageSelect key={plant.id} potId={pot.id} plant={plant} />
-      ))}
+    <Sheet
+      title={plantNames(pot.plants) || 'Empty pot'}
+      media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
+      subtitle={subtitle}
+      onClose={onClose}
+    >
       {pot.plants.length ? (
         <>
           {pot.rest_reason && (
-            <div>
-              <p>{pot.rest_reason}</p>
-              <p className="text-sm">No need to water today.</p>
+            <div className="flex items-start gap-3 rounded-card bg-rest-soft p-3.5">
+              <MarkBadge mark="rest" size="sm" />
+              <div>
+                <p className="font-bold">{pot.rest_reason}</p>
+                <p className="text-sm text-ink-soft">No need to water today.</p>
+              </div>
             </div>
           )}
-          <div className="grid gap-1">
-            <Field label="Note (optional)" value={draft} onChange={(event) => setDraft(event.target.value)} />
-            <p className="text-sm">Goes with the next thing you log.</p>
+          <div className="grid gap-3">
+            {open
+              .filter((quest) => quest.kind !== 'water')
+              .map((quest) => (
+                <QuestCard
+                  key={quest.id}
+                  mark={quest.kind}
+                  title={quest.title}
+                  reason={quest.reason}
+                  reward={quest.reward_coins}
+                  answers={questAnswers(quest)}
+                  pending={care.isPending}
+                  onAnswer={answer(quest)}
+                />
+              ))}
+            <QuestCard
+              mark="water"
+              title={water ? water.title : 'Watering'}
+              reason={water ? water.reason : 'Log it whenever you water.'}
+              note={wateredToday ? 'Watered today.' : undefined}
+              reward={water?.reward_coins}
+              answers={waterAnswers(pot.id)}
+              pending={care.isPending}
+              onAnswer={answer({ kind: 'water' })}
+              className={water ? '' : 'bg-transparent shadow-none'}
+            />
           </div>
-          {quests
-            .filter((quest) => quest.pot_id === pot.id && quest.status === 'open' && quest.kind === 'water')
-            .map((quest) => (
-              <p key={quest.id}>{quest.reason}</p>
-            ))}
-          {wateredToday && <p>Watered today.</p>}
-          <div className="grid grid-cols-2 gap-2">
-            {answer('Watered', (note) => api.waterPot(pot.id, { answer: 'watered', note }))}
-            {answer('Soil still wet', (note) => api.waterPot(pot.id, { answer: 'soil_wet', note }))}
-          </div>
-          {quests
-            .filter((quest) => quest.pot_id === pot.id && quest.status === 'open' && quest.kind !== 'water')
-            .map((quest) => (
-              <div key={quest.id} role="group" aria-label={quest.title} className="grid gap-2">
-                <p className="font-semibold">{quest.title}</p>
-                <p>{quest.reason}</p>
-                <div className="grid auto-cols-fr grid-flow-col gap-2">
-                  {ANSWERS[quest.kind].map(([choice, label]) =>
-                    answer(label, (note) => api.completeQuest(quest.id, { answer: choice, note })),
-                  )}
-                </div>
-              </div>
-            ))}
           <ErrorText error={care.error} />
-          <PhotoInput
-            key={photoLogId}
-            potId={pot.id}
-            logId={photoLogId}
-            hasPhoto={history?.some(({ id, photo_url }) => id === photoLogId && photo_url)}
-          />
+          <div className="grid grid-cols-2 gap-x-2">
+            <NoteField value={draft} onChange={setDraft} />
+            <PhotoInput key={photoLogId} potId={pot.id} logId={photoLogId} hasPhoto={!!photo} photo={photo} />
+          </div>
+          <section aria-label="Plants" className="grid gap-3">
+            {pot.plants.map((plant) => (
+              <StageSelect key={plant.id} potId={pot.id} plant={plant} />
+            ))}
+          </section>
         </>
       ) : (
-        <p>This pot is empty. Add a plant in Setup.</p>
+        <p className="rounded-card bg-cream p-4 text-ink-soft ring-1 ring-line">
+          This pot is empty. Use Edit layout to add a plant.
+        </p>
       )}
       <ShelterSwitch
         pot={pot}

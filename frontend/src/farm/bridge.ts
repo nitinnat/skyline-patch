@@ -1,11 +1,24 @@
-import type { FarmOut } from '../api/types'
+import type { FarmOut, QuestKind, WeatherNow } from '../api/types'
 import type { Interaction, Point } from './grid'
+
+export interface CellRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
 
 type Events = {
   interact: Interaction | null
   'tile-tap': Point
+  'open-pot': number
+  'select-cells': { areaId: number } & CellRect
+  'move-pot': { potId: number; x: number; y: number }
   'set-farm': FarmOut
   'set-place-mode': number | null
+  'set-edit-mode': boolean
+  'set-weather': WeatherNow
+  'quest-answered': { potId: number; kind: QuestKind }
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -14,6 +27,12 @@ const listeners: Listeners = {
   'tile-tap': new Set(),
   'set-farm': new Set(),
   'set-place-mode': new Set(),
+  'open-pot': new Set(),
+  'select-cells': new Set(),
+  'move-pot': new Set(),
+  'set-edit-mode': new Set(),
+  'set-weather': new Set(),
+  'quest-answered': new Set(),
 }
 
 export const bridge = {

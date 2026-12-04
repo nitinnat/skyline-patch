@@ -213,7 +213,9 @@ test('Cancel on a delete sends no request', async () => {
   expect(form.getByText('Delete Front yard and its 3 pots? Their plants and care history go too.')).toBeInTheDocument()
   await user.click(form.getByRole('button', { name: 'Cancel' }))
 
-  expect(form.queryByText('Delete Front yard and its 3 pots? Their plants and care history go too.')).not.toBeInTheDocument()
+  expect(
+    form.queryByText('Delete Front yard and its 3 pots? Their plants and care history go too.'),
+  ).not.toBeInTheDocument()
   expect(form.getByRole('button', { name: 'Delete area' })).toBeInTheDocument()
   expect(deleted).not.toHaveBeenCalled()
 })
@@ -256,12 +258,9 @@ test('tapping an empty cell adds a pot there', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Empty spot, column 2, row 1' }))
   const sizes = within(screen.getByRole('dialog', { name: 'New pot at column 2, row 1' }))
-  expect(sizes.getAllByRole('button').map((button) => button.textContent)).toEqual([
-    'Cancel',
-    'Small',
-    'Medium',
-    'Large',
-  ])
+  expect(sizes.getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'))).toEqual(
+    ['Cancel', 'Small', 'Medium', 'Large'],
+  )
   await user.click(sizes.getByRole('button', { name: 'Large' }))
 
   expect(await screen.findByRole('button', { name: 'Pot at column 2, row 1: empty pot' })).toBeInTheDocument()
@@ -357,8 +356,10 @@ test('changing a pot size and a plant stage saves each', async () => {
 
   const row = within(sheet.getByRole('listitem', { name: 'Basil' }))
   expect(row.getByText('Genovese')).toBeInTheDocument()
-  await user.selectOptions(row.getByLabelText('Stage'), 'Flowering or fruiting')
-  await waitFor(() => expect(row.getByLabelText('Stage')).toHaveValue('blooming'))
+  await user.click(
+    within(row.getByRole('radiogroup', { name: 'Stage' })).getByRole('radio', { name: 'Flowering or fruiting' }),
+  )
+  await waitFor(() => expect(row.getByRole('radio', { name: 'Flowering or fruiting' })).toBeChecked())
 
   expect(patched.mock.calls).toEqual([
     ['pot', '1', { size: 'L' }],
@@ -441,7 +442,7 @@ test('removing a plant asks whether it died', async () => {
 
   await waitFor(() => expect(screen.queryByRole('listitem', { name: 'Marigold' })).not.toBeInTheDocument())
   expect(deleted).toHaveBeenCalledWith('3', '?reason=died')
-  expect(screen.getByRole('button', { name: 'Pot at column 3, row 2: Tomato' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Pot at column 3, row 2: Tomato', hidden: true })).toBeInTheDocument()
 })
 
 test('adding a plant shows its profile summary', async () => {
@@ -475,7 +476,7 @@ test('adding a plant shows its profile summary', async () => {
     row.getByText('Water about every 3 days. Happy between 40°F and 95°F. Shelter above 30 mph wind.'),
   ).toBeInTheDocument()
   expect(posted).toHaveBeenCalledWith('1', { name: 'Thyme', variety: 'Lemon', stage: 'seedling' })
-  expect(screen.getByRole('button', { name: 'Pot at column 1, row 1: Basil, Thyme' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Pot at column 1, row 1: Basil, Thyme', hidden: true })).toBeInTheDocument()
   await waitFor(() => expect(form.getByLabelText('Plant name')).toHaveValue(''))
   expect(form.getByLabelText('Stage')).toHaveValue('growing')
 })

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import type { Sun } from '../api/types'
-import { Button } from '../components/ui'
+import { MinusIcon, PlusIcon } from '../components/icons'
+import { play } from '../components/sound'
 import { keysOf, SUN_LABELS } from '../labels'
 
-const legend = 'mb-1 text-sm font-semibold'
+const legend = 'mb-1.5 text-[0.8125rem] font-bold text-ink-soft'
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -29,25 +30,34 @@ export function Chips<T extends string>({
 }) {
   return (
     <Group label={label}>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {keysOf(options).map((option) => (
-          <Button
+          <button
             key={option}
-            look={option === value ? 'primary' : 'quiet'}
+            type="button"
             aria-pressed={option === value}
             disabled={disabled}
-            className="rounded-full! px-3! text-sm"
-            onClick={() => onChange(option)}
+            className={
+              'pressable min-h-10 rounded-full px-3.5 text-sm font-bold ring-1 disabled:opacity-50 ' +
+              (option === value
+                ? 'bg-leaf text-white ring-leaf-deep/50 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]'
+                : 'bg-cream text-ink ring-line shadow-chip hover:bg-white')
+            }
+            onClick={() => {
+              if (option !== value) play('toggle')
+              onChange(option)
+            }}
           >
             {options[option]}
-          </Button>
+          </button>
         ))}
       </div>
     </Group>
   )
 }
 
-const round = 'size-11 rounded-full! px-0! text-xl'
+const round =
+  'pressable grid size-11 place-items-center rounded-full bg-cream text-ink shadow-chip ring-1 ring-line disabled:opacity-40'
 
 export function Stepper({
   label,
@@ -68,16 +78,28 @@ export function Stepper({
 }) {
   return (
     <Group label={label}>
-      <div className="flex items-center gap-2">
-        <Button aria-label={less} className={round} disabled={value <= min} onClick={() => onChange(value - 1)}>
-          −
-        </Button>
-        <output aria-live="polite" className="min-w-14 text-center text-lg font-semibold tabular-nums">
+      <div className="flex w-fit items-center gap-1 rounded-full bg-ink/[0.05] p-1">
+        <button
+          type="button"
+          aria-label={less}
+          className={round}
+          disabled={value <= min}
+          onClick={() => onChange(value - 1)}
+        >
+          <MinusIcon size={18} />
+        </button>
+        <output aria-live="polite" className="tabular min-w-16 text-center text-lg font-extrabold">
           {value} ft
         </output>
-        <Button aria-label={more} className={round} disabled={value >= max} onClick={() => onChange(value + 1)}>
-          +
-        </Button>
+        <button
+          type="button"
+          aria-label={more}
+          className={round}
+          disabled={value >= max}
+          onClick={() => onChange(value + 1)}
+        >
+          <PlusIcon size={18} />
+        </button>
       </div>
     </Group>
   )
@@ -88,19 +110,25 @@ const ROSE: (Sun | null)[] = ['NW', 'N', 'NE', 'W', null, 'E', 'SW', 'S', 'SE']
 export function Compass({ value, onChange }: { value: Sun; onChange: (value: Sun) => void }) {
   return (
     <Group label="Faces">
-      <div className="grid w-fit grid-cols-3 gap-1 rounded-full bg-wood/5 p-2">
+      <div className="relative grid w-fit grid-cols-3 gap-1 rounded-full bg-radial from-cream to-floor p-2 ring-1 ring-line">
         {ROSE.map((sun) =>
           sun ? (
-            <Button
+            <button
               key={sun}
+              type="button"
               aria-label={SUN_LABELS[sun]}
               aria-pressed={sun === value}
-              look={sun === value ? 'primary' : 'quiet'}
-              className={`size-11 rounded-full! px-0! text-sm ${sun === value ? '' : 'border-transparent!'}`}
-              onClick={() => onChange(sun)}
+              className={
+                'pressable grid size-11 place-items-center rounded-full text-[0.8125rem] font-extrabold ' +
+                (sun === value ? 'bg-leaf text-white shadow-chip' : 'text-ink-soft hover:bg-white/70')
+              }
+              onClick={() => {
+                if (sun !== value) play('toggle')
+                onChange(sun)
+              }}
             >
               {sun}
-            </Button>
+            </button>
           ) : (
             <span key="centre" aria-hidden className="grid size-11 place-items-center">
               <span className="size-2.5 rounded-full bg-wood" />

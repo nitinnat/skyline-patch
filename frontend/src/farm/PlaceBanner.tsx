@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
+import { DecorationIcon } from '../components/icons'
+import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { bridge } from './bridge'
 import type { Owned, Point } from './grid'
@@ -12,10 +14,12 @@ export function PlaceBanner({ chosen: { decoration, item }, onDone }: { chosen: 
   const { mutate, isPending, error } = useMutation({
     mutationFn: ({ x, y }: Point) => api.placeDecoration(decoration.id, x, y),
     onSuccess: async () => {
+      play('place')
       await client.invalidateQueries({ queryKey: keys.farm })
       onDone()
     },
     onError: () => {
+      play('deny')
       client.invalidateQueries({ queryKey: keys.farm })
     },
   })
@@ -28,11 +32,16 @@ export function PlaceBanner({ chosen: { decoration, item }, onDone }: { chosen: 
   }, [isPending, mutate])
   return (
     <Panel label="Place a decoration">
-      <p>Tap a free spot for the {item.name}.</p>
+      <div className="flex items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
+          <DecorationIcon item={item.key} size={34} />
+        </span>
+        <p className="flex-1 font-bold">Tap a free spot for the {item.name}.</p>
+        <Button disabled={isPending} onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
       <ErrorText error={error} />
-      <Button className="justify-self-start" disabled={isPending} onClick={onDone}>
-        Cancel
-      </Button>
     </Panel>
   )
 }

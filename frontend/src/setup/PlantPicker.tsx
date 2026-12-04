@@ -2,10 +2,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react'
 import { api, ApiError } from '../api/client'
 import { invalidateGarden, useGarden } from '../api/queries'
-import type { CataloguePlant, Category, Light, Plant, PlantSource, PotSize, Stage } from '../api/types'
-import { Button, ErrorText, Field, Sheet } from '../components/ui'
+import type { CataloguePlant, Light, Plant, PlantSource, PotSize, Stage } from '../api/types'
+import { Button, ErrorText, Sheet } from '../components/ui'
 import { count, LIGHT_LABELS, SIZE_LABELS, spot, STAGE_LABELS } from '../labels'
-import { Sprite } from '../sprites/Sprite'
+import { MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
+import { PlantThumb } from '../components/PlantThumb'
+import type { PlantLook } from '../world/types'
 import { Chips } from './controls'
 import { type Rect, unless409 } from './footprint'
 import { useSettled } from './PlaceSearch'
@@ -16,8 +18,10 @@ interface Choice {
   key: string
   name: string
   scientific_name?: string
-  category: Category
   light: Light | null
+  model: string | null
+  form: string
+  look: PlantLook | null
 }
 
 const NO_ROOM = "There isn't room for all of these here. Choose fewer, or make the area bigger."
@@ -32,7 +36,8 @@ function titleFor(target: PickerTarget) {
 function Row({
   name,
   scientific,
-  category,
+  plant,
+  stage,
   light,
   chosen,
   disabled,
@@ -40,7 +45,8 @@ function Row({
 }: {
   name: string
   scientific?: string
-  category: Category
+  plant?: Pick<Choice, 'model' | 'form' | 'look'>
+  stage: Stage
   light: Light | null
   chosen?: number
   disabled: boolean
@@ -52,19 +58,25 @@ function Row({
         type="button"
         disabled={disabled}
         className={
-          'flex min-h-14 w-full items-center gap-3 rounded-md border-2 px-3 py-1.5 text-left disabled:opacity-50 ' +
-          (chosen ? 'border-leaf bg-leaf/10' : 'border-wood/25')
+          'pressable flex min-h-16 w-full items-center gap-3 rounded-card p-1.5 pr-3 text-left ring-1 disabled:opacity-50 ' +
+          (chosen ? 'bg-leaf-soft ring-leaf/50' : 'bg-cream shadow-chip ring-line hover:bg-white')
         }
         onClick={onPick}
       >
-        <Sprite name={`plant_${category}_growing`} scale={2} className="shrink-0" />
+        <PlantThumb plants={plant ? [{ ...plant, stage }] : []} className="size-14 rounded-[0.9rem]" />
         <span className="grid min-w-0 flex-1">
-          <span className="font-semibold">{name}</span>
-          {scientific && <span className="truncate text-xs italic">{scientific}</span>}
+          <span className="truncate font-extrabold">{name}</span>
+          {scientific && <span className="truncate text-xs text-ink-soft italic">{scientific}</span>}
         </span>
-        {light && <span className="shrink-0 text-xs">{LIGHT_LABELS[light]}</span>}
+        {light && (
+          <span className="shrink-0 rounded-full bg-sun-soft px-2 py-1 text-[0.6875rem] font-bold text-[#7a5408]">
+            {LIGHT_LABELS[light]}
+          </span>
+        )}
         {chosen ? (
-          <span className="shrink-0 rounded-full bg-leaf px-2 text-sm font-semibold text-paper">{chosen}</span>
+          <span className="tabular grid size-7 shrink-0 place-items-center rounded-full bg-leaf text-sm font-extrabold text-white animate-pop motion-reduce:animate-none">
+            {chosen}
+          </span>
         ) : null}
       </button>
     </li>
@@ -159,7 +171,8 @@ export function PlantPicker({
       key={plant.key}
       name={plant.name}
       scientific={plant.scientific_name}
-      category={plant.category}
+      plant={plant}
+      stage={stage}
       light={plant.light}
       chosen={basket.find((item) => item.plant.key === plant.key)?.count}
       disabled={busy}
@@ -171,30 +184,46 @@ export function PlantPicker({
 
   return (
     <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
-      <Field
-        label="Search plants"
-        type="search"
-        placeholder="Tulsi, tomato, money plant..."
-        autoComplete="off"
-        value={term}
-        onChange={(event) => setTerm(event.target.value)}
-      />
+      <label className="relative grid">
+        <span className="sr-only">Search plants</span>
+        <SearchIcon
+          size={20}
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-soft"
+        />
+        <input
+          type="search"
+          placeholder="Tulsi, tomato, money plant..."
+          autoComplete="off"
+          enterKeyHint="search"
+          value={term}
+          onChange={(event) => setTerm(event.target.value)}
+          className="min-h-13 w-full rounded-full bg-cream pr-4 pl-11 text-base font-semibold ring-1 ring-line outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60"
+        />
+      </label>
       <Chips label="Stage" options={STAGE_LABELS} value={stage} disabled={busy} onChange={setStage} />
       {target.kind !== 'pot' && (
         <Chips label="Pot size" options={SIZE_LABELS} value={size} disabled={busy} onChange={setSize} />
       )}
       {several && basket.length > 0 && (
-        <div className="grid gap-2 rounded-md border-2 border-leaf p-3">
+        <div className="grid gap-2 rounded-card bg-leaf-soft/60 p-3 ring-1 ring-leaf/30">
           <ul aria-label="Chosen plants" className="grid gap-1">
             {basket.map(({ plant, count: n }) => (
               <li key={plant.key} className="flex items-center gap-2">
                 <span className="flex-1 font-semibold">{plant.name}</span>
-                <Button aria-label={`One less ${plant.name}`} className="size-11 px-0" onClick={() => choose(plant, -1)}>
-                  −
+                <Button
+                  aria-label={`One less ${plant.name}`}
+                  className="size-11 rounded-full! px-0"
+                  onClick={() => choose(plant, -1)}
+                >
+                  <MinusIcon size={18} />
                 </Button>
-                <output className="w-6 text-center tabular-nums">{n}</output>
-                <Button aria-label={`One more ${plant.name}`} className="size-11 px-0" onClick={() => choose(plant)}>
-                  +
+                <output className="tabular w-6 text-center font-extrabold">{n}</output>
+                <Button
+                  aria-label={`One more ${plant.name}`}
+                  className="size-11 rounded-full! px-0"
+                  onClick={() => choose(plant)}
+                >
+                  <PlusIcon size={18} />
                 </Button>
               </li>
             ))}
@@ -205,13 +234,15 @@ export function PlantPicker({
           <ErrorText error={unless409(place.error, NO_ROOM)} />
         </div>
       )}
-      {several && !basket.length && <p className="text-sm">Tap plants to choose them. Tap again for one more.</p>}
+      {several && !basket.length && (
+        <p className="text-sm text-ink-soft">Tap plants to choose them. Tap again for one more.</p>
+      )}
       <ErrorText error={add.error} />
       {add.isPending && <p role="status">Adding...</p>}
       {!q ? (
         recent.length > 0 && (
           <section className="grid gap-2">
-            <h4 className="font-semibold">Recently added</h4>
+            <h4 className="text-lg font-semibold">Recently added</h4>
             <ul aria-label="Recently added" className="grid gap-2">
               {recent.map(row)}
             </ul>
@@ -226,7 +257,8 @@ export function PlantPicker({
             {results.map(row)}
           </ul>
           {!several && found.data && online !== q && (
-            <Button className="text-left" disabled={busy} onClick={() => setOnline(q)}>
+            <Button look="ghost" className="justify-start! text-leaf-deep" disabled={busy} onClick={() => setOnline(q)}>
+              <SearchIcon size={18} />
               Not here? Search online for "{q}"
             </Button>
           )}
@@ -246,7 +278,7 @@ export function PlantPicker({
               {lookup.data &&
                 (lookup.data.length ? (
                   <>
-                    <h4 className="font-semibold">Found online</h4>
+                    <h4 className="text-lg font-semibold">Found online</h4>
                     <p className="text-sm">Pick the right one. Its care numbers will be estimates you can check.</p>
                     <ul aria-label="Found online" className="grid gap-2">
                       {lookup.data.map(({ common_name, scientific_name, inat_id }) => (
@@ -254,7 +286,7 @@ export function PlantPicker({
                           key={inat_id}
                           name={common_name ?? scientific_name}
                           scientific={common_name ? scientific_name : undefined}
-                          category="generic"
+                          stage={stage}
                           light={null}
                           disabled={busy}
                           onPick={() => add.mutate({ scientific_name, common_name, inat_id })}

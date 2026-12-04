@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AreaCreate } from '../api/types'
-import { Button, ErrorText, Field, NOT_BLANK } from '../components/ui'
+import { RainIcon } from '../components/icons'
+import { Button, ErrorText, Field, NOT_BLANK, Toggle } from '../components/ui'
 import { KIND_LABELS } from '../labels'
 import { Chips, Compass, Stepper } from './controls'
 
@@ -42,7 +43,7 @@ export function AreaForm({
   return (
     <form
       aria-label={label}
-      className="grid gap-4 rounded-xl border-2 border-wood p-4"
+      className="grid gap-5 rounded-card bg-paper p-4 ring-1 ring-line"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()
@@ -56,7 +57,7 @@ export function AreaForm({
         onChange={(event) => set({ name: event.target.value })}
       />
       <Chips label="Kind" options={KIND_LABELS} value={draft.kind} onChange={(kind) => set({ kind })} />
-      <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="grid gap-4">
           <Stepper
             label="Width"
@@ -79,15 +80,17 @@ export function AreaForm({
         </div>
         <Compass value={draft.sun} onChange={(sun) => set({ sun })} />
       </div>
-      <label className="flex min-h-11 items-center gap-3">
-        <input
-          type="checkbox"
-          className="size-5 accent-leaf"
-          checked={draft.rain_reaches}
-          onChange={(event) => set({ rain_reaches: event.target.checked })}
-        />
-        Rain reaches it
-      </label>
+      <Toggle
+        label="Rain reaches it"
+        hint="Open to the sky, so rain counts as watering."
+        icon={
+          <span className="grid size-10 place-items-center rounded-[0.8rem] bg-water-soft text-water">
+            <RainIcon size={22} />
+          </span>
+        }
+        checked={draft.rain_reaches}
+        onChange={(rain_reaches) => set({ rain_reaches })}
+      />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" look="primary" disabled={pending}>
           {submit}
