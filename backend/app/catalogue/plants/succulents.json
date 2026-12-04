@@ -93,5 +93,2848 @@
       "flower_shape": "trumpet",
       "fruit_shape": "none"
     }
+  },
+  {
+    "key": "tiger-tooth-aloe",
+    "name": "Tiger tooth aloe",
+    "scientific_name": "Aloe juvenna",
+    "aliases": [
+      "aloe juvenna"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Small, toothy stacked rosettes; easy in a shallow pot.",
+    "model": "aloe",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 0.5,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f05a2a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "coral-aloe",
+    "name": "Coral aloe",
+    "scientific_name": "Aloe striata",
+    "aliases": [
+      "striped aloe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Smooth grey-green leaves with pink edges.",
+    "model": "aloe",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa0a0",
+      "leaf_size": 1.2,
+      "height_in": 12,
+      "spread_in": 12,
+      "density": 0.6,
+      "flower_color": "#f05a2a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "candelabra-aloe",
+    "name": "Candelabra aloe",
+    "scientific_name": "Aloe arborescens",
+    "aliases": [
+      "krantz aloe",
+      "torch aloe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 32,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "A branching aloe with bright winter torches.",
+    "model": "aloe",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7fa36a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_color": "#f05a2a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "soap-aloe",
+    "name": "Soap aloe",
+    "scientific_name": "Aloe maculata",
+    "aliases": [
+      "zebra aloe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Spotted leaves in a wide rosette.",
+    "model": "aloe",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f8a5a",
+      "leaf_size": 1.2,
+      "height_in": 12,
+      "spread_in": 12,
+      "density": 0.6,
+      "flower_color": "#f08a2a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "short-leaf-aloe",
+    "name": "Short-leaf aloe",
+    "scientific_name": "Aloe brevifolia",
+    "aliases": [
+      "short leaf aloe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Tight blue-grey rosettes that blush in sun.",
+    "model": "aloe",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa0a8",
+      "leaf_size": 0.6,
+      "height_in": 6,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#f05a2a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "hybrid-aloe",
+    "name": "Hybrid aloe",
+    "scientific_name": "Aloe hybrids",
+    "aliases": [
+      "red aloe",
+      "christmas carol aloe",
+      "decorative aloe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Compact aloes with red-edged, bumpy leaves.",
+    "model": "aloe",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7f8a5a",
+      "leaf_size": 0.7,
+      "height_in": 8,
+      "spread_in": 12,
+      "density": 0.6,
+      "flower_color": "#e0402a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "tiger-aloe",
+    "name": "Tiger aloe",
+    "scientific_name": "Gonialoe variegata",
+    "aliases": [
+      "partridge breast aloe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "part_sun",
+    "notes": "Banded, triangular leaves in neat stacks.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4a6a4a",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 6,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lace-aloe",
+    "name": "Lace aloe",
+    "scientific_name": "Aristaloe aristata",
+    "aliases": [
+      "torch plant",
+      "guinea fowl aloe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "part_sun",
+    "notes": "Soft white-flecked rosettes.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f6a4a",
+      "leaf_size": 0.6,
+      "height_in": 5,
+      "spread_in": 6,
+      "density": 0.8,
+      "flower_color": "#f07a4a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "zebra-haworthia",
+    "name": "Zebra haworthia",
+    "scientific_name": "Haworthiopsis attenuata",
+    "aliases": [
+      "zebra cactus",
+      "zebra haworthia plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "part_sun",
+    "notes": "White-striped leaves; likes bright shade, not harsh sun.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#2f4a3a",
+      "leaf_size": 0.6,
+      "height_in": 5,
+      "spread_in": 6,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "window-haworthia",
+    "name": "Window haworthia",
+    "scientific_name": "Haworthia cooperi",
+    "aliases": [
+      "cooper's haworthia",
+      "haworthia cooperi"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "part_sun",
+    "notes": "Plump translucent leaf tips that glow in light.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8ab07a",
+      "leaf_size": 0.5,
+      "height_in": 5,
+      "spread_in": 6,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "gasteria",
+    "name": "Gasteria",
+    "scientific_name": "Gasteria bicolor",
+    "aliases": [
+      "ox tongue",
+      "lawyer's tongue"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "part_sun",
+    "notes": "Thick tongue-shaped leaves; very shade tolerant.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#3f5a3a",
+      "leaf_size": 1.0,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_color": "#e07a6a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "gollum-jade",
+    "name": "Gollum jade",
+    "scientific_name": "Crassula ovata 'Gollum'",
+    "aliases": [
+      "hobbit jade",
+      "finger jade",
+      "shrek ears"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Tubular leaves with suction-cup tips.",
+    "model": "jade",
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "variegated-jade",
+    "name": "Variegated jade",
+    "scientific_name": "Crassula ovata 'Variegata'",
+    "aliases": [
+      "tricolor jade",
+      "variegated jade plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Cream-striped leaves that blush pink in sun.",
+    "model": "jade",
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#9ab87a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "sunset-jade",
+    "name": "Sunset jade",
+    "scientific_name": "Crassula ovata 'Hummel's Sunset'",
+    "aliases": [
+      "golden jade",
+      "hummel's sunset"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Yellow leaves with red edges in bright light.",
+    "model": "jade",
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a8b050",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "elephant-bush",
+    "name": "Elephant bush",
+    "scientific_name": "Portulacaria afra",
+    "aliases": [
+      "dwarf jade",
+      "spekboom",
+      "baby jade",
+      "mini jade"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Tiny round leaves on red stems; great for bonsai.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f8f4a",
+      "leaf_size": 0.4,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "rainbow-bush",
+    "name": "Rainbow bush",
+    "scientific_name": "Portulacaria afra 'Variegata'",
+    "aliases": [
+      "variegated elephant bush"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Cream-edged leaves on pink stems.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a8c080",
+      "leaf_size": 0.4,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "silver-dollar-jade",
+    "name": "Silver dollar jade",
+    "scientific_name": "Crassula arborescens",
+    "aliases": [
+      "silver jade",
+      "chinese jade"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Round silver leaves with red rims.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#9ab0a8",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "string-of-buttons",
+    "name": "String of buttons",
+    "scientific_name": "Crassula perforata",
+    "aliases": [
+      "necklace vine",
+      "stacked crassula"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Leaves stacked like beads on a string.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 0.4,
+      "height_in": 10,
+      "spread_in": 8,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "campfire-crassula",
+    "name": "Campfire crassula",
+    "scientific_name": "Crassula capitella 'Campfire'",
+    "aliases": [
+      "campfire plant",
+      "red pagoda"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Turns flame red in full sun.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#d0602a",
+      "leaf_size": 0.4,
+      "height_in": 6,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "watch-chain",
+    "name": "Watch chain",
+    "scientific_name": "Crassula muscosa",
+    "aliases": [
+      "rattail crassula",
+      "zipper plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Tiny scale leaves on braided stems.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 0.3,
+      "height_in": 8,
+      "spread_in": 8,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "double-adenium",
+    "name": "Double adenium",
+    "scientific_name": "Adenium obesum",
+    "aliases": [
+      "double desert rose",
+      "double petal adenium"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 55,
+    "max_temp_f": 115,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Layered blooms; same dry winter care as single adenium.",
+    "model": "adenium",
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.9,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#e0306a",
+      "flower_shape": "rose",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "adenium-arabicum",
+    "name": "Adenium arabicum",
+    "scientific_name": "Adenium arabicum",
+    "aliases": [
+      "fat-trunk adenium",
+      "arabicum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 55,
+    "max_temp_f": 115,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A huge swollen trunk; slow and very tough.",
+    "model": "adenium",
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.9,
+      "height_in": 30,
+      "spread_in": 24,
+      "density": 0.6,
+      "flower_color": "#e05a8a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "echeveria",
+    "name": "Echeveria",
+    "scientific_name": "Echeveria elegans",
+    "aliases": [
+      "mexican snowball",
+      "white mexican rose"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Water the soil, not the rosette, and let it dry fully.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#9ab8b0",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "perle-von-nurnberg",
+    "name": "Perle von Nurnberg",
+    "scientific_name": "Echeveria 'Perle von Nürnberg'",
+    "aliases": [
+      "pearl of nuremberg"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Lilac-pink powdery rosettes.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a890b0",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "black-prince-echeveria",
+    "name": "Black prince echeveria",
+    "scientific_name": "Echeveria 'Black Prince'",
+    "aliases": [
+      "black prince"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Near-black rosettes with red flowers.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#3a2a2a",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#d8302a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lola-echeveria",
+    "name": "Lola echeveria",
+    "scientific_name": "Echeveria 'Lola'",
+    "aliases": [
+      "lola"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Pale pink-lavender rosettes.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#c8b0b8",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lipstick-echeveria",
+    "name": "Lipstick echeveria",
+    "scientific_name": "Echeveria agavoides",
+    "aliases": [
+      "molded wax agave"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Pointed green leaves tipped red.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa86a",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "plush-plant",
+    "name": "Plush plant",
+    "scientific_name": "Echeveria pulvinata",
+    "aliases": [
+      "chenille echeveria",
+      "chenille plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Fuzzy leaves on short stems.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa070",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ghost-plant",
+    "name": "Ghost plant",
+    "scientific_name": "Graptopetalum paraguayense",
+    "aliases": [
+      "mother of pearl plant",
+      "graptopetalum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Pearly grey rosettes that trail with age.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#b0a8b8",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "graptoveria-debbie",
+    "name": "Graptoveria Debbie",
+    "scientific_name": "× Graptoveria 'Debbie'",
+    "aliases": [
+      "debbie"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Pink, powdery rosettes.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#c8a0b8",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "moonstones",
+    "name": "Moonstones",
+    "scientific_name": "Pachyphytum oviferum",
+    "aliases": [
+      "sugared almond plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Plump pastel egg-shaped leaves.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#c0c0d0",
+      "leaf_size": 0.8,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#f0905a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "hens-and-chicks",
+    "name": "Hens and chicks",
+    "scientific_name": "Sempervivum tectorum",
+    "aliases": [
+      "houseleek",
+      "common houseleek",
+      "sempervivum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 0,
+    "max_temp_f": 90,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Very hardy; offsets cluster round the mother rosette.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7a8a6a",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#c06a8a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cobweb-houseleek",
+    "name": "Cobweb houseleek",
+    "scientific_name": "Sempervivum arachnoideum",
+    "aliases": [
+      "cobweb hens and chicks"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 0,
+    "max_temp_f": 90,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Rosettes wrapped in white webbing.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7a9a6a",
+      "leaf_size": 0.4,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.85,
+      "flower_color": "#d05a8a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "aeonium",
+    "name": "Aeonium",
+    "scientific_name": "Aeonium arboreum",
+    "aliases": [
+      "tree houseleek",
+      "irish rose"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 40,
+    "light": "part_sun",
+    "notes": "Rosettes on branching stems; rests in summer heat.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f8a3a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "black-rose-aeonium",
+    "name": "Black rose aeonium",
+    "scientific_name": "Aeonium 'Zwartkop'",
+    "aliases": [
+      "zwartkop",
+      "black aeonium"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 40,
+    "light": "part_sun",
+    "notes": "Glossy black-purple rosettes.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#3a1f2a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bears-paw",
+    "name": "Bear's paw",
+    "scientific_name": "Cotyledon tomentosa",
+    "aliases": [
+      "bear paw",
+      "kitten paws"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Fuzzy leaves with red claw tips.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa060",
+      "leaf_size": 0.6,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.85,
+      "flower_color": "#f08a6a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pigs-ear",
+    "name": "Pig's ear",
+    "scientific_name": "Cotyledon orbiculata",
+    "aliases": [
+      "round-leaved navelwort"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 30,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Thick, silvery leaves with red rims.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a0b0a8",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.85,
+      "flower_color": "#f07a4a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lithops",
+    "name": "Lithops",
+    "scientific_name": "Lithops spp.",
+    "aliases": [
+      "living stones",
+      "pebble plants"
+    ],
+    "category": "succulent",
+    "water_interval_days": 21,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Water only in its growing season; never in summer rest.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a89a80",
+      "leaf_size": 0.5,
+      "height_in": 1,
+      "spread_in": 2,
+      "density": 0.85,
+      "flower_color": "#f2e070",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "burros-tail",
+    "name": "Burro's tail",
+    "scientific_name": "Sedum morganianum",
+    "aliases": [
+      "donkey's tail",
+      "lamb's tail"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Plump leaves drop off at a touch; hang it out of reach.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8ab0a0",
+      "leaf_size": 0.5,
+      "height_in": 4,
+      "spread_in": 12,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "jelly-bean-plant",
+    "name": "Jelly bean plant",
+    "scientific_name": "Sedum rubrotinctum",
+    "aliases": [
+      "pork and beans"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 30,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Bean-shaped leaves that redden in sun.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa04a",
+      "leaf_size": 0.5,
+      "height_in": 6,
+      "spread_in": 8,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "golden-sedum",
+    "name": "Golden sedum",
+    "scientific_name": "Sedum adolphii",
+    "aliases": [
+      "golden glow sedum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Golden rosettes on short stems.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#c8b060",
+      "leaf_size": 0.5,
+      "height_in": 6,
+      "spread_in": 10,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "coppertone-stonecrop",
+    "name": "Coppertone stonecrop",
+    "scientific_name": "Sedum nussbaumerianum",
+    "aliases": [
+      "coppertone sedum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Copper-orange leaves in full sun.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#d0904a",
+      "leaf_size": 0.5,
+      "height_in": 6,
+      "spread_in": 10,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "two-row-stonecrop",
+    "name": "Two-row stonecrop",
+    "scientific_name": "Phedimus spurius",
+    "aliases": [
+      "dragon's blood sedum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A hardy red-tinged carpet.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7a5a4a",
+      "leaf_size": 0.5,
+      "height_in": 4,
+      "spread_in": 14,
+      "density": 0.9,
+      "flower_color": "#d02a5a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "autumn-joy",
+    "name": "Autumn joy",
+    "scientific_name": "Hylotelephium 'Herbstfreude'",
+    "aliases": [
+      "autumn joy sedum",
+      "showy stonecrop"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Flat pink heads in late summer.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa090",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.9,
+      "flower_color": "#c04a6a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "goldmoss-stonecrop",
+    "name": "Goldmoss stonecrop",
+    "scientific_name": "Sedum acre",
+    "aliases": [
+      "goldmoss",
+      "biting stonecrop"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A tiny hardy mat with yellow stars.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.3,
+      "height_in": 2,
+      "spread_in": 14,
+      "density": 0.9,
+      "flower_color": "#f2d23a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mexican-stonecrop",
+    "name": "Mexican stonecrop",
+    "scientific_name": "Sedum mexicanum",
+    "aliases": [
+      "mexican sedum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Lime-green needle leaves and yellow flowers.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a8c050",
+      "leaf_size": 0.3,
+      "height_in": 4,
+      "spread_in": 14,
+      "density": 0.9,
+      "flower_color": "#f2d23a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kalanchoe",
+    "name": "Kalanchoe",
+    "scientific_name": "Kalanchoe blossfeldiana",
+    "aliases": [
+      "flaming katy",
+      "florist kalanchoe",
+      "christmas kalanchoe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Short days trigger its flowers; let it dry between waterings.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#2f6a2f",
+      "leaf_size": 1.0,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_color": "#e0303a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "calandiva",
+    "name": "Calandiva",
+    "scientific_name": "Kalanchoe blossfeldiana 'Calandiva'",
+    "aliases": [
+      "double kalanchoe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Rosebud-like double flowers.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#2f6a2f",
+      "leaf_size": 1.0,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_color": "#f06a8a",
+      "flower_shape": "rose",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "panda-plant",
+    "name": "Panda plant",
+    "scientific_name": "Kalanchoe tomentosa",
+    "aliases": [
+      "pussy ears",
+      "chocolate soldier"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Furry grey leaves with brown tips.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a0a890",
+      "leaf_size": 1.0,
+      "height_in": 14,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "paddle-plant",
+    "name": "Paddle plant",
+    "scientific_name": "Kalanchoe luciae",
+    "aliases": [
+      "flapjack",
+      "desert cabbage"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Stacked round paddles that turn red in sun.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#a0b890",
+      "leaf_size": 1.6,
+      "height_in": 12,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mother-of-thousands",
+    "name": "Mother of thousands",
+    "scientific_name": "Kalanchoe daigremontiana",
+    "aliases": [
+      "alligator plant",
+      "mexican hat plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Baby plantlets line every leaf edge.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#5a7a5a",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mother-of-millions",
+    "name": "Mother of millions",
+    "scientific_name": "Kalanchoe delagoensis",
+    "aliases": [
+      "chandelier plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Spreads everywhere from tiny plantlets.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#7a8a7a",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_color": "#f06a3a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "life-plant",
+    "name": "Life plant",
+    "scientific_name": "Kalanchoe pinnata",
+    "aliases": [
+      "miracle leaf",
+      "patharchatta",
+      "pattharchur",
+      "panfuti",
+      "cathedral bells",
+      "ranakalli"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A single leaf on soil grows new plants.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 30,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_color": "#c86a5a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lavender-scallops",
+    "name": "Lavender scallops",
+    "scientific_name": "Kalanchoe fedtschenkoi",
+    "aliases": [
+      "gray kalanchoe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Blue-grey scalloped leaves edged pink.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8aa0b0",
+      "leaf_size": 1.0,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_color": "#e07a5a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "felt-bush",
+    "name": "Felt bush",
+    "scientific_name": "Kalanchoe beharensis",
+    "aliases": [
+      "elephant's ear kalanchoe",
+      "velvet leaf kalanchoe"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Big felted triangular leaves on a woody stem.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#9a9a80",
+      "leaf_size": 1.6,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "string-of-pearls",
+    "name": "String of pearls",
+    "scientific_name": "Curio rowleyanus",
+    "aliases": [
+      "string of beads",
+      "pearl vine"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Water lightly; shrivelled pearls mean thirst, mushy ones too much water.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 0.3,
+      "height_in": 4,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "string-of-bananas",
+    "name": "String of bananas",
+    "scientific_name": "Curio radicans",
+    "aliases": [
+      "banana vine",
+      "fishhooks"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Banana-shaped leaves; faster and tougher than pearls.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 0.4,
+      "height_in": 4,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "string-of-dolphins",
+    "name": "String of dolphins",
+    "scientific_name": "Curio × peregrinus",
+    "aliases": [
+      "dolphin necklace"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Leaves shaped like leaping dolphins.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 0.4,
+      "height_in": 4,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "string-of-hearts",
+    "name": "String of hearts",
+    "scientific_name": "Ceropegia woodii",
+    "aliases": [
+      "rosary vine",
+      "chain of hearts",
+      "sweetheart vine"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Marbled heart leaves on thread-thin stems.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#7a8a7a",
+      "leaf_size": 0.4,
+      "height_in": 4,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "blue-chalksticks",
+    "name": "Blue chalksticks",
+    "scientific_name": "Curio repens",
+    "aliases": [
+      "blue senecio",
+      "blue chalk sticks"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 30,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Powder-blue finger leaves.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#8ab0c0",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 14,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ice-plant",
+    "name": "Ice plant",
+    "scientific_name": "Delosperma cooperi",
+    "aliases": [
+      "trailing ice plant",
+      "hardy ice plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Glittering magenta daisies on a mat.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f9a6a",
+      "leaf_size": 0.3,
+      "height_in": 4,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#c02a8a",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "livingstone-daisy",
+    "name": "Livingstone daisy",
+    "scientific_name": "Cleretum bellidiforme",
+    "aliases": [
+      "mesembryanthemum",
+      "ice plant daisy"
+    ],
+    "category": "succulent",
+    "water_interval_days": 5,
+    "min_temp_f": 32,
+    "max_temp_f": 85,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Bright daisies that open only in sun.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7fa06a",
+      "leaf_size": 0.3,
+      "height_in": 4,
+      "spread_in": 10,
+      "density": 0.6,
+      "flower_color": "#e070a0",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "century-plant",
+    "name": "Century plant",
+    "scientific_name": "Agave americana",
+    "aliases": [
+      "american aloe",
+      "maguey"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 25,
+    "max_temp_f": 110,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Huge spiny rosette; give it room and wear gloves.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#8aa0a0",
+      "leaf_size": 2.0,
+      "height_in": 36,
+      "spread_in": 48,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "foxtail-agave",
+    "name": "Foxtail agave",
+    "scientific_name": "Agave attenuata",
+    "aliases": [
+      "lion's tail",
+      "swan's neck agave"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 35,
+    "max_temp_f": 110,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Soft, spineless pale leaves.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#8ab0a0",
+      "leaf_size": 2.0,
+      "height_in": 30,
+      "spread_in": 36,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "queen-victoria-agave",
+    "name": "Queen Victoria agave",
+    "scientific_name": "Agave victoriae-reginae",
+    "aliases": [
+      "royal agave"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 20,
+    "max_temp_f": 110,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "A tight dome of white-lined leaves.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#3f5a4a",
+      "leaf_size": 0.8,
+      "height_in": 10,
+      "spread_in": 14,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "caribbean-agave",
+    "name": "Caribbean agave",
+    "scientific_name": "Agave angustifolia",
+    "aliases": [
+      "variegated caribbean agave"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 30,
+    "max_temp_f": 110,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Narrow, cream-edged spiny leaves.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#9ab88a",
+      "leaf_size": 2.0,
+      "height_in": 30,
+      "spread_in": 36,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "spineless-yucca",
+    "name": "Spineless yucca",
+    "scientific_name": "Yucca gigantea",
+    "aliases": [
+      "giant yucca",
+      "yucca elephantipes",
+      "stick yucca"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 30,
+    "max_temp_f": 110,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Strappy leaves on a thick cane; very drought tolerant.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 60,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "adams-needle",
+    "name": "Adam's needle",
+    "scientific_name": "Yucca filamentosa",
+    "aliases": [
+      "needle palm yucca"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 10,
+    "max_temp_f": 110,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "A hardy yucca with curly white threads.",
+    "model": null,
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#6f8a6a",
+      "leaf_size": 1.2,
+      "height_in": 24,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_color": "#f6f2e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ponytail-palm",
+    "name": "Ponytail palm",
+    "scientific_name": "Beaucarnea recurvata",
+    "aliases": [
+      "elephant's foot",
+      "ponytail plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 35,
+    "max_temp_f": 110,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Stores water in its swollen base; water rarely.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f7a4a",
+      "leaf_size": 0.6,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "crown-of-thorns",
+    "name": "Crown of thorns",
+    "scientific_name": "Euphorbia milii",
+    "aliases": [
+      "christ plant",
+      "christ thorn",
+      "milii"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Thorny stems and bright bracts nearly all year; the sap irritates skin.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#d8203a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "devils-backbone",
+    "name": "Devil's backbone",
+    "scientific_name": "Euphorbia tithymaloides",
+    "aliases": [
+      "zigzag plant",
+      "slipper plant",
+      "redbird flower"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Zigzag stems with cream-edged leaves.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6f9a6a",
+      "leaf_size": 0.6,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#e0402a",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "african-milk-tree",
+    "name": "African milk tree",
+    "scientific_name": "Euphorbia trigona",
+    "aliases": [
+      "cathedral cactus",
+      "african milk bush"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Tall ribbed stems with small leaves.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 48,
+      "spread_in": 14,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pencil-cactus",
+    "name": "Pencil cactus",
+    "scientific_name": "Euphorbia tirucalli",
+    "aliases": [
+      "firesticks",
+      "milk bush",
+      "indian tree spurge"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Pencil-thin green stems; the white sap is toxic.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.6,
+      "height_in": 48,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "dragon-bones",
+    "name": "Dragon bones",
+    "scientific_name": "Euphorbia lactea",
+    "aliases": [
+      "mottled spurge",
+      "candelabra cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Marbled, ridged branching stems.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f8a5a",
+      "leaf_size": 0.6,
+      "height_in": 48,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "baseball-plant",
+    "name": "Baseball plant",
+    "scientific_name": "Euphorbia obesa",
+    "aliases": [
+      "living baseball"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A striped green ball; water very sparingly.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f8a6a",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 4,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "madagascar-palm",
+    "name": "Madagascar palm",
+    "scientific_name": "Pachypodium lamerei",
+    "aliases": [
+      "pachypodium"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 50,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Spiny trunk crowned with long leaves.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 0.6,
+      "height_in": 48,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#f6f2ee",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "starfish-flower",
+    "name": "Starfish flower",
+    "scientific_name": "Stapelia gigantea",
+    "aliases": [
+      "carrion flower",
+      "giant toad plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Huge hairy star flowers with a foul smell.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#6f8a5a",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 14,
+      "density": 0.6,
+      "flower_color": "#c0a070",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "golden-barrel-cactus",
+    "name": "Golden barrel cactus",
+    "scientific_name": "Kroenleinia grusonii",
+    "aliases": [
+      "mother-in-law's cushion",
+      "golden ball cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Slow, round and golden-spined; water rarely.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 12,
+      "spread_in": 12,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bunny-ear-cactus",
+    "name": "Bunny ear cactus",
+    "scientific_name": "Opuntia microdasys",
+    "aliases": [
+      "angel's wings cactus",
+      "polka-dot cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Pads with fuzzy dots that are full of tiny barbs.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_color": "#f2e050",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "prickly-pear",
+    "name": "Prickly pear",
+    "scientific_name": "Opuntia ficus-indica",
+    "aliases": [
+      "nagphani",
+      "indian fig cactus",
+      "cactus pear"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 25,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Flat pads and edible fruit; handle with tongs.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f8a5a",
+      "leaf_size": 1.6,
+      "height_in": 48,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_color": "#c02a5a",
+      "fruit_unripe_color": "#7fae4a",
+      "fruit_shape": "oval",
+      "fruit_size": 0.8
+    }
+  },
+  {
+    "key": "moon-cactus",
+    "name": "Moon cactus",
+    "scientific_name": "Gymnocalycium mihanovichii",
+    "aliases": [
+      "hibotan",
+      "ruby ball cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 50,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "A coloured cactus grafted on a green stem; keep out of harsh sun.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#e0302a",
+      "leaf_size": 1.0,
+      "height_in": 4,
+      "spread_in": 3,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "old-man-cactus",
+    "name": "Old man cactus",
+    "scientific_name": "Cephalocereus senilis",
+    "aliases": [
+      "old man of mexico"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A column wrapped in long white hair.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#d0d0c8",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 6,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fairy-castle-cactus",
+    "name": "Fairy castle cactus",
+    "scientific_name": "Acanthocereus tetragonus 'Fairy Castle'",
+    "aliases": [
+      "fairy castle"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Clusters of little turrets.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 8,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ladyfinger-cactus",
+    "name": "Ladyfinger cactus",
+    "scientific_name": "Mammillaria elongata",
+    "aliases": [
+      "gold lace cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Finger-like stems in golden lace spines.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 6,
+      "spread_in": 10,
+      "density": 0.7,
+      "flower_color": "#f2eecc",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "powder-puff-cactus",
+    "name": "Powder puff cactus",
+    "scientific_name": "Mammillaria bocasana",
+    "aliases": [
+      "powderpuff cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Silky white balls with a ring of flowers.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#c8d0c0",
+      "leaf_size": 1.0,
+      "height_in": 4,
+      "spread_in": 8,
+      "density": 0.7,
+      "flower_color": "#f2e0e0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pincushion-cactus",
+    "name": "Pincushion cactus",
+    "scientific_name": "Mammillaria spp.",
+    "aliases": [
+      "mammillaria"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Small balls ringed with flowers in spring.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 4,
+      "spread_in": 6,
+      "density": 0.7,
+      "flower_color": "#e070a0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bishops-cap",
+    "name": "Bishop's cap",
+    "scientific_name": "Astrophytum myriostigma",
+    "aliases": [
+      "bishop's hat"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A spineless, star-shaped speckled cactus.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7a8a80",
+      "leaf_size": 1.0,
+      "height_in": 6,
+      "spread_in": 6,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "star-cactus",
+    "name": "Star cactus",
+    "scientific_name": "Astrophytum asterias",
+    "aliases": [
+      "sand dollar cactus",
+      "sea urchin cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A flat spineless dome.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5a6a5a",
+      "leaf_size": 1.0,
+      "height_in": 2,
+      "spread_in": 4,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "easter-lily-cactus",
+    "name": "Easter lily cactus",
+    "scientific_name": "Echinopsis oxygona",
+    "aliases": [
+      "echinopsis"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Huge trumpet flowers that last a day.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 6,
+      "spread_in": 8,
+      "density": 0.7,
+      "flower_color": "#f0c0d0",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "peruvian-apple-cactus",
+    "name": "Peruvian apple cactus",
+    "scientific_name": "Cereus repandus",
+    "aliases": [
+      "cereus",
+      "column cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 35,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A tall blue-green column.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f8a7a",
+      "leaf_size": 1.0,
+      "height_in": 72,
+      "spread_in": 12,
+      "density": 0.7,
+      "flower_color": "#f6f2ee",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "blue-torch-cactus",
+    "name": "Blue torch cactus",
+    "scientific_name": "Pilosocereus pachycladus",
+    "aliases": [
+      "blue columnar cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Powder-blue columns with woolly tips.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7aa0b0",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 10,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fishhook-barrel",
+    "name": "Fishhook barrel",
+    "scientific_name": "Ferocactus latispinus",
+    "aliases": [
+      "devil's tongue barrel"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Fierce hooked red spines.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 12,
+      "spread_in": 12,
+      "density": 0.7,
+      "flower_color": "#e070a0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "hedgehog-cactus",
+    "name": "Hedgehog cactus",
+    "scientific_name": "Echinocereus spp.",
+    "aliases": [
+      "echinocereus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 30,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Low clumps with big bright flowers.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.7,
+      "flower_color": "#d0408a",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "saguaro",
+    "name": "Saguaro",
+    "scientific_name": "Carnegiea gigantea",
+    "aliases": [
+      "saguaro cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 30,
+    "max_temp_f": 110,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Grows only inches a year in a pot.",
+    "model": null,
+    "form": "column_cactus",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 6,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "christmas-cactus",
+    "name": "Christmas cactus",
+    "scientific_name": "Schlumbergera × buckleyi",
+    "aliases": [
+      "holiday cactus",
+      "schlumbergera"
+    ],
+    "category": "succulent",
+    "water_interval_days": 5,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "A forest cactus: water more than desert cacti and keep from harsh sun.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 0.8,
+      "height_in": 8,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#e0306a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "rat-tail-cactus",
+    "name": "Rat tail cactus",
+    "scientific_name": "Disocactus flagelliformis",
+    "aliases": [
+      "rattail cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Long trailing stems with pink flowers.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6f8a4a",
+      "leaf_size": 0.8,
+      "height_in": 8,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#e0307a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fishbone-cactus",
+    "name": "Fishbone cactus",
+    "scientific_name": "Disocactus anguliger",
+    "aliases": [
+      "ric rac cactus",
+      "zigzag cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 5,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Flat zigzag stems; fragrant night flowers.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.8,
+      "height_in": 8,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#f6f2e8",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mistletoe-cactus",
+    "name": "Mistletoe cactus",
+    "scientific_name": "Rhipsalis baccifera",
+    "aliases": [
+      "rhipsalis"
+    ],
+    "category": "succulent",
+    "water_interval_days": 5,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Thin pencil stems in a hanging cascade.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.8,
+      "height_in": 8,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#f6f2ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "brahma-kamal",
+    "name": "Brahma kamal",
+    "scientific_name": "Epiphyllum oxypetalum",
+    "aliases": [
+      "queen of the night",
+      "nishagandhi",
+      "gulbakawali",
+      "dutchman's pipe cactus"
+    ],
+    "category": "succulent",
+    "water_interval_days": 5,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Huge white fragrant flowers open for one night.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "orchid-cactus",
+    "name": "Orchid cactus",
+    "scientific_name": "Epiphyllum hybrids",
+    "aliases": [
+      "epiphyllum"
+    ],
+    "category": "succulent",
+    "water_interval_days": 5,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Flat stems with spectacular flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 24,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#e0507a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
   }
 ]
