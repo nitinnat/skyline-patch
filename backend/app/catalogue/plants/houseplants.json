@@ -1,0 +1,211 @@
+[
+  {
+    "key": "money-plant",
+    "name": "Money plant",
+    "scientific_name": "Epipremnum aureum",
+    "aliases": [
+      "pothos",
+      "golden pothos",
+      "devil's ivy",
+      "money vine"
+    ],
+    "category": "generic",
+    "water_interval_days": 5,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 20,
+    "light": "shade",
+    "notes": "Keep it out of hot afternoon sun.",
+    "model": "money_plant",
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#5d9a3c",
+      "leaf_size": 1.0,
+      "height_in": 12,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "monstera",
+    "name": "Monstera",
+    "scientific_name": "Monstera deliciosa",
+    "aliases": [
+      "swiss cheese plant",
+      "monstera deliciosa plant",
+      "split-leaf philodendron"
+    ],
+    "category": "generic",
+    "water_interval_days": 7,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 20,
+    "light": "part_sun",
+    "notes": "Bright shade suits it; the leaf holes come with age.",
+    "model": "monstera",
+    "form": "broadleaf_tropical",
+    "look": {
+      "leaf": "split",
+      "leaf_color": "#2f6b35",
+      "leaf_size": 2.0,
+      "height_in": 48,
+      "spread_in": 36,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "snake-plant",
+    "name": "Snake plant",
+    "scientific_name": "Dracaena trifasciata",
+    "aliases": [
+      "sansevieria",
+      "mother-in-law's tongue",
+      "saas ki zuban",
+      "viper's bowstring hemp"
+    ],
+    "category": "succulent",
+    "water_interval_days": 14,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Water sparingly; rot is the main risk.",
+    "model": "snake_plant",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#3f6e3a",
+      "leaf_size": 1.5,
+      "height_in": 30,
+      "spread_in": 12,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "spider-plant",
+    "name": "Spider plant",
+    "scientific_name": "Chlorophytum comosum",
+    "aliases": [
+      "airplane plant",
+      "ribbon plant",
+      "spider ivy"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Hangs baby plantlets on long stems; brown tips mean hard water or dry air.",
+    "model": "spider_plant",
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#6fa050",
+      "leaf_size": 1.0,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "peace-lily",
+    "name": "Peace lily",
+    "scientific_name": "Spathiphyllum wallisii",
+    "aliases": [
+      "spathiphyllum",
+      "white sails",
+      "peace lily plant"
+    ],
+    "category": "flowering",
+    "water_interval_days": 3,
+    "min_temp_f": 55,
+    "max_temp_f": 90,
+    "max_wind_mph": 20,
+    "light": "shade",
+    "notes": "Droops dramatically when thirsty and perks up after a drink.",
+    "model": "peace_lily",
+    "form": "broadleaf_tropical",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#2f5f2f",
+      "leaf_size": 1.4,
+      "height_in": 24,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_color": "#f6f6f0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "zz-plant",
+    "name": "ZZ plant",
+    "scientific_name": "Zamioculcas zamiifolia",
+    "aliases": [
+      "zanzibar gem",
+      "zz",
+      "zamioculcas",
+      "eternity plant"
+    ],
+    "category": "generic",
+    "water_interval_days": 12,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Stores water in thick roots; overwatering is the only real danger.",
+    "model": "zz_plant",
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.0,
+      "height_in": 24,
+      "spread_in": 20,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "areca-palm",
+    "name": "Areca palm",
+    "scientific_name": "Dypsis lutescens",
+    "aliases": [
+      "butterfly palm",
+      "golden cane palm",
+      "yellow palm",
+      "areca palm plant"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Keep evenly moist and out of harsh midday sun.",
+    "model": "areca_palm",
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#6f9a3a",
+      "leaf_size": 1.2,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  }
+]
