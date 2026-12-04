@@ -1,0 +1,97 @@
+[
+  {
+    "key": "aloe-vera",
+    "name": "Aloe vera",
+    "scientific_name": "Aloe vera",
+    "aliases": [
+      "aloe",
+      "ghritkumari",
+      "ghee kumari",
+      "kathalai",
+      "kalabanda",
+      "lolisara",
+      "ghritakumari",
+      "korphad"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Water deeply, and only when the soil is dry.",
+    "model": "aloe",
+    "form": "rosette_succulent",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#7fa36a",
+      "leaf_size": 1.2,
+      "height_in": 18,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#f0a030",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "jade-plant",
+    "name": "Jade plant",
+    "scientific_name": "Crassula ovata",
+    "aliases": [
+      "jade",
+      "friendship tree",
+      "money jade"
+    ],
+    "category": "succulent",
+    "water_interval_days": 10,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 35,
+    "light": "part_sun",
+    "notes": "Let the soil dry fully between waterings.",
+    "model": "jade",
+    "form": "small_tree",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#4f8f4a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "adenium",
+    "name": "Adenium",
+    "scientific_name": "Adenium obesum",
+    "aliases": [
+      "desert rose",
+      "impala lily",
+      "mock azalea",
+      "adenium plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 55,
+    "max_temp_f": 115,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Keep it dry and warm in winter; it drops leaves and rots if cold and wet.",
+    "model": "adenium",
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.9,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.6,
+      "flower_color": "#e0306a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  }
+]

@@ -1,0 +1,2309 @@
+[
+  {
+    "key": "coriander",
+    "name": "Coriander",
+    "scientific_name": "Coriandrum sativum",
+    "aliases": [
+      "dhaniya",
+      "dhania",
+      "cilantro",
+      "kothamalli",
+      "kothimbir",
+      "kothimeera",
+      "kottambari",
+      "hara dhaniya",
+      "chinese parsley",
+      "dhone pata"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 85,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Bolts fast in heat; sow a little every two weeks.",
+    "model": "coriander",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.8,
+      "height_in": 12,
+      "spread_in": 8,
+      "density": 0.7,
+      "flower_color": "#f4f0e8",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "slow-bolt-coriander",
+    "name": "Slow-bolt coriander",
+    "scientific_name": "Coriandrum sativum",
+    "aliases": [
+      "slow bolt cilantro",
+      "leafy coriander"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Bred to stay leafy longer before flowering.",
+    "model": "coriander",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.8,
+      "height_in": 14,
+      "spread_in": 8,
+      "density": 0.7,
+      "flower_color": "#f4f0e8",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "culantro",
+    "name": "Culantro",
+    "scientific_name": "Eryngium foetidum",
+    "aliases": [
+      "mexican coriander",
+      "long coriander",
+      "bandhaniya",
+      "sawtooth coriander",
+      "mandhania"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "shade",
+    "notes": "A rosette of serrated leaves that tastes like strong coriander; likes shade.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "vietnamese-coriander",
+    "name": "Vietnamese coriander",
+    "scientific_name": "Persicaria odorata",
+    "aliases": [
+      "rau ram",
+      "laksa leaf"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Spreads in damp soil; keep it moist.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 14,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "tulsi",
+    "name": "Tulsi",
+    "scientific_name": "Ocimum tenuiflorum",
+    "aliases": [
+      "holy basil",
+      "tulasi",
+      "thulasi",
+      "tulshi",
+      "thulsi"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Pinch the flower spikes to keep the leaves coming.",
+    "model": "tulsi",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4a7f3a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#b48ac9",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "krishna-tulsi",
+    "name": "Krishna tulsi",
+    "scientific_name": "Ocimum tenuiflorum",
+    "aliases": [
+      "shyama tulsi",
+      "purple holy basil",
+      "krishna tulasi"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Purple-tinged leaves and stems; same care as green tulsi.",
+    "model": "tulsi",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5a3f4a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#8a4f9a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "rama-tulsi",
+    "name": "Rama tulsi",
+    "scientific_name": "Ocimum tenuiflorum",
+    "aliases": [
+      "green holy basil",
+      "sri tulsi",
+      "rama tulasi"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "The green holy basil with a mild, sweet scent.",
+    "model": "tulsi",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8f3a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#c8b0d8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "vana-tulsi",
+    "name": "Vana tulsi",
+    "scientific_name": "Ocimum gratissimum",
+    "aliases": [
+      "van tulsi",
+      "clove basil",
+      "african basil",
+      "ram tulasi"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A tall, woody tulsi with large leaves.",
+    "model": "tulsi",
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4a7f3a",
+      "leaf_size": 1.4,
+      "height_in": 48,
+      "spread_in": 30,
+      "density": 0.8,
+      "flower_color": "#e0d8c8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kapoor-tulsi",
+    "name": "Kapoor tulsi",
+    "scientific_name": "Ocimum kilimandscharicum",
+    "aliases": [
+      "camphor basil",
+      "karpoora tulasi"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Camphor-scented leaves; a bushy perennial.",
+    "model": "tulsi",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6f8a5a",
+      "leaf_size": 0.8,
+      "height_in": 36,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#e8e0f0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "basil",
+    "name": "Basil",
+    "scientific_name": "Ocimum basilicum",
+    "aliases": [
+      "sweet basil",
+      "genovese basil",
+      "italian basil",
+      "sabja",
+      "tukmaria"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Pinch the tips to keep it bushy and harvest before it flowers.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 1.3,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2eef2",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "thai-basil",
+    "name": "Thai basil",
+    "scientific_name": "Ocimum basilicum var. thyrsiflora",
+    "aliases": [
+      "horapha",
+      "anise basil"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Purple stems and flowers with an anise scent.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#9a5fb5",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lemon-basil",
+    "name": "Lemon basil",
+    "scientific_name": "Ocimum × africanum",
+    "aliases": [
+      "thai lemon basil",
+      "hoary basil"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Narrow leaves with a strong lemon scent.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7fae4a",
+      "leaf_size": 0.8,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2eef2",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "purple-basil",
+    "name": "Purple basil",
+    "scientific_name": "Ocimum basilicum 'Purpurascens'",
+    "aliases": [
+      "dark opal basil",
+      "red basil"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Deep purple leaves.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5a2f4a",
+      "leaf_size": 1.3,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#e0b0d8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cinnamon-basil",
+    "name": "Cinnamon basil",
+    "scientific_name": "Ocimum basilicum 'Cinnamon'",
+    "aliases": [
+      "mexican spice basil"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Cinnamon-scented leaves, purple stems.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 1.3,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#b08ad0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "greek-basil",
+    "name": "Greek basil",
+    "scientific_name": "Ocimum minimum",
+    "aliases": [
+      "bush basil",
+      "globe basil",
+      "dwarf basil"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Tiny leaves on a neat dome.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.5,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.95,
+      "flower_color": "#f2eef2",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lettuce-leaf-basil",
+    "name": "Lettuce leaf basil",
+    "scientific_name": "Ocimum basilicum 'Napoletano'",
+    "aliases": [
+      "napoletano basil"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Huge crinkled leaves.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6faa48",
+      "leaf_size": 1.8,
+      "height_in": 18,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2eef2",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "african-blue-basil",
+    "name": "African blue basil",
+    "scientific_name": "Ocimum kilimandscharicum × basilicum",
+    "aliases": [
+      "blue basil"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "A sterile perennial basil that flowers nonstop.",
+    "model": "basil",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f6a4a",
+      "leaf_size": 1.3,
+      "height_in": 30,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_color": "#9a6fc0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mint",
+    "name": "Mint",
+    "scientific_name": "Mentha spicata",
+    "aliases": [
+      "pudina",
+      "pudhina",
+      "spearmint",
+      "phudina",
+      "pudina leaves",
+      "pudina patta"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Spreads fast; give it its own pot and keep it moist.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.9,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "peppermint",
+    "name": "Peppermint",
+    "scientific_name": "Mentha × piperita",
+    "aliases": [
+      "black mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Dark leaves and purple stems; strongly cooling.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 0.9,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "apple-mint",
+    "name": "Apple mint",
+    "scientific_name": "Mentha suaveolens",
+    "aliases": [
+      "woolly mint",
+      "round-leaved mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Soft fuzzy leaves with a fruity scent.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7a9a6a",
+      "leaf_size": 1.1,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pineapple-mint",
+    "name": "Pineapple mint",
+    "scientific_name": "Mentha suaveolens 'Variegata'",
+    "aliases": [
+      "variegated apple mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Cream-edged fuzzy leaves.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#9ab87a",
+      "leaf_size": 1.0,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mojito-mint",
+    "name": "Mojito mint",
+    "scientific_name": "Mentha × villosa",
+    "aliases": [
+      "cuban mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Mild, sweet mint for drinks.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5aa040",
+      "leaf_size": 0.9,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "corsican-mint",
+    "name": "Corsican mint",
+    "scientific_name": "Mentha requienii",
+    "aliases": [
+      "creeping mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "shade",
+    "notes": "A tiny-leaved mat for damp shady corners.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.3,
+      "height_in": 2,
+      "spread_in": 12,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "japanese-mint",
+    "name": "Japanese mint",
+    "scientific_name": "Mentha arvensis",
+    "aliases": [
+      "corn mint",
+      "field mint",
+      "menthol mint",
+      "wild mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A strong menthol mint, often grown in North India.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.9,
+      "height_in": 12,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pennyroyal",
+    "name": "Pennyroyal",
+    "scientific_name": "Mentha pulegium",
+    "aliases": [
+      "pennyroyal mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A low creeping mint; not for eating.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.5,
+      "height_in": 6,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "horse-mint",
+    "name": "Horse mint",
+    "scientific_name": "Mentha longifolia",
+    "aliases": [
+      "horsemint",
+      "silver mint"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Grey, felted leaves on tall stems.",
+    "model": "mint",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7f9a7a",
+      "leaf_size": 1.2,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.85,
+      "flower_color": "#e0c8e8",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lemongrass",
+    "name": "Lemongrass",
+    "scientific_name": "Cymbopogon citratus",
+    "aliases": [
+      "lemon grass",
+      "gavati chaha",
+      "hari chai",
+      "sera",
+      "injipullu",
+      "nimma gaddi",
+      "lili chai",
+      "majjige hullu"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Grows into a big clump; divide it each spring and keep it moist in summer.",
+    "model": "lemongrass",
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#7fa85a",
+      "leaf_size": 1.2,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "citronella-grass",
+    "name": "Citronella grass",
+    "scientific_name": "Cymbopogon nardus",
+    "aliases": [
+      "citronella",
+      "mosquito grass"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A tall lemony clump often grown to repel mosquitoes.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 1.1,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "palmarosa",
+    "name": "Palmarosa",
+    "scientific_name": "Cymbopogon martini",
+    "aliases": [
+      "rosha grass",
+      "rusa grass"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "A rose-scented grass that tolerates drought.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 1.1,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "vetiver",
+    "name": "Vetiver",
+    "scientific_name": "Chrysopogon zizanioides",
+    "aliases": [
+      "khus",
+      "khas",
+      "vettiver",
+      "ramacham",
+      "lavancha"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Deep fragrant roots; very drought and flood tolerant.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 1.1,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "curry-leaf",
+    "name": "Curry leaf",
+    "scientific_name": "Murraya koenigii",
+    "aliases": [
+      "kadi patta",
+      "curry patta",
+      "karuveppilai",
+      "kariveppila",
+      "karibevu",
+      "kadipatta",
+      "meetha neem",
+      "karivepaku",
+      "curry leaves"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Loves sun and heat; let the soil dry a little between waterings.",
+    "model": "curry_leaf",
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a32",
+      "leaf_size": 0.7,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#f4f0e2",
+      "flower_shape": "cluster",
+      "fruit_color": "#2a1f2a",
+      "fruit_unripe_color": "#6fa040",
+      "fruit_shape": "berry",
+      "fruit_size": 0.3
+    }
+  },
+  {
+    "key": "dwarf-curry-leaf",
+    "name": "Dwarf curry leaf",
+    "scientific_name": "Murraya koenigii",
+    "aliases": [
+      "gamthi curry leaf",
+      "gamthi kadi patta"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A compact, strongly aromatic curry leaf for smaller pots.",
+    "model": "curry_leaf",
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a32",
+      "leaf_size": 0.6,
+      "height_in": 30,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_color": "#f4f0e2",
+      "flower_shape": "cluster",
+      "fruit_color": "#2a1f2a",
+      "fruit_unripe_color": "#6fa040",
+      "fruit_shape": "berry",
+      "fruit_size": 0.3
+    }
+  },
+  {
+    "key": "rosemary",
+    "name": "Rosemary",
+    "scientific_name": "Salvia rosmarinus",
+    "aliases": [
+      "rosmarinus",
+      "rosemary herb",
+      "rozmarin"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 5,
+    "min_temp_f": 30,
+    "max_temp_f": 100,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Water only when the top inch is dry; it hates wet feet.",
+    "model": "rosemary",
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4a6f52",
+      "leaf_size": 0.6,
+      "height_in": 30,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_color": "#8aa0d8",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "trailing-rosemary",
+    "name": "Trailing rosemary",
+    "scientific_name": "Salvia rosmarinus Prostratus Group",
+    "aliases": [
+      "creeping rosemary",
+      "prostrate rosemary"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 5,
+    "min_temp_f": 30,
+    "max_temp_f": 100,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Spills over the pot edge; same care as upright rosemary.",
+    "model": "rosemary",
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4a6f52",
+      "leaf_size": 0.6,
+      "height_in": 10,
+      "spread_in": 30,
+      "density": 0.7,
+      "flower_color": "#8aa0d8",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "thyme",
+    "name": "Thyme",
+    "scientific_name": "Thymus vulgaris",
+    "aliases": [
+      "common thyme",
+      "garden thyme"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Likes gritty soil and dry spells.",
+    "model": "thyme",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#5a7a5a",
+      "leaf_size": 0.3,
+      "height_in": 8,
+      "spread_in": 12,
+      "density": 0.85,
+      "flower_color": "#c8a0d0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lemon-thyme",
+    "name": "Lemon thyme",
+    "scientific_name": "Thymus × citriodorus",
+    "aliases": [
+      "citrus thyme"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Lemon-scented leaves, often gold-edged.",
+    "model": "thyme",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#8aa04a",
+      "leaf_size": 0.3,
+      "height_in": 8,
+      "spread_in": 12,
+      "density": 0.85,
+      "flower_color": "#c8a0d0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "creeping-thyme",
+    "name": "Creeping thyme",
+    "scientific_name": "Thymus serpyllum",
+    "aliases": [
+      "wild thyme",
+      "mother of thyme"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "A flat flowering mat.",
+    "model": "thyme",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#5a7a5a",
+      "leaf_size": 0.3,
+      "height_in": 3,
+      "spread_in": 14,
+      "density": 0.85,
+      "flower_color": "#d890c8",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "oregano",
+    "name": "Oregano",
+    "scientific_name": "Origanum vulgare",
+    "aliases": [
+      "wild marjoram",
+      "pizza herb"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Tastes strongest when grown hard in full sun.",
+    "model": "oregano",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#5a8a4a",
+      "leaf_size": 0.6,
+      "height_in": 14,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#e0c0e0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "greek-oregano",
+    "name": "Greek oregano",
+    "scientific_name": "Origanum vulgare subsp. hirtum",
+    "aliases": [
+      "true oregano"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "The most pungent oregano for cooking.",
+    "model": "oregano",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#5f7f5a",
+      "leaf_size": 0.6,
+      "height_in": 14,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#f4f0f0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "golden-oregano",
+    "name": "Golden oregano",
+    "scientific_name": "Origanum vulgare 'Aureum'",
+    "aliases": [
+      "golden marjoram"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 35,
+    "light": "full_sun",
+    "notes": "Gold-green leaves; mild flavour.",
+    "model": "oregano",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#b8c050",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_color": "#e0c0e0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "marjoram",
+    "name": "Marjoram",
+    "scientific_name": "Origanum majorana",
+    "aliases": [
+      "sweet marjoram",
+      "marwa",
+      "maruvam",
+      "marua"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Sweeter and milder than oregano.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#7f9a7a",
+      "leaf_size": 0.5,
+      "height_in": 16,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_color": "#f2eef0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mexican-oregano",
+    "name": "Mexican oregano",
+    "scientific_name": "Lippia graveolens",
+    "aliases": [
+      "mexican wild sage"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A woody shrub with a strong oregano flavour.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5a8a4a",
+      "leaf_size": 0.8,
+      "height_in": 36,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_color": "#f4f0e0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ajwain-plant",
+    "name": "Ajwain plant",
+    "scientific_name": "Coleus amboinicus",
+    "aliases": [
+      "indian borage",
+      "karpooravalli",
+      "doddapatre",
+      "panikoorka",
+      "cuban oregano",
+      "mexican mint",
+      "ajwain leaves",
+      "patta ajwain"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fleshy, fuzzy leaves; easy from cuttings and dislikes soggy soil.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#7fa86a",
+      "leaf_size": 1.4,
+      "height_in": 18,
+      "spread_in": 20,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ajwain",
+    "name": "Ajwain",
+    "scientific_name": "Trachyspermum ammi",
+    "aliases": [
+      "carom",
+      "omam",
+      "vamu",
+      "bishop's weed",
+      "ajowan",
+      "oma"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Grown for its seeds; feathery leaves and white flower umbels.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.5,
+      "height_in": 24,
+      "spread_in": 10,
+      "density": 0.75,
+      "flower_color": "#f4f0e8",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fennel",
+    "name": "Fennel",
+    "scientific_name": "Foeniculum vulgare",
+    "aliases": [
+      "saunf",
+      "sombu",
+      "sopu",
+      "badishep",
+      "perumjeerakam",
+      "mouri"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 30,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Tall feathery fronds; grow it away from dill.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.8,
+      "height_in": 36,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_color": "#e8d040",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "florence-fennel",
+    "name": "Florence fennel",
+    "scientific_name": "Foeniculum vulgare var. azoricum",
+    "aliases": [
+      "fennel bulb",
+      "finocchio"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Grown for its swollen base.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "dill",
+    "name": "Dill",
+    "scientific_name": "Anethum graveolens",
+    "aliases": [
+      "suva",
+      "sowa",
+      "shepu",
+      "sabsige soppu",
+      "savaa",
+      "shatapushpa"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Feathery leaves; sow in the cool season.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#5f9a5a",
+      "leaf_size": 0.8,
+      "height_in": 30,
+      "spread_in": 10,
+      "density": 0.75,
+      "flower_color": "#e8d040",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "parsley",
+    "name": "Parsley",
+    "scientific_name": "Petroselinum crispum",
+    "aliases": [
+      "curly parsley"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Slow to sprout; keep evenly moist.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f8a3a",
+      "leaf_size": 0.8,
+      "height_in": 12,
+      "spread_in": 10,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "flat-leaf-parsley",
+    "name": "Flat-leaf parsley",
+    "scientific_name": "Petroselinum crispum var. neapolitanum",
+    "aliases": [
+      "italian parsley"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Flat leaves with more flavour.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a32",
+      "leaf_size": 0.8,
+      "height_in": 16,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "chives",
+    "name": "Chives",
+    "scientific_name": "Allium schoenoprasum",
+    "aliases": [
+      "chive"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 15,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Snip often; the purple pom flowers are edible.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a4a",
+      "leaf_size": 0.4,
+      "height_in": 12,
+      "spread_in": 8,
+      "density": 0.75,
+      "flower_color": "#c890d0",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "garlic-chives",
+    "name": "Garlic chives",
+    "scientific_name": "Allium tuberosum",
+    "aliases": [
+      "chinese chives",
+      "chinese leek",
+      "flat chives",
+      "nira"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Flat garlicky leaves and white starry flowers.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#4f8a4a",
+      "leaf_size": 0.6,
+      "height_in": 14,
+      "spread_in": 8,
+      "density": 0.75,
+      "flower_color": "#f4f2ee",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "sage",
+    "name": "Sage",
+    "scientific_name": "Salvia officinalis",
+    "aliases": [
+      "common sage",
+      "garden sage",
+      "kitchen sage"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 15,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Grey leaves; keep on the dry side.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#8a9a8a",
+      "leaf_size": 1.1,
+      "height_in": 18,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_color": "#9a8ad0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "purple-sage",
+    "name": "Purple sage",
+    "scientific_name": "Salvia officinalis 'Purpurascens'",
+    "aliases": [
+      "red sage"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 15,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Dusky purple leaves; same care as sage.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6a5a6a",
+      "leaf_size": 1.1,
+      "height_in": 18,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pineapple-sage",
+    "name": "Pineapple sage",
+    "scientific_name": "Salvia elegans",
+    "aliases": [
+      "tangerine sage"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fruity leaves and red tubular flowers.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 1.2,
+      "height_in": 30,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#d8282a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lemon-balm",
+    "name": "Lemon balm",
+    "scientific_name": "Melissa officinalis",
+    "aliases": [
+      "balm mint",
+      "melissa"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Mint-like and lemony; spreads by seed.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7fae4a",
+      "leaf_size": 1.0,
+      "height_in": 18,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lemon-verbena",
+    "name": "Lemon verbena",
+    "scientific_name": "Aloysia citrodora",
+    "aliases": [
+      "verbena herb"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A woody shrub with intensely lemon leaves.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#7fa04a",
+      "leaf_size": 0.8,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f4f0f2",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "stevia",
+    "name": "Stevia",
+    "scientific_name": "Stevia rebaudiana",
+    "aliases": [
+      "sweet leaf",
+      "meethi tulsi",
+      "madhu tulsi",
+      "sugar leaf"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Leaves are very sweet; pinch tips for bushiness.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5f9a3a",
+      "leaf_size": 0.8,
+      "height_in": 18,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_color": "#f4f2ee",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "chamomile",
+    "name": "Chamomile",
+    "scientific_name": "Matricaria chamomilla",
+    "aliases": [
+      "german chamomile",
+      "babuna",
+      "babune ka phool"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Pick the daisy flowers for tea; a cool-season annual.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#7fae5a",
+      "leaf_size": 0.8,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.75,
+      "flower_color": "#f4f2ec",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "roman-chamomile",
+    "name": "Roman chamomile",
+    "scientific_name": "Chamaemelum nobile",
+    "aliases": [
+      "lawn chamomile"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A low, apple-scented carpet with daisies.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.8,
+      "height_in": 6,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_color": "#f4f2ec",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "tarragon",
+    "name": "Tarragon",
+    "scientific_name": "Artemisia dracunculus",
+    "aliases": [
+      "french tarragon",
+      "estragon"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 15,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Anise-scented narrow leaves.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "shiso",
+    "name": "Shiso",
+    "scientific_name": "Perilla frutescens",
+    "aliases": [
+      "perilla",
+      "beefsteak plant",
+      "bhanjira"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Ruffled leaves, green or purple.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6a3f5a",
+      "leaf_size": 1.3,
+      "height_in": 24,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "borage",
+    "name": "Borage",
+    "scientific_name": "Borago officinalis",
+    "aliases": [
+      "starflower"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Hairy leaves and edible blue star flowers.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6f8a6a",
+      "leaf_size": 1.5,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_color": "#5a7fd8",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "catnip",
+    "name": "Catnip",
+    "scientific_name": "Nepeta cataria",
+    "aliases": [
+      "catmint herb",
+      "catswort"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Cats roll in it; grows easily in sun.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7f9a7a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_color": "#e8e0f0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kalonji",
+    "name": "Kalonji",
+    "scientific_name": "Nigella sativa",
+    "aliases": [
+      "black cumin",
+      "nigella",
+      "karunjeeragam",
+      "kalo jeera",
+      "kalaunji",
+      "fennel flower"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A cool-season annual grown for its black seeds.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#7fa060",
+      "leaf_size": 0.8,
+      "height_in": 16,
+      "spread_in": 8,
+      "density": 0.75,
+      "flower_color": "#b8c8e8",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cumin",
+    "name": "Cumin",
+    "scientific_name": "Cuminum cyminum",
+    "aliases": [
+      "jeera",
+      "jeerakam",
+      "zeera",
+      "jira"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Needs a long, dry, mild season to set seed.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#6f9a5a",
+      "leaf_size": 0.8,
+      "height_in": 12,
+      "spread_in": 8,
+      "density": 0.75,
+      "flower_color": "#f4e8ee",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "brahmi",
+    "name": "Brahmi",
+    "scientific_name": "Bacopa monnieri",
+    "aliases": [
+      "water hyssop",
+      "jalabrahmi",
+      "nirbrahmi",
+      "herb of grace",
+      "neerbrahmi"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Likes wet soil; a pot in a tray of water suits it.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f9a4a",
+      "leaf_size": 0.4,
+      "height_in": 4,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_color": "#f4f2f6",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "gotu-kola",
+    "name": "Gotu kola",
+    "scientific_name": "Centella asiatica",
+    "aliases": [
+      "vallarai",
+      "mandukaparni",
+      "thankuni",
+      "ondelaga",
+      "kudangal",
+      "indian pennywort"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 45,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Round leaves on runners; keep the soil wet.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 0.8,
+      "height_in": 4,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ashwagandha",
+    "name": "Ashwagandha",
+    "scientific_name": "Withania somnifera",
+    "aliases": [
+      "winter cherry",
+      "indian ginseng",
+      "asgandh",
+      "amukkara",
+      "hiremaddina gida"
+    ],
+    "category": "shrub",
+    "water_interval_days": 4,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A drought-hardy shrub; red berries sit in papery husks.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7f9a6a",
+      "leaf_size": 1.1,
+      "height_in": 30,
+      "spread_in": 20,
+      "density": 0.75,
+      "flower_color": "#e0e0a0",
+      "flower_shape": "star",
+      "fruit_color": "#d8322a",
+      "fruit_unripe_color": "#9cb070",
+      "fruit_shape": "berry",
+      "fruit_size": 0.4
+    }
+  },
+  {
+    "key": "insulin-plant",
+    "name": "Insulin plant",
+    "scientific_name": "Chamaecostus cuspidatus",
+    "aliases": [
+      "costus igneus",
+      "fiery costus",
+      "spiral flag",
+      "keukand"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Spiralling stems with glossy leaves and orange flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.3,
+      "height_in": 30,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_color": "#f08a2a",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "davana",
+    "name": "Davana",
+    "scientific_name": "Artemisia pallens",
+    "aliases": [
+      "davanam",
+      "dhavanam",
+      "marikozhundhu",
+      "maru kozhundu"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Silvery fragrant leaves used in garlands.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#8a9a8a",
+      "leaf_size": 0.6,
+      "height_in": 14,
+      "spread_in": 10,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "patchouli",
+    "name": "Patchouli",
+    "scientific_name": "Pogostemon cablin",
+    "aliases": [
+      "patchouly",
+      "pachouli"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Soft, scented leaves; likes shade and humidity.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.3,
+      "height_in": 24,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "rue",
+    "name": "Rue",
+    "scientific_name": "Ruta graveolens",
+    "aliases": [
+      "sudab",
+      "aruvatha",
+      "herb of grace rue"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 20,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Blue-grey lacy leaves; sap can irritate skin.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#7f9aa0",
+      "leaf_size": 0.6,
+      "height_in": 20,
+      "spread_in": 16,
+      "density": 0.75,
+      "flower_color": "#f2d23a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bhringraj",
+    "name": "Bhringraj",
+    "scientific_name": "Eclipta prostrata",
+    "aliases": [
+      "false daisy",
+      "karisalankanni",
+      "bhangra",
+      "kesharaja",
+      "garugu"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A low herb for damp soil with tiny white daisies.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 0.7,
+      "height_in": 12,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_color": "#f4f2ec",
+      "flower_shape": "daisy",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kalmegh",
+    "name": "Kalmegh",
+    "scientific_name": "Andrographis paniculata",
+    "aliases": [
+      "king of bitters",
+      "nilavembu",
+      "bhunimba",
+      "nelabevu"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "An intensely bitter herb with small white flowers.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.8,
+      "height_in": 24,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_color": "#f2eef4",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "sweet-flag",
+    "name": "Sweet flag",
+    "scientific_name": "Acorus calamus",
+    "aliases": [
+      "vacha",
+      "vasambu",
+      "bach",
+      "baje"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 30,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A fragrant iris-like plant for wet soil.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#5f9a4a",
+      "leaf_size": 0.8,
+      "height_in": 30,
+      "spread_in": 14,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pandan",
+    "name": "Pandan",
+    "scientific_name": "Pandanus amaryllifolius",
+    "aliases": [
+      "pandan leaf",
+      "rampe",
+      "biryani leaf",
+      "annapurna leaf"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 55,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Fragrant strap leaves for rice dishes; keep warm and moist.",
+    "model": null,
+    "form": "grass_tuft",
+    "look": {
+      "leaf": "strap",
+      "leaf_color": "#3f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 30,
+      "spread_in": 30,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "shatavari",
+    "name": "Shatavari",
+    "scientific_name": "Asparagus racemosus",
+    "aliases": [
+      "satavar",
+      "shatamuli",
+      "wild asparagus",
+      "shatavali"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A feathery scrambling plant with fleshy roots.",
+    "model": null,
+    "form": "fern",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 0.8,
+      "height_in": 36,
+      "spread_in": 30,
+      "density": 0.75,
+      "flower_color": "#f4f2ec",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  }
+]
