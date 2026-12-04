@@ -1,4 +1,6 @@
+import json
 from datetime import date, timedelta
+from pathlib import Path
 
 import httpx
 
@@ -82,8 +84,29 @@ def refuse(request: httpx.Request) -> httpx.Response:
     raise httpx.ConnectError("refused")
 
 
+FIXTURES = Path(__file__).parent / "fixtures"
+# One real answer each, for "basil" and for Ocimum basilicum, trimmed of photos and other unused fields.
+INATURALIST_ANSWER = json.loads((FIXTURES / "inaturalist_basil.json").read_text())
+WIKIPEDIA_ANSWER = json.loads((FIXTURES / "wikipedia_basil.json").read_text())
+
+
+def inaturalist(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, json=INATURALIST_ANSWER)
+
+
+def wikipedia(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, json=WIKIPEDIA_ANSWER)
+
+
 WEATHER_HOST = "api.open-meteo.com"
-HANDLERS = {"geocoding-api.open-meteo.com": geocoding, WEATHER_HOST: forecast()}
+INATURALIST_HOST = "api.inaturalist.org"
+WIKIPEDIA_HOST = "en.wikipedia.org"
+HANDLERS = {
+    "geocoding-api.open-meteo.com": geocoding,
+    WEATHER_HOST: forecast(),
+    INATURALIST_HOST: inaturalist,
+    WIKIPEDIA_HOST: wikipedia,
+}
 
 
 def open_meteo(request: httpx.Request) -> httpx.Response:
