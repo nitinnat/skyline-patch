@@ -13,7 +13,7 @@ interface Palette {
 
 const DAY: Palette = { sky: 0xe4f1ff, ground: 0xa08f6c, sun: 0xfff0d8, fog: 0xd7efff, hemi: 1, power: 2.5, env: 0.3 }
 const DUSK: Palette = { sky: 0x7f7dd0, ground: 0x3a2f55, sun: 0xff8f4f, fog: 0x5a4780, hemi: 0.7, power: 1.7, env: 0.12 }
-const NIGHT: Palette = { sky: 0x4a4290, ground: 0x1c1524, sun: 0x948ee0, fog: 0x211933, hemi: 0.42, power: 0.42, env: 0.06 }
+const NIGHT: Palette = { sky: 0x433b88, ground: 0x18121f, sun: 0x8f88dc, fog: 0x211933, hemi: 0.42, power: 0.32, env: 0.05 }
 
 export interface Light {
   sky: number
