@@ -624,3 +624,22 @@ test('the HUD says Weather unavailable when there is no weather at all', async (
 
   expect(await screen.findByText('Weather unavailable')).toBeInTheDocument()
 })
+
+test('when today cannot be loaded the farm says so with Try again', async () => {
+  server.use(http.get('/api/today', () => HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })))
+  const user = renderFarm()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Today's quests could not load. The garden is napping.")
+  server.resetHandlers()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+})
+
+test('a garden with no areas points to Setup from the farm', async () => {
+  server.use(http.get('/api/garden', () => HttpResponse.json({ ...demoGarden, areas: [] })))
+  renderFarm()
+
+  expect(await screen.findByText('Your garden has no areas yet')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Go to Setup' })).toHaveAttribute('href', '/setup')
+})

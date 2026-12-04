@@ -106,6 +106,25 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
   const area = selection && areas.find(({ id }) => id === selection.areaId)
   return (
     <>
+      {selection && area && (
+        <div className="glass pointer-events-auto flex w-full max-w-xl flex-wrap items-center justify-end gap-2 rounded-[1.25rem] p-2.5 pl-4 animate-[card-in_300ms_var(--ease-out)_both] motion-reduce:animate-none">
+          <p className="min-w-52 flex-1 basis-52 leading-tight font-bold">
+            {selection.w} by {selection.h} feet in {area.name}
+            <span className="block text-[0.8125rem] font-semibold text-ink-soft">
+              From {spot(selection.x, selection.y)}
+            </span>
+          </p>
+          <Button look="ghost" onClick={() => setSelection(undefined)}>
+            Clear
+          </Button>
+          <Button
+            look="primary"
+            onClick={() => setMode({ kind: 'pick', areaId: area.id, target: { kind: 'spot', ...selection } })}
+          >
+            Add plant here
+          </Button>
+        </div>
+      )}
       <div className="glass pointer-events-auto grid w-full max-w-xl gap-2 rounded-[1.25rem] p-3">
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
@@ -139,25 +158,6 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
         )}
         <ErrorText error={unless409(move.error, NO_ROOM)} />
       </div>
-      {selection && area && (
-        <div className="glass pointer-events-auto fixed inset-x-3 bottom-[calc(var(--spacing-safe-b)+6rem)] z-30 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-[1.25rem] p-2.5 pl-4 animate-[card-in_300ms_var(--ease-out)_both] motion-reduce:animate-none">
-          <p className="min-w-48 flex-1 leading-tight font-bold">
-            {selection.w} by {selection.h} feet in {area.name}
-            <span className="block text-[0.8125rem] font-semibold text-ink-soft">
-              From {spot(selection.x, selection.y)}
-            </span>
-          </p>
-          <Button
-            look="primary"
-            onClick={() => setMode({ kind: 'pick', areaId: area.id, target: { kind: 'spot', ...selection } })}
-          >
-            Add plant here
-          </Button>
-          <Button look="ghost" onClick={() => setSelection(undefined)}>
-            Clear
-          </Button>
-        </div>
-      )}
       {chosen && (
         <PotPanel
           key={chosen.pot.id}

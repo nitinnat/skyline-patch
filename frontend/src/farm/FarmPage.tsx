@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { ambience } from '../audio'
 import { SoundControl } from '../audio/SoundControl'
 import { useFarm, useGarden, useToday } from '../api/queries'
@@ -170,6 +171,26 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       )}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
+        {today.isError && !editing && (
+          <div
+            role="alert"
+            className="glass pointer-events-auto flex w-full max-w-xl items-center gap-3 rounded-[1.25rem] p-2.5 pl-4"
+          >
+            <p className="flex-1 text-sm font-bold">Today's quests could not load. {today.error.message}</p>
+            <Button size="sm" onClick={() => today.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {!areas.length && !editing && (
+          <div className="glass pointer-events-auto grid w-full max-w-xl gap-2 rounded-[1.25rem] p-4 text-center">
+            <p className="font-display text-lg font-semibold">Your garden has no areas yet</p>
+            <p className="text-sm text-ink-soft">Add a balcony or a bed in Setup, and it appears here as a yard.</p>
+            <Link to="/setup" className="justify-self-center font-bold text-leaf-deep underline">
+              Go to Setup
+            </Link>
+          </div>
+        )}
         {editing ? (
           <FarmEditor areas={areas} onDone={() => setEditing(false)} />
         ) : (
