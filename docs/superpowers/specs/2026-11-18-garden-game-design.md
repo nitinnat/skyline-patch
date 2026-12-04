@@ -383,6 +383,16 @@ Shop and shed panels, lists and sheets keep the 2D sprites as icons, so the spri
 
 The 3D screens take over the Garden, Farm and Setup routes. There is no switch back to the flat versions. The Phaser scene, the flat garden map and the flat grid editor stay in the repository with their tests, no longer routed, until the owner has played the 3D version and agreed to their removal. Git holds them in any case.
 
+## One world: the farm (owner decision, 2026-12-04)
+
+The owner: "I just like the farm... the farm aesthetic is just way better done. We should just remove the balcony option." This supersedes the separate 3D garden-mode scene and the balcony drawing:
+- The farm is the whole game and the home screen. The Garden tab and its balcony scene are removed from the app; their files stay in the repository, unused, until the owner agrees to delete them.
+- Each real area is a farm yard, as before; its pots sit in the yard in their real arrangement. Bed areas show soil, others show yard floor. There is no balcony drawing anywhere.
+- Care is logged on the farm. Tapping a pot walks the hero beside it and opens the plant sheet with today's quests. Today's quest list is a drawer in the farm HUD and every quest can be answered from it without walking.
+- The layout is edited on the farm: "Edit layout" lets the owner drag across a yard's free cells to add a plant there, drag pots within their yard to move them, and tap a pot to change it. Taps open a pot only when they land on that pot.
+- Setup keeps garden details, the character, and the areas list (name, size, facing, rain, kind). Planting and arranging happen on the farm.
+- The section below still applies, with "the 3D area" read as "the pot's yard on the farm".
+
 ## Arranging the garden (owner feedback, 2026-12-04)
 
 - A pot or planting spot covers a rectangle of cells: `x`, `y`, `w`, `h`, at least 1 by 1. A big pot or a wide plant can take 2 by 2 or more. Footprints may not overlap or leave the area.
