@@ -4,10 +4,12 @@ import type {
   ActionOut,
   BuyOut,
   CareProfile,
+  CataloguePlant,
   FarmOut,
   Garden,
   HistoryEntry,
   LastCare,
+  OnlinePlant,
   PhotoOut,
   Place,
   ProfileSummary,
@@ -467,6 +469,36 @@ export const demoFarm: FarmOut = {
   ],
 }
 
+const herbLook = { leaf: 'oval', flower_shape: 'spike', density: 0.8, leaf_size: 0.8, ...fruitless } as const
+
+export const demoCatalogue: CataloguePlant[] = [
+  {
+    key: 'tulsi',
+    name: 'Tulsi',
+    scientific_name: 'Ocimum tenuiflorum',
+    category: 'leafy_herb',
+    light: 'full_sun',
+    model: 'tulsi',
+    form: 'bushy_herb',
+    look: { ...herbLook, leaf_color: '#4a7f3a', height_in: 24, spread_in: 18, flower_color: '#b48ac9' },
+  },
+  {
+    key: 'mint',
+    name: 'Mint',
+    scientific_name: 'Mentha spicata',
+    category: 'leafy_herb',
+    light: 'part_sun',
+    model: 'mint',
+    form: 'bushy_herb',
+    look: { ...herbLook, leaf_color: '#4f9a3a', height_in: 12, spread_in: 18, flower_color: '#e0c8e8' },
+  },
+]
+
+export const demoOnline: OnlinePlant[] = [
+  { common_name: 'Curry Leaf', scientific_name: 'Bergera koenigii', rank: 'species', inat_id: 1579705 },
+  { common_name: null, scientific_name: 'Clausena excavata', rank: 'species', inat_id: 345598 },
+]
+
 export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null } }
 
 const [demoArea] = demoGarden.areas
@@ -478,6 +510,7 @@ const noContent = () => new HttpResponse(null, { status: 204 })
 export const handlers = [
   http.get('/api/garden', () => HttpResponse.json(demoGarden)),
   http.post('/api/garden', () => HttpResponse.json(demoGarden, { status: 201 })),
+  http.patch('/api/garden', () => HttpResponse.json(demoGarden)),
   http.get('/api/geocode', () => HttpResponse.json(demoPlaces)),
   http.post('/api/areas', () => HttpResponse.json(demoArea, { status: 201 })),
   http.patch('/api/areas/:id', () => HttpResponse.json(demoArea)),
@@ -486,6 +519,9 @@ export const handlers = [
   http.patch('/api/pots/:id', () => HttpResponse.json(demoPot)),
   http.delete('/api/pots/:id', noContent),
   http.post('/api/pots/:id/plants', () => HttpResponse.json(demoPlant, { status: 201 })),
+  http.post('/api/areas/:id/plantings', () => HttpResponse.json([demoPot], { status: 201 })),
+  http.get('/api/catalogue', () => HttpResponse.json(demoCatalogue)),
+  http.get('/api/plant-search', () => HttpResponse.json(demoOnline)),
   http.patch('/api/plants/:id', () => HttpResponse.json(demoPlant)),
   http.delete('/api/plants/:id', noContent),
   http.get('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),

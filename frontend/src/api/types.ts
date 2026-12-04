@@ -44,6 +44,8 @@ export interface Pot {
   area_id: number
   x: number
   y: number
+  w?: number
+  h?: number
   size: PotSize
   sheltered: boolean
   plants: Plant[]
@@ -82,12 +84,17 @@ export interface Place {
 }
 
 export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone'>
+export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
 export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
 export type AreaPatch = Partial<AreaCreate>
-export type PotCreate = Pick<Pot, 'x' | 'y' | 'size'>
+export type PotCreate = Pick<Pot, 'x' | 'y' | 'w' | 'h' | 'size'>
 export type PotPatch = Partial<PotCreate & Pick<Pot, 'sheltered'>>
-export type PlantCreate = Pick<Plant, 'name' | 'stage'> & { variety?: string | null }
-export type PlantPatch = Partial<PlantCreate>
+export type PlantSource =
+  | { name: string }
+  | { catalogue_key: string }
+  | { scientific_name: string; common_name: string | null; inat_id: number }
+export type PlantCreate = PlantSource & Pick<Plant, 'stage'> & { variety?: string | null }
+export type PlantPatch = Partial<Pick<Plant, 'name' | 'stage' | 'variety'>>
 export type ProfilePatch = Partial<
   Pick<ProfileSummary, 'category' | 'water_interval_days' | 'min_temp_f' | 'max_temp_f' | 'max_wind_mph'>
 >
@@ -184,6 +191,26 @@ export interface PlantLooks {
   light: Light | null
   notes: string | null
   estimated: boolean
+}
+
+export interface CataloguePlant extends Pick<PlantLooks, 'category' | 'light' | 'model' | 'form' | 'look'> {
+  key: string
+  name: string
+  scientific_name: string
+}
+
+export interface OnlinePlant {
+  common_name: string | null
+  scientific_name: string
+  rank: string
+  inat_id: number
+}
+
+export interface PlantingItem {
+  catalogue_key: string
+  stage: Stage
+  size: PotSize
+  count: number
 }
 
 export interface Yard {

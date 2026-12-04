@@ -3,9 +3,11 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   demoAction,
   demoBuy,
+  demoCatalogue,
   demoFarm,
   demoGarden,
   demoHistory,
+  demoOnline,
   demoPhoto,
   demoPlaces,
   demoProfile,
@@ -13,7 +15,7 @@ import {
   server,
 } from '../test/handlers'
 import { api, ApiError } from './client'
-import type { AreaCreate, GardenCreate, PlantCreate, PotCreate, WaterIn } from './types'
+import type { AreaCreate, GardenCreate, PlantCreate, PlantingItem, PotCreate, WaterIn } from './types'
 
 const [area] = demoGarden.areas
 const [pot] = area.pots
@@ -23,6 +25,14 @@ const newGarden: GardenCreate = { name: 'Demo garden', latitude: 40.0, longitude
 const newArea: AreaCreate = { name: 'Porch', width_ft: 5, depth_ft: 3, sun: 'SW', rain_reaches: false }
 const newPot: PotCreate = { x: 1, y: 2, size: 'M' }
 const newPlant: PlantCreate = { name: 'Mint', variety: null, stage: 'seedling' }
+const byKey: PlantCreate = { catalogue_key: 'tulsi', stage: 'growing' }
+const online: PlantCreate = {
+  scientific_name: 'Bergera koenigii',
+  common_name: 'Curry Leaf',
+  inat_id: 1579705,
+  stage: 'growing',
+}
+const several: PlantingItem[] = [{ catalogue_key: 'mint', stage: 'seedling', size: 'S', count: 3 }]
 const wetSoil: WaterIn = { answer: 'soil_wet', note: 'Damp' }
 const photo = new File(['pixels'], 'leaf.jpg', { type: 'image/jpeg' })
 
@@ -31,6 +41,14 @@ afterEach(() => vi.restoreAllMocks())
 test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
   ['getGarden', 'GET', '/api/garden', () => api.getGarden(), undefined, demoGarden],
   ['createGarden', 'POST', '/api/garden', () => api.createGarden(newGarden), newGarden, demoGarden],
+  [
+    'updateGarden',
+    'PATCH',
+    '/api/garden',
+    () => api.updateGarden({ outfit: 'weekend', beard: false }),
+    { outfit: 'weekend', beard: false },
+    demoGarden,
+  ],
   ['geocode', 'GET', '/api/geocode?q=Demo+Town+%26+co', () => api.geocode('Demo Town & co'), undefined, demoPlaces],
   ['createArea', 'POST', '/api/areas', () => api.createArea(newArea), newArea, area],
   ['updateArea', 'PATCH', '/api/areas/1', () => api.updateArea(1, { name: 'Porch' }), { name: 'Porch' }, area],
@@ -39,6 +57,18 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
   ['updatePot', 'PATCH', '/api/pots/2', () => api.updatePot(2, { sheltered: true }), { sheltered: true }, pot],
   ['deletePot', 'DELETE', '/api/pots/2', () => api.deletePot(2), undefined, undefined],
   ['addPlant', 'POST', '/api/pots/2/plants', () => api.addPlant(2, newPlant), newPlant, plant],
+  ['addPlant', 'POST', '/api/pots/2/plants', () => api.addPlant(2, byKey), byKey, plant],
+  ['addPlant', 'POST', '/api/pots/2/plants', () => api.addPlant(2, online), online, plant],
+  ['plantMany', 'POST', '/api/areas/1/plantings', () => api.plantMany(1, several), { items: several }, [pot]],
+  [
+    'searchCatalogue',
+    'GET',
+    '/api/catalogue?q=holy+basil',
+    () => api.searchCatalogue('holy basil'),
+    undefined,
+    demoCatalogue,
+  ],
+  ['searchOnline', 'GET', '/api/plant-search?q=curry+leaf', () => api.searchOnline('curry leaf'), undefined, demoOnline],
   [
     'updatePlant',
     'PATCH',
