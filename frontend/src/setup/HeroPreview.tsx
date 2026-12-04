@@ -1,0 +1,53 @@
+import { useEffect, useRef, useState } from 'react'
+import { useGarden } from '../api/queries'
+import type { Outfit } from '../world/types'
+import type { HeroView } from './heroView'
+
+export function HeroPreview({ outfit, beard }: { outfit: Outfit; beard: boolean }) {
+  const garden = useGarden().data
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [view, setView] = useState<HeroView>()
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unsupported'>('loading')
+  const [shown, setShown] = useState(false)
+  const latitude = garden?.latitude
+  const longitude = garden?.longitude
+
+  useEffect(() => {
+    if (latitude === undefined || longitude === undefined) return
+    let gone = false
+    let mounted: HeroView | null = null
+    import('./heroView').then(({ mountHero }) => {
+      if (gone || !canvas.current) return
+      mounted = mountHero(canvas.current, { latitude, longitude })
+      setView(mounted ?? undefined)
+      setStatus(mounted ? 'ready' : 'unsupported')
+    })
+    return () => {
+      gone = true
+      mounted?.dispose()
+      setView(undefined)
+    }
+  }, [latitude, longitude])
+
+  useEffect(() => {
+    view?.show({ outfit, beard }).then(() => setShown(true))
+  }, [view, outfit, beard])
+
+  return (
+    <div className="relative h-56 w-40 shrink-0 overflow-hidden rounded-xl bg-linear-to-b from-[#cfeaff] to-[#f6eedd]">
+      <canvas ref={canvas} role="img" aria-label="Your character" className="absolute inset-0 size-full" />
+      {status === 'unsupported' ? (
+        <p className="absolute inset-0 grid place-items-center p-2 text-center text-sm">
+          This device cannot show the 3D view.
+        </p>
+      ) : (
+        !shown && (
+          <div aria-hidden className="absolute inset-x-0 bottom-6 grid animate-pulse justify-items-center gap-1">
+            <span className="size-12 rounded-full bg-wood/15" />
+            <span className="h-24 w-16 rounded-t-3xl bg-wood/15" />
+          </div>
+        )
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,274 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api, ApiError } from '../api/client'
+import { invalidateGarden, useGarden } from '../api/queries'
+import type { CataloguePlant, Category, Light, Plant, PlantSource, PotSize, Stage } from '../api/types'
+import { Button, ErrorText, Field, Sheet } from '../components/ui'
+import { count, LIGHT_LABELS, SIZE_LABELS, spot, STAGE_LABELS } from '../labels'
+import { Sprite } from '../sprites/Sprite'
+import { Chips } from './controls'
+import { type Rect, unless409 } from './footprint'
+import { useSettled } from './PlaceSearch'
+
+export type PickerTarget = ({ kind: 'spot' } & Rect) | { kind: 'pot'; potId: number } | { kind: 'several' }
+
+interface Choice {
+  key: string
+  name: string
+  scientific_name?: string
+  category: Category
+  light: Light | null
+}
+
+const NO_ROOM = "There isn't room for all of these here. Choose fewer, or make the area bigger."
+
+function titleFor(target: PickerTarget) {
+  if (target.kind === 'pot') return 'Add a plant to this pot'
+  if (target.kind === 'several') return 'Add several'
+  const at = `Plant at ${spot(target.x, target.y)}`
+  return target.w * target.h > 1 ? `${at}, ${target.w} by ${target.h} feet` : at
+}
+
+function Row({
+  name,
+  scientific,
+  category,
+  light,
+  chosen,
+  disabled,
+  onPick,
+}: {
+  name: string
+  scientific?: string
+  category: Category
+  light: Light | null
+  chosen?: number
+  disabled: boolean
+  onPick: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={disabled}
+        className={
+          'flex min-h-14 w-full items-center gap-3 rounded-md border-2 px-3 py-1.5 text-left disabled:opacity-50 ' +
+          (chosen ? 'border-leaf bg-leaf/10' : 'border-wood/25')
+        }
+        onClick={onPick}
+      >
+        <Sprite name={`plant_${category}_growing`} scale={2} className="shrink-0" />
+        <span className="grid min-w-0 flex-1">
+          <span className="font-semibold">{name}</span>
+          {scientific && <span className="truncate text-xs italic">{scientific}</span>}
+        </span>
+        {light && <span className="shrink-0 text-xs">{LIGHT_LABELS[light]}</span>}
+        {chosen ? (
+          <span className="shrink-0 rounded-full bg-leaf px-2 text-sm font-semibold text-paper">{chosen}</span>
+        ) : null}
+      </button>
+    </li>
+  )
+}
+
+function useRecent(): Choice[] {
+  const garden = useGarden().data
+  const plants = (garden?.areas ?? []).flatMap(({ pots }) => pots.flatMap(({ plants }) => plants))
+  const seen = new Set<string>()
+  const recent: Choice[] = []
+  for (const { profile } of plants.sort((a, b) => b.id - a.id)) {
+    if (!profile.catalogue_key || seen.has(profile.catalogue_key)) continue
+    seen.add(profile.catalogue_key)
+    recent.push({ ...profile, key: profile.catalogue_key, name: profile.display_name })
+  }
+  return recent.slice(0, 8)
+}
+
+export function PlantPicker({
+  areaId,
+  target,
+  onClose,
+  onAdded,
+}: {
+  areaId: number
+  target: PickerTarget
+  onClose: () => void
+  onAdded: (plant?: Plant) => void
+}) {
+  const client = useQueryClient()
+  const [term, setTerm] = useState('')
+  const [stage, setStage] = useState<Stage>('growing')
+  const [size, setSize] = useState<PotSize>('M')
+  const [online, setOnline] = useState('')
+  const [basket, setBasket] = useState<{ plant: Choice; count: number }[]>([])
+  const [potId, setPotId] = useState(target.kind === 'pot' ? target.potId : undefined)
+  const recent = useRecent()
+  const q = useSettled(term.trim(), 250)
+  const several = target.kind === 'several'
+  const found = useQuery({
+    queryKey: ['catalogue', q],
+    queryFn: () => api.searchCatalogue(q),
+    enabled: q !== '',
+    placeholderData: keepPreviousData,
+  })
+  const lookup = useQuery({
+    queryKey: ['plant-search', online],
+    queryFn: () => api.searchOnline(online),
+    enabled: online !== '' && online === q,
+    retry: false,
+  })
+  const add = useMutation({
+    mutationFn: async (source: PlantSource) => {
+      const id =
+        potId ??
+        (target.kind === 'spot'
+          ? (await api.createPot(areaId, { x: target.x, y: target.y, w: target.w, h: target.h, size })).id
+          : undefined)
+      if (id === undefined) throw new Error('Choose where the plant goes first.')
+      setPotId(id)
+      return api.addPlant(id, { ...source, stage })
+    },
+    onSettled: () => invalidateGarden(client),
+    onSuccess: onAdded,
+  })
+  const place = useMutation({
+    mutationFn: () =>
+      api.plantMany(
+        areaId,
+        basket.map(({ plant, count }) => ({ catalogue_key: plant.key, stage, size, count })),
+      ),
+    onSuccess: async () => {
+      await invalidateGarden(client)
+      onAdded()
+    },
+  })
+  const busy = add.isPending || place.isPending
+  const total = basket.reduce((sum, item) => sum + item.count, 0)
+
+  const choose = (plant: Choice, step = 1) =>
+    setBasket((items) => {
+      const known = items.some((item) => item.plant.key === plant.key)
+      const next = known
+        ? items.map((item) => (item.plant.key === plant.key ? { ...item, count: item.count + step } : item))
+        : [...items, { plant, count: step }]
+      return next.filter((item) => item.count > 0)
+    })
+  const pick = (plant: Choice) => (several ? choose(plant) : add.mutate({ catalogue_key: plant.key }))
+  const row = (plant: Choice) => (
+    <Row
+      key={plant.key}
+      name={plant.name}
+      scientific={plant.scientific_name}
+      category={plant.category}
+      light={plant.light}
+      chosen={basket.find((item) => item.plant.key === plant.key)?.count}
+      disabled={busy}
+      onPick={() => pick(plant)}
+    />
+  )
+  const results: CataloguePlant[] = q && found.data ? found.data : []
+  const offline = lookup.error instanceof ApiError && lookup.error.status === 503
+
+  return (
+    <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
+      <Field
+        label="Search plants"
+        type="search"
+        placeholder="Tulsi, tomato, money plant..."
+        autoComplete="off"
+        value={term}
+        onChange={(event) => setTerm(event.target.value)}
+      />
+      <Chips label="Stage" options={STAGE_LABELS} value={stage} disabled={busy} onChange={setStage} />
+      {target.kind !== 'pot' && (
+        <Chips label="Pot size" options={SIZE_LABELS} value={size} disabled={busy} onChange={setSize} />
+      )}
+      {several && basket.length > 0 && (
+        <div className="grid gap-2 rounded-md border-2 border-leaf p-3">
+          <ul aria-label="Chosen plants" className="grid gap-1">
+            {basket.map(({ plant, count: n }) => (
+              <li key={plant.key} className="flex items-center gap-2">
+                <span className="flex-1 font-semibold">{plant.name}</span>
+                <Button aria-label={`One less ${plant.name}`} className="size-11 px-0" onClick={() => choose(plant, -1)}>
+                  −
+                </Button>
+                <output className="w-6 text-center tabular-nums">{n}</output>
+                <Button aria-label={`One more ${plant.name}`} className="size-11 px-0" onClick={() => choose(plant)}>
+                  +
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button look="primary" disabled={busy} onClick={() => place.mutate()}>
+            Place {count(total, 'plant')}
+          </Button>
+          <ErrorText error={unless409(place.error, NO_ROOM)} />
+        </div>
+      )}
+      {several && !basket.length && <p className="text-sm">Tap plants to choose them. Tap again for one more.</p>}
+      <ErrorText error={add.error} />
+      {add.isPending && <p role="status">Adding...</p>}
+      {!q ? (
+        recent.length > 0 && (
+          <section className="grid gap-2">
+            <h4 className="font-semibold">Recently added</h4>
+            <ul aria-label="Recently added" className="grid gap-2">
+              {recent.map(row)}
+            </ul>
+          </section>
+        )
+      ) : (
+        <>
+          {found.isFetching && !found.data && <p role="status">Searching...</p>}
+          <ErrorText error={found.error} />
+          {found.data && !results.length && <p>Nothing in the catalogue matches "{q}".</p>}
+          <ul aria-label="Plants" className="grid gap-2">
+            {results.map(row)}
+          </ul>
+          {!several && found.data && online !== q && (
+            <Button className="text-left" disabled={busy} onClick={() => setOnline(q)}>
+              Not here? Search online for "{q}"
+            </Button>
+          )}
+          {online === q && (
+            <section className="grid gap-2">
+              {lookup.isFetching && <p role="status">Searching online...</p>}
+              {offline ? (
+                <>
+                  <p>The online search can't be reached right now.</p>
+                  <Button disabled={busy} onClick={() => add.mutate({ name: q })}>
+                    Add "{q}" with standard numbers
+                  </Button>
+                </>
+              ) : (
+                <ErrorText error={lookup.error} />
+              )}
+              {lookup.data &&
+                (lookup.data.length ? (
+                  <>
+                    <h4 className="font-semibold">Found online</h4>
+                    <p className="text-sm">Pick the right one. Its care numbers will be estimates you can check.</p>
+                    <ul aria-label="Found online" className="grid gap-2">
+                      {lookup.data.map(({ common_name, scientific_name, inat_id }) => (
+                        <Row
+                          key={inat_id}
+                          name={common_name ?? scientific_name}
+                          scientific={common_name ? scientific_name : undefined}
+                          category="generic"
+                          light={null}
+                          disabled={busy}
+                          onPick={() => add.mutate({ scientific_name, common_name, inat_id })}
+                        />
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p>Nothing found online by that name either.</p>
+                ))}
+            </section>
+          )}
+        </>
+      )}
+    </Sheet>
+  )
+}

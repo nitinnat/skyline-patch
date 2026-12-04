@@ -44,8 +44,8 @@ export interface Pot {
   area_id: number
   x: number
   y: number
-  w?: number
-  h?: number
+  w: number
+  h: number
   size: PotSize
   sheltered: boolean
   plants: Plant[]
@@ -87,7 +87,7 @@ export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'tim
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
 export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
 export type AreaPatch = Partial<AreaCreate>
-export type PotCreate = Pick<Pot, 'x' | 'y' | 'w' | 'h' | 'size'>
+export type PotCreate = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
 export type PotPatch = Partial<PotCreate & Pick<Pot, 'sheltered'>>
 export type PlantSource =
   | { name: string }

@@ -60,7 +60,7 @@ test.each(['/', '/farm', '/nowhere'])('redirects %s to setup when there is no ga
   renderApp(path)
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Garden Game' })).toBeInTheDocument()
-  expect(screen.getByTestId('path')).toHaveTextContent('/setup')
+  await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/setup'))
   expect(screen.queryByText(String(demoToday.garden.coins))).not.toBeInTheDocument()
   expect(today).not.toHaveBeenCalled()
 })

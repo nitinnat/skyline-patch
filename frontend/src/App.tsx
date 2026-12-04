@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { useGarden, useToday } from './api/queries'
 import { FarmPage } from './farm/FarmPage'
 import { GardenPage } from './garden/GardenPage'
-import { SetupPage } from './setup/SetupPage'
+import { Setup } from './setup/Setup'
 
 const GalleryPage = lazy(() => import('./gallery/GalleryPage'))
 
@@ -66,7 +66,7 @@ export default function App() {
               <Route path="/farm" element={<FarmPage garden={garden.data} />} />
             </>
           )}
-          <Route path="/setup" element={<SetupPage garden={garden.data} />} />
+          <Route path="/setup" element={<Setup garden={garden.data} />} />
           <Route path="*" element={<Navigate to={garden.data ? '/' : '/setup'} replace />} />
         </Routes>
       </main>

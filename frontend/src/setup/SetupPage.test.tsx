@@ -15,8 +15,9 @@ import type {
   ProfilePatch,
   ProfileSummary,
 } from '../api/types'
-import App from '../App'
+import { useGarden } from '../api/queries'
 import { demoGarden, demoPlaces, demoProfile, server } from '../test/handlers'
+import { SetupPage } from './SetupPage'
 
 const thyme: ProfileSummary = {
   id: 7,
@@ -57,11 +58,17 @@ function serveGarden() {
   return garden
 }
 
+// The flat grid editor is no longer routed; it stays in the repository until the owner agrees to its removal.
+function FlatSetup() {
+  const garden = useGarden()
+  return garden.data === undefined ? null : <SetupPage garden={garden.data} />
+}
+
 function renderSetup() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/setup']}>
-        <App />
+        <FlatSetup />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -240,7 +247,7 @@ test('tapping an empty cell adds a pot there', async () => {
     http.post<{ id: string }, PotCreate>('/api/areas/:id/pots', async ({ request, params }) => {
       const body = await request.json()
       posted(params.id, body)
-      const pot: Pot = { ...body, id: 7, area_id: 1, sheltered: false, plants: [] }
+      const pot: Pot = { w: 1, h: 1, ...body, id: 7, area_id: 1, sheltered: false, plants: [] }
       garden.areas[0].pots.push(pot)
       return HttpResponse.json(pot, { status: 201 })
     }),

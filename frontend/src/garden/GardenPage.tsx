@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useToday } from '../api/queries'
 import { useToast } from '../components/Toast'
 import { Button, ErrorText } from '../components/ui'
+import { GardenLayout } from '../setup/AreaLayout'
 import { AreaScene } from './AreaScene'
 import { CoinFlight, type Flight, flightFrom } from './CoinFlight'
 import { PotSheet } from './PotSheet'
@@ -23,6 +24,7 @@ export function GardenPage({ timezone }: { timezone: string }) {
   const [areaId, setAreaId] = useState<number>()
   const [potId, setPotId] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
+  const [editing, setEditing] = useState(false)
   const [landed] = useState(() => () => setFlight(undefined))
   const { toast, show } = useToast()
   if (!today.data)
@@ -44,21 +46,28 @@ export function GardenPage({ timezone }: { timezone: string }) {
       </div>
       {shown ? (
         <>
-          <div role="tablist" aria-label="Areas" className={`${column} flex gap-2 overflow-x-auto px-4`}>
-            {areas.map((area) => (
-              <Button
-                key={area.id}
-                role="tab"
-                aria-selected={area === shown}
-                look={area === shown ? 'primary' : 'quiet'}
-                className="shrink-0"
-                onClick={() => setAreaId(area.id)}
-              >
-                {area.name}
-              </Button>
-            ))}
+          <div className={`${column} flex gap-2 px-4`}>
+            <div role="tablist" aria-label="Areas" className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+              {areas.map((area) => (
+                <Button
+                  key={area.id}
+                  role="tab"
+                  aria-selected={area === shown}
+                  look={area === shown ? 'primary' : 'quiet'}
+                  className="shrink-0"
+                  onClick={() => setAreaId(area.id)}
+                >
+                  {area.name}
+                </Button>
+              ))}
+            </div>
+            <Button look={editing ? 'primary' : 'quiet'} className="shrink-0" onClick={() => setEditing(!editing)}>
+              {editing ? 'Done' : 'Edit layout'}
+            </Button>
           </div>
-          {shown.pots.length ? (
+          {editing ? (
+            <GardenLayout areaId={shown.id} />
+          ) : shown.pots.length ? (
             <AreaScene
               area={shown}
               pots={todayPots(shown.pots, quests)}

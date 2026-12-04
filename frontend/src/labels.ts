@@ -1,4 +1,16 @@
-import type { Category, HistoryEntry, LogAction, PotSize, ProfileSummary, QuestKind, Stage, Sun } from './api/types'
+import type {
+  AreaKind,
+  Category,
+  HistoryEntry,
+  Light,
+  LogAction,
+  PotSize,
+  ProfileSummary,
+  QuestKind,
+  Stage,
+  Sun,
+} from './api/types'
+import type { Outfit } from './world/types'
 
 export const STAGE_LABELS: Record<Stage, string> = {
   seedling: 'Seedling',
@@ -19,6 +31,12 @@ export const SUN_LABELS: Record<Sun, string> = {
   W: 'West',
   NW: 'North-west',
 }
+
+export const LIGHT_LABELS: Record<Light, string> = { full_sun: 'Full sun', part_sun: 'Part sun', shade: 'Shade' }
+
+export const KIND_LABELS: Record<AreaKind, string> = { balcony: 'Balcony', bed: 'Ground bed' }
+
+export const OUTFIT_LABELS: Record<Outfit, string> = { everyday: 'Everyday', weekend: 'Weekend', gardening: 'Gardening' }
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   leafy_herb: 'Leafy herb',
