@@ -112,6 +112,8 @@ export interface TodayPot {
   id: number
   x: number
   y: number
+  w?: number
+  h?: number
   size: PotSize
   sheltered: boolean
   rest_reason: string | null
@@ -210,6 +212,8 @@ export interface PlantingItem {
   catalogue_key: string
   stage: Stage
   size: PotSize
+  w?: number
+  h?: number
   count: number
 }
 
@@ -257,6 +261,9 @@ export interface FarmPot {
   id: number
   tile_x: number
   tile_y: number
+  w?: number
+  h?: number
+  tiles?: [number, number][]
   size: PotSize
   sheltered: boolean
   plants: FarmPlant[]

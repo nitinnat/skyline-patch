@@ -13,6 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.clock import garden_today
 from app.farm.catalogue import CATALOGUE, ITEMS
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
+from app.garden.footprints import Footprint
 from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus
 from app.quests.titles import quest_title
 
@@ -35,6 +36,11 @@ async def lock_farm(session: AsyncSession, garden: Garden) -> None:
     """Placing a decoration and redrawing the yards queue on the garden row, so each sees what the other committed.
     FOR NO KEY UPDATE, as for the pot in `water_pot`: rows that reference the garden can still be inserted."""
     await session.execute(select(Garden.id).where(Garden.id == garden.id).with_for_update(key_share=True))
+
+
+def footprint_on_farm(layout: FarmLayout, pot: Pot) -> Footprint:
+    yard = layout.yards[pot.area_id]
+    return Footprint(yard.x + pot.x, yard.y + pot.y, pot.w, pot.h)
 
 
 def building_out(building: Building) -> dict[str, Any]:
@@ -96,6 +102,9 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
                 "id": pot.id,
                 "tile_x": layout.yards[pot.area_id].x + pot.x,
                 "tile_y": layout.yards[pot.area_id].y + pot.y,
+                "w": pot.w,
+                "h": pot.h,
+                "tiles": footprint_on_farm(layout, pot).tiles(),
                 "size": pot.size,
                 "sheltered": pot.sheltered,
                 "plants": pot.plants,

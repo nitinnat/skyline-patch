@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterable
 from datetime import datetime
 from itertools import islice
 from typing import Literal
@@ -14,6 +15,7 @@ from app.catalogue import Entry, get, match_scientific_name
 from app.catalogue.lookup import OnlinePlant, look_up
 from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.service import reconcile_decorations
+from app.garden.footprints import Footprint, place_all
 from app.garden.schemas import (
     AreaCreate,
     AreaOut,
@@ -82,9 +84,27 @@ async def get_plant(
     return plant
 
 
-def require_inside(pot: Pot, area: Area) -> None:
-    if not (0 <= pot.x < area.width_ft and 0 <= pot.y < area.depth_ft):
-        raise HTTPException(422, "The pot must sit inside the area.")
+async def lock_area(session: AsyncSession, area: Area) -> dict[int, Footprint]:
+    """Pots in one area are placed one request at a time: the area's row stays locked until the commit, and the
+    footprints are read after the lock, so two requests never both find the same cells free."""
+    await session.execute(
+        select(Area)
+        .where(Area.id == area.id)
+        .with_for_update(key_share=True)
+        .options(POTS)
+        .execution_options(populate_existing=True)
+    )
+    rows = await session.execute(
+        select(Pot.id, Pot.x, Pot.y, Pot.w, Pot.h).where(Pot.area_id == area.id, Pot.removed_at.is_(None))
+    )
+    return {pot_id: Footprint(x, y, w, h) for pot_id, x, y, w, h in rows}
+
+
+def require_free(spot: Footprint, area: Area, taken: Iterable[Footprint]) -> None:
+    if not spot.inside(area.width_ft, area.depth_ft):
+        raise HTTPException(409, "The pot must sit inside the area.")
+    if any(spot.overlaps(other) for other in taken):
+        raise HTTPException(409, "That spot already has a pot.")
 
 
 async def commit_pot(session: AsyncSession) -> None:
@@ -182,9 +202,10 @@ async def update_area(
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
 ) -> Area:
+    footprints = await lock_area(session, area)
     for field, value in body.changes().items():
         setattr(area, field, value)
-    if any(pot.x >= area.width_ft or pot.y >= area.depth_ft for pot in area.pots):
+    if not all(footprint.inside(area.width_ft, area.depth_ft) for footprint in footprints.values()):
         raise HTTPException(409, "Move or remove the pots outside the new size first.")
     await reconcile_decorations(session, garden)
     await session.commit()
@@ -212,8 +233,9 @@ async def create_pot(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> Pot:
+    taken = await lock_area(session, area)
     pot = Pot(area_id=area.id, created_at=now, plants=[], **body.model_dump())
-    require_inside(pot, area)
+    require_free(Footprint(pot.x, pot.y, pot.w, pot.h), area, taken.values())
     session.add(pot)
     await commit_pot(session)
     return pot
@@ -227,11 +249,13 @@ async def update_pot(
     now: datetime = Depends(get_now),
 ) -> Pot:
     area = await session.get_one(Area, pot.area_id)
+    others = await lock_area(session, area)
+    others.pop(pot.id)
     changes = body.changes()
     moved = changes.get("sheltered", pot.sheltered) != pot.sheltered
     for field, value in changes.items():
         setattr(pot, field, value)
-    require_inside(pot, area)
+    require_free(Footprint(pot.x, pot.y, pot.w, pot.h), area, others.values())
     if moved:
         # The watering rules rebuild the days a pot spent inside from these rows: one for each change of the flag.
         action = LogAction.sheltered if pot.sheltered else LogAction.unsheltered
@@ -249,20 +273,24 @@ async def create_plantings(
     now: datetime = Depends(get_now),
 ) -> list[Pot]:
     entries = [catalogue_entry(item.catalogue_key) for item in body.items]
-    taken = {(pot.x, pot.y) for pot in area.pots}
-    free = [(x, y) for y in range(area.depth_ft) for x in range(area.width_ft) if (x, y) not in taken]
-    if sum(item.count for item in body.items) > len(free):
+    taken = await lock_area(session, area)
+    sizes = [(item.w, item.h) for item in body.items for _ in range(item.count)]
+    spots = place_all(area.width_ft, area.depth_ft, list(taken.values()), sizes)
+    if spots is None:
         raise HTTPException(409, "There is not room for all of these.")
-    cells = iter(free)
+    free = iter(spots)
     pots = []
     for entry, item in zip(entries, body.items):
         profile = await get_or_create_profile(session, entry)
-        for x, y in islice(cells, item.count):
+        for spot in islice(free, item.count):
             plant = Plant(care_profile=profile, name=entry.name, stage=item.stage)
-            pots.append(Pot(area_id=area.id, x=x, y=y, size=item.size, created_at=now, plants=[plant]))
+            pots.append(
+                Pot(area_id=area.id, x=spot.x, y=spot.y, w=spot.w, h=spot.h, size=item.size, created_at=now,
+                    plants=[plant])
+            )
     session.add_all(pots)
     await commit_pot(session)
-    logger.info("[plantings] area=%s pots=%s", area.id, [(pot.id, pot.x, pot.y) for pot in pots])
+    logger.info("[plantings] area=%s pots=%s", area.id, [(pot.id, pot.x, pot.y, pot.w, pot.h) for pot in pots])
     return pots
 
 

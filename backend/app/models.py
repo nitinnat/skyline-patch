@@ -122,6 +122,8 @@ class Pot(Base):
     area_id: Mapped[int] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"))
     x: Mapped[int]
     y: Mapped[int]
+    w: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    h: Mapped[int] = mapped_column(default=1, server_default=text("1"))
     size: Mapped[PotSize] = mapped_column(str_enum(PotSize))
     sheltered: Mapped[bool] = mapped_column(default=False)
     interval_factor: Mapped[float] = mapped_column(default=1.0)

@@ -93,7 +93,7 @@ async def test_today_payload(client, plant):
                 "rain_reaches": True,
                 "kind": "balcony",
                 "pots": [
-                    {"id": 1, "x": 0, "y": 0, "size": "M", "sheltered": False, "rest_reason": None, "plants": [BASIL]}
+                    {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "plants": [BASIL]}
                 ],
             }
         ],
@@ -236,7 +236,7 @@ async def test_pot_with_no_plants(client, session, pot):
     payload = await today(client)
 
     assert payload["areas"][0]["pots"] == [
-        {"id": 1, "x": 0, "y": 0, "size": "M", "sheltered": False, "rest_reason": None, "plants": []}
+        {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "plants": []}
     ]
     assert payload["quests"] == []
     assert await session.scalar(select(func.count()).select_from(Quest)) == 0

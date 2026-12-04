@@ -32,6 +32,8 @@ class PotToday(Out):
     id: int
     x: int
     y: int
+    w: int
+    h: int
     size: PotSize
     sheltered: bool
     rest_reason: str | None = None

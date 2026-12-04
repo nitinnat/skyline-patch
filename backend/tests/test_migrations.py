@@ -89,10 +89,35 @@ def test_downgrade_refuses_while_removed_things_exist(scratch_database):
     refused = alembic("downgrade", "0001")
 
     assert refused.returncode != 0 and "1 removed pots and 0 removed areas" in refused.stderr
-    assert sql("SELECT version_num FROM alembic_version") == [("0002",)]
+    assert sql("SELECT version_num FROM alembic_version") == [("0003",)]
     assert sql("SELECT count(*) FROM pots WHERE removed_at IS NOT NULL") == [(1,)]
 
     sql("UPDATE pots SET removed_at = NULL")
     downgraded = alembic("downgrade", "0001")
     assert downgraded.returncode == 0, downgraded.stderr
     assert sql("SELECT version_num FROM alembic_version") == [("0001",)]
+
+
+def test_0003_gives_every_existing_pot_a_one_cell_footprint(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0002").returncode == 0
+
+    upgraded = alembic("upgrade", "0003")
+
+    assert upgraded.returncode == 0, upgraded.stderr
+    assert sql("SELECT x, y, w, h, size FROM pots") == [(0, 0, 1, 1, "M")]
+
+
+def test_0003_downgrade_refuses_while_a_pot_covers_more_than_one_cell(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "head")
+    sql("UPDATE pots SET w = 2")
+
+    refused = alembic("downgrade", "0002")
+
+    assert refused.returncode != 0 and "1 pots cover more than one cell" in refused.stderr
+    assert sql("SELECT version_num FROM alembic_version") == [("0003",)]
+
+    sql("UPDATE pots SET w = 1")
+    assert alembic("downgrade", "0002").returncode == 0
+    assert sql("SELECT version_num FROM alembic_version") == [("0002",)]
