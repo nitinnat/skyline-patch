@@ -50,6 +50,9 @@ class FarmPot(BaseModel):
     id: int
     tile_x: int
     tile_y: int
+    w: int
+    h: int
+    tiles: list[tuple[int, int]]
     size: PotSize
     sheltered: bool
     plants: list[FarmPlant]

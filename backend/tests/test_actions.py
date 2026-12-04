@@ -507,7 +507,7 @@ async def test_unsheltering_a_pot_that_is_out_writes_nothing(client, session, po
 async def test_a_refused_move_logs_no_shelter(client, session, pot):
     r = await client.patch(f"/api/pots/{pot.id}", json={"sheltered": True, "x": 10})
 
-    assert r.status_code == 422 and await logs(session) == []
+    assert r.status_code == 409 and await logs(session) == []
     assert await session.scalar(select(Pot.sheltered)) is False
 
 

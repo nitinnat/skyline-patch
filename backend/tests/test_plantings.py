@@ -39,6 +39,24 @@ async def test_plantings_fill_free_cells_from_the_back_row_left_to_right(client,
     assert len(garden_pots) == 4
 
 
+async def test_plantings_find_room_for_bigger_footprints(client, session, small_area):
+    items = [{**BASIL, "count": 1, "w": 2, "h": 2}, {**MINT, "count": 2}]
+
+    r = await client.post(f"/api/areas/{small_area.id}/plantings", json={"items": items})
+
+    assert r.status_code == 201
+    assert [(pot["x"], pot["y"], pot["w"], pot["h"]) for pot in r.json()] == [(0, 0, 2, 2), (2, 0, 1, 1), (2, 1, 1, 1)]
+
+
+async def test_plantings_that_do_not_fit_together_are_refused(client, session, small_area):
+    items = [{**MINT, "count": 2}, {**BASIL, "count": 1, "w": 2, "h": 2}]
+
+    r = await client.post(f"/api/areas/{small_area.id}/plantings", json={"items": items})
+
+    assert r.status_code == 409 and r.json() == {"detail": "There is not room for all of these."}
+    assert await counts(session) == (0, 0, 0)
+
+
 async def test_plantings_need_room_for_all(client, session, small_area):
     r = await client.post(f"/api/areas/{small_area.id}/plantings", json={"items": [{**BASIL, "count": 6}, MINT]})
 

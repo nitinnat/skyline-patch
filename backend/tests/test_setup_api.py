@@ -85,7 +85,7 @@ async def test_garden_lists_areas_pots_and_live_plants_in_order(client, session,
                                 "rain_reaches": False, "kind": "balcony", "pots": []}
     assert [p["id"] for p in body["areas"][1]["pots"]] == [pot.id, other_pot.id]
     assert body["areas"][1]["pots"][0] == {
-        "id": pot.id, "area_id": area.id, "x": 0, "y": 0, "size": "M", "sheltered": False,
+        "id": pot.id, "area_id": area.id, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False,
         "plants": [{"id": plant.id, "pot_id": pot.id, "name": "basil", "variety": None, "stage": "growing",
                     "profile": {"id": plant.care_profile_id, "display_name": "Basil", "category": "leafy_herb",
                                 "water_interval_days": 3.0, "min_temp_f": 40, "max_temp_f": 95, "max_wind_mph": 30,
@@ -132,7 +132,8 @@ async def test_update_area(client, session, area, pot):
     assert r.status_code == 200
     assert r.json() == {"id": area.id, "name": "Porch", "width_ft": 10, "depth_ft": 1, "sun": "W", "rain_reaches": False,
                         "kind": "balcony",
-                        "pots": [{"id": pot.id, "area_id": area.id, "x": 0, "y": 0, "size": "M", "sheltered": False, "plants": []}]}
+                        "pots": [{"id": pot.id, "area_id": area.id, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False,
+                                  "plants": []}]}
     await session.refresh(area)
     assert (area.name, area.depth_ft) == ("Porch", 1)
     assert (await client.patch(f"/api/areas/{area.id}", json={"name": None})).status_code == 422
@@ -152,12 +153,13 @@ async def test_shrinking_area_below_pots_rejected(client, session, area):
 async def test_pot_must_fit_area(client, session, area):
     for cell in [{"x": 10, "y": 0}, {"x": 0, "y": 3}, {"x": -1, "y": 0}, {"x": 0, "y": -1}]:
         r = await client.post(f"/api/areas/{area.id}/pots", json={**cell, "size": "M"})
-        assert r.status_code == 422 and r.json()["detail"] == "The pot must sit inside the area."
+        assert r.status_code == 409 and r.json()["detail"] == "The pot must sit inside the area."
 
     r = await client.post(f"/api/areas/{area.id}/pots", json={"x": 9, "y": 2, "size": "M"})
 
     assert r.status_code == 201
-    assert r.json() == {"id": 1, "area_id": area.id, "x": 9, "y": 2, "size": "M", "sheltered": False, "plants": []}
+    assert r.json() == {"id": 1, "area_id": area.id, "x": 9, "y": 2, "w": 1, "h": 1, "size": "M", "sheltered": False,
+                        "plants": []}
     assert await session.scalar(select(Pot.created_at).where(Pot.id == 1)) == NOW
     assert (await client.post("/api/areas/99/pots", json={"x": 0, "y": 0, "size": "M"})).status_code == 404
     assert (await client.post(f"/api/areas/{area.id}/pots", json={"x": 0, "y": 0, "size": "XL"})).status_code == 422
@@ -178,7 +180,7 @@ async def test_update_pot(client, session, pot, other_pot, plant):
     assert (pot.x, pot.y, pot.size) == (9, 2, "L")
 
     r = await client.patch(f"/api/pots/{pot.id}", json={"x": 10})
-    assert r.status_code == 422 and r.json()["detail"] == "The pot must sit inside the area."
+    assert r.status_code == 409 and r.json()["detail"] == "The pot must sit inside the area."
     r = await client.patch(f"/api/pots/{pot.id}", json={"x": other_pot.x, "y": other_pot.y})
     assert r.status_code == 409 and r.json()["detail"] == "That spot already has a pot."
     assert (await client.patch(f"/api/pots/{pot.id}", json={"size": None})).status_code == 422

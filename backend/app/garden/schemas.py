@@ -23,6 +23,7 @@ Latitude = Annotated[float, Field(ge=-90, le=90), AfterValidator(two_decimals)]
 Longitude = Annotated[float, Field(ge=-180, le=180), AfterValidator(two_decimals)]
 Timezone = Annotated[str, AfterValidator(known_timezone)]
 AreaSide = Annotated[int, Field(ge=1, le=60)]
+Cells = Annotated[int, Field(ge=1, le=60)]
 
 
 class Out(BaseModel):
@@ -81,6 +82,8 @@ class PotOut(Out):
     area_id: int
     x: int
     y: int
+    w: int
+    h: int
     size: PotSize
     sheltered: bool
     plants: list[PlantOut]
@@ -128,6 +131,8 @@ class AreaCreate(BaseModel):
 class PotCreate(BaseModel):
     x: int
     y: int
+    w: Cells = 1
+    h: Cells = 1
     size: PotSize
 
 
@@ -135,6 +140,8 @@ class PlantingItem(BaseModel):
     catalogue_key: str
     stage: Stage
     size: PotSize
+    w: Cells = 1
+    h: Cells = 1
     count: Annotated[int, Field(ge=1, le=100)]
 
 
@@ -187,6 +194,8 @@ class AreaPatch(Patch):
 class PotPatch(Patch):
     x: int = Field(default=None)
     y: int = Field(default=None)
+    w: Cells = Field(default=None)
+    h: Cells = Field(default=None)
     size: PotSize = Field(default=None)
     sheltered: bool = Field(default=None)
 
