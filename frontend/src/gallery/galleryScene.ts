@@ -87,10 +87,10 @@ export function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date) {
     const halfV = (camera.fov * Math.PI) / 360
     const halfH = Math.atan(Math.tan(halfV) * camera.aspect)
     const across = (columns * gap * 0.5) / Math.tan(halfH)
-    const tall = (size.y * 0.62 + (grid ? size.z * 0.42 : 0)) / Math.tan(halfV)
+    const tall = (size.y * (entry.kind === 'plant' ? 0.62 : 0.6) + (grid ? size.z * 0.42 : 0)) / Math.tan(halfV)
     const distance = Math.max(across, tall) * (grid ? 0.85 : 1.02)
     const phi = grid ? 0.82 : 1.22
-    const aim = center.clone().setY(size.y * (grid ? 0.25 : 0.42))
+    const aim = center.clone().setY(size.y * (grid ? 0.25 : entry.kind === 'plant' ? 0.42 : 0.5))
     camera.position.copy(aim).add(new THREE.Vector3().setFromSphericalCoords(distance, phi, 0))
     controls.target.copy(aim)
     controls.update()

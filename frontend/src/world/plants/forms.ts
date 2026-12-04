@@ -143,7 +143,7 @@ const staked_vine: Recipe = (b, c) => {
   const main = Array.from({ length: 6 }, (_, i) => v3(Math.sin(i * 1.9) * 0.025, (c.H * 0.95 * i) / 5, -0.02))
   stem(b, main, 0.022, 0.01, '#5f8b3b', 6)
   const leafTones = tones(c.leaf, c)
-  along(c, main, { count: countFor(16, c.density, c.style.leafiness), from: 0.06, size: (t) => c.W * 0.6 * (1 - 0.4 * t) * c.leafSize, pitch: 0.1, forward: 0.1 }, (o, d, s, _t, k) =>
+  along(c, main, { count: countFor(22, c.density, c.style.leafiness), from: 0.06, size: (t) => c.W * 0.75 * (1 - 0.4 * t) * c.leafSize, pitch: 0.1, forward: 0.1 }, (o, d, s, _t, k) =>
     leafPlacer(b, c, leafTones[k % 3])(o, d, s, 0, k),
   )
   const ripe = ripeness(6)
