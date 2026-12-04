@@ -1,15 +1,19 @@
 import { expect, test } from 'vitest'
 import type { Quest, QuestKind, TodayPot } from '../api/types'
 import { demoToday } from '../test/handlers'
+import { POT_DIMS } from '../world'
 import {
-  type Box,
   cameraBasis,
   cellAt,
+  cornersOf,
   facingYaw,
   fitCamera,
   hitTarget,
   plantSpots,
+  type Point,
+  POT_SCALE,
   potLabel,
+  skyFor,
   todayPots,
   turn,
   TURN_LIMIT,
@@ -86,14 +90,12 @@ test('dragging sideways turns the view, within the limit', () => {
   expect(turn(0, 4000, 400)).toBe(-TURN_LIMIT)
 })
 
-function onScreen(box: Box, fov: number, aspect: number, angle: number) {
-  const fit = fitCamera(box, { fov, aspect, angle })
+function onScreen(points: Point[], fov: number, aspect: number, angle: number) {
+  const fit = fitCamera(points, { fov, aspect, angle })
   const { forward, right, up } = cameraBasis(angle)
   const tanV = Math.tan((fov * Math.PI) / 360)
-  return [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
-    const p = [k & 1 ? box.max[0] : box.min[0], k & 2 ? box.max[1] : box.min[1], k & 4 ? box.max[2] : box.min[2]].map(
-      (v, i) => v - fit.position[i],
-    )
+  return points.map((point) => {
+    const p = point.map((v, i) => v - fit.position[i])
     const depth = p[0] * forward[0] + p[1] * forward[1] + p[2] * forward[2]
     return [
       (p[0] * right[0] + p[1] * right[1] + p[2] * right[2]) / (depth * tanV * aspect),
@@ -102,25 +104,70 @@ function onScreen(box: Box, fov: number, aspect: number, angle: number) {
   })
 }
 
-test.each([
-  ['a long balcony on a phone', { min: [-5.25, -0.2, -1.5], max: [5.25, 2.6, 1.75] } as Box, 390 / 288, 0],
-  ['a square balcony on a laptop', { min: [-4.75, -0.2, -4.5], max: [4.75, 1.8, 4.75] } as Box, 544 / 384, 0],
-  ['a turned bed', { min: [-3.2, 0.25, -2], max: [3.2, 2, 2.2] } as Box, 1.2, 0.5],
-])('the camera fits %s inside the margin and fills it', (_, box, aspect, angle) => {
-  const points = onScreen(box, 35, aspect, angle)
-  const xs = points.map(([x]) => x)
-  const ys = points.map(([, y]) => y)
-  for (const v of [...xs, ...ys]) expect(Math.abs(v)).toBeLessThanOrEqual(0.94 + 1e-6)
-  expect(Math.max(...xs.map(Math.abs), ...ys.map(Math.abs))).toBeCloseTo(0.94, 2)
+const floor = (width: number, depth: number): Point[] => [
+  [-width / 2, 0, -depth / 2],
+  [width / 2, 0, -depth / 2],
+  [-width / 2, -0.3, depth / 2],
+  [width / 2, -0.3, depth / 2],
+]
+
+test.each<[string, Point[], number, number]>([
+  ['a long balcony on a phone', [...floor(10, 3), ...cornersOf({ min: [-0.5, 0, 0], max: [0.5, 3.4, 1] })], 358 / 354, 0],
+  ['a square balcony on a laptop', [...floor(9, 9), [0, 2.2, 0], [3.5, 1.5, 3.5]], 1408 / 522, 0],
+  ['a turned bed', [...floor(6, 4), ...cornersOf({ min: [-3, 0.45, -2], max: [-2, 2.4, -1] })], 1.2, 0.5],
+])('the camera fits %s inside the margin, fills it and sits it on the bottom edge', (_, points, aspect, angle) => {
+  const screen = onScreen(points, 35, aspect, angle)
+  const xs = screen.map(([x]) => x)
+  const ys = screen.map(([, y]) => y)
+  for (const v of [...xs, ...ys]) expect(Math.abs(v)).toBeLessThanOrEqual(0.92)
+  expect(Math.max(...xs.map(Math.abs), ...ys.map(Math.abs))).toBeCloseTo(0.9, 1)
   expect(Math.max(...xs) + Math.min(...xs)).toBeCloseTo(0, 1)
-  expect(Math.max(...ys) + Math.min(...ys)).toBeCloseTo(0, 1)
+  expect(Math.min(...ys)).toBeCloseTo(-0.9, 1)
 })
 
-test('the camera looks down on the area from the front', () => {
-  const fit = fitCamera({ min: [-2, 0, -1], max: [2, 1, 1] }, { fov: 35, aspect: 1, angle: 0 })
-  expect(fit.position[1]).toBeGreaterThan(fit.target[1])
-  expect(fit.position[2]).toBeGreaterThan(fit.target[2])
-  expect(fit.position[0]).toBeCloseTo(fit.target[0])
+test('zooming in keeps a short area in view, sitting on the bottom edge while it still fits', () => {
+  const points = [...floor(10, 3), [0, 2, 0] as Point]
+  const fov = 26
+  const tanV = Math.tan((fov * Math.PI) / 360) * 0.9
+  const screenAt = (zoom: number) => {
+    const fit = fitCamera(points, { fov, aspect: 1, angle: 0, zoom })
+    const { forward, up } = cameraBasis(0)
+    return points.map((point) => {
+      const p = point.map((v, i) => v - fit.position[i])
+      const depth = p[0] * forward[0] + p[1] * forward[1] + p[2] * forward[2]
+      return ((p[0] * up[0] + p[1] * up[1] + p[2] * up[2]) / (depth * tanV)) * zoom
+    })
+  }
+  for (const zoom of [1, 1.5, 2.2]) {
+    const ys = screenAt(zoom)
+    expect(Math.min(...ys)).toBeCloseTo(-1, 1)
+    expect(Math.max(...ys)).toBeLessThan(1)
+  }
+})
+
+test('the camera looks down on the area from the front, about 35 degrees up', () => {
+  const fit = fitCamera(floor(4, 2), { fov: 35, aspect: 1, angle: 0 })
+  const [dx, dy, dz] = fit.position.map((v, i) => v - fit.target[i])
+  expect(dx).toBeCloseTo(0)
+  expect(dz).toBeGreaterThan(0)
+  const elevation = (Math.atan2(dy, dz) * 180) / Math.PI
+  expect(elevation).toBeGreaterThanOrEqual(30)
+  expect(elevation).toBeLessThanOrEqual(40)
+})
+
+test('pots grow for readability but stay inside their one-foot cell', () => {
+  for (const size of ['S', 'M', 'L'] as const) {
+    expect(POT_SCALE[size]).toBeGreaterThanOrEqual(1)
+    expect(POT_DIMS[size].radius * 1.1 * 2 * POT_SCALE[size]).toBeLessThanOrEqual(0.95)
+  }
+  expect(POT_DIMS.S.radius * POT_SCALE.S).toBeLessThan(POT_DIMS.M.radius * POT_SCALE.M)
+  expect(POT_DIMS.M.radius * POT_SCALE.M).toBeLessThan(POT_DIMS.L.radius * POT_SCALE.L)
+})
+
+test('the sky follows the time of day', () => {
+  expect(skyFor({ day: 1, dusk: 0, night: 0 })).toBe('linear-gradient(#86c9fb, #cfeaff 60%, #f6eedd)')
+  expect(skyFor({ day: 0.2, dusk: 0.7, night: 0.1 })).toContain('#e79a68')
+  expect(skyFor({ day: 0, dusk: 0.2, night: 0.8 })).toContain('#0e1430')
 })
 
 test('a small pot on screen still gets a 48 pixel target around its centre', () => {

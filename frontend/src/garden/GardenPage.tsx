@@ -10,6 +10,8 @@ import { QuestList } from './QuestList'
 import { todayPots } from './sceneModel'
 import { WeatherBar } from './WeatherBar'
 
+const column = 'mx-auto w-full max-w-xl'
+
 const toSetup = (
   <Link to="/setup" className="font-semibold text-leaf underline">
     Go to Setup
@@ -36,11 +38,13 @@ export function GardenPage({ timezone }: { timezone: string }) {
   const shown = areas.find(({ id }) => id === areaId) ?? areas[0]
   const pot = shown?.pots.find(({ id }) => id === potId)
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 pb-4">
-      <WeatherBar weather={weather} headline={headline} />
+    <div className="flex flex-col gap-4 pb-4">
+      <div className={column}>
+        <WeatherBar weather={weather} headline={headline} />
+      </div>
       {shown ? (
         <>
-          <div role="tablist" aria-label="Areas" className="flex gap-2 overflow-x-auto px-4">
+          <div role="tablist" aria-label="Areas" className={`${column} flex gap-2 overflow-x-auto px-4`}>
             {areas.map((area) => (
               <Button
                 key={area.id}
@@ -63,19 +67,21 @@ export function GardenPage({ timezone }: { timezone: string }) {
               onPotTap={setPotId}
             />
           ) : (
-            <p className="px-4">No pots here yet. {toSetup}</p>
+            <p className={`${column} px-4`}>No pots here yet. {toSetup}</p>
           )}
-          <QuestList
-            areas={areas}
-            quests={quests}
-            onSelect={(id) => {
-              setAreaId(areas.find((area) => area.pots.some((candidate) => candidate.id === id))?.id)
-              setPotId(id)
-            }}
-          />
+          <div className={column}>
+            <QuestList
+              areas={areas}
+              quests={quests}
+              onSelect={(id) => {
+                setAreaId(areas.find((area) => area.pots.some((candidate) => candidate.id === id))?.id)
+                setPotId(id)
+              }}
+            />
+          </div>
         </>
       ) : (
-        <p className="px-4">Your garden has no areas yet. {toSetup}</p>
+        <p className={`${column} px-4`}>Your garden has no areas yet. {toSetup}</p>
       )}
       {pot && (
         <PotSheet
