@@ -91,6 +91,7 @@ async def test_today_payload(client, plant):
                 "depth_ft": 3,
                 "sun": "SE",
                 "rain_reaches": True,
+                "kind": "balcony",
                 "pots": [
                     {"id": 1, "x": 0, "y": 0, "size": "M", "sheltered": False, "rest_reason": None, "plants": [BASIL]}
                 ],

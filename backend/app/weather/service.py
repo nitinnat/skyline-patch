@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,10 +49,12 @@ async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: ht
 async def get_weather(
     session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient
 ) -> dict[date, DayWeather]:
-    newest = await session.scalar(select(func.max(WeatherDay.fetched_at)).where(WeatherDay.garden_id == garden.id))
+    today = garden_today(garden.timezone, now)
+    newest = await session.scalar(
+        select(func.max(WeatherDay.fetched_at)).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= today)
+    )
     if (newest is None or now - newest > STALE_AFTER) and now >= retry_at.get(garden.id, now):
         await refresh(session, garden, now, http)
-    today = garden_today(garden.timezone, now)
     rows = await session.execute(
         select(
             WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph
@@ -62,3 +64,11 @@ async def get_weather(
         .order_by(WeatherDay.day)
     )
     return {row.day: DayWeather(*row) for row in rows}
+
+
+async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime) -> None:
+    """For a garden that moved: past days stay, as the rain that fell there is still in its pots."""
+    today = garden_today(garden.timezone, now)
+    await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= today))
+    retry_at.pop(garden.id, None)
+    logger.info("[forget_forecast] garden=%s from=%s", garden.id, today)

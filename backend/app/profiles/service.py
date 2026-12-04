@@ -2,10 +2,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogue.schemas import Entry
-from app.catalogue.service import LOOK_COLUMNS, catalogue, missing_columns
+from app.catalogue import Entry, match_name
+from app.catalogue.service import LOOK_COLUMNS, missing_columns
 from app.models import CareProfile
 from app.profiles.generator import default_profile, species_key
+
+NUMBERS = {"category", "water_interval_days", "min_temp_f", "max_temp_f", "max_wind_mph"}
 
 
 async def insert_profile(session: AsyncSession, profile: CareProfile) -> CareProfile:
@@ -18,14 +20,19 @@ async def insert_profile(session: AsyncSession, profile: CareProfile) -> CarePro
     return profile
 
 
-def fill_look(profile: CareProfile, entry: Entry) -> CareProfile:
-    for column, value in missing_columns({column: getattr(profile, column) for column in LOOK_COLUMNS}, entry).items():
-        setattr(profile, column, value)
-    return profile
-
-
-async def profile_for_entry(session: AsyncSession, entry: Entry) -> CareProfile:
-    """A profile already made for this plant, under its key or any of its names, keeps its numbers."""
+async def get_or_create_profile(session: AsyncSession, source: Entry | str) -> CareProfile:
+    """A name that the catalogue knows is that catalogue entry. A profile already made for an entry, under its key
+    or any of its names, keeps its numbers and gains the look columns it lacks. Any other name gets the standard
+    numbers, marked for review."""
+    entry = match_name(source) if isinstance(source, str) else source
+    if entry is None:
+        key = species_key(source)
+        profile = await session.scalar(select(CareProfile).where(CareProfile.species_key == key))
+        if profile is None:
+            profile = await insert_profile(
+                session, CareProfile(species_key=key, needs_review=True, **default_profile(source).model_dump())
+            )
+        return profile
     names = [species_key(name) for name in (entry.name, *entry.aliases)]
     profile = await session.scalar(
         select(CareProfile)
@@ -34,24 +41,14 @@ async def profile_for_entry(session: AsyncSession, entry: Entry) -> CareProfile:
         .limit(1)
     )
     if profile is None:
-        numbers = entry.model_dump(include={"category", "water_interval_days", "min_temp_f", "max_temp_f", "max_wind_mph"})
         profile = await insert_profile(
             session,
             CareProfile(
-                species_key=names[0], display_name=entry.name, details={}, needs_review=False, **numbers
+                species_key=names[0], display_name=entry.name, details={}, needs_review=False,
+                **entry.model_dump(include=NUMBERS),
             ),
         )
-    return fill_look(profile, entry)
-
-
-async def get_or_create_profile(session: AsyncSession, name: str) -> CareProfile:
-    entry = catalogue().find(name)
-    if entry is not None:
-        return await profile_for_entry(session, entry)
-    key = species_key(name)
-    profile = await session.scalar(select(CareProfile).where(CareProfile.species_key == key))
-    if profile is None:
-        profile = await insert_profile(
-            session, CareProfile(species_key=key, needs_review=True, **default_profile(name).model_dump())
-        )
+    current = {column: getattr(profile, column) for column in LOOK_COLUMNS}
+    for column, value in missing_columns(current, entry).items():
+        setattr(profile, column, value)
     return profile

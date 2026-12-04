@@ -5,7 +5,7 @@ from pydantic import AfterValidator, AliasPath, BaseModel, ConfigDict, Field, St
 
 from app.catalogue.schemas import Light, ModelId, ShownForm, ShownLook
 
-from app.models import Category, PotSize, Stage, Sun
+from app.models import AreaKind, Category, Outfit, PotSize, Stage, Sun
 from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
 
 
@@ -94,6 +94,7 @@ class AreaOut(Out):
     depth_ft: int
     sun: Sun
     rain_reaches: bool
+    kind: AreaKind
     pots: list[PotOut]
 
 
@@ -104,6 +105,8 @@ class GardenOut(Out):
     longitude: float
     timezone: str
     coins: int
+    outfit: Outfit
+    beard: bool
     areas: list[AreaOut]
 
 
@@ -120,12 +123,24 @@ class AreaCreate(BaseModel):
     depth_ft: AreaSide
     sun: Sun
     rain_reaches: bool
+    kind: AreaKind = AreaKind.balcony
 
 
 class PotCreate(BaseModel):
     x: int
     y: int
     size: PotSize
+
+
+class PlantingItem(BaseModel):
+    catalogue_key: str
+    stage: Stage
+    size: PotSize
+    count: Annotated[int, Field(ge=1, le=100)]
+
+
+class PlantingsCreate(BaseModel):
+    items: Annotated[list[PlantingItem], Field(min_length=1)]
 
 
 class PlantCreate(BaseModel):
@@ -149,12 +164,22 @@ class Patch(BaseModel):
         return self.model_dump(exclude_unset=True)
 
 
+class GardenPatch(Patch):
+    name: Name = Field(default=None)
+    latitude: Latitude = Field(default=None)
+    longitude: Longitude = Field(default=None)
+    timezone: Timezone = Field(default=None)
+    outfit: Outfit = Field(default=None)
+    beard: bool = Field(default=None)
+
+
 class AreaPatch(Patch):
     name: Name = Field(default=None)
     width_ft: AreaSide = Field(default=None)
     depth_ft: AreaSide = Field(default=None)
     sun: Sun = Field(default=None)
     rain_reaches: bool = Field(default=None)
+    kind: AreaKind = Field(default=None)
 
 
 class PotPatch(Patch):

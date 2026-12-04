@@ -3,6 +3,7 @@ import json
 import pytest
 
 from app.catalogue.schemas import Look, default_look
+from app.catalogue import get, match_name, search
 from app.catalogue.service import PLANTS_DIR, Catalogue, catalogue, load_entries, validate_entries
 from app.models import Category
 
@@ -154,6 +155,11 @@ def test_the_catalogue_is_loaded_once():
     assert catalogue() is catalogue()
 
 
+def test_get_and_match_name_reach_the_loaded_catalogue():
+    assert get("tomato-cherry").name == "Cherry tomato" and get("banana-tree") is None
+    assert match_name(" PUDINA ").key == "mint" and match_name("pudin") is None
+
+
 @pytest.mark.parametrize(
     ("query", "key"),
     [
@@ -180,7 +186,7 @@ def test_the_catalogue_is_loaded_once():
     ],
 )
 def test_everyday_names_find_their_plant_first(query, key):
-    assert catalogue().search(query)[0].key == key
+    assert search(query)[0].key == key
 
 
 RANKED = Catalogue(
@@ -214,9 +220,9 @@ def test_search_with_no_query_finds_nothing_and_respects_the_limit():
 
 
 def test_find_matches_a_name_or_alias_exactly():
-    assert RANKED.find(" Garden  Pea ").key == "pea"
-    assert RANKED.find("CHANA").key == "chickpea"
-    assert RANKED.find("pe") is None
+    assert RANKED.match_name(" Garden  Pea ").key == "pea"
+    assert RANKED.match_name("CHANA").key == "chickpea"
+    assert RANKED.match_name("pe") is None
 
 
 @pytest.mark.parametrize("category", list(Category))

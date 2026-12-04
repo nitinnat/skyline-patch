@@ -49,7 +49,10 @@ async def read_today(
     synced = await sync_quests(session, garden, now, http)
     await session.commit()
     areas = await session.scalars(
-        select(Area).where(Area.garden_id == garden.id).order_by(Area.sort_order, Area.id).options(POTS)
+        select(Area)
+        .where(Area.garden_id == garden.id, Area.removed_at.is_(None))
+        .order_by(Area.sort_order, Area.id)
+        .options(POTS)
     )
     quests = await session.execute(
         select(
