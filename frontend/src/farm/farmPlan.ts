@@ -1,4 +1,4 @@
-import type { FarmOut, FarmPot, Yard } from '../api/types'
+import type { FarmOut, FarmPot, QuestKind, Yard } from '../api/types'
 import { BUILDINGS, owned, type Point } from './grid'
 
 export type Ground = 'grass' | 'path' | 'yard' | 'soil'
@@ -38,6 +38,7 @@ export interface PlannedPot {
   x: number
   z: number
   bed: boolean
+  mark: QuestKind | null
 }
 
 export interface PlannedDecoration {
@@ -59,6 +60,9 @@ export interface FarmPlan {
   pots: PlannedPot[]
   decorations: PlannedDecoration[]
 }
+
+// The marker a pot shows when it has several open quests, in the order garden mode uses.
+const MARKS: QuestKind[] = ['protect', 'water', 'bring_out', 'look_in']
 
 const hash = (x: number, y: number, salt: number) => {
   const n = Math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453
@@ -87,7 +91,8 @@ export function planFarm(farm: FarmOut): FarmPlan {
     }),
     pots: farm.pots.map((pot) => {
       const at = { x: pot.tile_x, y: pot.tile_y }
-      return { pot, ...centre(at), bed: beds.some((yard) => inside(yard, at)) }
+      const mark = MARKS.find((kind) => pot.open_quest_kinds.includes(kind)) ?? null
+      return { pot, ...centre(at), bed: beds.some((yard) => inside(yard, at)), mark }
     }),
     decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y } }) =>
       x === null || y === null ? [] : [{ id, key: item_key, ...centre({ x, y }) }],

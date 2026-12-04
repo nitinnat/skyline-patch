@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.garden.schemas import Out, PlantLook
-from app.models import AreaKind, LogAction, Outfit, PotSize, Stage
+from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
 
 
 class YardOut(BaseModel):
@@ -55,6 +55,7 @@ class FarmPot(BaseModel):
     plants: list[FarmPlant]
     last_care: LastCare | None
     open_quests: list[str]
+    open_quest_kinds: list[QuestKind]
 
 
 class ItemOut(Out):

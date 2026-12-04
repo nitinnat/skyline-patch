@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import type { FarmOut, FarmPot } from '../api/types'
+import type { FarmOut } from '../api/types'
 import {
   buildBedPatch,
   buildCloche,
   buildHero,
+  buildMarker,
   buildPlant,
   buildPot,
   createStage,
@@ -15,7 +16,7 @@ import { lightFor } from '../world/light'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { buildingModel, decoration, FENCE, fireflies, gate, Glow, paint, part, TREE } from './farmModels'
-import { centre, type FarmPlan, planFarm } from './farmPlan'
+import { centre, type FarmPlan, planFarm, type PlannedPot } from './farmPlan'
 import {
   approach,
   distanceFor,
@@ -44,6 +45,7 @@ import {
 
 const STEP_S = 0.2
 const HERO_SCALE = 1.45
+const MARKER_SCALE = 1.25
 const TAP_SLOP = 6
 const KEYS: Record<string, Direction> = {
   ArrowUp: 'up',
@@ -194,7 +196,7 @@ function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, sign: ReturnType<t
   return { land, targets: buildings }
 }
 
-function potModel(pot: FarmPot, bed: boolean) {
+function potModel({ pot, bed, mark }: PlannedPot) {
   const group = new THREE.Group()
   const base = bed ? 0.03 : soilHeight(pot.size)
   group.add(bed ? buildBedPatch(pot.size) : buildPot(pot.size, pot.id))
@@ -205,6 +207,12 @@ function potModel(pot: FarmPot, bed: boolean) {
     group.add(model)
   })
   if (pot.sheltered) group.add(buildCloche(pot.size))
+  if (mark) {
+    const marker = buildMarker(mark)
+    marker.scale.setScalar(MARKER_SCALE)
+    marker.position.y = new THREE.Box3().setFromObject(group).max.y + 0.4
+    group.add(marker)
+  }
   part(group, HIT, HIDDEN, 0, 0.7, 0, false)
   return group
 }
@@ -386,8 +394,9 @@ export class FarmScene3D {
     }
     this.stage.scene.remove(this.things)
     this.things = new THREE.Group()
-    const pots = this.plan.pots.map(({ pot, x, z, bed }) => {
-      const model = potModel(pot, bed)
+    const pots = this.plan.pots.map((planned) => {
+      const { pot, x, z, bed } = planned
+      const model = potModel(planned)
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
       return model

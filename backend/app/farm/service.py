@@ -65,8 +65,10 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         .order_by(Quest.id)
     )
     open_quests = defaultdict(list)
+    open_kinds = defaultdict(list)
     for pot_id, kind, plant_name in quests:
         open_quests[pot_id].append(quest_title(kind, plant_name))
+        open_kinds[pot_id].append(kind)
     decorations = await session.scalars(
         select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id).order_by(OwnedDecoration.id)
     )
@@ -99,6 +101,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
                 "plants": pot.plants,
                 "last_care": last_care_of.get(pot.id),
                 "open_quests": open_quests[pot.id],
+                "open_quest_kinds": open_kinds[pot.id],
             }
             for pot in pots
         ],

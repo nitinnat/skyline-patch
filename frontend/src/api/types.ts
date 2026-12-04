@@ -235,6 +235,7 @@ export interface FarmPot {
   plants: FarmPlant[]
   last_care: LastCare | null
   open_quests: string[]
+  open_quest_kinds: QuestKind[]
 }
 
 export interface CatalogueItem {
