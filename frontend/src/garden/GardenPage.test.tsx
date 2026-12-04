@@ -149,18 +149,15 @@ test('without WebGL the scene is a plain message and the list still answers', as
   expect(posted).toHaveBeenCalledExactlyOnceWith('1', { answer: 'watered', note: null })
 })
 
-test('zoom buttons step in and out within their limits', async () => {
+test('the view has zoom and reset buttons, and they leave the pots tappable', async () => {
   const user = renderGarden()
 
-  const zoomIn = await screen.findByRole('button', { name: 'Zoom in' })
-  const zoomOut = screen.getByRole('button', { name: 'Zoom out' })
-  expect(zoomOut).toBeDisabled()
-  await user.click(zoomIn)
-  await user.click(zoomIn)
+  await user.click(await screen.findByRole('button', { name: 'Zoom in' }))
+  await user.click(screen.getByRole('button', { name: 'Zoom out' }))
+  await user.click(screen.getByRole('button', { name: 'Reset view' }))
+  await user.click(screen.getByRole('button', { name: BASIL }))
 
-  expect(zoomIn).toBeDisabled()
-  expect(zoomOut).toBeEnabled()
-  expect(screen.getByRole('button', { name: BASIL })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Basil' })).toBeInTheDocument()
 })
 
 test('a paid answer sends coins from the pot to the counter, an unpaid one does not', async () => {

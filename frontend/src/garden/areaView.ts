@@ -14,23 +14,31 @@ import {
 } from '../world'
 import { sunPhase } from '../world/sun'
 import {
+  type Cell,
   cellAt,
-  facingYaw,
+  clampOrbit,
   cornersOf,
+  facingYaw,
+  type Footprint,
+  footprintCentre,
+  footprintOf,
   fitCamera,
   FOV,
   floorHeight,
+  HOME,
   hitTarget,
   MARKER_SCALE,
-  PLANT_SCALE,
-  type Point,
-  POT_SCALE,
+  type Orbit,
+  orbitCamera,
+  panBy,
+  plantScale,
   plantSpots,
+  type Point,
+  potScale,
   type Rect,
   type SceneArea,
   type ScenePot,
   skyFor,
-  ZOOMS,
 } from './sceneModel'
 
 export interface Target {
@@ -256,29 +264,35 @@ function bed(kit: Kit, width: number, depth: number) {
 function potModel(pot: ScenePot, kind: SceneArea['kind']) {
   const group = new THREE.Group()
   const base = floorHeight(kind)
+  const footprint = footprintOf(pot)
   const inPot = kind === 'balcony'
-  const scale = POT_SCALE[pot.size]
+  const [sx, sy, sz] = potScale(pot.size, footprint)
   const vessel = inPot ? buildPot(pot.size, pot.id % 3) : buildBedPatch(pot.size)
-  vessel.scale.setScalar(scale)
+  if (inPot) vessel.scale.set(sx, sy, sz)
+  else {
+    const across = POT_DIMS[pot.size].radius * 2.5
+    vessel.scale.set((footprint.w * 0.96) / across, 1, (footprint.h * 0.96) / across)
+  }
   vessel.position.y = base
   group.add(vessel)
-  const soil = inPot ? soilHeight(pot.size) * scale : base + 0.04
-  const reach = POT_DIMS[pot.size].radius * scale * (inPot ? 0.55 : 0.75)
+  const soil = inPot ? soilHeight(pot.size) * sy : base + 0.04
+  const reach = inPot ? POT_DIMS[pot.size].radius * 1.1 : 0.42
   const spots = plantSpots(pot.plants.length)
   pot.plants.forEach((plant, i) => {
     const model = buildPlant(plant, plant.stage)
-    model.scale.setScalar(PLANT_SCALE)
-    model.position.set(spots[i][0] * reach * 2, soil, spots[i][1] * reach * 2)
+    model.scale.setScalar(plantScale(footprint))
+    const [dx, dz] = spots[i]
+    model.position.set(dx * reach * (inPot ? sx : footprint.w), soil, dz * reach * (inPot ? sz : footprint.h))
     group.add(model)
   })
   if (pot.sheltered) {
     const cloche = buildCloche(pot.size)
     const bell = new THREE.Box3().setFromObject(cloche)
     const plants = new THREE.Box3().setFromObject(group)
-    const spread = Math.max(-plants.min.x, plants.max.x, -plants.min.z, plants.max.z)
     const tall = Math.max(1, (plants.max.y - base + 0.08) / bell.max.y)
-    const wide = Math.max(1, (spread * 1.04) / bell.max.x)
-    cloche.scale.set(wide, tall, wide)
+    const wideX = Math.max(1, (Math.max(-plants.min.x, plants.max.x) * 1.04) / bell.max.x)
+    const wideZ = Math.max(1, (Math.max(-plants.min.z, plants.max.z) * 1.04) / bell.max.z)
+    cloche.scale.set(wideX, tall, wideZ)
     cloche.position.y = base
     group.add(cloche)
   }
@@ -291,6 +305,16 @@ function potModel(pot: ScenePot, kind: SceneArea['kind']) {
   }
   return { group, box }
 }
+
+function gridLines(width: number, depth: number, y: number) {
+  const points: number[] = []
+  for (let x = 0; x <= width; x++) points.push(x - width / 2, y, -depth / 2, x - width / 2, y, depth / 2)
+  for (let z = 0; z <= depth; z++) points.push(-width / 2, y, z - depth / 2, width / 2, y, z - depth / 2)
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
+}
+
+const LEGAL = 0x8fdc5a
+const ILLEGAL = 0xf0705a
 
 export function mountArea(
   canvas: HTMLCanvasElement,
@@ -315,56 +339,86 @@ export function mountArea(
   )
   const glow = new THREE.MeshBasicMaterial({ color: 0xa8ec6e, transparent: true, opacity: 0.5, depthWrite: false })
   const cellPlane = new THREE.PlaneGeometry(0.88, 0.88).rotateX(-Math.PI / 2)
+  const lines = new THREE.LineBasicMaterial({ color: 0x3b2a1a, transparent: true, opacity: 0.45 })
+  const shade = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false })
+  const marquee = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shade)
+  marquee.renderOrder = 3
 
   let area: SceneArea | null = null
+  let areaKey = ''
   let framed: Point[] = []
+  let fit = fitCamera([[0, 0, 0], [1, 1, 1]], { fov: FOV, aspect: 1, angle: 0 })
   let boxes = new Map<number, THREE.Box3>()
-  let angle = 0
-  let zoom = ZOOMS[0]
+  let footprints = new Map<number, THREE.Box3>()
+  let editingNow = false
+  let groups = new Map<number, { group: THREE.Object3D; home: THREE.Vector3 }>()
+  let orbit = HOME
   let stopTick = () => {}
 
   const size = () => ({ width: Math.max(canvas.clientWidth, 1), height: Math.max(canvas.clientHeight, 1) })
-
-  const place3d = () => {
-    if (!area) return
-    const { width, height } = size()
-    const camera = stage.camera
-    camera.aspect = width / height
-    camera.fov = FOV
-    const yaw = facingYaw(area.sun)
-    const fit = fitCamera(framed, { fov: camera.fov, aspect: camera.aspect, angle, zoom })
-    const turnToWorld = (p: [number, number, number]) =>
-      new THREE.Vector3(...p).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw)
-    camera.position.copy(turnToWorld(fit.position))
-    camera.lookAt(turnToWorld(fit.target))
-    camera.zoom = zoom
-    camera.near = 0.2
-    camera.far = fit.distance + 120
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-    stage.invalidate()
-    onTargets(targets())
-  }
+  const camera = stage.camera
 
   const targets = (): Target[] => {
     const { width, height } = size()
-    const camera = stage.camera
     const distance = (box: THREE.Box3) => box.getCenter(new THREE.Vector3()).distanceTo(camera.position)
-    const farFirst = [...boxes].sort(([, a], [, b]) => distance(b) - distance(a))
+    const shown = editingNow ? footprints : boxes
+    const farFirst = [...shown].sort(([, a], [, b]) => distance(b) - distance(a))
     const layers = new Map(farFirst.map(([potId], layer) => [potId, layer]))
-    return [...boxes].map(([potId, box]) => ({
+    return [...shown].map(([potId, box]) => ({
       potId,
       layer: layers.get(potId) ?? 0,
       ...hitTarget(screenRect(box, camera, width, height)),
     }))
   }
 
+  const place3d = () => {
+    if (!area) return
+    const { width, height } = size()
+    camera.aspect = width / height
+    camera.fov = FOV
+    fit = fitCamera(framed, { fov: FOV, aspect: camera.aspect, angle: 0 })
+    orbit = clampOrbit(orbit, area.width_ft, area.depth_ft, fit)
+    const view = orbitCamera(fit, orbit)
+    const yaw = facingYaw(area.sun)
+    const toWorld = (p: Point) => new THREE.Vector3(...p).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw)
+    camera.position.copy(toWorld(view.position))
+    camera.lookAt(toWorld(view.target))
+    camera.zoom = 1
+    camera.near = 0.1
+    camera.far = view.distance + 120
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    stage.invalidate()
+    onTargets(targets())
+  }
+
+  const steer = (next: Orbit) => {
+    orbit = next
+    place3d()
+  }
+
   const observer = new ResizeObserver(() => place3d())
   observer.observe(canvas)
 
+  const atFloor = (rect: Footprint, mesh: THREE.Object3D, lift: number) => {
+    if (!area) return
+    const [x, z] = footprintCentre(rect, area.width_ft, area.depth_ft)
+    mesh.position.set(x, floorHeight(area.kind) + lift, z)
+  }
+
   return {
-    show(next: SceneArea, pots: ScenePot[], selectedPotId: number | null, highlight: { x: number; y: number }[]) {
+    show(
+      next: SceneArea,
+      pots: ScenePot[],
+      selectedPotId: number | null,
+      highlight: Cell[],
+      editing: boolean,
+    ) {
+      const key = `${next.kind}:${next.width_ft}:${next.depth_ft}:${next.sun}`
+      if (key !== areaKey) orbit = HOME
+      areaKey = key
       area = next
+      editingNow = editing
       stopTick()
       root.clear()
       kit.dispose()
@@ -380,18 +434,22 @@ export function mountArea(
         [(side * width) / 2, base + below, depth / 2],
         [(side * width) / 2, base + above, depth / 2],
       ])
+      groups = new Map()
       for (const pot of pots) {
         const { group, box } = potModel(pot, kind)
-        group.position.set(pot.x + 0.5 - width / 2, 0, pot.y + 0.5 - depth / 2)
+        const [x, z] = footprintCentre(footprintOf(pot), width, depth)
+        group.position.set(x, 0, z)
         root.add(group)
+        groups.set(pot.id, { group, home: group.position.clone() })
         placed.push([pot.id, group, box])
         const local = box.clone().translate(group.position)
         framed.push(...cornersOf({ min: local.min.toArray(), max: local.max.toArray() }))
-        if (pot.mark) framed.push([group.position.x, local.max.y + 0.7, group.position.z])
+        if (pot.mark) framed.push([x, local.max.y + 0.7, z])
         if (pot.id === selectedPotId) {
           const selected = ring.clone()
-          selected.scale.setScalar(POT_DIMS[pot.size].radius * POT_SCALE[pot.size] * 1.45)
-          selected.position.set(group.position.x, base + 0.02, group.position.z)
+          const { w, h } = footprintOf(pot)
+          selected.scale.set(w * 0.5, 1, h * 0.5)
+          selected.position.set(x, base + 0.02, z)
           root.add(selected)
         }
       }
@@ -404,31 +462,76 @@ export function mountArea(
         cells.castShadow = false
         root.add(cells)
       }
+      if (editing) root.add(new THREE.LineSegments(kit.keep(gridLines(width, depth, base + (kind === 'bed' ? 0.04 : 0.006))), lines))
+      marquee.visible = false
+      root.add(marquee)
       root.updateMatrixWorld(true)
       boxes = new Map(placed.map(([id, group, box]) => [id, box.clone().applyMatrix4(group.matrixWorld)]))
+      footprints = new Map(
+        pots.map((pot) => {
+          const { x, y, w, h } = footprintOf(pot)
+          const floor = new THREE.Box3(
+            new THREE.Vector3(x - width / 2, base, y - depth / 2),
+            new THREE.Vector3(x + w - width / 2, base + 0.6, y + h - depth / 2),
+          )
+          return [pot.id, floor.applyMatrix4(root.matrixWorld)]
+        }),
+      )
       const frame = new THREE.Box3().setFromPoints(framed.map((point) => new THREE.Vector3(...point)))
       stage.frame(frame.applyMatrix4(root.matrixWorld))
       if (pots.some((pot) => pot.mark)) stopTick = stage.onTick(() => {})
       place3d()
     },
-    view(nextAngle: number, nextZoom: number) {
-      angle = nextAngle
-      zoom = nextZoom
-      place3d()
+    orbit(dx: number, dy: number) {
+      const { width, height } = size()
+      steer({ ...orbit, angle: orbit.angle - (dx / width) * Math.PI, tilt: orbit.tilt - (dy / height) * 1.6 })
     },
-    cellAt(clientX: number, clientY: number) {
+    turn(radians: number) {
+      steer({ ...orbit, angle: orbit.angle - radians })
+    },
+    pan(dx: number, dy: number) {
+      const { height } = size()
+      const feetPerPixel = (2 * orbitCamera(fit, orbit).distance * Math.tan((FOV * Math.PI) / 360)) / height
+      steer(panBy(orbit, dx, dy, feetPerPixel))
+    },
+    zoomBy(factor: number) {
+      steer({ ...orbit, zoom: orbit.zoom * factor })
+    },
+    reset() {
+      steer(HOME)
+    },
+    cellAt(clientX: number, clientY: number, clamp = false) {
       if (!area) return null
       const rect = canvas.getBoundingClientRect()
       const raycaster = new THREE.Raycaster()
       raycaster.setFromCamera(
         new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1),
-        stage.camera,
+        camera,
       )
       const inverse = root.matrixWorld.clone().invert()
       const ray = raycaster.ray.clone().applyMatrix4(inverse)
       const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -floorHeight(area.kind))
       const hit = ray.intersectPlane(floor, new THREE.Vector3())
-      return hit && cellAt(hit.x, hit.z, area.width_ft, area.depth_ft)
+      return hit && cellAt(hit.x, hit.z, area.width_ft, area.depth_ft, clamp)
+    },
+    mark(rect: Footprint | null, legal = true) {
+      marquee.visible = Boolean(rect)
+      if (rect) {
+        shade.color.setHex(legal ? LEGAL : ILLEGAL)
+        marquee.scale.set(rect.w - 0.06, 1, rect.h - 0.06)
+        atFloor(rect, marquee, 0.02)
+      }
+      stage.invalidate()
+    },
+    lift(potId: number, rect: Footprint | null) {
+      const found = groups.get(potId)
+      if (!found || !area) return
+      if (!rect) found.group.position.copy(found.home)
+      else {
+        const [x, z] = footprintCentre(rect, area.width_ft, area.depth_ft)
+        found.group.position.set(x, 0.15, z)
+      }
+      stage.invalidate()
     },
     cover(on: boolean) {
       if (!on) return stage.pause(false)
@@ -443,6 +546,9 @@ export function mountArea(
       ring.material.dispose()
       glow.dispose()
       cellPlane.dispose()
+      lines.dispose()
+      shade.dispose()
+      marquee.geometry.dispose()
       stage.dispose()
     },
   }
