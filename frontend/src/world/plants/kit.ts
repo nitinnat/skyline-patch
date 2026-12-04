@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { clock, reducedMotion } from '../motion'
 
 export type Rand = () => number
 
@@ -21,9 +22,24 @@ export function hash(text: string) {
 
 export type Finish = 'matte' | 'waxy' | 'gloss' | 'petal'
 const FINISHES: Record<Finish, number> = { matte: 0.8, waxy: 0.55, gloss: 0.3, petal: 0.65 }
-const materials = new Map<Finish, THREE.MeshStandardMaterial>()
-export function finishMaterial(finish: Finish) {
-  let found = materials.get(finish)
+const swayAmp = { value: 0 }
+const SWAY = `#include <begin_vertex>
+float swayH = max(position.y, 0.0);
+vec3 swayRoot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+float swayPhase = swayRoot.x * 1.7 + swayRoot.z * 1.3;
+float swayBend = uSwayAmp * swayH * swayH;
+transformed.x += swayBend * (sin(uSwayTime * 1.7 + swayPhase) * 0.7 + sin(uSwayTime * 2.9 + swayPhase * 1.3) * 0.3);
+transformed.z += swayBend * sin(uSwayTime * 1.3 + swayPhase + 1.7) * 0.5;`
+
+export function setWind(mph?: number | null) {
+  swayAmp.value = reducedMotion() ? 0 : 0.02 * (0.6 + Math.min(mph ?? 5, 40) / 12)
+}
+setWind()
+
+const materials = new Map<string, THREE.MeshStandardMaterial>()
+export function finishMaterial(finish: Finish, sway = true) {
+  const key = `${finish}${sway ? '-sway' : ''}`
+  let found = materials.get(key)
   if (!found) {
     found = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -31,9 +47,27 @@ export function finishMaterial(finish: Finish) {
       side: THREE.DoubleSide,
       envMapIntensity: finish === 'gloss' ? 1 : 0.6,
     })
-    materials.set(finish, found)
+    found.userData.finish = finish
+    if (sway) {
+      found.onBeforeCompile = (shader) => {
+        shader.uniforms.uSwayTime = clock
+        shader.uniforms.uSwayAmp = swayAmp
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nuniform float uSwayAmp;')
+          .replace('#include <begin_vertex>', SWAY)
+      }
+      found.customProgramCacheKey = () => 'plant-sway'
+    }
+    materials.set(key, found)
   }
   return found
+}
+
+export function setPlantSway(plant: THREE.Object3D, sway: boolean) {
+  plant.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.finish)
+      o.material = finishMaterial(o.material.userData.finish, sway)
+  })
 }
 
 const STRAW = new THREE.Color(0xb5a377)

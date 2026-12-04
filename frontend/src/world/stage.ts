@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createLightRig, lightFor } from './light'
+import { now as clockNow, onMotion, runMotion } from './motion'
 import { sunPhase } from './sun'
 
 export class NoWebGL extends Error {
@@ -56,10 +57,11 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
     const now = performance.now()
     const dt = Math.min((now - last) / 1000, 0.05)
     last = now
+    const moving = runMotion(clockNow())
     for (const tick of tickers) tick(dt)
-    if (dirty || tickers.size) renderer.render(scene, camera)
+    if (dirty || tickers.size || moving) renderer.render(scene, camera)
     dirty = false
-    if (tickers.size) schedule()
+    if (tickers.size || moving) schedule()
   }
   const schedule = () => {
     if (frameId || paused || document.hidden) return
@@ -75,6 +77,7 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
     schedule()
   }
   const onVisibility = () => (document.hidden ? stop() : invalidate())
+  const stopMotion = onMotion(invalidate)
   document.addEventListener('visibilitychange', onVisibility)
 
   const resize = () => {
@@ -147,6 +150,7 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
     },
     dispose() {
       observer.disconnect()
+      stopMotion()
       window.clearInterval(relightTimer)
       document.removeEventListener('visibilitychange', onVisibility)
       stop()

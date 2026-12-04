@@ -1,7 +1,21 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { PotSize, QuestKind, Stage } from '../api/types'
-import { buildCloche, buildHero, buildMarker, buildPlant, buildPot, createStage, type Hero, soilHeight } from '../world'
+import {
+  addAmbientLife,
+  animatePlantIn,
+  buildCloche,
+  buildHero,
+  buildMarker,
+  buildPlant,
+  buildPot,
+  createStage,
+  type Hero,
+  playWaterSplash,
+  popMarker,
+  setPlantSway,
+  soilHeight,
+} from '../world'
 import { plantSize } from '../world/plants/stage'
 import type { Entry } from './entries'
 
@@ -14,6 +28,14 @@ const POTS: { size: PotSize; glaze: number; mark: QuestKind | 'rest'; cloche?: b
   { size: 'S', glaze: 2, mark: 'rest' },
 ]
 
+function markerFor(mark: QuestKind | 'rest', size: PotSize, cloche = false) {
+  const marker = buildMarker(mark)
+  marker.position.y = soilHeight(size) + (cloche ? 1.25 : 0.75)
+  marker.scale.setScalar(1.4)
+  marker.name = 'marker'
+  return marker
+}
+
 async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
   if (entry.kind === 'plant')
     return STAGES.map((stage) => {
@@ -21,6 +43,7 @@ async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
       slot.add(buildPot('M', 0))
       const plant = buildPlant(entry.plant, stage)
       plant.position.y = soilHeight('M')
+      plant.name = 'plant'
       slot.add(plant)
       slot.userData.width = Math.max(0.85, plantSize(entry.plant.look, stage).spread * 1.05)
       return slot
@@ -44,12 +67,10 @@ async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
     if (cloche) {
       const plant = buildPlant({ model: 'basil', form: 'bushy_herb' }, 'growing')
       plant.position.y = soilHeight(size)
+      setPlantSway(plant, false)
       slot.add(plant, buildCloche(size))
     }
-    const marker = buildMarker(mark)
-    marker.position.y = soilHeight(size) + (cloche ? 1.25 : 0.75)
-    marker.scale.setScalar(1.4)
-    slot.add(marker)
+    slot.add(markerFor(mark, size, cloche))
     slot.userData.width = 0.95
     return slot
   })
@@ -102,23 +123,53 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
   observer.observe(canvas)
 
   let clock = 0
-  const stopTick =
-    entry.kind === 'plant'
-      ? () => {}
-      : stage.onTick((dt) => {
-          clock += dt
-          if (clock > 3) {
-            clock = 0
-            heroes[1]?.play('water')
-            heroes[2]?.play('wave')
-          }
-          for (const hero of heroes) hero.update(dt)
-        })
+  const stopTick = stage.onTick((dt) => {
+    clock += dt
+    if (clock > 3) {
+      clock = 0
+      heroes[1]?.play('water')
+      heroes[2]?.play('wave')
+    }
+    for (const hero of heroes) hero.update(dt)
+  })
+  const crowd = new THREE.Box3()
+  for (const slot of slots) crowd.expandByObject(slot)
+  const life = entry.kind === 'hero' ? addAmbientLife(stage.scene, crowd.expandByScalar(0.2)) : null
 
-  return () => {
-    stopTick()
-    observer.disconnect()
-    controls.dispose()
-    stage.dispose()
+  const splash = () => {
+    const slot = slots[entry.kind === 'plant' ? 2 : 0]
+    playWaterSplash(stage.scene, slot.getWorldPosition(new THREE.Vector3()).setY(soilHeight(entry.kind === 'plant' ? 'M' : 'S')))
+  }
+  const actions: Record<string, () => void> =
+    entry.kind === 'plant'
+      ? {
+          'Pop in': () => {
+            for (const slot of slots) {
+              const plant = slot.getObjectByName('plant')
+              if (plant) animatePlantIn(plant)
+            }
+          },
+          Splash: splash,
+        }
+      : entry.kind === 'pots'
+        ? {
+            'Pop markers': () =>
+              slots.forEach((slot, k) => {
+                const marker = slot.getObjectByName('marker')
+                if (marker) popMarker(marker).then(() => window.setTimeout(() => slot.add(markerFor(POTS[k].mark, POTS[k].size, POTS[k].cloche)), 900))
+              }),
+            Splash: splash,
+          }
+        : {}
+
+  return {
+    actions,
+    stop() {
+      stopTick()
+      life?.dispose()
+      observer.disconnect()
+      controls.dispose()
+      stage.dispose()
+    },
   }
 }
