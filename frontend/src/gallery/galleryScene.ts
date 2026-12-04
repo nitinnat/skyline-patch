@@ -72,7 +72,7 @@ export function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date) {
     const grid = canvas.clientWidth < 560 && entry.kind === 'plant'
     const gap = Math.max(...slots.map((slot) => Number(slot.userData.width)))
     slots.forEach((slot, k) => {
-      if (grid) slot.position.set((k % 2 ? 0.5 : -0.5) * gap, 0, (k < 2 ? -0.55 : 0.55) * gap)
+      if (grid) slot.position.set((k % 2 ? 0.5 : -0.5) * gap, 0, (k < 2 ? -1 : 1) * gap)
       else slot.position.set((k - (slots.length - 1) / 2) * gap, 0, 0)
     })
     const box = new THREE.Box3()
@@ -82,12 +82,17 @@ export function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date) {
     floor.scale.set(Math.max(size.x, size.z) * 0.75, 1, Math.max(size.x, size.z) * 0.75)
     floor.position.set(center.x, -0.03, center.z)
     stage.frame(box)
-    const offset = stage.camera.position.clone().sub(center)
-    const spherical = new THREE.Spherical().setFromVector3(offset)
-    spherical.phi = grid ? 0.95 : 1.2
-    spherical.radius *= grid ? 0.8 : 0.68
-    stage.camera.position.copy(center).add(new THREE.Vector3().setFromSpherical(spherical))
-    controls.target.copy(center)
+    const camera = stage.camera
+    const columns = grid ? 2 : slots.length
+    const halfV = (camera.fov * Math.PI) / 360
+    const halfH = Math.atan(Math.tan(halfV) * camera.aspect)
+    const across = (columns * gap * 0.5) / Math.tan(halfH)
+    const tall = (size.y * 0.62 + (grid ? size.z * 0.42 : 0)) / Math.tan(halfV)
+    const distance = Math.max(across, tall) * (grid ? 0.85 : 1.02)
+    const phi = grid ? 0.82 : 1.22
+    const aim = center.clone().setY(size.y * (grid ? 0.25 : 0.42))
+    camera.position.copy(aim).add(new THREE.Vector3().setFromSphericalCoords(distance, phi, 0))
+    controls.target.copy(aim)
     controls.update()
   }
   layout()
