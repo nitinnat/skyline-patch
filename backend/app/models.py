@@ -247,6 +247,16 @@ class OwnedDecoration(Base):
     y: Mapped[int | None]
 
 
+class LandPlot(Base):
+    __tablename__ = "land_plots"
+    __table_args__ = (UniqueConstraint("garden_id", "plot_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    plot_key: Mapped[str]
+    bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Sighting(Base):
     __tablename__ = "sightings"
 

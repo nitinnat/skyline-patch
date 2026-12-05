@@ -23,6 +23,7 @@ import { bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { FieldGuide } from './FieldGuide'
+import { LandCard, LandSheet } from './LandSheet'
 import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
@@ -88,6 +89,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const pill = useRef<HTMLButtonElement>(null)
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
+  const land = useRef(farm.land)
   const rewards = useRewards()
   const { add, next, visited } = rewards
   const beat = useAnswerBeat(farm)
@@ -130,6 +132,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     pots.current = new Set(today.data?.areas.flatMap((area) => area.pots.map(({ id }) => id)))
   }, [today.data])
   useEffect(() => {
+    land.current = farm.land
+  }, [farm.land])
+  useEffect(() => {
     if (arrange) navigate('.', { replace: true, state: null })
   }, [arrange, navigate])
   useEffect(() => {
@@ -159,6 +164,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         released()
       }),
       bridge.on('level-up', ({ level, unlocked }) => add({ kind: 'level', level, unlocked })),
+      bridge.on('land-cleared', (key) => {
+        const cleared = land.current.find((plot) => plot.key === key)
+        if (cleared) add({ kind: 'land', land: cleared })
+      }),
       bridge.on('plant-grew', (grew) => add({ kind: 'grow', ...grew })),
       bridge.on('visitor-met', ({ key, name, slot }) => {
         record(key)
@@ -232,6 +241,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     current?.kind === 'level'
       ? farm.catalogue.filter(({ name }) => current.unlocked.some((named) => named.toLowerCase() === name.toLowerCase()))
       : []
+  const opened = overlay.kind === 'land' ? farm.land.find(({ key }) => key === overlay.key) : undefined
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
@@ -491,6 +501,24 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           />
         </ErrorBoundary>
       )}
+      {overlay.kind === 'land' && opened && (
+        <ErrorBoundary label="This land" className={sheetFallback}>
+          <LandSheet
+            farm={farm}
+            land={opened}
+            onBought={(land) => {
+              dispatch({ type: 'close', kind: 'land' })
+              bridge.emit('clear-land', land.key)
+            }}
+            onToday={() => {
+              dispatch({ type: 'close', kind: 'land' })
+              if (wide) setPanelOpen(true)
+              else openToday()
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'land' })}
+          />
+        </ErrorBoundary>
+      )}
       {overlay.kind === 'shed' && !placing && (
         <ErrorBoundary label="The shed" className={sheetFallback}>
           <ShedPanel
@@ -549,6 +577,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           {`New visitor: ${current.name}`}
         </WorldLabel>
       )}
+      {current?.kind === 'land' && <LandCard key={current.land.key} land={current.land} onDone={next} />}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
       {beat.beats.map(
         (flying) =>

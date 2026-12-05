@@ -4,6 +4,7 @@ from itertools import combinations
 
 import pytest
 
+from app.farm.catalogue import PLOTS
 from app.farm.layout import Building, FarmLayout, Rect, build_layout, can_place
 
 TWO = [(1, 10, 3), (2, 9, 9)]
@@ -17,6 +18,8 @@ GARDENS = {
     "mixed": MIXED,
 }
 all_gardens = pytest.mark.parametrize("areas", GARDENS.values(), ids=GARDENS.keys())
+OWNED = {"no land": set(), **{key: {key} for key in PLOTS}, "all land": set(PLOTS)}
+any_land = pytest.mark.parametrize("owned", OWNED.values(), ids=OWNED.keys())
 
 WALKABLE = "gpy"
 TWO_AREAS = """
@@ -95,13 +98,17 @@ def reachable(
     return seen
 
 
+def beside_all(spots: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    return {step for spot in spots for step in beside(spot)}
+
+
 def gaps(layout: FarmLayout, yard: Rect) -> list[tuple[int, int]]:
     return sorted(spot for spot in tiles(fenced(yard)) - tiles(ringed(yard)) if tile(layout, spot) != "f")
 
 
 def assert_grid(layout: FarmLayout) -> None:
     assert len(layout.rows) == layout.height and {len(row) for row in layout.rows} == {layout.width}
-    assert set("".join(layout.rows)) <= set("gptfyCSH")
+    assert set("".join(layout.rows)) <= set("gptfyCSHobk")
 
 
 def assert_tree_border(layout: FarmLayout) -> None:
@@ -251,8 +258,9 @@ def test_every_placeable_tile_is_open_grass():
         (x, y) for x in range(layout.width) for y in range(layout.height) if can_place(layout, x, y, set())
     }
     grass = {(x, y) for y, row in enumerate(layout.rows) for x, char in enumerate(row) if char == "g"}
+    stakes = {land.stake for land in layout.land.values()}
 
-    assert placeable == grass
+    assert placeable == grass - stakes and stakes <= grass
     assert not placeable & {layout.spawn, layout.cottage.door, layout.shop.door, layout.shed.door}
     assert placeable <= tiles(Rect(2, 2, layout.width - 4, layout.height - 4))
 
@@ -352,3 +360,84 @@ def test_two_area_example_as_a_picture():
     assert layout.spawn == (5, 6)
     assert (layout.width, layout.height) == (42, 30)
     assert layout.rows == tuple(TWO_AREAS.split())
+
+
+@all_gardens
+@any_land
+def test_bought_land_moves_only_the_border(areas, owned):
+    bare, layout = build_layout(areas), build_layout(areas, owned)
+    wider, deeper = owned & {"east_meadow", "brook_clearing"}, owned & {"south_orchard", "brook_clearing"}
+    clearing = tiles(Rect(2, 2, bare.width - 4, bare.height - 4))
+
+    assert (layout.width, layout.height) == (bare.width + 12 * bool(wider), bare.height + 10 * bool(deeper))
+    assert (layout.yards, layout.cottage, layout.shop, layout.shed, layout.spawn) == (
+        bare.yards, bare.cottage, bare.shop, bare.shed, bare.spawn
+    )
+    assert all(tile(layout, spot) == tile(bare, spot) for spot in clearing)
+    assert_grid(layout)
+    assert_yards(layout, areas)
+    assert_buildings(layout)
+    assert_reachable(layout)
+    border = tiles(Rect(0, 0, layout.width, layout.height)) - tiles(Rect(2, 2, layout.width - 4, layout.height - 4))
+    assert {tile(layout, spot) for spot in border} <= {"t", "b"}
+
+
+@all_gardens
+@any_land
+def test_bought_land_is_open_grass_with_its_scenery_and_land_for_sale_stays_wild(areas, owned):
+    layout = build_layout(areas, owned)
+
+    for key, land in layout.land.items():
+        bare = build_layout(areas).land[key]
+        assert (land.rect, land.wild, land.features) == (bare.rect, bare.wild, bare.features)
+        scenery = {(x, y): kind for x, y, kind in land.features}
+        inside = tiles(land.rect) & tiles(Rect(0, 0, layout.width, layout.height))
+        if key in owned:
+            assert all(tile(layout, spot) == scenery.get(spot, "g") for spot in inside)
+            assert land.stake is None and land.gap is None
+        else:
+            assert land == bare
+            assert {tile(layout, spot) for spot in inside} <= {"t"}
+            assert tiles(land.wild) <= tiles(land.rect)
+            assert set(scenery) - tiles(land.rect) <= {(x, y) for x, y, kind in land.features if kind == "b"}
+
+
+@all_gardens
+@any_land
+def test_every_tile_of_grass_can_be_walked_to(areas, owned):
+    layout = build_layout(areas, owned)
+    grass = {(x, y) for y, row in enumerate(layout.rows) for x, char in enumerate(row) if char in "gk"}
+
+    assert reachable(layout, layout.spawn, walkable="gpyk") >= grass
+
+
+@all_gardens
+def test_each_stake_stands_on_the_clearing_in_front_of_its_gap_and_takes_no_decoration(areas):
+    layout = build_layout(areas)
+
+    for land in layout.land.values():
+        assert tile(layout, land.stake) == "g" and not can_place(layout, *land.stake, set())
+        assert set(beside(land.stake)) & tiles(land.gap)
+        assert tiles(land.gap) <= tiles(land.rect) and tiles(land.gap) & beside_all(tiles(land.wild))
+        assert {tile(layout, spot) for spot in tiles(land.gap)} == {"t"}
+
+
+@any_land
+def test_a_stake_tile_takes_decorations_once_its_land_is_bought(owned):
+    layout, bare = build_layout(TWO, owned), build_layout(TWO)
+
+    for key, land in bare.land.items():
+        assert can_place(layout, *land.stake, set()) is (key in owned)
+
+
+def test_the_land_around_the_two_area_example():
+    land = build_layout(TWO).land
+
+    assert land["east_meadow"].rect == Rect(40, 2, 12, 26) and land["east_meadow"].wild == Rect(42, 2, 10, 24)
+    assert land["east_meadow"].gap == Rect(40, 5, 2, 3) and land["east_meadow"].stake == (39, 6)
+    assert land["south_orchard"].rect == Rect(2, 28, 30, 10) and land["south_orchard"].wild == Rect(2, 30, 28, 8)
+    assert land["south_orchard"].gap == Rect(16, 28, 3, 2) and land["south_orchard"].stake == (17, 27)
+    assert land["brook_clearing"].rect == Rect(32, 28, 20, 10) and land["brook_clearing"].wild == Rect(34, 30, 18, 8)
+    assert land["brook_clearing"].gap == Rect(35, 28, 3, 2) and land["brook_clearing"].stake == (36, 27)
+    assert {kind for _, _, kind in land["south_orchard"].features} == {"o"}
+    assert [spot for spot in land["brook_clearing"].features if spot[2] == "k"] == [(45, 35, "k")]

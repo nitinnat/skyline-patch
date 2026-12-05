@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut, WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
-import { demoFarm, demoWeatherNow, server } from '../test/handlers'
+import { demoFarm, demoLandFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
@@ -23,8 +23,8 @@ const SKIES: Record<'storm' | 'clear', { sun: SunPhase; weather: WeatherNow }> =
 }
 
 // Every decoration placed, each on the same tile whichever of them `placed` keeps.
-function fullFarm(placed: (item: CatalogueItem) => boolean = () => true): FarmOut {
-  const farm = structuredClone(demoFarm)
+function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm): FarmOut {
+  const farm = structuredClone(base)
   const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
   const [plant] = farm.pots[0].plants
   farm.pots[0].plants = [{ ...plant, catalogue_key: 'sweet-cherry', model: null, form: 'small_tree', stage: 'blooming' }]
@@ -129,6 +129,21 @@ test.each(
     `The farm draws ${calls} calls and ${triangles} triangles a frame, over the budget of ${FARM_BUDGET.calls} calls and ` +
       `${FARM_BUDGET.triangles} triangles in farm/budget.ts. Optimise it (instance, merge, share materials) or raise the ` +
       'budget on purpose in the PR.',
+  ).toBe(true)
+})
+
+test.each(
+  SEASONS.flatMap((season) => [
+    ['laptop', season, 1440, 900],
+    ['phone', season, 390, 844],
+  ] as const),
+)('with all its land bought and decorated the farm stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
+  const { calls, triangles } = await measure(width, height, season, fullFarm(undefined, demoLandFarm))
+
+  expect(
+    calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles,
+    `With all its land the farm draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
+      `${FARM_BUDGET.calls} calls and ${FARM_BUDGET.triangles} triangles in farm/budget.ts.`,
   ).toBe(true)
 })
 
