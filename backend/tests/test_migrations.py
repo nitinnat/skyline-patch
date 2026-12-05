@@ -13,6 +13,7 @@ from app.config import settings
 BACKEND = Path(__file__).resolve().parents[1]
 SCRATCH = make_url(settings.test_database_url).set(database="garden_migration_test")
 assert SCRATCH.database == "garden_migration_test"
+VERSION = "SELECT version_num FROM alembic_version"
 
 
 async def run(url, *statements: str) -> list:
@@ -85,17 +86,18 @@ def test_downgrade_refuses_while_removed_things_exist(scratch_database):
     stage_one_garden()
     alembic("upgrade", "head")
     sql("UPDATE pots SET removed_at = now()")
+    head = sql(VERSION)
 
     refused = alembic("downgrade", "0001")
 
     assert refused.returncode != 0 and "1 removed pots and 0 removed areas" in refused.stderr
-    assert sql("SELECT version_num FROM alembic_version") == [("0003",)]
+    assert sql(VERSION) == head
     assert sql("SELECT count(*) FROM pots WHERE removed_at IS NOT NULL") == [(1,)]
 
     sql("UPDATE pots SET removed_at = NULL")
     downgraded = alembic("downgrade", "0001")
     assert downgraded.returncode == 0, downgraded.stderr
-    assert sql("SELECT version_num FROM alembic_version") == [("0001",)]
+    assert sql(VERSION) == [("0001",)]
 
 
 def test_0003_gives_every_existing_pot_a_one_cell_footprint(scratch_database):
@@ -112,15 +114,16 @@ def test_0003_downgrade_refuses_while_a_pot_covers_more_than_one_cell(scratch_da
     stage_one_garden()
     alembic("upgrade", "head")
     sql("UPDATE pots SET w = 2")
+    head = sql(VERSION)
 
     refused = alembic("downgrade", "0002")
 
     assert refused.returncode != 0 and "1 pots cover more than one cell" in refused.stderr
-    assert sql("SELECT version_num FROM alembic_version") == [("0003",)]
+    assert sql(VERSION) == head
 
     sql("UPDATE pots SET w = 1")
     assert alembic("downgrade", "0002").returncode == 0
-    assert sql("SELECT version_num FROM alembic_version") == [("0002",)]
+    assert sql(VERSION) == [("0002",)]
 
 
 def test_a_photo_entry_fits_the_care_log_after_the_upgrade(scratch_database):
@@ -130,3 +133,25 @@ def test_a_photo_entry_fits_the_care_log_after_the_upgrade(scratch_database):
     sql("INSERT INTO care_logs (garden_id, pot_id, action, photo_path, created_at) VALUES (1, 1, 'photo', 'a.png', now())")
 
     assert sql("SELECT action, photo_path FROM care_logs") == [("photo", "a.png")]
+
+
+def test_0004_adds_an_empty_place_name(scratch_database):
+    stage_one_garden()
+
+    assert alembic("upgrade", "head").returncode == 0
+    assert sql("SELECT name, place_name FROM gardens") == [("Home", None)]
+
+
+def test_0004_downgrade_refuses_while_a_garden_has_a_place_name(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "head")
+    sql("UPDATE gardens SET place_name = 'Plainview, Nebraska'")
+
+    refused = alembic("downgrade", "0003")
+
+    assert refused.returncode != 0 and "1 gardens have a place name" in refused.stderr
+    assert sql("SELECT place_name FROM gardens") == [("Plainview, Nebraska",)]
+
+    sql("UPDATE gardens SET place_name = NULL")
+    assert alembic("downgrade", "0003").returncode == 0
+    assert sql(VERSION) == [("0003",)]

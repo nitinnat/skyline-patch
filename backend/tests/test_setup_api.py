@@ -32,8 +32,14 @@ async def test_create_garden_rounds_coordinates(client):
     r = await client.post("/api/garden", json={"name": "Home", "latitude": 40.12345, "longitude": -100.98765, "timezone": "America/Chicago"})
     assert r.status_code == 201 and r.json()["latitude"] == 40.12 and r.json()["longitude"] == -100.99
     assert r.json() == {"id": 1, "name": "Home", "latitude": 40.12, "longitude": -100.99,
-                        "timezone": "America/Chicago", "coins": 0, "outfit": "everyday", "beard": True, "areas": []}
+                        "timezone": "America/Chicago", "place_name": None, "coins": 0, "outfit": "everyday",
+                        "beard": True, "areas": []}
     assert (await client.get("/api/garden")).json() == r.json()
+
+
+async def test_create_garden_with_its_place_name(client):
+    r = await client.post("/api/garden", json={**GARDEN, "place_name": "Plainview, Nebraska"})
+    assert r.status_code == 201 and r.json()["place_name"] == "Plainview, Nebraska"
 
 
 async def test_second_garden_rejected(client, garden):

@@ -22,6 +22,7 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Latitude = Annotated[float, Field(ge=-90, le=90), AfterValidator(two_decimals)]
 Longitude = Annotated[float, Field(ge=-180, le=180), AfterValidator(two_decimals)]
 Timezone = Annotated[str, AfterValidator(known_timezone)]
+PlaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 AreaSide = Annotated[int, Field(ge=1, le=60)]
 Cells = Annotated[int, Field(ge=1, le=60)]
 
@@ -106,6 +107,7 @@ class GardenOut(Out):
     latitude: float
     longitude: float
     timezone: str
+    place_name: str | None
     coins: int
     outfit: Outfit
     beard: bool
@@ -117,6 +119,7 @@ class GardenCreate(BaseModel):
     latitude: Latitude
     longitude: Longitude
     timezone: Timezone
+    place_name: PlaceName | None = None
 
 
 class AreaCreate(BaseModel):
@@ -178,6 +181,7 @@ class GardenPatch(Patch):
     latitude: Latitude = Field(default=None)
     longitude: Longitude = Field(default=None)
     timezone: Timezone = Field(default=None)
+    place_name: PlaceName | None = None
     outfit: Outfit = Field(default=None)
     beard: bool = Field(default=None)
 

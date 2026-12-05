@@ -69,6 +69,7 @@ export interface Garden {
   latitude: number
   longitude: number
   timezone: string
+  place_name?: string | null
   coins: number
   outfit: Outfit
   beard: boolean
@@ -84,7 +85,7 @@ export interface Place {
   timezone: string
 }
 
-export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone'>
+export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone' | 'place_name'>
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
 export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
 export type AreaPatch = Partial<AreaCreate>
