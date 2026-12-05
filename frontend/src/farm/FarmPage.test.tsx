@@ -198,10 +198,11 @@ test('a shop interaction opens the shop', async () => {
     'Flower bed40Buy',
     'Signpost40Buy',
     'Barrel50Buy',
-    'Lantern60Buy',
-    'Bench80Buy',
-    'Well120Buy',
+    'Lantern60Unlocks at Level 3',
+    'Bench80Unlocks at Level 3',
+    'Well120Unlocks at Level 4',
   ])
+  expect(panel('Shop').queryByRole('button', { name: 'Buy Lantern' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Shed' })).not.toBeInTheDocument()
 })
 
@@ -236,6 +237,7 @@ test('Close hides a panel until the hero leaves and comes back', async () => {
 test('Buy is disabled when coins are short', async () => {
   serveFarm((farm) => {
     farm.coins = 50
+    farm.level = 4
   })
   await renderFarm()
 
@@ -260,8 +262,22 @@ test('Buy is disabled when coins are short', async () => {
   expect(screen.queryByText(/not enough|more coins|afford/i)).not.toBeInTheDocument()
 })
 
+test('locked items do not ask for quests when everything unlocked is affordable', async () => {
+  serveFarm((farm) => {
+    farm.coins = 50
+  })
+  await renderFarm()
+
+  await stand(SHOP)
+
+  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(3)
+  expect(panel('Shop').queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
+})
+
 test('buying posts the item, toasts and reads the farm again', async () => {
-  const { farm, reads } = serveFarm()
+  const { farm, reads } = serveFarm((farm) => {
+    farm.level = 4
+  })
   const posted = vi.fn()
   server.use(
     http.post('/api/farm/buy', async ({ request }) => {
@@ -513,6 +529,7 @@ test('the Shop button in the dock opens and closes the shop without walking ther
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
   serveFarm((farm) => {
     farm.coins = 50
+    farm.level = 3
   })
   const { user } = await renderFarm()
   await stand(SHOP)

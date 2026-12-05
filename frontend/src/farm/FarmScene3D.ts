@@ -1,8 +1,19 @@
 import * as THREE from 'three'
 import type { FarmOut, QuestKind, WeatherNow, Yard } from '../api/types'
-import { addAmbientLife, animatePlantIn, createStage, createWeather, playWaterSplash, popMarker, type Stage, type Weather } from '../world'
+import {
+  addAmbientLife,
+  animatePlantIn,
+  createStage,
+  createWeather,
+  playLevelBurst,
+  playWaterSplash,
+  popMarker,
+  type Stage,
+  type Weather,
+} from '../world'
 import { reducedMotion } from '../world/motion'
 import { bridge, type CellRect, type ViewInset } from './bridge'
+import { FARM_BUDGET } from './budget'
 import {
   cellIn,
   fitsYard,
@@ -26,6 +37,7 @@ import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor } from './follow'
 import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, tapRoute, trapped } from './grid'
 import { HeroWalker } from './heroWalker'
+import { buildMeadow, meadowPlan, wetMeadow } from './meadow'
 import { act, actionFor, heldShelter, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
@@ -85,6 +97,8 @@ export class FarmScene3D implements Surface {
   private weatherNow: WeatherNow | null = null
   private land = new THREE.Group()
   private things = new THREE.Group()
+  private meadow = buildMeadow([])
+  private meadowKey = ''
   private buildings: THREE.Object3D[] = []
   private targets: THREE.Object3D[] = []
   private landKey = ''
@@ -334,6 +348,10 @@ export class FarmScene3D implements Surface {
     const soil = pot.plants.length ? model.children.find((child) => child.userData.plantId !== undefined) : null
     const at = new THREE.Vector3(model.position.x, (soil?.position.y ?? 0.3) + model.position.y, model.position.z)
     playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h))
+  }
+
+  celebrate() {
+    playLevelBurst(this.walker.body)
   }
 
   // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
@@ -586,6 +604,7 @@ export class FarmScene3D implements Surface {
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
     this.settle(dt)
+    wetMeadow(this.weather?.look.wet ?? 0)
     this.walker.tick(dt)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
@@ -656,6 +675,7 @@ export class FarmScene3D implements Surface {
     })
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
+    this.regrow()
     this.targets = [...pots, ...decorations, ...this.buildings]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
@@ -664,6 +684,17 @@ export class FarmScene3D implements Surface {
     this.keepHeld(held)
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
     this.retint()
+  }
+
+  private regrow() {
+    const { layout, pots, decorations } = this.farm
+    const key = JSON.stringify([layout.rows, pots.map(({ tiles }) => tiles), decorations.map(({ x, y }) => [x, y])])
+    if (key === this.meadowKey) return
+    this.meadowKey = key
+    this.stage.scene.remove(this.meadow.group)
+    this.meadow.dispose()
+    this.meadow = buildMeadow(meadowPlan(this.farm))
+    this.stage.scene.add(this.meadow.group)
   }
 
   // A pot held while the farm refreshes stays in the hand only if its yard and its footprint are exactly as they were
@@ -757,6 +788,7 @@ export class FarmScene3D implements Surface {
     this.life?.dispose()
     this.weather?.dispose()
     this.overlay.dispose()
+    this.meadow.dispose()
     disposeOwned(this.land)
     this.glow.dispose()
   }
@@ -764,7 +796,7 @@ export class FarmScene3D implements Surface {
 
 function frameRate(parent: HTMLElement, stage: Stage) {
   const readout = document.createElement('p')
-  readout.className = 'pointer-events-none absolute top-2 left-2 rounded bg-ink/60 px-2 py-1 text-xs text-paper tabular-nums'
+  readout.className = 'pointer-events-none absolute top-40 left-1/2 -translate-x-1/2 whitespace-nowrap rounded lg:top-2 bg-ink/60 px-2 py-1 text-xs text-paper tabular-nums'
   parent.append(readout)
   let frames = 0
   let since = performance.now()
@@ -772,7 +804,11 @@ function frameRate(parent: HTMLElement, stage: Stage) {
     frames++
     const now = performance.now()
     if (now - since < 1000) return
-    readout.textContent = `${Math.round((frames * 1000) / (now - since))} fps`
+    const { calls, triangles } = stage.drawn()
+    const millions = (n: number) => `${(n / 1e6).toFixed(2)}M`
+    readout.textContent =
+      `${Math.round((frames * 1000) / (now - since))} fps · ${calls}/${FARM_BUDGET.calls} calls · ` +
+      `${millions(triangles)}/${millions(FARM_BUDGET.triangles)} tris`
     frames = 0
     since = now
   })
@@ -835,6 +871,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('quest-answered', ({ potId, kind }) => {
       scene.visit(potId, kind)
     }),
+    bridge.on('level-up', () => scene.celebrate()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

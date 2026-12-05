@@ -7,7 +7,7 @@ import type { Area } from '../api/types'
 import { CheckIcon, LayoutIcon, PlusIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
-import { spot } from '../labels'
+import { roomFor } from '../labels'
 import type { Rect } from '../setup/footprint'
 import { type PickerTarget, PlantPicker } from '../setup/PlantPicker'
 import { PotPanel } from '../setup/PotPanel'
@@ -125,15 +125,19 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
   })
 
   const area = selection && areas.find(({ id }) => id === selection.areaId)
+  // On a laptop the cards step left of the open sheet (27rem wide) so it never covers the button that opened it.
+  const card =
+    'glass pointer-events-auto w-full max-w-xl rounded-[1.25rem] transition-[margin] duration-[450ms] ease-(--ease-drawer) ' +
+    (mode.kind === 'pick' || chosen ? 'lg:mr-[27.75rem]' : '')
   return (
     <>
       {selection && area && (
-        <div className="glass pointer-events-auto flex w-full max-w-xl flex-wrap items-center justify-end gap-2 rounded-[1.25rem] p-2.5 pl-4 animate-[card-in_300ms_var(--ease-out)_both] motion-reduce:animate-none">
+        <div
+          className={`${card} flex flex-wrap items-center justify-end gap-2 p-2.5 pl-4 animate-[card-in_300ms_var(--ease-out)_both] motion-reduce:animate-none`}
+        >
           <p className="min-w-52 flex-1 basis-52 leading-tight font-bold">
-            {selection.w} by {selection.h} feet in {area.name}
-            <span className="block text-[0.8125rem] font-semibold text-ink-soft">
-              From {spot(selection.x, selection.y)}
-            </span>
+            Room for {roomFor(selection.w, selection.h)}
+            <span className="block text-[0.8125rem] font-semibold text-ink-soft">In {area.name}</span>
           </p>
           <Button look="ghost" onClick={clearSelection}>
             Clear
@@ -142,11 +146,11 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
             look="primary"
             onClick={() => setMode({ kind: 'pick', areaId: area.id, target: { kind: 'spot', ...selection } })}
           >
-            Add plant here
+            Plant here
           </Button>
         </div>
       )}
-      <div className="glass pointer-events-auto grid w-full max-w-xl gap-2 rounded-[1.25rem] p-3">
+      <div className={`${card} grid gap-2 p-3`}>
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
             <LayoutIcon size={22} />

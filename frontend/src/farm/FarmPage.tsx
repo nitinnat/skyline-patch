@@ -15,6 +15,7 @@ import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { LevelSheet, LevelUpCard } from './Level'
 import { farmReducer, startState } from './farmState'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
@@ -54,6 +55,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
+  const [reached, setReached] = useState<{ level: number; unlocked: string[] }>()
+  const [celebrated] = useState(() => () => setReached(undefined))
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState(0)
   const header = useRef<HTMLElement>(null)
@@ -97,6 +100,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         show('Arranging is on. Drag the pot to a free square.')
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
+      bridge.on('level-up', setReached),
     ]
     return () => offs.forEach((off) => off())
   }, [show])
@@ -235,12 +239,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         ref={header}
         garden={garden}
         coins={farm.coins}
+        progress={farm}
         today={today.data}
         now={weather}
         choice={choice}
         yards={yards}
         yard={yard}
         onWeather={openWeather}
+        onLevel={() => {
+          play('open')
+          dispatch({ type: 'open', overlay: { kind: 'level' } })
+        }}
         onYard={(areaId) => {
           play('toggle')
           setYard(areaId)
@@ -362,7 +371,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onClose={() => dispatch({ type: 'close', kind: 'weather' })}
         />
       )}
+      {overlay.kind === 'level' && (
+        <LevelSheet
+          progress={farm}
+          unlocks={farm.catalogue.filter((item) => item.level === farm.level + 1)}
+          onClose={() => dispatch({ type: 'close', kind: 'level' })}
+        />
+      )}
       {toast}
+      {reached && <LevelUpCard key={reached.level} {...reached} onDone={celebrated} />}
       {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
     </div>
   )
