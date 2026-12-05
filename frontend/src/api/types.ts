@@ -302,7 +302,6 @@ export interface CatalogueItem {
   key: string
   name: string
   price: number
-  sprite: string
   walkable: boolean
 }
 

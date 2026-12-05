@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckIcon, CoinIcon } from './icons'
 
@@ -9,6 +9,7 @@ export function useToast() {
   const [toast, setToast] = useState<{ message: string; coins: number; id: number }>()
   const [leaving, setLeaving] = useState(false)
   const id = toast?.id
+  const show = useCallback((message: string, coins = 0) => setToast({ message, coins, id: performance.now() }), [])
   useEffect(() => {
     if (id === undefined) return
     setLeaving(false)
@@ -19,7 +20,7 @@ export function useToast() {
     return () => timers.forEach(clearTimeout)
   }, [id])
   return {
-    show: (message: string, coins = 0) => setToast({ message, coins, id: performance.now() }),
+    show,
     toast:
       toast &&
       createPortal(

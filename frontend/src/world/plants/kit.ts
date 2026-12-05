@@ -466,15 +466,6 @@ export function stem(b: Builder, points: THREE.Vector3[], r0: number, r1: number
   b.add(tube(points, r0, r1, sides), IDENTITY, finish, color)
 }
 
-export function curvePoints(from: THREE.Vector3, dir: THREE.Vector3, length: number, bend: THREE.Vector3, count = 4) {
-  const out: THREE.Vector3[] = []
-  for (let i = 0; i <= count; i++) {
-    const t = i / count
-    out.push(from.clone().addScaledVector(dir, length * t).addScaledVector(bend, length * t * t))
-  }
-  return out
-}
-
 export const pointOn = (points: THREE.Vector3[], t: number) => new THREE.CatmullRomCurve3(points).getPointAt(Math.min(1, Math.max(0, t)))
 export const tangentOn = (points: THREE.Vector3[], t: number) => new THREE.CatmullRomCurve3(points).getTangentAt(Math.min(1, Math.max(0, t)))
 

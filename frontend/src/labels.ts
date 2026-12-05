@@ -49,14 +49,6 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 
 export type Mark = QuestKind | 'rest'
 
-export const MARK_LABELS: Record<Mark, string> = {
-  water: 'Water quest',
-  protect: 'Protect quest',
-  bring_out: 'Bring out quest',
-  look_in: 'Look in quest',
-  rest: 'Resting',
-}
-
 export const ACTION_LABELS: Record<LogAction, string> = {
   watered: 'Watered',
   soil_wet: 'Soil was still wet',

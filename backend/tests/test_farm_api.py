@@ -31,14 +31,14 @@ NOT_ENOUGH = {"detail": "Not enough coins."}
 TAKEN = {"detail": "That spot is taken."}
 NO_DECORATION = {"detail": "Decoration not found."}
 CATALOGUE = [
-    {"key": "fence", "name": "Fence", "price": 30, "sprite": "deco_fence", "walkable": False},
-    {"key": "stepping_stone", "name": "Stepping stone", "price": 30, "sprite": "deco_stepping_stone", "walkable": True},
-    {"key": "flower_bed", "name": "Flower bed", "price": 40, "sprite": "deco_flower_bed", "walkable": False},
-    {"key": "signpost", "name": "Signpost", "price": 40, "sprite": "deco_signpost", "walkable": False},
-    {"key": "barrel", "name": "Barrel", "price": 50, "sprite": "deco_barrel", "walkable": False},
-    {"key": "lantern", "name": "Lantern", "price": 60, "sprite": "deco_lantern", "walkable": False},
-    {"key": "bench", "name": "Bench", "price": 80, "sprite": "deco_bench", "walkable": False},
-    {"key": "well", "name": "Well", "price": 120, "sprite": "deco_well", "walkable": False},
+    {"key": "fence", "name": "Fence", "price": 30, "walkable": False},
+    {"key": "stepping_stone", "name": "Stepping stone", "price": 30, "walkable": True},
+    {"key": "flower_bed", "name": "Flower bed", "price": 40, "walkable": False},
+    {"key": "signpost", "name": "Signpost", "price": 40, "walkable": False},
+    {"key": "barrel", "name": "Barrel", "price": 50, "walkable": False},
+    {"key": "lantern", "name": "Lantern", "price": 60, "walkable": False},
+    {"key": "bench", "name": "Bench", "price": 80, "walkable": False},
+    {"key": "well", "name": "Well", "price": 120, "walkable": False},
 ]
 UNUSABLE = {
     "tree corner": (0, 0),

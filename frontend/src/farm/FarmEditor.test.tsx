@@ -113,6 +113,14 @@ const select = (rect: CellRect, areaId = 1) => act(() => bridge.emit('select-cel
 const openPot = (potId: number) => act(() => bridge.emit('open-pot', potId))
 const settle = () => new Promise((resolve) => setTimeout(resolve, 400))
 
+function held() {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { gate, release }
+}
+
 async function openPicker(user: User, rect: CellRect = { x: 1, y: 0, w: 1, h: 1 }) {
   await select(rect)
   await user.click(screen.getByRole('button', { name: 'Add plant here' }))
@@ -517,4 +525,48 @@ test('a move the farm refuses says why in the fixed slot, and the next action cl
   await select({ x: 5, y: 3, w: 1, h: 1 })
 
   expect(screen.queryByText("Keep it inside the yard's squares.")).not.toBeInTheDocument()
+})
+
+test('a pot tapped while squares are selected drops the selection, so Add plant here cannot act on it later', async () => {
+  serveGarden()
+  await editFarm()
+  const cleared = vi.fn()
+  offs.push(bridge.on('clear-selection', cleared))
+
+  await select({ x: 1, y: 0, w: 2, h: 1 })
+  await openPot(1)
+
+  expect(await screen.findByRole('button', { name: 'Move' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
+  expect(cleared).toHaveBeenCalledOnce()
+})
+
+test('Cancel while a plant is saving never removes its pot, and the plant is kept', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const { gate, release } = held()
+  const removed = vi.fn()
+  server.use(
+    http.post('/api/areas/:id/pots', async () => {
+      await gate
+    }),
+    http.delete('/api/pots/:id', ({ params }) => {
+      removed(params.id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = await editFarm()
+
+  const picker = await openPicker(user)
+  await user.type(picker.getByLabelText('Search plants'), 'tul')
+  await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+  await user.click(picker.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  release()
+
+  await waitFor(() => expect(calls).toHaveLength(1))
+  await settle()
+  expect(removed).not.toHaveBeenCalled()
+  expect(garden.areas[0].pots.find(({ id }) => id === 20)?.plants.map(({ name }) => name)).toEqual(['Tulsi'])
 })

@@ -187,6 +187,14 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, { size
       scene.remove(object)
       flies.dispose()
       glowMaterial.dispose()
+      const owned = new Set<{ dispose(): void }>()
+      for (const { group } of flyers)
+        group.traverse((part) => {
+          if (!(part instanceof THREE.Mesh)) return
+          owned.add(part.geometry)
+          for (const material of [part.material].flat()) owned.add(material)
+        })
+      owned.forEach((resource) => resource.dispose())
     },
   }
 }
