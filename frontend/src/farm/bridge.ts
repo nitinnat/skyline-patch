@@ -34,7 +34,7 @@ type Events = {
   'quest-answered': { potId: number; kind: QuestKind }
   'visits-pending': boolean
   'resolve-visits': null
-  'level-up': { level: number }
+  'level-up': { level: number; unlocked: string[] }
   'set-view-inset': ViewInset
   'pot-long-press': number
   'sheet-pot': number | null

@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
 
+from app.farm.catalogue import unlocked_between
 from app.garden.schemas import Note, Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
 from app.quests.economy import level_progress
@@ -91,6 +92,10 @@ class ActionOut(Progress):
     @computed_field
     def leveled_up(self) -> bool:
         return level_progress(self.xp - self.xp_earned)[0] < self.level
+
+    @computed_field
+    def unlocked(self) -> list[str]:
+        return unlocked_between(level_progress(self.xp - self.xp_earned)[0], self.level)
 
 
 class PotPhotoOut(BaseModel):

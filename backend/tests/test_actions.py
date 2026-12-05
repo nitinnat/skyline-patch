@@ -27,12 +27,12 @@ async def open_quest(client, kind: str) -> dict:
     return next(quest for quest in payload["quests"] if quest["kind"] == kind and quest["status"] == "open")
 
 
-PROGRESS = ("coins", "xp_earned", "xp", "level", "level_xp", "next_level_xp", "leveled_up")
+PROGRESS = ("coins", "xp_earned", "xp", "level", "level_xp", "next_level_xp", "leveled_up", "unlocked")
 
 
 def action(log_id: int, earned: int, total: int, message: str) -> dict:
     return {"log_id": log_id, "coins_earned": earned, "coins": total, "xp_earned": earned, "xp": total, "level": 1,
-            "level_xp": total, "next_level_xp": 90, "leveled_up": False, "message": message}
+            "level_xp": total, "next_level_xp": 160, "leveled_up": False, "unlocked": [], "message": message}
 
 
 async def coins(session) -> int:
@@ -322,8 +322,8 @@ async def test_two_quests_at_once_both_pay(client, session, plant, monkeypatch):
     assert (await session.execute(select(Garden.coins, Garden.xp))).one() == (15, 15)
 
 
-async def test_an_answer_that_crosses_a_level_says_so(client, session, plant):
-    await session.execute(update(Garden).values(xp=85))
+async def test_an_answer_that_crosses_a_level_names_what_it_unlocks_once(client, session, plant):
+    await session.execute(update(Garden).values(xp=155))
     await session.commit()
     look = await open_quest(client, "look_in")
 
@@ -331,22 +331,25 @@ async def test_an_answer_that_crosses_a_level_says_so(client, session, plant):
     watered = (await water(client)).json()
 
     assert {key: looked[key] for key in PROGRESS} == {
-        "coins": 5, "xp_earned": 5, "xp": 90, "level": 2, "level_xp": 0, "next_level_xp": 136, "leveled_up": True
+        "coins": 5, "xp_earned": 5, "xp": 160, "level": 2, "level_xp": 0, "next_level_xp": 243, "leveled_up": True,
+        "unlocked": ["Signpost", "Barrel"],
     }
     assert {key: watered[key] for key in PROGRESS} == {
-        "coins": 15, "xp_earned": 10, "xp": 100, "level": 2, "level_xp": 10, "next_level_xp": 136, "leveled_up": False
+        "coins": 15, "xp_earned": 10, "xp": 170, "level": 2, "level_xp": 10, "next_level_xp": 243, "leveled_up": False,
+        "unlocked": [],
     }
-    assert (await session.execute(select(Garden.coins, Garden.xp))).one() == (15, 100)
+    assert (await session.execute(select(Garden.coins, Garden.xp))).one() == (15, 170)
 
 
 async def test_an_answer_without_a_quest_keeps_the_level(client, session, plant, watered_yesterday):
-    await session.execute(update(Garden).values(xp=90))
+    await session.execute(update(Garden).values(xp=160))
     await session.commit()
 
     r = (await water(client)).json()
 
     assert {key: r[key] for key in PROGRESS} == {
-        "coins": 0, "xp_earned": 0, "xp": 90, "level": 2, "level_xp": 0, "next_level_xp": 136, "leveled_up": False
+        "coins": 0, "xp_earned": 0, "xp": 160, "level": 2, "level_xp": 0, "next_level_xp": 243, "leveled_up": False,
+        "unlocked": [],
     }
 
 

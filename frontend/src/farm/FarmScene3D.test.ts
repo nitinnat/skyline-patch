@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
+import { sfx } from '../audio'
 import { demoFarm } from '../test/handlers'
 import type { Stage } from '../world'
 import { bridge } from './bridge'
@@ -8,6 +9,7 @@ import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { buildCloche } from '../world/pots'
+import { only, type Season } from '../world/season'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -26,6 +28,7 @@ function fakeStage(): Stage {
     invalidate() {},
     setSky() {},
     pause() {},
+    drawn: () => ({ calls: 0, triangles: 0 }),
     dispose() {},
   }
 }
@@ -37,13 +40,13 @@ afterEach(() => {
   offs.splice(0).forEach((off) => off())
 })
 
-function mount(farm: FarmOut = structuredClone(demoFarm), [width, height] = [800, 600]) {
+function mount(farm: FarmOut = structuredClone(demoFarm), season: Season = 'summer', [width, height] = [800, 600]) {
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   canvas.setPointerCapture = () => {}
   const stage = fakeStage()
   stage.camera.aspect = width / height
-  const scene = new FarmScene3D(stage, canvas, farm)
+  const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
   scene.frameHome()
   scene.tick(1 / 60)
@@ -301,6 +304,27 @@ test('an answered water quest splashes only once the hero has walked over and ti
   expect(splash).toHaveBeenCalledWith(first.id)
 })
 
+test('each tile he walks plays a footstep for the ground under him, by keys and on a quest visit', () => {
+  const play = vi.spyOn(sfx, 'play').mockImplementation(() => {})
+  const { scene } = mount()
+  const steps = () => play.mock.calls.filter(([name]) => name === 'step').map(([, options]) => options?.surface)
+  const tread = (key: 'up' | 'left') => {
+    scene.press(key)
+    run(scene, 0.1)
+    scene.release()
+    run(scene, 0.5)
+  }
+
+  tread('up')
+  tread('left')
+  expect(steps()).toEqual(['path', 'grass'])
+
+  scene.visit(first.id, 'water')
+  run(scene, 12)
+  expect(steps().length).toBeGreaterThan(4)
+  play.mockRestore()
+})
+
 test('answered quests are visited in the order answered', () => {
   const { scene } = mount()
   const [, second] = demoFarm.pots
@@ -497,7 +521,7 @@ test('the page hears when visits start and when the last one has played out', ()
 
 test('on a phone, a long visit keeps the hero and the pot above the sheet as it dips, through the splash', () => {
   const [width, height] = [390, 844]
-  const { scene, stage } = mount(structuredClone(demoFarm), [width, height])
+  const { scene, stage } = mount(structuredClone(demoFarm), 'summer', [width, height])
   const far = demoFarm.pots.at(-1)
   const hero = stage.scene.getObjectByName('hero')
   if (!far || !hero) throw new Error('the farm has no far pot or no hero')
@@ -549,4 +573,49 @@ test('a visit to another yard moves the yard switch with it, and the view settle
   scene.focusYard(yard.area_id)
   run(scene, 5)
   expect(settled.distanceTo(stage.camera.position)).toBeLessThan(0.05)
+})
+
+const instanced = (root: THREE.Object3D) =>
+  everything(root).filter((object): object is THREE.InstancedMesh => object instanceof THREE.InstancedMesh)
+const drifts = (scene: THREE.Scene) =>
+  scene.children.filter((object): object is THREE.InstancedMesh => object instanceof THREE.InstancedMesh)
+
+test('autumn sheds leaves, spring petals, winter strips trees bare, and summer adds nothing', () => {
+  const touches = (season: Season) => {
+    const { stage } = mount(structuredClone(demoFarm), season)
+    return {
+      drifts: drifts(stage.scene).length,
+      bare: instanced(stage.scene).filter((mesh) => mesh.geometry === TREE.bare()).length,
+    }
+  }
+
+  expect(touches('summer')).toEqual({ drifts: 0, bare: 0 })
+  expect(touches('autumn')).toEqual({ drifts: 1, bare: 0 })
+  expect(touches('spring')).toEqual({ drifts: 1, bare: 0 })
+  expect(touches('winter')).toEqual({ drifts: 0, bare: 1 })
+})
+
+test('tree colours are the same after a reload', () => {
+  const crowns = () =>
+    instanced(mount(structuredClone(demoFarm), 'autumn').stage.scene)
+      .filter((mesh) => TREE.round().includes(mesh.geometry))
+      .map((mesh) => Array.from(mesh.instanceColor?.array ?? []))
+
+  expect(crowns()).toEqual(crowns())
+  expect(crowns()[0].length).toBeGreaterThan(0)
+})
+
+test('a new layout in autumn frees the old leaves and sheds new ones', () => {
+  const { scene, stage } = mount(structuredClone(demoFarm), 'autumn')
+  const [leaves] = drifts(stage.scene)
+  const freed = vi.fn()
+  leaves.geometry.addEventListener('dispose', freed)
+  const renamed = structuredClone(demoFarm)
+  renamed.layout.yards[0].name = 'Back step'
+
+  scene.setFarm(renamed)
+
+  expect(freed).toHaveBeenCalledOnce()
+  expect(leaves.parent).toBeNull()
+  expect(drifts(stage.scene)).toHaveLength(1)
 })

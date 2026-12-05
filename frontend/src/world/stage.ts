@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createLightRig, lightFor } from './light'
 import { now as clockNow, onMotion, runMotion } from './motion'
+import { type LightTone, SUMMER_LIGHT } from './palette'
 import { sunPhase } from './sun'
 
 export class NoWebGL extends Error {
@@ -18,11 +19,12 @@ export interface Place {
 
 export interface StageOptions {
   when?: () => Date
+  tone?: LightTone
 }
 
 const TILT = 0.95
 
-export function createStage(canvas: HTMLCanvasElement, place: Place, { when = () => new Date() }: StageOptions = {}) {
+export function createStage(canvas: HTMLCanvasElement, place: Place, { when = () => new Date(), tone = SUMMER_LIGHT }: StageOptions = {}) {
   let renderer: THREE.WebGLRenderer
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
@@ -41,14 +43,14 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
   pmrem.dispose()
   room.dispose()
   scene.environment = environment.texture
-  const fog = new THREE.Fog(0xd7efff, 60, 160)
+  const fog = new THREE.Fog(tone.day.fog, 60, 160)
   scene.fog = fog
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400)
   const rig = createLightRig(scene)
   const sky = { cloud: 0, flash: 0, fog: 0, gloom: 0 }
   const relight = () => {
-    rig.apply(lightFor(sunPhase(place.latitude, place.longitude, when()), sky))
+    rig.apply(lightFor(sunPhase(place.latitude, place.longitude, when()), sky, tone))
   }
   const draw = () => {
     const { near, far } = fog
@@ -165,6 +167,7 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
       if (on) stop()
       else invalidate()
     },
+    drawn: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     dispose() {
       observer.disconnect()
       stopMotion()
