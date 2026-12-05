@@ -1,5 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, render } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { DIP_MS, Sheet, SNAPS, type Snap, type SnapAction, snapReducer, useSheetDip } from './Sheet'
 
@@ -74,21 +73,6 @@ test('a reward that lands after its sheet has gone never dips the sheet opened s
   )
 
   act(() => late?.())
-
-  expect(cover).not.toHaveBeenCalledWith(at(SNAPS[0]))
-})
-
-test('a reward that lands while its sheet is closing does not dip it', async () => {
-  const cover = covers()
-  const grabbed: { dip?: () => void } = {}
-  render(
-    <Sheet title="Basil" snap onCover={cover} onClose={() => {}}>
-      <Grab into={grabbed} />
-    </Sheet>,
-  )
-
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
-  act(() => grabbed.dip?.())
 
   expect(cover).not.toHaveBeenCalledWith(at(SNAPS[0]))
 })

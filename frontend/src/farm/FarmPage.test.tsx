@@ -628,9 +628,12 @@ test('the zoom and Find me buttons drive the scene', async () => {
 
 test('a placement that succeeds after Arrange was pressed does not end Arrange', async () => {
   const { gate, release } = held()
+  const { reads } = serveFarm()
+  const placed = vi.fn()
   server.use(
     http.post('/api/farm/decorations/:id/place', async () => {
       await gate
+      placed()
       return HttpResponse.json({ ...lantern, ...SPOT })
     }),
   )
@@ -644,7 +647,9 @@ test('a placement that succeeds after Arrange was pressed does not end Arrange',
   expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
   release()
 
-  await new Promise((resolve) => setTimeout(resolve, 300))
+  await waitFor(() => expect(placed).toHaveBeenCalledOnce())
+  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
   expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
 })

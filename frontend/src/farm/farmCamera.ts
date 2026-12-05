@@ -112,6 +112,7 @@ export class FarmCamera {
   }
 
   lookAt({ centre, distance }: { centre: Ground; distance: number }, now: boolean) {
+    if (this.panning) return
     const target = clampDistance(distance, this.aspect())
     const shift = this.shiftFrom(centre, target)
     const limits = viewLimits(target, this.aspect(), this.map.width, this.map.depth)
@@ -191,8 +192,13 @@ export class FarmCamera {
     this.sheetPot = pot
   }
 
+  get panning() {
+    return this.mode.kind === 'pan'
+  }
+
+  // An inset that arrives while a pot is held or a pan is under way waits until release, like a yard focus does.
   setInset(inset: ViewInset, frozen: boolean) {
-    const { apply, waiting } = gateInset(frozen, this.waiting, inset)
+    const { apply, waiting } = gateInset(frozen || this.panning, this.waiting, inset)
     this.waiting = waiting
     if (apply) this.placeInset(apply)
   }
@@ -248,7 +254,7 @@ export class FarmCamera {
 
   // One frame. Returns true when the view has just come to rest after a pan, a fling or a zoom.
   step(dt: number, { frozen, hero }: StepInput) {
-    if (!frozen && this.waiting) {
+    if (!frozen && !this.panning && this.waiting) {
       const inset = this.waiting
       this.waiting = null
       this.placeInset(inset)

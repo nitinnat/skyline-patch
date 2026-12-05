@@ -252,3 +252,32 @@ test('a new layout frees each resource the old land owned exactly once, textures
   expect([...counts.values()].filter((count) => count === 1).length).toBeGreaterThan(10)
   expect(counts.get(TREE.trunk())).toBe(0)
 })
+
+test('choosing a yard during a pan leaves the camera with the pointer and keeps the switch on the yard in view', () => {
+  const { scene, stage } = mount()
+  const input = createInput(scene)
+  const focused = vi.fn()
+  offs.push(bridge.on('yard-focused', focused))
+  const pointer = (type: string, x: number) =>
+    new PointerEvent(type, { clientX: x, clientY: 300, pointerId: 1, button: 2, pointerType: 'mouse' })
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) scene.tick(1 / 60)
+  }
+  const [near, far] = demoFarm.layout.yards
+  scene.focusYard(near.area_id)
+  run(1)
+  focused.mockClear()
+  const start = stage.camera.position.x
+
+  input.down(pointer('pointerdown', 400))
+  input.move(pointer('pointermove', 350))
+  scene.focusYard(far.area_id)
+  input.move(pointer('pointermove', 300))
+  run(0.3)
+  const during = stage.camera.position.x
+  input.up(pointer('pointerup', 300))
+
+  expect(during).toBeGreaterThan(start + 0.5)
+  expect(focused).toHaveBeenCalledWith(near.area_id)
+  expect(focused).not.toHaveBeenCalledWith(far.area_id)
+})
