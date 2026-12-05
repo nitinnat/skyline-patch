@@ -1,11 +1,12 @@
 import * as THREE from 'three'
-import type { FarmOut, QuestKind, WeatherNow, Yard } from '../api/types'
+import type { FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
 import {
   addAmbientLife,
   animatePlantIn,
   createStage,
   createWeather,
   liftCloche,
+  playGrowth,
   playLevelBurst,
   playWaterSplash,
   popMarker,
@@ -14,6 +15,7 @@ import {
   type Weather,
 } from '../world'
 import { reducedMotion } from '../world/motion'
+import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { bridge, type CellRect, type ViewInset } from './bridge'
@@ -89,7 +91,7 @@ export class FarmScene3D implements Surface {
   private placing: number | null = null
   private editing = false
   private models = new Map<number, THREE.Object3D>()
-  private stages = new Map<number, string>()
+  private stages = new Map<number, Growth>()
   private hovered: number | null = null
   private lifted: Lifted | null = null
   private selecting: Selecting | null = null
@@ -694,13 +696,19 @@ export class FarmScene3D implements Surface {
       }
       return model
     })
-    const stages = new Map<number, string>()
-    for (const model of this.models.values())
-      for (const plant of model.children)
-        if (plant.userData.plantId !== undefined) {
-          stages.set(plant.userData.plantId, plant.userData.stage)
-          if (!first && this.stages.get(plant.userData.plantId) !== plant.userData.stage) animatePlantIn(plant)
-        }
+    const stages = new Map<number, Growth>()
+    for (const [potId, model] of this.models)
+      for (const plant of model.children) {
+        const { plantId, stage } = plant.userData
+        if (plantId === undefined) continue
+        stages.set(plantId, stage)
+        const before = this.stages.get(plantId)
+        if (first || before === stage) continue
+        if (before && grows(before, stage)) {
+          playGrowth(plant)
+          bridge.emit('plant-grew', { potId, plantId })
+        } else animatePlantIn(plant)
+      }
     this.stages = stages
     const decorations = this.plan.decorations.map(({ key: item, x, z }) => {
       const model = decoration(item, this.glow)
