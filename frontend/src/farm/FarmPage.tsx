@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
 import { useFarm, useGarden, useToday } from '../api/queries'
 import type { FarmOut, Garden, WrapUp } from '../api/types'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { QuestsIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
@@ -30,6 +31,8 @@ import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
 import { useWeatherChoice, weatherFor } from './weatherChoice'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
+
+const sheetFallback = 'absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 z-30'
 
 const askedToArrange = (state: unknown) =>
   typeof state === 'object' && state !== null && 'arrange' in state && state.arrange === true
@@ -218,23 +221,25 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   }
   const quests = (inSheet: boolean) =>
     today.data && (
-      <TodayPanel
-        today={today.data}
-        inSheet={inSheet}
-        onOpen={(id) => {
-          play('open')
-          dispatch({ type: 'open', overlay: { kind: 'pot', id } })
-        }}
-        onCollapse={
-          inSheet
-            ? undefined
-            : () => {
-                play('close')
-                setPanelOpen(false)
-              }
-        }
-        {...events}
-      />
+      <ErrorBoundary label="Today">
+        <TodayPanel
+          today={today.data}
+          inSheet={inSheet}
+          onOpen={(id) => {
+            play('open')
+            dispatch({ type: 'open', overlay: { kind: 'pot', id } })
+          }}
+          onCollapse={
+            inSheet
+              ? undefined
+              : () => {
+                  play('close')
+                  setPanelOpen(false)
+                }
+          }
+          {...events}
+        />
+      </ErrorBoundary>
     )
 
   return (
@@ -266,28 +271,30 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </Splash>
       )}
 
-      <FarmHeader
-        ref={header}
-        garden={garden}
-        coins={farm.coins}
-        progress={farm}
-        celebrating={rewards.current?.kind === 'level'}
-        today={today.data}
-        now={weather}
-        choice={choice}
-        yards={yards}
-        yard={yard}
-        onWeather={openWeather}
-        onLevel={() => {
-          play('open')
-          dispatch({ type: 'open', overlay: { kind: 'level' } })
-        }}
-        onYard={(areaId) => {
-          play('toggle')
-          setYard(areaId)
-          bridge.emit('focus-yard', areaId)
-        }}
-      />
+      <ErrorBoundary label="The farm's header" className="absolute top-[calc(var(--spacing-safe-t)+1rem)] inset-x-5 z-20">
+        <FarmHeader
+          ref={header}
+          garden={garden}
+          coins={farm.coins}
+          progress={farm}
+          celebrating={rewards.current?.kind === 'level'}
+          today={today.data}
+          now={weather}
+          choice={choice}
+          yards={yards}
+          yard={yard}
+          onWeather={openWeather}
+          onLevel={() => {
+            play('open')
+            dispatch({ type: 'open', overlay: { kind: 'level' } })
+          }}
+          onYard={(areaId) => {
+            play('toggle')
+            setYard(areaId)
+            bridge.emit('focus-yard', areaId)
+          }}
+        />
+      </ErrorBoundary>
 
       {wide && today.data && !panelOpen && !editing && (
         <button
@@ -382,60 +389,70 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </Sheet>
       )}
       {pot && today.data && (
-        <PotSheet
-          key={pot.id}
-          pot={pot}
-          quests={today.data.quests}
-          day={today.data.day}
-          timezone={garden.timezone}
-          {...held}
-          {...events}
-          onClose={() => dispatch({ type: 'close', kind: 'pot' })}
-        />
+        <ErrorBoundary label="This pot" className={sheetFallback}>
+          <PotSheet
+            key={pot.id}
+            pot={pot}
+            quests={today.data.quests}
+            day={today.data.day}
+            timezone={garden.timezone}
+            {...held}
+            {...events}
+            onClose={() => dispatch({ type: 'close', kind: 'pot' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'weather' && (
-        <WeatherSheet
-          name={garden.name}
-          latitude={latitude}
-          longitude={longitude}
-          today={today.data}
-          now={weather}
-          choice={choice}
-          season={season}
-          onChoose={(next) => {
-            play('toggle')
-            choose(next)
-          }}
-          onClose={() => dispatch({ type: 'close', kind: 'weather' })}
-        />
+        <ErrorBoundary label="The weather" className={sheetFallback}>
+          <WeatherSheet
+            name={garden.name}
+            latitude={latitude}
+            longitude={longitude}
+            today={today.data}
+            now={weather}
+            choice={choice}
+            season={season}
+            onChoose={(next) => {
+              play('toggle')
+              choose(next)
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'weather' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'shop' && (
-        <ShopPanel
-          farm={farm}
-          focus={overlay.focus}
-          onToast={show}
-          onToday={() => {
-            dispatch({ type: 'close', kind: 'shop' })
-            if (wide) setPanelOpen(true)
-            else openToday()
-          }}
-          onClose={() => dispatch({ type: 'close', kind: 'shop' })}
-        />
+        <ErrorBoundary label="The shop" className={sheetFallback}>
+          <ShopPanel
+            farm={farm}
+            focus={overlay.focus}
+            onToast={show}
+            onToday={() => {
+              dispatch({ type: 'close', kind: 'shop' })
+              if (wide) setPanelOpen(true)
+              else openToday()
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'shop' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'shed' && !placing && (
-        <ShedPanel
-          farm={farm}
-          onPlace={(chosen) => dispatch({ type: 'place', chosen })}
-          onClose={() => dispatch({ type: 'close', kind: 'shed' })}
-        />
+        <ErrorBoundary label="The shed" className={sheetFallback}>
+          <ShedPanel
+            farm={farm}
+            onPlace={(chosen) => dispatch({ type: 'place', chosen })}
+            onClose={() => dispatch({ type: 'close', kind: 'shed' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'level' && (
-        <LevelSheet
-          progress={farm}
-          catalogue={farm.catalogue}
-          onItem={(key) => openShop([key])}
-          onClose={() => dispatch({ type: 'close', kind: 'level' })}
-        />
+        <ErrorBoundary label="Your level" className={sheetFallback}>
+          <LevelSheet
+            progress={farm}
+            catalogue={farm.catalogue}
+            onItem={(key) => openShop([key])}
+            onClose={() => dispatch({ type: 'close', kind: 'level' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'location' && (
         <LocationSheet
@@ -465,7 +482,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
 export function FarmPage({ garden }: { garden: Garden }) {
   const farm = useFarm()
-  if (farm.data) return <Farm farm={farm.data} garden={garden} />
+  if (farm.data)
+    return (
+      <ErrorBoundary label="The farm" className="fixed top-1/2 inset-x-4 mx-auto max-w-sm -translate-y-1/2">
+        <Farm farm={farm.data} garden={garden} />
+      </ErrorBoundary>
+    )
   if (farm.isError)
     return (
       <div className="fixed inset-0 grid place-content-center justify-items-center gap-4 bg-paper p-6 text-center">
