@@ -37,6 +37,12 @@ test('the toast shows while the visit plays, and the level waits for both', () =
   expect(showing(run([next, visited], both))).toEqual(level)
 })
 
+test('a level-up waits off screen while the answer beat is busy, and comes once it is done', () => {
+  expect(showing(run([add(level)]), true)).toBeUndefined()
+  expect(showing(run([add(level)]), false)).toEqual(level)
+  expect(showing(run([add(toast(1)), add(level)]), true)).toEqual(toast(1))
+})
+
 test('a moment on screen is never cut off by one ranked before it', () => {
   const queue = run([add(level), add(toast(1)), add(visit)])
 
