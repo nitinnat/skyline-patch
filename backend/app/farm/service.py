@@ -10,11 +10,11 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
-from app.farm.catalogue import CATALOGUE, ITEMS, Item
+from app.farm.catalogue import CATALOGUE, ITEMS, LAND, PLOTS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
-from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus
+from app.models import Area, CareLog, Garden, LandPlot, OwnedDecoration, Plant, Pot, Quest, QuestStatus
 from app.quests.economy import level_progress
 from app.quests.titles import quest_title
 
@@ -27,7 +27,8 @@ async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
         .where(Area.garden_id == garden.id, Area.removed_at.is_(None))
         .order_by(Area.sort_order, Area.id)
     )
-    return build_layout(areas.all())
+    owned = await session.scalars(select(LandPlot.plot_key).where(LandPlot.garden_id == garden.id))
+    return build_layout(areas.all(), set(owned))
 
 
 async def lock_farm(session: AsyncSession, garden: Garden) -> None:
@@ -126,6 +127,9 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         ],
         "catalogue": CATALOGUE,
         "decorations": decorations.all(),
+        "land": [
+            {**asdict(plot), **asdict(layout.land[plot.key]), "owned": plot.key in layout.owned} for plot in LAND
+        ],
     }
 
 
@@ -152,6 +156,33 @@ async def buy_item(session: AsyncSession, garden: Garden, item_key: str) -> dict
         "[buy] garden=%s item=%s price=%s coins=%s decoration=%s", garden.id, item.key, item.price, coins, decoration.id
     )
     return {"coins": coins, "decoration": decoration}
+
+
+async def buy_land(session: AsyncSession, garden: Garden, plot_key: str, now: datetime) -> dict[str, Any]:
+    """Purchases of land queue on the garden row, so a second sees the first's plot and pays nothing."""
+    plot = PLOTS.get(plot_key)
+    if plot is None:
+        raise HTTPException(404, "Land not found.")
+    await lock_farm(session, garden)
+    owned = await session.scalar(
+        select(LandPlot.id).where(LandPlot.garden_id == garden.id, LandPlot.plot_key == plot.key)
+    )
+    if owned is not None:
+        raise HTTPException(409, f"{plot.name} is already yours.")
+    if level_progress(garden.xp)[0] < plot.level:
+        raise HTTPException(409, f"Unlocks at level {plot.level}.")
+    coins = await session.scalar(
+        update(Garden)
+        .where(Garden.id == garden.id, Garden.coins >= plot.price)
+        .values(coins=Garden.coins - plot.price)
+        .returning(Garden.coins)
+        .execution_options(synchronize_session=False)
+    )
+    if coins is None:
+        raise HTTPException(402, "Not enough coins.")
+    session.add(LandPlot(garden_id=garden.id, plot_key=plot.key, bought_at=now))
+    logger.info("[buy_land] garden=%s plot=%s price=%s coins=%s", garden.id, plot.key, plot.price, coins)
+    return {"coins": coins, "key": plot.key}
 
 
 async def get_decoration(session: AsyncSession, garden: Garden, decoration_id: int) -> OwnedDecoration:

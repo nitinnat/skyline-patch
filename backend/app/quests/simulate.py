@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
 
-from app.farm.catalogue import CATALOGUE, Item
+from app.farm.catalogue import CATALOGUE, LAND, Item, Plot
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import MAX_FACTOR, SOIL_WET_NUDGE, level_progress
 from app.quests.rules import PlantFacts, PotFacts, QuestDraft, generate_quests
@@ -17,6 +17,8 @@ START = date(2027, 3, 1)
 DAYS = 365
 ANSWER_RATE = 0.8
 FORECAST_DAYS = 3
+# The share of each day's coins he puts by while a plot of land he has the level for is still for sale.
+LAND_SHARE = 0.6
 WANTED = Counter(
     fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=4, lantern=6, bench=3, well=2,
     wind_chime=2, bird_bath=1, trellis_arch=3, sundial=1, lamp_post=4, pond=1,
@@ -74,6 +76,8 @@ class Day:
     coins: int
     level: int
     owned: int
+    land: int
+    put_by: int
     bought: tuple[str, ...]
     waiting: bool
 
@@ -132,12 +136,19 @@ def shop(coins: int, level: int, wanted: Counter[str]) -> list[Item]:
         bought.append(cheapest)
 
 
+def for_sale(level: int, land: list[Plot]) -> Plot | None:
+    return next((plot for plot in land if plot.level <= level), None)
+
+
 def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = DAYS) -> list[Day]:
+    """Land is bought in level order. While a plot is unlocked he puts a share of his coins by for it, and once
+    nothing else is left to buy, all of them."""
     rng = random.Random(seed)
     weather = year_of_weather(rng, start, days)
     pots = garden()
     wanted = WANTED.copy()
-    coins = xp = 0
+    land = sorted(LAND, key=lambda plot: plot.level)
+    coins = xp = put_by = 0
     played = []
     for n in range(days):
         today = start + timedelta(days=n)
@@ -150,7 +161,15 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
         coins += earned
         xp += earned
         level = level_progress(xp)[0]
-        bought = shop(coins, level, wanted)
+        waiting = any(wanted[item.key] and item.level <= level for item in CATALOGUE)
+        plot = for_sale(level, land)
+        put_by = min(coins, put_by + round(earned * LAND_SHARE)) if plot else 0
+        cleared = plot and coins >= plot.price and (put_by >= plot.price or not waiting)
+        if cleared:
+            coins -= plot.price
+            put_by = max(0, put_by - plot.price)
+            land.remove(plot)
+        bought = shop(coins - put_by, level, wanted)
         coins -= sum(item.price for item in bought)
         played.append(
             Day(
@@ -159,20 +178,24 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
                 coins=coins,
                 level=level,
                 owned=sum(WANTED.values()) - sum(wanted.values()),
-                bought=tuple(item.key for item in bought),
-                waiting=any(wanted[item.key] and item.level <= level for item in CATALOGUE),
+                land=len(LAND) - len(land),
+                put_by=put_by,
+                bought=(*((plot.key,) if cleared else ()), *(item.key for item in bought)),
+                waiting=any(wanted[item.key] and item.level <= level for item in CATALOGUE)
+                or for_sale(level, land) is not None,
             )
         )
     return played
 
 
 def weekly_table(played: list[Day]) -> str:
-    rows = [f"{'week':>4}  {'level':>5}  {'coins':>5}  {'earned':>6}  {'owned':>5}"]
+    rows = [f"{'week':>4}  {'level':>5}  {'coins':>5}  {'earned':>6}  {'owned':>5}  {'land':>4}"]
     for week in range(len(played) // 7):
         days = played[week * 7 : week * 7 + 7]
         end = days[-1]
         rows.append(
             f"{week + 1:>4}  {end.level:>5}  {end.coins:>5}  {sum(day.earned for day in days):>6}  {end.owned:>5}"
+            f"  {end.land:>4}"
         )
     return "\n".join(rows)
 

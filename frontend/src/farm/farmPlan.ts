@@ -1,4 +1,4 @@
-import type { FarmOut, FarmPot, QuestKind, Yard } from '../api/types'
+import type { FarmOut, FarmPot, Land, QuestKind, Tiles, Yard } from '../api/types'
 import { RIM } from './follow'
 import { BUILDINGS, owned, type Point } from './grid'
 
@@ -51,12 +51,29 @@ export interface PlannedDecoration {
   z: number
 }
 
+// Land for sale, its overgrown tiles (the brook's banks stay clear), and its tiles beyond the map, which take the
+// meadow's ground already so it does not change colour once bought.
+export interface Wild {
+  land: Land & { gap: Tiles; stake: [number, number] }
+  tiles: Point[]
+  ground: Point[]
+}
+
+// The map and the land beyond it, with its own ring of trees.
+export interface World {
+  right: number
+  bottom: number
+}
+
 export interface FarmPlan {
   width: number
   depth: number
+  world: World
   ground: Record<Ground, Point[]>
   trees: Tree[]
   woods: Tree[]
+  wilds: Wild[]
+  scenery: Record<'o' | 'b' | 'k', Point[]>
   posts: Point[]
   rails: Rail[]
   gates: Gate[]
@@ -81,13 +98,18 @@ const treeAt = (x: number, y: number): Tree => ({
   pine: hash(x, y, 5) < 0.35,
 })
 
-// The woods round the map, `RIM` tiles deep: thick along its edge, thinning out into glades further off.
-function woods(width: number, depth: number) {
+const tilesOf = ({ x, y, w, h }: Tiles): Point[] =>
+  Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
+
+// The woods round the world, `RIM` tiles deep. The land beyond the map stands in them, thick with trees but for the
+// clearings `open` leaves; past it they thin out into glades.
+function woods(width: number, depth: number, { right, bottom }: World, open: (x: number, y: number) => boolean) {
   const trees: Tree[] = []
-  for (let y = -RIM; y < depth + RIM; y++)
-    for (let x = -RIM; x < width + RIM; x++) {
-      const out = Math.max(-1 - x, x - width, -1 - y, y - depth)
-      if (out >= 0 && hash(x, y, 6) < (out < 2 ? 0.7 : 0.18)) trees.push(treeAt(x, y))
+  for (let y = -RIM; y < bottom + RIM; y++)
+    for (let x = -RIM; x < right + RIM; x++) {
+      if ((x >= 0 && x < width && y >= 0 && y < depth) || open(x, y)) continue
+      const out = Math.max(-1 - x, x - right, -1 - y, y - bottom)
+      if (out < 0 || hash(x, y, 6) < (out < 2 ? 0.7 : 0.18)) trees.push(treeAt(x, y))
     }
   return trees
 }
@@ -111,16 +133,51 @@ export function plantSpots(count: number): [number, number][] {
   })
 }
 
+// Land for sale is overgrown, and the scenery of every plot shows whether it is bought or not.
+function carved(land: Land[]) {
+  const kinds = new Map<string, string>()
+  for (const { owned, wild, gap } of land)
+    if (!owned) for (const at of [wild, ...(gap ? [gap] : [])].flatMap(tilesOf)) kinds.set(`${at.x},${at.y}`, 'w')
+  for (const [x, y, kind] of land.flatMap(({ features }) => features)) kinds.set(`${x},${y}`, kind)
+  return kinds
+}
+
 export function planFarm(farm: FarmOut): FarmPlan {
-  const { rows, yards, width, height } = farm.layout
+  const { yards, width, height } = farm.layout
+  const gaps = farm.land.flatMap(({ gap }) => (gap ? [gap] : []))
+  // The trees either side of a gap in the tree line stand a little back from it and smaller, so it reads as a way in.
+  const clearOf = (tree: Tree, x: number, y: number): Tree => {
+    const gap = gaps.find((near) => x >= near.x - 1 && x <= near.x + near.w && y >= near.y - 1 && y <= near.y + near.h)
+    if (!gap) return tree
+    const away = { x: tree.x - (gap.x + gap.w / 2), z: tree.z - (gap.y + gap.h / 2) }
+    const length = Math.hypot(away.x, away.z)
+    return { ...tree, x: tree.x + (away.x / length) * 0.25, z: tree.z + (away.z / length) * 0.25, scale: tree.scale * 0.8 }
+  }
+  const kinds = carved(farm.land)
+  const world = {
+    right: Math.max(width, ...farm.land.map(({ rect }) => rect.x + rect.w + 2)),
+    bottom: Math.max(height, ...farm.land.map(({ rect }) => rect.y + rect.h + 2)),
+  }
+  const carve = (x: number, y: number) => kinds.get(`${x},${y}`)
+  const rows = farm.layout.rows.map((row, y) => [...row].map((kind, x) => carve(x, y) ?? kind).join(''))
   const tile = (x: number, y: number) => rows[y]?.[x]
   const beds = yards.filter(({ kind }) => kind === 'bed')
   const plan: FarmPlan = {
     width,
     depth: height,
+    world,
     ground: { grass: [], path: [], yard: [], soil: [] },
     trees: [],
-    woods: woods(width, height),
+    woods: woods(width, height, world, (x, y) => carve(x, y) !== undefined),
+    wilds: farm.land.flatMap(({ gap, stake, ...land }) => {
+      if (!gap || !stake) return []
+      const water = (x: number, y: number) => ['b', 'k'].includes(carve(x, y) ?? '')
+      const banks = (x: number, y: number) => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => water(x + dx, y + dy)))
+      const tiles = [land.wild, gap].flatMap(tilesOf).filter(({ x, y }) => carve(x, y) === 'w' && !banks(x, y))
+      const ground = tilesOf(land.rect).filter(({ x, y }) => x >= width || y >= height)
+      return [{ land: { ...land, gap, stake }, tiles, ground }]
+    }),
+    scenery: { o: [], b: [], k: [] },
     posts: [],
     rails: [],
     gates: [],
@@ -144,13 +201,14 @@ export function planFarm(farm: FarmOut): FarmPlan {
       if (kind === 'p') plan.ground.path.push(at)
       else if (kind === 'y') plan.ground[beds.some((yard) => inside(yard, at)) ? 'soil' : 'yard'].push(at)
       else plan.ground.grass.push(at)
-      if (kind === 't') plan.trees.push(treeAt(x, y))
+      if (kind === 't') plan.trees.push(clearOf(treeAt(x, y), x, y))
       if (kind !== 'f') return
       plan.posts.push(at)
       if (tile(x + 1, y) === 'f') plan.rails.push({ x: x + 1, z: y + 0.5, along: 'x' })
       if (tile(x, y + 1) === 'f') plan.rails.push({ x: x + 0.5, z: y + 1, along: 'z' })
     }),
   )
+  for (const [x, y, kind] of farm.land.flatMap(({ features }) => features)) plan.scenery[kind].push({ x, y })
   const doors = BUILDINGS.map((name) => farm.layout[name].door)
   plan.gates = yards.map((yard) => {
     const x = yard.x + Math.floor(yard.w / 2)

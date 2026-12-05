@@ -137,6 +137,15 @@ export const ShopIcon = (p: IconProps) => (
   </Line>
 )
 
+export const LandIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M2.5 19.5h19" />
+    <path d="M3 19.5c2.5-3.9 5.6-5.8 9-5.8s6.5 1.9 9 5.8" />
+    <path d="M7.5 4.5l-3.4 6.4h6.8zM7.5 10.9v2.6" />
+    <path d="M16.5 13.8V10M14 6.2h5v3.6h-5z" />
+  </Line>
+)
+
 export const ShedIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M3.5 10L12 4l8.5 6M5.5 9v11h13V9" />

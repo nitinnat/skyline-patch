@@ -7,6 +7,7 @@ import { buildingModel, FENCE, gate, type Glow, paint, part, TREE } from './farm
 import { type FarmPlan, footprintScale, type PlannedPot, plantSpots, type Tree } from './farmPlan'
 import { RIM } from './follow'
 import { meadowGround } from './meadow'
+import { buildDecal, buildScenery, saleMarker } from './wildLand'
 
 const MARKER_SCALE = 1.25
 const HIT = new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8)
@@ -73,19 +74,20 @@ function signMaker(boards: THREE.MeshStandardMaterial[]) {
 
 // Trees in a few instanced meshes, coloured for the season. The woods off the map are `light`: coarser crowns, which
 // read the same from the distance the camera keeps from them, and no shadow, since the sun's shadow camera covers only
-// the map.
-function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: boolean) {
-  const shadow = !light
+// the map. The trees along the map's outer edge cast none either: it would fall in the woods past them.
+function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: boolean, shadow = !light) {
   const bark = paint(look.bark)
   const trunks = instanced(TREE.trunk(light), bark, planned.length, shadow)
   planned.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
   land.add(trunks)
+  const meshes = [trunks]
   const trees = planned.map((tree) => ({ ...tree, ...treeLook(look.mix, tree, noise(tree.x * 3, tree.z * 7) * 0.35) }))
   const bare = trees.filter((tree) => tree.bare)
   if (bare.length) {
     const limbs = instanced(TREE.bare(), bark, bare.length, shadow)
     bare.forEach(({ x, z, scale: size, turn }, i) => limbs.setMatrixAt(i, placed(x, 0, z, size, turn)))
     land.add(limbs)
+    meshes.push(limbs)
   }
   for (const pine of [false, true]) {
     const leafy = trees.filter((tree) => tree.pine === pine && !tree.bare)
@@ -97,9 +99,10 @@ function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: bool
         mesh.setColorAt(i, crown(k, shade))
       })
       land.add(mesh)
+      meshes.push(mesh)
     })
   }
-  return trees
+  return { trees, meshes }
 }
 
 // The ground, trees, fences, gates and buildings, coloured for the season. Everything built here belongs to this land
@@ -111,13 +114,20 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   const { width, depth } = plan
   part(land, new THREE.BoxGeometry(width, 1.2, depth), paint(look.earth, 1), width / 2, -0.61, depth / 2)
   part(land, new THREE.BoxGeometry(width - 4, 1.4, depth - 4), paint(look.bedrock, 1), width / 2, -1.8, depth / 2, false)
-  const floor = new THREE.PlaneGeometry(width + 2 * RIM, depth + 2 * RIM).rotateX(-Math.PI / 2)
-  part(land, floor, paint(look.grass[0].getHex(), 1), width / 2, -0.03, depth / 2, false)
+  const { right, bottom } = plan.world
+  const floor = new THREE.PlaneGeometry(right + 2 * RIM, bottom + 2 * RIM).rotateX(-Math.PI / 2)
+  part(land, floor, paint(look.grass[0].getHex(), 1), right / 2, -0.03, bottom / 2, false)
 
   const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   const flagstone = new THREE.BoxGeometry(0.9, 0.05, 0.9)
   const heights = { path: 0.008, yard: 0.025, soil: 0.012 }
   land.add(meadowGround(width, depth, plan.ground.grass, farm.layout.rows, look))
+  const beyond = plan.wilds.flatMap(({ ground }) => ground)
+  if (beyond.length) {
+    const right = Math.max(...beyond.map(({ x }) => x)) + 1
+    const bottom = Math.max(...beyond.map(({ y }) => y)) + 1
+    land.add(meadowGround(right, bottom, beyond, farm.layout.rows, look))
+  }
   for (const kind of ['path', 'yard', 'soil'] as const) {
     const tiles = plan.ground[kind]
     const material = new THREE.MeshStandardMaterial({ roughness: 1 })
@@ -140,8 +150,20 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     for (const x of [yard.x - 0.03, yard.x + yard.w + 0.03]) part(land, short, edge, x, 0.06, yard.y + yard.h / 2)
   }
 
-  const trees = forest(land, plan.trees, look, false)
-  forest(land, plan.woods, look, true)
+  const edge = ({ x, z }: Tree) => x < 1 || z < 1 || x > width - 1 || z > depth - 1
+  const inner = forest(land, plan.trees.filter((tree) => !edge(tree)), look, false)
+  const outer = forest(land, plan.trees.filter(edge), look, false, false)
+  const woods = forest(land, plan.woods, look, true)
+  const trees = [...inner.trees, ...outer.trees]
+  land.add(buildScenery(plan, look))
+  const wild = new Map(
+    plan.wilds.map((planned) => {
+      const marker = saleMarker(planned, sign)
+      const decal = buildDecal(planned, look)
+      land.add(marker.group, decal)
+      return [planned.land.key, { ...marker, decal }]
+    }),
+  )
 
   const posts = instanced(FENCE.post(), FENCE.material(), plan.posts.length)
   plan.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, 0.39, y + 0.5)))
@@ -165,7 +187,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     land.add(model)
     buildings.push(model)
   }
-  return { land, buildings, boards, trees }
+  return { land, buildings, boards, trees, wild, forest: [inner, outer, woods].flatMap(({ meshes }) => meshes) }
 }
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {

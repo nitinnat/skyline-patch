@@ -1,11 +1,15 @@
-import type { CatalogueItem, Decoration, FarmOut, FarmPot } from '../api/types'
+import type { CatalogueItem, Decoration, FarmOut, FarmPot, Land, Tiles } from '../api/types'
 
 export type Point = { x: number; y: number }
 export type Direction = 'up' | 'left' | 'right' | 'down'
-export type Interaction = { kind: 'plant'; potId: number } | { kind: 'shop' } | { kind: 'shed' }
+export type Interaction =
+  | { kind: 'plant'; potId: number }
+  | { kind: 'shop' }
+  | { kind: 'shed' }
+  | { kind: 'land'; key: string }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
-const WALKABLE = 'gpy'
+const WALKABLE = 'gpyk'
 
 const STEPS: Record<Direction, Point> = {
   up: { x: 0, y: -1 },
@@ -90,21 +94,33 @@ export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot
   return scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
 }
 
-// The shop or shed a tap lands on, by its whole footprint or its door: the panel it opens straight away.
+export const within = ({ x, y, w, h }: Tiles, at: Point) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
+
+type ForSale = Land & { stake: [number, number] }
+
+// Land for sale whose stake the gardener stands at, or, with `gap`, whose gap in the trees a tap lands on.
+const forSale = (farm: FarmOut, at: Point, gap = false) =>
+  farm.land.find(
+    (land): land is ForSale =>
+      land.stake !== null && (same(at, pointOf(land.stake)) || (gap && land.gap !== null && within(land.gap, at))),
+  )
+
+// The shop, shed or land a tap lands on, by the building's whole footprint or door, or the land's stake or gap: the
+// panel it opens straight away.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
   for (const kind of ['shop', 'shed'] as const) {
-    const { x, y, w, h, door } = farm.layout[kind]
-    const onBody = tap.x >= x && tap.x < x + w && tap.y >= y && tap.y < y + h
-    if (onBody || same(tap, pointOf(door))) return { kind }
+    const { door, ...body } = farm.layout[kind]
+    if (within(body, tap) || same(tap, pointOf(door))) return { kind }
   }
-  return null
+  const land = forSale(farm, tap, true)
+  return land ? { kind: 'land', key: land.key } : null
 }
 
 export function tapRoute(farm: FarmOut, blocked: Set<string>, from: Point, tap: Point): Point[] | null {
-  const building = BUILDINGS.map((name) => farm.layout[name]).find(
-    ({ x, y, w, h }) => tap.x >= x && tap.x < x + w && tap.y >= y && tap.y < y + h,
-  )
+  const building = BUILDINGS.map((name) => farm.layout[name]).find((body) => within(body, tap))
   if (building) return findPath(farm, blocked, from, pointOf(building.door))
+  const land = forSale(farm, tap, true)
+  if (land) return findPath(farm, blocked, from, pointOf(land.stake))
   if (open(farm, blocked, tap)) return findPath(farm, blocked, from, tap)
   return (
     neighbours(tap)
@@ -131,7 +147,8 @@ export const trapped = (farm: FarmOut, blocked: Set<string>, at: Point) =>
 export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
   if (same(at, pointOf(farm.layout.shop.door))) return { kind: 'shop' }
   if (same(at, pointOf(farm.layout.shed.door))) return { kind: 'shed' }
-  return null
+  const land = forSale(farm, at)
+  return land ? { kind: 'land', key: land.key } : null
 }
 
 // What the end of a step leads to: the step that follows at once (a held key wins over a tap route), or, when none
@@ -149,7 +166,10 @@ export function arrival(
 }
 
 export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
-  tileAt(farm, at) === 'g' && !potAt(farm, at) && !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))
+  tileAt(farm, at) === 'g' &&
+  !potAt(farm, at) &&
+  !forSale(farm, at) &&
+  !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))
 
 // The decoration being placed covers its footprint from `at` down and to the right.
 export function placeable(farm: FarmOut, hero: Point, at: Point, moving: number | null = null) {
