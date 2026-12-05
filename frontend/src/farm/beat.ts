@@ -64,6 +64,7 @@ export function useAnswerBeat(farm: FarmOut) {
   }, [holds, held])
   return {
     beats,
+    busy: beats.length > 0 || held !== null,
     coins: holds && held ? held.coins : farm.coins,
     progress: held ?? farm,
     paid: useCallback((beat: { id: number; pots: number[]; from: Spot | null }) => {

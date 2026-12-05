@@ -93,9 +93,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
   const land = useRef(farm.land)
-  const rewards = useRewards()
-  const { add, next, visited } = rewards
   const beat = useAnswerBeat(farm)
+  const rewards = useRewards(beat.busy)
+  const { add, next, visited } = rewards
   const { landed, released } = beat
   const show = useCallback(
     (message: string, coins = 0) => add({ kind: 'toast', id: performance.now(), message, coins }),
@@ -510,6 +510,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             season={season.season}
             focus={overlay.focus}
             dismissed={mode.kind === 'place'}
+            openQuests={open}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}
             onShed={() => {
               play('open')
