@@ -50,6 +50,23 @@ ITEMS = {item.key: item for item in CATALOGUE}
 
 
 @dataclass(frozen=True)
+class Plot:
+    key: str
+    name: str
+    blurb: str
+    price: int
+    level: int
+
+
+LAND = (
+    Plot("east_meadow", "East Meadow", "Open grass past the trees, east of the shop.", 800, 5),
+    Plot("south_orchard", "South Orchard Corner", "Grass below the yards, with three old fruit trees.", 2000, 10),
+    Plot("brook_clearing", "Brook Clearing", "The far corner, where a shallow brook runs under a footbridge.", 3800, 16),
+)
+PLOTS = {plot.key: plot for plot in LAND}
+
+
+@dataclass(frozen=True)
 class Upgrade:
     key: str
     name: str
@@ -59,10 +76,10 @@ class Upgrade:
 
 # Bought in this order; the garden's home_level is how many are built.
 HOME = (
-    Upgrade("window_boxes", "Window boxes and shutters", 4, 400),
-    Upgrade("porch", "Covered porch", 8, 900),
-    Upgrade("chimney", "Stone chimney and hearth", 13, 1500),
-    Upgrade("loft", "Loft with a dormer window", 19, 2400),
+    Upgrade("window_boxes", "Window boxes and shutters", 4, 250),
+    Upgrade("porch", "Covered porch", 8, 600),
+    Upgrade("chimney", "Stone chimney and hearth", 13, 1000),
+    Upgrade("loft", "Loft with a dormer window", 19, 1200),
 )
 
 

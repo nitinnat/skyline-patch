@@ -24,6 +24,11 @@ export interface StageOptions {
 
 const TILT = 0.95
 
+export interface Snapshot {
+  hide?: THREE.Object3D[]
+  fogFrom?: [number, number]
+}
+
 export function createStage(canvas: HTMLCanvasElement, place: Place, { when = () => new Date(), tone = SUMMER_LIGHT }: StageOptions = {}) {
   let renderer: THREE.WebGLRenderer
   try {
@@ -54,11 +59,11 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
     scene.userData.sun = sun
     rig.apply(lightFor(sun, sky, tone))
   }
-  const draw = () => {
+  const draw = (view: THREE.Camera = camera) => {
     const { near, far } = fog
     fog.near = near * (1 - 0.85 * sky.fog)
     fog.far = far * (1 - 0.68 * sky.fog)
-    renderer.render(scene, camera)
+    renderer.render(scene, view)
     fog.near = near
     fog.far = far
   }
@@ -168,6 +173,31 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
       paused = on
       if (on) stop()
       else invalidate()
+    },
+    // One frame from `view` at a fixed size, copied off the canvas before the browser can show or clear it, then the
+    // canvas is drawn again at its own size, all in one task, so the screen never sees the snapshot frame.
+    snapshot(view: THREE.Camera, width: number, height: number, { hide = [], fogFrom }: Snapshot = {}) {
+      const shown = renderer.getSize(new THREE.Vector2())
+      const ratio = renderer.getPixelRatio()
+      const { near, far } = fog
+      renderer.setPixelRatio(1)
+      renderer.setSize(width, height, false)
+      hide.forEach((object) => (object.visible = false))
+      if (fogFrom) [fog.near, fog.far] = fogFrom
+      draw(view)
+      hide.forEach((object) => (object.visible = true))
+      fog.near = near
+      fog.far = far
+      const shot = document.createElement('canvas')
+      shot.width = width
+      shot.height = height
+      const context = shot.getContext('2d')
+      if (!context) throw new Error('This browser cannot copy the farm into a picture.')
+      context.drawImage(canvas, 0, 0)
+      renderer.setPixelRatio(ratio)
+      renderer.setSize(shown.x, shown.y, false)
+      draw()
+      return shot
     },
     drawn: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     dispose() {

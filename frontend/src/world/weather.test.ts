@@ -18,6 +18,7 @@ function fakeStage() {
     setSky: vi.fn(),
     pause() {},
     drawn: () => ({ calls: 0, triangles: 0 }),
+    snapshot: () => document.createElement('canvas'),
     dispose() {},
   }
   stage.camera.position.set(10, 12, 24)

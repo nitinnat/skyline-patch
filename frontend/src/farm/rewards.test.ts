@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { demoWrapUp } from '../test/handlers'
+import { demoLand, demoWrapUp } from '../test/handlers'
 import { type Moment, type RewardAction, rewardsReducer, showing } from './rewards'
 
 const toast = (id: number): Moment => ({ kind: 'toast', id, message: 'Nice work. +10 coins.', coins: 10 })
@@ -37,6 +37,12 @@ test('the toast shows while the visit plays, and the level waits for both', () =
   expect(showing(run([next, visited], both))).toEqual(level)
 })
 
+test('a level-up waits off screen while the answer beat is busy, and comes once it is done', () => {
+  expect(showing(run([add(level)]), true)).toBeUndefined()
+  expect(showing(run([add(level)]), false)).toEqual(level)
+  expect(showing(run([add(toast(1)), add(level)]), true)).toEqual(toast(1))
+})
+
 test('a moment on screen is never cut off by one ranked before it', () => {
   const queue = run([add(level), add(toast(1)), add(visit)])
 
@@ -68,6 +74,14 @@ test('nothing on screen to end, or no visit to finish, changes nothing', () => {
   expect(rewardsReducer(shown, visited)).toBe(shown)
 })
 
+test('a new land card takes its turn with the level-up, before the wrap-up', () => {
+  const land: Moment = { kind: 'land', land: demoLand[0] }
+
+  expect(run([add(wrap), add(land)])).toEqual([wrap, land])
+  expect(run([add(visit), add(wrap), add(land)])).toEqual([visit, land, wrap])
+  expect(run([add(level), add(land), add(toast(1))])).toEqual([level, toast(1), land])
+})
+
 test('a new visitor waits for a growth moment, and plays before a level-up', () => {
   const visitor: Moment = { kind: 'visitor', slot: 2, name: 'Blue jay' }
   const queue = run([add(toast(1)), add(level), add(visitor), add(grow(1))])
@@ -82,4 +96,12 @@ test('a built upgrade plays right after any visit, ahead of growth, visitors and
 
   expect(queue).toEqual([visit, home, grow(1), level])
   expect(showing(run([visited], queue))).toEqual(home)
+})
+
+test('the season turning plays first on arrival and is never cut short by what comes after it', () => {
+  const season: Moment = { kind: 'season', season: 'autumn' }
+  expect(run([add(wrap), add(level), add(grow(1)), add(season)])).toEqual([wrap, season, grow(1), level])
+  const playing = run([add(season), add(level), add(toast(1))])
+  expect(showing(playing)).toEqual(season)
+  expect(run([next], playing)).toEqual([toast(1), level])
 })

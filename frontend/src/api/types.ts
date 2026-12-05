@@ -82,6 +82,7 @@ export interface Garden extends Progress {
   coins: number
   outfit: Outfit
   beard: boolean
+  season_seen: string | null
   areas: Area[]
 }
 
@@ -226,6 +227,17 @@ export interface WrapUp {
   xp_earned: number
   grew: GrewPlant[]
   tomorrow: string | null
+}
+
+export type PostcardKind = 'season' | 'manual'
+
+export interface Postcard {
+  id: number
+  season: Season
+  year: number
+  kind: PostcardKind
+  created_at: string
+  photo_url: string
 }
 
 export interface PotPhotoOut {
@@ -387,6 +399,30 @@ export interface Decoration {
   y: number | null
 }
 
+export interface Tiles {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+// o an old fruit tree, b the brook, k its footbridge
+export type Feature = [number, number, 'o' | 'b' | 'k']
+
+export interface Land {
+  key: string
+  name: string
+  blurb: string
+  price: number
+  level: number
+  owned: boolean
+  rect: Tiles
+  wild: Tiles
+  gap: Tiles | null
+  stake: [number, number] | null
+  features: Feature[]
+}
+
 export interface Sighting {
   kind: string
   first_seen_at: string
@@ -402,6 +438,7 @@ export interface FarmOut extends Progress {
   decorations: Decoration[]
   home_level: number
   home: HomeUpgrade[]
+  land: Land[]
 }
 
 export type Access = 'local' | 'paired' | 'none'
@@ -441,4 +478,9 @@ export interface UpgradeHomeOut {
 export interface BuyOut {
   coins: number
   decoration: Decoration
+}
+
+export interface LandBought {
+  coins: number
+  key: string
 }

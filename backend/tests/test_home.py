@@ -32,10 +32,10 @@ async def test_the_farm_lists_the_home_upgrades_and_starts_with_none_built(clien
 
     assert payload["home_level"] == 0
     assert payload["home"] == [
-        {"key": "window_boxes", "name": "Window boxes and shutters", "level": 4, "price": 400},
-        {"key": "porch", "name": "Covered porch", "level": 8, "price": 900},
-        {"key": "chimney", "name": "Stone chimney and hearth", "level": 13, "price": 1500},
-        {"key": "loft", "name": "Loft with a dormer window", "level": 19, "price": 2400},
+        {"key": "window_boxes", "name": "Window boxes and shutters", "level": 4, "price": 250},
+        {"key": "porch", "name": "Covered porch", "level": 8, "price": 600},
+        {"key": "chimney", "name": "Stone chimney and hearth", "level": 13, "price": 1000},
+        {"key": "loft", "name": "Loft with a dormer window", "level": 19, "price": 1200},
     ]
 
 
@@ -59,7 +59,7 @@ async def test_an_upgrade_waits_for_its_level(client, session, garden):
     assert await home(session) == (5000, 1)
 
 
-@pytest.mark.parametrize("balance", [0, 899])
+@pytest.mark.parametrize("balance", [0, 599])
 async def test_an_upgrade_without_the_coins_is_refused_calmly(client, session, garden, balance):
     await give(session, balance, home_level=1)
 
@@ -102,7 +102,7 @@ async def test_two_taps_on_the_same_upgrade_at_once_build_it_once(client, sessio
         responses = await asyncio.gather(upgrade(client, "window_boxes"), upgrade(client, "window_boxes"))
 
     assert sorted(response.status_code for response in responses) == [200, 409]
-    assert await home(session) == (4600, 1)
+    assert await home(session) == (4750, 1)
 
 
 async def test_two_upgrades_at_once_with_coins_for_one_spend_once(client, session, garden):
@@ -112,7 +112,7 @@ async def test_two_upgrades_at_once_with_coins_for_one_spend_once(client, sessio
         responses = await asyncio.gather(upgrade(client, "porch"), upgrade(client, "chimney"))
 
     assert [response.status_code for response in responses] == [200, 409]
-    assert await home(session) == (100, 2)
+    assert await home(session) == (400, 2)
 
 
 async def test_an_upgrade_and_a_shop_buy_at_once_never_overspend(client, session, garden):
@@ -124,11 +124,11 @@ async def test_an_upgrade_and_a_shop_buy_at_once_never_overspend(client, session
         )
 
     assert sorted(response.status_code for response in responses) == [200, 409]
-    assert (await home(session))[0] in (100, 120)
+    assert (await home(session))[0] in (250, 120)
 
 
 async def test_upgrading_leaves_experience_alone(client, session, garden):
-    await give(session, 400, HOME[0].level)
+    await give(session, HOME[0].price, HOME[0].level)
 
     await upgrade(client, "window_boxes")
 

@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut, WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
-import { demoFarm, demoWeatherNow, server } from '../test/handlers'
+import { demoFarm, demoLandFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
@@ -23,8 +23,8 @@ const SKIES: Record<'storm' | 'clear', { sun: SunPhase; weather: WeatherNow }> =
 }
 
 // Every decoration placed, each on the same tile whichever of them `placed` keeps, and every cottage upgrade built.
-function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, homeLevel = demoFarm.home.length): FarmOut {
-  const farm = structuredClone(demoFarm)
+function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm, homeLevel = base.home.length): FarmOut {
+  const farm = structuredClone(base)
   farm.home_level = homeLevel
   const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
   const [plant] = farm.pots[0].plants
@@ -57,6 +57,7 @@ function stageAt(width: number, height: number, sun: SunPhase) {
     setSky: (sky) => rig.apply(lightFor(sun, sky)),
     pause() {},
     drawn: () => ({ calls: 0, triangles: 0 }),
+    snapshot: () => document.createElement('canvas'),
     dispose() {},
   }
   const run = (seconds: number) => {
@@ -134,6 +135,21 @@ test.each(
   ).toBe(true)
 })
 
+test.each(
+  SEASONS.flatMap((season) => [
+    ['laptop', season, 1440, 900],
+    ['phone', season, 390, 844],
+  ] as const),
+)('with all its land bought and decorated the farm stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
+  const { calls, triangles } = await measure(width, height, season, fullFarm(undefined, demoLandFarm))
+
+  expect(
+    calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles,
+    `With all its land the farm draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
+      `${FARM_BUDGET.calls} calls and ${FARM_BUDGET.triangles} triangles in farm/budget.ts.`,
+  ).toBe(true)
+})
+
 test.each([
   ['laptop', 1440, 900],
   ['phone', 390, 844],
@@ -163,7 +179,7 @@ test('the count is the same on every run', async () => {
 })
 
 test('the fully upgraded cottage, its chimney smoking at night, adds no more than eight draw calls', async () => {
-  const before = await measure(1440, 900, 'winter', fullFarm(undefined, 0))
+  const before = await measure(1440, 900, 'winter', fullFarm(undefined, demoFarm, 0))
   const after = await measure(1440, 900, 'winter', fullFarm())
   console.info(`[budget] cottage: ${before.calls} calls and ${before.triangles} triangles plain, ${after.calls} and ${after.triangles} upgraded`)
 

@@ -1,13 +1,16 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
+  Postcard,
   ActionOut,
   BuyOut,
   CareProfile,
   CataloguePlant,
   FarmOut,
+  Feature,
   Garden,
   HistoryEntry,
+  Land,
   LastCare,
   OnlinePlant,
   PairedDevice,
@@ -185,6 +188,7 @@ export const demoGarden: Garden = {
   next_level_xp: 136,
   outfit: 'everyday',
   beard: true,
+  season_seen: null,
   areas: [
     {
       id: 1,
@@ -433,6 +437,57 @@ const openQuests = (potId: number) => {
     new_milestone: false,
   }
 }
+// The land around the demo garden, none of it bought yet.
+export const demoLand: Land[] = [
+  {
+    key: 'east_meadow',
+    name: 'East Meadow',
+    blurb: 'Open grass past the trees, east of the shop.',
+    price: 800,
+    level: 5,
+    owned: false,
+    rect: { x: 38, y: 2, w: 12, h: 26 },
+    wild: { x: 40, y: 2, w: 10, h: 24 },
+    gap: { x: 38, y: 5, w: 2, h: 3 },
+    stake: [37, 6],
+    features: [],
+  },
+  {
+    key: 'south_orchard',
+    name: 'South Orchard Corner',
+    blurb: 'Grass below the yards, with three old fruit trees.',
+    price: 2000,
+    level: 10,
+    owned: false,
+    rect: { x: 2, y: 28, w: 28, h: 10 },
+    wild: { x: 2, y: 30, w: 26, h: 8 },
+    gap: { x: 15, y: 28, w: 3, h: 2 },
+    stake: [16, 27],
+    features: [
+      [5, 33, 'o'],
+      [9, 31, 'o'],
+      [11, 35, 'o'],
+    ],
+  },
+  {
+    key: 'brook_clearing',
+    name: 'Brook Clearing',
+    blurb: 'The far corner, where a shallow brook runs under a footbridge.',
+    price: 3800,
+    level: 16,
+    owned: false,
+    rect: { x: 30, y: 28, w: 20, h: 10 },
+    wild: { x: 32, y: 30, w: 18, h: 8 },
+    gap: { x: 33, y: 28, w: 3, h: 2 },
+    stake: [34, 27],
+    features: [
+      ...[33, 34, 36, 37, 38, 39].map((y): Feature => [43, y, 'b']),
+      [43, 35, 'k'],
+      ...[44, 45, 46, 47, 48, 49, 50, 51].map((x): Feature => [x, 33, 'b']),
+    ],
+  },
+]
+
 // The map the backend's build_layout draws for the demo garden's two areas.
 export const demoFarm: FarmOut = {
   coins: demoGarden.coins,
@@ -535,11 +590,65 @@ export const demoFarm: FarmOut = {
   ],
   home_level: 0,
   home: [
-    { key: 'window_boxes', name: 'Window boxes and shutters', level: 4, price: 400 },
-    { key: 'porch', name: 'Covered porch', level: 8, price: 900 },
-    { key: 'chimney', name: 'Stone chimney and hearth', level: 13, price: 1500 },
-    { key: 'loft', name: 'Loft with a dormer window', level: 19, price: 2400 },
+    { key: 'window_boxes', name: 'Window boxes and shutters', level: 4, price: 250 },
+    { key: 'porch', name: 'Covered porch', level: 8, price: 600 },
+    { key: 'chimney', name: 'Stone chimney and hearth', level: 13, price: 1000 },
+    { key: 'loft', name: 'Loft with a dormer window', level: 19, price: 1200 },
   ],
+  land: demoLand,
+}
+
+// The demo garden with all its land bought, as build_layout draws it.
+export const demoLandFarm: FarmOut = {
+  ...demoFarm,
+  layout: {
+    ...demoFarm.layout,
+    width: 52,
+    height: 40,
+    rows: [
+      'tttttttttttttttttttttttttttttttttttttttttttttttttttt',
+      'tttttttttttttttttttttttttttttttttttttttttttttttttttt',
+      'ttgCCCCCggHHHggggggggggggSSSSSggggggggggggggggggggtt',
+      'ttgCCCCCggHHHggggggggggggSSSSSggggggggggggggggggggtt',
+      'ttgCCCCCggHHHggggggggggggSSSSSggggggggggggggggggggtt',
+      'ttgggpgggggpgggggggggggggggpggggggggggggggggggggggtt',
+      'ttppppppppppppppppppppppppppggggggggggggggggggggggtt',
+      'ttgfffffpffffggffffpfffgggggggggggggggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggggggggggggggtt',
+      'ttgfyyyyyyyyfggfyyyyyyfgggggggggggggggggggggggggggtt',
+      'ttgfyyyyyyyyfggffffffffgggggggggggggggggggggggggggtt',
+      'ttgffffffffffgggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttgggggggoggggggggggggggggggggggggggggggggggggggggtt',
+      'ttggggggggggggggggggggggggggggggggggggggggggggggggtt',
+      'ttgggogggggggggggggggggggggggggggggggggggggbbbbbbbbb',
+      'ttgggggggggggggggggggggggggggggggggggggggggbggggggtt',
+      'ttgggggggggogggggggggggggggggggggggggggggggkggggggtt',
+      'ttgggggggggggggggggggggggggggggggggggggggggbggggggtt',
+      'ttgggggggggggggggggggggggggggggggggggggggggbggggggtt',
+      'tttttttttttttttttttttttttttttttttttttttttttbtttttttt',
+      'tttttttttttttttttttttttttttttttttttttttttttbtttttttt',
+    ],
+  },
+  land: demoLand.map((land) => ({ ...land, owned: true, gap: null, stake: null })),
 }
 
 const herbLook = { leaf: 'oval', flower_shape: 'spike', density: 0.8, leaf_size: 0.8, ...fruitless } as const
@@ -585,6 +694,11 @@ export const demoWeatherNow: WeatherNow = {
   observed_at: '2026-06-15T18:00:00Z',
 }
 
+export const demoPostcards: Postcard[] = [
+  { id: 1, season: 'summer', year: 2026, kind: 'manual', created_at: '2026-07-04T17:00:00Z', photo_url: '/media/a.webp' },
+  { id: 2, season: 'autumn', year: 2026, kind: 'season', created_at: '2026-09-01T15:00:00Z', photo_url: '/media/b.webp' },
+]
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -626,8 +740,12 @@ export const handlers = [
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),
+  http.post('/api/season/seen', noContent),
+  http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
+  http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 })),
+  http.post('/api/farm/land/:key', ({ params }) => HttpResponse.json({ coins: 100, key: params.key })),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
   http.get('/api/farm/sightings', () => HttpResponse.json([])),

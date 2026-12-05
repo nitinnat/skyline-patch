@@ -25,6 +25,7 @@ const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
 const PLAYING = { editing: false, placing: null, season: SEASON }
 const SHOP: Interaction = { kind: 'shop' }
 const SHED: Interaction = { kind: 'shed' }
+const MEADOW: Interaction = { kind: 'land', key: 'east_meadow' }
 const SPOT = { x: 12, y: 15 }
 const BANNER = 'Place the Lantern'
 const [bench, lantern] = demoFarm.decorations
@@ -48,7 +49,8 @@ function heard(
     | 'show-visitor'
     | 'set-sightings'
     | 'hold-home'
-    | 'show-upgrade',
+    | 'show-upgrade'
+    | 'clear-land',
 ) {
   const listener = vi.fn()
   cleanups.push(bridge.on(event, listener))
@@ -371,6 +373,80 @@ test('buying posts the item, reads the farm again and hands the item to the farm
   expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
   expect(startFarm).toHaveBeenCalledOnce()
+})
+
+test('standing at a stake opens its land, which reads its level while it is locked', async () => {
+  await renderFarm()
+
+  await stand(MEADOW)
+
+  expect(panel('East Meadow').getByText('Open grass past the trees, east of the shop.')).toBeInTheDocument()
+  expect(panel('East Meadow').getByText('800')).toBeInTheDocument()
+  expect(panel('East Meadow').getByRole('button', { name: 'Unlocks at level 5' })).toHaveTextContent('Level 5')
+  expect(panel('East Meadow').getByRole('button', { name: 'Unlocks at level 5' })).toBeDisabled()
+  expect(screen.queryByText(/limited|left|hurry|only/i)).not.toBeInTheDocument()
+
+  await stand(null)
+
+  expect(screen.queryByRole('dialog', { name: 'East Meadow' })).not.toBeInTheDocument()
+})
+
+test('land he cannot afford yet says how many more coins it needs', async () => {
+  serveFarm((farm) => {
+    farm.level = 5
+    farm.coins = 100
+  })
+  await renderFarm()
+
+  await stand(MEADOW)
+
+  expect(await panel('East Meadow').findByRole('button', { name: 'Need 700 more' })).toBeDisabled()
+  expect(panel('East Meadow').getByRole('button', { name: 'See Today' })).toBeEnabled()
+})
+
+test('buying land asks twice, clears it in the world, reads the farm and then shows the new land card', async () => {
+  const { reads } = serveFarm((farm) => {
+    farm.level = 16
+    farm.coins = 5000
+  })
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/farm/land/:key', ({ params }) => {
+      posted(params.key)
+      return HttpResponse.json({ coins: 4100, key: params.key })
+    }),
+  )
+  const { user } = await renderFarm()
+  const cleared = heard('clear-land')
+  await stand(MEADOW)
+
+  await user.click(await panel('East Meadow').findByRole('button', { name: 'Buy East Meadow' }))
+  expect(posted).not.toHaveBeenCalled()
+  await user.click(panel('East Meadow').getByRole('button', { name: 'Confirm buying East Meadow' }))
+
+  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
+  expect(posted).toHaveBeenCalledExactlyOnceWith('east_meadow')
+  expect(cleared).toHaveBeenCalledExactlyOnceWith('east_meadow')
+  expect(screen.queryByRole('dialog', { name: 'East Meadow' })).not.toBeInTheDocument()
+
+  await act(() => bridge.emit('land-cleared', 'east_meadow'))
+
+  expect(panel('East Meadow').getByText('New land')).toBeInTheDocument()
+})
+
+test('a refused purchase of land shows the reason', async () => {
+  serveFarm((farm) => {
+    farm.level = 16
+    farm.coins = 5000
+  })
+  server.use(http.post('/api/farm/land/:key', () => HttpResponse.json({ detail: 'Not enough coins.' }, { status: 402 })))
+  const { user } = await renderFarm()
+  await stand(MEADOW)
+
+  await user.click(await panel('East Meadow').findByRole('button', { name: 'Buy East Meadow' }))
+  await user.click(panel('East Meadow').getByRole('button', { name: 'Confirm buying East Meadow' }))
+
+  expect(await panel('East Meadow').findByRole('alert')).toHaveTextContent('Not enough coins.')
 })
 
 test('the shop shows how many of each item you own', async () => {
@@ -971,9 +1047,9 @@ test('the cottage door opens the Home tab: what is built, the next upgrade and t
   await waitFor(() =>
     expect(rows('Shop')).toEqual([
       "Window boxes and shuttersPainted shutters, and a box of the season's flowers under each window.Built",
-      'Covered porchA timber porch with a bench and a lantern that lights at dusk. The cat naps here.900Need 400 more',
-      'Stone chimney and hearthA stone chimney that smokes on cold days and at night, and warm windows.1500Level 13',
-      'Loft with a dormer windowA loft room under a dormer, its round window lit at night.2400Level 19',
+      'Covered porchA timber porch with a bench and a lantern that lights at dusk. The cat naps here.600Need 100 more',
+      'Stone chimney and hearthA stone chimney that smokes on cold days and at night, and warm windows.1000Unlocks at Level 13',
+      'Loft with a dormer windowA loft room under a dormer, its round window lit at night.1200Unlocks at Level 19',
     ]),
   )
   expect(panel('Shop').getByText("Coins come from today's quests.")).toBeInTheDocument()

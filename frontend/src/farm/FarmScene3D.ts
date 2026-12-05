@@ -21,6 +21,7 @@ import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
 import { setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
+import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
@@ -42,21 +43,23 @@ import {
   yardAt,
 } from './edit'
 import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
+import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
-import { around, type Box, FarmCamera } from './farmCamera'
+import { around, type Box, FarmCamera, groundBox } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface } from './farmInput'
 import { buildLand, potModel, standBuilding } from './farmLand'
 import { decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor } from './follow'
+import { eyeFor, FOV, frameGround, nearestFor } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
   type Direction,
   findPath,
   freeForDecoration,
+  within,
   owned,
   panelAt,
   placeable,
@@ -71,8 +74,11 @@ import { HeroWalker } from './heroWalker'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
 import { archTurn, isAnimated, LivingDecorations, RIM } from './living'
-import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
+import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
+import { POSTCARD } from './postcard'
+import type { Placed } from './tour'
+import { frontOf } from './wildLand'
 import {
   act,
   actionFor,
@@ -89,6 +95,9 @@ const LIFT = 0.35
 const COTTAGE = BUILDINGS.indexOf('cottage')
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
 const SETTLE_HOLD_MS = 300
+const TOUR_SECONDS = 9
+const TOUR_YARDS = 4
+const CROSSFADE_SECONDS = 1.2
 
 interface Lifted {
   potId: number
@@ -178,6 +187,12 @@ export class FarmScene3D implements Surface {
   private meadow: ReturnType<typeof buildMeadow>
   private meadowDetails: Detail[] = []
   private meadowKey = ''
+  private overgrowth: ReturnType<typeof buildMeadow>
+  private wild: ReturnType<typeof buildLand>['wild'] = new Map()
+  private forest: THREE.InstancedMesh[] = []
+  // Land clearing after it was bought, and the farm with it bought, drawn once it has cleared.
+  private clearing: string | null = null
+  private cleared: FarmOut | null = null
   private drift: Drift | null = null
   private time = 0
   private buildings: THREE.Object3D[] = []
@@ -202,6 +217,8 @@ export class FarmScene3D implements Surface {
   // The visitors already in the guide, once the page has read it.
   private known: string[] | null = null
   private readonly cloches = new Map<number, boolean>()
+  private flourish: ReturnType<typeof playSeasonFlourish> | null = null
+  private veil: HTMLCanvasElement | null = null
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -215,6 +232,7 @@ export class FarmScene3D implements Surface {
   ) {
     this.look = worldLook(season.mix)
     this.meadow = buildMeadow([], this.look)
+    this.overgrowth = buildMeadow([], this.look)
     this.farm = farm
     this.plan = planFarm(farm)
     this.home = { kind: 'shown', level: farm.home_level }
@@ -255,6 +273,10 @@ export class FarmScene3D implements Surface {
     if (this.ghost?.phase.kind === 'land') {
       this.landing = farm
       this.frameGhost()
+      return
+    }
+    if (this.clearing) {
+      this.cleared = farm
       return
     }
     this.farm = farm
@@ -448,8 +470,6 @@ export class FarmScene3D implements Surface {
     this.overlay.select(pot)
   }
 
-  // The opening view: the yards and buildings on a wide screen, and on a narrow one the yard with the most open
-  // quests (then the most pots), framed inside the part of the screen the HUD leaves uncovered.
   frameHome() {
     const arranged = this.editing && this.arrangedYard()
     if (arranged) return this.camera.keep(arranged, true)
@@ -506,6 +526,72 @@ export class FarmScene3D implements Surface {
       this.frameHome()
     }
     this.overviewing = false
+  }
+
+  // The season's turn: a slow pan from high over the farm past each yard to the opening view, under the season's
+  // flourish. With reduced motion the opening view crossfades in instead. The page hears `tour-ended`, with the
+  // postcard, when it is over or skipped.
+  seasonTour() {
+    this.shot = null
+    this.overviewing = false
+    const end = this.camera.framing(this.homeView().boxes)
+    const yards = [...this.farm.layout.yards].sort((a, b) => a.x + a.y - (b.x + b.y)).slice(0, TOUR_YARDS)
+    const sights = yards.map(({ x, y, w, h }) => this.camera.framing([{ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }]))
+    const box = groundBox(this.farm.layout.yards.length ? this.farm.layout.yards : this.farmBoxes())
+    const opening = { focus: { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }, distance: end.distance * 1.45 }
+    this.flourish?.dispose()
+    this.flourish = playSeasonFlourish(this.stage.scene, this.season.season, {
+      x: box.left,
+      z: box.top,
+      w: box.right - box.left,
+      d: box.bottom - box.top,
+    })
+    if (reducedMotion()) return this.crossfade(end)
+    this.camera.tour({ stops: [opening, ...sights, end], seconds: TOUR_SECONDS })
+  }
+
+  skipTour() {
+    if (!this.camera.touring) return
+    this.flourish?.end()
+    this.camera.endTour()
+    this.tourEnded()
+  }
+
+  // Holds the opening view while a picture of the view before it fades away over it.
+  private crossfade(end: Placed) {
+    const veil = this.stage.snapshot(this.stage.camera, this.canvas.width, this.canvas.height)
+    veil.className = 'pointer-events-none absolute inset-0 size-full transition-opacity duration-[1200ms] ease-(--ease-in-out)'
+    this.canvas.after(veil)
+    this.veil = veil
+    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
+    requestAnimationFrame(() => (veil.style.opacity = '0'))
+  }
+
+  private tourEnded() {
+    this.veil?.remove()
+    this.veil = null
+    bridge.emit('tour-ended', this.postcard(true))
+  }
+
+  // A picture of the farm with nothing of the game's own over it, at the postcard's fixed size: the whole farm for the
+  // season's postcard, and otherwise the view as it is, just wide enough to show what a narrow screen shows across.
+  postcard(whole: boolean) {
+    const aspect = POSTCARD.width / POSTCARD.height
+    const { focus, distance } = whole
+      ? frameGround(groundBox(this.farmBoxes()), aspect)
+      : {
+          focus: this.camera.centre(),
+          distance: Math.max(nearestFor(aspect), this.camera.distance * Math.min(1, this.camera.aspect() / aspect)),
+        }
+    const camera = new THREE.PerspectiveCamera(FOV, aspect, 0.3, distance * 6)
+    const eye = eyeFor(focus, distance)
+    camera.position.set(eye.x, eye.y, eye.z)
+    camera.lookAt(focus.x, 0, focus.z)
+    camera.updateMatrixWorld()
+    return this.stage.snapshot(camera, POSTCARD.width, POSTCARD.height, {
+      hide: [this.overlay.group],
+      fogFrom: [distance * 1.5, distance * 4],
+    })
   }
 
   // Eases to one yard, framed whole in the uncovered area as Arrange frames it; the page's yard switcher sends this. A
@@ -644,6 +730,39 @@ export class FarmScene3D implements Surface {
     if (opened) bridge.emit('interact', opened)
     this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), opened)
     this.overlay.walkTo(this.walker.destination)
+  }
+
+  // Bought land clears in the world while the camera glides to it, then the farm it was bought in is drawn and the
+  // page is told, for the new land card.
+  clearLand(key: string) {
+    const wild = this.plan.wilds.find(({ land }) => land.key === key)
+    const parts = this.wild.get(key)
+    if (!wild || !parts || this.clearing) return bridge.emit('land-cleared', key)
+    this.clearing = key
+    this.cancelVisits()
+    this.camera.lookAt([wild.land.rect], reducedMotion())
+    sfx.play('grow')
+    const { from, along, out } = frontOf(wild)
+    playClearing(
+      {
+        scene: this.stage.scene,
+        rect: wild.land.rect,
+        from: from.addScaledVector(along, 0.5),
+        out,
+        marker: parts.group,
+        decal: parts.decal,
+        trees: this.forest,
+        overgrowth: this.overgrowth.meshes,
+      },
+      reducedMotion(),
+      () => {
+        this.clearing = null
+        const cleared = this.cleared
+        this.cleared = null
+        if (cleared) this.setFarm(cleared)
+        bridge.emit('land-cleared', key)
+      },
+    )
   }
 
   // A tap on a visitor not yet in the guide meets it, the way walking up to it does.
@@ -1027,7 +1146,9 @@ export class FarmScene3D implements Surface {
       if (land) this.finish(visit)
       if (!state) this.nextVisit()
     }
+    const touring = this.camera.touring
     if (this.camera.step(dt, { frozen: this.frozen, hero: this.walker.body.position })) this.yardInView()
+    if (touring && !this.camera.touring) this.tourEnded()
     if (this.shot?.step(dt)) this.shot = null
     const limit = this.camera.atLimit()
     if (limit.nearest !== this.zoomLimit.nearest || limit.farthest !== this.zoomLimit.farthest) {
@@ -1160,7 +1281,7 @@ export class FarmScene3D implements Surface {
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
     this.regrow()
-    this.targets = [...pots, ...decorations, ...proxies, ...this.buildings]
+    this.targets = [...pots, ...decorations, ...proxies, ...this.buildings, ...[...this.wild.values()].map(({ stake }) => stake)]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
     this.overlay.walkTo(this.walker.destination)
@@ -1177,8 +1298,10 @@ export class FarmScene3D implements Surface {
   // front of every lamp, the rims of bird baths, the air over ponds, and up and over trellis arches.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
+    const land = this.farm.land.filter(({ owned }) => owned)
     const near = (x: number, z: number, reach: number) =>
-      yards.some((yard) => x > yard.x - reach && x < yard.x + yard.w + reach && z > yard.y - reach && z < yard.y + yard.h + reach)
+      yards.some((yard) => x > yard.x - reach && x < yard.x + yard.w + reach && z > yard.y - reach && z < yard.y + yard.h + reach) ||
+      land.some(({ rect }) => within(rect, { x, y: z }))
     const open = [...this.plan.ground.grass.filter((at) => freeForDecoration(this.farm, at)), ...this.plan.ground.path]
     const trees = new Set(this.plan.trees.map(({ x, z }) => `${Math.floor(x)},${Math.floor(z)}`))
     const besideTree = ({ x, y }: Point) => [-1, 1].some((d) => trees.has(`${x + d},${y}`) || trees.has(`${x},${y + d}`))
@@ -1233,7 +1356,8 @@ export class FarmScene3D implements Surface {
     this.stage.scene.remove(this.meadow.group)
     this.meadow.dispose()
     this.meadowDetails = meadowPlan(this.farm)
-    this.meadow = buildMeadow(this.meadowDetails, this.look)
+    const bought = this.farm.land.filter(({ owned }) => owned).map(({ rect }) => rect)
+    this.meadow = buildMeadow(this.meadowDetails, this.look, undefined, bought)
     this.stage.scene.add(this.meadow.group)
   }
 
@@ -1281,9 +1405,21 @@ export class FarmScene3D implements Surface {
     scene.remove(this.land)
     disposeOwned(this.land)
     this.glow.forgetLights()
-    const { land, buildings, boards, trees } = buildLand(this.plan, this.farm, this.glow, this.look, this.homeLook())
+    const { land, buildings, boards, trees, wild, forest } = buildLand(this.plan, this.farm, this.glow, this.look, this.homeLook())
     this.land = land
     this.buildings = buildings
+    this.wild = wild
+    this.forest = forest
+    scene.remove(this.overgrowth.group)
+    this.overgrowth.dispose()
+    const wilds = this.plan.wilds
+    this.overgrowth = buildMeadow(
+      overgrowthPlan(wilds.flatMap(({ tiles }) => tiles)),
+      this.look,
+      1.05,
+      wilds.map(({ land }) => land.rect),
+    )
+    scene.add(this.overgrowth.group)
     this.boards = boards
     this.setGlow(this.glow.level)
     scene.add(land)
@@ -1292,7 +1428,7 @@ export class FarmScene3D implements Surface {
       'yards',
       yards.map(({ area_id, name }) => ({ areaId: area_id, name })),
     )
-    this.camera.setMap(width, height, yards)
+    this.camera.setMap(this.plan.world.right, this.plan.world.bottom, yards)
     this.overlay.setLayout(this.farm)
     this.drift?.dispose()
     this.drift = this.shed(trees)
@@ -1411,9 +1547,12 @@ export class FarmScene3D implements Surface {
     this.drift?.dispose()
     this.weather?.dispose()
     this.dropGhost()
+    this.flourish?.dispose()
+    this.veil?.remove()
     setFrost(0, 0)
     this.overlay.dispose()
     this.meadow.dispose()
+    this.overgrowth.dispose()
     disposeOwned(this.land)
     this.glow.dispose()
   }
@@ -1501,6 +1640,10 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
+    bridge.on('season-tour', () => scene.seasonTour()),
+    bridge.on('skip-tour', () => scene.skipTour()),
+    bridge.on('snap-postcard', (take) => take(scene.postcard(false))),
+    bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),

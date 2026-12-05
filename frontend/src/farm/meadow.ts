@@ -1,11 +1,11 @@
 import * as THREE from 'three'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, Tiles } from '../api/types'
 import { frosted } from '../world/frost'
 import { MEADOW, type WorldLook } from '../world/palette'
-import { at, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
-import { freeForDecoration, type Point } from './grid'
+import { at, blob, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
+import { freeForDecoration, type Point, within } from './grid'
 
-export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell'
+export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell' | 'bramble'
 
 export interface Detail {
   kind: DetailKind
@@ -15,7 +15,7 @@ export interface Detail {
   scale: number
 }
 
-const KINDS: DetailKind[] = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell']
+const KINDS: DetailKind[] = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell', 'bramble']
 const FLOWERS: DetailKind[] = ['daisy', 'buttercup', 'bluebell']
 const OPEN = 'gt'
 const DENSITY = [0, 0.15, 0.55, 0.85, 1]
@@ -146,6 +146,27 @@ export function meadowPlan(farm: FarmOut): Detail[] {
   return details
 }
 
+// Land for sale grown wild: tall grass thick on every tile, low brambles and the odd drift of flowers, densest away
+// from its edges. Seeded by the tile like the meadow.
+export function overgrowthPlan(tiles: Point[]): Detail[] {
+  const wild = new Set(tiles.map(({ x, y }) => `${x},${y}`))
+  const details: Detail[] = []
+  for (const { x, y } of tiles) {
+    const random = rng(hash(`wild:${x},${y}`))
+    const edge = [-1, 1].some((d) => !wild.has(`${x + d},${y}`) || !wild.has(`${x},${y + d}`))
+    const add = (kind: DetailKind, spread: number, scale: number, turn = random() * Math.PI * 2) =>
+      details.push({ kind, x: x + 0.5 + (random() - 0.5) * spread, z: y + 0.5 + (random() - 0.5) * spread, turn, scale })
+    const tufts = (edge ? 1 : 2) + Math.floor(random() * 2)
+    for (let i = 0; i < tufts; i++) add('tuft', 0.95, 2.6 + random() * 1.4, (random() - 0.5) * 1.4)
+    if (!edge && valueNoise(x / 3 + 5, y / 3 + 61) > 0.55 && random() < 0.6) add('bramble', 0.5, 0.8 + random() * 0.5)
+    if (valueNoise(x / 4 + 13, y / 4 + 7) > 0.62 && random() < 0.7) {
+      const kind = FLOWERS[Math.floor(random() * FLOWERS.length)]
+      for (let i = 0; i < 2 + Math.floor(random() * 3); i++) add(kind, 0.8, 1.3 + random() * 0.5, (random() - 0.5) * 0.8)
+    }
+  }
+  return details
+}
+
 const UP = new THREE.Vector3(0, 1, 0)
 const VIEW = new THREE.Vector3(0, 0.58, 0.81)
 
@@ -264,9 +285,36 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
   daisy: () => flower('daisy'),
   buttercup: () => flower('buttercup'),
   bluebell: () => flower('bluebell'),
+  bramble: () =>
+    bake(
+      (b, random) => {
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + random() * 0.5
+          const r = k ? 0.22 + random() * 0.18 : 0
+          const size = 0.26 + random() * 0.12
+          const spot = v3(Math.cos(a) * r, 0.18 + random() * 0.16 + (k ? 0 : 0.14), Math.sin(a) * r)
+          blob(b, spot, v3(size, size * 0.72, size), MEADOW.bramble[k % 2], 'matte', 6, random() * 3)
+        }
+        for (let k = 0; k < 4; k++) {
+          const a = random() * Math.PI * 2
+          const spot = v3(Math.cos(a) * 0.36, 0.22 + random() * 0.2, Math.sin(a) * 0.36)
+          blob(b, spot, v3(0.045, 0.045, 0.045), MEADOW.berries[k % 2], 'matte', 4)
+        }
+      },
+      'bramble',
+      0.6,
+    ),
 }
 
-const SIZES: Record<DetailKind, number> = { tuft: 0.2, clover: 0.42, pebble: 0.4, daisy: 0.24, buttercup: 0.24, bluebell: 0.24 }
+const SIZES: Record<DetailKind, number> = {
+  tuft: 0.2,
+  clover: 0.42,
+  pebble: 0.4,
+  daisy: 0.24,
+  buttercup: 0.24,
+  bluebell: 0.24,
+  bramble: 1,
+}
 const made = new Map<DetailKind, THREE.BufferGeometry>()
 const geometryOf = (kind: DetailKind) => {
   let found = made.get(kind)
@@ -287,25 +335,29 @@ const where = new THREE.Vector3()
 const size = new THREE.Vector3()
 const tint = new THREE.Color()
 
-// One instanced mesh per kind, swaying with the plants, so the wind and reduced motion drive it the same way. Tufts
-// and clover take the colour of the grass they stand in, and only the season's share of flower drifts is in bloom,
-// whole drifts at a time. The geometry is shared for the page; dispose frees only the instances.
-export function buildMeadow(details: Detail[], look: WorldLook) {
+// One instanced mesh per kind present in each of `parts` and in the rest, swaying with the plants, so the wind and
+// reduced motion drive it the same way; a part the camera cannot see is not drawn. Tufts and clover take the colour of
+// the grass they stand in, lit by `sun`, and only the season's share of flower drifts is in bloom, whole drifts at a
+// time. The geometry is shared for the page; dispose frees only the instances.
+export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, parts: Tiles[] = []) {
   const group = new THREE.Group()
   const blooming = ({ kind, x, z }: Detail) =>
     !FLOWERS.includes(kind) || lattice(Math.floor(x) + 101, Math.floor(z) + 57) < look.bloom
-  const meshes = KINDS.map((kind) => {
-    const mine = details.filter((detail) => detail.kind === kind && blooming(detail))
-    const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, Math.max(mine.length, 1))
-    mesh.count = mine.length
-    mesh.receiveShadow = true
-    mine.forEach(({ x, z, turn, scale }, i) => {
-      mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(scale * SIZES[kind])))
-      if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, look.grass, tint).multiplyScalar(1.35))
-    })
-    mesh.computeBoundingSphere()
-    group.add(mesh)
-    return mesh
-  })
-  return { group, dispose: () => meshes.forEach((mesh) => mesh.dispose()) }
+  const partOf = ({ x, z }: Detail) => parts.findIndex((part) => within(part, { x, y: z }))
+  const meshes = [...parts.keys(), -1].flatMap((part) =>
+    KINDS.flatMap((kind) => {
+      const mine = details.filter((detail) => detail.kind === kind && partOf(detail) === part && blooming(detail))
+      if (!mine.length) return []
+      const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, mine.length)
+      mesh.receiveShadow = true
+      mine.forEach(({ x, z, turn, scale }, i) => {
+        mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(scale * SIZES[kind])))
+        if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, look.grass, tint).multiplyScalar(sun))
+      })
+      mesh.computeBoundingSphere()
+      group.add(mesh)
+      return [mesh]
+    }),
+  )
+  return { group, meshes, dispose: () => meshes.forEach((mesh) => mesh.dispose()) }
 }

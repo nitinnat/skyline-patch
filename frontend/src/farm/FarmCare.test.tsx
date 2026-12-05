@@ -1100,7 +1100,10 @@ test('an answer that reaches a level shows its toast, lets the visit finish, the
   expect(celebrations).not.toHaveBeenCalled()
 
   act(() => bridge.emit('visits-pending', false))
-  const shown = within(await screen.findByRole('dialog', { name: 'Level 3' }))
+  expect(coins().length).toBeGreaterThan(0)
+  expect(card()).not.toBeInTheDocument()
+  const shown = within(await screen.findByRole('dialog', { name: 'Level 3' }, { timeout: 3000 }))
+  expect(coins()).toHaveLength(0)
   expect(celebrations).toHaveBeenCalledOnce()
   expect(shown.getByRole('list')).toHaveTextContent('LanternBench')
   expect(shown.getByText(/anywhere to close/)).toBeInTheDocument()

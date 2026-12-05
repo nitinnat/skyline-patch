@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer } from 'react'
-import type { Stage, WrapUp } from '../api/types'
+import type { Land, Stage, WrapUp } from '../api/types'
+import { sfx } from '../audio'
 import { buzz, play } from '../components/sound'
+import type { Season } from '../world/season'
 import { bridge } from './bridge'
 
 // The farm's reward moments, one at a time. The head of the queue is on screen, except a quest visit, which plays in
@@ -9,16 +11,29 @@ export type Moment =
   | { kind: 'toast'; id: number; message: string; coins: number }
   | { kind: 'visit' }
   | { kind: 'home'; level: number; name: string }
+  | { kind: 'season'; season: Season }
   | { kind: 'grow'; potId: number; plantId: number; name: string; stage: Stage }
   | { kind: 'visitor'; slot: number; name: string }
   | { kind: 'level'; level: number; unlocked: string[] }
+  | { kind: 'land'; land: Land }
   | { kind: 'wrap'; wrap: WrapUp }
 
 export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }
 
-const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, home: 2, grow: 3, visitor: 4, level: 5, wrap: 6 }
+const RANK: Record<Moment['kind'], number> = {
+  toast: 0,
+  visit: 1,
+  season: 2,
+  home: 3,
+  grow: 4,
+  visitor: 5,
+  level: 6,
+  land: 6,
+  wrap: 7,
+}
 
-export const showing = (queue: Moment[]) => (queue[0]?.kind === 'visit' ? undefined : queue[0])
+export const showing = (queue: Moment[], busy = false) =>
+  queue[0]?.kind === 'visit' || (busy && queue[0]?.kind === 'level') ? undefined : queue[0]
 
 export function rewardsReducer(queue: Moment[], action: RewardAction): Moment[] {
   if (action.type === 'next') return showing(queue) ? queue.slice(1) : queue
@@ -57,12 +72,21 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
     buzz([14, 70, 22])
     bridge.emit('celebrate', null)
   },
+  land: () => {
+    play('levelup')
+    buzz([14, 70, 22])
+  },
   wrap: () => play('wrapup'),
+  season: (moment) => {
+    if (moment.kind !== 'season') return
+    sfx.play('season', { season: moment.season })
+    bridge.emit('season-tour', null)
+  },
 }
 
-export function useRewards() {
+export function useRewards(busy: boolean) {
   const [queue, dispatch] = useReducer(rewardsReducer, [])
-  const current = showing(queue)
+  const current = showing(queue, busy)
   useEffect(() => {
     if (current) CUES[current.kind]?.(current)
   }, [current])

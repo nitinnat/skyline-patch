@@ -14,6 +14,7 @@ import {
   viewLimits,
   zoomToward,
 } from './follow'
+import { type Placed, type Tour, tourAt, tourEnd } from './tour'
 
 export interface Viewport {
   left: number
@@ -29,11 +30,6 @@ export interface Box {
   h: number
 }
 
-interface Placed {
-  focus: Ground
-  distance: number
-}
-
 // What the camera is doing. A held pot (`frozen`), a pot sheet and the HUD inset are separate, orthogonal state. A
 // glide asks where it is going every frame, so a panel that moves meanwhile still lands the view in the open area.
 export type CameraMode =
@@ -41,6 +37,15 @@ export type CameraMode =
   | { kind: 'follow' }
   | { kind: 'pan'; grab: Ground; raw: Ground; last: [number, number, number]; velocity: Ground }
   | { kind: 'glide'; goal: () => Placed }
+  | { kind: 'tour'; tour: Tour; elapsed: number }
+
+// The ground these boxes cover, with a little margin round them.
+export const groundBox = (boxes: Box[]) => ({
+  left: Math.min(...boxes.map(({ x }) => x)) - 0.6,
+  right: Math.max(...boxes.map(({ x, w }) => x + w)) + 0.6,
+  top: Math.min(...boxes.map(({ y }) => y)) - 0.6,
+  bottom: Math.max(...boxes.map(({ y, h }) => y + h)) + 0.6,
+})
 
 export const around = ({ x, z }: Ground): Box => ({ x: x - 0.5, y: z - 0.5, w: 1, h: 1 })
 
@@ -132,25 +137,20 @@ export class FarmCamera {
     const cover = this.inset
     const open = Math.max(width - cover.left - cover.right, 1)
     const tall = Math.max(height - cover.top - cover.bottom, 1)
-    const { focus, distance } = frameGround(
-      {
-        left: Math.min(...boxes.map(({ x }) => x)) - 0.6,
-        right: Math.max(...boxes.map(({ x, w }) => x + w)) + 0.6,
-        top: Math.min(...boxes.map(({ y }) => y)) - 0.6,
-        bottom: Math.max(...boxes.map(({ y, h }) => y + h)) + 0.6,
-      },
-      open / tall,
-    )
+    const { focus, distance } = frameGround(groundBox(boxes), open / tall)
     return { centre: focus, distance: (distance * Math.max(height, 1)) / tall }
+  }
+
+  // Where the view goes to show these boxes whole in the uncovered area.
+  framing(boxes: Box[]): Placed {
+    const { centre, distance } = this.frame(boxes)
+    return this.place(centre, distance, 0)
   }
 
   // Shows these boxes whole in the uncovered area, at once or by a glide.
   lookAt(boxes: Box[], now: boolean) {
     if (this.panning) return
-    const goal = () => {
-      const { centre, distance } = this.frame(boxes)
-      return this.place(centre, distance, 0)
-    }
+    const goal = () => this.framing(boxes)
     if (!now) {
       this.mode = { kind: 'glide', goal }
       return
@@ -163,14 +163,14 @@ export class FarmCamera {
 
   // A pan or pinch owns the camera until the pointer lets go: walking or Find me meanwhile does not take it over.
   follow() {
-    if (this.mode.kind === 'pan' || this.mode.kind === 'follow') return
+    if (this.panning || this.mode.kind === 'follow') return
     this.wanted = this.mode.kind === 'glide' ? this.mode.goal().distance : this.distance
     this.mode = { kind: 'follow' }
   }
 
   // Find me stands well back from the nearest zoom: his whole figure, with the ground he stands on round him.
   findHero() {
-    if (this.mode.kind === 'pan') return
+    if (this.panning) return
     this.follow()
     this.wanted = this.clamp(2.5 * nearestFor(this.aspect()))
   }
@@ -247,8 +247,30 @@ export class FarmCamera {
     this.sheetPot = pot
   }
 
+  // A pan, a pinch or a tour owns the camera until it ends.
   get panning() {
-    return this.mode.kind === 'pan'
+    return this.mode.kind === 'pan' || this.mode.kind === 'tour'
+  }
+
+  // An authored move through these framings, which nothing else interrupts. It ends on its last stop.
+  tour(tour: Tour) {
+    this.mode = { kind: 'tour', tour, elapsed: 0 }
+    this.moveTo(tourAt(tour, 0))
+  }
+
+  private moveTo({ focus, distance }: Placed) {
+    this.focus = focus
+    this.distance = distance
+  }
+
+  endTour() {
+    if (this.mode.kind !== 'tour') return
+    this.moveTo(tourEnd(this.mode.tour))
+    this.mode = { kind: 'free', velocity: STILL }
+  }
+
+  get touring() {
+    return this.mode.kind === 'tour'
   }
 
   // An inset that arrives while a pot is held or a pan is under way waits until release, like a yard focus does.
@@ -289,6 +311,12 @@ export class FarmCamera {
     if (frozen) return false
     const limits = this.limits()
     const mode = this.mode
+    if (mode.kind === 'tour') {
+      mode.elapsed += dt
+      if (mode.elapsed >= mode.tour.seconds) this.endTour()
+      else this.moveTo(tourAt(mode.tour, mode.elapsed))
+      return false
+    }
     if (mode.kind === 'pan') {
       this.focus = { x: rubberBand(mode.raw.x, ...limits.x, GIVE), z: rubberBand(mode.raw.z, ...limits.z, GIVE) }
       return false

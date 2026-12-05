@@ -10,6 +10,7 @@ from app.farm.schemas import (
     BuyOut,
     DecorationOut,
     FarmOut,
+    LandBought,
     PlaceIn,
     SightingOut,
     UpgradeHomeOut,
@@ -17,6 +18,7 @@ from app.farm.schemas import (
 )
 from app.farm.service import (
     buy_item,
+    buy_land,
     farm_view,
     list_sightings,
     place_decoration,
@@ -57,6 +59,16 @@ async def upgrade(
     upgraded = await upgrade_home(session, garden, body.key)
     await session.commit()
     return upgraded
+@router.post("/land/{plot_key}", response_model=LandBought)
+async def buy_plot(
+    plot_key: str,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> dict[str, Any]:
+    bought = await buy_land(session, garden, plot_key, now)
+    await session.commit()
+    return bought
 
 
 @router.post("/decorations/{decoration_id}/place", response_model=DecorationOut)

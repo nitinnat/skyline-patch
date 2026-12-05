@@ -16,13 +16,14 @@ import { grewLine, withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
-import { previewSeason, seasonNow } from '../world/season'
+import { gardenDay, previewSeason, type Season, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { useAnswerBeat } from './beat'
 import { bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { FieldGuide } from './FieldGuide'
+import { LandCard, LandSheet } from './LandSheet'
 import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
@@ -31,6 +32,8 @@ import { BUILD_S } from './home'
 import type { Point } from './grid'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
+import { PostcardsSheet, useSavePostcard } from './Postcards'
+import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
@@ -105,9 +108,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const pill = useRef<HTMLButtonElement>(null)
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
-  const rewards = useRewards()
-  const { add, next, visited } = rewards
+  const land = useRef(farm.land)
   const beat = useAnswerBeat(farm)
+  const rewards = useRewards(beat.busy)
+  const { add, next, visited } = rewards
   const { landed, released } = beat
   const show = useCallback(
     (message: string, coins = 0) => add({ kind: 'toast', id: performance.now(), message, coins }),
@@ -133,6 +137,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     season,
     sightings: met,
   })
+  useSeasonTurn(
+    garden,
+    season.season,
+    scene.game === 'ready',
+    useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
+  )
+  const savePostcard = useSavePostcard((card) => {
+    if (card.kind === 'season') show(`Your ${card.season} postcard is in the album.`)
+  })
+  const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
+    savePostcard.mutate({ shot, season: season.season, year: Number(gardenDay(timezone, new Date()).slice(0, 4)), kind })
   useWrapUpCard(
     !!today.data,
     rewards.queue.length > 0 ||
@@ -146,6 +161,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   useEffect(() => {
     pots.current = new Set(today.data?.areas.flatMap((area) => area.pots.map(({ id }) => id)))
   }, [today.data])
+  useEffect(() => {
+    land.current = farm.land
+  }, [farm.land])
   useEffect(() => {
     if (arrange) navigate('.', { replace: true, state: null })
   }, [arrange, navigate])
@@ -176,6 +194,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         released()
       }),
       bridge.on('level-up', ({ level, unlocked }) => add({ kind: 'level', level, unlocked })),
+      bridge.on('land-cleared', (key) => {
+        const cleared = land.current.find((plot) => plot.key === key)
+        if (cleared) add({ kind: 'land', land: cleared })
+      }),
       bridge.on('plant-grew', (grew) => add({ kind: 'grow', ...grew })),
       bridge.on('visitor-met', ({ key, name, slot }) => {
         record(key)
@@ -245,10 +267,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
   const sheeted = overlay.kind !== 'none' && !placing
   const { current } = rewards
+  const hud = current?.kind === 'season' ? 'pointer-events-none opacity-0' : ''
   const unlocked =
     current?.kind === 'level'
       ? farm.catalogue.filter(({ name }) => current.unlocked.some((named) => named.toLowerCase() === name.toLowerCase()))
       : []
+  const opened = overlay.kind === 'land' ? farm.land.find(({ key }) => key === overlay.key) : undefined
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
@@ -268,6 +292,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const openShop = (focus?: string[]) => {
     play('open')
     dispatch({ type: 'open', overlay: { kind: 'shop', focus } })
+  }
+  const openPostcards = () => {
+    play('open')
+    dispatch({ type: 'open', overlay: { kind: 'postcards' } })
   }
   const openWeather = () => {
     play('open')
@@ -300,7 +328,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     <div className="fixed inset-0 overflow-hidden bg-[#9cc58f]">
       <div ref={scene.holder} className="size-full touch-none [&_canvas]:block [&_canvas]:touch-none" />
       {scene.game === 'ready' ? (
-        <ViewControls />
+        current?.kind !== 'season' && <ViewControls />
       ) : (
         <Splash className="absolute inset-0">
           {scene.game === 'loading' ? (
@@ -346,6 +374,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             play('open')
             dispatch({ type: 'open', overlay: { kind: 'guide' } })
           }}
+          hidden={current?.kind === 'season'}
           onYard={(areaId) => {
             play('toggle')
             setYard(areaId)
@@ -360,7 +389,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           type="button"
           aria-expanded={false}
           aria-label={`Today, ${open} to do`}
-          className="glass pressable absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none"
+          className={`glass pressable absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none ${hud}`}
           onClick={() => {
             play('open')
             setPanelOpen(true)
@@ -376,13 +405,16 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {panelShown && (
         <aside
           ref={aside}
-          className="glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 max-h-[calc(100dvh-var(--spacing-safe-t)-13.5rem)] w-[23rem] overflow-y-auto overscroll-contain rounded-panel bg-cream/92! p-4 animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none"
+          className={`glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 max-h-[calc(100dvh-var(--spacing-safe-t)-13.5rem)] w-[23rem] overflow-y-auto overscroll-contain rounded-panel bg-cream/92! p-4 animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none ${hud}`}
         >
           {quests(false)}
         </aside>
       )}
 
-      <div ref={base} className="pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
+      <div
+        ref={base}
+        className={`pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
+      >
         {today.isError && !editing && (
           <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
         )}
@@ -514,11 +546,30 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           />
         </ErrorBoundary>
       )}
+      {overlay.kind === 'land' && opened && (
+        <ErrorBoundary label="This land" className={sheetFallback}>
+          <LandSheet
+            farm={farm}
+            land={opened}
+            onBought={(land) => {
+              dispatch({ type: 'close', kind: 'land' })
+              bridge.emit('clear-land', land.key)
+            }}
+            onToday={() => {
+              dispatch({ type: 'close', kind: 'land' })
+              if (wide) setPanelOpen(true)
+              else openToday()
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'land' })}
+          />
+        </ErrorBoundary>
+      )}
       {overlay.kind === 'shed' && !placing && (
         <ErrorBoundary label="The shed" className={sheetFallback}>
           <ShedPanel
             farm={farm}
             onPlace={(chosen) => dispatch({ type: 'place', chosen })}
+            onPostcards={openPostcards}
             onClose={() => dispatch({ type: 'close', kind: 'shed' })}
           />
         </ErrorBoundary>
@@ -529,7 +580,21 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             progress={farm}
             catalogue={farm.catalogue}
             onItem={(key) => openShop([key])}
+            onPostcards={openPostcards}
             onClose={() => dispatch({ type: 'close', kind: 'level' })}
+          />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'postcards' && (
+        <ErrorBoundary label="Your postcards" className={sheetFallback}>
+          <PostcardsSheet
+            canSnap={scene.game === 'ready'}
+            snapping={savePostcard.isPending}
+            onSnap={() => {
+              play('tap')
+              bridge.emit('snap-postcard', (shot) => snapPostcard(shot, 'manual'))
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'postcards' })}
           />
         </ErrorBoundary>
       )}
@@ -573,7 +638,16 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </WorldLabel>
       )}
       {current?.kind === 'home' && <BuiltLabel key={current.level} name={current.name} onDone={next} />}
+      {current?.kind === 'land' && <LandCard key={current.land.key} land={current.land} onDone={next} />}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
+      {current?.kind === 'season' && (
+        <SeasonTurnMoment
+          season={current.season}
+          gardenName={garden.name}
+          onPostcard={(shot) => snapPostcard(shot, 'season')}
+          onDone={next}
+        />
+      )}
       {beat.beats.map(
         (flying) =>
           flying.phase !== 'waiting' && (
