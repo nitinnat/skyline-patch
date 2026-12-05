@@ -4,7 +4,7 @@ import { MoveIcon, PlusIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { Sheet } from '../components/Sheet'
 import { Button, Confirm, ErrorText } from '../components/ui'
-import { plantNames, SIZE_LABELS, spot } from '../labels'
+import { plantNames, SIZE_LABELS } from '../labels'
 import { Chips, Stepper } from './controls'
 import { footprint, unless409 } from './footprint'
 import { PlantRow } from './PlantRow'
@@ -25,7 +25,7 @@ export function PotPanel({
   onAddPlant,
 }: {
   pot: Pot
-  area: Pick<Area, 'width_ft' | 'depth_ft'> & { name?: string }
+  area: Pick<Area, 'width_ft' | 'depth_ft' | 'name'>
   onClose: () => void
   onMove: () => void
   onAddPlant: () => void
@@ -48,7 +48,7 @@ export function PotPanel({
       }
       subtitle={
         <p className="text-sm font-semibold text-ink-soft">
-          {[area.name, spot(x, y), `${w} by ${h} feet`].filter(Boolean).join(', ')}
+          {SIZE_LABELS[size]} pot in {area.name}
         </p>
       }
       onClose={onClose}

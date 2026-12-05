@@ -700,6 +700,22 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   window.localStorage.clear()
 })
 
+test('a chosen sky leaves out the live forecast on the weather sheet until Live comes back', async () => {
+  window.localStorage.clear()
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Weather details' }))
+  const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
+  expect(popover.getByText('Gusts')).toBeInTheDocument()
+  await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
+
+  expect(popover.queryByText('Gusts')).not.toBeInTheDocument()
+  expect(popover.queryByText('Today')).not.toBeInTheDocument()
+  await user.click(popover.getByRole('button', { name: /^Live weather/ }))
+  expect(popover.getByText('Gusts')).toBeInTheDocument()
+  window.localStorage.clear()
+})
+
 test('the yard switch lists the yards the farm reports, focuses the one chosen and follows the yard in view', async () => {
   const focused = vi.fn()
   const off = bridge.on('focus-yard', focused)
@@ -803,7 +819,14 @@ test('an answer that reaches a level shows the level card, and one that does not
   server.use(
     http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction), { once: true }),
     http.post('/api/pots/:id/water', () =>
-      HttpResponse.json({ ...demoAction, leveled_up: true, level: 3, level_xp: 4, next_level_xp: 150 }),
+      HttpResponse.json({
+        ...demoAction,
+        leveled_up: true,
+        unlocked: ['Lantern', 'Bench'],
+        level: 3,
+        level_xp: 4,
+        next_level_xp: 150,
+      }),
     ),
   )
   const user = renderFarm()
@@ -815,8 +838,10 @@ test('an answer that reaches a level shows the level card, and one that does not
   expect(screen.queryByRole('button', { name: /reached/ })).not.toBeInTheDocument()
 
   await user.click(sheet.getByRole('button', { name: 'Watered' }))
-  expect(await screen.findByRole('button', { name: 'Level 3 reached. Dismiss' })).toBeInTheDocument()
-  expect(levels).toHaveBeenCalledExactlyOnceWith({ level: 3 })
+  expect(
+    await screen.findByRole('button', { name: 'Level 3 reached. New in the shop: Lantern, Bench. Dismiss' }),
+  ).toHaveTextContent('New in the shop: Lantern, Bench')
+  expect(levels).toHaveBeenCalledExactlyOnceWith({ level: 3, unlocked: ['Lantern', 'Bench'] })
   off()
 })
 
@@ -825,5 +850,6 @@ test('the level beside the coins opens the level sheet', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Level 2, 106 experience to level 3' }))
 
-  expect(await screen.findByRole('dialog', { name: 'Level 2' })).toHaveTextContent('More coming')
+  const sheet = await screen.findByRole('dialog', { name: 'Level 2' })
+  expect(within(sheet).getByRole('list', { name: 'New in the shop at level 3' })).toHaveTextContent('LanternBench')
 })

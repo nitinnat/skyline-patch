@@ -16,20 +16,20 @@ const memory = (saved?: string) => {
 describe('audio settings', () => {
   it('starts gentle and unmuted', () => {
     expect(createSettings(() => memory()).get()).toEqual(DEFAULTS)
-    expect(DEFAULTS).toEqual({ muted: false, volume: 0.7 })
+    expect(DEFAULTS).toEqual({ muted: false, volume: 0.7, musicMuted: false, music: 0.5 })
   })
 
   it('keeps a change for the next visit', () => {
     const storage = memory()
-    createSettings(() => storage).set({ muted: true, volume: 0.4 })
-    expect(createSettings(() => storage).get()).toEqual({ muted: true, volume: 0.4 })
+    createSettings(() => storage).set({ muted: true, volume: 0.4, musicMuted: true, music: 0.2 })
+    expect(createSettings(() => storage).get()).toEqual({ muted: true, volume: 0.4, musicMuted: true, music: 0.2 })
   })
 
   it('changes one field without losing the other', () => {
     const settings = createSettings(() => memory())
     settings.set({ volume: 0.2 })
     settings.set({ muted: true })
-    expect(settings.get()).toEqual({ muted: true, volume: 0.2 })
+    expect(settings.get()).toEqual({ ...DEFAULTS, muted: true, volume: 0.2 })
   })
 
   it('holds the volume between silent and full', () => {
@@ -40,12 +40,15 @@ describe('audio settings', () => {
     expect(settings.get().volume).toBe(0)
     settings.set({ volume: Number.NaN })
     expect(settings.get().volume).toBe(DEFAULTS.volume)
+    settings.set({ music: 2 })
+    expect(settings.get().music).toBe(1)
   })
 
   it('falls back to the defaults on damaged or odd saved values', () => {
     expect(createSettings(() => memory('{not json')).get()).toEqual(DEFAULTS)
     expect(createSettings(() => memory('null')).get()).toEqual(DEFAULTS)
     expect(createSettings(() => memory('{"muted":"yes","volume":"loud"}')).get()).toEqual(DEFAULTS)
+    expect(createSettings(() => memory('{"muted":false,"volume":0.3}')).get()).toEqual({ ...DEFAULTS, volume: 0.3 })
   })
 
   it('works when storage is blocked', () => {

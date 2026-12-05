@@ -15,6 +15,7 @@ import { reducedMotion } from '../world/motion'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { bridge, type CellRect, type ViewInset } from './bridge'
+import { FARM_BUDGET } from './budget'
 import {
   cellIn,
   fitsYard,
@@ -838,7 +839,7 @@ export class FarmScene3D implements Surface {
 
 function frameRate(parent: HTMLElement, stage: Stage) {
   const readout = document.createElement('p')
-  readout.className = 'pointer-events-none absolute top-2 left-2 rounded bg-ink/60 px-2 py-1 text-xs text-paper tabular-nums'
+  readout.className = 'pointer-events-none absolute top-40 left-1/2 -translate-x-1/2 whitespace-nowrap rounded lg:top-2 bg-ink/60 px-2 py-1 text-xs text-paper tabular-nums'
   parent.append(readout)
   let frames = 0
   let since = performance.now()
@@ -846,7 +847,11 @@ function frameRate(parent: HTMLElement, stage: Stage) {
     frames++
     const now = performance.now()
     if (now - since < 1000) return
-    readout.textContent = `${Math.round((frames * 1000) / (now - since))} fps`
+    const { calls, triangles } = stage.drawn()
+    const millions = (n: number) => `${(n / 1e6).toFixed(2)}M`
+    readout.textContent =
+      `${Math.round((frames * 1000) / (now - since))} fps · ${calls}/${FARM_BUDGET.calls} calls · ` +
+      `${millions(triangles)}/${millions(FARM_BUDGET.triangles)} tris`
     frames = 0
     since = now
   })

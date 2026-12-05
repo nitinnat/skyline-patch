@@ -149,3 +149,8 @@ async def paired_device(session: AsyncSession, token: str, now: datetime) -> Pai
 def require_local(request: Request) -> None:
     if request.state.access is not Access.local:
         raise HTTPException(403, "Pairing is managed from the laptop.")
+
+
+def require_paired(request: Request) -> None:
+    if request.state.access is Access.none:
+        raise HTTPException(401, "Pair this device first.")

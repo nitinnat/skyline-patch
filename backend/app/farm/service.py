@@ -15,6 +15,7 @@ from app.farm.layout import Building, FarmLayout, build_layout, can_place
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
 from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus
+from app.quests.economy import level_progress
 from app.quests.titles import quest_title
 
 logger = logging.getLogger(__name__)
@@ -128,6 +129,8 @@ async def buy_item(session: AsyncSession, garden: Garden, item_key: str) -> dict
     item = ITEMS.get(item_key)
     if item is None:
         raise HTTPException(404, "Item not found.")
+    if level_progress(garden.xp)[0] < item.level:
+        raise HTTPException(409, f"Unlocks at level {item.level}.")
     # The only place coins go down. The balance is checked and lowered in one statement, so it never goes negative.
     coins = await session.scalar(
         update(Garden)
