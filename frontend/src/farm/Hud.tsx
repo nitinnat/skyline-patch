@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Condition, TodayOut, WeatherNow } from '../api/types'
-import { ChevronIcon, ConditionIcon, WindIcon } from '../components/icons'
+import { CheckIcon, ChevronIcon, ConditionIcon, PinIcon, WindIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { keysOf } from '../labels'
 import { type SeasonNow, seasonLabel } from '../world/season'
@@ -122,10 +122,18 @@ export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => voi
 
 export function WeatherSheet({
   season,
+  place,
   onChoose,
+  onLocation,
   onClose,
   ...props
-}: ChipProps & { season: SeasonNow; onChoose: (choice: Choice) => void; onClose: () => void }) {
+}: ChipProps & {
+  season: SeasonNow
+  place: string | null
+  onChoose: (choice: Choice) => void
+  onLocation: () => void
+  onClose: () => void
+}) {
   const { today, now, choice } = props
   const isLive = choice === 'live'
   const night = isNight(props)
@@ -206,6 +214,22 @@ export function WeatherSheet({
         <Row label="Season" value={seasonLabel(season)} />
       </dl>
       {isLive && today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
+      <button
+        type="button"
+        className="pressable flex min-h-11 items-center gap-3 rounded-card bg-cream p-3 text-left shadow-chip ring-1 ring-line"
+        onClick={onLocation}
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-[0.8rem] bg-floor text-wood">
+          <PinIcon size={22} />
+        </span>
+        <span className="grid flex-1 leading-tight">
+          <span className="font-extrabold">{place ?? 'Set location'}</span>
+          <span className="text-xs font-bold text-ink-soft">
+            {place ? 'Change location' : 'So the weather and seasons match your garden'}
+          </span>
+        </span>
+        <ChevronIcon size={18} className="text-ink-soft" />
+      </button>
     </Sheet>
   )
 }
@@ -229,12 +253,17 @@ export function DockButton({
   badge,
   className = '',
   ...props
-}: ComponentProps<'button'> & { icon: ReactNode; label: string; badge?: number }) {
+}: ComponentProps<'button'> & { icon: ReactNode; label: string; badge?: number | 'done' }) {
   return (
     <button type="button" {...props} className={`${dockItem} ${className}`}>
       {icon}
       <span>{label}</span>
-      {badge ? (
+      {badge === 'done' ? (
+        <span className="absolute top-1 right-2 grid size-5 place-items-center rounded-full bg-leaf-soft text-leaf-deep ring-2 ring-cream">
+          <CheckIcon size={12} strokeWidth={3} />
+          <span className="sr-only">, all done</span>
+        </span>
+      ) : badge ? (
         <span className="tabular absolute top-1 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-berry px-1 text-[0.6875rem] text-white ring-2 ring-cream">
           {badge}
         </span>
