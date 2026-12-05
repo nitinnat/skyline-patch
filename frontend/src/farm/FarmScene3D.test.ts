@@ -456,7 +456,7 @@ test('placing a decoration regrows the meadow and frees the old detail, and disp
   const { scene, stage } = mount()
   const detail = () =>
     everything(stage.scene).filter(
-      (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway',
+      (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway-frost',
     )
   const freed = new Set<THREE.Object3D>()
   const old = detail()

@@ -16,6 +16,7 @@ import {
   type Weather,
 } from '../world'
 import type { Habitat } from '../world/flock'
+import { setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
@@ -127,6 +128,7 @@ export class FarmScene3D implements Surface {
   private life: ReturnType<typeof addAmbientLife> | null = null
   private weather: Weather | null = null
   private weatherNow: WeatherNow | null = null
+  private frostForecast = false
   private land = new THREE.Group()
   private things = new THREE.Group()
   private readonly look: WorldLook
@@ -287,6 +289,10 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
+  }
+
+  setFrostForecast(forecast: boolean) {
+    this.frostForecast = forecast
   }
 
   private setGlow(level: number) {
@@ -773,6 +779,8 @@ export class FarmScene3D implements Surface {
   tick(dt: number) {
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
+    const frost = level * Math.max(this.season.mix.winter, this.frostForecast ? 1 : 0)
+    setFrost(Math.max(this.season.mix.winter * 0.5, frost), frost)
     this.settle(dt)
     this.moveGhost(dt)
     wetMeadow(this.weather?.look.wet ?? 0)
@@ -823,7 +831,7 @@ export class FarmScene3D implements Surface {
     const pots = this.plan.pots.map((planned) => {
       const { pot, x, z, bed } = planned
       const sheltered = this.cloches.get(pot.id) ?? pot.sheltered
-      const model = potModel({ ...planned, pot: { ...pot, sheltered } })
+      const model = potModel({ ...planned, pot: { ...pot, sheltered } }, this.season)
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
       model.userData.rest = model.position.y
@@ -1064,6 +1072,7 @@ export class FarmScene3D implements Surface {
     this.drift?.dispose()
     this.weather?.dispose()
     this.dropGhost()
+    setFrost(0, 0)
     this.overlay.dispose()
     this.meadow.dispose()
     disposeOwned(this.land)
@@ -1138,6 +1147,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('set-farm', (next) => scene.setFarm(next)),
     bridge.on('set-place-mode', (next) => scene.setPlaceMode(next)),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
+    bridge.on('set-frost', (forecast) => scene.setFrostForecast(forecast)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('clear-selection', () => scene.clearSelection()),
@@ -1150,7 +1160,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
       scene.visit(potId, kind)
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
-    bridge.on('level-up', () => scene.celebrate()),
+    bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

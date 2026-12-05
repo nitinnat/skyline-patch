@@ -10,6 +10,7 @@ interface SceneState {
   editing: boolean
   placing: PlaceMode | null
   weather: WeatherNow | undefined
+  frost: boolean
   sheetPot: number | null
   season: SeasonNow
 }
@@ -24,7 +25,7 @@ export function useFarmScene(where: { latitude: number; longitude: number }, sta
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const { latitude, longitude } = where
-  const { farm, editing, placing, weather, sheetPot } = state
+  const { farm, editing, placing, weather, frost, sheetPot } = state
 
   useEffect(() => {
     latest.current = state
@@ -55,6 +56,9 @@ export function useFarmScene(where: { latitude: number; longitude: number }, sta
   useEffect(() => {
     if (generation && weather) bridge.emit('set-weather', weather)
   }, [generation, weather])
+  useEffect(() => {
+    if (generation) bridge.emit('set-frost', frost)
+  }, [generation, frost])
   useEffect(() => {
     if (generation) bridge.emit('sheet-pot', sheetPot)
   }, [generation, sheetPot])
