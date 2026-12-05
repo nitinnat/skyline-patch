@@ -1,0 +1,93 @@
+import { readFileSync } from 'node:fs'
+import { http, HttpResponse } from 'msw'
+import * as THREE from 'three'
+import { afterEach, expect, test } from 'vitest'
+import type { FarmOut } from '../api/types'
+import { countDraws } from '../test/drawCount'
+import { demoFarm, demoWeatherNow, server } from '../test/handlers'
+import type { Stage } from '../world'
+import { loadHeroParts } from '../world/hero'
+import { createLightRig, lightFor } from '../world/light'
+import { FARM_BUDGET } from './budget'
+import { FarmScene3D } from './FarmScene3D'
+import { freeForDecoration } from './grid'
+
+const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
+
+function fullFarm(): FarmOut {
+  const farm = structuredClone(demoFarm)
+  const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
+  farm.decorations = farm.catalogue.map(({ key }, i) => ({ id: i + 1, item_key: key, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
+  return farm
+}
+
+function stageAt(width: number, height: number) {
+  const scene = new THREE.Scene()
+  scene.fog = new THREE.Fog(0xd7efff, 60, 160)
+  const rig = createLightRig(scene)
+  const tickers = new Set<(dt: number) => void>()
+  const stage: Stage = {
+    scene,
+    camera: new THREE.PerspectiveCamera(35, width / height, 0.05, 400),
+    frame(box) {
+      rig.fit(box.getCenter(new THREE.Vector3()), (box.getSize(new THREE.Vector3()).length() / 2) * 1.2)
+      rig.apply(lightFor(NIGHT))
+    },
+    pick: () => null,
+    onTick(tick) {
+      tickers.add(tick)
+      return () => void tickers.delete(tick)
+    },
+    invalidate() {},
+    setSky: (sky) => rig.apply(lightFor(NIGHT, sky)),
+    pause() {},
+    drawn: () => ({ calls: 0, triangles: 0 }),
+    dispose() {},
+  }
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 30) for (const tick of [...tickers]) tick(1 / 30)
+  }
+  return { stage, run }
+}
+
+const scenes: FarmScene3D[] = []
+afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
+
+const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
+
+async function measure(width: number, height: number) {
+  server.use(
+    http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
+    http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
+  )
+  await loadHeroParts()
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
+  const { stage, run } = stageAt(width, height)
+  const scene = new FarmScene3D(stage, canvas, fullFarm())
+  scenes.push(scene)
+  stage.onTick((dt) => scene.tick(dt))
+  scene.setWeather({ ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, is_day: false })
+  scene.frameHome()
+  await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
+  run(20)
+  return countDraws(stage.scene, stage.camera)
+}
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+])('the full farm at night in heavy rain stays inside the draw budget on a %s', async (_size, width, height) => {
+  const { calls, triangles } = await measure(width, height)
+
+  expect(
+    calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles,
+    `The farm draws ${calls} calls and ${triangles} triangles a frame, over the budget of ${FARM_BUDGET.calls} calls and ` +
+      `${FARM_BUDGET.triangles} triangles in farm/budget.ts. Optimise it (instance, merge, share materials) or raise the ` +
+      'budget on purpose in the PR.',
+  ).toBe(true)
+})
+
+test('the count is the same on every run', async () => {
+  expect(await measure(1440, 900)).toEqual(await measure(1440, 900))
+})
