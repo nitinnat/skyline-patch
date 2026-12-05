@@ -59,8 +59,7 @@ import {
   visitRoute,
 } from './grid'
 import { HeroWalker } from './heroWalker'
-import { LivingDecorations } from './living'
-import { isLiving } from './livingModels'
+import { isAnimated, LivingDecorations } from './living'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { act, actionFor, effectAt, heldShelter, touching, type Visit, type VisitState } from './visits'
 
@@ -762,10 +761,10 @@ export class FarmScene3D implements Surface {
       }
     this.stages = stages
     const proxies = this.living.set(
-      this.plan.decorations.filter(({ key }) => isLiving(key)),
+      this.plan.decorations.filter(({ key }) => isAnimated(key)),
       this.farm,
     )
-    const decorations = this.plan.decorations.filter(({ key }) => !isLiving(key)).map(({ key: item, x, z }) => {
+    const decorations = this.plan.decorations.filter(({ key }) => !isAnimated(key)).map(({ key: item, x, z }) => {
       const model = decoration(item, this.glow)
       model.position.set(x, 0, z)
       model.traverse((child) => {

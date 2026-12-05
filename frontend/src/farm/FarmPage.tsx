@@ -383,6 +383,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'shop' && (
         <ShopPanel
           farm={farm}
+          season={season.season}
           onToast={show}
           onToday={() => {
             dispatch({ type: 'close', kind: 'shop' })
