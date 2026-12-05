@@ -157,6 +157,14 @@ export function placeable(farm: FarmOut, hero: Point, at: Point, moving: number 
   return footprint(size, at).every((tile) => freeForDecoration(farm, tile, moving) && !same(tile, hero))
 }
 
+// Of the `grass` tiles, the one nearest `around` that can take the decoration being placed; null when none can.
+export function spotNear(farm: FarmOut, hero: Point, grass: Point[], around: { x: number; z: number }, moving: number) {
+  const distance = ({ x, y }: Point) => Math.hypot(x + 0.5 - around.x, y + 0.5 - around.z)
+  return grass
+    .filter((at) => placeable(farm, hero, at, moving))
+    .reduce<Point | null>((best, at) => (best && distance(best) <= distance(at) ? best : at), null)
+}
+
 // `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
 // A tap on a tile under a pot opens it at once and walks beside it; a pot the hero cannot get next to, such as one
 // with pots on every side, has no route. A tap on any other tile only walks.

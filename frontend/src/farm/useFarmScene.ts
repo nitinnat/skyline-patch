@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, WeatherNow } from '../api/types'
 import type { SeasonNow } from '../world/season'
-import { bridge } from './bridge'
+import { bridge, type PlaceMode } from './bridge'
 
 export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
 
 interface SceneState {
   farm: FarmOut
   editing: boolean
-  placing: number | null
+  placing: PlaceMode | null
   weather: WeatherNow | undefined
   sheetPot: number | null
   season: SeasonNow

@@ -88,6 +88,13 @@
   }
 }
 
+@keyframes lift-off {
+  to {
+    opacity: 0;
+    transform: translateY(-36px) scale(1.18);
+  }
+}
+
 @keyframes route-in {
   from {
     opacity: 0;

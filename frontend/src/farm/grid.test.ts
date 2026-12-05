@@ -12,6 +12,7 @@ import {
   owned,
   panelAt,
   placeable,
+  spotNear,
   type Point,
   pointOf,
   stepFrom,
@@ -173,6 +174,15 @@ test('a pond goes only where two by two tiles of free grass start at the tile ch
   expect(placeable(lawn, at(1, 3), at(3, 2), POND.id)).toBe(false)
   expect(placeable(lawn, at(1, 3), at(4, 2), POND.id)).toBe(false)
   expect(placeable(lawn, at(2, 2), at(1, 1), POND.id)).toBe(false)
+})
+
+test('the spot offered for a pond is the free two by two nearest the middle of the view, or none', () => {
+  const grass = cells({ x: 1, y: 1, w: 4, h: 3 })
+
+  expect(spotNear(lawn, at(4, 3), grass, { x: 3, z: 3 }, POND.id)).toEqual(at(2, 2))
+  expect(spotNear(lawn, at(4, 3), grass, { x: 0, z: 0 }, POND.id)).toEqual(at(1, 1))
+  const second = { ...lawn, decorations: [...lawn.decorations.slice(1), { ...POND, x: 1, y: 1 }, { ...POND, id: 12 }] }
+  expect(spotNear(second, at(4, 3), grass, { x: 3, z: 3 }, 12)).toBeNull()
 })
 
 test('a placed pond blocks walking and holds every tile of its footprint', () => {
