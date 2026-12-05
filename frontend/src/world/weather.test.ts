@@ -17,6 +17,7 @@ function fakeStage() {
     invalidate() {},
     setSky: vi.fn(),
     pause() {},
+    drawn: () => ({ calls: 0, triangles: 0 }),
     dispose() {},
   }
   stage.camera.position.set(10, 12, 24)
