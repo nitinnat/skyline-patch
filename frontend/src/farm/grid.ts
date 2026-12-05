@@ -49,14 +49,18 @@ export function blockedTiles(farm: FarmOut): Set<string> {
 }
 
 export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: Point): Point[] | null {
-  const seen = new Set([key(from)])
-  const queue: { at: Point; path: Point[] }[] = [{ at: from, path: [] }]
-  for (const { at, path } of queue) {
-    if (same(at, to)) return path
+  const cameFrom = new Map<string, Point>()
+  const queue = [from]
+  for (const at of queue) {
+    if (same(at, to)) {
+      const path: Point[] = []
+      for (let step = at; !same(step, from); step = cameFrom.get(key(step)) ?? from) path.push(step)
+      return path.reverse()
+    }
     for (const next of neighbours(at)) {
-      if (seen.has(key(next)) || !open(farm, blocked, next)) continue
-      seen.add(key(next))
-      queue.push({ at: next, path: [...path, next] })
+      if (same(next, from) || cameFrom.has(key(next)) || !open(farm, blocked, next)) continue
+      cameFrom.set(key(next), at)
+      queue.push(next)
     }
   }
   return null
@@ -108,17 +112,16 @@ export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
 
 // What the end of a step leads to: the step that follows at once (a held key wins over a tap route), or, when none
 // does, what the hero has come to rest at. A door he only passes is never announced, and standing beside a pot opens
-// nothing. `asked` is the pot a tap asked to open (see tapAction): it opens once he is at rest, wherever that is.
+// nothing.
 export function arrival(
   farm: FarmOut,
   blocked: Set<string>,
   at: Point,
   held: Direction | undefined,
   route: Point[],
-  asked: number | null = null,
-): { next: Point | null; interaction: Interaction | null; open: number | null } {
+): { next: Point | null; interaction: Interaction | null } {
   const next = held ? stepFrom(farm, blocked, at, held) : (route.at(0) ?? null)
-  return next ? { next, interaction: null, open: null } : { next, interaction: interactionAt(farm, at), open: asked }
+  return { next, interaction: next ? null : interactionAt(farm, at) }
 }
 
 export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
@@ -130,8 +133,8 @@ export const placeable = (farm: FarmOut, hero: Point, at: Point, moving: number 
   freeForDecoration(farm, at, moving) && !same(at, hero)
 
 // `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
-// A tap on a tile under a pot walks beside the pot and asks to open it; a pot the hero cannot get next to, such as
-// one with pots on every side, opens from where he stands (route null). A tap on any other tile only walks.
+// A tap on a tile under a pot opens it at once and walks beside it; a pot the hero cannot get next to, such as one
+// with pots on every side, has no route. A tap on any other tile only walks.
 export function tapAction(
   farm: FarmOut,
   blocked: Set<string>,

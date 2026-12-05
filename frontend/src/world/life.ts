@@ -187,6 +187,12 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, { size
       scene.remove(object)
       flies.dispose()
       glowMaterial.dispose()
+      for (const { group } of flyers)
+        group.traverse((part) => {
+          if (!(part instanceof THREE.Mesh)) return
+          part.geometry.dispose()
+          for (const material of [part.material].flat()) material.dispose()
+        })
     },
   }
 }
