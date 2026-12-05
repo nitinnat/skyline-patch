@@ -331,7 +331,7 @@ export interface AccessOut {
 
 export interface PairingCode {
   code: string
-  expires_at: string
+  expires_in: number
 }
 
 export interface PairedDevice {

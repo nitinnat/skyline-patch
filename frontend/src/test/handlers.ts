@@ -362,7 +362,7 @@ export const demoToday: TodayOut = {
   ],
 }
 
-export const demoCode: PairingCode = { code: '482913', expires_at: '2099-01-01T00:05:00Z' }
+export const demoCode: PairingCode = { code: '482913', expires_in: 300 }
 
 export const demoDevices: PairedDevice[] = [
   { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' },

@@ -7,14 +7,15 @@ import { pairingKeys, useAccess, usePairedDevices } from './queries'
 
 const day = (at: string) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
-function useSecondsLeft(until: string | undefined) {
+function useSecondsLeft(until: number | undefined) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!until) return
+    setNow(Date.now())
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [until])
-  return until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0
+  return until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0
 }
 
 function CodeCard({ code, seconds }: { code: PairingCode; seconds: number }) {
@@ -33,13 +34,22 @@ function CodeCard({ code, seconds }: { code: PairingCode; seconds: number }) {
 
 function Phones({ className }: { className: string }) {
   const client = useQueryClient()
-  const issue = useMutation({ mutationFn: api.newPairingCode })
-  const seconds = useSecondsLeft(issue.data?.expires_at)
+  const issue = useMutation({
+    mutationFn: async () => {
+      const code = await api.newPairingCode()
+      return { ...code, until: Date.now() + code.expires_in * 1000 }
+    },
+  })
+  const seconds = useSecondsLeft(issue.data?.until)
   const [pairedBefore, setPairedBefore] = useState(0)
   const live = issue.data !== undefined && seconds > 0
   const devices = usePairedDevices(live)
   const count = devices.data?.length ?? 0
   const code = live && count <= pairedBefore ? issue.data : undefined
+  const { reset } = issue
+  useEffect(() => {
+    if (count > pairedBefore) reset()
+  }, [count, pairedBefore, reset])
   const remove = useMutation({
     mutationFn: api.removePairedDevice,
     onSuccess: () => client.invalidateQueries({ queryKey: pairingKeys.devices }),
