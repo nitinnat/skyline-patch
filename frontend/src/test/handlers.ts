@@ -332,7 +332,7 @@ export const demoToday: TodayOut = {
       pot_id: 2,
       plant_id: 2,
       title: 'Shelter the Tomato',
-      reason: 'Shelter the Tomato: gusts of 34 mph today, it suffers above 30 mph.',
+      reason: 'Gusts of 34 mph today, it suffers above 30 mph.',
       reward_coins: 15,
       status: 'open',
     },
@@ -429,7 +429,11 @@ const lastCare: Partial<Record<number, LastCare>> = {
 }
 const openQuests = (potId: number) => {
   const open = demoToday.quests.filter((quest) => quest.pot_id === potId && quest.status === 'open')
-  return { open_quests: open.map((quest) => quest.title), open_quest_kinds: open.map((quest) => quest.kind) }
+  return {
+    open_quests: open.map((quest) => quest.title),
+    open_quest_kinds: open.map((quest) => quest.kind),
+    new_milestone: false,
+  }
 }
 // The map the backend's build_layout draws for the demo garden's two areas.
 export const demoFarm: FarmOut = {
@@ -628,6 +632,10 @@ export const handlers = [
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
+  http.get('/api/farm/sightings', () => HttpResponse.json([])),
+  http.post('/api/farm/sightings/:kind', ({ params }) =>
+    HttpResponse.json({ kind: params.kind, first_seen_at: '2026-01-15T18:00:00Z' }),
+  ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/pairing', () => HttpResponse.json({ access: 'local' })),
   http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' }, { status: 201 })),

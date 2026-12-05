@@ -95,7 +95,10 @@ async def seed(session: AsyncSession, now: datetime) -> None:
                             y=y,
                             size=size,
                             created_at=now,
-                            plants=[Plant(name=plant, stage=stage, care_profile=profiles[plant]) for plant, stage in plants],
+                            plants=[
+                                Plant(name=plant, stage=stage, care_profile=profiles[plant], created_at=now)
+                                for plant, stage in plants
+                            ],
                         )
                         for x, y, size, plants in pots
                     ],

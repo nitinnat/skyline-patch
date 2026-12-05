@@ -102,6 +102,13 @@ export const NoteIcon = (p: IconProps) => (
   </Line>
 )
 
+export const JournalIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 6.5C10 5 7.5 4.5 4.5 4.8v13c3-.3 5.5.2 7.5 1.7 2-1.5 4.5-2 7.5-1.7v-13c-3-.3-5.5.2-7.5 1.7z" />
+    <path d="M12 6.5v13" />
+  </Line>
+)
+
 export const MoveIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" />
@@ -176,6 +183,21 @@ export const SkyIcon = (p: IconProps) => (
     <path d="M8.5 6.5V4.5M4.3 8.3l-1.4-1.4M12.7 8.3l1.4-1.4" />
     <path d="M5.6 12.4a3.4 3.4 0 1 1 6.3-2.6" />
     <path d="M8 19.5a3.5 3.5 0 0 1-.3-7 4.6 4.6 0 0 1 8.9 1.1 2.9 2.9 0 0 1-.2 5.9z" />
+  </Line>
+)
+
+export const GuideIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 6.6c-1.9-1.3-4.4-1.9-8-1.9v12.7c3.6 0 6.1.6 8 1.9 1.9-1.3 4.4-1.9 8-1.9V4.7c-3.6 0-6.1.6-8 1.9z" />
+    <path d="M12 6.6v12.7" />
+  </Line>
+)
+
+export const WingIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 8.5v9" />
+    <path d="M12 10.5C11 7.4 8 5.4 5 5.9c-.5 3 1 6 4.5 6.4-2 .6-3 2.6-2.5 4.6 2 .3 4-1 5-3.6" />
+    <path d="M12 10.5c1-3.1 4-5.1 7-4.6.5 3-1 6-4.5 6.4 2 .6 3 2.6 2.5 4.6-2 .3-4-1-5-3.6" />
   </Line>
 )
 

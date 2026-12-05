@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
-import { census, chilly, createFlock, FLEE, type Habitat, type Heard, REST, type Sky, type Spot } from './flock'
+import { census, chilly, createFlock, FLEE, type Habitat, type Heard, MEET, REST, type Sky, type Spot, STAY } from './flock'
 import { rng } from './plants/kit'
+import { VISITORS } from './visitors'
 
 const grid = (y: number, from: number, to: number, step: number) =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step).flatMap((x) =>
@@ -9,6 +10,7 @@ const grid = (y: number, from: number, to: number, step: number) =>
 
 const habitat: Habitat = {
   flowers: grid(0.35, 0, 12, 1.5),
+  blooms: grid(0.35, 0, 12, 6),
   ground: grid(0, 0, 12, 1),
   shelter: [
     { x: -2, y: 0, z: 0 },
@@ -19,36 +21,44 @@ const habitat: Habitat = {
     { x: 2, y: 1.7, z: -4 },
     { x: 9, y: 1.6, z: -4 },
   ],
+  baths: [],
+  ponds: [],
+  arches: [],
 }
+const bath = [0, 2.1, 4.2].map((a) => ({ x: 6 + Math.cos(a) * 0.34, y: 0.78, z: 6 + Math.sin(a) * 0.34 }))
 
-const DAY: Sky = { dark: 0, wet: 0, gust: 1, cold: false }
-const NIGHT: Sky = { dark: 1, wet: 0, gust: 1, cold: false }
-const RAIN: Sky = { dark: 0.1, wet: 0.6, gust: 1, cold: false }
+const DAY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer' }
+const NIGHT: Sky = { ...DAY, dark: 1 }
+const RAIN: Sky = { ...DAY, dark: 0.1, wet: 0.6 }
 const FAR: Spot = { x: 100, y: 0, z: 100 }
 
-function world(seed = 7) {
-  const flock = createFlock(habitat, rng(seed))
-  const heard: Heard = { flutter: false, hum: false }
+function world(seed = 7, home = habitat) {
+  const flock = createFlock(home, rng(seed))
+  const heard: Heard = { flutter: false, hum: false, met: null }
   let flutters = 0
+  const met: string[] = []
   const run = (seconds: number, sky: Sky, hero: Spot = FAR) => {
     for (let t = 0; t < seconds; t += 1 / 30) {
       flock.step(1 / 30, sky, hero, heard)
       if (heard.flutter) flutters++
+      if (heard.met) met.push(VISITORS[heard.met.visitor].key)
     }
   }
   const out = (kind: string) => flock.all.filter((c) => c.kind === kind && c.mode !== 'away' && c.mode !== 'leaving')
-  return { flock, run, out, flutters: () => flutters }
+  return { flock, run, out, met, flutters: () => flutters }
 }
 
 test('the census follows the light and the weather', () => {
-  expect(census(habitat, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 3, moth: 0 })
+  expect(census(habitat, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 2, moth: 0 })
+  expect(census({ ...habitat, baths: bath }, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 3, moth: 0 })
   expect(census(habitat, RAIN)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
   expect(census(habitat, { ...RAIN, wet: 0.7 })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
   expect(census(habitat, NIGHT)).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 4 })
   expect(census(habitat, { ...NIGHT, wet: 1 })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
-  expect(census(habitat, { ...DAY, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 3, moth: 0 })
+  expect(census(habitat, { ...DAY, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0 })
   expect(census(habitat, { ...NIGHT, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
-  expect(census({ ...habitat, flowers: [], lamps: [] }, DAY)).toEqual({ butterfly: 0, bee: 0, bird: 3, moth: 0 })
+  expect(census({ ...habitat, flowers: [], blooms: [], lamps: [] }, DAY)).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0 })
+  expect(census({ ...habitat, blooms: [] }, DAY)).toEqual({ butterfly: 2, bee: 1, bird: 2, moth: 0 })
 })
 
 test('insects stay in when the air is too cold to fly, and an unknown temperature keeps them out', () => {
@@ -63,7 +73,8 @@ test('a clear day fills the farm within a few seconds and the same seed tells th
   b.run(8, DAY)
   expect(a.out('butterfly')).toHaveLength(4)
   expect(a.out('bee')).toHaveLength(3)
-  expect(a.out('bird').map(({ mode }) => mode)).toEqual(['ground', 'ground', 'ground'])
+  expect(a.out('bird')).toHaveLength(2)
+  expect(a.out('bird').every(({ mode }) => mode === 'ground' || mode === 'perched')).toBe(true)
   expect(a.out('moth')).toHaveLength(0)
   expect(a.flock.all.map(({ x, z }) => [x, z])).toEqual(b.flock.all.map(({ x, z }) => [x, z]))
   for (const c of a.flock.all.filter(({ mode }) => mode !== 'away')) expect(c.shown).toBe(1)
@@ -119,7 +130,7 @@ test('rain clears the insects and sends one bird under the trees; clear skies br
   expect(Math.min(...habitat.shelter.map((spot) => Math.hypot(spot.x - birds[0].x, spot.z - birds[0].z)))).toBeLessThan(1.2)
   run(10, DAY)
   expect(out('butterfly')).toHaveLength(4)
-  expect(out('bird')).toHaveLength(3)
+  expect(out('bird')).toHaveLength(2)
 })
 
 test('night sends the day creatures home and moths circle the lamps', () => {
@@ -139,12 +150,12 @@ test('night sends the day creatures home and moths circle the lamps', () => {
 test('birds flushed together land on different perches', () => {
   const { flock, run } = world(11)
   run(8, DAY)
-  const birds = flock.all.filter((c) => c.kind === 'bird')
+  const birds = flock.all.filter((c) => c.kind === 'bird' && c.mode === 'ground')
   const hero = { x: birds[0].x, y: 0, z: birds[0].z }
   for (const bird of birds) Object.assign(bird, { x: hero.x + 0.5, z: hero.z, mode: 'ground', hop: 1, wait: 5 })
   run(REST.min - 1, DAY, hero)
-  expect(birds.map(({ mode }) => mode)).toEqual(['perched', 'perched', 'perched'])
-  expect(new Set(birds.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`)).size).toBe(3)
+  expect(birds.map(({ mode }) => mode)).toEqual(['perched', 'perched'])
+  expect(new Set(birds.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`)).size).toBe(2)
 })
 
 test('with nobody about, birds hop up onto the fence posts now and then and come back down', () => {
@@ -174,4 +185,60 @@ test('in rain the birds stay down under the trees', () => {
   }
 
   expect(perched).toBe(0)
+})
+
+test('each creature arrives as a visitor of its body that the season and the farm allow', () => {
+  const { flock, run } = world(5, { ...habitat, blooms: [] })
+  run(8, { ...DAY, season: 'spring' })
+  for (const c of flock.all.filter(({ mode }) => mode !== 'away')) {
+    const visitor = VISITORS[c.visitor]
+    expect(visitor.body).toBe(c.kind)
+    expect(visitor.seasons).toContain('spring')
+    expect(visitor.lure).toBeNull()
+  }
+})
+
+test('a bird bath brings birds that bathe on its rim', () => {
+  const { flock, run } = world(9, { ...habitat, baths: bath })
+  let bathing = 0
+  for (let t = 0; t < 400; t++) {
+    run(1, DAY)
+    for (const c of flock.all)
+      if (c.kind === 'bird' && c.mode === 'perched' && VISITORS[c.visitor].lure === 'bath') {
+        expect(Math.min(...bath.map((rim) => Math.hypot(rim.x - c.x, rim.z - c.z)))).toBeLessThan(0.05)
+        bathing++
+      }
+  }
+  expect(bathing).toBeGreaterThan(10)
+})
+
+test('visitors move on after a while and others take their place', () => {
+  const { flock, run } = world(4)
+  const seen = new Set<number>()
+  for (let t = 0; t < 900; t += 5) {
+    run(5, DAY)
+    for (const c of flock.all) if (c.mode !== 'away') seen.add(c.visitor)
+  }
+  expect(seen.size).toBeGreaterThan(8)
+  run(STAY.max + 15, DAY)
+  expect(flock.all.filter(({ mode }) => mode !== 'away').length).toBeGreaterThan(5)
+})
+
+test('walking up to a visitor not yet in the guide meets it once; known visitors and an unread guide meet no one', () => {
+  const { flock, run, met } = world(3)
+  run(8, DAY)
+  const bird = flock.all.find((c) => c.kind === 'bird' && c.mode === 'ground')
+  if (!bird) throw new Error('no bird on the ground')
+  const near = { x: bird.x + MEET - 0.1, y: 0, z: bird.z }
+  run(1 / 30, DAY, near)
+  expect(met).toEqual([])
+
+  flock.know(VISITORS.filter((visitor) => visitor !== VISITORS[bird.visitor]).map(({ key }) => key))
+  run(1 / 30, DAY, { x: bird.x + MEET + 0.2, y: 0, z: bird.z })
+  expect(met).toEqual([])
+  run(1 / 30, DAY, { x: bird.x + MEET - 0.1, y: 0, z: bird.z })
+  expect(met).toEqual([VISITORS[bird.visitor].key])
+  run(5, DAY, { x: bird.x, y: 0, z: bird.z })
+  expect(met).toHaveLength(1)
+  expect(flock.meet(bird)).toBe(false)
 })

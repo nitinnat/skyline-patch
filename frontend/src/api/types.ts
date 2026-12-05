@@ -196,14 +196,21 @@ export interface CompleteIn {
   note?: string | null
 }
 
-export interface ActionOut extends Progress {
-  log_id: number
+export interface Paid extends Progress {
   coins_earned: number
   coins: number
   xp_earned: number
   leveled_up: boolean
   unlocked: string[]
   message: string
+}
+
+export interface ActionOut extends Paid {
+  log_id: number
+}
+
+export interface AnswerAllOut extends Paid {
+  answered: { quest_id: number; pot_id: number; result: ActionOut }[]
 }
 
 export interface GrewPlant {
@@ -236,6 +243,33 @@ export interface Postcard {
 export interface PotPhotoOut {
   log_id: number
   photo_url: string
+}
+
+export type Milestone =
+  | { kind: 'first_watered' | 'frost' | 'waterings_50' | 'waterings_100' | 'year'; day: string; stage: null }
+  | { kind: 'first_flower' | 'stage'; day: string; stage: Stage }
+
+export interface JournalPhoto {
+  id: number
+  url: string
+  day: string
+  stage: Stage
+}
+
+export interface Journal {
+  plant: {
+    id: number
+    pot_id: number
+    name: string
+    variety: string | null
+    species: string
+    stage: Stage
+    yard: string
+    since: string | null
+  }
+  photos: JournalPhoto[]
+  milestones: Milestone[]
+  totals: { watered: number; sheltered: number; photos: number }
 }
 
 export interface HistoryEntry {
@@ -337,6 +371,7 @@ export interface FarmPot {
   last_care: LastCare | null
   open_quests: string[]
   open_quest_kinds: QuestKind[]
+  new_milestone: boolean
 }
 
 export interface CatalogueItem {
@@ -355,6 +390,11 @@ export interface Decoration {
   item_key: string
   x: number | null
   y: number | null
+}
+
+export interface Sighting {
+  kind: string
+  first_seen_at: string
 }
 
 export interface FarmOut extends Progress {

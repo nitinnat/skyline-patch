@@ -40,7 +40,7 @@ export interface PlannedPot {
   x: number
   z: number
   bed: boolean
-  mark: QuestKind | null
+  mark: QuestKind | 'milestone' | null
 }
 
 export interface PlannedDecoration {
@@ -131,7 +131,7 @@ export function planFarm(farm: FarmOut): FarmPlan {
     pots: farm.pots.map((pot) => {
       const at = { x: pot.tile_x, y: pot.tile_y }
       const middle = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
-      const mark = MARKS.find((kind) => pot.open_quest_kinds.includes(kind)) ?? null
+      const mark = MARKS.find((kind) => pot.open_quest_kinds.includes(kind)) ?? (pot.new_milestone ? 'milestone' : null)
       return { pot, ...middle, bed: beds.some((yard) => inside(yard, at)), mark }
     }),
     decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y }, item: { w, h } }) =>

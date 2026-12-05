@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { ACTION_SECONDS } from '../world/heroAnim'
 import { demoFarm } from '../test/handlers'
-import { act, actionFor, effectAt, heldShelter, stance, touching, type VisitState } from './visits'
+import { act, actionFor, effectAt, heldShelter, nearestFirst, stance, touching, type VisitState } from './visits'
 
 const acting = (kind: VisitState['visit']['kind']): VisitState & { phase: 'acting' } => ({
   visit: { potId: 1, kind, care: kind === 'water' ? 'watered' : 'sheltered' },
@@ -58,6 +58,23 @@ test('he acts only from a tile touching the pot', () => {
   expect(touching({ x: 3, y: 2 }, pot)).toEqual({ x: 3, y: 3 })
   expect(touching({ x: 6, y: 3 }, pot)).toBeUndefined()
   expect(touching({ x: 5, y: 4 }, pot)).toBeUndefined()
+})
+
+test('a round of visits goes to the nearest pot first, then on from wherever that left him', () => {
+  const spots: Record<number, number> = { 1: 9, 2: 2, 3: 5, 4: 12 }
+  const routeTo = (from: { x: number }, potId: number) =>
+    Array.from({ length: Math.abs(spots[potId] - from.x) }, (_, step) => ({
+      x: from.x + Math.sign(spots[potId] - from.x) * (step + 1),
+      y: 0,
+    }))
+
+  expect(nearestFirst([1, 2, 3, 4], { x: 4, y: 0 }, routeTo)).toEqual([3, 2, 1, 4])
+})
+
+test('a tie goes to the lower pot id, and pots he cannot reach come last', () => {
+  const routeTo = (_from: unknown, potId: number) => (potId === 4 ? null : [{ x: 1, y: 0 }])
+
+  expect(nearestFirst([4, 3, 1, 2], { x: 0, y: 0 }, routeTo)).toEqual([1, 2, 3, 4])
 })
 
 const potAt = (x: number, y: number, w = 1, h = 1) => ({

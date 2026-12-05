@@ -16,6 +16,7 @@ import type { Interaction } from './grid'
 
 const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
+vi.mock('../world/portraits', () => ({ portraits: () => new Map() }))
 
 window.history.replaceState(null, '', '/?season=winter')
 
@@ -35,7 +36,18 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function heard(event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero' | 'overview') {
+function heard(
+  event:
+    | 'set-farm'
+    | 'set-place-mode'
+    | 'sheet-pot'
+    | 'retry-hero'
+    | 'zoom-by'
+    | 'find-hero'
+    | 'overview'
+    | 'show-visitor'
+    | 'set-sightings',
+) {
   const listener = vi.fn()
   cleanups.push(bridge.on(event, listener))
   return listener
@@ -386,7 +398,7 @@ test('a first tap on Buy only asks for a second, which lapses after a moment or 
   await stand(SHOP)
 
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
-  expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Tap to buy')
+  expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Tap again to buy')
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Barrel' }))
   expect(panel('Shop').getByRole('button', { name: 'Buy Fence' })).toHaveTextContent('Buy')
   act(() => vi.advanceTimersByTime(CONFIRM_MS))
@@ -407,6 +419,18 @@ test('a refused purchase shows the reason next to that item', async () => {
   expect(await panel('Shop').findByRole('alert')).toHaveTextContent('Not enough coins.')
   expect(rows('Shop').filter((row) => row?.includes('Not enough coins.'))).toEqual(['Not enough coins.Barrel50Buy'])
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('a device that hovers asks for a click to confirm a buy', async () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => Object.assign(original(query), { matches: query === '(hover: hover)' })
+  cleanups.push(() => (window.matchMedia = original))
+  const { user } = await renderFarm()
+  await stand(SHOP)
+
+  await user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
+
+  expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Click again to buy')
 })
 
 test('every Buy button is disabled while a purchase is pending', async () => {
@@ -895,4 +919,36 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
   await user.click(panel('Shop').getByRole('button', { name: 'Shed, 2 to place' }))
 
   expect(rows('Shed')).toContain('FenceIn the shedPlace')
+})
+
+test('meeting a visitor saves it once, floats its name over it, and the guide shows it after a reload', async () => {
+  const saved: { kind: string; first_seen_at: string }[] = []
+  const posted = vi.fn()
+  server.use(
+    http.get('/api/farm/sightings', () => HttpResponse.json(saved)),
+    http.post('/api/farm/sightings/:kind', ({ params }) => {
+      posted(params.kind)
+      const sighting = { kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' }
+      if (!saved.some(({ kind }) => kind === sighting.kind)) saved.push(sighting)
+      return HttpResponse.json(sighting)
+    }),
+  )
+  const { unmount } = await renderFarm()
+  const shown = heard('show-visitor')
+  const known = heard('set-sightings')
+
+  act(() => bridge.emit('visitor-met', { key: 'american_goldfinch', name: 'American goldfinch', slot: 5 }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('New visitor: American goldfinch')
+  expect(shown).toHaveBeenCalledExactlyOnceWith(5)
+  await waitFor(() => expect(known).toHaveBeenLastCalledWith(['american_goldfinch']))
+  expect(posted).toHaveBeenCalledExactlyOnceWith('american_goldfinch')
+  unmount()
+
+  const { user } = await renderFarm()
+  await user.click(screen.getByRole('button', { name: 'Field guide' }))
+  const guide = panel('Field guide')
+  expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
+  expect(guide.getByText('1 of 24')).toBeInTheDocument()
+  expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })
