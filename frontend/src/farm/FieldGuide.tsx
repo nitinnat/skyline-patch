@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import type { Sighting } from '../api/types'
 import { GuideIcon } from '../components/icons'
 import { Sheet, SheetIcon } from '../components/Sheet'
-import { portraits } from '../world/portraits'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 
-// After the sheet has slid up, so drawing the plates never stutters its opening.
+// After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
+// page itself does not need.
 const PLATES_AFTER_MS = 480
 
 const SHELVES: { label: string; bodies: Body[] }[] = [
@@ -53,8 +53,15 @@ function Plate({ visitor, met, plate, day }: { visitor: Visitor; met: boolean; p
 export function FieldGuide({ sightings, timezone, onClose }: { sightings: Sighting[]; timezone: string; onClose: () => void }) {
   const [plates, setPlates] = useState<Map<string, string>>()
   useEffect(() => {
-    const timer = setTimeout(() => setPlates(portraits()), PLATES_AFTER_MS)
-    return () => clearTimeout(timer)
+    let gone = false
+    const timer = setTimeout(
+      () => import('../world/portraits').then(({ portraits }) => gone || setPlates(portraits())),
+      PLATES_AFTER_MS,
+    )
+    return () => {
+      gone = true
+      clearTimeout(timer)
+    }
   }, [])
   const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: timezone })
   const met = new Map(sightings.map(({ kind, first_seen_at }) => [kind, date.format(new Date(first_seen_at))]))
