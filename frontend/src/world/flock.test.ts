@@ -101,7 +101,10 @@ test('a bird flushes to a perch when the gardener comes close, then comes back d
   expect(bird.y).toBeCloseTo(0.8)
   run(REST.min - 0.5, DAY, FAR)
   expect(bird.mode).toBe('perched')
-  run(REST.max - REST.min + 4, DAY, FAR)
+  for (let t = 0; t < REST.max - REST.min + 1 && bird.mode === 'perched'; t += 1 / 30) run(1 / 30, DAY, FAR)
+  expect(bird.mode).toBe('flying')
+  expect(bird.to.y).toBe(0)
+  for (let t = 0; t < 4 && bird.mode === 'flying'; t += 1 / 30) run(1 / 30, DAY, FAR)
   expect(bird.mode).toBe('ground')
   expect(bird.y).toBeLessThan(0.1)
 })
@@ -139,7 +142,36 @@ test('birds flushed together land on different perches', () => {
   const birds = flock.all.filter((c) => c.kind === 'bird')
   const hero = { x: birds[0].x, y: 0, z: birds[0].z }
   for (const bird of birds) Object.assign(bird, { x: hero.x + 0.5, z: hero.z, mode: 'ground', hop: 1, wait: 5 })
-  run(8, DAY, hero)
+  run(REST.min - 1, DAY, hero)
   expect(birds.map(({ mode }) => mode)).toEqual(['perched', 'perched', 'perched'])
   expect(new Set(birds.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`)).size).toBe(3)
+})
+
+test('with nobody about, birds hop up onto the fence posts now and then and come back down', () => {
+  const { flock, run, flutters } = world()
+  let perched = 0
+  let grounded = 0
+  for (let t = 0; t < 180; t++) {
+    run(1, DAY)
+    for (const bird of flock.all.filter((c) => c.kind === 'bird')) {
+      if (bird.mode === 'perched') perched++
+      if (bird.mode === 'ground') grounded++
+    }
+  }
+
+  expect(perched).toBeGreaterThan(20)
+  expect(grounded).toBeGreaterThan(perched)
+  expect(flutters()).toBe(0)
+})
+
+test('in rain the birds stay down under the trees', () => {
+  const { flock, run } = world()
+  run(10, RAIN)
+  let perched = 0
+  for (let t = 0; t < 120; t++) {
+    run(1, RAIN)
+    perched += flock.all.filter((c) => c.kind === 'bird' && c.mode === 'perched').length
+  }
+
+  expect(perched).toBe(0)
 })

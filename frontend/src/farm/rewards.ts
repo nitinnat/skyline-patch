@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer } from 'react'
 import type { Stage, WrapUp } from '../api/types'
-import { play } from '../components/sound'
+import { buzz, play } from '../components/sound'
 import { bridge } from './bridge'
 
 // The farm's reward moments, one at a time. The head of the queue is on screen, except a quest visit, which plays in
@@ -42,6 +42,7 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
   },
   level: () => {
     play('levelup')
+    buzz([14, 70, 22])
     bridge.emit('celebrate', null)
   },
   wrap: () => play('wrapup'),

@@ -15,6 +15,7 @@ export interface Surface {
   tileUnder(x: number, y: number): Point | null
   buildingUnder(x: number, y: number): boolean
   hover(potId: number | null): void
+  aim(x: number, y: number): void
   setCursor(cursor: string): void
   capture(pointerId: number): void
   lift(potId: number, x: number, y: number): boolean
@@ -186,6 +187,7 @@ export function createInput(surface: Surface, editing = false) {
     if (gesture.kind === 'idle' && event.pointerType === 'mouse' && !touches.size) {
       const potId = surface.potUnder(x, y)
       surface.hover(potId)
+      surface.aim(x, y)
       if (potId !== null) surface.setCursor(editing ? 'grab' : 'pointer')
       else surface.setCursor(surface.buildingUnder(x, y) ? 'pointer' : 'grab')
     }

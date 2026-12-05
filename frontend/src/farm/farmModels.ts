@@ -83,6 +83,13 @@ export class Glow {
   level = 0
   readonly window = this.material(0x4a5a66, 0xff8a1e, 0.7)
   readonly lamp = this.material(...LAMP)
+  readonly bulb = this.material(0xfff3d6, 0xffb04a, 2.2)
+  readonly halo = Object.assign(this.material(0x000000, 0xff9a3c, 0.28), {
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
 
   material(color: number, emissive: number, peak: number) {
     const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
@@ -102,6 +109,7 @@ export class Glow {
     this.level = level
     for (const { material, peak } of this.materials) material.emissiveIntensity = level * peak
     for (const { light, peak } of this.lights) light.intensity = level * peak
+    this.halo.opacity = level
   }
 
   // The lamps of land that is being replaced.

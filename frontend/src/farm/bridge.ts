@@ -1,4 +1,5 @@
 import type { FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 
 export interface ViewInset {
@@ -6,6 +7,12 @@ export interface ViewInset {
   right: number
   top: number
   bottom: number
+}
+
+// The decoration being placed, and the spot it is held over while that saves.
+export interface PlaceMode {
+  id: number
+  at: Point | null
 }
 
 export interface CellRect {
@@ -28,11 +35,13 @@ type Events = {
   'focus-yard': number
   'yard-focused': number
   'set-farm': FarmOut
-  'set-place-mode': number | null
+  'set-place-mode': PlaceMode | null
+  'place-aim': Point | null
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'set-frost': boolean
   'quest-answered': { potId: number; kind: QuestKind }
+  'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
   'level-up': { level: number; unlocked: string[] }
@@ -55,6 +64,7 @@ const listeners: Listeners = {
   'tile-tap': new Set(),
   'set-farm': new Set(),
   'set-place-mode': new Set(),
+  'place-aim': new Set(),
   'open-pot': new Set(),
   'select-cells': new Set(),
   'move-pot': new Set(),
@@ -68,6 +78,7 @@ const listeners: Listeners = {
   'set-weather': new Set(),
   'set-frost': new Set(),
   'quest-answered': new Set(),
+  'visit-landed': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
   'level-up': new Set(),
