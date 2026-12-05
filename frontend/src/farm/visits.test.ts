@@ -4,7 +4,7 @@ import { demoFarm } from '../test/handlers'
 import { act, actionFor, effectAt, heldShelter, nearestFirst, stance, touching, type VisitState } from './visits'
 
 const acting = (kind: VisitState['visit']['kind']): VisitState & { phase: 'acting' } => ({
-  visit: { potId: 1, kind },
+  visit: { potId: 1, kind, care: kind === 'water' ? 'watered' : 'sheltered' },
   phase: 'acting',
   elapsed: 0,
 })

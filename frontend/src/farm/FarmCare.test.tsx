@@ -602,7 +602,7 @@ test('sheltering them all answers in one request, sends the farm each pot and th
   const { today: served } = frostNight()
   const posted = vi.fn()
   const answered = vi.fn()
-  offs.push(bridge.on('quest-answered', answered))
+  offs.push(bridge.on('quests-answered', answered))
   const paid = served.quests.filter(({ kind }) => kind === 'protect')
   server.use(
     http.post('/api/quests/protect/answer-all', () => {
@@ -623,7 +623,7 @@ test('sheltering them all answers in one request, sends the farm each pot and th
 
   await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
 
-  await waitFor(() => expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY], kind: 'protect' }))
+  await waitFor(() => expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY], kind: 'protect', care: 'sheltered' }))
   expect(posted).toHaveBeenCalledOnce()
   expect(await screen.findByText('Nice work. +30 coins.')).toBeInTheDocument()
   act(() => bridge.emit('visits-pending', true))
@@ -766,7 +766,7 @@ test('holding a pot outside arranging switches arranging on and says how to move
   off()
 })
 
-test('an answered quest tells the farm which pot it was for', async () => {
+test('an answered quest tells the farm which pot it was for and what care it got', async () => {
   const answered = vi.fn()
   const off = bridge.on('quest-answered', answered)
   const user = renderFarm()
@@ -774,7 +774,7 @@ test('an answered quest tells the farm which pot it was for', async () => {
 
   await user.click(sheet.getByRole('button', { name: 'Watered' }))
 
-  await waitFor(() => expect(answered).toHaveBeenCalledWith({ potIds: [BASIL], kind: 'water' }))
+  await waitFor(() => expect(answered).toHaveBeenCalledWith({ potId: BASIL, kind: 'water', care: 'watered' }))
   off()
 })
 

@@ -1,4 +1,4 @@
-import type { FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { CareAction, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 
@@ -40,7 +40,8 @@ type Events = {
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'set-frost': boolean
-  'quest-answered': { potIds: number[]; kind: QuestKind }
+  'quest-answered': { potId: number; kind: QuestKind; care: CareAction }
+  'quests-answered': { potIds: number[]; kind: QuestKind; care: CareAction }
   'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
@@ -54,6 +55,7 @@ type Events = {
   'sheet-pot': number | null
   'zoom-by': number
   'find-hero': null
+  overview: null
   'zoom-limits': { nearest: boolean; farthest: boolean }
   'hero-failed': null
   'retry-hero': null
@@ -79,6 +81,7 @@ const listeners: Listeners = {
   'set-weather': new Set(),
   'set-frost': new Set(),
   'quest-answered': new Set(),
+  'quests-answered': new Set(),
   'visit-landed': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
@@ -92,6 +95,7 @@ const listeners: Listeners = {
   'sheet-pot': new Set(),
   'zoom-by': new Set(),
   'find-hero': new Set(),
+  overview: new Set(),
   'zoom-limits': new Set(),
   'hero-failed': new Set(),
   'retry-hero': new Set(),
