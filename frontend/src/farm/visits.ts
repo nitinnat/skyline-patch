@@ -1,8 +1,8 @@
-import type { FarmPot, QuestKind } from '../api/types'
+import type { CareAction, FarmPot, QuestKind } from '../api/types'
 import type { Point } from './grid'
 import { ACTION_SECONDS, type Action } from '../world/heroAnim'
 
-export type Visit = { potId: number; kind: QuestKind }
+export type Visit = { potId: number; kind: QuestKind; care: CareAction }
 export type VisitState = { visit: Visit; phase: 'walking' } | { visit: Visit; phase: 'acting'; elapsed: number }
 
 export const actionFor = (kind: QuestKind): Action => (kind === 'water' ? 'water' : 'wave')
@@ -27,6 +27,34 @@ export function act(
 export function touching(tile: Point, pot: FarmPot): Point | undefined {
   const near = pot.tiles.find(([x, y]) => Math.abs(x - tile.x) + Math.abs(y - tile.y) === 1)
   return near && { x: near[0], y: near[1] }
+}
+
+// A round of visits in walking order: the pot with the shortest route first, then the nearest to where it left him,
+// the lower pot id winning a tie so a round always walks the same way.
+export function nearestFirst(
+  potIds: number[],
+  from: Point,
+  routeTo: (from: Point, potId: number) => Point[] | null,
+): number[] {
+  const order: number[] = []
+  let left = [...potIds].sort((a, b) => a - b)
+  let at = from
+  while (left.length) {
+    const next = left
+      .flatMap((potId) => {
+        const route = routeTo(at, potId)
+        return route ? [{ potId, route }] : []
+      })
+      .reduce<{ potId: number; route: Point[] } | null>(
+        (best, option) => (best && best.route.length <= option.route.length ? best : option),
+        null,
+      )
+    if (!next) return [...order, ...left]
+    order.push(next.potId)
+    left = left.filter((potId) => potId !== next.potId)
+    at = next.route.at(-1) ?? at
+  }
+  return order
 }
 
 // Where he stands to tend a pot from his tile, and which way he faces. The camera looks north, so in front of the pot

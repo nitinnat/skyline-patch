@@ -157,7 +157,7 @@ export function Sheet({
   return (
     <Drawer.Root
       open={open}
-      modal="trap-focus"
+      modal={wide ? false : 'trap-focus'}
       snapPoints={snapping ? snaps : undefined}
       snapPoint={snapping ? point : undefined}
       onSnapPointChange={
@@ -180,12 +180,12 @@ export function Sheet({
         <Drawer.Backdrop
           className={
             'fixed inset-0 z-40 bg-[#1d1511] opacity-[calc(0.32*(1-var(--drawer-swipe-progress)))] ' +
-            'transition-opacity duration-[450ms] ease-(--ease-drawer) data-ending-style:opacity-0 ' +
+            'transition-opacity duration-[450ms] ease-(--ease-drawer) data-ending-style:opacity-0 lg:pointer-events-none ' +
             'data-starting-style:opacity-0 data-swiping:duration-0 lg:opacity-[calc(0.16*(1-var(--drawer-swipe-progress)))] ' +
             'data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)]'
           }
         />
-        <Drawer.Viewport className="fixed inset-0 z-40 flex items-end justify-center lg:items-stretch lg:justify-end lg:p-3">
+        <Drawer.Viewport className="fixed inset-0 z-40 flex items-end justify-center lg:pointer-events-none lg:items-stretch lg:justify-end lg:p-3">
           <Drawer.Popup
             ref={measure}
             className={
@@ -201,7 +201,7 @@ export function Sheet({
               'ease-(--ease-drawer) data-swiping:select-none data-swiping:duration-0 ' +
               'data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)] ' +
               'data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] ' +
-              'lg:max-h-none lg:rounded-panel lg:shadow-[0_24px_60px_rgb(30_22_18/0.28)] ' +
+              'lg:pointer-events-auto lg:max-h-none lg:rounded-panel lg:shadow-[0_24px_60px_rgb(30_22_18/0.28)] ' +
               'lg:[transform:translateX(var(--drawer-swipe-movement-x))] ' +
               'lg:data-starting-style:[transform:translateX(calc(100%+1rem))] ' +
               'lg:data-ending-style:[transform:translateX(calc(100%+1rem))] ' +

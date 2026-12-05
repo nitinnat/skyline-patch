@@ -328,6 +328,8 @@ export function Confirm({
 
 const WIDE = '(min-width: 1024px)'
 
+export const canHover = () => window.matchMedia('(hover: hover)').matches
+
 const subscribe = (change: () => void) => {
   const query = window.matchMedia(WIDE)
   query.addEventListener('change', change)
