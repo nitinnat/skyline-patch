@@ -5,6 +5,7 @@ export const keys = {
   garden: ['garden'],
   today: ['today'],
   farm: ['farm'],
+  wrapUp: ['wrap-up'],
   history: (potId: number) => ['history', potId],
 }
 
@@ -19,7 +20,7 @@ export const defaultOptions: DefaultOptions = {
 }
 
 export const invalidateCoinsAndQuests = (client: QueryClient) =>
-  Promise.all([keys.today, keys.farm].map((queryKey) => client.invalidateQueries({ queryKey })))
+  Promise.all([keys.today, keys.farm, keys.wrapUp].map((queryKey) => client.invalidateQueries({ queryKey })))
 
 export const invalidateGarden = (client: QueryClient) =>
   Promise.all([client.invalidateQueries({ queryKey: keys.garden }), invalidateCoinsAndQuests(client)])
@@ -36,3 +37,4 @@ const gardenIfAny = () =>
 export const useGarden = () => useQuery({ queryKey: keys.garden, queryFn: gardenIfAny })
 export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getToday })
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
+export const useWrapUp = (enabled: boolean) => useQuery({ queryKey: keys.wrapUp, queryFn: api.getWrapUp, enabled })
