@@ -8,6 +8,7 @@ import { demoFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
+import { now, runMotion } from '../world/motion'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
 import { freeForDecoration } from './grid'
@@ -45,7 +46,11 @@ function stageAt(width: number, height: number) {
     dispose() {},
   }
   const run = (seconds: number) => {
-    for (let t = 0; t < seconds; t += 1 / 30) for (const tick of [...tickers]) tick(1 / 30)
+    const start = now()
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      runMotion(start + t)
+      for (const tick of [...tickers]) tick(1 / 30)
+    }
   }
   return { stage, run }
 }
