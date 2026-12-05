@@ -225,12 +225,12 @@ async def test_plant_search_returns_online_candidates(client):
                            "inat_id": 61398}
 
 
-async def test_plant_search_is_503_when_inaturalist_cannot_be_reached(client, monkeypatch):
+async def test_plant_search_is_502_when_inaturalist_cannot_be_reached(client, monkeypatch):
     monkeypatch.setitem(HANDLERS, INATURALIST_HOST, refuse)
 
     r = await client.get("/api/plant-search", params={"q": "basil"})
 
-    assert r.status_code == 503 and r.json() == {"detail": "The online plant search cannot be reached right now."}
+    assert r.status_code == 502 and r.json() == {"detail": "The online plant search cannot be reached right now."}
     assert (await client.get("/api/plant-search", params={"q": "  "})).json() == []
 
 

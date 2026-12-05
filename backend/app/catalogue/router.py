@@ -24,6 +24,6 @@ async def search_plants(q: str = "", http: httpx.AsyncClient = Depends(get_http)
         return []
     try:
         return await search_online(q.strip(), http)
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx.HTTPError, ValueError, TimeoutError) as exc:
         logger.warning("[plant_search] iNaturalist failed with %s", type(exc).__name__)
-        raise HTTPException(503, "The online plant search cannot be reached right now.") from None
+        raise HTTPException(502, "The online plant search cannot be reached right now.") from None

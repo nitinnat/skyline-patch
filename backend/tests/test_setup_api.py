@@ -481,3 +481,16 @@ async def test_a_pot_with_a_plant_on_a_taken_spot_leaves_no_profile_behind(clien
     assert r.status_code == 409
     assert await session.scalar(select(func.count()).select_from(Pot)) == 1
     assert await session.scalar(select(func.count()).select_from(CareProfile)) == 0
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/areas", {**AREA, "name": "x" * 101}),
+        ("/api/pots/1/plants", {"name": "x" * 101, "stage": "growing"}),
+        ("/api/pots/1/plants", {"name": "basil", "variety": "x" * 101, "stage": "growing"}),
+        ("/api/pots/1/water", {"answer": "watered", "note": "x" * 1001}),
+    ],
+)
+async def test_free_text_has_a_length_limit(client, session, pot, plant, path, body):
+    assert (await client.post(path, json=body)).status_code == 422
