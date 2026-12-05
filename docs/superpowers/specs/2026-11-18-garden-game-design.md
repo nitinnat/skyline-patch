@@ -155,6 +155,7 @@ Watering is the rule that matters most. When a pot is due is an estimate from th
 
 - Coins and experience come from completing quests, logging milestones and logging harvests.
 - Care logged without a quest is recorded and earns nothing. Watering a pot that has a Rest marker shows a gentle note and earns nothing.
+- An open Water quest still pays when a Rest marker appears later the same day (a forecast of rain arrives after the morning's quest). It was asked for, and taking a reward back would feel like a penalty (owner decision, 2026-12-05). The rule above applies when no Water quest is open.
 - Coin amounts are tuned so that a typical winter week earns enough for one or two decorations.
 - Missed quests expire quietly at the end of the day.
 - A plant's sprite changes stage only when the owner logs a real milestone. It never advances by itself.
@@ -169,7 +170,7 @@ Claude's calls, following the owner's standing preferences:
 - **Frontend**: React, TypeScript and Tailwind. Garden mode, setup and the album are ordinary pages. Farm mode is a Phaser game mounted inside one page.
 - **Backend**: FastAPI with async SQLAlchemy, PostgreSQL and Alembic, with dependencies managed by Poetry. It owns the garden, Care Profiles, quest rules, Care Log, rewards, farm items and photos.
 - **One source of truth**: both modes read and write through the same API, so they always agree.
-- **Running it**: everything runs in Docker through docker-compose, on any machine with Docker. The owner chooses which. In stage 1 it is reached over the home network with no sign-in, so that machine must be awake when the game is used.
+- **Running it**: everything runs in Docker through docker-compose, on any machine with Docker. The owner chooses which. In stage 1 it was reached over the home network with no sign-in; since 2026-12-05 other devices pair once with a code (see "Playing from other devices" below). The machine must be awake when the game is used.
 - **Weather**: Open-Meteo, which needs no account or key.
 - **Care Profiles**: written by a Claude model as structured data when a species is first added.
 - **Art**: free pixel-art packs for the world, in one consistent tile size and style. Only public-domain (CC0) or attribution-only licences are acceptable, because the game may be opened to other people later. Pack art may be edited and combined. Potted plants seen from above are unlikely to exist in any pack, so the plan includes making them: a pot sprite plus a plant sprite set per category (leafy herb, fruiting, flowering, succulent, shrub and a generic set), each with seedling, growing, flowering or fruiting, and dormant stages. These may be drawn or AI-generated, and must be original. Nothing is bought without asking the owner. Every licence is recorded in the repository.
@@ -307,8 +308,8 @@ When nothing fits, the last row reads `Not here? Search online for "<text>"`. Th
   - Stage 1's six free-text detail keys are dropped; nothing ever displayed them. `light` and `notes` are shown under the plant's name on the pot sheet and on the farm's plant card, and `light` in the picker row.
   - `form`: which 3D model to use (see part 3)
   - `accent`: the colour of its flower or fruit, when it has one
-- The care profile table gains nullable `catalogue_key`, `form`, `accent`, `light` and `notes` columns. A profile row is created from the entry the first time that plant is added, with `needs_review` false. The owner's later edits live on that row, as now.
-- If a profile for the same plant name already exists (the demo garden's Basil, for example), it is reused: its numbers are kept as they are, and its empty catalogue columns are filled from the entry. A one-off step in the migration does the same for every existing profile whose name matches an entry, so plants added before the catalogue get their proper look. No number on an existing profile is changed.
+- As built: the care profile table gained nullable `catalogue_key`, `model`, `form`, `light` and `notes` columns and a `look` JSON column (leaf, flower and fruit shapes, colours and sizes) in place of `accent`. A profile row is created from the entry the first time that plant is added, with `needs_review` false. The owner's later edits to the numbers live on that row.
+- How a linked profile looks (`model`, `form`, `look`, `light`, `notes`) is read from its catalogue entry each time it is shown, so the catalogue's latest word wins; the stored columns speak only for an online estimate, which has no entry. If a profile for the same plant name already exists (the demo garden's Basil, for example), it is reused, its numbers are kept and it is linked to the entry. A one-off step in the migration links every existing profile whose name matches an entry. No number on an existing profile is changed.
 - The numbers are written by the build agents from horticultural knowledge. Every entry is range-checked by tests, and a sample of at least one entry in ten is compared with the NC State Extension Plant Toolbox page for that plant (hardiness zone and light). Disagreements are fixed or recorded. The file's header says plainly where the numbers come from.
 - A new plant in a pot the owner already answers quests for is tuned by those answers, as now. The catalogue is a starting point.
 
@@ -316,7 +317,7 @@ When nothing fits, the last row reads `Not here? Search online for "<text>"`. Th
 
 - Names: iNaturalist's taxon autocomplete, restricted to plants. No key. Results are shown to the owner; the first hit is often wrong for everyday names, which is why the owner picks.
 - Botany: a slimmed copy of Kew's World Checklist of Vascular Plants, bundled with the backend (species, family, life form, climate; about 3 MB compressed; licence CC BY 3.0, credited in the repository). The chosen scientific name is looked up in it. The full checklist downloaded without trouble on the build machine on 2026-12-03 (`https://sftp.kew.org/pub/data-repositories/WCVP/wcvp.zip`, 84 MB). If a download is refused during the build, the builder stops and reports; the refusal is not worked around.
-- A short description: the first sentence or two of the Wikipedia summary for the species, stored as the profile's `notes`, shown with a link to the article. Skipped without fuss if it fails.
+- A short description: the first sentence or two of the Wikipedia summary for the species, at most 300 characters, stored as the profile's `notes`. No link to the article is kept. Skipped without fuss if it fails.
 - Test fakes for both services are copied from one real answer each.
 - Numbers, by fixed and tested rules:
   - `category` from life form and family, with a hand list of fruiting genera
@@ -328,7 +329,7 @@ When nothing fits, the last row reads `Not here? Search online for "<text>"`. Th
 
 ### What happens to the AI writer
 
-It is switched off: nothing calls it. Its code and the `anthropic` dependency stay in place until the owner says to remove them, because removal is a deletion.
+Removed on 2026-12-05 with the owner's yes: the writer, its config, the `anthropic` dependency and their tests are gone. The profile numbers and defaults it shared with the catalogue live in `app/profiles/data.py`.
 
 ## Part 2: easier setup
 
@@ -392,6 +393,18 @@ The owner: "I just like the farm... the farm aesthetic is just way better done. 
 - The layout is edited on the farm: "Edit layout" lets the owner drag across a yard's free cells to add a plant there, drag pots within their yard to move them, and tap a pot to change it. Taps open a pot only when they land on that pot.
 - Setup keeps garden details, the character, and the areas list (name, size, facing, rain, kind). Planting and arranging happen on the farm.
 - The section below still applies, with "the 3D area" read as "the pot's yard on the farm".
+
+## Retired code removed (owner decision, 2026-12-05)
+
+The owner agreed to delete everything retired. On the backend side that is the AI care-profile writer and the `anthropic` dependency (above), `GET /api/care-profiles/{id}` and `POST /api/care-log/{id}/photo` (no live caller; pot photos go through `POST /api/pots/{id}/photo`), the duplicate `needs_review` flag in responses (`estimated` carries it), and helpers only the tests used. The frontend removals (the Phaser farm and sprite pipeline, the flat garden and balcony scene, the flat setup editors) are recorded with the frontend clean-up. `/gallery` and `/sound` stay in the build, unlinked.
+
+## Playing from other devices: pair once (owner decision, 2026-12-05)
+
+- The laptop's own browser opens the game at `http://localhost:5180` and needs nothing more.
+- Any other device on the home network opens `http://<the laptop's network address>:5181` (or its `.local` name) and sees a pairing screen first. On the laptop, Setup's Phones panel has a "Pair a phone" button that shows a 6-digit code for five minutes. Entering it on the phone pairs that phone for good: it gets a long-lived, httpOnly, SameSite=Strict cookie, and the backend keeps only a hash of it, with a name taken from the browser, when it paired and when it was last seen. The Phones panel lists paired devices with Remove; a removed phone is sent back to the pairing screen on its next request.
+- How the backend tells them apart: Docker Desktop hides client addresses, so the frontend server listens twice, on 5173 (published on the laptop's loopback only, as 5180) and 5174 (published to the network, as 5181), and its proxy stamps every API and media request with the listener it came in on, overwriting anything the client sent. The backend port is not published at all.
+- Every route except pairing and health, and every photo under `/media`, needs the laptop or a paired device. Codes are made and devices listed or removed only from the laptop. Pairing attempts are limited to ten a minute across all devices, and a code dies after five wrong guesses.
+- Also: the backend refuses Host names other than `localhost`, private network addresses and `.local` names (against DNS rebinding); writes whose `Sec-Fetch-Site` or `Origin` shows another site; and request bodies over about 10 MB before they are read. Stored photos are capped at 2 GB in all.
 
 ## Live weather in the world (owner request, 2026-12-04)
 
