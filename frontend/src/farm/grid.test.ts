@@ -176,10 +176,10 @@ test('a decoration in the shed blocks nothing', () => {
 })
 
 test('owned pairs every decoration with its catalogue item', () => {
-  expect(owned(farm).map(({ decoration, item }) => [decoration.id, item.name, item.sprite])).toEqual([
-    [1, 'Bench', 'deco_bench'],
-    [2, 'Stepping stone', 'deco_stepping_stone'],
-    [3, 'Lantern', 'deco_lantern'],
+  expect(owned(farm).map(({ decoration, item }) => [decoration.id, item.name])).toEqual([
+    [1, 'Bench'],
+    [2, 'Stepping stone'],
+    [3, 'Lantern'],
   ])
 })
 

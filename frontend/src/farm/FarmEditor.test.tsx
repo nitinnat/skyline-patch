@@ -26,7 +26,6 @@ const estimated: ProfileSummary = {
   catalogue_key: null,
   model: null,
   form: 'upright_shrub',
-  needs_review: true,
   estimated: true,
   light: 'part_sun',
   notes: 'A small tropical tree whose leaves are used in cooking.',
@@ -42,31 +41,35 @@ function servePlanting(garden: Garden) {
   const calls: unknown[][] = []
   let nextPot = 20
   let nextPlant = 40
+  const planted = (potId: number, body: PlantCreate): Plant => {
+    const entry = 'catalogue_key' in body && demoCatalogue.find(({ key }) => key === body.catalogue_key)
+    const profile: ProfileSummary = entry
+      ? { ...estimated, display_name: entry.name, catalogue_key: entry.key, estimated: false }
+      : estimated
+    return { id: nextPlant++, pot_id: potId, name: profile.display_name, variety: null, stage: body.stage, profile }
+  }
   server.use(
     http.post<{ id: string }, PotCreate>('/api/areas/:id/pots', async ({ request, params }) => {
-      const body = await request.json()
-      calls.push(['pot', params.id, body])
-      const pot: Pot = { w: 1, h: 1, ...body, id: nextPot++, area_id: Number(params.id), sheltered: false, plants: [] }
+      const { plant, ...body } = await request.json()
+      calls.push(['pot', params.id, { ...body, plant }])
+      const id = nextPot++
+      const pot: Pot = {
+        w: 1,
+        h: 1,
+        ...body,
+        id,
+        area_id: Number(params.id),
+        sheltered: false,
+        plants: plant ? [planted(id, plant)] : [],
+      }
       garden.areas.find(({ id }) => id === Number(params.id))?.pots.push(pot)
       return HttpResponse.json(pot, { status: 201 })
     }),
     http.post<{ id: string }, PlantCreate>('/api/pots/:id/plants', async ({ request, params }) => {
       const body = await request.json()
       calls.push(['plant', params.id, body])
-      const pot = garden.areas.flatMap(({ pots }) => pots).find(({ id }) => id === Number(params.id))
-      const entry = 'catalogue_key' in body && demoCatalogue.find(({ key }) => key === body.catalogue_key)
-      const profile: ProfileSummary = entry
-        ? { ...estimated, display_name: entry.name, catalogue_key: entry.key, needs_review: false, estimated: false }
-        : estimated
-      const plant: Plant = {
-        id: nextPlant++,
-        pot_id: Number(params.id),
-        name: profile.display_name,
-        variety: null,
-        stage: body.stage,
-        profile,
-      }
-      pot?.plants.push(plant)
+      const plant = planted(Number(params.id), body)
+      garden.areas.flatMap(({ pots }) => pots).find(({ id }) => id === Number(params.id))?.plants.push(plant)
       return HttpResponse.json(plant, { status: 201 })
     }),
   )
@@ -181,8 +184,7 @@ test('a free spot and then a plant makes a pot there with that plant', async () 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
   expect(calls).toEqual([
-    ['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'L' }],
-    ['plant', '20', { catalogue_key: 'tulsi', stage: 'seedling' }],
+    ['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'L', plant: { catalogue_key: 'tulsi', stage: 'seedling' } }],
   ])
 })
 
@@ -199,7 +201,11 @@ test('a selection of several squares makes one pot with that footprint, in the y
   expect(picker.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
   await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
-  await waitFor(() => expect(calls[0]).toEqual(['pot', '2', { x: 0, y: 0, w: 2, h: 2, size: 'L' }]))
+  await waitFor(() =>
+    expect(calls).toEqual([
+      ['pot', '2', { x: 0, y: 0, w: 2, h: 2, size: 'L', plant: { catalogue_key: 'tulsi', stage: 'growing' } }],
+    ]),
+  )
 })
 
 test('with an empty search box the plants added most recently come first', async () => {
@@ -219,7 +225,11 @@ test('with an empty search box the plants added most recently come first', async
   await user.click(recent.getByRole('button', { name: /^Rosemary/ }))
   await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
-  await waitFor(() => expect(calls).toContainEqual(['plant', '20', { catalogue_key: 'rosemary', stage: 'growing' }]))
+  await waitFor(() =>
+    expect(calls).toEqual([
+      ['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'M', plant: { catalogue_key: 'rosemary', stage: 'growing' } }],
+    ]),
+  )
 })
 
 test('a plant found online is added by its scientific name and its pot opens showing Estimated', async () => {
@@ -251,10 +261,19 @@ test('a plant found online is added by its scientific name and its pot opens sho
   expect(row.getByText('Estimated')).toBeInTheDocument()
   expect(row.getByRole('button', { name: 'Check these numbers' })).toBeInTheDocument()
   expect(row.getByText('Part sun. A small tropical tree whose leaves are used in cooking.')).toBeInTheDocument()
-  expect(calls[1]).toEqual([
-    'plant',
-    '20',
-    { scientific_name: 'Bergera koenigii', common_name: 'Curry Leaf', inat_id: 1579705, stage: 'growing' },
+  expect(calls).toEqual([
+    [
+      'pot',
+      '1',
+      {
+        x: 1,
+        y: 0,
+        w: 1,
+        h: 1,
+        size: 'M',
+        plant: { scientific_name: 'Bergera koenigii', common_name: 'Curry Leaf', inat_id: 1579705, stage: 'growing' },
+      },
+    ],
   ])
 })
 
@@ -276,7 +295,11 @@ test('when the online search cannot be reached the plant can go in with standard
   await user.click(picker.getByRole('button', { name: 'Add "Night jasmine" with standard numbers' }))
   await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
-  await waitFor(() => expect(calls).toContainEqual(['plant', '20', { name: 'Night jasmine', stage: 'growing' }]))
+  await waitFor(() =>
+    expect(calls).toEqual([
+      ['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'M', plant: { name: 'Night jasmine', stage: 'growing' } }],
+    ]),
+  )
 })
 
 test('a pot tapped in edit mode opens its pot panel: stages, size and removal that keeps history', async () => {
@@ -524,7 +547,7 @@ test('Cancel while a plant is saving never removes its pot, and the plant is kep
   const { gate, release } = held()
   const removed = vi.fn()
   server.use(
-    http.post('/api/pots/:id/plants', async () => {
+    http.post('/api/areas/:id/pots', async () => {
       await gate
     }),
     http.delete('/api/pots/:id', ({ params }) => {
@@ -538,12 +561,11 @@ test('Cancel while a plant is saving never removes its pot, and the plant is kep
   await user.type(picker.getByLabelText('Search plants'), 'tul')
   await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
   await user.click(picker.getByRole('button', { name: 'Plant it' }))
-  await waitFor(() => expect(calls).toHaveLength(1))
   await user.click(picker.getByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   release()
 
-  await waitFor(() => expect(calls).toHaveLength(2))
+  await waitFor(() => expect(calls).toHaveLength(1))
   await settle()
   expect(removed).not.toHaveBeenCalled()
   expect(garden.areas[0].pots.find(({ id }) => id === 20)?.plants.map(({ name }) => name)).toEqual(['Tulsi'])

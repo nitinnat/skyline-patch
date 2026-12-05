@@ -1,5 +1,4 @@
 import logging
-from collections.abc import Iterable
 from datetime import datetime
 from itertools import islice
 from typing import Literal
@@ -9,12 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
-from app.catalogue import Entry, get, match_scientific_name
-from app.catalogue.lookup import OnlinePlant, look_up
 from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.service import reconcile_decorations
+from app.garden.deps import get_area, get_plant, get_pot
 from app.garden.footprints import Footprint, place_all
 from app.garden.schemas import (
     AreaCreate,
@@ -31,116 +28,24 @@ from app.garden.schemas import (
     PotOut,
     PotPatch,
 )
-from app.models import Area, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestStatus
+from app.garden.service import (
+    catalogue_entry,
+    commit_pot,
+    garden_tree,
+    lock_area,
+    lock_pot,
+    new_plant,
+    plant_source,
+    remove_pots,
+    require_free,
+)
+from app.models import Area, CareLog, Garden, LogAction, Plant, Pot
 from app.profiles.service import get_or_create_profile
 from app.weather.client import Place, search_places
-from app.weather.service import forget_forecast
+from app.weather.service import forget_forecast, lock_weather
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-REMOVED_WITH_POT = "Removed with its pot"
-LIVE_PLANTS = selectinload(Pot.plants.and_(Plant.removed_at.is_(None))).selectinload(Plant.care_profile)
-POTS = selectinload(Area.pots.and_(Pot.removed_at.is_(None))).options(LIVE_PLANTS)
-
-
-async def get_area(
-    area_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
-) -> Area:
-    area = await session.scalar(
-        select(Area).where(Area.id == area_id, Area.garden_id == garden.id, Area.removed_at.is_(None)).options(POTS)
-    )
-    if area is None:
-        raise HTTPException(404, "Area not found.")
-    return area
-
-
-async def get_pot(
-    pot_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
-) -> Pot:
-    pot = await session.scalar(
-        select(Pot)
-        .join(Area)
-        .where(Pot.id == pot_id, Pot.removed_at.is_(None), Area.garden_id == garden.id)
-        .options(LIVE_PLANTS)
-    )
-    if pot is None:
-        raise HTTPException(404, "Pot not found.")
-    return pot
-
-
-async def get_plant(
-    plant_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
-) -> Plant:
-    plant = await session.scalar(
-        select(Plant)
-        .join(Pot)
-        .join(Area)
-        .where(Plant.id == plant_id, Plant.removed_at.is_(None), Area.garden_id == garden.id)
-        .options(selectinload(Plant.care_profile))
-    )
-    if plant is None:
-        raise HTTPException(404, "Plant not found.")
-    return plant
-
-
-async def lock_area(session: AsyncSession, area: Area) -> dict[int, Footprint]:
-    """Pots in one area are placed one request at a time: the area's row stays locked until the commit, and the
-    footprints are read after the lock, so two requests never both find the same cells free."""
-    await session.execute(
-        select(Area)
-        .where(Area.id == area.id)
-        .with_for_update(key_share=True)
-        .options(POTS)
-        .execution_options(populate_existing=True)
-    )
-    rows = await session.execute(
-        select(Pot.id, Pot.x, Pot.y, Pot.w, Pot.h).where(Pot.area_id == area.id, Pot.removed_at.is_(None))
-    )
-    return {pot_id: Footprint(x, y, w, h) for pot_id, x, y, w, h in rows}
-
-
-def require_free(spot: Footprint, area: Area, taken: Iterable[Footprint]) -> None:
-    if not spot.inside(area.width_ft, area.depth_ft):
-        raise HTTPException(409, "The pot must sit inside the area.")
-    if any(spot.overlaps(other) for other in taken):
-        raise HTTPException(409, "That spot already has a pot.")
-
-
-async def commit_pot(session: AsyncSession) -> None:
-    try:
-        await session.commit()
-    except IntegrityError:
-        raise HTTPException(409, "That spot already has a pot.") from None
-
-
-def catalogue_entry(key: str) -> Entry:
-    entry = get(key)
-    if entry is None:
-        raise HTTPException(422, "That plant is not in the catalogue.")
-    return entry
-
-
-async def remove_pots(session: AsyncSession, pots: list[Pot], now: datetime) -> None:
-    plants = [plant for pot in pots for plant in pot.plants]
-    for removed in (*pots, *plants):
-        removed.removed_at = now
-    for plant in plants:
-        plant.removed_reason = REMOVED_WITH_POT
-    expired = await session.execute(
-        update(Quest)
-        .where(Quest.pot_id.in_([pot.id for pot in pots]), Quest.status == QuestStatus.open)
-        .values(status=QuestStatus.expired)
-    )
-    logger.info(
-        "[remove_pots] pots=%s plants=%s expired=%s",
-        [pot.id for pot in pots], [plant.id for plant in plants], expired.rowcount,
-    )
-
-
-async def garden_tree(session: AsyncSession, garden: Garden) -> Garden:
-    areas = selectinload(Garden.areas.and_(Area.removed_at.is_(None))).options(POTS)
-    return (await session.execute(select(Garden).where(Garden.id == garden.id).options(areas))).scalar_one()
 
 
 @router.get("/garden", response_model=GardenOut)
@@ -157,6 +62,8 @@ async def update_garden(
 ) -> Garden:
     place = (garden.latitude, garden.longitude, garden.timezone)
     changes = body.changes()
+    if changes.keys() & {"latitude", "longitude", "timezone"}:
+        await lock_weather(session, garden)
     for field, value in changes.items():
         setattr(garden, field, value)
     if (garden.latitude, garden.longitude) != place[:2] and "place_name" not in changes:
@@ -173,7 +80,11 @@ async def create_garden(body: GardenCreate, session: AsyncSession = Depends(get_
         raise HTTPException(409, "A garden already exists.")
     garden = Garden(**body.model_dump(), areas=[])
     session.add(garden)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        raise HTTPException(409, "A garden already exists.") from None
+    logger.info("[create_garden] garden=%s", garden.id)
     return garden
 
 
@@ -181,7 +92,7 @@ async def create_garden(body: GardenCreate, session: AsyncSession = Depends(get_
 async def geocode(q: str, http: httpx.AsyncClient = Depends(get_http)) -> list[Place]:
     try:
         return await search_places(q, http)
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx.HTTPError, ValueError, TimeoutError) as exc:
         logger.warning("[geocode] place search failed with %s", type(exc).__name__)
         raise HTTPException(502, "Place search is unavailable.") from None
 
@@ -195,6 +106,7 @@ async def create_area(
     session.add(area)
     await reconcile_decorations(session, garden)
     await session.commit()
+    logger.info("[create_area] area=%s size=%sx%s", area.id, area.width_ft, area.depth_ft)
     return area
 
 
@@ -206,12 +118,14 @@ async def update_area(
     session: AsyncSession = Depends(get_session),
 ) -> Area:
     footprints = await lock_area(session, area)
-    for field, value in body.changes().items():
+    changes = body.changes()
+    for field, value in changes.items():
         setattr(area, field, value)
     if not all(footprint.inside(area.width_ft, area.depth_ft) for footprint in footprints.values()):
         raise HTTPException(409, "Move or remove the pots outside the new size first.")
     await reconcile_decorations(session, garden)
     await session.commit()
+    logger.info("[update_area] area=%s changed=%s", area.id, sorted(changes))
     return area
 
 
@@ -222,9 +136,10 @@ async def delete_area(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> None:
+    await lock_area(session, area)
     area.removed_at = now
     logger.info("[remove_area] area=%s", area.id)
-    await remove_pots(session, area.pots, now)
+    await remove_pots(session, Pot.area_id == area.id, now)
     await reconcile_decorations(session, garden)
     await session.commit()
 
@@ -235,12 +150,19 @@ async def create_pot(
     area: Area = Depends(get_area),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
 ) -> Pot:
+    """A pot made with its first plant is one write, so a failure leaves neither behind. The online lookup runs before
+    the area lock; the plant's profile is written after it, as batch planting does."""
+    source = await plant_source(body.plant, http) if body.plant else None
     taken = await lock_area(session, area)
-    pot = Pot(area_id=area.id, created_at=now, plants=[], **body.model_dump())
+    pot = Pot(area_id=area.id, created_at=now, plants=[], **body.model_dump(exclude={"plant"}))
     require_free(Footprint(pot.x, pot.y, pot.w, pot.h), area, taken.values())
+    if body.plant:
+        pot.plants.append(await new_plant(session, body.plant, source))
     session.add(pot)
     await commit_pot(session)
+    logger.info("[create_pot] area=%s pot=%s plants=%s", area.id, pot.id, [plant.id for plant in pot.plants])
     return pot
 
 
@@ -253,7 +175,8 @@ async def update_pot(
 ) -> Pot:
     area = await session.get_one(Area, pot.area_id)
     others = await lock_area(session, area)
-    others.pop(pot.id)
+    await lock_pot(session, pot.id)
+    del others[pot.id]
     changes = body.changes()
     moved = changes.get("sheltered", pot.sheltered) != pot.sheltered
     for field, value in changes.items():
@@ -281,10 +204,15 @@ async def create_plantings(
     spots = place_all(area.width_ft, area.depth_ft, list(taken.values()), sizes)
     if spots is None:
         raise HTTPException(409, "There is not room for all of these.")
+    # Profiles are found or made in one order, by catalogue key, so two batches in different areas that both add
+    # new species wait on each other's profile rows in the same order instead of deadlocking.
+    profiles = {}
+    for key, entry in sorted({entry.key: entry for entry in entries}.items()):
+        profiles[key] = await get_or_create_profile(session, entry)
     free = iter(spots)
     pots = []
     for entry, item in zip(entries, body.items):
-        profile = await get_or_create_profile(session, entry)
+        profile = profiles[entry.key]
         for spot in islice(free, item.count):
             plant = Plant(care_profile=profile, name=entry.name, stage=item.stage)
             pots.append(
@@ -301,24 +229,9 @@ async def create_plantings(
 async def delete_pot(
     pot: Pot = Depends(get_pot), session: AsyncSession = Depends(get_session), now: datetime = Depends(get_now)
 ) -> None:
-    await remove_pots(session, [pot], now)
+    await lock_pot(session, pot.id)
+    await remove_pots(session, Pot.id == pot.id, now)
     await session.commit()
-
-
-async def plant_source(body: PlantCreate, http: httpx.AsyncClient) -> Entry | OnlinePlant | str:
-    if body.catalogue_key is not None:
-        return catalogue_entry(body.catalogue_key)
-    if body.scientific_name is None:
-        return body.name
-    entry = match_scientific_name(body.scientific_name, body.common_name)
-    if entry is not None:
-        return entry
-    plant = await look_up(body.scientific_name, body.common_name, http)
-    logger.info(
-        "[create_plant] online pick inat_id=%s species=%s matched=%s notes=%s",
-        body.inat_id, plant.scientific_name, plant.estimate.matched, plant.notes is not None,
-    )
-    return plant
 
 
 @router.post("/pots/{pot_id}/plants", response_model=PlantOut, status_code=201)
@@ -329,11 +242,12 @@ async def create_plant(
     http: httpx.AsyncClient = Depends(get_http),
 ) -> Plant:
     source = await plant_source(body, http)
-    name = source if isinstance(source, str) else source.name
-    profile = await get_or_create_profile(session, source)
-    plant = Plant(pot_id=pot.id, care_profile=profile, name=name, variety=body.variety, stage=body.stage)
+    await lock_pot(session, pot.id)
+    plant = await new_plant(session, body, source)
+    plant.pot_id = pot.id
     session.add(plant)
     await session.commit()
+    logger.info("[create_plant] pot=%s plant=%s profile=%s", pot.id, plant.id, plant.care_profile_id)
     return plant
 
 
@@ -371,6 +285,14 @@ async def remove_plant(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> None:
-    plant.removed_at = now
-    plant.removed_reason = reason
+    await lock_pot(session, plant.pot_id)
+    removed = await session.scalar(
+        update(Plant)
+        .where(Plant.id == plant.id, Plant.removed_at.is_(None))
+        .values(removed_at=now, removed_reason=reason)
+        .returning(Plant.id)
+    )
+    if removed is None:
+        raise HTTPException(404, "Plant not found.")
     await session.commit()
+    logger.info("[remove_plant] plant=%s reason=%s", plant.id, reason)

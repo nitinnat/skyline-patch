@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import func, select, update
 
-from app.models import CareLog, Garden, LogAction, Plant, Quest, QuestKind, QuestStatus, WeatherDay
+from app.models import CareLog, CareProfile, Garden, LogAction, Plant, Quest, QuestKind, QuestStatus, WeatherDay
 from app.quests import sync
 from app.quests.router import headline
 from app.quests.titles import quest_title
@@ -16,7 +16,7 @@ from tests.fakes import HERB_LOOK
 D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
-         "needs_review": False, **HERB_LOOK}
+         **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open"}
 LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Look in on the basil",
@@ -387,6 +387,53 @@ async def test_a_quest_withdrawn_for_a_removed_plant_stays_closed(client, sessio
     assert await quests_of(session, QuestKind.protect) == [(2, QuestStatus.expired)]
 
 
+async def test_a_quest_for_a_removed_plant_moves_to_the_plant_the_rules_pick_now(client, session, plant, frosty_http):
+    await session.execute(update(CareProfile).values(min_temp_f=50))
+    await session.commit()
+    await client.post("/api/pots/1/plants", json={"name": "mystery cutting", "stage": "growing"})
+    [before] = [q for q in (await today(client))["quests"] if q["kind"] == "protect"]
+    assert before["plant_id"] == plant.id
+
+    await client.delete(f"/api/plants/{plant.id}", params={"reason": "died"})
+    [after] = [q for q in (await today(client))["quests"] if q["kind"] == "protect"]
+
+    assert (after["id"], after["plant_id"], after["status"]) == (before["id"], 2, "open")
+    assert after["title"] == "Shelter the mystery cutting"
+    done = await client.post(f"/api/quests/{after['id']}/complete", json={"answer": "done"})
+    assert done.json()["coins_earned"] == 15
+
+
+async def test_look_in_moves_to_another_plant_when_its_plant_is_removed(client, session, plant, other_pot):
+    await client.post(f"/api/pots/{other_pot.id}/plants", json={"name": "mint", "stage": "growing"})
+    [before] = [q for q in (await today(client))["quests"] if q["kind"] == "look_in"]
+    assert before["plant_id"] == plant.id
+
+    await client.delete(f"/api/plants/{plant.id}", params={"reason": "removed"})
+    [after] = [q for q in (await today(client))["quests"] if q["kind"] == "look_in"]
+
+    assert (after["id"], after["pot_id"], after["plant_id"], after["status"]) == (before["id"], other_pot.id, 2, "open")
+
+
+async def test_an_open_water_quest_still_pays_when_rain_is_forecast_later_the_same_day(
+    client, session, pot, plant, set_now, set_weather
+):
+    session.add(CareLog(garden_id=1, pot_id=pot.id, action=LogAction.watered, created_at=DEFAULT_NOW - timedelta(days=3)))
+    await session.commit()
+    morning = await today(client)
+    assert morning["areas"][0]["pots"][0]["rest_reason"] is None
+    [water] = [q for q in morning["quests"] if q["kind"] == "water"]
+
+    set_weather(precip_in={0: 0.5})
+    set_now(DEFAULT_NOW + timedelta(hours=4))
+    afternoon = await today(client)
+
+    assert afternoon["areas"][0]["pots"][0]["rest_reason"] == "Rain is expected today."
+    assert [q["status"] for q in afternoon["quests"] if q["id"] == water["id"]] == ["open"]
+    paid = (await client.post(f"/api/pots/{pot.id}/water", json={"answer": "watered"})).json()
+    assert (paid["coins_earned"], paid["message"]) == (10, "Nice work. +10 coins.")
+    assert await session.scalar(select(Garden.coins)) == 10
+
+
 async def test_yesterdays_protect_quest_is_not_reopened_by_todays_frost(client, session, plant, set_now, frosty_http):
     await today(client)
     set_now(DEFAULT_NOW + timedelta(days=1))
@@ -447,9 +494,9 @@ async def test_each_sync_logs_one_line(client, plant, set_now, caplog):
     await today(client)
 
     assert sync_lines(caplog) == [
-        "[sync_quests] garden=1 day=2026-01-15 weather_days=34 drafts=2 inserted=2 expired=0 withdrawn=0 reopened=0",
-        "[sync_quests] garden=1 day=2026-01-15 weather_days=34 drafts=2 inserted=0 expired=0 withdrawn=0 reopened=0",
-        "[sync_quests] garden=1 day=2026-01-16 weather_days=34 drafts=2 inserted=2 expired=2 withdrawn=0 reopened=0",
+        "[sync_quests] garden=1 day=2026-01-15 weather_days=34 drafts=2 inserted=2 retargeted=0 expired=0 withdrawn=0 reopened=0",
+        "[sync_quests] garden=1 day=2026-01-15 weather_days=34 drafts=2 inserted=0 retargeted=0 expired=0 withdrawn=0 reopened=0",
+        "[sync_quests] garden=1 day=2026-01-16 weather_days=34 drafts=2 inserted=2 retargeted=0 expired=2 withdrawn=0 reopened=0",
     ]
     assert all(record.levelno == logging.INFO for record in caplog.records if record.name == "app.quests.sync")
 

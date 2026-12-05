@@ -5,12 +5,12 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
 import httpx
-from sqlalchemy import func, or_, select, tuple_, update
+from sqlalchemy import and_, func, literal_column, or_, select, text, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
-from app.garden.router import LIVE_PLANTS
+from app.garden.deps import LIVE_PLANTS
 from app.models import Area, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.rules import PlantFacts, PotFacts, generate_quests
 from app.weather.client import DayWeather
@@ -22,6 +22,10 @@ Span = tuple[date, date | None]
 WETTINGS = (LogAction.watered, LogAction.soil_wet)
 MOVES = (LogAction.sheltered, LogAction.unsheltered)
 MOVE_QUESTS = (QuestKind.protect, QuestKind.bring_out)
+LOOK_IN_SLOT = ["garden_id", "day"]
+# The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
+SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
+RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins")
 
 
 @dataclass(frozen=True)
@@ -77,7 +81,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches)
         .join(Area)
-        .where(Area.garden_id == garden.id, Pot.removed_at.is_(None))
+        .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
         .order_by(Pot.id)
         .options(LIVE_PLANTS)
     )
@@ -112,13 +116,19 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
 
 
 async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> Synced:
-    """Leaves the commit to the caller. The weather is read before anything is written, so a slow fetch holds no
-    row locks.
+    """Leaves the commit to the caller, which commits before taking any pot or plant lock: the upsert below locks
+    every conflicting quest row, even one it does not change. The weather is read before anything is written, so a
+    slow fetch holds no row locks.
 
     A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
     asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has
     one row a day: the insert below never adds a second one beside a withdrawn or done quest, and reopening only
-    ever turns an expired row back to open, so a quest is paid at most once."""
+    ever turns an expired row back to open, so a quest is paid at most once. A quest that expired because its plant
+    was removed is retargeted to the plant the rules now pick, so the slot it holds is not lost for the day.
+
+    An open Water quest stays payable all day, even when a forecast later in the day gives the pot a Rest marker:
+    it was asked for in the morning, and withdrawing a reward the owner may already be acting on would feel like a
+    penalty. Watering a resting pot with no open quest still earns nothing."""
     today = garden_today(garden.timezone, now)
     weather = await get_weather(session, garden, now, http)
     removed = select(Plant.id).where(Plant.removed_at.is_not(None))
@@ -144,13 +154,28 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         todays_moves.where(Quest.status == QuestStatus.expired, asked, Quest.plant_id.not_in(removed))
         .values(status=QuestStatus.open)
     )
-    inserted = 0
-    if drafts:
-        rows = [{"garden_id": garden.id, "day": today, **asdict(draft)} for draft in drafts]
-        result = await session.execute(insert(Quest).values(rows).on_conflict_do_nothing().returning(Quest.id))
-        inserted = len(result.all())
+    written = []
+    for keys, where in SLOTS:
+        rows = [
+            {"garden_id": garden.id, "day": today, **asdict(draft)}
+            for draft in drafts
+            if (draft.kind is QuestKind.look_in) == (keys == LOOK_IN_SLOT)
+        ]
+        if rows:
+            upsert = insert(Quest).values(rows)
+            result = await session.execute(
+                upsert.on_conflict_do_update(
+                    index_elements=keys,
+                    index_where=text(where),
+                    set_={**{name: upsert.excluded[name] for name in RETARGETED}, "status": QuestStatus.open},
+                    where=and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
+                ).returning(literal_column("xmax = 0"))
+            )
+            written += result.scalars().all()
     logger.info(
-        "[sync_quests] garden=%s day=%s weather_days=%s drafts=%s inserted=%s expired=%s withdrawn=%s reopened=%s",
-        garden.id, today, len(weather), len(drafts), inserted, expired.rowcount, withdrawn.rowcount, reopened.rowcount,
+        "[sync_quests] garden=%s day=%s weather_days=%s drafts=%s inserted=%s retargeted=%s expired=%s withdrawn=%s "
+        "reopened=%s",
+        garden.id, today, len(weather), len(drafts), sum(written), len(written) - sum(written), expired.rowcount,
+        withdrawn.rowcount, reopened.rowcount,
     )
     return Synced(today, weather, pots)

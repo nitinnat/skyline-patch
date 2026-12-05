@@ -1,32 +1,97 @@
+import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
+import httpx
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.catalogue.router import router as catalogue_router
 from app.config import settings
+from app.db import SessionLocal
+from app.deps import get_now, get_session
 from app.farm.router import router as farm_router
+from app.farm.service import reconcile_every_garden
 from app.garden.router import router as garden_router
+from app.gate import Admission, LimitBody
+from app.local_tls import ensure_local_tls
+from app.models import Garden
+from app.pairing.router import router as pairing_router
 from app.profiles.router import router as profiles_router
-from app.quests.photos import MEDIA_URL
+from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
 from app.weather.router import router as weather_router
+
+
+class NoQueryStrings(logging.Filter):
+    """Request URLs can hold the garden's coordinates or a town typed into the place search."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        client, method, path, *rest = record.args
+        record.args = (client, method, path.split("?", 1)[0], *rest)
+        return True
+
 
 # INFO for the app's own lines only: httpx logs each request URL at INFO, and the weather URL holds the coordinates.
 logging.basicConfig()
 logging.getLogger("app").setLevel(logging.INFO)
+logging.getLogger("uvicorn.access").addFilter(NoQueryStrings())
+logger = logging.getLogger("app.main")
+TLS_CHECK_SECONDS = 12 * 3600
 
-app = FastAPI(title="Garden")
-app.include_router(garden_router, prefix="/api")
-app.include_router(profiles_router, prefix="/api")
-app.include_router(quests_router, prefix="/api")
-app.include_router(farm_router, prefix="/api")
-app.include_router(catalogue_router, prefix="/api")
-app.include_router(weather_router, prefix="/api")
-media = StaticFiles(directory=settings.media_dir)
-app.mount(MEDIA_URL, media)
+
+def renew_tls() -> str:
+    return ensure_local_tls(settings.ca_dir, settings.tls_dir, settings.lan_host_list, get_now())
+
+
+async def keep_tls_current() -> None:
+    """The server certificate is checked twice a day, so a long-running laptop renews it before it expires."""
+    while True:
+        await asyncio.sleep(TLS_CHECK_SECONDS)
+        try:
+            await run_in_threadpool(renew_tls)
+        except (OSError, ValueError) as exc:
+            logger.warning("[local_tls] renewal check failed with %s", type(exc).__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.ingress_secret = renew_tls()
+    renewing = asyncio.create_task(keep_tls_current())
+    async with SessionLocal() as session:
+        await reconcile_every_garden(session)
+        gardens = (await session.scalars(select(Garden.id).order_by(Garden.id))).all()
+        if len(gardens) > 1:
+            logger.warning("[gardens] %s gardens exist (ids %s); the game uses garden %s", len(gardens), gardens,
+                           gardens[0])
+    async with httpx.AsyncClient() as http:
+        app.state.http = http
+        yield
+    renewing.cancel()
+
+
+app = FastAPI(title="Garden", lifespan=lifespan)
+# Until start-up has made the secret, nothing counts as the laptop.
+app.state.ingress_secret = None
+app.state.sessions = SessionLocal
+app.state.clock = get_now
+app.add_middleware(LimitBody)
+app.add_middleware(Admission)
+
+for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
+               pairing_router):
+    app.include_router(router, prefix="/api")
+app.include_router(photos_router)
 
 
 @app.get("/api/health")
-async def health() -> dict[str, str]:
+async def health(session: AsyncSession = Depends(get_session)) -> dict[str, str]:
+    try:
+        await session.execute(text("SELECT 1"))
+    except (DBAPIError, OSError):
+        raise HTTPException(503, "The database cannot be reached.") from None
     return {"status": "ok"}
