@@ -263,10 +263,10 @@ function sunMark() {
   return out
 }
 
-function leafMark(color: string, emissive: number) {
+function leafMark(color: string, emissive: number, size: number) {
   const out = new THREE.Group()
-  const g = geometry(`marker-leaf-${color}`, () =>
-    leaf({ color, profile: 'ovate', aspect: 0.6, fold: 0.3, curl: -0.1, vein: 0.15, stalk: 0.12, segs: [12, 6] }).clone().translate(0, 0, -0.5).scale(0.28, 0.28, 0.28),
+  const g = geometry(`marker-leaf-${color}-${size}`, () =>
+    leaf({ color, profile: 'ovate', aspect: 0.6, fold: 0.3, curl: -0.1, vein: 0.15, stalk: 0.12, segs: [12, 6] }).clone().translate(0, 0, -0.5).scale(size, size, size),
   )
   const m = standard(0xffffff, 0.5, { vertexColors: true, side: THREE.DoubleSide, emissive, emissiveIntensity: 0.25 })
   const piece = mesh(g, m, false)
@@ -280,8 +280,8 @@ const MAKERS: Record<QuestKind | 'rest' | 'milestone', () => THREE.Group> = {
   look_in: gem,
   protect: shield,
   bring_out: sunMark,
-  rest: () => leafMark('#7cc45a', 0x2a5a1a),
-  milestone: () => leafMark('#f2c14e', 0x9a6a00),
+  rest: () => leafMark('#7cc45a', 0x2a5a1a, 0.28),
+  milestone: () => leafMark('#f2c14e', 0x9a6a00, 0.4),
 }
 
 export function buildMarker(kind: QuestKind | 'rest' | 'milestone') {

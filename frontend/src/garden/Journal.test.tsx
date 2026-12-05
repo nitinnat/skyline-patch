@@ -63,7 +63,7 @@ test('the journal reads as a keepsake: its story, milestones and care in one lin
   expect(page.getAllByRole('listitem').filter((item) => item.closest('ol'))).toHaveLength(3)
   expect(page.getByText('First watering')).toBeInTheDocument()
   expect(page.getByText('Came through a frost')).toBeInTheDocument()
-  expect(page.getByText('Watered 23 times · Sheltered 2 times · 4 photos taken')).toBeInTheDocument()
+  expect(page.getByText('23 waterings · Sheltered 2 times · 4 photos')).toBeInTheDocument()
   await waitFor(() => expect(seen).toHaveBeenCalledTimes(1))
 })
 
