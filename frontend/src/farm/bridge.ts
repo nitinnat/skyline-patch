@@ -22,7 +22,7 @@ type Events = {
   'select-cells': { areaId: number } & CellRect
   'move-pot': { potId: number; x: number; y: number }
   'move-pot-result': { potId: number; ok: boolean }
-  'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' }
+  'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' | 'changed' }
   'clear-selection': null
   yards: { areaId: number; name: string }[]
   'focus-yard': number
@@ -34,6 +34,11 @@ type Events = {
   'quest-answered': { potId: number; kind: QuestKind }
   'set-view-inset': ViewInset
   'pot-long-press': number
+  'sheet-pot': number | null
+  'zoom-by': number
+  'find-hero': null
+  'hero-failed': null
+  'retry-hero': null
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -56,6 +61,11 @@ const listeners: Listeners = {
   'quest-answered': new Set(),
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
+  'sheet-pot': new Set(),
+  'zoom-by': new Set(),
+  'find-hero': new Set(),
+  'hero-failed': new Set(),
+  'retry-hero': new Set(),
 }
 
 export const bridge = {

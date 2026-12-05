@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/queries'
 import type { ActionOut, CompleteIn, Quest, QuestKind } from '../api/types'
 import { CoinIcon, MARK_TINTS, MarkIcon } from '../components/icons'
+import { useSheetDip } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
 import { bridge } from '../farm/bridge'
@@ -54,6 +55,7 @@ export const questAnswers = (quest: Quest): Answer[] =>
 
 export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged?: (logId: number) => void) {
   const client = useQueryClient()
+  const dip = useSheetDip()
   return useMutation({
     mutationFn: ({ send, note }: { send: Send; note: string | null; from: Element | null; kind: QuestKind }) =>
       send(note),
@@ -65,6 +67,7 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
       if (coins_earned) {
         play('coins')
         onPaid(from)
+        dip()
       }
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },

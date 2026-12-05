@@ -25,7 +25,7 @@ const TILT = 0.95
 export function createStage(canvas: HTMLCanvasElement, place: Place, { when = () => new Date() }: StageOptions = {}) {
   let renderer: THREE.WebGLRenderer
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   } catch {
     throw new NoWebGL()
   }
@@ -36,9 +36,11 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
 
   const scene = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderer)
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  const room = new RoomEnvironment()
+  const environment = pmrem.fromScene(room, 0.04)
   pmrem.dispose()
-  scene.environment = environment
+  room.dispose()
+  scene.environment = environment.texture
   const fog = new THREE.Fog(0xd7efff, 60, 160)
   scene.fog = fog
 

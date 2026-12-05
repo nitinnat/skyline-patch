@@ -13,7 +13,6 @@ import {
   nearestFor,
   SLACK,
   viewLimits,
-  keepInside,
   NEAREST,
   reach,
   rubberBand,
@@ -55,13 +54,6 @@ test('zoom stays between the nearest and farthest distances', () => {
   expect(clampDistance(1)).toBeGreaterThanOrEqual(NEAREST)
   expect(clampDistance(500)).toBe(FARTHEST)
   expect(clampDistance(20)).toBe(20)
-})
-
-test('the view stays on the map, and a map smaller than the view is centred', () => {
-  expect(keepInside(1, 40, 6)).toBe(6)
-  expect(keepInside(39, 40, 6)).toBe(34)
-  expect(keepInside(20, 40, 6)).toBe(20)
-  expect(keepInside(3, 10, 6)).toBe(5)
 })
 
 test('past an edge the view follows the finger less and less, and never further than the give', () => {

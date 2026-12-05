@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -115,4 +115,22 @@ test('says the garden could not be reached when the request never arrives', asyn
   expect(await screen.findByText('Could not reach the garden. Check your connection.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   expect(screen.getByTestId('path')).toHaveTextContent('/farm')
+})
+
+test('a garden refetch that fails keeps the farm on screen', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
+
+  server.use(http.get('/api/garden', () => HttpResponse.json({ detail: 'Asleep.' }, { status: 500 })))
+  await act(() => client.refetchQueries({ queryKey: ['garden'] }))
+
+  expect(screen.getByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
+  expect(screen.queryByText('Asleep.')).not.toBeInTheDocument()
 })

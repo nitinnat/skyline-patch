@@ -1,0 +1,228 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { bridge } from './bridge'
+import { createInput, type Drop, LONG_PRESS_MS, type Surface } from './farmInput'
+
+const POT = 7
+const AT_POT = { x: 100, y: 100 }
+const AT_GROUND = { x: 300, y: 300 }
+
+function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }) {
+  return {
+    potUnder: vi.fn((x: number) => (x < 200 ? POT : null)),
+    tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
+    buildingUnder: vi.fn(() => false),
+    hover: vi.fn(),
+    setCursor: vi.fn(),
+    capture: vi.fn(),
+    lift: vi.fn(() => true),
+    dragLift: vi.fn(),
+    drop: vi.fn(() => drop),
+    beginSelect: vi.fn(() => true),
+    dragSelect: vi.fn(),
+    endSelect: vi.fn((commit: boolean) => (commit ? { areaId: 1, x: 0, y: 0, w: 2, h: 1 } : null)),
+    clearMark: vi.fn(),
+    panStart: vi.fn(),
+    panMove: vi.fn(),
+    panEnd: vi.fn(),
+    zoomAt: vi.fn(),
+    tap: vi.fn(),
+    enterEdit: vi.fn(),
+    press: vi.fn(),
+    release: vi.fn(),
+  } satisfies Surface
+}
+
+const pointer = (type: string, { x, y }: { x: number; y: number }, init: PointerEventInit = {}) =>
+  new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, button: 0, pointerType: 'touch', ...init })
+
+const heard = (event: 'move-pot' | 'move-pot-refused' | 'select-cells' | 'open-pot' | 'pot-long-press') => {
+  const listener = vi.fn()
+  offs.push(bridge.on(event, listener))
+  return listener
+}
+
+const offs: (() => void)[] = []
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => {
+  offs.splice(0).forEach((off) => off())
+  vi.useRealTimers()
+})
+
+test('a tap walks: the scene gets the tap and nothing else', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+
+  input.down(pointer('pointerdown', AT_GROUND))
+  input.up(pointer('pointerup', AT_GROUND))
+
+  expect(surface.tap).toHaveBeenCalledExactlyOnceWith(AT_GROUND.x, AT_GROUND.y)
+  expect(surface.panStart).not.toHaveBeenCalled()
+  expect(input.gesture.kind).toBe('idle')
+})
+
+test('a drag on the ground pans and a quick release flings', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+
+  input.down(pointer('pointerdown', AT_GROUND))
+  input.move(pointer('pointermove', { x: 320, y: 300 }))
+  input.up(pointer('pointerup', { x: 320, y: 300 }))
+
+  expect(surface.panStart).toHaveBeenCalledWith(AT_GROUND.x, AT_GROUND.y)
+  expect(surface.panMove).toHaveBeenCalledWith(320, 300)
+  expect(surface.panEnd).toHaveBeenCalledExactlyOnceWith(true)
+  expect(surface.tap).not.toHaveBeenCalled()
+})
+
+test('holding a finger on a pot turns on Arrange and lifts it, and the drop moves it', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  const longPress = heard('pot-long-press')
+  const moved = heard('move-pot')
+
+  input.down(pointer('pointerdown', AT_POT))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+
+  expect(surface.enterEdit).toHaveBeenCalledOnce()
+  expect(longPress).toHaveBeenCalledExactlyOnceWith(POT)
+  expect(surface.lift).toHaveBeenCalledExactlyOnceWith(POT, AT_POT.x, AT_POT.y)
+  expect(input).toMatchObject({ editing: true, gesture: { kind: 'lift', potId: POT } })
+
+  input.move(pointer('pointermove', { x: 140, y: 100 }))
+  input.up(pointer('pointerup', { x: 140, y: 100 }))
+
+  expect(surface.dragLift).toHaveBeenCalledWith(140, 100)
+  expect(surface.drop).toHaveBeenCalledExactlyOnceWith(true)
+  expect(moved).toHaveBeenCalledExactlyOnceWith({ potId: POT, x: 2, y: 1 })
+})
+
+test('a mouse drag that starts on a pot lifts it at once', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+
+  input.down(pointer('pointerdown', AT_POT, { pointerType: 'mouse' }))
+  input.move(pointer('pointermove', { x: 120, y: 100 }, { pointerType: 'mouse' }))
+
+  expect(surface.enterEdit).toHaveBeenCalledOnce()
+  expect(surface.dragLift).toHaveBeenCalledWith(120, 100)
+  expect(surface.panStart).not.toHaveBeenCalled()
+})
+
+test('in Arrange a refused drop says why', () => {
+  const surface = fakeSurface({ kind: 'refused', potId: POT, reason: 'occupied' })
+  const input = createInput(surface, true)
+  const refused = heard('move-pot-refused')
+
+  input.down(pointer('pointerdown', AT_POT, { pointerType: 'mouse' }))
+  input.move(pointer('pointermove', { x: 130, y: 100 }, { pointerType: 'mouse' }))
+  input.up(pointer('pointerup', { x: 130, y: 100 }, { pointerType: 'mouse' }))
+
+  expect(refused).toHaveBeenCalledExactlyOnceWith({ potId: POT, reason: 'occupied' })
+})
+
+test('in Arrange a drag across free ground selects cells, and a tap on a pot opens it', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface, true)
+  const selected = heard('select-cells')
+  const opened = heard('open-pot')
+
+  input.down(pointer('pointerdown', AT_GROUND))
+  input.move(pointer('pointermove', { x: 340, y: 330 }))
+  input.up(pointer('pointerup', { x: 340, y: 330 }))
+  input.down(pointer('pointerdown', AT_POT))
+  input.up(pointer('pointerup', AT_POT))
+
+  expect(surface.beginSelect).toHaveBeenCalledWith({ x: 3, y: 4 })
+  expect(surface.dragSelect).toHaveBeenCalledWith(340, 330)
+  expect(selected).toHaveBeenCalledExactlyOnceWith({ areaId: 1, x: 0, y: 0, w: 2, h: 1 })
+  expect(opened).toHaveBeenCalledExactlyOnceWith(POT)
+})
+
+test('a second finger puts a held pot back and starts a pinch', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface, true)
+  input.down(pointer('pointerdown', AT_POT))
+  input.move(pointer('pointermove', { x: 130, y: 100 }))
+
+  input.down(pointer('pointerdown', { x: 300, y: 100 }, { pointerId: 2 }))
+  input.move(pointer('pointermove', { x: 350, y: 100 }, { pointerId: 2 }))
+
+  expect(surface.drop).toHaveBeenCalledExactlyOnceWith(false)
+  expect(input.gesture.kind).toBe('pinch')
+  expect(surface.zoomAt).toHaveBeenCalledOnce()
+})
+
+test('a pot the scene let go of during a refresh is no longer dragged or dropped', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface, true)
+  input.down(pointer('pointerdown', AT_POT))
+  input.move(pointer('pointermove', { x: 130, y: 100 }))
+  surface.dragLift.mockClear()
+
+  input.lost()
+  input.move(pointer('pointermove', { x: 160, y: 100 }))
+  input.up(pointer('pointerup', { x: 160, y: 100 }))
+
+  expect(surface.dragLift).not.toHaveBeenCalled()
+  expect(surface.drop).not.toHaveBeenCalled()
+  expect(input.gesture.kind).toBe('idle')
+})
+
+test('a long press still pending when the farm closes never fires', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  const longPress = heard('pot-long-press')
+
+  input.down(pointer('pointerdown', AT_POT))
+  input.dispose()
+  vi.advanceTimersByTime(LONG_PRESS_MS * 2)
+
+  expect(surface.enterEdit).not.toHaveBeenCalled()
+  expect(longPress).not.toHaveBeenCalled()
+})
+
+test('leaving Arrange in the middle of a drag puts the pot back', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface, true)
+  input.down(pointer('pointerdown', AT_POT))
+  input.move(pointer('pointermove', { x: 130, y: 100 }))
+
+  input.setEditing(false)
+
+  expect(surface.drop).toHaveBeenCalledExactlyOnceWith(false)
+  expect(input).toMatchObject({ editing: false, gesture: { kind: 'idle' } })
+})
+
+test('arrow keys and WASD walk, whatever the caps lock, but not with a modifier, inside a sheet or on the yard switch', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  const sheet = document.createElement('div')
+  sheet.setAttribute('role', 'dialog')
+  const inside = document.createElement('button')
+  sheet.append(inside)
+  document.body.append(sheet)
+  window.addEventListener('keydown', input.keyDown)
+  const key = (init: KeyboardEventInit, target: Element = document.body) => {
+    const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  expect(key({ key: 'ArrowUp' })).toBe(true)
+  expect(key({ key: 'W' })).toBe(true)
+  expect(key({ key: 'a', ctrlKey: true })).toBe(false)
+  expect(key({ key: 's', metaKey: true })).toBe(false)
+  expect(key({ key: 'ArrowDown' }, inside)).toBe(false)
+  const yards = document.createElement('div')
+  yards.setAttribute('role', 'radiogroup')
+  const yard = document.createElement('button')
+  yard.setAttribute('role', 'radio')
+  yards.append(yard)
+  document.body.append(yards)
+  expect(key({ key: 'ArrowRight' }, yard)).toBe(false)
+  yards.remove()
+
+  expect(surface.press.mock.calls).toEqual([['up'], ['up']])
+  window.removeEventListener('keydown', input.keyDown)
+  sheet.remove()
+})

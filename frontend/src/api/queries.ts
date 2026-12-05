@@ -6,7 +6,6 @@ export const keys = {
   today: ['today'],
   farm: ['farm'],
   history: (potId: number) => ['history', potId],
-  profile: (id: number) => ['profile', id],
 }
 
 export const retry = (failures: number, error: Error) =>

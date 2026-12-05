@@ -14,12 +14,10 @@ import {
   placeable,
   type Point,
   pointOf,
-  scrollFor,
   stepFrom,
   tapAction,
   tapRoute,
   trapped,
-  zoomFor,
 } from './grid'
 
 const ROWS = [
@@ -143,7 +141,7 @@ test('a tap on any tile of a wide pot walks beside it and asks to open it; stand
       route: findPath(wide, blocked, SPAWN, tile.x === 4 ? at(4, 4) : at(3, 4)),
     })
   for (const beside of [at(3, 6), at(4, 6), at(5, 5)]) expect(interactionAt(wide, beside)).toBeNull()
-  expect(arrival(wide, blocked, at(5, 5), undefined, [])).toEqual({ next: null, interaction: null, open: null })
+  expect(arrival(wide, blocked, at(5, 5), undefined, [])).toEqual({ next: null, interaction: null })
 })
 
 test('no decoration goes on a tile under a pot', () => {
@@ -372,45 +370,30 @@ test('a tap with no route on anything but a pot goes nowhere', () => {
     expect(tapAction(walled, blockedTiles(walled), SPAWN, tile, null)).toEqual({ route: null })
 })
 
-test('a pot asked for by a tap opens once the hero is at rest, wherever that is', () => {
-  const blocked = blockedTiles(crowded)
-
-  expect(arrival(crowded, blocked, SPAWN, undefined, [], 1)).toEqual({ next: null, interaction: null, open: 1 })
-  expect(arrival(crowded, blocked, at(4, 2), undefined, [], 1)).toEqual({
-    next: null,
-    interaction: { kind: 'shop' },
-    open: 1,
-  })
-  expect(arrival(crowded, blocked, SPAWN, 'right', [], 1)).toEqual({ next: at(2, 3), interaction: null, open: null })
-  expect(arrival(crowded, blocked, SPAWN, undefined, [at(2, 3)], 1)).toEqual({ next: at(2, 3), interaction: null, open: null })
-  expect(arrival(crowded, blocked, SPAWN, undefined, [], null)).toEqual({ next: null, interaction: null, open: null })
-})
-
 test('a step that ends on a door or beside a pot announces nothing while the route goes on', () => {
   const blocked = blockedTiles(farm)
 
   expect(arrival(farm, blocked, at(4, 2), undefined, [at(4, 3), at(4, 4)])).toEqual({
     next: at(4, 3),
     interaction: null,
-    open: null,
   })
-  expect(arrival(farm, blocked, at(4, 5), undefined, [at(4, 6)])).toEqual({ next: at(4, 6), interaction: null, open: null })
+  expect(arrival(farm, blocked, at(4, 5), undefined, [at(4, 6)])).toEqual({ next: at(4, 6), interaction: null })
 })
 
 test('the hero coming to rest announces what is there, or nothing on open ground', () => {
   const blocked = blockedTiles(farm)
 
-  expect(arrival(farm, blocked, at(4, 2), undefined, [])).toEqual({ next: null, interaction: { kind: 'shop' }, open: null })
-  expect(arrival(farm, blocked, at(4, 5), undefined, [])).toEqual({ next: null, interaction: null, open: null })
-  expect(arrival(farm, blocked, SPAWN, undefined, [])).toEqual({ next: null, interaction: null, open: null })
+  expect(arrival(farm, blocked, at(4, 2), undefined, [])).toEqual({ next: null, interaction: { kind: 'shop' } })
+  expect(arrival(farm, blocked, at(4, 5), undefined, [])).toEqual({ next: null, interaction: null })
+  expect(arrival(farm, blocked, SPAWN, undefined, [])).toEqual({ next: null, interaction: null })
 })
 
 test('a held key keeps the hero walking past a door, and a blocked step brings him to rest', () => {
   const blocked = blockedTiles(farm)
 
-  expect(arrival(farm, blocked, at(4, 2), 'down', [])).toEqual({ next: at(4, 3), interaction: null, open: null })
-  expect(arrival(farm, blocked, at(4, 2), 'left', [at(4, 3)])).toEqual({ next: at(3, 2), interaction: null, open: null })
-  expect(arrival(farm, blocked, at(4, 2), 'up', [])).toEqual({ next: null, interaction: { kind: 'shop' }, open: null })
+  expect(arrival(farm, blocked, at(4, 2), 'down', [])).toEqual({ next: at(4, 3), interaction: null })
+  expect(arrival(farm, blocked, at(4, 2), 'left', [at(4, 3)])).toEqual({ next: at(3, 2), interaction: null })
+  expect(arrival(farm, blocked, at(4, 2), 'up', [])).toEqual({ next: null, interaction: { kind: 'shop' } })
 })
 
 test('the walk from the spawn to the shop of the demo farm crosses the shed door and opens only the shop', () => {
@@ -465,52 +448,6 @@ test('a hero fenced in by decorations is trapped, and one with a way to the spaw
   expect(trapped(fenced, blockedTiles(fenced), at(1, 8))).toBe(true)
   expect(trapped(fenced, blockedTiles(fenced), at(1, 6))).toBe(false)
   expect(trapped(farm, blockedTiles(farm), SPAWN)).toBe(false)
-})
-
-test.each([
-  [390, 736, 2],
-  [320, 480, 2],
-  [1280, 690, 3],
-  [800, 1280, 4],
-  [1920, 1080, 5],
-])('a %i by %i view zooms by %i', (width, height, zoom) => {
-  expect(zoomFor(width, height)).toBe(zoom)
-})
-
-const onScreen = (world: number, scroll: number, view: number, zoom: number) =>
-  (world - scroll - view / 2) * zoom + view / 2
-
-test.each([
-  [390, 2],
-  [391, 2],
-  [1280, 3],
-  [1281, 3],
-  [736.4, 2],
-])('in a %f wide view at zoom %i the hero is centred and every tile is on a whole pixel', (view, zoom) => {
-  const scroll = scrollFor(328, view, 640, zoom)
-
-  expect(Math.abs(onScreen(328, scroll, view, zoom) - view / 2)).toBeLessThanOrEqual(1)
-  for (const tile of [0, 16, 320, 640]) {
-    const pixel = onScreen(tile, scroll, view, zoom)
-    expect(Math.abs(pixel - Math.round(pixel))).toBeLessThan(1e-6)
-  }
-})
-
-test.each([
-  [390, 2],
-  [391, 2],
-  [1280, 3],
-])('a %i wide view at zoom %i stops at the edges of the map', (view, zoom) => {
-  expect(onScreen(0, scrollFor(8, view, 640, zoom), view, zoom)).toBeCloseTo(0)
-  expect(onScreen(640, scrollFor(632, view, 640, zoom), view, zoom)).toBeCloseTo(view)
-})
-
-test('a map smaller than the view is centred', () => {
-  const scroll = scrollFor(8, 1000, 160, 2)
-
-  expect(onScreen(0, scroll, 1000, 2)).toBeCloseTo(340)
-  expect(onScreen(160, scroll, 1000, 2)).toBeCloseTo(660)
-  expect(scrollFor(150, 1000, 160, 2)).toBe(scroll)
 })
 
 test('a tap on the shop or shed body or door names its panel; the cottage and open ground name none', () => {
