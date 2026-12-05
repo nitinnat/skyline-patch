@@ -144,15 +144,15 @@ test('a season already seen plays nothing and sends nothing', async () => {
   expect(tour).not.toHaveBeenCalled()
 })
 
-test('the Postcards sheet opens from the level sheet, shows every postcard by year and takes one by hand', async () => {
+test('the album’s Postcards tab shows every postcard by year and takes one by hand', async () => {
   const { posted } = serve(KEY)
   offs.push(bridge.on('snap-postcard', (take) => take(document.createElement('canvas'))))
   const user = await renderFarm()
 
-  await user.click(screen.getByRole('button', { name: /^Level/ }))
-  await user.click(await screen.findByRole('button', { name: /Postcards/ }))
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+  await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
 
-  const sheet = await screen.findByRole('dialog', { name: 'Postcards' })
   const wall = within(within(sheet).getByRole('region', { name: '2026' })).getAllByRole('button')
   expect(wall.map((card) => card.getAttribute('aria-label'))).toEqual(['Summer 2026, July 4', 'Autumn 2026, September 1'])
   expect(sheet).not.toHaveTextContent(/Nebraska|Demo Town|40\.0|-100/)
