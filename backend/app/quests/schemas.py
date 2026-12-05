@@ -1,10 +1,11 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
-from app.garden.schemas import Note, Out, PlantLook
+from app.garden.schemas import Note, Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
+from app.quests.economy import level_progress
 
 
 class GardenToday(Out):
@@ -80,11 +81,16 @@ class CompleteIn(BaseModel):
     note: Note | None = None
 
 
-class ActionOut(BaseModel):
+class ActionOut(Progress):
     log_id: int
     coins_earned: int
     coins: int
+    xp_earned: int
     message: str
+
+    @computed_field
+    def leveled_up(self) -> bool:
+        return level_progress(self.xp - self.xp_earned)[0] < self.level
 
 
 class PotPhotoOut(BaseModel):

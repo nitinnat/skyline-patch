@@ -204,6 +204,41 @@ def test_0005_downgrade_refuses_while_devices_are_paired(scratch_database):
     assert alembic("downgrade", "0004").returncode == 0
 
 
+QUESTS = [("done", 10), ("done", 5), ("done", 15), ("open", 10), ("expired", 10)]
+
+
+def test_0006_backfills_experience_from_done_quests_and_can_run_again(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0005").returncode == 0
+    sql(
+        "UPDATE gardens SET coins = 7",
+        "INSERT INTO plants (pot_id, care_profile_id, name, stage) VALUES (1, 1, 'Mint', 'growing')",
+        "INSERT INTO quests (garden_id, day, kind, pot_id, plant_id, reason, reward_coins, status) VALUES "
+        "(1, '2026-01-14', 'water', 1, 1, 'Dry.', 10, 'done'), (1, '2026-01-14', 'look_in', 1, 1, 'Look.', 5, 'done'), "
+        "(1, '2026-01-15', 'protect', 1, 1, 'Frost.', 15, 'done'), (1, '2026-01-15', 'water', 1, 1, 'Dry.', 10, 'open'), "
+        "(1, '2026-01-13', 'water', 1, 1, 'Dry.', 10, 'expired')",
+    )
+
+    upgraded = alembic("upgrade", "head")
+
+    assert upgraded.returncode == 0, upgraded.stderr
+    assert sql("SELECT coins, xp FROM gardens") == [(7, 30)]
+    assert sql("SELECT status, reward_coins FROM quests ORDER BY id") == QUESTS
+
+    assert alembic("downgrade", "0005").returncode == 0
+    assert sql("SELECT count(*) FROM information_schema.columns WHERE table_name = 'gardens' AND column_name = 'xp'") == [(0,)]
+    assert alembic("upgrade", "head").returncode == 0
+    assert sql("SELECT coins, xp FROM gardens") == [(7, 30)]
+    assert sql("SELECT status, reward_coins FROM quests ORDER BY id") == QUESTS
+
+
+def test_0006_starts_a_garden_without_done_quests_at_zero(scratch_database):
+    stage_one_garden()
+
+    assert alembic("upgrade", "head").returncode == 0
+    assert sql("SELECT xp FROM gardens") == [(0,)]
+
+
 def test_the_migrations_build_exactly_the_models(scratch_database):
     assert alembic("upgrade", "head").returncode == 0
 

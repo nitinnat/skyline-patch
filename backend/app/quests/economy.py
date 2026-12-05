@@ -12,6 +12,7 @@ SOIL_WET_NUDGE, MAX_FACTOR = 1.15, 2.0
 EARLY_WATER_NUDGE, MIN_FACTOR = 0.9, 0.5
 BRING_OUT_CLEAR_DAYS = 3
 FROST_F, HEAT_F, WINDY_MPH = 32, 95, 30
+LEVEL_TWO_XP, WEEK_XP, LEVEL_GROWTH = 90, 315, 0.6
 
 
 def temp_factor(max_f: float | None) -> float:
@@ -26,3 +27,15 @@ def temp_factor(max_f: float | None) -> float:
     if max_f < 95:
         return 0.7
     return 0.5
+
+
+def level_need(level: int) -> int:
+    return min(WEEK_XP, round(LEVEL_TWO_XP * level**LEVEL_GROWTH))
+
+
+def level_progress(xp: int) -> tuple[int, int, int]:
+    level = 1
+    while xp >= level_need(level):
+        xp -= level_need(level)
+        level += 1
+    return level, xp, level_need(level)

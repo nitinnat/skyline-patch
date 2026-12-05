@@ -31,8 +31,8 @@ async def test_edit_garden_details_and_the_hero(client, session, garden):
 
     assert r.status_code == 200
     assert r.json() == {"id": garden.id, "name": "Terrace", "latitude": 40.0, "longitude": -100.0,
-                        "timezone": "America/Chicago", "place_name": None, "coins": 0, "outfit": "gardening",
-                        "beard": False, "areas": []}
+                        "timezone": "America/Chicago", "place_name": None, "coins": 0, "xp": 0, "level": 1, "level_xp": 0, "next_level_xp": 90, 
+                        "outfit": "gardening", "beard": False, "areas": []}
     await session.refresh(garden)
     assert (garden.name, garden.outfit, garden.beard) == ("Terrace", Outfit.gardening, False)
 

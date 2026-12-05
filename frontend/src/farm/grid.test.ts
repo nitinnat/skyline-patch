@@ -55,6 +55,10 @@ const STORED: Decoration = { id: 3, item_key: 'lantern', x: null, y: null }
 
 const farm: FarmOut = {
   coins: 0,
+  xp: 0,
+  level: 1,
+  level_xp: 0,
+  next_level_xp: 90,
   outfit: 'everyday',
   beard: true,
   layout: {
