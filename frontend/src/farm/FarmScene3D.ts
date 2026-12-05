@@ -71,7 +71,17 @@ import { buildHomestead, doorOf } from './homestead'
 import { archTurn, isAnimated, LivingDecorations } from './living'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
-import { act, actionFor, effectAt, heldShelter, stance, touching, type Visit, type VisitState } from './visits'
+import {
+  act,
+  actionFor,
+  effectAt,
+  heldShelter,
+  nearestFirst,
+  stance,
+  touching,
+  type Visit,
+  type VisitState,
+} from './visits'
 
 const LIFT = 0.35
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
@@ -572,6 +582,11 @@ export class FarmScene3D implements Surface {
     if (!this.visiting) this.nextVisit()
   }
 
+  visitAll(potIds: number[], kind: QuestKind, care: CareAction) {
+    const order = nearestFirst(potIds, this.walker.tile, (from, potId) => this.routeTo(potId, from))
+    for (const potId of order) this.visit(potId, kind, care)
+  }
+
   private nextVisit() {
     const visit = this.visits.shift()
     this.visiting = visit ? { visit, phase: 'walking' } : null
@@ -630,9 +645,9 @@ export class FarmScene3D implements Surface {
     this.head(visit, route)
   }
 
-  private routeTo(potId: number) {
+  private routeTo(potId: number, from = this.walker.tile) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
-    return pot ? visitRoute(this.farm, this.blocked, this.walker.tile, pot) : null
+    return pot ? visitRoute(this.farm, this.blocked, from, pot) : null
   }
 
   private reach() {
@@ -1339,9 +1354,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('find-hero', () => scene.findHero()),
     bridge.on('overview', () => scene.overview()),
     bridge.on('retry-hero', () => scene.retryHero()),
-    bridge.on('quest-answered', ({ potId, kind, care }) => {
-      scene.visit(potId, kind, care)
-    }),
+    bridge.on('quest-answered', ({ potId, kind, care }) => scene.visit(potId, kind, care)),
+    bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),

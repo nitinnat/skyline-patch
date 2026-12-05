@@ -195,14 +195,21 @@ export interface CompleteIn {
   note?: string | null
 }
 
-export interface ActionOut extends Progress {
-  log_id: number
+export interface Paid extends Progress {
   coins_earned: number
   coins: number
   xp_earned: number
   leveled_up: boolean
   unlocked: string[]
   message: string
+}
+
+export interface ActionOut extends Paid {
+  log_id: number
+}
+
+export interface AnswerAllOut extends Paid {
+  answered: { quest_id: number; pot_id: number; result: ActionOut }[]
 }
 
 export interface GrewPlant {

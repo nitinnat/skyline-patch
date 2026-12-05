@@ -29,6 +29,34 @@ export function touching(tile: Point, pot: FarmPot): Point | undefined {
   return near && { x: near[0], y: near[1] }
 }
 
+// A round of visits in walking order: the pot with the shortest route first, then the nearest to where it left him,
+// the lower pot id winning a tie so a round always walks the same way.
+export function nearestFirst(
+  potIds: number[],
+  from: Point,
+  routeTo: (from: Point, potId: number) => Point[] | null,
+): number[] {
+  const order: number[] = []
+  let left = [...potIds].sort((a, b) => a - b)
+  let at = from
+  while (left.length) {
+    const next = left
+      .flatMap((potId) => {
+        const route = routeTo(at, potId)
+        return route ? [{ potId, route }] : []
+      })
+      .reduce<{ potId: number; route: Point[] } | null>(
+        (best, option) => (best && best.route.length <= option.route.length ? best : option),
+        null,
+      )
+    if (!next) return [...order, ...left]
+    order.push(next.potId)
+    left = left.filter((potId) => potId !== next.potId)
+    at = next.route.at(-1) ?? at
+  }
+  return order
+}
+
 // Where he stands to tend a pot from his tile, and which way he faces. The camera looks north, so in front of the pot
 // he steps aside past its nearer edge (into the next tile only when it is free), and beside it he steps a little
 // towards the camera, so the pot shows next to him rather than behind him. Facing is the walker's turn: 0 looks south.
