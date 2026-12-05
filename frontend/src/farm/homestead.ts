@@ -52,28 +52,33 @@ function stringLights(plan: FarmPlan, farm: FarmOut, glow: Glow) {
   if (!spans.length) return group
   const wire = new THREE.Mesh(mergeGeometries(wires), paint(0x3b3430, 0.6))
   wires.forEach((part) => part.dispose())
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.026, 10, 8).scale(1, 1.3, 1), glow.bulb, spans.length * BULBS)
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 10, 8).scale(1, 1.3, 1), glow.bulb, spans.length * BULBS)
+  const halos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 12, 8), glow.halo, spans.length * BULBS)
   const place = new THREE.Matrix4()
   spans.forEach(({ x, z }, i) => {
     for (let k = 0; k < BULBS; k++) {
       const t = (k + 0.5) / BULBS
-      bulbs.setMatrixAt(i * BULBS + k, place.makeTranslation(x - 0.5 + t, sag(t) - 0.035, z))
+      place.makeTranslation(x - 0.5 + t, sag(t) - 0.04, z)
+      bulbs.setMatrixAt(i * BULBS + k, place)
+      halos.setMatrixAt(i * BULBS + k, place)
     }
   })
-  group.add(wire, bulbs)
+  group.add(wire, bulbs, halos)
   return group
 }
 
 // A wreath of leaves and small berries or flowers on the door, in the season's colours, with a bow in winter.
 function wreath(look: DoorLook) {
   const b = new Builder()
-  const count = 30
+  b.add(new THREE.TorusGeometry(0.18, 0.038, 8, 32), at(v3(0, 0, 0.01)), 'matte', look.leaves[0])
+  const count = 54
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2
-    const r = 0.17 + (i % 2) * 0.025
+    const r = 0.15 + (i % 3) * 0.03
     const color = look.leaves[i % look.leaves.length]
-    const shape = leaf({ color, profile: look.conifer ? 'lance' : 'ovate', aspect: look.conifer ? 0.3 : 0.55, fold: 0.2, curl: 0.1 })
-    b.add(shape, at(v3(Math.cos(a) * r, Math.sin(a) * r, 0.02 + (i % 3) * 0.008), 0.11, 0, -Math.PI / 2 + 0.25, 0).multiply(new THREE.Matrix4().makeRotationY(a + Math.PI / 2)), 'matte')
+    const shape = leaf({ color, profile: look.conifer ? 'lance' : 'ovate', aspect: look.conifer ? 0.35 : 0.6, fold: 0.2, curl: 0.1 })
+    const tilt = new THREE.Matrix4().makeRotationY(a + Math.PI / 2 + (i % 2 ? 0.5 : -0.5))
+    b.add(shape, at(v3(Math.cos(a) * r, Math.sin(a) * r, 0.03 + (i % 3) * 0.01), 0.13, 0, -Math.PI / 2 + 0.35, 0).multiply(tilt), 'matte')
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.3
@@ -99,7 +104,8 @@ function planter(look: DoorLook) {
   box.add(new RoundedBoxGeometry(0.38, 0.02, 0.22, 1, 0.01), at(v3(0, 0.265, 0)), 'matte', 0x4a3426)
   const green = new Builder()
   if (look.conifer) {
-    green.add(new THREE.ConeGeometry(0.13, 0.42, 12).translate(0, 0.21, 0), at(v3(0, 0, 0)), 'matte', 0x2f5e3e)
+    for (const [r, h, y] of [[0.14, 0.26, 0.13], [0.11, 0.22, 0.27], [0.07, 0.16, 0.38]])
+      green.add(new THREE.ConeGeometry(r, h, 12).translate(0, y, 0), at(v3()), 'matte', 0x2f5e3e)
     for (let i = 0; i < 7; i++) {
       const a = i * 2.4
       green.add(sphereGeo(8), at(v3(Math.cos(a) * 0.06, 0.07 + i * 0.04, Math.sin(a) * 0.06 + 0.03), 0.016), 'waxy', look.blooms[0])
@@ -137,7 +143,7 @@ export function buildHomestead(plan: FarmPlan, farm: FarmOut, glow: Glow, season
   if (door) {
     const look = DOOR[season]
     const ring = mesh(wreath(look), false)
-    ring.position.set(door.x, 1.12, door.front + 0.07)
+    ring.position.set(door.x, 1.2, door.front + 0.07)
     const mat = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.025, 0.4, 2, 0.01), paint(0xb08a55, 1))
     mat.position.set(door.x, 0.013, door.front + 0.72)
     mat.receiveShadow = true
