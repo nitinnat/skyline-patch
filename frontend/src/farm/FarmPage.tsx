@@ -128,11 +128,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     scene.game === 'ready',
     useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
   )
-  const savePostcard = useSavePostcard((card) => {
-    if (card.kind === 'season') show(`Your ${card.season} postcard is in the album.`)
-  })
+  const savePostcard = useSavePostcard()
+  const year = Number(gardenDay(timezone, new Date()).slice(0, 4))
   const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
-    savePostcard.mutate({ shot, season: season.season, year: Number(gardenDay(timezone, new Date()).slice(0, 4)), kind })
+    savePostcard.mutate({ shot, season: season.season, year, kind })
   useWrapUpCard(
     !!today.data,
     rewards.queue.length > 0 ||
@@ -607,8 +606,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {current?.kind === 'season' && (
         <SeasonTurnMoment
           season={current.season}
+          year={year}
           gardenName={garden.name}
           onPostcard={(shot) => snapPostcard(shot, 'season')}
+          onAlbum={() => openAlbum('postcards')}
           onDone={next}
         />
       )}
