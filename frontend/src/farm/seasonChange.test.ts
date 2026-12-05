@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seasonOn } from '../world/season'
-import { seasonKey, turnFor } from './seasonTurn'
+import { seasonKey, turnFor } from './seasonChange'
 
 const keyOn = (day: string, latitude = 40) => seasonKey(day, seasonOn(day, latitude).season)
 
