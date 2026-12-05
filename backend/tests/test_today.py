@@ -187,7 +187,7 @@ async def test_rest_reason_in_payload(client, session, pot, plant):
 async def test_headline_frost(client, plant, frosty_http):
     payload = await today(client)
 
-    assert payload["headline"] == "Frost tonight"
+    assert payload["headline"] == "Frost tomorrow night"
     assert payload["weather"]["temp_min_f"] == 50.0
     assert payload["quests"][1] == {
         "id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
@@ -526,8 +526,9 @@ def test_quest_title(kind, title):
         pytest.param({}, None, id="no weather"),
         pytest.param(wx(D), None, id="mild"),
         pytest.param(wx(D, lo=32.0), "Frost tonight", id="freezing today"),
-        pytest.param(wx(D) | wx(TOMORROW, lo=28.0), "Frost tonight", id="freezing tomorrow"),
-        pytest.param(wx(TOMORROW, lo=28.0), "Frost tonight", id="freezing tomorrow, today unknown"),
+        pytest.param(wx(D, lo=32.0) | wx(TOMORROW, lo=28.0), "Frost tonight", id="freezing today and tomorrow"),
+        pytest.param(wx(D) | wx(TOMORROW, lo=28.0), "Frost tomorrow night", id="freezing tomorrow"),
+        pytest.param(wx(TOMORROW, lo=28.0), "Frost tomorrow night", id="freezing tomorrow, today unknown"),
         pytest.param(wx(D, lo=32.1), None, id="just above freezing"),
         pytest.param(wx(D) | wx(TOMORROW + timedelta(days=1), lo=10.0), None, id="freezing in two days"),
         pytest.param(wx(D, rain=0.25), "Rain today", id="rain"),
