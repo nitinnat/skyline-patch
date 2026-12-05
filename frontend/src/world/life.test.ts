@@ -25,9 +25,9 @@ test('a plant pops in from small and ends at its own scale', () => {
 test('a splash adds droplets for a moment and then cleans up', () => {
   const scene = new THREE.Scene()
   playWaterSplash(scene, new THREE.Vector3(1, 0.4, 2))
-  expect(scene.children.length).toBe(2)
+  expect(scene.children.length).toBe(3)
   after(0.3)
-  expect(scene.children.length).toBe(2)
+  expect(scene.children.length).toBe(3)
   after(2)
   expect(scene.children.length).toBe(0)
 })

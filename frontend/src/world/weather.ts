@@ -19,7 +19,7 @@ void main() {
   vec3 dir = normalize(vec3(uWind.x, -uFall, uWind.y));
   p -= dir * uLength * aCorner.y;
   vec4 eye = viewMatrix * vec4(p, 1.0);
-  eye.x += uWidth * aCorner.x;
+  eye.x += uWidth * aCorner.x * (1.0 - eye.z * 0.12);
   vAlpha = uOpacity * (1.0 - aCorner.y * 0.8) * smoothstep(0.0, 0.06, y) * (1.0 - smoothstep(0.85, 1.0, y));
   gl_Position = projectionMatrix * eye;
 }`
@@ -41,7 +41,7 @@ void main() {
     fract(aSeed.z + (uWind.y * falling + cos(uTime * 0.7 + aSeed.w * 30.0) * 0.4) / uSize.z)
   ) * uSize + uOrigin;
   vec4 view = viewMatrix * vec4(p, 1.0);
-  gl_PointSize = min(uPoint * (0.6 + aSeed.w) / -view.z, 28.0);
+  gl_PointSize = min(uPoint * (0.6 + aSeed.w) / -view.z, 40.0);
   vAlpha = uOpacity * smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.9, 1.0, y));
   gl_Position = projectionMatrix * view;
 }`
@@ -157,6 +157,59 @@ function ripples(count: number) {
   return { mesh, uniforms }
 }
 
+const SNOW_COVER = `#include <normal_fragment_maps>
+vec3 snowUp = inverseTransformDirection(normal, viewMatrix);
+float snowCover = uSnowCover * smoothstep(0.3, 0.8, snowUp.y);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), snowCover);
+roughnessFactor = mix(roughnessFactor, 0.9, snowCover);`
+
+const snowCover = { value: 0 }
+const dusted = new WeakSet<THREE.Material>()
+
+function dust(material: THREE.MeshStandardMaterial) {
+  if (dusted.has(material)) return
+  dusted.add(material)
+  const before = material.onBeforeCompile
+  const key = material.customProgramCacheKey
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer)
+    shader.uniforms.uSnowCover = snowCover
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uSnowCover;')
+      .replace('#include <normal_fragment_maps>', SNOW_COVER)
+  }
+  material.customProgramCacheKey = () => `${key.call(material)}-snow`
+  material.needsUpdate = true
+}
+
+function puddles(count: number, bounds: THREE.Box3, scale: number) {
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x8e9eae,
+    roughness: 0.03,
+    metalness: 0.65,
+    envMapIntensity: 1.6,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  })
+  const mesh = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), material, count)
+  const span = bounds.getSize(new THREE.Vector3())
+  const m = new THREE.Matrix4()
+  for (let i = 0; i < count; i++) {
+    const size = (0.35 + seeded(i, 11) * 0.6) * scale
+    m.compose(
+      new THREE.Vector3(bounds.min.x + span.x * seeded(i, 12), bounds.min.y + 0.012 * scale, bounds.min.z + span.z * seeded(i, 13)),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), seeded(i, 14) * 6),
+      new THREE.Vector3(size * (1.2 + seeded(i, 15)), 1, size),
+    )
+    mesh.setMatrixAt(i, m)
+  }
+  mesh.receiveShadow = true
+  return { mesh, material }
+}
+
 interface Original {
   roughness: number
   color: THREE.Color
@@ -168,8 +221,9 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
   const rain = rainMesh(reduced ? 350 : 1400, 0x9fb2c6)
   const snow = snowPoints(reduced ? 250 : 900)
   const rings = ripples(reduced ? 12 : 40)
+  const pools = puddles(Math.max(8, Math.round((bounds.getSize(new THREE.Vector3()).x * bounds.getSize(new THREE.Vector3()).z) / (40 * scale * scale))), bounds, scale)
   const group = new THREE.Group()
-  group.add(rain.mesh, snow.points, rings.mesh)
+  group.add(rain.mesh, snow.points, rings.mesh, pools.mesh)
   group.renderOrder = 3
   stage.scene.add(group)
 
@@ -178,9 +232,12 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
   const box = new THREE.Vector3(Math.min(span.x, 24 * scale), 0, Math.min(span.z, 24 * scale))
   const originals = new Map<THREE.MeshStandardMaterial, Original>()
   const look = { now: CLEAR, target: CLEAR }
-  const sky = { cloud: 0, fog: 0, flash: 0 }
+  const sky = { cloud: 0, fog: 0, flash: 0, gloom: 0 }
+  const rainDay = new THREE.Color(0x7d8ea3)
+  const rainNight = new THREE.Color(0xdce8ff)
   let time = 0
-  let nextFlash = 8
+  let cover = 0
+  let nextFlash = 3
   let flashAt = -10
   let scanned = -10
   let stopTick: (() => void) | null = null
@@ -205,21 +262,26 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     rings.uniforms.uOrigin.value.y = ground + 0.015 * scale
   }
 
+  function scan(snowing: boolean) {
+    if (time - scanned < 2) return
+    scanned = time
+    stage.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial) || o.material === pools.material) return
+      const m = o.material
+      if (snowing && m.type === 'MeshStandardMaterial' && !m.transparent && m.emissive.getHex() === 0) dust(m)
+      if (o.receiveShadow && !o.castShadow && !m.transparent && !m.vertexColors && !originals.has(m))
+        originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
+    })
+  }
+
   function wetten(wet: number) {
-    if (time - scanned > 2) {
-      scanned = time
-      stage.scene.traverse((o) => {
-        if (!(o instanceof THREE.Mesh) || !o.receiveShadow || o.castShadow) return
-        const m = o.material
-        if (m instanceof THREE.MeshStandardMaterial && !m.transparent && !m.vertexColors && !originals.has(m))
-          originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
-      })
-    }
     for (const [m, o] of originals) {
-      m.roughness = o.roughness * (1 - 0.55 * wet)
-      m.color.copy(o.color).multiplyScalar(1 - 0.32 * wet)
-      m.envMapIntensity = o.env + 0.9 * wet
+      m.roughness = o.roughness * (1 - 0.7 * wet)
+      m.color.copy(o.color).multiplyScalar(1 - 0.38 * wet)
+      m.envMapIntensity = o.env + 1.4 * wet
     }
+    pools.mesh.visible = wet > 0.05
+    pools.material.opacity = 0.5 * wet
   }
 
   function flash() {
@@ -229,7 +291,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
       nextFlash = time + 7 + Math.random() * 13
     }
     const t = time - flashAt
-    return look.now.storm * 0.7 * Math.max(Math.exp(-((t / 0.07) ** 2)), 0.55 * Math.exp(-(((t - 0.22) / 0.08) ** 2)))
+    return look.now.storm * 0.9 * Math.max(Math.exp(-((t / 0.07) ** 2)), 0.55 * Math.exp(-(((t - 0.22) / 0.08) ** 2)))
   }
 
   function apply(dt: number) {
@@ -242,28 +304,37 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     rain.mesh.visible = w.rain > 0.01
     const room = Math.min(1, (box.x * box.z * rain.uniforms.uSize.value.y) / (400 * scale ** 3))
     rain.uniforms.uDensity.value = w.rain * room
-    rain.uniforms.uOpacity.value = 0.25 + 0.3 * w.rain
+    const night = Number(stage.scene.userData.glow ?? 0)
+    rain.uniforms.uOpacity.value = (0.4 + 0.35 * w.rain) * (1 + 0.3 * night)
+    rain.uniforms.uColor.value.copy(rainDay).lerp(rainNight, night)
     rain.uniforms.uFall.value = 22 * scale
     rain.uniforms.uLength.value = (0.25 + 0.2 * w.rain) * scale
-    rain.uniforms.uWidth.value = 0.007 * scale
+    rain.uniforms.uWidth.value = 0.009 * scale
     rain.uniforms.uWind.value.copy(drift)
     snow.points.visible = w.snow > 0.01
     snow.uniforms.uDensity.value = w.snow * Math.min(1, room * 1.5)
-    snow.uniforms.uOpacity.value = 0.9
-    snow.uniforms.uFall.value = 1.6 * scale
-    snow.uniforms.uPoint.value = 90 * scale * Math.min(window.devicePixelRatio, 2)
+    snow.uniforms.uOpacity.value = 1
+    snow.uniforms.uFall.value = 1.1 * scale
+    snow.uniforms.uPoint.value = 150 * scale * Math.min(window.devicePixelRatio, 2)
     snow.uniforms.uWind.value.copy(drift).multiplyScalar(0.6)
     rings.mesh.visible = w.rain > 0.05 && w.wet > 0.3
     rings.uniforms.uOpacity.value = 0.5 * Math.min(w.rain * 1.5, 1) * w.wet
     rings.uniforms.uRadius.value = 0.14 * scale
+    scan(look.target.snow > 0.05)
     wetten(w.wet)
+    cover = Math.min(0.65, Math.max(0, cover + dt * (w.snow > 0.05 ? w.snow / 20 : -1 / 30)))
+    snowCover.value = cover
+    stage.scene.userData.precip = Math.max(w.rain, w.snow)
     setWind(w.wind)
-    const next = { cloud: w.cloud, fog: w.fog, flash: flash() }
-    if (Math.abs(next.cloud - sky.cloud) + Math.abs(next.fog - sky.fog) + Math.abs(next.flash - sky.flash) > 0.002) {
+    const next = { cloud: w.cloud, fog: w.fog, flash: flash(), gloom: Math.max(w.storm, w.rain * 0.3) }
+    if (
+      Math.abs(next.cloud - sky.cloud) + Math.abs(next.fog - sky.fog) + Math.abs(next.flash - sky.flash) + Math.abs(next.gloom - sky.gloom) >
+      0.002
+    ) {
       Object.assign(sky, next)
       stage.setSky(sky)
     }
-    if (settled(w, look.target) && !busy(w) && w.wet < 0.01) {
+    if (settled(w, look.target) && !busy(w) && w.wet < 0.01 && cover === 0) {
       stopTick?.()
       stopTick = null
     }
@@ -285,9 +356,11 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
         m.color.copy(o.color)
         m.envMapIntensity = o.env
       }
-      stage.setSky({ cloud: 0, fog: 0, flash: 0 })
+      stage.setSky({ cloud: 0, fog: 0, flash: 0, gloom: 0 })
+      stage.scene.userData.precip = 0
+      snowCover.value = 0
       setWind()
-      for (const o of [rain.mesh, snow.points, rings.mesh]) {
+      for (const o of [rain.mesh, snow.points, rings.mesh, pools.mesh]) {
         o.geometry.dispose()
         if (o.material instanceof THREE.Material) o.material.dispose()
       }

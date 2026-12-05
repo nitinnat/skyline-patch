@@ -31,23 +31,25 @@ const size = new THREE.Vector3()
 
 export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1) {
   const reduced = reducedMotion()
-  const count = reduced ? 6 : 26
+  const count = reduced ? 8 : 48
   const material = new THREE.MeshStandardMaterial({ color: 0x8fd0ff, roughness: 0.15, transparent: true, opacity: 0.85, depthWrite: false })
   const drops = new THREE.InstancedMesh(dropGeo, material, count)
   drops.frustumCulled = false
   const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.6, depthWrite: false })
   const ring = new THREE.Mesh(ringGeo, ringMaterial)
   ring.position.copy(position).setY(position.y + 0.01 * scale)
-  scene.add(drops, ring)
+  const outer = new THREE.Mesh(ringGeo, ringMaterial)
+  outer.position.copy(ring.position)
+  scene.add(drops, ring, outer)
   const velocities = Array.from({ length: count }, (_, i) => {
     const a = rand(i + 1) * Math.PI * 2
-    const out = (0.5 + rand(i + 7) * 1.1) * scale
-    return new THREE.Vector3(Math.cos(a) * out, (1.4 + rand(i + 13) * 1.2) * scale, Math.sin(a) * out)
+    const out = (0.4 + rand(i + 7) * 1.3) * scale
+    return new THREE.Vector3(Math.cos(a) * out, (1.3 + rand(i + 13) * 1.6) * scale, Math.sin(a) * out)
   })
-  const life = reduced ? 0.4 : 0.9
+  const life = reduced ? 0.45 : 1.1
   play((t) => {
     if (t >= life) {
-      scene.remove(drops, ring)
+      scene.remove(drops, ring, outer)
       drops.dispose()
       material.dispose()
       ringMaterial.dispose()
@@ -57,13 +59,15 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
     velocities.forEach((v, i) => {
       at.copy(position).addScaledVector(v, t)
       at.y = Math.max(position.y, at.y - 4.9 * scale * t * t)
-      const r = 0.032 * scale * (0.5 + fade * 0.5)
+      const r = 0.036 * scale * (0.45 + fade * 0.55)
       drops.setMatrixAt(i, matrix.compose(at, spin.identity(), size.set(r, r * 1.3, r)))
     })
     drops.instanceMatrix.needsUpdate = true
     material.opacity = 0.85 * fade
-    ring.scale.setScalar(scale * (0.05 + t * 0.7))
-    ringMaterial.opacity = 0.6 * fade
+    ring.scale.setScalar(scale * (0.08 + t * 0.6))
+    outer.scale.setScalar(scale * (0.05 + Math.max(0, t - 0.15) * 0.95))
+    outer.visible = t > 0.15
+    ringMaterial.opacity = 0.7 * fade
     return true
   })
 }
@@ -147,7 +151,8 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, { size
   flies.onBeforeRender = (_renderer, renderScene) => {
     const t = now()
     const glow = Number(renderScene.userData.glow ?? 0)
-    const day = Math.max(0, 1 - glow * 2)
+    const wet = Math.min(1, Number(renderScene.userData.precip ?? 0) * 2.5)
+    const day = Math.max(0, 1 - glow * 2) * (1 - wet)
     for (const { group, wings, phase } of flyers) {
       group.visible = day > 0.05
       if (!group.visible) continue
@@ -162,7 +167,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, { size
       group.scale.setScalar(0.2 * scale * day)
       group.updateMatrixWorld()
     }
-    flies.count = glow > 0.05 ? count : 0
+    flies.count = glow > 0.05 ? Math.round(count * (1 - wet)) : 0
     glowMaterial.opacity = Math.min(1, glow)
     seeds.forEach(([sx, sy, sz, p], i) => {
       at.set(
