@@ -37,13 +37,9 @@ function OpenQuest({
         onAnswer={(answer, from) => care.mutate({ send: answer.send, note: null, from, kind: quest.kind })}
         openLabel={pot ? `Open ${plantNames(pot.plants) || 'pot'}` : undefined}
         onOpen={pot && (() => onOpen(pot.id))}
+        error={care.error?.message}
         compact
       />
-      {care.error && (
-        <p role="alert" className="px-2 pt-1.5 text-sm font-semibold text-berry">
-          {care.error.message}
-        </p>
-      )}
     </li>
   )
 }

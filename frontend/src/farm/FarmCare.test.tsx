@@ -827,6 +827,42 @@ test('a reward that lands after Today gave way to a pot sheet still toasts but n
   expect(bottoms.at(-1)).toBeCloseTo(covering(0.62))
 })
 
+test('a failed answer in Today shows why over the title, so its buttons stay put and the title cannot open the pot', async () => {
+  server.use(
+    http.post('/api/quests/:id/complete', () => HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+  const quest = within(today.getByRole('group', { name: 'Bring the Rosemary back out' }))
+
+  await user.click(quest.getByRole('button', { name: 'Brought it out' }))
+
+  expect(await quest.findByRole('alert')).toHaveTextContent('The garden is napping.')
+  expect(quest.queryByRole('button', { name: 'Open Rosemary' })).not.toBeInTheDocument()
+  expect(quest.getByRole('button', { name: 'Brought it out' })).toBeEnabled()
+})
+
+test('opening Today or the weather leaves the camera alone, and a quest visit frames past the dipped sheet', async () => {
+  const bottoms = measureSheets()
+  const user = renderFarm()
+  await screen.findByRole('navigation', { name: 'Game' })
+  await waitFor(() => expect(bottoms).not.toEqual([]))
+
+  const today = await openToday(user)
+  expect(new Set(bottoms)).toEqual(new Set([0]))
+  act(() => bridge.emit('visits-pending', true))
+  await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.34)))
+  act(() => bridge.emit('visits-pending', false))
+  await waitFor(() => expect(bottoms.at(-1)).toBe(0))
+  const since = bottoms.length
+  await user.click(today.getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: 'Weather' }))
+  await screen.findByRole('dialog', { name: '72°F' })
+
+  expect(new Set(bottoms.slice(since))).toEqual(new Set([0]))
+})
+
 test('an answer that reaches a level shows the level card, and one that does not shows none', async () => {
   const levels = vi.fn()
   const off = bridge.on('level-up', levels)

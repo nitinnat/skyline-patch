@@ -1,6 +1,6 @@
 import { bell, noise, range, tone, type Voice } from './synth'
 
-export type SoundOptions = { surface?: 'grass' | 'path'; bell?: boolean }
+export type SoundOptions = { surface?: 'grass' | 'path'; bell?: boolean; gain?: number; pan?: number }
 
 type Recipe = (v: Voice, options: SoundOptions & { foot: number }) => void
 
@@ -24,13 +24,23 @@ export const SOUNDS = [
   'step',
   'door',
   'levelup',
+  'flutter',
+  'hum',
   'grow',
   'wrapup',
+  'chime',
+  'croak',
 ] as const
 
 export type SoundName = (typeof SOUNDS)[number]
 
 const C6 = 1046.5
+const CHIME = [1174.7, 1318.5, 1480, 1760, 1975.5]
+const TUBE: [number, number, number][] = [
+  [1, 1, 2.8],
+  [2.76, 0.32, 1.3],
+  [5.4, 0.1, 0.5],
+]
 const E6 = 1318.5
 
 const recipes: Record<SoundName, Recipe> = {
@@ -232,6 +242,33 @@ const recipes: Record<SoundName, Recipe> = {
     })
     bell(v, 2093, 0.27, 0.05, 0.5)
   },
+  flutter: (v) => {
+    for (let i = 0; i < 6; i++)
+      noise(v, {
+        delay: i * 0.045 + range(0, 0.012),
+        filter: 'bandpass',
+        freq: range(900, 1500) - i * 60,
+        q: 0.8,
+        peak: 0.07 * (1 - i * 0.12),
+        attack: 0.006,
+        decay: 0.035,
+        pan: range(-0.3, 0.3),
+      })
+  },
+  hum: (v) => {
+    tone(v, {
+      type: 'sawtooth',
+      freq: 218,
+      to: 232,
+      glide: 0.9,
+      peak: 0.022,
+      attack: 0.25,
+      hold: 0.5,
+      decay: 0.45,
+      vibrato: { rate: 11, depth: 7 },
+      filter: { type: 'lowpass', freq: 900, q: 0.7 },
+    })
+  },
   grow: (v) => {
     noise(v, { filter: 'bandpass', freq: 900, to: 3600, glide: 0.5, q: 1.1, peak: 0.12, attack: 0.12, decay: 0.4, wet: 0.25 })
     ;[783.99, 880, 1046.5, 1174.7, 1568].forEach((freq, i) =>
@@ -247,9 +284,39 @@ const recipes: Record<SoundName, Recipe> = {
     )
     bell(v, 1568, 0.56, 0.05, 0.9, 0.45)
   },
+  chime: (v, { gain = 1, pan = 0 }) => {
+    let delay = 0
+    for (let strikes = 1 + Math.floor(Math.random() * 3); strikes > 0; strikes--) {
+      const freq = CHIME[Math.floor(Math.random() * CHIME.length)]
+      const peak = 0.08 * gain * range(0.6, 1)
+      for (const [ratio, share, decay] of TUBE)
+        tone(v, { freq: freq * ratio, delay, peak: peak * share, attack: 0.003, decay, wet: 0.45, pan })
+      delay += range(0.12, 0.32)
+    }
+  },
+  croak: (v, { gain = 1, pan = 0 }) => {
+    for (const [start, pulses] of [
+      [0, 4],
+      [0.24, 6],
+    ])
+      for (let i = 0; i < pulses; i++)
+        tone(v, {
+          type: 'sawtooth',
+          delay: start + i * 0.028,
+          freq: 150,
+          to: 118,
+          glide: 0.03,
+          peak: 0.14 * gain,
+          attack: 0.004,
+          decay: 0.03,
+          pan,
+          wet: 0.2,
+          filter: { type: 'bandpass', freq: 520, q: 3 },
+        })
+  },
 }
 
-const SPREAD: Partial<Record<SoundName, number>> = { deny: 0.2, step: 1.2, drop: 0.8, place: 0.8 }
+const SPREAD: Partial<Record<SoundName, number>> = { deny: 0.2, step: 1.2, drop: 0.8, place: 0.8, chime: 0.1, croak: 2 }
 
 export function voice(name: SoundName, v: Omit<Voice, 'pitch'>, options: SoundOptions & { foot: number }) {
   const cents = (Math.random() * 2 - 1) * 45 * (SPREAD[name] ?? 1)
