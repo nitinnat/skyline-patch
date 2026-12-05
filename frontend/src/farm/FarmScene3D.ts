@@ -253,7 +253,7 @@ export class FarmScene3D implements Surface {
     this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion())
     this.stage.scene.add(model)
     const { w, h } = chosen.item
-    this.camera.lookAt({ centre: { x: spot.x + w / 2, z: spot.y + h / 2 }, distance: this.camera.distance }, false)
+    this.camera.lookAt([{ x: spot.x - 3, y: spot.y - 3, w: w + 6, h: h + 6 }], false)
   }
 
   private dropGhost() {
