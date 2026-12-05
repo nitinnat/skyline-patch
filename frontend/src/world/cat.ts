@@ -39,7 +39,7 @@ export interface Cat {
   step: number
 }
 
-export const PACE = { walk: 0.42, trot: 0.95 }
+export const PACE = { walk: 0.42, trot: 0.8 }
 export const SIT = { min: 7, max: 16 }
 export const NAP = { min: 25, max: 60 }
 export const STRETCH = 1.8
@@ -90,7 +90,7 @@ export function createCat(home: CatHome, rand: Rand) {
     cat.path = path
     cat.step = 0
     cat.then = then
-    cat.face = then === 'sit' ? (rand() - 0.5) * 1.6 : rand() * Math.PI * 2
+    cat.face = (rand() - 0.5) * 1.6
     cat.mode = 'walk'
     cat.time = 0
   }
