@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
 import { Button, ErrorText } from '../components/ui'
+import { CertificateSteps } from './CertificateSteps'
 import { pairingKeys } from './queries'
 
 export function PairingScreen() {
@@ -49,6 +50,7 @@ export function PairingScreen() {
         {pair.isPending ? 'Pairing...' : 'Pair'}
       </Button>
       <ErrorText error={pair.error} />
+      <CertificateSteps />
     </form>
   )
 }

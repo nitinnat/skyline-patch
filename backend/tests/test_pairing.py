@@ -2,12 +2,16 @@ from datetime import timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.main import MAX_BODY_BYTES, app
-from app.models import PairedDevice
+import asyncio
+
+from app.gate import MAX_BODY_BYTES
+from app.main import app
+from app.models import PairedDevice, Quest
+from app.pairing import access
 from app.pairing.access import INGRESS_HEADER, allowed_host, device_name
-from tests.conftest import DEFAULT_NOW
+from tests.conftest import DEFAULT_NOW, INGRESS_SECRET
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1"
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
@@ -18,7 +22,7 @@ async def phone(client):
     """A device on the home network: it comes in through the frontend's network listener."""
     transport = ASGITransport(app=app)
     headers = {INGRESS_HEADER: "lan", "user-agent": IPHONE}
-    async with AsyncClient(transport=transport, base_url="http://192.168.1.20:5181", headers=headers) as phone:
+    async with AsyncClient(transport=transport, base_url="https://192.168.1.20:5181", headers=headers) as phone:
         yield phone
 
 
@@ -54,7 +58,8 @@ async def test_a_code_from_the_laptop_pairs_a_phone_for_good(client, phone, sess
 
     assert r.status_code == 201 and r.json() == {"access": "paired"}
     cookie = r.headers["set-cookie"].lower()
-    assert "httponly" in cookie and "samesite=strict" in cookie and f"max-age={400 * 24 * 3600}" in cookie
+    assert "httponly" in cookie and "samesite=strict" in cookie and "secure" in cookie
+    assert f"max-age={400 * 24 * 3600}" in cookie
     assert (await phone.get("/api/pairing")).json() == {"access": "paired"}
     assert (await phone.get("/api/garden")).status_code == 200
     device = await session.scalar(select(PairedDevice))
@@ -79,11 +84,13 @@ async def test_an_expired_code_is_refused(client, phone, set_now):
     assert (await pair(phone, code)).status_code == 403
 
 
-async def test_a_new_code_replaces_the_last_one(client, phone):
-    old = await new_code(client)
-    new = await new_code(client)
+async def test_a_new_code_replaces_the_last_one(client, phone, monkeypatch):
+    numbers = iter([111111, 222222])
+    monkeypatch.setattr(access.secrets, "randbelow", lambda _: next(numbers))
+    old, new = await new_code(client), await new_code(client)
 
-    assert (await pair(phone, old)).status_code == 403 or old == new
+    assert (old, new) == ("111111", "222222")
+    assert (await pair(phone, old)).status_code == 403
     assert (await pair(phone, new)).status_code == 201
 
 
@@ -198,6 +205,9 @@ async def test_an_unknown_host_is_refused_before_any_route(client, garden):
         ({"origin": "http://evil.example"}, True),
         ({"origin": "null"}, True),
         ({"origin": "http://localhost"}, False),
+        ({"origin": "https://localhost"}, True),
+        ({"origin": "http://localhost:1"}, True),
+        ({"origin": "not a url"}, True),
         ({}, False),
     ],
 )
@@ -209,8 +219,21 @@ async def test_writes_from_other_sites_are_refused(client, session, garden, head
     assert (r.json() == {"detail": "Requests from other sites are refused."}) is refused
 
 
-async def test_reads_from_other_sites_are_left_to_the_browser(client, garden):
-    assert (await client.get("/api/garden", headers={"sec-fetch-site": "cross-site"})).status_code == 200
+@pytest.mark.parametrize("path", ["/api/today", "/api/garden", "/api/weather/now"])
+async def test_reads_from_other_sites_are_refused_too(client, session, garden, plant, path):
+    r = await client.get(path, headers={"sec-fetch-site": "cross-site"})
+
+    assert r.status_code == 403
+    assert await session.scalar(select(func.count()).select_from(Quest)) == 0
+
+
+async def test_a_phone_origin_must_be_https(client, phone):
+    assert (await phone.post("/api/pairing", json={"code": "123456"},
+                             headers={"origin": "http://192.168.1.20:5181"})).status_code == 403
+    assert (await phone.post("/api/pairing", json={"code": "123456"},
+                             headers={"origin": "https://192.168.1.20:5181"})).status_code == 403
+    assert (await phone.post("/api/pairing", json={"code": "123456"},
+                             headers={"origin": "https://192.168.1.20:5181"})).json()["detail"].startswith("That code")
 
 
 async def test_a_body_that_says_it_is_too_large_is_refused_unread(client, pot, media_dir):
@@ -247,3 +270,130 @@ async def test_a_streamed_body_is_cut_off_at_the_limit(client, pot, media_dir):
 )
 def test_a_device_is_named_from_its_browser(user_agent, name):
     assert device_name(user_agent) == name
+
+
+
+@pytest.mark.parametrize(
+    "ingress",
+    [None, "local", "local ", "local wrong-secret", f"local {INGRESS_SECRET} ", f"LOCAL {INGRESS_SECRET}", "lan",
+     f"lan, local {INGRESS_SECRET}"],
+)
+async def test_only_the_loopback_listeners_exact_secret_counts_as_the_laptop(client, garden, ingress):
+    transport = ASGITransport(app=app)
+    headers = {} if ingress is None else {INGRESS_HEADER: ingress}
+    async with AsyncClient(transport=transport, base_url="https://192.168.1.20:5181", headers=headers) as device:
+        assert (await device.get("/api/pairing")).json() == {"access": "none"}
+        assert (await device.get("/api/garden")).status_code == 401
+        assert (await device.post("/api/pairing/codes")).status_code == 403
+
+
+async def test_nothing_counts_as_the_laptop_before_start_up_makes_the_secret(client, garden):
+    app.state.ingress_secret = None
+
+    assert (await client.get("/api/garden", headers={INGRESS_HEADER: "local None"})).status_code == 401
+
+
+async def test_a_code_in_other_scripts_digits_is_refused_while_a_code_is_live(client, phone):
+    await new_code(client)
+
+    r = await pair(phone, "\u0661\u0662\u0663\u0664\u0665\u0666")
+
+    assert r.status_code == 422
+
+
+async def test_the_laptop_sees_when_a_code_stops_working(client, phone, monkeypatch):
+    monkeypatch.setattr(access.secrets, "randbelow", lambda _: 123456)
+    await new_code(client)
+    assert (await client.get("/api/pairing/codes")).json() == {"expires_in": 300}
+
+    for _ in range(5):
+        await pair(phone, "000000")
+
+    assert (await client.get("/api/pairing/codes")).json() == {"expires_in": None}
+    assert (await phone.get("/api/pairing/codes")).status_code == 403
+
+
+async def test_a_device_paired_longer_ago_than_its_lifetime_is_refused(client, phone, garden, set_now):
+    await pair(phone, await new_code(client))
+
+    set_now(DEFAULT_NOW + timedelta(days=401))
+
+    assert (await phone.get("/api/garden")).status_code == 401
+
+
+async def test_private_answers_are_never_cached(client, phone, garden, media_dir):
+    (media_dir / f"{'e' * 32}.png").write_bytes(PNG)
+    await pair(phone, await new_code(client))
+
+    for path in ("/api/garden", f"/media/{'e' * 32}.png"):
+        assert (await phone.get(path)).headers["cache-control"] == "private, no-store", path
+    assert (await phone.get("/api/garden", headers={"cookie": "garden_device=nope"})).headers["cache-control"] == "no-store"
+
+
+async def test_an_unpaired_upload_is_refused_without_reading_its_body(pot, client):
+    read = []
+
+    async def receive():
+        read.append(True)
+        return {"type": "http.request", "body": b"x" * 1024, "more_body": True}
+
+    sent = []
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "https",
+        "path": f"/api/pots/{pot.id}/photo", "raw_path": b"", "query_string": b"", "root_path": "",
+        "headers": [(b"host", b"192.168.1.20:5181"), (INGRESS_HEADER.encode(), b"lan"),
+                    (b"content-type", b"multipart/form-data; boundary=x")],
+        "client": ("127.0.0.1", 1), "server": ("192.168.1.20", 5181),
+    }
+
+    await app(scope, receive, send)
+
+    assert sent[0]["status"] == 401 and read == []
+
+
+async def test_a_pairing_request_is_small(phone):
+    r = await phone.post("/api/pairing", content=b"{" + b" " * 2048 + b"}", headers={"content-type": "application/json"})
+
+    assert r.status_code == 413
+
+
+async def test_uploads_run_a_few_at_a_time(client, pot, media_dir):
+    gate = asyncio.Event()
+
+    async def slow_chunks():
+        yield b'--x\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n'
+        await gate.wait()
+        yield PNG + b"\r\n--x--\r\n"
+
+    headers = {"content-type": "multipart/form-data; boundary=x"}
+    first = asyncio.create_task(client.post(f"/api/pots/{pot.id}/photo", content=slow_chunks(), headers=headers))
+    second = asyncio.create_task(client.post(f"/api/pots/{pot.id}/photo", content=slow_chunks(), headers=headers))
+    await asyncio.sleep(0.2)
+
+    third = await client.post(f"/api/pots/{pot.id}/photo", files={"file": ("a.png", PNG, "image/png")})
+    gate.set()
+
+    assert third.status_code == 503
+    assert [(await first).status_code, (await second).status_code] == [201, 201]
+
+
+async def test_a_phone_can_fetch_the_certificate_authority_unpaired(phone, tls_dir):
+    crt = await phone.get("/api/pairing/ca.crt")
+    profile = await phone.get("/api/pairing/ca.mobileconfig")
+
+    assert crt.status_code == 200 and crt.headers["content-type"] == "application/x-x509-ca-cert"
+    assert profile.headers["content-type"] == "application/x-apple-aspen-config"
+    assert b"com.apple.security.root" in profile.content and b"Garden Game local CA" in profile.content
+
+
+async def test_the_laptop_gets_the_phone_address_as_a_qr_code(client, phone, tls_dir):
+    setup = (await client.get("/api/pairing/phone")).json()
+
+    assert setup["url"] == "https://garden-laptop.local:5181" and len(setup["fingerprint"].split(":")) == 32
+    qr = await client.get("/api/pairing/phone.svg")
+    assert qr.status_code == 200 and qr.headers["content-type"] == "image/svg+xml" and b"<svg" in qr.content
+    assert (await phone.get("/api/pairing/phone.svg")).status_code == 403

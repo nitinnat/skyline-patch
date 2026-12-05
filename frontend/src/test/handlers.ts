@@ -364,6 +364,8 @@ export const demoToday: TodayOut = {
 
 export const demoCode: PairingCode = { code: '482913', expires_in: 300 }
 
+export const demoPhoneSetup = { url: 'https://garden-laptop.local:5181', fingerprint: 'AB:CD' }
+
 export const demoDevices: PairedDevice[] = [
   { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' },
 ]
@@ -569,6 +571,8 @@ export const handlers = [
   http.get('/api/pairing', () => HttpResponse.json({ access: 'local' })),
   http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' }, { status: 201 })),
   http.post('/api/pairing/codes', () => HttpResponse.json(demoCode, { status: 201 })),
+  http.get('/api/pairing/codes', () => HttpResponse.json({ expires_in: 300 })),
+  http.get('/api/pairing/phone', () => HttpResponse.json(demoPhoneSetup)),
   http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
   http.delete('/api/pairing/devices/:id', noContent),
   http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),

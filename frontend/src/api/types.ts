@@ -333,6 +333,15 @@ export interface PairingCode {
   expires_in: number
 }
 
+export interface CodeLeft {
+  expires_in: number | null
+}
+
+export interface PhoneSetup {
+  url: string | null
+  fingerprint: string
+}
+
 export interface PairedDevice {
   id: number
   name: string

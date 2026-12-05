@@ -20,10 +20,11 @@ services:
     container_name: backend
     restart: unless-stopped
     env_file: .env
-    # Not published: the frontend's proxy reaches it on the compose network, and it trusts the proxy to say which
-    # listener each request came in on.
+    # Not published: the frontend's proxy reaches it on the compose network. At start-up it writes the local
+    # certificate authority, the HTTPS certificate for LAN_HOSTS (set in .env) and the laptop secret into local_tls.
     volumes:
       - media:/data/media
+      - local_tls:/data/tls
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
       interval: 10s
@@ -38,10 +39,14 @@ services:
     build: ./frontend
     container_name: frontend
     restart: unless-stopped
-    # 5180 is the laptop's own browser and needs no pairing; 5181 is for phones on the home network, which pair once.
+    # 5180 is the laptop's own browser over HTTP and needs no pairing; 5181 is HTTPS for phones on the home network,
+    # which pair once. The laptop boundary relies on the loopback publish: use Docker Desktop, or Docker Engine 28 or
+    # later, where a 127.0.0.1 port is not reachable from other machines.
     ports:
       - "127.0.0.1:5180:5173"
       - "5181:5174"
+    volumes:
+      - local_tls:/secrets:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -49,4 +54,5 @@ services:
 volumes:
   postgres_data:
   media:
+  local_tls:
   frontend_node_modules:

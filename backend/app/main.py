@@ -3,29 +3,26 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.catalogue.router import router as catalogue_router
+from app.config import settings
 from app.db import SessionLocal
-from app.deps import get_session
+from app.deps import get_now, get_session
 from app.farm.router import router as farm_router
 from app.farm.service import reconcile_every_garden
 from app.garden.router import router as garden_router
-from app.pairing.access import UNSAFE_METHODS, allowed_host, cross_site, require_device
+from app.gate import Admission, LimitBody
+from app.local_tls import ensure_local_tls
+from app.models import Garden
 from app.pairing.router import router as pairing_router
 from app.profiles.router import router as profiles_router
-from app.quests.photos import MAX_PHOTO_BYTES
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
 from app.weather.router import router as weather_router
-
-MAX_BODY_BYTES = MAX_PHOTO_BYTES + 64 * 1024
-TOO_LARGE = "The request is too large."
 
 
 class NoQueryStrings(logging.Filter):
@@ -41,61 +38,35 @@ class NoQueryStrings(logging.Filter):
 logging.basicConfig()
 logging.getLogger("app").setLevel(logging.INFO)
 logging.getLogger("uvicorn.access").addFilter(NoQueryStrings())
-
-
-class LimitBody:
-    """Refuses a body over MAX_BODY_BYTES before it is parsed or spooled to disk, whether or not it states its
-    length. Raising HTTPException from `receive` lets FastAPI answer it, where any other error becomes a 400."""
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            return await self.app(scope, receive, send)
-        length = dict(scope["headers"]).get(b"content-length")
-        if length is not None and int(length) > MAX_BODY_BYTES:
-            return await JSONResponse({"detail": TOO_LARGE}, 413)(scope, receive, send)
-        received = 0
-
-        async def limited() -> Message:
-            nonlocal received
-            message = await receive()
-            received += len(message.get("body", b""))
-            if received > MAX_BODY_BYTES:
-                raise HTTPException(413, TOO_LARGE)
-            return message
-
-        await self.app(scope, limited, send)
+logger = logging.getLogger("app.main")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.ingress_secret = ensure_local_tls(settings.tls_dir, settings.lan_host_list, get_now())
     async with SessionLocal() as session:
         await reconcile_every_garden(session)
+        gardens = (await session.scalars(select(Garden.id).order_by(Garden.id))).all()
+        if len(gardens) > 1:
+            logger.warning("[gardens] %s gardens exist (ids %s); the game uses garden %s", len(gardens), gardens,
+                           gardens[0])
     async with httpx.AsyncClient() as http:
         app.state.http = http
         yield
 
 
 app = FastAPI(title="Garden", lifespan=lifespan)
+# Until start-up has made the secret, nothing counts as the laptop.
+app.state.ingress_secret = None
+app.state.sessions = SessionLocal
+app.state.clock = get_now
 app.add_middleware(LimitBody)
+app.add_middleware(Admission)
 
-
-@app.middleware("http")
-async def guard(request: Request, call_next):
-    if not allowed_host(request.headers.get("host", "")):
-        return JSONResponse({"detail": "Unknown host."}, 400)
-    if request.method in UNSAFE_METHODS and cross_site(request):
-        return JSONResponse({"detail": "Requests from other sites are refused."}, 403)
-    return await call_next(request)
-
-
-paired = [Depends(require_device)]
-for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router):
-    app.include_router(router, prefix="/api", dependencies=paired)
-app.include_router(pairing_router, prefix="/api")
-app.include_router(photos_router, dependencies=paired)
+for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
+               pairing_router):
+    app.include_router(router, prefix="/api")
+app.include_router(photos_router)
 
 
 @app.get("/api/health")

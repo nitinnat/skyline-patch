@@ -9,24 +9,22 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from urllib.parse import urlsplit
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import get_now, get_session
 from app.models import PairedDevice
 
-# Docker Desktop hides the client's address, so the frontend proxy says which of its two listeners a request came
-# in on: the one published on the laptop's loopback, or the one published to the home network. It always sets
-# this header, overwriting whatever the client sent; the backend itself is not published.
+# Docker Desktop hides the client's address, so the frontend server says which of its two listeners a request came
+# in on. It replaces this header on every request before proxying: the loopback listener's value carries a secret
+# the backend made at start-up, so it cannot be forged by a client, and every other request is marked "lan".
 INGRESS_HEADER = "x-garden-ingress"
 COOKIE = "garden_device"
-COOKIE_MAX_AGE = 400 * 24 * 3600
+DEVICE_LIFETIME = timedelta(days=400)
 SEEN_EVERY = timedelta(hours=1)
 CODE_LIFETIME = timedelta(minutes=5)
 WRONG_GUESSES = 5
 ATTEMPTS_PER_MINUTE = 10
-UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 PLATFORMS = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Macintosh", "Mac"),
              ("Windows", "Windows PC"), ("CrOS", "Chromebook"), ("Linux", "Linux"))
 BROWSERS = (("EdgiOS|Edg/", "Edge"), ("CriOS|Chrome/", "Chrome"), ("FxiOS|Firefox/", "Firefox"), ("Safari/", "Safari"))
@@ -38,8 +36,9 @@ class Access(StrEnum):
     none = "none"
 
 
-def is_local(request: Request) -> bool:
-    return request.headers.get(INGRESS_HEADER) == "local"
+def from_laptop(ingress: str | None, secret: str | None) -> bool:
+    """Only an exact match with the loopback listener's value counts; anything else, or no secret, is the network."""
+    return secret is not None and ingress is not None and hmac.compare_digest(ingress, f"local {secret}")
 
 
 def token_hash(token: str) -> str:
@@ -64,14 +63,13 @@ def allowed_host(host: str) -> bool:
     return address.is_loopback or address.is_private
 
 
-def cross_site(request: Request) -> bool:
-    """Browsers send Sec-Fetch-Site on every request and Origin on writes; a client that sends neither is not a
-    browser that another site could be driving."""
-    site = request.headers.get("sec-fetch-site")
-    if site is not None:
-        return site not in ("same-origin", "none")
-    origin = request.headers.get("origin")
-    return origin is not None and urlsplit(origin).netloc != request.headers.get("host")
+def cross_site(fetch_site: str | None, origin: str | None, host: str | None, local: bool) -> bool:
+    """Browsers send Sec-Fetch-Site on every request and Origin on writes. Nothing here is meant to be reached from
+    another site, read or write: the game's own pages fetch from their own origin. The laptop's listener is plain
+    HTTP and the network's is HTTPS, so an Origin must match the scheme as well as the host."""
+    if fetch_site is not None:
+        return fetch_site not in ("same-origin", "none")
+    return origin is not None and origin != f"{'http' if local else 'https'}://{host}"
 
 
 def device_name(user_agent: str) -> str:
@@ -85,8 +83,8 @@ def device_name(user_agent: str) -> str:
 @dataclass
 class PairingCodes:
     """One code at a time, in process memory: a restart forgets it and the laptop shows a new one. Every device
-    reaches the backend through the same proxy, so attempts are limited across all of them, and a code dies after
-    WRONG_GUESSES wrong ones."""
+    reaches the backend through the same proxy with no address of its own, so attempts are limited across all of
+    them, and a code dies after WRONG_GUESSES wrong ones; the laptop can replace it at once."""
 
     code: str | None = None
     expires_at: datetime | None = None
@@ -97,15 +95,20 @@ class PairingCodes:
         self.code, self.expires_at, self.wrong = f"{secrets.randbelow(10**6):06d}", now + CODE_LIFETIME, 0
         return self.code, self.expires_at
 
+    def seconds_left(self, now: datetime) -> int | None:
+        if self.code is None or now >= self.expires_at:
+            return None
+        return int((self.expires_at - now).total_seconds())
+
     def redeem(self, code: str, now: datetime) -> bool:
         while self.attempts and now - self.attempts[0] >= timedelta(minutes=1):
             self.attempts.popleft()
         if len(self.attempts) >= ATTEMPTS_PER_MINUTE:
             raise HTTPException(429, "Too many tries. Wait a minute and try again.")
         self.attempts.append(now)
-        if self.code is None or now >= self.expires_at:
+        if self.seconds_left(now) is None:
             return False
-        if hmac.compare_digest(code, self.code):
+        if hmac.compare_digest(code.encode(), self.code.encode()):
             self.code = self.expires_at = None
             return True
         self.wrong += 1
@@ -117,32 +120,15 @@ class PairingCodes:
 codes = PairingCodes()
 
 
-async def paired_device(request: Request, session: AsyncSession) -> PairedDevice | None:
-    token = request.cookies.get(COOKIE)
-    if token is None:
-        return None
-    return await session.scalar(select(PairedDevice).where(PairedDevice.token_hash == token_hash(token)))
-
-
-async def access_of(request: Request, session: AsyncSession) -> Access:
-    if is_local(request):
-        return Access.local
-    return Access.paired if await paired_device(request, session) is not None else Access.none
-
-
-async def require_device(
-    request: Request, session: AsyncSession = Depends(get_session), now: datetime = Depends(get_now)
-) -> None:
-    if is_local(request):
-        return
-    device = await paired_device(request, session)
-    if device is None:
-        raise HTTPException(401, "Pair this device first.")
-    if now - device.last_seen >= SEEN_EVERY:
-        device.last_seen = now
-        await session.commit()
+async def paired_device(session: AsyncSession, token: str, now: datetime) -> PairedDevice | None:
+    """A device pairs for DEVICE_LIFETIME; a token older than that is refused even if a browser still sends it."""
+    return await session.scalar(
+        select(PairedDevice).where(
+            PairedDevice.token_hash == token_hash(token), PairedDevice.created_at > now - DEVICE_LIFETIME
+        )
+    )
 
 
 def require_local(request: Request) -> None:
-    if not is_local(request):
+    if request.state.access is not Access.local:
         raise HTTPException(403, "Pairing is managed from the laptop.")
