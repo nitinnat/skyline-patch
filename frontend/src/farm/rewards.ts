@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useReducer } from 'react'
+import type { WrapUp } from '../api/types'
+import { buzz, play } from '../components/sound'
+import { bridge } from './bridge'
+
+// The farm's reward moments, one at a time. The head of the queue is on screen, except a quest visit, which plays in
+// the world and so runs alongside a toast; everything ranked after a visit waits for the hero to finish.
+export type Moment =
+  | { kind: 'toast'; id: number; message: string; coins: number }
+  | { kind: 'visit' }
+  | { kind: 'level'; level: number; unlocked: string[] }
+  | { kind: 'wrap'; wrap: WrapUp }
+
+export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }
+
+const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, level: 2, wrap: 3 }
+
+export const showing = (queue: Moment[]) => (queue[0]?.kind === 'visit' ? undefined : queue[0])
+
+export function rewardsReducer(queue: Moment[], action: RewardAction): Moment[] {
+  if (action.type === 'next') return showing(queue) ? queue.slice(1) : queue
+  if (action.type === 'visited') {
+    const at = queue.findIndex(({ kind }) => kind === 'visit')
+    return at < 0 ? queue : queue.filter((_, index) => index !== at)
+  }
+  const { moment } = action
+  const same = queue.findIndex(({ kind }) => kind === moment.kind)
+  if (moment.kind === 'visit' && same >= 0) return queue
+  if (moment.kind === 'toast' && same >= 0) return queue.map((queued, index) => (index === same ? moment : queued))
+  const from = showing(queue) ? 1 : 0
+  const at = queue.findIndex(({ kind }, index) => index >= from && RANK[kind] > RANK[moment.kind])
+  return at < 0 ? [...queue, moment] : [...queue.slice(0, at), moment, ...queue.slice(at)]
+}
+
+// What a moment does as it comes on screen, beyond drawing itself.
+const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
+  level: () => {
+    play('levelup')
+    buzz([14, 70, 22])
+    bridge.emit('celebrate', null)
+  },
+  wrap: () => play('wrapup'),
+}
+
+export function useRewards() {
+  const [queue, dispatch] = useReducer(rewardsReducer, [])
+  const current = showing(queue)
+  useEffect(() => {
+    if (current) CUES[current.kind]?.(current)
+  }, [current])
+  return {
+    queue,
+    current,
+    add: useCallback((moment: Moment) => dispatch({ type: 'add', moment }), []),
+    next: useCallback(() => dispatch({ type: 'next' }), []),
+    visited: useCallback(() => dispatch({ type: 'visited' }), []),
+  }
+}

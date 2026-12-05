@@ -15,13 +15,16 @@ import {
   type Stage,
   type Weather,
 } from '../world'
+import type { CatHome } from '../world/cat'
+import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
+import { setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CLEAR } from '../world/weatherModel'
-import { bridge, type CellRect, type ViewInset } from './bridge'
+import { bridge, type CellRect, type PlaceMode, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
   cellIn,
@@ -49,18 +52,23 @@ import {
   blockedTiles,
   BUILDINGS,
   type Direction,
+  findPath,
   freeForDecoration,
+  owned,
   panelAt,
   placeable,
   type Point,
   pointOf,
+  spotNear,
   tapAction,
   trapped,
   visitRoute,
 } from './grid'
 import { HeroWalker } from './heroWalker'
-import { isAnimated, LivingDecorations } from './living'
+import { buildHomestead, doorOf } from './homestead'
+import { archTurn, isAnimated, LivingDecorations } from './living'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
+import { PlaceGhost } from './placeGhost'
 import { act, actionFor, effectAt, heldShelter, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
@@ -106,6 +114,9 @@ export class FarmScene3D implements Surface {
   private plan: FarmPlan
   private blocked = new Set<string>()
   private placing: number | null = null
+  private ghost: PlaceGhost | null = null
+  // The farm that arrived with the ghost's spot saved, drawn once the ghost has landed there.
+  private landing: FarmOut | null = null
   private editing = false
   private models = new Map<number, THREE.Object3D>()
   private stages = new Map<number, Growth>()
@@ -118,8 +129,11 @@ export class FarmScene3D implements Surface {
   private readonly living = new LivingDecorations(this.glow)
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
+  private cat: ReturnType<typeof addCat> | null = null
+  private homestead: ReturnType<typeof buildHomestead> | null = null
   private weather: Weather | null = null
   private weatherNow: WeatherNow | null = null
+  private frostForecast = false
   private land = new THREE.Group()
   private things = new THREE.Group()
   private readonly look: WorldLook
@@ -182,6 +196,17 @@ export class FarmScene3D implements Surface {
   }
 
   setFarm(farm: FarmOut) {
+    const held = this.ghost?.held
+    if (this.ghost && held) {
+      const saved = farm.decorations.find(({ id }) => id === this.ghost?.id)
+      if (saved?.x === held.x && saved.y === held.y) this.ghost.send({ type: 'land' })
+      else if (this.placing === null) this.ghost.send({ type: 'leave' })
+    }
+    if (this.ghost?.phase.kind === 'land') {
+      this.landing = farm
+      this.frameGhost()
+      return
+    }
     this.farm = farm
     this.plan = planFarm(farm)
     this.reconcile(this.visiting ? [this.visiting.visit, ...this.visits] : this.visits)
@@ -192,16 +217,87 @@ export class FarmScene3D implements Surface {
     } else if (this.visiting?.phase === 'walking') this.reroute(this.visiting.visit)
   }
 
-  setPlaceMode(placing: number | null) {
-    this.placing = placing
-    const chosen = this.farm.decorations.find(({ id }) => id === placing)
-    this.overlay.setMoving(chosen?.x != null && chosen.y != null ? { x: chosen.x, y: chosen.y } : null)
+  // A held ghost outlasts its placement until the next farm says whether it landed.
+  setPlaceMode(mode: PlaceMode | null) {
+    this.placing = mode?.id ?? null
+    const chosen = owned(this.farm).find(({ decoration }) => decoration.id === this.placing)
+    const { x, y } = chosen?.decoration ?? { x: null, y: null }
+    this.overlay.setMoving(x !== null && y !== null ? { x, y } : null)
+    const ghost = this.ghost
+    if (ghost && ghost.id !== this.placing && ghost.aiming) ghost.send({ type: 'leave' })
+    if (ghost && this.placing !== null && (ghost.id !== this.placing || ghost.phase.kind === 'leave')) this.finishGhost()
+    if (this.ghost?.id === this.placing) {
+      this.ghost.send(mode?.at ? { type: 'hold', at: mode.at } : { type: 'release' })
+      this.frameGhost()
+    }
     this.retint()
+    if (!this.ghost) bridge.emit('place-aim', null)
+  }
+
+  private summon(id: number) {
+    const chosen = owned(this.farm).find(({ decoration }) => decoration.id === id)
+    const spot = this.spot()
+    if (!chosen || !spot) return
+    const { key } = chosen.item
+    const model = isAnimated(key) ? this.living.preview(key) : decoration(key, this.glow)
+    model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
+    this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion())
+    this.stage.scene.add(model)
+    const { w, h } = chosen.item
+    this.camera.lookAt({ centre: { x: spot.x + w / 2, z: spot.y + h / 2 }, distance: this.camera.distance }, false)
+  }
+
+  private dropGhost() {
+    const ghost = this.ghost
+    if (!ghost) return
+    ghost.model.removeFromParent()
+    if (!isAnimated(ghost.item.key)) disposeOwned(ghost.model)
+    this.ghost = null
+  }
+
+  private finishGhost() {
+    this.dropGhost()
+    const landed = this.landing
+    this.landing = null
+    if (landed) this.setFarm(landed)
+  }
+
+  private spot() {
+    return this.placing === null
+      ? null
+      : spotNear(this.farm, this.walker.tile, this.plan.ground.grass, this.camera.centre(), this.placing)
+  }
+
+  // A mouse over a free spot moves the hovering ghost there.
+  aim(clientX: number, clientY: number) {
+    const tile = this.tileUnder(clientX, clientY)
+    if (this.ghost?.aiming && this.placing !== null && tile && placeable(this.farm, this.walker.tile, tile, this.placing))
+      this.aimAt(tile)
+  }
+
+  private aimAt(tile: Point | null) {
+    if (!this.ghost?.aiming) return
+    if (tile) this.ghost.aim(tile)
+    this.frameGhost(tile !== null)
+    bridge.emit('place-aim', tile)
+  }
+
+  // The frame under the ghost's spot, and an arch turned the way it would stand there.
+  private frameGhost(shown = true) {
+    const ghost = this.ghost
+    if (!ghost || ghost.phase.kind !== 'hover' || !shown) return this.overlay.setAim(null)
+    const { target, item } = ghost
+    if (item.key === 'trellis_arch') ghost.model.rotation.y = archTurn(this.farm, target)
+    this.overlay.setAim({ ...target, w: item.w, h: item.h })
   }
 
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
+  }
+
+  setFrostForecast(forecast: boolean) {
+    this.frostForecast = forecast
   }
 
   private setGlow(level: number) {
@@ -389,7 +485,10 @@ export class FarmScene3D implements Surface {
     if (!tile) return
     this.cancelVisits()
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile, this.placing)
-    if ('place' in action) return bridge.emit('tile-tap', action.place)
+    if ('place' in action) {
+      this.aimAt(action.place)
+      return bridge.emit('tile-tap', action.place)
+    }
     this.camera.follow()
     if ('open' in action) bridge.emit('open-pot', action.open)
     const opened = panelAt(this.farm, tile)
@@ -496,6 +595,7 @@ export class FarmScene3D implements Surface {
   }
 
   private finish({ potId, kind }: Visit) {
+    this.landed(potId)
     if (kind === 'water') this.splash(potId)
     if (!this.showCloche({ potId, kind })) return
     const off = kind === 'bring_out' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
@@ -520,24 +620,41 @@ export class FarmScene3D implements Surface {
     }
   }
 
+  // Where the answered pot is on screen as its effect lands, for the coins to fly from; null when out of view.
+  private landed(potId: number) {
+    const at = this.models.get(potId)?.position.clone().project(this.stage.camera)
+    const { left, top, width, height } = this.view
+    const shown = at && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1
+    bridge.emit('visit-landed', {
+      potId,
+      at: shown ? { x: left + ((at.x + 1) / 2) * width, y: top + ((1 - at.y) / 2) * height } : null,
+    })
+  }
+
+  private unlanded() {
+    const { visiting } = this
+    if (!visiting) return []
+    const landed = visiting.phase === 'acting' && visiting.elapsed >= effectAt(visiting.visit.kind)
+    return landed ? this.visits : [visiting.visit, ...this.visits]
+  }
+
   private cancelVisits() {
     if (!this.visiting) return
-    const landed = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
+    const unlanded = this.unlanded()
+    const cloched = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
     this.visits = []
     this.visiting = null
     this.camera.setAlongside(null)
     this.walker.stop()
     this.overlay.walkTo(undefined)
-    if (landed.length) this.draw()
+    if (cloched.length) this.draw()
+    for (const { potId } of unlanded) this.landed(potId)
     this.announce()
   }
 
   // The owner raised the sheet over a visit: every answered effect lands now instead of playing out hidden.
   resolveVisits() {
-    if (!this.visiting) return
-    const { visiting } = this
-    const splashed = visiting.phase === 'acting' && visiting.elapsed >= effectAt(visiting.visit.kind)
-    for (const { potId, kind } of splashed ? this.visits : [visiting.visit, ...this.visits]) if (kind === 'water') this.splash(potId)
+    for (const { potId, kind } of this.unlanded()) if (kind === 'water') this.splash(potId)
     this.cancelVisits()
   }
 
@@ -685,7 +802,10 @@ export class FarmScene3D implements Surface {
   tick(dt: number) {
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
+    const frost = level * Math.max(this.season.mix.winter, this.frostForecast ? 1 : 0)
+    setFrost(Math.max(this.season.mix.winter * 0.5, frost), frost)
     this.settle(dt)
+    this.moveGhost(dt)
     wetMeadow(this.weather?.look.wet ?? 0)
     this.time += dt
     this.drift?.tick(this.time)
@@ -734,7 +854,7 @@ export class FarmScene3D implements Surface {
     const pots = this.plan.pots.map((planned) => {
       const { pot, x, z, bed } = planned
       const sheltered = this.cloches.get(pot.id) ?? pot.sheltered
-      const model = potModel({ ...planned, pot: { ...pot, sheltered } })
+      const model = potModel({ ...planned, pot: { ...pot, sheltered } }, this.season)
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
       model.userData.rest = model.position.y
@@ -906,10 +1026,39 @@ export class FarmScene3D implements Surface {
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
     })
+    this.homestead?.dispose()
+    this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
+    scene.add(this.homestead.group)
+    this.cat?.dispose()
+    this.cat = addCat(scene, this.catHome(), { hero: this.walker.body.position, sound: () => sfx.play('mew') })
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
     this.stage.frame(boundsOf(this.farm, 0, 3))
+  }
+
+  // The cat's sunny spots are open grass away from the trees' shade and clear of fences and buildings; its porch is
+  // under the eave beside the cottage door. It walks the same tiles the gardener does.
+  private catHome(): CatHome {
+    const { rows } = this.farm.layout
+    const near = (x: number, y: number, reach: number, kinds: string) => {
+      for (let dy = -reach; dy <= reach; dy++)
+        for (let dx = -reach; dx <= reach; dx++) if (kinds.includes(rows[y + dy]?.[x + dx] ?? '')) return true
+      return false
+    }
+    const sunny = this.plan.ground.grass
+      .filter((at) => freeForDecoration(this.farm, at) && !near(at.x, at.y, 2, 't') && !near(at.x, at.y, 1, 'fCSH'))
+      .map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 }))
+    const door = doorOf(this.plan)
+    const porch = door ? { x: door.x + 0.78, y: 0, z: door.front + 0.24 } : sunny[0]
+    const tile = ({ x, z }: { x: number; z: number }) => ({ x: Math.floor(x), y: Math.floor(z) })
+    const route: CatHome['route'] = (from, to) => {
+      const end = tile(to)
+      const goal = this.blocked.has(`${end.x},${end.y}`) ? { x: end.x, y: end.y + 1 } : end
+      const path = findPath(this.farm, this.blocked, tile(from), goal)
+      return path && [...path.map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })), to]
+    }
+    return { sunny, porch, route }
   }
 
   // Autumn's leaves fall from every leafy broadleaf; spring's petals from the trees in blossom. They lie on grass only.
@@ -939,12 +1088,23 @@ export class FarmScene3D implements Surface {
       : null
   }
 
+  private moveGhost(dt: number) {
+    const beat = this.ghost?.tick(dt)
+    if (beat === 'impact') sfx.play('place')
+    if (beat === 'done') this.finishGhost()
+  }
+
   private retint() {
+    if (this.placing !== null && !this.ghost) this.summon(this.placing)
     const free =
       this.placing === null
         ? []
         : this.plan.ground.grass.filter((at) => placeable(this.farm, this.walker.tile, at, this.placing))
     this.overlay.setFree(free)
+    const ghost = this.ghost
+    if (ghost?.aiming && ghost.id === this.placing)
+      this.aimAt(placeable(this.farm, this.walker.tile, ghost.target, this.placing) ? ghost.target : this.spot())
+    else this.frameGhost(Boolean(ghost?.held))
     this.stage.invalidate()
   }
 
@@ -961,8 +1121,12 @@ export class FarmScene3D implements Surface {
     this.walker.dispose()
     this.living.dispose()
     this.life?.dispose()
+    this.cat?.dispose()
+    this.homestead?.dispose()
     this.drift?.dispose()
     this.weather?.dispose()
+    this.dropGhost()
+    setFrost(0, 0)
     this.overlay.dispose()
     this.meadow.dispose()
     disposeOwned(this.land)
@@ -1001,7 +1165,7 @@ export interface Where {
 
 export interface StartState {
   editing: boolean
-  placing: number | null
+  placing: PlaceMode | null
   season: SeasonNow
 }
 
@@ -1037,6 +1201,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('set-farm', (next) => scene.setFarm(next)),
     bridge.on('set-place-mode', (next) => scene.setPlaceMode(next)),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
+    bridge.on('set-frost', (forecast) => scene.setFrostForecast(forecast)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('clear-selection', () => scene.clearSelection()),
@@ -1049,7 +1214,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
       scene.visit(potId, kind)
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
-    bridge.on('level-up', () => scene.celebrate()),
+    bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

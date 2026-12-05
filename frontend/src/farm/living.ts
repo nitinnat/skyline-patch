@@ -17,6 +17,7 @@ export const FLIGHT = 1.8
 
 // The living and seasonal decorations, which this layer draws; everything else is a model of its own.
 export const isAnimated = (key: string) => isLiving(key) || isSeasonal(key)
+const animatedModel = (key: string) => (isSeasonal(key) ? seasonalModel(key) : livingModel(key as LivingKey))
 
 const STIR_REACH = 0.8
 const FOOTPRINTS: Record<string, [number, number]> = { pond: [1.8, 1.8], hammock: [1.9, 0.7] }
@@ -336,7 +337,7 @@ export class LivingDecorations {
     const lists = { solid: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
     const matrix = new THREE.Matrix4()
     decorations.forEach(({ key: item, x, z, tile }, i) => {
-      const model = isSeasonal(item) ? seasonalModel(item) : livingModel(item as LivingKey)
+      const model = animatedModel(item)
       matrix.makeRotationY(turns[i]).setPosition(x, 0, z)
       for (const layer of LAYERS) {
         const geometry = model[layer]
@@ -356,10 +357,9 @@ export class LivingDecorations {
       if (item === 'leaf_pile') this.piles.push(at)
       if (item === 'brazier') this.braziers.push({ at: at.clone().setY(0.7), wait: this.random() * 3 })
     })
-    const materials = { solid: this.solid, water: this.water, glass: this.glow.lamp, ember: this.ember, pool: this.pool }
     for (const layer of LAYERS) {
       if (!lists[layer].length) continue
-      const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), materials[layer])
+      const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), this.materials[layer])
       lists[layer].forEach((geometry) => geometry.dispose())
       mesh.castShadow = layer === 'solid'
       mesh.receiveShadow = layer !== 'pool'
@@ -370,6 +370,25 @@ export class LivingDecorations {
     if (this.visitor.mode === 'visiting') this.visitor = { mode: 'away', wait: 4 }
     for (const object of [...this.meshes, ...this.proxies]) this.group.add(object)
     return this.proxies
+  }
+
+  private get materials() {
+    return { solid: this.solid, water: this.water, glass: this.glow.lamp, ember: this.ember, pool: this.pool }
+  }
+
+  // One living decoration on its own, to show before it is placed. It shares the built model and these materials, so
+  // it owns nothing to dispose.
+  preview(key: string) {
+    const model = animatedModel(key)
+    const group = new THREE.Group()
+    for (const layer of LAYERS) {
+      const geometry = model[layer]
+      if (!geometry || layer === 'pool') continue
+      const mesh = new THREE.Mesh(geometry, this.materials[layer])
+      mesh.castShadow = layer === 'solid'
+      group.add(mesh)
+    }
+    return group
   }
 
   tick(dt: number, { hero, look, sun, glow }: World) {

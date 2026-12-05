@@ -55,6 +55,7 @@ export interface Creature {
 
 export const FLEE = { butterfly: 2, bird: 2.5 }
 export const REST = { min: 6, max: 12 }
+export const PERCH_CHANCE = 0.15
 export const MOST = { butterfly: 4, bee: 3, bird: 3, moth: 6 }
 const HUM = 1.6
 const HOP = 0.22
@@ -285,6 +286,10 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     c.tilt = 0.55 * Math.max(0, Math.sin(c.clock * 6 + c.seed * 9)) ** 4
     if (c.wait > 0) return
     const ground = groundFor(sky)
+    if (sky.wet < 0.05 && rand() < PERCH_CHANCE) {
+      const perch = pick(home.perches, hero, FLEE.bird * 1.4, c, 6)
+      if (perch && apart(perch, c) <= 6 && !taken(perch)) return fly(c, perch, 3.5, 0.4)
+    }
     if (ground === home.shelter && !home.shelter.some((spot) => apart(spot, c) < 1.2)) {
       const cover = pick(home.shelter, hero, FLEE.bird * 1.4)
       if (cover) return fly(c, scatter(cover), 3.5, 0.4)
