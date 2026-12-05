@@ -8,6 +8,7 @@ import * as veg from './bespoke/veg'
 import { FORM_RECIPES } from './forms'
 import { FORM_DEFAULTS } from './looks'
 import { make, type Recipe } from './recipe'
+import type { Foliage } from './seasonal'
 
 const BESPOKE: Record<ModelId, Recipe> = {
   ...veg,
@@ -25,11 +26,14 @@ export interface PlantInput {
   look?: PlantLook | null
 }
 
-export function buildPlant(plant: PlantInput, stage: Stage): THREE.Object3D {
+// A seedling is too small to show the season, so only grown plants follow it.
+export function buildPlant(plant: PlantInput, stage: Stage, foliage: Foliage = 'leaf'): THREE.Object3D {
   const form = isForm(plant.form) ? plant.form : 'bushy_herb'
   const look = plant.look ?? FORM_DEFAULTS[form].look
-  if (isModel(plant.model)) return make(BESPOKE[plant.model], look, stage, `model:${plant.model}`)
-  return make(FORM_RECIPES[form], look, stage, `form:${form}`)
+  const shown = stage === 'seedling' ? 'leaf' : foliage
+  if (isModel(plant.model)) return make(BESPOKE[plant.model], look, stage, `model:${plant.model}`, shown)
+  return make(FORM_RECIPES[form], look, stage, `form:${form}`, shown)
 }
 
 export { setPlantSway, setWind } from './kit'
+export { deciduous, type Foliage, foliageFor } from './seasonal'

@@ -23,7 +23,7 @@ const PLAYING = { editing: false, placing: null, season: SEASON }
 const SHOP: Interaction = { kind: 'shop' }
 const SHED: Interaction = { kind: 'shed' }
 const SPOT = { x: 12, y: 15 }
-const BANNER = 'Tap a free spot for the Lantern.'
+const BANNER = 'Place the Lantern'
 const [bench, lantern] = demoFarm.decorations
 
 const cleanups: (() => void)[] = []
@@ -100,6 +100,9 @@ async function renderFarm(wrap = (page: ReactNode) => page) {
 
 const stand = (interaction: Interaction | null) => act(() => bridge.emit('interact', interaction))
 const tap = (tile = SPOT) => act(() => bridge.emit('tile-tap', tile))
+const aimAt = (tile: { x: number; y: number } | null = SPOT) => act(() => bridge.emit('place-aim', tile))
+const aiming = (id: number) => [{ id, at: null }]
+const holding = (id: number, at = SPOT) => [{ id, at }]
 const panel = (name: string) => within(screen.getByRole('dialog', { name }))
 const rows = (name: string) =>
   panel(name)
@@ -283,7 +286,7 @@ test('locked items do not ask for quests when everything unlocked is affordable'
   expect(panel('Shop').queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
 })
 
-test('buying posts the item, toasts and reads the farm again', async () => {
+test('buying posts the item, reads the farm again and hands the item to the farm to place', async () => {
   const { farm, reads } = serveFarm((farm) => {
     farm.level = 4
   })
@@ -304,12 +307,12 @@ test('buying posts the item, toasts and reads the farm again', async () => {
   expect(posted).not.toHaveBeenCalled()
   await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' }))
 
-  expect(await screen.findByRole('status')).toHaveTextContent('Bought a Fence. It is in your shed.')
+  expect(await screen.findByRole('region', { name: 'Place a decoration' })).toHaveTextContent('Place the Fence')
   expect(posted).toHaveBeenCalledExactlyOnceWith({ item_key: 'fence' })
-  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
-  await waitFor(() => expect(sent).toHaveBeenLastCalledWith(farm))
-  await waitFor(() => expect(panel('Shop').getByRole('button', { name: 'Buy Well' })).toBeDisabled())
-  expect(panel('Shop').getByRole('button', { name: 'Buy Bench' })).toBeEnabled()
+  expect(reads).toHaveBeenCalledTimes(2)
+  expect(sent).toHaveBeenLastCalledWith(farm)
+  expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
   expect(startFarm).toHaveBeenCalledOnce()
 })
 
@@ -387,7 +390,7 @@ test('every Buy button is disabled while a purchase is pending', async () => {
 
   release()
 
-  await waitFor(() => expect(buttons[0]).toBeEnabled())
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledOnce()
 })
 
@@ -423,14 +426,14 @@ test('placing sends the tapped tile', async () => {
 
   expect(screen.getByText(BANNER)).toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Shed' })).not.toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[lantern.id]])
+  expect(mode.mock.calls).toEqual([aiming(lantern.id)])
   expect(posted).not.toHaveBeenCalled()
 
   await tap()
 
   await waitFor(() => expect(screen.queryByText(BANNER)).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), SPOT)
-  expect(mode.mock.calls).toEqual([[lantern.id], [null]])
+  expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]])
   expect(reads).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
 })
@@ -446,7 +449,7 @@ test('a rejected placement shows That spot is taken.', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('That spot is taken.')
   expect(screen.getByText(BANNER)).toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[lantern.id]])
+  expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), aiming(lantern.id)])
 
   await tap({ x: 13, y: 15 })
 
@@ -455,7 +458,7 @@ test('a rejected placement shows That spot is taken.', async () => {
   expect(screen.getByText(BANNER)).toBeInTheDocument()
 })
 
-test('a tap while a placement is pending sends nothing more, and Cancel waits', async () => {
+test('a tap while a placement is pending sends nothing more, and Keep in shed waits', async () => {
   const { gate, release } = held()
   const posted = vi.fn()
   server.use(
@@ -471,7 +474,7 @@ test('a tap while a placement is pending sends nothing more, and Cancel waits', 
 
   await tap()
 
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Keep in shed for later' })).toBeDisabled())
   await tap({ x: 13, y: 15 })
 
   release()
@@ -488,9 +491,9 @@ test('Move places a decoration that is already out, and tells the farm which one
 
   await user.click(panel('Shed').getByRole('button', { name: 'Move Bench' }))
 
-  expect(screen.getByText('Tap a new spot for the Bench.')).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Move a decoration' })).toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[bench.id]])
+  expect(screen.getByText('Move the Bench')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Move a decoration' })).toHaveTextContent('Cancel')
+  expect(mode.mock.calls).toEqual([aiming(bench.id)])
 
   await tap()
 
@@ -498,7 +501,7 @@ test('Move places a decoration that is already out, and tells the farm which one
   await waitFor(() => expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument())
 })
 
-test('Cancel in place mode sends nothing', async () => {
+test('Keep in shed for later sends nothing and brings the shed back', async () => {
   const posted = servePlace()
   const { reads } = serveFarm()
   const { user } = await renderFarm()
@@ -506,11 +509,12 @@ test('Cancel in place mode sends nothing', async () => {
   await stand(SHED)
   await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
 
-  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(screen.getByRole('button', { name: 'Keep in shed for later' }))
 
   expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[lantern.id], [null]])
+  expect(mode.mock.calls).toEqual([aiming(lantern.id), [null]])
   expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
   await tap()
 
@@ -576,6 +580,56 @@ test('the Shop button in the dock opens the shop sheet without walking there', a
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument())
 })
 
+const LOCATION_PROMPT = "Set your garden's location so the weather and seasons match your balconies"
+
+function serveGarden() {
+  const garden = structuredClone(demoGarden)
+  server.use(
+    http.get('/api/garden', () => HttpResponse.json(garden)),
+    http.patch('/api/garden', async ({ request }) => {
+      Object.assign(garden, await request.json())
+      return HttpResponse.json(garden)
+    }),
+    http.get('/api/geocode', () =>
+      HttpResponse.json([
+        { name: 'Test Town', region: null, country: null, latitude: 12.5, longitude: 45.5, timezone: 'America/Chicago' },
+      ]),
+    ),
+  )
+  return garden
+}
+
+test('the location card hides under an open sheet and comes back when it closes', async () => {
+  const { user } = await renderFarm()
+  expect(screen.getByText(LOCATION_PROMPT)).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Shop' }))
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+
+  await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
+  expect(await screen.findByText(LOCATION_PROMPT)).toBeInTheDocument()
+})
+
+test('Set location opens a sheet with only the location controls, and saving it closes the sheet and the card', async () => {
+  const garden = serveGarden()
+  const { user } = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Set location' }))
+
+  const sheet = within(screen.getByRole('dialog', { name: 'Set your location' }))
+  expect(sheet.getByRole('button', { name: 'Use my location' })).toBeInTheDocument()
+  expect(sheet.queryByLabelText('Garden name')).not.toBeInTheDocument()
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+
+  await user.type(sheet.getByLabelText('Nearest town or city'), 'Test')
+  await user.click(await sheet.findByRole('button', { name: 'Test Town' }))
+  await user.click(sheet.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Set your location' })).not.toBeInTheDocument())
+  expect(garden).toMatchObject({ latitude: 12.5, longitude: 45.5, place_name: 'Test Town' })
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+})
+
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
   serveFarm((farm) => {
     farm.coins = 50
@@ -617,7 +671,7 @@ test('a scene started again by Try again picks up the placement in progress', as
   await waitFor(() =>
     expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, {
       editing: false,
-      placing: lantern.id,
+      placing: { id: lantern.id, at: null },
       season: SEASON,
     }),
   )
@@ -634,7 +688,7 @@ test('Arrange during a placement ends it, and Done does not bring it back', asyn
 
   expect(await screen.findByRole('navigation', { name: 'Game' })).toBeInTheDocument()
   expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([[lantern.id], [null]])
+  expect(mode.mock.calls).toEqual([aiming(lantern.id), [null]])
 })
 
 test('Today does nothing while its quests load, and does not pop open once they arrive', async () => {
@@ -721,7 +775,7 @@ test('a placement that succeeds after Arrange was pressed does not end Arrange',
   await stand(SHED)
   await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
   await tap()
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Keep in shed for later' })).toBeDisabled())
 
   await user.click(screen.getByRole('button', { name: 'Arrange' }))
   expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
@@ -732,4 +786,58 @@ test('a placement that succeeds after Arrange was pressed does not end Arrange',
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
   expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
+})
+
+async function buyFence() {
+  const { farm } = serveFarm((farm) => {
+    farm.level = 4
+  })
+  server.use(
+    http.post('/api/farm/buy', () => {
+      farm.coins = demoBuy.coins
+      farm.decorations.push(demoBuy.decoration)
+      return HttpResponse.json(demoBuy)
+    }),
+  )
+  const view = await renderFarm()
+  const mode = heard('set-place-mode')
+  await stand(SHOP)
+  await view.user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
+  await view.user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' }))
+  await screen.findByRole('region', { name: 'Place a decoration' })
+  return { ...view, mode }
+}
+
+test('a bought item is placed where it hovers with Place, and the farm plays on', async () => {
+  const posted = servePlace(() => HttpResponse.json({ ...demoBuy.decoration, ...SPOT }))
+  const { user, mode } = await buyFence()
+
+  expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id)])
+  expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled()
+  expect(screen.getByText('No free spot on the grass right now.')).toBeInTheDocument()
+
+  await aimAt()
+  await user.click(screen.getByRole('button', { name: 'Place' }))
+
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Place a decoration' })).not.toBeInTheDocument())
+  expect(posted).toHaveBeenCalledExactlyOnceWith(String(demoBuy.decoration.id), SPOT)
+  expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]])
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
+})
+
+test('a bought item kept for later stays in the shed, which the shop opens', async () => {
+  const posted = servePlace()
+  const { user, mode } = await buyFence()
+
+  await user.click(screen.getByRole('button', { name: 'Keep in shed for later' }))
+
+  expect(screen.getByRole('status')).toHaveTextContent('Kept a Fence in your shed. Find it from the Shop.')
+  expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), [null]])
+  expect(posted).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'Shop' }))
+  await user.click(panel('Shop').getByRole('button', { name: 'Shed, 2 to place' }))
+
+  expect(rows('Shed')).toContain('FenceIn the shedPlace')
 })

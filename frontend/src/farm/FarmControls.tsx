@@ -16,6 +16,7 @@ export function FarmHeader({
   garden,
   coins,
   progress,
+  celebrating,
   today,
   now,
   choice,
@@ -29,6 +30,7 @@ export function FarmHeader({
   garden: Garden
   coins: number
   progress: Progress
+  celebrating: boolean
   today: TodayOut | undefined
   now: WeatherNow | undefined
   choice: Choice
@@ -57,7 +59,7 @@ export function FarmHeader({
         {yards.length > 1 && <YardSwitch yards={yards} current={yard} onFocus={onYard} />}
       </div>
       <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center gap-2 sm:grid-cols-[auto_auto_auto]">
-        <LevelBadge progress={progress} onOpen={onLevel} />
+        <LevelBadge progress={progress} celebrating={celebrating} onOpen={onLevel} />
         <CoinCounter coins={coins} />
         <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>

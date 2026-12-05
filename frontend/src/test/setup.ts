@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
 import { server } from './handlers'
 
 globalThis.ResizeObserver = class {
@@ -17,6 +17,7 @@ window.matchMedia = (query: string) =>
     removeListener() {},
   })
 Element.prototype.scrollIntoView = () => {}
+Element.prototype.animate = vi.fn().mockReturnValue({ cancel() {} })
 
 let unhandled = 0
 

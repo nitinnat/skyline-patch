@@ -1,0 +1,69 @@
+import { expect, test } from 'vitest'
+import { demoWrapUp } from '../test/handlers'
+import { type Moment, type RewardAction, rewardsReducer, showing } from './rewards'
+
+const toast = (id: number): Moment => ({ kind: 'toast', id, message: 'Nice work. +10 coins.', coins: 10 })
+const visit: Moment = { kind: 'visit' }
+const level: Moment = { kind: 'level', level: 3, unlocked: ['Lantern'] }
+const wrap: Moment = { kind: 'wrap', wrap: { ...demoWrapUp, show: true } }
+const grow = (plantId: number): Moment => ({ kind: 'grow', potId: 1, plantId, name: 'Basil', stage: 'blooming' })
+
+const add = (moment: Moment): RewardAction => ({ type: 'add', moment })
+const next: RewardAction = { type: 'next' }
+const visited: RewardAction = { type: 'visited' }
+const run = (actions: RewardAction[], from: Moment[] = []) => actions.reduce(rewardsReducer, from)
+
+test('an answer that reaches a level plays its toast, then the visit, then the level-up, then the wrap-up', () => {
+  const queue = run([add(visit), add(toast(1)), add(level), add(wrap)])
+  const seen = [next, visited, next, next].reduce(
+    ({ state, shown }, action) => {
+      const after = rewardsReducer(state, action)
+      return { state: after, shown: [...shown, showing(after)] }
+    },
+    { state: queue, shown: [showing(queue)] },
+  )
+
+  expect(seen.shown).toEqual([toast(1), undefined, level, wrap, undefined])
+  expect(seen.state).toEqual([])
+})
+
+test('the toast shows while the visit plays, and the level waits for both', () => {
+  const both = run([add(toast(1)), add(visit), add(level)])
+
+  expect(showing(both)).toEqual(toast(1))
+  expect(showing(run([visited], both))).toEqual(toast(1))
+  expect(showing(run([next], both))).toBeUndefined()
+  expect(showing(run([visited, next], both))).toEqual(level)
+  expect(showing(run([next, visited], both))).toEqual(level)
+})
+
+test('a moment on screen is never cut off by one ranked before it', () => {
+  const queue = run([add(level), add(toast(1)), add(visit)])
+
+  expect(showing(queue)).toEqual(level)
+  expect(queue).toEqual([level, toast(1), visit])
+})
+
+test('a growth moment waits for the visit, comes before the level-up, and each plant gets its own', () => {
+  expect(run([add(level), add(visit), add(grow(1)), add(grow(2))])).toEqual([level, visit, grow(1), grow(2)])
+  expect(run([add(visit), add(level), add(grow(1))])).toEqual([visit, grow(1), level])
+  expect(showing(run([add(grow(1)), add(toast(1))]))).toEqual(grow(1))
+})
+
+test('a newer toast replaces the one waiting or showing, so toasts never pile up', () => {
+  expect(run([add(toast(1)), add(visit), add(toast(2))])).toEqual([toast(2), visit])
+  expect(run([add(level), add(toast(1)), add(toast(2))])).toEqual([level, toast(2)])
+})
+
+test('a visit is one moment however many quests queue up behind the hero', () => {
+  expect(run([add(visit), add(visit), add(level)])).toEqual([visit, level])
+  expect(run([add(visit), add(level), visited])).toEqual([level])
+})
+
+test('nothing on screen to end, or no visit to finish, changes nothing', () => {
+  const walking = run([add(visit), add(level)])
+  const shown = run([add(toast(1))])
+
+  expect(rewardsReducer(walking, next)).toBe(walking)
+  expect(rewardsReducer(shown, visited)).toBe(shown)
+})
