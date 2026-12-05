@@ -34,7 +34,7 @@ bin/factory run-once [stage]  one tick now, even while paused; with answers, tes
                               stage, waiting for its job
 bin/factory logs [job]        recent jobs with cost, or one job's log (by container name, role or issue); --raw for JSON
 bin/factory build             rebuild the images (also done by itself when main's lockfiles change)
-bin/factory board-setup       create the labels, and the GitHub Project once the token may
+bin/factory labels            create the board's labels that are missing
 bin/factory install           copy the factory and its secrets to ~/.skyline-factory and (re)load the launchd agent
                               com.skyline-patch.factory, every 5 minutes; FACTORY_SECRETS_FROM=<dir> when this checkout
                               has no .factory/secrets
@@ -75,6 +75,4 @@ launchd does not fire while the laptop sleeps, and a tick that finds Docker asle
 
 ## The board
 
-- Status, Priority and Size live on the GitHub Project "Skyline Patch factory" once the token may manage Projects.
-- Until then they live on labels: `status: ...`, `priority: ...` and `size: ...`.
-- Within an hour of the token gaining "Projects: read and write", the next tick creates the Project with its fields and links it to the repository. It then moves every labelled item onto the Project and removes the old labels. `bin/factory board-setup` does the same at once.
+The board is the repository's issues and their labels: `status: <Status>` (Ideas, Needs owner, Ready, Building, Testing, Ready to merge, Done, Rejected), `priority: P0` to `P3` and `size: S`, `M` or `L`. Filter the issue list by a status label to see a column. An issue closed by a merged PR counts as Done. Agents and the orchestrator move items with `.factory/runner/bin/board`.

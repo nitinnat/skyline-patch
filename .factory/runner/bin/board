@@ -1,93 +1,39 @@
 #!/usr/bin/env bash
-# The factory's work items are the repository's issues. Their Status, Priority and Size live on the GitHub Project
-# "Skyline Patch factory" once it exists, and on "status: ...", "priority: ..." and "size: ..." labels until then.
+# The factory's board: its work items are the repository's issues, and their Status, Priority and Size are the labels
+# "status: <Status>", "priority: <Pn>" and "size: <S|M|L>".
 #   board list                          every item as JSON: number, title, url, state, labels, status, priority, size
 #   board get <issue>                   one item as JSON
 #   board set <issue> <field> <value>   field is status, priority or size; puts the issue on the board when it is not on it
 #   board labels                        creates the factory's labels that are missing
-#   board project                       creates the Project with its fields, links it and moves every labelled item onto it
 set -euo pipefail
 repo=${FACTORY_REPO:?}
-owner=${repo%%/*}
-title="Skyline Patch factory"
 statuses=(Ideas "Needs owner" Ready Building Testing "Ready to merge" Done Rejected)
-colors=(BLUE ORANGE GREEN YELLOW PURPLE PINK GRAY RED)
 priorities=(P0 P1 P2 P3)
 sizes=(S M L)
 
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+usage() { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
 
-project_number() {
-  gh project list --owner "$owner" --format json --limit 100 2>/dev/null |
-    jq -r --arg t "${1:-$title}" 'first(.projects[] | select(.title == $t) | .number) // empty' || true
-}
-
-issues() { gh issue list --repo "$repo" --state all --limit 500 --json number,title,url,state,labels; }
-
-label_list() {
-  issues | jq '[.[] | (.labels | map(.name)) as $l
+list() {
+  gh issue list --repo "$repo" --state all --limit 500 --json number,title,url,state,labels | jq '[.[] | (.labels | map(.name)) as $l
     | def pick($p): $l | map(select(startswith($p)) | ltrimstr($p)) | first;
     {number, title, url, state, labels: $l, status: pick("status: "), priority: pick("priority: "), size: pick("size: ")}
     | select(.status != null)
     | if .state == "CLOSED" and .status != "Rejected" then .status = "Done" else . end]'
 }
 
-project_list() {
-  local items
-  items=$(gh project item-list "$1" --owner "$owner" --format json --limit 500)
-  issues | jq --argjson items "$items" --arg repo "$repo" '
-    ($items.items | map(select(.content.type == "Issue" and (.content.repository | ascii_downcase) == ($repo | ascii_downcase)))
-      | map({key: (.content.number | tostring), value: .}) | from_entries) as $on
-    | [.[] | select($on[.number | tostring]) | $on[.number | tostring] as $i
-      | {number, title, url, state, labels: (.labels | map(.name)), status: $i.status, priority: $i.priority, size: $i.size}
-      | if .state == "CLOSED" and .status != "Rejected" then .status = "Done" else . end]'
-}
-
-list() {
-  local number
-  number=$(project_number)
-  if [[ -n $number ]]; then project_list "$number"; else label_list; fi
-}
-
-check_value() {
-  local field=$1 value=$2 allowed
+set_field() {
+  local issue=$1 field=$2 value=$3 allowed args=()
   case $field in
     status) allowed=("${statuses[@]}") ;;
     priority) allowed=("${priorities[@]}") ;;
     size) allowed=("${sizes[@]}") ;;
     *) usage ;;
   esac
-  for option in "${allowed[@]}"; do [[ $option == "$value" ]] && return; done
-  echo "board: $field must be one of: ${allowed[*]}" >&2
-  exit 1
-}
-
-label_set() {
-  local issue=$1 field=$2 value=$3 args=()
+  printf '%s\n' "${allowed[@]}" | grep -qxF "$value" || { echo "board: $field must be one of: ${allowed[*]}" >&2; exit 1; }
   while read -r old; do
     [[ -z $old || $old == "$field: $value" ]] || args+=(--remove-label "$old")
   done < <(gh issue view "$issue" --repo "$repo" --json labels --jq ".labels[].name | select(startswith(\"$field: \"))")
   gh issue edit "$issue" --repo "$repo" --add-label "$field: $value" ${args[@]+"${args[@]}"} >/dev/null
-}
-
-project_set() {
-  local number=$1 issue=$2 field=$3 value=$4 url item project fields field_id option_id
-  url=$(gh issue view "$issue" --repo "$repo" --json url --jq .url)
-  item=$(gh project item-add "$number" --owner "$owner" --url "$url" --format json | jq -r .id)
-  project=$(gh project view "$number" --owner "$owner" --format json | jq -r .id)
-  fields=$(gh project field-list "$number" --owner "$owner" --format json --limit 50)
-  local name="$(tr '[:lower:]' '[:upper:]' <<<"${field:0:1}")${field:1}"
-  field_id=$(jq -r --arg n "$name" '.fields[] | select(.name == $n) | .id' <<<"$fields")
-  option_id=$(jq -r --arg n "$name" --arg v "$value" '.fields[] | select(.name == $n) | .options[] | select(.name == $v) | .id' <<<"$fields")
-  [[ -n $field_id && -n $option_id ]] || { echo "board: the Project has no $name option $value" >&2; exit 1; }
-  gh project item-edit --id "$item" --project-id "$project" --field-id "$field_id" --single-select-option-id "$option_id" >/dev/null
-}
-
-set_field() {
-  local issue=$1 field=$2 value=$3 number
-  check_value "$field" "$value"
-  number=$(project_number)
-  if [[ -n $number ]]; then project_set "$number" "$issue" "$field" "$value"; else label_set "$issue" "$field" "$value"; fi
 }
 
 labels() {
@@ -103,45 +49,11 @@ chore|ededed|Upkeep that players do not see
 needs-owner|e99695|Waiting for the owner's answer
 from-pm|bfd4f2|Filed by the factory's product manager
 blocked|b60205|Cannot move until something else lands
-needs-sol-review|0052cc|Ready to merge; waiting for the owner's GPT-6.2 Sol review
-$(for s in "${statuses[@]}"; do echo "status: $s|fbca04|Factory board status (until the Project is set up)"; done)
-$(for p in "${priorities[@]}"; do echo "priority: $p|0e8a16|Factory board priority (until the Project is set up)"; done)
-$(for s in "${sizes[@]}"; do echo "size: $s|5319e7|Factory board size (until the Project is set up)"; done)
+needs-sol-review|0052cc|Ready to merge; waiting for the controller's GPT-6.2 Sol review
+$(for s in "${statuses[@]}"; do echo "status: $s|fbca04|Factory board status"; done)
+$(for p in "${priorities[@]}"; do echo "priority: $p|0e8a16|Factory board priority"; done)
+$(for s in "${sizes[@]}"; do echo "size: $s|5319e7|Factory board size"; done)
 EOF
-}
-
-# Built under a temporary title, so nothing treats the Project as the board until every labelled item is on it.
-project() {
-  local number building="$title (setting up)" fields status_id items
-  [[ -z $(project_number) ]] || { echo "board: the Project already exists"; return; }
-  number=$(project_number "$building")
-  [[ -n $number ]] || number=$(gh project create --owner "$owner" --title "$building" --format json | jq -r .number)
-  gh project link "$number" --owner "$owner" --repo "$repo" >/dev/null 2>&1 || true
-  fields=$(gh project field-list "$number" --owner "$owner" --format json --limit 50)
-  status_id=$(jq -r '.fields[] | select(.name == "Status") | .id' <<<"$fields")
-  jq -n '{query: "mutation($f: ID!, $o: [ProjectV2SingleSelectFieldOptionInput!]!) { updateProjectV2Field(input: {fieldId: $f, singleSelectOptions: $o}) { clientMutationId } }",
-      variables: {f: $f, o: [range(0; $names | length) as $i | {name: $names[$i], color: $colors[$i], description: ""}]}}' \
-    --arg f "$status_id" --argjson names "$(printf '%s\n' "${statuses[@]}" | jq -R . | jq -s .)" \
-    --argjson colors "$(printf '%s\n' "${colors[@]}" | jq -R . | jq -s .)" | gh api graphql --input - >/dev/null
-  jq -e '.fields[] | select(.name == "Priority")' <<<"$fields" >/dev/null ||
-    gh project field-create "$number" --owner "$owner" --name Priority --data-type SINGLE_SELECT --single-select-options "$(IFS=,; echo "${priorities[*]}")" >/dev/null
-  jq -e '.fields[] | select(.name == "Size")' <<<"$fields" >/dev/null ||
-    gh project field-create "$number" --owner "$owner" --name Size --data-type SINGLE_SELECT --single-select-options "$(IFS=,; echo "${sizes[*]}")" >/dev/null
-  items=$(label_list)
-  while read -r item; do
-    local issue
-    issue=$(jq -r .number <<<"$item")
-    for field in status priority size; do
-      local value
-      value=$(jq -r --arg f "$field" '.[$f] // empty' <<<"$item")
-      [[ -z $value ]] || project_set "$number" "$issue" "$field" "$value"
-    done
-    local remove=()
-    while read -r name; do [[ -z $name ]] || remove+=(--remove-label "$name"); done < <(jq -r '.labels[] | select(test("^(status|priority|size): "))' <<<"$item")
-    ((${#remove[@]} == 0)) || gh issue edit "$issue" --repo "$repo" "${remove[@]}" >/dev/null
-  done < <(jq -c '.[]' <<<"$items")
-  gh project edit "$number" --owner "$owner" --title "$title" >/dev/null
-  echo "board: the Project \"$title\" is number $number and holds $(jq length <<<"$items") items"
 }
 
 case ${1:-} in
@@ -149,6 +61,5 @@ case ${1:-} in
   get) list | jq --argjson n "${2:?issue}" '.[] | select(.number == $n)' ;;
   set) (($# == 4)) || usage; set_field "$2" "$3" "$4" ;;
   labels) labels ;;
-  project) project ;;
   *) usage ;;
 esac
