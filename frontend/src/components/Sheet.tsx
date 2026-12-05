@@ -173,6 +173,9 @@ export function Sheet({
           <Drawer.Popup
             ref={measure}
             className={
+              // A snapping sheet keeps its full height whatever it shows, so each snap point uncovers the same share of
+              // the screen; a shorter one would grow by the offset padding and never move.
+              (snapping ? 'h-[92dvh] ' : '') +
               'relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-sheet bg-paper text-ink outline-none ' +
               'shadow-[0_-1px_0_rgb(255_255_255/0.8)_inset,0_-12px_40px_rgb(30_22_18/0.22)] ' +
               '[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)))] ' +
