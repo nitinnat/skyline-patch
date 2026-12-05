@@ -24,6 +24,7 @@ import { bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LandCard, LandSheet } from './LandSheet'
+import { LandTags } from './LandTags'
 import { LevelUpCard } from './Level'
 import { LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
@@ -93,9 +94,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
   const land = useRef(farm.land)
-  const rewards = useRewards()
-  const { add, next, visited } = rewards
   const beat = useAnswerBeat(farm)
+  const rewards = useRewards(beat.busy)
+  const { add, next, visited } = rewards
   const { landed, released } = beat
   const show = useCallback(
     (message: string, coins = 0) => add({ kind: 'toast', id: performance.now(), message, coins }),
@@ -507,6 +508,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             season={season.season}
             focus={overlay.focus}
             dismissed={mode.kind === 'place'}
+            openQuests={open}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}
             onShed={() => {
               play('open')
@@ -589,6 +591,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
+      <LandTags land={farm.land} />
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}
