@@ -12,6 +12,7 @@ import {
   type Weather,
 } from '../world'
 import { reducedMotion } from '../world/motion'
+import { CLEAR } from '../world/weatherModel'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
@@ -37,6 +38,8 @@ import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor } from './follow'
 import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, tapRoute, trapped } from './grid'
 import { HeroWalker } from './heroWalker'
+import { LivingDecorations } from './living'
+import { isLiving } from './livingModels'
 import { buildMeadow, meadowPlan, wetMeadow } from './meadow'
 import { act, actionFor, heldShelter, touching, type Visit, type VisitState } from './visits'
 
@@ -91,6 +94,7 @@ export class FarmScene3D implements Surface {
   private readonly settling = new Map<number, Settling>()
   private frozenUntil = 0
   private readonly glow = new Glow()
+  private readonly living = new LivingDecorations(this.glow)
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private weather: Weather | null = null
@@ -139,7 +143,7 @@ export class FarmScene3D implements Surface {
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
-    scene.add(this.land, this.things, this.walker.body, this.overlay.group)
+    scene.add(this.land, this.things, this.living.group, this.walker.body, this.overlay.group)
     this.draw()
     this.walker.stand(this.walker.tile)
   }
@@ -606,6 +610,12 @@ export class FarmScene3D implements Surface {
     this.settle(dt)
     wetMeadow(this.weather?.look.wet ?? 0)
     this.walker.tick(dt)
+    this.living.tick(dt, {
+      hero: this.walker.body.position,
+      look: this.weather?.look ?? CLEAR,
+      sun: this.stage.scene.userData.sun,
+      glow: this.glow.level,
+    })
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -664,7 +674,11 @@ export class FarmScene3D implements Surface {
           if (!first && this.stages.get(plant.userData.plantId) !== plant.userData.stage) animatePlantIn(plant)
         }
     this.stages = stages
-    const decorations = this.plan.decorations.map(({ key: item, x, z }) => {
+    const proxies = this.living.set(
+      this.plan.decorations.filter(({ key }) => isLiving(key)),
+      this.farm,
+    )
+    const decorations = this.plan.decorations.filter(({ key }) => !isLiving(key)).map(({ key: item, x, z }) => {
       const model = decoration(item, this.glow)
       model.position.set(x, 0, z)
       model.traverse((child) => {
@@ -676,7 +690,7 @@ export class FarmScene3D implements Surface {
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
     this.regrow()
-    this.targets = [...pots, ...decorations, ...this.buildings]
+    this.targets = [...pots, ...decorations, ...proxies, ...this.buildings]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
     this.overlay.walkTo(this.walker.destination)
@@ -785,6 +799,7 @@ export class FarmScene3D implements Surface {
   dispose() {
     this.resize.disconnect()
     this.walker.dispose()
+    this.living.dispose()
     this.life?.dispose()
     this.weather?.dispose()
     this.overlay.dispose()

@@ -1,6 +1,6 @@
 import type { Phase } from '../world/sun'
 import { type Scene, startBed, startWeather, type Weather, weatherMood } from './ambience'
-import { type Music, startMusic } from './music'
+import { duck, type Music, startMusic } from './music'
 import { moodOf, skyOf } from './score'
 import type { Settings } from './settings'
 import { type Bus, buildBus, MASTER } from './synth'
@@ -10,6 +10,8 @@ const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
 const REPEAT_MS = 35
 const HIDE_MS = 1000
 const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'water', 'look', 'shelter', 'buy']
+// Sounds of the farm itself (the chime, the frog): they never duck the music, and they duck with it under a reward.
+const AMBIENT: SoundName[] = ['chime', 'croak']
 
 // Nothing touches Web Audio until a gesture, a play or an unmute arrives while sound is on, so browsers that block
 // autoplay never see a context created too early, and a muted player never gets one at all. Coming back to the tab
@@ -103,8 +105,12 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
       if (now - (last.get(name) ?? -Infinity) < REPEAT_MS) return
       last.set(name, now)
       if (name === 'step') foot = -foot
-      if (DUCKED.includes(name)) music?.duck()
-      voice(name, { ctx, at: ctx.currentTime + 0.005, dry: bus.sfx, wet: bus.wet }, { ...options, foot })
+      if (DUCKED.includes(name)) {
+        music?.duck()
+        duck(bus.ambient.gain, ctx.currentTime)
+      }
+      const dry = AMBIENT.includes(name) ? bus.ambient : bus.sfx
+      voice(name, { ctx, at: ctx.currentTime + 0.005, dry, wet: bus.wet }, { ...options, foot })
     },
     setAmbience(scene: Scene | null, phase: Phase) {
       wanted = scene && { scene, phase }

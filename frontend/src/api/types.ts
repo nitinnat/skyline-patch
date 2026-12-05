@@ -314,6 +314,8 @@ export interface CatalogueItem {
   price: number
   level: number
   walkable: boolean
+  w: number
+  h: number
 }
 
 export interface Decoration {
