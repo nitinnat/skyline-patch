@@ -62,7 +62,7 @@ import { HeroWalker } from './heroWalker'
 import { LivingDecorations } from './living'
 import { isLiving } from './livingModels'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
-import { act, actionFor, effectAt, heldShelter, touching, type Visit, type VisitState } from './visits'
+import { act, actionFor, effectAt, heldShelter, stance, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
@@ -484,7 +484,7 @@ export class FarmScene3D implements Surface {
     }
     const yard = yardAt(this.farm, toward)
     if (yard) this.reportYard(yard.area_id)
-    this.walker.act(actionFor(visit.kind), toward)
+    this.walker.act(actionFor(visit.kind), stance(this.walker.tile, pot, ({ x, y }) => !this.blocked.has(`${x},${y}`)))
     this.visiting = { visit, phase: 'acting', elapsed: 0 }
   }
 

@@ -87,7 +87,7 @@ function woods(width: number, depth: number) {
   for (let y = -RIM; y < depth + RIM; y++)
     for (let x = -RIM; x < width + RIM; x++) {
       const out = Math.max(-1 - x, x - width, -1 - y, y - depth)
-      if (out >= 0 && hash(x, y, 6) < (out < 2 ? 0.7 : 0.25)) trees.push(treeAt(x, y))
+      if (out >= 0 && hash(x, y, 6) < (out < 2 ? 0.7 : 0.18)) trees.push(treeAt(x, y))
     }
   return trees
 }

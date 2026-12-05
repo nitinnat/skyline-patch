@@ -109,7 +109,7 @@ export function footprint(distance: number, aspect: number, fov = FOV, tilt = TI
 // The world the screen may show: the map, the woods `RIM` tiles deep all round it, and past their far edge the trees'
 // crowns, which cover `SLACK` tiles beyond. A pan rests `GIVE` inside that, so its rubber band never reaches past the
 // world into empty space.
-export const RIM = 10
+export const RIM = 13
 export const SLACK = 1.5
 export const GIVE = 1
 
