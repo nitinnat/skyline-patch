@@ -10,7 +10,7 @@ export const POT_DIMS: Record<Size, { radius: number; height: number }> = {
 }
 
 export const GLAZES: Glaze[] = ['terracotta', 'indigo', 'cream']
-const glazeOf = (glaze: number) => GLAZES[((Math.round(glaze) % 3) + 3) % 3]
+export const glazeOf = (glaze: number) => GLAZES[((Math.round(glaze) % 3) + 3) % 3]
 
 const GLAZE_LOOK: Record<Glaze, { body: number; rim: number; roughness: number }> = {
   terracotta: { body: 0xc06a42, rim: 0xcf7a50, roughness: 0.85 },

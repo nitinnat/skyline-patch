@@ -6,7 +6,7 @@ export const clock = { value: 0 }
 
 export const now = () => performance.now() / 1000
 
-export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function play(step: Step) {
   running.add({ start: now(), step })

@@ -41,6 +41,14 @@ export const MinusIcon = (p: IconProps) => (
   </Line>
 )
 
+export const FindIcon = (p: IconProps) => (
+  <Line {...p}>
+    <circle cx="12" cy="12" r="6.5" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </Line>
+)
+
 export const CheckIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -74,13 +82,6 @@ export const NoteIcon = (p: IconProps) => (
   </Line>
 )
 
-export const TrashIcon = (p: IconProps) => (
-  <Line {...p}>
-    <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12" />
-    <path d="M10 11v6M14 11v6" />
-  </Line>
-)
-
 export const MoveIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" />
@@ -98,13 +99,6 @@ export const PinIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
     <circle cx="12" cy="10" r="2.4" />
-  </Line>
-)
-
-export const ThermometerIcon = (p: IconProps) => (
-  <Line {...p}>
-    <path d="M10 13.6V5a2 2 0 0 1 4 0v8.6a4 4 0 1 1-4 0z" />
-    <path d="M12 10v6" />
   </Line>
 )
 
@@ -143,23 +137,6 @@ export const ShedIcon = (p: IconProps) => (
   </Line>
 )
 
-export const GardenIcon = (p: IconProps) => (
-  <Line {...p}>
-    <path d="M6 14h12l-1.6 6.2a1 1 0 0 1-1 .8H8.6a1 1 0 0 1-1-.8z" />
-    <path d="M12 14V9" />
-    <path d="M12 10c0-3.2-2.4-5.2-5.6-5 0 3.2 2.3 5.2 5.6 5zM12 9c0-2.8 2-4.6 4.8-4.4C16.8 7.4 14.8 9.2 12 9z" />
-  </Line>
-)
-
-export const FarmIcon = (p: IconProps) => (
-  <Line {...p}>
-    <path d="M3 20h18M5 20v-8.5L10 7l5 4.5V20" />
-    <path d="M8.5 20v-4h3v4" />
-    <circle cx="18" cy="12.5" r="2.6" />
-    <path d="M18 15.1V20" />
-  </Line>
-)
-
 export const BuildIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M14.5 4.2l5.3 5.3-2.2 2.2-5.3-5.3z" />
@@ -179,20 +156,6 @@ export const QuestsIcon = (p: IconProps) => (
   <Line {...p}>
     <rect x="4.5" y="4" width="15" height="16.5" rx="3" />
     <path d="M8.5 9.5l1.5 1.5 3-3M8.5 15.5h7" />
-  </Line>
-)
-
-export const ResetIcon = (p: IconProps) => (
-  <Line {...p}>
-    <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
-    <path d="M4.5 4.5v4h4" />
-  </Line>
-)
-
-export const SoundIcon = ({ muted, ...p }: IconProps & { muted?: boolean }) => (
-  <Line {...p}>
-    <path d="M4 9.5h3l4.5-4v13L7 14.5H4z" />
-    {muted ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}
   </Line>
 )
 

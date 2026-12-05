@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { ACTION_SECONDS } from '../world/heroAnim'
-import { act, actionFor, effectAt, heldShelter, type VisitState } from './visits'
+import { demoFarm } from '../test/handlers'
+import { act, actionFor, effectAt, heldShelter, touching, type VisitState } from './visits'
 
 const acting = (kind: VisitState['visit']['kind']): VisitState & { phase: 'acting' } => ({
   visit: { potId: 1, kind },
@@ -48,4 +49,13 @@ test('a pot keeps the cloche it had before the answer until the action lands', (
   expect(heldShelter('bring_out')).toBe(true)
   expect(heldShelter('water')).toBeNull()
   expect(heldShelter('look_in')).toBeNull()
+})
+
+test('he acts only from a tile touching the pot', () => {
+  const pot = { ...demoFarm.pots[0], tiles: [[3, 3], [4, 3]] as [number, number][] }
+
+  expect(touching({ x: 5, y: 3 }, pot)).toEqual({ x: 4, y: 3 })
+  expect(touching({ x: 3, y: 2 }, pot)).toEqual({ x: 3, y: 3 })
+  expect(touching({ x: 6, y: 3 }, pot)).toBeUndefined()
+  expect(touching({ x: 5, y: 4 }, pot)).toBeUndefined()
 })

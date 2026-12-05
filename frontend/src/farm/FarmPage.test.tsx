@@ -3,11 +3,11 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { type ReactNode, StrictMode } from 'react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
-import { demoBuy, demoFarm, demoGarden, server } from '../test/handlers'
+import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import type { Interaction } from './grid'
@@ -16,6 +16,7 @@ const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 
 const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude }
+const PLAYING = { editing: false, placing: null }
 const SHOP: Interaction = { kind: 'shop' }
 const SHED: Interaction = { kind: 'shed' }
 const SPOT = { x: 12, y: 15 }
@@ -29,7 +30,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function heard(event: 'set-farm' | 'set-place-mode') {
+function heard(event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero') {
   const listener = vi.fn()
   cleanups.push(bridge.on(event, listener))
   return listener
@@ -74,10 +75,15 @@ function held() {
   return { gate, release }
 }
 
-const app = () => (
+function Remembered() {
+  return <span data-testid="remembered">{JSON.stringify(useLocation().state)}</span>
+}
+
+const app = (entry: string | { pathname: string; state: unknown } = '/') => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[entry]}>
       <App />
+      <Remembered />
     </MemoryRouter>
   </QueryClientProvider>
 )
@@ -100,7 +106,7 @@ const rows = (name: string) =>
 test('starts one game in the canvas holder with the farm and stops it on unmount', async () => {
   const { unmount } = await renderFarm()
 
-  expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE)
+  expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, PLAYING)
   expect(stop).not.toHaveBeenCalled()
   expect(screen.queryByRole('region')).not.toBeInTheDocument()
 
@@ -149,7 +155,7 @@ test('a game that fails to load says so, and Try again loads it', async () => {
   vi.doMock('./FarmScene3D', () => ({ startFarm }))
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE))
+  await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, PLAYING))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })
@@ -518,4 +524,132 @@ test('a Buy the coins do not cover says how many more are needed, points to Toda
   await user.keyboard('{Escape}')
 
   expect(screen.queryByRole('region', { name: 'Shop' })).not.toBeInTheDocument()
+})
+
+test('the Arrange link from Setup starts the scene in Arrange and is forgotten, so a reload plays', async () => {
+  render(app({ pathname: '/', state: { arrange: true } }))
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+  expect(vi.mocked(startFarm).mock.calls[0][3]).toEqual({ editing: true, placing: null })
+  expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByTestId('remembered')).toHaveTextContent('null'))
+})
+
+test('a scene started again by Try again picks up the placement in progress', async () => {
+  loadGame(() => {
+    throw new Error('offline')
+  })
+  render(app())
+  expect(await screen.findByRole('alert')).toHaveTextContent('The farm could not load.')
+  await stand(SHED)
+  await userEvent.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
+
+  vi.doMock('./FarmScene3D', () => ({ startFarm }))
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() =>
+    expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, {
+      editing: false,
+      placing: lantern.id,
+    }),
+  )
+})
+
+test('Arrange during a placement ends it, and Done does not bring it back', async () => {
+  const { user } = await renderFarm()
+  const mode = heard('set-place-mode')
+  await stand(SHED)
+  await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
+
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+  await user.click(await screen.findByRole('button', { name: 'Done' }))
+
+  expect(await screen.findByRole('navigation', { name: 'Game' })).toBeInTheDocument()
+  expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
+  expect(mode.mock.calls).toEqual([[lantern.id], [null]])
+})
+
+test('Today does nothing while its quests load, and does not pop open once they arrive', async () => {
+  const { gate, release } = held()
+  server.use(
+    http.get('/api/today', async () => {
+      await gate
+      return HttpResponse.json(demoToday)
+    }),
+  )
+  const { user } = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: /^Today/ }))
+  release()
+
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Today/ })).toHaveTextContent(/\d/))
+  expect(screen.queryByRole('dialog', { name: 'Today' })).not.toBeInTheDocument()
+})
+
+test('an open pot sheet tells the scene its pot, and closing it tells the scene none', async () => {
+  const { user } = await renderFarm()
+  const sheet = heard('sheet-pot')
+
+  await stand({ kind: 'plant', potId: 4 })
+  const dialog = await screen.findByRole('dialog', { name: 'Rosemary' })
+  expect(sheet).toHaveBeenLastCalledWith(4)
+
+  await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+  await waitFor(() => expect(sheet).toHaveBeenLastCalledWith(null))
+})
+
+test('a character that does not load says so, and Try again asks the scene to load it again', async () => {
+  const { user } = await renderFarm()
+  const retry = heard('retry-hero')
+
+  act(() => bridge.emit('hero-failed', null))
+  expect(screen.getByRole('alert')).toHaveTextContent('Your character could not load.')
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(retry).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('the zoom and Find me buttons drive the scene', async () => {
+  const { user } = await renderFarm()
+  const zoom = heard('zoom-by')
+  const find = heard('find-hero')
+
+  await user.click(screen.getByRole('button', { name: 'Zoom in' }))
+  await user.click(screen.getByRole('button', { name: 'Zoom out' }))
+  await user.click(screen.getByRole('button', { name: 'Find me' }))
+
+  const [[closer], [farther]] = zoom.mock.calls
+  expect(closer).toBeLessThan(1)
+  expect(farther).toBeGreaterThan(1)
+  expect(find).toHaveBeenCalledOnce()
+})
+
+test('a placement that succeeds after Arrange was pressed does not end Arrange', async () => {
+  const { gate, release } = held()
+  const { reads } = serveFarm()
+  const placed = vi.fn()
+  server.use(
+    http.post('/api/farm/decorations/:id/place', async () => {
+      await gate
+      placed()
+      return HttpResponse.json({ ...lantern, ...SPOT })
+    }),
+  )
+  const { user } = await renderFarm()
+  await stand(SHED)
+  await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
+  await tap()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled())
+
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+  expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
+  release()
+
+  await waitFor(() => expect(placed).toHaveBeenCalledOnce())
+  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
 })

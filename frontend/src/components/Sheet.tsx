@@ -1,0 +1,174 @@
+import { Drawer } from '@base-ui/react/drawer'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react'
+import { CloseIcon } from './icons'
+import { play } from './sound'
+import { useWide } from './ui'
+
+export function SheetHeader({
+  title,
+  media,
+  subtitle,
+  close,
+}: {
+  title: string
+  media?: ReactNode
+  subtitle?: ReactNode
+  close: string
+}) {
+  return (
+    <header className="flex items-start gap-3.5 px-5 pt-2 pb-4 lg:pt-5">
+      {media}
+      <div className="grid min-w-0 flex-1 gap-1.5 pt-1">
+        <Drawer.Title className="font-display text-[1.5rem] leading-[1.1] font-semibold text-balance">
+          {title}
+        </Drawer.Title>
+        {subtitle}
+      </div>
+      <Drawer.Close
+        aria-label={close}
+        className="pressable -mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink-soft"
+      >
+        <CloseIcon size={20} />
+      </Drawer.Close>
+    </header>
+  )
+}
+
+export const SNAPS = [0.34, 0.62, 1]
+export const DIP_MS = 1700
+
+type Point = number | string | null
+
+// A phone sheet rests at a snap point the owner chose, or dips to the lowest one for a moment after a reward so the
+// coin flight shows, then rises back. A snap by the owner during a dip wins and ends it.
+export type Snap = { kind: 'resting'; at: Point } | { kind: 'dipped'; back: Point }
+
+export type SnapAction = { type: 'snap'; to: Point } | { type: 'dip' } | { type: 'rise' }
+
+export function snapReducer(state: Snap, action: SnapAction): Snap {
+  if (action.type === 'snap') return { kind: 'resting', at: action.to }
+  if (action.type === 'dip') return state.kind === 'resting' ? { kind: 'dipped', back: state.at } : state
+  return state.kind === 'dipped' ? { kind: 'resting', at: state.back } : state
+}
+
+// Lets what a sheet shows dip that same sheet after a reward. A dip asked for after the sheet began closing, or by
+// something outside any sheet, does nothing, so a late reward never moves a sheet that opened since.
+const SheetDip = createContext(() => {})
+export const useSheetDip = () => useContext(SheetDip)
+
+const pointOf = (snap: Snap) => (snap.kind === 'resting' ? snap.at : SNAPS[0])
+
+export function Sheet({
+  title,
+  close = 'Close',
+  media,
+  subtitle,
+  snap = false,
+  onCover,
+  onClose,
+  children,
+}: {
+  title: string
+  close?: string
+  media?: ReactNode
+  subtitle?: ReactNode
+  snap?: boolean
+  onCover?: (height: number) => void
+  onClose: () => void
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(true)
+  const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: SNAPS[1] })
+  const live = useRef(false)
+  const [height, setHeight] = useState(0)
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    const observer = new ResizeObserver(() => setHeight(node.offsetHeight))
+    observer.observe(node)
+    setHeight(node.offsetHeight)
+    return () => observer.disconnect()
+  }, [])
+  const wide = useWide()
+  const snapping = snap && !wide
+  const point = pointOf(state)
+
+  useEffect(() => {
+    live.current = open && snapping
+    return () => {
+      live.current = false
+    }
+  }, [open, snapping])
+  const dip = useCallback(() => {
+    if (live.current) dispatch({ type: 'dip' })
+  }, [])
+  useEffect(() => {
+    if (state.kind !== 'dipped') return
+    const timer = setTimeout(() => dispatch({ type: 'rise' }), DIP_MS)
+    return () => clearTimeout(timer)
+  }, [state])
+  useEffect(() => {
+    if (!onCover) return
+    onCover(!open || wide ? 0 : snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height)
+  }, [onCover, open, wide, snapping, point, height])
+  useEffect(() => () => onCover?.(0), [onCover])
+
+  return (
+    <Drawer.Root
+      open={open}
+      modal="trap-focus"
+      snapPoints={snapping ? SNAPS : undefined}
+      snapPoint={snapping ? point : undefined}
+      onSnapPointChange={snapping ? (to) => dispatch({ type: 'snap', to }) : undefined}
+      swipeDirection={wide ? 'right' : 'down'}
+      onOpenChange={(next) => {
+        if (next) return
+        play('close')
+        setOpen(false)
+      }}
+      onOpenChangeComplete={(next) => next || onClose()}
+    >
+      <Drawer.Portal>
+        <Drawer.Backdrop
+          className={
+            'fixed inset-0 z-40 bg-[#1d1511] opacity-[calc(0.32*(1-var(--drawer-swipe-progress)))] ' +
+            'transition-opacity duration-[450ms] ease-(--ease-drawer) data-ending-style:opacity-0 ' +
+            'data-starting-style:opacity-0 data-swiping:duration-0 lg:opacity-[calc(0.16*(1-var(--drawer-swipe-progress)))] ' +
+            'data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)]'
+          }
+        />
+        <Drawer.Viewport className="fixed inset-0 z-40 flex items-end justify-center lg:items-stretch lg:justify-end lg:p-3">
+          <Drawer.Popup
+            ref={measure}
+            className={
+              'relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-sheet bg-paper text-ink outline-none ' +
+              'shadow-[0_-1px_0_rgb(255_255_255/0.8)_inset,0_-12px_40px_rgb(30_22_18/0.22)] ' +
+              '[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)))] ' +
+              '[padding-bottom:max(0px,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)))] ' +
+              'transition-[transform,padding] duration-[450ms] ' +
+              'ease-(--ease-drawer) data-swiping:select-none data-swiping:duration-0 ' +
+              'data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)] ' +
+              'data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] ' +
+              'lg:max-h-none lg:w-[27rem] lg:rounded-panel lg:shadow-[0_24px_60px_rgb(30_22_18/0.28)] ' +
+              'lg:[transform:translateX(var(--drawer-swipe-movement-x))] ' +
+              'lg:data-starting-style:[transform:translateX(calc(100%+1rem))] ' +
+              'lg:data-ending-style:[transform:translateX(calc(100%+1rem))] ' +
+              'motion-reduce:transition-opacity motion-reduce:data-starting-style:opacity-0 ' +
+              'motion-reduce:data-ending-style:opacity-0'
+            }
+          >
+            <div aria-hidden className="mx-auto mt-2.5 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-ink/15 lg:hidden" />
+            <SheetHeader title={title} media={media} subtitle={subtitle} close={close} />
+            <Drawer.Content
+              className={
+                'grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-5 ' +
+                'pb-[calc(1.5rem+env(safe-area-inset-bottom))]'
+              }
+            >
+              <SheetDip.Provider value={dip}>{children}</SheetDip.Provider>
+            </Drawer.Content>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
+  )
+}
