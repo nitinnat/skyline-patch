@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { type Ref, useEffect, useState } from 'react'
 import { SoundControl } from '../audio/SoundControl'
 import type { Garden, Progress, TodayOut, WeatherNow } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
@@ -98,13 +98,15 @@ export function FarmDock({
 }
 
 export function ViewControls() {
+  const [limit, setLimit] = useState({ nearest: false, farthest: false })
+  useEffect(() => bridge.on('zoom-limits', setLimit), [])
   const zoom = (ratio: number) => () => bridge.emit('zoom-by', ratio)
   return (
     <div className="pointer-events-auto absolute top-1/2 right-[calc(var(--spacing-safe-r)+0.75rem)] z-10 grid -translate-y-1/2 gap-2">
-      <IconButton label="Zoom in" look="glass" onClick={zoom(1 / ZOOM)}>
+      <IconButton label="Zoom in" look="glass" disabled={limit.nearest} onClick={zoom(1 / ZOOM)}>
         <PlusIcon size={22} />
       </IconButton>
-      <IconButton label="Zoom out" look="glass" onClick={zoom(ZOOM)}>
+      <IconButton label="Zoom out" look="glass" disabled={limit.farthest} onClick={zoom(ZOOM)}>
         <MinusIcon size={22} />
       </IconButton>
       <IconButton label="Find me" look="glass" onClick={() => bridge.emit('find-hero', null)}>
