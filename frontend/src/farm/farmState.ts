@@ -19,6 +19,7 @@ export type Overlay =
   | { kind: 'shed' }
   | { kind: 'land'; key: string }
   | { kind: 'location' }
+  | { kind: 'postcards' }
 
 export interface FarmState {
   mode: Mode

@@ -22,6 +22,7 @@ from app.journal.router import router as journal_router
 from app.local_tls import ensure_local_tls
 from app.models import Garden
 from app.pairing.router import router as pairing_router
+from app.postcards.router import router as postcards_router
 from app.profiles.router import router as profiles_router
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
@@ -84,7 +85,7 @@ app.add_middleware(LimitBody)
 app.add_middleware(Admission)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
-               pairing_router, journal_router):
+               pairing_router, journal_router, postcards_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
 

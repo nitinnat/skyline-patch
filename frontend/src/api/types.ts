@@ -82,6 +82,7 @@ export interface Garden extends Progress {
   coins: number
   outfit: Outfit
   beard: boolean
+  season_seen: string | null
   areas: Area[]
 }
 
@@ -226,6 +227,17 @@ export interface WrapUp {
   xp_earned: number
   grew: GrewPlant[]
   tomorrow: string | null
+}
+
+export type PostcardKind = 'season' | 'manual'
+
+export interface Postcard {
+  id: number
+  season: Season
+  year: number
+  kind: PostcardKind
+  created_at: string
+  photo_url: string
 }
 
 export interface PotPhotoOut {

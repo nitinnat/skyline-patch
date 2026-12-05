@@ -81,6 +81,20 @@ export const CameraIcon = (p: IconProps) => (
   </Line>
 )
 
+export const PostcardIcon = (p: IconProps) => (
+  <Line {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3.5 16l5-4.5 3.5 3 2.5-2 6 4.5" />
+    <rect x="15" y="7.5" width="3.5" height="3.5" rx="0.6" />
+  </Line>
+)
+
+export const SaveIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" />
+  </Line>
+)
+
 export const NoteIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M14.5 4.5l5 5L9 20H4v-5z" />
