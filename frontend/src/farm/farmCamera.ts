@@ -29,7 +29,7 @@ export interface Box {
   h: number
 }
 
-export interface Placed {
+interface Placed {
   focus: Ground
   distance: number
 }
