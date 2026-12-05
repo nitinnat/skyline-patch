@@ -90,6 +90,8 @@ export const GREW_WORDS: Record<Stage, string> = {
   dormant: 'Went dormant',
 }
 
+export const grewLine = (name: string, stage: Stage) => `${name} ${GREW_WORDS[stage].toLowerCase()}`
+
 export function careWords({ action, note }: Pick<HistoryEntry, 'action' | 'note'>) {
   const stage = (action === 'stage_changed' || action === 'grew') && keysOf(STAGE_LABELS).find((key) => key === note)
   if (!stage) return ACTION_LABELS[action]
