@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { invalidateGarden } from '../api/queries'
 import type { Area } from '../api/types'
 import { CheckIcon, LayoutIcon, PlusIcon } from '../components/icons'
+import type { Cover } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
 import { roomFor } from '../labels'
@@ -65,7 +66,15 @@ function AddSeveral({ areas, onPick }: { areas: Area[]; onPick: (areaId: number)
   )
 }
 
-export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => void }) {
+export function FarmEditor({
+  areas,
+  onDone,
+  onCover,
+}: {
+  areas: Area[]
+  onDone: () => void
+  onCover: (cover: Cover) => void
+}) {
   const client = useQueryClient()
   const [mode, setMode] = useState<Mode>({ kind: 'idle' })
   const [selection, setSelection] = useState<{ areaId: number } & Rect>()
@@ -96,6 +105,12 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
   const chosen = mode.kind === 'pot' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
   const moving = mode.kind === 'move' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
+  const sheetPot = chosen?.pot.id ?? null
+
+  useEffect(() => {
+    bridge.emit('sheet-pot', sheetPot)
+    return () => bridge.emit('sheet-pot', null)
+  }, [sheetPot])
 
   useEffect(() => {
     const offs = [
@@ -150,7 +165,11 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
           </Button>
         </div>
       )}
+      {/* The card sits on the bottom edge, so a notice above its content grows it upward and moves no button. */}
       <div className={`${card} grid gap-2 p-3`}>
+        <p aria-live="polite" className="truncate px-1 text-sm font-bold text-berry empty:-mb-2">
+          {notice}
+        </p>
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
             <LayoutIcon size={22} />
@@ -190,15 +209,13 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
             />
           </div>
         )}
-        <p aria-live="polite" className="h-5 truncate px-1 text-sm font-bold text-berry">
-          {notice}
-        </p>
       </div>
       {chosen && (
         <PotPanel
           key={chosen.pot.id}
           pot={chosen.pot}
           area={chosen.area}
+          onCover={onCover}
           onClose={idle}
           onMove={() => {
             setNotice(null)

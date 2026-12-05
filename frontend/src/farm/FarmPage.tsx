@@ -126,15 +126,36 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       dispatch({ type: 'open', overlay: { kind: 'pot', id } })
     })
   }, [editing])
+  // Toasts and the level-up card drop in below the header, so they never cover a control in it.
+  useEffect(() => {
+    const node = header.current
+    if (!node) return
+    const root = document.documentElement.style
+    const place = () => root.setProperty('--hud-bottom', `${node.getBoundingClientRect().bottom}px`)
+    const observer = new ResizeObserver(place)
+    observer.observe(node)
+    place()
+    return () => {
+      observer.disconnect()
+      root.removeProperty('--hud-bottom')
+    }
+  }, [])
   const panelShown = wide && panelOpen && !!today.data && !editing
+  // Opening a panel leaves the camera where it is. Only a pot sheet (the farm's, or Arrange's, the one sheet that
+  // reports a cover while arranging), which keeps its pot in view, and a quest visit, which frames its pot beside
+  // whatever is open, make the farm look past what covers it.
+  const framing = overlay.kind === 'pot' || editing || visiting
   useEffect(() => {
     if (!scene.generation) return
     const report = () =>
       bridge.emit('set-view-inset', {
-        left: aside.current?.getBoundingClientRect().right ?? 0,
-        right: cover.right,
+        left: framing ? (aside.current?.getBoundingClientRect().right ?? 0) : 0,
+        right: framing ? cover.right : 0,
         top: header.current?.getBoundingClientRect().bottom ?? 0,
-        bottom: Math.max(cover.bottom, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
+        bottom: Math.max(
+          framing ? cover.bottom : 0,
+          window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight),
+        ),
       })
     report()
     const observer = new ResizeObserver(report)
@@ -144,7 +165,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       observer.disconnect()
       window.removeEventListener('resize', report)
     }
-  }, [scene.generation, panelShown, editing, cover])
+  }, [scene.generation, panelShown, editing, cover, framing])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()
@@ -174,31 +195,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const openWeather = () => {
     play('open')
     dispatch({ type: 'open', overlay: { kind: 'weather' } })
-  }
-  const panel = () => {
-    if (placing) return <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'placed', chosen: placing })} />
-    if (overlay.kind === 'shop')
-      return (
-        <ShopPanel
-          farm={farm}
-          onToast={show}
-          onToday={() => {
-            dispatch({ type: 'close', kind: 'shop' })
-            if (wide) setPanelOpen(true)
-            else openToday()
-          }}
-          onClose={() => dispatch({ type: 'close', kind: 'shop' })}
-        />
-      )
-    if (overlay.kind === 'shed')
-      return (
-        <ShedPanel
-          farm={farm}
-          onPlace={(chosen) => dispatch({ type: 'place', chosen })}
-          onClose={() => dispatch({ type: 'close', kind: 'shed' })}
-        />
-      )
-    return null
   }
   const quests = (inSheet: boolean) =>
     today.data && (
@@ -270,41 +266,36 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           setYard(areaId)
           bridge.emit('focus-yard', areaId)
         }}
-        todayButton={
-          wide &&
-          today.data &&
-          !panelOpen &&
-          !editing && (
-            <button
-              type="button"
-              aria-expanded={false}
-              aria-label={`Today, ${open} to do`}
-              className="glass pressable flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold"
-              onClick={() => {
-                play('open')
-                setPanelOpen(true)
-              }}
-            >
-              <span className="grid size-8 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
-                <QuestsIcon size={18} />
-              </span>
-              Today
-              <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
-            </button>
-          )
-        }
       />
 
+      {wide && today.data && !panelOpen && !editing && (
+        <button
+          type="button"
+          aria-expanded={false}
+          aria-label={`Today, ${open} to do`}
+          className="glass pressable absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none"
+          onClick={() => {
+            play('open')
+            setPanelOpen(true)
+          }}
+        >
+          <span className="grid size-8 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
+            <QuestsIcon size={18} />
+          </span>
+          Today
+          <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
+        </button>
+      )}
       {panelShown && (
         <aside
           ref={aside}
-          className="glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] bottom-28 left-5 z-10 w-[23rem] overflow-y-auto overscroll-contain rounded-panel bg-cream/92! p-4 animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none"
+          className="glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 max-h-[calc(100dvh-var(--spacing-safe-t)-13.5rem)] w-[23rem] overflow-y-auto overscroll-contain rounded-panel bg-cream/92! p-4 animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none"
         >
           {quests(false)}
         </aside>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
+      <div className="pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
         {today.isError && !editing && (
           <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
         )}
@@ -328,10 +319,14 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           </div>
         )}
         {!editing && areas.length > 0 && <LocationPrompt latitude={latitude} longitude={longitude} />}
-        {!editing && <div className="pointer-events-auto flex w-full max-w-xl justify-center empty:hidden">{panel()}</div>}
+        {placing && (
+          <div className="pointer-events-auto flex w-full max-w-xl justify-center">
+            <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'placed', chosen: placing })} />
+          </div>
+        )}
         <div ref={base} className="grid w-full justify-items-center gap-3">
           {editing ? (
-            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} />
+            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
           ) : (
             <FarmDock
               wide={wide}
@@ -342,9 +337,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               onToday={openToday}
               onWeather={openWeather}
               onShop={() => {
-                const shown = overlay.kind === 'shop'
-                play(shown ? 'close' : 'open')
-                dispatch(shown ? { type: 'close', kind: 'shop' } : { type: 'open', overlay: { kind: 'shop' } })
+                play('open')
+                dispatch({ type: 'open', overlay: { kind: 'shop' } })
               }}
               onArrange={() => {
                 play('tap')
@@ -386,6 +380,25 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             choose(next)
           }}
           onClose={() => dispatch({ type: 'close', kind: 'weather' })}
+        />
+      )}
+      {overlay.kind === 'shop' && (
+        <ShopPanel
+          farm={farm}
+          onToast={show}
+          onToday={() => {
+            dispatch({ type: 'close', kind: 'shop' })
+            if (wide) setPanelOpen(true)
+            else openToday()
+          }}
+          onClose={() => dispatch({ type: 'close', kind: 'shop' })}
+        />
+      )}
+      {overlay.kind === 'shed' && !placing && (
+        <ShedPanel
+          farm={farm}
+          onPlace={(chosen) => dispatch({ type: 'place', chosen })}
+          onClose={() => dispatch({ type: 'close', kind: 'shed' })}
         />
       )}
       {overlay.kind === 'level' && (

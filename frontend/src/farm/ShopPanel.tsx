@@ -1,12 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
 import type { CatalogueItem, FarmOut } from '../api/types'
 import { CoinIcon, DecorationIcon, LockIcon, ShopIcon } from '../components/icons'
+import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
-import { Button, ErrorText } from '../components/ui'
+import { Button } from '../components/ui'
 import { withArticle } from '../labels'
-import { Panel } from './Panel'
+
+// A first tap on Buy asks for a second within this long, so a stray tap on a phone never spends coins.
+export const CONFIRM_MS = 3000
 
 export function ShopPanel({
   farm,
@@ -20,6 +24,7 @@ export function ShopPanel({
   onClose: () => void
 }) {
   const client = useQueryClient()
+  const [armed, setArmed] = useState<string>()
   const buy = useMutation({
     mutationFn: (item: CatalogueItem) => api.buyItem(item.key),
     onSuccess: (_, item) => {
@@ -29,11 +34,21 @@ export function ShopPanel({
     },
     onError: () => play('deny'),
   })
+  useEffect(() => {
+    if (!armed) return
+    const timer = setTimeout(() => setArmed(undefined), CONFIRM_MS)
+    return () => clearTimeout(timer)
+  }, [armed])
   const locked = (item: CatalogueItem) => item.level > farm.level
   const rank = (item: CatalogueItem) => (locked(item) ? item.level : 0)
   const stock = [...farm.catalogue].sort((a, b) => rank(a) - rank(b))
+  const owned = (item: CatalogueItem) => farm.decorations.filter(({ item_key }) => item_key === item.key).length
   return (
-    <Panel label="Shop" icon={<ShopIcon size={22} />} onClose={onClose}>
+    <Sheet title="Shop" media={
+        <SheetIcon>
+          <ShopIcon size={24} />
+        </SheetIcon>
+      } snap onClose={onClose}>
       {farm.catalogue.some((item) => !locked(item) && item.price > farm.coins) && (
         <div className="flex items-center gap-3 rounded-card bg-coin-soft/80 p-2.5 pl-3.5 ring-1 ring-coin/30">
           <CoinIcon size={22} />
@@ -43,17 +58,32 @@ export function ShopPanel({
           </Button>
         </div>
       )}
-      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-2.5">
         {stock.map((item) => {
           if (locked(item)) return <LockedItem key={item.key} item={item} />
           const short = farm.coins < item.price
+          const confirming = armed === item.key
+          const count = owned(item)
           return (
             <li
               key={item.key}
               className="grid content-start gap-2 rounded-card bg-cream/90 p-2.5 shadow-chip ring-1 ring-line"
             >
-              <div className="grid h-20 place-items-center rounded-[0.9rem] bg-radial-[at_50%_40%] from-white to-floor">
+              <div className="relative grid h-20 place-items-center overflow-hidden rounded-[0.9rem] bg-radial-[at_50%_40%] from-white to-floor">
                 <DecorationIcon item={item.key} size={52} />
+                {count > 0 && (
+                  <span className="tabular absolute top-1.5 right-1.5 rounded-full bg-cream px-2 py-0.5 text-xs font-extrabold text-ink-soft shadow-chip">
+                    {count} owned
+                  </span>
+                )}
+                {buy.variables?.key === item.key && buy.error && (
+                  <p
+                    role="alert"
+                    className="absolute inset-0 grid place-items-center bg-cream/92 px-2 text-center text-sm leading-tight font-bold text-berry animate-[card-in_200ms_var(--ease-out)_both] motion-reduce:animate-none"
+                  >
+                    {buy.error.message}
+                  </p>
+                )}
               </div>
               <div className="grid gap-0.5 px-0.5">
                 <span className="line-clamp-2 min-h-[2.5em] text-sm leading-tight font-extrabold">{item.name}</span>
@@ -65,18 +95,26 @@ export function ShopPanel({
               <Button
                 look={short ? 'quiet' : 'coin'}
                 size="sm"
-                aria-label={`Buy ${item.name}`}
+                aria-label={confirming ? `Confirm buying ${item.name}` : `Buy ${item.name}`}
                 disabled={buy.isPending || short}
-                onClick={() => buy.mutate(item)}
+                className={confirming ? 'ring-2 ring-coin-deep animate-pop motion-reduce:animate-none' : ''}
+                onClick={() => {
+                  if (!confirming) {
+                    play('tap')
+                    buy.reset()
+                    return setArmed(item.key)
+                  }
+                  setArmed(undefined)
+                  buy.mutate(item)
+                }}
               >
-                {short ? `Need ${item.price - farm.coins} more` : 'Buy'}
+                {short ? `Need ${item.price - farm.coins} more` : confirming ? 'Tap to buy' : 'Buy'}
               </Button>
-              {buy.variables?.key === item.key && <ErrorText error={buy.error} />}
             </li>
           )
         })}
       </ul>
-    </Panel>
+    </Sheet>
   )
 }
 
@@ -96,7 +134,7 @@ function LockedItem({ item }: { item: CatalogueItem }) {
           {item.price}
         </span>
       </div>
-      <p className="flex min-h-9 items-center justify-center gap-1.5 text-sm font-extrabold text-ink-soft">
+      <p className="flex min-h-11 items-center justify-center gap-1.5 text-sm font-extrabold text-ink-soft">
         <LockIcon size={15} strokeWidth={2.2} />
         <span>
           <span className="sr-only">Unlocks at </span>Level {item.level}

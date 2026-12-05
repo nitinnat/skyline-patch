@@ -12,31 +12,31 @@ it('mutes, unmutes and sets the volume, and remembers it', async () => {
   const user = userEvent.setup()
   render(<SoundControl />)
   await user.click(screen.getByRole('button', { name: 'Sound' }))
-  const toggle = await screen.findByRole('button', { name: 'On' })
-  expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  const toggle = await screen.findByRole('switch', { name: 'Sound' })
+  expect(toggle).toBeChecked()
 
   await user.click(toggle)
-  expect(screen.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'false')
+  expect(toggle).not.toBeChecked()
   expect(JSON.parse(localStorage.getItem('garden-audio') ?? '{}')).toMatchObject({ muted: true, volume: 0.7 })
 
   fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.3' } })
   expect(audioSettings.get()).toMatchObject({ muted: false, volume: 0.3 })
-  expect(screen.getByRole('button', { name: 'On' })).toBeInTheDocument()
+  expect(toggle).toBeChecked()
 })
 
 it('sets and mutes the music on its own, and remembers it', async () => {
   const user = userEvent.setup()
   render(<SoundControl />)
   await user.click(screen.getByRole('button', { name: 'Sound' }))
-  const music = await screen.findByRole('button', { name: 'Music' })
-  expect(music).toHaveAttribute('aria-pressed', 'true')
+  const music = await screen.findByRole('switch', { name: 'Music' })
+  expect(music).toBeChecked()
 
   await user.click(music)
-  expect(music).toHaveAttribute('aria-pressed', 'false')
+  expect(music).not.toBeChecked()
   expect(audioSettings.get()).toMatchObject({ muted: false, musicMuted: true })
 
   fireEvent.change(screen.getByRole('slider', { name: 'Music volume' }), { target: { value: '0.25' } })
-  expect(music).toHaveAttribute('aria-pressed', 'true')
+  expect(music).toBeChecked()
   expect(JSON.parse(localStorage.getItem('garden-audio') ?? '{}')).toEqual({
     muted: false,
     volume: 0.7,

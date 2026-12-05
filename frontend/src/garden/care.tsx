@@ -119,6 +119,7 @@ export function QuestCard({
   pending,
   onAnswer,
   note,
+  error,
   onOpen,
   openLabel,
   compact = false,
@@ -132,39 +133,50 @@ export function QuestCard({
   pending: boolean
   onAnswer: (answer: Answer, from: Element) => void
   note?: string
+  error?: string
   onOpen?: () => void
   openLabel?: string
   compact?: boolean
   className?: string
 }) {
   const heading = onOpen ? (
-    <button
-      type="button"
-      aria-label={openLabel}
-      className="truncate text-left after:absolute after:inset-0 after:rounded-card hover:underline"
-      onClick={onOpen}
-    >
+    <button type="button" aria-label={openLabel} className="-my-3 py-3 text-left hover:underline" onClick={onOpen}>
       {title}
     </button>
   ) : (
     title
   )
+  // A failed answer shows its reason over the title, in the title's own box, so nothing in the card moves and the
+  // next tap lands on the same button.
   if (compact)
     return (
       <div
         role="group"
         aria-label={title}
-        className={`relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-card bg-cream p-2.5 shadow-chip ring-1 ring-line ${className}`}
+        className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-card bg-cream p-2.5 shadow-chip ring-1 ring-line ${className}`}
       >
         <span className="row-span-2">
           <MarkBadge mark={mark} size="sm" />
         </span>
-        <p className="flex min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
-          {heading}
+        <div className="flex min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
+          <p className="relative min-w-0">
+            {error ? (
+              <>
+                <span aria-hidden className="invisible">
+                  {title}
+                </span>
+                <span role="alert" className="absolute inset-0 line-clamp-2 text-sm leading-tight font-bold text-berry">
+                  {error}
+                </span>
+              </>
+            ) : (
+              heading
+            )}
+          </p>
           {reward !== undefined && <CoinPill coins={reward} />}
-        </p>
+        </div>
         {answers.length > 0 && (
-          <div className="relative z-10 grid auto-cols-fr grid-flow-col gap-1.5">
+          <div className="grid auto-cols-fr grid-flow-col gap-1.5">
             {answers.map((answer) => (
               <Button
                 key={answer.label}

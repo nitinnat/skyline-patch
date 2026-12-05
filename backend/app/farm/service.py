@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
-from app.farm.catalogue import CATALOGUE, ITEMS
+from app.farm.catalogue import CATALOGUE, ITEMS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
@@ -39,6 +39,10 @@ async def lock_farm(session: AsyncSession, garden: Garden) -> None:
 def footprint_on_farm(layout: FarmLayout, pot: Pot) -> Footprint:
     yard = layout.yards[pot.area_id]
     return Footprint(yard.x + pot.x, yard.y + pot.y, pot.w, pot.h)
+
+
+def fits(layout: FarmLayout, item: Item, x: int, y: int, taken: set[tuple[int, int]]) -> bool:
+    return all(can_place(layout, tx, ty, taken) for tx, ty in item.tiles(x, y))
 
 
 def building_out(building: Building) -> dict[str, Any]:
@@ -168,11 +172,12 @@ async def place_decoration(
 ) -> OwnedDecoration:
     decoration = await get_decoration(session, garden, decoration_id)
     others = await session.execute(
-        select(OwnedDecoration.x, OwnedDecoration.y).where(
+        select(OwnedDecoration.item_key, OwnedDecoration.x, OwnedDecoration.y).where(
             OwnedDecoration.garden_id == garden.id, OwnedDecoration.id != decoration.id, OwnedDecoration.x.is_not(None)
         )
     )
-    if not can_place(await load_layout(session, garden), x, y, {(other.x, other.y) for other in others}):
+    taken = {tile for other in others for tile in ITEMS[other.item_key].tiles(other.x, other.y)}
+    if not fits(await load_layout(session, garden), ITEMS[decoration.item_key], x, y, taken):
         raise HTTPException(409, "That spot is taken.")
     decoration.x, decoration.y = x, y
     logger.info(
@@ -194,7 +199,11 @@ async def reconcile_decorations(session: AsyncSession, garden: Garden) -> None:
     placed = await session.scalars(
         select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
     )
-    returned = [decoration for decoration in placed if not can_place(layout, decoration.x, decoration.y, set())]
+    returned = [
+        decoration
+        for decoration in placed
+        if not fits(layout, ITEMS[decoration.item_key], decoration.x, decoration.y, set())
+    ]
     for decoration in returned:
         decoration.x = decoration.y = None
     if returned:
