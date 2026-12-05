@@ -26,6 +26,7 @@ type Events = {
   'clear-selection': null
   yards: { areaId: number; name: string }[]
   'focus-yard': number
+  'yard-focused': number
   'set-farm': FarmOut
   'set-place-mode': number | null
   'set-edit-mode': boolean
@@ -49,6 +50,7 @@ const listeners: Listeners = {
   'clear-selection': new Set(),
   yards: new Set(),
   'focus-yard': new Set(),
+  'yard-focused': new Set(),
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
   'quest-answered': new Set(),

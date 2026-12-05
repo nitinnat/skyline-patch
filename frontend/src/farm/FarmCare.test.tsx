@@ -688,7 +688,7 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   window.localStorage.clear()
 })
 
-test('the yard switch lists the yards the farm reports and focuses the one chosen', async () => {
+test('the yard switch lists the yards the farm reports, focuses the one chosen and follows the yard in view', async () => {
   const focused = vi.fn()
   const off = bridge.on('focus-yard', focused)
   const user = renderFarm()
@@ -706,5 +706,7 @@ test('the yard switch lists the yards the farm reports and focuses the one chose
 
   expect(focused).toHaveBeenCalledWith(2)
   expect(yards.getByRole('radio', { name: 'Balcony' })).toBeChecked()
+  act(() => bridge.emit('yard-focused', 1))
+  expect(yards.getByRole('radio', { name: 'Front yard' })).toBeChecked()
   off()
 })
