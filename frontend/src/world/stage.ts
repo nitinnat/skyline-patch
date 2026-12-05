@@ -165,6 +165,7 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
       if (on) stop()
       else invalidate()
     },
+    drawn: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     dispose() {
       observer.disconnect()
       stopMotion()
