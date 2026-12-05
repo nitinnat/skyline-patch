@@ -41,7 +41,7 @@ export function FarmHeader({
   return (
     <header
       ref={ref}
-      className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5"
+      className="pointer-events-none absolute top-0 right-safe-r left-safe-l z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5"
     >
       <div className="pointer-events-auto grid min-w-0 gap-1.5">
         <GardenChip
@@ -100,7 +100,7 @@ export function FarmDock({
 export function ViewControls() {
   const zoom = (ratio: number) => () => bridge.emit('zoom-by', ratio)
   return (
-    <div className="pointer-events-auto absolute top-1/2 right-3 z-10 grid -translate-y-1/2 gap-2">
+    <div className="pointer-events-auto absolute top-1/2 right-[calc(var(--spacing-safe-r)+0.75rem)] z-10 grid -translate-y-1/2 gap-2">
       <IconButton label="Zoom in" look="glass" onClick={zoom(1 / ZOOM)}>
         <PlusIcon size={22} />
       </IconButton>
