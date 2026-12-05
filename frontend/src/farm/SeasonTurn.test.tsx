@@ -111,7 +111,7 @@ test('a new season plays its moment once, then reveals the postcard of the closi
 
   fireEvent.pointerDown(document.body)
   await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
-  expect(screen.queryByRole('dialog', { name: 'Postcards' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Album' })).not.toBeInTheDocument()
   expect(tour).toHaveBeenCalledOnce()
 }, SLOW)
 
@@ -124,9 +124,10 @@ test('the postcard reveal leads to the album', async () => {
   await user.click(reveal().getByRole('button', { name: 'See the album' }))
 
   await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
-  expect(await screen.findByRole('dialog', { name: 'Postcards' })).toBeInTheDocument()
+  const album = await screen.findByRole('dialog', { name: 'Album' })
+  expect(within(album).getByRole('tab', { name: 'Postcards' })).toHaveAttribute('aria-selected', 'true')
   await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
-  expect(screen.getByRole('dialog', { name: 'Postcards' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Album' })).toBeInTheDocument()
 }, SLOW)
 
 test('any tap or key skips the pan, and the postcard still comes from the closing view', async () => {
@@ -167,7 +168,7 @@ test('a season already seen plays nothing and sends nothing', async () => {
   expect(tour).not.toHaveBeenCalled()
 })
 
-test('the Postcards sheet opens from the level sheet, shows every postcard by year, takes one by hand and confirms a save', async () => {
+test('the album’s Postcards tab shows every postcard by year, takes one by hand and confirms a save', async () => {
   const { posted } = serve(KEY)
   server.use(http.get('/media/b.webp', () => new HttpResponse(new Blob(['b'], { type: 'image/webp' }))))
   URL.createObjectURL = vi.fn(() => 'blob:postcard')
@@ -176,10 +177,10 @@ test('the Postcards sheet opens from the level sheet, shows every postcard by ye
   offs.push(bridge.on('snap-postcard', (take) => take(document.createElement('canvas'))))
   const user = await renderFarm()
 
-  await user.click(screen.getByRole('button', { name: /^Level/ }))
-  await user.click(await screen.findByRole('button', { name: /Postcards/ }))
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+  await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
 
-  const sheet = await screen.findByRole('dialog', { name: 'Postcards' })
   const wall = within(within(sheet).getByRole('region', { name: '2026' })).getAllByRole('button')
   expect(wall.map((card) => card.getAttribute('aria-label'))).toEqual(['Summer 2026, July 4', 'Autumn 2026, September 1'])
   expect(sheet).not.toHaveTextContent(/Nebraska|Demo Town|40\.0|-100/)

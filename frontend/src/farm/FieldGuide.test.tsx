@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { FieldGuide } from './FieldGuide'
+import { FieldGuidePage } from './FieldGuide'
 
 vi.mock('../world/portraits', () => ({ portraits: () => new Map([['monarch', 'data:image/png;base64,AA']]) }))
 
@@ -10,8 +10,8 @@ const SIGHTINGS = [
 ]
 
 const guide = () => {
-  render(<FieldGuide sightings={SIGHTINGS} timezone="America/Chicago" onClose={() => {}} />)
-  return within(screen.getByRole('dialog', { name: 'Field guide' }))
+  const { container } = render(<FieldGuidePage sightings={SIGHTINGS} timezone="America/Chicago" />)
+  return within(container)
 }
 
 test('the guide counts the visitors met out of every kind, shelf by shelf', () => {
@@ -40,6 +40,6 @@ test('a visitor not met yet shows a silhouette and a hint, never its name, and n
   expect(page.getAllByText('Summer nights, near a light')).toHaveLength(2)
   expect(page.queryByText('Luna moth')).not.toBeInTheDocument()
   expect(page.getAllByRole('listitem')).toHaveLength(24)
-  expect(screen.getByRole('dialog').textContent).not.toMatch(/miss|streak|lost|late|again tomorrow/i)
+  expect(document.body.textContent).not.toMatch(/miss|streak|lost|late|again tomorrow/i)
   await vi.waitFor(() => expect(page.getByText('Monarch').closest('li')?.querySelector('img')).toHaveAttribute('src'))
 })

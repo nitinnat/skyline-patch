@@ -1,34 +1,32 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
-import { LocationPrompt } from './LocationPrompt'
+import { afterEach, expect, test, vi } from 'vitest'
+import { LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 
-const PROMPT = "Set your garden's location so the weather and seasons match your balconies"
+afterEach(() => window.sessionStorage.clear())
 
-function renderPrompt(latitude: number, longitude: number) {
+test('only the placeholder location counts as unset', () => {
+  expect(placeholderLocation(40, -100)).toBe(true)
+  expect(placeholderLocation(12.5, 45.5)).toBe(false)
+})
+
+test('the card asks once per session, and dismissing it stops it asking', () => {
+  const first = renderHook(() => useLocationAsk())
+  expect(first.result.current.asking).toBe(true)
+  act(() => first.result.current.dismiss())
+  expect(first.result.current.asking).toBe(false)
+
+  expect(renderHook(() => useLocationAsk()).result.current.asking).toBe(false)
+})
+
+test('its buttons ask the farm to open the location sheet, or to stop asking', async () => {
   const onSet = vi.fn()
-  render(<LocationPrompt latitude={latitude} longitude={longitude} onSet={onSet} />)
-  return { user: userEvent.setup(), onSet }
-}
+  const onDismiss = vi.fn()
+  render(<LocationPrompt onSet={onSet} onDismiss={onDismiss} />)
 
-test('shows on the placeholder location', () => {
-  renderPrompt(40, -100)
-  expect(screen.getByText(PROMPT)).toBeInTheDocument()
-})
+  await userEvent.click(screen.getByRole('button', { name: 'Set location' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
 
-test('stays hidden once the garden has a real location', () => {
-  renderPrompt(12.5, 45.5)
-  expect(screen.queryByText(PROMPT)).not.toBeInTheDocument()
-})
-
-test('dismissing hides it for this visit', async () => {
-  const { user } = renderPrompt(40, -100)
-  await user.click(screen.getByRole('button', { name: 'Dismiss' }))
-  expect(screen.queryByText(PROMPT)).not.toBeInTheDocument()
-})
-
-test('its button asks the farm to open the location sheet', async () => {
-  const { user, onSet } = renderPrompt(40, -100)
-  await user.click(screen.getByRole('button', { name: 'Set location' }))
   expect(onSet).toHaveBeenCalledOnce()
+  expect(onDismiss).toHaveBeenCalledOnce()
 })

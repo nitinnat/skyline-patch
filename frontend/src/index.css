@@ -53,6 +53,13 @@
   --animate-pop: pop 360ms var(--ease-spring) both;
   --animate-shimmer: shimmer 1.4s linear infinite;
   --animate-breathe: breathe 1.8s var(--ease-out) infinite;
+  --animate-drain: drain linear both;
+}
+
+@keyframes drain {
+  to {
+    transform: scaleX(0);
+  }
 }
 
 @keyframes pop {

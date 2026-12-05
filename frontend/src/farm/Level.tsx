@@ -1,14 +1,10 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CatalogueItem, Progress } from '../api/types'
-import { useEased } from '../components/CoinCounter'
 import { DecorationIcon } from '../components/icons'
-import { Sheet } from '../components/Sheet'
 import { Button, CloseHint } from '../components/ui'
 import { PETALS } from '../world/palette'
-import { PostcardsLink } from './Postcards'
 
-const FILL_MS = 900
 const SHOWN_MS = 5000
 const LEAVE_MS = 200
 
@@ -21,7 +17,7 @@ export function levelRing(value: number) {
 
 export const toGo = ({ level_xp, next_level_xp }: Progress) => next_level_xp - level_xp
 
-function Ring({ fraction, size, stroke }: { fraction: number; size: number; stroke: number }) {
+export function Ring({ fraction, size, stroke }: { fraction: number; size: number; stroke: number }) {
   const r = (size - stroke) / 2
   return (
     <svg aria-hidden viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 size-full -rotate-90">
@@ -39,47 +35,6 @@ function Ring({ fraction, size, stroke }: { fraction: number; size: number; stro
         opacity={fraction > 0.004 ? 1 : 0}
       />
     </svg>
-  )
-}
-
-export function LevelBadge({
-  progress,
-  celebrating = false,
-  onOpen,
-}: {
-  progress: Progress
-  celebrating?: boolean
-  onOpen: () => void
-}) {
-  const { level, fraction } = levelRing(useEased(progressValue(progress), FILL_MS))
-  const [first] = useState(level)
-  return (
-    <button
-      type="button"
-      data-level
-      aria-label={`Level ${progress.level}, ${toGo(progress)} experience to level ${progress.level + 1}`}
-      className="glass pressable relative grid size-11 shrink-0 place-items-center rounded-full text-ink"
-      onClick={onOpen}
-    >
-      {celebrating && (
-        <span
-          aria-hidden
-          data-pulse
-          className="absolute inset-0 animate-[ring-pulse_1400ms_var(--ease-out)_3] rounded-full ring-3 ring-coin motion-reduce:hidden"
-        />
-      )}
-      <Ring fraction={fraction} size={44} stroke={3.5} />
-      <span
-        key={level}
-        aria-hidden
-        className={
-          'tabular font-display text-[1.1875rem] leading-none font-bold ' +
-          (level > first ? 'animate-pop motion-reduce:animate-none' : '')
-        }
-      >
-        {level}
-      </span>
-    </button>
   )
 }
 
@@ -132,18 +87,14 @@ function ItemChips({ items, onItem }: { items: CatalogueItem[]; onItem: (key: st
 
 const LATER_LEVELS = 3
 
-export function LevelSheet({
+export function LevelPage({
   progress,
   catalogue,
   onItem,
-  onPostcards,
-  onClose,
 }: {
   progress: Progress
   catalogue: CatalogueItem[]
   onItem: (key: string) => void
-  onPostcards: () => void
-  onClose: () => void
 }) {
   const { level, level_xp, next_level_xp } = progress
   const ahead = new Map<number, CatalogueItem[]>()
@@ -152,24 +103,28 @@ export function LevelSheet({
   const next = ahead.get(level + 1) ?? []
   const later = [...ahead].filter(([at]) => at > level + 1).slice(0, LATER_LEVELS)
   return (
-    <Sheet
-      title={`Level ${level}`}
-      media={<Medallion level={level} size="lg" />}
-      subtitle={<p className="text-sm font-bold text-ink-soft">{`${toGo(progress)} experience to level ${level + 1}`}</p>}
-      onClose={onClose}
-    >
-      <div className="grid gap-2 rounded-card bg-cream p-4 shadow-card ring-1 ring-line">
-        <p className="flex items-baseline justify-between text-sm font-extrabold">
-          Toward level {level + 1}
-          <span className="tabular text-ink-soft">
-            {level_xp} / {next_level_xp}
-          </span>
-        </p>
-        <div className="h-2.5 overflow-hidden rounded-full bg-ink/[0.08]">
-          <div
-            className="h-full origin-left rounded-full bg-leaf transition-transform duration-500 ease-(--ease-out)"
-            style={{ transform: `scaleX(${level_xp / next_level_xp})` }}
-          />
+    <>
+      <div className="grid gap-3 rounded-card bg-cream p-4 shadow-card ring-1 ring-line">
+        <div className="flex items-center gap-3">
+          <Medallion level={level} size="lg" />
+          <div className="grid gap-0.5 leading-tight">
+            <h3 className="font-display text-[1.375rem] font-semibold">Level {level}</h3>
+            <p className="text-sm font-bold text-ink-soft">{`${toGo(progress)} experience to level ${level + 1}`}</p>
+          </div>
+        </div>
+        <div className="grid gap-1.5">
+          <p className="flex items-baseline justify-between text-sm font-extrabold">
+            Toward level {level + 1}
+            <span className="tabular text-ink-soft">
+              {level_xp} / {next_level_xp}
+            </span>
+          </p>
+          <div className="h-2.5 overflow-hidden rounded-full bg-ink/[0.08]">
+            <div
+              className="h-full origin-left rounded-full bg-leaf transition-transform duration-500 ease-(--ease-out)"
+              style={{ transform: `scaleX(${level_xp / next_level_xp})` }}
+            />
+          </div>
         </div>
         <p className="text-sm text-ink-soft">Every quest you answer adds its coins as experience.</p>
       </div>
@@ -197,8 +152,7 @@ export function LevelSheet({
           ))}
         </section>
       )}
-      <PostcardsLink onOpen={onPostcards} />
-    </Sheet>
+    </>
   )
 }
 
