@@ -20,7 +20,7 @@ export const tulsi: Recipe = (b, c) => {
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf)))
   stem(b, [v3(0, 0, 0), v3(0.005, c.H * 0.12, 0)], 0.02, 0.016, '#6a5040', 6)
   const paths = herbBush(b, c, 7, '#6a5545').map((p) => p.map((q) => q.add(v3(0, c.H * 0.08, 0))))
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(8, c.density, c.style.leafiness), opposite: true, size: (t) => c.W * 0.26 * (1 - 0.35 * t), pitch: 0.15, forward: 0.2, from: 0.15 }, leafAt(b, spec(leafTones[i % 3])))
   if (c.bloom) tipSpikes(b, paths, c.flower, c.H * 0.28, 11, 0.09, '#6a4a5a')
@@ -30,7 +30,7 @@ export const basil: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'ovate', aspect: 0.66, fold: 0.06, cup: 0.22, curl: -0.02, vein: 0.16, tip: 0.07, segs: [10, 6] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf), 'waxy'), { size: 0.075 })
   const paths = herbBush(b, c, 6, '#6a9a45', { lean: 0.7, rise: 1 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries()) {
     along(c, path, { count: countFor(5, c.density, c.style.leafiness), opposite: true, size: (t) => c.W * 0.44 * (1 - 0.4 * t), pitch: 0.1, forward: 0.15, from: 0.15 }, leafAt(b, spec(leafTones[i % 3]), 'waxy'))
     if (!c.bloom) for (let k = 0; k < 4; k++) b.add(leaf(spec(leafTones[2])), orient(tipOf(path), dirFrom(k * 1.57 + i, 1.0), 0, c.W * 0.16), 'waxy')
@@ -42,7 +42,7 @@ export const mint: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'ovate', aspect: 0.62, teeth: 9, tooth: 0.14, fold: 0.22, curl: 0.08, wave: 0.03, waves: 6, vein: 0.2, segs: [10, 5] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf)), { size: 0.06 })
   const paths = herbBush(b, c, 12, '#6a7a45', { spread: c.W, lean: 0.45, rise: 1.2, height: c.H * 0.8 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(7, c.density, c.style.leafiness), opposite: true, size: (t) => c.W * 0.24 * (1 - 0.3 * t), pitch: 0.15, forward: 0.15, from: 0.1 }, leafAt(b, spec(leafTones[i % 3])))
   if (c.bloom) tipSpikes(b, paths.slice(0, 6), c.flower, c.H * 0.22, 6, 0.16)
@@ -63,7 +63,7 @@ export const coriander: Recipe = (b, c) => {
     sprig(top, dirFrom(1.4, 0.6), 0.04, c.leaf)
     return
   }
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const rosette = c.bloom ? 0.6 : 1
   const count = countFor(14, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
@@ -84,7 +84,7 @@ export const coriander: Recipe = (b, c) => {
 export const spinach: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'obovate', aspect: 0.6, fold: 0.25, cup: 0.05, curl: 0.25, wave: 0.02, waves: 4, vein: 0.2, stalk: 0.32, segs: [14, 6] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, { ...spec(c.leaf), stalk: 0.2 }, 'waxy'), { size: 0.08, cotyledon: '#7fbf55' })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = countFor(c.bloom ? 16 : 13, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
     const inner = k / count
@@ -98,7 +98,7 @@ export const fenugreek: Recipe = (b, c) => {
     compoundLeaf(b, orient(origin, dir), { length: size * 0.3, pairs: 1, leaflet: leaflet(color), size, droop: 0.05, spread: 0.9, grow: 0 })
   if (c.stage === 'seedling') return void sprout(b, (o, d, s) => tri(o, d, s * 0.6, c.leaf), { size: 0.07, height: 0.12 })
   const paths = herbBush(b, c, 9, '#7aa050', { lean: 0.9, spread: c.W * 0.6, rise: 1 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(6, c.density, c.style.leafiness), size: () => c.W * 0.12, pitch: 0.3, forward: 0.4, from: 0.2 }, (p, d, s, t, k) => {
       tri(p, d, s, leafTones[(i + k) % 3])
@@ -112,7 +112,7 @@ export const rosemary: Recipe = (b, c) => {
   const needle = (color: string): LeafSpec => ({ color, profile: 'needle', aspect: 0.16, fold: 0.6, curl: -0.08, vein: 0.3, tip: 0.04, segs: [5, 2] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, needle(c.leaf)), { size: 0.05, leaves: 6, pitch: 0.9 })
   const paths = herbBush(b, c, 11, '#5f6a4a', { lean: 1.2, spread: c.W * 0.75, rise: 1 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(60, c.density, c.style.leafiness), from: 0.08, size: (t) => 0.11 * (1 - 0.35 * t), pitch: 0.5, forward: 0.5, twist: 2.4 }, leafAt(b, needle(leafTones[i % 3])))
   if (!c.bloom) return
@@ -125,7 +125,7 @@ export const thyme: Recipe = (b, c) => {
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf)), { size: 0.04, leaves: 4 })
   const paths = branches(c, 24, { height: c.H * 0.9, spread: c.W * 1.1, lean: 0.3, base: 0.01, rise: 1.6, wobble: 0.05 })
   drawPaths(b, paths, 0.005, 0.003, '#7a6650')
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(16, c.density, c.style.leafiness), opposite: true, from: 0.15, size: () => 0.05, pitch: 0.3, forward: 0.25 }, leafAt(b, spec(leafTones[i % 3])))
   if (!c.bloom) return
@@ -140,7 +140,7 @@ export const oregano: Recipe = (b, c) => {
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf)), { size: 0.05 })
   const paths = branches(c, 14, { height: c.H * 0.6, spread: c.W, lean: 0.4, base: 0.01, rise: 1.3 })
   drawPaths(b, paths, 0.006, 0.003, '#7a5a4a')
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(8, c.density, c.style.leafiness), opposite: true, from: 0.1, size: () => c.W * 0.15, pitch: 0.2, forward: 0.2 }, leafAt(b, spec(leafTones[i % 3])))
   if (!c.bloom) return
@@ -152,7 +152,7 @@ export const lemongrass: Recipe = (b, c) => {
   const blade = (color: string): LeafSpec => ({ color, profile: 'linear', aspect: 0.055, fold: 0.6, curl: 0.55, vein: 0.12, tip: 0.1, segs: [16, 2] })
   const count = c.stage === 'seedling' ? 5 : countFor(26, c.density, c.style.leafiness)
   const H = c.stage === 'seedling' ? 0.3 : c.H
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (let k = 0; k < count; k++) {
     const yaw = k * 2.4
     const r = 0.012 + 0.04 * Math.sqrt(k / count) * (c.stage === 'seedling' ? 0.4 : 1)

@@ -1,4 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
+import { canBuzz } from '../components/sound'
 import { audioSettings, sfx, useAudioSettings } from '.'
 
 function Speaker({ muted, volume }: { muted: boolean; volume: number }) {
@@ -47,7 +48,7 @@ function Switch({ on, label, onClick }: { on: boolean; label: string; onClick: (
 }
 
 export function SoundControl({ className = '' }: { className?: string }) {
-  const { muted, volume, musicMuted, music } = useAudioSettings()
+  const { muted, volume, musicMuted, music, haptics } = useAudioSettings()
   const silent = muted || volume === 0
   return (
     <Popover.Root>
@@ -117,6 +118,19 @@ export function SoundControl({ className = '' }: { className?: string }) {
                 onChange={(event) => audioSettings.set({ music: event.target.valueAsNumber, musicMuted: false })}
               />
             </label>
+            {canBuzz() && (
+              <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                <span className="text-sm font-semibold">Vibration</span>
+                <Switch
+                  on={haptics}
+                  label="Vibration"
+                  onClick={() => {
+                    audioSettings.set({ haptics: !haptics })
+                    sfx.play('toggle')
+                  }}
+                />
+              </div>
+            )}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

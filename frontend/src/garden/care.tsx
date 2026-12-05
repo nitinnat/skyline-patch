@@ -4,7 +4,7 @@ import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/querie
 import type { ActionOut, CompleteIn, Quest, QuestKind } from '../api/types'
 import { CoinIcon, MARK_TINTS, MarkIcon } from '../components/icons'
 import { useSheetDip } from '../components/Sheet'
-import { play } from '../components/sound'
+import { buzz, play } from '../components/sound'
 import { Button } from '../components/ui'
 import { bridge } from '../farm/bridge'
 import type { Mark } from '../labels'
@@ -19,7 +19,7 @@ export interface Answer {
 
 export interface CareEvents {
   onToast: (message: string, coins?: number) => void
-  onPaid: (from: Element | null) => void
+  onPaid: (potId: number, from: Element | null) => void
 }
 
 const SOUNDS: Partial<Record<QuestKind, 'water' | 'look' | 'shelter'>> = {
@@ -59,20 +59,20 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
   return useMutation({
     mutationFn: ({ send, note }: { send: Send; note: string | null; from: Element | null; kind: QuestKind }) =>
       send(note),
-    onMutate: ({ kind }) => play(SOUNDS[kind] ?? 'tap'),
+    onMutate: ({ kind }) => {
+      play(SOUNDS[kind] ?? 'tap')
+      buzz(10)
+    },
+    // The coins are owed before the farm hears of the answer, so a visit that lands at once still sends them.
     onSuccess: ({ log_id, message, coins_earned, leveled_up, level, unlocked }, { from, kind }) => {
+      if (coins_earned) {
+        onPaid(potId, from)
+        dip()
+      }
       bridge.emit('quest-answered', { potId, kind })
       onLogged?.(log_id)
       onToast(message, coins_earned)
-      if (coins_earned) {
-        play('coins')
-        onPaid(from)
-        dip()
-      }
-      if (leveled_up) {
-        play('levelup')
-        bridge.emit('level-up', { level, unlocked })
-      }
+      if (leveled_up) bridge.emit('level-up', { level, unlocked })
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },
     onError: () => {
@@ -146,8 +146,7 @@ export function QuestCard({
   ) : (
     title
   )
-  // A failed answer shows its reason over the title, in the title's own box, so nothing in the card moves and the
-  // next tap lands on the same button.
+  // The error line is always two lines tall, so the answers stay put when a failed answer shows its message.
   if (compact)
     return (
       <div
@@ -155,26 +154,19 @@ export function QuestCard({
         aria-label={title}
         className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-card bg-cream p-2.5 shadow-chip ring-1 ring-line ${className}`}
       >
-        <span className="row-span-2">
+        <span className="row-span-3">
           <MarkBadge mark={mark} size="sm" />
         </span>
         <div className="flex min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
-          <p className="relative min-w-0">
-            {error ? (
-              <>
-                <span aria-hidden className="invisible">
-                  {title}
-                </span>
-                <span role="alert" className="absolute inset-0 line-clamp-2 text-sm leading-tight font-bold text-berry">
-                  {error}
-                </span>
-              </>
-            ) : (
-              heading
-            )}
-          </p>
+          <p className="min-w-0">{heading}</p>
           {reward !== undefined && <CoinPill coins={reward} />}
         </div>
+        <p
+          role={error ? 'alert' : undefined}
+          className="min-h-[2lh] text-sm leading-tight font-bold break-words text-berry"
+        >
+          {error}
+        </p>
         {answers.length > 0 && (
           <div className="grid auto-cols-fr grid-flow-col gap-1.5">
             {answers.map((answer) => (

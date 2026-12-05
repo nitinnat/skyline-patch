@@ -1,8 +1,12 @@
-import type { Interaction, Owned } from './grid'
+import type { Interaction, Owned, Point } from './grid'
+
+// A placement: `lift` while a just-bought item rises off the closing shop, `aim` while the owner picks a spot, and
+// `save` while the chosen spot is saved.
+export type Placement = { chosen: Owned; step: 'lift' | 'aim' } | { chosen: Owned; step: 'save'; at: Point }
 
 // What the farm page is doing (playing, arranging or placing a decoration) and the one panel or sheet it shows.
 // Arranging clears the panel and any placement by construction; the desktop Today panel is separate and persistent.
-export type Mode = { kind: 'play' } | { kind: 'edit' } | { kind: 'place'; chosen: Owned }
+export type Mode = { kind: 'play' } | { kind: 'edit' } | ({ kind: 'place' } & Placement)
 
 export type Overlay =
   | { kind: 'none' }
@@ -10,8 +14,9 @@ export type Overlay =
   | { kind: 'pot'; id: number }
   | { kind: 'weather' }
   | { kind: 'level' }
-  | { kind: 'shop' }
+  | { kind: 'shop'; focus?: string[] }
   | { kind: 'shed' }
+  | { kind: 'location' }
 
 export interface FarmState {
   mode: Mode
@@ -24,8 +29,12 @@ export type FarmAction =
   | { type: 'interact'; interaction: Interaction | null }
   | { type: 'edit' }
   | { type: 'play' }
+  | { type: 'bought'; chosen: Owned }
   | { type: 'place'; chosen: Owned }
+  | { type: 'save'; at: Point }
+  | { type: 'refused' }
   | { type: 'placed'; chosen: Owned }
+  | { type: 'cancel'; chosen: Owned }
 
 const NONE: Overlay = { kind: 'none' }
 const PLAY: Mode = { kind: 'play' }
@@ -39,10 +48,12 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       if (mode.kind === 'edit' && action.overlay.kind !== 'weather' && action.overlay.kind !== 'level') return state
       return { mode: action.overlay.kind === 'shop' && mode.kind === 'place' ? PLAY : mode, overlay: action.overlay }
     case 'close':
+      if (mode.kind === 'place' && mode.step === 'lift' && action.kind === 'shop' && overlay.kind === 'shop')
+        return { mode: { ...mode, step: 'aim' }, overlay: NONE }
       return overlay.kind === action.kind ? { mode, overlay: NONE } : state
     case 'interact': {
       const next = action.interaction
-      if (mode.kind === 'edit') return state
+      if (mode.kind === 'edit' || (mode.kind === 'place' && mode.step === 'lift')) return state
       if (next?.kind === 'plant') return { mode, overlay: { kind: 'pot', id: next.potId } }
       if (next) return { mode, overlay: { kind: next.kind } }
       return overlay.kind === 'shop' || overlay.kind === 'shed' ? { mode, overlay: NONE } : state
@@ -51,9 +62,23 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       return { mode: { kind: 'edit' }, overlay: NONE }
     case 'play':
       return { mode: PLAY, overlay: mode.kind === 'edit' ? NONE : overlay }
+    case 'bought':
+      return mode.kind === 'play' && overlay.kind === 'shop'
+        ? { mode: { kind: 'place', chosen: action.chosen, step: 'lift' }, overlay }
+        : state
     case 'place':
-      return { mode: { kind: 'place', chosen: action.chosen }, overlay }
+      return { mode: { kind: 'place', chosen: action.chosen, step: 'aim' }, overlay }
+    case 'save':
+      return mode.kind === 'place' && mode.step === 'aim'
+        ? { mode: { kind: 'place', chosen: mode.chosen, step: 'save', at: action.at }, overlay }
+        : state
+    case 'refused':
+      return mode.kind === 'place' && mode.step === 'save'
+        ? { mode: { kind: 'place', chosen: mode.chosen, step: 'aim' }, overlay }
+        : state
     case 'placed':
-      return mode.kind === 'place' && mode.chosen === action.chosen ? { mode: PLAY, overlay } : state
+      return mode.kind === 'place' && mode.step === 'save' && mode.chosen === action.chosen ? { mode: PLAY, overlay } : state
+    case 'cancel':
+      return mode.kind === 'place' && mode.step === 'aim' && mode.chosen === action.chosen ? { mode: PLAY, overlay } : state
   }
 }

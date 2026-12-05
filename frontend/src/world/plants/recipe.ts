@@ -1,8 +1,10 @@
 import type * as THREE from 'three'
 import type { Stage } from '../../api/types'
 import type { PlantLook } from '../types'
+import { FOLIAGE } from '../palette'
 import { Builder, hash, meshes, type Rand, rng } from './kit'
-import { fruitColor, plantSize, STAGE_STYLE, type StageStyle } from './stage'
+import type { Foliage } from './seasonal'
+import { blendHex, fruitColor, plantSize, STAGE_STYLE, type StageStyle } from './stage'
 
 export interface Ctx {
   look: PlantLook
@@ -12,7 +14,9 @@ export interface Ctx {
   W: number
   rand: Rand
   leaf: string
+  foliage: Foliage
   bloom: boolean
+  fruiting: boolean
   flower: string
   fruit: (ripe: number) => string
   fruitSize: number
@@ -22,9 +26,15 @@ export interface Ctx {
 
 export type Recipe = (b: Builder, c: Ctx) => void
 
-export function context(look: PlantLook, stage: Stage, seed: string): Ctx {
-  const style = STAGE_STYLE[stage]
+const LEAFINESS: Record<Foliage, number> = { leaf: 1, chilled: 1, blossom: 0.15, autumn: 0.85, bare: 0 }
+
+// The stage sets the plant's size, leaves and flowers; the season then thins or drops the leaves, colours them, and
+// swaps fruit for blossom in spring.
+export function context(look: PlantLook, stage: Stage, seed: string, foliage: Foliage = 'leaf'): Ctx {
+  const base = STAGE_STYLE[stage]
+  const style = { ...base, leafiness: base.leafiness * LEAFINESS[foliage] }
   const { height, spread } = plantSize(look, stage)
+  const leaf = { blossom: blendHex(look.leaf_color, FOLIAGE.fresh, 0.45), chilled: blendHex(look.leaf_color, FOLIAGE.chill, 0.3) }
   return {
     look,
     stage,
@@ -32,8 +42,10 @@ export function context(look: PlantLook, stage: Stage, seed: string): Ctx {
     H: height,
     W: spread,
     rand: rng(hash(seed)),
-    leaf: look.leaf_color,
-    bloom: style.bloom,
+    leaf: foliage === 'blossom' || foliage === 'chilled' ? leaf[foliage] : look.leaf_color,
+    foliage,
+    bloom: foliage === 'blossom' || (base.bloom && foliage !== 'autumn' && foliage !== 'bare'),
+    fruiting: base.bloom && foliage !== 'blossom' && foliage !== 'bare',
     flower: look.flower_color ?? '#f4f0e8',
     fruit: (ripe) => fruitColor(look, ripe),
     fruitSize: look.fruit_size ?? 1,
@@ -44,12 +56,12 @@ export function context(look: PlantLook, stage: Stage, seed: string): Ctx {
 
 const built = new Map<string, ReturnType<Builder['geometries']>>()
 
-export function make(recipe: Recipe, look: PlantLook, stage: Stage, key: string): THREE.Group {
-  const id = `${key}|${stage}|${JSON.stringify(look)}`
+export function make(recipe: Recipe, look: PlantLook, stage: Stage, key: string, foliage: Foliage): THREE.Group {
+  const id = `${key}|${stage}|${foliage}|${JSON.stringify(look)}`
   let parts = built.get(id)
   if (!parts) {
     const b = new Builder(STAGE_STYLE[stage].fade)
-    recipe(b, context(look, stage, key))
+    recipe(b, context(look, stage, key, foliage))
     parts = b.geometries()
     built.set(id, parts)
   }

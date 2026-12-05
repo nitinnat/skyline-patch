@@ -3,27 +3,39 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
 import type { CatalogueItem, FarmOut } from '../api/types'
-import { CoinIcon, DecorationIcon, LockIcon, ShopIcon } from '../components/icons'
+import { CoinIcon, DecorationIcon, LockIcon, ShedIcon, ShopIcon } from '../components/icons'
 import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
-import { withArticle } from '../labels'
 import type { Season } from '../world/season'
+import type { Owned } from './grid'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
 
 // A first tap on Buy asks for a second within this long, so a stray tap on a phone never spends coins.
 export const CONFIRM_MS = 3000
 
+// Items the shop was opened on, from the level-up card or the level sheet.
+const FOCUSED = 'data-focus:bg-coin-soft/70 data-focus:ring-2 data-focus:ring-coin'
+const revealFocus = (list: HTMLUListElement | null) => list?.querySelector('[data-focus]')?.scrollIntoView({ block: 'start' })
+
+// A bought item hands off to the farm to be placed: the page `dismissed` the shop, which then slides away as the item
+// lifts off its card.
 export function ShopPanel({
   farm,
   season,
-  onToast,
+  focus = [],
+  dismissed,
+  onBought,
+  onShed,
   onToday,
   onClose,
 }: {
   farm: FarmOut
   season: Season
-  onToast: (message: string) => void
+  focus?: string[]
+  dismissed: boolean
+  onBought: (chosen: Owned) => void
+  onShed: () => void
   onToday: () => void
   onClose: () => void
 }) {
@@ -31,10 +43,10 @@ export function ShopPanel({
   const [armed, setArmed] = useState<string>()
   const buy = useMutation({
     mutationFn: (item: CatalogueItem) => api.buyItem(item.key),
-    onSuccess: (_, item) => {
+    onSuccess: async ({ decoration }, item) => {
       play('buy')
-      onToast(`Bought ${withArticle(item.name)}. It is in your shed.`)
-      return invalidateCoinsAndQuests(client)
+      await invalidateCoinsAndQuests(client)
+      onBought({ decoration, item })
     },
     onError: () => play('deny'),
   })
@@ -49,17 +61,26 @@ export function ShopPanel({
   const stock = farm.catalogue.filter((item) => !item.season).sort((a, b) => rank(a) - rank(b))
   const owned = (item: CatalogueItem) => farm.decorations.filter(({ item_key }) => item_key === item.key).length
   const card = (item: CatalogueItem) => {
-    if (locked(item)) return <LockedItem key={item.key} item={item} />
+    if (locked(item)) return <LockedItem key={item.key} item={item} focused={focus.includes(item.key)} />
     const short = farm.coins < item.price
     const confirming = armed === item.key
     const count = owned(item)
     return (
       <li
         key={item.key}
-        className="grid content-start gap-2 rounded-card bg-cream/90 p-2.5 shadow-chip ring-1 ring-line"
+        data-focus={focus.includes(item.key) || undefined}
+        className={`grid content-start gap-2 rounded-card bg-cream/90 p-2.5 shadow-chip ring-1 ring-line ${FOCUSED}`}
       >
         <div className="relative grid h-20 place-items-center overflow-hidden rounded-[0.9rem] bg-radial-[at_50%_40%] from-white to-floor">
-          <DecorationIcon item={item.key} size={52} />
+          <DecorationIcon
+            item={item.key}
+            size={52}
+            className={
+              dismissed && buy.variables?.key === item.key
+                ? 'animate-[lift-off_420ms_var(--ease-out)_both] motion-reduce:animate-none'
+                : ''
+            }
+          />
           {count > 0 && (
             <span className="tabular absolute top-1.5 right-1.5 rounded-full bg-cream px-2 py-0.5 text-xs font-extrabold text-ink-soft shadow-chip">
               {count} owned
@@ -102,12 +123,29 @@ export function ShopPanel({
       </li>
     )
   }
+  const stored = farm.decorations.filter(({ x }) => x === null).length
   return (
-    <Sheet title="Shop" media={
+    <Sheet
+      title="Shop"
+      media={
         <SheetIcon>
           <ShopIcon size={24} />
         </SheetIcon>
-      } snap onClose={onClose}>
+      }
+      subtitle={
+        <button
+          type="button"
+          className="pressable flex w-fit items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pr-3 pl-2 text-sm font-extrabold text-ink-soft"
+          onClick={onShed}
+        >
+          <ShedIcon size={16} />
+          {stored ? `Shed, ${stored} to place` : 'Shed'}
+        </button>
+      }
+      snap
+      dismissed={dismissed}
+      onClose={onClose}
+    >
       {[...shelf, ...stock].some((item) => !locked(item) && item.price > farm.coins) && (
         <div className="flex items-center gap-3 rounded-card bg-coin-soft/80 p-2.5 pl-3.5 ring-1 ring-coin/30">
           <CoinIcon size={22} />
@@ -132,15 +170,20 @@ export function ShopPanel({
         <h3 id="shop-all-year" className="px-1 font-display text-lg leading-tight font-semibold">
           All year
         </h3>
-        <ul className="grid grid-cols-2 gap-2.5">{stock.map(card)}</ul>
+        <ul ref={revealFocus} className="grid grid-cols-2 gap-2.5">
+          {stock.map(card)}
+        </ul>
       </section>
     </Sheet>
   )
 }
 
-function LockedItem({ item }: { item: CatalogueItem }) {
+function LockedItem({ item, focused }: { item: CatalogueItem; focused: boolean }) {
   return (
-    <li className="grid content-start gap-2 rounded-card bg-cream/55 p-2.5 ring-1 ring-line">
+    <li
+      data-focus={focused || undefined}
+      className={`grid content-start gap-2 rounded-card bg-cream/55 p-2.5 ring-1 ring-line ${FOCUSED}`}
+    >
       <div className="relative grid h-20 place-items-center rounded-[0.9rem] bg-ink/[0.05]">
         <DecorationIcon item={item.key} size={52} className="opacity-40 grayscale" />
         <span className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-cream text-ink-soft shadow-chip">

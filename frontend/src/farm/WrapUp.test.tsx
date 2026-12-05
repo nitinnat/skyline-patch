@@ -76,10 +76,10 @@ test('the wrap-up waits for the level-up card to leave', async () => {
   await act(() => new Promise((resolve) => setTimeout(resolve, 1500)))
 
   expect(card()).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: /Level 3 reached/ }))
+  await user.click(screen.getByRole('dialog', { name: 'Level 3' }))
 
   expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Level 3 reached/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Level 3' })).not.toBeInTheDocument()
 }, SLOW)
 
 test('a wrap-up that is not due never shows', async () => {

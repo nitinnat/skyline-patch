@@ -1,7 +1,7 @@
-export type AudioSettings = { muted: boolean; volume: number; musicMuted: boolean; music: number }
+export type AudioSettings = { muted: boolean; volume: number; musicMuted: boolean; music: number; haptics: boolean }
 
 const KEY = 'garden-audio'
-export const DEFAULTS: AudioSettings = { muted: false, volume: 0.7, musicMuted: false, music: 0.5 }
+export const DEFAULTS: AudioSettings = { muted: false, volume: 0.7, musicMuted: false, music: 0.5, haptics: true }
 
 const levelOf = (value: unknown, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback
@@ -11,6 +11,7 @@ const read = (saved: Partial<Record<keyof AudioSettings, unknown>>): AudioSettin
   volume: levelOf(saved.volume, DEFAULTS.volume),
   musicMuted: saved.musicMuted === true,
   music: levelOf(saved.music, DEFAULTS.music),
+  haptics: saved.haptics !== false,
 })
 
 export function createSettings(storage: () => Storage) {

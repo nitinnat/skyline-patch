@@ -34,7 +34,7 @@ const stake = (b: Builder, H: number, x = 0.03, z = -0.07) => b.add(cylGeo(7), a
 
 export const tomato: Recipe = (b, c) => {
   const { H, W, rand } = c
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   if (c.stage === 'seedling') {
     const top = sprout(b, () => {}, { leaves: 0 })
     for (const s of [0, Math.PI])
@@ -118,7 +118,7 @@ export const chilli: Recipe = (b, c) => {
   const leafSpec = (color: string): LeafSpec => ({ color, profile: 'lance', aspect: 0.34, fold: 0.2, curl: 0.1, wave: 0.02, segs: [10, 4] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, leafSpec(c.leaf), 'waxy'), { cotyledon: '#7fbf55' })
   const paths = forkedBush(b, c, '#567a35', 6)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(
       c,
@@ -140,7 +140,7 @@ export const capsicum: Recipe = (b, c) => {
   const leafSpec = (color: string): LeafSpec => ({ color, profile: 'ovate', aspect: 0.55, fold: 0.22, curl: 0.12, wave: 0.03, segs: [10, 4] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, leafSpec(c.leaf), 'waxy'))
   const paths = forkedBush(b, c, '#4f7330', 4)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(
       c,
@@ -159,7 +159,7 @@ export const brinjal: Recipe = (b, c) => {
   const leafSpec = (color: string): LeafSpec => ({ color, profile: 'ovate', aspect: 0.72, fold: 0.18, curl: 0.18, wave: 0.035, waves: 2.5, vein: 0.2, tip: 0.08, segs: [12, 6] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, leafSpec(c.leaf)), { size: 0.08 })
   const paths = forkedBush(b, c, '#5b4a5a', 3)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(
       c,
@@ -187,7 +187,7 @@ export const okra: Recipe = (b, c) => {
   const { H, W } = c
   const main = [0, 0.3, 0.6, 1].map((t) => v3(Math.sin(t * 3) * 0.02, H * t, Math.cos(t * 2) * 0.01))
   stem(b, main, 0.028, 0.012, '#6f7f3a', 7)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = countFor(9, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
     const t = 0.12 + (0.86 * k) / count
@@ -231,7 +231,7 @@ export const beans: Recipe = (b, c) => {
   }
   const { H, W } = c
   const poles = teepee(b, H)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, pole] of poles.entries()) {
     const vine = climbing(pole, 3.5)
     stem(b, vine, 0.007, 0.004, '#6a9a3a', 4)
@@ -256,7 +256,7 @@ export const cucumber: Recipe = (b, c) => {
   const { H, W } = c
   for (const x of [-0.22, 0.22]) b.add(cylGeo(6), at(v3(x, 0, -0.12), v3(0.012, H * 1.05, 0.012)), 'matte', '#c4a066')
   for (let k = 1; k <= 4; k++) b.add(cylGeo(5), at(v3(-0.22, (H * k) / 4.2, -0.12), v3(0.008, 0.44, 0.008), 0, 0, -Math.PI / 2), 'matte', '#c9a86e')
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const side of [-1, 1]) {
     const vine = Array.from({ length: 8 }, (_, i) => v3(side * 0.04 + Math.sin(i * 1.3 + side) * 0.16, (H * i) / 7, -0.08 + Math.cos(i) * 0.03))
     stem(b, vine, 0.009, 0.005, '#6a9a3a', 5)
@@ -278,7 +278,7 @@ export const strawberry: Recipe = (b, c) => {
     compoundLeaf(b, orient(origin, dir), { length: size * 0.25, pairs: 1, leaflet: leaflet(color), size, droop: 0.05, spread: 1.0, grow: 0 })
   if (c.stage === 'seedling') return void sprout(b, (o, d, s) => trifoliate(o, d, s * 0.7, c.leaf), { height: 0.08, leaves: 2 })
   const { H, W } = c
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = countFor(14, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
     const yaw = k * 2.4
@@ -312,7 +312,7 @@ export const lemon: Recipe = (b, c) => {
   const leafSpec = (color: string): LeafSpec => ({ color, profile: 'elliptic', aspect: 0.48, fold: 0.18, curl: 0.08, vein: 0.1, segs: [10, 4] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, leafSpec(c.leaf), 'gloss'), { size: 0.08 })
   const paths = tree(b, c, '#7a6248', 0.35, 7)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(
       c,
@@ -337,7 +337,7 @@ export const curry_leaf: Recipe = (b, c) => {
   const { H, W } = c
   const stems = branches(c, 3, { height: H, spread: W * 0.3, lean: 0.8, wobble: 0.04, rise: 1 })
   drawPaths(b, stems, 0.016, 0.007, '#7a6a55')
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of stems.entries())
     along(
       c,

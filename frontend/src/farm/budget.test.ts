@@ -20,6 +20,8 @@ const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, nig
 function fullFarm(placed: (item: CatalogueItem) => boolean = () => true): FarmOut {
   const farm = structuredClone(demoFarm)
   const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
+  const [plant] = farm.pots[0].plants
+  farm.pots[0].plants = [{ ...plant, catalogue_key: 'sweet-cherry', model: null, form: 'small_tree', stage: 'blooming' }]
   farm.decorations = farm.catalogue
     .map(({ key }, i) => ({ id: i + 1, item_key: key, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
     .filter((_, i) => placed(farm.catalogue[i]))
