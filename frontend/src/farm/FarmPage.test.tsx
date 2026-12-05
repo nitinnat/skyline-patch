@@ -17,10 +17,9 @@ import type { Interaction } from './grid'
 const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 
-// The shop's shelf follows the season, so every test sees winter's whatever day it runs on.
 window.history.replaceState(null, '', '/?season=winter')
 
-const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude }
+const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude, timezone: demoGarden.timezone }
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
 const PLAYING = { editing: false, placing: null, season: SEASON }
 const SHOP: Interaction = { kind: 'shop' }
@@ -36,7 +35,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function heard(event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero') {
+function heard(event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero' | 'overview') {
   const listener = vi.fn()
   cleanups.push(bridge.on(event, listener))
   return listener
@@ -478,7 +477,7 @@ test('placing sends the tapped tile', async () => {
 
   await waitFor(() => expect(screen.queryByText(BANNER)).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), SPOT)
-  expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]])
+  await waitFor(() => expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]]))
   expect(reads).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
 })
@@ -793,6 +792,15 @@ test('the zoom and Find me buttons drive the scene', async () => {
   expect(find).toHaveBeenCalledOnce()
 })
 
+test('the Overview button asks the scene for the whole farm', async () => {
+  const { user } = await renderFarm()
+  const overview = heard('overview')
+
+  await user.click(screen.getByRole('button', { name: 'Overview' }))
+
+  expect(overview).toHaveBeenCalledOnce()
+})
+
 test('a zoom button is disabled while the view is at that limit', async () => {
   await renderFarm()
   const [closer, farther] = [screen.getByRole('button', { name: 'Zoom in' }), screen.getByRole('button', { name: 'Zoom out' })]
@@ -866,7 +874,9 @@ test('a bought item is placed where it hovers with Place, and the farm plays on'
 
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Place a decoration' })).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(demoBuy.decoration.id), SPOT)
-  expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]])
+  await waitFor(() =>
+    expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]]),
+  )
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
 })

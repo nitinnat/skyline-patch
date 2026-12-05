@@ -17,6 +17,7 @@ export type LogAction =
   | 'stage_changed'
   | 'grew'
   | 'photo'
+export type CareAction = Exclude<LogAction, 'stage_changed' | 'grew' | 'photo'>
 
 export interface ProfileSummary extends PlantLooks {
   id: number

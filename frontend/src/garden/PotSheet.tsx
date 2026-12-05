@@ -70,7 +70,7 @@ function PotCare({
   const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
   const water = open.find((quest) => quest.kind === 'water')
   const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) =>
-    care.mutate({ send: choice.send, note: draft.trim() || null, from, kind: quest.kind })
+    care.mutate({ answer: choice, note: draft.trim() || null, from, kind: quest.kind })
   return (
     <>
       {pot.plants.length ? (

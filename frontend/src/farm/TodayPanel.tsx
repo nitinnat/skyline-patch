@@ -34,7 +34,7 @@ function OpenQuest({
         reward={quest.reward_coins}
         answers={questAnswers(quest)}
         pending={care.isPending}
-        onAnswer={(answer, from) => care.mutate({ send: answer.send, note: null, from, kind: quest.kind })}
+        onAnswer={(answer, from) => care.mutate({ answer, note: null, from, kind: quest.kind })}
         openLabel={pot ? `Open ${plantNames(pot.plants) || 'pot'}` : undefined}
         onOpen={pot && (() => onOpen(pot.id))}
         error={care.error?.message}

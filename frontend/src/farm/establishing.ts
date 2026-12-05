@@ -1,0 +1,37 @@
+import { gardenDay } from '../world/season'
+import type { Box, FarmCamera } from './farmCamera'
+
+const KEY = 'garden.shot-day'
+const HOLD_SECONDS = 1.2
+
+// True for the first call of each garden day, which then keeps the day it was made. Storage that is blocked gives no shot.
+export function claimShot(timezone: string, now = new Date()) {
+  const day = gardenDay(timezone, now)
+  try {
+    if (window.localStorage.getItem(KEY) === day) return false
+    window.localStorage.setItem(KEY, day)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// The wide framing holds for a moment, then the camera glides on to the home framing, which keeps re-aiming as the HUD
+// around it changes. `step` says once the shot is over.
+export class OpeningShot {
+  private hold = HOLD_SECONDS
+
+  constructor(
+    private readonly camera: FarmCamera,
+    private readonly home: Box[],
+  ) {}
+
+  step(dt: number) {
+    if (this.hold > 0) {
+      this.hold -= dt
+      if (this.hold <= 0) this.camera.lookAt(this.home, false)
+      return false
+    }
+    return this.camera.mode.kind !== 'glide'
+  }
+}
