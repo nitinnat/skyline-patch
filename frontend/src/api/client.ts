@@ -17,6 +17,7 @@ import type {
   GardenPatch,
   HistoryEntry,
   Journal,
+  LandBought,
   OnlinePlant,
   PairedDevice,
   PairingCode,
@@ -134,6 +135,7 @@ export const api = {
   },
   getFarm: () => json<FarmOut>('/farm'),
   buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
+  buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
   placeDecoration: (id: number, x: number, y: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),

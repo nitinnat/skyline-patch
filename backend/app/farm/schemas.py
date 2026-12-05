@@ -81,6 +81,27 @@ class DecorationOut(Out):
     y: int | None
 
 
+class Tiles(BaseModel):
+    x: int
+    y: int
+    w: int
+    h: int
+
+
+class LandOut(BaseModel):
+    key: str
+    name: str
+    blurb: str
+    price: int
+    level: int
+    owned: bool
+    rect: Tiles
+    wild: Tiles
+    gap: Tiles | None
+    stake: tuple[int, int] | None
+    features: list[tuple[int, int, str]]
+
+
 class FarmOut(Progress):
     coins: int
     outfit: Outfit
@@ -89,6 +110,7 @@ class FarmOut(Progress):
     pots: list[FarmPot]
     catalogue: list[ItemOut]
     decorations: list[DecorationOut]
+    land: list[LandOut]
 
 
 class BuyIn(BaseModel):
@@ -103,6 +125,11 @@ class BuyOut(BaseModel):
 class PlaceIn(BaseModel):
     x: int
     y: int
+
+
+class LandBought(BaseModel):
+    coins: int
+    key: str
 
 
 class SightingOut(Out):

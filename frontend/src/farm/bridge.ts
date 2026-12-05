@@ -51,6 +51,8 @@ type Events = {
   'skip-tour': null
   'tour-ended': HTMLCanvasElement
   'snap-postcard': (shot: HTMLCanvasElement) => void
+  'clear-land': string
+  'land-cleared': string
   'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }
   'show-growth': { potId: number; plantId: number }
   'growth-at': { x: number; y: number }
@@ -99,6 +101,8 @@ const listeners: Listeners = {
   'skip-tour': new Set(),
   'tour-ended': new Set(),
   'snap-postcard': new Set(),
+  'clear-land': new Set(),
+  'land-cleared': new Set(),
   'plant-grew': new Set(),
   'show-growth': new Set(),
   'growth-at': new Set(),

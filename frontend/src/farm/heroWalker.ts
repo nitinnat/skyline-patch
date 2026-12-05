@@ -168,7 +168,7 @@ export class HeroWalker {
     if (this.step.t < 1) return
     this.arrive()
     const door = !this.walking && interactionAt(this.farm, this.tile)
-    if (door && door.kind !== 'plant') sfx.play('door', { bell: door.kind === 'shop' })
+    if (door && (door.kind === 'shop' || door.kind === 'shed')) sfx.play('door', { bell: door.kind === 'shop' })
   }
 
   private arrive() {
