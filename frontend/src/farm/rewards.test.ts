@@ -37,6 +37,12 @@ test('the toast shows while the visit plays, and the level waits for both', () =
   expect(showing(run([next, visited], both))).toEqual(level)
 })
 
+test('a level-up waits off screen while the answer beat is busy, and comes once it is done', () => {
+  expect(showing(run([add(level)]), true)).toBeUndefined()
+  expect(showing(run([add(level)]), false)).toEqual(level)
+  expect(showing(run([add(toast(1)), add(level)]), true)).toEqual(toast(1))
+})
+
 test('a moment on screen is never cut off by one ranked before it', () => {
   const queue = run([add(level), add(toast(1)), add(visit)])
 
@@ -82,6 +88,14 @@ test('a new visitor waits for a growth moment, and plays before a level-up', () 
 
   expect(queue).toEqual([toast(1), grow(1), visitor, level])
   expect(showing(run([next, next], queue))).toEqual(visitor)
+})
+
+test('a built upgrade plays right after any visit, ahead of growth, visitors and a level-up', () => {
+  const home: Moment = { kind: 'home', level: 2, name: 'Covered porch' }
+  const queue = run([add(visit), add(level), add(grow(1)), add(home)])
+
+  expect(queue).toEqual([visit, home, grow(1), level])
+  expect(showing(run([visited], queue))).toEqual(home)
 })
 
 test('the season turning plays first on arrival and is never cut short by what comes after it', () => {

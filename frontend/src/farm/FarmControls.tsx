@@ -1,11 +1,10 @@
-import { type Ref, useEffect, useState } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 import { SoundControl } from '../audio/SoundControl'
 import type { Garden, Progress, TodayOut, WeatherNow } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
 import {
   BuildIcon,
   FindIcon,
-  GuideIcon,
   LayoutIcon,
   MinusIcon,
   OverviewIcon,
@@ -15,9 +14,9 @@ import {
   SkyIcon,
 } from '../components/icons'
 import { IconButton } from '../components/ui'
+import { AlbumButton } from './Album'
 import { bridge } from './bridge'
 import { Dock, DockButton, DockLink, GardenChip, Headline, YardSwitch } from './Hud'
-import { LevelBadge } from './Level'
 import type { Choice } from './weatherChoice'
 
 const ZOOM = 1.35
@@ -35,8 +34,7 @@ export function FarmHeader({
   yard,
   onWeather,
   onYard,
-  onLevel,
-  onGuide,
+  onAlbum,
   hidden = false,
 }: {
   ref: Ref<HTMLElement>
@@ -51,16 +49,15 @@ export function FarmHeader({
   yard: number | undefined
   onWeather: () => void
   onYard: (areaId: number) => void
-  onLevel: () => void
-  onGuide: () => void
+  onAlbum: () => void
   hidden?: boolean
 }) {
   return (
     <header
       ref={ref}
-      className={`pointer-events-none absolute top-0 right-safe-r left-safe-l z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] transition-opacity duration-500 lg:px-5 ${hidden ? 'opacity-0' : ''}`}
+      className={`pointer-events-none absolute top-0 right-safe-r left-safe-l z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] transition-opacity duration-500 lg:px-5 ${hidden ? 'opacity-0' : ''}`}
     >
-      <div className="pointer-events-auto grid min-w-0 gap-1.5">
+      <div className="pointer-events-auto grid min-w-0 justify-self-start gap-1.5">
         <GardenChip
           name={garden.name}
           latitude={garden.latitude}
@@ -71,16 +68,17 @@ export function FarmHeader({
           onOpen={onWeather}
         />
         {today?.headline && <Headline text={today.headline} />}
-        {yards.length > 1 && <YardSwitch yards={yards} current={yard} onFocus={onYard} />}
       </div>
-      <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center gap-2 sm:grid-cols-[auto_auto_auto_auto]">
-        <LevelBadge progress={progress} celebrating={celebrating} onOpen={onLevel} />
+      <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center justify-self-end gap-2 sm:grid-cols-[auto_auto_auto]">
+        <AlbumButton progress={progress} celebrating={celebrating} onOpen={onAlbum} />
         <CoinCounter coins={coins} />
-        <IconButton label="Field guide" look="glass" onClick={onGuide}>
-          <GuideIcon size={22} />
-        </IconButton>
         <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>
+      {yards.length > 1 && (
+        <div className="pointer-events-auto col-span-2 lg:hidden">
+          <YardSwitch yards={yards} current={yard} onFocus={onYard} />
+        </div>
+      )}
     </header>
   )
 }
@@ -97,7 +95,7 @@ export function FarmDock({
   onArrange,
 }: {
   wide: boolean
-  open: number
+  open: number | undefined
   todayOpen: boolean
   weatherOpen: boolean
   shopOpen: boolean
@@ -108,7 +106,7 @@ export function FarmDock({
 }) {
   return (
     <Dock>
-      {!wide && <DockButton icon={<QuestsIcon />} label="Today" badge={open} aria-pressed={todayOpen} onClick={onToday} />}
+      {!wide && <DockButton icon={<QuestsIcon />} label="Today" badge={open === 0 ? 'done' : open} aria-pressed={todayOpen} onClick={onToday} />}
       <DockButton icon={<SkyIcon />} label="Weather" aria-pressed={weatherOpen} onClick={onWeather} />
       <DockButton icon={<ShopIcon />} label="Shop" aria-pressed={shopOpen} onClick={onShop} />
       <DockButton icon={<LayoutIcon />} label="Arrange" onClick={onArrange} />
@@ -117,23 +115,72 @@ export function FarmDock({
   )
 }
 
-export function ViewControls() {
+const HOLD_MS = 450
+const hoverOnly = 'hidden [@media(hover:hover)_and_(pointer:fine)]:grid'
+const swap = '[grid-area:1/1] transition-[opacity,scale,filter] duration-200 ease-(--ease-out) motion-reduce:transition-opacity'
+
+// One button frames the gardener; a second tap, or a long press, pulls back to the whole farm. Any touch on the world
+// frees the view again, so the next tap finds him. Zoom is pinch and the wheel; +/- show only where a pointer hovers.
+export function MapControls({ className = '' }: { className?: string }) {
   const [limit, setLimit] = useState({ nearest: false, farthest: false })
+  const [found, setFound] = useState(false)
+  const self = useRef<HTMLDivElement>(null)
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const held = useRef(false)
   useEffect(() => bridge.on('zoom-limits', setLimit), [])
+  useEffect(() => {
+    const free = (event: Event) => {
+      if (!(event.target instanceof Node && self.current?.contains(event.target))) setFound(false)
+    }
+    window.addEventListener('pointerdown', free)
+    window.addEventListener('wheel', free)
+    return () => {
+      window.removeEventListener('pointerdown', free)
+      window.removeEventListener('wheel', free)
+      clearTimeout(hold.current)
+    }
+  }, [])
   const zoom = (ratio: number) => () => bridge.emit('zoom-by', ratio)
+  const overview = () => {
+    bridge.emit('overview', null)
+    setFound(false)
+  }
   return (
-    <div className="pointer-events-auto absolute top-1/2 right-[calc(var(--spacing-safe-r)+0.75rem)] z-10 grid -translate-y-1/2 gap-2">
-      <IconButton label="Zoom in" look="glass" disabled={limit.nearest} onClick={zoom(1 / ZOOM)}>
-        <PlusIcon size={22} />
-      </IconButton>
-      <IconButton label="Zoom out" look="glass" disabled={limit.farthest} onClick={zoom(ZOOM)}>
-        <MinusIcon size={22} />
-      </IconButton>
-      <IconButton label="Overview" look="glass" onClick={() => bridge.emit('overview', null)}>
-        <OverviewIcon size={22} />
-      </IconButton>
-      <IconButton label="Find me" look="glass" onClick={() => bridge.emit('find-hero', null)}>
-        <FindIcon size={22} />
+    <div ref={self} className={`pointer-events-auto grid justify-items-end gap-2 ${className}`}>
+      <div className={`${hoverOnly} glass overflow-hidden rounded-full`}>
+        <IconButton label="Zoom in" look="ghost" className="rounded-none" disabled={limit.nearest} onClick={zoom(1 / ZOOM)}>
+          <PlusIcon size={22} />
+        </IconButton>
+        <span aria-hidden className="mx-2.5 h-px bg-ink/10" />
+        <IconButton label="Zoom out" look="ghost" className="rounded-none" disabled={limit.farthest} onClick={zoom(ZOOM)}>
+          <MinusIcon size={22} />
+        </IconButton>
+      </div>
+      <IconButton
+        label={found ? 'Whole farm' : 'Find me'}
+        look="glass"
+        onPointerDown={() => {
+          held.current = false
+          hold.current = setTimeout(() => {
+            held.current = true
+            overview()
+          }, HOLD_MS)
+        }}
+        onPointerUp={() => clearTimeout(hold.current)}
+        onPointerLeave={() => clearTimeout(hold.current)}
+        onContextMenu={(event) => event.preventDefault()}
+        onClick={() => {
+          if (held.current) {
+            held.current = false
+            return
+          }
+          if (found) return overview()
+          bridge.emit('find-hero', null)
+          setFound(true)
+        }}
+      >
+        <FindIcon size={22} className={`${swap} ${found ? 'scale-75 opacity-0 blur-[2px]' : ''}`} />
+        <OverviewIcon size={22} className={`${swap} ${found ? '' : 'scale-75 opacity-0 blur-[2px]'}`} />
       </IconButton>
     </div>
   )
