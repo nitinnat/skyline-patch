@@ -1,17 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Stage } from '../api/types'
-import { StageIcon } from '../components/icons'
-import { grewLine } from '../labels'
 import { bridge } from './bridge'
 
 const SHOWN_MS = 2800
 const LEAVE_MS = 300
 const EDGE = 12
 
-// "Basil started flowering", floating just above the plant while its growth moment plays. The scene tells it where
-// the plant is every frame, so it stays over the pot as the camera moves; it never runs off the screen or under the HUD.
-export function GrowthLabel({ name, stage, onDone }: { name: string; stage: Stage; onDone: () => void }) {
+// A short line floating just above something in the world while its moment plays: "Basil started flowering" over the
+// plant, "New visitor: Goldfinch" over the bird. The scene tells it where that is every frame (`follow`), so it stays
+// over it as the camera moves; it never runs off the screen or under the HUD.
+export function WorldLabel({
+  follow,
+  icon,
+  children,
+  onDone,
+}: {
+  follow: 'growth-at' | 'visitor-at'
+  icon: ReactNode
+  children: string
+  onDone: () => void
+}) {
   const holder = useRef<HTMLDivElement>(null)
   const [leaving, setLeaving] = useState(false)
   useEffect(() => {
@@ -20,7 +28,7 @@ export function GrowthLabel({ name, stage, onDone }: { name: string; stage: Stag
   }, [onDone])
   useEffect(
     () =>
-      bridge.on('growth-at', ({ x, y }) => {
+      bridge.on(follow, ({ x, y }) => {
         const node = holder.current
         if (!node) return
         const half = node.offsetWidth / 2
@@ -30,7 +38,7 @@ export function GrowthLabel({ name, stage, onDone }: { name: string; stage: Stag
         node.style.transform = `translate3d(${left}px, ${bottom}px, 0) translate(-50%, -100%)`
         node.style.visibility = 'visible'
       }),
-    [],
+    [follow],
   )
   return createPortal(
     <div ref={holder} className="pointer-events-none invisible fixed top-0 left-0 z-30 pb-3">
@@ -44,9 +52,9 @@ export function GrowthLabel({ name, stage, onDone }: { name: string; stage: Stag
         }
       >
         <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
-          <StageIcon stage={stage} size={16} />
+          {icon}
         </span>
-        {grewLine(name, stage)}
+        {children}
       </p>
     </div>,
     document.body,
