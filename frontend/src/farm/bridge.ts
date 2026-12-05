@@ -24,6 +24,8 @@ type Events = {
   'move-pot-result': { potId: number; ok: boolean }
   'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' }
   'clear-selection': null
+  yards: { areaId: number; name: string }[]
+  'focus-yard': number
   'set-farm': FarmOut
   'set-place-mode': number | null
   'set-edit-mode': boolean
@@ -45,6 +47,8 @@ const listeners: Listeners = {
   'move-pot-result': new Set(),
   'move-pot-refused': new Set(),
   'clear-selection': new Set(),
+  yards: new Set(),
+  'focus-yard': new Set(),
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
   'quest-answered': new Set(),
