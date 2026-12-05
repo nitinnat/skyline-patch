@@ -127,3 +127,14 @@ test('night sends the day creatures home and moths circle the lamps', () => {
     expect(Math.min(...habitat.lamps.map((lamp) => Math.hypot(lamp.x - moth.x, lamp.y - moth.y, lamp.z - moth.z)))).toBeLessThan(0.6)
   expect(flock.all.filter((c) => c.mode === 'away').every((c) => c.shown === 0)).toBe(true)
 })
+
+test('birds flushed together land on different perches', () => {
+  const { flock, run } = world(11)
+  run(8, DAY)
+  const birds = flock.all.filter((c) => c.kind === 'bird')
+  const hero = { x: birds[0].x, y: 0, z: birds[0].z }
+  for (const bird of birds) Object.assign(bird, { x: hero.x + 0.5, z: hero.z, mode: 'ground', hop: 1, wait: 5 })
+  run(8, DAY, hero)
+  expect(birds.map(({ mode }) => mode)).toEqual(['perched', 'perched', 'perched'])
+  expect(new Set(birds.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`)).size).toBe(3)
+})

@@ -113,14 +113,22 @@ export function createFlock(habitat: Habitat, rand: Rand) {
   let home = sorted(habitat)
   const all = KINDS.flatMap((kind) => Array.from({ length: MOST[kind] }, (_, index) => creature(kind, index, rand())))
 
+  const taken = (spot: Spot) => {
+    for (const c of all) if (c.mode !== 'away' && apart(c.to, spot) < 0.3) return true
+    return false
+  }
+
+  // A free spot within reach of `near` and clear of the gardener: a few random draws, then a scan of the rest; failing
+  // that, the reachable spot farthest from him, taken or not.
   const pick = (spots: Spot[], hero: Spot, clear: number, near?: Spot, reach = Infinity) => {
     let best: Spot | null = null
     let room = -1
-    for (let tries = 0; tries < 10 && spots.length; tries++) {
-      const spot = spots[Math.floor(rand() * spots.length)]
+    const draws = Math.min(8, spots.length)
+    for (let k = 0; k < draws + spots.length; k++) {
+      const spot = spots[k < draws ? Math.floor(rand() * spots.length) : k - draws]
       if (near && apart(spot, near) > reach) continue
       const gap = apart(spot, hero)
-      if (gap >= clear) return spot
+      if (gap >= clear && !taken(spot)) return spot
       if (gap > room) {
         room = gap
         best = spot
