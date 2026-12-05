@@ -132,32 +132,41 @@ test('the ground under the middle of the screen is the focus, and above the hori
   expect(groundAt({ x: 7, z: 3 }, 20, 1.5, [0, 40])).toBeNull()
 })
 
-test('inside its limits the view never shows the void: the top edge of the screen stays on the map', () => {
+test('at the far limit the top edge of the screen sits on the border trees, so no sky shows', () => {
   for (const [aspect, distance] of [
     [430 / 932, 18],
     [1.6, 30],
-    [1.6, 20],
     [1, 12],
   ]) {
-    const { x, z } = viewLimits(distance, aspect, 40, 30)
-    for (const fx of x)
-      for (const fz of z) {
-        const focus = { x: fx, z: fz }
-        const top = groundAt(focus, distance, aspect, [0, 1])!
-        const left = groundAt(focus, distance, aspect, [-1, 1])!
-        const right = groundAt(focus, distance, aspect, [1, 1])!
-        const bottom = groundAt(focus, distance, aspect, [0, -1])!
-        expect(top.z).toBeGreaterThanOrEqual(-SLACK - 1e-6)
-        if (right.x - left.x < 40) {
-          expect(left.x).toBeGreaterThanOrEqual(-1e-6)
-          expect(right.x).toBeLessThanOrEqual(40 + 1e-6)
-        } else {
-          expect(left.x).toBeLessThanOrEqual(1e-6)
-          expect(right.x).toBeGreaterThanOrEqual(40 - 1e-6)
-        }
-        if (z[0] < z[1]) expect(bottom.z).toBeLessThanOrEqual(30 + SLACK + 1e-6)
-      }
+    const { z } = viewLimits(distance, aspect, 40, 30)
+    const top = groundAt({ x: 20, z: z[0] }, distance, aspect, [0, 1])!
+    expect(top.z).toBeGreaterThanOrEqual(-SLACK - 1e-6)
   }
+})
+
+test('a pan at the opening zoom moves the view 1:1, on a laptop and on a phone', () => {
+  const box = { left: 2, right: 31, top: 1, bottom: 23 }
+  for (const aspect of [1280 / 606, 430 / 740]) {
+    const { focus, distance } = frameGround(box, aspect)
+    const { x, z } = viewLimits(distance, aspect, 40, 30)
+    expect(z[1] - z[0]).toBeGreaterThan(4)
+    for (const [dx, dz] of [
+      [3, 0],
+      [-3, 0],
+      [0, 3],
+      [2, -1],
+    ]) {
+      const to = { x: focus.x + dx, z: Math.min(Math.max(focus.z, z[0] + 1), z[1] - 3) + dz }
+      expect(rubberBand(to.x, x[0], x[1], 2)).toBeCloseTo(to.x)
+      expect(rubberBand(to.z, z[0], z[1], 2)).toBeCloseTo(to.z)
+    }
+  }
+})
+
+test('the view can still be panned zoomed all the way out', () => {
+  const { x, z } = viewLimits(FARTHEST, 1.6, 40, 30)
+  expect(x[1] - x[0]).toBe(40)
+  expect(z[1] - z[0]).toBeGreaterThanOrEqual(15)
 })
 
 test('the closest zoom still shows a whole 2 by 2 pot with a margin, on a phone too', () => {
