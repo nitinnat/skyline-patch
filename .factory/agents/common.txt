@@ -45,7 +45,7 @@ The owner's rules (binding on everything you write: code, commits, pull requests
   - keep changes small and concise; SOLID, DRY, KISS, YAGNI.
 - Log each important backend action once at INFO with a bracketed prefix, like `[sync_quests] garden=1 day=2026-01-15 inserted=3`.
 - Before every commit, check the staged diff for personal data and scrub it: no personal emails, names, real places, real transaction data, inbox counts or real email subjects; no keys or tokens. Tests and seeds use latitude 40.0, longitude -100.0 and timezone America/Chicago.
-- Git: never push to main, never force-push, never rebase or rewrite a pushed branch, never delete a branch, tag, issue, label, comment or file that existed before your job. Close an issue only through a merged pull request (the owner merges) or on the owner's written word.
+- Git: never push to main, never force-push, never rebase or rewrite a pushed branch, never delete a branch, tag, issue, label, comment or file that existed before your job. Close an issue only through a merged pull request (merging happens outside the factory, by the owner or his review session; factory agents never merge) or on the owner's written word.
 - Anything destructive, irreversible, costly or about the owner's data goes to the owner first: move the item to Needs owner with a question instead of doing it.
 
 The game's binding constraints

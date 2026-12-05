@@ -157,13 +157,13 @@ tell_owner() {
   while IFS=$'\t' read -r n status title; do
     [[ -n $n ]] || continue
     if [[ $(jq -r --arg n "$n" '.[$n] // ""' <<<"$seen") != "$status" ]]; then
-      link=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .url' <<<"$items")
       if [[ $status == "Ready to merge" ]]; then
+        # The controller session runs the GPT-6.2 Sol review on labelled PRs and merges them; the owner is not notified.
         link=$(pr_url "$n")
-        # The owner's GPT-6.2 Sol review runs outside the factory; the controller removes the label once it is clean.
         [[ -z $link ]] || gh_ pr edit "$link" --add-label needs-sol-review >/dev/null
+      else
+        notify "$status: #$n $title $(jq -r --argjson n "$n" '.[] | select(.number == $n) | .url' <<<"$items")"
       fi
-      notify "$status: #$n $title $link"
     fi
   done < <(jq -r '.[] | select(.status == "Needs owner" or .status == "Ready to merge") | [.number, .status, .title] | @tsv' <<<"$items")
   jq 'map({key: (.number | tostring), value: .status}) | from_entries' <<<"$items" >"$state/seen.json"
