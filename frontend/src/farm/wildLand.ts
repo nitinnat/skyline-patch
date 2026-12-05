@@ -70,15 +70,16 @@ export function saleMarker(wild: Wild, sign: Sign) {
   return { group, stake }
 }
 
-// The darker ground of overgrown land, fading out at its edges: each corner of a tile is as dark as the share of the
-// four tiles round it that are wild.
+// The meadow's own ground under overgrown land, fading out at its edges and thinner under winter's snow: each corner
+// of a tile is as covered as the share of the four tiles round it that are wild.
 export function buildDecal({ tiles }: Wild, look: WorldLook) {
   const wild = new Set(tiles.map(key))
   const corners = new Map<string, number>()
   const positions: number[] = []
   const colors: number[] = []
   const index: number[] = []
-  const deep = look.grass[0].clone().multiplyScalar(0.55).lerp(new THREE.Color(0x4a4022), 0.3)
+  const deep = look.wild[0].clone().multiplyScalar(0.85)
+  const cover = 0.7 - 0.45 * look.mix.winter
   const corner = (x: number, y: number) => {
     const found = corners.get(`${x},${y}`)
     if (found !== undefined) return found
@@ -86,9 +87,8 @@ export function buildDecal({ tiles }: Wild, look: WorldLook) {
       wild.has(at),
     ).length
     const n = positions.length / 3
-    const mottle = 0.85 + 0.3 * (Math.sin(x * 12.9898 + y * 78.233) * 0.5 + 0.5)
     positions.push(x, 0, y)
-    colors.push(deep.r * mottle, deep.g * mottle, deep.b * mottle, (share / 4) ** 1.2 * 0.78)
+    colors.push(deep.r, deep.g, deep.b, (share / 4) ** 1.2 * cover)
     corners.set(`${x},${y}`, n)
     return n
   }
