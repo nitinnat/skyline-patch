@@ -13,8 +13,8 @@ const pngSize = (path: string) => {
 test('the manifest opens the garden full screen from the home screen', () => {
   expect(manifest).toMatchObject({
     id: '/',
-    name: 'Garden Game',
-    short_name: 'Garden',
+    name: 'Skyline Patch',
+    short_name: 'Skyline',
     start_url: '/',
     scope: '/',
     display: 'standalone',
