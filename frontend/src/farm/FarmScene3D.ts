@@ -1050,7 +1050,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
       scene.visit(potId, kind)
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
-    bridge.on('level-up', () => scene.celebrate()),
+    bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)
