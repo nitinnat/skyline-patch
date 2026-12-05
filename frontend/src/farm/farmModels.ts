@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { Builder } from '../world/plants/kit'
+import { Builder, finishMaterial } from '../world/plants/kit'
 import type { PlannedBuilding } from './farmPlan'
 
 // Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
@@ -50,9 +50,22 @@ export const rounded = (w: number, h: number, d: number, r = 0.04) =>
   geo(`box-${w}-${h}-${d}-${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)))
 export const cylinder = (top: number, bottom: number, h: number, segments = 20) =>
   geo(`cyl-${top}-${bottom}-${h}-${segments}`, () => new THREE.CylinderGeometry(top, bottom, h, segments))
-const ball = (r: number) => geo(`ball-${r}`, () => new THREE.SphereGeometry(r, 18, 12))
+export const ball = (r: number) => geo(`ball-${r}`, () => new THREE.SphereGeometry(r, 18, 12))
 export const lathe = (key: string, points: [number, number][], segments = 32) =>
   geo(key, () => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments))
+
+// Small parts of many colours drawn with one material, the plants' own matte finish: the colour rides on the
+// geometry, which carries no uv so it merges with the plant kit's leaves and flowers.
+export const TINT = finishMaterial('matte', false)
+shared.add(TINT)
+export function tinted(key: string, color: number, make: () => THREE.BufferGeometry) {
+  return geo(`${key}-${color}`, () => {
+    const geometry = make().deleteAttribute('uv')
+    const { r, g, b } = new THREE.Color(color)
+    const colors = Array.from({ length: geometry.attributes.position.count }, () => [r, g, b]).flat()
+    return geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  })
+}
 
 export function part(
   parent: THREE.Object3D,
@@ -72,8 +85,8 @@ export function part(
 }
 
 const WOOD = 0x9b6b43
-const DARK_WOOD = 0x6b4a2f
-const METAL = 0x3c434d
+export const DARK_WOOD = 0x6b4a2f
+export const METAL = 0x3c434d
 
 export const LAMP = [0xf3e6c4, 0xffb347, 1.6] as const
 
@@ -91,10 +104,21 @@ export class Glow {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   })
+  // The porch lantern, lit from dusk, and the cottage windows once it has a hearth, warm whenever the fire is lit.
+  readonly lantern = this.own(LAMP[0], LAMP[1])
+  readonly hearth = this.own(0x4a5a66, 0xff8a1e)
+  private lit = 0
+  private fire = 0
 
   material(color: number, emissive: number, peak: number) {
     const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
     this.materials.push({ material, peak })
+    shared.add(material)
+    return material
+  }
+
+  private own(color: number, emissive: number) {
+    const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
     shared.add(material)
     return material
   }
@@ -111,15 +135,29 @@ export class Glow {
     for (const { material, peak } of this.materials) material.emissiveIntensity = level * peak
     for (const { light, peak } of this.lights) light.intensity = level * peak
     this.halo.opacity = level
+    this.warm()
   }
 
-  // The lamps of land that is being replaced.
-  forgetLights() {
-    this.lights = []
+  setHome(lit: number, fire: number) {
+    this.lit = lit
+    this.fire = fire
+    this.warm()
+  }
+
+  private warm() {
+    this.lantern.emissiveIntensity = this.lit * LAMP[2]
+    this.hearth.emissiveIntensity = Math.max(this.level, this.fire * 0.5) * 0.85
+  }
+
+  // The lamps of land that is being replaced, or of one building in it.
+  forgetLights(building?: THREE.Object3D) {
+    this.lights = building ? this.lights.filter(({ light }) => light.parent !== building) : []
   }
 
   dispose() {
     for (const { material } of this.materials) material.dispose()
+    this.lantern.dispose()
+    this.hearth.dispose()
   }
 }
 
@@ -137,7 +175,7 @@ function prism(span: number, rise: number, length: number) {
 }
 
 // A pitched roof with its ridge along x, sitting on walls `span` deep at height `y`, with gable ends filled in.
-function roof(parent: THREE.Object3D, length: number, span: number, rise: number, color: number, wall: number, y: number) {
+export function roof(parent: THREE.Object3D, length: number, span: number, rise: number, color: number, wall: number, y: number) {
   part(parent, prism(span, rise, length - 0.04), paint(wall), 0, y, 0)
   const half = span / 2 + 0.28
   const slope = Math.hypot(half, rise)
@@ -147,53 +185,24 @@ function roof(parent: THREE.Object3D, length: number, span: number, rise: number
   }
 }
 
-function door(parent: THREE.Object3D, x: number, front: number, base: number, color = DARK_WOOD) {
+export function door(parent: THREE.Object3D, x: number, front: number, base: number, color = DARK_WOOD) {
   part(parent, rounded(0.78, 1.42, 0.09, 0.03), paint(color), x, base + 0.71, front + 0.02)
   part(parent, ball(0.045), paint(0xe3c36b, 0.4), x + 0.25, base + 0.7, front + 0.09, false)
   part(parent, rounded(1.05, 0.1, 0.42, 0.03), paint(0xb0a89a), x, 0.05, front + 0.24)
 }
 
-function window(parent: THREE.Object3D, glow: Glow, x: number, y: number, front: number, w = 0.72, h = 0.68) {
+export function window(parent: THREE.Object3D, glass: THREE.Material, x: number, y: number, front: number, w = 0.72, h = 0.68) {
   part(parent, rounded(w + 0.16, h + 0.16, 0.08, 0.03), paint(DARK_WOOD), x, y, front + 0.01)
-  part(parent, rounded(w, h, 0.06, 0.01), glow.window, x, y, front + 0.04, false)
+  part(parent, rounded(w, h, 0.06, 0.01), glass, x, y, front + 0.04, false)
   part(parent, rounded(0.05, h, 0.08, 0.01), paint(DARK_WOOD), x, y, front + 0.06, false)
   part(parent, rounded(w, 0.05, 0.08, 0.01), paint(DARK_WOOD), x, y, front + 0.06, false)
   part(parent, rounded(w + 0.3, 0.07, 0.16, 0.02), paint(0xe9dcc4), x, y - h / 2 - 0.1, front + 0.07)
 }
 
-function wallLamp(parent: THREE.Object3D, glow: Glow, x: number, y: number, front: number) {
+export function wallLamp(parent: THREE.Object3D, glow: Glow, x: number, y: number, front: number) {
   part(parent, rounded(0.06, 0.06, 0.2, 0.02), paint(METAL, 0.5), x, y + 0.2, front + 0.1)
   part(parent, rounded(0.2, 0.26, 0.2, 0.04), glow.lamp, x, y, front + 0.2, false)
   part(parent, cylinder(0.02, 0.17, 0.12, 4), paint(METAL, 0.5), x, y + 0.19, front + 0.2).rotation.y = Math.PI / 4
-  glow.light(parent, x, y, front + 0.7, 9, 9)
-}
-
-function flowerBox(parent: THREE.Object3D, x: number, y: number, front: number) {
-  part(parent, rounded(0.95, 0.18, 0.24, 0.03), paint(0x8f6238), x, y, front + 0.14)
-  const blooms = [0xff8fab, 0xffd166, 0xffffff, 0xff8fab, 0xffd166]
-  blooms.forEach((color, k) => {
-    part(parent, ball(0.09), paint(0x4f9e3f), x - 0.36 + k * 0.18, y + 0.12, front + 0.12, false)
-    part(parent, ball(0.06), paint(color, 0.6), x - 0.36 + k * 0.18, y + 0.2, front + 0.16, false)
-  })
-}
-
-function cottage({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow) {
-  const group = new THREE.Group()
-  const w = width - 0.3
-  const d = depth - 0.6
-  const base = 0.22
-  const top = base + 2.1
-  part(group, rounded(w + 0.2, base, d + 0.2, 0.06), paint(0x9c958a), 0, base / 2, 0)
-  part(group, rounded(w, 2.1, d, 0.08), paint(0xf1e4cc), 0, base + 1.05, 0)
-  roof(group, w, d, 1.35, 0xb8553e, 0xf1e4cc, top)
-  part(group, rounded(0.46, 1.4, 0.46, 0.06), paint(0xa0715f), w / 2 - 0.9, top + 1, -0.3)
-  const front = d / 2
-  door(group, doorX, front, base)
-  window(group, glow, doorX - 1.45, 1.5, front)
-  window(group, glow, doorX + 1.45, 1.5, front)
-  flowerBox(group, doorX + 1.45, 0.95, front)
-  wallLamp(group, glow, doorX + 0.7, 1.75, front)
-  return group
 }
 
 function shed({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow) {
@@ -230,8 +239,8 @@ function shop({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow, 
   roof(group, w, d, 1.2, 0x4f5d80, 0x86b8ae, top)
   const front = d / 2
   door(group, doorX, front, base, 0x5b4636)
-  window(group, glow, doorX - 1.45, 1.35, front, 0.95, 0.8)
-  window(group, glow, doorX + 1.45, 1.35, front, 0.95, 0.8)
+  window(group, glow.window, doorX - 1.45, 1.35, front, 0.95, 0.8)
+  window(group, glow.window, doorX + 1.45, 1.35, front, 0.95, 0.8)
   const stripes = 9
   for (let k = 0; k < stripes; k++) {
     const stripe = part(
@@ -249,6 +258,7 @@ function shop({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow, 
   plate.position.set(doorX, top - 0.48, front + 0.075)
   group.add(plate)
   wallLamp(group, glow, doorX + 0.75, 1.7, front)
+  glow.light(group, doorX + 0.75, 1.7, front + 0.7, 9, 9)
   return group
 }
 
@@ -259,7 +269,7 @@ interface Part {
   geometries: THREE.BufferGeometry[]
 }
 
-function merged(model: THREE.Group) {
+export function merged(model: THREE.Group) {
   model.updateMatrixWorld(true)
   const parts = new Map<string, Part>()
   const lights: THREE.PointLight[] = []
@@ -271,6 +281,7 @@ function merged(model: THREE.Group) {
     const geometry: THREE.BufferGeometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone()
     part.geometries.push(geometry.applyMatrix4(child.matrixWorld))
     parts.set(key, part)
+    if (!shared.has(child.geometry)) child.geometry.dispose()
   })
   const out = new THREE.Group()
   for (const { material, shadow, geometries } of parts.values()) {
@@ -287,7 +298,6 @@ function merged(model: THREE.Group) {
 }
 
 export function buildingModel(building: PlannedBuilding, glow: Glow, sign: Sign) {
-  if (building.name === 'cottage') return merged(cottage(building, glow))
   if (building.name === 'shed') return merged(shed(building, glow))
   return merged(shop(building, glow, sign))
 }
@@ -341,9 +351,16 @@ const contactPaint = new THREE.MeshBasicMaterial({
 })
 shared.add(contactPaint)
 
-// A soft shadow pooled under a pot, one unit across, so it sits on the floor rather than hovering over it.
-export const contactShadow = () =>
-  new THREE.Mesh(geo('contact', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), contactPaint)
+// The soft shadows pooled under the pots, each one unit across, in one instanced mesh, so the pots sit on the floor
+// rather than hovering over it.
+export function contactShadows(count: number) {
+  const geometry = geo('contact', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+  const mesh = new THREE.InstancedMesh(geometry, contactPaint, Math.max(count, 1))
+  mesh.count = count
+  mesh.frustumCulled = false
+  mesh.name = 'contact'
+  return mesh
+}
 
 const IRON = 0x34383c
 const railingPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })

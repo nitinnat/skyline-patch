@@ -1,17 +1,18 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { Garden } from '../api/types'
+import { PostcardIcon } from '../components/icons'
+import { Button } from '../components/ui'
 import { gardenDay, type Season } from '../world/season'
 import { bridge } from './bridge'
-import { seasonName } from './postcard'
+import { postcardTitle, seasonName } from './postcard'
 import { seasonKey, turnFor } from './seasonChange'
 
 const TITLE_MS = 1600
 const HINT_MS = 900
-const LINGER_MS = 1800
 const LEAVE_MS = 450
 
 // Once the farm is showing, decides whether this visit turns the season: the first visit only records it, a new one
@@ -35,66 +36,79 @@ export function useSeasonTurn(garden: Garden, season: Season, ready: boolean, pl
   }, [ready, seen, timezone, season, mutate, play])
 }
 
-type Phase = 'touring' | 'ending' | 'leaving'
+type Phase =
+  | { kind: 'touring' }
+  | { kind: 'revealing'; shot: HTMLCanvasElement }
+  | { kind: 'leaving'; shot: HTMLCanvasElement; toAlbum: boolean }
+
+const leave = (toAlbum: boolean) => (phase: Phase): Phase =>
+  phase.kind === 'revealing' ? { kind: 'leaving', shot: phase.shot, toAlbum } : phase
 
 // What the page draws over the season's pan: a title card, a summer haze, and a hint that any tap or key skips it.
-// The pan itself plays in the scene; when it ends (or is skipped) the scene hands over the postcard.
+// The pan itself plays in the scene; when it ends (or is skipped) the scene hands over the postcard, which flips in
+// and stays until a tap or key carries on.
 export function SeasonTurnMoment({
   season,
+  year,
   gardenName,
   onPostcard,
+  onAlbum,
   onDone,
 }: {
   season: Season
+  year: number
   gardenName: string
   onPostcard: (shot: HTMLCanvasElement) => void
+  onAlbum: () => void
   onDone: () => void
 }) {
-  const [phase, setPhase] = useState<Phase>('touring')
+  const [phase, setPhase] = useState<Phase>({ kind: 'touring' })
   const [titled, setTitled] = useState(false)
   const skipped = useRef(false)
-  const ended = useRef(false)
-  const latest = useRef({ onPostcard, onDone })
+  const album = useRef<HTMLButtonElement>(null)
+  const latest = useRef({ onPostcard, onAlbum, onDone })
   useEffect(() => {
-    latest.current = { onPostcard, onDone }
+    latest.current = { onPostcard, onAlbum, onDone }
   })
   useEffect(() => {
     const timer = setTimeout(() => setTitled(true), TITLE_MS)
-    const skip = (event: Event) => {
+    const off = bridge.on('tour-ended', (shot) => {
+      latest.current.onPostcard(shot)
+      setPhase({ kind: 'revealing', shot })
+    })
+    return () => {
+      clearTimeout(timer)
+      off()
+    }
+  }, [])
+  useEffect(() => {
+    if (phase.kind === 'leaving') {
+      const timer = setTimeout(() => {
+        if (phase.toAlbum) latest.current.onAlbum()
+        latest.current.onDone()
+      }, LEAVE_MS)
+      return () => clearTimeout(timer)
+    }
+    const revealing = phase.kind === 'revealing'
+    const handle = (event: Event) => {
+      if (revealing && event.target instanceof Node && album.current?.contains(event.target)) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      if (ended.current) return setPhase('leaving')
+      if (revealing) return setPhase(leave(false))
       if (skipped.current) return
       skipped.current = true
       setTitled(true)
       bridge.emit('skip-tour', null)
     }
-    window.addEventListener('keydown', skip, { capture: true })
-    window.addEventListener('pointerdown', skip, { capture: true })
-    const off = bridge.on('tour-ended', (shot) => {
-      ended.current = true
-      setTitled(true)
-      latest.current.onPostcard(shot)
-      setPhase('ending')
-    })
+    window.addEventListener('keydown', handle, { capture: true })
+    window.addEventListener('pointerdown', handle, { capture: true })
     return () => {
-      clearTimeout(timer)
-      window.removeEventListener('keydown', skip, { capture: true })
-      window.removeEventListener('pointerdown', skip, { capture: true })
-      off()
+      window.removeEventListener('keydown', handle, { capture: true })
+      window.removeEventListener('pointerdown', handle, { capture: true })
     }
-  }, [])
-  useEffect(() => {
-    if (phase === 'touring') return
-    if (phase === 'ending') {
-      const timer = setTimeout(() => setPhase('leaving'), skipped.current ? 0 : LINGER_MS)
-      return () => clearTimeout(timer)
-    }
-    const timer = setTimeout(() => latest.current.onDone(), LEAVE_MS)
-    return () => clearTimeout(timer)
   }, [phase])
 
-  const leaving = phase === 'leaving'
+  const touring = phase.kind === 'touring'
   return createPortal(
     <div
       role="dialog"
@@ -102,7 +116,7 @@ export function SeasonTurnMoment({
       aria-label={`${seasonName(season)} has come`}
       className={
         'fixed inset-0 z-50 cursor-pointer select-none transition-opacity duration-[450ms] ease-(--ease-out) ' +
-        (leaving ? 'opacity-0' : '')
+        (phase.kind === 'leaving' ? 'opacity-0' : '')
       }
     >
       {season === 'summer' && (
@@ -119,7 +133,13 @@ export function SeasonTurnMoment({
         aria-hidden
         className="absolute inset-x-0 bottom-0 h-[42dvh] bg-linear-to-t from-[#1d1511]/55 via-[#1d1511]/22 to-transparent"
       />
-      <div className="absolute inset-x-6 bottom-[calc(var(--spacing-safe-b)+5.5rem)] grid justify-items-center text-center text-cream">
+      <div
+        className={
+          'absolute inset-x-6 bottom-[calc(var(--spacing-safe-b)+5.5rem)] grid justify-items-center text-center text-cream ' +
+          'transition-opacity duration-300 ease-(--ease-out) ' +
+          (touring ? '' : 'opacity-0')
+        }
+      >
         {titled && (
           <>
             <p className="text-[0.75rem] font-extrabold tracking-[0.22em] uppercase opacity-90 [text-shadow:0_1px_8px_rgb(29_21_17/0.5)] transition-[opacity,transform] duration-700 ease-(--ease-out) starting:translate-y-1 starting:opacity-0">
@@ -136,12 +156,60 @@ export function SeasonTurnMoment({
         className={
           'absolute inset-x-0 bottom-[calc(var(--spacing-safe-b)+1.75rem)] text-center text-sm font-bold text-cream/85 ' +
           'animate-[fade-in_600ms_ease_both] [text-shadow:0_1px_6px_rgb(29_21_17/0.5)] transition-opacity duration-200 ' +
-          (phase === 'touring' ? '' : 'opacity-0')
+          (touring ? '' : 'opacity-0')
         }
       >
         Tap to skip
       </p>
+      {!touring && (
+        <Reveal
+          shot={phase.shot}
+          title={postcardTitle(season, year)}
+          album={album}
+          onAlbum={() => setPhase(leave(true))}
+        />
+      )}
     </div>,
     document.body,
+  )
+}
+
+// The season's postcard turned over onto the dimmed farm like a card laid on a table, then the way to the album.
+function Reveal({
+  shot,
+  title,
+  album,
+  onAlbum,
+}: {
+  shot: HTMLCanvasElement
+  title: string
+  album: RefObject<HTMLButtonElement | null>
+  onAlbum: () => void
+}) {
+  return (
+    <div className="absolute inset-0 grid place-content-center justify-items-center gap-5 bg-[#1d1511]/50 p-6 animate-[fade-in_300ms_var(--ease-out)_both]">
+      <figure
+        style={{ rotate: '-1.2deg' }}
+        className="w-[min(88vw,36rem,calc((100dvh-15rem)*1.4))] rounded-[0.3rem] bg-[#fffbf3] p-[2%] pb-0 shadow-[0_2px_4px_rgb(0_0_0/0.2),0_30px_80px_rgb(0_0_0/0.45)] animate-[postcard-flip_800ms_var(--ease-out)_both] motion-reduce:animate-[fade-in_300ms_var(--ease-out)_both]"
+      >
+        <div
+          role="img"
+          aria-label={`The farm, ${title}`}
+          ref={(holder) => holder?.replaceChildren(Object.assign(shot, { className: 'block size-full' }))}
+          className="aspect-[3/2] w-full ring-1 ring-[#4a3425]/15"
+        />
+        <figcaption className="py-[2.2%] text-left font-display text-[clamp(0.8rem,2.6vw,1.05rem)] font-semibold text-[#6b5a4e]">
+          {title}
+        </figcaption>
+      </figure>
+      <div className="grid justify-items-center gap-3 text-center text-cream animate-[fade-in_400ms_var(--ease-out)_600ms_both]">
+        <p className="text-sm font-bold text-cream/80">Kept in your album</p>
+        <Button ref={album} look="primary" onClick={onAlbum}>
+          <PostcardIcon size={18} />
+          See the album
+        </Button>
+        <p className="text-xs font-bold text-cream/65">Tap anywhere to carry on</p>
+      </div>
+    </div>
   )
 }

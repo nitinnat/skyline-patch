@@ -66,5 +66,22 @@ LAND = (
 PLOTS = {plot.key: plot for plot in LAND}
 
 
+@dataclass(frozen=True)
+class Upgrade:
+    key: str
+    name: str
+    level: int
+    price: int
+
+
+# Bought in this order; the garden's home_level is how many are built.
+HOME = (
+    Upgrade("window_boxes", "Window boxes and shutters", 4, 250),
+    Upgrade("porch", "Covered porch", 8, 600),
+    Upgrade("chimney", "Stone chimney and hearth", 13, 1000),
+    Upgrade("loft", "Loft with a dormer window", 19, 1200),
+)
+
+
 def unlocked_between(before: int, after: int) -> list[str]:
     return [item.name for item in CATALOGUE if before < item.level <= after]

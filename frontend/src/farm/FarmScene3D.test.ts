@@ -978,6 +978,33 @@ test('a tap on a free spot moves the ghost there and asks the page to save it', 
   expect(tap).toHaveBeenCalledExactlyOnceWith(free)
 })
 
+test('a tap on any tile of a plot for sale opens its sheet', () => {
+  const { scene } = mount()
+  const interact = vi.fn()
+  offs.push(bridge.on('interact', interact))
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 45, y: 15 })
+
+  scene.tap(400, 300)
+
+  expect(interact).toHaveBeenCalledExactlyOnceWith({ kind: 'land', key: 'east_meadow' })
+})
+
+test('each plot for sale tells the page where its price tag sits while the plot is on screen, and nowhere while it is not', () => {
+  const { scene } = mount()
+  const tags = vi.fn()
+  offs.push(bridge.on('land-at', tags))
+  const meadow = () => tags.mock.calls.filter(([{ key }]) => key === 'east_meadow').at(-1)?.[0]
+
+  scene.tick(1 / 60)
+  expect(meadow()).toEqual({ key: 'east_meadow', at: null })
+
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 45, y: 15 })
+  scene.tap(400, 300)
+  run(scene, 30)
+  expect(meadow()).toEqual({ key: 'east_meadow', at: { x: expect.any(Number), y: expect.any(Number) } })
+  expect(new Set(tags.mock.calls.map(([{ key }]) => key))).toEqual(new Set(['east_meadow', 'south_orchard', 'brook_clearing']))
+})
+
 test('a placement ended before saving sends the ghost away', () => {
   const { scene, stage } = mount()
   const before = [...stage.scene.children]
@@ -1077,18 +1104,25 @@ test('with reduced motion the closing view crossfades in over the old one instea
   }
 })
 
-test('a postcard from the view keeps what is on screen in the middle of the picture', () => {
-  const { scene, stage } = mount()
+test('a postcard frames the cottage and every yard whole and filling the picture, on any screen and from any view', () => {
+  const sizes: [number, number][] = [[800, 600], [390, 844], [1400, 500]]
+  const views = sizes.map((size) => {
+    const { scene, stage } = mount(structuredClone(demoFarm), 'summer', size)
+    scene.zoomBy(3)
+    scene.tick(1)
+    expect(scene.postcard()).toMatchObject({ width: 1440, height: 960 })
+    const [[view]] = vi.mocked(stage.snapshot).mock.calls
+    return view
+  })
 
-  const shot = scene.postcard(false)
-
-  expect([shot.width, shot.height]).toEqual([1440, 960])
-  const [view] = vi.mocked(stage.snapshot).mock.calls[0]
-  const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(view.quaternion)
-  const at = view.position.clone().addScaledVector(ahead, -view.position.y / ahead.y)
-  const middle = new THREE.Vector3(0, 0, -1).applyQuaternion(stage.camera.quaternion)
-  const seen = stage.camera.position.clone().addScaledVector(middle, -stage.camera.position.y / middle.y)
-  expect(at.distanceTo(seen)).toBeLessThan(0.5)
+  const { cottage, yards } = demoFarm.layout
+  const shown = [cottage, ...yards]
+    .flatMap(({ x, y, w, h }) => [[x, y], [x + w, y], [x, y + h], [x + w, y + h]])
+    .map(([x, z]) => new THREE.Vector3(x, 0, z).project(views[0]))
+  expect(shown.every(({ x, y }) => Math.abs(x) <= 1 && Math.abs(y) <= 1)).toBe(true)
+  const spread = (axis: 'x' | 'y') => Math.max(...shown.map((at) => at[axis])) - Math.min(...shown.map((at) => at[axis]))
+  expect(Math.max(spread('x'), spread('y'))).toBeGreaterThan(1.5)
+  for (const view of views) expect(view.matrixWorld.equals(views[0].matrixWorld)).toBe(true)
 })
 
 test('bought land clears in the world before the farm it was bought in is drawn, then the page is told', () => {
