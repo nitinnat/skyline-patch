@@ -139,9 +139,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     }
   }, [])
   const panelShown = wide && panelOpen && !!today.data && !editing
-  // Opening a panel leaves the camera where it is. Only the pot sheet, which keeps its pot in view, and a quest visit,
-  // which frames its pot beside whatever is open, make the farm look past what covers it.
-  const framing = overlay.kind === 'pot' || visiting
+  // Opening a panel leaves the camera where it is. Only a pot sheet (the farm's, or Arrange's, the one sheet that
+  // reports a cover while arranging), which keeps its pot in view, and a quest visit, which frames its pot beside
+  // whatever is open, make the farm look past what covers it.
+  const framing = overlay.kind === 'pot' || editing || visiting
   useEffect(() => {
     if (!scene.generation) return
     const report = () =>
