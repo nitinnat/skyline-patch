@@ -1,6 +1,13 @@
 import type { FarmOut, QuestKind, WeatherNow } from '../api/types'
 import type { Interaction, Point } from './grid'
 
+export interface ViewInset {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
 export interface CellRect {
   x: number
   y: number
@@ -19,6 +26,8 @@ type Events = {
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'quest-answered': { potId: number; kind: QuestKind }
+  'set-view-inset': ViewInset
+  'pot-long-press': number
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -33,6 +42,8 @@ const listeners: Listeners = {
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
   'quest-answered': new Set(),
+  'set-view-inset': new Set(),
+  'pot-long-press': new Set(),
 }
 
 export const bridge = {

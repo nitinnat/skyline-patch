@@ -61,3 +61,16 @@ export function springStep({ value, velocity }: Spring, target: number, dt: numb
   const next = velocity + (-stiffness * (value - target) - friction * velocity) * dt
   return { value: value + next * dt, velocity: next }
 }
+
+// The spring stepped in small slices, so a long frame or a hard throw can never make it blow up.
+export function springFor(spring: Spring, target: number, dt: number) {
+  let next = spring
+  for (let left = dt; left > 1e-6; left -= 1 / 120) next = springStep(next, target, Math.min(left, 1 / 120))
+  return next
+}
+
+export const MAX_THROW = 12
+
+export const throwOf = (distance: number, seconds: number) =>
+  Math.max(-MAX_THROW, Math.min(MAX_THROW, distance / Math.max(seconds, 1 / 60)))
+

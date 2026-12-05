@@ -8,8 +8,11 @@ import {
   potRect,
   rectFrom,
   snapMove,
+  springFor,
   springStep,
   TAP_MS,
+  throwOf,
+  MAX_THROW,
   TAP_SLOP,
   yardAt,
   yardPots,
@@ -105,3 +108,14 @@ test('a dropped pot springs into its cell quickly and settles without a big over
   for (let k = 0; k < 240; k++) thrown = springStep(thrown, 0, 1 / 120)
   expect(Math.abs(thrown.value)).toBeLessThan(0.001)
 })
+
+test('the drop spring stays stable through long frames and hard throws', () => {
+  let spring = { value: 0, velocity: 500 }
+  for (let k = 0; k < 40; k++) spring = springFor(spring, 3, 0.05)
+  expect(spring.value).toBeCloseTo(3, 2)
+  expect(Number.isFinite(spring.velocity)).toBe(true)
+  expect(throwOf(0.5, 0.001)).toBe(MAX_THROW)
+  expect(throwOf(-0.5, 0.0001)).toBe(-MAX_THROW)
+  expect(throwOf(0.1, 0.05)).toBeCloseTo(2)
+})
+
