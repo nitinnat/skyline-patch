@@ -318,9 +318,9 @@ export const FENCE = {
   material: () => paint(WOOD),
 }
 
-function crown(key: string, r: number, y: number, dx: number, dz: number, squash = 0.85) {
-  return geo(`crown-${key}`, () => {
-    const sphere = new THREE.SphereGeometry(r, 16, 12)
+function crown(key: string, r: number, y: number, dx: number, dz: number, light: boolean, squash = 0.85) {
+  return geo(`crown-${key}${light ? '-light' : ''}`, () => {
+    const sphere = light ? new THREE.SphereGeometry(r, 9, 6) : new THREE.SphereGeometry(r, 16, 12)
     const position = sphere.attributes.position
     const v = new THREE.Vector3()
     for (let i = 0; i < position.count; i++) {
@@ -333,8 +333,10 @@ function crown(key: string, r: number, y: number, dx: number, dz: number, squash
   })
 }
 
-const pineLayer = (k: number) =>
-  geo(`pine-${k}`, () => new THREE.ConeGeometry(0.95 - k * 0.24, 1.25, 14).translate(0, 1.45 + k * 0.72, 0))
+const pineLayer = (k: number, light: boolean) =>
+  geo(`pine-${k}${light ? '-light' : ''}`, () =>
+    new THREE.ConeGeometry(0.95 - k * 0.24, 1.25, light ? 7 : 14).translate(0, 1.45 + k * 0.72, 0),
+  )
 
 // A leafless crown: a leader rising out of the trunk and limbs forking up and out from it, each with a twig.
 function branches() {
@@ -369,9 +371,14 @@ function branches() {
 }
 
 export const TREE = {
-  trunk: () => geo('trunk', () => new THREE.CylinderGeometry(0.1, 0.17, 1.2, 10).translate(0, 0.6, 0)),
-  round: () => [crown('a', 0.95, 1.65, 0, 0), crown('b', 0.72, 2.25, 0.18, -0.1), crown('c', 0.52, 2.78, -0.08, 0.06)],
-  pine: () => [0, 1, 2].map(pineLayer),
+  trunk: (light = false) =>
+    geo(`trunk${light ? '-light' : ''}`, () => new THREE.CylinderGeometry(0.1, 0.17, 1.2, light ? 6 : 10).translate(0, 0.6, 0)),
+  round: (light = false) => [
+    crown('a', 0.95, 1.65, 0, 0, light),
+    crown('b', 0.72, 2.25, 0.18, -0.1, light),
+    crown('c', 0.52, 2.78, -0.08, 0.06, light),
+  ],
+  pine: (light = false) => [0, 1, 2].map((k) => pineLayer(k, light)),
   bare: () => geo('bare', branches),
 }
 
