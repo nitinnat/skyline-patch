@@ -30,6 +30,7 @@ import type {
   Pot,
   PotCreate,
   PotPatch,
+  Postcard,
   PotPhotoOut,
   ProfilePatch,
   Sighting,
@@ -73,8 +74,13 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
 
 const json = async <T>(path: string, init?: RequestInit): Promise<T> => (await request(path, init)).json()
 
-const send = <T>(method: string, path: string, body: unknown) =>
-  json<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const jsonBody = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+const send = <T>(method: string, path: string, body: unknown) => json<T>(path, jsonBody(method, body))
 
 const remove = async (path: string) => {
   await request(path, { method: 'DELETE' })
@@ -119,6 +125,14 @@ export const api = {
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),
   getWrapUp: () => json<WrapUp>('/wrap-up'),
   markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
+  markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
+  getPostcards: () => json<Postcard[]>('/postcards'),
+  addPostcard: (image: Blob, card: Pick<Postcard, 'season' | 'year' | 'kind'>) => {
+    const body = new FormData()
+    body.append('file', image, `postcard.${image.type.split('/')[1]}`)
+    for (const [field, value] of Object.entries(card)) body.append(field, String(value))
+    return json<Postcard>('/postcards', { method: 'POST', body })
+  },
   getFarm: () => json<FarmOut>('/farm'),
   buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),

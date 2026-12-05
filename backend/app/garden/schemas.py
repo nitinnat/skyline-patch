@@ -131,6 +131,7 @@ class GardenOut(Progress):
     coins: int
     outfit: Outfit
     beard: bool
+    season_seen: str | None
     areas: list[AreaOut]
 
 

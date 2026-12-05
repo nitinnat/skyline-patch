@@ -7,6 +7,7 @@ export const keys = {
   farm: ['farm'],
   sightings: ['sightings'],
   wrapUp: ['wrap-up'],
+  postcards: ['postcards'],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
 }
@@ -39,5 +40,6 @@ const gardenIfAny = () =>
 export const useGarden = () => useQuery({ queryKey: keys.garden, queryFn: gardenIfAny })
 export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getToday })
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
+export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
 export const useWrapUp = (enabled: boolean) => useQuery({ queryKey: keys.wrapUp, queryFn: api.getWrapUp, enabled })
