@@ -15,7 +15,7 @@ A continuously running set of four headless Claude Code agents that plan, triage
 
 - **Product manager:** plays the game at phone and laptop size, reads the roadmap, issues and recent merges, and files 1 to 3 issues when Ideas runs low. It keeps the roadmap's ticks current through its own PR.
 - **Feasibility reviewer:** checks each idea against the code, the design doc and the constraints. It refines the acceptance criteria and suggests an approach, or rejects the idea with a reason, or asks the owner one question with options and a recommendation.
-- **Implementer:** works on `factory/<issue>-<slug>` from the latest base branch, test-first where it fits. It writes to `.factory/agents/review-standard.md` and opens a PR with a 5 to 20 second gameplay GIF (plus an MP4) stored on the `pr-media` branch.
+- **Implementer:** works on `factory/<issue>-<slug>` from the latest base branch, test-first where it fits. It writes to `.factory/agents/review-standard.md` and opens a PR with a 5 to 20 second gameplay clip (MP4, filmed with stepped time so it plays smoothly), uploaded with gh's `--attach`.
 - **Tester:** runs both suites, the type check and the build, and plays the change at both sizes. It watches the clip and reviews the diff against the review standard. A PR passes only with no open Critical or Important finding. After three failing reviews the item goes to the owner.
 - **Review and merge (outside the factory):** when an item reaches Ready to merge, the orchestrator adds the label `needs-sol-review` to its PR. The controller session then:
   - runs the GPT-6.2 Sol review and posts it as a PR comment headed "GPT-6.2 Sol review";

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# fetch-media <issue-or-pr-number> [dir]: downloads every image and video attached to the body and comments, to watch them
+# frame by frame. Private attachments are reachable only through the short-lived signed links in GitHub's rendered HTML.
+set -euo pipefail
+n=${1:?usage: fetch-media <issue-or-pr-number> [dir]}
+dir=${2:-/work/media/$n}
+mkdir -p "$dir"
+{
+  gh api "repos/$FACTORY_REPO/issues/$n" -H "Accept: application/vnd.github.html+json" --jq .body_html
+  gh api --paginate "repos/$FACTORY_REPO/issues/$n/comments" -H "Accept: application/vnd.github.html+json" --jq '.[].body_html'
+} | grep -oE 'https://private-user-images\.githubusercontent\.com/[^"]+' | sed 's/&amp;/\&/g' | sort -u |
+  while read -r url; do
+    name=$(basename "${url%%\?*}")
+    curl -fsSL -o "$dir/$name" "$url" && echo "$dir/$name"
+  done

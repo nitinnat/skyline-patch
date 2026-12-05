@@ -19,13 +19,13 @@ Build it
 Gameplay clip (the owner's rule: "PRs should have clips of gameplay where possible")
 - Every pull request that changes anything visible or interactive includes a short gameplay clip, about 5 to 20 seconds, showing the change being used in the running game at laptop size, plus phone size when the change matters on phones.
 - Record with `film()` (stepped time, smooth whatever the render speed; see the common rules) while driving the real interaction through `step`: walk the character, drag a pot, answer a quest, change the weather, whatever the change is about. Use page.mouse and page.touchscreen. Let the scene finish drawing before the part that matters. The `video` option also works but plays at the software renderer's few frames a second.
-- `clip /work/frames/<name> <name> 800 15` makes the GIF (aim for 720 to 960 px wide, 12 to 15 fps, under about 8 MB; cut seconds or width if it is bigger) and an MP4. Watch it yourself: extract a few frames with ffmpeg and look at them, and confirm the clip shows the feature working.
+- `clip /work/frames/<name> <name> 800 15` makes the MP4 (720 to 960 px wide, 12 to 15 fps, under about 10 MB; cut seconds or width if it is bigger). MP4 is the default because GitHub plays it inline; make a GIF as well only when a looping preview helps. Watch it yourself: extract a few frames with ffmpeg and look at them, and confirm the clip shows the feature working.
 - Screenshots alone are allowed only for changes with nothing to see moving; then the pull request says in one line why there is no clip. Include before and after screenshots when they explain the change.
-- Upload with `pr-media <pr-number> <files>` after the pull request exists, and put the printed lines in its body: the GIF inline, the MP4 as a link under it ("MP4: [name](url)"), then the screenshots.
+- Put the media in the pull request with `--attach` (see the common rules): write the body to a file next to the media, reference each file in it (`![...](./visit-laptop.mp4)`), and pass `--attach` for each file to `gh pr create` or `gh pr edit`.
 
 The pull request
 - Commit with a plain message (what changed, no emojis, no attribution lines), after checking the staged diff for personal data. `git add` only the files you changed. Push the branch (never main, never --force).
-- `gh pr create --base <base branch> --head <branch>` with a title saying what changed, and a body that starts with `<!-- factory -->`, then one short paragraph describing the whole change, then concise bullets for the individual changes, then "Closes #<issue>", then a "Checks" line (the suites and counts you saw pass), then the media. No emojis, no attribution lines.
+- `gh pr create --base <base branch> --head <branch>` with a title saying what changed, and a body that starts with `<!-- factory -->`, then one short paragraph describing the whole change, then concise bullets for the individual changes, then "Closes #<issue>", then a "Checks" line (the suites and counts you saw pass), then the media (attached). No emojis, no attribution lines.
 - On a continued branch, update the existing pull request body (keep it accurate) and add a comment starting with `<!-- factory -->` that lists what you fixed from the review, with fresh media when anything visible changed.
 - Then `board set <issue> status Testing`.
 

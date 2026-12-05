@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# clip <recording.webm | frames-dir> <out-name> [width] [fps]: turns a Playwright recording, or a folder of numbered PNG frames
-# from film(), into <out-name>.gif (palette-optimised, loops, plays inline on GitHub) and <out-name>.mp4 (to link under it).
-# Keep the GIF under about 8 MB: fewer seconds, or a smaller width.
+# clip <recording.webm | frames-dir> <out-name> [width] [fps] [gif]: turns a Playwright recording, or a folder of numbered PNG
+# frames from film(), into <out-name>.mp4 (GitHub plays it inline). With "gif" it also makes a palette-optimised looping
+# <out-name>.gif, for the rare place a looping preview helps. Keep the MP4 under about 10 MB: fewer seconds, or a smaller width.
 set -euo pipefail
-in=${1:?usage: clip <recording.webm|frames-dir> <out-name> [width] [fps]}
-out=${2:?usage: clip <recording.webm|frames-dir> <out-name> [width] [fps]}
+usage="usage: clip <recording.webm|frames-dir> <out-name> [width] [fps] [gif]"
+in=${1:?$usage}
+out=${2:?$usage}
 width=${3:-800}
-fps=${4:-12}
+fps=${4:-15}
 input=(-i "$in")
 [[ ! -d $in ]] || input=(-framerate "$fps" -i "$in/%05d.png")
-ffmpeg -loglevel error -y "${input[@]}" -vf "fps=$fps,scale=$width:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 "$out.gif"
-ffmpeg -loglevel error -y "${input[@]}" -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart -an "$out.mp4"
-ls -lh "$out.gif" "$out.mp4" | awk '{print $5, $NF}'
-size=$(stat -c %s "$out.gif")
-((size <= 8 * 1024 * 1024)) || echo "clip: $out.gif is over 8 MB; record fewer seconds or pass a smaller width" >&2
+ffmpeg -loglevel error -y "${input[@]}" -vf "fps=$fps,scale=$width:-2:flags=lanczos" -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart -an "$out.mp4"
+if [[ ${5:-} == gif ]]; then
+  ffmpeg -loglevel error -y "${input[@]}" -vf "fps=$fps,scale=$width:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 "$out.gif"
+fi
+ls -lh "$out".* | awk '{print $5, $NF}'
+(($(stat -c %s "$out.mp4") <= 10 * 1024 * 1024)) || echo "clip: $out.mp4 is over 10 MB; record fewer seconds or pass a smaller width" >&2
