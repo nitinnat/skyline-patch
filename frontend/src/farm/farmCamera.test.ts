@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { FarmCamera } from './farmCamera'
+import { type Box, FarmCamera, type Viewport } from './farmCamera'
+import { type Ground, nearestFor, RIM, screenOf } from './follow'
 
 const PHONE = { left: 0, top: 0, width: 390, height: 844 }
 const YARD = { x: 10, y: 10, w: 6, h: 4 }
@@ -25,7 +26,7 @@ afterEach(() => vi.useRealTimers())
 
 test('grabbing the ground while a yard focus is still easing stops the glide under the finger', () => {
   const { cam } = camera()
-  cam.lookAt(cam.frame([YARD]), false)
+  cam.lookAt([YARD], false)
   cam.step(1 / 60, still)
   expect(cam.mode.kind).toBe('glide')
 
@@ -41,7 +42,7 @@ test('grabbing the ground while a yard focus is still easing stops the glide und
 
 test('grabbing the ground off-centre while a framing zoom is still easing stops the zoom too', () => {
   const { cam } = camera()
-  cam.lookAt(cam.frame([YARD]), false)
+  cam.lookAt([YARD], false)
   cam.step(1 / 60, still)
 
   cam.panStart(80, 700)
@@ -216,7 +217,7 @@ test('a yard frame or an inset that arrives during a pan waits until the pan end
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
   cam.panStart(195, 422)
 
-  cam.lookAt(cam.frame([YARD]), false)
+  cam.lookAt([YARD], false)
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 300 }, false)
   run(cam, 0.5)
 
@@ -229,7 +230,8 @@ test('a yard frame or an inset that arrives during a pan waits until the pan end
 
 const LAPTOP = { left: 0, top: 0, width: 1280, height: 800 }
 
-// The ground at the screen's four corners lies on the world: the map, or the border trees' crowns past its far edge.
+// The ground at the screen's four corners lies on the world: the map and the woods round it, or the crowns of the
+// trees past their far edge.
 function showsOnlyWorld(cam: FarmCamera, view = PHONE) {
   for (const [x, y] of [
     [0, 0],
@@ -238,10 +240,10 @@ function showsOnlyWorld(cam: FarmCamera, view = PHONE) {
     [view.width, view.height],
   ]) {
     const seen = cam.groundUnder(x, y)
-    expect(seen?.x).toBeGreaterThanOrEqual(-1e-6)
-    expect(seen?.x).toBeLessThanOrEqual(40 + 1e-6)
-    expect(seen?.z).toBeGreaterThanOrEqual(-1.5 - 1e-6)
-    expect(seen?.z).toBeLessThanOrEqual(40 + 1e-6)
+    expect(seen?.x).toBeGreaterThanOrEqual(-RIM - 1e-6)
+    expect(seen?.x).toBeLessThanOrEqual(40 + RIM + 1e-6)
+    expect(seen?.z).toBeGreaterThanOrEqual(-RIM - 1.5 - 1e-6)
+    expect(seen?.z).toBeLessThanOrEqual(40 + RIM + 1e-6)
   }
 }
 
@@ -277,7 +279,7 @@ test('pinching all the way out stops where the world still covers the screen', (
     cam.zoomAt(view.width / 2, view.height / 2, 20, false)
     run(cam, 2)
     showsOnlyWorld(cam, view)
-    expect(cam.distance).toBeLessThan(60)
+    expect(cam.atLimit().farthest).toBe(true)
   }
 })
 
@@ -308,7 +310,7 @@ test('a fast fling towards the edge glides out a little and settles back, never 
   }
 })
 
-test('a visit near the world edge beside an open panel comes closer rather than show past the world', () => {
+test('a visit near the world edge beside an open panel keeps its zoom and shows the hero beside the panel', () => {
   const { cam } = camera(LAPTOP)
   cam.setInset({ left: 400, right: 0, top: 80, bottom: 120 }, false)
   cam.distance = 20
@@ -321,25 +323,9 @@ test('a visit near the world edge beside an open panel comes closer rather than 
     showsOnlyWorld(cam, LAPTOP)
   }
 
-  expect(cam.distance).toBeLessThan(20)
-  expect(cam.groundUnder(400, 450)?.x).toBeLessThan(hero.x)
-})
-
-test('a portrait phone fills the uncovered area with a wide yard, cropping its sides around its pots', () => {
-  const { cam } = camera()
-  cam.setInset({ left: 0, right: 0, top: 150, bottom: 90 }, false)
-  const wide = { x: 4, y: 9, w: 14, h: 9 }
-  const pots = [{ x: 5, y: 10, w: 2, h: 2 }]
-
-  cam.lookAt(cam.fill(wide, pots), true)
-
-  expect(cam.groundUnder(195, 150)?.z).toBeGreaterThan(wide.y - 1.5)
-  expect(cam.groundUnder(195, 844 - 90)?.z).toBeLessThan(wide.y + wide.h + 1.5)
-  expect(cam.centre().x).toBeLessThan(wide.x + wide.w / 2)
-  expect(cam.groundUnder(0, 422)?.x).toBeGreaterThan(wide.x - 1)
-
-  const laptop = camera(LAPTOP).cam
-  expect(laptop.fill(wide, pots)).toEqual(laptop.frame([wide]))
+  expect(cam.distance).toBeCloseTo(20, 1)
+  expect(inOpen(cam, LAPTOP, hero)).toBe(true)
+  expect(inOpen(cam, LAPTOP, { x: 6.5, z: 12.5 })).toBe(true)
 })
 
 test('a kept yard is reframed in the uncovered area as the HUD around it changes', () => {
@@ -374,4 +360,179 @@ test('a sheet beside the view frames its pot when the camera is not following, a
   run(cam, 3)
   expect(cam.focus.x).toBeCloseTo(earlier.x, 1)
   expect(cam.focus.z).toBeCloseTo(earlier.z, 1)
+})
+
+// The owner's garden in round 3: a 42 by 30 map with a wide yard east and a square one west, grass between them.
+const EAST = { x: 5, y: 9, w: 10, h: 3 }
+const WEST = { x: 21, y: 9, w: 9, h: 9 }
+const TALL_PHONE = { left: 0, top: 0, width: 430, height: 932 }
+const PHONE_HUD = { left: 0, right: 0, top: 160, bottom: 175 }
+
+function garden(view: Viewport) {
+  const cam = new FarmCamera(() => view, vi.fn())
+  cam.setMap(42, 30, [EAST, WEST])
+  cam.focus = { x: 21, z: 16 }
+  cam.distance = 25
+  return cam
+}
+
+function pixel(cam: FarmCamera, view: Viewport, point: Ground) {
+  const [x, y] = screenOf(point, cam.focus, cam.distance, view.width / view.height)
+  return { x: ((x + 1) / 2) * view.width, y: ((1 - y) / 2) * view.height }
+}
+
+function inOpen(cam: FarmCamera, view: Viewport, point: Ground) {
+  const { x, y } = pixel(cam, view, point)
+  const { left, right, top, bottom } = cam.inset
+  return x >= left && x <= view.width - right && y >= top && y <= view.height - bottom
+}
+
+const cornersOf = ({ x, y, w, h }: Box) => [
+  { x, z: y },
+  { x: x + w, z: y },
+  { x, z: y + h },
+  { x: x + w, z: y + h },
+]
+
+test('a yard chosen on a portrait phone shows whole between the HUD and the dock, as Arrange frames it', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+
+  cam.lookAt([WEST], true)
+
+  for (const corner of cornersOf(WEST)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  const centre = cam.centre()
+  expect(Math.hypot(centre.x - 25.5, centre.z - 13.5)).toBeLessThan(0.6)
+})
+
+test('zooming all the way out from a yard on a phone keeps the yard whole and in the middle', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([WEST], true)
+
+  for (let k = 0; k < 12; k++) {
+    cam.zoomAt(215, 466, 1.25, false)
+    run(cam, 0.2)
+  }
+
+  for (const corner of cornersOf(WEST)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  expect(Math.abs(pixel(cam, TALL_PHONE, { x: 25.5, z: 13.5 }).x - 215)).toBeLessThan(15)
+})
+
+test('the zoom tells when it has reached its nearest and its farthest', () => {
+  const cam = garden(TALL_PHONE)
+  expect(cam.atLimit()).toEqual({ nearest: false, farthest: false })
+
+  cam.zoomAt(215, 466, 0.01, false)
+  expect(cam.atLimit()).toEqual({ nearest: true, farthest: false })
+  cam.zoomAt(215, 466, 1000, false)
+  expect(cam.atLimit()).toEqual({ nearest: false, farthest: true })
+})
+
+test('Find me by the cottage door frames him beside the Today panel at a comfortable distance, and the zoom still works', () => {
+  const cam = garden(LAPTOP)
+  cam.setInset({ left: 380, right: 0, top: 150, bottom: 120 }, false)
+  const hero = { x: 5.5, z: 6.5 }
+
+  cam.findHero()
+  run(cam, 4, { frozen: false, hero })
+
+  const shown = pixel(cam, LAPTOP, hero)
+  expect(Math.abs(shown.x - (380 + 1280) / 2)).toBeLessThan(40)
+  expect(Math.abs(shown.y - (150 + 800 - 120) / 2)).toBeLessThan(40)
+  expect(cam.distance).toBeGreaterThan(2.2 * nearestFor(1280 / 800))
+  const comfortable = cam.distance
+  cam.zoomAt(640, 400, 1.25, false)
+  run(cam, 2, { frozen: false, hero })
+  expect(cam.distance).toBeCloseTo(comfortable * 1.25, 1)
+  cam.zoomAt(640, 400, 0.8, false)
+  cam.zoomAt(640, 400, 0.8, false)
+  run(cam, 2, { frozen: false, hero })
+  expect(cam.distance).toBeCloseTo(comfortable * 0.8, 1)
+})
+
+test('Find me on a phone stands well back from him, not in his face', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  const hero = { x: 25, z: 12 }
+
+  cam.findHero()
+  run(cam, 4, { frozen: false, hero })
+
+  expect(cam.distance).toBeGreaterThan(2.2 * nearestFor(430 / 932))
+  expect(inOpen(cam, TALL_PHONE, hero)).toBe(true)
+})
+
+test('a visit across the yards on a phone keeps the hero and the pot above the dipped sheet the whole way', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset({ ...PHONE_HUD, bottom: 0.34 * 932 }, false)
+  cam.lookAt([WEST], true)
+  const cherry = { x: 9, y: 9, w: 2, h: 2 }
+  cam.setAlongside(cherry)
+  cam.follow()
+
+  const from = { x: 22.5, z: 11.5 }
+  const to = { x: 11.5, z: 11.5 }
+  for (let t = 0; t <= 8; t += 1 / 60) {
+    const k = Math.min(1, t / 6)
+    const hero = { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k }
+    cam.step(1 / 60, { frozen: false, hero })
+    if (t < 1) continue
+    expect(inOpen(cam, TALL_PHONE, hero)).toBe(true)
+    for (const corner of cornersOf(cherry)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  }
+})
+
+test('the yard view after a visit eases into whatever the sheet leaves open as it rises back', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset({ ...PHONE_HUD, bottom: 0.34 * 932 }, false)
+
+  cam.lookAt([WEST], false)
+  run(cam, 0.1)
+  cam.setInset({ ...PHONE_HUD, bottom: 0.62 * 932 }, false)
+  run(cam, 3)
+
+  const middle = pixel(cam, TALL_PHONE, { x: 25.5, z: 13.5 })
+  expect(Math.abs(middle.x - 215)).toBeLessThan(15)
+  expect(Math.abs(middle.y - (160 + 932 * 0.38) / 2)).toBeLessThan(40)
+})
+
+test('a panel opening or closing over a resting view leaves the camera where it is', () => {
+  const cam = garden(LAPTOP)
+  cam.setInset({ left: 0, right: 0, top: 150, bottom: 120 }, false)
+  run(cam, 1)
+  const rest = { focus: { ...cam.focus }, distance: cam.distance }
+
+  cam.setInset({ left: 380, right: 0, top: 150, bottom: 120 }, false)
+  run(cam, 2)
+  cam.setInset({ left: 0, right: 420, top: 150, bottom: 120 }, false)
+  run(cam, 2)
+
+  expect({ focus: cam.focus, distance: cam.distance }).toEqual(rest)
+})
+
+test('the farthest zoom on a laptop shows the whole farm with room for roofs above it, and still pans', () => {
+  const cam = garden(LAPTOP)
+  cam.zoomAt(640, 400, 1000, false)
+  run(cam, 2)
+
+  for (const corner of [
+    { x: 0, z: -1 },
+    { x: 42, z: -1 },
+    { x: 2, z: 26 },
+    { x: 40, z: 26 },
+  ]) {
+    const { x, y } = pixel(cam, LAPTOP, corner)
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x).toBeLessThanOrEqual(1280)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(y).toBeLessThanOrEqual(800)
+  }
+  const before = { ...cam.focus }
+  cam.panStart(640, 400)
+  cam.panMove(640, 300)
+  run(cam, 0.1)
+  cam.panEnd(false)
+  run(cam, 2)
+  expect(cam.focus.z).not.toBeCloseTo(before.z, 1)
 })

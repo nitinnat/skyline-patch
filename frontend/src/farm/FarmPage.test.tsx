@@ -748,6 +748,18 @@ test('the zoom and Find me buttons drive the scene', async () => {
   expect(find).toHaveBeenCalledOnce()
 })
 
+test('a zoom button is disabled while the view is at that limit', async () => {
+  await renderFarm()
+  const [closer, farther] = [screen.getByRole('button', { name: 'Zoom in' }), screen.getByRole('button', { name: 'Zoom out' })]
+
+  act(() => bridge.emit('zoom-limits', { nearest: true, farthest: false }))
+  expect(closer).toBeDisabled()
+  expect(farther).toBeEnabled()
+  act(() => bridge.emit('zoom-limits', { nearest: false, farthest: true }))
+  expect(closer).toBeEnabled()
+  expect(farther).toBeDisabled()
+})
+
 test('a placement that succeeds after Arrange was pressed does not end Arrange', async () => {
   const { gate, release } = held()
   const { reads } = serveFarm()
