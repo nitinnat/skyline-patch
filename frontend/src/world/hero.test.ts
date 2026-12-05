@@ -32,8 +32,28 @@ test('the hero is assembled from the baked parts, with the beard as an option', 
 
   const second = await buildHero({ outfit: 'everyday', beard: true })
   expect(fetched).toBe(1)
-  hero.play('wave')
-  hero.update(0.5)
-  second.play('walk')
-  second.update(0.5)
+  expect(second.object).not.toBe(hero.object)
+})
+
+test('waving and walking move the joints away from the idle pose', async () => {
+  const { manifest, buffer } = bakedParts()
+  server.use(
+    http.get('*/models/hero/hero.json', () => HttpResponse.json(manifest)),
+    http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(buffer)),
+  )
+  const pose = (object: THREE.Object3D) => {
+    const angles: number[] = []
+    object.traverse((part) => angles.push(part.rotation.x, part.rotation.z))
+    return angles
+  }
+  const [idle, waving, walking] = await Promise.all(
+    [0, 1, 2].map(() => buildHero({ outfit: 'gardening', beard: true })),
+  )
+  waving.play('wave')
+  walking.play('walk')
+  for (const hero of [idle, waving, walking]) for (let k = 0; k < 10; k++) hero.update(0.05)
+
+  expect(pose(waving.object)).not.toEqual(pose(idle.object))
+  expect(pose(walking.object)).not.toEqual(pose(idle.object))
+  expect(pose(walking.object)).not.toEqual(pose(waving.object))
 })

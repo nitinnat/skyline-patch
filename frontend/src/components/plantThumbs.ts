@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { PotSize, Stage } from '../api/types'
 import { buildPlant, buildPot, soilHeight } from '../world'
+import { glazeOf } from '../world/pots'
 import type { PlantInput } from '../world/plants'
 
 export interface ThumbPlant extends PlantInput {
@@ -8,6 +9,7 @@ export interface ThumbPlant extends PlantInput {
 }
 
 const SIZE = 256
+const KEEP = 96
 const cache = new Map<string, string>()
 let rig: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null | undefined
 
@@ -15,6 +17,10 @@ function setUp() {
   if (rig !== undefined) return rig
   try {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+    renderer.domElement.addEventListener('webglcontextlost', () => {
+      renderer.dispose()
+      rig = undefined
+    })
     renderer.setSize(SIZE, SIZE)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -34,9 +40,13 @@ function setUp() {
 }
 
 export function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0): string | null {
-  const key = JSON.stringify([plants.map(({ model, form, look, stage }) => [model, form, look, stage]), size, glaze])
+  const key = JSON.stringify([plants.map(({ model, form, look, stage }) => [model, form, look, stage]), size, glazeOf(glaze)])
   const known = cache.get(key)
-  if (known) return known
+  if (known) {
+    cache.delete(key)
+    cache.set(key, known)
+    return known
+  }
   const r = setUp()
   if (!r) return null
   const group = new THREE.Group()
@@ -61,5 +71,7 @@ export function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0
   const url = r.renderer.domElement.toDataURL('image/png')
   r.scene.remove(group)
   cache.set(key, url)
+  const [oldest] = cache.keys()
+  if (cache.size > KEEP) cache.delete(oldest)
   return url
 }

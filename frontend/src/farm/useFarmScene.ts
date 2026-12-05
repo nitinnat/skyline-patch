@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FarmOut, WeatherNow } from '../api/types'
+import { bridge } from './bridge'
+
+export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
+
+interface SceneState {
+  farm: FarmOut
+  editing: boolean
+  placing: number | null
+  weather: WeatherNow | undefined
+  sheetPot: number | null
+}
+
+// Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
+// the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
+// counts the starts, for effects that must repeat themselves to every new scene.
+export function useFarmScene(where: { latitude: number; longitude: number }, state: SceneState) {
+  const holder = useRef<HTMLDivElement>(null)
+  const latest = useRef(state)
+  const [game, setGame] = useState<Game>('loading')
+  const [generation, setGeneration] = useState(0)
+  const [attempt, setAttempt] = useState(0)
+  const { latitude, longitude } = where
+  const { farm, editing, placing, weather, sheetPot } = state
+
+  useEffect(() => {
+    latest.current = state
+  })
+  useEffect(() => {
+    let stop: (() => void) | undefined
+    let gone = false
+    import('./FarmScene3D')
+      .then(({ startFarm }) => {
+        if (gone || !holder.current) return
+        const { farm: current, editing: arranging, placing: chosen } = latest.current
+        stop = startFarm(holder.current, current, { latitude, longitude }, { editing: arranging, placing: chosen })
+        setGame('ready')
+        setGeneration((count) => count + 1)
+      })
+      .catch((error: unknown) => {
+        console.error('[farm] the scene could not start', error)
+        if (!gone) setGame(error instanceof Error && error.name === 'NoWebGL' ? 'no-webgl' : 'failed')
+      })
+    return () => {
+      gone = true
+      stop?.()
+    }
+  }, [attempt, latitude, longitude])
+  useEffect(() => bridge.emit('set-farm', farm), [farm])
+  useEffect(() => bridge.emit('set-edit-mode', editing), [editing])
+  useEffect(() => bridge.emit('set-place-mode', placing), [placing])
+  useEffect(() => {
+    if (generation && weather) bridge.emit('set-weather', weather)
+  }, [generation, weather])
+  useEffect(() => {
+    if (generation) bridge.emit('sheet-pot', sheetPot)
+  }, [generation, sheetPot])
+
+  return {
+    holder,
+    game,
+    generation,
+    retry() {
+      setGame('loading')
+      setAttempt((count) => count + 1)
+    },
+  }
+}

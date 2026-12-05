@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateHistory } from '../api/queries'
 import { CameraIcon, CheckIcon } from '../components/icons'
@@ -9,6 +9,9 @@ import { ErrorText } from '../components/ui'
 export function PhotoInput({ potId }: { potId: number }) {
   const client = useQueryClient()
   const [preview, setPreview] = useState<string>()
+  useEffect(() => {
+    if (preview) return () => URL.revokeObjectURL(preview)
+  }, [preview])
   const upload = useMutation({
     mutationFn: (file: File) => api.addPotPhoto(potId, file),
     onSuccess: () => {

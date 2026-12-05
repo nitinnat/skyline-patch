@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Quest, TodayPot } from '../api/types'
 import { NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
-import { ErrorText, Pill, Sheet } from '../components/ui'
+import { Sheet } from '../components/Sheet'
+import { ErrorText, Pill } from '../components/ui'
 import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
 import { type Answer, type CareEvents, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, usePotHistory } from './History'
@@ -52,23 +53,14 @@ function NoteField({ value, onChange }: { value: string; onChange: (value: strin
   )
 }
 
-export function PotSheet({
+function PotCare({
   pot,
   quests,
   day,
   timezone,
-  dip,
   onToast,
   onPaid,
-  onClose,
-}: CareEvents & {
-  dip?: number
-  pot: TodayPot
-  quests: Quest[]
-  day: string
-  timezone: string
-  onClose: () => void
-}) {
+}: CareEvents & { pot: TodayPot; quests: Quest[]; day: string; timezone: string }) {
   const [draft, setDraft] = useState('')
   const history = usePotHistory(pot.id).data
   const wateredToday = history?.some(
@@ -79,25 +71,8 @@ export function PotSheet({
   const water = open.find((quest) => quest.kind === 'water')
   const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) =>
     care.mutate({ send: choice.send, note: draft.trim() || null, from, kind: quest.kind })
-  const [lead] = pot.plants
-  const subtitle = pot.plants.length > 0 && (
-    <div className="flex flex-wrap gap-1.5">
-      {lead.light && <Pill className="bg-sun-soft text-[#7a5408]">{LIGHT_LABELS[lead.light]}</Pill>}
-      {pot.plants.some(({ estimated }) => estimated) && (
-        <Pill className="bg-coin-soft text-[#7a5408] ring-1 ring-coin/40">Estimated</Pill>
-      )}
-      {pot.sheltered && <Pill className="bg-shield-soft text-shield">Sheltered</Pill>}
-    </div>
-  )
   return (
-    <Sheet
-      title={plantNames(pot.plants) || 'Empty pot'}
-      media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
-      subtitle={subtitle}
-      snap
-      dip={dip}
-      onClose={onClose}
-    >
+    <>
       {pot.plants.length ? (
         <>
           {pot.rest_reason && (
@@ -160,6 +135,43 @@ export function PotSheet({
         )}
       />
       <History potId={pot.id} day={day} timezone={timezone} />
+    </>
+  )
+}
+
+export function PotSheet({
+  onCover,
+  onClose,
+  ...care
+}: CareEvents & {
+  pot: TodayPot
+  quests: Quest[]
+  day: string
+  timezone: string
+  onCover?: (height: number) => void
+  onClose: () => void
+}) {
+  const { pot } = care
+  const [lead] = pot.plants
+  const subtitle = pot.plants.length > 0 && (
+    <div className="flex flex-wrap gap-1.5">
+      {lead.light && <Pill className="bg-sun-soft text-[#7a5408]">{LIGHT_LABELS[lead.light]}</Pill>}
+      {pot.plants.some(({ estimated }) => estimated) && (
+        <Pill className="bg-coin-soft text-[#7a5408] ring-1 ring-coin/40">Estimated</Pill>
+      )}
+      {pot.sheltered && <Pill className="bg-shield-soft text-shield">Sheltered</Pill>}
+    </div>
+  )
+  return (
+    <Sheet
+      title={plantNames(pot.plants) || 'Empty pot'}
+      media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
+      subtitle={subtitle}
+      snap
+      onCover={onCover}
+      onClose={onClose}
+    >
+      <PotCare {...care} />
     </Sheet>
   )
 }

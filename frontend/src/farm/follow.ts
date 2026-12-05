@@ -1,4 +1,4 @@
-// The farm camera: north up, no turn, looking down at a fixed angle. Pure maths only; FarmScene3D owns the state.
+// The farm camera: north up, no turn, looking down at a fixed angle. Pure maths only; FarmCamera owns the state.
 
 export const TILT = 0.66
 export const FOV = 35
@@ -106,9 +106,6 @@ export function viewLimits(distance: number, aspect: number, width: number, dept
 }
 
 // The view's centre moved in from the edge so the view stays on the map, or a map smaller than the view centred.
-export const keepInside = (at: number, size: number, half: number) =>
-  size <= half * 2 ? size / 2 : Math.min(Math.max(at, half), size - half)
-
 // Past an edge the view follows the finger less and less, like a rubber band: never a hard stop.
 export function rubberBand(at: number, low: number, high: number, give: number) {
   if (low > high) return (low + high) / 2

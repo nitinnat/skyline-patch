@@ -1,18 +1,8 @@
+import type { Condition } from '../api/types'
 import type { Phase } from '../world/sun'
 import { type Bus, noise, noiseBuffer, range, tone, type Voice } from './synth'
 
 export type Scene = 'garden' | 'farm'
-export type Condition =
-  | 'clear'
-  | 'partly_cloudy'
-  | 'cloudy'
-  | 'fog'
-  | 'drizzle'
-  | 'rain'
-  | 'heavy_rain'
-  | 'snow'
-  | 'storm'
-  | 'unknown'
 export type Weather = { condition: Condition; wind_mph: number }
 
 const BEDS: Record<Phase, { wind: number; birds: number; crickets: number }> = {

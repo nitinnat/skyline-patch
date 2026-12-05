@@ -3,12 +3,16 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { PlannedBuilding } from './farmPlan'
 
+// Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
+const shared = new WeakSet<object>()
+
 const geometries = new Map<string, THREE.BufferGeometry>()
 function geo(key: string, make: () => THREE.BufferGeometry) {
   let found = geometries.get(key)
   if (!found) {
     found = make()
     geometries.set(key, found)
+    shared.add(found)
   }
   return found
 }
@@ -20,8 +24,25 @@ export function paint(color: number, roughness = 0.85) {
   if (!found) {
     found = new THREE.MeshStandardMaterial({ color, roughness })
     materials.set(key, found)
+    shared.add(found)
   }
   return found
+}
+
+// Frees what one build made for itself: its geometries, materials, textures and instance buffers.
+export function disposeOwned(root: THREE.Object3D) {
+  const owned = new Set<{ dispose(): void }>()
+  root.traverse((object) => {
+    if (object instanceof THREE.InstancedMesh) owned.add(object)
+    if (!(object instanceof THREE.Mesh)) return
+    if (!shared.has(object.geometry)) owned.add(object.geometry)
+    for (const material of [object.material].flat()) {
+      if (shared.has(material)) continue
+      owned.add(material)
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) owned.add(value)
+    }
+  })
+  owned.forEach((resource) => resource.dispose())
 }
 
 export const rounded = (w: number, h: number, d: number, r = 0.04) =>
@@ -57,25 +78,37 @@ const METAL = 0x3c434d
 export class Glow {
   private materials: { material: THREE.MeshStandardMaterial; peak: number }[] = []
   private lights: { light: THREE.PointLight; peak: number }[] = []
+  level = 0
   readonly window = this.material(0x4a5a66, 0xff8a1e, 0.7)
   readonly lamp = this.material(0xf3e6c4, 0xffb347, 1.6)
 
   material(color: number, emissive: number, peak: number) {
     const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
     this.materials.push({ material, peak })
+    shared.add(material)
     return material
   }
 
   light(parent: THREE.Object3D, x: number, y: number, z: number, peak: number, distance: number) {
-    const light = new THREE.PointLight(0xffc66b, 0, distance, 1.6)
+    const light = new THREE.PointLight(0xffc66b, this.level * peak, distance, 1.6)
     light.position.set(x, y, z)
     parent.add(light)
     this.lights.push({ light, peak })
   }
 
   set(level: number) {
+    this.level = level
     for (const { material, peak } of this.materials) material.emissiveIntensity = level * peak
     for (const { light, peak } of this.lights) light.intensity = level * peak
+  }
+
+  // The lamps of land that is being replaced.
+  forgetLights() {
+    this.lights = []
+  }
+
+  dispose() {
+    for (const { material } of this.materials) material.dispose()
   }
 }
 
@@ -455,60 +488,4 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
   if (key === 'lantern') return lantern(glow)
   if (key === 'bench') return bench()
   return well()
-}
-
-function softDot() {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const context = canvas.getContext('2d')
-  if (context) {
-    const fade = context.createRadialGradient(32, 32, 0, 32, 32, 32)
-    fade.addColorStop(0, 'rgba(255,255,255,1)')
-    fade.addColorStop(0.3, 'rgba(255,250,200,0.8)')
-    fade.addColorStop(1, 'rgba(255,240,150,0)')
-    context.fillStyle = fade
-    context.fillRect(0, 0, 64, 64)
-  }
-  return new THREE.CanvasTexture(canvas)
-}
-
-export function fireflies(count: number, width: number, depth: number) {
-  const seeds = Array.from({ length: count }, (_, i) => {
-    const r = (salt: number) => {
-      const n = Math.sin(i * 91.7 + salt * 37.3) * 43758.5453
-      return n - Math.floor(n)
-    }
-    return [2.5 + r(1) * (width - 5), 0.5 + r(2) * 1.8, 2.5 + r(3) * (depth - 5), r(4) * 6] as const
-  })
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
-  const material = new THREE.PointsMaterial({
-    map: softDot(),
-    color: 0xfff2a0,
-    size: 0.32,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  })
-  const points = new THREE.Points(geometry, material)
-  points.frustumCulled = false
-  return {
-    points,
-    update(t: number, level: number) {
-      points.visible = level > 0.02
-      material.opacity = level
-      if (!points.visible) return
-      const position = geometry.attributes.position
-      seeds.forEach(([x, y, z, phase], i) =>
-        position.setXYZ(
-          i,
-          x + Math.sin(t * 0.5 + phase) * 1.3,
-          y + Math.sin(t * 0.9 + phase * 2) * 0.35,
-          z + Math.cos(t * 0.4 + phase) * 1.3,
-        ),
-      )
-      position.needsUpdate = true
-    },
-  }
 }

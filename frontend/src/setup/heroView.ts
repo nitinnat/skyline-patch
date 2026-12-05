@@ -4,11 +4,17 @@ import type { Outfit } from '../world/types'
 
 const WAVE_EVERY = 5
 
-export function mountHero(canvas: HTMLCanvasElement, place: { latitude: number; longitude: number }) {
+// Each mount draws on a canvas of its own: a disposed stage forces its context lost, and a lost context cannot be
+// drawn on again.
+export function mountHero(parent: HTMLElement, place: { latitude: number; longitude: number }) {
+  const canvas = document.createElement('canvas')
+  canvas.className = 'absolute inset-0 size-full'
+  parent.append(canvas)
   let stage: Stage
   try {
     stage = createStage(canvas, place)
   } catch (error) {
+    canvas.remove()
     if (error instanceof NoWebGL) return null
     throw error
   }
@@ -73,6 +79,7 @@ export function mountHero(canvas: HTMLCanvasElement, place: { latitude: number; 
       floor.geometry.dispose()
       floor.material.dispose()
       stage.dispose()
+      canvas.remove()
     },
   }
 }

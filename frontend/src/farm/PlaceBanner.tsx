@@ -25,10 +25,6 @@ export function PlaceBanner({ chosen: { decoration, item }, onDone }: { chosen: 
     },
   })
   useEffect(() => {
-    bridge.emit('set-place-mode', decoration.id)
-    return () => bridge.emit('set-place-mode', null)
-  }, [decoration.id])
-  useEffect(() => {
     if (!isPending) return bridge.on('tile-tap', mutate)
   }, [isPending, mutate])
   return (

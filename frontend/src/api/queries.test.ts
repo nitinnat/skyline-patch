@@ -5,7 +5,7 @@ import { defaultOptions, invalidateCoinsAndQuests, invalidateGarden, invalidateH
 
 function seededClient() {
   const client = new QueryClient()
-  for (const key of [keys.garden, keys.today, keys.farm, keys.history(2), keys.profile(1)]) client.setQueryData(key, {})
+  for (const key of [keys.garden, keys.today, keys.farm, keys.history(2)]) client.setQueryData(key, {})
   return client
 }
 
@@ -17,12 +17,11 @@ const stale = (client: QueryClient) =>
     .map((query) => query.queryKey)
 
 test('the query keys are the ones every screen shares', () => {
-  expect([keys.garden, keys.today, keys.farm, keys.history(2), keys.profile(1)]).toEqual([
+  expect([keys.garden, keys.today, keys.farm, keys.history(2)]).toEqual([
     ['garden'],
     ['today'],
     ['farm'],
     ['history', 2],
-    ['profile', 1],
   ])
 })
 

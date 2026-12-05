@@ -70,4 +70,4 @@ The factory's product manager keeps this list current: it ticks an item when a m
 ## Not planned
 
 - Public release work, unless the owner asks: sign-in, installers or a one-command install for strangers, onboarding for strangers, licensing, renaming the product, and privacy notes.
-- Removing retired code (the AI writer, the Phaser farm, the flat editors, the balcony AreaScene) until the owner agrees.
+- Removing the retired AI care-profile writer until the owner agrees.

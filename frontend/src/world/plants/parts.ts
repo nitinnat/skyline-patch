@@ -197,15 +197,6 @@ export function strawberry(b: Builder, m: THREE.Matrix4, color: string, r: numbe
   sepals(b, m, r * 0.9, '#3f7a30', 7, -0.05)
 }
 
-export function stalkTo(b: Builder, from: THREE.Vector3, to: THREE.Vector3, r: number, color = '#5f8a3c') {
-  const mid = from.clone().lerp(to, 0.5).add(v3(0, r * 4, 0))
-  stem(b, [from, mid, to], r, r * 0.8, color, 4)
-}
-
-export function hangDown(point: THREE.Vector3, yaw = 0, tilt = 0) {
-  return at(point, 1, yaw, tilt, 0)
-}
-
 export function cotyledons(b: Builder, top: THREE.Vector3, size: number, color = '#8ccf5f', yaw = 0) {
   for (const s of [-1, 1])
     b.add(

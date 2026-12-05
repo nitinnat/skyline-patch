@@ -724,3 +724,63 @@ test('the dock has a Weather button that opens the weather sheet with a tile for
   ).toEqual(Array(9).fill('false'))
   expect(sheet.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
 })
+
+// jsdom lays nothing out, so the sheet is given a height and the dock none: the bottom inset the farm hears is then
+// exactly how much of the screen the open pot sheet covers, which shows where it is snapped.
+function measureSheets() {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(800)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, window.innerHeight, 0, 0))
+  const bottoms: number[] = []
+  offs.push(bridge.on('set-view-inset', ({ bottom }) => bottoms.push(bottom)))
+  return bottoms
+}
+const covering = (point: number) => point * window.innerHeight
+const offs: (() => void)[] = []
+afterEach(() => {
+  offs.splice(0).forEach((off) => off())
+  vi.restoreAllMocks()
+})
+
+test('a paid answer in a pot sheet dips that sheet so the coins can be seen, then the toast says so', async () => {
+  const bottoms = measureSheets()
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.62)))
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Nice work. +10 coins.')
+  await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.34)))
+})
+
+test('a reward that lands after Today gave way to a pot sheet still toasts but never dips the pot sheet', async () => {
+  const bottoms = measureSheets()
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    http.post('/api/quests/:id/complete', async () => {
+      await gate
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(
+    within(today.getByRole('group', { name: 'Bring the Rosemary back out' })).getByRole('button', {
+      name: 'Brought it out',
+    }),
+  )
+  await user.click(today.getByRole('button', { name: 'Open Rosemary' }))
+  await screen.findByRole('dialog', { name: 'Rosemary' })
+  await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.62)))
+  const since = bottoms.length
+  release()
+
+  expect(await screen.findByRole('status')).toHaveTextContent(demoAction.message)
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(bottoms.slice(since).filter((bottom) => Math.abs(bottom - covering(0.34)) < 1)).toEqual([])
+  expect(bottoms.at(-1)).toBeCloseTo(covering(0.62))
+})

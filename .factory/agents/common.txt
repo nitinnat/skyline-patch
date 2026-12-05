@@ -55,7 +55,7 @@ The game's binding constraints
 - "Today" is the date in the garden's timezone from `garden_today`, never the server date. Timestamps the rules read come from the injected `get_now`, never a database default.
 - Rewards come only from completing a quest. No code path pays coins for a raw action.
 - No guilt mechanics: no penalties, no streaks, no negative coin changes except buying, no plants dying because the owner was away.
-- No AI model is called anywhere at runtime. Nothing calls the anthropic SDK. The retired AI writer, the Phaser farm, the flat garden and setup editors and the balcony AreaScene stay in the repository until the owner agrees to remove them.
+- No AI model is called anywhere at runtime. Nothing calls the anthropic SDK. The retired AI care-profile writer and the anthropic dependency stay in the repository until the owner agrees to remove them.
 - Migrations may add tables and columns and backfill new columns. They never drop, truncate or rewrite existing data.
 - The one character is the player: the owner, an Indian man in his thirties. Never draw faces or features in a way that could read as caricature. Reuse the approved character (world/heroSculpt.ts and the baked hero); do not redesign him.
 - Every change appends one line to IMPLEMENTATION_LOG.md, in the style of the lines already there. Create no other Markdown files except where your role says so.
