@@ -31,6 +31,9 @@ export const SOUNDS = [
   'wrapup',
   'chime',
   'croak',
+  'crackle',
+  'rustle',
+  'collected',
 ] as const
 
 export type SoundName = (typeof SOUNDS)[number]
@@ -45,6 +48,31 @@ const TUBE: [number, number, number][] = [
 const E6 = 1318.5
 
 const recipes: Record<SoundName, Recipe> = {
+  crackle: (v, { gain = 1, pan = 0 }) => {
+    let delay = 0
+    for (let pops = 3 + Math.floor(Math.random() * 4); pops > 0; pops--) {
+      const peak = 0.07 * gain * range(0.4, 1)
+      noise(v, { delay, filter: 'bandpass', freq: range(1800, 4200), q: 2.5, peak, attack: 0.001, decay: range(0.008, 0.03), pan })
+      delay += range(0.03, 0.22)
+    }
+    noise(v, { filter: 'lowpass', freq: 380, peak: 0.03 * gain, attack: 0.15, hold: 0.3, decay: 0.5, pan })
+  },
+  rustle: (v, { gain = 1, pan = 0 }) => {
+    for (let i = 0; i < 5; i++)
+      noise(v, {
+        delay: i * 0.06 + range(0, 0.03),
+        filter: 'bandpass',
+        freq: range(2400, 4800),
+        q: 1.2,
+        peak: 0.06 * gain * (1 - i * 0.12),
+        attack: 0.01,
+        decay: range(0.06, 0.14),
+        pan: pan + range(-0.2, 0.2),
+      })
+  },
+  collected: (v) => {
+    ;[1318.5, 1568, 2093].forEach((freq, i) => bell(v, freq, i * 0.11, 0.07, 0.9, 0.45))
+  },
   tap: (v) => {
     tone(v, { type: 'triangle', freq: 1250, to: 820, glide: 0.03, peak: 0.12, attack: 0.002, decay: 0.07, wet: 0.05 })
     noise(v, { filter: 'bandpass', freq: 3200, q: 1.2, peak: 0.03, attack: 0.001, decay: 0.012 })
@@ -333,7 +361,16 @@ const recipes: Record<SoundName, Recipe> = {
   },
 }
 
-const SPREAD: Partial<Record<SoundName, number>> = { deny: 0.2, step: 1.2, drop: 0.8, place: 0.8, chime: 0.1, croak: 2 }
+const SPREAD: Partial<Record<SoundName, number>> = {
+  deny: 0.2,
+  step: 1.2,
+  drop: 0.8,
+  place: 0.8,
+  chime: 0.1,
+  croak: 2,
+  crackle: 1.5,
+  rustle: 1.5,
+}
 
 export function voice(name: SoundName, v: Omit<Voice, 'pitch'>, options: SoundOptions & { foot: number }) {
   const cents = (Math.random() * 2 - 1) * 45 * (SPREAD[name] ?? 1)
