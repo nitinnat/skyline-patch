@@ -131,10 +131,13 @@ test('a selection names its size and yard until it is cleared', async () => {
   serveGarden()
   const { user } = await editFarm()
 
+  const cleared = vi.fn()
+  offs.push(bridge.on('clear-selection', cleared))
   await select({ x: 1, y: 0, w: 2, h: 2 })
   expect(screen.getByText('2 by 2 feet in Front yard')).toBeInTheDocument()
   expect(screen.getByText('From column 2, row 1')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(cleared).toHaveBeenCalledOnce()
 
   expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
 })
@@ -153,16 +156,19 @@ test('a free spot and then a plant makes a pot there with that plant', async () 
 
   const picker = await openPicker(user)
   expect(screen.getByRole('dialog', { name: 'Plant at column 2, row 1' })).toBeInTheDocument()
-  expect(picker.getByRole('button', { name: 'Growing' })).toHaveAttribute('aria-pressed', 'true')
-  expect(picker.getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'true')
   await user.type(picker.getByLabelText('Search plants'), 'tul')
   const tulsi = await picker.findByRole('button', { name: /^Tulsi/ })
   expect(searches).toEqual(['tul'])
   expect(within(tulsi).getByText('Ocimum tenuiflorum')).toBeInTheDocument()
   expect(within(tulsi).getByText('Full sun')).toBeInTheDocument()
+  await user.click(tulsi)
+  expect(calls).toEqual([])
+  expect(picker.getByText('Tulsi')).toBeInTheDocument()
+  expect(picker.getByRole('button', { name: 'Growing' })).toHaveAttribute('aria-pressed', 'true')
+  expect(picker.getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'true')
   await user.click(picker.getByRole('button', { name: 'Seedling' }))
   await user.click(picker.getByRole('button', { name: 'Large' }))
-  await user.click(tulsi)
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
@@ -182,8 +188,10 @@ test('a selection of several squares makes one pot with that footprint, in the y
   const picker = within(await screen.findByRole('dialog', { name: 'Plant at column 1, row 1, 2 by 2 feet' }))
   await user.type(picker.getByLabelText('Search plants'), 'tul')
   await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
+  expect(picker.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
-  await waitFor(() => expect(calls[0]).toEqual(['pot', '2', { x: 0, y: 0, w: 2, h: 2, size: 'M' }]))
+  await waitFor(() => expect(calls[0]).toEqual(['pot', '2', { x: 0, y: 0, w: 2, h: 2, size: 'L' }]))
 })
 
 test('with an empty search box the plants added most recently come first', async () => {
@@ -201,6 +209,7 @@ test('with an empty search box the plants added most recently come first', async
     'Basil',
   ])
   await user.click(recent.getByRole('button', { name: /^Rosemary/ }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
   await waitFor(() => expect(calls).toContainEqual(['plant', '20', { catalogue_key: 'rosemary', stage: 'growing' }]))
 })
@@ -226,8 +235,10 @@ test('a plant found online is added by its scientific name and its pot opens sho
   const online = within(await picker.findByRole('list', { name: 'Found online' }))
   expect(online.getAllByRole('button')).toHaveLength(2)
   await user.click(online.getByRole('button', { name: /^Curry Leaf/ }))
+  expect(picker.getByText('Found online: its care numbers will be estimates you can check.')).toBeInTheDocument()
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
-  const sheet = within(await screen.findByRole('dialog', { name: 'Pot at column 2, row 1' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Curry leaf' }))
   const row = within(await sheet.findByRole('listitem', { name: 'Curry leaf' }))
   expect(row.getByText('Estimated')).toBeInTheDocument()
   expect(row.getByRole('button', { name: 'Check these numbers' })).toBeInTheDocument()
@@ -255,6 +266,7 @@ test('when the online search cannot be reached the plant can go in with standard
   await user.click(await picker.findByRole('button', { name: 'Not here? Search online for "Night jasmine"' }))
   expect(await picker.findByText("The online search can't be reached right now.")).toBeInTheDocument()
   await user.click(picker.getByRole('button', { name: 'Add "Night jasmine" with standard numbers' }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
   await waitFor(() => expect(calls).toContainEqual(['plant', '20', { name: 'Night jasmine', stage: 'growing' }]))
 })
@@ -278,7 +290,7 @@ test('a pot tapped in edit mode opens its pot panel: stages, size and removal th
   const { user } = await editFarm()
 
   await openPot(2)
-  const sheet = within(await screen.findByRole('dialog', { name: 'Pot at column 3, row 2' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Tomato, Marigold' }))
   const stage = (name: string) =>
     within(sheet.getByRole('listitem', { name })).getByRole('radiogroup', { name: 'Stage' })
   expect(within(stage('Tomato')).getByRole('radio', { name: 'Flowering or fruiting' })).toBeChecked()
@@ -288,7 +300,9 @@ test('a pot tapped in edit mode opens its pot panel: stages, size and removal th
   await waitFor(() => expect(sheet.getByRole('button', { name: 'Small' })).toHaveAttribute('aria-pressed', 'true'))
   await user.click(sheet.getByRole('button', { name: 'Remove pot' }))
   const question = within(sheet.getByRole('group', { name: 'Remove pot' }))
-  expect(question.getByText("Remove this pot? Its plants' care history stays.")).toBeInTheDocument()
+  expect(
+    question.getByText('Remove the pot with the Tomato and Marigold? Their care history stays.'),
+  ).toBeInTheDocument()
   await user.click(question.getByRole('button', { name: 'Remove' }))
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -303,10 +317,12 @@ test('an empty pot is removed without a word about plants', async () => {
   const { user } = await editFarm()
 
   await openPot(6)
-  const sheet = within(await screen.findByRole('dialog', { name: 'Pot at column 1, row 3' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Empty pot' }))
   await user.click(sheet.getByRole('button', { name: 'Remove pot' }))
 
-  expect(within(sheet.getByRole('group', { name: 'Remove pot' })).getByText('Remove this pot?')).toBeInTheDocument()
+  expect(
+    within(sheet.getByRole('group', { name: 'Remove pot' })).getByText('Remove this empty pot?'),
+  ).toBeInTheDocument()
 })
 
 test('Move, then a free spot in the same yard, moves the pot there', async () => {
@@ -350,8 +366,9 @@ test('Add another plant puts the chosen plant into the same pot', async () => {
   expect(picker.queryByRole('group', { name: 'Pot size' })).not.toBeInTheDocument()
   await user.type(picker.getByLabelText('Search plants'), 'mi')
   await user.click(await picker.findByRole('button', { name: /^Mint/ }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
-  const sheet = within(await screen.findByRole('dialog', { name: 'Pot at column 1, row 1' }))
+  const sheet = within(await screen.findByRole('dialog', { name: /^Basil/ }))
   expect(await sheet.findByRole('listitem', { name: 'Mint' })).toBeInTheDocument()
   expect(calls).toEqual([['plant', '1', { catalogue_key: 'mint', stage: 'growing' }]])
 })
@@ -437,7 +454,7 @@ test('a pot dropped where it cannot go says so', async () => {
   const off = bridge.on('move-pot-result', results)
   act(() => bridge.emit('move-pot', { potId: 1, x: 2, y: 1 }))
 
-  expect(await screen.findByText("The pot can't go there: that space is taken or off the edge.")).toBeInTheDocument()
+  expect(await screen.findByText('That overlaps another pot.')).toBeInTheDocument()
   expect(results).toHaveBeenCalledExactlyOnceWith({ potId: 1, ok: false })
   off()
 })
@@ -449,7 +466,8 @@ test('the pot panel changes the footprint, and says when it does not fit', async
   const { user } = await editFarm()
 
   await openPot(1)
-  const sheet = within(await screen.findByRole('dialog', { name: 'Pot at column 1, row 1' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Basil' }))
+  expect(sheet.getByText('Front yard, column 1, row 1, 1 by 1 feet')).toBeInTheDocument()
   expect(sheet.getByRole('button', { name: 'Cover less width' })).toBeDisabled()
   await user.click(sheet.getByRole('button', { name: 'Cover more width' }))
   await waitFor(() =>
@@ -463,4 +481,17 @@ test('the pot panel changes the footprint, and says when it does not fit', async
     ['1', { w: 2, h: 1 }],
     ['1', { w: 2, h: 2 }],
   ])
+})
+
+test('a move the farm refuses says why in the fixed slot, and the next action clears it', async () => {
+  serveGarden()
+  await editFarm()
+
+  act(() => bridge.emit('move-pot-refused', { potId: 1, reason: 'occupied' }))
+  expect(screen.getByText('That spot is taken.')).toBeInTheDocument()
+  act(() => bridge.emit('move-pot-refused', { potId: 1, reason: 'outside' }))
+  expect(screen.getByText("Keep it inside the yard's squares.")).toBeInTheDocument()
+  await select({ x: 5, y: 3, w: 1, h: 1 })
+
+  expect(screen.queryByText("Keep it inside the yard's squares.")).not.toBeInTheDocument()
 })

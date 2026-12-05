@@ -6,9 +6,9 @@ import { invalidateGarden } from '../api/queries'
 import type { Area } from '../api/types'
 import { CheckIcon, LayoutIcon, PlusIcon } from '../components/icons'
 import { play } from '../components/sound'
-import { Button, ErrorText } from '../components/ui'
+import { Button } from '../components/ui'
 import { spot } from '../labels'
-import { type Rect, unless409 } from '../setup/footprint'
+import type { Rect } from '../setup/footprint'
 import { type PickerTarget, PlantPicker } from '../setup/PlantPicker'
 import { PotPanel } from '../setup/PotPanel'
 import { bridge } from './bridge'
@@ -19,7 +19,7 @@ type Mode =
   | { kind: 'pick'; areaId: number; target: PickerTarget; back?: number }
   | { kind: 'move'; potId: number }
 
-const NO_ROOM = "The pot can't go there: that space is taken or off the edge."
+const REFUSED = { occupied: 'That spot is taken.', outside: "Keep it inside the yard's squares." }
 
 const menuItem =
   'flex min-h-11 cursor-default items-center rounded-[0.75rem] px-3 font-bold outline-none data-highlighted:bg-leaf-soft'
@@ -65,7 +65,12 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
   const client = useQueryClient()
   const [mode, setMode] = useState<Mode>({ kind: 'idle' })
   const [selection, setSelection] = useState<{ areaId: number } & Rect>()
+  const [notice, setNotice] = useState<string | null>(null)
   const idle = () => setMode({ kind: 'idle' })
+  const clearSelection = () => {
+    setSelection(undefined)
+    bridge.emit('clear-selection', null)
+  }
   const move = useMutation({
     mutationFn: ({ id, x, y }: { id: number; x: number; y: number }) => api.updatePot(id, { x, y }),
     onSettled: () => invalidateGarden(client),
@@ -74,13 +79,14 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
       play('drop')
       idle()
     },
-    onError: (_, { id }) => {
+    onError: (error, { id }) => {
       bridge.emit('move-pot-result', { potId: id, ok: false })
+      setNotice(error.message)
       play('deny')
     },
   })
   const moveTo = (id: number, x: number, y: number) => {
-    move.reset()
+    setNotice(null)
     move.mutate({ id, x, y })
   }
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
@@ -90,6 +96,7 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
   useEffect(() => {
     const offs = [
       bridge.on('select-cells', ({ areaId, ...rect }) => {
+        setNotice(null)
         if (moving) {
           if (moving.area.id === areaId) moveTo(moving.pot.id, rect.x, rect.y)
           return
@@ -98,7 +105,12 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
         setSelection({ areaId, ...rect })
       }),
       bridge.on('move-pot', ({ potId, x, y }) => moveTo(potId, x, y)),
+      bridge.on('move-pot-refused', ({ reason }) => {
+        play('deny')
+        setNotice(REFUSED[reason])
+      }),
       bridge.on('open-pot', (potId) => {
+        setNotice(null)
         if (moving) return
         play('open')
         setMode({ kind: 'pot', potId })
@@ -118,7 +130,7 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
               From {spot(selection.x, selection.y)}
             </span>
           </p>
-          <Button look="ghost" onClick={() => setSelection(undefined)}>
+          <Button look="ghost" onClick={clearSelection}>
             Clear
           </Button>
           <Button
@@ -149,7 +161,14 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
               Cancel
             </Button>
           ) : (
-            <Button look="primary" size="sm" onClick={onDone}>
+            <Button
+              look="primary"
+              size="sm"
+              onClick={() => {
+                if (selection) clearSelection()
+                onDone()
+              }}
+            >
               <CheckIcon size={16} /> Done
             </Button>
           )}
@@ -162,7 +181,9 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
             />
           </div>
         )}
-        <ErrorText error={unless409(move.error, NO_ROOM)} />
+        <p aria-live="polite" className="h-5 truncate px-1 text-sm font-bold text-berry">
+          {notice}
+        </p>
       </div>
       {chosen && (
         <PotPanel
@@ -171,7 +192,7 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
           area={chosen.area}
           onClose={idle}
           onMove={() => {
-            move.reset()
+            setNotice(null)
             setMode({ kind: 'move', potId: chosen.pot.id })
           }}
           onAddPlant={() =>
@@ -191,7 +212,7 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
           onClose={() => setMode(mode.back ? { kind: 'pot', potId: mode.back } : { kind: 'idle' })}
           onAdded={(plant) => {
             play('plant')
-            setSelection(undefined)
+            clearSelection()
             if (mode.back) setMode({ kind: 'pot', potId: mode.back })
             else if (plant?.profile.estimated) setMode({ kind: 'pot', potId: plant.pot_id })
             else idle()

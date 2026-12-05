@@ -14,6 +14,14 @@ import { useSettled } from './PlaceSearch'
 
 export type PickerTarget = ({ kind: 'spot' } & Rect) | { kind: 'pot'; potId: number } | { kind: 'several' }
 
+interface Pending {
+  source: PlantSource
+  name: string
+  scientific?: string
+  plant?: Pick<Choice, 'model' | 'form' | 'look'>
+  light: Light | null
+}
+
 interface Choice {
   key: string
   name: string
@@ -110,7 +118,8 @@ export function PlantPicker({
   const client = useQueryClient()
   const [term, setTerm] = useState('')
   const [stage, setStage] = useState<Stage>('growing')
-  const [size, setSize] = useState<PotSize>('M')
+  const [size, setSize] = useState<PotSize>(target.kind === 'spot' && target.w >= 2 && target.h >= 2 ? 'L' : 'M')
+  const [pending, setPending] = useState<Pending>()
   const [online, setOnline] = useState('')
   const [basket, setBasket] = useState<{ plant: Choice; count: number }[]>([])
   const [potId, setPotId] = useState(target.kind === 'pot' ? target.potId : undefined)
@@ -165,7 +174,16 @@ export function PlantPicker({
         : [...items, { plant, count: step }]
       return next.filter((item) => item.count > 0)
     })
-  const pick = (plant: Choice) => (several ? choose(plant) : add.mutate({ catalogue_key: plant.key }))
+  const pick = (plant: Choice) =>
+    several
+      ? choose(plant)
+      : setPending({
+          source: { catalogue_key: plant.key },
+          name: plant.name,
+          scientific: plant.scientific_name,
+          plant,
+          light: plant.light,
+        })
   const row = (plant: Choice) => (
     <Row
       key={plant.key}
@@ -181,6 +199,53 @@ export function PlantPicker({
   )
   const results: CataloguePlant[] = q && found.data ? found.data : []
   const offline = lookup.error instanceof ApiError && lookup.error.status === 503
+
+  if (pending)
+    return (
+      <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
+        <div className="grid justify-items-center gap-3 rounded-card bg-cream p-4 text-center shadow-card ring-1 ring-line">
+          <PlantThumb
+            plants={pending.plant ? [{ ...pending.plant, stage }] : []}
+            size={target.kind === 'pot' ? null : size}
+            className="size-36 rounded-[1.5rem]"
+          />
+          <div className="grid gap-0.5">
+            <p className="font-display text-2xl font-semibold">{pending.name}</p>
+            {pending.scientific && <p className="text-sm text-ink-soft italic">{pending.scientific}</p>}
+          </div>
+          {pending.light && (
+            <span className="rounded-full bg-sun-soft px-2.5 py-1 text-xs font-bold text-[#7a5408]">
+              {LIGHT_LABELS[pending.light]}
+            </span>
+          )}
+          {'scientific_name' in pending.source && (
+            <p className="text-sm text-ink-soft">Found online: its care numbers will be estimates you can check.</p>
+          )}
+          {'name' in pending.source && <p className="text-sm text-ink-soft">It goes in with standard care numbers.</p>}
+        </div>
+        <Chips label="Stage" options={STAGE_LABELS} value={stage} disabled={busy} onChange={setStage} />
+        {target.kind !== 'pot' && (
+          <Chips label="Pot size" options={SIZE_LABELS} value={size} disabled={busy} onChange={setSize} />
+        )}
+        <ErrorText error={add.error} />
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <Button
+            look="ghost"
+            size="lg"
+            disabled={busy}
+            onClick={() => {
+              add.reset()
+              setPending(undefined)
+            }}
+          >
+            Back
+          </Button>
+          <Button look="primary" size="lg" disabled={busy} onClick={() => add.mutate(pending.source)}>
+            {add.isPending ? 'Planting...' : 'Plant it'}
+          </Button>
+        </div>
+      </Sheet>
+    )
 
   return (
     <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
@@ -200,45 +265,16 @@ export function PlantPicker({
           className="min-h-13 w-full rounded-full bg-cream pr-4 pl-11 text-base font-semibold ring-1 ring-line outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60"
         />
       </label>
-      <Chips label="Stage" options={STAGE_LABELS} value={stage} disabled={busy} onChange={setStage} />
-      {target.kind !== 'pot' && (
-        <Chips label="Pot size" options={SIZE_LABELS} value={size} disabled={busy} onChange={setSize} />
-      )}
-      {several && basket.length > 0 && (
-        <div className="grid gap-2 rounded-card bg-leaf-soft/60 p-3 ring-1 ring-leaf/30">
-          <ul aria-label="Chosen plants" className="grid gap-1">
-            {basket.map(({ plant, count: n }) => (
-              <li key={plant.key} className="flex items-center gap-2">
-                <span className="flex-1 font-semibold">{plant.name}</span>
-                <Button
-                  aria-label={`One less ${plant.name}`}
-                  className="size-11 rounded-full! px-0"
-                  onClick={() => choose(plant, -1)}
-                >
-                  <MinusIcon size={18} />
-                </Button>
-                <output className="tabular w-6 text-center font-extrabold">{n}</output>
-                <Button
-                  aria-label={`One more ${plant.name}`}
-                  className="size-11 rounded-full! px-0"
-                  onClick={() => choose(plant)}
-                >
-                  <PlusIcon size={18} />
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <Button look="primary" disabled={busy} onClick={() => place.mutate()}>
-            Place {count(total, 'plant')}
-          </Button>
-          <ErrorText error={unless409(place.error, NO_ROOM)} />
-        </div>
+      {several && (
+        <>
+          <Chips label="Stage" options={STAGE_LABELS} value={stage} disabled={busy} onChange={setStage} />
+          <Chips label="Pot size" options={SIZE_LABELS} value={size} disabled={busy} onChange={setSize} />
+        </>
       )}
       {several && !basket.length && (
         <p className="text-sm text-ink-soft">Tap plants to choose them. Tap again for one more.</p>
       )}
       <ErrorText error={add.error} />
-      {add.isPending && <p role="status">Adding...</p>}
       {!q ? (
         recent.length > 0 && (
           <section className="grid gap-2">
@@ -268,7 +304,7 @@ export function PlantPicker({
               {offline ? (
                 <>
                   <p>The online search can't be reached right now.</p>
-                  <Button disabled={busy} onClick={() => add.mutate({ name: q })}>
+                  <Button disabled={busy} onClick={() => setPending({ source: { name: q }, name: q, light: null })}>
                     Add "{q}" with standard numbers
                   </Button>
                 </>
@@ -289,7 +325,14 @@ export function PlantPicker({
                           stage={stage}
                           light={null}
                           disabled={busy}
-                          onPick={() => add.mutate({ scientific_name, common_name, inat_id })}
+                          onPick={() =>
+                            setPending({
+                              source: { scientific_name, common_name, inat_id },
+                              name: common_name ?? scientific_name,
+                              scientific: common_name ? scientific_name : undefined,
+                              light: null,
+                            })
+                          }
                         />
                       ))}
                     </ul>
@@ -300,6 +343,41 @@ export function PlantPicker({
             </section>
           )}
         </>
+      )}
+      {several && basket.length > 0 && (
+        <div className="sticky -bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-10 -mx-5 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] grid gap-2 border-t border-line bg-paper/95 px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-8px_20px_rgb(47_37_32/0.08)] backdrop-blur-md">
+          <ul aria-label="Chosen plants" className="flex gap-2 overflow-x-auto" data-base-ui-swipe-ignore="x">
+            {basket.map(({ plant, count: n }) => (
+              <li
+                key={plant.key}
+                className="flex shrink-0 items-center gap-1.5 rounded-full bg-leaf-soft py-1 pr-1 pl-3 ring-1 ring-leaf/30"
+              >
+                <span className="text-sm font-extrabold">{plant.name}</span>
+                <Button
+                  aria-label={`One less ${plant.name}`}
+                  size="sm"
+                  className="size-9 rounded-full! px-0"
+                  onClick={() => choose(plant, -1)}
+                >
+                  <MinusIcon size={16} />
+                </Button>
+                <output className="tabular w-5 text-center font-extrabold">{n}</output>
+                <Button
+                  aria-label={`One more ${plant.name}`}
+                  size="sm"
+                  className="size-9 rounded-full! px-0"
+                  onClick={() => choose(plant)}
+                >
+                  <PlusIcon size={16} />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button look="primary" size="lg" disabled={busy} onClick={() => place.mutate()}>
+            Place {count(total, 'plant')}
+          </Button>
+          <ErrorText error={unless409(place.error, NO_ROOM)} />
+        </div>
       )}
     </Sheet>
   )

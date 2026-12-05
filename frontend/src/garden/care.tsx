@@ -114,6 +114,7 @@ export function QuestCard({
   note,
   onOpen,
   openLabel,
+  compact = false,
   className = '',
 }: {
   mark: Mark
@@ -126,8 +127,52 @@ export function QuestCard({
   note?: string
   onOpen?: () => void
   openLabel?: string
+  compact?: boolean
   className?: string
 }) {
+  const heading = onOpen ? (
+    <button
+      type="button"
+      aria-label={openLabel}
+      className="truncate text-left after:absolute after:inset-0 after:rounded-card hover:underline"
+      onClick={onOpen}
+    >
+      {title}
+    </button>
+  ) : (
+    title
+  )
+  if (compact)
+    return (
+      <div
+        role="group"
+        aria-label={title}
+        className={`relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-card bg-cream p-2.5 shadow-chip ring-1 ring-line ${className}`}
+      >
+        <span className="row-span-2">
+          <MarkBadge mark={mark} size="sm" />
+        </span>
+        <p className="flex min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
+          {heading}
+          {reward !== undefined && <CoinPill coins={reward} />}
+        </p>
+        {answers.length > 0 && (
+          <div className="relative z-10 grid auto-cols-fr grid-flow-col gap-1.5">
+            {answers.map((answer) => (
+              <Button
+                key={answer.label}
+                look={answer.primary ? 'primary' : 'quiet'}
+                size="sm"
+                disabled={pending}
+                onClick={(event) => onAnswer(answer, event.currentTarget)}
+              >
+                {answer.label}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   return (
     <div
       role="group"
@@ -138,18 +183,7 @@ export function QuestCard({
         <MarkBadge mark={mark} />
         <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
           <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
-            {onOpen ? (
-              <button
-                type="button"
-                aria-label={openLabel}
-                className="text-left after:absolute after:-inset-1.5 after:rounded-[0.9rem] hover:underline"
-                onClick={onOpen}
-              >
-                {title}
-              </button>
-            ) : (
-              title
-            )}
+            {heading}
             {reward !== undefined && <CoinPill coins={reward} />}
           </p>
           {reason && <p className="text-sm leading-snug text-ink-soft">{reason}</p>}

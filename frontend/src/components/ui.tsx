@@ -1,5 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
-import { type ComponentProps, type ReactNode, useId, useState, useSyncExternalStore } from 'react'
+import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { count, keysOf } from '../labels'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { ChevronIcon, CloseIcon } from './icons'
@@ -270,7 +270,11 @@ export function Confirm({
   choices: Record<string, () => Promise<void>>
 }) {
   const [asking, setAsking] = useState(false)
+  const question_ = useRef<HTMLDivElement>(null)
   const act = useGardenMutation((choice: () => Promise<void>) => choice())
+  useEffect(() => {
+    if (asking) question_.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [asking])
   if (!asking)
     return (
       <Button look="danger" onClick={() => setAsking(true)}>
@@ -354,11 +358,16 @@ export function SheetHeader({
   )
 }
 
+const SNAPS = [0.34, 0.62, 1]
+const DIP_MS = 1700
+
 export function Sheet({
   title,
   close = 'Close',
   media,
   subtitle,
+  snap = false,
+  dip = 0,
   onClose,
   children,
 }: {
@@ -366,15 +375,33 @@ export function Sheet({
   close?: string
   media?: ReactNode
   subtitle?: ReactNode
+  snap?: boolean
+  dip?: number
   onClose: () => void
   children: ReactNode
 }) {
   const [open, setOpen] = useState(true)
+  const [point, setPoint] = useState<number | string | null>(SNAPS[1])
+  const resting = useRef(point)
   const wide = useWide()
+  const snapping = snap && !wide
+  useEffect(() => {
+    if (!dip || !snapping) return
+    const back = resting.current === SNAPS[0] ? SNAPS[1] : resting.current
+    setPoint(SNAPS[0])
+    const timer = setTimeout(() => setPoint(back), DIP_MS)
+    return () => clearTimeout(timer)
+  }, [dip, snapping])
+  useEffect(() => {
+    if (point !== SNAPS[0]) resting.current = point
+  }, [point])
   return (
     <Drawer.Root
       open={open}
       modal="trap-focus"
+      snapPoints={snapping ? SNAPS : undefined}
+      snapPoint={snapping ? point : undefined}
+      onSnapPointChange={snapping ? setPoint : undefined}
       swipeDirection={wide ? 'right' : 'down'}
       onOpenChange={(next) => {
         if (next) return
@@ -397,7 +424,9 @@ export function Sheet({
             className={
               'relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-sheet bg-paper text-ink outline-none ' +
               'shadow-[0_-1px_0_rgb(255_255_255/0.8)_inset,0_-12px_40px_rgb(30_22_18/0.22)] ' +
-              '[transform:translateY(var(--drawer-swipe-movement-y))] transition-transform duration-[450ms] ' +
+              '[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)))] ' +
+              '[padding-bottom:max(0px,calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)))] ' +
+              'transition-[transform,padding] duration-[450ms] ' +
               'ease-(--ease-drawer) data-swiping:select-none data-swiping:duration-0 ' +
               'data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)] ' +
               'data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] ' +

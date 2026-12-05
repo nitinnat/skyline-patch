@@ -58,7 +58,7 @@ test('Edit layout puts the same area into editing, and Done takes it back to the
   expect(screen.getByRole('button', { name: /^Water the Basil/ })).toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'Tomato, Marigold' }))
-  expect(screen.getByRole('dialog', { name: 'Pot at column 3, row 2' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Tomato, Marigold' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Close' }))
   await user.click(screen.getByRole('button', { name: 'Done' }))
 
@@ -87,6 +87,7 @@ test('a plant can be added from the garden tab while editing the layout', async 
   const picker = within(screen.getByRole('dialog', { name: 'Plant at column 5, row 1, 2 by 1 feet' }))
   await user.type(picker.getByLabelText('Search plants'), 'mint')
   await user.click(await picker.findByRole('button', { name: /^Mint/ }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(calls).toEqual([

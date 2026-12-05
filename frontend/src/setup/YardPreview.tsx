@@ -1,6 +1,17 @@
 import type { AreaKind, Sun } from '../api/types'
 import { KIND_LABELS } from '../labels'
 
+const FACING: Record<Sun, [number, number]> = {
+  N: [0, -1],
+  NE: [0.75, -0.75],
+  E: [1, 0],
+  SE: [0.75, 0.75],
+  S: [0, 1],
+  SW: [-0.75, 0.75],
+  W: [-1, 0],
+  NW: [-0.75, -0.75],
+}
+
 export function YardPreview({
   width,
   depth,
@@ -17,7 +28,7 @@ export function YardPreview({
   className?: string
 }) {
   const cell = 10
-  const pad = 14
+  const pad = 18
   const w = width * cell
   const h = depth * cell
   const floor = kind === 'bed' ? '#8a5f42' : '#e9d6ae'
@@ -44,6 +55,11 @@ export function YardPreview({
       {Array.from({ length: depth - 1 }, (_, i) => (
         <path key={`r${i}`} d={`M${pad} ${pad + (i + 1) * cell}h${w}`} stroke={grout} strokeWidth={0.7} />
       ))}
+      <g
+        transform={`translate(${pad + w / 2 + FACING[sun][0] * (w / 2 + 9)} ${pad + h / 2 + FACING[sun][1] * (h / 2 + 9)})`}
+      >
+        <circle r={5.5} fill="#f7c84a" stroke="#e9a514" strokeWidth={1} />
+      </g>
       {pots.map((pot) => (
         <g key={pot.id}>
           <rect
@@ -52,7 +68,7 @@ export function YardPreview({
             width={pot.w * cell - 3}
             height={pot.h * cell - 3}
             rx={Math.min(pot.w, pot.h) * 3.5}
-            fill={kind === 'bed' ? '#5e3f2c' : '#c4693f'}
+            fill={pot.x + pot.w > width || pot.y + pot.h > depth ? '#b0453a' : kind === 'bed' ? '#5e3f2c' : '#c4693f'}
           />
           <circle
             cx={pad + (pot.x + pot.w / 2) * cell}

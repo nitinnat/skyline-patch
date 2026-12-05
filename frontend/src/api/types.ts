@@ -14,6 +14,7 @@ export type LogAction =
   | 'looked_ok'
   | 'looked_off'
   | 'stage_changed'
+  | 'photo'
 
 export interface ProfileSummary extends PlantLooks {
   id: number

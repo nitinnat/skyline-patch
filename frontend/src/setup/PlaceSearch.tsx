@@ -5,7 +5,7 @@ import type { Place } from '../api/types'
 import { PinIcon } from '../components/icons'
 import { Button, ErrorText, Field } from '../components/ui'
 
-const placeLabel = ({ name, region, country }: Place) => [name, region, country].filter(Boolean).join(', ')
+export const placeLabel = ({ name, region, country }: Place) => [name, region, country].filter(Boolean).join(', ')
 
 export function useSettled(value: string, ms: number) {
   const [settled, setSettled] = useState(value)
@@ -19,7 +19,7 @@ export function useSettled(value: string, ms: number) {
 const round = (value: number) => Math.round(value * 100) / 100
 
 const GEO_ERRORS: Record<number, string> = {
-  1: 'Location permission was turned down. Search for your town instead.',
+  1: "Location access is blocked for this site. Allow it in your browser's site settings, or search for your town.",
   2: 'Your location could not be found. Search for your town instead.',
   3: 'Finding your location took too long. Try again, or search for your town.',
 }
@@ -71,6 +71,7 @@ export function PlaceSearch({
   onPick: (place?: Place) => void
 }) {
   const [term, setTerm] = useState('')
+  const [locator, setLocator] = useState(0)
   const query = useSettled(term.trim(), 300)
   const search = useQuery({
     queryKey: ['geocode', query],
@@ -80,6 +81,7 @@ export function PlaceSearch({
   return (
     <div className="grid gap-2">
       <UseMyLocation
+        key={locator}
         onPick={(found) => {
           setTerm('')
           onPick(found)
@@ -111,7 +113,13 @@ export function PlaceSearch({
               <ul className="grid gap-2">
                 {search.data.map((result, index) => (
                   <li key={index}>
-                    <Button className="w-full justify-start!" onClick={() => onPick(result)}>
+                    <Button
+                      className="w-full justify-start!"
+                      onClick={() => {
+                        setLocator((n) => n + 1)
+                        onPick(result)
+                      }}
+                    >
                       <PinIcon size={16} className="shrink-0 text-ink-soft" />
                       {placeLabel(result)}
                     </Button>
