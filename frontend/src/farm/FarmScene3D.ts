@@ -22,7 +22,7 @@ import {
 } from '../world'
 import { lightFor } from '../world/light'
 import { sunPhase } from '../world/sun'
-import { bridge, type CellRect } from './bridge'
+import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
   cellIn,
   fitsYard,
@@ -33,8 +33,9 @@ import {
   rectFrom,
   snapMove,
   type Spring,
-  springStep,
+  springFor,
   TAP_MS,
+  throwOf,
   TAP_SLOP,
   yardAt,
 } from './edit'
@@ -74,6 +75,7 @@ const STEP_S = 0.2
 const HERO_SCALE = 1.45
 const MARKER_SCALE = 1.25
 const LIFT = 0.35
+const LONG_PRESS_MS = 400
 const SAVE_WAIT_MS = 4000
 const LEGAL = 0x8fdc5a
 const ILLEGAL = 0xf0705a
@@ -357,6 +359,7 @@ export class FarmScene3D {
   private following = false
   private panning: { grab: Ground; last: [number, number, number] } | null = null
   private readonly scratch = new THREE.PerspectiveCamera()
+  private inset: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
   private clock = 0
   private glowLevel = 0
   private readonly raycaster = new THREE.Raycaster()
@@ -417,10 +420,35 @@ export class FarmScene3D {
     this.glow.set(level)
   }
 
-  // The opening view: the yards and buildings on a wide screen, the yard nearest the hero and the hero on a narrow one.
+  setInset(inset: ViewInset) {
+    const first = !this.inset.left && !this.inset.right && !this.inset.top && !this.inset.bottom
+    this.inset = inset
+    if (first && !this.following && !this.panning) this.frameHome()
+  }
+
+  // How far the view's centre must sit from a point for that point to show in the middle of the uncovered area.
+  private shift(): Ground {
+    const rect = this.canvas.getBoundingClientRect()
+    const { left, right, top, bottom } = this.inset
+    const middle = this.groundUnder(rect.left + rect.width / 2, rect.top + rect.height / 2, rect, this.focus)
+    const open = this.groundUnder(
+      rect.left + left + (rect.width - left - right) / 2,
+      rect.top + top + (rect.height - top - bottom) / 2,
+      rect,
+      this.focus,
+    )
+    return middle && open ? { x: middle.x - open.x, z: middle.z - open.z } : { x: 0, z: 0 }
+  }
+
+  // The opening view: the yards and buildings on a wide screen, the yard nearest the hero and the hero on a narrow one,
+  // framed inside the part of the screen the HUD leaves uncovered.
   frameHome() {
     const { layout } = this.farm
-    const aspect = Math.max(this.canvas.clientWidth, 1) / Math.max(this.canvas.clientHeight, 1)
+    const { left: coverLeft, right: coverRight, top: coverTop, bottom: coverBottom } = this.inset
+    const width = Math.max(this.canvas.clientWidth - coverLeft - coverRight, 1)
+    const height = Math.max(this.canvas.clientHeight - coverTop - coverBottom, 1)
+    const aspect = width / height
+    const full = Math.max(this.canvas.clientHeight, 1) / height
     const spawn = pointOf(layout.spawn)
     const nearest = [...layout.yards].sort(
       (a, b) => Math.hypot(a.x - spawn.x, a.y - spawn.y) - Math.hypot(b.x - spawn.x, b.y - spawn.y),
@@ -433,8 +461,10 @@ export class FarmScene3D {
     const right = Math.max(...boxes.map(({ x, w }) => x + w)) + 1
     const top = Math.min(...boxes.map(({ y }) => y)) - 1
     const bottom = Math.max(...boxes.map(({ y, h }) => y + h)) + 1
-    this.distance = clampDistance(fitDistance(right - left, bottom - top, FOV, aspect))
+    this.distance = clampDistance(fitDistance(right - left, bottom - top, FOV, aspect) * full)
     this.focus = { x: (left + right) / 2, z: (top + bottom) / 2 }
+    const shift = this.shift()
+    this.focus = { x: this.focus.x + shift.x, z: this.focus.z + shift.z }
     this.raw = { ...this.focus }
     this.velocity = { x: 0, z: 0 }
     this.following = false
@@ -605,8 +635,8 @@ export class FarmScene3D {
     const x = point.x + lifted.grab[0]
     const z = point.z + lifted.grab[1]
     const now = performance.now()
-    const dt = Math.max((now - lifted.last[2]) / 1000, 0.001)
-    lifted.velocity = [(x - lifted.last[0]) / dt, (z - lifted.last[1]) / dt]
+    const dt = (now - lifted.last[2]) / 1000
+    lifted.velocity = [throwOf(x - lifted.last[0], dt), throwOf(z - lifted.last[1], dt)]
     lifted.last = [x, z, now]
     model.position.set(x, lifted.home.y + LIFT, z)
     lifted.rect = snapMove(lifted.start, x - lifted.home.x, z - lifted.home.z)
@@ -693,10 +723,10 @@ export class FarmScene3D {
 
   private settle(dt: number) {
     for (const [potId, motion] of this.settling) {
-      motion.x = springStep(motion.x, motion.to[0], dt)
-      motion.z = springStep(motion.z, motion.to[1], dt)
+      motion.x = springFor(motion.x, motion.to[0], dt)
+      motion.z = springFor(motion.z, motion.to[1], dt)
       const rest = motion.model.userData.rest ?? 0
-      motion.y = springStep(motion.y, rest, dt)
+      motion.y = springFor(motion.y, rest, dt)
       motion.model.position.set(motion.x.value, motion.y.value, motion.z.value)
       const still = [motion.x, motion.y, motion.z].every(({ velocity }) => Math.abs(velocity) < 0.01)
       if (still && Math.abs(motion.x.value - motion.to[0]) < 0.002 && Math.abs(motion.z.value - motion.to[1]) < 0.002) {
@@ -746,7 +776,11 @@ export class FarmScene3D {
     else {
       if (this.following && !this.editing) {
         const hero = this.body.position
-        this.focus = { x: approach(this.focus.x, hero.x, dt, 5), z: approach(this.focus.z, hero.z, dt, 5) }
+        const shift = this.shift()
+        this.focus = {
+          x: approach(this.focus.x, hero.x + shift.x, dt, 5),
+          z: approach(this.focus.z, hero.z + shift.z, dt, 5),
+        }
         this.velocity = { x: 0, z: 0 }
       } else ({ focus: this.focus, velocity: this.velocity } = coast(this.focus, this.velocity, dt))
       const held = {
@@ -995,7 +1029,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
   let editing = false
   let edit: Edit | null = null
   const touches = new Map<number, { x: number; y: number }>()
-  let press: { id: number; x: number; y: number; at: number } | null = null
+  let press: { id: number; x: number; y: number; at: number; timer: number; potId: number | null } | null = null
   let pan: number | null = null
   let pinch: { spread: number } | null = null
   const box = () => canvas.getBoundingClientRect()
@@ -1070,6 +1104,18 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) }
   }
 
+  // Held still on a pot outside Edit, the press becomes a lift: the scene goes into edit mode itself, tells the page,
+  // and the same finger or button keeps dragging the pot.
+  const longPress = (id: number, potId: number, x: number, y: number) => {
+    if (press?.id !== id || editing) return
+    press = null
+    editing = true
+    leave()
+    scene.setEditMode(true)
+    bridge.emit('pot-long-press', potId)
+    startLift(id, potId, x, y)
+  }
+
   const down = (event: PointerEvent) => {
     const { clientX: x, clientY: y, pointerId: id } = event
     touches.set(id, { x, y })
@@ -1091,7 +1137,10 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
       return
     }
     if (editing) return editDown(event)
-    if (event.button === 0) press = { id, x, y, at: event.timeStamp }
+    if (event.button !== 0) return
+    const potId = scene.potUnder(x, y, box())
+    const timer = potId === null ? 0 : window.setTimeout(() => longPress(id, potId, x, y), LONG_PRESS_MS)
+    press = { id, x, y, at: event.timeStamp, timer, potId }
   }
   const move = (event: PointerEvent) => {
     const { clientX: x, clientY: y, pointerId: id } = event
@@ -1105,9 +1154,14 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
       return
     }
     if (pan === id) return scene.panMove(x, y, box())
-    if (editing) return editMove(event)
+    if (editing && edit) return editMove(event)
     if (press?.id === id) {
       if (Math.hypot(x - press.x, y - press.y) < TAP_SLOP) return
+      window.clearTimeout(press.timer)
+      if (press.potId !== null && event.pointerType === 'mouse') {
+        longPress(id, press.potId, press.x, press.y)
+        return scene.dragLift(x, y, box())
+      }
       scene.panStart(press.x, press.y, box())
       scene.panMove(x, y, box())
       pan = id
@@ -1116,7 +1170,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     }
     if (event.pointerType === 'mouse' && !touches.size) {
       const potId = scene.hover(scene.potUnder(x, y, box()))
-      canvas.style.cursor = potId === null ? '' : 'pointer'
+      canvas.style.cursor = potId === null ? '' : editing ? 'grab' : 'pointer'
     }
   }
   const lift = (event: PointerEvent, report: boolean) => {
@@ -1134,6 +1188,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
       return scene.panEnd(report)
     }
     if (editing) return editUp(event, report)
+    if (press) window.clearTimeout(press.timer)
     if (press?.id === id && report && isTap(x - press.x, y - press.y, event.timeStamp - press.at))
       scene.tap(x, y, box())
     press = null
@@ -1175,10 +1230,12 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     bridge.on('set-farm', (next) => scene.setFarm(next)),
     bridge.on('set-place-mode', (placing) => scene.setPlaceMode(placing)),
     bridge.on('set-weather', (now) => weather.set(now)),
+    bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('quest-answered', ({ potId, kind }) => {
       if (kind === 'water') scene.splash(potId)
     }),
     bridge.on('set-edit-mode', (on) => {
+      if (on === editing) return
       cancelEdit()
       editing = on
       press = null
