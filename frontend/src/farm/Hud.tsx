@@ -122,6 +122,7 @@ export function WeatherSheet({
   ...props
 }: ChipProps & { onChoose: (choice: Choice) => void; onClose: () => void }) {
   const { today, now, choice } = props
+  const isLive = choice === 'live'
   const night = isNight(props)
   const condition = now?.condition ?? 'unknown'
   const forecast = today?.weather
@@ -186,20 +187,21 @@ export function WeatherSheet({
       </fieldset>
       <dl className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
         {now?.wind_mph != null && <Row label="Wind" value={`${Math.round(now.wind_mph)} mph`} />}
-        {forecast ? (
-          <>
-            <Row
-              label="Today"
-              value={`High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`}
-            />
-            <Row label="Rain" value={`${forecast.precip_in.toFixed(2)} in`} />
-            <Row label="Gusts" value={`${Math.round(forecast.wind_gust_mph)} mph`} />
-          </>
-        ) : (
-          <Row label="Today" value="Forecast unavailable" />
-        )}
+        {isLive &&
+          (forecast ? (
+            <>
+              <Row
+                label="Today"
+                value={`High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`}
+              />
+              <Row label="Rain" value={`${forecast.precip_in.toFixed(2)} in`} />
+              <Row label="Gusts" value={`${Math.round(forecast.wind_gust_mph)} mph`} />
+            </>
+          ) : (
+            <Row label="Today" value="Forecast unavailable" />
+          ))}
       </dl>
-      {today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
+      {isLive && today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
     </Sheet>
   )
 }

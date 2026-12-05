@@ -26,6 +26,7 @@ function fakeStage(): Stage {
     invalidate() {},
     setSky() {},
     pause() {},
+    drawn: () => ({ calls: 0, triangles: 0 }),
     dispose() {},
   }
 }
