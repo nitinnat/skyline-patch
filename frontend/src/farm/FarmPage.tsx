@@ -1,127 +1,122 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
-import { SoundControl } from '../audio/SoundControl'
 import { useFarm, useGarden, useToday } from '../api/queries'
 import type { FarmOut, Garden } from '../api/types'
-import { CoinCounter } from '../components/CoinCounter'
-import { BuildIcon, LayoutIcon, QuestsIcon, ShopIcon, SkyIcon } from '../components/icons'
+import { QuestsIcon } from '../components/icons'
+import { Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
+import { Splash, Spinner } from '../components/Splash'
 import { useToast } from '../components/Toast'
-import { Button, ErrorText, Sheet, useWide } from '../components/ui'
+import { Button, ErrorText, useWide } from '../components/ui'
 import { CoinFlight, type Flight, flightFromElement } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
+import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
-import type { Interaction, Owned } from './grid'
-import { Dock, DockButton, DockLink, GardenChip, Headline, useWeatherNow, WeatherSheet, YardSwitch } from './Hud'
+import { farmReducer, startState } from './farmState'
+import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
+import { useFarmScene } from './useFarmScene'
 import { useWeatherChoice, weatherFor } from './weatherChoice'
 
+const askedToArrange = (state: unknown) =>
+  typeof state === 'object' && state !== null && 'arrange' in state && state.arrange === true
+
+function Notice({ children, onRetry }: { children: string; onRetry: () => void }) {
+  return (
+    <div role="alert" className="glass pointer-events-auto flex w-full max-w-xl items-center gap-3 rounded-[1.25rem] p-2.5 pl-4">
+      <p className="flex-1 text-sm font-bold">{children}</p>
+      <Button size="sm" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
 function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
-  const holder = useRef<HTMLDivElement>(null)
-  const latest = useRef(farm)
   const today = useToday()
   const live = useWeatherNow().data
   const [choice, choose] = useWeatherChoice()
   const weather = useMemo(() => weatherFor(choice, live), [choice, live])
   const areas = useGarden().data?.areas ?? garden.areas
   const wide = useWide()
-  const [interaction, setInteraction] = useState<Interaction | null>(null)
-  const [closed, setClosed] = useState(false)
-  const [placing, setPlacing] = useState<Owned>()
-  const [potId, setPotId] = useState<number>()
-  const [todayOpen, setTodayOpen] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [arrange] = useState(() => askedToArrange(location.state))
+  const [{ mode, overlay }, dispatch] = useReducer(farmReducer, arrange, startState)
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1440)
-  const header = useRef<HTMLElement>(null)
-  const aside = useRef<HTMLElement>(null)
-  const base = useRef<HTMLDivElement>(null)
-  const arrange = useLocation().state?.arrange === true
-  const [editing, setEditing] = useState(arrange)
-  const [dip, setDip] = useState(0)
-  const [weatherOpen, setWeatherOpen] = useState(false)
   const [yards, setYards] = useState<{ areaId: number; name: string }[]>([])
   const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
-  const [game, setGame] = useState<'loading' | 'ready' | 'failed' | 'no-webgl'>('loading')
-  const [attempt, setAttempt] = useState(0)
+  const [heroFailed, setHeroFailed] = useState(false)
+  const [cover, setCover] = useState(0)
+  const header = useRef<HTMLElement>(null)
+  const aside = useRef<HTMLElement>(null)
+  const base = useRef<HTMLDivElement>(null)
+  const pots = useRef(new Set<number>())
   const { toast, show } = useToast()
   const { latitude, longitude } = garden
+  const editing = mode.kind === 'edit'
+  const placing = mode.kind === 'place' ? mode.chosen : undefined
+  const scene = useFarmScene(garden, {
+    farm,
+    editing,
+    placing: placing?.decoration.id ?? null,
+    weather,
+    sheetPot: overlay.kind === 'pot' ? overlay.id : null,
+  })
 
   useEffect(() => {
-    latest.current = farm
-    bridge.emit('set-farm', farm)
-  }, [farm])
+    pots.current = new Set(today.data?.areas.flatMap((area) => area.pots.map(({ id }) => id)))
+  }, [today.data])
   useEffect(() => {
-    let stop: (() => void) | undefined
-    let gone = false
-    import('./FarmScene3D')
-      .then(({ startFarm }) => {
-        if (gone || !holder.current) return
-        stop = startFarm(holder.current, latest.current, { latitude, longitude })
-        setGame('ready')
-      })
-      .catch((error: Error) => {
-        if (!gone) setGame(error.name === 'NoWebGL' ? 'no-webgl' : 'failed')
-      })
-    return () => {
-      gone = true
-      stop?.()
-    }
-  }, [attempt, latitude, longitude])
-  useEffect(
-    () =>
-      bridge.on('interact', (next) => {
-        if (next?.kind === 'plant') return setPotId(next.potId)
-        setInteraction(next)
-        setClosed(false)
+    if (arrange) navigate('.', { replace: true, state: null })
+  }, [arrange, navigate])
+  useEffect(() => {
+    if (wide) dispatch({ type: 'close', kind: 'today' })
+  }, [wide])
+  useEffect(() => {
+    const offs = [
+      bridge.on('interact', (interaction) => {
+        if (interaction?.kind !== 'plant' || pots.current.has(interaction.potId)) dispatch({ type: 'interact', interaction })
       }),
-    [],
-  )
-  useEffect(() => {
-    bridge.emit('set-edit-mode', editing)
-    if (editing) return
-    return bridge.on('open-pot', (id) => {
-      play('open')
-      setPotId(id)
-    })
-  }, [editing])
-  useEffect(() => () => bridge.emit('set-edit-mode', false), [])
-  useEffect(() => bridge.on('yard-focused', setYard), [])
-  useEffect(
-    () =>
+      bridge.on('yard-focused', setYard),
       bridge.on('yards', (next) => {
         setYards(next)
         setYard((current) => (next.some(({ areaId }) => areaId === current) ? current : next[0]?.areaId))
       }),
-    [],
-  )
-  useEffect(
-    () =>
       bridge.on('pot-long-press', () => {
-        if (editing) return
         play('pick')
-        setInteraction(null)
-        setPotId(undefined)
-        setEditing(true)
+        dispatch({ type: 'edit' })
         show('Arranging is on. Drag the pot to a free square.')
       }),
-    [editing, show],
-  )
+      bridge.on('hero-failed', () => setHeroFailed(true)),
+    ]
+    return () => offs.forEach((off) => off())
+  }, [show])
+  useEffect(() => {
+    if (editing) return
+    return bridge.on('open-pot', (id) => {
+      if (!pots.current.has(id)) return
+      play('open')
+      dispatch({ type: 'open', overlay: { kind: 'pot', id } })
+    })
+  }, [editing])
   const panelShown = wide && panelOpen && !!today.data && !editing
   useEffect(() => {
-    if (game !== 'ready') return
+    if (!scene.generation) return
     const report = () =>
       bridge.emit('set-view-inset', {
         left: aside.current?.getBoundingClientRect().right ?? 0,
         right: 0,
         top: header.current?.getBoundingClientRect().bottom ?? 0,
-        bottom: window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight),
+        bottom: Math.max(cover, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
       })
     report()
     const observer = new ResizeObserver(report)
@@ -131,7 +126,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       observer.disconnect()
       window.removeEventListener('resize', report)
     }
-  }, [game, panelShown, editing])
+  }, [scene.generation, panelShown, editing, cover])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()
@@ -142,45 +137,48 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     }
   }, [latitude, longitude])
   useEffect(() => {
-    if (!weather) return
-    ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0 })
-    if (game === 'ready') bridge.emit('set-weather', weather)
-  }, [weather, game])
+    if (weather) ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0 })
+  }, [weather])
 
-  const pots = today.data?.areas.flatMap((area) => area.pots) ?? []
-  const pot = potId === undefined ? undefined : pots.find(({ id }) => id === potId)
+  const pot =
+    overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
   const events = {
     onToast: show,
-    onPaid: (from: Element | null) => {
-      setFlight(flightFromElement(from))
-      setDip((n) => n + 1)
-    },
+    onPaid: (from: Element | null) => setFlight(flightFromElement(from)),
   }
-  const openPot = (id: number) => {
+  const openToday = () => {
+    if (!today.data) return
     play('open')
-    setTodayOpen(false)
-    setPotId(id)
+    dispatch({ type: 'open', overlay: { kind: 'today' } })
   }
-  const shop = interaction?.kind === 'shop' && !closed
+  const openWeather = () => {
+    play('open')
+    dispatch({ type: 'open', overlay: { kind: 'weather' } })
+  }
   const panel = () => {
-    if (placing) return <PlaceBanner chosen={placing} onDone={() => setPlacing(undefined)} />
-    if (closed) return null
-    if (interaction?.kind === 'shop')
+    if (placing) return <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'placed', chosen: placing })} />
+    if (overlay.kind === 'shop')
       return (
         <ShopPanel
           farm={farm}
           onToast={show}
           onToday={() => {
-            setClosed(true)
+            dispatch({ type: 'close', kind: 'shop' })
             if (wide) setPanelOpen(true)
-            else setTodayOpen(true)
+            else openToday()
           }}
-          onClose={() => setClosed(true)}
+          onClose={() => dispatch({ type: 'close', kind: 'shop' })}
         />
       )
-    if (interaction?.kind === 'shed')
-      return <ShedPanel farm={farm} onPlace={setPlacing} onClose={() => setClosed(true)} />
+    if (overlay.kind === 'shed')
+      return (
+        <ShedPanel
+          farm={farm}
+          onPlace={(chosen) => dispatch({ type: 'place', chosen })}
+          onClose={() => dispatch({ type: 'close', kind: 'shed' })}
+        />
+      )
     return null
   }
   const quests = (inSheet: boolean) =>
@@ -188,7 +186,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       <TodayPanel
         today={today.data}
         inSheet={inSheet}
-        onOpen={openPot}
+        onOpen={(id) => {
+          play('open')
+          dispatch({ type: 'open', overlay: { kind: 'pot', id } })
+        }}
         onCollapse={
           inSheet
             ? undefined
@@ -203,18 +204,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#9cc58f]">
-      <div ref={holder} className="farm-scene size-full touch-none [&_canvas]:block [&_canvas]:touch-none" />
-      {game !== 'ready' && (
-        <div className="absolute inset-0 grid place-content-center justify-items-center gap-4 bg-linear-to-b from-[#bfe0f2] via-[#d8ecd2] to-[#9cc58f] p-6 text-center">
-          {game === 'loading' ? (
+      <div ref={scene.holder} className="size-full touch-none [&_canvas]:block [&_canvas]:touch-none" />
+      {scene.game === 'ready' ? (
+        <ViewControls />
+      ) : (
+        <Splash className="absolute inset-0">
+          {scene.game === 'loading' ? (
             <>
-              <span
-                aria-hidden
-                className="size-12 animate-spin rounded-full border-4 border-white/60 border-t-leaf motion-reduce:animate-none"
-              />
+              <Spinner />
               <p className="font-display text-xl font-semibold">Loading the farm...</p>
             </>
-          ) : game === 'no-webgl' ? (
+          ) : scene.game === 'no-webgl' ? (
             <p role="alert" className="max-w-xs font-bold">
               This device cannot show the 3D farm.
             </p>
@@ -223,50 +223,34 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               <p role="alert" className="font-display text-xl font-semibold">
                 The farm could not load.
               </p>
-              <Button
-                look="primary"
-                onClick={() => {
-                  setGame('loading')
-                  setAttempt(attempt + 1)
-                }}
-              >
+              <Button look="primary" onClick={scene.retry}>
                 Try again
               </Button>
             </>
           )}
-        </div>
+        </Splash>
       )}
 
-      <header
+      <FarmHeader
         ref={header}
-        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5"
-      >
-        <div className="pointer-events-auto grid min-w-0 gap-1.5">
-          <GardenChip
-            name={garden.name}
-            latitude={latitude}
-            longitude={longitude}
-            today={today.data}
-            now={weather}
-            choice={choice}
-            onOpen={() => {
-              play('open')
-              setWeatherOpen(true)
-            }}
-          />
-          {today.data?.headline && <Headline text={today.data.headline} />}
-          {yards.length > 1 && (
-            <YardSwitch
-              yards={yards}
-              current={yard}
-              onFocus={(areaId) => {
-                play('toggle')
-                setYard(areaId)
-                bridge.emit('focus-yard', areaId)
-              }}
-            />
-          )}
-          {wide && today.data && !panelOpen && !editing && (
+        garden={garden}
+        coins={farm.coins}
+        today={today.data}
+        now={weather}
+        choice={choice}
+        yards={yards}
+        yard={yard}
+        onWeather={openWeather}
+        onYard={(areaId) => {
+          play('toggle')
+          setYard(areaId)
+          bridge.emit('focus-yard', areaId)
+        }}
+        todayButton={
+          wide &&
+          today.data &&
+          !panelOpen &&
+          !editing && (
             <button
               type="button"
               aria-expanded={false}
@@ -283,13 +267,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               Today
               <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
             </button>
-          )}
-        </div>
-        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-          <CoinCounter coins={farm.coins} />
-          <SoundControl className="glass text-ink" />
-        </div>
-      </header>
+          )
+        }
+      />
 
       {panelShown && (
         <aside
@@ -302,15 +282,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
         {today.isError && !editing && (
-          <div
-            role="alert"
-            className="glass pointer-events-auto flex w-full max-w-xl items-center gap-3 rounded-[1.25rem] p-2.5 pl-4"
+          <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
+        )}
+        {heroFailed && (
+          <Notice
+            onRetry={() => {
+              setHeroFailed(false)
+              bridge.emit('retry-hero', null)
+            }}
           >
-            <p className="flex-1 text-sm font-bold">Today's quests could not load. {today.error.message}</p>
-            <Button size="sm" onClick={() => today.refetch()}>
-              Try again
-            </Button>
-          </div>
+            Your character could not load.
+          </Notice>
         )}
         {!areas.length && !editing && (
           <div className="glass pointer-events-auto grid w-full max-w-xl gap-2 rounded-[1.25rem] p-4 text-center">
@@ -321,63 +303,35 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             </Link>
           </div>
         )}
-        {!editing && (
-          <div className="pointer-events-auto flex w-full max-w-xl justify-center empty:hidden">{panel()}</div>
-        )}
+        {!editing && <div className="pointer-events-auto flex w-full max-w-xl justify-center empty:hidden">{panel()}</div>}
         <div ref={base} className="grid w-full justify-items-center gap-3">
           {editing ? (
-            <FarmEditor areas={areas} onDone={() => setEditing(false)} />
+            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} />
           ) : (
-            <Dock>
-              {!wide && (
-                <DockButton
-                  icon={<QuestsIcon />}
-                  label="Today"
-                  badge={open}
-                  aria-pressed={todayOpen}
-                  onClick={() => {
-                    play('open')
-                    setTodayOpen(true)
-                  }}
-                />
-              )}
-              <DockButton
-                icon={<SkyIcon />}
-                label="Weather"
-                aria-pressed={weatherOpen}
-                onClick={() => {
-                  play('open')
-                  setWeatherOpen(true)
-                }}
-              />
-              <DockButton
-                icon={<ShopIcon />}
-                label="Shop"
-                aria-pressed={shop}
-                onClick={() => {
-                  play(shop ? 'close' : 'open')
-                  setPlacing(undefined)
-                  setInteraction(shop ? null : { kind: 'shop' })
-                  setClosed(false)
-                }}
-              />
-              <DockButton
-                icon={<LayoutIcon />}
-                label="Arrange"
-                onClick={() => {
-                  play('tap')
-                  setInteraction(null)
-                  setEditing(true)
-                }}
-              />
-              <DockLink icon={<BuildIcon />} label="Setup" to="/setup" />
-            </Dock>
+            <FarmDock
+              wide={wide}
+              open={open}
+              todayOpen={overlay.kind === 'today'}
+              weatherOpen={overlay.kind === 'weather'}
+              shopOpen={overlay.kind === 'shop'}
+              onToday={openToday}
+              onWeather={openWeather}
+              onShop={() => {
+                const shown = overlay.kind === 'shop'
+                play(shown ? 'close' : 'open')
+                dispatch(shown ? { type: 'close', kind: 'shop' } : { type: 'open', overlay: { kind: 'shop' } })
+              }}
+              onArrange={() => {
+                play('tap')
+                dispatch({ type: 'edit' })
+              }}
+            />
           )}
         </div>
       </div>
 
-      {!wide && todayOpen && today.data && (
-        <Sheet title="Today" snap dip={dip} onClose={() => setTodayOpen(false)}>
+      {!wide && overlay.kind === 'today' && today.data && (
+        <Sheet title="Today" snap onClose={() => dispatch({ type: 'close', kind: 'today' })}>
           {quests(true)}
         </Sheet>
       )}
@@ -388,12 +342,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           quests={today.data.quests}
           day={today.data.day}
           timezone={garden.timezone}
-          dip={dip}
+          onCover={setCover}
           {...events}
-          onClose={() => setPotId(undefined)}
+          onClose={() => dispatch({ type: 'close', kind: 'pot' })}
         />
       )}
-      {weatherOpen && (
+      {overlay.kind === 'weather' && (
         <WeatherSheet
           name={garden.name}
           latitude={latitude}
@@ -405,7 +359,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             play('toggle')
             choose(next)
           }}
-          onClose={() => setWeatherOpen(false)}
+          onClose={() => dispatch({ type: 'close', kind: 'weather' })}
         />
       )}
       {toast}
@@ -416,8 +370,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
 export function FarmPage({ garden }: { garden: Garden }) {
   const farm = useFarm()
-  if (!farm.data)
-    return farm.isError ? (
+  if (farm.data) return <Farm farm={farm.data} garden={garden} />
+  if (farm.isError)
+    return (
       <div className="fixed inset-0 grid place-content-center justify-items-center gap-4 bg-paper p-6 text-center">
         <p className="font-display text-xl font-semibold">The farm could not load.</p>
         <ErrorText error={farm.error} />
@@ -425,14 +380,11 @@ export function FarmPage({ garden }: { garden: Garden }) {
           Try again
         </Button>
       </div>
-    ) : (
-      <div className="fixed inset-0 grid place-content-center justify-items-center gap-4 bg-linear-to-b from-[#bfe0f2] via-[#d8ecd2] to-[#9cc58f]">
-        <span
-          aria-hidden
-          className="size-12 animate-spin rounded-full border-4 border-white/60 border-t-leaf motion-reduce:animate-none"
-        />
-        <p className="font-display text-xl font-semibold">Loading...</p>
-      </div>
     )
-  return <Farm farm={farm.data} garden={garden} />
+  return (
+    <Splash className="fixed inset-0">
+      <Spinner />
+      <p className="font-display text-xl font-semibold">Loading...</p>
+    </Splash>
+  )
 }

@@ -14,7 +14,6 @@ import type {
   GardenPatch,
   HistoryEntry,
   OnlinePlant,
-  PhotoOut,
   Place,
   Plant,
   PlantCreate,
@@ -87,16 +86,10 @@ export const api = {
   searchOnline: (q: string) => json<OnlinePlant[]>(`/plant-search?${new URLSearchParams({ q })}`),
   updatePlant: (id: number, body: PlantPatch) => send<Plant>('PATCH', `/plants/${id}`, body),
   removePlant: (id: number, reason: 'died' | 'removed') => remove(`/plants/${id}?reason=${reason}`),
-  getProfile: (id: number) => json<CareProfile>(`/care-profiles/${id}`),
   updateProfile: (id: number, body: ProfilePatch) => send<CareProfile>('PATCH', `/care-profiles/${id}`, body),
   getToday: () => json<TodayOut>('/today'),
   waterPot: (potId: number, body: WaterIn) => send<ActionOut>('POST', `/pots/${potId}/water`, body),
   completeQuest: (questId: number, body: CompleteIn) => send<ActionOut>('POST', `/quests/${questId}/complete`, body),
-  uploadPhoto: (logId: number, file: File) => {
-    const body = new FormData()
-    body.append('file', file)
-    return json<PhotoOut>(`/care-log/${logId}/photo`, { method: 'POST', body })
-  },
   addPotPhoto: (potId: number, file: File) => {
     const body = new FormData()
     body.append('file', file)
