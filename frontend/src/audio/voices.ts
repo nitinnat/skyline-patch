@@ -84,13 +84,13 @@ const recipes: Record<SoundName, Recipe> = {
       to: 800,
       glide: 0.6,
       q: 1.4,
-      peak: 0.22,
+      peak: 0.44,
       attack: 0.08,
       hold: 0.25,
       decay: 0.3,
       wet: 0.2,
     })
-    noise(v, { filter: 'lowpass', freq: 500, peak: 0.14, attack: 0.06, hold: 0.2, decay: 0.25 })
+    noise(v, { filter: 'lowpass', freq: 500, peak: 0.28, attack: 0.06, hold: 0.2, decay: 0.25 })
     for (let i = 0; i < 9; i++) {
       const freq = range(500, 1200)
       tone(v, {
@@ -98,7 +98,7 @@ const recipes: Record<SoundName, Recipe> = {
         freq,
         to: freq * 2.2,
         glide: 0.04,
-        peak: range(0.05, 0.1),
+        peak: range(0.1, 0.2),
         attack: 0.003,
         decay: 0.05,
         wet: 0.3,
@@ -138,7 +138,7 @@ const recipes: Record<SoundName, Recipe> = {
         freq,
         to: freq * 0.9,
         glide: 0.08,
-        peak: 0.3,
+        peak: 0.21,
         attack: 0.006,
         decay: 0.1,
         filter: { type: 'lowpass', freq: 700, q: 0.7 },

@@ -53,7 +53,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
     stopWeather?.()
     stopWeather = wanted && startWeather(ctx, bus, weather)
     playingWeather = weatherKey
-    bus.wind.gain.setTargetAtTime(weatherMood(weather.condition).wind, ctx.currentTime, 1)
+    bus.trim.gain.setTargetAtTime(weatherMood(weather.condition).bed, ctx.currentTime, 0.6)
   }
 
   if (enabled) {

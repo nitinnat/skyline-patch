@@ -20,7 +20,7 @@ type Tone = Shape & {
 
 type Noise = Shape & { filter: BiquadFilterType; freq: number; to?: number; glide?: number; q?: number }
 
-export const MASTER = 0.5
+export const MASTER = 1
 const FLOOR = 0.0001
 
 export const range = (low: number, high: number) => low + Math.random() * (high - low)
@@ -77,12 +77,13 @@ export function buildBus(ctx: BaseAudioContext) {
   reverb.buffer = room(ctx)
   wet.connect(reverb).connect(master)
   const sfx = ctx.createGain()
+  sfx.gain.value = 1.5
   sfx.connect(master)
   const bed = ctx.createGain()
   bed.connect(master)
-  const wind = ctx.createGain()
-  wind.connect(bed)
-  return { master, sfx, bed, wind, wet }
+  const trim = ctx.createGain()
+  trim.connect(bed)
+  return { master, sfx, bed, trim, wet }
 }
 
 export type Bus = ReturnType<typeof buildBus>

@@ -16,30 +16,33 @@ export type Condition =
 export type Weather = { condition: Condition; wind_mph: number }
 
 const BEDS: Record<Phase, { wind: number; birds: number; crickets: number }> = {
-  day: { wind: 0.05, birds: 1, crickets: 0 },
-  dusk: { wind: 0.06, birds: 0.25, crickets: 1 },
-  night: { wind: 0.07, birds: 0, crickets: 0.5 },
+  day: { wind: 0.25, birds: 1, crickets: 0 },
+  dusk: { wind: 0.25, birds: 0.25, crickets: 1 },
+  night: { wind: 0.24, birds: 0, crickets: 0.5 },
 }
 
-// rain 0..1, how much of the bed's wind and birdsong stays, distant thunder, the snow hush.
-const WEATHER: Record<Condition, { rain: number; wind: number; birds: number; thunder?: true; hush?: true }> = {
-  clear: { rain: 0, wind: 1, birds: 1 },
-  partly_cloudy: { rain: 0, wind: 1, birds: 1 },
-  cloudy: { rain: 0, wind: 1, birds: 0.7 },
-  fog: { rain: 0, wind: 0.5, birds: 0.4 },
-  drizzle: { rain: 0.3, wind: 0.8, birds: 0.4 },
-  rain: { rain: 0.65, wind: 1, birds: 0.1 },
-  heavy_rain: { rain: 1, wind: 1, birds: 0 },
-  snow: { rain: 0, wind: 0.35, birds: 0.2, hush: true },
-  storm: { rain: 1, wind: 1, birds: 0, thunder: true },
-  unknown: { rain: 0, wind: 1, birds: 1 },
+// rain 0..1, how much of the day, dusk or night bed stays under it (rain drowns crickets and wind), how strongly the
+// wind gusts, how often birds still sing, distant thunder, the snow hush.
+type Mood = { rain: number; bed: number; gusts: number; birds: number; thunder?: true; hush?: true }
+const WEATHER: Record<Condition, Mood> = {
+  clear: { rain: 0, bed: 1, gusts: 1, birds: 1 },
+  partly_cloudy: { rain: 0, bed: 1, gusts: 1, birds: 1 },
+  cloudy: { rain: 0, bed: 1, gusts: 1, birds: 0.7 },
+  fog: { rain: 0, bed: 0.5, gusts: 0.5, birds: 0.4 },
+  drizzle: { rain: 0.35, bed: 0.9, gusts: 0.8, birds: 0.4 },
+  rain: { rain: 0.65, bed: 0.7, gusts: 1, birds: 0.1 },
+  heavy_rain: { rain: 1, bed: 0.35, gusts: 1, birds: 0 },
+  snow: { rain: 0, bed: 0.35, gusts: 0.35, birds: 0, hush: true },
+  storm: { rain: 0.85, bed: 0.35, gusts: 0.7, birds: 0, thunder: true },
+  unknown: { rain: 0, bed: 1, gusts: 1, birds: 1 },
 }
 
 export const weatherMood = (condition: Condition) => WEATHER[condition]
 
 const FADE_IN = 2.5
 const FADE_OUT = 1.5
-const WEATHER_FADE = 3
+const WEATHER_IN = 2
+const WEATHER_OUT = 3
 
 const brownBuffers = new WeakMap<BaseAudioContext, AudioBuffer>()
 
@@ -128,7 +131,7 @@ function chirp(v: Voice, from: number, to: number, length: number, peak: number,
 function birdCall(v: Voice) {
   const pan = range(-0.7, 0.7)
   const f = range(2600, 4200)
-  const peak = 0.05
+  const peak = 0.2
   const kind = Math.floor(Math.random() * 3)
   if (kind === 0) {
     chirp(v, f * 1.15, f * 0.95, 0.08, peak, pan)
@@ -169,11 +172,11 @@ function cricket(ctx: BaseAudioContext, out: AudioNode, level: number, slow: num
 }
 
 function rain(ctx: BaseAudioContext, out: AudioNode, wet: AudioNode, amount: number) {
-  const hiss = loop(ctx, noiseBuffer(ctx), [['highpass', 1200, 0.5], ['lowpass', 6500, 0.5]], 0.035 * amount)
-  const body = loop(ctx, brown(ctx), [['bandpass', 420, 0.6]], 0.12 * amount * amount)
+  const hiss = loop(ctx, noiseBuffer(ctx), [['highpass', 1200, 0.5], ['lowpass', 6500, 0.5]], 0.42 * amount)
+  const body = loop(ctx, brown(ctx), [['bandpass', 420, 0.6]], 0.5 * amount * amount)
   hiss.amp.connect(out)
   body.amp.connect(out)
-  const stopLoops = run([hiss.source, body.source, lfo(ctx, 0.17, 0.008 * amount, hiss.amp.gain)])
+  const stopLoops = run([hiss.source, body.source, lfo(ctx, 0.17, 0.05 * amount, hiss.amp.gain)])
   const stopDrops = repeat(
     ctx,
     () => 0.1,
@@ -186,7 +189,7 @@ function rain(ctx: BaseAudioContext, out: AudioNode, wet: AudioNode, amount: num
             filter: 'bandpass',
             freq: range(2200, 5200),
             q: 3,
-            peak: range(0.03, 0.08),
+            peak: range(0.08, 0.2),
             attack: 0.001,
             decay: range(0.01, 0.03),
             pan: range(-0.8, 0.8),
@@ -199,7 +202,7 @@ function rain(ctx: BaseAudioContext, out: AudioNode, wet: AudioNode, amount: num
             filter: 'bandpass',
             freq: range(800, 1400),
             q: 2,
-            peak: range(0.04, 0.08),
+            peak: range(0.1, 0.2),
             attack: 0.002,
             decay: 0.04,
             pan: range(-0.6, 0.6),
@@ -215,7 +218,7 @@ function rain(ctx: BaseAudioContext, out: AudioNode, wet: AudioNode, amount: num
 }
 
 function gusts(ctx: BaseAudioContext, out: AudioNode, strength: number) {
-  const base = 0.008 * strength
+  const base = 0.25 * strength
   const { source, amp, filters } = loop(ctx, noiseBuffer(ctx), [['bandpass', 450, 0.7]], base)
   amp.connect(out)
   const [filter] = filters
@@ -226,7 +229,7 @@ function gusts(ctx: BaseAudioContext, out: AudioNode, strength: number) {
     () => {
       const at = ctx.currentTime
       const rise = range(1, 2)
-      amp.gain.setTargetAtTime(strength * range(0.03, 0.06), at, rise / 3)
+      amp.gain.setTargetAtTime(strength * range(1, 1.5), at, rise / 3)
       amp.gain.setTargetAtTime(base, at + rise, range(2, 3.5) / 3)
       filter.frequency.setTargetAtTime(450 + 700 * strength, at, rise / 3)
       filter.frequency.setTargetAtTime(450, at + rise, 1)
@@ -239,16 +242,21 @@ function gusts(ctx: BaseAudioContext, out: AudioNode, strength: number) {
 }
 
 function thunder(ctx: BaseAudioContext, out: AudioNode) {
+  let waited = false
   return repeat(
     ctx,
-    () => range(20, 45),
+    () => {
+      const gap = waited ? range(20, 45) : range(4, 10)
+      waited = true
+      return gap
+    },
     () => {
       const { source, amp } = loop(ctx, brown(ctx), [['lowpass', range(110, 170), 0.7]], 0)
       amp.connect(out)
       const at = ctx.currentTime + 0.05
       amp.gain.setValueAtTime(0, at)
       let t = at
-      for (const peak of [0.22, 0.12, 0.17, 0.06]) {
+      for (const peak of [1.8, 1, 1.45, 0.55]) {
         t += range(0.3, 0.9)
         amp.gain.linearRampToValueAtTime(peak * range(0.6, 1), t)
       }
@@ -260,15 +268,15 @@ function thunder(ctx: BaseAudioContext, out: AudioNode) {
 }
 
 function hush(ctx: BaseAudioContext, out: AudioNode) {
-  const { source, amp } = loop(ctx, noiseBuffer(ctx), [['lowpass', 900, 0.5]], 0.004)
+  const { source, amp } = loop(ctx, noiseBuffer(ctx), [['lowpass', 900, 0.5]], 0.12)
   amp.connect(out)
-  return run([source, lfo(ctx, 0.07, 0.002, amp.gain)])
+  return run([source, lfo(ctx, 0.07, 0.04, amp.gain)])
 }
 
 function fader(ctx: BaseAudioContext, out: AudioNode, fadeIn: number, fadeOut: number, stops: (() => void)[]) {
   const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime)
-  gain.gain.exponentialRampToValueAtTime(1, ctx.currentTime + fadeIn)
+  gain.gain.setValueAtTime(0, ctx.currentTime)
+  gain.gain.linearRampToValueAtTime(1, ctx.currentTime + fadeIn)
   gain.connect(out)
   return {
     gain,
@@ -285,9 +293,8 @@ export function startBed(ctx: BaseAudioContext, bus: Bus, scene: Scene, phase: P
   const bed = BEDS[phase]
   const open = scene === 'farm' ? 1 : 0.6
   const stops: (() => void)[] = []
-  const { gain, stop } = fader(ctx, bus.bed, FADE_IN, FADE_OUT, stops)
-  const windFade = fader(ctx, bus.wind, FADE_IN, FADE_OUT, stops)
-  stops.push(wind(ctx, windFade.gain, bed.wind * (scene === 'farm' ? 1 : 0.8)))
+  const { gain, stop } = fader(ctx, bus.trim, FADE_IN, FADE_OUT, stops)
+  stops.push(wind(ctx, gain, bed.wind * (scene === 'farm' ? 1 : 0.8)))
   if (bed.birds) {
     const voice = (): Voice => ({ ctx, at: ctx.currentTime + 0.02, pitch: 1, dry: gain, wet: bus.wet })
     const gap = () => range(1.5, 6.5) / (bed.birds * open)
@@ -298,18 +305,15 @@ export function startBed(ctx: BaseAudioContext, bus: Bus, scene: Scene, phase: P
     )
   }
   const crickets = Math.round(bed.crickets * 3 * open)
-  for (let i = 0; i < crickets; i++) stops.push(cricket(ctx, gain, 0.012, phase === 'night' ? 1.4 : 1))
-  return () => {
-    stop()
-    windFade.stop()
-  }
+  for (let i = 0; i < crickets; i++) stops.push(cricket(ctx, gain, 0.035, phase === 'night' ? 1.4 : 1))
+  return stop
 }
 
 export function startWeather(ctx: BaseAudioContext, bus: Bus, { condition, wind_mph }: Weather) {
   const mood = WEATHER[condition]
   const stops: (() => void)[] = []
-  const { gain, stop } = fader(ctx, bus.bed, WEATHER_FADE, WEATHER_FADE, stops)
-  const strength = Math.min(1, Math.max(0, (wind_mph - 5) / 25)) * mood.wind
+  const { gain, stop } = fader(ctx, bus.bed, WEATHER_IN, WEATHER_OUT, stops)
+  const strength = Math.min(1, Math.max(0, (wind_mph - 5) / 25)) * mood.gusts
   if (mood.rain) stops.push(rain(ctx, gain, bus.wet, mood.rain))
   if (strength > 0) stops.push(gusts(ctx, gain, strength))
   if (mood.thunder) stops.push(thunder(ctx, gain))
