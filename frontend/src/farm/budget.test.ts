@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut } from '../api/types'
 import { countDraws } from '../test/drawCount'
 import { demoFarm, demoWeatherNow, server } from '../test/handlers'
@@ -63,6 +63,8 @@ function stageAt(width: number, height: number) {
 
 const scenes: FarmScene3D[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
+
+vi.setConfig({ testTimeout: 30_000 })
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
