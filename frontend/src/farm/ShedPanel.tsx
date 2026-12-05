@@ -3,10 +3,10 @@ import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { FarmOut } from '../api/types'
 import { DecorationIcon, ShedIcon } from '../components/icons'
+import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { type Owned, owned } from './grid'
-import { Panel } from './Panel'
 import { shedNames, whereIs } from './shedLabels'
 
 export function ShedPanel({
@@ -29,7 +29,16 @@ export function ShedPanel({
   const items = owned(farm)
   const names = shedNames(items)
   return (
-    <Panel label="Shed" icon={<ShedIcon size={22} />} onClose={onClose}>
+    <Sheet
+      title="Shed"
+      media={
+        <SheetIcon>
+          <ShedIcon size={24} />
+        </SheetIcon>
+      }
+      snap
+      onClose={onClose}
+    >
       {items.length ? (
         <ul className="grid gap-2">
           {items.map((entry, index) => (
@@ -88,6 +97,6 @@ export function ShedPanel({
         </p>
       )}
       <ErrorText error={store.error} />
-    </Panel>
+    </Sheet>
   )
 }
