@@ -1,10 +1,10 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { keys, usePostcards } from '../api/queries'
 import type { Postcard, PostcardKind } from '../api/types'
-import { CameraIcon, ChevronIcon, CloseIcon, PostcardIcon, SaveIcon } from '../components/icons'
+import { CameraIcon, CheckIcon, ChevronIcon, CloseIcon, PostcardIcon, SaveIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import type { Season } from '../world/season'
@@ -17,45 +17,54 @@ export interface Snap {
   kind: PostcardKind
 }
 
-export function useSavePostcard(onSaved: (card: Postcard) => void) {
+export function useSavePostcard() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async ({ shot, season, year, kind }: Snap) =>
       api.addPostcard(await composePostcard(shot, postcardTitle(season, year)), { season, year, kind }),
-    onSuccess: (card) => {
-      client.setQueryData<Postcard[]>(keys.postcards, (cards) => cards && [...cards, card])
-      onSaved(card)
-    },
+    onSuccess: (card) => client.setQueryData<Postcard[]>(keys.postcards, (cards) => cards && [...cards, card]),
     onError: (error) => console.error('[postcard] could not save', error),
   })
 }
 
-// A phone hands the picture to the share sheet, where "Save Image" puts it in Photos; a laptop downloads it.
+// A phone hands the picture to the share sheet, where "Save Image" puts it in Photos; a laptop downloads it. False
+// when the share sheet was put away without saving.
 async function saveToDevice(card: Postcard) {
   const image = await (await fetch(card.photo_url)).blob()
   const file = new File([image], `${postcardTitle(card.season, card.year).replace(' ', '-').toLowerCase()}-${card.id}.${image.type.split('/')[1]}`, {
     type: image.type,
   })
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file] }).catch((error: unknown) => {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
-    })
-    return
+    return navigator.share({ files: [file] }).then(
+      () => true,
+      (error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return false
+        throw error
+      },
+    )
   }
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = file.name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  return true
 }
 
 const TILTS = [-1.6, 1.2, -0.7, 1.8, -1.2, 0.6]
+const SAVED_MS = 2400
 const taken = (card: Postcard) =>
   new Date(card.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 
 // The card stays set while the dialog closes, so it fades out card the same picture.
 function Enlarged({ card, open, onClose }: { card: Postcard | null; open: boolean; onClose: () => void }) {
   const save = useMutation({ mutationFn: saveToDevice })
+  const { data: saved, reset } = save
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(reset, SAVED_MS)
+    return () => clearTimeout(timer)
+  }, [saved, reset])
   return (
     <Dialog.Root
       open={open}
@@ -86,8 +95,23 @@ function Enlarged({ card, open, onClose }: { card: Postcard | null; open: boolea
                 </span>
                 <span className="flex gap-2">
                   <Button look="primary" disabled={save.isPending} onClick={() => save.mutate(card)}>
-                    <SaveIcon size={18} />
-                    {save.isPending ? 'Saving...' : 'Save to device'}
+                    <span className="grid">
+                      <span
+                        aria-hidden={saved}
+                        className={'col-start-1 row-start-1 flex items-center gap-2 transition-opacity duration-150 ' + (saved ? 'opacity-0' : '')}
+                      >
+                        <SaveIcon size={18} />
+                        {save.isPending ? 'Saving...' : 'Save to device'}
+                      </span>
+                      <span role="status" className="col-start-1 row-start-1 flex items-center justify-center gap-2">
+                        {saved && (
+                          <span className="flex items-center gap-2 animate-[fade-in_150ms_var(--ease-out)_both]">
+                            <CheckIcon size={18} className="animate-pop motion-reduce:animate-none" />
+                            Saved
+                          </span>
+                        )}
+                      </span>
+                    </span>
                   </Button>
                   <Dialog.Close className="pressable grid size-11 place-items-center rounded-full bg-cream/15 text-cream ring-1 ring-cream/25">
                     <CloseIcon size={20} />

@@ -94,6 +94,16 @@
   }
 }
 
+@keyframes postcard-flip {
+  from {
+    opacity: 0;
+    transform: perspective(1600px) translateY(16px) rotateY(-80deg) scale(0.94);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
 @keyframes sparkle {
   0% {
     opacity: 0;

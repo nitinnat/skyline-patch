@@ -51,7 +51,7 @@ import { buildLand, potModel } from './farmLand'
 import { decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, FOV, frameGround, nearestFor } from './follow'
+import { eyeFor, FOV, frameGround } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -500,19 +500,15 @@ export class FarmScene3D implements Surface {
   private tourEnded() {
     this.veil?.remove()
     this.veil = null
-    bridge.emit('tour-ended', this.postcard(true))
+    bridge.emit('tour-ended', this.postcard())
   }
 
-  // A picture of the farm with nothing of the game's own over it, at the postcard's fixed size: the whole farm for the
-  // season's postcard, and otherwise the view as it is, just wide enough to show what a narrow screen shows across.
-  postcard(whole: boolean) {
+  // A picture of the cottage and every yard with nothing of the game's own over it, at the postcard's fixed size, the
+  // same whatever the screen shows.
+  postcard() {
+    const { cottage, yards } = this.farm.layout
     const aspect = POSTCARD.width / POSTCARD.height
-    const { focus, distance } = whole
-      ? frameGround(groundBox(this.farmBoxes()), aspect)
-      : {
-          focus: this.camera.centre(),
-          distance: Math.max(nearestFor(aspect), this.camera.distance * Math.min(1, this.camera.aspect() / aspect)),
-        }
+    const { focus, distance } = frameGround(groundBox([cottage, ...yards]), aspect)
     const camera = new THREE.PerspectiveCamera(FOV, aspect, 0.3, distance * 6)
     const eye = eyeFor(focus, distance)
     camera.position.set(eye.x, eye.y, eye.z)
@@ -1576,7 +1572,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('season-tour', () => scene.seasonTour()),
     bridge.on('skip-tour', () => scene.skipTour()),
-    bridge.on('snap-postcard', (take) => take(scene.postcard(false))),
+    bridge.on('snap-postcard', (take) => take(scene.postcard())),
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
