@@ -19,7 +19,6 @@
   --color-coin-deep: #b9811a;
   --color-coin-soft: #fdf0cc;
   --color-floor: #f1e3c6;
-  --color-clay: #c4693f;
   --color-berry: #b0453a;
   --color-water: #2f8fe6;
   --color-water-soft: #e1f0fc;
@@ -40,28 +39,17 @@
   --shadow-chip: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(47 37 32 / 0.08), 0 2px 6px rgb(47 37 32 / 0.06);
   --shadow-card: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 2px 4px rgb(47 37 32 / 0.06), 0 8px 20px rgb(47 37 32 / 0.08);
   --shadow-float: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 6px 16px rgb(30 22 18 / 0.14), 0 18px 40px rgb(30 22 18 / 0.16);
-  --shadow-press: 0 1px 2px rgb(30 22 18 / 0.25) inset;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: linear(0, 0.18 7%, 0.59 17%, 0.86 26%, 1.01 35%, 1.06 43%, 1.04 52%, 1.01 62%, 0.995 75%, 1);
 
-  --spacing-nav: calc(4.75rem + env(safe-area-inset-bottom));
-  --spacing-header: calc(4rem + env(safe-area-inset-top));
   --spacing-safe-t: env(safe-area-inset-top);
   --spacing-safe-b: env(safe-area-inset-bottom);
 
-  --animate-reward-in: reward-in 520ms var(--ease-out) both;
   --animate-pop: pop 360ms var(--ease-spring) both;
   --animate-shimmer: shimmer 1.4s linear infinite;
-}
-
-@keyframes reward-in {
-  from {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.94);
-  }
 }
 
 @keyframes pop {

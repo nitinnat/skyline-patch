@@ -5,10 +5,7 @@ export type Direction = 'up' | 'left' | 'right' | 'down'
 export type Interaction = { kind: 'plant'; potId: number } | { kind: 'shop' } | { kind: 'shed' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
-export const TILE = 16
 const WALKABLE = 'gpy'
-const MIN_ZOOM = 2
-const TILES_ACROSS = 12
 
 const STEPS: Record<Direction, Point> = {
   up: { x: 0, y: -1 },
@@ -146,16 +143,4 @@ export function tapAction(
   const route = tapRoute(farm, blocked, hero, at)
   const pot = potAt(farm, at)
   return pot ? { open: pot.id, route } : { route }
-}
-
-export const zoomFor = (width: number, height: number) =>
-  Math.max(MIN_ZOOM, Math.floor(Math.min(width, height) / (TILES_ACROSS * TILE)))
-
-// One axis of the camera scroll. Phaser zooms about the middle of the view, so the scroll is not the view's left edge:
-// this centres the hero, keeps the view inside the map (a smaller map is centred) and puts every tile on a whole
-// screen pixel, which the unpadded sprite sheet needs.
-export function scrollFor(centre: number, view: number, map: number, zoom: number) {
-  const shown = view / zoom
-  const edge = map < shown ? (map - shown) / 2 : Math.min(Math.max(centre - shown / 2, 0), map - shown)
-  return Math.round(edge * zoom) / zoom - (view / 2) * (1 - 1 / zoom)
 }

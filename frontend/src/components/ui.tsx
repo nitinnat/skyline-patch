@@ -1,13 +1,11 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
-import { count, keysOf } from '../labels'
+import { keysOf } from '../labels'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { ChevronIcon, CloseIcon } from './icons'
 import { play } from './sound'
 
 export const NOT_BLANK = '.*\\S.*'
-
-export const andIts = (n: number, noun: string) => (n ? ` and its ${count(n, noun)}` : '')
 
 const looks = {
   quiet: 'bg-cream text-ink shadow-chip ring-1 ring-line hover:bg-white',
@@ -270,10 +268,10 @@ export function Confirm({
   choices: Record<string, () => Promise<void>>
 }) {
   const [asking, setAsking] = useState(false)
-  const question_ = useRef<HTMLDivElement>(null)
+  const asked = useRef<HTMLDivElement>(null)
   const act = useGardenMutation((choice: () => Promise<void>) => choice())
   useEffect(() => {
-    if (asking) question_.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    if (asking) asked.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [asking])
   if (!asking)
     return (
@@ -283,6 +281,7 @@ export function Confirm({
     )
   return (
     <div
+      ref={asked}
       role="group"
       aria-label={label}
       className="grid w-full gap-3 rounded-card bg-berry/6 p-3.5 ring-1 ring-berry/20"
@@ -321,12 +320,12 @@ export function Confirm({
 const WIDE = '(min-width: 1024px)'
 
 const subscribe = (change: () => void) => {
-  const query = window.matchMedia?.(WIDE)
-  query?.addEventListener('change', change)
-  return () => query?.removeEventListener('change', change)
+  const query = window.matchMedia(WIDE)
+  query.addEventListener('change', change)
+  return () => query.removeEventListener('change', change)
 }
 
-export const useWide = () => useSyncExternalStore(subscribe, () => window.matchMedia?.(WIDE).matches ?? false)
+export const useWide = () => useSyncExternalStore(subscribe, () => window.matchMedia(WIDE).matches)
 
 export function SheetHeader({
   title,

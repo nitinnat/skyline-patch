@@ -8,8 +8,9 @@ const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
 const REPEAT_MS = 35
 
 // Nothing touches Web Audio until a gesture, a play or an unmute arrives while sound is on, so browsers that block
-// autoplay never see a context created too early, and a muted player never gets one at all.
-export function createEngine(settings: Settings, make: () => AudioContext | null, enabled: boolean) {
+// autoplay never see a context created too early, and a muted player never gets one at all. Coming back to the tab
+// only resumes a context that already exists.
+export function createEngine(settings: Settings, make: () => AudioContext | null) {
   let ctx: AudioContext | null = null
   let bus: Bus | null = null
   let missing = false
@@ -23,8 +24,11 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
   const last = new Map<SoundName, number>()
   const level = () => settings.get().volume * MASTER
 
+  const resume = (context: AudioContext) =>
+    context.resume().catch((error: unknown) => console.warn('[audio] could not resume', error))
+
   function wake() {
-    if (!enabled || missing || settings.get().muted) return
+    if (missing || settings.get().muted) return
     if (!ctx) {
       ctx = make()
       if (!ctx) {
@@ -35,7 +39,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
       bus.master.gain.value = level()
       applyAmbience()
     }
-    if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
+    if (ctx.state !== 'running' && !document.hidden) void resume(ctx)
   }
 
   // The weather plays only under a bed, and restarts only when its condition or its gust strength (in 5 mph steps)
@@ -56,26 +60,24 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
     bus.trim.gain.setTargetAtTime(weatherMood(weather.condition).bed, ctx.currentTime, 0.6)
   }
 
-  if (enabled) {
-    GESTURES.forEach((type) => window.addEventListener(type, wake, { capture: true, passive: true }))
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) void ctx?.suspend()
-      else wake()
-    })
-    settings.subscribe(() => {
-      const { muted } = settings.get()
-      if (ctx && bus) bus.master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03)
-      if (!muted) wake()
-      else
-        window.setTimeout(() => {
-          if (settings.get().muted) void ctx?.suspend()
-        }, 200)
-    })
-  }
+  GESTURES.forEach((type) => window.addEventListener(type, wake, { capture: true, passive: true }))
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void ctx?.suspend()
+    else if (ctx && !settings.get().muted) void resume(ctx)
+  })
+  settings.subscribe(() => {
+    const { muted } = settings.get()
+    if (ctx && bus) bus.master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03)
+    if (!muted) wake()
+    else
+      window.setTimeout(() => {
+        if (settings.get().muted) void ctx?.suspend()
+      }, 200)
+  })
 
   return {
     play(name: SoundName, options: SoundOptions = {}) {
-      if (!enabled || settings.get().muted) return
+      if (settings.get().muted) return
       wake()
       if (!ctx || !bus || document.hidden) return
       const now = performance.now()
