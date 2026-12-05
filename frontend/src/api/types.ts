@@ -1,4 +1,4 @@
-import type { Outfit, PlantLook } from '../world/types'
+import type { ModelId, Outfit, PlantForm, PlantLook } from '../world/types'
 
 export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export type PotSize = 'S' | 'M' | 'L'
@@ -23,12 +23,11 @@ export interface ProfileSummary extends PlantLooks {
   min_temp_f: number
   max_temp_f: number
   max_wind_mph: number
-  needs_review: boolean
 }
 
 export interface CareProfile extends ProfileSummary {
   species_key: string
-  details: Partial<Record<string, string>>
+  details: Record<string, unknown>
 }
 
 export interface Plant {
@@ -107,15 +106,14 @@ export interface TodayPlant extends PlantLooks {
   variety: string | null
   stage: Stage
   profile_id: number
-  needs_review: boolean
 }
 
 export interface TodayPot {
   id: number
   x: number
   y: number
-  w?: number
-  h?: number
+  w: number
+  h: number
   size: PotSize
   sheltered: boolean
   rest_reason: string | null
@@ -193,12 +191,9 @@ export interface ActionOut {
   message: string
 }
 
-export interface PhotoOut {
-  photo_url: string
-}
-
-export interface PotPhotoOut extends PhotoOut {
+export interface PotPhotoOut {
   log_id: number
+  photo_url: string
 }
 
 export interface HistoryEntry {
@@ -216,15 +211,16 @@ export type Light = 'full_sun' | 'part_sun' | 'shade'
 export interface PlantLooks {
   category: Category
   catalogue_key: string | null
-  model: string | null
-  form: string
+  model: ModelId | null
+  form: PlantForm
   look: PlantLook
   light: Light | null
   notes: string | null
   estimated: boolean
 }
 
-export interface CataloguePlant extends Pick<PlantLooks, 'category' | 'light' | 'model' | 'form' | 'look'> {
+export interface CataloguePlant extends Pick<PlantLooks, 'category' | 'model' | 'form' | 'look'> {
+  light: Light
   key: string
   name: string
   scientific_name: string

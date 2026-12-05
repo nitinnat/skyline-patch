@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 from app.catalogue import match_name
 from app.dev.seed import GardenExists, seed
 from app.models import Area, CareLog, CareProfile, Category, Garden, Plant, Pot, Quest, Stage, Sun
-from app.profiles.generator import ProfileData, species_key
+from app.profiles.data import ProfileData, species_key
 from tests.conftest import DEFAULT_NOW
 
 TABLES = [Garden, Area, Pot, Plant, CareProfile, Quest, CareLog]

@@ -91,7 +91,6 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     plant,
   ],
   ['removePlant', 'DELETE', '/api/plants/3?reason=died', () => api.removePlant(3, 'died'), undefined, undefined],
-  ['getProfile', 'GET', '/api/care-profiles/1', () => api.getProfile(1), undefined, demoProfile],
   [
     'updateProfile',
     'PATCH',
@@ -135,18 +134,18 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
   expect(new Headers(init?.headers).get('Content-Type')).toBe(body === undefined ? null : 'application/json')
 })
 
-test('uploadPhoto posts the file as multipart form data under the name file', async () => {
+test('addPotPhoto posts the file as multipart form data under the name file', async () => {
   let contentType: string | null = null
   let sent: FormDataEntryValue | null = null
   server.use(
-    http.post('/api/care-log/7/photo', async ({ request }) => {
+    http.post('/api/pots/7/photo', async ({ request }) => {
       contentType = request.headers.get('Content-Type')
       sent = (await request.formData()).get('file')
-      return HttpResponse.json(demoPhoto)
+      return HttpResponse.json({ log_id: 3, ...demoPhoto }, { status: 201 })
     }),
   )
 
-  await expect(api.uploadPhoto(7, photo)).resolves.toEqual(demoPhoto)
+  await expect(api.addPotPhoto(7, photo)).resolves.toEqual({ log_id: 3, ...demoPhoto })
 
   expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
   expect(sent).toMatchObject({ type: 'image/jpeg', size: photo.size })

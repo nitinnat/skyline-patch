@@ -1,6 +1,5 @@
 import asyncio
 import logging
-import re
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -10,9 +9,6 @@ from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestStatu
 from app.quests import sync
 from tests.conftest import DEFAULT_NOW, add_log
 
-PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
-JPEG = b"\xff\xd8\xff\xe0" + bytes(32)
-WEBP = b"RIFF" + (36).to_bytes(4, "little") + b"WEBP" + bytes(28)
 UNASKED = "Logged. No quest asked for this, so no coins this time."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 SOIL_WET = "You found the soil still wet."
@@ -29,10 +25,6 @@ async def complete(client, quest_id, answer, **extra):
 async def open_quest(client, kind: str) -> dict:
     payload = (await client.get("/api/today")).json()
     return next(quest for quest in payload["quests"] if quest["kind"] == kind and quest["status"] == "open")
-
-
-async def upload(client, log_id, name: str, body: bytes, content_type: str):
-    return await client.post(f"/api/care-log/{log_id}/photo", files={"file": (name, body, content_type)})
 
 
 async def coins(session) -> int:
@@ -524,104 +516,6 @@ async def test_stage_change_logged(client, session, plant):
     assert len(await logs(session)) == 1
     assert (await client.patch(f"/api/plants/{plant.id}", json={"stage": "wilting"})).status_code == 422
     assert (await client.patch(f"/api/plants/{plant.id}", json={"stage": None})).status_code == 422
-
-
-async def test_photo_attaches_to_log(client, plant, media_dir):
-    log_id = (await water(client)).json()["log_id"]
-
-    assert (await upload(client, log_id, "notes.txt", b"just some text", "text/plain")).status_code == 415
-    assert (await upload(client, log_id, "big.png", PNG + bytes(11 * 1024 * 1024), "image/png")).status_code == 413
-    assert list(media_dir.iterdir()) == []
-    assert (await client.get("/api/pots/1/history")).json()[0]["photo_url"] is None
-
-    r = await upload(client, log_id, "leaf.png", PNG, "image/png")
-
-    assert r.status_code == 200
-    url = r.json()["photo_url"]
-    assert url.startswith("/media/") and re.fullmatch(r"/media/[0-9a-f]{32}\.png", url)
-    assert [path.name for path in media_dir.iterdir()] == [url.removeprefix("/media/")]
-    served = await client.get(url)
-    assert served.content == PNG and served.headers["content-type"] == "image/png"
-    assert (await client.get("/api/pots/1/history")).json()[0]["photo_url"] == url
-
-
-@pytest.mark.parametrize(
-    ("body", "content_type", "extension"),
-    [(JPEG, "image/jpeg", "jpg"), (PNG, "image/png", "png"), (WEBP, "image/webp", "webp")],
-    ids=["jpeg", "png", "webp"],
-)
-async def test_photo_extension_follows_the_format(client, plant, media_dir, body, content_type, extension):
-    log_id = (await water(client)).json()["log_id"]
-
-    r = await upload(client, log_id, "../../etc/passwd.exe", body, content_type)
-
-    assert re.fullmatch(rf"/media/[0-9a-f]{{32}}\.{extension}", r.json()["photo_url"])
-    assert (media_dir / r.json()["photo_url"].removeprefix("/media/")).read_bytes() == body
-
-
-@pytest.mark.parametrize(
-    ("body", "content_type"),
-    [
-        pytest.param(b"<html><script>alert(1)</script></html>", "image/png", id="text declared as an image"),
-        pytest.param(PNG, "text/html", id="image declared as text"),
-        pytest.param(b"GIF89a" + bytes(32), "image/gif", id="another image format"),
-        pytest.param(b"RIFF" + bytes(4) + b"WAVE" + bytes(28), "image/webp", id="another riff file"),
-        pytest.param(b"", "image/png", id="empty"),
-    ],
-)
-async def test_photo_must_be_a_known_image(client, session, plant, media_dir, body, content_type):
-    log_id = (await water(client)).json()["log_id"]
-
-    r = await upload(client, log_id, "leaf.png", body, content_type)
-
-    assert r.status_code == 415 and r.json() == {"detail": "Photos must be JPEG, PNG or WebP."}
-    assert list(media_dir.iterdir()) == []
-    assert await session.scalar(select(CareLog.photo_path)) is None
-
-
-async def test_photo_at_the_size_limit_is_kept(client, plant, media_dir):
-    log_id = (await water(client)).json()["log_id"]
-    limit = 10 * 1024 * 1024
-
-    r = await upload(client, log_id, "b.png", PNG + bytes(limit - len(PNG) + 1), "image/png")
-    assert (await upload(client, log_id, "a.png", PNG + bytes(limit - len(PNG)), "image/png")).status_code == 200
-
-    assert r.status_code == 413 and r.json() == {"detail": "Photos can be at most 10 MB."}
-    assert [path.stat().st_size for path in media_dir.iterdir()] == [limit]
-
-
-async def test_a_second_photo_is_refused_and_the_first_is_untouched(client, session, plant, media_dir):
-    log_id = (await water(client)).json()["log_id"]
-    first = (await upload(client, log_id, "a.png", PNG, "image/png")).json()["photo_url"]
-
-    r = await upload(client, log_id, "b.jpg", JPEG, "image/jpeg")
-
-    assert r.status_code == 409 and r.json() == {"detail": "This entry already has a photo."}
-    assert await session.scalar(select(CareLog.photo_path)) == first.removeprefix("/media/")
-    assert [(path.name, path.read_bytes()) for path in media_dir.iterdir()] == [(first.removeprefix("/media/"), PNG)]
-    assert (await client.get(first)).content == PNG
-    assert (await client.get("/api/pots/1/history")).json()[0]["photo_url"] == first
-
-
-async def test_two_photos_at_once_keep_one(client, session, plant, media_dir):
-    log_id = (await water(client)).json()["log_id"]
-
-    async with asyncio.timeout(10):
-        first, second = await asyncio.gather(
-            upload(client, log_id, "a.png", PNG, "image/png"), upload(client, log_id, "b.jpg", JPEG, "image/jpeg")
-        )
-
-    assert sorted(r.status_code for r in (first, second)) == [200, 409]
-    kept = next(r for r in (first, second) if r.status_code == 200).json()["photo_url"].removeprefix("/media/")
-    assert await session.scalar(select(CareLog.photo_path)) == kept
-    assert [path.name for path in media_dir.iterdir()] == [kept]
-
-
-async def test_photo_for_unknown_log(client, plant, media_dir):
-    r = await upload(client, 99, "leaf.png", PNG, "image/png")
-
-    assert r.status_code == 404 and r.json() == {"detail": "Care log entry not found."}
-    assert list(media_dir.iterdir()) == []
 
 
 async def test_history_newest_first(client, plant, set_now):

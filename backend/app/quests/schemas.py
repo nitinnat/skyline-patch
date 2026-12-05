@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import AliasPath, BaseModel, Field
+from pydantic import BaseModel, Field
 
 from app.garden.schemas import Out, PlantLook
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
@@ -25,7 +25,6 @@ class PlantToday(PlantLook):
     variety: str | None
     stage: Stage
     profile_id: int = Field(validation_alias="care_profile_id")
-    needs_review: bool = Field(validation_alias=AliasPath("care_profile", "needs_review"))
 
 
 class PotToday(Out):
@@ -88,12 +87,9 @@ class ActionOut(BaseModel):
     message: str
 
 
-class PhotoOut(BaseModel):
-    photo_url: str
-
-
-class PotPhotoOut(PhotoOut):
+class PotPhotoOut(BaseModel):
     log_id: int
+    photo_url: str
 
 
 class HistoryEntry(Out):

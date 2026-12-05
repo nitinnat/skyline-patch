@@ -10,8 +10,8 @@ import type {
   HistoryEntry,
   LastCare,
   OnlinePlant,
-  PhotoOut,
   Place,
+  PotPhotoOut,
   ProfileSummary,
   TodayOut,
   WeatherNow,
@@ -28,7 +28,6 @@ const basil: ProfileSummary = {
   min_temp_f: 50,
   max_temp_f: 95,
   max_wind_mph: 35,
-  needs_review: false,
   catalogue_key: 'basil',
   model: 'basil',
   form: 'bushy_herb',
@@ -150,7 +149,6 @@ const cutting: ProfileSummary = {
   min_temp_f: 40,
   max_temp_f: 95,
   max_wind_mph: 30,
-  needs_review: true,
   catalogue_key: null,
   model: null,
   form: 'bushy_herb',
@@ -364,7 +362,7 @@ export const demoToday: TodayOut = {
 
 export const demoAction: ActionOut = { log_id: 7, coins_earned: 10, coins: 130, message: 'Nice work. +10 coins.' }
 
-export const demoPhoto: PhotoOut = { photo_url: '/media/demo.jpg' }
+export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
 
 export const demoHistory: HistoryEntry[] = [
   { id: 6, action: 'watered', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z' },
@@ -550,12 +548,10 @@ export const handlers = [
   http.get('/api/plant-search', () => HttpResponse.json(demoOnline)),
   http.patch('/api/plants/:id', () => HttpResponse.json(demoPlant)),
   http.delete('/api/plants/:id', noContent),
-  http.get('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),
   http.patch('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),
   http.get('/api/today', () => HttpResponse.json(demoToday)),
   http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction)),
   http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)),
-  http.post('/api/care-log/:id/photo', () => HttpResponse.json(demoPhoto)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),

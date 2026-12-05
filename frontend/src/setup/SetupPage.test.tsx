@@ -27,7 +27,6 @@ const thyme: ProfileSummary = {
   min_temp_f: 40,
   max_temp_f: 95,
   max_wind_mph: 30,
-  needs_review: false,
   catalogue_key: 'thyme',
   model: 'thyme',
   form: 'bushy_herb',
@@ -577,7 +576,7 @@ test('saving the profile editor clears the badge', async () => {
     http.patch<{ id: string }, ProfilePatch>('/api/care-profiles/:id', async ({ request, params }) => {
       const body = await request.json()
       patched(params.id, body)
-      plant.profile = { ...plant.profile, ...body, needs_review: false }
+      plant.profile = { ...plant.profile, ...body, estimated: false }
       return HttpResponse.json({ ...demoProfile, ...plant.profile })
     }),
   )
