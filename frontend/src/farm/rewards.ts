@@ -8,6 +8,7 @@ import { bridge } from './bridge'
 export type Moment =
   | { kind: 'toast'; id: number; message: string; coins: number }
   | { kind: 'visit' }
+  | { kind: 'home'; level: number; name: string }
   | { kind: 'grow'; potId: number; plantId: number; name: string; stage: Stage }
   | { kind: 'visitor'; slot: number; name: string }
   | { kind: 'level'; level: number; unlocked: string[] }
@@ -15,7 +16,7 @@ export type Moment =
 
 export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }
 
-const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, grow: 2, visitor: 3, level: 4, wrap: 5 }
+const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, home: 2, grow: 3, visitor: 4, level: 5, wrap: 6 }
 
 export const showing = (queue: Moment[]) => (queue[0]?.kind === 'visit' ? undefined : queue[0])
 
@@ -36,6 +37,11 @@ export function rewardsReducer(queue: Moment[], action: RewardAction): Moment[] 
 
 // What a moment does as it comes on screen, beyond drawing itself.
 const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
+  home: (moment) => {
+    if (moment.kind !== 'home') return
+    play('hammer')
+    bridge.emit('show-upgrade', moment.level)
+  },
   grow: (moment) => {
     if (moment.kind !== 'grow') return
     play('grow')

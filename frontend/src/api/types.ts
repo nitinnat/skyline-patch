@@ -373,6 +373,13 @@ export interface CatalogueItem {
   season: Season | null
 }
 
+export interface HomeUpgrade {
+  key: string
+  name: string
+  level: number
+  price: number
+}
+
 export interface Decoration {
   id: number
   item_key: string
@@ -393,6 +400,8 @@ export interface FarmOut extends Progress {
   pots: FarmPot[]
   catalogue: CatalogueItem[]
   decorations: Decoration[]
+  home_level: number
+  home: HomeUpgrade[]
 }
 
 export type Access = 'local' | 'paired' | 'none'
@@ -422,6 +431,11 @@ export interface PairedDevice {
   name: string
   created_at: string
   last_seen: string
+}
+
+export interface UpgradeHomeOut {
+  coins: number
+  home_level: number
 }
 
 export interface BuyOut {

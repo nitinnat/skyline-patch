@@ -15,7 +15,7 @@ export type Overlay =
   | { kind: 'weather' }
   | { kind: 'level' }
   | { kind: 'guide' }
-  | { kind: 'shop'; focus?: string[] }
+  | { kind: 'shop'; focus?: string[]; tab?: 'home' }
   | { kind: 'shed' }
   | { kind: 'location' }
 
@@ -56,6 +56,7 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       const next = action.interaction
       if (mode.kind === 'edit' || (mode.kind === 'place' && mode.step === 'lift')) return state
       if (next?.kind === 'plant') return { mode, overlay: { kind: 'pot', id: next.potId } }
+      if (next?.kind === 'home') return { mode, overlay: { kind: 'shop', tab: 'home' } }
       if (next) return { mode, overlay: { kind: next.kind } }
       return overlay.kind === 'shop' || overlay.kind === 'shed' ? { mode, overlay: NONE } : state
     }

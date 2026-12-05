@@ -75,3 +75,11 @@ test('a new visitor waits for a growth moment, and plays before a level-up', () 
   expect(queue).toEqual([toast(1), grow(1), visitor, level])
   expect(showing(run([next, next], queue))).toEqual(visitor)
 })
+
+test('a built upgrade plays right after any visit, ahead of growth, visitors and a level-up', () => {
+  const home: Moment = { kind: 'home', level: 2, name: 'Covered porch' }
+  const queue = run([add(visit), add(level), add(grow(1)), add(home)])
+
+  expect(queue).toEqual([visit, home, grow(1), level])
+  expect(showing(run([visited], queue))).toEqual(home)
+})

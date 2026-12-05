@@ -157,6 +157,13 @@ export const ShedIcon = (p: IconProps) => (
   </Line>
 )
 
+export const HomeIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3.5 11L12 4l8.5 7M5.5 9.5V20h13V9.5" />
+    <path d="M10 20v-5h4v5M15.5 6.5V4.5h2v3.6" />
+  </Line>
+)
+
 export const BuildIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M14.5 4.2l5.3 5.3-2.2 2.2-5.3-5.3z" />
@@ -515,6 +522,45 @@ export function MarkIcon({ mark, ...p }: IconProps & { mark: Mark }) {
 }
 
 const DECORATIONS: Record<string, ReactNode> = {
+  window_boxes: (
+    <>
+      <path d="M8 4.5h8v9H8z" fill="#9fb8c8" stroke="#5a4130" />
+      <path d="M12 4.5v9M8 9h8" stroke="#5a4130" />
+      <path d="M4 4.5h3.2v9H4zM16.8 4.5H20v9h-3.2z" fill="#7b9478" stroke="#4f6550" />
+      <circle cx="8" cy="14" r="1.6" fill="#e8645a" />
+      <circle cx="12" cy="13.6" r="1.6" fill="#f6d04d" />
+      <circle cx="16" cy="14" r="1.6" fill="#e8645a" />
+      <path d="M5 15h14l-1 4.5H6z" fill="#7b9478" stroke="#4f6550" />
+    </>
+  ),
+  porch: (
+    <>
+      <path d="M2.5 9.5L12 5l9.5 4.5z" fill="#b8553e" stroke="#7a3424" />
+      <path d="M5 10v10M19 10v10" stroke="#6b4a2f" strokeWidth="1.8" />
+      <path d="M3.5 20h17" stroke="#a9814f" strokeWidth="2" />
+      <path d="M8 16h8" stroke="#a9814f" strokeWidth="1.8" />
+      <path d="M8.5 16v3M15.5 16v3M12 9.5V12" stroke="#3c434d" />
+      <rect x="10.8" y="12" width="2.4" height="2.8" rx="0.6" fill="#ffd97a" stroke="#3c434d" />
+    </>
+  ),
+  chimney: (
+    <>
+      <path d="M16 4.5c-1-1.2.6-2 0-3" stroke="#bdb8b0" strokeWidth="1.4" />
+      <path d="M14 6.5h4.5V18H14z" fill="#a39d92" stroke="#6f6a62" />
+      <path d="M14 9.5h4.5M14 12.5h4.5M16.2 6.5v3M15.2 9.5v3" stroke="#6f6a62" strokeWidth="1" />
+      <path d="M13.4 5.4h5.7v1.4h-5.7z" fill="#77716a" stroke="#5c5751" />
+      <path d="M3 20l9-7 9 7z" fill="#b8553e" stroke="#7a3424" />
+    </>
+  ),
+  loft: (
+    <>
+      <path d="M3 12L12 4l9 8z" fill="#b8553e" stroke="#7a3424" />
+      <path d="M5 12h14v8H5z" fill="#f1e4cc" stroke="#8a7a62" />
+      <path d="M9 11.5V7.6l3-2.2 3 2.2v3.9z" fill="#f1e4cc" stroke="#8a7a62" />
+      <circle cx="12" cy="9" r="1.5" fill="#ffd97a" stroke="#6b4a2f" />
+      <path d="M10.5 20v-4.5h3V20z" fill="#6b4a2f" />
+    </>
+  ),
   fence: (
     <>
       <path d="M5 20V7l2-2.5L9 7v13M15 20V7l2-2.5L19 7v13" fill="#f6efe2" stroke="#8a6a4f" />

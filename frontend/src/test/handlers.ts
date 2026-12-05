@@ -533,6 +533,13 @@ export const demoFarm: FarmOut = {
     { id: 1, item_key: 'bench', x: 8, y: 16 },
     { id: 2, item_key: 'lantern', x: null, y: null },
   ],
+  home_level: 0,
+  home: [
+    { key: 'window_boxes', name: 'Window boxes and shutters', level: 4, price: 400 },
+    { key: 'porch', name: 'Covered porch', level: 8, price: 900 },
+    { key: 'chimney', name: 'Stone chimney and hearth', level: 13, price: 1500 },
+    { key: 'loft', name: 'Loft with a dormer window', level: 19, price: 2400 },
+  ],
 }
 
 const herbLook = { leaf: 'oval', flower_shape: 'spike', density: 0.8, leaf_size: 0.8, ...fruitless } as const
@@ -620,6 +627,7 @@ export const handlers = [
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
+  http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 })),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
   http.get('/api/farm/sightings', () => HttpResponse.json([])),

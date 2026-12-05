@@ -2,7 +2,7 @@ import type { CatalogueItem, Decoration, FarmOut, FarmPot } from '../api/types'
 
 export type Point = { x: number; y: number }
 export type Direction = 'up' | 'left' | 'right' | 'down'
-export type Interaction = { kind: 'plant'; potId: number } | { kind: 'shop' } | { kind: 'shed' }
+export type Interaction = { kind: 'plant'; potId: number } | { kind: 'shop' } | { kind: 'shed' } | { kind: 'home' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
 const WALKABLE = 'gpy'
@@ -90,12 +90,12 @@ export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot
   return scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
 }
 
-// The shop or shed a tap lands on, by its whole footprint or its door: the panel it opens straight away.
+// The building a tap lands on, by its whole footprint or its door: the panel it opens straight away.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
-  for (const kind of ['shop', 'shed'] as const) {
-    const { x, y, w, h, door } = farm.layout[kind]
+  for (const name of BUILDINGS) {
+    const { x, y, w, h, door } = farm.layout[name]
     const onBody = tap.x >= x && tap.x < x + w && tap.y >= y && tap.y < y + h
-    if (onBody || same(tap, pointOf(door))) return { kind }
+    if (onBody || same(tap, pointOf(door))) return { kind: name === 'cottage' ? 'home' : name }
   }
   return null
 }
@@ -131,6 +131,7 @@ export const trapped = (farm: FarmOut, blocked: Set<string>, at: Point) =>
 export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
   if (same(at, pointOf(farm.layout.shop.door))) return { kind: 'shop' }
   if (same(at, pointOf(farm.layout.shed.door))) return { kind: 'shed' }
+  if (same(at, pointOf(farm.layout.cottage.door))) return { kind: 'home' }
   return null
 }
 
