@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
-import { demoFarm } from '../test/handlers'
+import { demoFarm, demoGarden } from '../test/handlers'
 import type { Stage } from '../world'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
-import { placeable, pointOf } from './grid'
+import { BUILDINGS, placeable, pointOf } from './grid'
 import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
@@ -350,6 +350,131 @@ test('a growth moment waits while a sheet covers its pot and is offered once the
 const run = (scene: FarmScene3D, seconds: number) => {
   for (let t = 0; t < seconds; t += 1 / 30) scene.tick(1 / 30)
 }
+
+const CHICAGO = demoGarden.timezone
+const farmBoxes = (farm: FarmOut) => [...farm.layout.yards, ...BUILDINGS.map((name) => farm.layout[name])]
+const corners = (boxes: { x: number; y: number; w: number; h: number }[]) =>
+  boxes.flatMap(({ x, y, w, h }) => [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h],
+  ])
+const onScreen = (stage: Stage, boxes: { x: number; y: number; w: number; h: number }[]) =>
+  corners(boxes).every(([x, z]) => {
+    const ndc = new THREE.Vector3(x, 0, z).project(stage.camera)
+    return Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1
+  })
+const viewAt = (stage: Stage) => stage.camera.position.clone()
+const pointer = (type: string, button: number) =>
+  new PointerEvent(type, { clientX: 400, clientY: 300, pointerId: 1, button, pointerType: 'mouse' })
+const reduceMotion = () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
+  return () => {
+    window.matchMedia = original
+  }
+}
+
+test('the opening shot starts on the whole farm and eases down to the home view', () => {
+  localStorage.clear()
+  const { scene, stage } = mount()
+  const home = viewAt(stage)
+
+  scene.open(CHICAGO)
+  scene.tick(1 / 30)
+  expect(onScreen(stage, farmBoxes(demoFarm))).toBe(true)
+  expect(viewAt(stage).distanceTo(home)).toBeGreaterThan(1)
+
+  run(scene, 5)
+  expect(viewAt(stage).distanceTo(home)).toBeLessThan(0.01)
+})
+
+test('a tap during the opening shot lands on the home view at once', () => {
+  localStorage.clear()
+  const { scene, stage } = mount()
+  const home = viewAt(stage)
+  const input = createInput(scene)
+  scene.open(CHICAGO)
+  run(scene, 0.5)
+
+  input.down(pointer('pointerdown', 0))
+  scene.tick(1 / 30)
+  input.cancel(pointer('pointercancel', 0))
+
+  expect(viewAt(stage).distanceTo(home)).toBeLessThan(0.01)
+})
+
+test('a drag during the opening shot lands on the home view at once', () => {
+  localStorage.clear()
+  const { scene, stage } = mount()
+  const home = viewAt(stage)
+  const input = createInput(scene)
+  scene.open(CHICAGO)
+  run(scene, 0.5)
+
+  input.down(pointer('pointerdown', 2))
+  scene.tick(1 / 30)
+  input.up(pointer('pointerup', 2))
+
+  expect(viewAt(stage).distanceTo(home)).toBeLessThan(0.01)
+})
+
+test('the opening shot plays once a garden day', () => {
+  localStorage.clear()
+  const first = mount()
+  first.scene.open(CHICAGO)
+  run(first.scene, 5)
+
+  const second = mount()
+  const home = viewAt(second.stage)
+  second.scene.open(CHICAGO)
+  second.scene.tick(1 / 30)
+  expect(viewAt(second.stage).distanceTo(home)).toBeLessThan(0.01)
+})
+
+test('with reduced motion the farm opens at the home view, with no shot', () => {
+  localStorage.clear()
+  const restore = reduceMotion()
+  try {
+    const { scene, stage } = mount()
+    const home = viewAt(stage)
+    scene.open(CHICAGO)
+    scene.tick(1 / 30)
+    expect(viewAt(stage).distanceTo(home)).toBeLessThan(0.01)
+  } finally {
+    restore()
+  }
+})
+
+test('Overview frames every yard and building, Overview again or Find me brings the gardener back', () => {
+  const { scene, stage } = mount()
+  scene.overview()
+  run(scene, 5)
+  expect(onScreen(stage, farmBoxes(demoFarm))).toBe(true)
+  const overviewed = viewAt(stage)
+
+  scene.overview()
+  run(scene, 5)
+  expect(viewAt(stage).distanceTo(overviewed)).toBeGreaterThan(1)
+
+  const back = mount()
+  back.scene.findHero()
+  run(back.scene, 5)
+  expect(viewAt(stage).distanceTo(viewAt(back.stage))).toBeLessThan(0.01)
+})
+
+test('with reduced motion Overview cuts to the whole farm', () => {
+  const restore = reduceMotion()
+  try {
+    const { scene, stage } = mount()
+    scene.overview()
+    scene.tick(1 / 30)
+    expect(onScreen(stage, farmBoxes(demoFarm))).toBe(true)
+  } finally {
+    restore()
+  }
+})
 
 test('an answered water quest splashes only once the hero has walked over and tipped the can', () => {
   const { scene } = mount()
