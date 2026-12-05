@@ -181,7 +181,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       </header>
 
       {wide && today.data && !editing && (
-        <aside className="glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] bottom-28 left-5 z-10 w-[23rem] overflow-y-auto overscroll-contain rounded-panel p-4">
+        <aside className="glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] bg-cream/92! bottom-28 left-5 z-10 w-[23rem] overflow-y-auto overscroll-contain rounded-panel p-4">
           {quests(false)}
         </aside>
       )}
