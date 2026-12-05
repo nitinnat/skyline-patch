@@ -137,9 +137,13 @@ test('lowering a pot sheet during a visit keeps the camera with the hero and the
   run(cam, 3)
 
   expect(cam.mode.kind).toBe('follow')
-  const centre = cam.centre()
-  const between = { x: (HERO.x + YARD.x + YARD.w / 2) / 2, z: (HERO.z + YARD.y + YARD.h / 2) / 2 }
-  expect(Math.hypot(centre.x - between.x, centre.z - between.z)).toBeLessThan(2)
+  const [topLeft, bottomRight] = [cam.groundUnder(0, 60), cam.groundUnder(390, 844 - 290)]
+  for (const { x, z } of [HERO, { x: YARD.x, z: YARD.y }, { x: YARD.x + YARD.w, z: YARD.y + YARD.h }]) {
+    expect(x).toBeGreaterThan(topLeft?.x ?? NaN)
+    expect(x).toBeLessThan(bottomRight?.x ?? NaN)
+    expect(z).toBeGreaterThan(topLeft?.z ?? NaN)
+    expect(z).toBeLessThan(bottomRight?.z ?? NaN)
+  }
 })
 
 test('a visit zooms out to show a far hero with his pot, and back in to where it was as he arrives', () => {
@@ -221,4 +225,153 @@ test('a yard frame or an inset that arrives during a pan waits until the pan end
   cam.panEnd(false)
   cam.step(1 / 60, still)
   expect(cam.inset.bottom).toBe(300)
+})
+
+const LAPTOP = { left: 0, top: 0, width: 1280, height: 800 }
+
+// The ground at the screen's four corners lies on the world: the map, or the border trees' crowns past its far edge.
+function showsOnlyWorld(cam: FarmCamera, view = PHONE) {
+  for (const [x, y] of [
+    [0, 0],
+    [view.width, 0],
+    [0, view.height],
+    [view.width, view.height],
+  ]) {
+    const seen = cam.groundUnder(x, y)
+    expect(seen?.x).toBeGreaterThanOrEqual(-1e-6)
+    expect(seen?.x).toBeLessThanOrEqual(40 + 1e-6)
+    expect(seen?.z).toBeGreaterThanOrEqual(-1.5 - 1e-6)
+    expect(seen?.z).toBeLessThanOrEqual(40 + 1e-6)
+  }
+}
+
+test('a pinch zooms about the ground between the fingers, even with both fingers moving before a frame', () => {
+  const { cam } = camera()
+  cam.distance = 24
+  let a = [150, 500]
+  let b = [250, 500]
+  const middle = () => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const
+  const spread = () => Math.hypot(a[0] - b[0], a[1] - b[1])
+  cam.panStart(...middle())
+  const grabbed = cam.groundUnder(...middle())
+  for (let k = 0; k < 20; k++) {
+    for (const finger of [a, b]) {
+      const before = spread()
+      finger[0] += finger === a ? -6 : 6
+      finger[1] -= 2
+      cam.zoomAt(...middle(), before / spread(), false)
+      cam.panMove(...middle())
+    }
+    cam.step(1 / 60, still)
+  }
+
+  expect(cam.distance).toBeLessThan(15)
+  const under = cam.groundUnder(...middle())
+  expect(under?.x).toBeCloseTo(grabbed?.x ?? NaN, 3)
+  expect(under?.z).toBeCloseTo(grabbed?.z ?? NaN, 3)
+})
+
+test('pinching all the way out stops where the world still covers the screen', () => {
+  for (const view of [PHONE, LAPTOP]) {
+    const { cam } = camera(view)
+    cam.zoomAt(view.width / 2, view.height / 2, 20, false)
+    run(cam, 2)
+    showsOnlyWorld(cam, view)
+    expect(cam.distance).toBeLessThan(60)
+  }
+})
+
+test('a fast fling towards the edge glides out a little and settles back, never showing past the world', () => {
+  vi.useFakeTimers()
+  for (const [dx, dy] of [
+    [-300, 400],
+    [300, -400],
+    [0, 600],
+  ]) {
+    const { cam } = camera()
+    cam.distance = 18
+    run(cam, 1)
+    cam.panStart(195, 422)
+    for (let k = 1; k <= 6; k++) {
+      vi.advanceTimersByTime(16)
+      cam.panMove(195 + (dx * k) / 6, 422 + (dy * k) / 6)
+      cam.step(1 / 60, still)
+      showsOnlyWorld(cam)
+    }
+    cam.panEnd(true)
+    const { velocity } = cam.mode.kind === 'free' ? cam.mode : { velocity: { x: 0, z: 0 } }
+    expect(Math.hypot(velocity.x, velocity.z)).toBeGreaterThan(5)
+    for (let k = 0; k < 180; k++) {
+      cam.step(1 / 60, still)
+      showsOnlyWorld(cam)
+    }
+  }
+})
+
+test('a visit near the world edge beside an open panel comes closer rather than show past the world', () => {
+  const { cam } = camera(LAPTOP)
+  cam.setInset({ left: 400, right: 0, top: 80, bottom: 120 }, false)
+  cam.distance = 20
+  cam.setAlongside({ x: 6, y: 12, w: 1, h: 1 })
+  cam.follow()
+
+  const hero = { x: 6, z: 14 }
+  for (let k = 0; k < 300; k++) {
+    cam.step(1 / 60, { frozen: false, hero })
+    showsOnlyWorld(cam, LAPTOP)
+  }
+
+  expect(cam.distance).toBeLessThan(20)
+  expect(cam.groundUnder(400, 450)?.x).toBeLessThan(hero.x)
+})
+
+test('a portrait phone fills the uncovered area with a wide yard, cropping its sides around its pots', () => {
+  const { cam } = camera()
+  cam.setInset({ left: 0, right: 0, top: 150, bottom: 90 }, false)
+  const wide = { x: 4, y: 9, w: 14, h: 9 }
+  const pots = [{ x: 5, y: 10, w: 2, h: 2 }]
+
+  cam.lookAt(cam.fill(wide, pots), true)
+
+  expect(cam.groundUnder(195, 150)?.z).toBeGreaterThan(wide.y - 1.5)
+  expect(cam.groundUnder(195, 844 - 90)?.z).toBeLessThan(wide.y + wide.h + 1.5)
+  expect(cam.centre().x).toBeLessThan(wide.x + wide.w / 2)
+  expect(cam.groundUnder(0, 422)?.x).toBeGreaterThan(wide.x - 1)
+
+  const laptop = camera(LAPTOP).cam
+  expect(laptop.fill(wide, pots)).toEqual(laptop.frame([wide]))
+})
+
+test('a kept yard is reframed in the uncovered area as the HUD around it changes', () => {
+  const { cam } = camera()
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
+  cam.keep(YARD, true)
+  const before = cam.distance
+
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 360 }, false)
+  run(cam, 3)
+
+  const centre = cam.centre()
+  expect(Math.hypot(centre.x - (YARD.x + YARD.w / 2), centre.z - (YARD.y + YARD.h / 2))).toBeLessThan(0.6)
+  expect(cam.distance).toBeGreaterThan(before)
+})
+
+test('a sheet beside the view frames its pot when the camera is not following, and closing it goes back', () => {
+  const { cam } = camera(LAPTOP)
+  cam.distance = 22
+  run(cam, 1)
+  cam.setInset({ left: 0, right: 0, top: 80, bottom: 120 }, false)
+  const earlier = { ...cam.focus }
+  cam.noteSheet({ x: 26, y: 20, w: 1, h: 1 })
+
+  cam.setInset({ left: 0, right: 420, top: 80, bottom: 120 }, false)
+  run(cam, 3)
+  const centre = cam.centre()
+  expect(Math.hypot(centre.x - 26.5, centre.z - 20.5)).toBeLessThan(1)
+
+  cam.noteSheet(null)
+  cam.setInset({ left: 0, right: 0, top: 80, bottom: 120 }, false)
+  run(cam, 3)
+  expect(cam.focus.x).toBeCloseTo(earlier.x, 1)
+  expect(cam.focus.z).toBeCloseTo(earlier.z, 1)
 })
