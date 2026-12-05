@@ -12,6 +12,7 @@ say() { echo "[publish] $*" >&2; }
 refuse() { say "refused: $*"; notes+=("$*"); }
 field() { jq -r "$1 // empty" "$actions"; }
 
+gh auth setup-git
 actions=$out/actions.json
 [[ -f $actions && $(stat -c %s "$actions") -le 1048576 ]] && jq -e 'type == "object"' "$actions" >/dev/null ||
   { say "no valid actions.json (missing, over 1 MB or not a JSON object)"; echo '{"published": false}'; exit 1; }
