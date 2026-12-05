@@ -14,6 +14,7 @@ export type LogAction =
   | 'looked_ok'
   | 'looked_off'
   | 'stage_changed'
+  | 'grew'
   | 'photo'
 
 export interface ProfileSummary extends PlantLooks {
@@ -200,6 +201,22 @@ export interface ActionOut extends Progress {
   leveled_up: boolean
   unlocked: string[]
   message: string
+}
+
+export interface GrewPlant {
+  plant_id: number
+  name: string
+  stage: Stage
+}
+
+export interface WrapUp {
+  day: string
+  show: boolean
+  answered: number
+  coins_earned: number
+  xp_earned: number
+  grew: GrewPlant[]
+  tomorrow: string | null
 }
 
 export interface PotPhotoOut {
