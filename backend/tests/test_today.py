@@ -22,7 +22,7 @@ WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water t
 LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Look in on the basil",
            "reason": "How does the basil look today?", "reward_coins": 5, "status": "open"}
 PROTECT = {"id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
-           "reason": "Shelter the basil: low of 28F coming, it suffers below 40F.", "reward_coins": 15,
+           "reason": "Low of 28F coming, it suffers below 40F.", "reward_coins": 15,
            "status": "open"}
 FROST = {"temp_min_f": {1: 28.0}}
 NOON, FOUR, EIGHT = DEFAULT_NOW, DEFAULT_NOW + timedelta(hours=4), DEFAULT_NOW + timedelta(hours=8)
@@ -191,7 +191,7 @@ async def test_headline_frost(client, plant, frosty_http):
     assert payload["weather"]["temp_min_f"] == 50.0
     assert payload["quests"][1] == {
         "id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
-        "reason": "Shelter the basil: low of 28F coming, it suffers below 40F.", "reward_coins": 15, "status": "open",
+        "reason": "Low of 28F coming, it suffers below 40F.", "reward_coins": 15, "status": "open",
     }
     assert kinds(payload) == {"water", "protect", "look_in"}
 
