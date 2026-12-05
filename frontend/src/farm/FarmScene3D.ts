@@ -624,17 +624,48 @@ export class FarmScene3D {
         const [qb, pb] = score(b)
         return qb - qa || pb - pa
       })
-      if (first) return this.lookAt(this.frameBoxes([first]), true)
+      if (first) {
+        this.lookAt(this.frameBoxes([first]), true)
+        return this.reportYard(first.area_id)
+      }
     }
-    const plain = this.frameBoxes(yards)
-    const wide = this.frameBoxes([...yards, ...BUILDINGS.map((name) => layout[name])])
+    const hero = { x: this.tile.x, y: this.tile.y, w: 1, h: 1 }
+    const plain = this.frameBoxes([...yards, hero])
+    const wide = this.frameBoxes([...yards, hero, ...BUILDINGS.map((name) => layout[name])])
     this.lookAt(wide.distance <= plain.distance * 1.25 ? wide : plain, true)
   }
 
   // Eases to one yard, filling the uncovered area with it; the page's yard switcher sends this.
   focusYard(areaId: number) {
     const yard = this.farm.layout.yards.find(({ area_id }) => area_id === areaId)
-    if (yard) this.lookAt(this.frameBoxes([yard]), false)
+    if (!yard) return
+    this.lookAt(this.frameBoxes([yard]), false)
+    this.reportYard(areaId)
+  }
+
+  private shownYard: number | null = null
+
+  private reportYard(areaId: number) {
+    if (areaId === this.shownYard) return
+    this.shownYard = areaId
+    bridge.emit('yard-focused', areaId)
+  }
+
+  // The yard nearest the middle of the uncovered area, told to the page when it changes after a pan.
+  private yardInView() {
+    const middle = { x: this.focus.x - this.shift().x, z: this.focus.z - this.shift().z }
+    const [nearest] = [...this.farm.layout.yards].sort(
+      (a, b) =>
+        Math.hypot(a.x + a.w / 2 - middle.x, a.y + a.h / 2 - middle.z) -
+        Math.hypot(b.x + b.w / 2 - middle.x, b.y + b.h / 2 - middle.z),
+    )
+    if (nearest) this.reportYard(nearest.area_id)
+  }
+
+  // What the pointer would do here: open a pot or a building, or grab the ground.
+  cursorAt(clientX: number, clientY: number, rect: DOMRect) {
+    if (this.potUnder(clientX, clientY, rect) !== null) return 'pointer'
+    return this.stage.pick(clientX, clientY, this.landTargets) ? 'pointer' : 'grab'
   }
 
   // The camera that shows these boxes whole inside the part of the canvas the HUD leaves uncovered.
@@ -730,6 +761,7 @@ export class FarmScene3D {
 
   panEnd(fling: boolean) {
     if (!this.panning) return
+    this.yardInView()
     if (!fling || performance.now() - this.panning.last[2] > 80) this.velocity = { x: 0, z: 0 }
     this.panning = null
     this.focus = { ...this.focus }
@@ -1254,6 +1286,7 @@ function frameRate(parent: HTMLElement, stage: Stage) {
 export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
+  canvas.style.cursor = 'grab'
   const stage = createStage(canvas, place)
   parent.append(canvas)
   const scene = new FarmScene3D(stage, canvas, farm)
@@ -1423,11 +1456,12 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
       scene.panMove(x, y, box())
       pan = id
       press = null
+      canvas.style.cursor = 'grabbing'
       return
     }
     if (event.pointerType === 'mouse' && !touches.size) {
       const potId = scene.hover(scene.potUnder(x, y, box()))
-      canvas.style.cursor = potId === null ? '' : editing ? 'grab' : 'pointer'
+      canvas.style.cursor = potId !== null && editing ? 'grab' : scene.cursorAt(x, y, box())
     }
   }
   const lift = (event: PointerEvent, report: boolean) => {
@@ -1442,6 +1476,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     }
     if (pan === id) {
       pan = null
+      canvas.style.cursor = 'grab'
       return scene.panEnd(report)
     }
     if (editing) return editUp(event, report)

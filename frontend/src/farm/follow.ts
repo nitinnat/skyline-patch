@@ -93,24 +93,16 @@ export function groundAt(focus: Ground, distance: number, aspect: number, ndc: [
   return { x: eye.x + t * direction[0], z: eye.z + t * direction[2] }
 }
 
-// Where the view's centre may go so the screen never shows the void past the map: the top edge of the screen stays
-// within the border trees (their crowns cover `SLACK` tiles past the map's far edge), and the bottom edge above the
-// map's near end. A view wider than the map may sit anywhere that keeps the map across its middle; a view deeper
-// than the map keeps its top edge on the trees first.
+// Where the view's centre may go. Across, anywhere over the map, so a pan always moves at every zoom. Into the
+// ground, from where the top edge of the screen sits on the border trees (their crowns cover `SLACK` tiles past the
+// map's far edge, so no sky shows) to the map's near end. Zoomed so far out that even that would show sky, the far
+// limit stops at the middle of the map, so the view can still be panned.
 export const SLACK = 1.5
 
 export function viewLimits(distance: number, aspect: number, width: number, depth: number, fov = FOV) {
-  const origin = { x: 0, z: 0 }
-  const top = groundAt(origin, distance, aspect, [0, 1], fov)
-  const corner = groundAt(origin, distance, aspect, [1, 1], fov)
-  const bottom = groundAt(origin, distance, aspect, [0, -1], fov)
-  if (!top || !corner || !bottom) return { x: [width / 2, width / 2], z: [depth / 2, depth / 2] }
-  const half = corner.x
-  const x: [number, number] = half * 2 >= width ? [width - half, half] : [half, width - half]
-  const low = -top.z - SLACK
-  const high = depth - bottom.z + SLACK
-  const z: [number, number] = low > high ? [low, low] : [low, high]
-  return { x, z }
+  const top = groundAt({ x: 0, z: 0 }, distance, aspect, [0, 1], fov)
+  const far = top ? Math.min(-top.z - SLACK, depth / 2) : depth / 2
+  return { x: [0, width] as [number, number], z: [Math.max(0, far), depth] as [number, number] }
 }
 
 // The view's centre moved in from the edge so the view stays on the map, or a map smaller than the view centred.
