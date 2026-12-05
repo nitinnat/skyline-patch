@@ -8,11 +8,18 @@ import { type WeatherLook, windVector } from '../world/weatherModel'
 import type { Glow } from './farmModels'
 import type { PlannedDecoration } from './farmPlan'
 import { owned, type Point } from './grid'
-import { birdGeometry, DIAL, FROG, type LivingKey, livingModel } from './livingModels'
+import { birdGeometry, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
+import { BRAZIER_FIRE, isSeasonal, seasonalModel } from './seasonalModels'
 
 const HEARING = 14
 const RIM = { radius: 0.34, height: 0.776 }
 export const FLIGHT = 1.8
+
+// The living and seasonal decorations, which this layer draws; everything else is a model of its own.
+export const isAnimated = (key: string) => isLiving(key) || isSeasonal(key)
+
+const STIR_REACH = 0.8
+const FOOTPRINTS: Record<string, [number, number]> = { pond: [1.8, 1.8], hammock: [1.9, 0.7] }
 
 const windiness = (mph: number) => THREE.MathUtils.clamp((mph - 6) / 19, 0, 1)
 const nearby = (distance: number) => Math.max(0, 1 - distance / HEARING) ** 2
@@ -132,8 +139,8 @@ const LIVING_VERTEX_HEAD = `
 attribute float aRough;
 attribute vec4 aMove;
 varying float vRough;
-uniform float uTime, uSway, uSwing, uCroak, uFlap, uShade;
-uniform vec2 uWind, uShadow;
+uniform float uTime, uSway, uSwing, uCroak, uFlap, uShade, uStir, uFlame;
+uniform vec2 uWind, uShadow, uStirAt;
 vec3 livingTilt(vec3 o, float a) {
   vec2 n = vec2(-uWind.y, uWind.x);
   float u = dot(o.xz, uWind);
@@ -164,9 +171,27 @@ vRough = aRough;
     vColor.rgb *= 1.0 - 0.55 * uShade;
   }
   else if (code > 4.5 && code < 5.5) transformed = pivot + o * (1.0 + uCroak);
-  else if (code > 5.5) {
+  else if (code > 5.5 && code < 6.5) {
     float a = sign(o.x) * uFlap;
     transformed = pivot + vec3(o.x * cos(a) - o.y * sin(a), o.x * sin(a) + o.y * cos(a), o.z);
+  }
+  else if (code > 6.5 && code < 7.5) {
+    vec2 away = pivot.xz - uStirAt;
+    float d = length(away);
+    float lift = uStir * (1.0 - smoothstep(0.15, ${STIR_REACH.toFixed(2)}, d));
+    float h = fract(sin(phase) * 43758.5453);
+    vec2 out2 = (d > 0.0001 ? away / d : vec2(cos(phase), sin(phase))) * lift * (0.2 + 0.35 * h);
+    transformed = pivot + livingTilt(o, lift * (1.5 + 2.5 * h) * sin(uTime * (3.0 + 4.0 * h) + phase));
+    transformed += vec3(out2.x, lift * (0.18 + 0.4 * h) * (0.75 + 0.25 * sin(uTime * 5.0 + phase)), out2.y);
+  }
+  else if (code > 7.5 && code < 8.5) {
+    float lick = 0.82 + 0.18 * sin(uTime * 9.0 + phase) + 0.1 * sin(uTime * 23.0 + phase * 3.0);
+    float lean = 0.05 * sin(uTime * 4.0 + phase) * o.y;
+    transformed = pivot + vec3(o.x * uFlame + lean, o.y * uFlame * lick, o.z * uFlame + lean * 0.6);
+  }
+  else if (code > 8.5) {
+    float a = (0.025 + uSwing * 0.6) * sin(uTime * 1.3 + phase);
+    transformed = pivot + vec3(o.x, o.y * cos(a) - o.z * sin(a), o.y * sin(a) + o.z * cos(a));
   }
 }`
 
@@ -197,8 +222,8 @@ const WATER_NORMAL = `#include <normal_fragment_maps>
   diffuseColor.rgb += rings * 0.06;
 }`
 
-function livingMaterial(uniforms: Record<string, THREE.IUniform>) {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+function livingMaterial(uniforms: Record<string, THREE.IUniform>, emissive = 0x000000) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive })
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
@@ -240,10 +265,11 @@ function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
   return copy
 }
 
-const LAYERS = ['solid', 'water', 'glass', 'pool'] as const
+const LAYERS = ['solid', 'water', 'glass', 'ember', 'pool'] as const
 
-// The six living decorations. Every placement of every kind is merged into one mesh per layer (stone and wood, water,
-// lamp glass, the lamps' pools of light), so they cost a handful of draw calls however many are placed. Their motion
+// The six living decorations and the twelve seasonal ones. Every placement of every kind is merged into one mesh per
+// layer (stone and wood, water, lamp glass, a brazier's fire, the pools of light), so they cost a handful of draw calls
+// however many are placed. Their motion
 // runs in the shaders off a few shared uniforms; only the visiting bird is moved here.
 export class LivingDecorations {
   readonly group = new THREE.Group()
@@ -260,8 +286,12 @@ export class LivingDecorations {
     uShadow: { value: new THREE.Vector2() },
     uRipple: { value: 0 },
     uRain: { value: 0 },
+    uStir: { value: 0 },
+    uStirAt: { value: new THREE.Vector2() },
+    uFlame: { value: 0 },
   }
   private readonly solid = livingMaterial(this.uniforms)
+  private readonly ember = livingMaterial(this.uniforms, BRAZIER_FIRE)
   private readonly water = waterMaterial(this.uniforms)
   private readonly pool = new THREE.MeshBasicMaterial({
     vertexColors: true,
@@ -278,6 +308,10 @@ export class LivingDecorations {
   private baths: THREE.Vector3[] = []
   private chimes: { at: THREE.Vector3; wait: number }[] = []
   private frogs: THREE.Vector3[] = []
+  private piles: THREE.Vector3[] = []
+  private stirring = false
+  private readonly heroWas = new THREE.Vector3()
+  private braziers: { at: THREE.Vector3; wait: number }[] = []
   private croakWait = 3
   private croakT = Infinity
   private visitor: Bird = { mode: 'away', wait: 9 }
@@ -299,10 +333,10 @@ export class LivingDecorations {
     if (key === this.key) return this.proxies
     this.key = key
     this.clear()
-    const lists = { solid: [], water: [], glass: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
+    const lists = { solid: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
     const matrix = new THREE.Matrix4()
     decorations.forEach(({ key: item, x, z, tile }, i) => {
-      const model = livingModel(item as LivingKey)
+      const model = isSeasonal(item) ? seasonalModel(item) : livingModel(item as LivingKey)
       matrix.makeRotationY(turns[i]).setPosition(x, 0, z)
       for (const layer of LAYERS) {
         const geometry = model[layer]
@@ -311,15 +345,18 @@ export class LivingDecorations {
       const proxy = new THREE.Mesh(this.box, this.hidden)
       proxy.visible = false
       proxy.position.set(x, 0, z)
-      proxy.scale.set(item === 'pond' ? 1.8 : 0.7, model.height, item === 'pond' ? 1.8 : 0.7)
+      const [w, d] = FOOTPRINTS[item] ?? [0.7, 0.7]
+      proxy.scale.set(w, model.height, d)
       proxy.userData.tile = tile
       this.proxies.push(proxy)
       const at = new THREE.Vector3(x, 0, z)
       if (item === 'bird_bath') this.baths.push(at)
       if (item === 'wind_chime') this.chimes.push({ at: at.clone().add(new THREE.Vector3(0.42, 1.3, 0)), wait: this.random() * 4 })
       if (item === 'pond') this.frogs.push(at.clone().add(new THREE.Vector3(FROG.x, 0, FROG.z)))
+      if (item === 'leaf_pile') this.piles.push(at)
+      if (item === 'brazier') this.braziers.push({ at: at.clone().setY(0.7), wait: this.random() * 3 })
     })
-    const materials = { solid: this.solid, water: this.water, glass: this.glow.lamp, pool: this.pool }
+    const materials = { solid: this.solid, water: this.water, glass: this.glow.lamp, ember: this.ember, pool: this.pool }
     for (const layer of LAYERS) {
       if (!lists[layer].length) continue
       const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), materials[layer])
@@ -354,6 +391,10 @@ export class LivingDecorations {
     this.pool.opacity = glow
     const pool = this.meshes.find(({ material }) => material === this.pool)
     if (pool) pool.visible = glow > 0.02
+    u.uFlame.value = 0.45 + 0.55 * glow
+    this.ember.emissiveIntensity = 0.5 + 2.5 * glow
+    this.stir(dt, hero, still)
+    this.crackle(dt, hero, glow)
     this.chime(dt, hero, look.wind)
     this.croak(dt, hero, sun?.phase === 'dusk', still)
     this.visit(dt, still, glow < 0.3 && look.rain < 0.1 && look.snow < 0.1)
@@ -366,6 +407,32 @@ export class LivingDecorations {
       chime.wait = chimeGap(mph) * (0.6 + this.random() * 0.8)
       const gain = chimeLevel(mph, chime.at.distanceTo(hero))
       if (gain > 0.01) sfx.play('chime', { gain, pan: THREE.MathUtils.clamp((chime.at.x - hero.x) / 6, -0.8, 0.8) })
+    }
+  }
+
+  // Walking through a leaf pile lifts the leaves around the hero; they drift back down once he has passed.
+  private stir(dt: number, hero: THREE.Vector3, still: boolean) {
+    const u = this.uniforms
+    const step = hero.distanceTo(this.heroWas)
+    this.heroWas.copy(hero)
+    const walking = step > dt * 0.3 && step < 1
+    const inside = walking && !still && this.piles.some((pile) => Math.hypot(pile.x - hero.x, pile.z - hero.z) < STIR_REACH * 0.7)
+    if (inside) {
+      if (!this.stirring && u.uStir.value < 0.4) sfx.play('rustle', { gain: 0.8 })
+      u.uStirAt.value.set(hero.x, hero.z)
+      u.uStir.value = Math.min(1, u.uStir.value + dt * 5)
+    } else u.uStir.value = Math.max(0, u.uStir.value - dt * 0.7)
+    this.stirring = inside
+  }
+
+  // A brazier crackles softly now and then once the evening comes, heard only nearby.
+  private crackle(dt: number, hero: THREE.Vector3, glow: number) {
+    for (const brazier of this.braziers) {
+      brazier.wait -= dt
+      if (brazier.wait > 0) continue
+      brazier.wait = 1.5 + this.random() * 3.5
+      const gain = 0.7 * THREE.MathUtils.smoothstep(glow, 0.3, 0.8) * nearby(brazier.at.distanceTo(hero) * 1.6)
+      if (gain > 0.01) sfx.play('crackle', { gain, pan: THREE.MathUtils.clamp((brazier.at.x - hero.x) / 6, -0.8, 0.8) })
     }
   }
 
@@ -415,11 +482,13 @@ export class LivingDecorations {
     this.baths = []
     this.chimes = []
     this.frogs = []
+    this.piles = []
+    this.braziers = []
   }
 
   dispose() {
     this.clear()
     this.group.removeFromParent()
-    for (const resource of [this.solid, this.water, this.pool, this.hidden, this.box]) resource.dispose()
+    for (const resource of [this.solid, this.ember, this.water, this.pool, this.hidden, this.box]) resource.dispose()
   }
 }
