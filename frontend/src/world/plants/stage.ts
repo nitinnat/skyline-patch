@@ -15,6 +15,13 @@ export const STAGE_STYLE: Record<Stage, StageStyle> = {
   dormant: { scale: 0.7, fade: 0.42, bloom: false, leafiness: 0.55 },
 }
 
+const GROWTH: Stage[] = ['seedling', 'growing', 'blooming']
+
+export function grows(before: Stage, after: Stage) {
+  if (after === 'dormant' || before === after) return false
+  return before === 'dormant' || GROWTH.indexOf(after) > GROWTH.indexOf(before)
+}
+
 export const displayFeet = (inches: number) => Math.max(0.25, 1.4 * (Math.max(inches, 1) / 36) ** 0.62)
 
 export function plantSize(look: PlantLook, stage: Stage) {
