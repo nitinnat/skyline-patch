@@ -477,7 +477,7 @@ test('placing sends the tapped tile', async () => {
 
   await waitFor(() => expect(screen.queryByText(BANNER)).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), SPOT)
-  expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]])
+  await waitFor(() => expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]]))
   expect(reads).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
 })
@@ -874,7 +874,9 @@ test('a bought item is placed where it hovers with Place, and the farm plays on'
 
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Place a decoration' })).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(demoBuy.decoration.id), SPOT)
-  expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]])
+  await waitFor(() =>
+    expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]]),
+  )
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
 })

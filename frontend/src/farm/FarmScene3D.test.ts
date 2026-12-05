@@ -480,7 +480,7 @@ test('an answered water quest splashes only once the hero has walked over and ti
   const { scene } = mount()
   const splash = vi.spyOn(scene, 'splash')
 
-  scene.visit(first.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
   run(scene, 1)
   expect(splash).not.toHaveBeenCalled()
   run(scene, 11)
@@ -504,7 +504,7 @@ test('each tile he walks plays a footstep for the ground under him, by keys and 
   tread('left')
   expect(steps()).toEqual(['path', 'grass'])
 
-  scene.visit(first.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
   run(scene, 12)
   expect(steps().length).toBeGreaterThan(4)
   play.mockRestore()
@@ -515,8 +515,8 @@ test('answered quests are visited in the order answered', () => {
   const [, second] = demoFarm.pots
   const splash = vi.spyOn(scene, 'splash')
 
-  scene.visit(second.id, 'water')
-  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'water', 'watered')
+  scene.visit(first.id, 'water', 'watered')
   run(scene, 30)
 
   expect(splash.mock.calls).toEqual([[second.id], [first.id]])
@@ -527,8 +527,8 @@ test('tapping the ground cancels the queued visits', () => {
   const [, second] = demoFarm.pots
   const splash = vi.spyOn(scene, 'splash')
 
-  scene.visit(first.id, 'water')
-  scene.visit(second.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
   scene.tap(400, 300)
   run(scene, 30)
 
@@ -542,7 +542,7 @@ test('with reduced motion the splash lands at once, with no walk', () => {
     const { scene } = mount()
     const splash = vi.spyOn(scene, 'splash')
 
-    scene.visit(first.id, 'water')
+    scene.visit(first.id, 'water', 'watered')
 
     expect(splash).toHaveBeenCalledWith(first.id)
   } finally {
@@ -561,7 +561,7 @@ test('a sheltered pot keeps its cloche off until the wave ends, then keeps it on
   const { scene, stage } = mount()
   const before = cloches(stage, first.size)
 
-  scene.visit(first.id, 'protect')
+  scene.visit(first.id, 'protect', 'sheltered')
   run(scene, 1)
   expect(cloches(stage, first.size)).toBe(before)
   run(scene, 12)
@@ -577,7 +577,7 @@ test('cancelling the visits shows every answered cloche at once', () => {
   const { scene, stage } = mount()
   const before = cloches(stage, first.size)
 
-  scene.visit(first.id, 'protect')
+  scene.visit(first.id, 'protect', 'sheltered')
   expect(cloches(stage, first.size)).toBe(before)
   scene.tap(400, 300)
 
@@ -589,8 +589,8 @@ test('a refresh that takes away the visited pot moves on to the next visit', () 
   const [, second] = demoFarm.pots
   const splash = vi.spyOn(scene, 'splash')
 
-  scene.visit(first.id, 'water')
-  scene.visit(second.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
   run(scene, 0.05)
   const without = structuredClone(demoFarm)
   without.pots = without.pots.filter(({ id }) => id !== first.id)
@@ -631,10 +631,10 @@ test('a key held against a fence while an answer saves does not hold up the answ
   const splash = vi.spyOn(scene, 'splash')
 
   scene.press('down')
-  scene.visit(first.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
   run(scene, 1 / 30)
   scene.release('down')
-  scene.visit(second.id, 'water')
+  scene.visit(second.id, 'water', 'watered')
   run(scene, 30)
 
   expect(splash.mock.calls).toEqual([[first.id], [second.id]])
@@ -650,7 +650,7 @@ test.each([
   const without = structuredClone(demoFarm)
   without.pots = without.pots.filter(({ id }) => id !== first.id)
 
-  scene.visit(first.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
   run(scene, walked)
   const removedAt = hero.position.clone()
   scene.setFarm(without)
@@ -669,8 +669,8 @@ test('raising the sheet over a visit lands every answered splash at once and wal
   if (!hero) throw new Error('the hero is not in the scene')
   const splash = vi.spyOn(scene, 'splash')
 
-  scene.visit(first.id, 'water')
-  scene.visit(second.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
   run(scene, 0.5)
   scene.resolveVisits()
   expect(splash.mock.calls).toEqual([[first.id], [second.id]])
@@ -686,7 +686,7 @@ test('raising the sheet after the can has tipped does not splash that pot twice'
   const { scene } = mount()
   const splash = vi.spyOn(scene, 'splash')
 
-  scene.visit(first.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
   while (!splash.mock.calls.length) run(scene, 1 / 30)
   scene.resolveVisits()
 
@@ -706,8 +706,8 @@ test('the page hears where each pot is on screen the moment its visit lands, nev
     }),
   )
 
-  scene.visit(first.id, 'water')
-  scene.visit(second.id, 'protect')
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'protect', 'sheltered')
   run(scene, 1)
   expect(order).toEqual([])
   run(scene, 30)
@@ -729,8 +729,8 @@ test('cancelled visits land at once, but a pot whose can has already tipped does
   const landed: number[] = []
   offs.push(bridge.on('visit-landed', ({ potId }) => landed.push(potId)))
 
-  scene.visit(first.id, 'water')
-  scene.visit(second.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
   while (!splash.mock.calls.length) run(scene, 1 / 30)
   scene.tap(400, 300)
 
@@ -743,8 +743,8 @@ test('the page hears when visits start and when the last one has played out', ()
   const heard: boolean[] = []
   offs.push(bridge.on('visits-pending', (pending) => heard.push(pending)))
 
-  scene.visit(first.id, 'water')
-  scene.visit(second.id, 'water')
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
   run(scene, 30)
 
   expect(heard).toEqual([true, false])
@@ -767,7 +767,7 @@ test('on a phone, a long visit keeps the hero and the pot above the sheet as it 
   const pot = { x: far.tile_x + 0.5, z: far.tile_y + 0.5 }
   scene.setInset(inset)
 
-  scene.visit(far.id, 'water')
+  scene.visit(far.id, 'water', 'watered')
   run(scene, 0.1)
   inset.bottom = 0.34 * height
   scene.setInset({ ...inset })
@@ -794,7 +794,7 @@ test('a visit to another yard moves the yard switch once he gets there, and the 
   offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
   scene.focusYard(demoFarm.layout.yards[0].area_id)
 
-  scene.visit(far.id, 'water')
+  scene.visit(far.id, 'water', 'watered')
   run(scene, 0.5)
   expect(heard.at(-1)).toBe(demoFarm.layout.yards[0].area_id)
   run(scene, 30)

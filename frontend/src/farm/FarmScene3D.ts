@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
+import type { CareAction, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
 import { sfx } from '../audio'
 import {
   addAmbientLife,
@@ -10,6 +10,7 @@ import {
   playGrowth,
   playLevelBurst,
   playWaterSplash,
+  playReaction,
   popMarker,
   settleCloche,
   type Stage,
@@ -561,10 +562,10 @@ export class FarmScene3D implements Surface {
     playLevelBurst(this.walker.body)
   }
 
-  visit(potId: number, kind: QuestKind) {
+  visit(potId: number, kind: QuestKind, care: CareAction) {
     const held = heldShelter(kind)
     if (held !== null && !this.cloches.has(potId)) this.cloches.set(potId, held)
-    this.visits.push({ potId, kind })
+    this.visits.push({ potId, kind, care })
     if (!this.visiting) this.nextVisit()
   }
 
@@ -646,19 +647,26 @@ export class FarmScene3D implements Surface {
     this.visiting = { visit, phase: 'acting', elapsed: 0 }
   }
 
-  private finish({ potId, kind }: Visit) {
+  private finish(visit: Visit) {
+    const { potId, kind } = visit
     this.landed(potId)
     if (kind === 'water') this.splash(potId)
-    if (!this.showCloche({ potId, kind })) return
+    if (!this.showCloche(visit)) return this.react(visit)
     const off = kind === 'bring_out' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
     this.draw()
     const on = kind === 'protect' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
     if (off) liftCloche(this.stage.scene, off)
     if (on) settleCloche(on)
+    this.react(visit)
+  }
+
+  // The plant's happy reaction to its care, following the pot's model through any redraw while it plays.
+  private react({ potId, care }: Visit) {
+    playReaction(() => this.models.get(potId), care)
   }
 
   // Shows the cloche a confirmed answer leaves, until a refreshed farm agrees with it.
-  private showCloche({ potId, kind }: Visit) {
+  private showCloche({ potId, kind }: Pick<Visit, 'potId' | 'kind'>) {
     if (heldShelter(kind) === null) return false
     this.cloches.set(potId, kind === 'protect')
     this.reconcile(this.visits)
@@ -706,7 +714,10 @@ export class FarmScene3D implements Surface {
 
   // The owner raised the sheet over a visit: every answered effect lands now instead of playing out hidden.
   resolveVisits() {
-    for (const { potId, kind } of this.unlanded()) if (kind === 'water') this.splash(potId)
+    for (const visit of this.unlanded()) {
+      if (visit.kind === 'water') this.splash(visit.potId)
+      this.react(visit)
+    }
     this.cancelVisits()
   }
 
@@ -1324,8 +1335,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('find-hero', () => scene.findHero()),
     bridge.on('overview', () => scene.overview()),
     bridge.on('retry-hero', () => scene.retryHero()),
-    bridge.on('quest-answered', ({ potId, kind }) => {
-      scene.visit(potId, kind)
+    bridge.on('quest-answered', ({ potId, kind, care }) => {
+      scene.visit(potId, kind, care)
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
