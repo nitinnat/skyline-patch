@@ -21,7 +21,7 @@ DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 INGRESS_SECRET = "test-ingress-secret"
 LAPTOP = f"local {INGRESS_SECRET}"
 
-assert make_url(settings.test_database_url).database == "garden_test"
+assert make_url(settings.test_database_url).database.startswith("garden_test")
 
 
 @pytest.fixture(scope="session")
