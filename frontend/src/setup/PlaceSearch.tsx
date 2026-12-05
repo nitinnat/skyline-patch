@@ -5,6 +5,10 @@ import type { Place } from '../api/types'
 import { PinIcon } from '../components/icons'
 import { Button, ErrorText, Field } from '../components/ui'
 
+export const YOUR_LOCATION = 'Your location'
+
+export const placeName = (place: Place) => (place.name === YOUR_LOCATION ? null : placeLabel(place))
+
 export const placeLabel = ({ name, region, country }: Place) => [name, region, country].filter(Boolean).join(', ')
 
 export function useSettled(value: string, ms: number) {
@@ -43,7 +47,7 @@ function UseMyLocation({ onPick }: { onPick: (place: Place) => void }) {
       const { timezone } = await api.timezoneAt(at.latitude, at.longitude).catch(() => {
         throw new Error('The time zone for your location could not be looked up. Try again, or search for your town.')
       })
-      return { name: 'Your location', region: null, country: null, ...at, timezone }
+      return { name: YOUR_LOCATION, region: null, country: null, ...at, timezone }
     },
     onSuccess: onPick,
   })

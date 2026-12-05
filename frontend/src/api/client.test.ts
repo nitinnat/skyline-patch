@@ -21,7 +21,13 @@ const [area] = demoGarden.areas
 const [pot] = area.pots
 const [plant] = pot.plants
 const [placed, stored] = demoFarm.decorations
-const newGarden: GardenCreate = { name: 'Demo garden', latitude: 40.0, longitude: -100.0, timezone: 'America/Chicago' }
+const newGarden: GardenCreate = {
+  name: 'Demo garden',
+  latitude: 40.0,
+  longitude: -100.0,
+  timezone: 'America/Chicago',
+  place_name: 'Demo Town',
+}
 const newArea: AreaCreate = { name: 'Porch', width_ft: 5, depth_ft: 3, sun: 'SW', rain_reaches: false }
 const newPot: PotCreate = { x: 1, y: 2, size: 'M' }
 const newPlant: PlantCreate = { name: 'Mint', variety: null, stage: 'seedling' }
@@ -68,7 +74,14 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     undefined,
     demoCatalogue,
   ],
-  ['searchOnline', 'GET', '/api/plant-search?q=curry+leaf', () => api.searchOnline('curry leaf'), undefined, demoOnline],
+  [
+    'searchOnline',
+    'GET',
+    '/api/plant-search?q=curry+leaf',
+    () => api.searchOnline('curry leaf'),
+    undefined,
+    demoOnline,
+  ],
   [
     'updatePlant',
     'PATCH',

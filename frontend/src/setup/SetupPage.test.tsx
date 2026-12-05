@@ -114,6 +114,7 @@ test('creating a garden from a place search posts its coordinates', async () => 
     latitude: 40,
     longitude: -100,
     timezone: 'America/Chicago',
+    place_name: 'Demo Town',
   })
   expect(searches).toEqual(['Demo'])
   expect(screen.getByRole('button', { name: 'Add area' })).toBeInTheDocument()

@@ -111,7 +111,13 @@ test('first run is three steps on one page: the place, the first area, its plant
   expect(screen.getByRole('list', { name: 'Steps' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Done, go to the garden' })).toHaveAttribute('href', '/')
   expect(posted).toEqual([
-    { name: 'Balcony pots', latitude: 40, longitude: -100, timezone: 'America/Chicago' },
+    {
+      name: 'Balcony pots',
+      latitude: 40,
+      longitude: -100,
+      timezone: 'America/Chicago',
+      place_name: 'Demo Town, Nebraska, United States',
+    },
     { name: 'Terrace', width_ft: 5, depth_ft: 2, sun: 'W', rain_reaches: false, kind: 'bed' },
   ])
 })
@@ -152,6 +158,7 @@ test('garden details save the name, a new place and the character, with a live p
         latitude: demoPlaces[1].latitude,
         longitude: demoPlaces[1].longitude,
         timezone: demoPlaces[1].timezone,
+        place_name: 'Demo Springs',
       },
     ],
   ])
@@ -333,6 +340,7 @@ test('Use my location asks only when tapped, looks up the time zone and saves it
       latitude: 40.01,
       longitude: -100.05,
       timezone: 'America/Denver',
+      place_name: null,
     }),
   )
   expect(asked).toHaveBeenCalledWith('?lat=40.01&lon=-100.05')
@@ -370,7 +378,6 @@ test('a saved garden says so in place and with a toast, and shows the place name
   expect(await screen.findByText('Saved')).toBeInTheDocument()
   expect(screen.getByText('Garden saved.')).toBeInTheDocument()
   expect(screen.getByText('Demo Springs')).toBeInTheDocument()
-  window.localStorage.clear()
 })
 
 test('making an area smaller than its pots warns before saving', async () => {
@@ -381,4 +388,13 @@ test('making an area smaller than its pots warns before saving', async () => {
   for (let k = 0; k < 4; k++) await user.click(screen.getByRole('button', { name: 'Narrower' }))
 
   expect(screen.getByRole('alert')).toHaveTextContent(/pots? would sit outside this size/)
+})
+
+test('a garden with no place name shows Your location with the coordinates', async () => {
+  const garden = serveGarden()
+  garden.place_name = null
+  renderSetup()
+
+  expect(await screen.findByText('Your location')).toBeInTheDocument()
+  expect(screen.getByText('40.00° N, 100.00° W')).toBeInTheDocument()
 })

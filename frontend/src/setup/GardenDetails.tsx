@@ -9,8 +9,7 @@ import { Button, ErrorText, Field, NOT_BLANK, Toggle } from '../components/ui'
 import { OUTFIT_LABELS } from '../labels'
 import { Chips } from './controls'
 import { HeroPreview } from './HeroPreview'
-import { placeName, rememberPlace } from './placeName'
-import { placeLabel, PlaceSearch } from './PlaceSearch'
+import { PlaceSearch, placeName, YOUR_LOCATION } from './PlaceSearch'
 import { useGardenMutation } from './useGardenMutation'
 
 type Look = { outfit: Outfit; beard: boolean }
@@ -36,7 +35,13 @@ export function FirstGarden() {
       onSubmit={(event) => {
         event.preventDefault()
         if (place)
-          create.mutate({ name, latitude: place.latitude, longitude: place.longitude, timezone: place.timezone })
+          create.mutate({
+            name,
+            latitude: place.latitude,
+            longitude: place.longitude,
+            timezone: place.timezone,
+            place_name: placeName(place),
+          })
       }}
     >
       <Field
@@ -77,16 +82,13 @@ function GardenForm({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault()
-        const moved = place && { latitude: place.latitude, longitude: place.longitude, timezone: place.timezone }
-        save.mutate(
-          { name, ...look, ...moved },
-          {
-            onSuccess: () => {
-              if (place) rememberPlace(place.latitude, place.longitude, placeLabel(place))
-              onSaved()
-            },
-          },
-        )
+        const moved = place && {
+          latitude: place.latitude,
+          longitude: place.longitude,
+          timezone: place.timezone,
+          place_name: placeName(place),
+        }
+        save.mutate({ name, ...look, ...moved }, { onSuccess: onSaved })
       }}
     >
       <Field
@@ -98,7 +100,7 @@ function GardenForm({
       />
       <PlaceSearch
         place={place}
-        current={`The weather is read for ${where(garden)}. Search to move the garden.`}
+        current={`The weather is read for ${garden.place_name ?? coordinates(garden)}. Search to move the garden.`}
         onPick={setPlace}
       />
       <div className="grid gap-4 rounded-card bg-paper p-3.5 ring-1 ring-line">
@@ -122,9 +124,17 @@ function GardenForm({
   )
 }
 
-const where = (garden: Garden) =>
-  placeName(garden.latitude, garden.longitude) ??
-  `${degrees(garden.latitude, 'N', 'S')}, ${degrees(garden.longitude, 'E', 'W')}`
+const coordinates = (garden: Garden) => `${degrees(garden.latitude, 'N', 'S')}, ${degrees(garden.longitude, 'E', 'W')}`
+
+function Where({ garden }: { garden: Garden }) {
+  return garden.place_name ? (
+    <>{garden.place_name}</>
+  ) : (
+    <>
+      {YOUR_LOCATION} <span className="text-xs font-semibold">{coordinates(garden)}</span>
+    </>
+  )
+}
 
 export function GardenDetails({ garden, onSaved }: { garden: Garden; onSaved: (message: string) => void }) {
   const [editing, setEditing] = useState(false)
@@ -144,7 +154,7 @@ export function GardenDetails({ garden, onSaved }: { garden: Garden; onSaved: (m
             <h2 className="truncate text-xl leading-tight font-semibold">{garden.name}</h2>
             <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink-soft">
               <PinIcon size={15} className="shrink-0" />
-              {where(garden)}
+              <Where garden={garden} />
             </p>
           </div>
           {saved && (

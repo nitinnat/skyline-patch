@@ -69,7 +69,7 @@ export interface Garden {
   latitude: number
   longitude: number
   timezone: string
-  place_name?: string | null
+  place_name: string | null
   coins: number
   outfit: Outfit
   beard: boolean
