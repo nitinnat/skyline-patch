@@ -131,7 +131,9 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
             <LayoutIcon size={22} />
           </span>
           <div className="grid min-w-0 flex-1 leading-tight">
-            <p className="font-display text-[1.0625rem] font-semibold">{moving ? 'Move the pot' : 'Edit layout'}</p>
+            <p className="font-display text-[1.0625rem] font-semibold">
+              {moving ? 'Move the pot' : 'Arrange your garden'}
+            </p>
             <p role="status" className="text-[0.8125rem] font-semibold text-ink-soft">
               {moving
                 ? 'Tap a free spot in the same yard.'

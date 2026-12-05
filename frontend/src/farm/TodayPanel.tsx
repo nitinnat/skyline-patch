@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import type { Quest, TodayOut, TodayPot } from '../api/types'
-import { CheckIcon, LeafIcon, SunIcon } from '../components/icons'
+import { CheckIcon, ChevronIcon, LeafIcon, SunIcon } from '../components/icons'
+import { IconButton } from '../components/ui'
 import { type CareEvents, CoinPill, MarkBadge, QuestCard, questAnswers, useCare } from '../garden/care'
 import { count, plantNames } from '../labels'
 
@@ -116,8 +117,9 @@ export function TodayPanel({
   today,
   inSheet = false,
   onOpen,
+  onCollapse,
   ...events
-}: CareEvents & { today: TodayOut; inSheet?: boolean; onOpen: (potId: number) => void }) {
+}: CareEvents & { today: TodayOut; inSheet?: boolean; onOpen: (potId: number) => void; onCollapse?: () => void }) {
   const heading = useId()
   const pots = today.areas.flatMap(({ pots }) => pots)
   const potOf = (id: number) => pots.find((pot) => pot.id === id)
@@ -137,7 +139,14 @@ export function TodayPanel({
             {total ? `${done.length} of ${total} done` : 'Nothing asked of you'}
           </p>
         </div>
-        {open.length > 0 && <CoinPill coins={open.reduce((sum, quest) => sum + quest.reward_coins, 0)} />}
+        <div className="flex items-center gap-1">
+          {open.length > 0 && <CoinPill coins={open.reduce((sum, quest) => sum + quest.reward_coins, 0)} />}
+          {onCollapse && (
+            <IconButton label="Hide today's quests" look="ghost" className="-mr-1.5" onClick={onCollapse}>
+              <ChevronIcon size={20} className="rotate-180" />
+            </IconButton>
+          )}
+        </div>
       </div>
       {total > 0 && (
         <div aria-hidden className="h-2 overflow-hidden rounded-full bg-ink/[0.07]">

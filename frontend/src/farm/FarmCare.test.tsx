@@ -445,7 +445,7 @@ test('an empty pot shows no care buttons', async () => {
   renderFarm()
   const sheet = await openPot(EMPTY, 'Empty pot')
 
-  expect(sheet.getByText('This pot is empty. Use Edit layout to add a plant.')).toBeInTheDocument()
+  expect(sheet.getByText('This pot is empty. Tap Arrange to add a plant.')).toBeInTheDocument()
   expect(sheet.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
   expect(sheet.queryByLabelText('Add photo')).not.toBeInTheDocument()
   expect(sheet.getByRole('switch', { name: 'Sheltered' })).toBeInTheDocument()
@@ -574,17 +574,74 @@ test('says so kindly when today asks for nothing', async () => {
   expect(panel.getByText('Nothing needs doing today.')).toBeInTheDocument()
 })
 
-test('on a laptop Today is a side panel, not a drawer', async () => {
+function laptop(width: number) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('min-width'),
     addEventListener() {},
     removeEventListener() {},
   }))
-  renderFarm()
+  vi.stubGlobal('innerWidth', width)
+}
+
+test('on a wide laptop Today is an open side panel, not a drawer, and it can be hidden to a pill', async () => {
+  laptop(1600)
+  const user = renderFarm()
 
   expect(await screen.findByRole('list', { name: "Today's quests" })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /^Today/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Today\d/ })).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: "Hide today's quests" }))
+
+  expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Today, 4 to do' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('on a narrower laptop Today starts as a pill that opens the panel', async () => {
+  laptop(1280)
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Today, 4 to do' }))
+
+  expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+})
+
+test('the farm is told which part of the view the HUD covers', async () => {
+  const insets = vi.fn()
+  const off = bridge.on('set-view-inset', insets)
+  renderFarm()
+
+  await waitFor(() =>
+    expect(insets).toHaveBeenCalledWith(
+      expect.objectContaining({ left: expect.any(Number), top: expect.any(Number), bottom: expect.any(Number) }),
+    ),
+  )
+  off()
+})
+
+test('holding a pot outside arranging switches arranging on and says how to move it', async () => {
+  const modes = vi.fn()
+  const off = bridge.on('set-edit-mode', modes)
+  renderFarm()
+  await screen.findByRole('navigation', { name: 'Game' })
+
+  act(() => bridge.emit('pot-long-press', BASIL))
+
+  expect(await screen.findByText('Arranging is on. Drag the pot to a free square.')).toBeInTheDocument()
+  expect(modes).toHaveBeenLastCalledWith(true)
+  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+  off()
+})
+
+test('an answered quest tells the farm which pot it was for', async () => {
+  const answered = vi.fn()
+  const off = bridge.on('quest-answered', answered)
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+
+  await waitFor(() => expect(answered).toHaveBeenCalledWith({ potId: BASIL, kind: 'water' }))
+  off()
 })
 
 test('the HUD shows the live temperature and condition, and its popover the day ahead', async () => {

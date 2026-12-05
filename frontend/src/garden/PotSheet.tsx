@@ -151,7 +151,7 @@ export function PotSheet({
         </>
       ) : (
         <p className="rounded-card bg-cream p-4 text-ink-soft ring-1 ring-line">
-          This pot is empty. Use Edit layout to add a plant.
+          This pot is empty. Tap Arrange to add a plant.
         </p>
       )}
       <ShelterSwitch

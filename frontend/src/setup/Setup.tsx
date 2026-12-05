@@ -149,7 +149,7 @@ function Areas({ garden }: { garden: Garden }) {
       )}
       <p className="flex items-start gap-2 rounded-card bg-leaf-soft/70 p-3 text-sm font-semibold text-leaf-deep">
         <LayoutIcon size={18} className="mt-0.5 shrink-0" />
-        Plants are added and arranged on the farm, with Edit layout.
+        Plants are added and arranged on the farm: tap Arrange.
       </p>
     </section>
   )
@@ -248,7 +248,7 @@ function FirstRun({ garden }: { garden: Garden | null }) {
           {area && (
             <>
               <p className="text-ink-soft">
-                Your area is a yard on the farm. Tap Edit, then drag across free squares to plant there.
+                Your area is a yard on the farm. Tap Arrange, then drag across free squares to plant there.
               </p>
               <Link
                 to="/"

@@ -36,6 +36,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [placing, setPlacing] = useState<Owned>()
   const [potId, setPotId] = useState<number>()
   const [todayOpen, setTodayOpen] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1440)
+  const header = useRef<HTMLElement>(null)
+  const aside = useRef<HTMLElement>(null)
+  const base = useRef<HTMLDivElement>(null)
   const [editing, setEditing] = useState(false)
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
@@ -83,6 +87,37 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     })
   }, [editing])
   useEffect(() => () => bridge.emit('set-edit-mode', false), [])
+  useEffect(
+    () =>
+      bridge.on('pot-long-press', () => {
+        if (editing) return
+        play('pick')
+        setInteraction(null)
+        setPotId(undefined)
+        setEditing(true)
+        show('Arranging is on. Drag the pot to a free square.')
+      }),
+    [editing, show],
+  )
+  const panelShown = wide && panelOpen && !!today.data && !editing
+  useEffect(() => {
+    if (game !== 'ready') return
+    const report = () =>
+      bridge.emit('set-view-inset', {
+        left: aside.current?.getBoundingClientRect().right ?? 0,
+        right: 0,
+        top: header.current?.getBoundingClientRect().bottom ?? 0,
+        bottom: window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight),
+      })
+    report()
+    const observer = new ResizeObserver(report)
+    for (const element of [header.current, aside.current, base.current]) if (element) observer.observe(element)
+    window.addEventListener('resize', report)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', report)
+    }
+  }, [game, panelShown, editing])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()
@@ -120,7 +155,22 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     return null
   }
   const quests = (inSheet: boolean) =>
-    today.data && <TodayPanel today={today.data} inSheet={inSheet} onOpen={openPot} {...events} />
+    today.data && (
+      <TodayPanel
+        today={today.data}
+        inSheet={inSheet}
+        onOpen={openPot}
+        onCollapse={
+          inSheet
+            ? undefined
+            : () => {
+                play('close')
+                setPanelOpen(false)
+              }
+        }
+        {...events}
+      />
+    )
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#9cc58f]">
@@ -158,7 +208,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </div>
       )}
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5">
+      <header
+        ref={header}
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5"
+      >
         <div className="pointer-events-auto grid min-w-0 gap-1.5">
           <GardenChip
             name={garden.name}
@@ -173,6 +226,24 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             }}
           />
           {today.data?.headline && <Headline text={today.data.headline} />}
+          {wide && today.data && !panelOpen && !editing && (
+            <button
+              type="button"
+              aria-expanded={false}
+              aria-label={`Today, ${open} to do`}
+              className="glass pressable flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold"
+              onClick={() => {
+                play('open')
+                setPanelOpen(true)
+              }}
+            >
+              <span className="grid size-8 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
+                <QuestsIcon size={18} />
+              </span>
+              Today
+              <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
+            </button>
+          )}
         </div>
         <div className="pointer-events-auto flex shrink-0 items-center gap-2">
           <CoinCounter coins={farm.coins} />
@@ -180,8 +251,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </div>
       </header>
 
-      {wide && today.data && !editing && (
-        <aside className="glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] bg-cream/92! bottom-28 left-5 z-10 w-[23rem] overflow-y-auto overscroll-contain rounded-panel p-4">
+      {panelShown && (
+        <aside
+          ref={aside}
+          className="glass absolute top-[calc(var(--spacing-safe-t)+6.5rem)] bottom-28 left-5 z-10 w-[23rem] overflow-y-auto overscroll-contain rounded-panel bg-cream/92! p-4 animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none"
+        >
           {quests(false)}
         </aside>
       )}
@@ -207,48 +281,50 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             </Link>
           </div>
         )}
-        {editing ? (
-          <FarmEditor areas={areas} onDone={() => setEditing(false)} />
-        ) : (
+        {!editing && (
           <div className="pointer-events-auto flex w-full max-w-xl justify-center empty:hidden">{panel()}</div>
         )}
-        {!editing && (
-          <Dock>
-            {!wide && (
+        <div ref={base} className="grid w-full justify-items-center gap-3">
+          {editing ? (
+            <FarmEditor areas={areas} onDone={() => setEditing(false)} />
+          ) : (
+            <Dock>
+              {!wide && (
+                <DockButton
+                  icon={<QuestsIcon />}
+                  label="Today"
+                  badge={open}
+                  aria-pressed={todayOpen}
+                  onClick={() => {
+                    play('open')
+                    setTodayOpen(true)
+                  }}
+                />
+              )}
               <DockButton
-                icon={<QuestsIcon />}
-                label="Today"
-                badge={open}
-                aria-pressed={todayOpen}
+                icon={<ShopIcon />}
+                label="Shop"
+                aria-pressed={shop}
                 onClick={() => {
-                  play('open')
-                  setTodayOpen(true)
+                  play(shop ? 'close' : 'open')
+                  setPlacing(undefined)
+                  setInteraction(shop ? null : { kind: 'shop' })
+                  setClosed(false)
                 }}
               />
-            )}
-            <DockButton
-              icon={<ShopIcon />}
-              label="Shop"
-              aria-pressed={shop}
-              onClick={() => {
-                play(shop ? 'close' : 'open')
-                setPlacing(undefined)
-                setInteraction(shop ? null : { kind: 'shop' })
-                setClosed(false)
-              }}
-            />
-            <DockButton
-              icon={<LayoutIcon />}
-              label="Edit"
-              onClick={() => {
-                play('tap')
-                setInteraction(null)
-                setEditing(true)
-              }}
-            />
-            <DockLink icon={<BuildIcon />} label="Setup" to="/setup" />
-          </Dock>
-        )}
+              <DockButton
+                icon={<LayoutIcon />}
+                label="Arrange"
+                onClick={() => {
+                  play('tap')
+                  setInteraction(null)
+                  setEditing(true)
+                }}
+              />
+              <DockLink icon={<BuildIcon />} label="Setup" to="/setup" />
+            </Dock>
+          )}
+        </div>
       </div>
 
       {!wide && todayOpen && today.data && (

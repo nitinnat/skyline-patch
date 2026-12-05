@@ -5,6 +5,7 @@ import type { ActionOut, CompleteIn, Quest, QuestKind } from '../api/types'
 import { CoinIcon, MARK_TINTS, MarkIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
+import { bridge } from '../farm/bridge'
 import type { Mark } from '../labels'
 
 export type Send = (note: string | null) => Promise<ActionOut>
@@ -57,7 +58,8 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
     mutationFn: ({ send, note }: { send: Send; note: string | null; from: Element | null; kind: QuestKind }) =>
       send(note),
     onMutate: ({ kind }) => play(SOUNDS[kind] ?? 'tap'),
-    onSuccess: ({ log_id, message, coins_earned }, { from }) => {
+    onSuccess: ({ log_id, message, coins_earned }, { from, kind }) => {
+      bridge.emit('quest-answered', { potId, kind })
       onLogged?.(log_id)
       onToast(message, coins_earned)
       if (coins_earned) {

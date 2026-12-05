@@ -107,7 +107,7 @@ test('first run is three steps on one page: the place, the first area, its plant
   await user.click(area.getByRole('button', { name: 'Add area' }))
 
   expect(await screen.findByText(/^Terrace, 5 by 2 feet, ground bed, faces west/)).toBeInTheDocument()
-  expect(screen.getByText(/Tap Edit, then drag across free squares/)).toBeInTheDocument()
+  expect(screen.getByText(/Tap Arrange, then drag across free squares/)).toBeInTheDocument()
   expect(screen.getByRole('list', { name: 'Steps' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Done, go to the garden' })).toHaveAttribute('href', '/')
   expect(posted).toEqual([
@@ -287,7 +287,7 @@ test('Setup says that plants are arranged on the farm, and links back to it', as
   serveGarden()
   renderSetup()
 
-  expect(await screen.findByText('Plants are added and arranged on the farm, with Edit layout.')).toBeInTheDocument()
+  expect(await screen.findByText('Plants are added and arranged on the farm: tap Arrange.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Garden' })).toHaveAttribute('href', '/')
 })
 
