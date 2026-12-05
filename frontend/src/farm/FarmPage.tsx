@@ -4,13 +4,14 @@ import { ambience } from '../audio'
 import { useFarm, useGarden, useToday } from '../api/queries'
 import type { FarmOut, Garden } from '../api/types'
 import { QuestsIcon } from '../components/icons'
-import { Sheet } from '../components/Sheet'
+import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { useToast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { CoinFlight, type Flight, flightFromElement } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
+import { seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
@@ -59,13 +60,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [reached, setReached] = useState<{ level: number; unlocked: string[] }>()
   const [celebrated] = useState(() => () => setReached(undefined))
   const [heroFailed, setHeroFailed] = useState(false)
-  const [cover, setCover] = useState(0)
+  const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
+  const [visiting, setVisiting] = useState(false)
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
   const { toast, show } = useToast()
-  const { latitude, longitude } = garden
+  const { latitude, longitude, timezone } = garden
+  const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const editing = mode.kind === 'edit'
   const placing = mode.kind === 'place' ? mode.chosen : undefined
   const scene = useFarmScene(garden, {
@@ -74,6 +77,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     placing: placing?.decoration.id ?? null,
     weather,
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
+    season,
   })
   const wrapUp = useWrapUpCard(
     !!today.data,
@@ -105,6 +109,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         show('Arranging is on. Drag the pot to a free square.')
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
+      bridge.on('visits-pending', setVisiting),
       bridge.on('level-up', setReached),
       bridge.on('plant-grew', () => play('grow')),
     ]
@@ -124,9 +129,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     const report = () =>
       bridge.emit('set-view-inset', {
         left: aside.current?.getBoundingClientRect().right ?? 0,
-        right: 0,
+        right: cover.right,
         top: header.current?.getBoundingClientRect().bottom ?? 0,
-        bottom: Math.max(cover, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
+        bottom: Math.max(cover.bottom, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
       })
     report()
     const observer = new ResizeObserver(report)
@@ -157,6 +162,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     onToast: show,
     onPaid: (from: Element | null) => setFlight(flightFromElement(from)),
   }
+  const held = { hold: visiting, onCover: setCover, onLift: () => bridge.emit('resolve-visits', null) }
   const openToday = () => {
     if (!today.data) return
     play('open')
@@ -346,7 +352,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       </div>
 
       {!wide && overlay.kind === 'today' && today.data && (
-        <Sheet title="Today" snap onCover={setCover} onClose={() => dispatch({ type: 'close', kind: 'today' })}>
+        <Sheet title="Today" snap {...held} onClose={() => dispatch({ type: 'close', kind: 'today' })}>
           {quests(true)}
         </Sheet>
       )}
@@ -357,7 +363,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           quests={today.data.quests}
           day={today.data.day}
           timezone={garden.timezone}
-          onCover={setCover}
+          {...held}
           {...events}
           onClose={() => dispatch({ type: 'close', kind: 'pot' })}
         />
@@ -370,6 +376,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           today={today.data}
           now={weather}
           choice={choice}
+          season={season}
           onChoose={(next) => {
             play('toggle')
             choose(next)

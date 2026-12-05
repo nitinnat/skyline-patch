@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, WeatherNow } from '../api/types'
+import type { SeasonNow } from '../world/season'
 import { bridge } from './bridge'
 
 export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
@@ -10,6 +11,7 @@ interface SceneState {
   placing: number | null
   weather: WeatherNow | undefined
   sheetPot: number | null
+  season: SeasonNow
 }
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
@@ -33,8 +35,8 @@ export function useFarmScene(where: { latitude: number; longitude: number }, sta
     import('./FarmScene3D')
       .then(({ startFarm }) => {
         if (gone || !holder.current) return
-        const { farm: current, editing: arranging, placing: chosen } = latest.current
-        stop = startFarm(holder.current, current, { latitude, longitude }, { editing: arranging, placing: chosen })
+        const { farm: current, editing: arranging, placing: chosen, season } = latest.current
+        stop = startFarm(holder.current, current, { latitude, longitude }, { editing: arranging, placing: chosen, season })
         setGame('ready')
         setGeneration((count) => count + 1)
       })

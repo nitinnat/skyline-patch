@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, keys } from '../api/queries'
 import type { Garden, GardenPatch, Place } from '../api/types'
@@ -91,6 +91,16 @@ function GardenForm({
         save.mutate({ name, ...look, ...moved }, { onSuccess: onSaved })
       }}
     >
+      <div className="grid gap-4 rounded-card bg-paper p-3.5 ring-1 ring-line">
+        <p className="font-display text-lg font-semibold">You in the game</p>
+        <Chips
+          label="Outfit"
+          options={OUTFIT_LABELS}
+          value={look.outfit}
+          onChange={(outfit) => onLook({ ...look, outfit })}
+        />
+        <Toggle label="Beard" checked={look.beard} onChange={(beard) => onLook({ ...look, beard })} />
+      </div>
       <Field
         label="Garden name"
         required
@@ -103,16 +113,6 @@ function GardenForm({
         current={`The weather is read for ${garden.place_name ?? coordinates(garden)}. Search to move the garden.`}
         onPick={setPlace}
       />
-      <div className="grid gap-4 rounded-card bg-paper p-3.5 ring-1 ring-line">
-        <p className="font-display text-lg font-semibold">You in the game</p>
-        <Chips
-          label="Outfit"
-          options={OUTFIT_LABELS}
-          value={look.outfit}
-          onChange={(outfit) => onLook({ ...look, outfit })}
-        />
-        <Toggle label="Beard" checked={look.beard} onChange={(beard) => onLook({ ...look, beard })} />
-      </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" look="primary" disabled={save.isPending}>
           {save.isPending ? 'Saving...' : 'Save'}
@@ -136,7 +136,17 @@ function Where({ garden }: { garden: Garden }) {
   )
 }
 
-export function GardenDetails({ garden, onSaved }: { garden: Garden; onSaved: (message: string) => void }) {
+export function GardenDetails({
+  garden,
+  panel,
+  onSaved,
+  children,
+}: {
+  garden: Garden
+  panel: string
+  onSaved: (message: string) => void
+  children: ReactNode
+}) {
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const [look, setLook] = useState<Look>({ outfit: garden.outfit, beard: garden.beard })
@@ -146,15 +156,27 @@ export function GardenDetails({ garden, onSaved }: { garden: Garden; onSaved: (m
     return () => clearTimeout(timer)
   }, [saved])
   return (
-    <section aria-label="Your garden" className="grid gap-4">
-      <div className="relative">
-        <HeroPreview outfit={look.outfit} beard={look.beard} className="h-72 w-full sm:h-80 lg:h-[26rem]" />
-        <div className="glass absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-[1.1rem] p-3 pl-4">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
+      <section
+        aria-label="Your garden"
+        className={`${panel} grid grid-cols-1 gap-3 p-2.5 sm:p-3 lg:sticky lg:top-24 ${editing ? 'sticky top-[calc(4.5rem+env(safe-area-inset-top))] z-10' : ''}`}
+      >
+        <HeroPreview
+          outfit={look.outfit}
+          beard={look.beard}
+          className={
+            'w-full transition-[height] duration-300 ease-(--ease-out) motion-reduce:transition-none sm:h-80 ' +
+            `lg:h-[min(34rem,calc(100dvh-15rem))] ${editing ? 'h-52' : 'h-72'}`
+          }
+        />
+        <div className={`flex items-center gap-3 px-1.5 pb-0.5 ${editing ? 'max-sm:hidden' : ''}`}>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-xl leading-tight font-semibold">{garden.name}</h2>
-            <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink-soft">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft">
               <PinIcon size={15} className="shrink-0" />
-              <Where garden={garden} />
+              <span className="truncate">
+                <Where garden={garden} />
+              </span>
             </p>
           </div>
           {saved && (
@@ -171,28 +193,34 @@ export function GardenDetails({ garden, onSaved }: { garden: Garden; onSaved: (m
             </Button>
           )}
         </div>
+        {!editing && (
+          <p className="px-1.5 pb-1 text-sm text-ink-soft">
+            You in the game: {OUTFIT_LABELS[garden.outfit].toLowerCase()} outfit,{' '}
+            {garden.beard ? 'with a beard' : 'clean-shaven'}.
+          </p>
+        )}
+      </section>
+      <div className="grid gap-4">
+        {editing && (
+          <div className={`${panel} animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none`}>
+            <GardenForm
+              garden={garden}
+              look={look}
+              onLook={setLook}
+              onSaved={() => {
+                setEditing(false)
+                setSaved(true)
+                onSaved('Garden saved.')
+              }}
+              onClose={() => {
+                setLook({ outfit: garden.outfit, beard: garden.beard })
+                setEditing(false)
+              }}
+            />
+          </div>
+        )}
+        {children}
       </div>
-      {editing ? (
-        <GardenForm
-          garden={garden}
-          look={look}
-          onLook={setLook}
-          onSaved={() => {
-            setEditing(false)
-            setSaved(true)
-            onSaved('Garden saved.')
-          }}
-          onClose={() => {
-            setLook({ outfit: garden.outfit, beard: garden.beard })
-            setEditing(false)
-          }}
-        />
-      ) : (
-        <p className="px-1 text-sm text-ink-soft">
-          You in the game: {OUTFIT_LABELS[garden.outfit].toLowerCase()} outfit,{' '}
-          {garden.beard ? 'with a beard' : 'clean-shaven'}.
-        </p>
-      )}
-    </section>
+    </div>
   )
 }
