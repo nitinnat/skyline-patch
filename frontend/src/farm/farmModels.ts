@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { finishMaterial } from '../world/plants/kit'
 import type { PlannedBuilding } from './farmPlan'
 
 // Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
@@ -53,12 +54,13 @@ export const ball = (r: number) => geo(`ball-${r}`, () => new THREE.SphereGeomet
 export const lathe = (key: string, points: [number, number][], segments = 32) =>
   geo(key, () => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments))
 
-// Small parts of many colours drawn with one material: the colour rides on the geometry.
-export const TINT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })
+// Small parts of many colours drawn with one material, the plants' own matte finish: the colour rides on the
+// geometry, which carries no uv so it merges with the plant kit's leaves and flowers.
+export const TINT = finishMaterial('matte', false)
 shared.add(TINT)
 export function tinted(key: string, color: number, make: () => THREE.BufferGeometry) {
   return geo(`${key}-${color}`, () => {
-    const geometry = make()
+    const geometry = make().deleteAttribute('uv')
     const { r, g, b } = new THREE.Color(color)
     const colors = Array.from({ length: geometry.attributes.position.count }, () => [r, g, b]).flat()
     return geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
@@ -279,6 +281,7 @@ export function merged(model: THREE.Group) {
     const geometry: THREE.BufferGeometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone()
     part.geometries.push(geometry.applyMatrix4(child.matrixWorld))
     parts.set(key, part)
+    if (!shared.has(child.geometry)) child.geometry.dispose()
   })
   const out = new THREE.Group()
   for (const { material, shadow, geometries } of parts.values()) {
