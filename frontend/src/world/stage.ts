@@ -48,7 +48,9 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
   const rig = createLightRig(scene)
   const sky = { cloud: 0, flash: 0, fog: 0, gloom: 0 }
   const relight = () => {
-    rig.apply(lightFor(sunPhase(place.latitude, place.longitude, when()), sky))
+    const sun = sunPhase(place.latitude, place.longitude, when())
+    scene.userData.sun = sun
+    rig.apply(lightFor(sun, sky))
   }
   const draw = () => {
     const { near, far } = fog

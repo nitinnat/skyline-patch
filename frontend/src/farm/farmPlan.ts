@@ -45,6 +45,7 @@ export interface PlannedPot {
 export interface PlannedDecoration {
   id: number
   key: string
+  tile: Point
   x: number
   z: number
 }
@@ -111,8 +112,8 @@ export function planFarm(farm: FarmOut): FarmPlan {
       const mark = MARKS.find((kind) => pot.open_quest_kinds.includes(kind)) ?? null
       return { pot, ...middle, bed: beds.some((yard) => inside(yard, at)), mark }
     }),
-    decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y } }) =>
-      x === null || y === null ? [] : [{ id, key: item_key, ...centre({ x, y }) }],
+    decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y }, item: { w, h } }) =>
+      x === null || y === null ? [] : [{ id, key: item_key, tile: { x, y }, x: x + w / 2, z: y + h / 2 }],
     ),
   }
   rows.forEach((row, y) =>

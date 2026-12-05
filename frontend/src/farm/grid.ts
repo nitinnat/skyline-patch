@@ -36,6 +36,14 @@ export const owned = (farm: FarmOut): Owned[] =>
     return item ? [{ decoration, item }] : []
   })
 
+export const footprint = ({ w, h }: { w: number; h: number }, { x, y }: Point): Point[] =>
+  Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
+
+const placed = (farm: FarmOut, moving: number | null = null) =>
+  owned(farm).flatMap(({ decoration: { id, x, y }, item }) =>
+    id === moving || x === null || y === null ? [] : [{ item, tiles: footprint(item, { x, y }) }],
+  )
+
 export function blockedTiles(farm: FarmOut): Set<string> {
   const blocked = new Set(farm.pots.flatMap(({ tiles }) => tiles.map((tile) => key(pointOf(tile)))))
   farm.layout.rows.forEach((row, y) =>
@@ -43,9 +51,7 @@ export function blockedTiles(farm: FarmOut): Set<string> {
       if (!WALKABLE.includes(tile)) blocked.add(key({ x, y }))
     }),
   )
-  for (const { decoration, item } of owned(farm))
-    if (!item.walkable && decoration.x !== null && decoration.y !== null)
-      blocked.add(key({ x: decoration.x, y: decoration.y }))
+  for (const { item, tiles } of placed(farm)) if (!item.walkable) tiles.forEach((tile) => blocked.add(key(tile)))
   return blocked
 }
 
@@ -126,12 +132,13 @@ export function arrival(
 }
 
 export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
-  tileAt(farm, at) === 'g' &&
-  !potAt(farm, at) &&
-  !farm.decorations.some(({ id, x, y }) => id !== moving && x === at.x && y === at.y)
+  tileAt(farm, at) === 'g' && !potAt(farm, at) && !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))
 
-export const placeable = (farm: FarmOut, hero: Point, at: Point, moving: number | null = null) =>
-  freeForDecoration(farm, at, moving) && !same(at, hero)
+// The decoration being placed covers its footprint from `at` down and to the right.
+export function placeable(farm: FarmOut, hero: Point, at: Point, moving: number | null = null) {
+  const size = owned(farm).find(({ decoration }) => decoration.id === moving)?.item ?? { w: 1, h: 1 }
+  return footprint(size, at).every((tile) => freeForDecoration(farm, tile, moving) && !same(tile, hero))
+}
 
 // `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
 // A tap on a tile under a pot opens it at once and walks beside it; a pot the hero cannot get next to, such as one
