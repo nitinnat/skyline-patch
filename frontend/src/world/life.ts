@@ -103,7 +103,7 @@ export function playLevelBurst(parent: THREE.Object3D, height = 1.7) {
       const out = 1 - (1 - k) ** 3
       const a = angle + (reduced ? 0 : out * 2.4)
       at.set(Math.cos(a) * reach * (0.6 + out * 0.4), height * 0.15 + rise * (reduced ? 0.5 : out), Math.sin(a) * reach * (0.6 + out * 0.4))
-      const s = 0.055 * height * Math.sin(k * Math.PI)
+      const s = 0.075 * height * Math.sin(k * Math.PI)
       sparks.setMatrixAt(i, matrix.compose(at, spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 6 + i), size.set(s * 0.7, s * 1.4, s * 0.7)))
     })
     sparks.instanceMatrix.needsUpdate = true
