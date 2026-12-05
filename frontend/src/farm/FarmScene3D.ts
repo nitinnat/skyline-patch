@@ -25,7 +25,9 @@ import { sunPhase } from '../world/sun'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
   cellIn,
+  drifted,
   fitsYard,
+  gateInset,
   HOLD_MS,
   isTap,
   potRect,
@@ -76,9 +78,9 @@ const HERO_SCALE = 1.45
 const MARKER_SCALE = 1.25
 const LIFT = 0.35
 const LONG_PRESS_MS = 400
-const SAVE_WAIT_MS = 4000
+const CONFIRM_WAIT_MS = 1500
 const LEGAL = 0x8fdc5a
-const ILLEGAL = 0xf0705a
+const ILLEGAL = 0xe0402a
 const KEYS: Record<string, Direction> = {
   ArrowUp: 'up',
   ArrowLeft: 'left',
@@ -333,7 +335,7 @@ export class FarmScene3D {
   )
   private readonly marquee = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false }),
   )
   private held: Direction[] = []
   private hero: Hero | null = null
@@ -361,6 +363,7 @@ export class FarmScene3D {
   private readonly scratch = new THREE.PerspectiveCamera()
   private inset: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
   private glide: Ground = { x: 0, z: 0 }
+  private waitingInset: ViewInset | null = null
   private clock = 0
   private glowLevel = 0
   private readonly raycaster = new THREE.Raycaster()
@@ -423,7 +426,42 @@ export class FarmScene3D {
 
   // A changed inset glides the view so the ground at the middle of the old uncovered area ends up at the middle of
   // the new one: what the owner was looking at stays in sight as a panel opens or closes.
+  // Springs every pot drawn away from where the latest farm puts it back home.
+  private reconcile() {
+    const shown = new Map(
+      [...this.models].map(([id, model]): [number, [number, number]] => [id, [model.position.x, model.position.z]]),
+    )
+    for (const { potId, to } of drifted(shown, this.farm)) {
+      const model = this.models.get(potId)
+      if (!model || this.lifted?.potId === potId) continue
+      const { x, y, z } = model.position
+      this.settling.set(potId, {
+        model,
+        x: { value: x, velocity: 0 },
+        y: { value: y, velocity: 0 },
+        z: { value: z, velocity: 0 },
+        to,
+      })
+    }
+  }
+
+  private get holding() {
+    return Boolean(this.lifted || this.selecting)
+  }
+
+  private afterHold() {
+    const { apply, waiting } = gateInset(false, this.waitingInset, null)
+    this.waitingInset = waiting
+    if (apply) this.setInset(apply)
+  }
+
   setInset(inset: ViewInset) {
+    const { apply, waiting } = gateInset(this.holding, this.waitingInset, inset)
+    this.waitingInset = waiting
+    if (apply) this.placeInset(apply)
+  }
+
+  private placeInset(inset: ViewInset) {
     const first = !this.inset.left && !this.inset.right && !this.inset.top && !this.inset.bottom
     const rect = this.canvas.getBoundingClientRect()
     const middle = ({ left, right, top, bottom }: ViewInset) =>
@@ -662,6 +700,7 @@ export class FarmScene3D {
     const lifted = this.lifted
     if (!lifted) return null
     this.lifted = null
+    this.afterHold()
     this.marquee.visible = false
     const model = this.models.get(lifted.potId)
     model?.scale.setScalar(1)
@@ -680,17 +719,7 @@ export class FarmScene3D {
       })
     if (!moved) return null
     window.clearTimeout(this.saving)
-    this.saving = window.setTimeout(() => {
-      if (!model || this.models.get(potId) !== model) return
-      const { x, y, z } = model.position
-      this.settling.set(potId, {
-        model,
-        x: { value: x, velocity: 0 },
-        y: { value: y, velocity: 0 },
-        z: { value: z, velocity: 0 },
-        to: [lifted.home.x, lifted.home.z],
-      })
-    }, SAVE_WAIT_MS)
+    this.saving = window.setTimeout(() => this.reconcile(), CONFIRM_WAIT_MS)
     return { potId, x: rect.x, y: rect.y }
   }
 
@@ -716,6 +745,7 @@ export class FarmScene3D {
   endSelect(commit: boolean): ({ areaId: number } & CellRect) | null {
     const selecting = this.selecting
     this.selecting = null
+    this.afterHold()
     if (!selecting || !commit || !selecting.legal) {
       this.marquee.visible = false
       return null
@@ -779,7 +809,7 @@ export class FarmScene3D {
   private aim(dt: number) {
     const { camera, scene } = this.stage
     const half = reach(this.distance, camera.fov, camera.aspect)
-    if (Math.abs(this.glide.x) + Math.abs(this.glide.z) > 0.001) {
+    if (!this.holding && Math.abs(this.glide.x) + Math.abs(this.glide.z) > 0.001) {
       const part = 1 - Math.exp(-8 * dt)
       const step = { x: this.glide.x * part, z: this.glide.z * part }
       this.glide = { x: this.glide.x - step.x, z: this.glide.z - step.z }

@@ -74,3 +74,23 @@ export const MAX_THROW = 12
 export const throwOf = (distance: number, seconds: number) =>
   Math.max(-MAX_THROW, Math.min(MAX_THROW, distance / Math.max(seconds, 1 / 60)))
 
+// Where the farm says a pot stands: the middle of its footprint, in farm units.
+export const homeOf = (pot: FarmPot): [number, number] => [pot.tile_x + pot.w / 2, pot.tile_y + pot.h / 2]
+
+// The pots drawn somewhere other than where the latest farm puts them, with the place each must go back to. A drop is
+// only a guess until the farm confirms it; this is how a refused or lost move is undone.
+export function drifted(shown: Map<number, [number, number]>, farm: FarmOut) {
+  return farm.pots.flatMap((pot) => {
+    const at = shown.get(pot.id)
+    const home = homeOf(pot)
+    return at && Math.hypot(at[0] - home[0], at[1] - home[1]) > 0.01 ? [{ potId: pot.id, to: home }] : []
+  })
+}
+
+// A view inset that arrives while a pot or a selection is held waits until release, so the camera never moves under
+// the pointer. Returns what to apply now (if anything) and what stays waiting.
+export function gateInset<T>(holding: boolean, waiting: T | null, incoming: T | null) {
+  const latest = incoming ?? waiting
+  return holding ? { apply: null, waiting: latest } : { apply: latest, waiting: null }
+}
+
