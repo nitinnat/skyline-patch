@@ -1,16 +1,17 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { createServer as createHttpServer, type IncomingMessage } from 'node:http'
+import { existsSync, readFileSync, unwatchFile, watchFile } from 'node:fs'
+import { createServer as createHttpServer, type IncomingMessage, type Server } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import type { Plugin } from 'vite'
 
 export const INGRESS_HEADER = 'x-garden-ingress'
+const CHECK_MS = 30_000
 
 export interface IngressOptions {
   // The listener published on the laptop's loopback only.
   laptopPort: number
   // The listener published to the home network, served over HTTPS when the certificate exists.
   networkPort: number
-  // Where the backend writes the server certificate, its key and the laptop secret at start-up.
+  // Where the backend publishes the server certificate, its key and the laptop secret. The CA's key is not here.
   dir: string
   // Plain HTTP on the network listener, for tests that check the stamping without certificates.
   plainNetwork?: boolean
@@ -24,6 +25,20 @@ export function stamp(request: IncomingMessage, laptopPort: number, secret: stri
     secret !== undefined && request.socket.localPort === laptopPort ? `local ${secret}` : 'lan'
 }
 
+const readSecret = (dir: string) =>
+  existsSync(`${dir}/ingress-secret`) ? readFileSync(`${dir}/ingress-secret`, 'utf8').trim() : undefined
+
+const readPair = (dir: string) => ({ cert: readFileSync(`${dir}/server.crt`), key: readFileSync(`${dir}/server.key`) })
+
+// The backend renews the certificate while everything runs, publishing the key before the certificate, so a
+// running server follows the certificate file and swaps in the new pair, keeping the old one if the swap fails.
+export function follow(path: string, onChange: () => void, intervalMs = CHECK_MS) {
+  watchFile(path, { interval: intervalMs }, (current, previous) => {
+    if (current.mtimeMs !== previous.mtimeMs) onChange()
+  })
+  return () => unwatchFile(path)
+}
+
 export function ingress({ laptopPort, networkPort, dir, plainNetwork = false }: IngressOptions): Plugin {
   return {
     name: 'garden-ingress',
@@ -31,24 +46,42 @@ export function ingress({ laptopPort, networkPort, dir, plainNetwork = false }: 
     configureServer(server) {
       const { httpServer } = server
       if (!httpServer) return
-      const file = (name: string) => `${dir}/${name}`
-      const secret = existsSync(file('ingress-secret')) ? readFileSync(file('ingress-secret'), 'utf8').trim() : undefined
-      if (secret === undefined) server.config.logger.warn('[ingress] no laptop secret yet: every request is "lan"')
+      const { logger } = server.config
+      let secret = readSecret(dir)
+      if (secret === undefined) logger.warn('[ingress] no laptop secret yet: every request is "lan"')
+      httpServer.once(
+        'close',
+        follow(`${dir}/ingress-secret`, () => {
+          secret = readSecret(dir)
+        }),
+      )
       server.middlewares.use((request, _response, next) => {
         stamp(request, laptopPort, secret)
         next()
       })
-      const tls = existsSync(file('server.crt')) && existsSync(file('server.key'))
-      if (!tls && !plainNetwork) {
-        server.config.logger.warn('[ingress] no certificate yet: the network listener stays closed')
+      const listen = (network: Server) => {
+        network.on('upgrade', (request, socket, head) => httpServer.emit('upgrade', request, socket, head))
+        httpServer.once('listening', () => network.listen(networkPort, '0.0.0.0'))
+        httpServer.once('close', () => network.close())
+      }
+      if (plainNetwork) return listen(createHttpServer(server.middlewares))
+      if (!existsSync(`${dir}/server.crt`) || !existsSync(`${dir}/server.key`)) {
+        logger.warn('[ingress] no certificate yet: the network listener stays closed')
         return
       }
-      const network = plainNetwork
-        ? createHttpServer(server.middlewares)
-        : createHttpsServer({ cert: readFileSync(file('server.crt')), key: readFileSync(file('server.key')) }, server.middlewares)
-      network.on('upgrade', (request, socket, head) => httpServer.emit('upgrade', request, socket, head))
-      httpServer.once('listening', () => network.listen(networkPort, '0.0.0.0'))
-      httpServer.once('close', () => network.close())
+      const network = createHttpsServer(readPair(dir), server.middlewares)
+      httpServer.once(
+        'close',
+        follow(`${dir}/server.crt`, () => {
+          try {
+            network.setSecureContext(readPair(dir))
+            logger.info('[ingress] now serving the renewed certificate')
+          } catch (error) {
+            logger.warn(`[ingress] kept the previous certificate: ${String(error)}`)
+          }
+        }),
+      )
+      listen(network)
     },
   }
 }

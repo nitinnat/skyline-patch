@@ -329,12 +329,14 @@ export interface AccessOut {
 }
 
 export interface PairingCode {
+  id: number
   code: string
   expires_in: number
 }
 
 export interface CodeLeft {
   expires_in: number | null
+  code_works: boolean
 }
 
 export interface PhoneSetup {

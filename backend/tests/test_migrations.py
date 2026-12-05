@@ -212,7 +212,28 @@ def test_the_migrations_build_exactly_the_models(scratch_database):
     assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
-def test_0005_keeps_two_gardens_from_an_old_save_and_still_starts(scratch_database):
+APP_START = """
+import asyncio
+from app.db import SessionLocal
+from app.deps import current_garden
+from app.main import app, lifespan
+
+async def main():
+    async with lifespan(app):
+        async with SessionLocal() as session:
+            print("uses", (await current_garden(session)).name)
+
+asyncio.run(main())
+"""
+
+
+def start_app(tmp_path) -> subprocess.CompletedProcess:
+    env = {**os.environ, "DATABASE_URL": SCRATCH.render_as_string(hide_password=False),
+           "CA_DIR": str(tmp_path / "ca"), "TLS_DIR": str(tmp_path / "tls")}
+    return subprocess.run([sys.executable, "-c", APP_START], cwd=BACKEND, env=env, capture_output=True, text=True)
+
+
+def test_0005_keeps_two_gardens_from_an_old_save_and_the_app_still_starts(scratch_database, tmp_path):
     stage_one_garden()
     assert alembic("upgrade", "0004").returncode == 0
     sql(
@@ -227,8 +248,22 @@ def test_0005_keeps_two_gardens_from_an_old_save_and_still_starts(scratch_databa
     assert sql("SELECT id, name FROM gardens ORDER BY id") == [(1, "Home"), (2, "Twice")]
     assert sql("SELECT count(*) FROM care_logs") == [(2,)]
     assert sql("SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_gardens_one'") == [(0,)]
-    assert sql("SELECT count(*) FROM paired_devices") == [(0,)]
+    started = start_app(tmp_path)
+    assert started.returncode == 0, started.stderr
+    assert "uses Home" in started.stdout and "[gardens] 2 gardens exist (ids [1, 2]); the game uses garden 1" in started.stderr
 
-    sql("DELETE FROM care_logs WHERE garden_id = 2", "DELETE FROM gardens WHERE id = 2",
-        "CREATE UNIQUE INDEX uq_gardens_one ON gardens ((true))")
     assert alembic("downgrade", "0004").returncode == 0
+    assert sql("SELECT count(*) FROM gardens") == [(2,)]
+
+
+def test_after_the_owner_keeps_one_garden_the_schema_matches_the_models(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "0004")
+    sql("INSERT INTO gardens (name, latitude, longitude, timezone, coins) VALUES ('Twice', 40.0, -100.0, 'America/Chicago', 0)")
+    alembic("upgrade", "head")
+    assert alembic("check").returncode != 0
+
+    sql("DELETE FROM gardens WHERE id = 2", "CREATE UNIQUE INDEX uq_gardens_one ON gardens ((true))")
+
+    checked = alembic("check")
+    assert checked.returncode == 0, checked.stdout + checked.stderr

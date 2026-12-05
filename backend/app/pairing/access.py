@@ -64,12 +64,12 @@ def allowed_host(host: str) -> bool:
 
 
 def cross_site(fetch_site: str | None, origin: str | None, host: str | None, local: bool) -> bool:
-    """Browsers send Sec-Fetch-Site on every request and Origin on writes. Nothing here is meant to be reached from
-    another site, read or write: the game's own pages fetch from their own origin. The laptop's listener is plain
-    HTTP and the network's is HTTPS, so an Origin must match the scheme as well as the host."""
-    if fetch_site is not None:
-        return fetch_site not in ("same-origin", "none")
-    return origin is not None and origin != f"{'http' if local else 'https'}://{host}"
+    """Browsers send Sec-Fetch-Site on every request and Origin on writes, and each is checked whenever it is sent.
+    Nothing here is meant to be reached from another site, read or write. The laptop's listener is plain HTTP and
+    the network's is HTTPS, so an Origin must match the scheme as well as the host."""
+    if origin is not None and origin != f"{'http' if local else 'https'}://{host}":
+        return True
+    return fetch_site is not None and fetch_site not in ("same-origin", "none")
 
 
 def device_name(user_agent: str) -> str:
@@ -82,23 +82,40 @@ def device_name(user_agent: str) -> str:
 
 @dataclass
 class PairingCodes:
-    """One code at a time, in process memory: a restart forgets it and the laptop shows a new one. Every device
-    reaches the backend through the same proxy with no address of its own, so attempts are limited across all of
-    them, and a code dies after WRONG_GUESSES wrong ones; the laptop can replace it at once."""
+    """One challenge at a time, in process memory: a restart forgets it and the laptop shows a new one. It has two
+    secrets. The 6-digit code is typed on the phone; every device reaches the backend through the same proxy with no
+    address of its own, so typed attempts are limited across all of them and the code dies after WRONG_GUESSES
+    wrong ones, which a hostile device can force. The token rides in the laptop's QR code: it is far too long to
+    guess, so it has no attempt limit, and noise against the typed code cannot stop the owner pairing with it.
+    Issuing a challenge, which only the laptop can, starts a fresh attempt window."""
 
+    challenge: int = 0
     code: str | None = None
+    token: str | None = None
     expires_at: datetime | None = None
     wrong: int = 0
     attempts: deque[datetime] = field(default_factory=deque)
 
-    def issue(self, now: datetime) -> tuple[str, datetime]:
-        self.code, self.expires_at, self.wrong = f"{secrets.randbelow(10**6):06d}", now + CODE_LIFETIME, 0
-        return self.code, self.expires_at
+    def issue(self, now: datetime) -> tuple[int, str, str, datetime]:
+        self.challenge += 1
+        self.code, self.token = f"{secrets.randbelow(10**6):06d}", secrets.token_urlsafe(32)
+        self.expires_at, self.wrong = now + CODE_LIFETIME, 0
+        self.attempts.clear()
+        return self.challenge, self.code, self.token, self.expires_at
 
-    def seconds_left(self, now: datetime) -> int | None:
-        if self.code is None or now >= self.expires_at:
+    def seconds_left(self, now: datetime, challenge: int | None = None) -> int | None:
+        if self.token is None or now >= self.expires_at or challenge not in (None, self.challenge):
             return None
         return int((self.expires_at - now).total_seconds())
+
+    def close(self) -> None:
+        self.code = self.token = self.expires_at = None
+
+    def redeem_token(self, token: str, now: datetime) -> bool:
+        if self.seconds_left(now) is None or not hmac.compare_digest(token.encode(), self.token.encode()):
+            return False
+        self.close()
+        return True
 
     def redeem(self, code: str, now: datetime) -> bool:
         while self.attempts and now - self.attempts[0] >= timedelta(minutes=1):
@@ -106,14 +123,14 @@ class PairingCodes:
         if len(self.attempts) >= ATTEMPTS_PER_MINUTE:
             raise HTTPException(429, "Too many tries. Wait a minute and try again.")
         self.attempts.append(now)
-        if self.seconds_left(now) is None:
+        if self.seconds_left(now) is None or self.code is None:
             return False
         if hmac.compare_digest(code.encode(), self.code.encode()):
-            self.code = self.expires_at = None
+            self.close()
             return True
         self.wrong += 1
         if self.wrong >= WRONG_GUESSES:
-            self.code = self.expires_at = None
+            self.code = None
         return False
 
 

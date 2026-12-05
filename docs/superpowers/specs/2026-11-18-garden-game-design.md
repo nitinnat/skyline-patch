@@ -402,15 +402,46 @@ The owner agreed to delete everything retired. On the backend side that is the A
 
 ## Playing from other devices: pair once over HTTPS (owner decisions, 2026-12-05)
 
-- The laptop's own browser opens the game at `http://localhost:5180` and needs nothing more.
-- Phones on the home network open `https://<laptop>.local:5181` (the first name in `LAN_HOSTS` in `.env`; Setup's Phones panel shows it as a QR code). Port 5181 is HTTPS only.
-- HTTPS uses a local certificate authority the backend makes on its first start, with a server certificate for `LAN_HOSTS` that it remakes when the names change or a month before it expires (397 days, inside Apple's limit). They live in the `local_tls` data volume, never in the repository. The authority carries name constraints: it can only vouch for `localhost`, `.local` names and private addresses, so even a leaked key cannot impersonate a public site to a phone that trusts it.
-- A phone trusts it once: the Phones panel and the phone's pairing screen link to an iOS profile (`/api/pairing/ca.mobileconfig`) and an Android certificate (`/api/pairing/ca.crt`) with short install steps, and the panel shows the authority's SHA-256 fingerprint to compare. The first visit, before the profile is installed, shows the browser's certificate warning.
-- Pairing: Setup's "Pair a phone" shows a 6-digit code for five minutes, with "New code" to replace it at once. Entering it on the phone sets a 400-day httpOnly, SameSite=Strict, Secure cookie; the backend keeps a hash of it with a name from the browser, when it paired and when it was last seen, and refuses it after 400 days even if a browser still sends it. The Phones panel lists paired devices with Remove; a removed phone forgets what it had loaded and returns to the pairing screen on its next request. Private answers are sent with `Cache-Control: private, no-store`.
-- How the backend knows the laptop: Docker Desktop hides client addresses, so the frontend server listens twice, on 5173 (published on the laptop's loopback only, as 5180) and 5174 (published to the network, as 5181). Before anything is proxied, it replaces `x-garden-ingress` on every request: the loopback listener's value carries a secret the backend wrote at start-up, and every other request is marked `lan`. The backend counts a request as the laptop only on an exact match with that secret; with no secret yet, nothing is the laptop. The backend port is not published. This relies on a loopback publish that other machines cannot reach: Docker Desktop, or Docker Engine 28 or later.
-- Every route except pairing and health, and every photo under `/media`, needs the laptop or a paired device, and this is decided before any request body is read. Codes are made and devices listed or removed only from the laptop. Pairing attempts are limited to ten a minute across all devices (they share one proxy and have no address the backend can see, so one noisy device can hold up pairing for a minute) and a code dies after five wrong guesses.
-- Also: the backend refuses Host names other than `localhost`, private addresses and `.local` names (against DNS rebinding); any request whose `Sec-Fetch-Site` shows another site, or whose `Origin` is not this listener's scheme and host; pairing bodies over 1 KB and other bodies over about 10 MB before they are read; more than two uploads at once, or an upload slower than a minute. Stored photos are capped at 2 GB, checked and written one at a time.
-- PWA: phones now get a secure context, which installing as an app needs. Adding to the iPhone home screen works through the existing Apple meta tags; Android's install prompt also needs a web app manifest with icons, which the game does not have yet.
+- **Laptop:** its own browser opens the game at `http://localhost:5180` and needs nothing more.
+- **Phones:** they open `https://<laptop>.local:5181`, the first usable name in `LAN_HOSTS` in `.env`. The backend uses only `.local` names and private IPv4 addresses, normalised, in one list for the certificate and the QR code. Port 5181 is HTTPS only.
+- **The certificates:**
+  - On its first start the backend makes a local certificate authority (CA) in its own `local_ca` volume. The frontend never mounts that volume.
+  - It publishes a server certificate for `LAN_HOSTS`, its key and the laptop secret into `local_tls`. Each file is written beside its place and renamed over it, the key before the certificate.
+  - The server certificate lasts 397 days, inside Apple's limit. It is remade when the names or the CA change, a month before it ends, or if it no longer matches its key. The backend checks this at start-up and twice a day.
+  - The frontend follows the certificate file and swaps in the new pair without a restart.
+  - The CA carries critical name constraints (`localhost`, `.local`, the private ranges). Phones that honour them, as current iOS and Android do, trust it only for those names. A client may ignore constraints on a trust anchor it installed itself, which is why the key stays backend-only.
+  - The backend warns six months before the CA's ten years end. The README has the replacement steps: remove `local_ca`, start again, retrust on each phone.
+- **Trusting it on a phone, authenticated:**
+  - Only the laptop hands out the CA (`/api/pairing/ca.mobileconfig`, `/api/pairing/ca.crt`). A phone fetching it over the network, before it trusts anything, could not tell it from one swapped in on the way.
+  - The owner downloads it on the laptop and sends it by AirDrop, Nearby Share or a cable. These are device-to-device channels that a Wi-Fi intermediary cannot rewrite.
+  - Before turning on trust, the owner compares the SHA-256 fingerprint the phone shows with the one in Setup's Phones panel.
+  - The phone's pairing screen offers no download, and says to stop if the browser warns the connection is not private.
+- **Pairing:**
+  - "Pair a phone" opens a five-minute challenge with two secrets:
+    - a 6-digit code to type;
+    - a 256-bit token in the Phones panel's QR code (`https://<laptop>.local:5181/#pair=<token>`). The fragment never leaves the phone's browser; the pairing screen posts it and wipes it from the address bar.
+  - Typed codes are limited to ten tries a minute across all devices, which share one proxy and have no address the backend can see, and a code dies after five wrong guesses. A hostile device can therefore force that.
+  - The token cannot be guessed, so it has no limit, and noise against the typed code cannot stop the owner pairing by QR. Issuing a challenge starts a fresh attempt window.
+  - The panel follows each challenge by its id, so a late answer about a replaced one never hides the new code, and says when a typed code has been burned.
+- **The pairing cookie:**
+  - It is a 400-day httpOnly, SameSite=Strict, Secure cookie. The backend keeps a hash of it, with a name from the browser, when it paired and when it was last seen, and refuses it after 400 days even if a browser still sends it.
+  - Removing a device makes its next request fail, and losing access by either signal clears everything the browser had loaded. Private answers carry `Cache-Control: private, no-store`.
+- **How the backend knows the laptop:**
+  - Docker Desktop hides client addresses, so the frontend server listens twice: on 5173, published on the laptop's loopback only as 5180, and on 5174, published to the network as 5181.
+  - Before anything is proxied, it replaces `x-garden-ingress` on every request. The loopback listener's value carries a secret the backend wrote at start-up, and every other request is `lan`.
+  - The backend accepts only an exact match. With no secret yet, nothing is the laptop.
+  - The backend port is not published. This relies on a loopback publish that other machines cannot reach: Docker Desktop, or Docker Engine 28 or later.
+- **Admission:**
+  - Before any route runs and before any request body is read, the backend decides whether a request is from the laptop, a paired device, or nobody. Every route except pairing and health, and every photo under `/media`, needs the laptop or a paired device.
+  - Every `/api` request must carry `X-Garden-Request: 1`, which the game's own fetches send. Another site cannot add it without a CORS preflight, which nothing answers, and a link or form cannot add it at all, so no navigation can trigger a write or a quest sync. The only exceptions are the image and download links above and health.
+- **Also refused:**
+  - Host names other than `localhost`, private addresses and `.local` names (against DNS rebinding).
+  - Any request whose `Origin` is not this listener's scheme and host, or whose `Sec-Fetch-Site` shows another site. Each is checked whenever it is sent.
+  - Pairing bodies over 1 KB and other bodies over about 10 MB, before they are read.
+  - A body that does not arrive within 10 seconds.
+  - An upload slower than 60 seconds, or more than two at once. An upload is the photo route, or any multipart body as the form parser itself recognises one.
+- **Photos:** capped at 2 GB in all, checked and written one at a time.
+- **PWA:** phones get a secure context, which installing as an app needs. Adding to the iPhone home screen works through the existing Apple meta tags. Android's install prompt also needs a web app manifest with icons, which the game does not have yet.
 
 ## Live weather in the world (owner request, 2026-12-04)
 

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.config import settings
 from app.db import Base, SessionLocal
 from app.deps import get_http, get_now, get_session
+from app.gate import REQUEST_HEADER
 from app.local_tls import ensure_local_tls
 from app.main import app
 from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
@@ -52,9 +53,10 @@ def forget_process_state():
 
 @pytest.fixture
 def tls_dir(tmp_path_factory, monkeypatch):
-    directory = tmp_path_factory.mktemp("tls")
-    ensure_local_tls(directory, ["garden-laptop.local", "192.168.1.30"], DEFAULT_NOW)
+    directory, ca_dir = tmp_path_factory.mktemp("tls"), tmp_path_factory.mktemp("ca")
+    ensure_local_tls(ca_dir, directory, ["garden-laptop.local", "192.168.1.30"], DEFAULT_NOW)
     monkeypatch.setattr(settings, "tls_dir", directory)
+    monkeypatch.setattr(settings, "ca_dir", ca_dir)
     monkeypatch.setattr(settings, "lan_hosts", "garden-laptop.local,192.168.1.30")
     return directory
 
@@ -93,11 +95,20 @@ async def client(session, set_now):
     overrides = {get_session: get_request_session, get_http: get_mock_http}
     app.dependency_overrides.update(overrides)
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://localhost", headers={INGRESS_HEADER: LAPTOP}) as client:
+    async with AsyncClient(transport=transport, base_url="http://localhost", headers={INGRESS_HEADER: LAPTOP, REQUEST_HEADER: "1"}) as client:
         yield client
     for dependency in overrides:
         del app.dependency_overrides[dependency]
     app.state.ingress_secret, app.state.sessions = None, SessionLocal
+
+
+@pytest.fixture
+async def failing_client(client):
+    """For a route that is meant to fail: the error becomes a 500 answer, and the request's session is closed,
+    instead of the exception reaching the test with the session left open."""
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://localhost", headers=client.headers) as failing:
+        yield failing
 
 
 @pytest.fixture

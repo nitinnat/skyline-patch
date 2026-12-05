@@ -6,10 +6,14 @@ from sqlalchemy import func, select
 
 import asyncio
 
-from app.gate import MAX_BODY_BYTES
+from app.gate import MAX_BODY_BYTES, REQUEST_HEADER
 from app.main import app
 from app.models import PairedDevice, Quest
+import segno
+
+from app import gate as gate_module
 from app.pairing import access
+from app.pairing import router as pairing_router
 from app.pairing.access import INGRESS_HEADER, allowed_host, device_name
 from tests.conftest import DEFAULT_NOW, INGRESS_SECRET
 
@@ -21,7 +25,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
 async def phone(client):
     """A device on the home network: it comes in through the frontend's network listener."""
     transport = ASGITransport(app=app)
-    headers = {INGRESS_HEADER: "lan", "user-agent": IPHONE}
+    headers = {INGRESS_HEADER: "lan", "user-agent": IPHONE, REQUEST_HEADER: "1"}
     async with AsyncClient(transport=transport, base_url="https://192.168.1.20:5181", headers=headers) as phone:
         yield phone
 
@@ -280,7 +284,7 @@ def test_a_device_is_named_from_its_browser(user_agent, name):
 )
 async def test_only_the_loopback_listeners_exact_secret_counts_as_the_laptop(client, garden, ingress):
     transport = ASGITransport(app=app)
-    headers = {} if ingress is None else {INGRESS_HEADER: ingress}
+    headers = {REQUEST_HEADER: "1"} | ({} if ingress is None else {INGRESS_HEADER: ingress})
     async with AsyncClient(transport=transport, base_url="https://192.168.1.20:5181", headers=headers) as device:
         assert (await device.get("/api/pairing")).json() == {"access": "none"}
         assert (await device.get("/api/garden")).status_code == 401
@@ -301,16 +305,19 @@ async def test_a_code_in_other_scripts_digits_is_refused_while_a_code_is_live(cl
     assert r.status_code == 422
 
 
-async def test_the_laptop_sees_when_a_code_stops_working(client, phone, monkeypatch):
+async def test_the_laptop_sees_each_challenge_by_its_id(client, phone, monkeypatch):
     monkeypatch.setattr(access.secrets, "randbelow", lambda _: 123456)
-    await new_code(client)
-    assert (await client.get("/api/pairing/codes")).json() == {"expires_in": 300}
+    first = (await client.post("/api/pairing/codes")).json()
+    assert (await client.get(f"/api/pairing/codes/{first['id']}")).json() == {"expires_in": 300, "code_works": True}
 
     for _ in range(5):
         await pair(phone, "000000")
+    assert (await client.get(f"/api/pairing/codes/{first['id']}")).json() == {"expires_in": 300, "code_works": False}
 
-    assert (await client.get("/api/pairing/codes")).json() == {"expires_in": None}
-    assert (await phone.get("/api/pairing/codes")).status_code == 403
+    second = (await client.post("/api/pairing/codes")).json()
+    assert (await client.get(f"/api/pairing/codes/{first['id']}")).json() == {"expires_in": None, "code_works": False}
+    assert (await client.get(f"/api/pairing/codes/{second['id']}")).json()["expires_in"] == 300
+    assert (await phone.get(f"/api/pairing/codes/{second['id']}")).status_code == 403
 
 
 async def test_a_device_paired_longer_ago_than_its_lifetime_is_refused(client, phone, garden, set_now):
@@ -345,7 +352,7 @@ async def test_an_unpaired_upload_is_refused_without_reading_its_body(pot, clien
     scope = {
         "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "https",
         "path": f"/api/pots/{pot.id}/photo", "raw_path": b"", "query_string": b"", "root_path": "",
-        "headers": [(b"host", b"192.168.1.20:5181"), (INGRESS_HEADER.encode(), b"lan"),
+        "headers": [(b"host", b"192.168.1.20:5181"), (INGRESS_HEADER.encode(), b"lan"), (REQUEST_HEADER.encode(), b"1"),
                     (b"content-type", b"multipart/form-data; boundary=x")],
         "client": ("127.0.0.1", 1), "server": ("192.168.1.20", 5181),
     }
@@ -381,9 +388,11 @@ async def test_uploads_run_a_few_at_a_time(client, pot, media_dir):
     assert [(await first).status_code, (await second).status_code] == [201, 201]
 
 
-async def test_a_phone_can_fetch_the_certificate_authority_unpaired(phone, tls_dir):
-    crt = await phone.get("/api/pairing/ca.crt")
-    profile = await phone.get("/api/pairing/ca.mobileconfig")
+async def test_only_the_laptop_hands_out_the_certificate_authority(client, phone, tls_dir):
+    for path in ("/api/pairing/ca.crt", "/api/pairing/ca.mobileconfig"):
+        assert (await phone.get(path)).status_code == 403, path
+    crt = await client.get("/api/pairing/ca.crt", headers={REQUEST_HEADER: ""})
+    profile = await client.get("/api/pairing/ca.mobileconfig", headers={REQUEST_HEADER: ""})
 
     assert crt.status_code == 200 and crt.headers["content-type"] == "application/x-x509-ca-cert"
     assert profile.headers["content-type"] == "application/x-apple-aspen-config"
@@ -397,3 +406,121 @@ async def test_the_laptop_gets_the_phone_address_as_a_qr_code(client, phone, tls
     qr = await client.get("/api/pairing/phone.svg")
     assert qr.status_code == 200 and qr.headers["content-type"] == "image/svg+xml" and b"<svg" in qr.content
     assert (await phone.get("/api/pairing/phone.svg")).status_code == 403
+
+
+
+async def test_the_qr_code_pairs_with_a_token_too_long_to_guess(client, phone, tls_dir, session, garden):
+    await new_code(client)
+    token = access.codes.token
+
+    r = await phone.post("/api/pairing", json={"token": token})
+
+    assert r.status_code == 201 and (await phone.get("/api/garden")).status_code == 200
+    assert (await phone.post("/api/pairing", json={"token": token})).status_code == 403
+
+
+async def test_noise_against_the_typed_code_cannot_stop_the_owner_pairing_by_qr(client, phone, tls_dir, garden):
+    await new_code(client)
+    transport = ASGITransport(app=app)
+    headers = {INGRESS_HEADER: "lan", REQUEST_HEADER: "1"}
+    async with AsyncClient(transport=transport, base_url="https://192.168.1.66:5181", headers=headers) as noisy:
+        for _ in range(15):
+            await noisy.post("/api/pairing", json={"code": "000000"})
+        assert (await noisy.post("/api/pairing", json={"code": "000000"})).status_code == 429
+
+        assert (await phone.post("/api/pairing", json={"token": access.codes.token})).status_code == 201
+    assert (await phone.get("/api/garden")).status_code == 200
+
+
+async def test_a_new_challenge_starts_a_fresh_attempt_window(client, phone):
+    await new_code(client)
+    for _ in range(10):
+        await pair(phone, "000000")
+    assert (await pair(phone, "000000")).status_code == 429
+
+    code = await new_code(client)
+
+    assert (await pair(phone, code)).status_code == 201
+
+
+async def test_the_qr_code_carries_the_token_only_while_a_challenge_is_open(client, tls_dir, monkeypatch):
+    seen, make = [], segno.make
+    monkeypatch.setattr(pairing_router.segno, "make", lambda url, **_: seen.append(url) or make(url))
+
+    await client.get("/api/pairing/phone.svg", headers={REQUEST_HEADER: ""})
+    await new_code(client)
+    await client.get("/api/pairing/phone.svg", headers={REQUEST_HEADER: ""})
+
+    assert seen == ["https://garden-laptop.local:5181", f"https://garden-laptop.local:5181/#pair={access.codes.token}"]
+
+
+@pytest.mark.parametrize("body", [{"code": "123456", "token": "a" * 43}, {}, {"token": "short"}])
+async def test_a_pairing_request_carries_exactly_one_secret(phone, body):
+    assert (await phone.post("/api/pairing", json=body)).status_code == 422
+
+
+async def test_api_requests_without_the_games_header_are_refused(client, session, garden, plant):
+    for method, path in (("GET", "/api/today"), ("GET", "/api/garden"), ("POST", "/api/pairing/codes")):
+        r = await client.request(method, path, headers={REQUEST_HEADER: ""})
+        assert r.status_code == 403 and r.json() == {"detail": "Requests must come from the game."}, path
+    assert await session.scalar(select(func.count()).select_from(Quest)) == 0
+
+
+async def test_a_mismatched_origin_is_refused_even_with_same_origin_fetch_metadata(client, garden):
+    r = await client.post("/api/areas", headers={"sec-fetch-site": "same-origin", "origin": "http://evil.example"},
+                          json={"name": "Bed", "width_ft": 4, "depth_ft": 2, "sun": "S", "rain_reaches": True})
+
+    assert r.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    ["multipart/form-data; boundary=x", "Multipart/Form-Data; boundary=x", " multipart/form-data;boundary=x"],
+)
+async def test_every_spelling_of_an_upload_takes_an_upload_slot(client, pot, media_dir, content_type):
+    gate = asyncio.Event()
+
+    async def slow():
+        yield b"--x\r\n"
+        await gate.wait()
+        yield b"--x--\r\n"
+
+    holders = [asyncio.create_task(client.post(f"/api/pots/{pot.id}/photo", content=slow(),
+                                               headers={"content-type": content_type})) for _ in range(2)]
+    await asyncio.sleep(0.2)
+
+    third = await client.post(f"/api/pots/{pot.id}/photo", files={"file": ("a.png", PNG, "image/png")})
+    gate.set()
+    await asyncio.gather(*holders)
+
+    assert third.status_code == 503
+
+
+async def test_an_upload_that_stalls_times_out_and_frees_its_slot(client, pot, media_dir, monkeypatch):
+    monkeypatch.setattr(gate_module, "UPLOAD_SECONDS", 0.3)
+
+    async def stalled():
+        yield b'--x\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n'
+        await asyncio.sleep(5)
+        yield b""
+
+    headers = {"content-type": "multipart/form-data; boundary=x"}
+    stuck = await asyncio.gather(*(client.post(f"/api/pots/{pot.id}/photo", content=stalled(), headers=headers)
+                                   for _ in range(2)))
+
+    assert [r.status_code for r in stuck] == [408, 408]
+    assert (await client.post(f"/api/pots/{pot.id}/photo", files={"file": ("a.png", PNG, "image/png")})).status_code == 201
+    assert len(list(media_dir.iterdir())) == 1
+
+
+async def test_a_pairing_body_must_arrive_quickly(phone, monkeypatch):
+    monkeypatch.setattr(gate_module, "BODY_SECONDS", 0.2)
+
+    async def slow():
+        yield b'{"code": '
+        await asyncio.sleep(2)
+        yield b'"123456"}'
+
+    r = await phone.post("/api/pairing", content=slow(), headers={"content-type": "application/json"})
+
+    assert r.status_code == 408

@@ -132,6 +132,7 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
   expect([init?.method ?? 'GET', sentUrl]).toEqual([method, url])
   expect(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body).toEqual(body)
   expect(new Headers(init?.headers).get('Content-Type')).toBe(body === undefined ? null : 'application/json')
+  expect(new Headers(init?.headers).get('X-Garden-Request')).toBe('1')
 })
 
 test('addPotPhoto posts the file as multipart form data under the name file', async () => {

@@ -1,10 +1,10 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, request, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { createServer as createVite, type ViteDevServer } from 'vite'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { INGRESS_HEADER, ingress } from './ingress'
+import { follow, INGRESS_HEADER, ingress } from './ingress'
 
 const SECRET = 'test-secret'
 const seen: IncomingHttpHeaders[] = []
@@ -83,4 +83,18 @@ test.each(forged)('a request through the laptop listener carries the secret what
   await send(laptopPort, headers, 'expect' in headers ? '{"code":"123456"}' : undefined)
 
   expect(seen.map((received) => received[INGRESS_HEADER])).toEqual([`local ${SECRET}`])
+})
+
+test('a running server notices when the backend publishes a renewed certificate', async () => {
+  const dir = mkdtempSync(`${tmpdir()}/renew-`)
+  writeFileSync(`${dir}/server.crt`, 'old')
+  const changes: string[] = []
+  const stop = follow(`${dir}/server.crt`, () => changes.push(readFileSync(`${dir}/server.crt`, 'utf8')), 20)
+
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  writeFileSync(`${dir}/server.crt`, 'renewed')
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  stop()
+
+  expect(changes).toEqual(['renewed'])
 })

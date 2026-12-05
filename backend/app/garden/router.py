@@ -5,7 +5,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -204,10 +204,15 @@ async def create_plantings(
     spots = place_all(area.width_ft, area.depth_ft, list(taken.values()), sizes)
     if spots is None:
         raise HTTPException(409, "There is not room for all of these.")
+    # Profiles are found or made in one order, by catalogue key, so two batches in different areas that both add
+    # new species wait on each other's profile rows in the same order instead of deadlocking.
+    profiles = {}
+    for key, entry in sorted({entry.key: entry for entry in entries}.items()):
+        profiles[key] = await get_or_create_profile(session, entry)
     free = iter(spots)
     pots = []
     for entry, item in zip(entries, body.items):
-        profile = await get_or_create_profile(session, entry)
+        profile = profiles[entry.key]
         for spot in islice(free, item.count):
             plant = Plant(care_profile=profile, name=entry.name, stage=item.stage)
             pots.append(
@@ -280,7 +285,14 @@ async def remove_plant(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> None:
-    plant.removed_at = now
-    plant.removed_reason = reason
+    await lock_pot(session, plant.pot_id)
+    removed = await session.scalar(
+        update(Plant)
+        .where(Plant.id == plant.id, Plant.removed_at.is_(None))
+        .values(removed_at=now, removed_reason=reason)
+        .returning(Plant.id)
+    )
+    if removed is None:
+        raise HTTPException(404, "Plant not found.")
     await session.commit()
     logger.info("[remove_plant] plant=%s reason=%s", plant.id, reason)

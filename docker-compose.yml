@@ -20,10 +20,12 @@ services:
     container_name: backend
     restart: unless-stopped
     env_file: .env
-    # Not published: the frontend's proxy reaches it on the compose network. At start-up it writes the local
-    # certificate authority, the HTTPS certificate for LAN_HOSTS (set in .env) and the laptop secret into local_tls.
+    # Not published: the frontend's proxy reaches it on the compose network. It keeps the local certificate
+    # authority and its key in local_ca, which only it mounts, and publishes the HTTPS certificate for LAN_HOSTS
+    # (set in .env), its key and the laptop secret into local_tls for the frontend; it renews them while it runs.
     volumes:
       - media:/data/media
+      - local_ca:/data/ca
       - local_tls:/data/tls
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
@@ -54,5 +56,6 @@ services:
 volumes:
   postgres_data:
   media:
+  local_ca:
   local_tls:
   frontend_node_modules:

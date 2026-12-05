@@ -2,7 +2,9 @@ import asyncio
 from datetime import date
 
 import httpx
-from sqlalchemy import func, select, update
+import threading
+
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.farm import service as farm_service
@@ -31,25 +33,50 @@ TODAY = date(2026, 1, 15)
 GARDEN = {"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
 
 
-def first_caller_holds(monkeypatch, name: str, seconds: float = 0.3) -> None:
-    """The first request to take this lock keeps it a while, so the second one arrives while it is held."""
-    lock = getattr(router, name)
-    held = []
+class Held:
+    """The first request to take a lock keeps it until released, so the order of two requests is fixed by events,
+    not by sleeping."""
 
-    async def hold(*args):
-        result = await lock(*args)
-        if not held:
-            held.append(True)
-            await asyncio.sleep(seconds)
-        return result
+    def __init__(self, monkeypatch, name: str) -> None:
+        self.taken, self.release = asyncio.Event(), asyncio.Event()
+        lock = getattr(router, name)
 
-    monkeypatch.setattr(router, name, hold)
+        async def hold(*args):
+            result = await lock(*args)
+            if not self.taken.is_set():
+                self.taken.set()
+                await self.release.wait()
+            return result
+
+        monkeypatch.setattr(router, name, hold)
 
 
-async def started(request) -> asyncio.Task:
-    task = asyncio.create_task(request)
-    await asyncio.sleep(0.1)
-    return task
+async def waiting_on_a_lock(session) -> bool:
+    """A fresh connection each time: inside one transaction PostgreSQL keeps showing the first look at its activity."""
+    waiting = text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+    async with session.bind.connect() as connection:
+        return await connection.scalar(waiting) > 0
+
+
+async def blocked_or_done(session, task: asyncio.Task) -> None:
+    async with asyncio.timeout(5):
+        while not task.done() and not await waiting_on_a_lock(session):
+            await asyncio.sleep(0.02)
+
+
+async def in_order(session, held: Held, first, second) -> tuple:
+    """Runs `first` until it holds the lock, then `second` until the database shows it waiting for that lock (or it
+    has already answered), then lets `first` go on."""
+    first_task = asyncio.create_task(first)
+    try:
+        async with asyncio.timeout(5):
+            await held.taken.wait()
+        second_task = asyncio.create_task(second)
+        await blocked_or_done(session, second_task)
+    finally:
+        held.release.set()
+    async with asyncio.timeout(10):
+        return await first_task, await second_task
 
 
 async def live_pots(session) -> int:
@@ -57,44 +84,48 @@ async def live_pots(session) -> int:
 
 
 async def test_a_pot_saved_while_its_area_is_removed_goes_with_the_area(client, session, garden, area, monkeypatch):
-    first_caller_holds(monkeypatch, "lock_area")
+    created, removed = await in_order(
+        session, Held(monkeypatch, "lock_area"),
+        client.post(f"/api/areas/{area.id}/pots", json={"x": 0, "y": 0, "size": "M"}),
+        client.delete(f"/api/areas/{area.id}"),
+    )
 
-    creating = await started(client.post(f"/api/areas/{area.id}/pots", json={"x": 0, "y": 0, "size": "M"}))
-    removed = await client.delete(f"/api/areas/{area.id}")
-
-    assert ((await creating).status_code, removed.status_code) == (201, 204)
+    assert (created.status_code, removed.status_code) == (201, 204)
     assert await live_pots(session) == 0
     assert (await client.get("/api/farm")).status_code == 200
 
 
 async def test_a_pot_cannot_be_saved_into_an_area_removed_while_it_waited(client, session, garden, area, monkeypatch):
-    first_caller_holds(monkeypatch, "lock_area")
+    removed, created = await in_order(
+        session, Held(monkeypatch, "lock_area"),
+        client.delete(f"/api/areas/{area.id}"),
+        client.post(f"/api/areas/{area.id}/pots", json={"x": 0, "y": 0, "size": "M"}),
+    )
 
-    removing = await started(client.delete(f"/api/areas/{area.id}"))
-    created = await client.post(f"/api/areas/{area.id}/pots", json={"x": 0, "y": 0, "size": "M"})
-
-    assert ((await removing).status_code, created.status_code) == (204, 404)
+    assert (removed.status_code, created.status_code) == (204, 404)
     assert await live_pots(session) == 0
     assert (await client.get("/api/farm")).status_code == 200
 
 
 async def test_a_plant_added_while_its_pot_is_removed_goes_with_the_pot(client, session, pot, monkeypatch):
-    first_caller_holds(monkeypatch, "lock_pot")
+    added, removed = await in_order(
+        session, Held(monkeypatch, "lock_pot"),
+        client.post(f"/api/pots/{pot.id}/plants", json={"name": "mint", "stage": "growing"}),
+        client.delete(f"/api/pots/{pot.id}"),
+    )
 
-    adding = await started(client.post(f"/api/pots/{pot.id}/plants", json={"name": "mint", "stage": "growing"}))
-    removed = await client.delete(f"/api/pots/{pot.id}")
-
-    assert ((await adding).status_code, removed.status_code) == (201, 204)
+    assert (added.status_code, removed.status_code) == (201, 204)
     assert await session.scalar(select(func.count()).select_from(Plant).where(Plant.removed_at.is_(None))) == 0
 
 
 async def test_moving_a_pot_that_was_removed_meanwhile_is_a_404(client, session, pot, monkeypatch):
-    first_caller_holds(monkeypatch, "lock_pot")
+    removed, moved = await in_order(
+        session, Held(monkeypatch, "lock_pot"),
+        client.delete(f"/api/pots/{pot.id}"),
+        client.patch(f"/api/pots/{pot.id}", json={"x": 3}),
+    )
 
-    removing = await started(client.delete(f"/api/pots/{pot.id}"))
-    moved = await client.patch(f"/api/pots/{pot.id}", json={"x": 3})
-
-    assert ((await removing).status_code, moved.status_code) == (204, 404)
+    assert (removed.status_code, moved.status_code) == (204, 404)
 
 
 async def test_removing_a_pot_and_finishing_its_protect_quest_at_once_both_answer(
@@ -222,11 +253,15 @@ async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
 ):
     protect = next(q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "protect")
     complete_quest = quests_router.complete_quest
-    removing = []
+    held, removing = Held(monkeypatch, "lock_pot"), []
 
     async def then_the_pot_is_removed_meanwhile(*args):
+        # After this request's sync and before its own pot lock, the removal takes the pot and goes on to expire the
+        # pot's quests, which the old code still held locked from the sync, until it finishes or waits on a lock.
         removing.append(asyncio.create_task(client.delete(f"/api/pots/{pot.id}")))
-        await asyncio.sleep(0.3)
+        await held.taken.wait()
+        held.release.set()
+        await blocked_or_done(session, removing[0])
         return await complete_quest(*args)
 
     monkeypatch.setattr(quests_router, "complete_quest", then_the_pot_is_removed_meanwhile)
@@ -240,12 +275,13 @@ async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
 
 
 async def test_watering_a_pot_removed_while_it_waited_is_a_404(client, session, garden, pot, plant, monkeypatch):
-    first_caller_holds(monkeypatch, "lock_pot")
+    removed, watered = await in_order(
+        session, Held(monkeypatch, "lock_pot"),
+        client.delete(f"/api/pots/{pot.id}"),
+        client.post(f"/api/pots/{pot.id}/water", json={"answer": "watered"}),
+    )
 
-    removing = await started(client.delete(f"/api/pots/{pot.id}"))
-    watered = await client.post(f"/api/pots/{pot.id}/water", json={"answer": "watered"})
-
-    assert ((await removing).status_code, watered.status_code) == (204, 404)
+    assert (removed.status_code, watered.status_code) == (204, 404)
     assert await session.scalar(select(func.count()).select_from(CareLog)) == 0
 
 
@@ -253,7 +289,8 @@ async def test_a_pot_move_acts_on_the_shelter_another_request_committed_while_it
     async with AsyncSession(session.bind) as other:
         await other.execute(select(Pot.id).where(Pot.id == pot.id).with_for_update(key_share=True))
         await other.execute(update(Pot).where(Pot.id == pot.id).values(sheltered=True))
-        patching = await started(client.patch(f"/api/pots/{pot.id}", json={"sheltered": False}))
+        patching = asyncio.create_task(client.patch(f"/api/pots/{pot.id}", json={"sheltered": False}))
+        await blocked_or_done(session, patching)
         await other.commit()
 
     r = await patching
@@ -267,13 +304,105 @@ async def test_one_pot_and_a_batch_of_the_same_new_species_at_once_both_plant(cl
     session.add(Area(garden_id=garden.id, name="Bed", width_ft=6, depth_ft=4, sun=Sun.S, rain_reaches=True,
                      sort_order=0))
     await session.commit()
-    first_caller_holds(monkeypatch, "lock_area")
     plant = {"catalogue_key": "tulsi", "stage": "growing"}
+    steps = []
+    new_plant, lock_area = router.new_plant, router.lock_area
 
-    single = await started(client.post("/api/areas/1/pots", json={"x": 0, "y": 0, "size": "M", "plant": plant}))
-    batch = await client.post("/api/areas/1/plantings",
-                              json={"items": [{**plant, "size": "S", "count": 3}]})
+    async def recorded_new_plant(*args):
+        steps.append("profile")
+        return await new_plant(*args)
 
-    assert ((await single).status_code, batch.status_code) == (201, 201)
+    async def recorded_lock_area(*args):
+        result = await lock_area(*args)
+        steps.append("area lock")
+        return result
+
+    monkeypatch.setattr(router, "new_plant", recorded_new_plant)
+    monkeypatch.setattr(router, "lock_area", recorded_lock_area)
+    held = Held(monkeypatch, "lock_area")
+
+    single, batch = await in_order(
+        session, held,
+        client.post("/api/areas/1/pots", json={"x": 0, "y": 0, "size": "M", "plant": plant}),
+        client.post("/api/areas/1/plantings", json={"items": [{**plant, "size": "S", "count": 3}]}),
+    )
+
+    assert (single.status_code, batch.status_code) == (201, 201)
+    assert steps.index("area lock") < steps.index("profile")
     assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1
     assert await session.scalar(select(func.count()).select_from(Plant)) == 4
+
+
+async def test_two_batches_in_different_areas_adding_new_species_in_opposite_orders_both_plant(
+    client, session, garden, monkeypatch
+):
+    session.add_all([Area(garden_id=garden.id, name=name, width_ft=4, depth_ft=2, sun=Sun.S, rain_reaches=True,
+                          sort_order=order) for order, name in enumerate(("East", "West"))])
+    await session.commit()
+    both_made_one = asyncio.Barrier(2)
+    first_profile_of = set()
+    get_or_create_profile = router.get_or_create_profile
+
+    async def then_wait_for_the_other(*args):
+        profile = await get_or_create_profile(*args)
+        if asyncio.current_task() not in first_profile_of:
+            first_profile_of.add(asyncio.current_task())
+            try:
+                await asyncio.wait_for(both_made_one.wait(), 0.5)
+            except (TimeoutError, asyncio.BrokenBarrierError):
+                pass
+        return profile
+
+    monkeypatch.setattr(router, "get_or_create_profile", then_wait_for_the_other)
+    item = {"stage": "growing", "size": "S", "count": 1}
+
+    async with asyncio.timeout(10):
+        east, west = await asyncio.gather(
+            client.post("/api/areas/1/plantings", json={"items": [{**item, "catalogue_key": "basil"},
+                                                                  {**item, "catalogue_key": "tulsi"}]}),
+            client.post("/api/areas/2/plantings", json={"items": [{**item, "catalogue_key": "tulsi"},
+                                                                  {**item, "catalogue_key": "basil"}]}),
+        )
+
+    assert (east.status_code, west.status_code) == (201, 201)
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 2
+    assert [pot["plants"][0]["name"] for pot in west.json()] == ["Tulsi", "Basil"]
+
+
+async def test_watering_a_pot_whose_last_plant_was_removed_while_it_waited_is_refused(
+    client, session, garden, pot, plant, monkeypatch
+):
+    removed, watered = await in_order(
+        session, Held(monkeypatch, "lock_pot"),
+        client.delete(f"/api/plants/{plant.id}", params={"reason": "died"}),
+        client.post(f"/api/pots/{pot.id}/water", json={"answer": "watered"}),
+    )
+
+    assert (removed.status_code, watered.status_code) == (204, 409)
+    assert watered.json() == {"detail": "This pot has no plant."}
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 0
+
+
+async def test_two_uploads_never_both_pass_the_quota_check_before_writing(client, pot, media_dir, monkeypatch):
+    from app.config import settings
+    from app.quests import photos
+    from tests.test_pot_photo import PNG
+
+    monkeypatch.setattr(settings, "media_quota_bytes", len(PNG) + 10)
+    media_bytes, both_scanned = photos.media_bytes, threading.Barrier(2, timeout=0.5)
+
+    def scan_then_wait_for_the_other():
+        size = media_bytes()
+        try:
+            both_scanned.wait()
+        except threading.BrokenBarrierError:
+            pass
+        return size
+
+    monkeypatch.setattr(photos, "media_bytes", scan_then_wait_for_the_other)
+    upload = {"file": ("a.png", PNG, "image/png")}
+
+    first, second = await asyncio.gather(*(client.post(f"/api/pots/{pot.id}/photo", files=upload) for _ in range(2)))
+
+    assert sorted([first.status_code, second.status_code]) == [201, 507]
+    assert len(list(media_dir.iterdir())) == 1

@@ -23,7 +23,7 @@ const loading = (
 export default function App() {
   const access = useAccess()
   const { pathname } = useLocation()
-  useAccessFollowsRefusals()
+  useAccessFollowsRefusals(access.data)
   if (pathname === '/gallery' || pathname === '/sound')
     return (
       <Suspense fallback={<p className="grid min-h-dvh place-items-center">Loading...</p>}>

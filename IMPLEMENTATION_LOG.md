@@ -148,3 +148,13 @@
   - Migration 0005 keeps a two-garden save starting: it skips the one-garden index with a warning and the SQL to add it once the owner keeps one. `current_garden` uses the lowest id.
   - The catalogue `sprite` field is gone.
   - Added `README.md`.
+- Clean-up A, Sol re-review of PR #11:
+  - The phone gets the local CA only from the laptop, which serves the CA downloads to loopback only. It travels by AirDrop, Nearby Share or cable, and the fingerprint is compared before trust.
+  - The CA key moved to a backend-only `local_ca` volume. The server certificate is published atomically, checked against the CA and its key, and renewed twice a day while running; the frontend follows it with `setSecureContext`.
+  - `LAN_HOSTS` is normalised into one list used for the certificate and the QR code.
+  - A challenge now also carries a 256-bit QR token, so noise against the typed code cannot lock out pairing. Status is keyed by challenge id.
+  - Every `/api` request needs `X-Garden-Request: 1`, and Origin is checked whenever it is sent.
+  - The upload gate uses the form parser's media-type rules plus the photo path, with deadlines on every body.
+  - Batches make profiles in key order. Water and plant removal recheck plants under the pot lock.
+  - Losing access clears the frontend cache.
+  - The README documents CA replacement and two-garden recovery.
