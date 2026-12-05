@@ -1,16 +1,26 @@
 import * as THREE from 'three'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, Yard } from '../api/types'
 import { treeLook, type WorldLook } from '../world/palette'
+import { hash, rng } from '../world/plants/kit'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
 import type { SeasonNow } from '../world/season'
 import { cottage, type HomeLook } from './cottage'
-import { buildingModel, FENCE, gate, type Glow, paint, part, TREE } from './farmModels'
-import { type FarmPlan, footprintScale, type PlannedBuilding, type PlannedPot, plantSpots, type Tree } from './farmPlan'
+import { buildingModel, FENCE, gate, type Glow, paint, part, RAILING, TREE } from './farmModels'
+import {
+  type FarmPlan,
+  footprintScale,
+  type PlannedBuilding,
+  type PlannedPot,
+  plantSpots,
+  type Rail,
+  type Tree,
+} from './farmPlan'
 import { RIM } from './follow'
 import { meadowGround } from './meadow'
 import { buildDecal, buildScenery, saleMarker } from './wildLand'
 
 const MARKER_SCALE = 1.25
+const POT_FILL = 1.22
 const HIT = new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
 
@@ -73,6 +83,41 @@ function signMaker(boards: THREE.MeshStandardMaterial[]) {
   }
 }
 
+const LIP = 0.06
+
+// Decking over each balcony at its real size: warm boards two to a cell, laid in staggered lengths, each a little
+// different in colour, over a dark frame that shows in the seams and as a thin edge.
+function decking(yards: Yard[], look: WorldLook) {
+  const boards: { x: number; z: number; length: number; width: number; tone: number }[] = []
+  const box = new THREE.BoxGeometry(1, 1, 1)
+  const slab = (x: number, y: number, z: number, length: number, height: number, width: number) =>
+    matrix.compose(at.set(x, y, z), turnQuaternion.identity(), scale.set(length, height, width))
+  const frame = instanced(box, paint(look.seam, 0.9), yards.length, false)
+  yards.forEach((yard, i) => {
+    const [left, right, top, depth] = [yard.x - LIP, yard.x + yard.w + LIP, yard.y - LIP, yard.h + 2 * LIP]
+    frame.setMatrixAt(i, slab((left + right) / 2, 0.015, top + depth / 2, right - left, 0.03, depth))
+    const rows = yard.h * 2
+    for (let row = 0; row < rows; row++) {
+      const random = rng(hash(`deck:${yard.area_id}:${row}`))
+      const z = top + ((row + 0.5) * depth) / rows
+      for (let from = left - random() * 2.5; from < right; ) {
+        const to = Math.min(right, from + 2.5 + random() * 2)
+        const start = Math.max(left, from)
+        boards.push({ x: (start + to) / 2, z, length: to - start - 0.03, width: depth / rows - 0.05, tone: random() })
+        from = to
+      }
+    }
+  })
+  const planks = instanced(box, new THREE.MeshStandardMaterial({ roughness: 0.75 }), boards.length, false)
+  const [light, warm] = look.deck
+  boards.forEach(({ x, z, length, width, tone }, i) => {
+    planks.setMatrixAt(i, slab(x, 0.04, z, length, 0.025, width))
+    planks.setColorAt(i, shade.copy(light).lerp(warm, tone))
+  })
+  planks.name = 'decking'
+  return new THREE.Group().add(frame, planks)
+}
+
 // Trees in a few instanced meshes, coloured for the season. The woods off the map are `light`: coarser crowns, which
 // read the same from the distance the camera keeps from them, and no shadow, since the sun's shadow camera covers only
 // the map.
@@ -128,8 +173,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   part(land, floor, paint(look.grass[0].getHex(), 1), right / 2, -0.03, bottom / 2, false)
 
   const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-  const flagstone = new THREE.BoxGeometry(0.9, 0.05, 0.9)
-  const heights = { path: 0.008, yard: 0.025, soil: 0.012 }
+  const heights = { path: 0.008, soil: 0.012 }
   land.add(meadowGround(width, depth, plan.ground.grass, farm.layout.rows, look))
   const beyond = plan.wilds.flatMap(({ ground }) => ground)
   if (beyond.length) {
@@ -137,10 +181,11 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     const bottom = Math.max(...beyond.map(({ y }) => y)) + 1
     land.add(meadowGround(right, bottom, beyond, farm.layout.rows, look))
   }
-  for (const kind of ['path', 'yard', 'soil'] as const) {
-    const tiles = plan.ground[kind]
+  // The walkway round each yard is laid like the paths, so the decking shows the balcony's own size.
+  for (const kind of ['path', 'soil'] as const) {
+    const tiles = kind === 'path' ? [...plan.ground.path, ...plan.ground.yard] : plan.ground.soil
     const material = new THREE.MeshStandardMaterial({ roughness: 1 })
-    const mesh = instanced(kind === 'yard' ? flagstone : tile, material, tiles.length, false)
+    const mesh = instanced(tile, material, tiles.length, false)
     const [from, to] = look.ground[kind]
     tiles.forEach(({ x, y }, i) => {
       mesh.setMatrixAt(i, placed(x + 0.5, heights[kind], y + 0.5))
@@ -148,9 +193,8 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     })
     land.add(mesh)
   }
-  const grout = instanced(tile, paint(look.grout, 1), plan.ground.yard.length, false)
-  plan.ground.yard.forEach(({ x, y }, i) => grout.setMatrixAt(i, placed(x + 0.5, 0.006, y + 0.5)))
-  land.add(grout)
+  const balconies = farm.layout.yards.filter(({ kind }) => kind !== 'bed')
+  land.add(decking(balconies, look))
   for (const yard of farm.layout.yards.filter(({ kind }) => kind === 'bed')) {
     const edge = paint(0x8f6238)
     const long = new THREE.BoxGeometry(yard.w + 0.12, 0.12, 0.08)
@@ -171,13 +215,29 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     }),
   )
 
-  const posts = instanced(FENCE.post(), FENCE.material(), plan.posts.length)
-  plan.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, 0.39, y + 0.5)))
-  const rails = instanced(FENCE.rail(), FENCE.material(), plan.rails.length * 2)
-  plan.rails.forEach(({ x, z, along }, i) =>
-    [0.3, 0.58].forEach((y, k) => rails.setMatrixAt(i * 2 + k, placed(x, y, z, 1, along === 'x' ? 0 : Math.PI / 2))),
+  // Balconies have a railing on their fence line; bed yards keep the garden fence.
+  const railed = ({ x, y }: { x: number; y: number }) =>
+    balconies.some((yard) => x >= yard.x - 2 && x <= yard.x + yard.w + 1 && y >= yard.y - 2 && y <= yard.y + yard.h + 1)
+  const spanOf = ({ x, z }: Rail) => ({ x: Math.floor(x - 0.5), y: Math.floor(z - 0.5) })
+  const turned = (along: Rail['along']) => (along === 'x' ? 0 : Math.PI / 2)
+  const railing = { posts: plan.posts.filter(railed), rails: plan.rails.filter((rail) => railed(spanOf(rail))) }
+  const fence = {
+    posts: plan.posts.filter((post) => !railing.posts.includes(post)),
+    rails: plan.rails.filter((rail) => !railing.rails.includes(rail)),
+  }
+  const posts = instanced(FENCE.post(), FENCE.material(), fence.posts.length)
+  fence.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, 0.39, y + 0.5)))
+  const rails = instanced(FENCE.rail(), FENCE.material(), fence.rails.length * 2)
+  rails.name = 'fence'
+  fence.rails.forEach(({ x, z, along }, i) =>
+    [0.3, 0.58].forEach((y, k) => rails.setMatrixAt(i * 2 + k, placed(x, y, z, 1, turned(along)))),
   )
-  land.add(posts, rails)
+  const newels = instanced(RAILING.post(), FENCE.material(), railing.posts.length)
+  railing.posts.forEach(({ x, y }, i) => newels.setMatrixAt(i, placed(x + 0.5, 0.4, y + 0.5)))
+  const spans = instanced(RAILING.span(), RAILING.material, railing.rails.length)
+  spans.name = 'railing'
+  railing.rails.forEach(({ x, z, along }, i) => spans.setMatrixAt(i, placed(x, 0, z, 1, turned(along))))
+  land.add(...[posts, rails, newels, spans].filter(({ count }) => count))
 
   for (const { x, z, name, side } of plan.gates) {
     const arch = gate(name, sign, side)
@@ -191,16 +251,32 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   return { land, buildings, boards, trees, wild, forest: [...meshes, ...woods.meshes] }
 }
 
+// Keeps each pot's contact shadow on the floor under it, wherever it is lifted or settling to.
+export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D[]) {
+  pots.forEach(({ position, userData: { rest, shadow } }, i) => {
+    at.set(position.x, rest + 0.004, position.z)
+    shadows.setMatrixAt(i, matrix.compose(at, turnQuaternion.identity(), scale.set(shadow.w, 1, shadow.d)))
+  })
+  shadows.instanceMatrix.needsUpdate = true
+}
+
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const group = new THREE.Group()
-  const { pot: [sx, sy, sz], plant: grown } = footprintScale(pot)
+  const { radius } = POT_DIMS[pot.size]
+  const fill = Math.min(POT_FILL, 0.46 / (radius * 1.1))
+  const { pot: footprint, plant: grown } = footprintScale(pot)
+  const [sx, sy, sz] = footprint.map((share) => share * fill)
   const vessel = bed ? buildBedPatch(pot.size) : buildPot(pot.size, pot.id)
-  const across = POT_DIMS[pot.size].radius * 2.5
+  const across = radius * 2.5
   if (bed) vessel.scale.set((pot.w * 0.96) / across, 1, (pot.h * 0.96) / across)
-  else vessel.scale.set(sx, sy, sz)
+  else {
+    vessel.name = 'vessel'
+    vessel.scale.set(sx, sy, sz)
+    group.userData.shadow = { w: radius * 3 * sx, d: radius * 3 * sz }
+  }
   group.add(vessel)
   const base = bed ? 0.03 : soilHeight(pot.size) * sy
-  const spread = bed ? 0.42 : POT_DIMS[pot.size].radius * 1.1
+  const spread = bed ? 0.42 : radius * 1.1
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
   pot.plants.forEach((plant, i) => {
@@ -217,7 +293,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   if (pot.sheltered) {
     const cloche = buildCloche(pot.size)
     const bell = new THREE.Box3().setFromObject(cloche)
-    const lip = POT_DIMS[pot.size].radius * 1.12
+    const lip = radius * 1.12
     const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [lip * sx, lip * sz]
     const core = (low: number, high: number) => Math.max(-low, high) * 0.72
     const reach = leaves.isEmpty() ? [0, 0] : [core(leaves.min.x, leaves.max.x), core(leaves.min.z, leaves.max.z)]
