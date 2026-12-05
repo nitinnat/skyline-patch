@@ -81,6 +81,7 @@ export class Glow {
   level = 0
   readonly window = this.material(0x4a5a66, 0xff8a1e, 0.7)
   readonly lamp = this.material(0xf3e6c4, 0xffb347, 1.6)
+  readonly bulb = this.material(0xfff3d6, 0xffb95e, 2.4)
 
   material(color: number, emissive: number, peak: number) {
     const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })

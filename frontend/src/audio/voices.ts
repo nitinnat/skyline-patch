@@ -26,6 +26,7 @@ export const SOUNDS = [
   'levelup',
   'flutter',
   'hum',
+  'mew',
   'grow',
   'wrapup',
 ] as const
@@ -260,6 +261,22 @@ const recipes: Record<SoundName, Recipe> = {
       vibrato: { rate: 11, depth: 7 },
       filter: { type: 'lowpass', freq: 900, q: 0.7 },
     })
+  },
+  mew: (v) => {
+    tone(v, {
+      type: 'triangle',
+      freq: 520,
+      to: 760,
+      glide: 0.12,
+      peak: 0.035,
+      attack: 0.03,
+      hold: 0.06,
+      decay: 0.16,
+      vibrato: { rate: 26, depth: 30 },
+      filter: { type: 'lowpass', freq: 1600, q: 0.8 },
+      wet: 0.15,
+    })
+    tone(v, { delay: 0.17, type: 'triangle', freq: 700, to: 600, glide: 0.12, peak: 0.02, attack: 0.02, decay: 0.14, filter: { type: 'lowpass', freq: 1400, q: 0.7 }, wet: 0.15 })
   },
   grow: (v) => {
     noise(v, { filter: 'bandpass', freq: 900, to: 3600, glide: 0.5, q: 1.1, peak: 0.12, attack: 0.12, decay: 0.4, wet: 0.25 })
