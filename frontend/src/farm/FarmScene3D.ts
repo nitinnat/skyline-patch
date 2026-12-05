@@ -129,6 +129,7 @@ const GROWTH_LABEL = 2.6
 const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
+const landAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
@@ -727,6 +728,17 @@ export class FarmScene3D implements Surface {
     if (c.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)))
   }
 
+  // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
+  // while the stake is off the canvas.
+  private placeLandTags() {
+    for (const [key, { stake }] of this.wild) {
+      const anchor = stake.getWorldPosition(landAt).setY(1.6)
+      const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)
+      const onCanvas = Math.abs(x) < 1 && Math.abs(y) < 1 && z < 1
+      bridge.emit('land-at', { key, at: onCanvas ? this.toClient(anchor) : null })
+    }
+  }
+
   splash(potId: number) {
     const model = this.models.get(potId)
     const pot = this.farm.pots.find(({ id }) => id === potId)
@@ -1095,6 +1107,7 @@ export class FarmScene3D implements Surface {
     this.offerGrowth()
     this.placeGrowth()
     this.placeVisitor()
+    this.placeLandTags()
   }
 
   // A growth moment waits until its plant shows on the farm with nothing over it, then joins the page's reward queue,
