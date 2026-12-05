@@ -171,6 +171,8 @@ class Plant(Base):
     variety: Mapped[str | None]
     stage: Mapped[Stage] = mapped_column(str_enum(Stage))
     last_looked_on: Mapped[date | None]
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    journal_seen_on: Mapped[date | None]
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     removed_reason: Mapped[str | None]
 

@@ -71,7 +71,17 @@ import { buildHomestead, doorOf } from './homestead'
 import { archTurn, isAnimated, LivingDecorations, RIM } from './living'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
-import { act, actionFor, effectAt, heldShelter, stance, touching, type Visit, type VisitState } from './visits'
+import {
+  act,
+  actionFor,
+  effectAt,
+  heldShelter,
+  nearestFirst,
+  stance,
+  touching,
+  type Visit,
+  type VisitState,
+} from './visits'
 
 const LIFT = 0.35
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
@@ -138,6 +148,7 @@ export class FarmScene3D implements Surface {
   private models = new Map<number, THREE.Object3D>()
   private stages = new Map<number, Growth>()
   private hovered: number | null = null
+  private sheeted: number | null = null
   private lifted: Lifted | null = null
   private selecting: Selecting | null = null
   private readonly settling = new Map<number, Settling>()
@@ -360,8 +371,10 @@ export class FarmScene3D implements Surface {
   }
 
   noteSheet(potId: number | null) {
+    this.sheeted = potId
     const pot = this.farm.pots.find(({ id }) => id === potId)
     this.camera.noteSheet(pot ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null)
+    this.overlay.select(pot)
   }
 
   // The opening view: the yards and buildings on a wide screen, and on a narrow one the yard with the most open
@@ -616,6 +629,11 @@ export class FarmScene3D implements Surface {
     if (!this.visiting) this.nextVisit()
   }
 
+  visitAll(potIds: number[], kind: QuestKind, care: CareAction) {
+    const order = nearestFirst(potIds, this.walker.tile, (from, potId) => this.routeTo(potId, from))
+    for (const potId of order) this.visit(potId, kind, care)
+  }
+
   private nextVisit() {
     const visit = this.visits.shift()
     this.visiting = visit ? { visit, phase: 'walking' } : null
@@ -674,9 +692,9 @@ export class FarmScene3D implements Surface {
     this.head(visit, route)
   }
 
-  private routeTo(potId: number) {
+  private routeTo(potId: number, from = this.walker.tile) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
-    return pot ? visitRoute(this.farm, this.blocked, this.walker.tile, pot) : null
+    return pot ? visitRoute(this.farm, this.blocked, from, pot) : null
   }
 
   private reach() {
@@ -1073,6 +1091,7 @@ export class FarmScene3D implements Surface {
     if (this.editing) this.overlay.setEditing(true, this.farm)
     this.keepHeld(held)
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
+    this.overlay.select(this.farm.pots.find(({ id }) => id === this.sheeted))
     this.retint()
     this.life?.inhabit(this.habitat())
   }
@@ -1399,9 +1418,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('find-hero', () => scene.findHero()),
     bridge.on('overview', () => scene.overview()),
     bridge.on('retry-hero', () => scene.retryHero()),
-    bridge.on('quest-answered', ({ potId, kind, care }) => {
-      scene.visit(potId, kind, care)
-    }),
+    bridge.on('quest-answered', ({ potId, kind, care }) => scene.visit(potId, kind, care)),
+    bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),

@@ -41,6 +41,7 @@ type Events = {
   'set-weather': WeatherNow
   'set-frost': boolean
   'quest-answered': { potId: number; kind: QuestKind; care: CareAction }
+  'quests-answered': { potIds: number[]; kind: QuestKind; care: CareAction }
   'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
@@ -84,6 +85,7 @@ const listeners: Listeners = {
   'set-weather': new Set(),
   'set-frost': new Set(),
   'quest-answered': new Set(),
+  'quests-answered': new Set(),
   'visit-landed': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),

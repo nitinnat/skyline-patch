@@ -82,8 +82,7 @@ class CompleteIn(BaseModel):
     note: Note | None = None
 
 
-class ActionOut(Progress):
-    log_id: int
+class Paid(Progress):
     coins_earned: int
     coins: int
     xp_earned: int
@@ -96,6 +95,20 @@ class ActionOut(Progress):
     @computed_field
     def unlocked(self) -> list[str]:
         return unlocked_between(level_progress(self.xp - self.xp_earned)[0], self.level)
+
+
+class ActionOut(Paid):
+    log_id: int
+
+
+class AnsweredOut(BaseModel):
+    quest_id: int
+    pot_id: int
+    result: ActionOut
+
+
+class AnswerAllOut(Paid):
+    answered: list[AnsweredOut]
 
 
 class PotPhotoOut(BaseModel):

@@ -60,6 +60,7 @@ class FarmPot(BaseModel):
     last_care: LastCare | None
     open_quests: list[str]
     open_quest_kinds: list[QuestKind]
+    new_milestone: bool
 
 
 class ItemOut(Out):
