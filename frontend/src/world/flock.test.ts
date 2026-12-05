@@ -21,9 +21,9 @@ const habitat: Habitat = {
   ],
 }
 
-const DAY: Sky = { dark: 0, wet: 0, gust: 1 }
-const NIGHT: Sky = { dark: 1, wet: 0, gust: 1 }
-const RAIN: Sky = { dark: 0.1, wet: 0.6, gust: 1 }
+const DAY: Sky = { dark: 0, wet: 0, gust: 1, cold: false }
+const NIGHT: Sky = { dark: 1, wet: 0, gust: 1, cold: false }
+const RAIN: Sky = { dark: 0.1, wet: 0.6, gust: 1, cold: false }
 const FAR: Spot = { x: 100, y: 0, z: 100 }
 
 function world(seed = 7) {
@@ -43,9 +43,11 @@ function world(seed = 7) {
 test('the census follows the light and the weather', () => {
   expect(census(habitat, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 3, moth: 0 })
   expect(census(habitat, RAIN)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
-  expect(census(habitat, { dark: 0.2, wet: 0.7, gust: 0 })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
+  expect(census(habitat, { ...RAIN, wet: 0.7 })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
   expect(census(habitat, NIGHT)).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 4 })
-  expect(census(habitat, { dark: 1, wet: 1, gust: 3 })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
+  expect(census(habitat, { ...NIGHT, wet: 1 })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
+  expect(census(habitat, { ...DAY, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 3, moth: 0 })
+  expect(census(habitat, { ...NIGHT, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
   expect(census({ ...habitat, flowers: [], lamps: [] }, DAY)).toEqual({ butterfly: 0, bee: 0, bird: 3, moth: 0 })
 })
 

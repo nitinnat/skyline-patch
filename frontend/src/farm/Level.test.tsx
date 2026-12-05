@@ -1,6 +1,6 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { demoGarden } from '../test/handlers'
+import { demoFarm, demoGarden } from '../test/handlers'
 import { LevelBadge, LevelSheet, LevelUpCard, levelRing, progressValue } from './Level'
 
 const PROGRESS = { xp: 120, level: 2, level_xp: 34, next_level_xp: 136 }
@@ -28,20 +28,39 @@ test('the badge names the level and what is left to the next', () => {
 })
 
 test('the sheet shows the level, experience to go and what the next level brings', () => {
-  render(<LevelSheet progress={PROGRESS} onClose={() => {}} />)
+  const unlocks = demoFarm.catalogue.filter((item) => item.level === 3)
+  render(<LevelSheet progress={PROGRESS} unlocks={unlocks} onClose={() => {}} />)
   const sheet = screen.getByRole('dialog', { name: 'Level 2' })
 
   expect(sheet).toHaveTextContent('102 experience to level 3')
   expect(sheet).toHaveTextContent('34 / 136')
   expect(sheet).toHaveTextContent('Level 3 brings')
-  expect(sheet).toHaveTextContent('More coming')
-  expect(sheet).not.toHaveTextContent(/streak|lose/i)
+  expect(
+    within(sheet)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Lantern', 'Bench'])
+  expect(sheet).not.toHaveTextContent(/streak|lose|more coming/i)
+})
+
+test('with nothing new at the next level the sheet says more is coming', () => {
+  render(<LevelSheet progress={PROGRESS} unlocks={[]} onClose={() => {}} />)
+
+  expect(screen.getByRole('dialog', { name: 'Level 2' })).toHaveTextContent('Level 3 bringsMore coming')
+})
+
+test('the level-up card names what is new in the shop', () => {
+  render(<LevelUpCard level={3} unlocked={['Lantern', 'Bench']} onDone={() => {}} />)
+
+  expect(
+    screen.getByRole('button', { name: 'Level 3 reached. New in the shop: Lantern, Bench. Dismiss' }),
+  ).toHaveTextContent('Level 3New in the shop: Lantern, Bench')
 })
 
 test('the level-up card leaves after about four seconds, or at once on a tap', () => {
   vi.useFakeTimers()
   const done = vi.fn()
-  const { unmount } = render(<LevelUpCard level={3} onDone={done} />)
+  const { unmount } = render(<LevelUpCard level={3} unlocked={[]} onDone={done} />)
 
   expect(screen.getByRole('button', { name: 'Level 3 reached. Dismiss' })).toHaveTextContent('Level 3')
   act(() => vi.advanceTimersByTime(3900))
@@ -51,7 +70,7 @@ test('the level-up card leaves after about four seconds, or at once on a tap', (
   unmount()
 
   const tapped = vi.fn()
-  render(<LevelUpCard level={4} onDone={tapped} />)
+  render(<LevelUpCard level={4} unlocked={[]} onDone={tapped} />)
   act(() => screen.getByRole('button', { name: 'Level 4 reached. Dismiss' }).click())
   act(() => vi.advanceTimersByTime(200))
   expect(tapped).toHaveBeenCalledOnce()

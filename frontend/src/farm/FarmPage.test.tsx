@@ -8,6 +8,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
 import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
+import { seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import type { Interaction } from './grid'
@@ -16,7 +17,8 @@ const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 
 const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude }
-const PLAYING = { editing: false, placing: null }
+const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
+const PLAYING = { editing: false, placing: null, season: SEASON }
 const SHOP: Interaction = { kind: 'shop' }
 const SHED: Interaction = { kind: 'shed' }
 const SPOT = { x: 12, y: 15 }
@@ -198,10 +200,11 @@ test('a shop interaction opens the shop', async () => {
     'Flower bed40Buy',
     'Signpost40Buy',
     'Barrel50Buy',
-    'Lantern60Buy',
-    'Bench80Buy',
-    'Well120Buy',
+    'Lantern60Unlocks at Level 3',
+    'Bench80Unlocks at Level 3',
+    'Well120Unlocks at Level 4',
   ])
+  expect(panel('Shop').queryByRole('button', { name: 'Buy Lantern' })).not.toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Shed' })).not.toBeInTheDocument()
 })
 
@@ -236,6 +239,7 @@ test('Close hides a panel until the hero leaves and comes back', async () => {
 test('Buy is disabled when coins are short', async () => {
   serveFarm((farm) => {
     farm.coins = 50
+    farm.level = 4
   })
   await renderFarm()
 
@@ -260,8 +264,22 @@ test('Buy is disabled when coins are short', async () => {
   expect(screen.queryByText(/not enough|more coins|afford/i)).not.toBeInTheDocument()
 })
 
+test('locked items do not ask for quests when everything unlocked is affordable', async () => {
+  serveFarm((farm) => {
+    farm.coins = 50
+  })
+  await renderFarm()
+
+  await stand(SHOP)
+
+  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(3)
+  expect(panel('Shop').queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
+})
+
 test('buying posts the item, toasts and reads the farm again', async () => {
-  const { farm, reads } = serveFarm()
+  const { farm, reads } = serveFarm((farm) => {
+    farm.level = 4
+  })
   const posted = vi.fn()
   server.use(
     http.post('/api/farm/buy', async ({ request }) => {
@@ -513,6 +531,7 @@ test('the Shop button in the dock opens and closes the shop without walking ther
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
   serveFarm((farm) => {
     farm.coins = 50
+    farm.level = 3
   })
   const { user } = await renderFarm()
   await stand(SHOP)
@@ -530,7 +549,7 @@ test('the Arrange link from Setup starts the scene in Arrange and is forgotten, 
   render(app({ pathname: '/', state: { arrange: true } }))
 
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
-  expect(vi.mocked(startFarm).mock.calls[0][3]).toEqual({ editing: true, placing: null })
+  expect(vi.mocked(startFarm).mock.calls[0][3]).toEqual({ editing: true, placing: null, season: SEASON })
   expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
   await waitFor(() => expect(screen.getByTestId('remembered')).toHaveTextContent('null'))
 })
@@ -551,6 +570,7 @@ test('a scene started again by Try again picks up the placement in progress', as
     expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, {
       editing: false,
       placing: lantern.id,
+      season: SEASON,
     }),
   )
 })

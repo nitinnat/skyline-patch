@@ -1,0 +1,68 @@
+import { expect, test } from 'vitest'
+import { gardenDay, seasonLabel, seasonNow, seasonOn } from './season'
+
+const total = (mix: Record<string, number>) => Object.values(mix).reduce((sum, w) => sum + w, 0)
+
+test('mid-season dates map to their season in the northern hemisphere', () => {
+  expect(seasonOn('2026-04-15', 40).season).toBe('spring')
+  expect(seasonOn('2026-07-15', 40).season).toBe('summer')
+  expect(seasonOn('2026-10-15', 40).season).toBe('autumn')
+  expect(seasonOn('2026-01-15', 40).season).toBe('winter')
+  expect(seasonOn('2026-12-20', 40).season).toBe('winter')
+})
+
+test('the southern hemisphere has the opposite season', () => {
+  expect(seasonOn('2026-04-15', -34).season).toBe('autumn')
+  expect(seasonOn('2026-07-15', -34).season).toBe('winter')
+  expect(seasonOn('2026-10-15', -34).season).toBe('spring')
+  expect(seasonOn('2026-01-15', -34).season).toBe('summer')
+})
+
+test('away from a boundary the season is pure, and progress runs through it', () => {
+  const july = seasonOn('2026-07-15', 40)
+  expect(july.mix).toEqual({ spring: 0, summer: 1, autumn: 0, winter: 0 })
+  expect(july.progress).toBeCloseTo(0.48, 1)
+  expect(seasonOn('2026-06-10', 40).progress).toBeLessThan(0.15)
+  expect(seasonOn('2026-08-25', 40).progress).toBeGreaterThan(0.9)
+})
+
+test('the boundary weeks blend into the neighbouring season', () => {
+  const eve = seasonOn('2026-08-31', 40)
+  const first = seasonOn('2026-09-01', 40)
+  const week = seasonOn('2026-08-27', 40)
+  expect(eve.season).toBe('summer')
+  expect(first.season).toBe('autumn')
+  expect(eve.mix.autumn).toBeGreaterThan(0.4)
+  expect(eve.mix.autumn).toBeLessThan(0.5)
+  expect(first.mix.summer).toBeCloseTo(eve.mix.autumn, 9)
+  expect(week.mix.autumn).toBeGreaterThan(0)
+  expect(week.mix.autumn).toBeLessThan(eve.mix.autumn)
+  expect(seasonOn('2026-08-20', 40).mix.autumn).toBe(0)
+  for (const day of ['2026-08-27', '2026-08-31', '2026-09-01', '2026-09-05', '2026-12-31', '2026-03-01'])
+    expect(total(seasonOn(day, 40).mix)).toBeCloseTo(1, 9)
+})
+
+test('a fixed date always gives the same answer', () => {
+  expect(seasonOn('2026-11-28', 40)).toEqual(seasonOn('2026-11-28', 40))
+  expect(seasonNow(40, 'America/Chicago', new Date('2026-07-15T17:00:00Z'), '')).toEqual(seasonOn('2026-07-15', 40))
+})
+
+test("the season follows the garden's local date, not the device's", () => {
+  expect(gardenDay('America/Chicago', new Date('2026-09-01T03:00:00Z'))).toBe('2026-08-31')
+})
+
+test('?season= forces a season in development and ignores anything else', () => {
+  const july = new Date('2026-07-15T17:00:00Z')
+  expect(seasonNow(40, 'America/Chicago', july, '?season=autumn')).toEqual({
+    season: 'autumn',
+    progress: 0.5,
+    mix: { spring: 0, summer: 0, autumn: 1, winter: 0 },
+  })
+  expect(seasonNow(40, 'America/Chicago', july, '?season=monsoon').season).toBe('summer')
+})
+
+test('the label says how far into the season it is', () => {
+  expect(seasonLabel(seasonOn('2026-09-10', 40))).toBe('Early autumn')
+  expect(seasonLabel(seasonOn('2026-10-15', 40))).toBe('Mid-autumn')
+  expect(seasonLabel(seasonOn('2026-11-25', 40))).toBe('Late autumn')
+})
