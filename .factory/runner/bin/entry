@@ -1,60 +1,59 @@
 #!/usr/bin/env bash
-# One factory job: ROLE (pm, review, implement or test) on ITEM (an issue number, for implement and test) against a fresh
-# clone of FACTORY_REPO at BASE_BRANCH. Everything Claude prints is streamed to the container log; the last line is
-# {"factory": ...} with the outcome, cost and the agent's own summary.
+# entry prepare | agent | publish: one phase of a factory job. bin/factory runs the three in order, each in its own container,
+# sharing two volumes: /work/repo (the checkout) and /work/io (in/ inputs, out/ the agent's outbox, sealed/ written by root).
+#   prepare  GH_TOKEN. As sandbox, fetches the checkout and the read-only inputs. Runs no repository code.
+#   agent    CLAUDE_CODE_OAUTH_TOKEN. Claude Code runs as agent, and every command it issues runs as sandbox, which has no
+#            credentials and no network beyond loopback. Then the checkout's changes become sealed/patch.diff.
+#   publish  GH_TOKEN. Checks the outbox against the role's allowlist and applies it. Runs no repository code.
 set -uo pipefail
-role=${ROLE:?} item=${ITEM:-} base=${BASE_BRANCH:?} repo=${FACTORY_REPO:?}
-started=$(date +%s)
-mkdir -p /work/out /work/shots
+phase=${1:?usage: entry prepare|agent|publish}
+role=${ROLE:?} item=${ITEM:-}
+as() { local user=$1; shift; setpriv --reuid="$user" --regid="$(id -g "$user")" --init-groups -- "$@"; }
 
-finish() {
-  local code=$1 cost=0 turns=0 summary=""
-  local result
-  result=$(grep -s '"type":"result"' /work/out/stream.jsonl | tail -n 1)
-  if [[ -n $result ]]; then
-    cost=$(jq -r '.total_cost_usd // 0' <<<"$result")
-    turns=$(jq -r '.num_turns // 0' <<<"$result")
-  fi
-  [[ ! -s /work/out/result.json ]] || summary=$(jq -r '.summary // ""' /work/out/result.json 2>/dev/null)
-  jq -cn --arg role "$role" --arg item "$item" --argjson exit "$code" --argjson seconds $(($(date +%s) - started)) \
-    --argjson cost "$cost" --argjson turns "$turns" --arg summary "$summary" \
-    '{factory: "done", role: $role, item: $item, exit: $exit, seconds: $seconds, cost: $cost, turns: $turns, summary: $summary}'
-  exit "$code"
-}
-
-echo "[entry] role=$role item=${item:-none} base=$base repo=$repo" >&2
-pg-start || finish 2
-gh auth setup-git || finish 2
-cd /work/repo && git init -q && git remote add origin "https://github.com/$repo.git" && git fetch -q origin &&
-  git checkout -q -b "$base" --track "origin/$base" || finish 2
-
-# The dependencies are baked into the image from the base branch; a job cannot download others.
-for pair in backend/poetry.lock:/opt/backend/poetry.lock frontend/package-lock.json:/opt/frontend/package-lock.json; do
-  if ! cmp -s "${pair%%:*}" "${pair#*:}"; then
-    echo "[entry] STALE_IMAGE ${pair%%:*} on $base differs from the image; run bin/factory build" >&2
-    finish 3
-  fi
-done
-
-case $role in
-  pm) message="Run as the product manager now. The base branch is $base." ;;
-  review) message="Run as the feasibility reviewer now. Triage the items in Ideas, at most 4 this run, highest priority first. The base branch is $base." ;;
-  implement) message="Run as the implementer now on issue #$item, which the orchestrator has put in Building for you. The base branch is $base." ;;
-  test) message="Run as the tester now on issue #$item, which is in Testing. The base branch is $base." ;;
-  *) echo "[entry] unknown role $role" >&2; finish 2 ;;
+case $phase in
+  prepare) as sandbox env HOME=/home/sandbox /opt/factory/bin/prepare; exit ;;
+  publish) as agent env HOME=/home/agent /opt/factory/bin/publish; exit ;;
+  agent) ;;
+  *) echo "[entry] unknown phase $phase" >&2; exit 2 ;;
 esac
 
-message="$message This job is stopped at $(date -u -d "+${JOB_TIMEOUT_MIN:-40} min" +%H:%M) UTC (check with \`date -u\`). Keep the last 8 minutes for committing, pushing, the pull request, the board and result.json."
+started=$(date +%s)
+echo "[entry] agent role=$role item=${item:-none}" >&2
+fence || { echo "[entry] could not fence the sandbox user off the network" >&2; exit 2; }
+# root writes only into sealed/, which the sticky bit on /work/io keeps out of sandbox's reach.
+chown root:work /work/io && chmod 3775 /work/io && rm -rf /work/io/sealed && mkdir -m 755 /work/io/sealed || exit 2
+mkdir -p /work/io/out/files && chown -R sandbox:work /work/io/out && chmod -R g+rwX /work/io/out || exit 2
+as sandbox env HOME=/home/sandbox pg-start || exit 2
 
-# From a file, not argv, so `pgrep -f` from inside the job can never match the agent's own command line.
-cat /opt/factory/agents/common.txt /opt/factory/agents/"$role".txt >/tmp/instructions.txt
+start=$(jq -r .start_sha /work/io/in/context.json)
+deadline=$(date -u -d "+${JOB_TIMEOUT_MIN:-40} min" +%H:%M)
+case $role in
+  pm) message="Run as the product manager now." ;;
+  review) message="Run as the feasibility reviewer now on the Ideas items that /work/io/in/context.json lists." ;;
+  implement) message="Run as the implementer now on issue #$item, which the orchestrator has put in Building for you." ;;
+  test) message="Run as the tester now on issue #$item and its pull request, which are in Testing." ;;
+  *) echo "[entry] unknown role $role" >&2; exit 2 ;;
+esac
+message="$message Your inputs are in /work/io/in. This job is stopped at $deadline UTC (check with \`date -u\`). Keep the last 8 minutes for the outbox: /work/io/out/actions.json and its files."
+# From a file, so the instructions are not on the agent's command line.
+cat /opt/factory/agents/common.txt /opt/factory/agents/"$role".txt >/tmp/instructions.txt && chmod 644 /tmp/instructions.txt
 
-timeout --signal=TERM --kill-after=60 "${JOB_TIMEOUT_MIN:-40}m" claude -p "$message" \
-  --append-system-prompt-file /tmp/instructions.txt \
-  --dangerously-skip-permissions \
-  --disallowedTools WebSearch,WebFetch \
-  --model "${MODEL:-claude-opus-5-5}" \
-  --max-turns 400 \
-  --output-format stream-json --verbose |
-  tee /work/out/stream.jsonl
-finish "${PIPESTATUS[0]}"
+timeout --signal=TERM --kill-after=60 "${JOB_TIMEOUT_MIN:-40}m" \
+  setpriv --reuid=agent --regid=agent --init-groups --bounding-set=-net_admin,-net_raw -- \
+  env HOME=/home/agent CLAUDE_CODE_SHELL_PREFIX=/opt/factory/bin/as-sandbox CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 \
+  sh -c 'umask 002 && cd /work/repo && exec claude -p "$1" --append-system-prompt-file /tmp/instructions.txt \
+    --dangerously-skip-permissions --disallowedTools WebSearch,WebFetch --model "$2" --max-budget-usd "$3" \
+    --max-turns 400 --output-format stream-json --verbose' sh "$message" "${MODEL:-claude-opus-5-5}" "${MAX_JOB_COST:-15}" |
+  tee /work/io/sealed/stream.jsonl
+code=${PIPESTATUS[0]}
+
+# The diff is data made by sandbox; publish applies it to its own fresh clone.
+if [[ $role == implement || $role == pm ]]; then
+  as sandbox sh -c 'cd /work/repo && git add -A && git diff --cached --binary "$1"' sh "$start" >/work/io/sealed/patch.diff
+fi
+result=$(grep '"type":"result"' /work/io/sealed/stream.jsonl | tail -n 1)
+[[ -n $result ]] || result='{}'
+jq -cn --argjson exit "$code" --argjson seconds $(($(date +%s) - started)) \
+  --argjson cost "$(jq -r '.total_cost_usd // 0' <<<"$result")" --argjson turns "$(jq -r '.num_turns // 0' <<<"$result")" \
+  '{exit: $exit, seconds: $seconds, cost: $cost, turns: $turns}' >/work/io/sealed/result.json
+exit "$code"
