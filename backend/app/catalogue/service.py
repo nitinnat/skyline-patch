@@ -8,8 +8,8 @@ from typing import Annotated, Any
 from pydantic import BeforeValidator, TypeAdapter, ValidationInfo
 
 from app.catalogue.schemas import Entry, Form, Light, Look, ModelId, default_look
-from app.models import CareProfile, Category
-from app.profiles.generator import species_key
+from app.models import Category
+from app.profiles.data import species_key
 
 PLANTS_DIR = Path(__file__).parent / "plants"
 ENTRIES = TypeAdapter(list[Entry])
@@ -30,10 +30,6 @@ def unique(entries: list[Entry]) -> list[Entry]:
     if problems:
         raise ValueError("; ".join(problems))
     return entries
-
-
-def validate_entries(raw: list[dict]) -> list[Entry]:
-    return unique(ENTRIES.validate_python(raw))
 
 
 def load_entries(directory: Path) -> list[Entry]:
@@ -127,10 +123,6 @@ def shown(field: str, stored: Any, catalogue_key: str | None, category: Category
 
 def match_scientific_name(scientific_name: str, common_name: str | None = None) -> Entry | None:
     return catalogue().match_scientific_name(scientific_name, common_name)
-
-
-def look_for(profile: CareProfile) -> Look:
-    return Look.model_validate(shown("look", profile.look, profile.catalogue_key, profile.category))
 
 
 def shown_from_profile(field: str) -> BeforeValidator:

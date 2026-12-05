@@ -10,17 +10,19 @@ from app.deps import get_http
 from app.main import app
 from app.models import Area, CareProfile, Category, Garden, Plant, Pot, Stage, Sun
 from app.profiles import service
-from tests.fakes import HERB_LOOK, VALID
+from tests.fakes import HERB_LOOK
 
 NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 GARDEN = {"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
 AREA = {"name": "Balcony", "width_ft": 10, "depth_ft": 3, "sun": "SE", "rain_reaches": True}
+BASIL = {"display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2,
+         "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "details": {"light": "full sun"}}
 PROFILE_SUMMARY = {"id": 1, "display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2.0,
-                   "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "needs_review": False, **HERB_LOOK}
+                   "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, **HERB_LOOK}
 
 
 def profile_row(**overrides) -> CareProfile:
-    return CareProfile(**{"species_key": "basil", "needs_review": True, **VALID, **overrides})
+    return CareProfile(**{"species_key": "basil", "needs_review": True, **BASIL, **overrides})
 
 
 async def test_no_garden_is_404(client):
@@ -95,7 +97,7 @@ async def test_garden_lists_areas_pots_and_live_plants_in_order(client, session,
         "plants": [{"id": plant.id, "pot_id": pot.id, "name": "basil", "variety": None, "stage": "growing",
                     "profile": {"id": plant.care_profile_id, "display_name": "Basil", "category": "leafy_herb",
                                 "water_interval_days": 3.0, "min_temp_f": 40, "max_temp_f": 95, "max_wind_mph": 30,
-                                "needs_review": False, **HERB_LOOK}}],
+                                **HERB_LOOK}}],
     }
 
 
@@ -200,7 +202,7 @@ def catalogue_profile(key: str) -> dict:
     return {
         "display_name": entry.name, "category": entry.category, "water_interval_days": entry.water_interval_days,
         "min_temp_f": entry.min_temp_f, "max_temp_f": entry.max_temp_f, "max_wind_mph": entry.max_wind_mph,
-        "needs_review": False, "catalogue_key": entry.key, "model": entry.model, "form": entry.form,
+        "catalogue_key": entry.key, "model": entry.model, "form": entry.form,
         "look": {**dict.fromkeys(["flower_color", "fruit_color", "fruit_unripe_color", "fruit_size"]),
                  **entry.look.model_dump(mode="json", exclude_none=True)},
         "light": entry.light, "notes": entry.notes, "estimated": False,
@@ -244,12 +246,12 @@ async def test_an_existing_profile_keeps_its_numbers_and_gains_the_look(client, 
 
     expected = catalogue_profile("aloe-vera")
     assert r.status_code == 201 and r.json()["profile"]["id"] == 1
-    assert without_id(r.json()["profile"]) == {**expected, **{key: VALID[key] for key in ["min_temp_f", "max_temp_f", "max_wind_mph"]},
+    assert without_id(r.json()["profile"]) == {**expected, **{key: BASIL[key] for key in ["min_temp_f", "max_temp_f", "max_wind_mph"]},
                                                "display_name": "Aloe", "category": "succulent", "water_interval_days": 10.0}
     assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1
 
 
-async def test_a_name_outside_the_catalogue_gets_standard_numbers_marked_estimated(client, session, pot, failing_profile_client):
+async def test_a_name_outside_the_catalogue_gets_standard_numbers_marked_estimated(client, session, pot):
     r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "Mystery cutting", "stage": "growing"})
 
     assert r.status_code == 201
@@ -257,7 +259,6 @@ async def test_a_name_outside_the_catalogue_gets_standard_numbers_marked_estimat
     assert (profile["display_name"], profile["category"], profile["estimated"], profile["catalogue_key"]) == (
         "Mystery cutting", "generic", True, None)
     assert (profile["water_interval_days"], profile["min_temp_f"], profile["max_temp_f"], profile["max_wind_mph"]) == (3, 40, 95, 30)
-    assert failing_profile_client.calls == 0
     assert await session.scalar(select(CareProfile.species_key)) == "mystery cutting"
 
     again = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "mystery  CUTTING", "stage": "growing"})
@@ -335,26 +336,19 @@ async def test_remove_plant_needs_a_known_reason(client, session, plant, params)
     assert await session.scalar(select(Plant.removed_at)) is None
 
 
-async def test_get_profile(client, session):
-    session.add(profile_row(needs_review=False))
-    await session.commit()
-
-    r = await client.get("/api/care-profiles/1")
-
-    assert r.status_code == 200
-    assert r.json() == {**PROFILE_SUMMARY, "species_key": "basil", "details": {"light": "full sun"}}
-    assert (await client.get("/api/care-profiles/99")).status_code == 404
-
-
-async def test_editing_profile_clears_review_flag(client, session):
+async def test_editing_profile_clears_review_flag_and_answers_the_whole_profile(client, session):
     profile = profile_row()
     session.add(profile)
     await session.commit()
 
     r = await client.patch(f"/api/care-profiles/{profile.id}", json={"category": "fruiting", "water_interval_days": 1.5, "min_temp_f": 45})
 
-    assert r.status_code == 200 and r.json()["needs_review"] is False
-    assert (r.json()["category"], r.json()["water_interval_days"], r.json()["min_temp_f"]) == ("fruiting", 1.5, 45)
+    assert r.status_code == 200
+    shape = {**PROFILE_SUMMARY, "category": "fruiting", "water_interval_days": 1.5, "min_temp_f": 45,
+             "species_key": "basil", "details": {"light": "full sun"}}
+    assert r.json().keys() == shape.keys()
+    assert {key: r.json()[key] for key in shape if key not in ("form", "look")} == {
+        key: value for key, value in shape.items() if key not in ("form", "look")}
     await session.refresh(profile)
     assert profile.needs_review is False and profile.category is Category.fruiting
     assert (profile.water_interval_days, profile.min_temp_f, profile.max_temp_f, profile.max_wind_mph) == (1.5, 45, 95, 25)
@@ -376,7 +370,7 @@ async def test_editing_profile_clears_review_flag(client, session):
         {"category": None},
     ],
 )
-async def test_profile_edits_keep_the_generator_bounds(client, session, change):
+async def test_profile_edits_keep_the_profile_bounds(client, session, change):
     session.add(profile_row())
     await session.commit()
 

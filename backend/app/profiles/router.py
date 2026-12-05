@@ -15,11 +15,6 @@ async def get_profile(profile_id: int, session: AsyncSession = Depends(get_sessi
     return profile
 
 
-@router.get("/care-profiles/{profile_id}", response_model=ProfileOut)
-async def read_profile(profile: CareProfile = Depends(get_profile)) -> CareProfile:
-    return profile
-
-
 @router.patch("/care-profiles/{profile_id}", response_model=ProfileOut)
 async def update_profile(
     body: ProfilePatch, profile: CareProfile = Depends(get_profile), session: AsyncSession = Depends(get_session)

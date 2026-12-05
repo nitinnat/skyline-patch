@@ -26,7 +26,6 @@ const estimated: ProfileSummary = {
   catalogue_key: null,
   model: null,
   form: 'upright_shrub',
-  needs_review: true,
   estimated: true,
   light: 'part_sun',
   notes: 'A small tropical tree whose leaves are used in cooking.',
@@ -56,7 +55,7 @@ function servePlanting(garden: Garden) {
       const pot = garden.areas.flatMap(({ pots }) => pots).find(({ id }) => id === Number(params.id))
       const entry = 'catalogue_key' in body && demoCatalogue.find(({ key }) => key === body.catalogue_key)
       const profile: ProfileSummary = entry
-        ? { ...estimated, display_name: entry.name, catalogue_key: entry.key, needs_review: false, estimated: false }
+        ? { ...estimated, display_name: entry.name, catalogue_key: entry.key, estimated: false }
         : estimated
       const plant: Plant = {
         id: nextPlant++,

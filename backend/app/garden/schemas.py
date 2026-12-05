@@ -5,7 +5,7 @@ from pydantic import AfterValidator, AliasPath, BaseModel, ConfigDict, Field, St
 
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
 from app.models import AreaKind, Category, Outfit, PotSize, Stage, Sun
-from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
+from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
 
 
 def two_decimals(value: float) -> float:
@@ -39,7 +39,6 @@ class ProfileSummary(Out):
     min_temp_f: int
     max_temp_f: int
     max_wind_mph: int
-    needs_review: bool
     catalogue_key: str | None
     model: ShownModel
     form: ShownForm
