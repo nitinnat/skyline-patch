@@ -6,6 +6,7 @@ import { DecorationIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { Button, CloseHint } from '../components/ui'
 import { PETALS } from '../world/palette'
+import { PostcardsLink } from './Postcards'
 
 const FILL_MS = 900
 const SHOWN_MS = 5000
@@ -135,11 +136,13 @@ export function LevelSheet({
   progress,
   catalogue,
   onItem,
+  onPostcards,
   onClose,
 }: {
   progress: Progress
   catalogue: CatalogueItem[]
   onItem: (key: string) => void
+  onPostcards: () => void
   onClose: () => void
 }) {
   const { level, level_xp, next_level_xp } = progress
@@ -194,6 +197,7 @@ export function LevelSheet({
           ))}
         </section>
       )}
+      <PostcardsLink onOpen={onPostcards} />
     </Sheet>
   )
 }

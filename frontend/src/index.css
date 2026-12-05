@@ -60,6 +60,19 @@
   }
 }
 
+@keyframes haze {
+  0% {
+    opacity: 0;
+  }
+  30%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.5;
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

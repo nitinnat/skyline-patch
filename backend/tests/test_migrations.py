@@ -147,6 +147,21 @@ def test_0007_adds_an_empty_wrap_up_day_and_a_grew_entry_fits_the_care_log(scrat
     assert sql("SELECT name, coins FROM gardens") == [("Home", 0)]
 
 
+def test_0008_adds_an_unseen_season_and_a_postcard_wall_that_downgrade_keeps(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+
+    assert sql("SELECT name, season_seen FROM gardens") == [("Home", None)]
+    sql("INSERT INTO postcards (garden_id, season, year, kind, photo_path, created_at) "
+        "VALUES (1, 'autumn', 2026, 'season', 'a.webp', now())")
+    refused = alembic("downgrade", "0007")
+    assert refused.returncode != 0 and "1 postcards would be lost" in refused.stderr
+    assert sql("SELECT photo_path FROM postcards") == [("a.webp",)]
+    sql("DELETE FROM postcards")
+    assert alembic("downgrade", "0007").returncode == 0
+    assert sql("SELECT name, coins FROM gardens") == [("Home", 0)]
+
+
 def test_0004_adds_an_empty_place_name(scratch_database):
     stage_one_garden()
 

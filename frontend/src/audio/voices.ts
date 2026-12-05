@@ -1,6 +1,7 @@
+import type { Season } from '../world/season'
 import { bell, noise, range, tone, type Voice } from './synth'
 
-export type SoundOptions = { surface?: 'grass' | 'path'; bell?: boolean; gain?: number; pan?: number }
+export type SoundOptions = { surface?: 'grass' | 'path'; bell?: boolean; gain?: number; pan?: number; season?: Season }
 
 type Recipe = (v: Voice, options: SoundOptions & { foot: number }) => void
 
@@ -31,6 +32,7 @@ export const SOUNDS = [
   'wrapup',
   'chime',
   'croak',
+  'season',
 ] as const
 
 export type SoundName = (typeof SOUNDS)[number]
@@ -43,6 +45,14 @@ const TUBE: [number, number, number][] = [
   [5.4, 0.1, 0.5],
 ]
 const E6 = 1318.5
+// Each season's turn: a held chord under a short melody, then a bell. Spring rises, summer lingers, autumn falls and
+// winter rings out sparse and high.
+const PHRASES: Record<Season, { chord: number[]; melody: number[]; step: number; bell: number }> = {
+  spring: { chord: [392, 587.33], melody: [783.99, 880, 987.77, 1174.66, 1318.51], step: 0.16, bell: 1567.98 },
+  summer: { chord: [349.23, 523.25], melody: [880, 987.77, 1046.5, 1318.51], step: 0.26, bell: 1396.91 },
+  autumn: { chord: [293.66, 440], melody: [880, 783.99, 698.46, 587.33], step: 0.24, bell: 1174.66 },
+  winter: { chord: [329.63, 493.88], melody: [1318.51, 987.77, 1661.22], step: 0.42, bell: 1975.53 },
+}
 
 const recipes: Record<SoundName, Recipe> = {
   tap: (v) => {
@@ -300,6 +310,17 @@ const recipes: Record<SoundName, Recipe> = {
       tone(v, { delay: 0.1 + i * 0.16, type: 'triangle', freq, peak: 0.11, attack: 0.012, decay: 0.42, wet: 0.35 }),
     )
     bell(v, 1568, 0.56, 0.05, 0.9, 0.45)
+  },
+  season: (v, { season = 'spring' }) => {
+    const { chord, melody, step, bell: last } = PHRASES[season]
+    const length = melody.length * step
+    chord.forEach((freq, i) =>
+      tone(v, { type: 'sine', freq, peak: 0.07 - i * 0.02, attack: 0.4, hold: length, decay: 1.6, wet: 0.45 }),
+    )
+    melody.forEach((freq, i) =>
+      tone(v, { delay: 0.2 + i * step, type: 'triangle', freq, peak: 0.1, attack: 0.012, decay: step * 2.4, wet: 0.4 }),
+    )
+    bell(v, last, 0.2 + length, 0.06, 1.4, 0.5)
   },
   chime: (v, { gain = 1, pan = 0 }) => {
     let delay = 0

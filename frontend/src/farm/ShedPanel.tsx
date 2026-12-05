@@ -7,15 +7,18 @@ import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { type Owned, owned } from './grid'
+import { PostcardsLink } from './Postcards'
 import { shedNames, whereIs } from './shedLabels'
 
 export function ShedPanel({
   farm,
   onPlace,
+  onPostcards,
   onClose,
 }: {
   farm: FarmOut
   onPlace: (chosen: Owned) => void
+  onPostcards: () => void
   onClose: () => void
 }) {
   const client = useQueryClient()
@@ -97,6 +100,7 @@ export function ShedPanel({
         </p>
       )}
       <ErrorText error={store.error} />
+      <PostcardsLink onOpen={onPostcards} />
     </Sheet>
   )
 }

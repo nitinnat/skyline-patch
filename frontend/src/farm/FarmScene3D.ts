@@ -20,6 +20,7 @@ import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
 import { setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
+import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
@@ -40,14 +41,14 @@ import {
   throwOf,
   yardAt,
 } from './edit'
-import { around, FarmCamera } from './farmCamera'
+import { around, type Box, FarmCamera, groundBox } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface } from './farmInput'
 import { buildLand, potModel } from './farmLand'
 import { decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor } from './follow'
+import { eyeFor, FOV, frameGround, nearestFor } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -70,11 +71,16 @@ import { archTurn, LivingDecorations } from './living'
 import { isLiving } from './livingModels'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
+import { POSTCARD } from './postcard'
+import type { Placed } from './tour'
 import { act, actionFor, effectAt, heldShelter, stance, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
 const SETTLE_HOLD_MS = 300
+const TOUR_SECONDS = 9
+const TOUR_YARDS = 4
+const CROSSFADE_SECONDS = 1.2
 
 interface Lifted {
   potId: number
@@ -164,6 +170,8 @@ export class FarmScene3D implements Surface {
   private grown: { potId: number; plantId: number }[] = []
   private growing: { anchor: THREE.Vector3; until: number } | null = null
   private readonly cloches = new Map<number, boolean>()
+  private flourish: ReturnType<typeof playSeasonFlourish> | null = null
+  private veil: HTMLCanvasElement | null = null
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -346,13 +354,16 @@ export class FarmScene3D implements Surface {
     this.camera.noteSheet(pot ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null)
   }
 
-  // The opening view: the yards and buildings on a wide screen, and on a narrow one the yard with the most open
-  // quests (then the most pots), framed inside the part of the screen the HUD leaves uncovered.
   frameHome() {
-    const { layout } = this.farm
     const arranged = this.editing && this.arrangedYard()
     if (arranged) return this.camera.keep(arranged, true)
-    const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1, area_id: 0 }]
+    this.camera.lookAt(this.homeView(), true)
+  }
+
+  // The opening view: the yards and buildings on a wide screen, and on a narrow one the yard with the most open
+  // quests (then the most pots), framed inside the part of the screen the HUD leaves uncovered.
+  private homeView(): Box[] {
+    const { layout } = this.farm
     if (this.camera.aspect() < 1) {
       const score = (yard: Yard) => {
         const pots = this.farm.pots.filter((pot) => yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) === yard)
@@ -364,14 +375,88 @@ export class FarmScene3D implements Surface {
         return qb - qa || pb - pa
       })
       if (first) {
-        this.camera.lookAt([first], true)
-        return this.reportYard(first.area_id)
+        this.reportYard(first.area_id)
+        return [first]
       }
     }
-    const plain = [...yards, { ...this.walker.tile, w: 1, h: 1 }]
-    const wide = [...plain, ...BUILDINGS.map((name) => layout[name])]
-    const fits = this.camera.frame(wide).distance <= this.camera.frame(plain).distance * 1.25
-    this.camera.lookAt(fits ? wide : plain, true)
+    const plain = this.yardsAndHero()
+    const wide = this.wholeFarm()
+    return this.camera.frame(wide).distance <= this.camera.frame(plain).distance * 1.25 ? wide : plain
+  }
+
+  private yardsAndHero(): Box[] {
+    const { layout } = this.farm
+    const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1 }]
+    return [...yards, { ...this.walker.tile, w: 1, h: 1 }]
+  }
+
+  private wholeFarm(): Box[] {
+    return [...this.yardsAndHero(), ...BUILDINGS.map((name) => this.farm.layout[name])]
+  }
+
+  // The season's turn: a slow pan from high over the farm past each yard to the opening view, under the season's
+  // flourish. With reduced motion the opening view crossfades in instead. The page hears `tour-ended`, with the
+  // postcard, when it is over or skipped.
+  seasonTour() {
+    const end = this.camera.framing(this.homeView())
+    const yards = [...this.farm.layout.yards].sort((a, b) => a.x + a.y - (b.x + b.y)).slice(0, TOUR_YARDS)
+    const sights = yards.map(({ x, y, w, h }) => this.camera.framing([{ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }]))
+    const { width, height } = this.farm.layout
+    const opening = { focus: { x: width / 2, z: height / 2 + 2 }, distance: end.distance * 1.45 }
+    const box = groundBox(this.farm.layout.yards.length ? this.farm.layout.yards : this.wholeFarm())
+    this.flourish?.dispose()
+    this.flourish = playSeasonFlourish(this.stage.scene, this.season.season, {
+      x: box.left,
+      z: box.top,
+      w: box.right - box.left,
+      d: box.bottom - box.top,
+    })
+    if (reducedMotion()) return this.crossfade(end)
+    this.camera.tour({ stops: [opening, ...sights, end], seconds: TOUR_SECONDS })
+  }
+
+  skipTour() {
+    if (!this.camera.touring) return
+    this.flourish?.end()
+    this.camera.endTour()
+    this.tourEnded()
+  }
+
+  // Holds the opening view while a picture of the view before it fades away over it.
+  private crossfade(end: Placed) {
+    const veil = this.stage.snapshot(this.stage.camera, this.canvas.width, this.canvas.height)
+    veil.className = 'pointer-events-none absolute inset-0 size-full transition-opacity duration-[1200ms] ease-(--ease-in-out)'
+    this.canvas.after(veil)
+    this.veil = veil
+    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
+    requestAnimationFrame(() => (veil.style.opacity = '0'))
+  }
+
+  private tourEnded() {
+    this.veil?.remove()
+    this.veil = null
+    bridge.emit('tour-ended', this.postcard(true))
+  }
+
+  // A picture of the farm with nothing of the game's own over it, at the postcard's fixed size: the whole farm for the
+  // season's postcard, and otherwise the view as it is, just wide enough to show what a narrow screen shows across.
+  postcard(whole: boolean) {
+    const aspect = POSTCARD.width / POSTCARD.height
+    const { focus, distance } = whole
+      ? frameGround(groundBox(this.wholeFarm()), aspect)
+      : {
+          focus: this.camera.centre(),
+          distance: Math.max(nearestFor(aspect), this.camera.distance * Math.min(1, this.camera.aspect() / aspect)),
+        }
+    const camera = new THREE.PerspectiveCamera(FOV, aspect, 0.3, distance * 6)
+    const eye = eyeFor(focus, distance)
+    camera.position.set(eye.x, eye.y, eye.z)
+    camera.lookAt(focus.x, 0, focus.z)
+    camera.updateMatrixWorld()
+    return this.stage.snapshot(camera, POSTCARD.width, POSTCARD.height, {
+      hide: [this.overlay.group],
+      fogFrom: [distance * 1.5, distance * 4],
+    })
   }
 
   // Eases to one yard, framed whole in the uncovered area as Arrange frames it; the page's yard switcher sends this. A
@@ -824,7 +909,9 @@ export class FarmScene3D implements Surface {
       if (land) this.finish(visit)
       if (!state) this.nextVisit()
     }
+    const touring = this.camera.touring
     if (this.camera.step(dt, { frozen: this.frozen, hero: this.walker.body.position })) this.yardInView()
+    if (touring && !this.camera.touring) this.tourEnded()
     const limit = this.camera.atLimit()
     if (limit.nearest !== this.zoomLimit.nearest || limit.farthest !== this.zoomLimit.farthest) {
       this.zoomLimit = limit
@@ -1186,6 +1273,8 @@ export class FarmScene3D implements Surface {
     this.drift?.dispose()
     this.weather?.dispose()
     this.dropGhost()
+    this.flourish?.dispose()
+    this.veil?.remove()
     setFrost(0, 0)
     this.overlay.dispose()
     this.meadow.dispose()
@@ -1275,6 +1364,9 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
+    bridge.on('season-tour', () => scene.seasonTour()),
+    bridge.on('skip-tour', () => scene.skipTour()),
+    bridge.on('snap-postcard', (take) => take(scene.postcard(false))),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return

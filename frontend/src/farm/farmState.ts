@@ -17,6 +17,7 @@ export type Overlay =
   | { kind: 'shop'; focus?: string[] }
   | { kind: 'shed' }
   | { kind: 'location' }
+  | { kind: 'postcards' }
 
 export interface FarmState {
   mode: Mode

@@ -46,6 +46,7 @@ function stageAt(width: number, height: number) {
     setSky: (sky) => rig.apply(lightFor(NIGHT, sky)),
     pause() {},
     drawn: () => ({ calls: 0, triangles: 0 }),
+    snapshot: () => document.createElement('canvas'),
     dispose() {},
   }
   const run = (seconds: number) => {
