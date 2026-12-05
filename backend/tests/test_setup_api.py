@@ -445,3 +445,39 @@ async def test_geocode_failure_is_502(client, failure):
     r = await client.get("/api/geocode", params={"q": "plainview"})
 
     assert r.status_code == 502 and r.json() == {"detail": "Place search is unavailable."}
+
+
+async def test_a_pot_made_with_its_plant_is_one_write(client, session, area):
+    r = await client.post(
+        f"/api/areas/{area.id}/pots",
+        json={"x": 2, "y": 1, "w": 2, "h": 1, "size": "L", "plant": {"catalogue_key": "tulsi", "stage": "seedling"}},
+    )
+
+    assert r.status_code == 201
+    pot = r.json()
+    assert (pot["x"], pot["y"], pot["w"], pot["size"]) == (2, 1, 2, "L")
+    assert [(plant["name"], plant["stage"], plant["profile"]["catalogue_key"]) for plant in pot["plants"]] == [
+        ("Tulsi", "seedling", "tulsi")
+    ]
+    assert (await client.get("/api/garden")).json()["areas"][0]["pots"] == [pot]
+
+
+@pytest.mark.parametrize(
+    "plant", [{"catalogue_key": "banana-tree", "stage": "growing"}, {"name": "basil", "stage": "huge"}, {"stage": "growing"}]
+)
+async def test_a_pot_whose_plant_is_refused_is_not_made(client, session, area, plant):
+    r = await client.post(f"/api/areas/{area.id}/pots", json={"x": 0, "y": 0, "size": "M", "plant": plant})
+
+    assert r.status_code == 422
+    assert await session.scalar(select(func.count()).select_from(Pot)) == 0
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 0
+
+
+async def test_a_pot_with_a_plant_on_a_taken_spot_leaves_no_profile_behind(client, session, pot):
+    r = await client.post(
+        f"/api/areas/{pot.area_id}/pots", json={"x": 0, "y": 0, "size": "M", "plant": {"name": "mint", "stage": "growing"}}
+    )
+
+    assert r.status_code == 409
+    assert await session.scalar(select(func.count()).select_from(Pot)) == 1
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 0

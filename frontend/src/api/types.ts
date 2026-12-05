@@ -88,8 +88,9 @@ export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'tim
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
 export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
 export type AreaPatch = Partial<AreaCreate>
-export type PotCreate = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
-export type PotPatch = Partial<PotCreate & Pick<Pot, 'sheltered'>>
+type PotPlace = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
+export type PotCreate = PotPlace & { plant?: PlantCreate }
+export type PotPatch = Partial<PotPlace & Pick<Pot, 'sheltered'>>
 export type PlantSource =
   | { name: string }
   | { catalogue_key: string }

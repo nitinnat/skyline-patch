@@ -71,7 +71,7 @@ test('a plant can be added from the garden tab while editing the layout', async 
   server.use(
     http.post('/api/areas/:id/pots', async ({ request, params }) => {
       calls.push(['pot', params.id, await request.json()])
-      return HttpResponse.json({ ...demoGarden.areas[0].pots[0], id: 30, plants: [] }, { status: 201 })
+      return HttpResponse.json({ ...demoGarden.areas[0].pots[0], id: 30 }, { status: 201 })
     }),
     http.post('/api/pots/:id/plants', async ({ request, params }) => {
       calls.push(['plant', params.id, await request.json()])
@@ -91,7 +91,6 @@ test('a plant can be added from the garden tab while editing the layout', async 
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(calls).toEqual([
-    ['pot', '1', { x: 4, y: 0, w: 2, h: 1, size: 'M' }],
-    ['plant', '30', { catalogue_key: 'mint', stage: 'growing' }],
+    ['pot', '1', { x: 4, y: 0, w: 2, h: 1, size: 'M', plant: { catalogue_key: 'mint', stage: 'growing' } }],
   ])
 })

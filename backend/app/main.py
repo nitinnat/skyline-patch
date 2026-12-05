@@ -11,8 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.catalogue.router import router as catalogue_router
+from app.db import SessionLocal
 from app.deps import get_session
 from app.farm.router import router as farm_router
+from app.farm.service import reconcile_every_garden
 from app.garden.router import router as garden_router
 from app.pairing.access import UNSAFE_METHODS, allowed_host, cross_site, require_device
 from app.pairing.router import router as pairing_router
@@ -69,6 +71,8 @@ class LimitBody:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with SessionLocal() as session:
+        await reconcile_every_garden(session)
     async with httpx.AsyncClient() as http:
         app.state.http = http
         yield
