@@ -17,6 +17,7 @@ import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LevelSheet, LevelUpCard } from './Level'
+import { LocationPrompt } from './LocationPrompt'
 import { farmReducer, startState } from './farmState'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
@@ -318,6 +319,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             </Link>
           </div>
         )}
+        {!editing && areas.length > 0 && <LocationPrompt latitude={latitude} longitude={longitude} />}
         {!editing && <div className="pointer-events-auto flex w-full max-w-xl justify-center empty:hidden">{panel()}</div>}
         <div ref={base} className="grid w-full justify-items-center gap-3">
           {editing ? (
