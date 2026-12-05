@@ -99,8 +99,8 @@ async function editFarm() {
     </QueryClientProvider>,
   )
   const user = userEvent.setup({ pointerEventsCheck: 0 })
-  await user.click(await screen.findByRole('button', { name: 'Edit' }))
-  await screen.findByText('Edit layout')
+  await user.click(await screen.findByRole('button', { name: 'Arrange' }))
+  await screen.findByText('Arrange your garden')
   return { user, modes }
 }
 
@@ -116,7 +116,7 @@ async function openPicker(user: User, rect: CellRect = { x: 1, y: 0, w: 1, h: 1 
   return within(await screen.findByRole('dialog', { name: /^Plant at / }))
 }
 
-test('Edit puts the farm into edit mode, hides the dock, and Done brings it back', async () => {
+test('Arrange puts the farm into edit mode, hides the dock, and Done brings it back', async () => {
   const { user, modes } = await editFarm()
 
   expect(modes).toHaveBeenLastCalledWith(true)
