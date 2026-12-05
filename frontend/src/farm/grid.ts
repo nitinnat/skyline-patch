@@ -19,6 +19,7 @@ export const BUILDINGS = ['cottage', 'shop', 'shed'] as const
 const key = ({ x, y }: Point) => `${x},${y}`
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const tileAt = ({ layout }: FarmOut, { x, y }: Point): string | undefined => layout.rows[y]?.[x]
+export const surfaceAt = (farm: FarmOut, at: Point) => (tileAt(farm, at) === 'g' ? 'grass' : 'path')
 const open = (farm: FarmOut, blocked: Set<string>, at: Point) =>
   tileAt(farm, at) !== undefined && !blocked.has(key(at))
 const moved = ({ x, y }: Point, direction: Direction): Point => ({
