@@ -786,9 +786,12 @@ export class FarmScene3D {
       this.focus = { x: this.focus.x + step.x, z: this.focus.z + step.z }
       this.raw = { x: this.raw.x + step.x, z: this.raw.z + step.z }
     }
-    const bounds = (size: number, extent: number) => (size <= extent * 2 ? [size / 2, size / 2] : [extent, size - extent])
-    const [left, right] = bounds(this.plan.width, half.x)
-    const [top, bottom] = bounds(this.plan.depth, half.z * 0.75)
+    // The limits apply to the middle of the uncovered area, so the map may run under a HUD panel.
+    const shift = this.shift()
+    const bounds = (size: number, extent: number, by: number) =>
+      (size <= extent * 2 ? [size / 2, size / 2] : [extent, size - extent]).map((edge) => edge + by)
+    const [left, right] = bounds(this.plan.width, half.x, shift.x)
+    const [top, bottom] = bounds(this.plan.depth, half.z * 0.75, shift.z)
     if (this.panning)
       this.focus = {
         x: rubberBand(this.raw.x, left, right, half.x * 0.15),
@@ -797,7 +800,6 @@ export class FarmScene3D {
     else {
       if (this.following && !this.editing) {
         const hero = this.body.position
-        const shift = this.shift()
         this.focus = {
           x: approach(this.focus.x, hero.x + shift.x, dt, 5),
           z: approach(this.focus.z, hero.z + shift.z, dt, 5),
@@ -805,8 +807,8 @@ export class FarmScene3D {
         this.velocity = { x: 0, z: 0 }
       } else ({ focus: this.focus, velocity: this.velocity } = coast(this.focus, this.velocity, dt))
       const held = {
-        x: keepInside(this.focus.x, this.plan.width, half.x),
-        z: keepInside(this.focus.z, this.plan.depth, half.z * 0.75),
+        x: keepInside(this.focus.x - shift.x, this.plan.width, half.x) + shift.x,
+        z: keepInside(this.focus.z - shift.z, this.plan.depth, half.z * 0.75) + shift.z,
       }
       if (held.x !== this.focus.x) this.velocity.x = 0
       if (held.z !== this.focus.z) this.velocity.z = 0
