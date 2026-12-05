@@ -38,7 +38,7 @@ export function Chips<T extends string>({
             aria-pressed={option === value}
             disabled={disabled}
             className={
-              'pressable min-h-10 rounded-full px-3.5 text-sm font-bold ring-1 disabled:opacity-50 ' +
+              'pressable min-h-11 rounded-full px-3.5 text-sm font-bold ring-1 disabled:opacity-50 ' +
               (option === value
                 ? 'bg-leaf text-white ring-leaf-deep/50 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]'
                 : 'bg-cream text-ink ring-line shadow-chip hover:bg-white')

@@ -22,7 +22,7 @@ const looks = {
 const sizes = {
   md: 'min-h-11 rounded-[0.875rem] px-4 text-[0.9375rem]',
   lg: 'min-h-14 rounded-[1.125rem] px-5 text-[1.0625rem]',
-  sm: 'min-h-9 rounded-[0.75rem] px-3 text-sm',
+  sm: 'min-h-11 rounded-[0.75rem] px-3 text-sm',
 }
 
 export type Look = keyof typeof looks

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react'
+import type { Ref } from 'react'
 import { SoundControl } from '../audio/SoundControl'
 import type { Garden, Progress, TodayOut, WeatherNow } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
@@ -21,7 +21,6 @@ export function FarmHeader({
   choice,
   yards,
   yard,
-  todayButton,
   onWeather,
   onYard,
   onLevel,
@@ -35,7 +34,6 @@ export function FarmHeader({
   choice: Choice
   yards: { areaId: number; name: string }[]
   yard: number | undefined
-  todayButton: ReactNode
   onWeather: () => void
   onYard: (areaId: number) => void
   onLevel: () => void
@@ -57,7 +55,6 @@ export function FarmHeader({
         />
         {today?.headline && <Headline text={today.headline} />}
         {yards.length > 1 && <YardSwitch yards={yards} current={yard} onFocus={onYard} />}
-        {todayButton}
       </div>
       <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center gap-2 sm:grid-cols-[auto_auto_auto]">
         <LevelBadge progress={progress} onOpen={onLevel} />

@@ -11,6 +11,7 @@ import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handle
 import { seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
+import { CONFIRM_MS } from './ShopPanel'
 import type { Interaction } from './grid'
 
 const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
@@ -99,7 +100,7 @@ async function renderFarm(wrap = (page: ReactNode) => page) {
 
 const stand = (interaction: Interaction | null) => act(() => bridge.emit('interact', interaction))
 const tap = (tile = SPOT) => act(() => bridge.emit('tile-tap', tile))
-const panel = (name: string) => within(screen.getByRole('region', { name }))
+const panel = (name: string) => within(screen.getByRole('dialog', { name }))
 const rows = (name: string) =>
   panel(name)
     .getAllByRole('listitem')
@@ -211,7 +212,7 @@ test('a shop interaction opens the shop', async () => {
     'Pond700Unlocks at Level 24',
   ])
   expect(panel('Shop').queryByRole('button', { name: 'Buy Lantern' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Shed' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Shed' })).not.toBeInTheDocument()
 })
 
 test('stepping off a door closes the panel', async () => {
@@ -220,12 +221,12 @@ test('stepping off a door closes the panel', async () => {
   await stand(SHOP)
   await stand(null)
 
-  expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
   await stand(SHED)
 
-  expect(screen.getByRole('region', { name: 'Shed' })).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Shop' })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
 })
 
 test('Close hides a panel until the hero leaves and comes back', async () => {
@@ -234,12 +235,12 @@ test('Close hides a panel until the hero leaves and comes back', async () => {
 
   await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
 
-  expect(screen.queryByRole('region')).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
   await stand(null)
   await stand(SHOP)
 
-  expect(screen.getByRole('region', { name: 'Shop' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Shop' })).toBeInTheDocument()
 })
 
 test('Buy is disabled when coins are short', async () => {
@@ -300,6 +301,8 @@ test('buying posts the item, toasts and reads the farm again', async () => {
   await stand(SHOP)
 
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
+  expect(posted).not.toHaveBeenCalled()
+  await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent('Bought a Fence. It is in your shed.')
   expect(posted).toHaveBeenCalledExactlyOnceWith({ item_key: 'fence' })
@@ -310,15 +313,53 @@ test('buying posts the item, toasts and reads the farm again', async () => {
   expect(startFarm).toHaveBeenCalledOnce()
 })
 
+test('the shop shows how many of each item you own', async () => {
+  serveFarm((farm) => {
+    farm.level = 4
+    farm.decorations.push({ ...bench, id: 99 })
+  })
+  await renderFarm()
+
+  await stand(SHOP)
+
+  await waitFor(() => expect(rows('Shop')).toContain('2 ownedBench80Buy'))
+  expect(rows('Shop')).toContain('1 ownedLantern60Buy')
+  expect(rows('Shop')).toContain('Fence30Buy')
+})
+
+test('a first tap on Buy only asks for a second, which lapses after a moment or moves to another item', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/farm/buy', () => {
+      posted()
+      return HttpResponse.json(demoBuy)
+    }),
+  )
+  const { user } = await renderFarm()
+  await stand(SHOP)
+
+  await user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
+  expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Tap to buy')
+  await user.click(panel('Shop').getByRole('button', { name: 'Buy Barrel' }))
+  expect(panel('Shop').getByRole('button', { name: 'Buy Fence' })).toHaveTextContent('Buy')
+  act(() => vi.advanceTimersByTime(CONFIRM_MS))
+
+  expect(panel('Shop').getByRole('button', { name: 'Buy Barrel' })).toHaveTextContent('Buy')
+  expect(posted).not.toHaveBeenCalled()
+  vi.useRealTimers()
+})
+
 test('a refused purchase shows the reason next to that item', async () => {
   server.use(http.post('/api/farm/buy', conflict('Not enough coins.')))
   const { user } = await renderFarm()
   await stand(SHOP)
 
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Barrel' }))
+  await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Barrel' }))
 
   expect(await panel('Shop').findByRole('alert')).toHaveTextContent('Not enough coins.')
-  expect(rows('Shop').filter((row) => row?.includes('Not enough coins.'))).toEqual(['Barrel50BuyNot enough coins.'])
+  expect(rows('Shop').filter((row) => row?.includes('Not enough coins.'))).toEqual(['Not enough coins.Barrel50Buy'])
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
@@ -336,6 +377,7 @@ test('every Buy button is disabled while a purchase is pending', async () => {
   await stand(SHOP)
   const buttons = panel('Shop').getAllByRole('button', { name: /^Buy / })
 
+  await user.click(buttons[0])
   await user.click(buttons[0])
 
   await waitFor(() => expect(buttons[0]).toBeDisabled())
@@ -380,7 +422,7 @@ test('placing sends the tapped tile', async () => {
   await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
 
   expect(screen.getByText(BANNER)).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Shed' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Shed' })).not.toBeInTheDocument()
   expect(mode.mock.calls).toEqual([[lantern.id]])
   expect(posted).not.toHaveBeenCalled()
 
@@ -390,7 +432,7 @@ test('placing sends the tapped tile', async () => {
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), SPOT)
   expect(mode.mock.calls).toEqual([[lantern.id], [null]])
   expect(reads).toHaveBeenCalledTimes(2)
-  expect(screen.getByRole('region', { name: 'Shed' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
 })
 
 test('a rejected placement shows That spot is taken.', async () => {
@@ -453,7 +495,7 @@ test('Move places a decoration that is already out, and tells the farm which one
   await tap()
 
   await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id), SPOT))
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Shed' })).toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument())
 })
 
 test('Cancel in place mode sends nothing', async () => {
@@ -468,7 +510,7 @@ test('Cancel in place mode sends nothing', async () => {
 
   expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
   expect(mode.mock.calls).toEqual([[lantern.id], [null]])
-  expect(screen.getByRole('region', { name: 'Shed' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
 
   await tap()
 
@@ -524,14 +566,14 @@ test('a plant interaction or a pot tap opens the pot sheet', async () => {
   expect(await screen.findByRole('dialog', { name: 'Rosemary' })).toBeInTheDocument()
 })
 
-test('the Shop button in the dock opens and closes the shop without walking there', async () => {
+test('the Shop button in the dock opens the shop sheet without walking there', async () => {
   const { user } = await renderFarm()
 
   await user.click(screen.getByRole('button', { name: 'Shop' }))
 
-  expect(screen.getByRole('region', { name: 'Shop' })).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Shop' }))
-  expect(screen.queryByRole('region', { name: 'Shop' })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Shop' })).toBeInTheDocument()
+  await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument())
 })
 
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
@@ -548,7 +590,7 @@ test('a Buy the coins do not cover says how many more are needed, points to Toda
   expect(panel('Shop').getByText("Coins come from today's quests.")).toBeInTheDocument()
   await user.keyboard('{Escape}')
 
-  expect(screen.queryByRole('region', { name: 'Shop' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
 })
 
 test('the Arrange link from Setup starts the scene in Arrange and is forgotten, so a reload plays', async () => {
