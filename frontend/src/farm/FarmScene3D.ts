@@ -42,16 +42,17 @@ import {
   throwOf,
   yardAt,
 } from './edit'
+import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
 import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
 import { around, type Box, FarmCamera, groundBox } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface } from './farmInput'
-import { buildLand, potModel } from './farmLand'
+import { buildLand, potModel, standBuilding } from './farmLand'
 import { decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, FOV, frameGround, HERO_TALL, nearestFor } from './follow'
+import { eyeFor, FOV, frameGround, HERO_TALL } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -70,6 +71,7 @@ import {
   visitRoute,
 } from './grid'
 import { HeroWalker } from './heroWalker'
+import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
 import { archTurn, isAnimated, LivingDecorations, RIM } from './living'
 import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
@@ -90,6 +92,7 @@ import {
 } from './visits'
 
 const LIFT = 0.35
+const COTTAGE = BUILDINGS.indexOf('cottage')
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
 const SETTLE_HOLD_MS = 300
 const TOUR_SECONDS = 9
@@ -126,9 +129,12 @@ interface Selecting {
 const sameBox = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
 const GROWTH_LABEL = 2.6
+const HOME_LABEL = 3
+const ROOF_TOP = 4.4
 const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
+const landAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
@@ -167,6 +173,11 @@ export class FarmScene3D implements Surface {
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private cat: ReturnType<typeof addCat> | null = null
+  // The cat keeps this object and reads its porch afresh each time, so building the porch moves it there.
+  private readonly catPlace: CatHome = { sunny: [], porch: { x: 0, y: 0, z: 0 }, route: () => null }
+  private home: HomeState
+  private smoke: ReturnType<typeof chimneySmoke> | null = null
+  private lit = 0
   private homestead: ReturnType<typeof buildHomestead> | null = null
   private weather: Weather | null = null
   private weatherNow: WeatherNow | null = null
@@ -201,7 +212,8 @@ export class FarmScene3D implements Surface {
   private visiting: VisitState | null = null
   private pending = false
   private grown: { potId: number; plantId: number }[] = []
-  private growing: { anchor: THREE.Vector3; until: number } | null = null
+  // The label floating over a growing plant or a cottage being built, while it shows.
+  private floating: { event: 'growth-at' | 'home-at'; anchor: THREE.Vector3; until: number } | null = null
   private meeting: { slot: number; until: number } | null = null
   // The visitors already in the guide, once the page has read it.
   private known: string[] | null = null
@@ -224,6 +236,7 @@ export class FarmScene3D implements Surface {
     this.overgrowth = buildMeadow([], this.look)
     this.farm = farm
     this.plan = planFarm(farm)
+    this.home = { kind: 'shown', level: farm.home_level }
     this.view = canvas.getBoundingClientRect()
     this.resize = new ResizeObserver(() => (this.view = canvas.getBoundingClientRect()))
     this.resize.observe(canvas)
@@ -271,6 +284,7 @@ export class FarmScene3D implements Surface {
     this.plan = planFarm(farm)
     this.reconcile(this.visiting ? [this.visiting.visit, ...this.visits] : this.visits)
     this.draw()
+    this.sendHome({ type: 'farm', level: farm.home_level })
     if (trapped(farm, this.blocked, this.walker.tile)) {
       this.cancelVisits()
       this.walker.stand(pointOf(farm.layout.spawn))
@@ -349,6 +363,64 @@ export class FarmScene3D implements Surface {
     const { target, item } = ghost
     if (item.key === 'trellis_arch') ghost.model.rotation.y = archTurn(this.farm, target)
     this.overlay.setAim({ ...target, w: item.w, h: item.h })
+  }
+
+  // A bought upgrade waits for its reward moment, which calls `showUpgrade`.
+  holdHome() {
+    this.sendHome({ type: 'hold' })
+  }
+
+  showUpgrade(level: number) {
+    this.sendHome({ type: 'show', level })
+  }
+
+  private sendHome(event: HomeEvent) {
+    const before = this.home
+    this.home = homeStep(before, event)
+    if (this.home.kind === 'building' && before.kind !== 'building') this.buildUpgrade(this.home.to)
+    else if (this.home.level !== before.level) this.rebuildCottage()
+  }
+
+  private homeLook(): HomeLook {
+    return { level: this.home.level, season: this.season.season }
+  }
+
+  private buildUpgrade(level: number) {
+    const building = this.plan.buildings[COTTAGE]
+    const anchor = new THREE.Vector3(building.x, ROOF_TOP, building.z)
+    this.floating = { event: 'home-at', anchor, until: this.time + BUILD_S + HOME_LABEL }
+    const { x, y, w, h } = this.farm.layout.cottage
+    this.shot = null
+    this.camera.lookAt([{ x, y: y - 2, w, h: h + 3 }], reducedMotion())
+    if (reducedMotion()) return this.sendHome({ type: 'built' })
+    const part = standBuilding(upgradeModel(building, this.glow, { ...this.homeLook(), level }), building, this.farm)
+    this.stage.scene.add(part)
+    playDust(this.stage.scene, new THREE.Box3().setFromObject(part))
+    playRaise(part, () => {
+      disposeOwned(part)
+      this.sendHome({ type: 'built' })
+    })
+  }
+
+  private rebuildCottage() {
+    const old = this.buildings[COTTAGE]
+    this.glow.forgetLights(old)
+    old.removeFromParent()
+    disposeOwned(old)
+    const building = this.plan.buildings[COTTAGE]
+    const model = standBuilding(cottage(building, this.glow, this.homeLook()), building, this.farm)
+    this.land.add(model)
+    this.buildings[COTTAGE] = model
+    this.targets = this.targets.map((target) => (target === old ? model : target))
+    this.settleHome()
+  }
+
+  // The chimney smoke and the cat's porch, for the cottage as it is drawn.
+  private settleHome() {
+    this.smoke?.dispose()
+    this.smoke = this.home.level >= 3 ? chimneySmoke(chimneyTop(this.plan.buildings[COTTAGE])) : null
+    if (this.smoke) this.stage.scene.add(this.smoke.mesh)
+    Object.assign(this.catPlace, this.catHome())
   }
 
   setWeather(now: WeatherNow) {
@@ -438,8 +510,7 @@ export class FarmScene3D implements Surface {
     return { boxes: fits ? wide : plain }
   }
 
-  // Every yard, building and owned decoration on the farm: what the postcard, and on a wide screen the opening shot and
-  // Overview, frame.
+  // Every yard, building and owned decoration on the farm: what the opening shot and Overview frame on a wide screen.
   private farmBoxes(): Box[] {
     const { layout } = this.farm
     const decorations = owned(this.farm).flatMap(({ decoration: { x, y }, item: { w, h } }) =>
@@ -500,19 +571,15 @@ export class FarmScene3D implements Surface {
   private tourEnded() {
     this.veil?.remove()
     this.veil = null
-    bridge.emit('tour-ended', this.postcard(true))
+    bridge.emit('tour-ended', this.postcard())
   }
 
-  // A picture of the farm with nothing of the game's own over it, at the postcard's fixed size: the whole farm for the
-  // season's postcard, and otherwise the view as it is, just wide enough to show what a narrow screen shows across.
-  postcard(whole: boolean) {
+  // A picture of the cottage and every yard with nothing of the game's own over it, at the postcard's fixed size, the
+  // same whatever the screen shows.
+  postcard() {
+    const { cottage, yards } = this.farm.layout
     const aspect = POSTCARD.width / POSTCARD.height
-    const { focus, distance } = whole
-      ? frameGround(groundBox(this.farmBoxes()), aspect)
-      : {
-          focus: this.camera.centre(),
-          distance: Math.max(nearestFor(aspect), this.camera.distance * Math.min(1, this.camera.aspect() / aspect)),
-        }
+    const { focus, distance } = frameGround(groundBox([cottage, ...yards]), aspect)
     const camera = new THREE.PerspectiveCamera(FOV, aspect, 0.3, distance * 6)
     const eye = eyeFor(focus, distance)
     camera.position.set(eye.x, eye.y, eye.z)
@@ -732,6 +799,17 @@ export class FarmScene3D implements Surface {
       return
     }
     if (c.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)))
+  }
+
+  // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
+  // while the stake is off the canvas.
+  private placeLandTags() {
+    for (const [key, { stake }] of this.wild) {
+      const anchor = stake.getWorldPosition(landAt).setY(1.6)
+      const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)
+      const onCanvas = Math.abs(x) < 1 && Math.abs(y) < 1 && z < 1
+      bridge.emit('land-at', { key, at: onCanvas ? this.toClient(anchor) : null })
+    }
   }
 
   splash(potId: number) {
@@ -1058,6 +1136,11 @@ export class FarmScene3D implements Surface {
   tick(dt: number) {
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
+    const sun = this.stage.scene.userData.sun
+    const fire = this.home.level >= 3 && fireLit(sun, this.weatherNow?.temperature_f ?? null)
+    this.lit = THREE.MathUtils.clamp(this.lit + (lanternLit(sun) ? dt : -dt) / 1.5, 0, 1)
+    this.glow.setHome(this.lit, fire ? 1 : 0)
+    this.smoke?.tick(dt, fire)
     const frost = level * Math.max(this.season.mix.winter, this.frostForecast ? 1 : 0)
     setFrost(Math.max(this.season.mix.winter * 0.5, frost), frost)
     this.settle(dt)
@@ -1102,8 +1185,9 @@ export class FarmScene3D implements Surface {
     }
     camera.updateMatrixWorld()
     this.offerGrowth()
-    this.placeGrowth()
+    this.placeLabel()
     this.placeVisitor()
+    this.placeLandTags()
   }
 
   // A growth moment waits until its plant shows on the farm with nothing over it, then joins the page's reward queue,
@@ -1126,19 +1210,19 @@ export class FarmScene3D implements Surface {
     const plant = this.plantOf(potId, plantId)
     if (!plant) return
     const top = growthBox.setFromObject(plant).max.y
-    this.growing = { anchor: plant.getWorldPosition(new THREE.Vector3()).setY(top), until: this.time + GROWTH_LABEL }
+    this.floating = { event: 'growth-at', anchor: plant.getWorldPosition(new THREE.Vector3()).setY(top), until: this.time + GROWTH_LABEL }
     playGrowth(plant)
   }
 
-  // Where the growth label sits on screen, just above the growing plant, told to the page every frame it shows.
-  private placeGrowth() {
-    if (!this.growing) return
-    if (this.time > this.growing.until) {
-      this.growing = null
+  // Where the floating label sits on screen, just above what it names, told to the page every frame it shows.
+  private placeLabel() {
+    if (!this.floating) return
+    if (this.time > this.floating.until) {
+      this.floating = null
       return
     }
-    const { x, y } = this.toClient(this.growing.anchor)
-    bridge.emit('growth-at', { x, y })
+    const { x, y } = this.toClient(this.floating.anchor)
+    bridge.emit(this.floating.event, { x, y })
   }
 
   private plantOf(potId: number, plantId: number) {
@@ -1338,7 +1422,7 @@ export class FarmScene3D implements Surface {
     scene.remove(this.land)
     disposeOwned(this.land)
     this.glow.forgetLights()
-    const { land, buildings, boards, trees, wild, forest } = buildLand(this.plan, this.farm, this.glow, this.look)
+    const { land, buildings, boards, trees, wild, forest } = buildLand(this.plan, this.farm, this.glow, this.look, this.homeLook())
     this.land = land
     this.buildings = buildings
     this.wild = wild
@@ -1380,8 +1464,9 @@ export class FarmScene3D implements Surface {
     this.homestead?.dispose()
     this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
     scene.add(this.homestead.group)
+    this.settleHome()
     this.cat?.dispose()
-    this.cat = addCat(scene, this.catHome(), { hero: this.walker.body.position, sound: () => sfx.play('mew') })
+    this.cat = addCat(scene, this.catPlace, { hero: this.walker.body.position, sound: () => sfx.play('mew') })
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
@@ -1401,7 +1486,8 @@ export class FarmScene3D implements Surface {
       .filter((at) => freeForDecoration(this.farm, at) && !near(at.x, at.y, 2, 't') && !near(at.x, at.y, 1, 'fCSH'))
       .map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 }))
     const door = doorOf(this.plan)
-    const porch = door ? { x: door.x + 0.78, y: 0, z: door.front + 0.24 } : sunny[0]
+    const nook = this.home.level >= 2 ? porchNook(this.plan.buildings[COTTAGE]) : undefined
+    const porch = nook ?? (door ? { x: door.x + 0.78, y: 0, z: door.front + 0.24 } : sunny[0])
     const tile = ({ x, z }: { x: number; z: number }) => ({ x: Math.floor(x), y: Math.floor(z) })
     const route: CatHome['route'] = (from, to) => {
       const end = tile(to)
@@ -1409,7 +1495,7 @@ export class FarmScene3D implements Surface {
       const path = findPath(this.farm, this.blocked, tile(from), goal)
       return path && [...path.map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })), to]
     }
-    return { sunny, porch, route }
+    return { sunny, porch, nook, route }
   }
 
   // Autumn's leaves fall from every leafy broadleaf; spring's petals from the trees in blossom. They lie on grass only.
@@ -1474,6 +1560,7 @@ export class FarmScene3D implements Surface {
     this.life?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()
+    this.smoke?.dispose()
     this.drift?.dispose()
     this.weather?.dispose()
     this.dropGhost()
@@ -1572,11 +1659,13 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('season-tour', () => scene.seasonTour()),
     bridge.on('skip-tour', () => scene.skipTour()),
-    bridge.on('snap-postcard', (take) => take(scene.postcard(false))),
+    bridge.on('snap-postcard', (take) => take(scene.postcard())),
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
+    bridge.on('hold-home', () => scene.holdHome()),
+    bridge.on('show-upgrade', (level) => scene.showUpgrade(level)),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

@@ -1,8 +1,12 @@
 import * as THREE from 'three'
 import { beeGeometry, birdGeometry, butterflyGeometry, creatureMaterials } from './creatures'
-import { type Body, coloursOf, VISITORS } from './visitors'
+import { type Body, coloursOf, VISITORS, type Visitor } from './visitors'
 
 const SIZE = 192
+
+// A kind is drawn at its own size against the largest of its body, so a chickadee plate stays smaller than a blue jay's.
+export const plateFill = (visitor: Visitor) =>
+  visitor.size / Math.max(...VISITORS.filter(({ body }) => body === visitor.body).map(({ size }) => size))
 
 // How each body sits for its plate in the guide: a bird side on and perched, wings folded; a butterfly or moth from
 // above with its wings open, as in a field guide; a bee or dragonfly from above and a little to the side.
@@ -41,6 +45,7 @@ export function portraits() {
     geometry.setAttribute('look', new THREE.InstancedBufferAttribute(new Float32Array([look]), 1))
     const mesh = new THREE.InstancedMesh(geometry, materials.material, 1)
     mesh.setMatrixAt(0, new THREE.Matrix4())
+    mesh.scale.setScalar(plateFill(visitor))
     scene.add(mesh)
     const colours = coloursOf(visitor)
     const { position, zone } = geometry.attributes
@@ -48,7 +53,7 @@ export function portraits() {
     for (let i = 0; i < position.count; i++)
       if (colours[zone.getX(i)] !== undefined) box.expandByPoint(point.fromBufferAttribute(position, i))
     const [x, y, z] = pose.eye
-    box.getCenter(middle)
+    box.getCenter(middle).multiplyScalar(plateFill(visitor))
     camera.position.set(x, y, z).setLength(box.getSize(size).length() * pose.distance).add(middle)
     camera.lookAt(middle)
     renderer.render(scene, camera)

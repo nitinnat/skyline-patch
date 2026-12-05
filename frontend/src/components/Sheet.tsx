@@ -80,6 +80,7 @@ export function Sheet({
   close = 'Close',
   media,
   subtitle,
+  bar,
   snap = false,
   compact,
   full = false,
@@ -94,6 +95,7 @@ export function Sheet({
   close?: string
   media?: ReactNode
   subtitle?: ReactNode
+  bar?: ReactNode
   snap?: boolean
   compact?: string
   full?: boolean
@@ -211,6 +213,7 @@ export function Sheet({
           >
             <div aria-hidden className="mx-auto mt-2.5 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-ink/15 lg:hidden" />
             <SheetHeader title={title} media={media} subtitle={subtitle} close={close} />
+            {bar && <div className="shrink-0 px-5 pb-3">{bar}</div>}
             <Drawer.Content
               className={
                 'grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-5 ' +

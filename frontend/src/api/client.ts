@@ -35,6 +35,7 @@ import type {
   ProfilePatch,
   Sighting,
   TodayOut,
+  UpgradeHomeOut,
   WaterIn,
   WeatherNow,
   WrapUp,
@@ -135,6 +136,7 @@ export const api = {
   },
   getFarm: () => json<FarmOut>('/farm'),
   buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
+  upgradeHome: (key: string) => send<UpgradeHomeOut>('POST', '/farm/home/upgrade', { key }),
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
   placeDecoration: (id: number, x: number, y: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),

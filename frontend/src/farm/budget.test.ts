@@ -22,9 +22,10 @@ const SKIES: Record<'storm' | 'clear', { sun: SunPhase; weather: WeatherNow }> =
   clear: { sun: NOON, weather: { ...demoWeatherNow, condition: 'clear', cloud_cover: 0, precipitation_in: 0, temperature_f: 84, is_day: true } },
 }
 
-// Every decoration placed, each on the same tile whichever of them `placed` keeps.
-function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm): FarmOut {
+// Every decoration placed, each on the same tile whichever of them `placed` keeps, and every cottage upgrade built.
+function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm, homeLevel = base.home.length): FarmOut {
   const farm = structuredClone(base)
+  farm.home_level = homeLevel
   const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
   const [plant] = farm.pots[0].plants
   farm.pots[0].plants = [{ ...plant, catalogue_key: 'sweet-cherry', model: null, form: 'small_tree', stage: 'blooming' }]
@@ -37,6 +38,7 @@ function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = 
 function stageAt(width: number, height: number, sun: SunPhase) {
   const scene = new THREE.Scene()
   scene.fog = new THREE.Fog(0xd7efff, 60, 160)
+  scene.userData.sun = sun
   const rig = createLightRig(scene)
   const tickers = new Set<(dt: number) => void>()
   const stage: Stage = {
@@ -174,6 +176,14 @@ test('five plants reacting to their care at once stay inside the draw budget', a
 
 test('the count is the same on every run', async () => {
   expect(await measure(1440, 900, 'autumn')).toEqual(await measure(1440, 900, 'autumn'))
+})
+
+test('the fully upgraded cottage, its chimney smoking at night, adds no more than eight draw calls', async () => {
+  const before = await measure(1440, 900, 'winter', fullFarm(undefined, demoFarm, 0))
+  const after = await measure(1440, 900, 'winter', fullFarm())
+  console.info(`[budget] cottage: ${before.calls} calls and ${before.triangles} triangles plain, ${after.calls} and ${after.triangles} upgraded`)
+
+  expect(after.calls - before.calls).toBeLessThanOrEqual(8)
 })
 
 test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, adds no more than six draw calls", async (season) => {
