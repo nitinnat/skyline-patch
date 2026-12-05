@@ -29,7 +29,7 @@ test('the badge names the level and what is left to the next', () => {
 })
 
 test('the sheet shows the level, experience to go, what the next level brings and the levels after', () => {
-  render(<LevelSheet progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={() => {}} onClose={() => {}} />)
+  render(<LevelSheet progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={() => {}} onPostcards={() => {}} onClose={() => {}} />)
   const sheet = screen.getByRole('dialog', { name: 'Level 2' })
   const chips = (name: string) =>
     within(within(sheet).getByRole('region', { name }))
@@ -46,7 +46,7 @@ test('the sheet shows the level, experience to go, what the next level brings an
 
 test('an item chip in the level sheet opens the shop on that item', async () => {
   const onItem = vi.fn()
-  render(<LevelSheet progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={onItem} onClose={() => {}} />)
+  render(<LevelSheet progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={onItem} onPostcards={() => {}} onClose={() => {}} />)
 
   await userEvent.click(screen.getByRole('button', { name: 'See Bench in the shop' }))
 
@@ -55,7 +55,7 @@ test('an item chip in the level sheet opens the shop on that item', async () => 
 
 test('with nothing new at the next level the sheet says more is coming', () => {
   const catalogue = demoFarm.catalogue.filter((item) => item.level !== 3)
-  render(<LevelSheet progress={PROGRESS} catalogue={catalogue} onItem={() => {}} onClose={() => {}} />)
+  render(<LevelSheet progress={PROGRESS} catalogue={catalogue} onItem={() => {}} onPostcards={() => {}} onClose={() => {}} />)
 
   expect(screen.getByRole('region', { name: 'New in the shop at level 3' })).toHaveTextContent('Level 3 bringsMore coming')
 })

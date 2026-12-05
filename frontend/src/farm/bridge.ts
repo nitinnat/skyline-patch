@@ -47,6 +47,12 @@ type Events = {
   'resolve-visits': null
   'level-up': { level: number; unlocked: string[] }
   celebrate: null
+  'season-tour': null
+  'skip-tour': null
+  'tour-ended': HTMLCanvasElement
+  'snap-postcard': (shot: HTMLCanvasElement) => void
+  'clear-land': string
+  'land-cleared': string
   'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }
   'show-growth': { potId: number; plantId: number }
   'growth-at': { x: number; y: number }
@@ -94,6 +100,12 @@ const listeners: Listeners = {
   'resolve-visits': new Set(),
   'level-up': new Set(),
   celebrate: new Set(),
+  'season-tour': new Set(),
+  'skip-tour': new Set(),
+  'tour-ended': new Set(),
+  'snap-postcard': new Set(),
+  'clear-land': new Set(),
+  'land-cleared': new Set(),
   'plant-grew': new Set(),
   'show-growth': new Set(),
   'growth-at': new Set(),

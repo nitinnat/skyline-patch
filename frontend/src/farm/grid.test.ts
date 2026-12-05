@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Decoration, FarmOut, FarmPot } from '../api/types'
-import { demoFarm } from '../test/handlers'
+import { demoFarm, demoLandFarm } from '../test/handlers'
 import {
   arrival,
   blockedTiles,
@@ -79,6 +79,7 @@ const farm: FarmOut = {
   decorations: [BENCH, STONE, STORED],
   home_level: 0,
   home: demoFarm.home,
+  land: [],
 }
 const walled: FarmOut = { ...farm, layout: { ...farm.layout, rows: NO_GATE } }
 const crowded: FarmOut = { ...farm, pots: [pot(1, 4, 6), pot(2, 3, 6), pot(3, 5, 6), pot(4, 4, 5)] }
@@ -294,7 +295,8 @@ test('freeForDecoration rejects trees, fences, buildings and tiles off the map',
 test('freeForDecoration agrees with the backend rule on every tile of the demo farm', () => {
   const { width, height, rows, spawn, cottage, shop, shed } = demoFarm.layout
   const taken = new Set(demoFarm.decorations.map(({ x, y }) => `${x},${y}`))
-  const reserved = new Set([spawn, cottage.door, shop.door, shed.door].map(([x, y]) => `${x},${y}`))
+  const stakes = demoFarm.land.flatMap(({ stake }) => (stake ? [stake] : []))
+  const reserved = new Set([spawn, cottage.door, shop.door, shed.door, ...stakes].map(([x, y]) => `${x},${y}`))
   const disagreements: Point[] = []
   let free = 0
 
@@ -313,7 +315,7 @@ test('freeForDecoration agrees with the backend rule on every tile of the demo f
     }
 
   expect(disagreements).toEqual([])
-  expect(free).toBe(demoFarm.layout.rows.join('').split('g').length - 2)
+  expect(free).toBe(demoFarm.layout.rows.join('').split('g').length - 2 - stakes.length)
   expect(freeForDecoration(demoFarm, { x: 8, y: 16 })).toBe(false)
 })
 
@@ -539,4 +541,26 @@ test('a visit stops behind a pot only when no other side is near, even if he alr
   expect(visitRoute(boxed, blockedTiles(boxed), at(3, 1), boxed.pots[0])).toEqual([at(3, 2)])
   const beside = meadow([pot(1, 3, 3), pot(2, 3, 4)])
   expect(visitRoute(beside, blockedTiles(beside), at(3, 2), beside.pots[0])).toEqual([at(2, 2), at(2, 3)])
+})
+
+test('standing at the stake of land for sale opens it, and tapping its gap walks there and opens it at once', () => {
+  const blocked = blockedTiles(demoFarm)
+
+  expect(interactionAt(demoFarm, at(37, 6))).toEqual({ kind: 'land', key: 'east_meadow' })
+  expect(interactionAt(demoFarm, at(16, 27))).toEqual({ kind: 'land', key: 'south_orchard' })
+  expect(panelAt(demoFarm, at(38, 7))).toEqual({ kind: 'land', key: 'east_meadow' })
+  expect(panelAt(demoFarm, at(34, 29))).toEqual({ kind: 'land', key: 'brook_clearing' })
+  expect(tapRoute(demoFarm, blocked, at(5, 6), at(39, 5))?.at(-1)).toEqual(at(37, 6))
+  expect(stepFrom(demoFarm, blocked, at(37, 6), 'right')).toBeNull()
+  expect(freeForDecoration(demoFarm, at(37, 6))).toBe(false)
+})
+
+test('bought land has no stake, and the gardener walks onto it and over the footbridge', () => {
+  const blocked = blockedTiles(demoLandFarm)
+
+  expect(interactionAt(demoLandFarm, at(37, 6))).toBeNull()
+  expect(freeForDecoration(demoLandFarm, at(37, 6))).toBe(true)
+  expect(route(at(5, 6), at(46, 36), demoLandFarm)).not.toBeNull()
+  expect(findPath(demoLandFarm, blocked, at(42, 35), at(44, 35))).toEqual([at(43, 35), at(44, 35)])
+  expect(stepFrom(demoLandFarm, blocked, at(42, 34), 'right')).toBeNull()
 })

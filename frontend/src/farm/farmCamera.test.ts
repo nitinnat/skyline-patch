@@ -536,3 +536,38 @@ test('the farthest zoom on a laptop shows the whole farm with room for roofs abo
   run(cam, 2)
   expect(cam.focus.z).not.toBeCloseTo(before.z, 1)
 })
+
+test('a tour plays to its last stop and nothing else takes the camera on the way', () => {
+  const { cam } = camera()
+  const end = cam.framing([YARD])
+  cam.tour({ seconds: 9, stops: [{ focus: { x: 20, z: 30 }, distance: 40 }, end] })
+  expect(cam.focus).toEqual({ x: 20, z: 30 })
+
+  run(cam, 4)
+  cam.lookAt([{ x: 30, y: 30, w: 2, h: 2 }], false)
+  cam.follow()
+  cam.findHero()
+  cam.setInset({ left: 0, right: 0, top: 120, bottom: 200 }, false)
+  expect(cam.touring).toBe(true)
+
+  run(cam, 5.1)
+  expect(cam.touring).toBe(false)
+  expect(cam.focus).toEqual(end.focus)
+  expect(cam.distance).toBe(end.distance)
+  expect(cam.inset.bottom).toBe(200)
+})
+
+test('ending a tour early lands on its last stop at once', () => {
+  const { cam } = camera()
+  const end = cam.framing([YARD])
+  cam.tour({ seconds: 9, stops: [{ focus: { x: 20, z: 30 }, distance: 40 }, end] })
+  run(cam, 2)
+
+  cam.endTour()
+
+  expect(cam.mode.kind).toBe('free')
+  expect(cam.focus).toEqual(end.focus)
+  run(cam, 1)
+  expect(cam.focus.x).toBeCloseTo(end.focus.x)
+  expect(cam.focus.z).toBeCloseTo(end.focus.z)
+})

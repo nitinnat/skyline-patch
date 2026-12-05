@@ -233,4 +233,6 @@ export const MEADOW = {
   daisy: [0xf6f2e4, 0xe9b43a],
   buttercup: [0xf3c94a, 0xd9902a],
   bluebell: [0xa996dc, 0xf2e4a6],
+  bramble: [0x3f6b34, 0x4e7d3c],
+  berries: [0x6b2d4a, 0xa33a3a],
 } as const

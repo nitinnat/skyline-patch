@@ -1,0 +1,169 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { Postcard } from '../api/types'
+import App from '../App'
+import { demoGarden, demoPostcards, server } from '../test/handlers'
+import { gardenDay, seasonNow } from '../world/season'
+import { bridge } from './bridge'
+import { startFarm } from './FarmScene3D'
+import { seasonName } from './postcard'
+import { seasonKey } from './seasonChange'
+
+vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('./postcard', async (original) => ({
+  ...(await original<typeof import('./postcard')>()),
+  composePostcard: vi.fn(async () => new Blob(['postcard'], { type: 'image/webp' })),
+}))
+
+const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone).season
+const KEY = seasonKey(gardenDay(demoGarden.timezone, new Date()), SEASON)
+const TITLE = `${seasonName(SEASON)} has come to Demo garden`
+const SETTLED = { timeout: 5000 }
+const SLOW = 15_000
+
+const offs: (() => void)[] = []
+afterEach(() => {
+  offs.splice(0).forEach((off) => off())
+  vi.clearAllMocks()
+})
+
+function heard(event: 'season-tour' | 'skip-tour') {
+  const listener = vi.fn()
+  offs.push(bridge.on(event, listener))
+  return listener
+}
+
+function serve(seen: string | null) {
+  const marked = vi.fn()
+  const posted = vi.fn()
+  const cards: Postcard[] = [...demoPostcards]
+  server.use(
+    http.get('/api/garden', () => HttpResponse.json({ ...demoGarden, season_seen: seen })),
+    http.post('/api/season/seen', async ({ request }) => {
+      marked(await request.json())
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.get('/api/postcards', () => HttpResponse.json(cards)),
+    http.post('/api/postcards', async ({ request }) => {
+      const form = await request.formData()
+      const card: Postcard = {
+        id: cards.length + 1,
+        season: SEASON,
+        year: Number(form.get('year')),
+        kind: form.get('kind') === 'season' ? 'season' : 'manual',
+        created_at: new Date().toISOString(),
+        photo_url: `/media/${cards.length + 1}.webp`,
+      }
+      posted(Object.fromEntries([...form].map(([field, value]) => [field, typeof value === 'string' ? value : value.type])))
+      cards.push(card)
+      return HttpResponse.json(card, { status: 201 })
+    }),
+  )
+  return { marked, posted }
+}
+
+async function renderFarm() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await waitFor(() => expect(startFarm).toHaveBeenCalled())
+  await screen.findByRole('navigation', { name: 'Game' })
+  return userEvent.setup()
+}
+
+const moment = () => screen.queryByRole('dialog', { name: `${seasonName(SEASON)} has come` })
+
+test('a new season plays its moment once, then keeps a postcard of the closing view', async () => {
+  const { marked, posted } = serve('2001-spring')
+  const tour = heard('season-tour')
+  await renderFarm()
+
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+  expect(tour).toHaveBeenCalledOnce()
+  await waitFor(() => expect(marked).toHaveBeenCalledExactlyOnceWith({ season: KEY }))
+  expect(await screen.findByRole('heading', { name: TITLE }, SETTLED)).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Game' }).closest('.opacity-0')).not.toBeNull()
+  expect(document.querySelector('header')).toHaveClass('opacity-0')
+
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+
+  await waitFor(() =>
+    expect(posted).toHaveBeenCalledExactlyOnceWith({
+      file: 'image/webp',
+      season: SEASON,
+      year: gardenDay(demoGarden.timezone, new Date()).slice(0, 4),
+      kind: 'season',
+    }),
+  )
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
+  expect(await screen.findByText(`Your ${SEASON} postcard is in the album.`)).toBeInTheDocument()
+  expect(tour).toHaveBeenCalledOnce()
+}, SLOW)
+
+test('any tap or key skips the pan, and the postcard still comes from the closing view', async () => {
+  const { posted } = serve('2001-spring')
+  const skip = heard('skip-tour')
+  await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+
+  fireEvent.pointerDown(document.body)
+  fireEvent.keyDown(window, { key: 'Escape' })
+
+  expect(skip).toHaveBeenCalledOnce()
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+  await waitFor(() => expect(posted).toHaveBeenCalledOnce())
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), { timeout: 1000 })
+}, SLOW)
+
+test('the first visit ever only records the season', async () => {
+  const { marked } = serve(null)
+  const tour = heard('season-tour')
+  await renderFarm()
+
+  await waitFor(() => expect(marked).toHaveBeenCalledExactlyOnceWith({ season: KEY }))
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+})
+
+test('a season already seen plays nothing and sends nothing', async () => {
+  const { marked } = serve(KEY)
+  const tour = heard('season-tour')
+  await renderFarm()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+
+  expect(marked).not.toHaveBeenCalled()
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+})
+
+test('the Postcards sheet opens from the level sheet, shows every postcard by year and takes one by hand', async () => {
+  const { posted } = serve(KEY)
+  offs.push(bridge.on('snap-postcard', (take) => take(document.createElement('canvas'))))
+  const user = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: /^Level/ }))
+  await user.click(await screen.findByRole('button', { name: /Postcards/ }))
+
+  const sheet = await screen.findByRole('dialog', { name: 'Postcards' })
+  const wall = within(within(sheet).getByRole('region', { name: '2026' })).getAllByRole('button')
+  expect(wall.map((card) => card.getAttribute('aria-label'))).toEqual(['Summer 2026, July 4', 'Autumn 2026, September 1'])
+  expect(sheet).not.toHaveTextContent(/Nebraska|Demo Town|40\.0|-100/)
+
+  await user.click(within(sheet).getByRole('button', { name: 'Take a postcard' }))
+
+  await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'manual' })))
+  await waitFor(() => expect(within(sheet).getByText('3 pictures of your farm')).toBeInTheDocument())
+
+  await user.click(wall[1])
+  const large = await screen.findByRole('dialog', { name: 'Autumn 2026' })
+  expect(within(large).getByRole('img')).toHaveAttribute('src', '/media/b.webp')
+  expect(within(large).getByRole('button', { name: 'Save to device' })).toBeEnabled()
+}, SLOW)

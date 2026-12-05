@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
-import { demoFarm, demoGarden } from '../test/handlers'
+import { demoFarm, demoGarden, demoLandFarm } from '../test/handlers'
 import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
@@ -32,6 +32,7 @@ function fakeStage(): Stage {
     setSky() {},
     pause() {},
     drawn: () => ({ calls: 0, triangles: 0 }),
+    snapshot: vi.fn((_view: THREE.Camera, width: number, height: number) => Object.assign(document.createElement('canvas'), { width, height })),
     dispose() {},
   }
 }
@@ -621,7 +622,8 @@ test('a refresh that takes away the visited pot moves on to the next visit', () 
 })
 
 test('placing a decoration regrows the meadow and frees the old detail, and disposing frees the rest', () => {
-  const { scene, stage } = mount()
+  const bought = { ...structuredClone(demoFarm), land: [] }
+  const { scene, stage } = mount(bought)
   const detail = () =>
     everything(stage.scene).filter(
       (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway-frost',
@@ -629,10 +631,10 @@ test('placing a decoration regrows the meadow and frees the old detail, and disp
   const freed = new Set<THREE.Object3D>()
   const old = detail()
   for (const mesh of old) mesh.addEventListener('dispose', () => freed.add(mesh))
-  const moved = structuredClone(demoFarm)
+  const moved = structuredClone(bought)
   moved.decorations[0] = { ...moved.decorations[0], x: 20, y: 22 }
 
-  scene.setFarm(structuredClone(demoFarm))
+  scene.setFarm(structuredClone(bought))
   expect(freed.size).toBe(0)
   scene.setFarm(moved)
   const now = detail()
@@ -873,7 +875,7 @@ test('autumn sheds leaves, spring petals, winter strips the trees and the woods 
   expect(touches('summer')).toEqual({ drifts: 0, bare: 0 })
   expect(touches('autumn')).toEqual({ drifts: 1, bare: 0 })
   expect(touches('spring')).toEqual({ drifts: 1, bare: 0 })
-  expect(touches('winter')).toEqual({ drifts: 0, bare: 2 })
+  expect(touches('winter')).toEqual({ drifts: 0, bare: 3 })
 })
 
 test('tree colours are the same after a reload', () => {
@@ -1006,4 +1008,104 @@ test('a held ghost whose save was refused aims again, and one whose placement en
   scene.setFarm(structuredClone(demoFarm))
   run(scene, 0.5)
   expect(ghost.parent).toBeNull()
+})
+
+const touring = () => {
+  const { scene, stage, canvas } = mount()
+  const ended = vi.fn()
+  offs.push(bridge.on('tour-ended', ended))
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) scene.tick(1 / 60)
+  }
+  return { scene, stage, canvas, ended, run }
+}
+
+test('the season tour pans for nine seconds, then hands over a postcard of the farm with nothing of the game in it', () => {
+  const { scene, stage, ended, run } = touring()
+  const before = stage.camera.position.clone()
+
+  scene.seasonTour()
+  run(4)
+  expect(ended).not.toHaveBeenCalled()
+  expect(stage.camera.position.distanceTo(before)).toBeGreaterThan(0.5)
+  run(5.1)
+
+  expect(ended).toHaveBeenCalledOnce()
+  const [shot] = ended.mock.calls[0]
+  expect([shot.width, shot.height]).toEqual([1440, 960])
+  const [view, , , options] = vi.mocked(stage.snapshot).mock.calls[0]
+  expect(view).toBeInstanceOf(THREE.PerspectiveCamera)
+  expect((view as THREE.PerspectiveCamera).aspect).toBe(1.5)
+  expect(options?.hide).toHaveLength(1)
+  expect(stage.scene.children.some((child) => child instanceof THREE.InstancedMesh && child.count > 100)).toBe(true)
+})
+
+test('skipping the tour lands on the closing view at once and still takes the postcard', () => {
+  const { scene, stage, ended, run } = touring()
+  const closing = stage.camera.position.clone()
+  scene.seasonTour()
+  run(2)
+
+  scene.skipTour()
+  run(0.05)
+
+  expect(ended).toHaveBeenCalledOnce()
+  expect(stage.camera.position.distanceTo(closing)).toBeLessThan(0.01)
+  run(10)
+  expect(ended).toHaveBeenCalledOnce()
+})
+
+test('with reduced motion the closing view crossfades in over the old one instead of a pan', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
+  try {
+    const { scene, stage, canvas, ended, run } = touring()
+    const holder = document.createElement('div')
+    holder.append(canvas)
+    const closing = stage.camera.position.clone()
+
+    scene.seasonTour()
+    run(0.05)
+
+    expect(holder.querySelectorAll('canvas')).toHaveLength(2)
+    expect(stage.camera.position.distanceTo(closing)).toBeLessThan(0.01)
+    run(1.3)
+    expect(ended).toHaveBeenCalledOnce()
+    expect(holder.querySelectorAll('canvas')).toHaveLength(1)
+  } finally {
+    window.matchMedia = original
+  }
+})
+
+test('a postcard from the view keeps what is on screen in the middle of the picture', () => {
+  const { scene, stage } = mount()
+
+  const shot = scene.postcard(false)
+
+  expect([shot.width, shot.height]).toEqual([1440, 960])
+  const [view] = vi.mocked(stage.snapshot).mock.calls[0]
+  const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(view.quaternion)
+  const at = view.position.clone().addScaledVector(ahead, -view.position.y / ahead.y)
+  const middle = new THREE.Vector3(0, 0, -1).applyQuaternion(stage.camera.quaternion)
+  const seen = stage.camera.position.clone().addScaledVector(middle, -stage.camera.position.y / middle.y)
+  expect(at.distanceTo(seen)).toBeLessThan(0.5)
+})
+
+test('bought land clears in the world before the farm it was bought in is drawn, then the page is told', () => {
+  const { scene, stage } = mount()
+  const cleared = vi.fn()
+  const off = bridge.on('land-cleared', cleared)
+  const stakes = () => everything(stage.scene).filter(({ userData }) => userData.tile?.x === 37 && userData.tile?.y === 6)
+  const start = now()
+
+  scene.clearLand('east_meadow')
+  scene.setFarm(structuredClone(demoLandFarm))
+  runMotion(start + 1)
+  expect(cleared).not.toHaveBeenCalled()
+  expect(stakes()).toHaveLength(1)
+  runMotion(start + 5)
+  off()
+
+  expect(cleared).toHaveBeenCalledExactlyOnceWith('east_meadow')
+  expect(stakes()).toEqual([])
 })
