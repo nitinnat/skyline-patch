@@ -69,10 +69,7 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
         onPaid(from)
         dip()
       }
-      if (leveled_up) {
-        play('levelup')
-        bridge.emit('level-up', { level, unlocked })
-      }
+      if (leveled_up) bridge.emit('level-up', { level, unlocked })
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },
     onError: () => {
@@ -146,8 +143,7 @@ export function QuestCard({
   ) : (
     title
   )
-  // A failed answer shows its reason over the title, in the title's own box, so nothing in the card moves and the
-  // next tap lands on the same button.
+  // The error line is always two lines tall, so the answers stay put when a failed answer shows its message.
   if (compact)
     return (
       <div
@@ -155,26 +151,19 @@ export function QuestCard({
         aria-label={title}
         className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-card bg-cream p-2.5 shadow-chip ring-1 ring-line ${className}`}
       >
-        <span className="row-span-2">
+        <span className="row-span-3">
           <MarkBadge mark={mark} size="sm" />
         </span>
         <div className="flex min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
-          <p className="relative min-w-0">
-            {error ? (
-              <>
-                <span aria-hidden className="invisible">
-                  {title}
-                </span>
-                <span role="alert" className="absolute inset-0 line-clamp-2 text-sm leading-tight font-bold text-berry">
-                  {error}
-                </span>
-              </>
-            ) : (
-              heading
-            )}
-          </p>
+          <p className="min-w-0">{heading}</p>
           {reward !== undefined && <CoinPill coins={reward} />}
         </div>
+        <p
+          role={error ? 'alert' : undefined}
+          className="min-h-[2lh] text-sm leading-tight font-bold break-words text-berry"
+        >
+          {error}
+        </p>
         {answers.length > 0 && (
           <div className="grid auto-cols-fr grid-flow-col gap-1.5">
             {answers.map((answer) => (

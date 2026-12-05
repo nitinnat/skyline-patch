@@ -17,6 +17,13 @@ type Look = { outfit: Outfit; beard: boolean }
 const degrees = (value: number, positive: string, negative: string) =>
   `${Math.abs(value).toFixed(2)}° ${value < 0 ? negative : positive}`
 
+export const placeFields = (place: Place) => ({
+  latitude: place.latitude,
+  longitude: place.longitude,
+  timezone: place.timezone,
+  place_name: placeName(place),
+})
+
 export function FirstGarden() {
   const [name, setName] = useState('')
   const [place, setPlace] = useState<Place>()
@@ -34,14 +41,7 @@ export function FirstGarden() {
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        if (place)
-          create.mutate({
-            name,
-            latitude: place.latitude,
-            longitude: place.longitude,
-            timezone: place.timezone,
-            place_name: placeName(place),
-          })
+        if (place) create.mutate({ name, ...placeFields(place) })
       }}
     >
       <Field
@@ -82,12 +82,7 @@ function GardenForm({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault()
-        const moved = place && {
-          latitude: place.latitude,
-          longitude: place.longitude,
-          timezone: place.timezone,
-          place_name: placeName(place),
-        }
+        const moved = place && placeFields(place)
         save.mutate({ name, ...look, ...moved }, { onSuccess: onSaved })
       }}
     >
@@ -108,11 +103,7 @@ function GardenForm({
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
-      <PlaceSearch
-        place={place}
-        current={`The weather is read for ${garden.place_name ?? coordinates(garden)}. Search to move the garden.`}
-        onPick={setPlace}
-      />
+      <LocationEditor garden={garden} place={place} onPick={setPlace} />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" look="primary" disabled={save.isPending}>
           {save.isPending ? 'Saving...' : 'Save'}
@@ -125,6 +116,24 @@ function GardenForm({
 }
 
 const coordinates = (garden: Garden) => `${degrees(garden.latitude, 'N', 'S')}, ${degrees(garden.longitude, 'E', 'W')}`
+
+export function LocationEditor({
+  garden,
+  place,
+  onPick,
+}: {
+  garden: Garden
+  place?: Place
+  onPick: (place?: Place) => void
+}) {
+  return (
+    <PlaceSearch
+      place={place}
+      current={`The weather is read for ${garden.place_name ?? coordinates(garden)}. Search to move the garden.`}
+      onPick={onPick}
+    />
+  )
+}
 
 function Where({ garden }: { garden: Garden }) {
   return garden.place_name ? (

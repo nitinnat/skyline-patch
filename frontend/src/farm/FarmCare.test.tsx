@@ -827,18 +827,19 @@ test('a reward that lands after Today gave way to a pot sheet still toasts but n
   expect(bottoms.at(-1)).toBeCloseTo(covering(0.62))
 })
 
-test('a failed answer in Today shows why over the title, so its buttons stay put and the title cannot open the pot', async () => {
-  server.use(
-    http.post('/api/quests/:id/complete', () => HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })),
-  )
+test('a failed answer in Today keeps the title and shows the whole error without moving the buttons', async () => {
+  const message = 'The garden is napping, and this message is long enough that it has to wrap onto a second line.'
+  server.use(http.post('/api/quests/:id/complete', () => HttpResponse.json({ detail: message }, { status: 500 })))
   const user = renderFarm()
   const today = await openToday(user)
   const quest = within(today.getByRole('group', { name: 'Bring the Rosemary back out' }))
+  const buttons = quest.getAllByRole('button')
 
   await user.click(quest.getByRole('button', { name: 'Brought it out' }))
 
-  expect(await quest.findByRole('alert')).toHaveTextContent('The garden is napping.')
-  expect(quest.queryByRole('button', { name: 'Open Rosemary' })).not.toBeInTheDocument()
+  expect(await quest.findByRole('alert')).toHaveTextContent(message)
+  expect(quest.getByRole('button', { name: 'Open Rosemary' })).toHaveTextContent('Bring the Rosemary back out')
+  expect(quest.getAllByRole('button')).toEqual(buttons)
   expect(quest.getByRole('button', { name: 'Brought it out' })).toBeEnabled()
 })
 
@@ -863,16 +864,19 @@ test('opening Today or the weather leaves the camera alone, and a quest visit fr
   expect(new Set(bottoms.slice(since))).toEqual(new Set([0]))
 })
 
-test('an answer that reaches a level shows the level card, and one that does not shows none', async () => {
-  const levels = vi.fn()
-  const off = bridge.on('level-up', levels)
+test('an answer that reaches a level shows its toast, lets the visit finish, then celebrates and opens the shop on what is new', async () => {
+  const celebrations = vi.fn()
+  const offs = [
+    bridge.on('celebrate', celebrations),
+    bridge.on('quest-answered', () => bridge.emit('visits-pending', true)),
+  ]
   server.use(
     http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction), { once: true }),
     http.post('/api/pots/:id/water', () =>
       HttpResponse.json({
         ...demoAction,
         leveled_up: true,
-        unlocked: ['Lantern', 'Bench'],
+        unlocked: ['lantern', 'bench'],
         level: 3,
         level_xp: 4,
         next_level_xp: 150,
@@ -881,19 +885,33 @@ test('an answer that reaches a level shows the level card, and one that does not
   )
   const user = renderFarm()
   const sheet = await openPot(BASIL, 'Basil')
-  expect(screen.queryByRole('button', { name: /reached/ })).not.toBeInTheDocument()
+  const card = () => screen.queryByRole('dialog', { name: 'Level 3' })
 
   await user.click(sheet.getByRole('button', { name: 'Watered' }))
   await screen.findByText(demoAction.message)
-  expect(screen.queryByRole('button', { name: /reached/ })).not.toBeInTheDocument()
-
+  act(() => bridge.emit('visits-pending', false))
   await user.click(sheet.getByRole('button', { name: 'Watered' }))
+  expect(await screen.findByRole('status')).toHaveTextContent(demoAction.message)
+  expect(card()).not.toBeInTheDocument()
+
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), { timeout: 5000 })
+  expect(card()).not.toBeInTheDocument()
+  expect(celebrations).not.toHaveBeenCalled()
+
+  act(() => bridge.emit('visits-pending', false))
+  const shown = within(await screen.findByRole('dialog', { name: 'Level 3' }))
+  expect(celebrations).toHaveBeenCalledOnce()
+  expect(shown.getByRole('list')).toHaveTextContent('LanternBench')
+  expect(shown.getByText(/anywhere to close/)).toBeInTheDocument()
+  await user.click(shown.getByRole('button', { name: 'See it in the shop' }))
+
+  const shop = await screen.findByRole('dialog', { name: 'Shop' })
   expect(
-    await screen.findByRole('button', { name: 'Level 3 reached. New in the shop: Lantern, Bench. Dismiss' }),
-  ).toHaveTextContent('New in the shop: Lantern, Bench')
-  expect(levels).toHaveBeenCalledExactlyOnceWith({ level: 3, unlocked: ['Lantern', 'Bench'] })
-  off()
-})
+    [...shop.querySelectorAll<HTMLElement>('[data-focus]')].map((item) => within(item).getByText(/Lantern|Bench/).textContent),
+  ).toEqual(['Lantern', 'Bench'])
+  await waitFor(() => expect(card()).not.toBeInTheDocument())
+  offs.forEach((off) => off())
+}, 15_000)
 
 test('the level beside the coins opens the level sheet', async () => {
   const user = renderFarm()
@@ -901,5 +919,5 @@ test('the level beside the coins opens the level sheet', async () => {
   await user.click(await screen.findByRole('button', { name: 'Level 2, 106 experience to level 3' }))
 
   const sheet = await screen.findByRole('dialog', { name: 'Level 2' })
-  expect(within(sheet).getByRole('list', { name: 'New in the shop at level 3' })).toHaveTextContent('LanternBench')
+  expect(within(sheet).getByRole('region', { name: 'New in the shop at level 3' })).toHaveTextContent('LanternBench')
 })
