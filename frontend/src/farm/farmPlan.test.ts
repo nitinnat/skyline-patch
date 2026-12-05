@@ -109,7 +109,13 @@ test('the buildings sit on their footprints with the door on the front at its co
 test('only placed decorations are drawn, each on its tile', () => {
   const { decorations } = planFarm(demoFarm)
 
-  expect(decorations).toEqual([{ id: 1, key: 'bench', x: 8.5, z: 16.5 }])
+  expect(decorations).toEqual([{ id: 1, key: 'bench', tile: { x: 8, y: 16 }, x: 8.5, z: 16.5 }])
+})
+
+test('a pond is drawn in the middle of its two by two footprint', () => {
+  const farm = { ...demoFarm, decorations: [{ id: 5, item_key: 'pond', x: 8, y: 16 }] }
+
+  expect(planFarm(farm).decorations).toEqual([{ id: 5, key: 'pond', tile: { x: 8, y: 16 }, x: 9, z: 17 }])
 })
 
 test('each pot shows the marker of its most pressing open quest, and none without one', () => {

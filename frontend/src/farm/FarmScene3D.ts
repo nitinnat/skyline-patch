@@ -20,6 +20,7 @@ import { reducedMotion } from '../world/motion'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
+import { CLEAR } from '../world/weatherModel'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
@@ -58,6 +59,8 @@ import {
   visitRoute,
 } from './grid'
 import { HeroWalker } from './heroWalker'
+import { LivingDecorations } from './living'
+import { isLiving } from './livingModels'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { act, actionFor, effectAt, heldShelter, touching, type Visit, type VisitState } from './visits'
 
@@ -113,6 +116,7 @@ export class FarmScene3D implements Surface {
   private readonly settling = new Map<number, Settling>()
   private frozenUntil = 0
   private readonly glow = new Glow()
+  private readonly living = new LivingDecorations(this.glow)
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private weather: Weather | null = null
@@ -169,7 +173,7 @@ export class FarmScene3D implements Surface {
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
-    scene.add(this.land, this.things, this.walker.body, this.overlay.group)
+    scene.add(this.land, this.things, this.living.group, this.walker.body, this.overlay.group)
     this.draw()
     this.walker.stand(this.walker.tile)
   }
@@ -687,6 +691,12 @@ export class FarmScene3D implements Surface {
     this.time += dt
     this.drift?.tick(this.time)
     this.walker.tick(dt)
+    this.living.tick(dt, {
+      hero: this.walker.body.position,
+      look: this.weather?.look ?? CLEAR,
+      sun: this.stage.scene.userData.sun,
+      glow: this.glow.level,
+    })
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -751,7 +761,11 @@ export class FarmScene3D implements Surface {
         } else animatePlantIn(plant)
       }
     this.stages = stages
-    const decorations = this.plan.decorations.map(({ key: item, x, z }) => {
+    const proxies = this.living.set(
+      this.plan.decorations.filter(({ key }) => isLiving(key)),
+      this.farm,
+    )
+    const decorations = this.plan.decorations.filter(({ key }) => !isLiving(key)).map(({ key: item, x, z }) => {
       const model = decoration(item, this.glow)
       model.position.set(x, 0, z)
       model.traverse((child) => {
@@ -763,7 +777,7 @@ export class FarmScene3D implements Surface {
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
     this.regrow()
-    this.targets = [...pots, ...decorations, ...this.buildings]
+    this.targets = [...pots, ...decorations, ...proxies, ...this.buildings]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
     this.overlay.walkTo(this.walker.destination)
@@ -807,7 +821,10 @@ export class FarmScene3D implements Surface {
       ground: open.filter(({ x, y }) => near(x + 0.5, y + 0.5, 2)).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       shelter: open.filter(besideTree).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       perches: this.plan.posts.map(({ x, y }) => ({ x: x + 0.5, y: 0.8, z: y + 0.5 })),
-      lamps: lamps.map(({ x, y, z }) => ({ x, y, z: z + 0.25 })),
+      lamps: [
+        ...lamps.map(({ x, y, z }) => ({ x, y, z: z + 0.25 })),
+        ...this.plan.decorations.filter(({ key }) => key === 'lamp_post').map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
+      ],
     }
   }
 
@@ -943,6 +960,7 @@ export class FarmScene3D implements Surface {
     if (this.pending) bridge.emit('visits-pending', false)
     this.resize.disconnect()
     this.walker.dispose()
+    this.living.dispose()
     this.life?.dispose()
     this.drift?.dispose()
     this.weather?.dispose()
