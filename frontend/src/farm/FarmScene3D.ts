@@ -12,6 +12,8 @@ import {
   type Weather,
 } from '../world'
 import { reducedMotion } from '../world/motion'
+import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
+import type { SeasonNow } from '../world/season'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
@@ -29,6 +31,7 @@ import {
   yardAt,
 } from './edit'
 import { FarmCamera } from './farmCamera'
+import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface } from './farmInput'
 import { buildLand, potModel } from './farmLand'
 import { decoration, disposeOwned, Glow } from './farmModels'
@@ -97,8 +100,11 @@ export class FarmScene3D implements Surface {
   private weatherNow: WeatherNow | null = null
   private land = new THREE.Group()
   private things = new THREE.Group()
-  private meadow = buildMeadow([])
+  private readonly look: WorldLook
+  private meadow: ReturnType<typeof buildMeadow>
   private meadowKey = ''
+  private drift: Drift | null = null
+  private time = 0
   private buildings: THREE.Object3D[] = []
   private targets: THREE.Object3D[] = []
   private landKey = ''
@@ -120,7 +126,10 @@ export class FarmScene3D implements Surface {
     private readonly stage: Stage,
     private readonly canvas: HTMLCanvasElement,
     farm: FarmOut,
+    private readonly season: SeasonNow,
   ) {
+    this.look = worldLook(season.mix)
+    this.meadow = buildMeadow([], this.look)
     this.farm = farm
     this.plan = planFarm(farm)
     this.view = canvas.getBoundingClientRect()
@@ -605,6 +614,8 @@ export class FarmScene3D implements Surface {
     if (level !== this.glow.level) this.setGlow(level)
     this.settle(dt)
     wetMeadow(this.weather?.look.wet ?? 0)
+    this.time += dt
+    this.drift?.tick(this.time)
     this.walker.tick(dt)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
@@ -693,7 +704,7 @@ export class FarmScene3D implements Surface {
     this.meadowKey = key
     this.stage.scene.remove(this.meadow.group)
     this.meadow.dispose()
-    this.meadow = buildMeadow(meadowPlan(this.farm))
+    this.meadow = buildMeadow(meadowPlan(this.farm), this.look)
     this.stage.scene.add(this.meadow.group)
   }
 
@@ -741,7 +752,7 @@ export class FarmScene3D implements Surface {
     scene.remove(this.land)
     disposeOwned(this.land)
     this.glow.forgetLights()
-    const { land, buildings, boards } = buildLand(this.plan, this.farm, this.glow)
+    const { land, buildings, boards, trees } = buildLand(this.plan, this.farm, this.glow, this.look)
     this.land = land
     this.buildings = buildings
     this.boards = boards
@@ -754,16 +765,47 @@ export class FarmScene3D implements Surface {
     )
     this.camera.setMap(width, height, yards)
     this.overlay.setLayout(this.farm)
+    this.drift?.dispose()
+    this.drift = this.shed(trees)
+    if (this.drift) scene.add(this.drift.mesh)
     this.life?.dispose()
-    this.life = addAmbientLife(
-      scene,
-      new THREE.Box3(new THREE.Vector3(2, 0.3, 2), new THREE.Vector3(width - 2, 3, height - 2)),
-      { size: 1.6 },
-    )
+    this.life =
+      this.season.mix.winter > 0.5
+        ? null
+        : addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(2, 0.3, 2), new THREE.Vector3(width - 2, 3, height - 2)), {
+            size: 1.6,
+          })
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
     this.stage.frame(boundsOf(this.farm, 0, 3))
+  }
+
+  // Autumn's leaves fall from every leafy broadleaf; spring's petals from the trees in blossom. They lie on grass only.
+  private shed(trees: ReturnType<typeof buildLand>['trees']) {
+    const { rows } = this.farm.layout
+    const onGround = (x: number, z: number) => 'gt'.includes(rows[Math.floor(z)]?.[Math.floor(x)] ?? 'p')
+    const { season } = this.season
+    const spots = this.plan.ground.grass.filter(({ x, y }) => rows[y][x] === 'g')
+    if (season === 'autumn') {
+      const sources = trees.filter(({ pine, bare }) => !pine && !bare)
+      return sources.length
+        ? buildDrift(sources, {
+            shape: 'leaf',
+            colors: LITTER,
+            falling: 120,
+            resting: 500,
+            size: 0.26,
+            spots,
+            scattered: Math.round(spots.length / 3),
+            onGround,
+          })
+        : null
+    }
+    const sources = trees.filter(({ blossom }) => blossom)
+    return season === 'spring' && sources.length
+      ? buildDrift(sources, { shape: 'petal', colors: PETALS, falling: 50, resting: 200, size: 0.17, spots: [], scattered: 0, onGround })
+      : null
   }
 
   private retint() {
@@ -786,6 +828,7 @@ export class FarmScene3D implements Surface {
     this.resize.disconnect()
     this.walker.dispose()
     this.life?.dispose()
+    this.drift?.dispose()
     this.weather?.dispose()
     this.overlay.dispose()
     this.meadow.dispose()
@@ -826,15 +869,16 @@ export interface Where {
 export interface StartState {
   editing: boolean
   placing: number | null
+  season: SeasonNow
 }
 
-export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing }: StartState) {
+export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season }: StartState) {
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
   canvas.style.cursor = 'grab'
-  const stage = createStage(canvas, where)
+  const stage = createStage(canvas, where, { tone: lightTone(season.mix) })
   parent.append(canvas)
-  const scene = new FarmScene3D(stage, canvas, farm)
+  const scene = new FarmScene3D(stage, canvas, farm, season)
   const input = createInput(scene, editing)
   scene.onLost = input.lost
   if (editing) scene.setEditMode(true)
