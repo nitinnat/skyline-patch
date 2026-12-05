@@ -40,6 +40,8 @@ export function setWind(mph?: number | null) {
 }
 setWind()
 
+export const windStrength = () => swayAmp.value / 0.02
+
 export function swaying(material: THREE.MeshStandardMaterial) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSwayTime = clock

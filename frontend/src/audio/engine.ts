@@ -9,7 +9,7 @@ import { type SoundName, type SoundOptions, voice } from './voices'
 const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
 const REPEAT_MS = 35
 const HIDE_MS = 1000
-const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'water', 'look', 'shelter', 'buy']
+const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'grow', 'wrapup', 'water', 'look', 'shelter', 'buy']
 
 // Nothing touches Web Audio until a gesture, a play or an unmute arrives while sound is on, so browsers that block
 // autoplay never see a context created too early, and a muted player never gets one at all. Coming back to the tab

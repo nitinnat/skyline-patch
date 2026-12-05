@@ -1,5 +1,8 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { createFlock, type Habitat, type Heard, type Kind, MOST, type Sky, type Spot } from './flock'
 import { now, play, reducedMotion, spring } from './motion'
+import { hash, rng, windStrength } from './plants/kit'
 
 const rand = (seed: number) => {
   const n = Math.sin(seed * 91.7) * 43758.5453
@@ -28,6 +31,7 @@ const matrix = new THREE.Matrix4()
 const at = new THREE.Vector3()
 const spin = new THREE.Quaternion()
 const size = new THREE.Vector3()
+const euler = new THREE.Euler()
 
 // Drops thrown from the soil up to `rise` above it, so they clear the leaves of the plant they water.
 export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1, rise = 0.6) {
@@ -160,6 +164,86 @@ export function playLevelBurst(parent: THREE.Object3D, height = 1.7) {
   })
 }
 
+const MOTES = [0x8fd14f, 0x5fae3e, 0xf6c945, 0xb6e36a]
+
+function softDisc() {
+  const geometry = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2)
+  const { count } = geometry.attributes.position
+  const colors = new Float32Array(count * 4)
+  for (let i = 0; i < count; i++) colors.set([1, 1, 1, i === 0 ? 1 : 0], i * 4)
+  return geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4))
+}
+
+const discGeo = softDisc()
+
+export function playGrowth(plant: THREE.Object3D) {
+  const parent = plant.parent
+  if (!parent) return
+  const reduced = reducedMotion()
+  const life = reduced ? 0.6 : 1.8
+  const height = Math.max(0.3, new THREE.Box3().setFromObject(plant).getSize(size).y)
+  const reach = Math.max(0.25, height * 0.5)
+  const base = plant.scale.clone()
+  const turn = plant.rotation.y
+  const count = reduced ? 0 : 26
+  const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
+  const motes = new THREE.InstancedMesh(sparkGeo, material, count)
+  motes.frustumCulled = false
+  for (let i = 0; i < count; i++) motes.setColorAt(i, new THREE.Color(MOTES[i % MOTES.length]))
+  const glowMaterial = new THREE.MeshBasicMaterial({
+    color: 0xfff1b8,
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  })
+  const glow = new THREE.Mesh(discGeo, glowMaterial)
+  glow.position.y = 0.03
+  const moment = new THREE.Group().add(motes, glow)
+  moment.position.copy(plant.position)
+  parent.add(moment)
+  const seeds = Array.from({ length: count }, (_, i) => ({
+    angle: (i / count) * Math.PI * 2 + rand(i + 21),
+    out: reach * (0.45 + rand(i + 23) * 0.55),
+    rise: height * (0.6 + rand(i + 25) * 0.8),
+    delay: 0.12 + rand(i + 27) * 0.4,
+    whirl: 1.2 + rand(i + 29) * 1.6,
+    tilt: rand(i + 31) * Math.PI,
+  }))
+  play((t) => {
+    if (t >= life) {
+      plant.scale.copy(base)
+      plant.rotation.y = turn
+      parent.remove(moment)
+      motes.dispose()
+      material.dispose()
+      glowMaterial.dispose()
+      return false
+    }
+    if (!reduced) {
+      const k = 0.3 + 0.7 * spring(t, 11, 4.5)
+      plant.scale.set(base.x * k, base.y * (0.3 + 0.7 * spring(t * 1.08, 11, 4.5)), base.z * k)
+      plant.rotation.y = turn - 0.45 * Math.exp(-4 * t) * Math.cos(7 * t)
+    }
+    seeds.forEach(({ angle, out, rise, delay, whirl, tilt }, i) => {
+      const k = Math.max(0, Math.min(1, (t - delay) / (life - delay)))
+      const eased = 1 - (1 - k) ** 2
+      const a = angle + eased * whirl
+      const r = out * (0.3 + eased * 0.7)
+      at.set(Math.cos(a) * r, height * 0.15 + rise * eased + Math.sin(k * Math.PI * 3 + i) * 0.04, Math.sin(a) * r)
+      const s = 0.14 * Math.max(height, 0.7) * Math.min(1, Math.sin(k * Math.PI) * 1.6)
+      spin.setFromEuler(euler.set(tilt + t * 2, a + t * 3, 0))
+      motes.setMatrixAt(i, matrix.compose(at, spin, size.set(s * 0.55, s, s * 0.18)))
+    })
+    motes.instanceMatrix.needsUpdate = true
+    material.opacity = Math.min(1, (life - t) / (life * 0.3))
+    const swell = 1 - (1 - Math.min(1, t / (life * 0.5))) ** 3
+    glow.scale.setScalar(reach * (0.5 + swell * 1.3))
+    glowMaterial.opacity = 0.7 * Math.min(1, t / 0.15) * (1 - t / life) ** 1.6
+    return true
+  })
+}
+
 export function popMarker(marker: THREE.Object3D) {
   const parent = marker.parent
   if (!parent || reducedMotion()) {
@@ -201,88 +285,245 @@ export function popMarker(marker: THREE.Object3D) {
   })
 }
 
-function butterfly(color: number) {
-  const wing = new THREE.Shape()
-  wing.moveTo(0, 0)
-  wing.bezierCurveTo(0.35, 0.45, 0.95, 0.35, 0.8, 0.05)
-  wing.bezierCurveTo(0.95, -0.25, 0.45, -0.55, 0, -0.05)
-  const geometry = new THREE.ShapeGeometry(wing, 8).rotateX(-Math.PI / 2)
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide })
-  const group = new THREE.Group()
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.3, 4, 8).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2b2420 }))
-  group.add(body)
-  const wings = [-1, 1].map((side) => {
-    const hinge = new THREE.Group()
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.scale.set(side, 1, 0.8)
-    hinge.add(mesh)
-    group.add(hinge)
-    return hinge
-  })
-  return { group, wings }
+const FLAP = `attribute float wing;
+attribute vec2 pose;
+vec3 turned(vec3 p) {
+  float a = pose.x * wing;
+  return vec3(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a), p.z);
+}
+vec3 flapped(vec3 p) {
+  p.x *= mix(1.0, pose.y, abs(wing));
+  return turned(p);
+}`
+
+// Wings hinge on the body's long axis: each instance's pose is its wing angle and how far its wings are spread.
+function flapping<T extends THREE.Material>(material: T) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${FLAP}`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = turned(objectNormal);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = flapped(transformed);')
+  }
+  material.customProgramCacheKey = () => 'creature-flap'
+  return material
 }
 
-export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, { size: scale = 1 } = {}) {
+type Paint = number | ((p: THREE.Vector3) => THREE.Color)
+
+const point = new THREE.Vector3()
+const hue = new THREE.Color()
+const smoothstep = (low: number, high: number, v: number) => THREE.MathUtils.smoothstep(v, low, high)
+
+function piece(geometry: THREE.BufferGeometry, paint: Paint, wing = 0) {
+  const position = geometry.attributes.position
+  const colors = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i++)
+    (typeof paint === 'number' ? hue.setHex(paint) : paint(point.fromBufferAttribute(position, i))).toArray(colors, i * 3)
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  geometry.setAttribute('wing', new THREE.BufferAttribute(new Float32Array(position.count).fill(wing), 1))
+  geometry.deleteAttribute('uv')
+  return geometry
+}
+
+function outline(points: number[][]) {
+  const shape = new THREE.Shape()
+  shape.moveTo(points[0][0], points[0][1])
+  for (const [cx, cy, x, y] of points.slice(1)) shape.quadraticCurveTo(cx, cy, x, y)
+  return shape
+}
+
+// A right wing lying flat from the hinge along +x, and its mirror with the winding turned back so both face up.
+function wings(points: number[][], paint: Paint, lift = 0) {
+  const right = piece(new THREE.ShapeGeometry(outline(points), 8).rotateX(-Math.PI / 2).translate(0, lift, 0), paint, 1)
+  const left = right.clone().scale(-1, 1, 1)
+  left.setAttribute('wing', new THREE.BufferAttribute(new Float32Array(left.attributes.position.count).fill(-1), 1))
+  const { index } = left
+  if (index)
+    for (let i = 0; i < index.count; i += 3) {
+      const first = index.getX(i)
+      index.setX(i, index.getX(i + 2))
+      index.setX(i + 2, first)
+    }
+  return [right, left]
+}
+
+function merged(parts: THREE.BufferGeometry[]) {
+  const geometry = mergeGeometries(parts)
+  parts.forEach((part) => part.dispose())
+  return geometry
+}
+
+function butterflyGeometry() {
+  const fade = (tip: number) => (p: THREE.Vector3) => {
+    const r = Math.hypot(p.x, p.z)
+    return hue.setScalar(r > tip ? 0.28 : 1 - 0.3 * smoothstep(0.15, 0.85, r))
+  }
+  return merged([
+    piece(new THREE.CapsuleGeometry(0.045, 0.42, 3, 8).rotateX(Math.PI / 2).translate(0, -0.02, 0.02), 0x2b2420),
+    ...wings([[0, -0.04], [0.35, -0.5, 0.92, -0.42], [0.85, -0.05, 0.5, 0.06], [0.2, 0.08, 0, 0.06]], fade(0.78)),
+    ...wings([[0, 0.02], [0.55, 0, 0.55, 0.32], [0.45, 0.62, 0.12, 0.42], [0.02, 0.3, 0, 0.02]], fade(9), -0.005),
+  ])
+}
+
+function beeGeometry() {
+  const stripes = (p: THREE.Vector3) => hue.setHex(p.z < -0.42 || Math.floor((p.z + 0.6) * 7) % 2 ? 0x2a2018 : 0xe7b03a)
+  return merged([
+    piece(new THREE.SphereGeometry(0.5, 12, 8).scale(0.32, 0.3, 0.5).translate(0, -0.14, -0.08), stripes),
+    piece(new THREE.SphereGeometry(0.16, 8, 6).translate(0, -0.1, 0.44), 0x2a2018),
+    ...wings([[0.02, 0.02], [0.2, -0.16, 0.5, 0.08], [0.45, 0.32, 0.02, 0.12]], 0xdfe8ee),
+  ])
+}
+
+function birdGeometry() {
+  const brown = new THREE.Color(0x8a6748)
+  const cream = new THREE.Color(0xe8d9bc)
+  const tip = new THREE.Color(0x5a4230)
+  const belly = (p: THREE.Vector3) => hue.lerpColors(cream, brown, smoothstep(-0.26, -0.04, p.y))
+  const feather = (p: THREE.Vector3) => hue.setHex(0x7a5a3e).lerp(tip, smoothstep(0.2, 0.6, p.x))
+  return merged([
+    piece(new THREE.SphereGeometry(0.5, 14, 10).scale(0.44, 0.38, 0.6).translate(0, -0.12, -0.02), belly),
+    piece(new THREE.SphereGeometry(0.22, 12, 8).translate(0, 0.05, 0.36), 0x7d5d42),
+    piece(new THREE.ConeGeometry(0.055, 0.17, 6).rotateX(Math.PI / 2).translate(0, 0.02, 0.6), 0x4a3a2a),
+    piece(new THREE.BoxGeometry(0.2, 0.035, 0.36).rotateX(0.35).translate(0, -0.06, -0.5), 0x5e4430),
+    ...[-0.08, 0.08].map((x) => piece(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 4).translate(x, -0.31, 0.04), 0x9b7b5e)),
+    ...wings([[0, -0.16], [0.45, -0.08, 0.66, 0.4], [0.4, 0.3, 0.38, 0.32], [0.2, 0.36, 0, 0.3]], feather, 0.02),
+  ])
+}
+
+const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25 }
+const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43 }
+const TINTS: Record<Kind, number[]> = {
+  butterfly: [0xe8964a, 0xf3eedb, 0x9cb9e0, 0xf0d36a],
+  moth: [0xbfae8e, 0xd2c5a6, 0xa8987a, 0xc9b896, 0xb3a283, 0xd8ccb0],
+  bee: [0xffffff, 0xfff4e0, 0xffffff],
+  bird: [0xffffff, 0xf2e6da, 0xe4e8ea],
+}
+const turn = new THREE.Euler(0, 0, 0, 'YXZ')
+const FIREFLIES = 36
+
+export interface LifeOptions {
+  scale?: number
+  winter?: boolean
+  habitat?: Habitat
+  hero?: Spot
+  sound?: (name: 'flutter' | 'hum') => void
+}
+
+// The farm's small lives: butterflies, bees, birds and moths from the flock, and fireflies over the bounds at night,
+// drawn as four instanced meshes and stepped on the shared motion runner. Winter keeps only the birds, and reduced
+// motion shows none of them.
+export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
-  if (reducedMotion()) return { object, dispose() {} }
+  if (reducedMotion()) return { object, inhabit() {}, dispose() {} }
+  const { scale = 1, winter = false, hero = { x: Infinity, y: 0, z: Infinity }, sound = () => {} } = options
   const span = bounds.getSize(new THREE.Vector3())
   const middle = bounds.getCenter(new THREE.Vector3())
-  const flyers = [0xf2a03a, 0xf6f0d0, 0x8fb8f0].map((color, i) => ({ ...butterfly(color), phase: i * 2.1 }))
-  for (const { group } of flyers) object.add(group)
-  const count = 36
+  const habitat = options.habitat ?? {
+    flowers: [-1, 1].flatMap((dx) => [-1, 1].map((dz) => ({ x: middle.x + dx * span.x * 0.4, y: bounds.min.y, z: middle.z + dz * span.z * 0.4 }))),
+    ground: [],
+    shelter: [],
+    perches: [],
+    lamps: [],
+  }
+  const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)))
+  const material = flapping(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }))
+  const depth = flapping(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }))
+  const herd = (geometry: THREE.BufferGeometry, kinds: Kind[]) => {
+    const most = kinds.reduce((sum, kind) => sum + MOST[kind], 0)
+    geometry.setAttribute('pose', new THREE.InstancedBufferAttribute(new Float32Array(most * 2), 2))
+    const mesh = new THREE.InstancedMesh(geometry, material, most)
+    mesh.frustumCulled = false
+    mesh.setColorAt(0, hue.setHex(0xffffff))
+    mesh.count = 0
+    mesh.visible = false
+    object.add(mesh)
+    return { mesh, kinds, pose: geometry.getAttribute('pose') }
+  }
+  const herds = [herd(butterflyGeometry(), ['butterfly', 'moth']), herd(beeGeometry(), ['bee']), herd(birdGeometry(), ['bird'])]
+  const birds = herds[2].mesh
+  birds.castShadow = true
+  birds.customDepthMaterial = depth
+  const tints = flock.all.map(({ kind, index }) => new THREE.Color(TINTS[kind][index]))
+
   const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
-  const flies = new THREE.InstancedMesh(dropGeo, glowMaterial, count)
+  const flies = new THREE.InstancedMesh(dropGeo, glowMaterial, FIREFLIES)
   flies.frustumCulled = false
+  flies.count = 0
+  flies.visible = false
   object.add(flies)
-  const seeds = Array.from({ length: count }, (_, i) => [rand(i + 3), rand(i + 5), rand(i + 11), rand(i + 17) * 6])
+  const seeds = Array.from({ length: FIREFLIES }, (_, i) => [rand(i + 3), rand(i + 5), rand(i + 11), rand(i + 17) * 6])
   const height = (k: number) => bounds.min.y + Math.max(span.y, 1.5 * scale) * k
-  flies.onBeforeRender = (_renderer, renderScene) => {
-    const t = now()
-    const glow = Number(renderScene.userData.glow ?? 0)
-    const wet = Math.min(1, Number(renderScene.userData.precip ?? 0) * 2.5)
-    const day = Math.max(0, 1 - glow * 2) * (1 - wet)
-    for (const { group, wings, phase } of flyers) {
-      group.visible = day > 0.05
-      if (!group.visible) continue
-      const x = middle.x + span.x * 0.4 * Math.sin(t * 0.23 + phase)
-      const z = middle.z + span.z * 0.4 * Math.sin(t * 0.31 + phase * 2)
-      const ahead = Math.atan2(Math.cos(t * 0.23 + phase) * span.x * 0.23, Math.cos(t * 0.31 + phase * 2) * span.z * 0.62)
-      group.position.set(x, height(0.45) + Math.sin(t * 1.3 + phase) * 0.25 * scale, z)
-      group.rotation.y = ahead
-      const flap = 0.25 + 1.0 * Math.abs(Math.sin(t * 13 + phase))
-      wings[0].rotation.z = flap
-      wings[1].rotation.z = -flap
-      group.scale.setScalar(0.2 * scale * day)
-      group.updateMatrixWorld()
+
+  const draw = ({ mesh, kinds, pose }: (typeof herds)[number]) => {
+    let n = 0
+    for (let i = 0; i < flock.all.length; i++) {
+      const c = flock.all[i]
+      if (c.shown <= 0 || !kinds.includes(c.kind)) continue
+      const s = SCALE[c.kind] * scale * c.shown
+      turn.set(c.tilt, c.heading, 0)
+      mesh.setMatrixAt(n, matrix.compose(at.set(c.x, c.y + RISE[c.kind] * s, c.z), spin.setFromEuler(turn), size.setScalar(s)))
+      mesh.setColorAt(n, tints[i])
+      pose.setXY(n, c.flap, c.spread)
+      n++
     }
-    flies.count = glow > 0.05 ? Math.round(count * (1 - wet)) : 0
-    glowMaterial.opacity = Math.min(1, glow)
-    seeds.forEach(([sx, sy, sz, p], i) => {
+    mesh.count = n
+    mesh.visible = n > 0
+    mesh.instanceMatrix.needsUpdate = true
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    pose.needsUpdate = true
+  }
+
+  const glimmer = (time: number) => {
+    for (let i = 0; i < flies.count; i++) {
+      const [sx, sy, sz, p] = seeds[i]
       at.set(
-        bounds.min.x + span.x * sx + Math.sin(t * 0.5 + p) * 0.8 * scale,
-        height(0.15 + sy * 0.5) + Math.sin(t * 0.9 + p * 2) * 0.25 * scale,
-        bounds.min.z + span.z * sz + Math.cos(t * 0.4 + p) * 0.8 * scale,
+        bounds.min.x + span.x * sx + Math.sin(time * 0.5 + p) * 0.8 * scale,
+        height(0.15 + sy * 0.5) + Math.sin(time * 0.9 + p * 2) * 0.25 * scale,
+        bounds.min.z + span.z * sz + Math.cos(time * 0.4 + p) * 0.8 * scale,
       )
-      const r = 0.04 * scale * (0.6 + 0.4 * Math.sin(t * 3 + p * 5))
+      const r = 0.04 * scale * (0.6 + 0.4 * Math.sin(time * 3 + p * 5))
       flies.setMatrixAt(i, matrix.compose(at, spin.identity(), size.set(r, r, r)))
-    })
+    }
     flies.instanceMatrix.needsUpdate = true
   }
+
+  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter }
+  const heard: Heard = { flutter: false, hum: false }
+  let last = 0
+  let hummed = -Infinity
+  const stop = play((t) => {
+    sky.dark = Number(scene.userData.glow ?? 0)
+    sky.wet = Number(scene.userData.precip ?? 0)
+    sky.gust = windStrength()
+    flock.step(Math.min(0.05, t - last), sky, hero, heard)
+    last = t
+    if (heard.flutter) sound('flutter')
+    if (heard.hum && t - hummed > 3.5) {
+      hummed = t
+      sound('hum')
+    }
+    for (const one of herds) draw(one)
+    flies.count = sky.dark > 0.05 && !winter ? Math.round(FIREFLIES * (1 - Math.min(1, sky.wet * 2.5))) : 0
+    flies.visible = flies.count > 0
+    glowMaterial.opacity = Math.min(1, sky.dark)
+    glimmer(now())
+    return true
+  })
   scene.add(object)
   return {
     object,
+    inhabit: flock.inhabit,
     dispose() {
+      stop()
       scene.remove(object)
       flies.dispose()
       glowMaterial.dispose()
-      const owned = new Set<{ dispose(): void }>()
-      for (const { group } of flyers)
-        group.traverse((part) => {
-          if (!(part instanceof THREE.Mesh)) return
-          owned.add(part.geometry)
-          for (const material of [part.material].flat()) owned.add(material)
-        })
-      owned.forEach((resource) => resource.dispose())
+      for (const { mesh } of herds) {
+        mesh.geometry.dispose()
+        mesh.dispose()
+      }
+      material.dispose()
+      depth.dispose()
     },
   }
 }
