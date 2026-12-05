@@ -24,6 +24,7 @@ import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { FieldGuide } from './FieldGuide'
 import { LandCard, LandSheet } from './LandSheet'
+import { LandTags } from './LandTags'
 import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
@@ -605,6 +606,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
+      <LandTags land={farm.land} />
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}

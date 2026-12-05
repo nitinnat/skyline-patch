@@ -549,6 +549,16 @@ test('standing at the stake of land for sale opens it, and tapping its gap walks
   expect(freeForDecoration(demoFarm, at(37, 6))).toBe(false)
 })
 
+test('a tap anywhere on a plot for sale opens it and walks to its stake, and a bought plot has no sheet', () => {
+  const blocked = blockedTiles(demoFarm)
+
+  expect(panelAt(demoFarm, at(45, 15))).toEqual({ kind: 'land', key: 'east_meadow' })
+  expect(panelAt(demoFarm, at(20, 33))).toEqual({ kind: 'land', key: 'south_orchard' })
+  expect(tapRoute(demoFarm, blocked, at(5, 6), at(45, 15))?.at(-1)).toEqual(at(37, 6))
+  expect(panelAt(demoFarm, at(60, 15))).toBeNull()
+  expect(panelAt(demoLandFarm, at(45, 15))).toBeNull()
+})
+
 test('bought land has no stake, and the gardener walks onto it and over the footbridge', () => {
   const blocked = blockedTiles(demoLandFarm)
 

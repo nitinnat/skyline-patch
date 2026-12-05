@@ -978,6 +978,33 @@ test('a tap on a free spot moves the ghost there and asks the page to save it', 
   expect(tap).toHaveBeenCalledExactlyOnceWith(free)
 })
 
+test('a tap on any tile of a plot for sale opens its sheet', () => {
+  const { scene } = mount()
+  const interact = vi.fn()
+  offs.push(bridge.on('interact', interact))
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 45, y: 15 })
+
+  scene.tap(400, 300)
+
+  expect(interact).toHaveBeenCalledExactlyOnceWith({ kind: 'land', key: 'east_meadow' })
+})
+
+test('each plot for sale tells the page where its price tag sits while the plot is on screen, and nowhere while it is not', () => {
+  const { scene } = mount()
+  const tags = vi.fn()
+  offs.push(bridge.on('land-at', tags))
+  const meadow = () => tags.mock.calls.filter(([{ key }]) => key === 'east_meadow').at(-1)?.[0]
+
+  scene.tick(1 / 60)
+  expect(meadow()).toEqual({ key: 'east_meadow', at: null })
+
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 45, y: 15 })
+  scene.tap(400, 300)
+  run(scene, 30)
+  expect(meadow()).toEqual({ key: 'east_meadow', at: { x: expect.any(Number), y: expect.any(Number) } })
+  expect(new Set(tags.mock.calls.map(([{ key }]) => key))).toEqual(new Set(['east_meadow', 'south_orchard', 'brook_clearing']))
+})
+
 test('a placement ended before saving sends the ghost away', () => {
   const { scene, stage } = mount()
   const before = [...stage.scene.children]
