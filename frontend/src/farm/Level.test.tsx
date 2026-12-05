@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { demoFarm, demoGarden } from '../test/handlers'
-import { LevelBadge, LevelSheet, LevelUpCard, levelRing, progressValue } from './Level'
+import { demoFarm } from '../test/handlers'
+import { LevelPage, LevelUpCard, levelRing, progressValue } from './Level'
 
 const PROGRESS = { xp: 120, level: 2, level_xp: 34, next_level_xp: 136 }
 
@@ -22,15 +22,8 @@ test('a fill that crosses a level runs to the top, then restarts the ring at the
   expect(at(1)).toEqual({ level: 3, fraction: expect.closeTo(0.1) })
 })
 
-test('the badge names the level and what is left to the next', () => {
-  render(<LevelBadge progress={demoGarden} onOpen={() => {}} />)
-
-  expect(screen.getByRole('button', { name: 'Level 2, 106 experience to level 3' })).toHaveTextContent('2')
-})
-
-test('the sheet shows the level, experience to go, what the next level brings and the levels after', () => {
-  render(<LevelSheet progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={() => {}} onPostcards={() => {}} onClose={() => {}} />)
-  const sheet = screen.getByRole('dialog', { name: 'Level 2' })
+test('the level page shows the level, experience to go, what the next level brings and the levels after', () => {
+  const { container: sheet } = render(<LevelPage progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={() => {}} />)
   const chips = (name: string) =>
     within(within(sheet).getByRole('region', { name }))
       .getAllByRole('button')
@@ -44,18 +37,18 @@ test('the sheet shows the level, experience to go, what the next level brings an
   expect(sheet).not.toHaveTextContent(/streak|lose|more coming/i)
 })
 
-test('an item chip in the level sheet opens the shop on that item', async () => {
+test('an item chip on the level page opens the shop on that item', async () => {
   const onItem = vi.fn()
-  render(<LevelSheet progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={onItem} onPostcards={() => {}} onClose={() => {}} />)
+  render(<LevelPage progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={onItem} />)
 
   await userEvent.click(screen.getByRole('button', { name: 'See Bench in the shop' }))
 
   expect(onItem).toHaveBeenCalledExactlyOnceWith('bench')
 })
 
-test('with nothing new at the next level the sheet says more is coming', () => {
+test('with nothing new at the next level the page says more is coming', () => {
   const catalogue = demoFarm.catalogue.filter((item) => item.level !== 3)
-  render(<LevelSheet progress={PROGRESS} catalogue={catalogue} onItem={() => {}} onPostcards={() => {}} onClose={() => {}} />)
+  render(<LevelPage progress={PROGRESS} catalogue={catalogue} onItem={() => {}} />)
 
   expect(screen.getByRole('region', { name: 'New in the shop at level 3' })).toHaveTextContent('Level 3 bringsMore coming')
 })
@@ -93,12 +86,4 @@ test('the level-up card leaves after about five seconds, or at once on a tap any
   act(() => vi.advanceTimersByTime(200))
   expect(tapped).toHaveBeenCalledOnce()
   vi.useRealTimers()
-})
-
-test('the badge ring pulses only while a level-up is being celebrated', () => {
-  const { container, rerender } = render(<LevelBadge progress={demoGarden} onOpen={() => {}} />)
-  expect(container.querySelector('[data-pulse]')).toBeNull()
-
-  rerender(<LevelBadge progress={demoGarden} celebrating onOpen={() => {}} />)
-  expect(container.querySelector('[data-pulse]')).not.toBeNull()
 })

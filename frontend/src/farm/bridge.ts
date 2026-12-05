@@ -63,6 +63,7 @@ type Events = {
   'hold-home': null
   'show-upgrade': number
   'visitor-at': { x: number; y: number }
+  'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
   'pot-long-press': number
   'sheet-pot': number | null
@@ -116,6 +117,7 @@ const listeners: Listeners = {
   'hold-home': new Set(),
   'show-upgrade': new Set(),
   'visitor-at': new Set(),
+  'land-at': new Set(),
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),

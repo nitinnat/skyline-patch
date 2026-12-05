@@ -95,20 +95,20 @@ export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot
   return scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
 }
 
-// The building a tap lands on, by its whole footprint or its door: the panel it opens straight away.
 export const within = ({ x, y, w, h }: Tiles, at: Point) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
 
 type ForSale = Land & { stake: [number, number] }
 
-// Land for sale whose stake the gardener stands at, or, with `gap`, whose gap in the trees a tap lands on.
-const forSale = (farm: FarmOut, at: Point, gap = false) =>
+// Land for sale whose stake the gardener stands at, or, with `plot`, any tile of it: its wild ground or its gap in the trees.
+const forSale = (farm: FarmOut, at: Point, plot = false) =>
   farm.land.find(
     (land): land is ForSale =>
-      land.stake !== null && (same(at, pointOf(land.stake)) || (gap && land.gap !== null && within(land.gap, at))),
+      land.stake !== null &&
+      (same(at, pointOf(land.stake)) || (plot && (within(land.wild, at) || (land.gap !== null && within(land.gap, at))))),
   )
 
-// The building or land a tap lands on, by the building's whole footprint or door, or the land's stake or gap: the
-// panel it opens straight away. The cottage opens the shop's Home tab.
+// The building or land a tap lands on, by the building's whole footprint or door, or any tile of the land: the panel
+// it opens straight away. The cottage opens the shop's Home tab.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
   for (const name of BUILDINGS) {
     const { door, ...body } = farm.layout[name]

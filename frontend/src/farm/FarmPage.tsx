@@ -6,7 +6,7 @@ import { api } from '../api/client'
 import { keys, useFarm, useGarden, useSightings, useToday } from '../api/queries'
 import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
-import { HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
+import { CheckIcon, HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
@@ -18,21 +18,22 @@ import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
 import { gardenDay, previewSeason, type Season, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
+import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
 import { bridge, type PlaceMode } from './bridge'
-import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
+import { FarmDock, FarmHeader, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
-import { FieldGuide } from './FieldGuide'
 import { LandCard, LandSheet } from './LandSheet'
-import { LevelSheet, LevelUpCard } from './Level'
-import { LocationPrompt } from './LocationPrompt'
+import { LandTags } from './LandTags'
+import { LevelUpCard } from './Level'
+import { LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
 import { BUILD_S } from './home'
 import type { Point } from './grid'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
-import { PostcardsSheet, useSavePostcard } from './Postcards'
+import { useSavePostcard } from './Postcards'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
@@ -103,6 +104,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
   const [visiting, setVisiting] = useState(false)
   const [aim, setAim] = useState<Point | null>(null)
+  const locationAsk = useLocationAsk()
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
   const pill = useRef<HTMLButtonElement>(null)
@@ -143,11 +145,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     scene.game === 'ready',
     useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
   )
-  const savePostcard = useSavePostcard((card) => {
-    if (card.kind === 'season') show(`Your ${card.season} postcard is in the album.`)
-  })
+  const savePostcard = useSavePostcard()
+  const year = Number(gardenDay(timezone, new Date()).slice(0, 4))
   const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
-    savePostcard.mutate({ shot, season: season.season, year: Number(gardenDay(timezone, new Date()).slice(0, 4)), kind })
+    savePostcard.mutate({ shot, season: season.season, year, kind })
   useWrapUpCard(
     !!today.data,
     rewards.queue.length > 0 ||
@@ -275,7 +276,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const opened = overlay.kind === 'land' ? farm.land.find(({ key }) => key === overlay.key) : undefined
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
-  const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
+  const open = today.data?.quests.filter(({ status }) => status === 'open').length
   const events = {
     onToast: show,
     onPaid: (pots: number[], from: Element | null) => {
@@ -293,14 +294,55 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     play('open')
     dispatch({ type: 'open', overlay: { kind: 'shop', focus } })
   }
-  const openPostcards = () => {
+  const openAlbum = (tab: AlbumTab) => {
     play('open')
-    dispatch({ type: 'open', overlay: { kind: 'postcards' } })
+    dispatch({ type: 'open', overlay: { kind: 'album', tab } })
+  }
+  const openLocation = () => {
+    play('open')
+    dispatch({ type: 'open', overlay: { kind: 'location' } })
   }
   const openWeather = () => {
     play('open')
     dispatch({ type: 'open', overlay: { kind: 'weather' } })
   }
+  // One banner at most sits above the dock, a placement's first, so the bottom never stacks three bars.
+  const banner = placing ? (
+    placing.step !== 'lift' && (
+      <div className="pointer-events-auto flex w-full max-w-xl justify-center">
+        <PlaceBanner
+          placement={placing}
+          aim={aim}
+          dispatch={dispatch}
+          onKeep={() => {
+            if (overlay.kind !== 'shed' && placing.chosen.decoration.x === null)
+              show(`Kept ${withArticle(placing.chosen.item.name)} in your shed. Find it from the Shop.`)
+          }}
+        />
+      </div>
+    )
+  ) : today.isError && !editing ? (
+    <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
+  ) : heroFailed ? (
+    <Notice
+      onRetry={() => {
+        setHeroFailed(false)
+        bridge.emit('retry-hero', null)
+      }}
+    >
+      Your character could not load.
+    </Notice>
+  ) : !areas.length && !editing ? (
+    <div className="glass pointer-events-auto grid w-full max-w-xl gap-2 rounded-[1.25rem] p-4 text-center">
+      <p className="font-display text-lg font-semibold">Your garden has no areas yet</p>
+      <p className="text-sm text-ink-soft">Add a balcony or a bed in Setup, and it appears here as a yard.</p>
+      <Link to="/setup" className="justify-self-center font-bold text-leaf-deep underline">
+        Go to Setup
+      </Link>
+    </div>
+  ) : locationAsk.asking && placeholderLocation(latitude, longitude) && !editing && !sheeted ? (
+    <LocationPrompt onSet={openLocation} onDismiss={locationAsk.dismiss} />
+  ) : null
   const quests = (inSheet: boolean) =>
     today.data && (
       <ErrorBoundary label="Today">
@@ -327,9 +369,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#9cc58f]">
       <div ref={scene.holder} className="size-full touch-none [&_canvas]:block [&_canvas]:touch-none" />
-      {scene.game === 'ready' ? (
-        current?.kind !== 'season' && <ViewControls />
-      ) : (
+      {scene.game !== 'ready' && (
         <Splash className="absolute inset-0">
           {scene.game === 'loading' ? (
             <>
@@ -366,14 +406,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           yards={yards}
           yard={yard}
           onWeather={openWeather}
-          onLevel={() => {
-            play('open')
-            dispatch({ type: 'open', overlay: { kind: 'level' } })
-          }}
-          onGuide={() => {
-            play('open')
-            dispatch({ type: 'open', overlay: { kind: 'guide' } })
-          }}
+          onAlbum={() => openAlbum('level')}
           hidden={current?.kind === 'season'}
           onYard={(areaId) => {
             play('toggle')
@@ -388,7 +421,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           ref={pill}
           type="button"
           aria-expanded={false}
-          aria-label={`Today, ${open} to do`}
+          aria-label={open ? `Today, ${open} to do` : 'Today, all done'}
           className={`glass pressable absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none ${hud}`}
           onClick={() => {
             play('open')
@@ -399,7 +432,13 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             <QuestsIcon size={18} />
           </span>
           Today
-          <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
+          {open ? (
+            <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
+          ) : (
+            <span className="grid size-6 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
+              <CheckIcon size={14} strokeWidth={3} />
+            </span>
+          )}
         </button>
       )}
       {panelShown && (
@@ -415,51 +454,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         ref={base}
         className={`pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
       >
-        {today.isError && !editing && (
-          <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
-        )}
-        {heroFailed && (
-          <Notice
-            onRetry={() => {
-              setHeroFailed(false)
-              bridge.emit('retry-hero', null)
-            }}
-          >
-            Your character could not load.
-          </Notice>
-        )}
-        {!areas.length && !editing && (
-          <div className="glass pointer-events-auto grid w-full max-w-xl gap-2 rounded-[1.25rem] p-4 text-center">
-            <p className="font-display text-lg font-semibold">Your garden has no areas yet</p>
-            <p className="text-sm text-ink-soft">Add a balcony or a bed in Setup, and it appears here as a yard.</p>
-            <Link to="/setup" className="justify-self-center font-bold text-leaf-deep underline">
-              Go to Setup
-            </Link>
-          </div>
-        )}
-        {!editing && !sheeted && areas.length > 0 && (
-          <LocationPrompt
-            latitude={latitude}
-            longitude={longitude}
-            onSet={() => {
-              play('open')
-              dispatch({ type: 'open', overlay: { kind: 'location' } })
-            }}
-          />
-        )}
-        {placing && placing.step !== 'lift' && (
-          <div className="pointer-events-auto flex w-full max-w-xl justify-center">
-            <PlaceBanner
-              placement={placing}
-              aim={aim}
-              dispatch={dispatch}
-              onKeep={() => {
-                if (overlay.kind !== 'shed' && placing.chosen.decoration.x === null)
-                  show(`Kept ${withArticle(placing.chosen.item.name)} in your shed. Find it from the Shop.`)
-              }}
-            />
-          </div>
-        )}
+        {scene.game === 'ready' && current?.kind !== 'season' && <MapControls className="absolute right-3 bottom-full mb-3" />}
+        {banner}
         <div className="grid w-full justify-items-center gap-3">
           {editing ? (
             <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
@@ -511,10 +507,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             now={weather}
             choice={choice}
             season={season}
+            place={placeholderLocation(latitude, longitude) ? null : (garden.place_name ?? 'Your garden')}
             onChoose={(next) => {
               play('toggle')
               choose(next)
             }}
+            onLocation={openLocation}
             onClose={() => dispatch({ type: 'close', kind: 'weather' })}
           />
         </ErrorBoundary>
@@ -528,6 +526,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             focus={overlay.focus}
             tab={overlay.tab}
             dismissed={mode.kind === 'place'}
+            openQuests={open ?? 0}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}
             onBuilt={(level, { name }) => {
               dispatch({ type: 'close', kind: 'shop' })
@@ -569,41 +568,28 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           <ShedPanel
             farm={farm}
             onPlace={(chosen) => dispatch({ type: 'place', chosen })}
-            onPostcards={openPostcards}
+            onPostcards={() => openAlbum('postcards')}
             onClose={() => dispatch({ type: 'close', kind: 'shed' })}
           />
         </ErrorBoundary>
       )}
-      {overlay.kind === 'level' && (
-        <ErrorBoundary label="Your level" className={sheetFallback}>
-          <LevelSheet
-            progress={farm}
-            catalogue={farm.catalogue}
-            onItem={(key) => openShop([key])}
-            onPostcards={openPostcards}
-            onClose={() => dispatch({ type: 'close', kind: 'level' })}
-          />
-        </ErrorBoundary>
-      )}
-      {overlay.kind === 'postcards' && (
-        <ErrorBoundary label="Your postcards" className={sheetFallback}>
-          <PostcardsSheet
-            canSnap={scene.game === 'ready'}
-            snapping={savePostcard.isPending}
-            onSnap={() => {
-              play('tap')
-              bridge.emit('snap-postcard', (shot) => snapPostcard(shot, 'manual'))
-            }}
-            onClose={() => dispatch({ type: 'close', kind: 'postcards' })}
-          />
-        </ErrorBoundary>
-      )}
-      {overlay.kind === 'guide' && (
-        <ErrorBoundary label="The field guide" className={sheetFallback}>
-          <FieldGuide
+      {overlay.kind === 'album' && (
+        <ErrorBoundary label="Your album" className={sheetFallback}>
+          <AlbumSheet
+            open={overlay.tab}
+            farm={farm}
             sightings={sightings ?? []}
             timezone={garden.timezone}
-            onClose={() => dispatch({ type: 'close', kind: 'guide' })}
+            postcards={{
+              canSnap: scene.game === 'ready',
+              snapping: savePostcard.isPending,
+              onSnap: () => {
+                play('tap')
+                bridge.emit('snap-postcard', (shot) => snapPostcard(shot, 'manual'))
+              },
+            }}
+            onItem={(key) => openShop([key])}
+            onClose={() => dispatch({ type: 'close', kind: 'album' })}
           />
         </ErrorBoundary>
       )}
@@ -627,6 +613,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
+      <LandTags land={farm.land} />
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}
@@ -643,8 +630,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {current?.kind === 'season' && (
         <SeasonTurnMoment
           season={current.season}
+          year={year}
           gardenName={garden.name}
           onPostcard={(shot) => snapPostcard(shot, 'season')}
+          onAlbum={() => openAlbum('postcards')}
           onDone={next}
         />
       )}

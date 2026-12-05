@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { StrictMode } from 'react'
 import { expect, test, vi } from 'vitest'
 import type { Journal } from '../api/types'
 import { demoToday, server } from '../test/handlers'
@@ -42,12 +43,13 @@ function serveJournal(first: Journal) {
   return { seen, replace: (next: Journal) => (current = next) }
 }
 
-function renderJournal() {
-  render(
+function renderJournal(strict = false) {
+  const page = (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <JournalSheet pot={pot} plant={plant} onClose={() => {}} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  render(strict ? <StrictMode>{page}</StrictMode> : page)
   return userEvent.setup({ pointerEventsCheck: 0 })
 }
 
@@ -128,4 +130,14 @@ test('a photo added from the journal names the plant and shows in the strip stra
   expect(await page.findByRole('button', { name: 'Photo from Jun 15, 2026' })).toBeInTheDocument()
   expect(sent).toHaveBeenCalledTimes(1)
   expect(page.getByText('Saved to this journal. Add another any time.')).toBeInTheDocument()
+})
+
+test('opening the journal marks it seen once, even when React runs the effect twice in development', async () => {
+  const { seen } = serveJournal(journal)
+  renderJournal(true)
+  const page = await sheet()
+  await page.findByText('With you since March 2025')
+
+  await waitFor(() => expect(seen).toHaveBeenCalled())
+  expect(seen).toHaveBeenCalledTimes(1)
 })

@@ -53,13 +53,13 @@ test('stepping off a door closes the shop or shed, never a sheet', () => {
   expect(run([{ type: 'open', overlay: { kind: 'weather' } }, offDoor]).overlay).toEqual({ kind: 'weather' })
 })
 
-test('while arranging only the weather and level sheets open, and doors announce nothing', () => {
+test('while arranging only the weather sheet and the album open, and doors announce nothing', () => {
   const editing = startState(true)
 
   expect(run([{ type: 'open', overlay: { kind: 'pot', id: 4 } }], editing)).toBe(editing)
   expect(run([{ type: 'interact', interaction: { kind: 'shed' } }], editing)).toBe(editing)
   expect(run([{ type: 'open', overlay: { kind: 'weather' } }], editing).overlay).toEqual({ kind: 'weather' })
-  expect(run([{ type: 'open', overlay: { kind: 'level' } }], editing).overlay).toEqual({ kind: 'level' })
+  expect(run([{ type: 'open', overlay: { kind: 'album', tab: 'level' } }], editing).overlay).toEqual({ kind: 'album', tab: 'level' })
 })
 
 test('a sheet that finishes closing after another has opened leaves the new one alone', () => {
