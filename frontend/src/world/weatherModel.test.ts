@@ -26,8 +26,10 @@ describe('lookFor', () => {
     expect(lookFor({ condition: 'cloudy', cloud_cover: 10 }).cloud).toBe(0.8)
   })
 
-  test('measured precipitation sets how hard it rains', () => {
-    expect(lookFor({ condition: 'rain', precipitation_in: 0 }).rain).toBeCloseTo(0.3)
+  test('measured precipitation sets how hard it rains, and with none measured the condition sets it', () => {
+    expect(lookFor({ condition: 'rain', precipitation_in: 0 }).rain).toBe(0.6)
+    expect(lookFor({ condition: 'storm', precipitation_in: null }).rain).toBe(1)
+    expect(lookFor({ condition: 'rain', precipitation_in: 0.01 }).rain).toBeCloseTo(0.42)
     expect(lookFor({ condition: 'rain', precipitation_in: 0.5 }).rain).toBe(1)
     expect(lookFor({ condition: 'snow', precipitation_in: 0.5 }).rain).toBe(0)
   })

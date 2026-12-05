@@ -184,12 +184,20 @@ const glowing = (color: number, emissive: number, roughness = 0.3, extra: THREE.
 
 function drop() {
   const g = geometry('marker-drop', () => {
+    const r = 0.12
+    const touch = Math.PI / 6
     const points: [number, number][] = []
-    for (let i = 0; i <= 24; i++) {
-      const a = Math.PI * (1 - i / 24)
-      points.push([Math.max(0.0005, 0.15 * Math.sin(a) * Math.sin(a / 2) ** 1.4), 0.2 * Math.cos(a)])
+    for (let i = 0; i <= 20; i++) {
+      const a = -Math.PI / 2 + (i / 20) * (touch + Math.PI / 2)
+      points.push([Math.max(0.0005, r * Math.cos(a)), r * Math.sin(a)])
     }
-    return lathe(points, 32)
+    const tip = r / Math.sin(touch)
+    for (let i = 1; i <= 6; i++) {
+      const k = i / 6
+      const [x0, y0] = points[20]
+      points.push([Math.max(0.0005, x0 * (1 - k)), y0 + (tip - y0) * k])
+    }
+    return lathe(points, 40).translate(0, -0.02, 0)
   })
   const out = new THREE.Group()
   out.add(mesh(g, glowing(0x3fa2ff, 0x1b6fd1, 0.15), false))
@@ -273,13 +281,19 @@ export function buildMarker(kind: QuestKind | 'rest') {
   const pivot = MAKERS[kind]()
   holder.add(pivot)
   const phase = Math.random() * 6
+  const glows: { material: THREE.MeshStandardMaterial; base: number }[] = []
+  pivot.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) glows.push({ material: o.material, base: Number((o.material.userData.baseGlow ??= o.material.emissiveIntensity)) })
+  })
   const first = pivot.children[0]
   if (first instanceof THREE.Mesh)
-    first.onBeforeRender = () => {
+    first.onBeforeRender = (_renderer, scene) => {
       const t = performance.now() / 1000
       pivot.position.y = Math.sin(t * 2.2 + phase) * 0.06
       pivot.rotation.y = t * 1.4 + phase
       pivot.updateMatrixWorld(true)
+      const night = Number(scene.userData.glow ?? 0)
+      for (const { material, base } of glows) material.emissiveIntensity = base + 1.3 * night
     }
   return holder
 }

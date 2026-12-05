@@ -50,7 +50,7 @@ export function lookFor({ condition, cloud_cover, precipitation_in, wind_mph, wi
   const base = BASE[condition] ?? BASE.unknown
   const known = condition !== 'unknown'
   const cover = known && cloud_cover != null && condition !== 'fog' ? clamp01(cloud_cover / 100) * 0.85 : 0
-  const falling = base.rain > 0 && precipitation_in != null ? clamp01(base.rain * 0.5 + (precipitation_in / 0.25) * 0.5) : base.rain
+  const falling = base.rain > 0 && precipitation_in ? clamp01(Math.max(base.rain * 0.7, base.rain * 0.5 + (precipitation_in / 0.25) * 0.5)) : base.rain
   return {
     ...base,
     rain: falling,

@@ -44,7 +44,7 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
 
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400)
   const rig = createLightRig(scene)
-  const sky = { cloud: 0, flash: 0, fog: 0 }
+  const sky = { cloud: 0, flash: 0, fog: 0, gloom: 0 }
   const relight = () => {
     rig.apply(lightFor(sunPhase(place.latitude, place.longitude, when()), sky))
   }
@@ -153,7 +153,7 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
       }
     },
     invalidate,
-    setSky(next: { cloud: number; fog: number; flash: number }) {
+    setSky(next: { cloud: number; fog: number; flash: number; gloom?: number }) {
       Object.assign(sky, next)
       relight()
       invalidate()
