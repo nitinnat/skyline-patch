@@ -14,7 +14,9 @@ from app.config import settings
 from app.deps import get_now, get_session
 from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
 from app.models import PairedDevice
-from app.pairing.access import COOKIE, DEVICE_LIFETIME, Access, codes, device_name, require_local, token_hash
+from app.pairing.access import (
+    COOKIE, DEVICE_LIFETIME, Access, codes, device_name, require_local, require_paired, token_hash,
+)
 
 NETWORK_PORT = 5181
 
@@ -152,7 +154,7 @@ async def ca_mobileconfig() -> Response:
     )
 
 
-@router.get("/devices", response_model=list[DeviceOut], dependencies=[Depends(require_local)])
+@router.get("/devices", response_model=list[DeviceOut], dependencies=[Depends(require_paired)])
 async def read_devices(session: AsyncSession = Depends(get_session)) -> list[PairedDevice]:
     return list(await session.scalars(select(PairedDevice).order_by(PairedDevice.created_at, PairedDevice.id)))
 
