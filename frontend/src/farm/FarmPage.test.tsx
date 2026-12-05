@@ -580,6 +580,56 @@ test('the Shop button in the dock opens the shop sheet without walking there', a
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument())
 })
 
+const LOCATION_PROMPT = "Set your garden's location so the weather and seasons match your balconies"
+
+function serveGarden() {
+  const garden = structuredClone(demoGarden)
+  server.use(
+    http.get('/api/garden', () => HttpResponse.json(garden)),
+    http.patch('/api/garden', async ({ request }) => {
+      Object.assign(garden, await request.json())
+      return HttpResponse.json(garden)
+    }),
+    http.get('/api/geocode', () =>
+      HttpResponse.json([
+        { name: 'Test Town', region: null, country: null, latitude: 12.5, longitude: 45.5, timezone: 'America/Chicago' },
+      ]),
+    ),
+  )
+  return garden
+}
+
+test('the location card hides under an open sheet and comes back when it closes', async () => {
+  const { user } = await renderFarm()
+  expect(screen.getByText(LOCATION_PROMPT)).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Shop' }))
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+
+  await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
+  expect(await screen.findByText(LOCATION_PROMPT)).toBeInTheDocument()
+})
+
+test('Set location opens a sheet with only the location controls, and saving it closes the sheet and the card', async () => {
+  const garden = serveGarden()
+  const { user } = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Set location' }))
+
+  const sheet = within(screen.getByRole('dialog', { name: 'Set your location' }))
+  expect(sheet.getByRole('button', { name: 'Use my location' })).toBeInTheDocument()
+  expect(sheet.queryByLabelText('Garden name')).not.toBeInTheDocument()
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+
+  await user.type(sheet.getByLabelText('Nearest town or city'), 'Test')
+  await user.click(await sheet.findByRole('button', { name: 'Test Town' }))
+  await user.click(sheet.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Set your location' })).not.toBeInTheDocument())
+  expect(garden).toMatchObject({ latitude: 12.5, longitude: 45.5, place_name: 'Test Town' })
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+})
+
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
   serveFarm((farm) => {
     farm.coins = 50

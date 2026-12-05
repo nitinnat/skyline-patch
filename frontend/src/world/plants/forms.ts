@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { PlantForm } from '../types'
-import { along, branches, drawPaths, type Path, type Place, sprout, tipOf, tones, upOf } from './grow'
-import { at, blob, type Builder, cylGeo, dirFrom, facing, leaf, orient, palmLeaf, revolve, sphereGeo, stem, v3 } from './kit'
+import { FOLIAGE } from '../palette'
+import { along, branches, drawPaths, type Path, type Place, pointOn, sprout, tipOf, tones, upOf } from './grow'
+import { at, blob, type Builder, coneGeo, cylGeo, dirFrom, facing, leaf, orient, palmLeaf, revolve, sphereGeo, stem, tangentOn, v3 } from './kit'
 import {
   cluster,
   compoundLeaf,
@@ -13,6 +14,7 @@ import {
   ovalFruit,
   podFruit,
   pom,
+  radialPetals,
   rose,
   roundFruit,
   spike,
@@ -20,7 +22,9 @@ import {
   trumpet,
 } from './parts'
 import type { Ctx, Recipe } from './recipe'
-import { countFor, ripeness } from './stage'
+import { blendHex, countFor, ripeness } from './stage'
+
+const BARK = '#74584a'
 
 function leafPlacer(b: Builder, c: Ctx, color: string): Place {
   switch (c.look.leaf) {
@@ -96,7 +100,7 @@ function fruitAt(b: Builder, c: Ctx, origin: THREE.Vector3, ripe: number, scale:
 }
 
 const hasFlower = (c: Ctx) => c.bloom && c.look.flower_shape !== 'none'
-const hasFruit = (c: Ctx) => c.bloom && c.look.fruit_shape !== 'none'
+const hasFruit = (c: Ctx) => c.fruiting && c.look.fruit_shape !== 'none'
 const outward = (path: Path) => upOf(path).add(tipOf(path).clone().setY(0).multiplyScalar(0.8)).normalize()
 
 function seedling(b: Builder, c: Ctx) {
@@ -106,7 +110,7 @@ function seedling(b: Builder, c: Ctx) {
 function bushy(b: Builder, c: Ctx, n: number, { height = 0.95, spread = 0.85, lean = 0.6, leaves = 7, size = 0.22, stemColor = '#6a7a45', opposite = false } = {}) {
   const paths = branches(c, n, { height: c.H * height, spread: c.W * spread, lean, base: 0.01 })
   drawPaths(b, paths, 0.01, 0.004, stemColor)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(leaves, c.density, c.style.leafiness), opposite, from: 0.12, size: () => c.W * size * c.leafSize, pitch: 0.2, forward: 0.25 }, leafPlacer(b, c, leafTones[i % 3]))
   return paths
@@ -142,7 +146,7 @@ const staked_vine: Recipe = (b, c) => {
   b.add(cylGeo(7), at(v3(0.03, 0, -0.06), v3(0.016, c.H * 1.08, 0.016)), 'matte', '#c4a066')
   const main = Array.from({ length: 6 }, (_, i) => v3(Math.sin(i * 1.9) * 0.025, (c.H * 0.95 * i) / 5, -0.02))
   stem(b, main, 0.022, 0.01, '#5f8b3b', 6)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   along(c, main, { count: countFor(22, c.density, c.style.leafiness), from: 0.06, size: (t) => c.W * 0.75 * (1 - 0.4 * t) * c.leafSize, pitch: 0.1, forward: 0.1 }, (o, d, s, _t, k) =>
     leafPlacer(b, c, leafTones[k % 3])(o, d, s, 0, k),
   )
@@ -158,7 +162,7 @@ const staked_vine: Recipe = (b, c) => {
 
 const flower_clump: Recipe = (b, c) => {
   if (c.stage === 'seedling') return seedling(b, c)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = countFor(14, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++)
     leafPlacer(b, c, leafTones[k % 3])(v3(0, 0.01, 0), dirFrom(k * 2.4, 0.35 + (k / count) * 0.6), c.W * 0.5 * c.leafSize, 0, k)
@@ -174,7 +178,7 @@ const flower_clump: Recipe = (b, c) => {
 
 const flower_spike: Recipe = (b, c) => {
   if (c.stage === 'seedling') return seedling(b, c)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (let k = 0; k < countFor(12, c.density, c.style.leafiness); k++)
     leafPlacer(b, c, leafTones[k % 3])(v3(0, 0.01, 0), dirFrom(k * 2.4, 0.7), c.W * 0.6 * c.leafSize, 0, k)
   if (c.stage === 'growing') return
@@ -233,7 +237,7 @@ const column_cactus: Recipe = (b, c) => {
 
 const fern: Recipe = (b, c) => {
   const pinna = (color: string) => ({ color, profile: 'lance' as const, aspect: 0.32, teeth: 5, tooth: 0.25, fold: 0.15, curl: 0.04, segs: [6, 2] as [number, number] })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = c.stage === 'seedling' ? 4 : countFor(16, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
     const inner = k / count
@@ -249,7 +253,7 @@ const fern: Recipe = (b, c) => {
 }
 
 const grass_tuft: Recipe = (b, c) => {
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = c.stage === 'seedling' ? 5 : countFor(30, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
     const r = 0.04 * Math.sqrt(k / count)
@@ -260,7 +264,7 @@ const grass_tuft: Recipe = (b, c) => {
 
 const trailing_vine: Recipe = (b, c) => {
   if (c.stage === 'seedling') return seedling(b, c)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = countFor(6, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
     const out = dirFrom((k / count) * Math.PI * 2 + 0.3, 0)
@@ -288,7 +292,7 @@ const climber: Recipe = (b, c) => {
     stem(b, [v3(Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24), v3(Math.cos(a) * 0.06, c.H * 1.05, Math.sin(a) * 0.06)], 0.007, 0.006, '#4a4a48', 4)
   }
   for (const t of [0.3, 0.6, 0.85]) ring(c.H * t, 0.24 - 0.18 * t)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (let v = 0; v < 2; v++) {
     const vine = Array.from({ length: 20 }, (_, i) => {
       const t = i / 19
@@ -305,20 +309,68 @@ const climber: Recipe = (b, c) => {
   }
 }
 
+// Side shoots off each limb, so the crown has a branching frame that still reads as a tree once its leaves are gone.
+function twigs(c: Ctx, paths: Path[]): Path[] {
+  return paths.flatMap((path) =>
+    [0.38, 0.6, 0.82].map((t) => {
+      const from = pointOn(path, t)
+      const out = tangentOn(path, t).add(dirFrom(c.rand() * Math.PI * 2, 0.35).multiplyScalar(1.4)).normalize()
+      const reach = c.W * (0.2 - t * 0.08) * (0.8 + c.rand() * 0.4)
+      return [from, from.clone().addScaledVector(out, reach * 0.55), from.clone().addScaledVector(out, reach).add(v3(0, reach * 0.3, 0))]
+    }),
+  )
+}
+
+// Spring blossom along the limbs and side shoots, ahead of the leaves: clusters of small open flowers, white or the
+// species' colour, blushed at the heart.
+function blossom(b: Builder, c: Ctx, paths: Path[]) {
+  const heart = blendHex(c.flower, FOLIAGE.blush, 0.6)
+  const petal = blendHex(c.flower, FOLIAGE.blush, 0.3)
+  const pale = blendHex(c.flower, FOLIAGE.blush, 0.14)
+  for (const path of paths)
+    along(c, path, { count: 7, from: 0.15, size: () => 0.046 * c.leafSize, pitch: 0.25, forward: 0.2, twist: 2.4 }, (p, d, s, _t, k) => {
+      for (let n = 0; n < 3; n++) {
+        const at = p.clone().addScaledVector(d, c.W * 0.03 * (n + 1)).addScaledVector(dirFrom(k * 1.9 + n * 2.1, n * 0.4 - 0.3), s)
+        const face = d.clone().add(dirFrom(n * 1.6 + k, 0.5)).normalize()
+        radialPetals(b, facing(at, face, 1, n), { color: n % 2 ? petal : pale, profile: 'round', aspect: 0.9, cup: 0.15, fold: 0, curl: -0.05, vein: 0.02, tip: 0.04, segs: [4, 2] }, 5, s, 0.25)
+        b.add(coneGeo(4), facing(at, face, v3(s * 0.2, s * 0.25, s * 0.2)), 'petal', heart)
+      }
+    })
+}
+
+// Winter buds at the tips of the bare shoots.
+function buds(b: Builder, shoots: Path[]) {
+  for (const shoot of shoots) blob(b, tipOf(shoot), v3(0.007, 0.011, 0.007), '#7a3a32', 'matte', 5)
+}
+
+// A few of autumn's leaves lying on the soil.
+function fallen(b: Builder, c: Ctx, colors: string[]) {
+  for (let k = 0; k < 7; k++) {
+    const a = k * 2.4 + c.rand()
+    const r = 0.05 + c.rand() * 0.09
+    b.add(leaf({ color: colors[k % 3], profile: 'ovate', aspect: 0.55, fold: 0.1, curl: -0.05, segs: [5, 2] }), orient(v3(Math.cos(a) * r, 0.006, Math.sin(a) * r), dirFrom(a + 1.3, -0.02), c.rand() * 3, 0.07))
+  }
+}
+
 const small_tree: Recipe = (b, c) => {
   if (c.stage === 'seedling') return seedling(b, c)
   const top = v3(0.02, c.H * 0.4, 0)
-  stem(b, [v3(0, 0, 0), v3(-0.01, c.H * 0.2, 0.01), top], 0.035, 0.024, '#7a6248', 7)
+  stem(b, [v3(0, 0, 0), v3(-0.01, c.H * 0.2, 0.01), top], 0.035, 0.024, BARK, 7)
   const paths = branches(c, 7, { height: c.H * 0.6, spread: c.W * 0.85, base: 0.01, lean: 0.5, rise: 0.8 }).map((p) => p.map((q) => q.add(top)))
-  drawPaths(b, paths, 0.016, 0.006, '#7a6248')
-  const leafTones = tones(c.leaf, c)
+  drawPaths(b, paths, 0.016, 0.006, BARK)
+  const shoots = twigs(c, paths)
+  drawPaths(b, shoots, 0.008, 0.003, BARK, 4)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(16, c.density, c.style.leafiness), from: 0.2, size: () => c.W * 0.18 * c.leafSize, pitch: 0.25, forward: 0.2 }, leafPlacer(b, c, leafTones[i % 3]))
-  tipsAndFruit(b, c, paths, 0.1)
+  if (c.foliage === 'blossom' && hasFlower(c)) blossom(b, c, [...paths, ...shoots])
+  else tipsAndFruit(b, c, paths, 0.1)
+  if (c.foliage === 'bare') buds(b, shoots)
+  if (c.foliage === 'autumn') fallen(b, c, leafTones)
 }
 
 const broadleaf_tropical: Recipe = (b, c) => {
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = c.stage === 'seedling' ? 3 : countFor(8, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) {
     const yaw = k * 2.4
@@ -333,7 +385,7 @@ const broadleaf_tropical: Recipe = (b, c) => {
 }
 
 const bulb: Recipe = (b, c) => {
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (let k = 0; k < (c.stage === 'seedling' ? 2 : 5); k++)
     b.add(leaf({ color: leafTones[k % 3], profile: 'lance', aspect: 0.22, fold: 0.35, curl: 0.25, segs: [12, 4] }), orient(v3(0, 0, 0), dirFrom(k * 2.4, 1.05), 0, c.H * 0.75))
   if (c.stage === 'growing' || c.stage === 'seedling') return
@@ -345,7 +397,7 @@ const bulb: Recipe = (b, c) => {
 }
 
 const palm: Recipe = (b, c) => {
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const trunkH = c.stage === 'seedling' ? 0 : c.H * 0.45
   if (trunkH) {
     const trunk = revolve('palm-trunk', (t) => [1 - t * 0.35, t], { rings: 18, sides: 14, mod: (t) => 1 + 0.08 * Math.abs(Math.sin(t * 40)) })

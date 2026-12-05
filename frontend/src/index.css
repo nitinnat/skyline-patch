@@ -88,6 +88,16 @@
   }
 }
 
+@keyframes ring-pulse {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
 @keyframes lift-off {
   to {
     opacity: 0;

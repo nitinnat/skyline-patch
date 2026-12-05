@@ -38,10 +38,12 @@ type Events = {
   'place-aim': Point | null
   'set-edit-mode': boolean
   'set-weather': WeatherNow
+  'set-frost': boolean
   'quest-answered': { potId: number; kind: QuestKind }
   'visits-pending': boolean
   'resolve-visits': null
   'level-up': { level: number; unlocked: string[] }
+  celebrate: null
   'plant-grew': { potId: number; plantId: number }
   'set-view-inset': ViewInset
   'pot-long-press': number
@@ -70,10 +72,12 @@ const listeners: Listeners = {
   'yard-focused': new Set(),
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
+  'set-frost': new Set(),
   'quest-answered': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
   'level-up': new Set(),
+  celebrate: new Set(),
   'plant-grew': new Set(),
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
