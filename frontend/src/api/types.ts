@@ -198,6 +198,7 @@ export interface ActionOut extends Progress {
   coins: number
   xp_earned: number
   leveled_up: boolean
+  unlocked: string[]
   message: string
 }
 
@@ -311,6 +312,7 @@ export interface CatalogueItem {
   key: string
   name: string
   price: number
+  level: number
   walkable: boolean
 }
 

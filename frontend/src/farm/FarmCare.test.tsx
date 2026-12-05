@@ -791,7 +791,14 @@ test('an answer that reaches a level shows the level card, and one that does not
   server.use(
     http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction), { once: true }),
     http.post('/api/pots/:id/water', () =>
-      HttpResponse.json({ ...demoAction, leveled_up: true, level: 3, level_xp: 4, next_level_xp: 150 }),
+      HttpResponse.json({
+        ...demoAction,
+        leveled_up: true,
+        unlocked: ['Lantern', 'Bench'],
+        level: 3,
+        level_xp: 4,
+        next_level_xp: 150,
+      }),
     ),
   )
   const user = renderFarm()
@@ -803,8 +810,10 @@ test('an answer that reaches a level shows the level card, and one that does not
   expect(screen.queryByRole('button', { name: /reached/ })).not.toBeInTheDocument()
 
   await user.click(sheet.getByRole('button', { name: 'Watered' }))
-  expect(await screen.findByRole('button', { name: 'Level 3 reached. Dismiss' })).toBeInTheDocument()
-  expect(levels).toHaveBeenCalledExactlyOnceWith({ level: 3 })
+  expect(
+    await screen.findByRole('button', { name: 'Level 3 reached. New in the shop: Lantern, Bench. Dismiss' }),
+  ).toHaveTextContent('New in the shop: Lantern, Bench')
+  expect(levels).toHaveBeenCalledExactlyOnceWith({ level: 3, unlocked: ['Lantern', 'Bench'] })
   off()
 })
 
@@ -813,5 +822,6 @@ test('the level beside the coins opens the level sheet', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Level 2, 106 experience to level 3' }))
 
-  expect(await screen.findByRole('dialog', { name: 'Level 2' })).toHaveTextContent('More coming')
+  const sheet = await screen.findByRole('dialog', { name: 'Level 2' })
+  expect(within(sheet).getByRole('list', { name: 'New in the shop at level 3' })).toHaveTextContent('LanternBench')
 })

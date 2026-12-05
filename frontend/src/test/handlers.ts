@@ -384,6 +384,7 @@ export const demoAction: ActionOut = {
   level_xp: 40,
   next_level_xp: 136,
   leveled_up: false,
+  unlocked: [],
   message: 'Nice work. +10 coins.',
 }
 
@@ -496,14 +497,14 @@ export const demoFarm: FarmOut = {
     })),
   ),
   catalogue: [
-    { key: 'fence', name: 'Fence', price: 30, walkable: false },
-    { key: 'stepping_stone', name: 'Stepping stone', price: 30, walkable: true },
-    { key: 'flower_bed', name: 'Flower bed', price: 40, walkable: false },
-    { key: 'signpost', name: 'Signpost', price: 40, walkable: false },
-    { key: 'barrel', name: 'Barrel', price: 50, walkable: false },
-    { key: 'lantern', name: 'Lantern', price: 60, walkable: false },
-    { key: 'bench', name: 'Bench', price: 80, walkable: false },
-    { key: 'well', name: 'Well', price: 120, walkable: false },
+    { key: 'fence', name: 'Fence', price: 30, level: 1, walkable: false },
+    { key: 'stepping_stone', name: 'Stepping stone', price: 30, level: 1, walkable: true },
+    { key: 'flower_bed', name: 'Flower bed', price: 40, level: 1, walkable: false },
+    { key: 'signpost', name: 'Signpost', price: 40, level: 2, walkable: false },
+    { key: 'barrel', name: 'Barrel', price: 50, level: 2, walkable: false },
+    { key: 'lantern', name: 'Lantern', price: 60, level: 3, walkable: false },
+    { key: 'bench', name: 'Bench', price: 80, level: 3, walkable: false },
+    { key: 'well', name: 'Well', price: 120, level: 4, walkable: false },
   ],
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16 },
