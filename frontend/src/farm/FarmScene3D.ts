@@ -68,7 +68,7 @@ import {
 } from './grid'
 import { HeroWalker } from './heroWalker'
 import { buildHomestead, doorOf } from './homestead'
-import { archTurn, isAnimated, LivingDecorations } from './living'
+import { archTurn, isAnimated, LivingDecorations, RIM } from './living'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
 import {
@@ -120,6 +120,16 @@ const GROWTH_LABEL = 2.6
 const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
+const creatureAt = new THREE.Vector3()
+// How near a tap must land to a creature on screen to meet it, in CSS pixels.
+const TAP_REACH = 32
+const RIM_TURNS = [0.4, 2.5, 4.6]
+const POND_SPOTS = [
+  [-0.35, -0.3],
+  [0.35, -0.25],
+  [0.3, 0.35],
+  [-0.3, 0.3],
+]
 
 const boundsOf = (farm: FarmOut, low: number, high: number) =>
   new THREE.Box3(new THREE.Vector3(0, low, 0), new THREE.Vector3(farm.layout.width, high, farm.layout.height))
@@ -177,6 +187,9 @@ export class FarmScene3D implements Surface {
   private pending = false
   private grown: { potId: number; plantId: number }[] = []
   private growing: { anchor: THREE.Vector3; until: number } | null = null
+  private meeting: { slot: number; until: number } | null = null
+  // The visitors already in the guide, once the page has read it.
+  private known: string[] | null = null
   private readonly cloches = new Map<number, boolean>()
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
@@ -544,6 +557,7 @@ export class FarmScene3D implements Surface {
   }
 
   tap(clientX: number, clientY: number) {
+    if (this.meetAt(clientX, clientY)) return
     const picked = this.stage.pick(clientX, clientY, this.targets)
     const tile: Point | null = picked ? picked.userData.tile : this.tileUnder(clientX, clientY)
     if (!tile) return
@@ -559,6 +573,39 @@ export class FarmScene3D implements Surface {
     if (opened) bridge.emit('interact', opened)
     this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), opened)
     this.overlay.walkTo(this.walker.destination)
+  }
+
+  // A tap on a visitor not yet in the guide meets it, the way walking up to it does.
+  private meetAt(clientX: number, clientY: number) {
+    const life = this.life
+    if (!life || this.placing !== null) return false
+    for (const c of life.creatures) {
+      if (c.shown < 1) continue
+      const { x, y } = this.toClient(creatureAt.set(c.x, c.y, c.z))
+      if (Math.hypot(x - clientX, y - clientY) < TAP_REACH && life.meet(c)) return true
+    }
+    return false
+  }
+
+  setSightings(keys: string[]) {
+    this.known = keys
+    this.life?.know(keys)
+  }
+
+  showVisitor(slot: number) {
+    this.meeting = { slot, until: this.time + GROWTH_LABEL }
+  }
+
+  // Where the new visitor's label sits on screen, just above it, told to the page every frame it shows.
+  private placeVisitor() {
+    const meeting = this.meeting
+    if (!meeting) return
+    const c = this.life?.creatures[meeting.slot]
+    if (!c || this.time > meeting.until) {
+      this.meeting = null
+      return
+    }
+    if (c.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)))
   }
 
   splash(potId: number) {
@@ -926,6 +973,7 @@ export class FarmScene3D implements Surface {
     camera.updateMatrixWorld()
     this.offerGrowth()
     this.placeGrowth()
+    this.placeVisitor()
   }
 
   // A growth moment waits until its plant shows on the farm with nothing over it, then joins the page's reward queue,
@@ -1049,8 +1097,8 @@ export class FarmScene3D implements Surface {
   }
 
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
-  // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, and
-  // just in front of every lamp.
+  // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
+  // front of every lamp, the rims of bird baths, the air over ponds, and up and over trellis arches.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
     const near = (x: number, z: number, reach: number) =>
@@ -1065,19 +1113,32 @@ export class FarmScene3D implements Surface {
         if (part instanceof THREE.Mesh && part.material === this.glow.lamp)
           lamps.push(new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3()))
       })
+    const placed = (item: string) => this.plan.decorations.filter(({ key }) => key === item)
+    const blooms = [
+      ...this.plan.pots
+        .filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming'))
+        .flatMap(({ pot, x, z }) => {
+          const model = this.models.get(pot.id)
+          return model ? [{ x, y: new THREE.Box3().setFromObject(model).max.y, z }] : []
+        }),
+      ...placed('flower_bed').map(({ x, z }) => ({ x, y: 0.5, z })),
+    ]
     return {
       flowers: [
-        ...this.plan.pots
-          .filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming'))
-          .flatMap(({ pot, x, z }) => {
-            const model = this.models.get(pot.id)
-            return model ? [{ x, y: new THREE.Box3().setFromObject(model).max.y, z }] : []
-          }),
-        ...this.plan.decorations.filter(({ key }) => key === 'flower_bed').map(({ x, z }) => ({ x, y: 0.5, z })),
+        ...blooms,
         ...this.meadowDetails
           .filter(({ kind, x, z }) => BLOOMS.has(kind) && near(x, z, 4))
           .map(({ x, z, scale }) => ({ x, y: 0.38 * scale, z })),
       ],
+      blooms,
+      baths: placed('bird_bath').flatMap(({ x, z }) =>
+        RIM_TURNS.map((a) => ({ x: x + Math.cos(a) * RIM.radius, y: RIM.height, z: z + Math.sin(a) * RIM.radius })),
+      ),
+      ponds: placed('pond').flatMap(({ x, z }) => POND_SPOTS.map(([dx, dz]) => ({ x: x + dx, y: 0.32, z: z + dz }))),
+      arches: placed('trellis_arch').flatMap(({ x, z, tile }) => {
+        const turn = archTurn(this.farm, tile)
+        return [-1, 0, 1].map((side) => ({ x: x + side * 0.44 * Math.cos(turn), y: side ? 1.25 : 2.2, z: z - side * 0.44 * Math.sin(turn) }))
+      }),
       ground: open.filter(({ x, y }) => near(x + 0.5, y + 0.5, 2)).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       shelter: open.filter(besideTree).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       perches: this.plan.posts.map(({ x, y }) => ({ x: x + 0.5, y: 0.8, z: y + 0.5 })),
@@ -1164,10 +1225,13 @@ export class FarmScene3D implements Surface {
     this.life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(2, 0.3, 2), new THREE.Vector3(width - 2, 3, height - 2)), {
       scale: 1.6,
       winter: this.season.mix.winter > 0.5,
+      season: this.season.season,
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
+      meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
+    if (this.known) this.life.know(this.known)
     this.homestead?.dispose()
     this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
     scene.add(this.homestead.group)
@@ -1359,6 +1423,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
+    bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
+    bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

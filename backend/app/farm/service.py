@@ -6,16 +6,17 @@ from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.farm.catalogue import CATALOGUE, ITEMS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
+from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
 from app.journal.service import fresh_milestones
-from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus
+from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus, Sighting
 from app.quests.economy import level_progress
 from app.quests.titles import quest_title
 from app.season import season_on
@@ -227,3 +228,26 @@ async def reconcile_every_garden(session: AsyncSession) -> None:
     for garden in await session.scalars(select(Garden)):
         await reconcile_decorations(session, garden)
     await session.commit()
+
+
+async def list_sightings(session: AsyncSession, garden: Garden) -> list[Sighting]:
+    sightings = await session.scalars(
+        select(Sighting).where(Sighting.garden_id == garden.id).order_by(Sighting.first_seen_at, Sighting.kind)
+    )
+    return list(sightings)
+
+
+async def record_sighting(session: AsyncSession, garden: Garden, kind: str, now: datetime) -> Sighting:
+    """The first meeting is the one kept: meeting a visitor again, or saving the same meeting twice, changes nothing."""
+    if kind not in VISITORS:
+        raise HTTPException(404, "Visitor not found.")
+    inserted = await session.scalar(
+        insert(Sighting)
+        .values(garden_id=garden.id, kind=kind, first_seen_at=now)
+        .on_conflict_do_nothing()
+        .returning(Sighting.kind)
+    )
+    logger.info("[record_sighting] garden=%s kind=%s new=%s", garden.id, kind, inserted is not None)
+    return (
+        await session.scalars(select(Sighting).where(Sighting.garden_id == garden.id, Sighting.kind == kind))
+    ).one()

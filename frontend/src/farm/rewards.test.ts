@@ -67,3 +67,11 @@ test('nothing on screen to end, or no visit to finish, changes nothing', () => {
   expect(rewardsReducer(walking, next)).toBe(walking)
   expect(rewardsReducer(shown, visited)).toBe(shown)
 })
+
+test('a new visitor waits for a growth moment, and plays before a level-up', () => {
+  const visitor: Moment = { kind: 'visitor', slot: 2, name: 'Blue jay' }
+  const queue = run([add(toast(1)), add(level), add(visitor), add(grow(1))])
+
+  expect(queue).toEqual([toast(1), grow(1), visitor, level])
+  expect(showing(run([next, next], queue))).toEqual(visitor)
+})

@@ -380,6 +380,11 @@ export interface Decoration {
   y: number | null
 }
 
+export interface Sighting {
+  kind: string
+  first_seen_at: string
+}
+
 export interface FarmOut extends Progress {
   coins: number
   outfit: Outfit

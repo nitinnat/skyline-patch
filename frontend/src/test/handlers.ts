@@ -622,6 +622,10 @@ export const handlers = [
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
+  http.get('/api/farm/sightings', () => HttpResponse.json([])),
+  http.post('/api/farm/sightings/:kind', ({ params }) =>
+    HttpResponse.json({ kind: params.kind, first_seen_at: '2026-01-15T18:00:00Z' }),
+  ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/pairing', () => HttpResponse.json({ access: 'local' })),
   http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' }, { status: 201 })),

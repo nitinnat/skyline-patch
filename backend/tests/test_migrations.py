@@ -236,6 +236,20 @@ def test_0005_downgrade_refuses_while_devices_are_paired(scratch_database):
     assert alembic("downgrade", "0004").returncode == 0
 
 
+def test_0009_adds_an_empty_field_guide_and_its_downgrade_refuses_while_it_holds_sightings(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    assert sql("SELECT count(*) FROM sightings") == [(0,)]
+    sql("INSERT INTO sightings (garden_id, kind, first_seen_at) VALUES (1, 'american_robin', now())")
+
+    refused = alembic("downgrade", "0008")
+
+    assert refused.returncode != 0 and "1 sightings" in refused.stderr
+    sql("DELETE FROM sightings")
+    assert alembic("downgrade", "0008").returncode == 0
+    assert sql("SELECT name FROM gardens") == [("Home",)]
+
+
 QUESTS = [("done", 10), ("done", 5), ("done", 15), ("open", 10), ("expired", 10)]
 
 
