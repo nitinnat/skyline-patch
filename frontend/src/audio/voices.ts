@@ -22,6 +22,7 @@ export const SOUNDS = [
   'remove',
   'buy',
   'place',
+  'hammer',
   'step',
   'door',
   'levelup',
@@ -233,6 +234,13 @@ const recipes: Record<SoundName, Recipe> = {
     noise(v, { filter: 'lowpass', freq: 900, peak: 0.18, attack: 0.002, decay: 0.05 })
     tone(v, { delay: 0.1, freq: 150, to: 90, glide: 0.05, peak: 0.12, attack: 0.003, decay: 0.08 })
     noise(v, { delay: 0.1, filter: 'bandpass', freq: 2200, q: 1, peak: 0.04, decay: 0.06 })
+  },
+  hammer: (v) => {
+    for (const delay of [0, 0.26, 0.5]) {
+      tone(v, { delay, freq: 520, to: 300, glide: 0.04, peak: 0.16, attack: 0.002, decay: 0.07 })
+      noise(v, { delay, filter: 'bandpass', freq: 1800, q: 2, peak: 0.12, attack: 0.001, decay: 0.04 })
+      tone(v, { delay: delay + 0.01, freq: 140, to: 90, glide: 0.05, peak: 0.1, attack: 0.003, decay: 0.08 })
+    }
   },
   step: (v, { surface, foot }) => {
     const pan = foot * 0.12

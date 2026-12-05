@@ -77,6 +77,8 @@ const farm: FarmOut = {
   pots: [pot(1, 3, 5), pot(2, 5, 6)],
   catalogue: demoFarm.catalogue,
   decorations: [BENCH, STONE, STORED],
+  home_level: 0,
+  home: demoFarm.home,
   land: [],
 }
 const walled: FarmOut = { ...farm, layout: { ...farm.layout, rows: NO_GATE } }
@@ -243,8 +245,11 @@ test('standing on the shed door gives a shed interaction', () => {
   expect(interactionAt(farm, at(7, 2))).toEqual({ kind: 'shed' })
 })
 
-test('the cottage door and open ground give no interaction', () => {
-  expect(interactionAt(farm, at(1, 2))).toBeNull()
+test('standing on the cottage door gives a home interaction', () => {
+  expect(interactionAt(farm, at(1, 2))).toEqual({ kind: 'home' })
+})
+
+test('open ground gives no interaction', () => {
   expect(interactionAt(farm, SPAWN)).toBeNull()
   expect(interactionAt(farm, at(4, 4))).toBeNull()
 })
@@ -503,12 +508,13 @@ test('a hero fenced in by decorations is trapped, and one with a way to the spaw
   expect(trapped(farm, blockedTiles(farm), SPAWN)).toBe(false)
 })
 
-test('a tap on the shop or shed body or door names its panel; the cottage and open ground name none', () => {
+test('a tap on a building body or door names its panel; open ground names none', () => {
   expect(panelAt(farm, at(3, 1))).toEqual({ kind: 'shop' })
   expect(panelAt(farm, at(5, 1))).toEqual({ kind: 'shop' })
   expect(panelAt(farm, at(4, 2))).toEqual({ kind: 'shop' })
   expect(panelAt(farm, at(7, 1))).toEqual({ kind: 'shed' })
-  expect(panelAt(farm, at(1, 1))).toBeNull()
+  expect(panelAt(farm, at(1, 1))).toEqual({ kind: 'home' })
+  expect(panelAt(farm, at(1, 2))).toEqual({ kind: 'home' })
   expect(panelAt(farm, SPAWN)).toBeNull()
 })
 

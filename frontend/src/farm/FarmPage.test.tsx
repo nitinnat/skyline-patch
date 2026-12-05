@@ -49,6 +49,8 @@ function heard(
     | 'overview'
     | 'show-visitor'
     | 'set-sightings'
+    | 'hold-home'
+    | 'show-upgrade'
     | 'clear-land',
 ) {
   const listener = vi.fn()
@@ -1094,4 +1096,86 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
   expect(guide.getByText('1 of 24')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
+})
+
+const HOME: Interaction = { kind: 'home' }
+
+test('the cottage door opens the Home tab: what is built, the next upgrade and the ones after it', async () => {
+  serveFarm((farm) => {
+    farm.level = 9
+    farm.coins = 500
+    farm.home_level = 1
+  })
+  await renderFarm()
+
+  await stand(HOME)
+
+  expect(panel('Shop').getByRole('radio', { name: 'Home' })).toBeChecked()
+  await waitFor(() =>
+    expect(rows('Shop')).toEqual([
+      "Window boxes and shuttersPainted shutters, and a box of the season's flowers under each window.Built",
+      'Covered porchA timber porch with a bench and a lantern that lights at dusk. The cat naps here.600Need 100 more',
+      'Stone chimney and hearthA stone chimney that smokes on cold days and at night, and warm windows.1000Unlocks at Level 13',
+      'Loft with a dormer windowA loft room under a dormer, its round window lit at night.1200Unlocks at Level 19',
+    ]),
+  )
+  expect(panel('Shop').getByText("Coins come from today's quests.")).toBeInTheDocument()
+})
+
+test('the Shop button opens the shop on its shelves, with the Home tab a tap away', async () => {
+  const { user } = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Shop' }))
+  expect(panel('Shop').getByRole('radio', { name: 'Shop' })).toBeChecked()
+  await user.click(panel('Shop').getByRole('radio', { name: 'Home' }))
+
+  expect(rows('Shop')[0]).toContain('Window boxes and shutters')
+  expect(rows('Shop')[0]).toContain('Level 4')
+})
+
+test('buying the next upgrade closes the shop, holds the cottage back, then builds it and floats its name', async () => {
+  const { farm } = serveFarm((farm) => {
+    farm.level = 9
+    farm.coins = 1000
+    farm.home_level = 1
+  })
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/farm/home/upgrade', async ({ request }) => {
+      posted(await request.json())
+      Object.assign(farm, { coins: 100, home_level: 2 })
+      return HttpResponse.json({ coins: 100, home_level: 2 })
+    }),
+  )
+  const { user } = await renderFarm()
+  const hold = heard('hold-home')
+  const build = heard('show-upgrade')
+  await stand(HOME)
+
+  await user.click(await panel('Shop').findByRole('button', { name: 'Buy Covered porch' }))
+  expect(posted).not.toHaveBeenCalled()
+  await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Covered porch' }))
+
+  await waitFor(() => expect(build).toHaveBeenCalledExactlyOnceWith(2))
+  expect(posted).toHaveBeenCalledExactlyOnceWith({ key: 'porch' })
+  expect(hold).toHaveBeenCalledOnce()
+  expect(hold.mock.invocationCallOrder[0]).toBeLessThan(build.mock.invocationCallOrder[0])
+  expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('status', {}, { timeout: 3000 })).toHaveTextContent('Built: Covered porch')
+})
+
+test('a refused upgrade shows the reason on its card', async () => {
+  serveFarm((farm) => {
+    farm.level = 9
+    farm.coins = 1000
+    farm.home_level = 1
+  })
+  server.use(http.post('/api/farm/home/upgrade', conflict('Window boxes and shutters is already built.')))
+  const { user } = await renderFarm()
+  await stand(HOME)
+
+  await user.click(await panel('Shop').findByRole('button', { name: 'Buy Covered porch' }))
+  await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Covered porch' }))
+
+  expect(await panel('Shop').findByRole('alert')).toHaveTextContent('Window boxes and shutters is already built.')
 })

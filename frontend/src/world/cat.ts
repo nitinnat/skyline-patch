@@ -1,11 +1,13 @@
 import type { Spot } from './flock'
 import type { Rand } from './plants/kit'
 
-// Where the cat lives: sunny spots to lie in by day, the porch where it sleeps at night and sits out the rain, and a
-// way round the farm between two places (the waypoints end at the place itself).
+// Where the cat lives: sunny spots to lie in by day, the porch where it sleeps at night and sits out the rain, a nook
+// it naps in by day once the cottage has a porch, and a way round the farm between two places (the waypoints end at
+// the place itself).
 export interface CatHome {
   sunny: Spot[]
   porch: Spot
+  nook?: Spot
   route: (from: { x: number; z: number }, to: Spot) => Spot[] | null
 }
 
@@ -47,6 +49,7 @@ const NOTICE = 2.6
 const GREET = 1.4
 const TURN = 3.2
 const REACH = 9
+const NOOK = 0.3
 export const BLINK = 0.15
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -96,6 +99,7 @@ export function createCat(home: CatHome, rand: Rand) {
   }
 
   const wander = () => {
+    if (home.nook && rand() < NOOK) return goTo(home.nook, 'nap')
     let best: Spot | null = null
     for (let k = 0; k < 12 && home.sunny.length; k++) {
       const spot = home.sunny[Math.floor(rand() * home.sunny.length)]

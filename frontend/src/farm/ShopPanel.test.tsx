@@ -13,6 +13,7 @@ const shop = (coins: number, props: Partial<Parameters<typeof ShopPanel>[0]> = {
         season="spring"
         dismissed={false}
         onBought={() => {}}
+        onBuilt={() => {}}
         onShed={() => {}}
         onToday={() => {}}
         onClose={() => {}}
