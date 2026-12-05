@@ -310,13 +310,14 @@ show_logs() {
     elif .type == "result" then "RESULT \(.subtype) turns=\(.num_turns) cost=$\(.total_cost_usd)" elif .factory then "DONE " + tostring else empty end' 2>/dev/null
 }
 
-# launchd runs a copy of the factory from $home/app, with the secrets copied beside it; run install again after changing either.
+# launchd runs a copy of the factory from $home/app, with the secrets copied beside it (from FACTORY_SECRETS_FROM, by default this
+# checkout's .factory/secrets); run install again after changing either.
 install() {
   local app=$home/app
   rm -rf "$app" && mkdir -p "$app/.factory" "$home/secrets"
   cp -R "$root/bin" "$app/"
   cp -R "$root/.factory/config.env" "$root/.factory/runner" "$root/.factory/agents" "$app/.factory/"
-  if [[ $root/.factory/secrets != "$secrets" ]]; then cp -p "$root/.factory/secrets/"*.env "$secrets/"; fi
+  cp -p "${FACTORY_SECRETS_FROM:-$root/.factory/secrets}/"*.env "$secrets/"
   chmod 700 "$home" "$secrets" && chmod 600 "$secrets/"*.env
   mkdir -p "$(dirname "$plist")"
   cat >"$plist" <<PLIST

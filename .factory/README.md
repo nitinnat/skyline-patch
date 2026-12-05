@@ -35,7 +35,9 @@ bin/factory run-once [stage]  one tick now, even while paused; with answers, tes
 bin/factory logs [job]        recent jobs with cost, or one job's log (by container name, role or issue); --raw for JSON
 bin/factory build             rebuild the images (also done by itself when main's lockfiles change)
 bin/factory board-setup       create the labels, and the GitHub Project once the token may
-bin/factory install           the launchd agent com.skyline-patch.factory, every 5 minutes
+bin/factory install           copy the factory and its secrets to ~/.skyline-factory and (re)load the launchd agent
+                              com.skyline-patch.factory, every 5 minutes; FACTORY_SECRETS_FROM=<dir> when this checkout
+                              has no .factory/secrets
 bin/factory uninstall         remove it
 ```
 
