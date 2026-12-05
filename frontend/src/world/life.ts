@@ -35,14 +35,15 @@ const spin = new THREE.Quaternion()
 const size = new THREE.Vector3()
 const euler = new THREE.Euler()
 
-// Drops thrown from the soil up to `rise` above it, so they clear the leaves of the plant they water.
+// Drops thrown from the soil up to `rise` above it, so they clear the leaves of the plant they water: big, bright drops
+// that still read as water from a laptop's zoom.
 export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1, rise = 0.6) {
   const reduced = reducedMotion()
-  const count = reduced ? 12 : 56
+  const count = reduced ? 12 : 64
   const material = new THREE.MeshStandardMaterial({
-    color: 0x6ec6ff,
-    emissive: 0x1f6fb5,
-    emissiveIntensity: 0.35,
+    color: 0x5cc0ff,
+    emissive: 0x2a8be0,
+    emissiveIntensity: 0.8,
     roughness: 0.15,
     transparent: true,
     opacity: 0.95,
@@ -61,7 +62,7 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
     const out = (0.4 + rand(i + 7) * 1.3) * scale
     return new THREE.Vector3(Math.cos(a) * out, Math.sqrt(19.6 * scale * rise * (0.55 + rand(i + 13) * 0.5)), Math.sin(a) * out)
   })
-  const life = reduced ? 0.45 : 1.3
+  const life = reduced ? 0.45 : 1.5
   play((t) => {
     if (t >= life) {
       scene.remove(drops, ring, outer)
@@ -74,7 +75,7 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
     velocities.forEach((v, i) => {
       at.copy(position).addScaledVector(v, t)
       at.y = Math.max(position.y, at.y - 4.9 * scale * t * t)
-      const r = 0.055 * scale * (0.45 + fade * 0.55)
+      const r = 0.11 * scale * (0.45 + fade * 0.55)
       drops.setMatrixAt(i, matrix.compose(at, spin.identity(), size.set(r, r * 1.3, r)))
     })
     drops.instanceMatrix.needsUpdate = true
