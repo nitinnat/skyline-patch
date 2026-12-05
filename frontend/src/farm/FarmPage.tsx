@@ -15,7 +15,7 @@ import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmEditor } from './FarmEditor'
 import type { Interaction, Owned } from './grid'
-import { Dock, DockButton, DockLink, GardenChip, Headline, useWeatherNow } from './Hud'
+import { Dock, DockButton, DockLink, GardenChip, Headline, useWeatherNow, YardSwitch } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
@@ -43,6 +43,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const arrange = useLocation().state?.arrange === true
   const [editing, setEditing] = useState(arrange)
   const [dip, setDip] = useState(0)
+  const [yards, setYards] = useState<{ areaId: number; name: string }[]>([])
+  const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
   const [game, setGame] = useState<'loading' | 'ready' | 'failed' | 'no-webgl'>('loading')
@@ -89,6 +91,14 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     })
   }, [editing])
   useEffect(() => () => bridge.emit('set-edit-mode', false), [])
+  useEffect(
+    () =>
+      bridge.on('yards', (next) => {
+        setYards(next)
+        setYard((current) => (next.some(({ areaId }) => areaId === current) ? current : next[0]?.areaId))
+      }),
+    [],
+  )
   useEffect(
     () =>
       bridge.on('pot-long-press', () => {
@@ -243,6 +253,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             }}
           />
           {today.data?.headline && <Headline text={today.data.headline} />}
+          {yards.length > 1 && (
+            <YardSwitch
+              yards={yards}
+              current={yard}
+              onFocus={(areaId) => {
+                play('toggle')
+                setYard(areaId)
+                bridge.emit('focus-yard', areaId)
+              }}
+            />
+          )}
           {wide && today.data && !panelOpen && !editing && (
             <button
               type="button"

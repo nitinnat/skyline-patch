@@ -223,3 +223,38 @@ export function Dock({ children }: { children: ReactNode }) {
     </nav>
   )
 }
+
+export function YardSwitch({
+  yards,
+  current,
+  onFocus,
+}: {
+  yards: { areaId: number; name: string }[]
+  current: number | undefined
+  onFocus: (areaId: number) => void
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Yards"
+      className="glass flex w-fit max-w-full gap-1 overflow-x-auto rounded-full p-1 lg:hidden"
+      data-base-ui-swipe-ignore="x"
+    >
+      {yards.map(({ areaId, name }) => (
+        <button
+          key={areaId}
+          type="button"
+          role="radio"
+          aria-checked={areaId === current}
+          className={
+            'pressable min-h-9 shrink-0 rounded-full px-3.5 text-[0.8125rem] font-extrabold whitespace-nowrap ' +
+            (areaId === current ? 'bg-leaf text-white shadow-chip' : 'text-ink-soft hover:bg-white/60')
+          }
+          onClick={() => onFocus(areaId)}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  )
+}
