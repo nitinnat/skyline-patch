@@ -1,11 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { FarmOut } from '../api/types'
 import { DecorationIcon, ShedIcon } from '../components/icons'
 import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
-import { Button, ErrorText } from '../components/ui'
+import { Button, ErrorText, Segmented } from '../components/ui'
+import { Collection } from './Collection'
 import { type Owned, owned } from './grid'
 import { shedNames, whereIs } from './shedLabels'
 
@@ -26,6 +28,7 @@ export function ShedPanel({
       return client.invalidateQueries({ queryKey: keys.farm })
     },
   })
+  const [view, setView] = useState<'stored' | 'collection'>('stored')
   const items = owned(farm)
   const names = shedNames(items)
   return (
@@ -39,7 +42,15 @@ export function ShedPanel({
       snap
       onClose={onClose}
     >
-      {items.length ? (
+      <Segmented
+        label="Shed view"
+        value={view}
+        options={{ stored: 'Stored', collection: 'Collection' }}
+        onChange={setView}
+      />
+      {view === 'collection' ? (
+        <Collection farm={farm} />
+      ) : items.length ? (
         <ul className="grid gap-2">
           {items.map((entry, index) => (
             <li
