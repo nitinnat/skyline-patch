@@ -1,16 +1,16 @@
 import * as THREE from 'three'
 import { beeGeometry, birdGeometry, butterflyGeometry, creatureMaterials } from './creatures'
-import { type Body, VISITORS } from './visitors'
+import { type Body, coloursOf, VISITORS } from './visitors'
 
 const SIZE = 192
 
 // How each body sits for its plate in the guide: a bird side on and perched, wings folded; a butterfly or moth from
 // above with its wings open, as in a field guide; a bee or dragonfly from above and a little to the side.
-const POSES: Record<Body, { geometry: () => THREE.BufferGeometry; flap: number; spread: number; eye: [number, number, number] }> = {
-  bird: { geometry: birdGeometry, flap: -0.25, spread: 0.32, eye: [2.3, 0.5, 0.9] },
-  butterfly: { geometry: butterflyGeometry, flap: 0.12, spread: 1, eye: [0, 2.6, -0.35] },
-  moth: { geometry: butterflyGeometry, flap: 0.05, spread: 1, eye: [0, 2.6, -0.35] },
-  bee: { geometry: beeGeometry, flap: 0.25, spread: 1, eye: [1.1, 2.1, 0.7] },
+const POSES: Record<Body, { geometry: () => THREE.BufferGeometry; flap: number; spread: number; eye: [number, number, number]; distance: number }> = {
+  bird: { geometry: birdGeometry, flap: -0.25, spread: 0.32, eye: [2.3, 0.5, 0.9], distance: 1.25 },
+  butterfly: { geometry: butterflyGeometry, flap: 0.12, spread: 1, eye: [0, 2.6, -0.35], distance: 1.75 },
+  moth: { geometry: butterflyGeometry, flap: 0.05, spread: 1, eye: [0, 2.6, -0.35], distance: 1.75 },
+  bee: { geometry: beeGeometry, flap: 0.25, spread: 1, eye: [1.1, 2.1, 0.7], distance: 1.7 },
 }
 
 let plates: Map<string, string> | null = null
@@ -30,6 +30,8 @@ export function portraits() {
   const made = new Map<string, string>()
   const box = new THREE.Box3()
   const size = new THREE.Vector3()
+  const middle = new THREE.Vector3()
+  const point = new THREE.Vector3()
   const geometries = new Map<Body, THREE.BufferGeometry>()
   VISITORS.forEach((visitor, look) => {
     const pose = POSES[visitor.body]
@@ -40,10 +42,15 @@ export function portraits() {
     const mesh = new THREE.InstancedMesh(geometry, materials.material, 1)
     mesh.setMatrixAt(0, new THREE.Matrix4())
     scene.add(mesh)
+    const colours = coloursOf(visitor)
+    const { position, zone } = geometry.attributes
+    box.makeEmpty()
+    for (let i = 0; i < position.count; i++)
+      if (colours[zone.getX(i)] !== undefined) box.expandByPoint(point.fromBufferAttribute(position, i))
     const [x, y, z] = pose.eye
-    const reach = box.setFromObject(mesh).getSize(size).length()
-    camera.position.set(x, y, z).setLength(reach * 1.75)
-    camera.lookAt(0, visitor.body === 'bird' ? -0.05 : 0, 0)
+    box.getCenter(middle)
+    camera.position.set(x, y, z).setLength(box.getSize(size).length() * pose.distance).add(middle)
+    camera.lookAt(middle)
     renderer.render(scene, camera)
     made.set(visitor.key, canvas.toDataURL('image/png'))
     scene.remove(mesh)

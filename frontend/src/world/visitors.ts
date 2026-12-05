@@ -327,6 +327,12 @@ export const welcome = (visitor: Visitor, habitat: Habitat, sky: Sky) =>
 
 export const weight = (visitor: Visitor, habitat: Habitat) => visitor.rarity * (1 + (visitor.lure ? lured(habitat, visitor.lure) : 0))
 
+// The colour of each part of a visitor's body, in the order of PARTS, and undefined for a part it lacks.
+export function coloursOf(visitor: Visitor) {
+  const paint: Partial<Record<string, number>> = { legs: 0x9b7b5e, ...visitor.paint }
+  return PARTS[visitor.body === 'moth' ? 'butterfly' : visitor.body].map((part) => paint[part])
+}
+
 export const visitorsOf = (body: Body) => VISITORS.filter((visitor) => visitor.body === body)
 
 const RUN: Record<string, string> = {
