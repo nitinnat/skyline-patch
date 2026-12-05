@@ -33,6 +33,7 @@ const [bench, lantern] = demoFarm.decorations
 const cleanups: (() => void)[] = []
 
 afterEach(() => {
+  window.sessionStorage.clear()
   cleanups.splice(0).forEach((off) => off())
   vi.clearAllMocks()
 })
@@ -774,6 +775,47 @@ test('Set location opens a sheet with only the location controls, and saving it 
   expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
 })
 
+test('the location card asks once per session; after that the weather sheet holds the location', async () => {
+  serveGarden()
+  const first = await renderFarm()
+  await first.user.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+  first.unmount()
+
+  const { user } = await renderFarm()
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Weather details' }))
+  await user.click(screen.getByRole('button', { name: /Set location/ }))
+
+  expect(await screen.findByRole('dialog', { name: 'Set your location' })).toBeInTheDocument()
+})
+
+test('a placement hides the location card, so the place banner and the dock never stack into three bars', async () => {
+  serveFarm()
+  const { user } = await renderFarm()
+  expect(screen.getByText(LOCATION_PROMPT)).toBeInTheDocument()
+
+  await stand(SHED)
+  await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
+
+  expect(await screen.findByText(BANNER)).toBeInTheDocument()
+  expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
+})
+
+test('the album holds the level, field guide, postcards and collection behind one button', async () => {
+  const { user } = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Album: level 2, 106 experience to level 3' }))
+
+  const album = panel('Album')
+  expect(album.getByRole('tab', { name: 'Level' })).toHaveAttribute('aria-selected', 'true')
+  expect(album.getByRole('region', { name: 'New in the shop at level 3' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Field guide' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Overview' })).not.toBeInTheDocument()
+})
+
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
   serveFarm((farm) => {
     farm.coins = 50
@@ -877,28 +919,45 @@ test('a character that does not load says so, and Try again asks the scene to lo
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('the zoom and Find me buttons drive the scene', async () => {
+test('the zoom buttons drive the scene', async () => {
   const { user } = await renderFarm()
   const zoom = heard('zoom-by')
-  const find = heard('find-hero')
 
   await user.click(screen.getByRole('button', { name: 'Zoom in' }))
   await user.click(screen.getByRole('button', { name: 'Zoom out' }))
-  await user.click(screen.getByRole('button', { name: 'Find me' }))
 
   const [[closer], [farther]] = zoom.mock.calls
   expect(closer).toBeLessThan(1)
   expect(farther).toBeGreaterThan(1)
-  expect(find).toHaveBeenCalledOnce()
 })
 
-test('the Overview button asks the scene for the whole farm', async () => {
+test('Find me frames the gardener, a second tap shows the whole farm, and a touch on the world frees it again', async () => {
   const { user } = await renderFarm()
+  const find = heard('find-hero')
   const overview = heard('overview')
 
-  await user.click(screen.getByRole('button', { name: 'Overview' }))
+  await user.click(screen.getByRole('button', { name: 'Find me' }))
+  expect(find).toHaveBeenCalledOnce()
+  await user.click(screen.getByRole('button', { name: 'Whole farm' }))
+  expect(overview).toHaveBeenCalledOnce()
+  await user.click(screen.getByRole('button', { name: 'Find me' }))
+  expect(find).toHaveBeenCalledTimes(2)
+
+  await user.pointer({ keys: '[MouseLeft]', target: document.querySelector('canvas') ?? document.body })
+  expect(screen.getByRole('button', { name: 'Find me' })).toBeInTheDocument()
+})
+
+test('a long press on Find me shows the whole farm at once', async () => {
+  const { user } = await renderFarm()
+  const find = heard('find-hero')
+  const overview = heard('overview')
+
+  await user.pointer({ keys: '[MouseLeft>]', target: screen.getByRole('button', { name: 'Find me' }) })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
+  await user.pointer({ keys: '[/MouseLeft]' })
 
   expect(overview).toHaveBeenCalledOnce()
+  expect(find).not.toHaveBeenCalled()
 })
 
 test('a zoom button is disabled while the view is at that limit', async () => {
@@ -1022,8 +1081,9 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   unmount()
 
   const { user } = await renderFarm()
-  await user.click(screen.getByRole('button', { name: 'Field guide' }))
-  const guide = panel('Field guide')
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  await user.click(panel('Album').getByRole('tab', { name: 'Field guide' }))
+  const guide = panel('Album')
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
   expect(guide.getByText('1 of 24')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
