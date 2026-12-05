@@ -54,6 +54,7 @@ type Events = {
   'sheet-pot': number | null
   'zoom-by': number
   'find-hero': null
+  overview: null
   'zoom-limits': { nearest: boolean; farthest: boolean }
   'hero-failed': null
   'retry-hero': null
@@ -92,6 +93,7 @@ const listeners: Listeners = {
   'sheet-pot': new Set(),
   'zoom-by': new Set(),
   'find-hero': new Set(),
+  overview: new Set(),
   'zoom-limits': new Set(),
   'hero-failed': new Set(),
   'retry-hero': new Set(),
