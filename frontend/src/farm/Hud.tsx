@@ -169,7 +169,7 @@ export function WeatherSheet({
               className={
                 'pressable grid min-h-22 w-21 shrink-0 snap-start place-items-center content-center gap-1.5 ' +
                 'rounded-card py-2.5 ring-1 lg:w-auto ' +
-                (option === 'live' ? 'lg:col-span-3 lg:flex lg:px-2.5 ' : '') +
+                (option === 'live' ? 'lg:col-span-3 lg:flex lg:min-h-0 lg:items-center lg:justify-center lg:py-2 ' : '') +
                 (option === choice ? 'bg-leaf-soft ring-2 ring-leaf/70' : 'bg-cream shadow-chip ring-line')
               }
               onClick={() => onChoose(option)}

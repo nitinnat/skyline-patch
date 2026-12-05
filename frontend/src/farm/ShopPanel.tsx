@@ -6,7 +6,7 @@ import type { CatalogueItem, FarmOut } from '../api/types'
 import { CoinIcon, DecorationIcon, LockIcon, ShedIcon, ShopIcon } from '../components/icons'
 import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
-import { Button } from '../components/ui'
+import { Button, canHover } from '../components/ui'
 import type { Season } from '../world/season'
 import type { Owned } from './grid'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
@@ -103,11 +103,11 @@ export function ShopPanel({
           </span>
         </div>
         <Button
-          look={short ? 'quiet' : 'coin'}
+          look={short ? 'quiet' : confirming ? 'primary' : 'coin'}
           size="sm"
           aria-label={confirming ? `Confirm buying ${item.name}` : `Buy ${item.name}`}
           disabled={buy.isPending || short}
-          className={confirming ? 'ring-2 ring-coin-deep animate-pop motion-reduce:animate-none' : ''}
+          className={confirming ? 'animate-breathe motion-reduce:animate-none' : ''}
           onClick={() => {
             if (!confirming) {
               play('tap')
@@ -118,7 +118,7 @@ export function ShopPanel({
             buy.mutate(item)
           }}
         >
-          {short ? `Need ${item.price - farm.coins} more` : confirming ? 'Tap to buy' : 'Buy'}
+          {short ? `Need ${item.price - farm.coins} more` : confirming ? `${canHover() ? 'Click' : 'Tap'} again to buy` : 'Buy'}
         </Button>
       </li>
     )

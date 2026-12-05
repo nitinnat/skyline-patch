@@ -133,15 +133,15 @@ def breach(plant: PlantFacts, weather: Weather, today: date) -> tuple[float, str
     low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
     if low is not None and low < plant.min_temp_f:
         return plant.min_temp_f - low, (
-            f"Shelter the {plant.name}: low of {round(low)}F coming, it suffers below {plant.min_temp_f}F."
+            f"Low of {round(low)}F coming, it suffers below {plant.min_temp_f}F."
         )
     if now is not None and now.temp_max_f > plant.max_temp_f:
         return now.temp_max_f - plant.max_temp_f, (
-            f"Shelter the {plant.name}: high of {round(now.temp_max_f)}F today, it suffers above {plant.max_temp_f}F."
+            f"High of {round(now.temp_max_f)}F today, it suffers above {plant.max_temp_f}F."
         )
     if now is not None and now.wind_gust_mph > plant.max_wind_mph:
         return now.wind_gust_mph - plant.max_wind_mph, (
-            f"Shelter the {plant.name}: gusts of {round(now.wind_gust_mph)} mph today, "
+            f"Gusts of {round(now.wind_gust_mph)} mph today, "
             f"it suffers above {plant.max_wind_mph} mph."
         )
     return None
