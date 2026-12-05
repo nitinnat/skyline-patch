@@ -5,7 +5,7 @@ import { demoFarm } from '../test/handlers'
 import { freeForDecoration } from './grid'
 import { worldLook } from '../world/palette'
 import { only } from '../world/season'
-import { buildMeadow, grassAt, meadowGround, meadowPlan } from './meadow'
+import { buildMeadow, grassAt, meadowGround, meadowPlan, overgrowthPlan } from './meadow'
 
 const summer = worldLook(only('summer'))
 
@@ -104,4 +104,49 @@ test('winter keeps only a few flower drifts, whole drifts at a time, and summer 
   expect(summer.reduce((a, b) => a + b)).toBe(all)
   expect(winter.reduce((a, b) => a + b)).toBeLessThan(all * 0.15)
   expect(winterTufts).toBe(tufts)
+})
+
+test('land for sale grows a wild meadow: tall grass everywhere, flowers in drifts of one kind and a few shrubs', () => {
+  const tiles = Array.from({ length: 24 * 10 }, (_, i) => ({ x: 40 + (i % 24), y: 2 + Math.floor(i / 24) }))
+  const details = overgrowthPlan(tiles)
+  const count = (kind: string) => details.filter((detail) => detail.kind === kind).length
+  const flowers = details.filter(({ kind }) => ['daisy', 'buttercup', 'bluebell'].includes(kind))
+  const tileKinds = new Map<string, Set<string>>()
+  for (const flower of flowers) {
+    const at = key(tileOf(flower))
+    tileKinds.set(at, (tileKinds.get(at) ?? new Set()).add(flower.kind))
+  }
+
+  expect(new Set(details.map(({ kind }) => kind))).toEqual(new Set(['tall', 'shrub', 'daisy', 'buttercup', 'bluebell']))
+  expect(count('tall')).toBe(tiles.length * 3)
+  expect(count('shrub')).toBeGreaterThan(0)
+  expect(count('shrub')).toBeLessThan(tiles.length * 0.1)
+  expect(flowers.length).toBeGreaterThan(tiles.length * 0.5)
+  expect([...tileKinds.values()].every((kinds) => kinds.size === 1)).toBe(true)
+  expect(overgrowthPlan(structuredClone(tiles))).toEqual(details)
+})
+
+test('the wild meadow takes its own colours, not the lawn\'s, and winter buries the lawn tufts', () => {
+  const tiles = Array.from({ length: 100 }, (_, i) => ({ x: i % 10, y: Math.floor(i / 10) }))
+  const colours = (look: ReturnType<typeof worldLook>) => {
+    const meadow = buildMeadow(overgrowthPlan(tiles), look, 1)
+    const tall = meadow.meshes.find((mesh) => mesh.count === tiles.length * 3)
+    const colour = new THREE.Color()
+    tall?.getColorAt(0, colour)
+    meadow.dispose()
+    return colour
+  }
+  const lawn = grassAt(0, 0, summer.grass, new THREE.Color())
+  const height = (look: ReturnType<typeof worldLook>) => {
+    const meadow = buildMeadow(meadowPlan(demoFarm), look)
+    const matrix = new THREE.Matrix4()
+    meadow.meshes[0].getMatrixAt(0, matrix)
+    meadow.dispose()
+    return new THREE.Vector3().setFromMatrixScale(matrix).y
+  }
+
+  expect(colours(summer).equals(lawn)).toBe(false)
+  const straw = colours(worldLook(only('winter')))
+  expect(straw.r).toBeGreaterThan(straw.g * 0.95)
+  expect(height(worldLook(only('winter')))).toBeLessThan(height(summer) * 0.6)
 })

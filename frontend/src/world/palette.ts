@@ -21,10 +21,12 @@ type Pair = [number, number]
 interface Look {
   grass: Trio
   worn: number
+  wild: Trio
+  shrub: number
   path: Pair
-  yard: Pair
+  deck: Pair
   soil: Pair
-  grout: number
+  seam: number
   earth: number
   bedrock: number
   bark: number
@@ -53,12 +55,14 @@ const AUTUMN: Trio[] = [
 ]
 
 const SUMMER: Look = {
-  grass: [0x5e9a48, 0x76b257, 0x98c463],
+  grass: [0x5f9e45, 0x72ad50, 0x8bbd5a],
   worn: 0xb7b77a,
+  wild: [0x86a548, 0xa8bf5a, 0xcfcf74],
+  shrub: 0x5f9a4a,
   path: [0xdcbc86, 0xe2c38f],
-  yard: [0xddd0b0, 0xe6d9bb],
+  deck: [0xc29462, 0xd8ab78],
   soil: [0x6b4a32, 0x725037],
-  grout: 0xa89c80,
+  seam: 0x6a4a32,
   earth: 0x9a7650,
   bedrock: 0x7b6a5c,
   bark: 0x7a5a3a,
@@ -77,8 +81,10 @@ const SUMMER: Look = {
 const LOOKS: Record<(typeof SEASONS)[number], Look> = {
   spring: {
     ...SUMMER,
-    grass: [0x62a843, 0x84c452, 0xb2dc66],
+    grass: [0x67aa47, 0x7fbd52, 0x9ccd62],
     worn: 0xc4c27e,
+    wild: [0x6f9f45, 0x8cb752, 0xb3cf6a],
+    shrub: 0x6aa84f,
     crowns: [
       [0x55a445, 0x6fbb50, 0x93d26a],
       [0x55a445, 0x6fbb50, 0x93d26a],
@@ -92,8 +98,10 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
   summer: SUMMER,
   autumn: {
     ...SUMMER,
-    grass: [0x738a3a, 0x97a244, 0xc4b455],
+    grass: [0x84953f, 0x9ba248, 0xb5ae56],
     worn: 0xc9b47a,
+    wild: [0xa98a42, 0xc6a352, 0xdcc174],
+    shrub: 0xd98a40,
     crowns: [...AUTUMN, AUTUMN[0]],
     pine: [0x2a6e4e, 0x337d5c, 0x3e8e6a],
     shade: 0x6e3c1c,
@@ -103,8 +111,10 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
   },
   winter: {
     ...SUMMER,
-    grass: [0x7f8f7c, 0xa6b2a0, 0xd3dbcd],
-    worn: 0xc4bfaa,
+    grass: [0xe6e3dc, 0xefede6, 0xf8f6ef],
+    worn: 0xcdc5b4,
+    wild: [0xc4b08a, 0xd6c49e, 0xe6d9b8],
+    shrub: 0x5e8068,
     path: [0xd2c4a6, 0xd9cbae],
     soil: [0x5c4433, 0x634a38],
     bark: 0x6a5444,
@@ -173,8 +183,11 @@ export function worldLook(mix: SeasonMix) {
     mix,
     grass: [0, 1, 2].map((i) => color((look) => look.grass[i])),
     worn: color((look) => look.worn),
-    ground: { path: pair((look) => look.path), yard: pair((look) => look.yard), soil: pair((look) => look.soil) },
-    grout: color((look) => look.grout).getHex(),
+    wild: [0, 1, 2].map((i) => color((look) => look.wild[i])),
+    shrub: color((look) => look.shrub),
+    ground: { path: pair((look) => look.path), soil: pair((look) => look.soil) },
+    deck: pair((look) => look.deck),
+    seam: color((look) => look.seam).getHex(),
     earth: color((look) => look.earth).getHex(),
     bedrock: color((look) => look.bedrock).getHex(),
     bark: color((look) => look.bark).getHex(),
@@ -233,6 +246,6 @@ export const MEADOW = {
   daisy: [0xf6f2e4, 0xe9b43a],
   buttercup: [0xf3c94a, 0xd9902a],
   bluebell: [0xa996dc, 0xf2e4a6],
-  bramble: [0x3f6b34, 0x4e7d3c],
-  berries: [0x6b2d4a, 0xa33a3a],
+  seed: 0xf4ead0,
+  leafy: [0xe6eedc, 0xd4dec8],
 } as const

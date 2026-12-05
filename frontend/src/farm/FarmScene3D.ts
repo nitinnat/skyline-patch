@@ -48,8 +48,8 @@ import { claimShot, OpeningShot } from './establishing'
 import { around, type Box, FarmCamera, groundBox } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface } from './farmInput'
-import { buildLand, potModel, standBuilding } from './farmLand'
-import { decoration, disposeOwned, Glow } from './farmModels'
+import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
+import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor, FOV, frameGround } from './follow'
@@ -184,6 +184,8 @@ export class FarmScene3D implements Surface {
   private frostForecast = false
   private land = new THREE.Group()
   private things = new THREE.Group()
+  private shadows = contactShadows(0)
+  private grounded: THREE.Object3D[] = []
   private readonly look: WorldLook
   private meadow: ReturnType<typeof buildMeadow>
   private meadowDetails: Detail[] = []
@@ -1135,7 +1137,9 @@ export class FarmScene3D implements Surface {
     this.smoke?.tick(dt, fire)
     const frost = level * Math.max(this.season.mix.winter, this.frostForecast ? 1 : 0)
     setFrost(Math.max(this.season.mix.winter * 0.5, frost), frost)
+    const moving = this.lifted || this.settling.size
     this.settle(dt)
+    if (moving) groundShadows(this.shadows, this.grounded)
     this.moveGhost(dt)
     wetMeadow(this.weather?.look.wet ?? 0)
     this.time += dt
@@ -1287,7 +1291,11 @@ export class FarmScene3D implements Surface {
       model.userData.tile = { x: Math.floor(x), y: Math.floor(z) }
       return model
     })
-    this.things.add(...pots, ...decorations)
+    this.shadows.dispose()
+    this.grounded = pots.filter(({ userData }) => userData.shadow)
+    this.shadows = contactShadows(this.grounded.length)
+    groundShadows(this.shadows, this.grounded)
+    this.things.add(this.shadows, ...pots, ...decorations)
     this.stage.scene.add(this.things)
     this.regrow()
     this.targets = [...pots, ...decorations, ...proxies, ...this.buildings, ...[...this.wild.values()].map(({ stake }) => stake)]
@@ -1560,6 +1568,7 @@ export class FarmScene3D implements Surface {
     this.veil?.remove()
     setFrost(0, 0)
     this.overlay.dispose()
+    this.shadows.dispose()
     this.meadow.dispose()
     this.overgrowth.dispose()
     disposeOwned(this.land)
