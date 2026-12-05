@@ -63,7 +63,7 @@ afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
-async function measure(width: number, height: number, season: Season) {
+async function measure(width: number, height: number, season: Season, react?: (scene: FarmScene3D) => void) {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
@@ -79,6 +79,10 @@ async function measure(width: number, height: number, season: Season) {
   scene.frameHome()
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   run(20)
+  if (react) {
+    react(scene)
+    run(0.4)
+  }
   return countDraws(stage.scene, stage.camera)
 }
 
@@ -96,6 +100,20 @@ test.each(
       `${FARM_BUDGET.triangles} triangles in farm/budget.ts. Optimise it (instance, merge, share materials) or raise the ` +
       'budget on purpose in the PR.',
   ).toBe(true)
+})
+
+test('five plants reacting to their care at once stay inside the draw budget', async () => {
+  const { calls, triangles } = await measure(1440, 900, 'summer', (scene) => {
+    scene.visit(1, 'water', 'watered')
+    scene.visit(2, 'look_in', 'looked_ok')
+    scene.visit(3, 'water', 'watered')
+    scene.visit(4, 'bring_out', 'unsheltered')
+    scene.visit(5, 'protect', 'sheltered')
+    scene.resolveVisits()
+  })
+
+  expect(calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
+  expect(triangles).toBeLessThanOrEqual(FARM_BUDGET.triangles)
 })
 
 test('the count is the same on every run', async () => {

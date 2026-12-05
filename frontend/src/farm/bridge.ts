@@ -1,4 +1,4 @@
-import type { FarmOut, QuestKind, WeatherNow } from '../api/types'
+import type { CareAction, FarmOut, QuestKind, WeatherNow } from '../api/types'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 
@@ -40,7 +40,7 @@ type Events = {
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'set-frost': boolean
-  'quest-answered': { potId: number; kind: QuestKind }
+  'quest-answered': { potId: number; kind: QuestKind; care: CareAction }
   'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null

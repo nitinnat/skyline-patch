@@ -1,8 +1,8 @@
-import type { FarmPot, QuestKind } from '../api/types'
+import type { CareAction, FarmPot, QuestKind } from '../api/types'
 import type { Point } from './grid'
 import { ACTION_SECONDS, type Action } from '../world/heroAnim'
 
-export type Visit = { potId: number; kind: QuestKind }
+export type Visit = { potId: number; kind: QuestKind; care: CareAction }
 export type VisitState = { visit: Visit; phase: 'walking' } | { visit: Visit; phase: 'acting'; elapsed: number }
 
 export const actionFor = (kind: QuestKind): Action => (kind === 'water' ? 'water' : 'wave')
