@@ -52,7 +52,7 @@ import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
 import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, FOV, frameGround } from './follow'
+import { eyeFor, FOV, frameGround, HERO_TALL } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -486,7 +486,7 @@ export class FarmScene3D implements Surface {
   open(timezone: string) {
     if (this.editing || reducedMotion() || !claimShot(timezone)) return this.frameHome()
     const home = this.homeView()
-    this.camera.lookAt(this.farmBoxes(), true)
+    this.camera.overview(this.overviewBoxes(), true)
     this.shot = new OpeningShot(this.camera, home.boxes)
     if (home.yard) this.reportYard(home.yard.area_id)
   }
@@ -512,7 +512,7 @@ export class FarmScene3D implements Surface {
     return { boxes: fits ? wide : plain }
   }
 
-  // Every yard, building and owned decoration on the farm: what the opening shot and Overview frame.
+  // Every yard, building and owned decoration on the farm: what the opening shot and Overview frame on a wide screen.
   private farmBoxes(): Box[] {
     const { layout } = this.farm
     const decorations = owned(this.farm).flatMap(({ decoration: { x, y }, item: { w, h } }) =>
@@ -615,7 +615,13 @@ export class FarmScene3D implements Surface {
     if (this.overviewing) return this.findHero()
     this.shot = null
     this.overviewing = true
-    this.camera.lookAt(this.farmBoxes(), reducedMotion())
+    this.camera.overview(this.overviewBoxes(), reducedMotion())
+  }
+
+  // The whole farm, or on a portrait screen the yards and the cottage, which leave out the far shop rather than shrink.
+  private overviewBoxes(): Box[] {
+    const { yards, cottage } = this.farm.layout
+    return this.camera.aspect() < 1 ? [...yards, cottage] : this.farmBoxes()
   }
 
   findHero() {
@@ -860,8 +866,10 @@ export class FarmScene3D implements Surface {
   private frameVisit(potId: number) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
     const box = pot && !this.editing ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
-    this.camera.setAlongside(box)
-    if (box && reducedMotion()) this.camera.lookAt([around(this.walker.body.position), box], true)
+    const model = this.models.get(potId)
+    const tall = Math.max(HERO_TALL, model ? new THREE.Box3().setFromObject(model).max.y : 0)
+    this.camera.setAlongside(box, tall)
+    if (box && reducedMotion()) this.camera.lookAt([around(this.walker.body.position), box], true, tall)
     else if (box) this.camera.follow()
   }
 
