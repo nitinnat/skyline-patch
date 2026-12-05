@@ -509,6 +509,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             season={season.season}
             focus={overlay.focus}
             dismissed={mode.kind === 'place'}
+            openQuests={open}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}
             onShed={() => {
               play('open')

@@ -16,7 +16,6 @@ export const CONFIRM_MS = 3000
 
 // Items the shop was opened on, from the level-up card or the level sheet.
 const FOCUSED = 'data-focus:bg-coin-soft/70 data-focus:ring-2 data-focus:ring-coin'
-const revealFocus = (list: HTMLUListElement | null) => list?.querySelector('[data-focus]')?.scrollIntoView({ block: 'start' })
 
 // A bought item hands off to the farm to be placed: the page `dismissed` the shop, which then slides away as the item
 // lifts off its card.
@@ -25,6 +24,7 @@ export function ShopPanel({
   season,
   focus = [],
   dismissed,
+  openQuests,
   onBought,
   onShed,
   onToday,
@@ -34,6 +34,7 @@ export function ShopPanel({
   season: Season
   focus?: string[]
   dismissed: boolean
+  openQuests: number
   onBought: (chosen: Owned) => void
   onShed: () => void
   onToday: () => void
@@ -57,8 +58,10 @@ export function ShopPanel({
   }, [armed])
   const locked = (item: CatalogueItem) => item.level > farm.level
   const rank = (item: CatalogueItem) => (locked(item) ? item.level : 0)
-  const shelf = farm.catalogue.filter((item) => item.season === season)
-  const stock = farm.catalogue.filter((item) => !item.season).sort((a, b) => rank(a) - rank(b))
+  const tier = (item: CatalogueItem) => (locked(item) ? 2 : item.price > farm.coins ? 1 : 0)
+  const order = (a: CatalogueItem, b: CatalogueItem) => tier(a) - tier(b) || rank(a) - rank(b)
+  const shelf = farm.catalogue.filter((item) => item.season === season).sort(order)
+  const stock = farm.catalogue.filter((item) => !item.season).sort(order)
   const owned = (item: CatalogueItem) => farm.decorations.filter(({ item_key }) => item_key === item.key).length
   const card = (item: CatalogueItem) => {
     if (locked(item)) return <LockedItem key={item.key} item={item} focused={focus.includes(item.key)} />
@@ -107,7 +110,7 @@ export function ShopPanel({
           size="sm"
           aria-label={confirming ? `Confirm buying ${item.name}` : `Buy ${item.name}`}
           disabled={buy.isPending || short}
-          className={confirming ? 'animate-breathe motion-reduce:animate-none' : ''}
+          className={confirming ? 'relative overflow-hidden animate-breathe motion-reduce:animate-none' : ''}
           onClick={() => {
             if (!confirming) {
               play('tap')
@@ -119,6 +122,14 @@ export function ShopPanel({
           }}
         >
           {short ? `Need ${item.price - farm.coins} more` : confirming ? `${canHover() ? 'Click' : 'Tap'} again to buy` : 'Buy'}
+          {confirming && (
+            <span
+              data-countdown
+              aria-hidden
+              style={{ animationDuration: `${CONFIRM_MS}ms` }}
+              className="absolute inset-x-0 bottom-0 h-[3px] origin-left animate-drain bg-ink/35 motion-reduce:animate-none"
+            />
+          )}
         </Button>
       </li>
     )
@@ -135,7 +146,7 @@ export function ShopPanel({
       subtitle={
         <button
           type="button"
-          className="pressable flex w-fit items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pr-3 pl-2 text-sm font-extrabold text-ink-soft"
+          className="pressable flex min-h-11 w-fit items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pr-3 pl-2 text-sm font-extrabold text-ink-soft"
           onClick={onShed}
         >
           <ShedIcon size={16} />
@@ -146,7 +157,7 @@ export function ShopPanel({
       dismissed={dismissed}
       onClose={onClose}
     >
-      {[...shelf, ...stock].some((item) => !locked(item) && item.price > farm.coins) && (
+      {openQuests > 0 && [...shelf, ...stock].some((item) => !locked(item) && item.price > farm.coins) && (
         <div className="flex items-center gap-3 rounded-card bg-coin-soft/80 p-2.5 pl-3.5 ring-1 ring-coin/30">
           <CoinIcon size={22} />
           <p className="flex-1 text-sm font-bold">Coins come from today's quests.</p>
@@ -170,7 +181,7 @@ export function ShopPanel({
         <h3 id="shop-all-year" className="px-1 font-display text-lg leading-tight font-semibold">
           All year
         </h3>
-        <ul ref={revealFocus} className="grid grid-cols-2 gap-2.5">
+        <ul className="grid grid-cols-2 gap-2.5">
           {stock.map(card)}
         </ul>
       </section>
