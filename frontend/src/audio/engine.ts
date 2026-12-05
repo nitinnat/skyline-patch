@@ -74,7 +74,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
     wasMuted = muted
     if (ctx && bus) bus.master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03)
     if (unmuted) wake()
-    else if (!muted && ctx) void resume(ctx)
+    else if (!muted && ctx && ctx.state !== 'running' && !document.hidden) void resume(ctx)
     else if (muted)
       window.setTimeout(() => {
         if (settings.get().muted) void suspend(ctx)

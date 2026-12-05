@@ -208,10 +208,12 @@ export class FarmScene3D implements Surface {
     this.camera.lookAt(wide.distance <= plain.distance * 1.25 ? wide : plain, true)
   }
 
-  // Eases to one yard, filling the uncovered area with it; the page's yard switcher sends this.
+  // Eases to one yard, filling the uncovered area with it; the page's yard switcher sends this. A pan under way keeps
+  // the camera, and the switch is told the yard still in view.
   focusYard(areaId: number) {
     const yard = this.farm.layout.yards.find(({ area_id }) => area_id === areaId)
-    if (!yard) return
+    if (this.camera.panning && this.shownYard !== null) return bridge.emit('yard-focused', this.shownYard)
+    if (!yard || this.camera.panning) return
     this.camera.lookAt(this.camera.frame([yard]), false)
     this.reportYard(areaId)
   }

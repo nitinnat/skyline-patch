@@ -176,3 +176,19 @@ test('arranging stops following, so the camera holds still instead of chasing th
 
   expect(cam.focus.x).toBeCloseTo(focus.x)
 })
+
+test('a yard frame or an inset that arrives during a pan waits until the pan ends', () => {
+  const { cam } = camera()
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
+  cam.panStart(195, 422)
+
+  cam.lookAt(cam.frame([YARD]), false)
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 300 }, false)
+  run(cam, 0.5)
+
+  expect(cam.mode.kind).toBe('pan')
+  expect(cam.inset.bottom).toBe(120)
+  cam.panEnd(false)
+  cam.step(1 / 60, still)
+  expect(cam.inset.bottom).toBe(300)
+})
