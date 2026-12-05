@@ -9,6 +9,13 @@ class Settings(BaseSettings):
     media_dir: Path = Path("/data/media")
     media_quota_bytes: int = 2 * 1024**3
     weather_base_url: str = "https://api.open-meteo.com"
+    tls_dir: Path = Path("/data/tls")
+    # The laptop's names on the home network, comma separated: its .local name and private addresses.
+    lan_hosts: str = ""
+
+    @property
+    def lan_host_list(self) -> list[str]:
+        return [host.strip() for host in self.lan_hosts.split(",") if host.strip()]
 
 
 settings = Settings()

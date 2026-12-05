@@ -100,7 +100,18 @@ test('Setup on the laptop pairs a phone with a short-lived code and lists paired
   const user = renderApp('/setup')
 
   const phones = await screen.findByRole('region', { name: 'Phones' })
-  expect(within(phones).getByText(/port 5181/)).toBeInTheDocument()
+  expect(await within(phones).findByRole('img', { name: 'QR code for https://garden-laptop.local:5181' })).toHaveAttribute(
+    'src',
+    '/api/pairing/phone.svg',
+  )
+  expect(within(phones).getByRole('link', { name: 'download the profile', hidden: true })).toHaveAttribute(
+    'href',
+    '/api/pairing/ca.mobileconfig',
+  )
+  expect(within(phones).getByRole('link', { name: 'download the certificate', hidden: true })).toHaveAttribute(
+    'href',
+    '/api/pairing/ca.crt',
+  )
   await user.click(within(phones).getByRole('button', { name: 'Pair a phone' }))
   expect(await within(phones).findByLabelText(`Code ${demoCode.code.split('').join(' ')}`)).toHaveTextContent(
     demoCode.code,
@@ -123,25 +134,38 @@ test('a paired phone does not see the pairing controls in Setup', async () => {
   expect(screen.queryByRole('region', { name: 'Phones' })).not.toBeInTheDocument()
 })
 
-test('a code goes away once a phone has used it, and removing that phone does not bring it back', async () => {
-  const devices: { id: number; name: string; created_at: string; last_seen: string }[] = []
+test('a code goes away as soon as the server says it stopped working, and New code replaces it at once', async () => {
+  const code = { expires_in: 300 as number | null }
+  let issued = 0
   server.use(
-    http.get('/api/pairing/devices', () => HttpResponse.json(devices)),
-    http.delete('/api/pairing/devices/:id', () => {
-      devices.splice(0)
-      return new HttpResponse(null, { status: 204 })
+    http.get('/api/pairing/codes', () => HttpResponse.json(code)),
+    http.post('/api/pairing/codes', () => {
+      issued += 1
+      code.expires_in = 300
+      return HttpResponse.json({ code: issued === 1 ? '111111' : '222222', expires_in: 300 }, { status: 201 })
     }),
   )
   const user = renderApp('/setup')
   const phones = await screen.findByRole('region', { name: 'Phones' })
   await user.click(within(phones).getByRole('button', { name: 'Pair a phone' }))
-  expect(await within(phones).findByText(demoCode.code)).toBeInTheDocument()
+  expect(await within(phones).findByText('111111')).toBeInTheDocument()
 
-  devices.push({ id: 3, name: 'Safari on iPhone', created_at: '2026-06-15T08:30:00Z', last_seen: '2026-06-15T08:30:00Z' })
-  await within(phones).findByText('Safari on iPhone', {}, { timeout: 4000 })
-  expect(within(phones).queryByText(demoCode.code)).not.toBeInTheDocument()
-  await user.click(within(phones).getByRole('button', { name: 'Remove Safari on iPhone' }))
+  await user.click(within(phones).getByRole('button', { name: 'New code' }))
+  expect(await within(phones).findByText('222222')).toBeInTheDocument()
 
-  expect(await within(phones).findByRole('button', { name: 'Pair a phone' })).toBeInTheDocument()
-  expect(within(phones).queryByText(demoCode.code)).not.toBeInTheDocument()
+  code.expires_in = null
+  expect(await within(phones).findByRole('button', { name: 'Pair a phone' }, { timeout: 4000 })).toBeInTheDocument()
+  expect(within(phones).queryByText('222222')).not.toBeInTheDocument()
+})
+
+test('the phone gets steps to trust the laptop before it pairs', async () => {
+  serveAccess('none')
+  renderApp()
+
+  const form = await screen.findByRole('form', { name: 'Pair this device' })
+  expect(within(form).getByText('First time on this phone')).toBeInTheDocument()
+  expect(within(form).getByRole('link', { name: 'download the profile', hidden: true })).toHaveAttribute(
+    'href',
+    '/api/pairing/ca.mobileconfig',
+  )
 })
