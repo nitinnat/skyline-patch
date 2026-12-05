@@ -6,3 +6,6 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .factory/secrets/
+.factory/logs/
+.factory/state/
+.factory/local.env

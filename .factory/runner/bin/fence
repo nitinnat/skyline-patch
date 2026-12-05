@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# As root, before anything else in an agent container: the user sandbox gets no network beyond loopback, IPv4 and IPv6.
+set -euo pipefail
+iptables -A OUTPUT -m owner --uid-owner sandbox ! -o lo -j REJECT
+ip6tables -A OUTPUT -m owner --uid-owner sandbox ! -o lo -j REJECT

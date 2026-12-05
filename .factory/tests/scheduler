@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Fixture-driven checks of the orchestrator and the board with GitHub and Docker stubbed out: board transitions and read
+# failures, the job watchdog (including jobs with no item), orphaned runners, unit quotas, malformed results, owner answers,
+# escalation, build failures and the main tripwire. Runs in a few seconds. Usage: .factory/tests/scheduler
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+factory="$here/../../bin/factory"
+board_script="$here/../runner/bin/board"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+failures=0
+pass() { echo "ok    $1"; }
+fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
+expect() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
+
+# --- the board, with a fake gh on PATH
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/gh" <<'GH'
+#!/usr/bin/env bash
+[[ -z ${FAKE_FAIL:-} ]] || exit 1
+case "$1 $2" in
+  "issue view") printf '%s' "$FAKE_LABELS" ;;
+  "issue edit") echo "$*" >>"$FAKE_LOG" ;;
+  "issue list") echo "$FAKE_ISSUES" ;;
+esac
+GH
+chmod +x "$tmp/bin/gh"
+b() { PATH="$tmp/bin:$PATH" FACTORY_REPO=o/r FAKE_LOG="$tmp/edits" "$board_script" "$@" 2>/dev/null; }
+edits() { cat "$tmp/edits" 2>/dev/null; }
+
+: >"$tmp/edits"; FAKE_LABELS=$'status: Ready\npriority: P2' b set 5 status Building
+expect "board moves Ready to Building, dropping Ready" '[[ $(edits) == *"--add-label status: Building"*"--remove-label status: Ready"* ]]'
+: >"$tmp/edits"; FAKE_LABELS='status: Ideas' b set 5 status Building
+expect "board refuses Ideas to Building" '[[ $? != 0 && -z $(edits) ]]'
+: >"$tmp/edits"; FAKE_FAIL=1 FAKE_LABELS='status: Ready' b set 5 status Building
+expect "board stops when the labels cannot be read" '[[ $? != 0 && -z $(edits) ]]'
+: >"$tmp/edits"; FAKE_LABELS=$'status: Building\nstatus: Testing' b set 5 status "Ready to merge"
+expect "board refuses an issue with two statuses" '[[ $? != 0 && -z $(edits) ]]'
+: >"$tmp/edits"; FAKE_LABELS='status: Testing' b set 5 status Testing
+expect "board leaves a status that is already set" '[[ $? == 0 && -z $(edits) ]]'
+FAKE_ISSUES='[{"number":1,"title":"a","url":"u","labels":[{"name":"status: Building"},{"name":"status: Testing"}]},{"number":2,"title":"b","url":"u","labels":[]}]'
+expect "board lists conflicting statuses and skips unlabelled issues" \
+  '[[ $(FAKE_ISSUES=$FAKE_ISSUES b list | jq -c "map({number, conflict})") == "[{\"number\":1,\"conflict\":true}]" ]]'
+
+# --- the orchestrator, sourced with its outside world replaced
+export FACTORY_HOME=$tmp/home
+mkdir -p "$FACTORY_HOME/secrets" && echo GH_TOKEN=dummy >"$FACTORY_HOME/secrets/github.env"
+FACTORY_LIB=1 source "$factory"
+set +e
+calls=$tmp/calls
+docker() { echo "docker $*" >>"$calls"; [[ $1 != ps ]] || echo "c1"; }
+notify() { echo "notify $1" >>"$calls"; }
+board() { echo "board $*" >>"$calls"; }
+make_job() { mkdir -p "$jobs/$1"; echo "$2" >"$jobs/$1/role"; echo "$3" >"$jobs/$1/item"; echo "$4" >"$jobs/$1/started"; echo "$5" >"$jobs/$1/pid"; }
+
+make_job 100-pm pm "" $(($(date +%s) - (JOB_TIMEOUT_MIN + 10) * 60)) $$
+make_job 101-test-7 test 7 "$(date +%s)" 999999
+: >"$calls"; reap
+expect "the watchdog stops an overdue job that has no item" '[[ -f $jobs/100-pm/killed ]] && grep -q "docker stop -t 30 c1" "$calls"'
+expect "a job whose runner is gone is cleaned up" '[[ $(cat $jobs/101-test-7/done 2>/dev/null) == orphaned ]]'
+expect "running lists the role and an empty item" '[[ $(running | grep 100-pm) == "100-pm|pm||"* ]]'
+
+now=$(date +%s)
+printf '%s\tpm\t\tj1\n%s\treview\t\tj2\t4\n%s\ttest\t3\tj3\t1\n' "$now" "$now" "$now" >"$state/jobs.tsv"
+slots=2 MAX_JOBS_PER_HOUR=8
+expect "units count review jobs by their items and old lines as one" '[[ $(units_since $((now - 3600))) == 6 ]]'
+expect "room for 2 more units under an hourly cap of 8" 'room 2 >/dev/null'
+expect "no room for 3 more units under an hourly cap of 8" '! room 3 >/dev/null'
+touch "$state/rebuild-needed"
+expect "no room while an image rebuild is pending" '! room 1 >/dev/null'
+rm -f "$state/rebuild-needed"
+
+rm -rf "$jobs"/*; : >"$state/costs.tsv"
+make_job 200-implement-4 implement 4 "$now" 1 && echo ok >"$jobs/200-implement-4/done"
+echo '{"factory": "not json' >"$jobs/200-implement-4/agent.json"
+echo '{"published": true, "questions": {"4": 4444}, "summary": "s", "refused": []}' >"$jobs/200-implement-4/published.json"
+collect >/dev/null
+expect "a malformed agent result is quarantined and costs nothing" '[[ -f $jobs/200-implement-4/agent.invalid ]] && [[ $(cut -f6 "$state/costs.tsv") == 0 ]]'
+expect "the question comment is recorded for answer polling" '[[ $(cat $state/questions/4) == 4444 ]]'
+rm -f "$jobs/200-implement-4/collected"; collect >/dev/null
+expect "collecting a job twice records it once" '[[ $(grep -c 200-implement-4 "$state/costs.tsv") == 1 ]]'
+
+items='[{"number":9,"status":"Needs owner","labels":["needs-owner"]}]'
+echo 100 >"$state/questions/9"
+comments_fixture='[{"id":90,"user":'"$OWNER_ID"',"body":"before the question"},{"id":101,"user":999,"body":"a collaborator says go"},{"id":102,"user":'"$OWNER_ID"',"body":"<!-- factory -->\nfactory note"}]'
+gh_() { [[ $1 == api ]] && jq -c '.[]' <<<"$comments_fixture"; }
+: >"$calls"; answers
+expect "a collaborator's or the factory's comment is not an owner answer" '! grep -q "board set 9 status Ideas" "$calls"'
+comments_fixture=${comments_fixture%]}',{"id":103,"user":'"$OWNER_ID"',"body":"(b) please"}]'
+: >"$calls"; answers
+expect "the owner's comment after the question sends the item back to Ideas" 'grep -q "board set 9 status Ideas" "$calls" && [[ ! -f $state/questions/9 ]]'
+
+gh_() { if [[ "$1 $2" == "issue comment" ]]; then echo posted >>"$tmp/posted"; echo "https://github.com/o/r/issues/5#issuecomment-555"; fi; }
+escalate 5 "question" && escalate 5 "question"
+expect "escalating twice posts one question" '[[ $(grep -c posted "$tmp/posted") == 1 && $(cat $state/questions/5) == 555 ]]'
+
+gh_() { return 1; }
+: >"$calls"
+expect "a failed lockfile fetch fails the build before docker runs" '! build >/dev/null 2>&1 && ! grep -q "docker build" "$calls"'
+
+echo aaaa >"$state/main.sha"
+gh_() { case $2 in */pulls) echo 0 ;; *) echo bbbb ;; esac; }
+tripwire
+expect "main moving without a merged PR trips the factory" '[[ -f $state/tripped ]]'
+
+expect "plist values are XML-escaped" '[[ $(xml "/a&b<c") == "/a&amp;b&lt;c" ]]'
+
+((failures == 0)) && echo "All scheduler checks passed." || { echo "$failures scheduler checks failed."; exit 1; }

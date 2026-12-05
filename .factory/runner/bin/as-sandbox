@@ -1,0 +1,8 @@
+#!/bin/bash
+# CLAUDE_CODE_SHELL_PREFIX: Claude Code passes each Bash command here; it runs as sandbox with a clean environment.
+exec sudo -n -u sandbox -- env -i HOME=/home/sandbox USER=sandbox LANG=C.UTF-8 TERM=dumb \
+  PATH=/opt/factory/bin:/opt/venv/bin:/usr/lib/postgresql/16/bin:/usr/local/bin:/usr/bin:/bin \
+  VIRTUAL_ENV=/opt/venv PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers MEDIA_DIR=/tmp/media \
+  DATABASE_URL=postgresql+asyncpg://garden:garden@localhost:5432/garden \
+  TEST_DATABASE_URL=postgresql+asyncpg://garden:garden@localhost:5432/garden_test \
+  bash -c 'umask 002 && eval "$1"' bash "$*"
