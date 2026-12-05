@@ -236,6 +236,8 @@ export class FarmScene3D implements Surface {
     model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
     this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion())
     this.stage.scene.add(model)
+    const { w, h } = chosen.item
+    this.camera.lookAt({ centre: { x: spot.x + w / 2, z: spot.y + h / 2 }, distance: this.camera.distance }, false)
   }
 
   private dropGhost() {

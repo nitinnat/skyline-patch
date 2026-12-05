@@ -51,35 +51,31 @@ export function PlaceBanner({
   }, [saving, save])
   return (
     <Panel label={moving ? 'Move a decoration' : 'Place a decoration'}>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2.5">
         <span className="grid size-12 shrink-0 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
           <DecorationIcon item={item.key} size={34} />
         </span>
-        <div className="grid flex-1 gap-0.5 leading-tight">
+        <div className="grid min-w-[12rem] flex-1 gap-0.5 leading-tight">
           <p className="font-extrabold">{moving ? `Move the ${item.name}` : `Place the ${item.name}`}</p>
           <p className="text-sm font-bold text-ink-soft">
             {aim ? 'Tap a free spot on the grass.' : 'No free spot on the grass right now.'}
           </p>
         </div>
-      </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          look="ghost"
-          disabled={saving}
-          onClick={() => {
-            dispatch({ type: 'cancel', chosen })
-            onKeep()
-          }}
-        >
-          {moving ? 'Cancel' : 'Keep in shed for later'}
-        </Button>
-        <Button
-          look="primary"
-          disabled={saving || !aim}
-          onClick={() => aim && save(aim)}
-        >
-          Place
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            look="ghost"
+            disabled={saving}
+            onClick={() => {
+              dispatch({ type: 'cancel', chosen })
+              onKeep()
+            }}
+          >
+            {moving ? 'Cancel' : 'Keep in shed for later'}
+          </Button>
+          <Button look="primary" disabled={saving || !aim} onClick={() => aim && save(aim)}>
+            Place
+          </Button>
+        </div>
       </div>
       <ErrorText error={error} />
     </Panel>
