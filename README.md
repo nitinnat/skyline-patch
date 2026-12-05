@@ -26,6 +26,8 @@ On a paired phone, Setup's Phones panel only says the phone is paired and lists 
 
 A phone stays paired for 400 days, or until it is removed in the Phones panel.
 
+To play full screen, add the secure address to the home screen (iPhone: Share, Add to Home Screen; Android: Install app). An iPhone keeps a home screen app's cookies apart from Safari's, so the app opens on the pairing screen once: make a new code on the laptop and type it there.
+
 The laptop boundary relies on port 5180 being published on the laptop's loopback only. Use Docker Desktop, or Docker Engine 28 or later.
 
 ### Replacing the CA
