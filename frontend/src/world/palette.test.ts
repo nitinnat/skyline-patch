@@ -5,14 +5,15 @@ import { only, seasonOn } from './season'
 
 const hex = (colors: THREE.Color[]) => colors.map((color) => color.getHex())
 
-test('summer is exactly the look the world had before the palette', () => {
+test('summer is the base look: lush grass, a golden wild meadow and warm decking', () => {
   const look = worldLook(only('summer'))
-  expect(hex(look.grass)).toEqual([0x5e9a48, 0x76b257, 0x98c463])
+  expect(hex(look.grass)).toEqual([0x5f9e45, 0x72ad50, 0x8bbd5a])
+  expect(hex(look.wild)).toEqual([0x86a548, 0xa8bf5a, 0xcfcf74])
   expect(look.worn.getHex()).toBe(0xb7b77a)
   expect(hex(look.ground.path)).toEqual([0xdcbc86, 0xe2c38f])
-  expect(hex(look.ground.yard)).toEqual([0xddd0b0, 0xe6d9bb])
+  expect(hex(look.deck)).toEqual([0xc29462, 0xd8ab78])
   expect(hex(look.ground.soil)).toEqual([0x6b4a32, 0x725037])
-  expect([look.grout, look.earth, look.bedrock, look.bark]).toEqual([0xa89c80, 0x9a7650, 0x7b6a5c, 0x7a5a3a])
+  expect([look.seam, look.earth, look.bedrock, look.bark]).toEqual([0x6a4a32, 0x9a7650, 0x7b6a5c, 0x7a5a3a])
   expect(look.bloom).toBe(1)
   expect(SUMMER_LIGHT).toEqual({
     day: { sky: 0xe4f1ff, ground: 0xa08f6c, sun: 0xfff0d8, fog: 0xd7efff, hemi: 1, power: 2.5, env: 0.3 },
@@ -32,6 +33,17 @@ test('summer trees keep their old colours, shaded toward the old deep green', ()
   expect(round.crown(1, color).equals(expected)).toBe(true)
   expect(pine.crown(2, color).getHex()).toBe(0x45a57a)
   expect(round.bare || round.blossom).toBe(false)
+})
+
+test('winter lies under clean snow, never a grey-green wash, with pale straw standing in the wild meadow', () => {
+  const winter = worldLook(only('winter'))
+  for (const color of winter.grass) {
+    const channels = [16, 8, 0].map((shift) => (color.getHex() >> shift) & 255)
+    expect(Math.min(...channels)).toBeGreaterThan(0xd0)
+    expect(Math.max(...channels) - Math.min(...channels)).toBeLessThan(0x20)
+  }
+  const [straw] = winter.wild
+  expect(straw.r).toBeGreaterThan(straw.b)
 })
 
 test('each season looks clearly different from the others', () => {

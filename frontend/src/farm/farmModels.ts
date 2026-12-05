@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Builder } from '../world/plants/kit'
 import type { PlannedBuilding } from './farmPlan'
 
 // Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
@@ -316,6 +317,54 @@ export const FENCE = {
   post: () => rounded(0.13, 0.78, 0.13, 0.03),
   rail: () => rounded(1, 0.07, 0.05, 0.02),
   material: () => paint(WOOD),
+}
+
+function pool() {
+  const size = 64
+  const data = new Uint8Array(size * size * 4).fill(255)
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const r = Math.hypot(i + 0.5 - size / 2, j + 0.5 - size / 2) / (size / 2)
+      data[(j * size + i) * 4 + 3] = 255 * (1 - THREE.MathUtils.smoothstep(r, 0.3, 1))
+    }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+const contactPaint = new THREE.MeshBasicMaterial({
+  color: 0x2a1c10,
+  map: pool(),
+  transparent: true,
+  opacity: 0.55,
+  depthWrite: false,
+})
+shared.add(contactPaint)
+
+// A soft shadow pooled under a pot, one unit across, so it sits on the floor rather than hovering over it.
+export const contactShadow = () =>
+  new THREE.Mesh(geo('contact', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), contactPaint)
+
+const IRON = 0x34383c
+const railingPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })
+shared.add(railingPaint)
+
+// A balcony railing: square wooden posts, and between each pair a span one tile long of a flat wooden handrail over
+// slim iron balusters and a low iron rail.
+export const RAILING = {
+  post: () => rounded(0.12, 0.8, 0.12, 0.025),
+  span: () =>
+    geo('railing-span', () => {
+      const b = new Builder()
+      const at = (x: number, y: number) => new THREE.Matrix4().makeTranslation(x, y, 0)
+      b.add(rounded(1, 0.05, 0.12, 0.02), at(0, 0.765), 'matte', WOOD)
+      b.add(geo('railing-rail', () => new THREE.BoxGeometry(1, 0.035, 0.04)), at(0, 0.1), 'matte', IRON)
+      const baluster = geo('railing-baluster', () => new THREE.BoxGeometry(0.03, 0.66, 0.03))
+      for (const x of [-0.375, -0.125, 0.125, 0.375]) b.add(baluster, at(x, 0.42), 'matte', IRON)
+      const [[, merged]] = b.geometries()
+      return merged
+    }),
+  material: railingPaint,
 }
 
 function crown(key: string, r: number, y: number, dx: number, dz: number, light: boolean, squash = 0.85) {
