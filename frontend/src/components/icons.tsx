@@ -49,6 +49,12 @@ export const FindIcon = (p: IconProps) => (
   </Line>
 )
 
+export const OverviewIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3.5 8.5v-5h5M15.5 3.5h5v5M20.5 15.5v5h-5M8.5 20.5h-5v-5" />
+  </Line>
+)
+
 export const CheckIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -608,6 +614,154 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M13.5 16a2.3 1.3 0 1 0 2.8-1.6L14.7 16z" fill="#6a9a50" />
       <path d="M5.5 11.5V5.5M7 11V7M4.2 12.3V8.2" stroke="#4d7d3c" />
       <path d="M7 7.2V4.6" stroke="#6b4a2e" strokeWidth="1.8" />
+    </>
+  ),
+  blossom_planter: (
+    <>
+      <path d="M12 15v-3.5" stroke="#6b4a2f" strokeWidth="1.6" />
+      <circle cx="12" cy="8.2" r="5.2" fill="#f2b5c6" stroke="#c9789a" />
+      <circle cx="9.4" cy="7.2" r="1.1" fill="#fff7f9" />
+      <circle cx="13.9" cy="6" r="1.1" fill="#fff7f9" />
+      <circle cx="12.8" cy="10.2" r="1.1" fill="#fff7f9" />
+      <circle cx="15.4" cy="9.4" r=".8" fill="#e58aa8" />
+      <path d="M6 14.5h12l-1.3 6.5H7.3z" fill="#a6764b" stroke="#6b4a2f" />
+      <path d="M5.5 14h13v2h-13z" fill="#c08c5d" stroke="#6b4a2f" />
+    </>
+  ),
+  birdhouse: (
+    <>
+      <path d="M12 21v-6.5" stroke="#6b4a2f" strokeWidth="2" />
+      <path d="M7.2 10h9.6v5.5H7.2z" fill="#e3c08c" stroke="#7a5236" />
+      <path d="M5 10.6L12 4.5l7 6.1z" fill="#5f8a9e" stroke="#3c5f70" />
+      <circle cx="12" cy="12.2" r="1.5" fill="#3b2a1e" />
+      <path d="M12 14.6h1.8" stroke="#6b4a2f" strokeWidth="1.2" />
+    </>
+  ),
+  bulb_basket: (
+    <>
+      <path d="M5.8 13.5c0-6.5 12.4-6.5 12.4 0" fill="none" stroke="#a37a4f" strokeWidth="1.3" />
+      <path d="M8.5 13V8.7M12 13V7.2M15.5 13V9.2" stroke="#3f8a3a" strokeWidth="1.4" />
+      <path d="M7.3 8.9c0-1.7.5-2.7 1.2-2.7s1.2 1 1.2 2.7z" fill="#ef6b7a" stroke="#b8424f" strokeWidth=".8" />
+      <circle cx="12" cy="6.6" r="1.7" fill="#f6cf3a" stroke="#c49a14" strokeWidth=".8" />
+      <circle cx="12" cy="6.6" r=".7" fill="#f08a24" />
+      <path d="M14.3 9.4c0-1.7.5-2.7 1.2-2.7s1.2 1 1.2 2.7z" fill="#a77ae8" stroke="#7650b8" strokeWidth=".8" />
+      <path d="M4.5 13h15l-1.8 7.5H6.3z" fill="#cf9f5e" stroke="#7a5236" />
+      <path d="M5.1 15.5h13.8M5.7 18h12.6M8.5 13l-.6 7.5M12 13v7.5M15.5 13l.6 7.5" stroke="#8c6236" strokeOpacity=".55" />
+    </>
+  ),
+  deck_chair: (
+    <>
+      <path d="M7 4.2l9 16.8M17.6 13.6L9 21" stroke="#8a6a4f" strokeWidth="1.6" />
+      <path d="M7.7 5.5c1.2 6.5 3.5 9.1 9.7 8" fill="none" stroke="#3f7fb5" strokeWidth="3.6" strokeLinecap="butt" />
+      <path
+        d="M7.7 5.5c1.2 6.5 3.5 9.1 9.7 8"
+        fill="none"
+        stroke="#f6efe2"
+        strokeWidth="3.6"
+        strokeDasharray="1.6 1.6"
+        strokeLinecap="butt"
+      />
+    </>
+  ),
+  hammock: (
+    <>
+      <path d="M3.5 21V5.5M20.5 21V5.5" stroke="#7a5236" strokeWidth="2" />
+      <path d="M3.5 7.5l2 2.6M20.5 7.5l-2 2.6" stroke="#c4a364" />
+      <path d="M5.5 10c2.6 6 10.4 6 13 0" fill="none" stroke="#e0664c" strokeWidth="3.4" strokeLinecap="butt" />
+      <path
+        d="M5.5 10c2.6 6 10.4 6 13 0"
+        fill="none"
+        stroke="#f6efe2"
+        strokeWidth="3.4"
+        strokeDasharray="1.8 1.8"
+        strokeLinecap="butt"
+      />
+    </>
+  ),
+  citrus_crate: (
+    <>
+      <circle cx="8" cy="11" r="2.7" fill="#f08a24" stroke="#c4661a" />
+      <circle cx="12.6" cy="10.4" r="2.7" fill="#f6a12e" stroke="#c4661a" />
+      <ellipse cx="17" cy="11.2" rx="2.5" ry="2.1" fill="#f2d33c" stroke="#c4a31a" />
+      <path d="M12.6 7.7c.8-1.3 2-1.5 2.7-1.1-.4 1-1.5 1.5-2.7 1.1z" fill="#4d7d3c" />
+      <path d="M4 12.5h16v8H4z" fill="#d1a26e" stroke="#7a5236" />
+      <path d="M4 15.2h16M4 17.9h16" stroke="#7a5236" strokeOpacity=".55" />
+      <path d="M9 13.8h6" stroke="#7a5236" strokeWidth="1.4" />
+    </>
+  ),
+  pumpkin_stack: (
+    <>
+      <ellipse cx="12" cy="16.6" rx="7.6" ry="4.4" fill="#e07a2a" stroke="#a3501a" />
+      <path d="M12 12.3v8.6M8.2 13c-1 2.4-1 5 0 7.3M15.8 13c1 2.4 1 5 0 7.3" fill="none" stroke="#a3501a" strokeOpacity=".7" />
+      <ellipse cx="12.4" cy="9.6" rx="4.3" ry="3" fill="#f0a443" stroke="#a3501a" />
+      <path d="M10.6 7c-.5 1.6-.5 3.5 0 5.2M14.2 7c.5 1.6.5 3.5 0 5.2" fill="none" stroke="#a3501a" strokeOpacity=".6" />
+      <path d="M12.4 6.8V4.9l1.3-.9" stroke="#5c6b35" strokeWidth="1.4" />
+      <path d="M13.6 5.6c1.2-.8 2.5-.6 3 .2-.9.7-2.1.6-3-.2z" fill="#6a8a3a" />
+    </>
+  ),
+  leaf_pile: (
+    <>
+      <path d="M2.5 19.8c1-4.2 4.6-7.6 9.5-7.6s8.5 3.4 9.5 7.6z" fill="#c8662e" stroke="#8a3e1a" />
+      <g stroke="none">
+        <ellipse cx="7.5" cy="16.6" rx="1.8" ry="1" fill="#e9a23b" transform="rotate(-25 7.5 16.6)" />
+        <ellipse cx="11.6" cy="14.3" rx="1.8" ry="1" fill="#d9472e" transform="rotate(20 11.6 14.3)" />
+        <ellipse cx="15.8" cy="16.2" rx="1.8" ry="1" fill="#f0c04a" transform="rotate(-10 15.8 16.2)" />
+        <ellipse cx="12.4" cy="18.2" rx="1.8" ry="1" fill="#a8452a" transform="rotate(35 12.4 18.2)" />
+        <ellipse cx="18" cy="18.8" rx="1.5" ry=".9" fill="#e9a23b" transform="rotate(15 18 18.8)" />
+        <ellipse cx="5.4" cy="19" rx="1.5" ry=".9" fill="#d9472e" transform="rotate(-40 5.4 19)" />
+      </g>
+      <ellipse cx="17.5" cy="7.5" rx="1.9" ry="1" fill="#e9a23b" transform="rotate(30 17.5 7.5)" />
+      <ellipse cx="6.5" cy="9" rx="1.6" ry=".9" fill="#d9472e" transform="rotate(-30 6.5 9)" />
+    </>
+  ),
+  wheelbarrow: (
+    <>
+      <circle cx="9.4" cy="9.6" r="2.2" fill="#e07a2a" stroke="#a3501a" strokeWidth=".9" />
+      <circle cx="13.3" cy="9.9" r="2" fill="#e8c14a" stroke="#b08a1a" strokeWidth=".9" />
+      <ellipse cx="6.4" cy="10.3" rx="1.9" ry="1.5" fill="#6f8f3f" stroke="#4a6a2a" strokeWidth=".9" />
+      <path d="M3.8 11h13.4l-2.2 5H6.4z" fill="#4f7f84" stroke="#2f5254" />
+      <path d="M16.3 12.2l5 2.6M13.8 16l1.6 4.6" stroke="#7a5236" strokeWidth="1.6" />
+      <circle cx="6.8" cy="18" r="2.7" fill="#5c5f66" stroke="#3b3a3e" />
+      <circle cx="6.8" cy="18" r=".8" fill="#c4c0b8" />
+    </>
+  ),
+  frosted_evergreen: (
+    <>
+      <path d="M12 2.8l4.8 5.8h-2l3.4 4.8h-3l2.2 3.4H6.6l2.2-3.4h-3l3.4-4.8h-2z" fill="#3f6b45" stroke="#2a4a30" />
+      <path d="M10 7.4l2-1.6 2 1.6M8.6 12.3l3.4-1.5 3.4 1.5M7.6 15.9l4.4-1.5 4.4 1.5" fill="none" stroke="#f4f8fb" strokeWidth="1.4" />
+      <circle cx="12" cy="3.3" r=".9" fill="#f4f8fb" />
+      <path d="M8.2 16.8h7.6l-1 4.4H9.2z" fill="#b5523a" stroke="#6e3122" />
+      <path d="M7.8 16.8h8.4" stroke="#6e3122" strokeWidth="1.4" />
+    </>
+  ),
+  brazier: (
+    <>
+      <path d="M12 3.6c2.6 3 3.6 5.2 2.6 8.6H9.4c-1-3.4 0-5.6 2.6-8.6z" fill="#f4a02c" />
+      <path d="M8.4 6.8c1.1 1.4 1.4 3 .8 5.4M15.8 7.2c-.9 1.3-1.2 2.8-.7 5" fill="none" stroke="#f08a24" strokeWidth="1.4" />
+      <path d="M12 7.2c1.2 1.6 1.6 3 1 5h-2c-.6-2 0-3.4 1-5z" fill="#ffe08a" />
+      <path d="M7.4 20.8l2-5.6M16.6 20.8l-2-5.6M12 20.8v-5.6" stroke="#3b3a3e" strokeWidth="1.4" />
+      <path d="M5 12h14c-.5 2.6-3 4-7 4s-6.5-1.4-7-4z" fill="#4a4f57" stroke="#2e3236" />
+      <path d="M4.6 12h14.8" stroke="#2e3236" strokeWidth="1.6" />
+    </>
+  ),
+  woodpile: (
+    <>
+      <g fill="#c99a6a" stroke="#7a5236">
+        <circle cx="6.5" cy="18" r="2.6" />
+        <circle cx="12" cy="18" r="2.6" />
+        <circle cx="17.5" cy="18" r="2.6" />
+        <circle cx="9.25" cy="13.4" r="2.6" />
+        <circle cx="14.75" cy="13.4" r="2.6" />
+        <circle cx="12" cy="8.8" r="2.6" />
+      </g>
+      <g fill="none" stroke="#a37a4f" strokeWidth=".9">
+        <circle cx="6.5" cy="18" r="1.2" />
+        <circle cx="12" cy="18" r="1.2" />
+        <circle cx="17.5" cy="18" r="1.2" />
+        <circle cx="9.25" cy="13.4" r="1.2" />
+        <circle cx="14.75" cy="13.4" r="1.2" />
+        <circle cx="12" cy="8.8" r="1.2" />
+      </g>
     </>
   ),
 }

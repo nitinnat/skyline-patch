@@ -7,27 +7,40 @@ export type LivingKey = (typeof LIVING)[number]
 export const isLiving = (key: string): key is LivingKey => LIVING.some((living) => living === key)
 
 // How a part moves in the living shader (`living.ts`), about its pivot.
-export const MOVE = { still: 0, flutter: 1, hang: 2, stalk: 3, shadow: 4, throat: 5, wing: 6 } as const
+export const MOVE = { still: 0, flutter: 1, hang: 2, stalk: 3, shadow: 4, throat: 5, wing: 6, scatter: 7, flame: 8, rock: 9 } as const
 
 // Stand-ins that tell `bake` which layer a part belongs to; they are never drawn.
 const WATER = new THREE.MeshStandardMaterial()
-const GLASS = new THREE.MeshStandardMaterial()
+export const GLASS = new THREE.MeshStandardMaterial()
+const embers = new Map<number, THREE.MeshStandardMaterial>()
+const fire = new WeakSet<THREE.Material>()
+// A part of a fire, drawn in its own glowing layer; unlike glass, each keeps its colour.
+export function ember(color: number) {
+  let found = embers.get(color)
+  if (!found) {
+    found = new THREE.MeshStandardMaterial({ color, roughness: 0.9 })
+    embers.set(color, found)
+    fire.add(found)
+  }
+  return found
+}
 
 export interface Baked {
   solid: THREE.BufferGeometry
   water: THREE.BufferGeometry | null
   glass: THREE.BufferGeometry | null
+  ember: THREE.BufferGeometry | null
   pool: THREE.BufferGeometry | null
   height: number
 }
 
-const rng = (seed: number) => () => {
+export const rng = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647
   return (seed - 1) / 2147483646
 }
 
 // The pivot is in the part's own space, or in the model's when `inModel` is set.
-function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = new THREE.Vector3(), inModel = false) {
+export function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = new THREE.Vector3(), inModel = false) {
   mesh.userData.move = { code, pivot, inModel }
   return mesh
 }
@@ -35,9 +48,14 @@ function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = new THR
 // One geometry per layer: positions and normals in model space, plus each part's colour and roughness, how it moves
 // (its pivot in model space and a MOVE code) and the decoration's foot, so a whole decoration draws with one material
 // per layer.
-function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Baked {
+export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Baked {
   model.updateMatrixWorld(true)
-  const layers = { solid: [] as THREE.BufferGeometry[], water: [] as THREE.BufferGeometry[], glass: [] as THREE.BufferGeometry[] }
+  const layers = {
+    solid: [] as THREE.BufferGeometry[],
+    water: [] as THREE.BufferGeometry[],
+    glass: [] as THREE.BufferGeometry[],
+    ember: [] as THREE.BufferGeometry[],
+  }
   const pivot = new THREE.Vector3()
   model.traverse((child) => {
     if (!(child instanceof THREE.Mesh) || !(child.material instanceof THREE.MeshStandardMaterial)) return
@@ -67,24 +85,32 @@ function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Bak
     geometry.setAttribute('aRough', new THREE.BufferAttribute(rough, 1))
     geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
     geometry.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
-    layers[child.material === WATER ? 'water' : child.material === GLASS ? 'glass' : 'solid'].push(geometry)
+    const layer = child.material === WATER ? 'water' : child.material === GLASS ? 'glass' : fire.has(child.material) ? 'ember' : 'solid'
+    layers[layer].push(geometry)
   })
   const join = (list: THREE.BufferGeometry[]) => (list.length ? mergeGeometries(list) : null)
   const solid = mergeGeometries(layers.solid)
   solid.computeBoundingBox()
-  return { solid, water: join(layers.water), glass: join(layers.glass), pool, height: solid.boundingBox?.max.y ?? 0 }
+  return {
+    solid,
+    water: join(layers.water),
+    glass: join(layers.glass),
+    ember: join(layers.ember),
+    pool,
+    height: solid.boundingBox?.max.y ?? 0,
+  }
 }
 
 // Low-poly shapes for the many small parts, so a whole decoration stays a few thousand triangles.
-const bead = (r: number) => geo(`living-bead-${r}`, () => new THREE.SphereGeometry(r, 10, 7))
-const blob = () => bead(1)
-const bar = (w: number, h: number, d: number) => geo(`living-bar-${w}-${h}-${d}`, () => new THREE.BoxGeometry(w, h, d))
+export const bead = (r: number) => geo(`living-bead-${r}`, () => new THREE.SphereGeometry(r, 10, 7))
+export const blob = () => bead(1)
+export const bar = (w: number, h: number, d: number) => geo(`living-bar-${w}-${h}-${d}`, () => new THREE.BoxGeometry(w, h, d))
 
 const STONE = 0xa39a88
 const MOSS = 0x5a6a3c
-const LEAVES = [0x3f6b35, 0x4d7d3c, 0x5b8a45, 0x37602f]
+export const LEAVES = [0x3f6b35, 0x4d7d3c, 0x5b8a45, 0x37602f]
 
-function moss(parent: THREE.Object3D, x: number, y: number, z: number, size: number) {
+export function moss(parent: THREE.Object3D, x: number, y: number, z: number, size: number) {
   part(parent, blob(), paint(MOSS, 1), x, y, z, false).scale.set(size * 1.4, size * 0.35, size)
 }
 
@@ -272,7 +298,7 @@ function sundial() {
 
 const POOL_RADIUS = 1.6
 
-function lightPool() {
+export function lightPool() {
   const geometry = new THREE.CircleGeometry(POOL_RADIUS, 40, 0, Math.PI * 2).rotateX(-Math.PI / 2).translate(0, 0.04, 0)
   const position = geometry.getAttribute('position')
   const colors = new Float32Array(position.count * 3)

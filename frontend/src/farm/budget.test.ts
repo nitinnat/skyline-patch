@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, expect, test } from 'vitest'
-import type { FarmOut } from '../api/types'
+import type { CatalogueItem, FarmOut } from '../api/types'
 import { countDraws } from '../test/drawCount'
 import { demoFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
@@ -16,12 +16,15 @@ import { freeForDecoration } from './grid'
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
 
-function fullFarm(): FarmOut {
+// Every decoration placed, each on the same tile whichever of them `placed` keeps.
+function fullFarm(placed: (item: CatalogueItem) => boolean = () => true): FarmOut {
   const farm = structuredClone(demoFarm)
   const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
   const [plant] = farm.pots[0].plants
   farm.pots[0].plants = [{ ...plant, catalogue_key: 'sweet-cherry', model: null, form: 'small_tree', stage: 'blooming' }]
-  farm.decorations = farm.catalogue.map(({ key }, i) => ({ id: i + 1, item_key: key, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
+  farm.decorations = farm.catalogue
+    .map(({ key }, i) => ({ id: i + 1, item_key: key, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
+    .filter((_, i) => placed(farm.catalogue[i]))
   return farm
 }
 
@@ -63,7 +66,14 @@ afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
-async function measure(width: number, height: number, season: Season, react?: (scene: FarmScene3D) => void) {
+async function measure(
+  width: number,
+  height: number,
+  season: Season,
+  farm = fullFarm(),
+  overview = false,
+  react?: (scene: FarmScene3D) => void,
+) {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
@@ -72,7 +82,7 @@ async function measure(width: number, height: number, season: Season, react?: (s
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const { stage, run } = stageAt(width, height)
-  const scene = new FarmScene3D(stage, canvas, fullFarm(), { season, progress: 0.5, mix: only(season) })
+  const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
   stage.onTick((dt) => scene.tick(dt))
   scene.setWeather({ ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, is_day: false })
@@ -82,6 +92,13 @@ async function measure(width: number, height: number, season: Season, react?: (s
   if (react) {
     react(scene)
     run(0.4)
+  }
+  if (overview) {
+    const { width: across, height: deep } = farm.layout
+    stage.camera.position.set(across / 2, Math.max(across, deep) * 1.6, deep * 1.3)
+    stage.camera.lookAt(across / 2, 0, deep / 2)
+    stage.camera.far = 400
+    stage.camera.updateProjectionMatrix()
   }
   return countDraws(stage.scene, stage.camera)
 }
@@ -103,7 +120,7 @@ test.each(
 })
 
 test('five plants reacting to their care at once stay inside the draw budget', async () => {
-  const { calls, triangles } = await measure(1440, 900, 'summer', (scene) => {
+  const { calls, triangles } = await measure(1440, 900, 'summer', fullFarm(), false, (scene) => {
     scene.visit(1, 'water', 'watered')
     scene.visit(2, 'look_in', 'looked_ok')
     scene.visit(3, 'water', 'watered')
@@ -118,4 +135,12 @@ test('five plants reacting to their care at once stay inside the draw budget', a
 
 test('the count is the same on every run', async () => {
   expect(await measure(1440, 900, 'autumn')).toEqual(await measure(1440, 900, 'autumn'))
+})
+
+test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, adds no more than six draw calls", async (season) => {
+  const before = await measure(1440, 900, season, fullFarm((item) => !item.season), true)
+  const after = await measure(1440, 900, season, fullFarm((item) => !item.season || item.season === season), true)
+  console.info(`[budget] ${season}: ${before.calls} calls before, ${after.calls} with its three pieces`)
+
+  expect(after.calls - before.calls).toBeLessThanOrEqual(6)
 })
