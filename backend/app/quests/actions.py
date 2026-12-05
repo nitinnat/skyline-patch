@@ -70,6 +70,10 @@ async def water_pot(
     )
     if factor is None:
         raise HTTPException(404, "Pot not found.")
+    # Removing a plant takes this lock too, so the pot's plants are counted as they are now, not as sync saw them.
+    live = select(Plant.id).where(Plant.pot_id == pot_id, Plant.removed_at.is_(None)).exists()
+    if not await session.scalar(select(live)):
+        raise HTTPException(409, "This pot has no plant.")
     duplicate = await session.scalar(
         select(CareLog.id)
         .where(CareLog.pot_id == pot_id, CareLog.action.in_(WETTINGS), CareLog.created_at >= now - DUPLICATE_WINDOW)

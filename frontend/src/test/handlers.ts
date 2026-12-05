@@ -362,7 +362,7 @@ export const demoToday: TodayOut = {
   ],
 }
 
-export const demoCode: PairingCode = { code: '482913', expires_in: 300 }
+export const demoCode: PairingCode = { id: 1, code: '482913', expires_in: 300 }
 
 export const demoPhoneSetup = { url: 'https://garden-laptop.local:5181', fingerprint: 'AB:CD' }
 
@@ -571,7 +571,7 @@ export const handlers = [
   http.get('/api/pairing', () => HttpResponse.json({ access: 'local' })),
   http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' }, { status: 201 })),
   http.post('/api/pairing/codes', () => HttpResponse.json(demoCode, { status: 201 })),
-  http.get('/api/pairing/codes', () => HttpResponse.json({ expires_in: 300 })),
+  http.get('/api/pairing/codes/:id', () => HttpResponse.json({ expires_in: 300, code_works: true })),
   http.get('/api/pairing/phone', () => HttpResponse.json(demoPhoneSetup)),
   http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
   http.delete('/api/pairing/devices/:id', noContent),

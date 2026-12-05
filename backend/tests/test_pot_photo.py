@@ -124,14 +124,13 @@ async def test_a_photo_at_the_size_limit_is_kept(client, pot, media_dir):
     assert [path.stat().st_size for path in media_dir.iterdir()] == [limit]
 
 
-async def test_a_photo_whose_entry_fails_to_save_leaves_no_file(client, pot, media_dir, monkeypatch):
+async def test_a_photo_whose_entry_fails_to_save_leaves_no_file(failing_client, pot, media_dir, monkeypatch):
     async def fails(*args):
         raise RuntimeError("the database went away")
 
     monkeypatch.setattr(router, "add_pot_photo", fails)
 
-    with pytest.raises(RuntimeError):
-        await snap(client, pot.id)
+    assert (await snap(failing_client, pot.id)).status_code == 500
 
     assert list(media_dir.iterdir()) == []
 
@@ -155,7 +154,7 @@ async def test_two_uploads_at_the_quota_boundary_store_one(client, pot, media_di
     assert len(list(media_dir.iterdir())) == 1
 
 
-async def test_a_photo_that_fails_while_being_written_leaves_no_file(client, pot, media_dir, monkeypatch):
+async def test_a_photo_that_fails_while_being_written_leaves_no_file(failing_client, pot, media_dir, monkeypatch):
     run_in_threadpool = photos.run_in_threadpool
 
     async def disk_full(func, *args):
@@ -165,7 +164,6 @@ async def test_a_photo_that_fails_while_being_written_leaves_no_file(client, pot
 
     monkeypatch.setattr(photos, "run_in_threadpool", disk_full)
 
-    with pytest.raises(OSError):
-        await snap(client, pot.id)
+    assert (await snap(failing_client, pot.id)).status_code == 500
 
     assert list(media_dir.iterdir()) == []

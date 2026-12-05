@@ -2,17 +2,17 @@ import io
 import logging
 import secrets
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Self
 
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.deps import get_now, get_session
-from app.local_tls import ca_der, ca_fingerprint, ca_profile
+from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
 from app.models import PairedDevice
 from app.pairing.access import COOKIE, DEVICE_LIFETIME, Access, codes, device_name, require_local, token_hash
 
@@ -27,18 +27,27 @@ class AccessOut(BaseModel):
 
 
 class CodeIn(BaseModel):
-    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")] | None = None
+    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")] | None = None
+
+    @model_validator(mode="after")
+    def one_secret(self) -> Self:
+        if (self.code is None) == (self.token is None):
+            raise ValueError("Give the code or the QR token.")
+        return self
 
 
 class CodeOut(BaseModel):
     """Seconds left rather than a time, so a device whose clock differs from the server's counts down right."""
 
+    id: int
     code: str
     expires_in: int
 
 
 class CodeLeft(BaseModel):
     expires_in: int | None
+    code_works: bool
 
 
 class PhoneSetup(BaseModel):
@@ -68,8 +77,9 @@ async def pair(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> AccessOut:
-    if not codes.redeem(body.code, now):
-        logger.info("[pair] refused wrong_guesses=%s", codes.wrong)
+    redeemed = codes.redeem_token(body.token, now) if body.token else codes.redeem(body.code, now)
+    if not redeemed:
+        logger.info("[pair] refused by=%s wrong_guesses=%s", "token" if body.token else "code", codes.wrong)
         raise HTTPException(403, "That code is not right, or it has expired. Ask the laptop for a new one.")
     token = secrets.token_urlsafe(32)
     device = PairedDevice(
@@ -87,48 +97,57 @@ async def pair(
 
 @router.post("/codes", response_model=CodeOut, status_code=201, dependencies=[Depends(require_local)])
 async def new_code(now: datetime = Depends(get_now)) -> CodeOut:
-    code, expires_at = codes.issue(now)
-    logger.info("[pairing_code] expires=%s", expires_at.isoformat())
-    return CodeOut(code=code, expires_in=codes.seconds_left(now))
+    challenge, code, _, expires_at = codes.issue(now)
+    logger.info("[pairing_code] challenge=%s expires=%s", challenge, expires_at.isoformat())
+    return CodeOut(id=challenge, code=code, expires_in=codes.seconds_left(now))
 
 
-@router.get("/codes", response_model=CodeLeft, dependencies=[Depends(require_local)])
-async def read_code(now: datetime = Depends(get_now)) -> CodeLeft:
-    """None once the code has been used, burned by wrong guesses or has expired."""
-    return CodeLeft(expires_in=codes.seconds_left(now))
+@router.get("/codes/{challenge}", response_model=CodeLeft, dependencies=[Depends(require_local)])
+async def read_code(challenge: int, now: datetime = Depends(get_now)) -> CodeLeft:
+    """None once that challenge has been used, replaced or has expired. The typed code alone can be burned by wrong
+    guesses; the QR token still works, so the challenge stays open."""
+    left = codes.seconds_left(now, challenge)
+    return CodeLeft(expires_in=left, code_works=left is not None and codes.code is not None)
 
 
 @router.get("/phone", response_model=PhoneSetup, dependencies=[Depends(require_local)])
 async def phone_setup() -> PhoneSetup:
-    hosts = settings.lan_host_list
+    hosts = usable_hosts(settings.lan_host_list)
     return PhoneSetup(
-        url=f"https://{hosts[0]}:{NETWORK_PORT}" if hosts else None, fingerprint=ca_fingerprint(settings.tls_dir)
+        url=f"https://{hosts[0]}:{NETWORK_PORT}" if hosts else None, fingerprint=ca_fingerprint(settings.ca_dir)
     )
 
 
 @router.get("/phone.svg", dependencies=[Depends(require_local)])
-async def phone_qr() -> Response:
-    hosts = settings.lan_host_list
+async def phone_qr(now: datetime = Depends(get_now)) -> Response:
+    hosts = usable_hosts(settings.lan_host_list)
     if not hosts:
         raise HTTPException(404, "Set LAN_HOSTS first.")
+    url = f"https://{hosts[0]}:{NETWORK_PORT}"
+    # While a challenge is open the QR code also pairs: its token is in the fragment, which never leaves the phone
+    # until the pairing screen posts it.
+    if codes.seconds_left(now) is not None:
+        url += f"/#pair={codes.token}"
     svg = io.BytesIO()
-    segno.make(f"https://{hosts[0]}:{NETWORK_PORT}", error="m").save(svg, kind="svg", scale=6, border=2)
+    segno.make(url, error="m").save(svg, kind="svg", scale=6, border=2)
     return Response(svg.getvalue(), media_type="image/svg+xml")
 
 
-@router.get("/ca.crt")
+# Only the laptop hands out the CA. A phone fetching it over the network, before it trusts anything, could not tell
+# it from one swapped in on the way; it reaches the phone by AirDrop, Nearby Share or a cable instead, and the
+# phone's fingerprint is compared with the laptop's before trust is turned on.
+@router.get("/ca.crt", dependencies=[Depends(require_local)])
 async def ca_certificate() -> Response:
-    """Public by nature: a phone fetches it before it can trust this server."""
     return Response(
-        ca_der(settings.tls_dir), media_type="application/x-x509-ca-cert",
+        ca_der(settings.ca_dir), media_type="application/x-x509-ca-cert",
         headers={"Content-Disposition": 'attachment; filename="garden-game-ca.crt"'},
     )
 
 
-@router.get("/ca.mobileconfig")
+@router.get("/ca.mobileconfig", dependencies=[Depends(require_local)])
 async def ca_mobileconfig() -> Response:
     return Response(
-        ca_profile(settings.tls_dir), media_type="application/x-apple-aspen-config",
+        ca_profile(settings.ca_dir), media_type="application/x-apple-aspen-config",
         headers={"Content-Disposition": 'attachment; filename="garden-game.mobileconfig"'},
     )
 

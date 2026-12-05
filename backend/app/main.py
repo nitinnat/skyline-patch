@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -7,6 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.catalogue.router import router as catalogue_router
 from app.config import settings
@@ -39,11 +41,27 @@ logging.basicConfig()
 logging.getLogger("app").setLevel(logging.INFO)
 logging.getLogger("uvicorn.access").addFilter(NoQueryStrings())
 logger = logging.getLogger("app.main")
+TLS_CHECK_SECONDS = 12 * 3600
+
+
+def renew_tls() -> str:
+    return ensure_local_tls(settings.ca_dir, settings.tls_dir, settings.lan_host_list, get_now())
+
+
+async def keep_tls_current() -> None:
+    """The server certificate is checked twice a day, so a long-running laptop renews it before it expires."""
+    while True:
+        await asyncio.sleep(TLS_CHECK_SECONDS)
+        try:
+            await run_in_threadpool(renew_tls)
+        except (OSError, ValueError) as exc:
+            logger.warning("[local_tls] renewal check failed with %s", type(exc).__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.ingress_secret = ensure_local_tls(settings.tls_dir, settings.lan_host_list, get_now())
+    app.state.ingress_secret = renew_tls()
+    renewing = asyncio.create_task(keep_tls_current())
     async with SessionLocal() as session:
         await reconcile_every_garden(session)
         gardens = (await session.scalars(select(Garden.id).order_by(Garden.id))).all()
@@ -53,6 +71,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     async with httpx.AsyncClient() as http:
         app.state.http = http
         yield
+    renewing.cancel()
 
 
 app = FastAPI(title="Garden", lifespan=lifespan)

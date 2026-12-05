@@ -19,7 +19,17 @@ function useSecondsLeft(until: number | undefined) {
   return until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0
 }
 
-function CodeCard({ code, seconds, onReplace }: { code: PairingCode; seconds: number; onReplace: () => void }) {
+function CodeCard({
+  code,
+  seconds,
+  typed,
+  onReplace,
+}: {
+  code: PairingCode
+  seconds: number
+  typed: boolean
+  onReplace: () => void
+}) {
   return (
     <div className="grid justify-items-center gap-2 rounded-card bg-paper p-4 ring-1 ring-line">
       <p className="text-sm font-bold text-ink-soft">Enter this code on the phone</p>
@@ -32,6 +42,11 @@ function CodeCard({ code, seconds, onReplace }: { code: PairingCode; seconds: nu
       <p className="text-sm text-ink-soft tabular-nums">
         Works for {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
       </p>
+      {!typed && (
+        <p role="status" className="text-center text-sm font-semibold text-berry">
+          Too many wrong tries for this code. Scan the QR code, or get a new code.
+        </p>
+      )}
       <Button size="sm" look="ghost" onClick={onReplace}>
         New code
       </Button>
@@ -39,7 +54,7 @@ function CodeCard({ code, seconds, onReplace }: { code: PairingCode; seconds: nu
   )
 }
 
-function PhoneAddress() {
+function PhoneAddress({ challenge }: { challenge: number | undefined }) {
   const setup = usePhoneSetup()
   if (!setup.data) return null
   if (!setup.data.url)
@@ -52,13 +67,14 @@ function PhoneAddress() {
   return (
     <div className="grid gap-3 rounded-card bg-paper p-3 ring-1 ring-line sm:grid-cols-[auto_1fr] sm:items-center">
       <img
-        src="/api/pairing/phone.svg"
+        src={`/api/pairing/phone.svg?challenge=${challenge ?? 0}`}
         alt={`QR code for ${setup.data.url}`}
         className="mx-auto size-36 rounded-[0.75rem] bg-white p-1"
       />
       <div className="grid gap-2 text-sm">
         <p>
-          Scan it on the phone, or open <span className="font-bold break-all">{setup.data.url}</span>.
+          Scan it on a phone that trusts this laptop, or open{' '}
+          <span className="font-bold break-all">{setup.data.url}</span>. While a code shows, scanning also pairs.
         </p>
         <CertificateSteps fingerprint={setup.data.fingerprint} />
       </div>
@@ -76,11 +92,11 @@ function Phones({ className }: { className: string }) {
   })
   const seconds = useSecondsLeft(issue.data?.until)
   const live = issue.data !== undefined && seconds > 0
-  const left = useCodeLeft(live)
+  const left = useCodeLeft(live ? issue.data?.id : undefined)
   const devices = usePairedDevices(live)
   const { reset } = issue
-  // The server says when a code stops working: used by a phone, burned by wrong guesses, or expired.
-  const gone = left.data !== undefined && left.data.expires_in === null && left.dataUpdatedAt > issue.submittedAt
+  // The server says when this challenge stops working: used by a phone, replaced, or expired.
+  const gone = left.data?.expires_in === null
   useEffect(() => {
     if (gone) reset()
   }, [gone, reset])
@@ -95,9 +111,14 @@ function Phones({ className }: { className: string }) {
         <h2 className="text-xl font-semibold">Phones</h2>
         <p className="text-sm text-ink-soft">Play on a phone on the same Wi-Fi. It pairs once with a code.</p>
       </div>
-      <PhoneAddress />
+      <PhoneAddress challenge={code?.id} />
       {code ? (
-        <CodeCard code={code} seconds={seconds} onReplace={() => issue.mutate()} />
+        <CodeCard
+          code={code}
+          seconds={seconds}
+          typed={left.data?.code_works ?? true}
+          onReplace={() => issue.mutate()}
+        />
       ) : (
         <Button look="primary" disabled={issue.isPending} onClick={() => issue.mutate()}>
           Pair a phone

@@ -1,6 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api, ApiError } from '../api/client'
+import type { Access } from '../api/types'
 
 export const pairingKeys = { access: ['access'], devices: ['paired-devices'], code: ['pairing-code'], phone: ['phone-setup'] }
 
@@ -14,19 +15,31 @@ export const usePairedDevices = (watching: boolean) =>
     refetchInterval: watching ? 2000 : false,
   })
 
-export const useCodeLeft = (watching: boolean) =>
-  useQuery({ queryKey: pairingKeys.code, queryFn: api.getCodeLeft, enabled: watching, refetchInterval: 2000 })
+// Keyed by challenge, so an answer about a replaced challenge can never touch the one on screen.
+export const useCodeLeft = (challenge: number | undefined) =>
+  useQuery({
+    queryKey: [...pairingKeys.code, challenge],
+    queryFn: () => api.getCodeLeft(challenge ?? 0),
+    enabled: challenge !== undefined,
+    refetchInterval: 2000,
+  })
 
 export const usePhoneSetup = () => useQuery({ queryKey: pairingKeys.phone, queryFn: api.getPhoneSetup })
 
-// A phone removed in Setup finds out on its next request: it forgets everything it had loaded and asks again,
-// which sends it back to the pairing screen.
-export function useAccessFollowsRefusals() {
+const forgetPrivate = (client: QueryClient) =>
+  client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== pairingKeys.access[0] })
+
+// A phone removed in Setup finds out on its next request, or when access is next asked: either way it forgets
+// everything it had loaded, and the pairing screen takes over.
+export function useAccessFollowsRefusals(access: Access | undefined) {
   const client = useQueryClient()
+  useEffect(() => {
+    if (access === 'none') forgetPrivate(client)
+  }, [access, client])
   useEffect(() => {
     const check = (error: unknown) => {
       if (!(error instanceof ApiError && error.status === 401)) return
-      client.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== pairingKeys.access[0] })
+      forgetPrivate(client)
       client.invalidateQueries({ queryKey: pairingKeys.access })
     }
     const queries = client.getQueryCache().subscribe((event) => {

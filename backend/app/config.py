@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     media_dir: Path = Path("/data/media")
     media_quota_bytes: int = 2 * 1024**3
     weather_base_url: str = "https://api.open-meteo.com"
+    # The CA's key stays in the backend's own volume; the frontend sees only tls_dir.
+    ca_dir: Path = Path("/data/ca")
     tls_dir: Path = Path("/data/tls")
     # The laptop's names on the home network, comma separated: its .local name and private addresses.
     lan_hosts: str = ""
