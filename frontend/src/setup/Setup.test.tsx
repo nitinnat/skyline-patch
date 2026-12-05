@@ -409,3 +409,17 @@ test('a garden with no place name shows Your location with the coordinates', asy
   expect(await screen.findByText('Your location')).toBeInTheDocument()
   expect(screen.getByText('40.00° N, 100.00° W')).toBeInTheDocument()
 })
+
+test('arriving from the farm prompt opens the location editor with Use my location ready', async () => {
+  serveGarden()
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[{ pathname: '/setup', state: { locate: true } }]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+
+  expect(await screen.findByRole('form', { name: 'Garden details' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Use my location' })).toBeInTheDocument()
+})

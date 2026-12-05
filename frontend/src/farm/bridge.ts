@@ -35,6 +35,7 @@ type Events = {
   'visits-pending': boolean
   'resolve-visits': null
   'level-up': { level: number; unlocked: string[] }
+  'plant-grew': { potId: number; plantId: number }
   'set-view-inset': ViewInset
   'pot-long-press': number
   'sheet-pot': number | null
@@ -65,6 +66,7 @@ const listeners: Listeners = {
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
   'level-up': new Set(),
+  'plant-grew': new Set(),
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
