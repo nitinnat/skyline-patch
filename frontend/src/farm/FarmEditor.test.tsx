@@ -495,3 +495,41 @@ test('a move the farm refuses says why in the fixed slot, and the next action cl
 
   expect(screen.queryByText("Keep it inside the yard's squares.")).not.toBeInTheDocument()
 })
+
+test('a pot tapped while squares are selected drops the selection, so Add plant here cannot act on it later', async () => {
+  serveGarden()
+  await editFarm()
+  const cleared = vi.fn()
+  offs.push(bridge.on('clear-selection', cleared))
+
+  await select({ x: 1, y: 0, w: 2, h: 1 })
+  await openPot(1)
+
+  expect(await screen.findByRole('button', { name: 'Move' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
+  expect(cleared).toHaveBeenCalledOnce()
+})
+
+test('a planting whose plant fails to save takes its new empty pot away again on Cancel', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const removed = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/plants', () => HttpResponse.json({ detail: 'The garden is asleep.' }, { status: 500 })),
+    http.delete('/api/pots/:id', ({ params }) => {
+      removed(params.id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = await editFarm()
+
+  const picker = await openPicker(user)
+  await user.type(picker.getByLabelText('Search plants'), 'tul')
+  await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+  expect(await picker.findByText('The garden is asleep.')).toBeInTheDocument()
+  await user.click(picker.getByRole('button', { name: 'Cancel' }))
+
+  expect(calls).toEqual([['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'M' }]])
+  await waitFor(() => expect(removed).toHaveBeenCalledExactlyOnceWith('20'))
+})

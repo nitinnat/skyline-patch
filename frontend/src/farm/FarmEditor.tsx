@@ -117,6 +117,7 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
         setNotice(null)
         if (moving) return
         play('open')
+        if (selection) clearSelection()
         setMode({ kind: 'pot', potId })
       }),
     ]

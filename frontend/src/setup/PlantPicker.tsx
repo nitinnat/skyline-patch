@@ -139,20 +139,33 @@ export function PlantPicker({
     enabled: online !== '' && online === q,
     retry: false,
   })
+  const [emptyPot, setEmptyPot] = useState<number>()
   const add = useMutation({
     mutationFn: async (source: PlantSource) => {
-      const id =
-        potId ??
-        (target.kind === 'spot'
-          ? (await api.createPot(areaId, { x: target.x, y: target.y, w: target.w, h: target.h, size })).id
-          : undefined)
+      let id = potId
+      if (id === undefined && target.kind === 'spot') {
+        id = (await api.createPot(areaId, { x: target.x, y: target.y, w: target.w, h: target.h, size })).id
+        setEmptyPot(id)
+      }
       if (id === undefined) throw new Error('Choose where the plant goes first.')
       setPotId(id)
-      return api.addPlant(id, { ...source, stage })
+      const plant = await api.addPlant(id, { ...source, stage })
+      setEmptyPot(undefined)
+      return plant
     },
     onSettled: () => invalidateGarden(client),
     onSuccess: onAdded,
   })
+  // A pot made for this spot whose plant then failed to save is taken away again when the picker closes, so a
+  // cancelled planting leaves no empty pot behind.
+  const close = () => {
+    if (emptyPot === undefined) return onClose()
+    api
+      .deletePot(emptyPot)
+      .catch((error: unknown) => console.error('[plant-picker] could not remove the empty pot', error))
+      .finally(() => invalidateGarden(client))
+    onClose()
+  }
   const place = useMutation({
     mutationFn: () =>
       api.plantMany(
@@ -203,7 +216,7 @@ export function PlantPicker({
 
   if (pending)
     return (
-      <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
+      <Sheet title={titleFor(target)} close="Cancel" onClose={close}>
         <div className="grid justify-items-center gap-3 rounded-card bg-cream p-4 text-center shadow-card ring-1 ring-line">
           <PlantThumb
             plants={pending.plant ? [{ ...pending.plant, stage }] : []}
@@ -249,7 +262,7 @@ export function PlantPicker({
     )
 
   return (
-    <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
+    <Sheet title={titleFor(target)} close="Cancel" onClose={close}>
       <label className="relative grid">
         <span className="sr-only">Search plants</span>
         <SearchIcon
