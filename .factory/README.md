@@ -1,6 +1,6 @@
 # The factory
 
-A continuously running set of four headless Claude Code agents that plan, triage, build and test Skyline Patch, aimed at the goal in `docs/factory/ROADMAP.md`: a fun, beautiful game for the owner to play daily. Nothing merges by itself. The owner merges every pull request.
+A continuously running set of four headless Claude Code agents that plan, triage, build and test Skyline Patch, aimed at the goal in `docs/factory/ROADMAP.md`: a fun, beautiful game for the owner to play daily. Factory agents never merge. The controller session (the owner's own Claude Code session) reviews and merges pull requests through GitHub, on the owner's behalf.
 
 ## How work flows
 
@@ -11,14 +11,17 @@ A continuously running set of four headless Claude Code agents that plan, triage
 | Ready | the orchestrator, highest priority first | Building |
 | Building | the implementer, with a PR and a gameplay clip | Testing |
 | Testing | the tester | Ready to merge, or back to Building with findings |
-| Ready to merge | the owner, after the GPT-6.2 Sol review, by clicking Merge | Done |
+| Ready to merge | the controller session: GPT-6.2 Sol review, then a fix, a bounce or a merge through the PR | Done |
 
 - **Product manager:** plays the game at phone and laptop size, reads the roadmap, issues and recent merges, and files 1 to 3 issues when Ideas runs low. It keeps the roadmap's ticks current through its own PR.
 - **Feasibility reviewer:** checks each idea against the code, the design doc and the constraints. It refines the acceptance criteria and suggests an approach, or rejects the idea with a reason, or asks the owner one question with options and a recommendation.
 - **Implementer:** works on `factory/<issue>-<slug>` from the latest base branch, test-first where it fits. It writes to `.factory/agents/review-standard.md` and opens a PR with a 5 to 20 second gameplay GIF (plus an MP4) stored on the `pr-media` branch.
 - **Tester:** runs both suites, the type check and the build, and plays the change at both sizes. It watches the clip and reviews the diff against the review standard. A PR passes only with no open Critical or Important finding. After three failing reviews the item goes to the owner.
-- **GPT-6.2 Sol review:** this runs outside the factory. When an item reaches Ready to merge, the orchestrator adds the label `needs-sol-review` to its PR and sends a notification. The controller session then runs the Sol review, posts it as a PR comment headed "GPT-6.2 Sol review", and removes the label once it is clean. If Sol finds a Critical or Important problem, move the issue back to Building; the implementer then fixes what Sol found too.
-- **The owner is told** with a macOS notification, carrying the link, when an item enters Needs owner or Ready to merge. Every notification is also kept in `.factory/logs/notifications.log`.
+- **Review and merge (outside the factory):** when an item reaches Ready to merge, the orchestrator adds the label `needs-sol-review` to its PR. The controller session then:
+  - runs the GPT-6.2 Sol review and posts it as a PR comment headed "GPT-6.2 Sol review";
+  - fixes small problems itself, or moves the issue back to Building so the implementer handles Sol's Critical and Important findings;
+  - once the PR is clean, removes the label, merges through the PR (the merge closes the issue) and sets the issue to Done.
+- **The owner is told** with a macOS notification, carrying the issue link, only when an item enters Needs owner. Every notification is also kept in `.factory/logs/notifications.log`.
 
 Every comment an agent writes starts with `<!-- factory -->`, because the agents post as the owner's account. A question starts with `<!-- factory:question -->`. An answer from the owner is any later comment without that marker.
 
@@ -61,7 +64,8 @@ launchd does not fire while the laptop sleeps, and a tick that finds Docker asle
 - Each job runs in a fresh container from the `skyline-factory` image (`runner/Dockerfile`) and fetches the repository from GitHub. Nothing mounts the host's repository, its `.env`, the development database, the Docker socket or any other container.
 - Secrets reach jobs only as environment variables from `secrets/claude.env` (`CLAUDE_CODE_OAUTH_TOKEN`) and `secrets/github.env` (`GH_TOKEN`).
 - Containers sit on the internal Docker network `factory-sealed`, which has no route out. Their only exit is `factory-proxy`, a tinyproxy that allows only the hosts in `runner/proxy/filter`: GitHub, the Anthropic API, Open-Meteo, iNaturalist and Wikipedia. Package registries are blocked, so dependencies are baked into the image from the base branch's lockfiles.
-- A git pre-push hook in the image refuses three things: pushes to main, branch deletes and rewrites. GitHub branch protection is not available on a private repository without GitHub Pro.
+- A git pre-push hook in the image refuses three things: pushes to main, branch deletes and rewrites.
+- Every change reaches main through a merged pull request. GitHub's branch protection would enforce that, but it needs GitHub Pro on a private repository. Until the owner turns it on, a tripwire stands in: each tick, if main has moved to a commit that no merged PR contains, the factory pauses itself and notifies the owner.
 
 ## The board
 
