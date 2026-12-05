@@ -1,11 +1,15 @@
 import type { Phase } from '../world/sun'
 import { type Scene, startBed, startWeather, type Weather, weatherMood } from './ambience'
+import { type Music, startMusic } from './music'
+import { moodOf, skyOf } from './score'
 import type { Settings } from './settings'
 import { type Bus, buildBus, MASTER } from './synth'
 import { type SoundName, type SoundOptions, voice } from './voices'
 
 const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
 const REPEAT_MS = 35
+const HIDE_MS = 1000
+const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'water', 'look', 'shelter', 'buy']
 
 // Nothing touches Web Audio until a gesture, a play or an unmute arrives while sound is on, so browsers that block
 // autoplay never see a context created too early, and a muted player never gets one at all. Coming back to the tab
@@ -20,9 +24,12 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
   let playingWeather = ''
   let stopBed: (() => void) | null = null
   let stopWeather: (() => void) | null = null
+  let music: Music | null = null
+  let hiding = 0
   let foot = 1
   const last = new Map<SoundName, number>()
   const level = () => settings.get().volume * MASTER
+  const musicLevel = () => (settings.get().musicMuted ? 0 : settings.get().music)
 
   const resume = (context: AudioContext) =>
     context.resume().catch((error: unknown) => console.warn('[audio] could not resume', error))
@@ -40,6 +47,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
       }
       bus = buildBus(ctx)
       bus.master.gain.value = level()
+      music = startMusic(ctx, bus.master, musicLevel())
       applyAmbience()
     }
     if (ctx.state !== 'running' && !document.hidden) void resume(ctx)
@@ -49,6 +57,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
   // changes, so small wind updates never interrupt it.
   function applyAmbience() {
     if (!ctx || !bus) return
+    music?.set(wanted && moodOf(wanted.phase, new Date().getHours()), skyOf(weather.condition))
     const key = wanted ? `${wanted.scene}:${wanted.phase}` : ''
     if (key !== playing) {
       stopBed?.()
@@ -64,8 +73,11 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
   }
 
   GESTURES.forEach((type) => window.addEventListener(type, wake, { capture: true, passive: true }))
+  // The music fades out before the context is suspended, and back in once it resumes.
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void suspend(ctx)
+    window.clearTimeout(hiding)
+    music?.show(!document.hidden)
+    if (document.hidden) hiding = window.setTimeout(() => void suspend(ctx), HIDE_MS)
     else if (ctx && !settings.get().muted) void resume(ctx)
   })
   settings.subscribe(() => {
@@ -73,6 +85,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
     const unmuted = wasMuted && !muted
     wasMuted = muted
     if (ctx && bus) bus.master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03)
+    music?.level(musicLevel())
     if (unmuted) wake()
     else if (!muted && ctx && ctx.state !== 'running' && !document.hidden) void resume(ctx)
     else if (muted)
@@ -90,6 +103,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
       if (now - (last.get(name) ?? -Infinity) < REPEAT_MS) return
       last.set(name, now)
       if (name === 'step') foot = -foot
+      if (DUCKED.includes(name)) music?.duck()
       voice(name, { ctx, at: ctx.currentTime + 0.005, dry: bus.sfx, wet: bus.wet }, { ...options, foot })
     },
     setAmbience(scene: Scene | null, phase: Phase) {

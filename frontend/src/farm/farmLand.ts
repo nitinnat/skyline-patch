@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { FarmOut } from '../api/types'
+import { treeLook, type WorldLook } from '../world/palette'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, POT_DIMS, setPlantSway, soilHeight } from '../world'
 import { buildingModel, FENCE, gate, type Glow, paint, part, TREE } from './farmModels'
 import { type FarmPlan, footprintScale, type PlannedPot, plantSpots } from './farmPlan'
@@ -8,11 +9,6 @@ import { meadowGround } from './meadow'
 const MARKER_SCALE = 1.25
 const HIT = new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
-const GROUND_COLORS = {
-  path: [0xdcbc86, 0xe2c38f],
-  yard: [0xddd0b0, 0xe6d9bb],
-  soil: [0x6b4a32, 0x725037],
-} as const
 
 const matrix = new THREE.Matrix4()
 const turnQuaternion = new THREE.Quaternion()
@@ -23,7 +19,6 @@ export const placed = (x: number, y: number, z: number, size = 1, turn = 0) =>
   matrix.compose(at.set(x, y, z), turnQuaternion.setFromAxisAngle(up, turn), scale.setScalar(size))
 
 const shade = new THREE.Color()
-const tone = (from: number, to: number, k: number) => shade.setHex(from).lerp(new THREE.Color(to), k)
 const noise = (x: number, y: number) => {
   const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453
   return n - Math.floor(n)
@@ -74,32 +69,32 @@ function signMaker(boards: THREE.MeshStandardMaterial[]) {
   }
 }
 
-// The ground, trees, fences, gates and buildings. Everything built here belongs to this land alone, except the
-// shared geometries and paints from farmModels, so disposeOwned(land) frees it whole.
-export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow) {
+// The ground, trees, fences, gates and buildings, coloured for the season. Everything built here belongs to this land
+// alone, except the shared geometries and paints from farmModels, so disposeOwned(land) frees it whole.
+export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: WorldLook) {
   const land = new THREE.Group()
   const boards: THREE.MeshStandardMaterial[] = []
   const sign = signMaker(boards)
   const { width, depth } = plan
-  part(land, new THREE.BoxGeometry(width, 1.2, depth), paint(0x9a7650, 1), width / 2, -0.61, depth / 2)
-  part(land, new THREE.BoxGeometry(width - 4, 1.4, depth - 4), paint(0x7b6a5c, 1), width / 2, -1.8, depth / 2, false)
+  part(land, new THREE.BoxGeometry(width, 1.2, depth), paint(look.earth, 1), width / 2, -0.61, depth / 2)
+  part(land, new THREE.BoxGeometry(width - 4, 1.4, depth - 4), paint(look.bedrock, 1), width / 2, -1.8, depth / 2, false)
 
   const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   const flagstone = new THREE.BoxGeometry(0.9, 0.05, 0.9)
   const heights = { path: 0.008, yard: 0.025, soil: 0.012 }
-  land.add(meadowGround(width, depth, plan.ground.grass, farm.layout.rows))
+  land.add(meadowGround(width, depth, plan.ground.grass, farm.layout.rows, look))
   for (const kind of ['path', 'yard', 'soil'] as const) {
     const tiles = plan.ground[kind]
     const material = new THREE.MeshStandardMaterial({ roughness: 1 })
     const mesh = instanced(kind === 'yard' ? flagstone : tile, material, tiles.length, false)
-    const [from, to] = GROUND_COLORS[kind]
+    const [from, to] = look.ground[kind]
     tiles.forEach(({ x, y }, i) => {
       mesh.setMatrixAt(i, placed(x + 0.5, heights[kind], y + 0.5))
-      mesh.setColorAt(i, tone(from, to, noise(x, y)))
+      mesh.setColorAt(i, shade.copy(from).lerp(to, noise(x, y)))
     })
     land.add(mesh)
   }
-  const grout = instanced(tile, paint(0xa89c80, 1), plan.ground.yard.length, false)
+  const grout = instanced(tile, paint(look.grout, 1), plan.ground.yard.length, false)
   plan.ground.yard.forEach(({ x, y }, i) => grout.setMatrixAt(i, placed(x + 0.5, 0.006, y + 0.5)))
   land.add(grout)
   for (const yard of farm.layout.yards.filter(({ kind }) => kind === 'bed')) {
@@ -110,18 +105,25 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow) {
     for (const x of [yard.x - 0.03, yard.x + yard.w + 0.03]) part(land, short, edge, x, 0.06, yard.y + yard.h / 2)
   }
 
-  const trunks = instanced(TREE.trunk(), paint(0x7a5a3a), plan.trees.length)
+  const bark = paint(look.bark)
+  const trunks = instanced(TREE.trunk(), bark, plan.trees.length)
   plan.trees.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
   land.add(trunks)
+  const trees = plan.trees.map((tree) => ({ ...tree, ...treeLook(look.mix, tree, noise(tree.x * 3, tree.z * 7) * 0.35) }))
+  const bare = trees.filter((tree) => tree.bare)
+  if (bare.length) {
+    const limbs = instanced(TREE.bare(), bark, bare.length)
+    bare.forEach(({ x, z, scale: size, turn }, i) => limbs.setMatrixAt(i, placed(x, 0, z, size, turn)))
+    land.add(limbs)
+  }
   for (const pine of [false, true]) {
-    const trees = plan.trees.filter((tree) => tree.pine === pine)
+    const leafy = trees.filter((tree) => tree.pine === pine && !tree.bare)
     const layers = pine ? TREE.pine() : TREE.round()
-    const colors = pine ? TREE.pineColors : TREE.roundColors
     layers.forEach((layer, k) => {
-      const mesh = instanced(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), trees.length)
-      trees.forEach(({ x, z, scale: size, turn }, i) => {
+      const mesh = instanced(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), leafy.length)
+      leafy.forEach(({ x, z, scale: size, turn, crown }, i) => {
         mesh.setMatrixAt(i, placed(x, 0, z, size, turn))
-        mesh.setColorAt(i, tone(colors[k], 0x2f6a3a, noise(x * 3, z * 7) * 0.35))
+        mesh.setColorAt(i, crown(k, shade))
       })
       land.add(mesh)
     })
@@ -149,7 +151,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow) {
     land.add(model)
     buildings.push(model)
   }
-  return { land, buildings, boards }
+  return { land, buildings, boards, trees }
 }
 
 export function potModel({ pot, bed, mark }: PlannedPot) {

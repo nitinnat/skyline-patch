@@ -19,6 +19,7 @@ export interface Sky {
   dark: number
   wet: number
   gust: number
+  cold: boolean
 }
 
 export interface Heard {
@@ -60,13 +61,13 @@ const HOP = 0.22
 const FADE = 0.8
 const FOLDED = 0.32
 
-export function census({ flowers, ground, lamps }: Habitat, { dark, wet }: Sky): Record<Kind, number> {
+export function census({ flowers, ground, lamps }: Habitat, { dark, wet, cold }: Sky): Record<Kind, number> {
   const dry = wet < 0.05
   return {
-    butterfly: dark < 0.3 && dry && flowers.length ? MOST.butterfly : 0,
-    bee: dark < 0.15 && dry && flowers.length ? MOST.bee : 0,
+    butterfly: dark < 0.3 && dry && !cold && flowers.length ? MOST.butterfly : 0,
+    bee: dark < 0.15 && dry && !cold && flowers.length ? MOST.bee : 0,
     bird: dark >= 0.5 || !ground.length ? 0 : dry ? MOST.bird : 1,
-    moth: dark > 0.4 && wet < 0.5 ? Math.min(MOST.moth, lamps.length * 2) : 0,
+    moth: dark > 0.4 && wet < 0.5 && !cold ? Math.min(MOST.moth, lamps.length * 2) : 0,
   }
 }
 

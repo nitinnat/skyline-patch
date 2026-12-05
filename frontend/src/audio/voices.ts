@@ -187,11 +187,12 @@ const recipes: Record<SoundName, Recipe> = {
   step: (v, { surface, foot }) => {
     const pan = foot * 0.12
     if (surface === 'path') {
-      noise(v, { filter: 'lowpass', freq: 900 + foot * 80, q: 0.9, peak: 0.16, attack: 0.004, decay: 0.05, pan })
-      noise(v, { filter: 'bandpass', freq: 2600, q: 2, peak: 0.04, attack: 0.002, decay: 0.02, pan })
+      noise(v, { filter: 'lowpass', freq: 1100 + foot * 60, q: 0.9, peak: 0.12, attack: 0.003, decay: 0.045, pan })
+      noise(v, { filter: 'bandpass', freq: 3200, q: 1.5, peak: 0.03, attack: 0.001, decay: 0.018, pan })
+      noise(v, { delay: 0.014, filter: 'bandpass', freq: 4300, q: 1.5, peak: 0.02, attack: 0.001, decay: 0.015, pan })
     } else {
-      noise(v, { filter: 'bandpass', freq: 1500 + foot * 150, q: 0.8, peak: 0.1, attack: 0.012, decay: 0.07, pan })
-      noise(v, { filter: 'lowpass', freq: 300, peak: 0.12, attack: 0.006, decay: 0.05, pan })
+      noise(v, { filter: 'lowpass', freq: 480 + foot * 30, q: 0.7, peak: 0.13, attack: 0.007, decay: 0.07, pan })
+      noise(v, { filter: 'bandpass', freq: 2200, q: 0.6, peak: 0.014, attack: 0.012, decay: 0.05, pan })
     }
   },
   door: (v, options) => {

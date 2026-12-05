@@ -1,0 +1,54 @@
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const
+
+export type Season = (typeof SEASONS)[number]
+export type SeasonMix = Record<Season, number>
+
+export interface SeasonNow {
+  season: Season
+  progress: number
+  mix: SeasonMix
+}
+
+const DAY_MS = 86400000
+const BLEND_DAYS = 7
+const BOUNDARY_MONTHS = [2, 5, 8, 11]
+
+export const only = (season: Season): SeasonMix => ({ spring: 0, summer: 0, autumn: 0, winter: 0, [season]: 1 })
+
+const isSeason = (value: string | null): value is Season => SEASONS.some((season) => season === value)
+const smooth = (t: number) => t * t * (3 - 2 * t)
+
+// Meteorological seasons (spring from 1 March in the north, 1 September in the south), with the week either side of
+// each boundary blending into its neighbour. `date` is a calendar day, YYYY-MM-DD.
+export function seasonOn(date: string, latitude: number): SeasonNow {
+  const [year, month, day] = date.split('-').map(Number)
+  const today = Date.UTC(year, month - 1, day) / DAY_MS + 0.5
+  const boundaries = [year - 1, year].flatMap((y) => BOUNDARY_MONTHS.map((m) => Date.UTC(y, m, 1) / DAY_MS))
+  boundaries.push(Date.UTC(year + 1, BOUNDARY_MONTHS[0], 1) / DAY_MS)
+  let at = 0
+  while (boundaries[at + 1] <= today) at++
+  const start = boundaries[at]
+  const end = boundaries[at + 1]
+  const index = (at + (latitude < 0 ? 2 : 0)) % 4
+  const season = SEASONS[index]
+  const mix = only(season)
+  const toNext = 0.5 * smooth(Math.max(0, 1 - (end - today) / BLEND_DAYS))
+  const fromLast = 0.5 * smooth(Math.max(0, 1 - (today - start) / BLEND_DAYS))
+  mix[SEASONS[(index + 1) % 4]] += toNext
+  mix[SEASONS[(index + 3) % 4]] += fromLast
+  mix[season] -= toNext + fromLast
+  return { season, progress: (today - start) / (end - start), mix }
+}
+
+export const gardenDay = (timeZone: string, now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(now)
+
+// The garden's season today. In development `?season=autumn` forces one, for previewing and verification.
+export function seasonNow(latitude: number, timeZone: string, now = new Date(), search = window.location.search): SeasonNow {
+  const forced = import.meta.env.DEV ? new URLSearchParams(search).get('season') : null
+  if (isSeason(forced)) return { season: forced, progress: 0.5, mix: only(forced) }
+  return seasonOn(gardenDay(timeZone, now), latitude)
+}
+
+export function seasonLabel({ season, progress }: SeasonNow) {
+  return progress < 1 / 3 ? `Early ${season}` : progress < 2 / 3 ? `Mid-${season}` : `Late ${season}`
+}
