@@ -19,7 +19,8 @@ USAGE
 }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-home=${FACTORY_HOME:-$root/.factory}
+# Outside ~/Documents, which macOS does not let a launchd agent read.
+home=${FACTORY_HOME:-$HOME/.skyline-factory}
 source "$root/.factory/config.env"
 [[ ! -f $home/local.env ]] || source "$home/local.env"
 state=$home/state logs=$home/logs secrets=$home/secrets
@@ -70,9 +71,8 @@ build() {
   cp -R "$root/.factory/agents" "$ctx/agents"
   mkdir -p "$ctx/skills" "$ctx/backend" "$ctx/frontend"
   for skill in $SKILLS; do cp -RL "$HOME/.claude/skills/$skill" "$ctx/skills/"; done
-  git -C "$root" fetch -q origin "$BASE_BRANCH"
   for file in backend/pyproject.toml backend/poetry.lock frontend/package.json frontend/package-lock.json; do
-    git -C "$root" show "origin/$BASE_BRANCH:$file" >"$ctx/$file"
+    gh_ api "repos/$repo/contents/$file?ref=$BASE_BRANCH" -H "Accept: application/vnd.github.raw" >"$ctx/$file"
   done
   docker build -q -t "$IMAGE-proxy" "$ctx/proxy" >/dev/null
   docker build -t "$IMAGE" "$ctx"
@@ -244,7 +244,7 @@ tick() {
   collect
   if ((stale)); then
     say "a job found the image's dependencies out of date; rebuilding"
-    build >>"$logs/build.log" 2>&1 || { notify "Rebuilding the factory image failed; see .factory/logs/build.log"; return; }
+    build >>"$logs/build.log" 2>&1 || { notify "Rebuilding the factory image failed; see ~/.skyline-factory/logs/build.log"; return; }
   fi
   reap
   tripwire
@@ -310,7 +310,14 @@ show_logs() {
     elif .type == "result" then "RESULT \(.subtype) turns=\(.num_turns) cost=$\(.total_cost_usd)" elif .factory then "DONE " + tostring else empty end' 2>/dev/null
 }
 
+# launchd runs a copy of the factory from $home/app, with the secrets copied beside it; run install again after changing either.
 install() {
+  local app=$home/app
+  rm -rf "$app" && mkdir -p "$app/.factory" "$home/secrets"
+  cp -R "$root/bin" "$app/"
+  cp -R "$root/.factory/config.env" "$root/.factory/runner" "$root/.factory/agents" "$app/.factory/"
+  if [[ $root/.factory/secrets != "$secrets" ]]; then cp -p "$root/.factory/secrets/"*.env "$secrets/"; fi
+  chmod 700 "$home" "$secrets" && chmod 600 "$secrets/"*.env
   mkdir -p "$(dirname "$plist")"
   cat >"$plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -318,11 +325,10 @@ install() {
 <plist version="1.0">
 <dict>
   <key>Label</key><string>$agent</string>
-  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$root/bin/factory</string><string>tick</string></array>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$app/bin/factory</string><string>tick</string></array>
   <key>EnvironmentVariables</key><dict><key>FACTORY_HOME</key><string>$home</string></dict>
   <key>StartInterval</key><integer>300</integer>
   <key>RunAtLoad</key><false/>
-  <key>ProcessType</key><string>Background</string>
   <key>StandardOutPath</key><string>$logs/tick.log</string>
   <key>StandardErrorPath</key><string>$logs/tick.log</string>
 </dict>
@@ -330,7 +336,7 @@ install() {
 PLIST
   launchctl bootout "gui/$(id -u)/$agent" 2>/dev/null || true
   launchctl bootstrap "gui/$(id -u)" "$plist"
-  echo "Installed $plist: ticks every 5 minutes ($([[ -f $state/paused ]] && echo "paused; bin/factory resume starts them" || echo running))."
+  echo "Installed $plist running $app/bin/factory every 5 minutes ($([[ -f $state/paused ]] && echo "paused; bin/factory resume starts it" || echo running))."
 }
 
 uninstall() {

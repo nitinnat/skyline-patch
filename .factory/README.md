@@ -21,7 +21,7 @@ A continuously running set of four headless Claude Code agents that plan, triage
   - runs the GPT-6.2 Sol review and posts it as a PR comment headed "GPT-6.2 Sol review";
   - fixes small problems itself, or moves the issue back to Building so the implementer handles Sol's Critical and Important findings;
   - once the PR is clean, removes the label, merges through the PR (the merge closes the issue) and sets the issue to Done.
-- **The owner is told** with a macOS notification, carrying the issue link, only when an item enters Needs owner. Every notification is also kept in `.factory/logs/notifications.log`.
+- **The owner is told** with a macOS notification, carrying the issue link, only when an item enters Needs owner. Every notification is also kept in `~/.skyline-factory/logs/notifications.log`.
 
 Every comment an agent writes starts with `<!-- factory -->`, because the agents post as the owner's account. A question starts with `<!-- factory:question -->`. An answer from the owner is any later comment without that marker.
 
@@ -39,12 +39,16 @@ bin/factory install           the launchd agent com.skyline-patch.factory, every
 bin/factory uninstall         remove it
 ```
 
-`FACTORY_HOME` (set in the launchd agent) is the folder holding `secrets/`, `logs/` and `state/`; it defaults to this `.factory/`. Settings live in `config.env`, and a host-only override goes in `$FACTORY_HOME/local.env`.
+The factory's home is `~/.skyline-factory` (`FACTORY_HOME`). It holds:
+- `secrets/` (copied from `.factory/secrets/` by `install`), `logs/` and `state/`;
+- `app/`, the copy of `bin/` and `.factory/` that launchd runs.
+
+The home sits outside `~/Documents` because macOS refuses to let a launchd agent read the Documents folder ("Operation not permitted"). Run `bin/factory install` again after changing the factory's code or secrets, so launchd picks them up. Settings live in `config.env`; a host-only override goes in `~/.skyline-factory/local.env`.
 
 ## Each tick
 
 1. Takes a lock, so ticks never overlap.
-2. Collects finished jobs: it writes each log to `logs/<job>.log` and appends the cost to `state/costs.tsv`.
+2. Collects finished jobs: it writes each log to `~/.skyline-factory/logs/<job>.log` and appends the cost to `state/costs.tsv`.
 3. Stops any job running past 45 minutes, including one frozen by sleep. The next tick picks its item up again.
 4. Checks main: if it moved without a merged PR, the factory pauses itself and notifies the owner.
 5. Stops here when paused.
@@ -62,7 +66,7 @@ launchd does not fire while the laptop sleeps, and a tick that finds Docker asle
 ## Isolation
 
 - Each job runs in a fresh container from the `skyline-factory` image (`runner/Dockerfile`) and fetches the repository from GitHub. Nothing mounts the host's repository, its `.env`, the development database, the Docker socket or any other container.
-- Secrets reach jobs only as environment variables from `secrets/claude.env` (`CLAUDE_CODE_OAUTH_TOKEN`) and `secrets/github.env` (`GH_TOKEN`).
+- Secrets reach jobs only as environment variables from `secrets/claude.env` (`CLAUDE_CODE_OAUTH_TOKEN`) and `secrets/github.env` (`GH_TOKEN`), with the folder at 700 and the files at 600.
 - Containers sit on the internal Docker network `factory-sealed`, which has no route out. Their only exit is `factory-proxy`, a tinyproxy that allows only the hosts in `runner/proxy/filter`: GitHub, the Anthropic API, Open-Meteo, iNaturalist and Wikipedia. Package registries are blocked, so dependencies are baked into the image from the base branch's lockfiles.
 - A git pre-push hook in the image refuses three things: pushes to main, branch deletes and rewrites.
 - Every change reaches main through a merged pull request. GitHub's branch protection would enforce that, but it needs GitHub Pro on a private repository. Until the owner turns it on, a tripwire stands in: each tick, if main has moved to a commit that no merged PR contains, the factory pauses itself and notifies the owner.
