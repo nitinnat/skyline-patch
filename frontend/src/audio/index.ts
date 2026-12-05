@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { createEngine } from './engine'
 import { createSettings } from './settings'
 
-export type { Condition, Scene, Weather } from './ambience'
+export type { Scene, Weather } from './ambience'
 export type { AudioSettings } from './settings'
 export { SOUNDS, type SoundName, type SoundOptions } from './voices'
 
