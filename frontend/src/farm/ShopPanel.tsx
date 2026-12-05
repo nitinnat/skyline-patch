@@ -338,13 +338,9 @@ function HomeTab({
                 ) : (
                   <span className="flex items-center gap-1.5 text-sm font-extrabold text-ink-soft">
                     <LockIcon size={15} strokeWidth={2.2} />
-                    {step === next ? (
-                      <span>
-                        <span className="sr-only">Unlocks at </span>Level {step.level}
-                      </span>
-                    ) : (
-                      `Level ${step.level}, after the ${farm.home[index - 1].name.toLowerCase()}`
-                    )}
+                    <span>
+                      <span className="sr-only">Unlocks at </span>Level {step.level}
+                    </span>
                   </span>
                 )}
               </div>

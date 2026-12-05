@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { at, Builder, leaf, sphereGeo, tube, v3 } from '../world/plants/kit'
 import type { Season } from '../world/season'
 import {
   cylinder,
@@ -43,6 +44,8 @@ const TILE = 0xb8553e
 const SAGE = 0x7b9478
 const SAGE_DARK = 0x617a5f
 const PLANK = 0xa9814f
+const SHINGLE = 0x8d6b4a
+const SHINGLE_DARK = 0x6e5136
 const STONES = [0xa39d92, 0x8f8a80, 0xb7b1a5, 0x827d74]
 const LAMP_AT = { x: 0.62, y: 2.05 }
 const CHIMNEY = { x: 1.6, z: 0.15, top: 4.25 }
@@ -64,7 +67,6 @@ const board = (w: number, h: number, d: number, r: number, color: number) =>
   tinted(`board-${w}-${h}-${d}-${r}`, color, () => new RoundedBoxGeometry(w, h, d, 2, r))
 const drum = (top: number, bottom: number, h: number, color: number) =>
   tinted(`drum-${top}-${bottom}-${h}`, color, () => new THREE.CylinderGeometry(top, bottom, h, 12))
-const bud = (r: number, color: number) => tinted(`bud-${r}`, color, () => new THREE.SphereGeometry(r, 10, 8))
 const stone = (w: number, h: number, color: number) =>
   tinted(`stone-${w}-${h}`, color, () => new RoundedBoxGeometry(w, h, 0.07, 1, 0.025))
 
@@ -96,16 +98,25 @@ function flowerBox(group: THREE.Group, x: number, front: number, { leaves, bloom
   for (const out of [-0.36, 0.36]) part(group, board(0.05, 0.14, 0.14, 0.01, SAGE_DARK), TINT, x + out, y - 0.15, front + 0.08)
   const soil = tinted('box-soil', 0x4a3426, () => new RoundedBoxGeometry(0.9, 0.03, 0.18, 1, 0.01))
   part(group, soil, TINT, x, y + 0.095, front + 0.14, false)
-  for (let k = 0; k < 6; k++)
-    part(group, bud(0.085, leaves[k % 2]), TINT, x - 0.39 + k * 0.156, y + 0.15, front + 0.11 + (k % 2) * 0.05, false).scale.y = 0.75
-  for (let k = 0; k < 11; k++) {
-    const r = blooms.length < 3 ? 0.03 : 0.042
-    const at = [x - 0.42 + k * 0.084 + jitter(k, 0.03), y + 0.21 + (k % 3) * 0.025, front + 0.1 + ((k * 7) % 3) * 0.045] as const
-    part(group, bud(r, blooms[k % blooms.length]), TINT, ...at, false)
+  const b = new Builder()
+  for (let k = 0; k < 9; k++) {
+    const fx = -0.4 + k * 0.1 + jitter(k, 0.03)
+    const fz = k % 2 ? 0.035 : -0.03
+    const h = 0.1 + ((k * 37) % 5) * 0.016
+    b.add(tube([v3(fx, 0, fz), v3(fx * 1.04, h * 0.6, fz), v3(fx * 1.06, h, fz)], 0.007, 0.005, 4), at(v3()), 'matte', 0x4f8a3a)
+    for (const side of [-1, 1])
+      b.add(leaf({ color: leaves[k % 2], profile: 'ovate', aspect: 0.6, fold: 0.25 }), at(v3(fx, 0.015, fz), 0.11, k * 1.3 + side * 1.4, -0.95, 0), 'matte')
+    const color = blooms[k % blooms.length]
+    const petals = blooms.length < 3 ? 3 : 5
+    for (let p = 0; p < petals; p++) {
+      const a = (p / petals) * Math.PI * 2 + k
+      b.add(sphereGeo(8), at(v3(fx * 1.06 + Math.cos(a) * 0.02, h + 0.012, fz + Math.sin(a) * 0.02), v3(0.021, 0.013, 0.021)), 'matte', color)
+    }
+    b.add(sphereGeo(6), at(v3(fx * 1.06, h + 0.02, fz), 0.009), 'matte', 0xf2d36b)
   }
-  for (let k = 0; k < 4; k++)
-    for (const [dy, dz] of [[-0.02, 0.27], [-0.1, 0.275], [-0.17, 0.27]])
-      part(group, bud(0.034, leaves[1]), TINT, x - 0.38 + k * 0.25 + jitter(k, 0.06), y + dy - (k % 2) * 0.03, front + dz, false)
+  for (let k = 0; k < 6; k++)
+    b.add(leaf({ color: leaves[1], profile: 'ovate', aspect: 0.55, curl: 0.2 }), at(v3(-0.42 + k * 0.165, 0.005, 0.11), 0.1, k * 0.9, 2.3, 0), 'matte')
+  for (const [, geometry] of b.geometries()) part(group, geometry, TINT, x, y + 0.1, front + 0.14, false)
 }
 
 // Painted board shutters either side of both front windows and a box of the season's flowers under each.
@@ -117,26 +128,30 @@ function windowBoxes(group: THREE.Group, { front, door: x0 }: Frame, _glow: Glow
   }
 }
 
+// A slatted garden bench with arms, a cushion leaning on its back and a blanket folded over one arm.
 function bench(group: THREE.Group, x: number, front: number) {
-  part(group, rounded(0.9, 0.05, 0.22, 0.015), paint(PLANK, 0.8), x, 0.4, front + 0.17)
-  part(group, rounded(0.9, 0.16, 0.035, 0.012), paint(PLANK, 0.8), x, 0.62, front + 0.05).rotation.x = -0.1
-  for (const dx of [-0.38, 0.38]) {
-    part(group, rounded(0.05, 0.38, 0.05, 0.01), paint(DARK_WOOD), x + dx, 0.2, front + 0.24)
-    part(group, rounded(0.05, 0.72, 0.05, 0.01), paint(DARK_WOOD), x + dx, 0.36, front + 0.06)
+  for (const dz of [0.11, 0.2]) part(group, rounded(0.86, 0.04, 0.08, 0.012), paint(PLANK, 0.8), x, 0.38, front + dz)
+  part(group, rounded(0.86, 0.05, 0.04, 0.012), paint(PLANK, 0.8), x, 0.7, front + 0.06)
+  for (let k = 0; k < 5; k++) part(group, rounded(0.05, 0.26, 0.025, 0.008), paint(PLANK, 0.8), x - 0.3 + k * 0.15, 0.55, front + 0.065)
+  for (const side of [-1, 1]) {
+    const dx = side * 0.43
+    part(group, rounded(0.05, 0.36, 0.05, 0.01), paint(DARK_WOOD), dx + x, 0.18, front + 0.23)
+    part(group, rounded(0.05, 0.72, 0.05, 0.01), paint(DARK_WOOD), dx + x, 0.36, front + 0.06)
+    part(group, rounded(0.06, 0.04, 0.24, 0.012), paint(DARK_WOOD), dx + x, 0.52, front + 0.15)
   }
-  part(group, tinted('cushion', 0xc77a5a, () => new RoundedBoxGeometry(0.34, 0.07, 0.19, 2, 0.03)), TINT, x - 0.2, 0.46, front + 0.17)
-  const blanket = part(group, tinted('blanket', 0xe8dcc0, () => new RoundedBoxGeometry(0.26, 0.05, 0.2, 2, 0.02)), TINT, x + 0.22, 0.45, front + 0.17)
-  blanket.rotation.y = 0.12
+  const cushion = part(group, tinted('cushion', 0xc77a5a, () => new RoundedBoxGeometry(0.26, 0.22, 0.08, 3, 0.035)), TINT, x - 0.2, 0.52, front + 0.12)
+  cushion.rotation.set(-0.25, 0.15, 0)
+  part(group, tinted('blanket', 0xe8dcc0, () => new RoundedBoxGeometry(0.1, 0.12, 0.26, 2, 0.03)), TINT, x + 0.43, 0.5, front + 0.15)
 }
 
-function lantern(group: THREE.Group, glow: Glow, x: number, front: number) {
-  const z = front + 0.3
-  part(group, cylinder(0.008, 0.008, 0.2, 4), paint(METAL, 0.5), x, 2.03, z)
-  part(group, cylinder(0.02, 0.1, 0.07, 4), paint(METAL, 0.5), x, 1.96, z).rotation.y = Math.PI / 4
-  part(group, rounded(0.13, 0.17, 0.13, 0.03), glow.lantern, x, 1.84, z, false)
-  part(group, rounded(0.15, 0.025, 0.15, 0.008), paint(METAL, 0.5), x, 1.75, z)
+// Hung from the porch beam on a short chain.
+function lantern(group: THREE.Group, glow: Glow, x: number, z: number) {
+  part(group, cylinder(0.008, 0.008, 0.12, 4), paint(METAL, 0.5), x, 1.9, z)
+  part(group, cylinder(0.02, 0.12, 0.08, 4), paint(METAL, 0.5), x, 1.82, z).rotation.y = Math.PI / 4
+  part(group, rounded(0.15, 0.2, 0.15, 0.035), glow.lantern, x, 1.68, z, false)
+  part(group, rounded(0.17, 0.03, 0.17, 0.01), paint(METAL, 0.5), x, 1.565, z)
   for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
-    part(group, rounded(0.018, 0.18, 0.018, 0.006), paint(METAL, 0.5), x + dx * 0.068, 1.84, z + dz * 0.068)
+    part(group, rounded(0.02, 0.21, 0.02, 0.006), paint(METAL, 0.5), x + dx * 0.078, 1.68, z + dz * 0.078)
 }
 
 // A timber porch along the front: a plank floor, two posts with braces holding a lean-to roof, a bench under the
@@ -154,12 +169,14 @@ function porch(group: THREE.Group, { w, top, front, door: x0 }: Frame, glow: Glo
     part(group, rounded(0.05, 0.42, 0.05, 0.01), paint(DARK_WOOD), x - side * 0.14, beam - 0.18, z).rotation.z = side * 0.8
   }
   part(group, rounded(span + 0.12, 0.12, 0.12, 0.02), paint(DARK_WOOD), 0, beam, z)
-  const reach = deep + 0.22
+  const reach = deep + 0.14
   const drop = top - 0.1 - (beam + 0.08)
-  const slab = part(group, rounded(span + 0.36, 0.07, Math.hypot(reach, drop) + 0.06, 0.02), paint(TILE, 0.7), 0, beam + 0.08 + drop / 2, front + reach / 2)
+  const length = Math.hypot(reach, drop) + 0.06
+  const slab = part(group, board(span + 0.36, 0.07, length, 0.02, SHINGLE), TINT, 0, beam + 0.08 + drop / 2, front + reach / 2)
   slab.rotation.x = Math.atan2(drop, reach)
+  for (const k of [-1, 0, 1]) part(slab, board(span + 0.36, 0.02, 0.035, 0.008, SHINGLE_DARK), TINT, 0, 0.04, k * length * 0.3)
   bench(group, x0 - 1.45, front)
-  lantern(group, glow, x0 + LAMP_AT.x, front)
+  lantern(group, glow, x0 + LAMP_AT.x, z)
 }
 
 function log(group: THREE.Group, x: number, y: number, front: number, k: number) {

@@ -972,10 +972,8 @@ test('the cottage door opens the Home tab: what is built, the next upgrade and t
     expect(rows('Shop')).toEqual([
       "Window boxes and shuttersPainted shutters, and a box of the season's flowers under each window.Built",
       'Covered porchA timber porch with a bench and a lantern that lights at dusk. The cat naps here.900Need 400 more',
-      'Stone chimney and hearthA stone chimney that smokes on cold days and at night, and warm windows.1500' +
-        'Level 13, after the covered porch',
-      'Loft with a dormer windowA loft room under a dormer, its round window lit at night.2400' +
-        'Level 19, after the stone chimney and hearth',
+      'Stone chimney and hearthA stone chimney that smokes on cold days and at night, and warm windows.1500Level 13',
+      'Loft with a dormer windowA loft room under a dormer, its round window lit at night.2400Level 19',
     ]),
   )
   expect(panel('Shop').getByText("Coins come from today's quests.")).toBeInTheDocument()
