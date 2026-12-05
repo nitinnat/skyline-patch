@@ -8,10 +8,8 @@ export { SOUNDS, type SoundName, type SoundOptions } from './voices'
 
 export const audioSettings = createSettings(() => window.localStorage)
 
-const engine = createEngine(
-  audioSettings,
-  () => (typeof AudioContext === 'undefined' ? null : new AudioContext({ latencyHint: 'interactive' })),
-  import.meta.env.MODE !== 'test' && typeof window !== 'undefined',
+const engine = createEngine(audioSettings, () =>
+  typeof AudioContext === 'undefined' ? null : new AudioContext({ latencyHint: 'interactive' }),
 )
 
 export const sfx = { play: engine.play }

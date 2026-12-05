@@ -8,6 +8,15 @@ globalThis.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 }
+window.matchMedia = (query: string) =>
+  Object.assign(new EventTarget(), {
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+  })
+Element.prototype.scrollIntoView = () => {}
 
 let unhandled = 0
 

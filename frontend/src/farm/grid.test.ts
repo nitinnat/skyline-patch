@@ -14,12 +14,10 @@ import {
   placeable,
   type Point,
   pointOf,
-  scrollFor,
   stepFrom,
   tapAction,
   tapRoute,
   trapped,
-  zoomFor,
 } from './grid'
 
 const ROWS = [
@@ -465,52 +463,6 @@ test('a hero fenced in by decorations is trapped, and one with a way to the spaw
   expect(trapped(fenced, blockedTiles(fenced), at(1, 8))).toBe(true)
   expect(trapped(fenced, blockedTiles(fenced), at(1, 6))).toBe(false)
   expect(trapped(farm, blockedTiles(farm), SPAWN)).toBe(false)
-})
-
-test.each([
-  [390, 736, 2],
-  [320, 480, 2],
-  [1280, 690, 3],
-  [800, 1280, 4],
-  [1920, 1080, 5],
-])('a %i by %i view zooms by %i', (width, height, zoom) => {
-  expect(zoomFor(width, height)).toBe(zoom)
-})
-
-const onScreen = (world: number, scroll: number, view: number, zoom: number) =>
-  (world - scroll - view / 2) * zoom + view / 2
-
-test.each([
-  [390, 2],
-  [391, 2],
-  [1280, 3],
-  [1281, 3],
-  [736.4, 2],
-])('in a %f wide view at zoom %i the hero is centred and every tile is on a whole pixel', (view, zoom) => {
-  const scroll = scrollFor(328, view, 640, zoom)
-
-  expect(Math.abs(onScreen(328, scroll, view, zoom) - view / 2)).toBeLessThanOrEqual(1)
-  for (const tile of [0, 16, 320, 640]) {
-    const pixel = onScreen(tile, scroll, view, zoom)
-    expect(Math.abs(pixel - Math.round(pixel))).toBeLessThan(1e-6)
-  }
-})
-
-test.each([
-  [390, 2],
-  [391, 2],
-  [1280, 3],
-])('a %i wide view at zoom %i stops at the edges of the map', (view, zoom) => {
-  expect(onScreen(0, scrollFor(8, view, 640, zoom), view, zoom)).toBeCloseTo(0)
-  expect(onScreen(640, scrollFor(632, view, 640, zoom), view, zoom)).toBeCloseTo(view)
-})
-
-test('a map smaller than the view is centred', () => {
-  const scroll = scrollFor(8, 1000, 160, 2)
-
-  expect(onScreen(0, scroll, 1000, 2)).toBeCloseTo(340)
-  expect(onScreen(160, scroll, 1000, 2)).toBeCloseTo(660)
-  expect(scrollFor(150, 1000, 160, 2)).toBe(scroll)
 })
 
 test('a tap on the shop or shed body or door names its panel; the cottage and open ground name none', () => {

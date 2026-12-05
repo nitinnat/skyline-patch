@@ -8,7 +8,6 @@ import {
   demoGarden,
   demoHistory,
   demoOnline,
-  demoPhoto,
   demoPlaces,
   demoProfile,
   demoToday,
@@ -40,7 +39,6 @@ const online: PlantCreate = {
 }
 const several: PlantingItem[] = [{ catalogue_key: 'mint', stage: 'seedling', size: 'S', count: 3 }]
 const wetSoil: WaterIn = { answer: 'soil_wet', note: 'Damp' }
-const photo = new File(['pixels'], 'leaf.jpg', { type: 'image/jpeg' })
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -91,7 +89,6 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     plant,
   ],
   ['removePlant', 'DELETE', '/api/plants/3?reason=died', () => api.removePlant(3, 'died'), undefined, undefined],
-  ['getProfile', 'GET', '/api/care-profiles/1', () => api.getProfile(1), undefined, demoProfile],
   [
     'updateProfile',
     'PATCH',
@@ -133,23 +130,6 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
   expect([init?.method ?? 'GET', sentUrl]).toEqual([method, url])
   expect(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body).toEqual(body)
   expect(new Headers(init?.headers).get('Content-Type')).toBe(body === undefined ? null : 'application/json')
-})
-
-test('uploadPhoto posts the file as multipart form data under the name file', async () => {
-  let contentType: string | null = null
-  let sent: FormDataEntryValue | null = null
-  server.use(
-    http.post('/api/care-log/7/photo', async ({ request }) => {
-      contentType = request.headers.get('Content-Type')
-      sent = (await request.formData()).get('file')
-      return HttpResponse.json(demoPhoto)
-    }),
-  )
-
-  await expect(api.uploadPhoto(7, photo)).resolves.toEqual(demoPhoto)
-
-  expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
-  expect(sent).toMatchObject({ type: 'image/jpeg', size: photo.size })
 })
 
 test('a string detail becomes the error detail', async () => {

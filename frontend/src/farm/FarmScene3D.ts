@@ -41,20 +41,17 @@ import {
   snapMove,
   type Spring,
   springFor,
-  TAP_MS,
   throwOf,
   TAP_SLOP,
   yardAt,
 } from './edit'
 import { buildingModel, decoration, FENCE, gate, Glow, paint, part, TREE } from './farmModels'
-import { plantSpots } from '../garden/sceneModel'
-import { centre, type FarmPlan, footprintScale, planFarm, type PlannedPot } from './farmPlan'
+import { centre, type FarmPlan, footprintScale, planFarm, type PlannedPot, plantSpots } from './farmPlan'
 import {
   approach,
   clampDistance,
   coast,
   eyeFor,
-  FOV,
   frameGround,
   type Ground,
   groundAt,
@@ -418,12 +415,10 @@ export class FarmScene3D {
   private distance = 20
   private following = false
   private panning: { grab: Ground; last: [number, number, number] } | null = null
-  private readonly scratch = new THREE.PerspectiveCamera()
   private inset: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
   private glide: Ground = { x: 0, z: 0 }
   private waitingInset: ViewInset | null = null
   private clock = 0
-  private glowLevel = 0
   private readonly raycaster = new THREE.Raycaster()
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 
@@ -488,7 +483,6 @@ export class FarmScene3D {
   }
 
   setGlow(level: number) {
-    this.glowLevel = level
     this.glow.set(level)
     for (const board of this.boards) board.emissiveIntensity = 0.12 + 0.6 * level
   }

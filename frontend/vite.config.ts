@@ -4,10 +4,6 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  build: {
-    // Phaser is a single 1.4 MB chunk that only the farm downloads.
-    chunkSizeWarningLimit: 1500,
-  },
   server: {
     proxy: {
       '/api': 'http://backend:8000',

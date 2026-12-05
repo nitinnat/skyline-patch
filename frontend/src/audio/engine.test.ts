@@ -23,7 +23,7 @@ afterEach(() => {
 describe('audio engine', () => {
   it('makes no audio context until the first gesture', () => {
     const make = vi.fn(() => null)
-    const engine = createEngine(settingsWith(), make, true)
+    const engine = createEngine(settingsWith(), make)
     engine.setAmbience('farm', 'day')
     expect(make).not.toHaveBeenCalled()
     gesture()
@@ -32,7 +32,7 @@ describe('audio engine', () => {
 
   it('stays silent and stops asking when Web Audio is missing', () => {
     const make = vi.fn(() => null)
-    const engine = createEngine(settingsWith(), make, true)
+    const engine = createEngine(settingsWith(), make)
     gesture()
     gesture()
     expect(() => engine.play('coin')).not.toThrow()
@@ -43,7 +43,7 @@ describe('audio engine', () => {
   it('makes nothing while muted, and wakes when the player unmutes', () => {
     const make = vi.fn(() => null)
     const settings = settingsWith({ muted: true })
-    const engine = createEngine(settings, make, true)
+    const engine = createEngine(settings, make)
     gesture()
     engine.play('tap')
     expect(make).not.toHaveBeenCalled()
@@ -51,24 +51,10 @@ describe('audio engine', () => {
     expect(make).toHaveBeenCalledTimes(1)
   })
 
-  it('does nothing at all when switched off', () => {
+  it('coming back to the tab before any gesture makes no audio context', () => {
     const make = vi.fn(() => null)
-    const settings = settingsWith()
-    const engine = createEngine(settings, make, false)
-    gesture()
-    engine.play('levelup')
-    engine.setAmbience('farm', 'dusk')
-    settings.set({ volume: 0.3 })
+    createEngine(settingsWith(), make)
+    document.dispatchEvent(new Event('visibilitychange'))
     expect(make).not.toHaveBeenCalled()
-  })
-
-  it('is switched off under test', async () => {
-    const AudioContext = vi.fn()
-    vi.stubGlobal('AudioContext', AudioContext)
-    const { ambience, sfx } = await import('.')
-    gesture()
-    sfx.play('coins')
-    ambience.set('garden', 'day')
-    expect(AudioContext).not.toHaveBeenCalled()
   })
 })
