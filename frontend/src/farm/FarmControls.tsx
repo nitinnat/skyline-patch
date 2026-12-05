@@ -2,7 +2,7 @@ import { type Ref, useEffect, useState } from 'react'
 import { SoundControl } from '../audio/SoundControl'
 import type { Garden, Progress, TodayOut, WeatherNow } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
-import { BuildIcon, FindIcon, LayoutIcon, MinusIcon, PlusIcon, QuestsIcon, ShopIcon, SkyIcon } from '../components/icons'
+import { BuildIcon, FindIcon, LayoutIcon, MinusIcon, OverviewIcon, PlusIcon, QuestsIcon, ShopIcon, SkyIcon } from '../components/icons'
 import { IconButton } from '../components/ui'
 import { bridge } from './bridge'
 import { Dock, DockButton, DockLink, GardenChip, Headline, YardSwitch } from './Hud'
@@ -112,6 +112,9 @@ export function ViewControls() {
       </IconButton>
       <IconButton label="Zoom out" look="glass" disabled={limit.farthest} onClick={zoom(ZOOM)}>
         <MinusIcon size={22} />
+      </IconButton>
+      <IconButton label="Overview" look="glass" onClick={() => bridge.emit('overview', null)}>
+        <OverviewIcon size={22} />
       </IconButton>
       <IconButton label="Find me" look="glass" onClick={() => bridge.emit('find-hero', null)}>
         <FindIcon size={22} />
