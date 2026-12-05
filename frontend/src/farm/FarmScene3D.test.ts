@@ -4,6 +4,7 @@ import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
 import { demoFarm, demoGarden } from '../test/handlers'
 import type { Stage } from '../world'
+import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
@@ -739,6 +740,34 @@ test('the page hears where each pot is on screen the moment its visit lands, nev
     expect(y).toBeGreaterThanOrEqual(0)
     expect(y).toBeLessThanOrEqual(600)
   }
+})
+
+test('sheltering them all covers each pot in turn in walking order, then the coins fly once from the last', () => {
+  const ids = demoFarm.pots.filter(({ sheltered }) => !sheltered).map(({ id }) => id)
+  const button = { x: 300, y: 700 }
+  const landings = (potIds: number[]) => {
+    const { scene, stage } = mount()
+    const covered = () => everything(stage.scene).filter(({ name }) => name === 'cloche').length
+    const before = covered()
+    const landed: { potId: number; at: Spot | null }[] = []
+    const off = bridge.on('visit-landed', (landing) => landed.push(landing))
+    scene.visitAll(potIds, 'protect', 'sheltered')
+    run(scene, 90)
+    off()
+    return { landed, covered: covered() - before }
+  }
+
+  const { landed, covered } = landings(ids)
+  const beats = landed.reduce(
+    (state, { potId, at }) => beatReducer(state, { type: 'landed', potId, at }),
+    beatReducer([], { type: 'paid', id: 1, pots: ids, from: button }),
+  )
+
+  expect(ids).toEqual([1, 2, 3, 6])
+  expect(landed.map(({ potId }) => potId)).toEqual([2, 1, 3, 6])
+  expect(landings([...ids].reverse()).landed).toEqual(landed)
+  expect(covered).toBe(ids.length)
+  expect(beats).toEqual([{ id: 1, phase: 'flying', from: landed.at(-1)?.at ?? button }])
 })
 
 test('cancelled visits land at once, but a pot whose can has already tipped does not land twice', () => {
