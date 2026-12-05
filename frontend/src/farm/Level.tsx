@@ -71,7 +71,7 @@ function Medallion({ level, size }: { level: number; size: 'md' | 'lg' }) {
       className={
         'tabular grid shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#7fbf72,#3d7a4c_60%,#2b5c38)] ' +
         'font-display font-bold text-cream shadow-[0_0_0_3px_var(--color-coin-soft),0_0_0_4.5px_var(--color-coin),0_6px_14px_rgb(43_92_56/0.35)] ' +
-        (size === 'lg' ? 'size-14 text-2xl' : 'size-12 text-[1.375rem]')
+        (size === 'lg' ? 'size-14 text-2xl' : 'size-11 text-xl')
       }
     >
       {level}
@@ -135,7 +135,7 @@ export function LevelUpCard({ level, onDone }: { level: number; onDone: () => vo
     <div
       role="status"
       className={
-        'pointer-events-none fixed inset-x-4 top-[calc(var(--spacing-safe-t)+8.75rem)] z-50 mx-auto flex w-fit ' +
+        'pointer-events-none fixed inset-x-4 top-[calc(var(--spacing-safe-t)+8.5rem)] z-50 mx-auto flex w-fit ' +
         'transition-[opacity,transform] duration-500 ease-(--ease-spring) starting:-translate-y-2 starting:scale-90 ' +
         'starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100 ' +
         (leaving ? '-translate-y-1.5 opacity-0 duration-200 ease-(--ease-out)' : '')
@@ -144,7 +144,7 @@ export function LevelUpCard({ level, onDone }: { level: number; onDone: () => vo
       <button
         type="button"
         aria-label={`Level ${level} reached. Dismiss`}
-        className="glass pressable pointer-events-auto flex items-center gap-3.5 rounded-[1.5rem] py-2.5 pr-6 pl-2.5 text-left"
+        className="glass pressable pointer-events-auto flex items-center gap-3 rounded-full py-2 pr-6 pl-2 text-left"
         onClick={() => setLeaving(true)}
       >
         <span className="relative">
@@ -160,10 +160,9 @@ export function LevelUpCard({ level, onDone }: { level: number; onDone: () => vo
             />
           ))}
         </span>
-        <span className="grid gap-0.5">
-          <span className="text-xs font-extrabold tracking-wide text-leaf-deep uppercase">Level up</span>
-          <span className="font-display text-[1.375rem] leading-tight font-semibold">Level {level}</span>
-          <span className="text-sm text-ink-soft">Your garden grows with you.</span>
+        <span className="grid">
+          <span className="text-[0.6875rem] font-extrabold tracking-wide text-leaf-deep uppercase">Level up</span>
+          <span className="font-display text-xl leading-tight font-semibold">Level {level}</span>
         </span>
       </button>
     </div>,
