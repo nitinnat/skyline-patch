@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { census, createFlock, FLEE, type Habitat, type Heard, REST, type Sky, type Spot } from './flock'
+import { census, chilly, createFlock, FLEE, type Habitat, type Heard, REST, type Sky, type Spot } from './flock'
 import { rng } from './plants/kit'
 
 const grid = (y: number, from: number, to: number, step: number) =>
@@ -49,6 +49,11 @@ test('the census follows the light and the weather', () => {
   expect(census(habitat, { ...DAY, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 3, moth: 0 })
   expect(census(habitat, { ...NIGHT, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
   expect(census({ ...habitat, flowers: [], lamps: [] }, DAY)).toEqual({ butterfly: 0, bee: 0, bird: 3, moth: 0 })
+})
+
+test('insects stay in when the air is too cold to fly, and an unknown temperature keeps them out', () => {
+  expect([41, 49, 50, 84].map(chilly)).toEqual([true, true, false, false])
+  expect(chilly(null)).toBe(false)
 })
 
 test('a clear day fills the farm within a few seconds and the same seed tells the same story', () => {
