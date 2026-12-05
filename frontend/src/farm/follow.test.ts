@@ -11,9 +11,9 @@ import {
   GIVE,
   groundAt,
   HERO_TALL,
-  MEDIUM,
   nearestFor,
   reach,
+  RIM,
   rubberBand,
   screenOf,
   settle,
@@ -141,7 +141,7 @@ test('zoom stays between the nearest and farthest distances for the screen and t
   expect(clampDistance(20, 1.6, 40, 30)).toBe(20)
 })
 
-test('wherever the view rests, at any zoom, the whole screen shows the world with room for the rubber band', () => {
+test('wherever the view rests, at any zoom, the whole screen shows the map or the woods round it with room for the rubber band', () => {
   for (const aspect of SCREENS) {
     const [near, far] = [nearestFor(aspect), farthestFor(aspect, 40, 30)]
     for (const distance of [near, (near + far) / 2, far]) {
@@ -149,10 +149,10 @@ test('wherever the view rests, at any zoom, the whole screen shows the world wit
       for (const focus of [x[0], x[1]].flatMap((fx) => [z[0], z[1]].map((fz) => ({ x: fx, z: fz })))) {
         for (const ndc of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as [number, number][]) {
           const seen = groundAt(focus, distance, aspect, ndc)!
-          expect(seen.x).toBeGreaterThanOrEqual(GIVE - 1e-6)
-          expect(seen.x).toBeLessThanOrEqual(40 - GIVE + 1e-6)
-          expect(seen.z).toBeGreaterThanOrEqual(GIVE - SLACK - 1e-6)
-          expect(seen.z).toBeLessThanOrEqual(30 - GIVE + 1e-6)
+          expect(seen.x).toBeGreaterThanOrEqual(GIVE - RIM - 1e-6)
+          expect(seen.x).toBeLessThanOrEqual(40 + RIM - GIVE + 1e-6)
+          expect(seen.z).toBeGreaterThanOrEqual(GIVE - RIM - SLACK - 1e-6)
+          expect(seen.z).toBeLessThanOrEqual(30 + RIM - GIVE + 1e-6)
         }
       }
     }
@@ -196,7 +196,7 @@ test('the closest zoom shows a whole 2 by 2 pot with a margin and the gardener h
   }
   expect(nearestFor(1.6)).toBeGreaterThan(8)
   expect(nearestFor(0.46)).toBeGreaterThan(nearestFor(1.6))
-  expect(clampDistance(MEDIUM, 1.6, 40, 30)).toBe(MEDIUM)
+  expect(clampDistance(15, 1.6, 40, 30)).toBe(15)
 })
 
 test('a fling glides on, slows down and comes to rest a finite distance away', () => {

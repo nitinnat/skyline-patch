@@ -42,10 +42,18 @@ export function seasonOn(date: string, latitude: number): SeasonNow {
 
 export const gardenDay = (timeZone: string, now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(now)
 
-// The garden's season today. In development `?season=autumn` forces one, for previewing and verification.
-export function seasonNow(latitude: number, timeZone: string, now = new Date(), search = window.location.search): SeasonNow {
+// In development `?season=autumn` forces a season, for previewing and verification.
+export function previewSeason(search = window.location.search) {
   const forced = import.meta.env.DEV ? new URLSearchParams(search).get('season') : null
-  if (isSeason(forced)) return { season: forced, progress: 0.5, mix: only(forced) }
+  return isSeason(forced) ? forced : null
+}
+
+// A typical afternoon in each season, in °F, for the preview's weather.
+export const PREVIEW_TEMPERATURE: Record<Season, number> = { spring: 64, summer: 84, autumn: 58, winter: 30 }
+
+export function seasonNow(latitude: number, timeZone: string, now = new Date(), search = window.location.search): SeasonNow {
+  const forced = previewSeason(search)
+  if (forced) return { season: forced, progress: 0.5, mix: only(forced) }
   return seasonOn(gardenDay(timeZone, now), latitude)
 }
 

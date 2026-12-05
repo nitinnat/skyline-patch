@@ -6,6 +6,7 @@ const toast = (id: number): Moment => ({ kind: 'toast', id, message: 'Nice work.
 const visit: Moment = { kind: 'visit' }
 const level: Moment = { kind: 'level', level: 3, unlocked: ['Lantern'] }
 const wrap: Moment = { kind: 'wrap', wrap: { ...demoWrapUp, show: true } }
+const grow = (plantId: number): Moment => ({ kind: 'grow', potId: 1, plantId, name: 'Basil', stage: 'blooming' })
 
 const add = (moment: Moment): RewardAction => ({ type: 'add', moment })
 const next: RewardAction = { type: 'next' }
@@ -41,6 +42,12 @@ test('a moment on screen is never cut off by one ranked before it', () => {
 
   expect(showing(queue)).toEqual(level)
   expect(queue).toEqual([level, toast(1), visit])
+})
+
+test('a growth moment waits for the visit, comes before the level-up, and each plant gets its own', () => {
+  expect(run([add(level), add(visit), add(grow(1)), add(grow(2))])).toEqual([level, visit, grow(1), grow(2)])
+  expect(run([add(visit), add(level), add(grow(1))])).toEqual([visit, grow(1), level])
+  expect(showing(run([add(grow(1)), add(toast(1))]))).toEqual(grow(1))
 })
 
 test('a newer toast replaces the one waiting or showing, so toasts never pile up', () => {

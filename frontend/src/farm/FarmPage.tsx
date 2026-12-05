@@ -14,7 +14,7 @@ import { withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
-import { seasonNow } from '../world/season'
+import { previewSeason, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { useAnswerBeat } from './beat'
 import { bridge, type PlaceMode } from './bridge'
@@ -25,6 +25,7 @@ import { LocationPrompt } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
 import type { Point } from './grid'
+import { GrowthLabel } from './GrowthLabel'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
@@ -32,7 +33,7 @@ import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
-import { useWeatherChoice, weatherFor } from './weatherChoice'
+import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
 const sheetFallback = 'absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 z-30'
@@ -55,7 +56,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const today = useToday()
   const live = useWeatherNow().data
   const [choice, choose] = useWeatherChoice()
-  const weather = useMemo(() => weatherFor(choice, live), [choice, live])
+  const weather = useMemo(() => previewed(weatherFor(choice, live), previewSeason()), [choice, live])
   const areas = useGarden().data?.areas ?? garden.areas
   const wide = useWide()
   const navigate = useNavigate()
@@ -71,6 +72,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [aim, setAim] = useState<Point | null>(null)
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
+  const pill = useRef<HTMLButtonElement>(null)
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
   const rewards = useRewards()
@@ -143,7 +145,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         released()
       }),
       bridge.on('level-up', ({ level, unlocked }) => add({ kind: 'level', level, unlocked })),
-      bridge.on('plant-grew', () => play('grow')),
+      bridge.on('plant-grew', (grew) => add({ kind: 'grow', ...grew })),
       bridge.on('place-aim', setAim),
     ]
     return () => offs.forEach((off) => off())
@@ -171,31 +173,28 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     }
   }, [])
   const panelShown = wide && panelOpen && !!today.data && !editing
-  // Opening a panel leaves the camera where it is. Only a pot sheet (the farm's, or Arrange's, the one sheet that
-  // reports a cover while arranging), which keeps its pot in view, and a quest visit, which frames its pot beside
-  // whatever is open, make the farm look past what covers it.
-  const framing = overlay.kind === 'pot' || editing || visiting
+  const pillShown = wide && !!today.data && !panelOpen && !editing
+  // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
+  // panel or sheet. The camera leaves a view at rest where it is as a panel opens; it frames the gardener, his visits
+  // and a pot sheet's pot in what is left open.
   useEffect(() => {
     if (!scene.generation) return
     const report = () =>
       bridge.emit('set-view-inset', {
-        left: framing ? (aside.current?.getBoundingClientRect().right ?? 0) : 0,
-        right: framing ? cover.right : 0,
-        top: header.current?.getBoundingClientRect().bottom ?? 0,
-        bottom: Math.max(
-          framing ? cover.bottom : 0,
-          window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight),
-        ),
+        left: aside.current?.getBoundingClientRect().right ?? 0,
+        right: cover.right,
+        top: Math.max(header.current?.getBoundingClientRect().bottom ?? 0, pill.current?.getBoundingClientRect().bottom ?? 0),
+        bottom: Math.max(cover.bottom, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
       })
     report()
     const observer = new ResizeObserver(report)
-    for (const element of [header.current, aside.current, base.current]) if (element) observer.observe(element)
+    for (const element of [header.current, aside.current, pill.current, base.current]) if (element) observer.observe(element)
     window.addEventListener('resize', report)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', report)
     }
-  }, [scene.generation, panelShown, editing, cover, framing])
+  }, [scene.generation, panelShown, pillShown, editing, cover])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()
@@ -316,8 +315,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       </ErrorBoundary>
 
-      {wide && today.data && !panelOpen && !editing && (
+      {pillShown && (
         <button
+          ref={pill}
           type="button"
           aria-expanded={false}
           aria-label={`Today, ${open} to do`}
@@ -343,7 +343,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </aside>
       )}
 
-      <div className="pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
+      <div ref={base} className="pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
         {today.isError && !editing && (
           <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
         )}
@@ -389,7 +389,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             />
           </div>
         )}
-        <div ref={base} className="grid w-full justify-items-center gap-3">
+        <div className="grid w-full justify-items-center gap-3">
           {editing ? (
             <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
           ) : (
@@ -506,6 +506,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onShop={() => openShop(unlocked.map(({ key }) => key))}
           onDone={next}
         />
+      )}
+      {current?.kind === 'grow' && (
+        <GrowthLabel key={current.plantId} name={current.name} stage={current.stage} onDone={next} />
       )}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
       {beat.beats.map(
