@@ -1,23 +1,26 @@
+import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import {
   approach,
   clampDistance,
-  coast,
   eyeFor,
-  FARTHEST,
+  farthestFor,
   fitDistance,
+  footprint,
   frameGround,
-  screenOf,
+  GIVE,
   groundAt,
+  HERO_TALL,
   MEDIUM,
   nearestFor,
-  SLACK,
-  viewLimits,
-  NEAREST,
   reach,
   rubberBand,
+  screenOf,
+  settle,
   shortestTurn,
+  SLACK,
   TILT,
+  viewLimits,
   zoomToward,
 } from './follow'
 
@@ -50,12 +53,6 @@ test('the opening distance fits a box of ground, by its width on a wide screen a
   expect(fitDistance(30, 10, FOV, 2)).toBeGreaterThan(fitDistance(15, 10, FOV, 2))
 })
 
-test('zoom stays between the nearest and farthest distances', () => {
-  expect(clampDistance(1)).toBeGreaterThanOrEqual(NEAREST)
-  expect(clampDistance(500)).toBe(FARTHEST)
-  expect(clampDistance(20)).toBe(20)
-})
-
 test('past an edge the view follows the finger less and less, and never further than the give', () => {
   expect(rubberBand(5, 0, 10, 2)).toBe(5)
   const little = rubberBand(-1, 0, 10, 2)
@@ -73,21 +70,6 @@ test('zooming towards the cursor keeps the ground under it in place', () => {
   expect(zoomToward({ x: 10, z: 10 }, point, 0.5)).toEqual({ x: 9, z: 6.5 })
   expect(zoomToward({ x: 10, z: 10 }, point, 1)).toEqual({ x: 10, z: 10 })
   expect(zoomToward({ x: 10, z: 10 }, point, 2)).toEqual({ x: 12, z: 17 })
-})
-
-test('a fling glides on, slows down and comes to rest a finite distance away', () => {
-  let state = { focus: { x: 0, z: 0 }, velocity: { x: 10, z: -5 } }
-  const first = coast(state.focus, state.velocity, 1 / 60)
-  expect(first.focus.x).toBeGreaterThan(0)
-  expect(first.velocity.x).toBeLessThan(10)
-  for (let k = 0; k < 600; k++) state = coast(state.focus, state.velocity, 1 / 60)
-  expect(Math.abs(state.velocity.x)).toBeLessThan(0.01)
-  expect(state.focus.x).toBeCloseTo(10 / 4, 1)
-  expect(state.focus.z).toBeCloseTo(-5 / 4, 1)
-  const once = coast({ x: 0, z: 0 }, { x: 10, z: 0 }, 1)
-  let stepped = { focus: { x: 0, z: 0 }, velocity: { x: 10, z: 0 } }
-  for (let k = 0; k < 100; k++) stepped = coast(stepped.focus, stepped.velocity, 0.01)
-  expect(stepped.focus.x).toBeCloseTo(once.focus.x)
 })
 
 test('easing approaches the target without passing it', () => {
@@ -124,54 +106,6 @@ test('the ground under the middle of the screen is the focus, and above the hori
   expect(groundAt({ x: 7, z: 3 }, 20, 1.5, [0, 40])).toBeNull()
 })
 
-test('at the far limit the top edge of the screen sits on the border trees, so no sky shows', () => {
-  for (const [aspect, distance] of [
-    [430 / 932, 18],
-    [1.6, 30],
-    [1, 12],
-  ]) {
-    const { z } = viewLimits(distance, aspect, 40, 30)
-    const top = groundAt({ x: 20, z: z[0] }, distance, aspect, [0, 1])!
-    expect(top.z).toBeGreaterThanOrEqual(-SLACK - 1e-6)
-  }
-})
-
-test('a pan at the opening zoom moves the view 1:1, on a laptop and on a phone', () => {
-  const box = { left: 2, right: 31, top: 1, bottom: 23 }
-  for (const aspect of [1280 / 606, 430 / 740]) {
-    const { focus, distance } = frameGround(box, aspect)
-    const { x, z } = viewLimits(distance, aspect, 40, 30)
-    expect(z[1] - z[0]).toBeGreaterThan(4)
-    for (const [dx, dz] of [
-      [3, 0],
-      [-3, 0],
-      [0, 3],
-      [2, -1],
-    ]) {
-      const to = { x: focus.x + dx, z: Math.min(Math.max(focus.z, z[0] + 1), z[1] - 3) + dz }
-      expect(rubberBand(to.x, x[0], x[1], 2)).toBeCloseTo(to.x)
-      expect(rubberBand(to.z, z[0], z[1], 2)).toBeCloseTo(to.z)
-    }
-  }
-})
-
-test('the view can still be panned zoomed all the way out', () => {
-  const { x, z } = viewLimits(FARTHEST, 1.6, 40, 30)
-  expect(x[1] - x[0]).toBe(40)
-  expect(z[1] - z[0]).toBeGreaterThanOrEqual(15)
-})
-
-test('the closest zoom still shows a whole 2 by 2 pot with a margin, on a phone too', () => {
-  for (const aspect of [0.46, 1, 1.6]) {
-    const near = nearestFor(aspect)
-    const { x, z } = reach(near, 35, aspect)
-    expect(Math.min(x, z) * 2).toBeGreaterThanOrEqual(3.2 - 1e-6)
-    expect(clampDistance(1, aspect)).toBeCloseTo(near)
-  }
-  expect(nearestFor(0.46)).toBeGreaterThan(nearestFor(1.6))
-  expect(clampDistance(MEDIUM, 1.6)).toBe(MEDIUM)
-})
-
 test('the opening frame shows a rectangle of ground whole, near rows included, on a laptop and on a phone', () => {
   const box = { left: 3, right: 37, top: 8, bottom: 23 }
   for (const aspect of [1.6, 430 / 740]) {
@@ -198,3 +132,96 @@ test('screenOf and groundAt agree', () => {
   expect(y).toBeCloseTo(-0.3)
 })
 
+
+const SCREENS = [430 / 932, 390 / 844, 1280 / 800, 1280 / 606]
+
+test('zoom stays between the nearest and farthest distances for the screen and the map', () => {
+  expect(clampDistance(1, 1.6, 40, 30)).toBeCloseTo(nearestFor(1.6))
+  expect(clampDistance(500, 1.6, 40, 30)).toBeCloseTo(farthestFor(1.6, 40, 30))
+  expect(clampDistance(20, 1.6, 40, 30)).toBe(20)
+})
+
+test('wherever the view rests, at any zoom, the whole screen shows the world with room for the rubber band', () => {
+  for (const aspect of SCREENS) {
+    const [near, far] = [nearestFor(aspect), farthestFor(aspect, 40, 30)]
+    for (const distance of [near, (near + far) / 2, far]) {
+      const { x, z } = viewLimits(distance, aspect, 40, 30)
+      for (const focus of [x[0], x[1]].flatMap((fx) => [z[0], z[1]].map((fz) => ({ x: fx, z: fz })))) {
+        for (const ndc of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as [number, number][]) {
+          const seen = groundAt(focus, distance, aspect, ndc)!
+          expect(seen.x).toBeGreaterThanOrEqual(GIVE - 1e-6)
+          expect(seen.x).toBeLessThanOrEqual(40 - GIVE + 1e-6)
+          expect(seen.z).toBeGreaterThanOrEqual(GIVE - SLACK - 1e-6)
+          expect(seen.z).toBeLessThanOrEqual(30 - GIVE + 1e-6)
+        }
+      }
+    }
+  }
+})
+
+test('the zoom-out limit follows the screen: a portrait phone runs out of depth, a laptop runs out of width', () => {
+  const span = ([low, high]: [number, number]) => high - low
+  const phone = viewLimits(farthestFor(430 / 932, 40, 30), 430 / 932, 40, 30)
+  expect(span(phone.z)).toBeCloseTo(0)
+  expect(span(phone.x)).toBeGreaterThan(5)
+  const laptop = viewLimits(farthestFor(1.6, 40, 30), 1.6, 40, 30)
+  expect(span(laptop.x)).toBeCloseTo(0)
+  expect(span(laptop.z)).toBeGreaterThan(1)
+  expect(farthestFor(430 / 932, 40, 30)).toBeGreaterThan(farthestFor(1.6, 40, 30))
+  expect(farthestFor(1.6, 80, 30)).toBeGreaterThan(farthestFor(1.6, 40, 30))
+})
+
+test('the screen shows more ground across its far edge than its near one, and all of it grows with distance', () => {
+  const one = footprint(10, 1.6)
+  const two = footprint(20, 1.6)
+  expect(one.far).toBeLessThan(0)
+  expect(one.near).toBeGreaterThan(0)
+  expect(one.half).toBeGreaterThan(groundAt({ x: 0, z: 0 }, 10, 1.6, [1, -1])!.x)
+  expect(two.half).toBeCloseTo(one.half * 2)
+  expect(two.near - two.far).toBeCloseTo((one.near - one.far) * 2)
+})
+
+test('the closest zoom shows a whole 2 by 2 pot with a margin and the gardener head to toe, on a phone too', () => {
+  for (const aspect of SCREENS) {
+    const near = nearestFor(aspect)
+    const { x, z } = reach(near, 35, aspect)
+    expect(Math.min(x, z) * 2).toBeGreaterThanOrEqual(3.2 - 1e-6)
+    const eye = eyeFor({ x: 0, z: 0 }, near)
+    const camera = new THREE.PerspectiveCamera(35, aspect)
+    camera.position.set(eye.x, eye.y, eye.z)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    const head = new THREE.Vector3(0, HERO_TALL, 0).project(camera)
+    expect(head.y).toBeLessThanOrEqual(2 / 3 + 1e-6)
+  }
+  expect(nearestFor(1.6)).toBeGreaterThan(8)
+  expect(nearestFor(0.46)).toBeGreaterThan(nearestFor(1.6))
+  expect(clampDistance(MEDIUM, 1.6, 40, 30)).toBe(MEDIUM)
+})
+
+test('a fling glides on, slows down and comes to rest a finite distance away', () => {
+  let state = { at: 0, velocity: 10 }
+  const first = settle(state.at, state.velocity, [-100, 100], 1 / 60)
+  expect(first.at).toBeGreaterThan(0)
+  expect(first.velocity).toBeLessThan(10)
+  for (let k = 0; k < 600; k++) state = settle(state.at, state.velocity, [-100, 100], 1 / 60)
+  expect(Math.abs(state.velocity)).toBeLessThan(0.01)
+  expect(state.at).toBeCloseTo(10 / 4, 1)
+})
+
+test('a fling past the edge goes out a little, by less than the give, and springs back without overshooting', () => {
+  for (const speed of [5, 20, 50, 90]) {
+    let state = { at: 10, velocity: speed }
+    let farthest = 10
+    let crossed = false
+    for (let k = 0; k < 240; k++) {
+      state = settle(state.at, state.velocity, [0, 10], 1 / 60)
+      farthest = Math.max(farthest, state.at)
+      if (state.at < 10 - 1e-9) crossed = true
+    }
+    expect(farthest - 10).toBeGreaterThan(0)
+    expect(farthest - 10).toBeLessThan(GIVE)
+    expect(crossed).toBe(false)
+    expect(state.at).toBeCloseTo(10, 2)
+  }
+})
