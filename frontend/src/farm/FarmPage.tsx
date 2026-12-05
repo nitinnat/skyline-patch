@@ -5,7 +5,7 @@ import { SoundControl } from '../audio/SoundControl'
 import { useFarm, useGarden, useToday } from '../api/queries'
 import type { FarmOut, Garden } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
-import { BuildIcon, LayoutIcon, QuestsIcon, ShopIcon } from '../components/icons'
+import { BuildIcon, LayoutIcon, QuestsIcon, ShopIcon, SkyIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { useToast } from '../components/Toast'
 import { Button, ErrorText, Sheet, useWide } from '../components/ui'
@@ -15,7 +15,7 @@ import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmEditor } from './FarmEditor'
 import type { Interaction, Owned } from './grid'
-import { Dock, DockButton, DockLink, GardenChip, Headline, useWeatherNow, YardSwitch } from './Hud'
+import { Dock, DockButton, DockLink, GardenChip, Headline, useWeatherNow, WeatherSheet, YardSwitch } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
@@ -43,6 +43,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const arrange = useLocation().state?.arrange === true
   const [editing, setEditing] = useState(arrange)
   const [dip, setDip] = useState(0)
+  const [weatherOpen, setWeatherOpen] = useState(false)
   const [yards, setYards] = useState<{ areaId: number; name: string }[]>([])
   const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
@@ -248,9 +249,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             today={today.data}
             now={weather}
             choice={choice}
-            onChoose={(next) => {
-              play('toggle')
-              choose(next)
+            onOpen={() => {
+              play('open')
+              setWeatherOpen(true)
             }}
           />
           {today.data?.headline && <Headline text={today.data.headline} />}
@@ -341,6 +342,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
                 />
               )}
               <DockButton
+                icon={<SkyIcon />}
+                label="Weather"
+                aria-pressed={weatherOpen}
+                onClick={() => {
+                  play('open')
+                  setWeatherOpen(true)
+                }}
+              />
+              <DockButton
                 icon={<ShopIcon />}
                 label="Shop"
                 aria-pressed={shop}
@@ -381,6 +391,21 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           dip={dip}
           {...events}
           onClose={() => setPotId(undefined)}
+        />
+      )}
+      {weatherOpen && (
+        <WeatherSheet
+          name={garden.name}
+          latitude={latitude}
+          longitude={longitude}
+          today={today.data}
+          now={weather}
+          choice={choice}
+          onChoose={(next) => {
+            play('toggle')
+            choose(next)
+          }}
+          onClose={() => setWeatherOpen(false)}
         />
       )}
       {toast}

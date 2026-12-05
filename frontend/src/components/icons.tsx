@@ -167,6 +167,14 @@ export const BuildIcon = (p: IconProps) => (
   </Line>
 )
 
+export const SkyIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M8.5 6.5V4.5M4.3 8.3l-1.4-1.4M12.7 8.3l1.4-1.4" />
+    <path d="M5.6 12.4a3.4 3.4 0 1 1 6.3-2.6" />
+    <path d="M8 19.5a3.5 3.5 0 0 1-.3-7 4.6 4.6 0 0 1 8.9 1.1 2.9 2.9 0 0 1-.2 5.9z" />
+  </Line>
+)
+
 export const QuestsIcon = (p: IconProps) => (
   <Line {...p}>
     <rect x="4.5" y="4" width="15" height="16.5" rx="3" />
