@@ -83,7 +83,9 @@ export function buildBus(ctx: BaseAudioContext) {
   bed.connect(master)
   const trim = ctx.createGain()
   trim.connect(bed)
-  return { master, sfx, bed, trim, wet }
+  const ambient = ctx.createGain()
+  ambient.connect(sfx)
+  return { master, sfx, bed, trim, ambient, wet }
 }
 
 export type Bus = ReturnType<typeof buildBus>

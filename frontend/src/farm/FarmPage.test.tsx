@@ -204,6 +204,12 @@ test('a shop interaction opens the shop', async () => {
     'Lantern60Unlocks at Level 3',
     'Bench80Unlocks at Level 3',
     'Well120Unlocks at Level 4',
+    'Wind chime300Unlocks at Level 6',
+    'Bird bath450Unlocks at Level 9',
+    'Trellis arch400Unlocks at Level 12',
+    'Sundial600Unlocks at Level 16',
+    'Lamp post500Unlocks at Level 20',
+    'Pond700Unlocks at Level 24',
   ])
   expect(panel('Shop').queryByRole('button', { name: 'Buy Lantern' })).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Shed' })).not.toBeInTheDocument()
@@ -273,7 +279,7 @@ test('locked items do not ask for quests when everything unlocked is affordable'
 
   await stand(SHOP)
 
-  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(3)
+  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(9)
   expect(panel('Shop').queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
 })
 

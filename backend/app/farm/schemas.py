@@ -67,6 +67,8 @@ class ItemOut(Out):
     price: int
     level: int
     walkable: bool
+    w: int
+    h: int
 
 
 class DecorationOut(Out):
