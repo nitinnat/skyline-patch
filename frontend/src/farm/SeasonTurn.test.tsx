@@ -80,8 +80,9 @@ async function renderFarm() {
 }
 
 const moment = () => screen.queryByRole('dialog', { name: `${seasonName(SEASON)} has come` })
+const reveal = () => within(screen.getByRole('dialog', { name: `${seasonName(SEASON)} has come` }))
 
-test('a new season plays its moment once, then keeps a postcard of the closing view', async () => {
+test('a new season plays its moment once, then reveals the postcard of the closing view and keeps it', async () => {
   const { marked, posted } = serve('2001-spring')
   const tour = heard('season-tour')
   await renderFarm()
@@ -103,9 +104,30 @@ test('a new season plays its moment once, then keeps a postcard of the closing v
       kind: 'season',
     }),
   )
+  const year = gardenDay(demoGarden.timezone, new Date()).slice(0, 4)
+  expect(reveal().getByRole('img', { name: `The farm, ${seasonName(SEASON)} ${year}` }).querySelector('canvas')).not.toBeNull()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+  expect(moment()).toBeInTheDocument()
+
+  fireEvent.pointerDown(document.body)
   await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
-  expect(await screen.findByText(`Your ${SEASON} postcard is in the album.`)).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Album' })).not.toBeInTheDocument()
   expect(tour).toHaveBeenCalledOnce()
+}, SLOW)
+
+test('the postcard reveal leads to the album', async () => {
+  serve('2001-spring')
+  const user = await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+
+  await user.click(reveal().getByRole('button', { name: 'See the album' }))
+
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
+  const album = await screen.findByRole('dialog', { name: 'Album' })
+  expect(within(album).getByRole('tab', { name: 'Postcards' })).toHaveAttribute('aria-selected', 'true')
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+  expect(screen.getByRole('dialog', { name: 'Album' })).toBeInTheDocument()
 }, SLOW)
 
 test('any tap or key skips the pan, and the postcard still comes from the closing view', async () => {
@@ -120,6 +142,8 @@ test('any tap or key skips the pan, and the postcard still comes from the closin
   expect(skip).toHaveBeenCalledOnce()
   act(() => bridge.emit('tour-ended', document.createElement('canvas')))
   await waitFor(() => expect(posted).toHaveBeenCalledOnce())
+  expect(reveal().getByRole('button', { name: 'See the album' })).toBeInTheDocument()
+  fireEvent.keyDown(window, { key: 'Escape' })
   await waitFor(() => expect(moment()).not.toBeInTheDocument(), { timeout: 1000 })
 }, SLOW)
 
@@ -144,15 +168,19 @@ test('a season already seen plays nothing and sends nothing', async () => {
   expect(tour).not.toHaveBeenCalled()
 })
 
-test('the Postcards sheet opens from the level sheet, shows every postcard by year and takes one by hand', async () => {
+test('the album’s Postcards tab shows every postcard by year, takes one by hand and confirms a save', async () => {
   const { posted } = serve(KEY)
+  server.use(http.get('/media/b.webp', () => new HttpResponse(new Blob(['b'], { type: 'image/webp' }))))
+  URL.createObjectURL = vi.fn(() => 'blob:postcard')
+  URL.revokeObjectURL = vi.fn()
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   offs.push(bridge.on('snap-postcard', (take) => take(document.createElement('canvas'))))
   const user = await renderFarm()
 
-  await user.click(screen.getByRole('button', { name: /^Level/ }))
-  await user.click(await screen.findByRole('button', { name: /Postcards/ }))
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+  await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
 
-  const sheet = await screen.findByRole('dialog', { name: 'Postcards' })
   const wall = within(within(sheet).getByRole('region', { name: '2026' })).getAllByRole('button')
   expect(wall.map((card) => card.getAttribute('aria-label'))).toEqual(['Summer 2026, July 4', 'Autumn 2026, September 1'])
   expect(sheet).not.toHaveTextContent(/Nebraska|Demo Town|40\.0|-100/)
@@ -165,5 +193,8 @@ test('the Postcards sheet opens from the level sheet, shows every postcard by ye
   await user.click(wall[1])
   const large = await screen.findByRole('dialog', { name: 'Autumn 2026' })
   expect(within(large).getByRole('img')).toHaveAttribute('src', '/media/b.webp')
-  expect(within(large).getByRole('button', { name: 'Save to device' })).toBeEnabled()
+  await user.click(within(large).getByRole('button', { name: 'Save to device' }))
+  expect(await within(large).findByRole('status')).toHaveTextContent('Saved')
+  expect(URL.createObjectURL).toHaveBeenCalledOnce()
+  await waitFor(() => expect(within(large).getByRole('status')).toBeEmptyDOMElement(), SETTLED)
 }, SLOW)

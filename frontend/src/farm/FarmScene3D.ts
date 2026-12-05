@@ -52,7 +52,7 @@ import { buildLand, potModel, standBuilding } from './farmLand'
 import { decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, FOV, frameGround, nearestFor } from './follow'
+import { eyeFor, FOV, frameGround } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -134,6 +134,7 @@ const ROOF_TOP = 4.4
 const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
+const landAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
@@ -570,19 +571,15 @@ export class FarmScene3D implements Surface {
   private tourEnded() {
     this.veil?.remove()
     this.veil = null
-    bridge.emit('tour-ended', this.postcard(true))
+    bridge.emit('tour-ended', this.postcard())
   }
 
-  // A picture of the farm with nothing of the game's own over it, at the postcard's fixed size: the whole farm for the
-  // season's postcard, and otherwise the view as it is, just wide enough to show what a narrow screen shows across.
-  postcard(whole: boolean) {
+  // A picture of the cottage and every yard with nothing of the game's own over it, at the postcard's fixed size, the
+  // same whatever the screen shows.
+  postcard() {
+    const { cottage, yards } = this.farm.layout
     const aspect = POSTCARD.width / POSTCARD.height
-    const { focus, distance } = whole
-      ? frameGround(groundBox(this.farmBoxes()), aspect)
-      : {
-          focus: this.camera.centre(),
-          distance: Math.max(nearestFor(aspect), this.camera.distance * Math.min(1, this.camera.aspect() / aspect)),
-        }
+    const { focus, distance } = frameGround(groundBox([cottage, ...yards]), aspect)
     const camera = new THREE.PerspectiveCamera(FOV, aspect, 0.3, distance * 6)
     const eye = eyeFor(focus, distance)
     camera.position.set(eye.x, eye.y, eye.z)
@@ -796,6 +793,17 @@ export class FarmScene3D implements Surface {
       return
     }
     if (c.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)))
+  }
+
+  // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
+  // while the stake is off the canvas.
+  private placeLandTags() {
+    for (const [key, { stake }] of this.wild) {
+      const anchor = stake.getWorldPosition(landAt).setY(1.6)
+      const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)
+      const onCanvas = Math.abs(x) < 1 && Math.abs(y) < 1 && z < 1
+      bridge.emit('land-at', { key, at: onCanvas ? this.toClient(anchor) : null })
+    }
   }
 
   splash(potId: number) {
@@ -1171,6 +1179,7 @@ export class FarmScene3D implements Surface {
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()
+    this.placeLandTags()
   }
 
   // A growth moment waits until its plant shows on the farm with nothing over it, then joins the page's reward queue,
@@ -1642,7 +1651,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('season-tour', () => scene.seasonTour()),
     bridge.on('skip-tour', () => scene.skipTour()),
-    bridge.on('snap-postcard', (take) => take(scene.postcard(false))),
+    bridge.on('snap-postcard', (take) => take(scene.postcard())),
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),

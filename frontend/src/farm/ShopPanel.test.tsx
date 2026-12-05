@@ -1,0 +1,81 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { demoFarm } from '../test/handlers'
+import { CONFIRM_MS, ShopPanel } from './ShopPanel'
+
+const shop = (coins: number, props: Partial<Parameters<typeof ShopPanel>[0]> = {}) => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ShopPanel
+        farm={{ ...demoFarm, coins, level: 3 }}
+        season="spring"
+        dismissed={false}
+        onBought={() => {}}
+        onBuilt={() => {}}
+        onShed={() => {}}
+        onToday={() => {}}
+        onClose={() => {}}
+        openQuests={2}
+        {...props}
+      />
+    </QueryClientProvider>,
+  )
+  return within(screen.getByRole('dialog', { name: 'Shop' }))
+}
+
+const buyLabels = (section: string, page: ReturnType<typeof shop>) =>
+  within(page.getByRole('region', { name: section }))
+    .getAllByRole('button', { name: /^Buy / })
+    .map((button) => button.getAttribute('aria-label'))
+
+test('each section lists the items it can afford first, then the rest', () => {
+  const page = shop(170)
+
+  expect(buyLabels('This season', page)).toEqual(['Buy Basket of bulbs', 'Buy Blossom planter', 'Buy Birdhouse'])
+})
+
+test('the shop opens at the top, not at an item it was focused on', () => {
+  const scroll = vi.fn()
+  const original = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = scroll
+  try {
+    shop(50, { focus: ['bench'] })
+
+    expect(scroll).not.toHaveBeenCalled()
+  } finally {
+    Element.prototype.scrollIntoView = original
+  }
+})
+
+test('the coins tip goes once every quest is done', () => {
+  const page = shop(50, { openQuests: 0 })
+
+  expect(page.queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
+})
+
+test('the coins tip stays while a quest is open and something is out of reach', () => {
+  const page = shop(50, { openQuests: 1 })
+
+  expect(page.getByText("Coins come from today's quests.")).toBeInTheDocument()
+})
+
+test('the shed chip is a touch-sized target', () => {
+  const page = shop(50)
+
+  expect(page.getByRole('button', { name: /^Shed/ })).toHaveClass('min-h-11')
+})
+
+test('a first tap on Buy shows a bar for the confirm window, which goes with it', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const user = userEvent.setup()
+  const page = shop(170)
+
+  await user.click(page.getByRole('button', { name: 'Buy Fence' }))
+  expect(page.getByRole('button', { name: 'Confirm buying Fence' }).querySelector('[data-countdown]')).toBeInTheDocument()
+
+  act(() => vi.advanceTimersByTime(CONFIRM_MS))
+  expect(page.getByRole('button', { name: 'Buy Fence' })).toBeInTheDocument()
+  vi.useRealTimers()
+})

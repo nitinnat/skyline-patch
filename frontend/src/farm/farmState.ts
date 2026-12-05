@@ -1,3 +1,4 @@
+import type { AlbumTab } from './Album'
 import type { Interaction, Owned, Point } from './grid'
 
 // A placement: `lift` while a just-bought item rises off the closing shop, `aim` while the owner picks a spot, and
@@ -13,13 +14,11 @@ export type Overlay =
   | { kind: 'today' }
   | { kind: 'pot'; id: number }
   | { kind: 'weather' }
-  | { kind: 'level' }
-  | { kind: 'guide' }
+  | { kind: 'album'; tab: AlbumTab }
   | { kind: 'shop'; focus?: string[]; tab?: 'home' }
   | { kind: 'shed' }
   | { kind: 'land'; key: string }
   | { kind: 'location' }
-  | { kind: 'postcards' }
 
 export interface FarmState {
   mode: Mode
@@ -48,7 +47,7 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
   const { mode, overlay } = state
   switch (action.type) {
     case 'open':
-      if (mode.kind === 'edit' && !['weather', 'level', 'guide'].includes(action.overlay.kind)) return state
+      if (mode.kind === 'edit' && !['weather', 'album'].includes(action.overlay.kind)) return state
       return { mode: action.overlay.kind === 'shop' && mode.kind === 'place' ? PLAY : mode, overlay: action.overlay }
     case 'close':
       if (mode.kind === 'place' && mode.step === 'lift' && action.kind === 'shop' && overlay.kind === 'shop')

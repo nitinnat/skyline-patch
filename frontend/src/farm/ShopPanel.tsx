@@ -71,7 +71,7 @@ function BuyButton({
       size="sm"
       aria-label={confirming ? `Confirm buying ${name}` : `Buy ${name}`}
       disabled={pending || short}
-      className={confirming ? 'animate-breathe motion-reduce:animate-none' : ''}
+      className={confirming ? 'relative overflow-hidden animate-breathe motion-reduce:animate-none' : ''}
       onClick={() => {
         if (confirming) return onBuy()
         play('tap')
@@ -79,13 +79,20 @@ function BuyButton({
       }}
     >
       {short ? `Need ${price - coins} more` : confirming ? `${canHover() ? 'Click' : 'Tap'} again to buy` : 'Buy'}
+      {confirming && (
+        <span
+          data-countdown
+          aria-hidden
+          style={{ animationDuration: `${CONFIRM_MS}ms` }}
+          className="absolute inset-x-0 bottom-0 h-[3px] origin-left animate-drain bg-ink/35 motion-reduce:animate-none"
+        />
+      )}
     </Button>
   )
 }
 
 // Items the shop was opened on, from the level-up card or the level sheet.
 const FOCUSED = 'data-focus:bg-coin-soft/70 data-focus:ring-2 data-focus:ring-coin'
-const revealFocus = (list: HTMLUListElement | null) => list?.querySelector('[data-focus]')?.scrollIntoView({ block: 'start' })
 
 // A bought item hands off to the farm to be placed: the page `dismissed` the shop, which then slides away as the item
 // lifts off its card.
@@ -95,6 +102,7 @@ export function ShopPanel({
   focus = [],
   tab = 'shop',
   dismissed,
+  openQuests,
   onBought,
   onBuilt,
   onShed,
@@ -106,6 +114,7 @@ export function ShopPanel({
   focus?: string[]
   tab?: ShopTab
   dismissed: boolean
+  openQuests: number
   onBought: (chosen: Owned) => void
   onBuilt: (level: number, upgrade: HomeUpgrade) => void
   onShed: () => void
@@ -126,8 +135,10 @@ export function ShopPanel({
   })
   const locked = (item: CatalogueItem) => item.level > farm.level
   const rank = (item: CatalogueItem) => (locked(item) ? item.level : 0)
-  const shelf = farm.catalogue.filter((item) => item.season === season)
-  const stock = farm.catalogue.filter((item) => !item.season).sort((a, b) => rank(a) - rank(b))
+  const tier = (item: CatalogueItem) => (locked(item) ? 2 : item.price > farm.coins ? 1 : 0)
+  const order = (a: CatalogueItem, b: CatalogueItem) => tier(a) - tier(b) || rank(a) - rank(b)
+  const shelf = farm.catalogue.filter((item) => item.season === season).sort(order)
+  const stock = farm.catalogue.filter((item) => !item.season).sort(order)
   const owned = (item: CatalogueItem) => farm.decorations.filter(({ item_key }) => item_key === item.key).length
   const card = (item: CatalogueItem) => {
     if (locked(item)) return <LockedItem key={item.key} item={item} focused={focus.includes(item.key)} />
@@ -199,7 +210,7 @@ export function ShopPanel({
       subtitle={
         <button
           type="button"
-          className="pressable flex w-fit items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pr-3 pl-2 text-sm font-extrabold text-ink-soft"
+          className="pressable flex min-h-11 w-fit items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pr-3 pl-2 text-sm font-extrabold text-ink-soft"
           onClick={onShed}
         >
           <ShedIcon size={16} />
@@ -218,10 +229,12 @@ export function ShopPanel({
         onChange={setView}
       />
       {view === 'home' ? (
-        <HomeTab farm={farm} onBuilt={onBuilt} onToday={onToday} />
+        <HomeTab farm={farm} openQuests={openQuests} onBuilt={onBuilt} onToday={onToday} />
       ) : (
         <>
-          {[...shelf, ...stock].some((item) => !locked(item) && item.price > farm.coins) && <QuestsHint onToday={onToday} />}
+          {openQuests > 0 && [...shelf, ...stock].some((item) => !locked(item) && item.price > farm.coins) && (
+            <QuestsHint onToday={onToday} />
+          )}
           <section aria-labelledby="shop-season" className={`grid gap-2.5 rounded-panel p-3 ring-1 ${SEASON_TINTS[season]}`}>
             <div className="grid gap-0.5 px-1">
               <h3 id="shop-season" className="font-display text-lg leading-tight font-semibold">
@@ -237,7 +250,7 @@ export function ShopPanel({
             <h3 id="shop-all-year" className="px-1 font-display text-lg leading-tight font-semibold">
               All year
             </h3>
-            <ul ref={revealFocus} className="grid grid-cols-2 gap-2.5">
+            <ul className="grid grid-cols-2 gap-2.5">
               {stock.map(card)}
             </ul>
           </section>
@@ -250,10 +263,12 @@ export function ShopPanel({
 // The cottage's upgrades, bought one after another as his level allows. Each is built for good.
 function HomeTab({
   farm,
+  openQuests,
   onBuilt,
   onToday,
 }: {
   farm: FarmOut
+  openQuests: number
   onBuilt: (level: number, upgrade: HomeUpgrade) => void
   onToday: () => void
 }) {
@@ -278,7 +293,7 @@ function HomeTab({
         </h3>
         <p className="text-sm font-semibold text-ink-soft">Four improvements, built in turn. Each one stays for good.</p>
       </div>
-      {next && next.level <= farm.level && next.price > farm.coins && <QuestsHint onToday={onToday} />}
+      {openQuests > 0 && next && next.level <= farm.level && next.price > farm.coins && <QuestsHint onToday={onToday} />}
       <ol className="grid gap-2.5">
         {farm.home.map((step, index) => {
           const built = index < farm.home_level
