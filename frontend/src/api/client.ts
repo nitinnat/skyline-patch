@@ -1,8 +1,10 @@
 import type {
+  AccessOut,
   ActionOut,
   Area,
   AreaCreate,
   AreaPatch,
+  CodeLeft,
   BuyOut,
   CareProfile,
   CataloguePlant,
@@ -14,6 +16,9 @@ import type {
   GardenPatch,
   HistoryEntry,
   OnlinePlant,
+  PairedDevice,
+  PairingCode,
+  PhoneSetup,
   Place,
   Plant,
   PlantCreate,
@@ -49,8 +54,12 @@ async function errorDetail(response: Response): Promise<string> {
   )
 }
 
+// The backend refuses API requests without this header: another site cannot add it to a request it makes, and a
+// link or form cannot add it at all.
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(`/api${path}`, init).catch(() => {
+  const headers = new Headers(init?.headers)
+  headers.set('X-Garden-Request', '1')
+  const response = await fetch(`/api${path}`, { ...init, headers }).catch(() => {
     throw new ApiError(0, 'Could not reach the garden. Check your connection.')
   })
   if (!response.ok) throw new ApiError(response.status, await errorDetail(response))
@@ -102,4 +111,11 @@ export const api = {
   placeDecoration: (id: number, x: number, y: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+  getAccess: () => json<AccessOut>('/pairing'),
+  pair: (secret: { code: string } | { token: string }) => send<AccessOut>('POST', '/pairing', secret),
+  newPairingCode: () => json<PairingCode>('/pairing/codes', { method: 'POST' }),
+  getCodeLeft: (challenge: number) => json<CodeLeft>(`/pairing/codes/${challenge}`),
+  getPhoneSetup: () => json<PhoneSetup>('/pairing/phone'),
+  getPairedDevices: () => json<PairedDevice[]>('/pairing/devices'),
+  removePairedDevice: (id: number) => remove(`/pairing/devices/${id}`),
 }

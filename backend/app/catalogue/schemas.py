@@ -4,7 +4,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models import Category
-from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
+from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
 
 
 class Light(StrEnum):

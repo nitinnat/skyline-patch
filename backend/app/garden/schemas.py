@@ -1,27 +1,22 @@
 from typing import Annotated, Any, Self
-from zoneinfo import available_timezones
 
 from pydantic import AfterValidator, AliasPath, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
 from app.models import AreaKind, Category, Outfit, PotSize, Stage, Sun
-from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
+from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
+from app.weather.client import KnownTimezone as Timezone
 
 
 def two_decimals(value: float) -> float:
     return round(value, 2)
 
 
-def known_timezone(value: str) -> str:
-    if value not in available_timezones():
-        raise ValueError("Unknown timezone.")
-    return value
-
-
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Variety = Annotated[str, StringConstraints(max_length=100)]
+Note = Annotated[str, StringConstraints(max_length=1000)]
 Latitude = Annotated[float, Field(ge=-90, le=90), AfterValidator(two_decimals)]
 Longitude = Annotated[float, Field(ge=-180, le=180), AfterValidator(two_decimals)]
-Timezone = Annotated[str, AfterValidator(known_timezone)]
 PlaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 AreaSide = Annotated[int, Field(ge=1, le=60)]
 Cells = Annotated[int, Field(ge=1, le=60)]
@@ -39,7 +34,6 @@ class ProfileSummary(Out):
     min_temp_f: int
     max_temp_f: int
     max_wind_mph: int
-    needs_review: bool
     catalogue_key: str | None
     model: ShownModel
     form: ShownForm
@@ -131,14 +125,6 @@ class AreaCreate(BaseModel):
     kind: AreaKind = AreaKind.balcony
 
 
-class PotCreate(BaseModel):
-    x: int
-    y: int
-    w: Cells = 1
-    h: Cells = 1
-    size: PotSize
-
-
 class PlantingItem(BaseModel):
     catalogue_key: str
     stage: Stage
@@ -149,7 +135,7 @@ class PlantingItem(BaseModel):
 
 
 class PlantingsCreate(BaseModel):
-    items: Annotated[list[PlantingItem], Field(min_length=1)]
+    items: Annotated[list[PlantingItem], Field(min_length=1, max_length=50)]
 
 
 class PlantCreate(BaseModel):
@@ -158,7 +144,7 @@ class PlantCreate(BaseModel):
     scientific_name: Name | None = None
     common_name: Name | None = None
     inat_id: int | None = None
-    variety: str | None = None
+    variety: Variety | None = None
     stage: Stage
 
     @model_validator(mode="after")
@@ -166,6 +152,15 @@ class PlantCreate(BaseModel):
         if [self.name, self.catalogue_key, self.scientific_name].count(None) != 2:
             raise ValueError("Give one of a name, a catalogue key or a scientific name.")
         return self
+
+
+class PotCreate(BaseModel):
+    x: int
+    y: int
+    w: Cells = 1
+    h: Cells = 1
+    size: PotSize
+    plant: PlantCreate | None = None
 
 
 class Patch(BaseModel):
@@ -206,7 +201,7 @@ class PotPatch(Patch):
 
 class PlantPatch(Patch):
     name: Name = Field(default=None)
-    variety: str | None = None
+    variety: Variety | None = None
     stage: Stage = Field(default=None)
 
 

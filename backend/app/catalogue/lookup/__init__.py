@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import httpx
+from starlette.concurrency import run_in_threadpool
 
 from app.catalogue.lookup.estimate import Estimate, estimate
 from app.catalogue.lookup.online import Candidate, fetch_summary, search_online
@@ -21,6 +22,6 @@ async def look_up(scientific_name: str, common_name: str | None, client: httpx.A
     return OnlinePlant(
         scientific_name=scientific_name,
         name=name[:1].upper() + name[1:],
-        estimate=estimate(scientific_name),
+        estimate=await run_in_threadpool(estimate, scientific_name),
         notes=await fetch_summary(scientific_name, client),
     )

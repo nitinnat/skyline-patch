@@ -32,8 +32,8 @@ export function PlantRow({ plant }: { plant: Plant }) {
       {editingCare ? (
         <ProfileEditor profile={plant.profile} onClose={() => setEditingCare(false)} />
       ) : (
-        <Button look={plant.profile.needs_review ? 'coin' : 'quiet'} onClick={() => setEditingCare(true)}>
-          {plant.profile.needs_review ? 'Check these numbers' : 'Edit care'}
+        <Button look={plant.profile.estimated ? 'coin' : 'quiet'} onClick={() => setEditingCare(true)}>
+          {plant.profile.estimated ? 'Check these numbers' : 'Edit care'}
         </Button>
       )}
       <Segmented

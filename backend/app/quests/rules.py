@@ -180,11 +180,6 @@ def least_recently_seen(pots: Sequence[PotFacts]) -> tuple[PotFacts, PlantFacts]
     )
 
 
-def pick_look_in(pots: Sequence[PotFacts]) -> tuple[int, int] | None:
-    found = least_recently_seen(pots)
-    return found and (found[0].id, found[1].id)
-
-
 def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraft:
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
