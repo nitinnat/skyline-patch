@@ -688,6 +688,22 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   window.localStorage.clear()
 })
 
+test('a chosen sky leaves out the live forecast on the weather sheet until Live comes back', async () => {
+  window.localStorage.clear()
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Weather details' }))
+  const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
+  expect(popover.getByText('Gusts')).toBeInTheDocument()
+  await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
+
+  expect(popover.queryByText('Gusts')).not.toBeInTheDocument()
+  expect(popover.queryByText('Today')).not.toBeInTheDocument()
+  await user.click(popover.getByRole('button', { name: /^Live weather/ }))
+  expect(popover.getByText('Gusts')).toBeInTheDocument()
+  window.localStorage.clear()
+})
+
 test('the yard switch lists the yards the farm reports, focuses the one chosen and follows the yard in view', async () => {
   const focused = vi.fn()
   const off = bridge.on('focus-yard', focused)

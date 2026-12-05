@@ -59,10 +59,15 @@ describe('transitions', () => {
     expect(look.windFrom).toBeCloseTo(350, 0)
   })
 
-  test('the ground dries more slowly than it gets wet', () => {
-    const wetting = approach(CLEAR, rain, 1).wet
-    const drying = 1 - approach({ ...CLEAR, wet: 1 }, CLEAR, 1).wet
-    expect(drying).toBeLessThan(wetting)
+  test('every sky settles into the next within the transition, leaving no old rain, snow or puddles', () => {
+    const skies: Condition[] = ['clear', 'partly_cloudy', 'cloudy', 'fog', 'drizzle', 'rain', 'heavy_rain', 'snow', 'storm', 'unknown']
+    for (const from of skies)
+      for (const to of skies) {
+        const target = lookFor({ condition: to, wind_direction_deg: 90 })
+        let look = lookFor({ condition: from, wind_direction_deg: 270 })
+        for (let t = 0; t < 6; t += 1 / 30) look = approach(look, target, 1 / 30)
+        expect(settled(look, target), `${from} to ${to}`).toBe(true)
+      }
   })
 
   test('wind blows away from where it comes from', () => {
