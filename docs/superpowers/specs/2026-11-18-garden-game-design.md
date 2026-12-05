@@ -383,6 +383,8 @@ Shop and shed panels, lists and sheets keep the 2D sprites as icons, so the spri
 
 The 3D screens take over the Garden, Farm and Setup routes. There is no switch back to the flat versions. The Phaser scene, the flat garden map and the flat grid editor stay in the repository with their tests, no longer routed, until the owner has played the 3D version and agreed to their removal. Git holds them in any case.
 
+Removed on 2026-12-04 at the owner's decision: the Phaser farm and its launcher, the `phaser` dependency, the sprite pipeline (atlas, `Sprite`, `sprites.png`, its build script and `frontend/art/`), the flat garden screen with the balcony AreaScene and its helpers, the flat setup editors and the orphan PlantCard, with their tests. Panels and sheets use the SVG icons and 3D thumbnails instead of sprites. Git holds the removed code.
+
 ## One world: the farm (owner decision, 2026-12-04)
 
 The owner: "I just like the farm... the farm aesthetic is just way better done. We should just remove the balcony option." This supersedes the separate 3D garden-mode scene and the balcony drawing:
