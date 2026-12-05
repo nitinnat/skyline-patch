@@ -17,18 +17,31 @@ function Speaker({ muted, volume }: { muted: boolean; volume: number }) {
   )
 }
 
-function Switch({ on, label, onClick }: { on: boolean; label?: string; onClick: () => void }) {
+function Switch({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
     <button
       type="button"
-      aria-pressed={on}
+      role="switch"
+      aria-checked={on}
       aria-label={label}
-      className={`min-h-11 rounded-chip px-4 text-sm font-semibold transition-colors ${
-        on ? 'bg-leaf text-paper' : 'bg-line text-ink-soft'
-      }`}
+      className="group -mr-1 grid h-11 w-14 shrink-0 place-items-center rounded-full"
       onClick={onClick}
     >
-      {on ? 'On' : 'Off'}
+      <span
+        aria-hidden
+        className={
+          'flex h-7 w-12 items-center rounded-full p-0.5 transition-colors duration-200 ease-out ' +
+          'group-focus-visible:outline-3 group-focus-visible:outline-coin ' +
+          (on ? 'bg-leaf' : 'bg-ink/15')
+        }
+      >
+        <span
+          className={
+            'size-6 rounded-full bg-paper shadow-chip transition-transform duration-200 ease-(--ease-out) ' +
+            (on ? 'translate-x-5' : 'translate-x-0')
+          }
+        />
+      </span>
     </button>
   )
 }
@@ -60,6 +73,7 @@ export function SoundControl({ className = '' }: { className?: string }) {
               <Popover.Title className="font-semibold">Sound</Popover.Title>
               <Switch
                 on={!muted}
+                label="Sound"
                 onClick={() => {
                   audioSettings.set({ muted: !muted })
                   if (muted) sfx.play('toggle')
@@ -91,16 +105,18 @@ export function SoundControl({ className = '' }: { className?: string }) {
                 }}
               />
             </div>
-            <input
-              type="range"
-              aria-label="Music volume"
-              min={0}
-              max={1}
-              step={0.05}
-              value={music}
-              className="h-11 w-full accent-leaf"
-              onChange={(event) => audioSettings.set({ music: event.target.valueAsNumber, musicMuted: false })}
-            />
+            <label className="grid gap-1 text-sm font-semibold">
+              Music volume
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={music}
+                className="h-11 w-full accent-leaf"
+                onChange={(event) => audioSettings.set({ music: event.target.valueAsNumber, musicMuted: false })}
+              />
+            </label>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

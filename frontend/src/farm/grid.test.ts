@@ -158,6 +158,41 @@ test('no decoration goes on a tile under a pot', () => {
   expect(placeable(onGrass, SPAWN, at(1, 6))).toBe(false)
 })
 
+const POND: Decoration = { id: 9, item_key: 'pond', x: null, y: null }
+const lawn: FarmOut = {
+  ...farm,
+  layout: { ...farm.layout, width: 6, height: 5, rows: ['tttttt', 'tggggt', 'tggggt', 'tgggft', 'tttttt'] },
+  pots: [],
+  decorations: [POND, { id: 10, item_key: 'bench', x: 4, y: 1 }],
+}
+const pond = (x: number, y: number): FarmOut => ({ ...lawn, decorations: [{ ...POND, x, y }] })
+
+test('a pond goes only where two by two tiles of free grass start at the tile chosen', () => {
+  expect(placeable(lawn, at(1, 3), at(1, 1), POND.id)).toBe(true)
+  expect(placeable(lawn, at(1, 3), at(3, 1), POND.id)).toBe(false)
+  expect(placeable(lawn, at(1, 3), at(3, 2), POND.id)).toBe(false)
+  expect(placeable(lawn, at(1, 3), at(4, 2), POND.id)).toBe(false)
+  expect(placeable(lawn, at(2, 2), at(1, 1), POND.id)).toBe(false)
+})
+
+test('a placed pond blocks walking and holds every tile of its footprint', () => {
+  const placed = pond(1, 1)
+  const blocked = blockedTiles(placed)
+
+  expect(['1,1', '2,1', '1,2', '2,2'].every((tile) => blocked.has(tile))).toBe(true)
+  expect(blocked.has('3,1') || blocked.has('1,3')).toBe(false)
+  expect(cells({ x: 1, y: 1, w: 2, h: 2 }).some((tile) => freeForDecoration(placed, tile))).toBe(false)
+  expect(placeable({ ...placed, decorations: [...placed.decorations, STORED] }, at(4, 3), at(2, 2), STORED.id)).toBe(false)
+  expect(placeable(placed, at(4, 3), at(2, 2), POND.id)).toBe(true)
+})
+
+test('a trellis arch is walked through', () => {
+  const arch = { ...lawn, decorations: [{ id: 11, item_key: 'trellis_arch', x: 2, y: 2 }] }
+
+  expect(blockedTiles(arch).has('2,2')).toBe(false)
+  expect(freeForDecoration(arch, at(2, 2))).toBe(false)
+})
+
 test('trees, fences and buildings block, and grass, path and yard do not', () => {
   const blocked = blockedTiles(farm)
 

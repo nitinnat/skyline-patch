@@ -17,7 +17,10 @@ START = date(2027, 3, 1)
 DAYS = 365
 ANSWER_RATE = 0.8
 FORECAST_DAYS = 3
-WANTED = Counter(fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=4, lantern=6, bench=3, well=2)
+WANTED = Counter(
+    fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=4, lantern=6, bench=3, well=2,
+    wind_chime=2, bird_bath=1, trellis_arch=3, sundial=1, lamp_post=4, pond=1,
+)
 # name: water interval in days, coldest and hottest temperature in F, strongest gust in mph
 PROFILES = {
     "Basil": (2, 50, 95, 30),

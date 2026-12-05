@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import func, select, update
 
+from app.farm.catalogue import ITEMS
 from app.farm.layout import build_layout
 from app.farm.service import reconcile_every_garden
 from app.models import (
@@ -21,6 +22,7 @@ from app.models import (
     Sun,
     WeatherDay,
 )
+from app.quests.economy import level_need
 from tests.conftest import DEFAULT_NOW, add_log
 from tests.fakes import HERB_LOOK
 
@@ -40,7 +42,15 @@ CATALOGUE = [
     {"key": "lantern", "name": "Lantern", "price": 240, "level": 3, "walkable": False},
     {"key": "bench", "name": "Bench", "price": 380, "level": 3, "walkable": False},
     {"key": "well", "name": "Well", "price": 520, "level": 4, "walkable": False},
+    {"key": "wind_chime", "name": "Wind chime", "price": 300, "level": 6, "walkable": False},
+    {"key": "bird_bath", "name": "Bird bath", "price": 450, "level": 9, "walkable": False},
+    {"key": "trellis_arch", "name": "Trellis arch", "price": 400, "level": 12, "walkable": True},
+    {"key": "sundial", "name": "Sundial", "price": 600, "level": 16, "walkable": False},
+    {"key": "lamp_post", "name": "Lamp post", "price": 500, "level": 20, "walkable": False},
+    {"key": "pond", "name": "Pond", "price": 700, "level": 24, "walkable": False, "w": 2, "h": 2},
 ]
+CATALOGUE = [{"w": 1, "h": 1, **item} for item in CATALOGUE]
+NEW_ITEMS = ["wind_chime", "bird_bath", "trellis_arch", "sundial", "lamp_post", "pond"]
 UNUSABLE = {
     "tree corner": (0, 0),
     "inner tree ring": (1, 20),
@@ -411,6 +421,27 @@ async def test_an_owned_item_above_the_level_can_still_be_placed(client, session
     assert response.status_code == 200 and (await farm(client))["level"] == 1
 
 
+@pytest.mark.parametrize("item_key", NEW_ITEMS)
+async def test_each_new_decoration_is_bought_at_its_level(client, session, garden, item_key):
+    item = ITEMS[item_key]
+    await give(session, item.price, sum(level_need(level) for level in range(1, item.level)))
+
+    response = await buy(client, item_key)
+
+    assert response.status_code == 200 and await coins(session) == 0
+    assert await spots(session) == [(item_key, None, None)]
+
+
+@pytest.mark.parametrize("item_key", NEW_ITEMS)
+async def test_each_new_decoration_waits_for_its_level(client, session, garden, item_key):
+    item = ITEMS[item_key]
+    await give(session, item.price, sum(level_need(level) for level in range(1, item.level - 1)))
+
+    response = await buy(client, item_key)
+
+    assert response.status_code == 409 and response.json() == {"detail": f"Unlocks at level {item.level}."}
+
+
 async def test_buy_unknown_item(client, session, garden):
     await give(session, 100)
 
@@ -474,6 +505,64 @@ async def test_place_next_to_the_fence(client, session, area, owned_lantern):
     response = await place(client, owned_lantern, (yard.x - 3, yard.y))
 
     assert response.status_code == 200 and await spots(session) == [("lantern", 2, 9)]
+
+
+async def test_a_pond_takes_two_by_two_free_grass(client, session, garden):
+    pond = await own(session, garden, "pond")
+
+    response = await place(client, pond, FREE)
+
+    assert response.status_code == 200 and await spots(session) == [("pond", 10, 20)]
+
+
+@pytest.mark.parametrize(
+    "spot",
+    [(ONE_AREA.yards[1].x - 3, ONE_AREA.yards[1].y), (ONE_AREA.width - 3, 20), (10, ONE_AREA.height - 3)],
+    ids=["over the fence", "into the right border", "into the bottom border"],
+)
+async def test_a_pond_is_refused_where_part_of_it_does_not_fit(client, session, garden, area, spot):
+    pond = await own(session, garden, "pond")
+
+    response = await place(client, pond, spot)
+
+    assert response.status_code == 409 and response.json() == TAKEN
+    assert await spots(session) == [("pond", None, None)]
+
+
+@pytest.mark.parametrize("spot", [(9, 19), (9, 20), (10, 19)])
+async def test_a_pond_is_refused_over_another_decoration(client, session, garden, placed_bench, spot):
+    pond = await own(session, garden, "pond")
+
+    response = await place(client, pond, spot)
+
+    assert response.status_code == 409 and await spots(session) == [("bench", 10, 20), ("pond", None, None)]
+
+
+@pytest.mark.parametrize("spot", [(10, 20), (11, 20), (10, 21), (11, 21)])
+async def test_nothing_is_placed_on_any_tile_of_a_pond(client, session, garden, owned_lantern, spot):
+    await own(session, garden, "pond", FREE)
+
+    response = await place(client, owned_lantern, spot)
+
+    assert response.status_code == 409 and response.json() == TAKEN
+
+
+async def test_a_pond_moves_onto_its_own_tiles(client, session, garden):
+    pond = await own(session, garden, "pond", FREE)
+
+    response = await place(client, pond, (11, 21))
+
+    assert response.status_code == 200 and await spots(session) == [("pond", 11, 21)]
+
+
+async def test_starting_the_app_returns_a_pond_that_no_longer_fits(client, session, garden, area):
+    yard = ONE_AREA.yards[1]
+    await own(session, garden, "pond", (yard.x - 3, yard.y))
+    await own(session, garden, "pond", FREE)
+
+    await reconcile_every_garden(session)
+
+    assert await spots(session) == [("pond", None, None), ("pond", 10, 20)]
 
 
 async def test_two_decorations_placed_on_one_tile_at_once(client, session, garden, owned_lantern):

@@ -160,7 +160,7 @@ export function LevelUpCard({ level, unlocked, onDone }: { level: number; unlock
     <div
       role="status"
       className={
-        'pointer-events-none fixed inset-x-4 top-[calc(var(--spacing-safe-t)+8.5rem)] z-50 mx-auto flex w-fit ' +
+        'pointer-events-none fixed inset-x-4 top-[calc(var(--hud-bottom)+4.25rem)] z-50 mx-auto flex w-fit ' +
         'transition-[opacity,transform] duration-500 ease-(--ease-spring) starting:-translate-y-2 starting:scale-90 ' +
         'starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100 ' +
         (leaving ? '-translate-y-1.5 opacity-0 duration-200 ease-(--ease-out)' : '')

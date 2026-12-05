@@ -2,8 +2,6 @@
 
 export const TILT = 0.66
 export const FOV = 35
-export const NEAREST = 7
-export const FARTHEST = 140
 
 export interface Ground {
   x: number
@@ -71,12 +69,16 @@ export function frameGround(
 }
 
 export const MEDIUM = 15
+// The gardener, head to toe, in tiles.
+export const HERO_TALL = 2.2
 
-// The closest the camera may come: a whole 2 by 2 pot and a margin still fit across the narrower side of the view.
-export const nearestFor = (aspect: number, fov = FOV) => Math.max(NEAREST, fitDistance(3.2, 3.2, fov, aspect))
-
-export const clampDistance = (distance: number, aspect = 1) =>
-  Math.min(FARTHEST, Math.max(nearestFor(aspect), distance))
+// The closest the camera may come: a whole 2 by 2 pot and a margin still fit across the narrower side of the view,
+// and the gardener stands no taller than a third of it, so his whole body shows.
+export function nearestFor(aspect: number, fov = FOV, tilt = TILT) {
+  const pot = fitDistance(3.2, 3.2, fov, aspect)
+  const hero = HERO_TALL * (Math.sin(tilt) / ((2 / 3) * Math.tan(halfAngle(fov))) + Math.cos(tilt))
+  return Math.max(pot, hero)
+}
 
 // The point of the ground under a spot on screen (ndc, -1 to 1 each way) for a camera looking at `focus` from
 // `distance` away. Moving the focus moves every such point by the same amount, which is what makes a pan 1:1.
@@ -93,17 +95,44 @@ export function groundAt(focus: Ground, distance: number, aspect: number, ndc: [
   return { x: eye.x + t * direction[0], z: eye.z + t * direction[2] }
 }
 
-// Where the view's centre may go. Across, anywhere over the map, so a pan always moves at every zoom. Into the
-// ground, from where the top edge of the screen sits on the border trees (their crowns cover `SLACK` tiles past the
-// map's far edge, so no sky shows) to the map's near end. Zoomed so far out that even that would show sky, the far
-// limit stops at the middle of the map, so the view can still be panned.
-export const SLACK = 1.5
-
-export function viewLimits(distance: number, aspect: number, width: number, depth: number, fov = FOV) {
-  const top = groundAt({ x: 0, z: 0 }, distance, aspect, [0, 1], fov)
-  const far = top ? Math.min(-top.z - SLACK, depth / 2) : depth / 2
-  return { x: [0, width] as [number, number], z: [Math.max(0, far), depth] as [number, number] }
+// The ground the whole screen shows, as offsets from the view's centre: the half width of its far (widest) edge, and
+// how far its far and near edges lie into the ground.
+export function footprint(distance: number, aspect: number, fov = FOV, tilt = TILT) {
+  const tan = Math.tan(halfAngle(fov))
+  const edge = (y: number) => {
+    const along = (distance * Math.cos(tilt)) / (Math.cos(tilt) - y * tan * Math.sin(tilt))
+    return { x: along * tan * aspect, z: distance * Math.sin(tilt) - along * (Math.sin(tilt) + y * tan * Math.cos(tilt)) }
+  }
+  const [top, bottom] = [edge(1), edge(-1)]
+  return { half: top.x, far: top.z, near: bottom.z }
 }
+
+// The world the screen may show: the map, and past its far edge the border trees' crowns, which cover `SLACK` tiles
+// beyond it. A pan rests `GIVE` inside that, so its rubber band never reaches past the world into empty space.
+export const SLACK = 1.5
+export const GIVE = 1
+
+// Where the view's centre may rest at this distance, so the whole screen shows the world.
+export function viewLimits(distance: number, aspect: number, width: number, depth: number, fov = FOV) {
+  const { half, far, near } = footprint(distance, aspect, fov)
+  return {
+    x: [GIVE + half, width - GIVE - half] as [number, number],
+    z: [GIVE - SLACK - far, depth - GIVE - near] as [number, number],
+  }
+}
+
+// The farthest the camera may go: the whole screen still shows the world, however the screen is shaped.
+export function farthestFor(aspect: number, width: number, depth: number, fov = FOV) {
+  const { half, far, near } = footprint(1, aspect, fov)
+  return Math.min((width - 2 * GIVE) / (2 * half), (depth + SLACK - 2 * GIVE) / (near - far))
+}
+
+export const clampDistance = (distance: number, aspect: number, width: number, depth: number) =>
+  Math.min(farthestFor(aspect, width, depth), Math.max(nearestFor(aspect), distance))
+
+// A point held inside a range, or the middle of a range too small to hold anything.
+export const hold = (at: number, [low, high]: [number, number]) =>
+  low > high ? (low + high) / 2 : Math.min(high, Math.max(low, at))
 
 // The view's centre moved in from the edge so the view stays on the map, or a map smaller than the view centred.
 // Past an edge the view follows the finger less and less, like a rubber band: never a hard stop.
@@ -121,14 +150,19 @@ export const zoomToward = (focus: Ground, point: Ground, ratio: number): Ground 
   z: point.z + (focus.z - point.z) * ratio,
 })
 
-// After a fling the view glides on and slows down, as a scroll does.
-export function coast(focus: Ground, velocity: Ground, dt: number, friction = 4) {
+// After a fling the view glides on and slows down, as a scroll does. Past the edge of where it may rest, a critically
+// damped spring pulls it back: one stiff enough for the speed carries it out by under `GIVE`, and it never overshoots
+// on the way back.
+export function settle(at: number, velocity: number, range: [number, number], dt: number, friction = 4) {
   const keep = Math.exp(-friction * dt)
-  const travel = (1 - keep) / friction
-  return {
-    focus: { x: focus.x + velocity.x * travel, z: focus.z + velocity.z * travel },
-    velocity: { x: velocity.x * keep, z: velocity.z * keep },
-  }
+  const coasted = at + (velocity * (1 - keep)) / friction
+  const edge = hold(coasted, range)
+  if (coasted === edge) return { at: coasted, velocity: velocity * keep }
+  const over = at - hold(at, range)
+  const stiffness = Math.max(15, Math.abs(velocity) / (Math.E * GIVE * 0.8))
+  const decay = Math.exp(-stiffness * dt)
+  const pull = velocity + stiffness * over
+  return { at: edge + (over + pull * dt) * decay, velocity: (velocity - stiffness * pull * dt) * decay }
 }
 
 export const approach = (from: number, to: number, dt: number, rate: number) => to + (from - to) * Math.exp(-rate * dt)

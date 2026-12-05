@@ -7,7 +7,7 @@ import type { PlannedBuilding } from './farmPlan'
 const shared = new WeakSet<object>()
 
 const geometries = new Map<string, THREE.BufferGeometry>()
-function geo(key: string, make: () => THREE.BufferGeometry) {
+export function geo(key: string, make: () => THREE.BufferGeometry) {
   let found = geometries.get(key)
   if (!found) {
     found = make()
@@ -47,10 +47,10 @@ export function disposeOwned(root: THREE.Object3D) {
 
 export const rounded = (w: number, h: number, d: number, r = 0.04) =>
   geo(`box-${w}-${h}-${d}-${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)))
-const cylinder = (top: number, bottom: number, h: number, segments = 20) =>
+export const cylinder = (top: number, bottom: number, h: number, segments = 20) =>
   geo(`cyl-${top}-${bottom}-${h}-${segments}`, () => new THREE.CylinderGeometry(top, bottom, h, segments))
 const ball = (r: number) => geo(`ball-${r}`, () => new THREE.SphereGeometry(r, 18, 12))
-const lathe = (key: string, points: [number, number][], segments = 32) =>
+export const lathe = (key: string, points: [number, number][], segments = 32) =>
   geo(key, () => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segments))
 
 export function part(

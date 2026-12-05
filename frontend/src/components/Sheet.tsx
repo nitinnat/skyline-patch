@@ -34,6 +34,14 @@ export function SheetHeader({
   )
 }
 
+export function SheetIcon({ children }: { children: ReactNode }) {
+  return (
+    <span className="grid size-12 shrink-0 place-items-center rounded-[0.9rem] bg-cream text-wood shadow-chip ring-1 ring-line">
+      {children}
+    </span>
+  )
+}
+
 export const SNAPS = [0.34, 0.62, 1]
 export const DIP_MS = 1700
 
@@ -67,14 +75,13 @@ export function snapReducer(state: Snap, action: SnapAction): Snap {
 const SheetDip = createContext(() => {})
 export const useSheetDip = () => useContext(SheetDip)
 
-const pointOf = (snap: Snap) => (snap.kind === 'resting' ? snap.at : SNAPS[0])
-
 export function Sheet({
   title,
   close = 'Close',
   media,
   subtitle,
   snap = false,
+  compact,
   hold = false,
   onCover,
   onLift,
@@ -86,6 +93,7 @@ export function Sheet({
   media?: ReactNode
   subtitle?: ReactNode
   snap?: boolean
+  compact?: string
   hold?: boolean
   onCover?: (cover: Cover) => void
   onLift?: () => void
@@ -93,7 +101,9 @@ export function Sheet({
   children: ReactNode
 }) {
   const [open, setOpen] = useState(true)
-  const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: SNAPS[1] })
+  // A compact sheet opens just tall enough to keep the farm in view, and snaps between there and full height.
+  const snaps = compact ? [compact, 1] : SNAPS
+  const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: compact ?? SNAPS[1] })
   const live = useRef(false)
   const [height, setHeight] = useState(0)
   const [left, setLeft] = useState(0)
@@ -110,7 +120,7 @@ export function Sheet({
   }, [])
   const wide = useWide()
   const snapping = snap && !wide
-  const point = pointOf(state)
+  const point = state.kind === 'resting' ? state.at : snaps[0]
   const flying = state.kind === 'dipped' && state.flight
 
   useEffect(() => {
@@ -142,12 +152,12 @@ export function Sheet({
     <Drawer.Root
       open={open}
       modal="trap-focus"
-      snapPoints={snapping ? SNAPS : undefined}
+      snapPoints={snapping ? snaps : undefined}
       snapPoint={snapping ? point : undefined}
       onSnapPointChange={
         snapping
           ? (to) => {
-              if (state.kind === 'dipped' && state.visits && typeof to === 'number' && to > SNAPS[0]) onLift?.()
+              if (state.kind === 'dipped' && state.visits && to !== snaps[0]) onLift?.()
               dispatch({ type: 'snap', to })
             }
           : undefined
