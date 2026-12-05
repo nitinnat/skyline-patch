@@ -11,8 +11,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
-SCRATCH = make_url(settings.test_database_url).set(database="garden_migration_test")
-assert SCRATCH.database == "garden_migration_test"
+# One scratch database per test database, so suites run side by side do not share it.
+TEST = make_url(settings.test_database_url)
+SCRATCH = TEST.set(database=TEST.database.replace("garden_test", "garden_migration_test", 1))
+assert SCRATCH.database.startswith("garden_migration_test")
 VERSION = "SELECT version_num FROM alembic_version"
 
 

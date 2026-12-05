@@ -83,7 +83,7 @@ test('the ground is one mesh over the grass tiles and the detail is one instance
   const meshes = meadow.group.children.filter((child) => child instanceof THREE.InstancedMesh)
 
   expect(ground.geometry.index?.count).toBe(12)
-  expect(meshes).toHaveLength(7)
+  expect(meshes).toHaveLength(6)
   expect(meshes.every((mesh) => !mesh.castShadow)).toBe(true)
   meadow.dispose()
   ground.geometry.dispose()

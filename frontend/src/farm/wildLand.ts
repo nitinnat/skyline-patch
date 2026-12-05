@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { WorldLook } from '../world/palette'
 import { type Season, type SeasonMix, SEASONS } from '../world/season'
 import { Builder, IDENTITY } from '../world/plants/kit'
-import { cylinder, paint, part, rounded, TREE } from './farmModels'
+import { cylinder, geo, paint, part, rounded, TREE } from './farmModels'
 import type { FarmPlan, Wild } from './farmPlan'
 import type { Point } from './grid'
 
@@ -166,7 +166,7 @@ function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
   const ripe = mix.summer * 0.6 + mix.autumn
   if (ripe < 0.3) return group
   const per = 14
-  const fruit = instances(new THREE.SphereGeometry(0.085, 8, 6), paint(0xc4412e, 0.5), spots.length * per)
+  const fruit = instances(new THREE.SphereGeometry(0.085, 7, 5), paint(0xc4412e, 0.5), spots.length * per)
   spots.forEach(({ x, y }, i) => {
     for (let k = 0; k < per; k++) {
       const a = (k / per) * Math.PI * 2 + i
@@ -203,7 +203,7 @@ function ribbon(curve: THREE.Curve<THREE.Vector3>, width: number, steps: number)
     const tangent = curve.getTangentAt(t)
     side.set(-tangent.z, 0, tangent.x).normalize().multiplyScalar((width / 2) * (1 + 0.12 * Math.sin(t * 23)))
     positions.push(at.x + side.x, 0, at.z + side.z, at.x - side.x, 0, at.z - side.z)
-    if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
+    if (i) index.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1)
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
@@ -259,10 +259,11 @@ function footbridge({ x, y }: Point, across: boolean) {
     const along = k * 0.2
     part(bridge, rounded(0.18, 0.05, 0.78, 0.015), paint(k % 2 ? WOOD : 0xa77852), along, 0.07 + 0.07 * Math.cos(along * 1.6), 0)
   }
+  const rail = geo('bridge-rail', () => new THREE.BoxGeometry(1.5, 0.06, 0.06))
+  const post = geo('bridge-post', () => new THREE.BoxGeometry(0.06, 0.38, 0.06))
   for (const side of [-0.37, 0.37]) {
-    part(bridge, rounded(1.5, 0.06, 0.06, 0.02), paint(DARK_WOOD), 0, 0.42, side)
-    for (const along of [-0.62, 0, 0.62])
-      part(bridge, rounded(0.06, 0.38, 0.06, 0.015), paint(DARK_WOOD), along, 0.25 + (along ? 0 : 0.06), side)
+    part(bridge, rail, paint(DARK_WOOD), 0, 0.42, side)
+    for (const along of [-0.62, 0, 0.62]) part(bridge, post, paint(DARK_WOOD), along, 0.25 + (along ? 0 : 0.06), side)
   }
   bridge.position.set(x + 0.5, 0, y + 0.5)
   bridge.rotation.y = across ? 0 : Math.PI / 2

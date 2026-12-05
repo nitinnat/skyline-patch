@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 import pytest
 
-from app.farm.catalogue import LAND
-from app.quests.simulate import DAYS, simulate, weekly_table
+from app.farm.catalogue import CATALOGUE, ITEMS, LAND
+from app.quests.simulate import DAYS, LATITUDE, START, simulate, weekly_table
+from app.season import season_on
 
 FIRST_MONTHS = 90
 LONGEST_WAIT = 10
@@ -43,6 +46,15 @@ def test_coins_never_pile_up_beyond_two_weeks_of_income_while_something_is_left_
     assert piled == [], f"Coins piled up on (day, coins) {piled[:5]}.\n{weekly_table(year)}"
 
 
+def test_every_seasonal_piece_is_bought_in_its_own_season_within_the_year(year):
+    bought = {
+        key: season_on(START + timedelta(days=day.day - 1), LATITUDE) for day in year for key in day.bought
+        if key in ITEMS and ITEMS[key].season
+    }
+
+    assert bought == {item.key: item.season for item in CATALOGUE if item.season}, weekly_table(year)
+
+
 def test_the_east_meadow_is_bought_in_weeks_five_to_nine_and_all_the_land_by_week_forty(year):
     week = {key: (day.day - 1) // 7 + 1 for day in year for key in day.bought if key in {plot.key for plot in LAND}}
 
@@ -62,4 +74,5 @@ def test_coins_never_sit_idle_with_nothing_to_buy_for_more_than_three_weeks(year
 def test_the_table_has_a_row_a_week(year):
     table = weekly_table(year).splitlines()
 
-    assert table[0].split() == ["week", "level", "coins", "earned", "owned", "land"] and len(table) == 1 + DAYS // 7
+    assert table[0].split() == ["week", "level", "coins", "earned", "owned", "collected", "land"]
+    assert len(table) == 1 + DAYS // 7
