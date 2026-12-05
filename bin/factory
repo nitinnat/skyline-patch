@@ -12,7 +12,7 @@ Usage: bin/factory <command>
                       stage, waiting for its job to finish
   logs [job] [--raw]  recent jobs with their cost, or one job's log (by name, or the latest for a role or issue)
   build               build the job and proxy images from origin/$BASE_BRANCH's lockfiles
-  board-setup         create the labels, and the GitHub Project once the token may (also tried hourly by tick)
+  labels              create the board's labels that are missing
   install | uninstall the launchd user agent that runs `tick` every 5 minutes
 USAGE
   exit 1
@@ -249,7 +249,6 @@ tick() {
   reap
   tripwire
   [[ ! -f $state/paused || -n ${FACTORY_FORCE:-} ]] || { say "paused"; return; }
-  try_project
   items=$(board list)
   prs=$(gh_ pr list --repo "$repo" --state open --limit 100 --json number,url,headRefName)
   tell_owner
@@ -257,18 +256,6 @@ tick() {
   [[ $only == answers ]] && return
   slots=$((MAX_CONTAINERS - $(running | grep -c . || true)))
   plan
-}
-
-# Until the token may manage Projects the board lives on labels; once it may, the Project is made and takes over.
-try_project() {
-  local last
-  last=$(cat "$state/project-try" 2>/dev/null || echo 0)
-  [[ ! -f $state/project-done ]] && (($(date +%s) - last > 3600)) || return 0
-  date +%s >"$state/project-try"
-  if board project >>"$logs/board.log" 2>&1; then
-    touch "$state/project-done"
-    notify "The GitHub Project \"Skyline Patch factory\" is set up and is now the board."
-  fi
 }
 
 status() {
@@ -281,7 +268,7 @@ status() {
   echo "Running jobs:"
   running | awk -F'\t' -v now="$now" '{ printf "  %-40s %3d min\n", $3, (now - $4) / 60 }'
   echo
-  echo "Board ($([[ -f $state/project-done ]] && echo "GitHub Project" || echo "labels; the Project waits for a token with Projects access")):"
+  echo "Board (status:, priority: and size: labels):"
   items=$(board list)
   jq -r 'group_by(.status) | map("  \(.[0].status): \(length)  " + (map("#\(.number)") | join(" "))) | .[]' <<<"$items"
   echo
@@ -374,7 +361,7 @@ case ${1:-} in
   resume) rm -f "$state/paused" && echo "Resumed. The next tick is within 5 minutes." ;;
   logs) show_logs "${2:-}" "${3:-}" ;;
   build) build ;;
-  board-setup) board labels && board project ;;
+  labels) board labels ;;
   install) install ;;
   uninstall) uninstall ;;
   *) usage ;;
