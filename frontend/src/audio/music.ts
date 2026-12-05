@@ -163,11 +163,12 @@ export function player(ctx: BaseAudioContext, dry: AudioNode, wet: AudioNode, mo
   const timer = window.setInterval(schedule, TICK_MS)
   return {
     fill,
-    stop(seconds: number) {
+    stop(seconds: number, keepScheduling = true) {
       const now = ctx.currentTime
       gain.gain.cancelScheduledValues(now)
       gain.gain.setValueAtTime(gain.gain.value, now)
       gain.gain.linearRampToValueAtTime(0, now + seconds)
+      if (!keepScheduling) window.clearInterval(timer)
       window.setTimeout(() => {
         window.clearInterval(timer)
         gain.disconnect()
@@ -197,18 +198,32 @@ export function startMusic(ctx: BaseAudioContext, out: AudioNode, level: number)
   volume.connect(ducker).connect(shown).connect(out)
   const wet = hall(ctx)
   wet.connect(volume)
+  let audible = level > 0
+  let mood: Mood | null = null
+  let sky: Sky = 'clear'
   let current: ReturnType<typeof player> | null = null
   let playing = ''
+  // With the music off nothing is composed, so the player stops scheduling at once and only its last notes ring out.
+  const sync = () => {
+    const next = mood && audible ? { mood, sky } : null
+    const key = next ? `${next.mood}:${next.sky}` : ''
+    if (key === playing) return
+    playing = key
+    current?.stop(next ? CROSSFADE : 2, next !== null)
+    current = next && player(ctx, volume, wet, next.mood, next.sky, current ? CROSSFADE : ARRIVE)
+  }
   return {
-    set(mood: Mood | null, sky: Sky) {
-      const key = mood ? `${mood}:${sky}` : ''
-      if (key === playing) return
-      playing = key
-      current?.stop(mood ? CROSSFADE : 2)
-      current = mood && player(ctx, volume, wet, mood, sky, current ? CROSSFADE : ARRIVE)
+    set(next: Mood | null, nextSky: Sky) {
+      mood = next
+      sky = nextSky
+      sync()
     },
     duck: () => duck(ducker.gain, ctx.currentTime),
-    level: (value: number) => volume.gain.setTargetAtTime(value * MUSIC_LEVEL, ctx.currentTime, 0.05),
+    level(value: number) {
+      audible = value > 0
+      volume.gain.setTargetAtTime(value * MUSIC_LEVEL, ctx.currentTime, 0.05)
+      sync()
+    },
     show: (on: boolean) => shown.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, on ? 0.8 : 0.25),
   }
 }
