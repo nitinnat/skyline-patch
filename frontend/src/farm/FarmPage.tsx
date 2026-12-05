@@ -6,7 +6,7 @@ import { api } from '../api/client'
 import { keys, useFarm, useGarden, useSightings, useToday } from '../api/queries'
 import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
-import { QuestsIcon, StageIcon, WingIcon } from '../components/icons'
+import { HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
@@ -27,6 +27,7 @@ import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
+import { BUILD_S } from './home'
 import type { Point } from './grid'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
@@ -52,6 +53,22 @@ function Notice({ children, onRetry }: { children: string; onRetry: () => void }
         Try again
       </Button>
     </div>
+  )
+}
+
+// Floats over the cottage once the new part has settled.
+function BuiltLabel({ name, onDone }: { name: string; onDone: () => void }) {
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), BUILD_S * 1000)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    settled && (
+      <WorldLabel follow="home-at" icon={<HomeIcon size={16} />} onDone={onDone}>
+        {`Built: ${name}`}
+      </WorldLabel>
+    )
   )
 }
 
@@ -473,11 +490,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'shop' && (
         <ErrorBoundary label="The shop" className={sheetFallback}>
           <ShopPanel
+            key={overlay.tab ?? 'shop'}
             farm={farm}
             season={season.season}
             focus={overlay.focus}
+            tab={overlay.tab}
             dismissed={mode.kind === 'place'}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}
+            onBuilt={(level, { name }) => {
+              dispatch({ type: 'close', kind: 'shop' })
+              add({ kind: 'home', level, name })
+            }}
             onShed={() => {
               play('open')
               dispatch({ type: 'open', overlay: { kind: 'shed' } })
@@ -549,6 +572,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           {`New visitor: ${current.name}`}
         </WorldLabel>
       )}
+      {current?.kind === 'home' && <BuiltLabel key={current.level} name={current.name} onDone={next} />}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
       {beat.beats.map(
         (flying) =>

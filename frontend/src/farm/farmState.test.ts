@@ -40,10 +40,15 @@ test('only one panel or sheet is open at a time', () => {
   expect(state.overlay).toEqual({ kind: 'pot', id: 4 })
 })
 
+test('the cottage door opens the Home tab of the shop', () => {
+  expect(run([{ type: 'interact', interaction: { kind: 'home' } }]).overlay).toEqual({ kind: 'shop', tab: 'home' })
+})
+
 test('stepping off a door closes the shop or shed, never a sheet', () => {
   const offDoor = { type: 'interact', interaction: null } as const
 
   expect(run([{ type: 'interact', interaction: { kind: 'shop' } }, offDoor]).overlay).toEqual({ kind: 'none' })
+  expect(run([{ type: 'interact', interaction: { kind: 'home' } }, offDoor]).overlay).toEqual({ kind: 'none' })
   expect(run([{ type: 'open', overlay: { kind: 'pot', id: 4 } }, offDoor]).overlay).toEqual({ kind: 'pot', id: 4 })
   expect(run([{ type: 'open', overlay: { kind: 'weather' } }, offDoor]).overlay).toEqual({ kind: 'weather' })
 })
