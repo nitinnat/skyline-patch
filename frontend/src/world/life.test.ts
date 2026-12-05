@@ -32,6 +32,19 @@ test('a splash adds droplets for a moment and then cleans up', () => {
   expect(scene.children.length).toBe(0)
 })
 
+test('a splash throws drops big and bright enough to read at the zoom of a laptop', () => {
+  const scene = new THREE.Scene()
+  playWaterSplash(scene, new THREE.Vector3(1, 0.4, 2))
+  after(0.3)
+  const drops = scene.children.find((child): child is THREE.InstancedMesh => child instanceof THREE.InstancedMesh)
+  const shape = new THREE.Matrix4()
+  drops?.getMatrixAt(0, shape)
+  const scale = new THREE.Vector3().setFromMatrixScale(shape)
+  const material = drops?.material
+  expect(scale.x).toBeGreaterThan(0.09)
+  expect(material instanceof THREE.MeshStandardMaterial && material.emissiveIntensity).toBeGreaterThan(0.5)
+})
+
 test('a popped marker sparkles, then leaves its parent', async () => {
   const pot = new THREE.Group()
   const marker = new THREE.Group()
