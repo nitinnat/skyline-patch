@@ -17,7 +17,7 @@ export const hibiscus: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'ovate', aspect: 0.62, teeth: 7, tooth: 0.1, fold: 0.15, curl: 0.12, vein: 0.12, segs: [10, 5] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf), 'gloss'), { size: 0.08 })
   const paths = shrub(b, c, 8, '#6a5a40', { lean: 0.5 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(12, c.density, c.style.leafiness), from: 0.1, size: () => c.W * 0.27, pitch: 0.15, forward: 0.25 }, leafAt(b, spec(leafTones[i % 3]), 'gloss'))
   if (!c.bloom) return
@@ -37,7 +37,7 @@ export const jasmine: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'ovate', aspect: 0.58, fold: 0.18, curl: 0.08, vein: 0.1, segs: [8, 4] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf), 'gloss'), { size: 0.07 })
   const paths = shrub(b, c, 9, '#6a6a45', { lean: 0.5 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(9, c.density, c.style.leafiness), opposite: true, from: 0.1, size: () => c.W * 0.2, pitch: 0.15, forward: 0.25 }, leafAt(b, spec(leafTones[i % 3]), 'gloss'))
   if (!c.bloom) return
@@ -63,7 +63,7 @@ export const rose: Recipe = (b, c) => {
     compoundLeaf(b, orient(origin, dir), { length: size * 1.4, pairs: 2, leaflet: leaflet(color), size, droop: 0.2, spread: 1.0, grow: 0.2, rachis: '#6a7a40' })
   if (c.stage === 'seedling') return void sprout(b, (o, d, s) => compound(o, d, s * 0.5, c.leaf), { size: 0.08 })
   const paths = shrub(b, c, 6, '#5a6a35', { lean: 0.7, spread: 0.75, rise: 1 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries()) {
     along(c, path, { count: countFor(8, c.density, c.style.leafiness), from: 0.15, size: () => c.W * 0.14, pitch: 0.2, forward: 0.3 }, (p, d, s, _t, k) => {
       compound(p, d, s, leafTones[(i + k) % 3])
@@ -85,7 +85,7 @@ export const marigold: Recipe = (b, c) => {
     compoundLeaf(b, orient(origin, dir), { length: size, pairs: 6, leaflet: leaflet(color), size: size * 0.28, droop: 0.2, spread: 1.0, grow: 0.1 })
   if (c.stage === 'seedling') return void sprout(b, (o, d, s) => fern(o, d, s, c.leaf), { size: 0.08 })
   const paths = shrub(b, c, 7, '#5a7a3a', { height: 0.85 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(6, c.density, c.style.leafiness), opposite: true, from: 0.1, size: () => c.W * 0.3, pitch: 0.1, forward: 0.3 }, (p, d, s) => fern(p, d, s, leafTones[i % 3]))
   if (!c.bloom) return
@@ -101,7 +101,7 @@ export const petunia: Recipe = (b, c) => {
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf)), { size: 0.07 })
   const paths = branches(c, 12, { height: c.H * 0.8, spread: c.W * 1.15, lean: 0.35, base: 0.02, rise: 1.8 })
   drawPaths(b, paths, 0.008, 0.004, '#6a8a45')
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(7, c.density, c.style.leafiness), from: 0.1, size: () => c.W * 0.22, pitch: 0.15, forward: 0.2 }, leafAt(b, spec(leafTones[i % 3])))
   if (!c.bloom) return
@@ -145,7 +145,7 @@ export const bougainvillea: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'ovate', aspect: 0.62, fold: 0.15, curl: 0.1, vein: 0.1, segs: [8, 4] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf)), { size: 0.07 })
   const paths = shrub(b, c, 8, '#6a5a40', { lean: 0.45, spread: 1.15, rise: 0.75 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const bractTones = [c.flower, new THREE.Color(c.flower).offsetHSL(0, 0, 0.07).getStyle(), new THREE.Color(c.flower).offsetHSL(0.01, 0, -0.06).getStyle()]
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(12, c.density, c.style.leafiness), from: 0.1, size: () => c.W * 0.16, pitch: 0.2, forward: 0.3 }, (p, d, s, t, k) => {
@@ -164,7 +164,7 @@ export const lavender: Recipe = (b, c) => {
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, needle(c.leaf)), { size: 0.06, leaves: 6, pitch: 0.8 })
   const base = branches(c, 12, { height: c.H * 0.35, spread: c.W * 0.9, lean: 0.5, base: 0.01, rise: 1 })
   drawPaths(b, base, 0.007, 0.004, '#7a7a5a')
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of base.entries())
     along(c, path, { count: countFor(10, c.density, c.style.leafiness), from: 0.2, size: () => 0.09, pitch: 0.6, forward: 0.4 }, leafAt(b, needle(leafTones[i % 3])))
   if (c.stage === 'growing') return
@@ -183,7 +183,7 @@ export const chrysanthemum: Recipe = (b, c) => {
   const lobed = (color: string) => ({ color, outline: 'palmate' as const, lobes: 5, depth: 0.42, cup: 0.08, curl: 0.12, segs: [8, 24] as [number, number] })
   if (c.stage === 'seedling') return void sprout(b, palmAt(b, lobed(c.leaf)), { size: 0.07 })
   const paths = shrub(b, c, 12, '#5a6a3a', { height: 0.8, spread: 0.9, lean: 0.7 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries())
     along(c, path, { count: countFor(6, c.density, c.style.leafiness), from: 0.15, size: () => c.W * 0.15, pitch: 0.15, forward: 0.3 }, palmAt(b, lobed(leafTones[i % 3])))
   if (!c.bloom) return
@@ -194,7 +194,7 @@ export const periwinkle: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'elliptic', aspect: 0.5, fold: 0.2, curl: 0.06, vein: 0.32, segs: [8, 4] })
   if (c.stage === 'seedling') return void sprout(b, leafAt(b, spec(c.leaf), 'gloss'), { size: 0.07 })
   const paths = shrub(b, c, 9, '#6a7a45', { lean: 0.7 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const eye = new THREE.Color(c.flower).offsetHSL(0, 0.1, -0.2).getStyle()
   for (const [i, path] of paths.entries()) {
     along(c, path, { count: countFor(7, c.density, c.style.leafiness), opposite: true, from: 0.15, size: () => c.W * 0.15, pitch: 0.2, forward: 0.3 }, leafAt(b, spec(leafTones[i % 3]), 'gloss'))
@@ -217,7 +217,7 @@ export const adenium: Recipe = (b, c) => {
   const top = v3(0, c.H * 0.36, 0)
   const paths = branches(c, 4, { height: c.H * 0.6, spread: c.W * 0.8, lean: 0.6, base: 0.02, rise: 0.8 }).map((p) => p.map((q) => q.add(top)))
   drawPaths(b, paths, 0.03, 0.016, '#9a8a6a', 7)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (const [i, path] of paths.entries()) {
     const tip = tipOf(path)
     const leaves = countFor(9, c.density, c.style.leafiness)
