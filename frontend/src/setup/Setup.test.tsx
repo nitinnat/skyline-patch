@@ -25,6 +25,7 @@ vi.mock('../world', async (importOriginal) => {
       onTick: () => () => {},
       invalidate() {},
       pause() {},
+      drawn: () => ({ calls: 0, triangles: 0 }),
       dispose() {},
     }),
     buildHero: (options: unknown) => {
@@ -284,6 +285,28 @@ test('Setup says that plants are arranged on the farm, and links back to it', as
 
   expect(await screen.findByRole('link', { name: 'Arrange plants on the farm' })).toHaveAttribute('href', '/')
   expect(screen.getByRole('link', { name: 'Garden' })).toHaveAttribute('href', '/')
+})
+
+test('the character keeps its own stage in view while the look is changed, with the menu beside it', async () => {
+  serveGarden()
+  const user = renderSetup()
+
+  const stage = await screen.findByRole('region', { name: 'Your garden' })
+  const character = within(stage).getByRole('img', { name: 'Your character' })
+  expect(character.parentElement).not.toContainElement(within(stage).getByRole('heading', { name: demoGarden.name }))
+  expect(stage).toHaveClass('lg:sticky')
+  expect(stage).not.toHaveClass('sticky')
+
+  await user.click(within(stage).getByRole('button', { name: 'Edit garden' }))
+  const form = screen.getByRole('form', { name: 'Garden details' })
+  expect(stage).not.toContainElement(form)
+  expect(stage).toHaveClass('sticky')
+  expect(form.compareDocumentPosition(screen.getByRole('region', { name: 'Areas' }))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+
+  await user.click(within(form).getByRole('button', { name: 'Cancel' }))
+  expect(stage).not.toHaveClass('sticky')
 })
 
 function stubLocation(answer: (ok: PositionCallback, fail: PositionErrorCallback) => void) {

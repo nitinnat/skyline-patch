@@ -11,6 +11,7 @@ import { useToast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { CoinFlight, type Flight, flightFromElement } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
+import { seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
@@ -55,7 +56,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
-  const [reached, setReached] = useState<number>()
+  const [reached, setReached] = useState<{ level: number; unlocked: string[] }>()
   const [celebrated] = useState(() => () => setReached(undefined))
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
@@ -65,7 +66,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
   const { toast, show } = useToast()
-  const { latitude, longitude } = garden
+  const { latitude, longitude, timezone } = garden
+  const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const editing = mode.kind === 'edit'
   const placing = mode.kind === 'place' ? mode.chosen : undefined
   const scene = useFarmScene(garden, {
@@ -74,6 +76,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     placing: placing?.decoration.id ?? null,
     weather,
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
+    season,
   })
 
   useEffect(() => {
@@ -102,7 +105,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
       bridge.on('visits-pending', setVisiting),
-      bridge.on('level-up', ({ level }) => setReached(level)),
+      bridge.on('level-up', setReached),
     ]
     return () => offs.forEach((off) => off())
   }, [show])
@@ -367,6 +370,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           today={today.data}
           now={weather}
           choice={choice}
+          season={season}
           onChoose={(next) => {
             play('toggle')
             choose(next)
@@ -374,9 +378,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onClose={() => dispatch({ type: 'close', kind: 'weather' })}
         />
       )}
-      {overlay.kind === 'level' && <LevelSheet progress={farm} onClose={() => dispatch({ type: 'close', kind: 'level' })} />}
+      {overlay.kind === 'level' && (
+        <LevelSheet
+          progress={farm}
+          unlocks={farm.catalogue.filter((item) => item.level === farm.level + 1)}
+          onClose={() => dispatch({ type: 'close', kind: 'level' })}
+        />
+      )}
       {toast}
-      {reached !== undefined && <LevelUpCard key={reached} level={reached} onDone={celebrated} />}
+      {reached && <LevelUpCard key={reached.level} {...reached} onDone={celebrated} />}
       {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
     </div>
   )

@@ -94,8 +94,23 @@ test('a phone removed in Setup goes back to the pairing screen on its next reque
   expect(await screen.findByRole('form', { name: 'Pair this device' })).toBeInTheDocument()
 })
 
-test('Setup on the laptop pairs a phone with a short-lived code and lists paired devices with Remove', async () => {
-  const devices = [{ id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' }]
+async function openSetup(user: ReturnType<typeof userEvent.setup>) {
+  const phones = await screen.findByRole('region', { name: 'Phones' })
+  await user.click(await within(phones).findByRole('button', { name: 'Set up a new phone' }))
+  return screen.findByRole('dialog', { name: 'Set up a new phone' })
+}
+
+async function openPairStep() {
+  const user = renderApp('/setup')
+  const sheet = await openSetup(user)
+  await user.click(within(sheet).getByRole('button', { name: 'Pair' }))
+  return { user, sheet }
+}
+
+const iphone = { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' }
+
+test('Setup on the laptop lists paired devices with Remove and offers to set up a new phone', async () => {
+  const devices = [iphone]
   const removed: string[] = []
   server.use(
     http.get('/api/pairing/devices', () => HttpResponse.json(devices)),
@@ -108,43 +123,87 @@ test('Setup on the laptop pairs a phone with a short-lived code and lists paired
   const user = renderApp('/setup')
 
   const phones = await screen.findByRole('region', { name: 'Phones' })
-  expect(await within(phones).findByRole('img', { name: 'QR code for https://garden-laptop.local:5181' })).toHaveAttribute(
-    'src',
-    '/api/pairing/phone.svg?challenge=0',
-  )
-  expect(within(phones).getByRole('link', { name: 'iPhone or iPad profile', hidden: true })).toHaveAttribute(
-    'href',
-    '/api/pairing/ca.mobileconfig',
-  )
-  expect(within(phones).getByRole('link', { name: 'Android certificate', hidden: true })).toHaveAttribute(
-    'href',
-    '/api/pairing/ca.crt',
-  )
-  const steps = within(phones).getAllByRole('listitem', { hidden: true }).map((item) => item.textContent ?? '')
-  const check = steps.findIndex((step) => step.includes('AB:CD'))
-  expect(check).toBeGreaterThan(steps.findIndex((step) => step.startsWith('Install')))
-  expect(check).toBeLessThan(steps.findIndex((step) => step.includes('Certificate Trust Settings')))
-  await user.click(within(phones).getByRole('button', { name: 'Pair a phone' }))
-  expect(await within(phones).findByLabelText(`Code ${demoCode.code.split('').join(' ')}`)).toHaveTextContent(
-    demoCode.code,
-  )
-  expect(within(phones).getByText(/^Works for \d+:\d\d$/)).toBeInTheDocument()
-  expect(within(phones).getByRole('img', { name: /^QR code/ })).toHaveAttribute('src', '/api/pairing/phone.svg?challenge=1')
-
-  const list = within(phones).getByRole('list', { name: 'Paired devices' })
-  expect(within(list).getByText('Safari on iPhone')).toBeInTheDocument()
+  expect(await within(phones).findByRole('button', { name: 'Set up a new phone' })).toBeInTheDocument()
+  expect(within(phones).queryByRole('img')).not.toBeInTheDocument()
+  expect(within(phones).queryByRole('link')).not.toBeInTheDocument()
+  const list = await within(phones).findByRole('list', { name: 'Paired devices' })
   await user.click(within(list).getByRole('button', { name: 'Remove Safari on iPhone' }))
 
   await waitFor(() => expect(within(phones).queryByRole('list', { name: 'Paired devices' })).not.toBeInTheDocument())
   expect(removed).toEqual(['1'])
 })
 
-test('a paired phone does not see the pairing controls in Setup', async () => {
+test('the laptop walks a new phone through the certificate, the fingerprint and the QR code, a step at a time', async () => {
+  const user = renderApp('/setup')
+  const sheet = await openSetup(user)
+  const current = () => within(sheet).getByRole('button', { current: 'step' })
+  const android = () => within(sheet).getByRole('link', { name: /Android certificate/ })
+
+  expect(current()).toHaveTextContent('Certificate')
+  expect(within(sheet).getByRole('link', { name: /iPhone or iPad profile/ })).toHaveAttribute(
+    'href',
+    '/api/pairing/ca.mobileconfig',
+  )
+  expect(android()).toHaveAttribute('href', '/api/pairing/ca.crt')
+  expect(within(sheet).queryByRole('img')).not.toBeInTheDocument()
+  await user.click(android())
+  expect(within(sheet).getByText(/^Android: open Settings/)).toBeInTheDocument()
+  expect(within(sheet).queryByText(/^iPhone: open Settings/)).not.toBeInTheDocument()
+  await user.click(within(sheet).getByRole('button', { name: "It's installed" }))
+
+  expect(current()).toHaveTextContent('Check')
+  const groups = within(within(sheet).getByRole('list', { name: 'Fingerprint' })).getAllByRole('listitem')
+  expect(groups).toHaveLength(16)
+  expect(groups[0]).toHaveTextContent('AB CD')
+  expect(groups[15]).toHaveTextContent('1C 1D')
+  await user.click(within(sheet).getByRole('button', { name: 'They differ' }))
+  expect(within(sheet).getByRole('alert')).toHaveTextContent('Stop here and do not trust it')
+  await user.click(within(sheet).getByRole('button', { name: 'They match' }))
+
+  expect(current()).toHaveTextContent('Pair')
+  expect(await within(sheet).findByLabelText(`Code ${demoCode.code.split('').join(' ')}`)).toHaveTextContent(
+    demoCode.code,
+  )
+  expect(within(sheet).getByText(/^Works for \d+:\d\d/)).toBeInTheDocument()
+  expect(within(sheet).getByRole('img', { name: 'QR code for https://garden-laptop.local:5181' })).toHaveAttribute(
+    'src',
+    '/api/pairing/phone.svg?challenge=1',
+  )
+  expect(within(sheet).getByText('garden-laptop.local:5181')).toHaveClass('whitespace-nowrap')
+  expect(document.querySelector('details, summary')).toBeNull()
+})
+
+test('the setup ends by naming the phone that just paired', async () => {
+  const devices: (typeof iphone)[] = []
+  let used = false
+  server.use(
+    http.get('/api/pairing/devices', () => HttpResponse.json(devices)),
+    http.get('/api/pairing/codes/:id', () =>
+      HttpResponse.json(used ? { expires_in: null, code_works: false } : { expires_in: 300, code_works: true }),
+    ),
+  )
+  const { sheet } = await openPairStep()
+  await within(sheet).findByText(demoCode.code)
+
+  devices.push({ ...iphone, id: 7, name: 'Chrome on Android' })
+  used = true
+
+  expect(await within(sheet).findByText('Chrome on Android is paired', {}, { timeout: 4000 })).toBeInTheDocument()
+  expect(within(sheet).getByRole('button', { name: 'Done' })).toBeInTheDocument()
+})
+
+test('a paired phone shows only that it is paired and the paired devices', async () => {
   serveAccess('paired')
+  server.use(http.get('/api/pairing/devices', () => HttpResponse.json([iphone])))
   renderApp('/setup')
 
-  expect(await screen.findByRole('heading', { name: 'Setup' })).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Phones' })).not.toBeInTheDocument()
+  const phones = await screen.findByRole('region', { name: 'Phones' })
+  expect(within(phones).getByText('This phone is paired')).toBeInTheDocument()
+  const list = await within(phones).findByRole('list', { name: 'Paired devices' })
+  expect(within(list).getByText('Safari on iPhone')).toBeInTheDocument()
+  expect(within(phones).queryByRole('button')).not.toBeInTheDocument()
+  expect(within(phones).queryByRole('link')).not.toBeInTheDocument()
+  expect(within(phones).queryByRole('img')).not.toBeInTheDocument()
 })
 
 test('a code goes away when the server says its challenge stopped working, and New code replaces it at once', async () => {
@@ -160,17 +219,15 @@ test('a code goes away when the server says its challenge stopped working, and N
       return HttpResponse.json({ id: issued, code: issued === 1 ? '111111' : '222222', expires_in: 300 }, { status: 201 })
     }),
   )
-  const user = renderApp('/setup')
-  const phones = await screen.findByRole('region', { name: 'Phones' })
-  await user.click(within(phones).getByRole('button', { name: 'Pair a phone' }))
-  expect(await within(phones).findByText('111111')).toBeInTheDocument()
+  const { user, sheet } = await openPairStep()
+  expect(await within(sheet).findByText('111111')).toBeInTheDocument()
 
-  await user.click(within(phones).getByRole('button', { name: 'New code' }))
-  expect(await within(phones).findByText('222222')).toBeInTheDocument()
+  await user.click(within(sheet).getByRole('button', { name: 'New code' }))
+  expect(await within(sheet).findByText('222222')).toBeInTheDocument()
 
   left.set('2', null)
-  expect(await within(phones).findByRole('button', { name: 'Pair a phone' }, { timeout: 4000 })).toBeInTheDocument()
-  expect(within(phones).queryByText('222222')).not.toBeInTheDocument()
+  expect(await within(sheet).findByRole('button', { name: 'Show a pairing code' }, { timeout: 4000 })).toBeInTheDocument()
+  expect(within(sheet).queryByText('222222')).not.toBeInTheDocument()
 })
 
 test('a late answer about a replaced challenge never hides the new code', async () => {
@@ -189,27 +246,23 @@ test('a late answer about a replaced challenge never hides the new code', async 
       return HttpResponse.json({ id: issued, code: issued === 1 ? '111111' : '222222', expires_in: 300 }, { status: 201 })
     }),
   )
-  const user = renderApp('/setup')
-  const phones = await screen.findByRole('region', { name: 'Phones' })
-  await user.click(within(phones).getByRole('button', { name: 'Pair a phone' }))
-  await within(phones).findByText('111111')
-  await user.click(within(phones).getByRole('button', { name: 'New code' }))
-  await within(phones).findByText('222222')
+  const { user, sheet } = await openPairStep()
+  await within(sheet).findByText('111111')
+  await user.click(within(sheet).getByRole('button', { name: 'New code' }))
+  await within(sheet).findByText('222222')
 
   release()
   await new Promise((resolve) => setTimeout(resolve, 2500))
 
-  expect(within(phones).getByText('222222')).toBeInTheDocument()
+  expect(within(sheet).getByText('222222')).toBeInTheDocument()
 })
 
 test('a code burned by wrong guesses says so while the QR code still pairs', async () => {
   server.use(http.get('/api/pairing/codes/:id', () => HttpResponse.json({ expires_in: 250, code_works: false })))
-  const user = renderApp('/setup')
-  const phones = await screen.findByRole('region', { name: 'Phones' })
-  await user.click(within(phones).getByRole('button', { name: 'Pair a phone' }))
+  const { sheet } = await openPairStep()
 
-  expect(await within(phones).findByRole('status')).toHaveTextContent('Too many wrong tries for this code')
-  expect(within(phones).getByText(demoCode.code)).toBeInTheDocument()
+  expect(await within(sheet).findByRole('status')).toHaveTextContent('Too many wrong tries for this code')
+  expect(within(sheet).getByText(demoCode.code)).toBeInTheDocument()
 })
 
 test('the phone never offers the certificate itself, and points to the laptop', async () => {
