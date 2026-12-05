@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { CatalogueItem, FarmOut } from '../api/types'
+import type { CatalogueItem, FarmOut, WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
 import { demoFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
@@ -10,11 +10,17 @@ import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
 import { now, runMotion } from '../world/motion'
 import { only, SEASONS, type Season } from '../world/season'
+import type { SunPhase } from '../world/sun'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
 import { freeForDecoration } from './grid'
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
+const NOON = { elevation: 60, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 } as const
+const SKIES: Record<'storm' | 'clear', { sun: SunPhase; weather: WeatherNow }> = {
+  storm: { sun: NIGHT, weather: { ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, is_day: false } },
+  clear: { sun: NOON, weather: { ...demoWeatherNow, condition: 'clear', cloud_cover: 0, precipitation_in: 0, temperature_f: 84, is_day: true } },
+}
 
 // Every decoration placed, each on the same tile whichever of them `placed` keeps.
 function fullFarm(placed: (item: CatalogueItem) => boolean = () => true): FarmOut {
@@ -28,7 +34,7 @@ function fullFarm(placed: (item: CatalogueItem) => boolean = () => true): FarmOu
   return farm
 }
 
-function stageAt(width: number, height: number) {
+function stageAt(width: number, height: number, sun: SunPhase) {
   const scene = new THREE.Scene()
   scene.fog = new THREE.Fog(0xd7efff, 60, 160)
   const rig = createLightRig(scene)
@@ -38,7 +44,7 @@ function stageAt(width: number, height: number) {
     camera: new THREE.PerspectiveCamera(35, width / height, 0.05, 400),
     frame(box) {
       rig.fit(box.getCenter(new THREE.Vector3()), (box.getSize(new THREE.Vector3()).length() / 2) * 1.2)
-      rig.apply(lightFor(NIGHT))
+      rig.apply(lightFor(sun))
     },
     pick: () => null,
     onTick(tick) {
@@ -46,7 +52,7 @@ function stageAt(width: number, height: number) {
       return () => void tickers.delete(tick)
     },
     invalidate() {},
-    setSky: (sky) => rig.apply(lightFor(NIGHT, sky)),
+    setSky: (sky) => rig.apply(lightFor(sun, sky)),
     pause() {},
     drawn: () => ({ calls: 0, triangles: 0 }),
     snapshot: () => document.createElement('canvas'),
@@ -76,6 +82,7 @@ async function measure(
   farm = fullFarm(),
   overview = false,
   react?: (scene: FarmScene3D) => void,
+  sky: keyof typeof SKIES = 'storm',
 ) {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
@@ -84,11 +91,11 @@ async function measure(
   await loadHeroParts()
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
-  const { stage, run } = stageAt(width, height)
+  const { stage, run } = stageAt(width, height, SKIES[sky].sun)
   const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
   stage.onTick((dt) => scene.tick(dt))
-  scene.setWeather({ ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, is_day: false })
+  scene.setWeather(SKIES[sky].weather)
   scene.frameHome()
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   run(20)
@@ -103,7 +110,11 @@ async function measure(
     stage.camera.far = 400
     stage.camera.updateProjectionMatrix()
   }
-  return countDraws(stage.scene, stage.camera)
+  let visitors = 0
+  stage.scene.traverse((part) => {
+    if (part instanceof THREE.InstancedMesh && part.visible && part.material.customProgramCacheKey() === 'creature-paint') visitors += part.count
+  })
+  return { ...countDraws(stage.scene, stage.camera), visitors }
 }
 
 test.each(
@@ -120,6 +131,16 @@ test.each(
       `${FARM_BUDGET.triangles} triangles in farm/budget.ts. Optimise it (instance, merge, share materials) or raise the ` +
       'budget on purpose in the PR.',
   ).toBe(true)
+})
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('a clear summer noon with every attractor placed and its visitors out stays inside the draw budget on a %s', async (_size, width, height) => {
+  const { calls, triangles, visitors } = await measure(width, height, 'summer', fullFarm(), false, undefined, 'clear')
+
+  expect(visitors).toBeGreaterThan(4)
+  expect(calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles, `${calls} calls and ${triangles} triangles`).toBe(true)
 })
 
 test('five plants reacting to their care at once stay inside the draw budget', async () => {

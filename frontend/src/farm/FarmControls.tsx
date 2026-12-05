@@ -2,7 +2,18 @@ import { type Ref, useEffect, useState } from 'react'
 import { SoundControl } from '../audio/SoundControl'
 import type { Garden, Progress, TodayOut, WeatherNow } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
-import { BuildIcon, FindIcon, LayoutIcon, MinusIcon, OverviewIcon, PlusIcon, QuestsIcon, ShopIcon, SkyIcon } from '../components/icons'
+import {
+  BuildIcon,
+  FindIcon,
+  GuideIcon,
+  LayoutIcon,
+  MinusIcon,
+  OverviewIcon,
+  PlusIcon,
+  QuestsIcon,
+  ShopIcon,
+  SkyIcon,
+} from '../components/icons'
 import { IconButton } from '../components/ui'
 import { bridge } from './bridge'
 import { Dock, DockButton, DockLink, GardenChip, Headline, YardSwitch } from './Hud'
@@ -25,6 +36,7 @@ export function FarmHeader({
   onWeather,
   onYard,
   onLevel,
+  onGuide,
   hidden = false,
 }: {
   ref: Ref<HTMLElement>
@@ -40,6 +52,7 @@ export function FarmHeader({
   onWeather: () => void
   onYard: (areaId: number) => void
   onLevel: () => void
+  onGuide: () => void
   hidden?: boolean
 }) {
   return (
@@ -60,9 +73,12 @@ export function FarmHeader({
         {today?.headline && <Headline text={today.headline} />}
         {yards.length > 1 && <YardSwitch yards={yards} current={yard} onFocus={onYard} />}
       </div>
-      <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center gap-2 sm:grid-cols-[auto_auto_auto]">
+      <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center gap-2 sm:grid-cols-[auto_auto_auto_auto]">
         <LevelBadge progress={progress} celebrating={celebrating} onOpen={onLevel} />
         <CoinCounter coins={coins} />
+        <IconButton label="Field guide" look="glass" onClick={onGuide}>
+          <GuideIcon size={22} />
+        </IconButton>
         <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>
     </header>

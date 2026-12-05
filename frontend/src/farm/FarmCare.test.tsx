@@ -398,6 +398,39 @@ test('a photo can be added at any time and goes into the history', async () => {
   expect(sheet.getByLabelText('Add photo')).toBeEnabled()
 })
 
+test('Journal in the pot sheet opens that plant’s journal, which clears its milestone badge on the farm', async () => {
+  const farmReads = vi.fn()
+  const seen = vi.fn()
+  server.use(
+    http.get('/api/farm', () => {
+      farmReads()
+      return HttpResponse.json(demoFarm)
+    }),
+    http.get('/api/plants/:id/journal', ({ params }) =>
+      HttpResponse.json({
+        plant: { id: Number(params.id), pot_id: BASIL, name: 'Basil', variety: null, species: 'Basil', stage: 'growing', yard: 'Balcony', since: null },
+        photos: [],
+        milestones: [],
+        totals: { watered: 0, sheltered: 0, photos: 0 },
+      }),
+    ),
+    http.post('/api/plants/:id/journal/seen', ({ params }) => {
+      seen(params.id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  await waitFor(() => expect(farmReads).toHaveBeenCalled())
+  const reads = farmReads.mock.calls.length
+
+  await user.click(sheet.getByRole('button', { name: /^Journal/ }))
+
+  expect(await screen.findByRole('dialog', { name: "Basil's journal" })).toBeInTheDocument()
+  await waitFor(() => expect(seen).toHaveBeenCalledExactlyOnceWith('1'))
+  await waitFor(() => expect(farmReads.mock.calls.length).toBeGreaterThan(reads))
+})
+
 test('a photo the server refuses shows its message', async () => {
   server.use(
     http.post('/api/pots/:id/photo', () =>
@@ -553,6 +586,106 @@ test('Today lists open quests with rewards, then resting pots, then done quests,
     'Water the TomatoDone',
   ])
   expect(today.getByText('1 of 5 done')).toBeInTheDocument()
+})
+
+function frostNight(headline = 'Frost tonight') {
+  const served = serveToday()
+  served.today.headline = headline
+  served.today.quests = served.today.quests.map((quest) =>
+    quest.kind === 'bring_out' ? { ...quest, kind: 'protect', title: 'Shelter the Rosemary', reward_coins: 15 } : quest,
+  )
+  return served
+}
+
+const allShelter = (headline: string) => `${headline}: shelter all 2 tender plants`
+
+test('a frost night with two pots to shelter offers one card above the list, for their summed pay', async () => {
+  frostNight()
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: allShelter('Frost tonight') }))
+  expect(card.getByText('+30')).toBeInTheDocument()
+  expect(card.getByRole('button', { name: 'Sheltered them all' })).toBeInTheDocument()
+  expect(card.getByRole('button', { name: "I'll do them one by one" })).toBeInTheDocument()
+  expect(
+    today.getByRole('group', { name: allShelter('Frost tonight') }).compareDocumentPosition(
+      today.getByRole('list', { name: "Today's quests" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+test('the card says tomorrow night when the frost is tomorrow', async () => {
+  frostNight('Frost tomorrow night')
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  expect(await today.findByRole('group', { name: allShelter('Frost tomorrow night') })).toBeInTheDocument()
+})
+
+test('one pot to shelter offers no card', async () => {
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await today.findByRole('list', { name: "Today's quests" })
+  expect(today.queryByRole('button', { name: 'Sheltered them all' })).not.toBeInTheDocument()
+})
+
+test('sheltering them all answers in one request, sends the farm each pot and the coins once, then the card goes', async () => {
+  const { today: served } = frostNight()
+  const posted = vi.fn()
+  const answered = vi.fn()
+  offs.push(bridge.on('quests-answered', answered))
+  const paid = served.quests.filter(({ kind }) => kind === 'protect')
+  server.use(
+    http.post('/api/quests/protect/answer-all', () => {
+      posted()
+      served.quests = served.quests.map((quest) => (quest.kind === 'protect' ? { ...quest, status: 'done' } : quest))
+      return HttpResponse.json({
+        ...demoAction,
+        coins_earned: 30,
+        coins: 150,
+        xp_earned: 30,
+        message: 'Nice work. +30 coins.',
+        answered: paid.map(({ id, pot_id }) => ({ quest_id: id, pot_id, result: { ...demoAction, coins_earned: 15 } })),
+      })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
+
+  await waitFor(() => expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY], kind: 'protect', care: 'sheltered' }))
+  expect(posted).toHaveBeenCalledOnce()
+  expect(await screen.findByText('Nice work. +30 coins.')).toBeInTheDocument()
+  act(() => bridge.emit('visits-pending', true))
+  act(() => bridge.emit('visit-landed', { potId: TOMATO, at: { x: 120, y: 340 } }))
+  expect(coins()).toHaveLength(0)
+  act(() => bridge.emit('visit-landed', { potId: ROSEMARY, at: { x: 220, y: 300 } }))
+  expect(coins()).toHaveLength(5)
+  await waitFor(() => expect(today.queryByRole('button', { name: 'Sheltered them all' })).not.toBeInTheDocument())
+  expect(today.getByText(/^Shelter the Tomato/)).toBeInTheDocument()
+})
+
+test('doing them one by one folds the card away and leaves the usual list', async () => {
+  frostNight()
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: "I'll do them one by one" }))
+
+  expect(today.queryByRole('button', { name: 'Sheltered them all' })).not.toBeInTheDocument()
+  expect(today.getAllByRole('button', { name: 'Sheltered it' })).toHaveLength(2)
+})
+
+test('the card never speaks of loss, streaks or guilt', async () => {
+  frostNight()
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = await today.findByRole('group', { name: allShelter('Frost tonight') })
+  expect(card.textContent).not.toMatch(/streak|lose|lost|loss|wilt|die|dead|miss|penalt|guilt|fail|don't forget|or else/i)
 })
 
 test('a quest is answered straight from Today without opening its pot', async () => {

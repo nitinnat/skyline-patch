@@ -5,9 +5,11 @@ export const keys = {
   garden: ['garden'],
   today: ['today'],
   farm: ['farm'],
+  sightings: ['sightings'],
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
   history: (potId: number) => ['history', potId],
+  journal: (plantId: number) => ['journal', plantId],
 }
 
 export const retry = (failures: number, error: Error) =>
@@ -39,4 +41,5 @@ export const useGarden = () => useQuery({ queryKey: keys.garden, queryFn: garden
 export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getToday })
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
 export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
+export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
 export const useWrapUp = (enabled: boolean) => useQuery({ queryKey: keys.wrapUp, queryFn: api.getWrapUp, enabled })

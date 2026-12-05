@@ -119,7 +119,9 @@ async def plant_source(body: PlantCreate, http: httpx.AsyncClient) -> Entry | On
     return plant
 
 
-async def new_plant(session: AsyncSession, body: PlantCreate, source: Entry | OnlinePlant | str) -> Plant:
+async def new_plant(
+    session: AsyncSession, body: PlantCreate, source: Entry | OnlinePlant | str, now: datetime
+) -> Plant:
     profile = await get_or_create_profile(session, source)
     name = source if isinstance(source, str) else source.name
-    return Plant(care_profile=profile, name=name, variety=body.variety, stage=body.stage)
+    return Plant(care_profile=profile, name=name, variety=body.variety, stage=body.stage, created_at=now)

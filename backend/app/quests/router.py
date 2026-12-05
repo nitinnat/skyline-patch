@@ -8,13 +8,15 @@ from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_http, get_now, get_session
-from app.garden.deps import POTS, get_pot
+from app.garden.deps import POTS, get_plant, get_pot
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
-from app.quests.actions import add_pot_photo, complete_quest, pot_history, water_pot
+from app.quests.actions import add_pot_photo, answer_all_protect, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PotPhotoOut, TodayOut, WaterIn, WrapUpOut
+from app.quests.schemas import (
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, PotPhotoOut, TodayOut, WaterIn, WrapUpOut,
+)
 from app.quests.sync import sync_quests
 from app.quests.titles import quest_title
 from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
@@ -97,6 +99,20 @@ async def water(
     return result
 
 
+@router.post("/quests/protect/answer-all", response_model=AnswerAllOut)
+async def answer_all(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
+) -> AnswerAllOut:
+    synced = await sync_quests(session, garden, now, http)
+    await session.commit()
+    result = await answer_all_protect(session, garden, synced, now)
+    await session.commit()
+    return result
+
+
 @router.post("/quests/{quest_id}/complete", response_model=ActionOut)
 async def complete(
     quest_id: int,
@@ -122,7 +138,21 @@ async def add_pot_photo_route(
     now: datetime = Depends(get_now),
 ) -> PotPhotoOut:
     async with stored_photo(file) as photo_path:
-        result = await add_pot_photo(session, garden, pot, photo_path, file.size, now)
+        result = await add_pot_photo(session, garden, pot.id, photo_path, file.size, now)
+        await session.commit()
+    return result
+
+
+@router.post("/plants/{plant_id}/photo", response_model=PotPhotoOut, status_code=201)
+async def add_plant_photo_route(
+    file: UploadFile,
+    plant: Plant = Depends(get_plant),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> PotPhotoOut:
+    async with stored_photo(file) as photo_path:
+        result = await add_pot_photo(session, garden, plant.pot_id, photo_path, file.size, now, plant.id)
         await session.commit()
     return result
 

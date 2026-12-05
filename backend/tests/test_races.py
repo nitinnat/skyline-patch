@@ -24,6 +24,7 @@ from app.models import (
     Sun,
     WeatherDay,
 )
+from app.quests import actions
 from app.quests import router as quests_router
 from app.weather import service as weather_service
 from tests.conftest import DEFAULT_NOW
@@ -37,9 +38,9 @@ class Held:
     """The first request to take a lock keeps it until released, so the order of two requests is fixed by events,
     not by sleeping."""
 
-    def __init__(self, monkeypatch, name: str) -> None:
+    def __init__(self, monkeypatch, name: str, module=router) -> None:
         self.taken, self.release = asyncio.Event(), asyncio.Event()
-        lock = getattr(router, name)
+        lock = getattr(module, name)
 
         async def hold(*args):
             result = await lock(*args)
@@ -48,7 +49,7 @@ class Held:
                 await self.release.wait()
             return result
 
-        monkeypatch.setattr(router, name, hold)
+        monkeypatch.setattr(module, name, hold)
 
 
 async def waiting_on_a_lock(session) -> bool:
@@ -246,6 +247,47 @@ async def test_a_paid_quest_is_never_retargeted(client, session, garden, pot, pl
     rows = list(await session.execute(select(Quest.plant_id, Quest.status).where(Quest.kind == QuestKind.protect)))
     assert rows == [(plant.id, QuestStatus.done)]
     assert await session.scalar(select(Garden.coins)) == 15
+
+
+async def test_one_answer_before_sheltering_them_all_is_paid_once(client, session, tender_pots, monkeypatch):
+    protects = [q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "protect"]
+
+    one, every = await in_order(
+        session, Held(monkeypatch, "lock_pots", actions),
+        client.post(f"/api/quests/{protects[1]['id']}/complete", json={"answer": "done"}),
+        client.post("/api/quests/protect/answer-all"),
+    )
+
+    assert one.status_code == every.status_code == 200
+    assert [row["quest_id"] for row in every.json()["answered"]] == [protects[0]["id"], protects[2]["id"]]
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in protects)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_one_answer_after_sheltering_them_all_is_refused(client, session, tender_pots, monkeypatch):
+    protects = [q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "protect"]
+
+    every, one = await in_order(
+        session, Held(monkeypatch, "lock_pots", actions),
+        client.post("/api/quests/protect/answer-all"),
+        client.post(f"/api/quests/{protects[1]['id']}/complete", json={"answer": "done"}),
+    )
+
+    assert (every.status_code, one.status_code) == (200, 409)
+    assert len(every.json()["answered"]) == 3
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in protects)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_two_sheltering_them_all_at_once_pay_once(client, session, tender_pots):
+    protects = [q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "protect"]
+
+    first, second = await asyncio.gather(
+        client.post("/api/quests/protect/answer-all"), client.post("/api/quests/protect/answer-all")
+    )
+
+    assert len(first.json()["answered"]) + len(second.json()["answered"]) == 3
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in protects)
 
 
 async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
