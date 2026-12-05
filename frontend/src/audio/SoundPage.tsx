@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Phase } from '../world/sun'
-import { ambience, type Condition, type Scene, type SoundName, SOUNDS, sfx } from '.'
+import type { Condition } from '../api/types'
+import { ambience, type Scene, type SoundName, SOUNDS, sfx } from '.'
 import { measure } from './measure'
 import { SoundControl } from './SoundControl'
 

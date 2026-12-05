@@ -5,8 +5,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
-    // Phaser is a single 1.4 MB chunk that only the farm downloads.
-    chunkSizeWarningLimit: 1500,
+    // three.js is one large chunk that only the 3D views load, and the app shell is over the default limit too.
+    chunkSizeWarningLimit: 750,
   },
   server: {
     proxy: {

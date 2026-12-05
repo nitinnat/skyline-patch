@@ -1,0 +1,112 @@
+import type { ReactNode, Ref } from 'react'
+import { SoundControl } from '../audio/SoundControl'
+import type { Garden, TodayOut, WeatherNow } from '../api/types'
+import { CoinCounter } from '../components/CoinCounter'
+import { BuildIcon, FindIcon, LayoutIcon, MinusIcon, PlusIcon, QuestsIcon, ShopIcon, SkyIcon } from '../components/icons'
+import { IconButton } from '../components/ui'
+import { bridge } from './bridge'
+import { Dock, DockButton, DockLink, GardenChip, Headline, YardSwitch } from './Hud'
+import type { Choice } from './weatherChoice'
+
+const ZOOM = 1.35
+
+export function FarmHeader({
+  ref,
+  garden,
+  coins,
+  today,
+  now,
+  choice,
+  yards,
+  yard,
+  todayButton,
+  onWeather,
+  onYard,
+}: {
+  ref: Ref<HTMLElement>
+  garden: Garden
+  coins: number
+  today: TodayOut | undefined
+  now: WeatherNow | undefined
+  choice: Choice
+  yards: { areaId: number; name: string }[]
+  yard: number | undefined
+  todayButton: ReactNode
+  onWeather: () => void
+  onYard: (areaId: number) => void
+}) {
+  return (
+    <header
+      ref={ref}
+      className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5"
+    >
+      <div className="pointer-events-auto grid min-w-0 gap-1.5">
+        <GardenChip
+          name={garden.name}
+          latitude={garden.latitude}
+          longitude={garden.longitude}
+          today={today}
+          now={now}
+          choice={choice}
+          onOpen={onWeather}
+        />
+        {today?.headline && <Headline text={today.headline} />}
+        {yards.length > 1 && <YardSwitch yards={yards} current={yard} onFocus={onYard} />}
+        {todayButton}
+      </div>
+      <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+        <CoinCounter coins={coins} />
+        <SoundControl className="glass text-ink" />
+      </div>
+    </header>
+  )
+}
+
+export function FarmDock({
+  wide,
+  open,
+  todayOpen,
+  weatherOpen,
+  shopOpen,
+  onToday,
+  onWeather,
+  onShop,
+  onArrange,
+}: {
+  wide: boolean
+  open: number
+  todayOpen: boolean
+  weatherOpen: boolean
+  shopOpen: boolean
+  onToday: () => void
+  onWeather: () => void
+  onShop: () => void
+  onArrange: () => void
+}) {
+  return (
+    <Dock>
+      {!wide && <DockButton icon={<QuestsIcon />} label="Today" badge={open} aria-pressed={todayOpen} onClick={onToday} />}
+      <DockButton icon={<SkyIcon />} label="Weather" aria-pressed={weatherOpen} onClick={onWeather} />
+      <DockButton icon={<ShopIcon />} label="Shop" aria-pressed={shopOpen} onClick={onShop} />
+      <DockButton icon={<LayoutIcon />} label="Arrange" onClick={onArrange} />
+      <DockLink icon={<BuildIcon />} label="Setup" to="/setup" />
+    </Dock>
+  )
+}
+
+export function ViewControls() {
+  const zoom = (ratio: number) => () => bridge.emit('zoom-by', ratio)
+  return (
+    <div className="pointer-events-auto absolute top-1/2 right-3 z-10 grid -translate-y-1/2 gap-2">
+      <IconButton label="Zoom in" look="glass" onClick={zoom(1 / ZOOM)}>
+        <PlusIcon size={22} />
+      </IconButton>
+      <IconButton label="Zoom out" look="glass" onClick={zoom(ZOOM)}>
+        <MinusIcon size={22} />
+      </IconButton>
+      <IconButton label="Find me" look="glass" onClick={() => bridge.emit('find-hero', null)}>
+        <FindIcon size={22} />
+      </IconButton>
+    </div>
+  )
+}

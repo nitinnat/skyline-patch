@@ -45,7 +45,7 @@ export function weatherFor(choice: Choice, live: WeatherNow | undefined): Weathe
 
 const KEY = 'garden.weather-choice'
 
-const isChoice = (value: string | null): value is Choice => value !== null && value in CHOICE_LABELS
+const isChoice = (value: string | null): value is Choice => value !== null && Object.hasOwn(CHOICE_LABELS, value)
 
 function stored(): Choice {
   try {
