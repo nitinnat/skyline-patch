@@ -69,11 +69,15 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
   const move = useMutation({
     mutationFn: ({ id, x, y }: { id: number; x: number; y: number }) => api.updatePot(id, { x, y }),
     onSettled: () => invalidateGarden(client),
-    onSuccess: () => {
+    onSuccess: (_, { id }) => {
+      bridge.emit('move-pot-result', { potId: id, ok: true })
       play('drop')
       idle()
     },
-    onError: () => play('deny'),
+    onError: (_, { id }) => {
+      bridge.emit('move-pot-result', { potId: id, ok: false })
+      play('deny')
+    },
   })
   const moveTo = (id: number, x: number, y: number) => {
     move.reset()

@@ -419,9 +419,13 @@ test('a pot dragged on the farm is saved where it was dropped', async () => {
   const patched = servePatch(garden)
   await editFarm()
 
+  const results = vi.fn()
+  const off = bridge.on('move-pot-result', results)
   act(() => bridge.emit('move-pot', { potId: 1, x: 5, y: 3 }))
 
   await waitFor(() => expect(patched.mock.calls).toEqual([['1', { x: 5, y: 3 }]]))
+  await waitFor(() => expect(results).toHaveBeenCalledExactlyOnceWith({ potId: 1, ok: true }))
+  off()
 })
 
 test('a pot dropped where it cannot go says so', async () => {
@@ -429,9 +433,13 @@ test('a pot dropped where it cannot go says so', async () => {
   servePatch(garden, () => true)
   await editFarm()
 
+  const results = vi.fn()
+  const off = bridge.on('move-pot-result', results)
   act(() => bridge.emit('move-pot', { potId: 1, x: 2, y: 1 }))
 
   expect(await screen.findByText("The pot can't go there: that space is taken or off the edge.")).toBeInTheDocument()
+  expect(results).toHaveBeenCalledExactlyOnceWith({ potId: 1, ok: false })
+  off()
 })
 
 test('the pot panel changes the footprint, and says when it does not fit', async () => {
