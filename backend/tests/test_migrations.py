@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
-SCRATCH = make_url(settings.test_database_url).set(database="garden_migration_test")
-assert SCRATCH.database == "garden_migration_test"
+URL = make_url(settings.test_database_url)
+SCRATCH = URL.set(database=f"{URL.database}_migration")
 VERSION = "SELECT version_num FROM alembic_version"
 
 

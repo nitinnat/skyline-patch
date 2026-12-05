@@ -193,6 +193,25 @@ test('arranging on and off and refreshing the farm adds nothing to the scene', (
   expect(everything(stage.scene).length).toBe(before)
 })
 
+test('the pot whose sheet is open in Arrange is ringed on the ground until the sheet closes', () => {
+  const { scene, stage } = mount()
+  const [first] = demoFarm.pots
+  const ringed = () =>
+    everything(stage.scene).filter(
+      (object) =>
+        object instanceof THREE.Mesh &&
+        object.geometry instanceof THREE.RingGeometry &&
+        object.geometry.parameters.innerRadius === 0.42 &&
+        object.visible,
+    )
+
+  scene.noteSheet(first.id)
+  expect(ringed()).toHaveLength(1)
+  scene.noteSheet(null)
+
+  expect(ringed()).toHaveLength(0)
+})
+
 test('a new layout frees everything the old land made for itself and keeps what is shared', () => {
   const { scene, stage } = mount()
   const old = geometries(stage.scene)
