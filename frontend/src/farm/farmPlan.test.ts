@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { footprintScale, planFarm, plantSpots } from './farmPlan'
+import { RIM } from './follow'
 
 const { rows, width, height, yards } = demoFarm.layout
 const tiles = (kind: string) => rows.flatMap((row, y) => [...row].flatMap((tile, x) => (tile === kind ? [{ x, y }] : [])))
@@ -54,6 +55,20 @@ test('trees grow only on tree tiles, one each, inside their tile, the same every
   expect(trees.some(({ pine }) => pine)).toBe(true)
   expect(trees.some(({ pine }) => !pine)).toBe(true)
   expect(planFarm(demoFarm).trees).toEqual(trees)
+})
+
+test('woods stand round the map as deep as the camera may look past its edge, thick enough to read as a forest', () => {
+  const { woods } = planFarm(demoFarm)
+  const band = (inside: (x: number, z: number) => boolean) => woods.filter(({ x, z }) => inside(x, z)).length
+
+  expect(Math.min(...woods.map(({ x }) => x))).toBeLessThan(1 - RIM)
+  expect(Math.max(...woods.map(({ x }) => x))).toBeGreaterThan(width + RIM - 1)
+  expect(Math.min(...woods.map(({ z }) => z))).toBeLessThan(1 - RIM)
+  expect(Math.max(...woods.map(({ z }) => z))).toBeGreaterThan(height + RIM - 1)
+  expect(woods.every(({ x, z }) => x > -RIM && x < width + RIM && z > -RIM && z < height + RIM)).toBe(true)
+  expect(woods.some(({ x, z }) => x >= 0 && x < width && z >= 0 && z < height)).toBe(false)
+  expect(band((x) => x < 0 && x > -2) / (2 * height)).toBeGreaterThan(0.5)
+  expect(planFarm(demoFarm).woods).toEqual(woods)
 })
 
 test('a post stands on every fence tile and rails join only neighbouring fence tiles', () => {
