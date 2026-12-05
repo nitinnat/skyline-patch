@@ -69,10 +69,7 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
         onPaid(from)
         dip()
       }
-      if (leveled_up) {
-        play('levelup')
-        bridge.emit('level-up', { level, unlocked })
-      }
+      if (leveled_up) bridge.emit('level-up', { level, unlocked })
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },
     onError: () => {
