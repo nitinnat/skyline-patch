@@ -360,6 +360,7 @@ export class FarmScene3D {
   private panning: { grab: Ground; last: [number, number, number] } | null = null
   private readonly scratch = new THREE.PerspectiveCamera()
   private inset: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
+  private glide: Ground = { x: 0, z: 0 }
   private clock = 0
   private glowLevel = 0
   private readonly raycaster = new THREE.Raycaster()
@@ -420,10 +421,23 @@ export class FarmScene3D {
     this.glow.set(level)
   }
 
+  // A changed inset glides the view so the ground at the middle of the old uncovered area ends up at the middle of
+  // the new one: what the owner was looking at stays in sight as a panel opens or closes.
   setInset(inset: ViewInset) {
     const first = !this.inset.left && !this.inset.right && !this.inset.top && !this.inset.bottom
+    const rect = this.canvas.getBoundingClientRect()
+    const middle = ({ left, right, top, bottom }: ViewInset) =>
+      this.groundUnder(
+        rect.left + left + (rect.width - left - right) / 2,
+        rect.top + top + (rect.height - top - bottom) / 2,
+        rect,
+        this.focus,
+      )
+    const before = middle(this.inset)
+    const after = middle(inset)
     this.inset = inset
-    if (first && !this.following && !this.panning) this.frameHome()
+    if (first && !this.following && !this.panning) return this.frameHome()
+    if (before && after) this.glide = { x: this.glide.x + before.x - after.x, z: this.glide.z + before.z - after.z }
   }
 
   // How far the view's centre must sit from a point for that point to show in the middle of the uncovered area.
@@ -765,6 +779,13 @@ export class FarmScene3D {
   private aim(dt: number) {
     const { camera, scene } = this.stage
     const half = reach(this.distance, camera.fov, camera.aspect)
+    if (Math.abs(this.glide.x) + Math.abs(this.glide.z) > 0.001) {
+      const part = 1 - Math.exp(-8 * dt)
+      const step = { x: this.glide.x * part, z: this.glide.z * part }
+      this.glide = { x: this.glide.x - step.x, z: this.glide.z - step.z }
+      this.focus = { x: this.focus.x + step.x, z: this.focus.z + step.z }
+      this.raw = { x: this.raw.x + step.x, z: this.raw.z + step.z }
+    }
     const bounds = (size: number, extent: number) => (size <= extent * 2 ? [size / 2, size / 2] : [extent, size - extent])
     const [left, right] = bounds(this.plan.width, half.x)
     const [top, bottom] = bounds(this.plan.depth, half.z * 0.75)
