@@ -56,6 +56,8 @@ interface Selecting {
   legal: boolean
 }
 
+const sameBox = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+
 const boundsOf = (farm: FarmOut, low: number, high: number) =>
   new THREE.Box3(new THREE.Vector3(0, low, 0), new THREE.Vector3(farm.layout.width, high, farm.layout.height))
 
@@ -534,16 +536,19 @@ export class FarmScene3D implements Surface {
     this.retint()
   }
 
-  // A pot held while the farm refreshes stays in the hand if it still stands where the drag began; a selection stays
-  // if its yard is still there. Otherwise the drag ends here, the input controller is told and the page says why.
+  // A pot held while the farm refreshes stays in the hand only if its yard and its footprint are exactly as they were
+  // when the drag began; a selection stays only if its yard has not moved or changed size. Otherwise the drag ends
+  // here, the input controller is told and the page says why.
   private keepHeld(held: THREE.Vector3 | null | undefined) {
     const lifted = this.lifted
     if (lifted) {
       const pot = this.farm.pots.find(({ id }) => id === lifted.potId)
       const model = this.models.get(lifted.potId)
       const yard = pot && yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y })
-      const start = pot && yard && potRect(yard, pot)
-      if (model && held && yard?.area_id === lifted.yard.area_id && start?.x === lifted.start.x && start.y === lifted.start.y) {
+      const before = lifted.yard
+      const same =
+        pot && yard && sameBox(yard, before) && yard.area_id === before.area_id && sameBox(potRect(yard, pot), lifted.start)
+      if (model && held && yard && same) {
         model.position.copy(held)
         model.scale.setScalar(1.05)
         lifted.yard = yard
@@ -559,7 +564,7 @@ export class FarmScene3D implements Surface {
     const selecting = this.selecting
     if (selecting) {
       const yard = this.farm.layout.yards.find(({ area_id }) => area_id === selecting.yard.area_id)
-      if (yard) {
+      if (yard && sameBox(yard, selecting.yard)) {
         selecting.yard = yard
         selecting.legal = fitsYard(this.farm, yard, selecting.rect)
         this.mark(yard, selecting.rect, selecting.legal)

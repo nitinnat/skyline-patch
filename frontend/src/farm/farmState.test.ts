@@ -64,3 +64,17 @@ test('a sheet that finishes closing after another has opened leaves the new one 
 
   expect(state.overlay).toEqual({ kind: 'pot', id: 4 })
 })
+
+test('a placement that finishes after Arrange began leaves Arrange alone', () => {
+  const arranging = run([{ type: 'place', chosen }, { type: 'edit' }])
+
+  expect(farmReducer(arranging, { type: 'placed', chosen })).toBe(arranging)
+})
+
+test('only the placement in progress can end place mode', () => {
+  const [, other] = owned(demoFarm)
+  const placing = run([{ type: 'place', chosen }])
+
+  expect(farmReducer(placing, { type: 'placed', chosen: other })).toBe(placing)
+  expect(farmReducer(placing, { type: 'placed', chosen }).mode).toEqual({ kind: 'play' })
+})

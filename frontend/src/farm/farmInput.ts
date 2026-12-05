@@ -57,8 +57,9 @@ const KEYS: Record<string, Direction> = {
 
 const keyOf = ({ key }: KeyboardEvent): Direction | undefined => KEYS[key.length === 1 ? key.toLowerCase() : key]
 
-// Keys typed into a field, inside an open sheet or menu, or with a modifier belong to the page, not the hero.
-const TAKEN = 'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]'
+// Keys typed into a field, inside an open sheet, menu or radio group, or with a modifier belong to the page, not the hero.
+const TAKEN =
+  'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="listbox"], [role="radiogroup"]'
 const forHero = (event: KeyboardEvent) =>
   !event.defaultPrevented &&
   !event.ctrlKey &&

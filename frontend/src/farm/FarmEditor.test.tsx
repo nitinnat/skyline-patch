@@ -110,6 +110,14 @@ const select = (rect: CellRect, areaId = 1) => act(() => bridge.emit('select-cel
 const openPot = (potId: number) => act(() => bridge.emit('open-pot', potId))
 const settle = () => new Promise((resolve) => setTimeout(resolve, 400))
 
+function held() {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { gate, release }
+}
+
 async function openPicker(user: User, rect: CellRect = { x: 1, y: 0, w: 1, h: 1 }) {
   await select(rect)
   await user.click(screen.getByRole('button', { name: 'Add plant here' }))
@@ -510,12 +518,15 @@ test('a pot tapped while squares are selected drops the selection, so Add plant 
   expect(cleared).toHaveBeenCalledOnce()
 })
 
-test('a planting whose plant fails to save takes its new empty pot away again on Cancel', async () => {
+test('Cancel while a plant is saving never removes its pot, and the plant is kept', async () => {
   const garden = serveGarden()
   const calls = servePlanting(garden)
+  const { gate, release } = held()
   const removed = vi.fn()
   server.use(
-    http.post('/api/pots/:id/plants', () => HttpResponse.json({ detail: 'The garden is asleep.' }, { status: 500 })),
+    http.post('/api/pots/:id/plants', async () => {
+      await gate
+    }),
     http.delete('/api/pots/:id', ({ params }) => {
       removed(params.id)
       return new HttpResponse(null, { status: 204 })
@@ -527,9 +538,13 @@ test('a planting whose plant fails to save takes its new empty pot away again on
   await user.type(picker.getByLabelText('Search plants'), 'tul')
   await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
   await user.click(picker.getByRole('button', { name: 'Plant it' }))
-  expect(await picker.findByText('The garden is asleep.')).toBeInTheDocument()
+  await waitFor(() => expect(calls).toHaveLength(1))
   await user.click(picker.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  release()
 
-  expect(calls).toEqual([['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'M' }]])
-  await waitFor(() => expect(removed).toHaveBeenCalledExactlyOnceWith('20'))
+  await waitFor(() => expect(calls).toHaveLength(2))
+  await settle()
+  expect(removed).not.toHaveBeenCalled()
+  expect(garden.areas[0].pots.find(({ id }) => id === 20)?.plants.map(({ name }) => name)).toEqual(['Tulsi'])
 })

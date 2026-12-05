@@ -144,6 +144,7 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
   weather.set({ condition, wind_mph: 12, wind_direction_deg: 250 })
 
   const timers = new Set<number>()
+  let stopped = false
   const splash = () => {
     const slot = slots[entry.kind === 'plant' ? 2 : 0]
     playWaterSplash(stage.scene, slot.getWorldPosition(new THREE.Vector3()).setY(soilHeight(entry.kind === 'plant' ? 'M' : 'S')))
@@ -164,7 +165,15 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
             'Pop markers': () =>
               slots.forEach((slot, k) => {
                 const marker = slot.getObjectByName('marker')
-                if (marker) popMarker(marker).then(() => timers.add(window.setTimeout(() => slot.add(markerFor(POTS[k].mark, POTS[k].size, POTS[k].cloche)), 900)))
+                if (marker)
+                  popMarker(marker).then(() => {
+                    if (stopped) return
+                    const timer = window.setTimeout(() => {
+                      timers.delete(timer)
+                      slot.add(markerFor(POTS[k].mark, POTS[k].size, POTS[k].cloche))
+                    }, 900)
+                    timers.add(timer)
+                  })
               }),
             Splash: splash,
           }
@@ -173,6 +182,7 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
   return {
     actions,
     stop() {
+      stopped = true
       timers.forEach((timer) => window.clearTimeout(timer))
       stopTick()
       weather.dispose()

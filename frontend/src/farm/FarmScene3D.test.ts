@@ -4,6 +4,7 @@ import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import type { Stage } from '../world'
 import { bridge } from './bridge'
+import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
 
@@ -38,6 +39,7 @@ afterEach(() => {
 function mount(farm: FarmOut = structuredClone(demoFarm)) {
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  canvas.setPointerCapture = () => {}
   const stage = fakeStage()
   const scene = new FarmScene3D(stage, canvas, farm)
   scenes.push(scene)
@@ -88,6 +90,56 @@ test('a pot that moved during a refresh is let go, the controller is told and th
   expect(lost).toHaveBeenCalledOnce()
   expect(refused).toHaveBeenCalledExactlyOnceWith({ potId: first.id, reason: 'changed' })
   expect(scene.drop(true)).toEqual({ kind: 'cancelled' })
+})
+
+test.each([
+  [
+    'its yard moved along the map',
+    (farm: FarmOut) => {
+      const yard = farm.layout.yards[0]
+      yard.x += 1
+      for (const pot of farm.pots.filter((pot) => pot.tile_y >= yard.y && pot.tile_y < yard.y + yard.h && pot.tile_x < 12)) {
+        pot.tile_x += 1
+        pot.tiles = pot.tiles.map(([x, y]) => [x + 1, y])
+      }
+    },
+  ],
+  [
+    'its footprint grew',
+    (farm: FarmOut) => {
+      const pot = farm.pots[0]
+      pot.w = 2
+      pot.tiles = [...pot.tiles, [pot.tile_x + 1, pot.tile_y]]
+    },
+  ],
+])('a pot held through a refresh in which %s is let go', (_case, change) => {
+  const { scene } = mount()
+  const lost = vi.fn()
+  scene.onLost = lost
+  const changed = structuredClone(demoFarm)
+  change(changed)
+
+  scene.lift(first.id, 400, 300)
+  scene.setFarm(changed)
+
+  expect(lost).toHaveBeenCalledOnce()
+  expect(scene.drop(true)).toEqual({ kind: 'cancelled' })
+})
+
+test('a selection whose yard moved during a refresh is let go', () => {
+  const { scene } = mount()
+  const lost = vi.fn()
+  scene.onLost = lost
+  const [yard] = demoFarm.layout.yards
+  const moved = structuredClone(demoFarm)
+  moved.layout.yards[0].x += 1
+
+  scene.setEditMode(true)
+  scene.beginSelect({ x: yard.x + 4, y: yard.y + 3 })
+  scene.setFarm(moved)
+
+  expect(lost).toHaveBeenCalledOnce()
+  expect(scene.endSelect(true)).toBeNull()
 })
 
 test('a selection whose yard is gone after a refresh is let go', () => {
@@ -151,4 +203,52 @@ test('disposing the scene frees its land and overlays', () => {
 
   expect(freed.size).toBeGreaterThan(10)
   expect(freed.has(TREE.trunk())).toBe(false)
+})
+
+test('a movement key pressed during a right-button pan does not take the camera away from the pointer', () => {
+  const { scene, stage } = mount()
+  const input = createInput(scene)
+  const pointer = (type: string, x: number) =>
+    new PointerEvent(type, { clientX: x, clientY: 300, pointerId: 1, button: 2, pointerType: 'mouse' })
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) scene.tick(1 / 60)
+  }
+  const start = stage.camera.position.x
+
+  input.down(pointer('pointerdown', 400))
+  input.move(pointer('pointermove', 300))
+  input.keyDown(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }))
+  input.move(pointer('pointermove', 200))
+  run(0.5)
+  input.keyUp(new KeyboardEvent('keyup', { key: 'ArrowUp' }))
+  input.up(pointer('pointerup', 200))
+  run(0.5)
+
+  expect(stage.camera.position.x).toBeGreaterThan(start + 1)
+})
+
+test('a new layout frees each resource the old land owned exactly once, textures and materials included', () => {
+  const { scene, stage } = mount()
+  const counts = new Map<{ addEventListener(type: 'dispose', listener: () => void): void }, number>()
+  const watch = (resource: { addEventListener(type: 'dispose', listener: () => void): void }) => {
+    if (counts.has(resource)) return
+    counts.set(resource, 0)
+    resource.addEventListener('dispose', () => counts.set(resource, (counts.get(resource) ?? 0) + 1))
+  }
+  stage.scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    watch(object.geometry)
+    for (const material of [object.material].flat()) {
+      watch(material)
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) watch(value)
+    }
+  })
+  const renamed = structuredClone(demoFarm)
+  renamed.layout.yards[0].name = 'Back step'
+
+  scene.setFarm(renamed)
+
+  expect([...counts.values()].filter((count) => count > 1)).toEqual([])
+  expect([...counts.values()].filter((count) => count === 1).length).toBeGreaterThan(10)
+  expect(counts.get(TREE.trunk())).toBe(0)
 })

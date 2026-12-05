@@ -39,6 +39,38 @@ test('grabbing the ground while a yard focus is still easing stops the glide und
   expect(under?.z).toBeCloseTo(grabbed?.z ?? NaN)
 })
 
+test('grabbing the ground off-centre while a framing zoom is still easing stops the zoom too', () => {
+  const { cam } = camera()
+  cam.lookAt(cam.frame([YARD]), false)
+  cam.step(1 / 60, still)
+
+  cam.panStart(80, 700)
+  const grabbed = cam.groundUnder(80, 700)
+  const distance = cam.distance
+  run(cam, 0.5)
+
+  const under = cam.groundUnder(80, 700)
+  expect(cam.distance).toBe(distance)
+  expect(under?.x).toBeCloseTo(grabbed?.x ?? NaN)
+  expect(under?.z).toBeCloseTo(grabbed?.z ?? NaN)
+})
+
+test('walking or Find me during a pan leaves the pan in charge until it ends', () => {
+  const { cam } = camera()
+  cam.panStart(195, 422)
+
+  cam.follow()
+  cam.findHero()
+  cam.panMove(95, 422)
+  run(cam, 0.5)
+
+  expect(cam.mode.kind).toBe('pan')
+  expect(cam.focus.x).toBeGreaterThan(20)
+  cam.panEnd(false)
+  cam.follow()
+  expect(cam.mode.kind).toBe('follow')
+})
+
 test('the wheel cannot move the camera while a pot is held', () => {
   const { cam } = camera()
   const before = { focus: { ...cam.focus }, distance: cam.distance }

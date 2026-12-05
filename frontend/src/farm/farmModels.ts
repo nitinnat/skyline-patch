@@ -31,16 +31,18 @@ export function paint(color: number, roughness = 0.85) {
 
 // Frees what one build made for itself: its geometries, materials, textures and instance buffers.
 export function disposeOwned(root: THREE.Object3D) {
+  const owned = new Set<{ dispose(): void }>()
   root.traverse((object) => {
-    if (object instanceof THREE.InstancedMesh) object.dispose()
+    if (object instanceof THREE.InstancedMesh) owned.add(object)
     if (!(object instanceof THREE.Mesh)) return
-    if (!shared.has(object.geometry)) object.geometry.dispose()
+    if (!shared.has(object.geometry)) owned.add(object.geometry)
     for (const material of [object.material].flat()) {
       if (shared.has(material)) continue
-      for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
-      material.dispose()
+      owned.add(material)
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) owned.add(value)
     }
   })
+  owned.forEach((resource) => resource.dispose())
 }
 
 export const rounded = (w: number, h: number, d: number, r = 0.04) =>
@@ -487,4 +489,3 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
   if (key === 'bench') return bench()
   return well()
 }
-

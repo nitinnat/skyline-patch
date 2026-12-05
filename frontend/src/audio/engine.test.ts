@@ -57,4 +57,12 @@ describe('audio engine', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     expect(make).not.toHaveBeenCalled()
   })
+
+  it('a volume change makes no audio context; only unmuting does', () => {
+    const make = vi.fn(() => null)
+    const settings = settingsWith()
+    createEngine(settings, make)
+    settings.set({ volume: 0.3 })
+    expect(make).not.toHaveBeenCalled()
+  })
 })

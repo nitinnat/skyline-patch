@@ -128,11 +128,13 @@ export class FarmCamera {
     this.zoomTarget = target
   }
 
+  // A pan or pinch owns the camera until the pointer lets go: walking or Find me meanwhile does not take it over.
   follow() {
-    this.mode = { kind: 'follow' }
+    if (this.mode.kind !== 'pan') this.mode = { kind: 'follow' }
   }
 
   findHero() {
+    if (this.mode.kind === 'pan') return
     this.follow()
     this.zoomTarget = clampDistance(MEDIUM, this.aspect())
   }
@@ -144,6 +146,7 @@ export class FarmCamera {
   panStart(clientX: number, clientY: number) {
     const grab = this.groundUnder(clientX, clientY)
     if (!grab) return
+    this.zoomTarget = null
     this.mode = { kind: 'pan', grab, raw: { ...this.focus }, last: [this.focus.x, this.focus.z, performance.now()], velocity: STILL }
   }
 
