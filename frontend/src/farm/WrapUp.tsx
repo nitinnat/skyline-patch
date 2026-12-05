@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api/client'
 import { keys, useWrapUp } from '../api/queries'
 import type { WrapUp } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { CoinIcon, LeafIcon, SkyIcon, StageIcon } from '../components/icons'
+import { CloseHint } from '../components/ui'
 import { play } from '../components/sound'
 import { GREW_WORDS } from '../labels'
 
@@ -13,33 +14,25 @@ const SETTLE_MS = 1200
 const LEAVE_MS = 200
 const COUNT_MS = 700
 
-export type WrapUpPhase = { kind: 'waiting' } | { kind: 'showing'; wrap: WrapUp } | { kind: 'done' }
-
-// Waits for the farm to be free (no level-up card, coin flight, sheet or arranging), then shows the day's wrap-up
-// once and tells the server it was seen, so it never comes back the same day on any device.
-export function useWrapUpCard(enabled: boolean, busy: boolean) {
+// Waits for the farm to be free (no reward moment, coin flight, sheet or arranging), then hands the day's wrap-up to
+// the reward queue once and tells the server it was seen, so it never comes back the same day on any device.
+export function useWrapUpCard(enabled: boolean, busy: boolean, show: (wrap: WrapUp) => void) {
   const client = useQueryClient()
   const wrap = useWrapUp(enabled).data
-  const [phase, setPhase] = useState<WrapUpPhase>({ kind: 'waiting' })
-  const seen = useMutation({
+  const [handed, setHanded] = useState(false)
+  const { mutate } = useMutation({
     mutationFn: api.markWrapUpSeen,
     onSuccess: () => client.invalidateQueries({ queryKey: keys.wrapUp }),
   })
-  const { mutate } = seen
-  const due = phase.kind === 'waiting' && !!wrap?.show
   useEffect(() => {
-    if (!due || busy || !wrap) return
+    if (handed || busy || !wrap?.show) return
     const timer = setTimeout(() => {
-      setPhase({ kind: 'showing', wrap })
-      play('wrapup')
+      setHanded(true)
+      show(wrap)
       mutate()
     }, SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [due, busy, wrap, mutate])
-  return {
-    shown: phase.kind === 'showing' ? phase.wrap : undefined,
-    dismiss: useCallback(() => setPhase({ kind: 'done' }), []),
-  }
+  }, [handed, busy, wrap, show, mutate])
 }
 
 function Tally({ value, label, delay, icon }: { value: number; label: string; delay: number; icon?: ReactNode }) {
@@ -158,7 +151,7 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
             </span>
           )}
 
-          <span className="justify-self-center text-xs font-bold text-ink-soft/80">Tap to close</span>
+          <CloseHint />
         </button>
       </div>
     </div>,

@@ -83,6 +83,7 @@ export function Sheet({
   snap = false,
   compact,
   hold = false,
+  dismissed = false,
   onCover,
   onLift,
   onClose,
@@ -95,12 +96,15 @@ export function Sheet({
   snap?: boolean
   compact?: string
   hold?: boolean
+  dismissed?: boolean
   onCover?: (cover: Cover) => void
   onLift?: () => void
   onClose: () => void
   children: ReactNode
 }) {
-  const [open, setOpen] = useState(true)
+  const [kept, setKept] = useState(true)
+  // A sheet closes when the owner closes it, or when what it shows hands off to the farm.
+  const open = kept && !dismissed
   // A compact sheet opens just tall enough to keep the farm in view, and snaps between there and full height.
   const snaps = compact ? [compact, 1] : SNAPS
   const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: compact ?? SNAPS[1] })
@@ -166,7 +170,7 @@ export function Sheet({
       onOpenChange={(next) => {
         if (next) return
         play('close')
-        setOpen(false)
+        setKept(false)
       }}
       onOpenChangeComplete={(next) => next || onClose()}
     >
