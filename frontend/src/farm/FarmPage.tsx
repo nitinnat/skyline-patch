@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ambience } from '../audio'
 import { SoundControl } from '../audio/SoundControl'
@@ -20,12 +20,15 @@ import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
+import { useWeatherChoice, weatherFor } from './weatherChoice'
 
 function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(farm)
   const today = useToday()
-  const weather = useWeatherNow().data
+  const live = useWeatherNow().data
+  const [choice, choose] = useWeatherChoice()
+  const weather = useMemo(() => weatherFor(choice, live), [choice, live])
   const areas = useGarden().data?.areas ?? garden.areas
   const wide = useWide()
   const [interaction, setInteraction] = useState<Interaction | null>(null)
@@ -90,8 +93,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     }
   }, [latitude, longitude])
   useEffect(() => {
-    if (weather) ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0 })
-  }, [weather])
+    if (!weather) return
+    ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0 })
+    if (game === 'ready') bridge.emit('set-weather', weather)
+  }, [weather, game])
 
   const pots = today.data?.areas.flatMap((area) => area.pots) ?? []
   const pot = potId === undefined ? undefined : pots.find(({ id }) => id === potId)
@@ -155,7 +160,18 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5">
         <div className="pointer-events-auto grid min-w-0 gap-1.5">
-          <GardenChip name={garden.name} latitude={latitude} longitude={longitude} today={today.data} />
+          <GardenChip
+            name={garden.name}
+            latitude={latitude}
+            longitude={longitude}
+            today={today.data}
+            now={weather}
+            choice={choice}
+            onChoose={(next) => {
+              play('toggle')
+              choose(next)
+            }}
+          />
           {today.data?.headline && <Headline text={today.data.headline} />}
         </div>
         <div className="pointer-events-auto flex shrink-0 items-center gap-2">

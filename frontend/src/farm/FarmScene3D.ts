@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { sfx } from '../audio'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, Yard } from '../api/types'
 import {
   buildBedPatch,
   buildCloche,
@@ -9,33 +9,56 @@ import {
   buildPlant,
   buildPot,
   createStage,
+  createWeather,
   type Hero,
   POT_DIMS,
+  addAmbientLife,
+  animatePlantIn,
+  playWaterSplash,
+  popMarker,
+  setPlantSway,
   soilHeight,
   type Stage,
 } from '../world'
 import { lightFor } from '../world/light'
 import { sunPhase } from '../world/sun'
-import { bridge } from './bridge'
-import { buildingModel, decoration, FENCE, fireflies, gate, Glow, paint, part, TREE } from './farmModels'
+import { bridge, type CellRect } from './bridge'
+import {
+  cellIn,
+  fitsYard,
+  HOLD_MS,
+  isTap,
+  potRect,
+  type Rect,
+  rectFrom,
+  snapMove,
+  type Spring,
+  springStep,
+  TAP_MS,
+  TAP_SLOP,
+  yardAt,
+} from './edit'
+import { buildingModel, decoration, FENCE, gate, Glow, paint, part, TREE } from './farmModels'
 import { plantSpots } from '../garden/sceneModel'
 import { centre, type FarmPlan, footprintScale, planFarm, type PlannedPot } from './farmPlan'
 import {
   approach,
-  distanceFor,
+  clampDistance,
+  coast,
   eyeFor,
+  fitDistance,
+  FOV,
+  type Ground,
   keepInside,
-  mapDirection,
   reach,
+  rubberBand,
   shortestTurn,
-  START_ZOOM,
-  tiltFor,
-  tilesAcross,
-  ZOOMS,
+  zoomToward,
 } from './follow'
 import {
   arrival,
   blockedTiles,
+  BUILDINGS,
   type Direction,
   directionTo,
   type Interaction,
@@ -50,7 +73,10 @@ import {
 const STEP_S = 0.2
 const HERO_SCALE = 1.45
 const MARKER_SCALE = 1.25
-const TAP_SLOP = 6
+const LIFT = 0.35
+const SAVE_WAIT_MS = 4000
+const LEGAL = 0x8fdc5a
+const ILLEGAL = 0xf0705a
 const KEYS: Record<string, Direction> = {
   ArrowUp: 'up',
   ArrowLeft: 'left',
@@ -183,8 +209,8 @@ function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, sign: ReturnType<t
   )
   land.add(posts, rails)
 
-  for (const { x, z, name } of plan.gates) {
-    const arch = gate(name, sign)
+  for (const { x, z, name, side } of plan.gates) {
+    const arch = gate(name, sign, side)
     arch.position.set(x, 0, z)
     land.add(arch)
   }
@@ -211,18 +237,31 @@ function potModel({ pot, bed, mark }: PlannedPot) {
   const base = bed ? 0.03 : soilHeight(pot.size) * sy
   const reach = bed ? 0.42 : POT_DIMS[pot.size].radius * 1.1
   const spots = plantSpots(pot.plants.length)
+  const leaves = new THREE.Box3()
   pot.plants.forEach((plant, i) => {
     const model = buildPlant(plant, plant.stage)
     model.scale.setScalar(grown)
     const [dx, dz] = spots[i]
     model.position.set(dx * reach * (bed ? pot.w : sx), base, dz * reach * (bed ? pot.h : sz))
+    if (pot.sheltered) setPlantSway(model, false)
+    model.userData.plantId = plant.id
+    model.userData.stage = plant.stage
     group.add(model)
+    leaves.expandByObject(model)
   })
   if (pot.sheltered) {
     const cloche = buildCloche(pot.size)
-    const bell = new THREE.Box3().setFromObject(cloche).max.y
-    const plants = new THREE.Box3().setFromObject(group).max.y
-    cloche.scale.set(sx, Math.max(1, (plants + 0.08) / bell), sz)
+    const bell = new THREE.Box3().setFromObject(cloche)
+    const lip = POT_DIMS[pot.size].radius * 1.12
+    const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [lip * sx, lip * sz]
+    const core = (low: number, high: number) => Math.max(-low, high) * 0.72
+    const spread = leaves.isEmpty() ? [0, 0] : [core(leaves.min.x, leaves.max.x), core(leaves.min.z, leaves.max.z)]
+    const top = leaves.isEmpty() ? base + 0.3 : leaves.max.y
+    cloche.scale.set(
+      Math.max(rim[0], spread[0]) / bell.max.x,
+      (top + 0.08) / bell.max.y,
+      Math.max(rim[1], spread[1]) / bell.max.z,
+    )
     group.add(cloche)
   }
   if (mark) {
@@ -230,9 +269,43 @@ function potModel({ pot, bed, mark }: PlannedPot) {
     marker.scale.setScalar(MARKER_SCALE)
     marker.position.y = new THREE.Box3().setFromObject(group).max.y + 0.4
     group.add(marker)
+    group.userData.marker = marker
   }
   part(group, HIT, HIDDEN, 0, 0.7, 0, false).scale.set(pot.w, 1, pot.h)
+  group.userData.potId = pot.id
   return group
+}
+
+interface Lifted {
+  potId: number
+  yard: Yard
+  start: Rect
+  home: THREE.Vector3
+  grab: [number, number]
+  rect: Rect
+  legal: boolean
+  last: [number, number, number]
+  velocity: [number, number]
+}
+
+interface Settling {
+  model: THREE.Object3D
+  x: Spring
+  y: Spring
+  z: Spring
+  to: [number, number]
+}
+
+function yardGrid(yards: Yard[]) {
+  const points: number[] = []
+  for (const { x, y, w, h } of yards) {
+    for (let i = 0; i <= w; i++) points.push(x + i, 0.04, y, x + i, 0.04, y + h)
+    for (let j = 0; j <= h; j++) points.push(x, 0.04, y + j, x + w, 0.04, y + j)
+  }
+  return new THREE.LineSegments(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)),
+    new THREE.LineBasicMaterial({ color: 0x3b2a1a, transparent: true, opacity: 0.5 }),
+  )
 }
 
 export class FarmScene3D {
@@ -243,14 +316,31 @@ export class FarmScene3D {
   private route: Point[] = []
   private walking = false
   private placing: number | null = null
-  private asked: Interaction | null = null
+  private asked: number | null = null
+  private editing = false
+  private grid: THREE.LineSegments | null = null
+  private models = new Map<number, THREE.Object3D>()
+  private hovered: number | null = null
+  private lifted: Lifted | null = null
+  private selecting: { yard: Yard; from: Point; rect: Rect; legal: boolean } | null = null
+  private readonly settling = new Map<number, Settling>()
+  private saving = 0
+  private readonly outline = new THREE.Mesh(
+    new THREE.RingGeometry(0.5, 0.57, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.9, depthWrite: false }),
+  )
+  private readonly marquee = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }),
+  )
   private held: Direction[] = []
   private hero: Hero | null = null
   private readonly body = new THREE.Group()
   private gone = false
   private readonly glow = new Glow()
   private readonly textures: THREE.Texture[] = []
-  private readonly flies: ReturnType<typeof fireflies>
+  private readonly life: ReturnType<typeof addAmbientLife>
+  private stages = new Map<number, string>()
   private readonly tint: THREE.InstancedMesh
   private land = new THREE.Group()
   private things = new THREE.Group()
@@ -260,8 +350,13 @@ export class FarmScene3D {
   private step = { from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1 }
   private facing = 0
   private pose: 'idle' | 'walk' = 'idle'
-  private view = { turn: 0, turnNow: 0, zoom: START_ZOOM, distance: 0, tilt: tiltFor(START_ZOOM) }
-  private focus = new THREE.Vector3()
+  private focus: Ground = { x: 0, z: 0 }
+  private raw: Ground = { x: 0, z: 0 }
+  private velocity: Ground = { x: 0, z: 0 }
+  private distance = 20
+  private following = false
+  private panning: { grab: Ground; last: [number, number, number] } | null = null
+  private readonly scratch = new THREE.PerspectiveCamera()
   private clock = 0
   private glowLevel = 0
   private readonly raycaster = new THREE.Raycaster()
@@ -285,7 +380,11 @@ export class FarmScene3D {
       this.hero = hero
       stage.invalidate()
     })
-    this.flies = fireflies(70, farm.layout.width, farm.layout.height)
+    this.life = addAmbientLife(
+      scene,
+      new THREE.Box3(new THREE.Vector3(2, 0.3, 2), new THREE.Vector3(farm.layout.width - 2, 3, farm.layout.height - 2)),
+      { size: 1.6 },
+    )
     this.tint = instanced(
       new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.6, depthWrite: false }),
@@ -293,7 +392,10 @@ export class FarmScene3D {
       false,
     )
     this.tint.count = 0
-    scene.add(this.land, this.things, this.body, this.flies.points, this.tint)
+    this.outline.visible = false
+    this.marquee.visible = false
+    this.marquee.renderOrder = 3
+    scene.add(this.land, this.things, this.body, this.life.object, this.tint, this.outline, this.marquee)
     this.draw()
     this.stand(this.tile)
   }
@@ -315,15 +417,93 @@ export class FarmScene3D {
     this.glow.set(level)
   }
 
-  zoom(step: number) {
-    this.view.zoom = Math.min(ZOOMS.length - 1, Math.max(0, this.view.zoom + step))
+  // The opening view: the yards and buildings on a wide screen, the yard nearest the hero and the hero on a narrow one.
+  frameHome() {
+    const { layout } = this.farm
+    const aspect = Math.max(this.canvas.clientWidth, 1) / Math.max(this.canvas.clientHeight, 1)
+    const spawn = pointOf(layout.spawn)
+    const nearest = [...layout.yards].sort(
+      (a, b) => Math.hypot(a.x - spawn.x, a.y - spawn.y) - Math.hypot(b.x - spawn.x, b.y - spawn.y),
+    )[0]
+    const boxes =
+      aspect >= 1 || !nearest
+        ? [...BUILDINGS.map((name) => layout[name]), ...layout.yards]
+        : [nearest, { x: spawn.x, y: spawn.y, w: 1, h: 1 }]
+    const left = Math.min(...boxes.map(({ x }) => x)) - 1
+    const right = Math.max(...boxes.map(({ x, w }) => x + w)) + 1
+    const top = Math.min(...boxes.map(({ y }) => y)) - 1
+    const bottom = Math.max(...boxes.map(({ y, h }) => y + h)) + 1
+    this.distance = clampDistance(fitDistance(right - left, bottom - top, FOV, aspect))
+    this.focus = { x: (left + right) / 2, z: (top + bottom) / 2 }
+    this.raw = { ...this.focus }
+    this.velocity = { x: 0, z: 0 }
+    this.following = false
   }
 
-  turn(by: number) {
-    this.view.turn += by
+  findHero() {
+    this.following = true
+    this.panning = null
+  }
+
+  private groundUnder(clientX: number, clientY: number, rect: DOMRect, focus: Ground) {
+    const camera = this.scratch
+    camera.fov = FOV
+    camera.aspect = rect.width / Math.max(rect.height, 1)
+    const eye = eyeFor(focus, this.distance)
+    camera.position.set(eye.x, eye.y, eye.z)
+    camera.lookAt(focus.x, 0, focus.z)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    this.raycaster.setFromCamera(
+      new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1),
+      camera,
+    )
+    const hit = this.raycaster.ray.intersectPlane(this.floor, new THREE.Vector3())
+    return hit && { x: hit.x, z: hit.z }
+  }
+
+  panStart(clientX: number, clientY: number, rect: DOMRect) {
+    const grab = this.groundUnder(clientX, clientY, rect, this.focus)
+    if (!grab) return
+    this.following = false
+    this.raw = { ...this.focus }
+    this.velocity = { x: 0, z: 0 }
+    this.panning = { grab, last: [this.raw.x, this.raw.z, performance.now()] }
+  }
+
+  panMove(clientX: number, clientY: number, rect: DOMRect) {
+    const panning = this.panning
+    const under = panning && this.groundUnder(clientX, clientY, rect, this.raw)
+    if (!panning || !under) return
+    this.raw = { x: this.raw.x + panning.grab.x - under.x, z: this.raw.z + panning.grab.z - under.z }
+    const now = performance.now()
+    const dt = Math.max((now - panning.last[2]) / 1000, 0.004)
+    const blend = Math.min(1, dt * 20)
+    this.velocity = {
+      x: this.velocity.x + ((this.raw.x - panning.last[0]) / dt - this.velocity.x) * blend,
+      z: this.velocity.z + ((this.raw.z - panning.last[1]) / dt - this.velocity.z) * blend,
+    }
+    panning.last = [this.raw.x, this.raw.z, now]
+  }
+
+  panEnd(fling: boolean) {
+    if (!this.panning) return
+    if (!fling || performance.now() - this.panning.last[2] > 80) this.velocity = { x: 0, z: 0 }
+    this.panning = null
+    this.focus = { ...this.focus }
+  }
+
+  zoomAt(clientX: number, clientY: number, rect: DOMRect, ratio: number) {
+    const point = this.groundUnder(clientX, clientY, rect, this.focus)
+    const next = clampDistance(this.distance * ratio)
+    if (point) this.focus = zoomToward(this.focus, point, next / this.distance)
+    this.raw = { ...this.focus }
+    this.distance = next
   }
 
   press(key: Direction) {
+    if (this.editing) return
+    this.following = true
     this.held = [...this.held.filter((held) => held !== key), key]
   }
 
@@ -335,18 +515,205 @@ export class FarmScene3D {
     const tile = this.tileAt(clientX, clientY, rect)
     if (!tile) return
     const action = tapAction(this.farm, this.blocked, this.tile, tile, this.placing)
-    if ('place' in action) bridge.emit('tile-tap', action.place)
-    else if ('show' in action) {
-      this.route = []
-      this.asked = action.show
-      if (!this.walking) bridge.emit('interact', action.show)
-    } else this.route = action.route ?? this.route
+    if ('place' in action) return bridge.emit('tile-tap', action.place)
+    this.following = true
+    this.asked = 'open' in action ? action.open : null
+    this.route = action.route ?? ('open' in action ? [] : this.route)
+    if (this.asked !== null && !this.route.length && !this.walking) {
+      bridge.emit('open-pot', this.asked)
+      this.asked = null
+    }
+  }
+
+  splash(potId: number) {
+    const model = this.models.get(potId)
+    const pot = this.farm.pots.find(({ id }) => id === potId)
+    if (!model || !pot) return
+    const soil = pot.plants.length ? model.children.find((child) => child.userData.plantId !== undefined) : null
+    const at = new THREE.Vector3(model.position.x, (soil?.position.y ?? 0.3) + model.position.y, model.position.z)
+    playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h))
+  }
+
+  setEditMode(on: boolean) {
+    this.editing = on
+    this.route = []
+    this.asked = null
+    this.held = []
+    this.hover(null)
+    if (this.grid) {
+      this.stage.scene.remove(this.grid)
+      this.grid.geometry.dispose()
+      this.grid = null
+    }
+    if (on) {
+      this.grid = yardGrid(this.farm.layout.yards)
+      this.stage.scene.add(this.grid)
+    }
+    this.stage.invalidate()
+  }
+
+  potUnder(clientX: number, clientY: number, rect: DOMRect) {
+    const picked = this.stage.pick(clientX, clientY, [...this.models.values()])
+    if (picked) return Number(picked.userData.potId)
+    const tile = this.groundAt(clientX, clientY, rect)
+    return (tile && this.farm.pots.find(({ tiles }) => tiles.some(([x, y]) => x === tile.x && y === tile.y))?.id) ?? null
+  }
+
+  hover(potId: number | null) {
+    this.hovered = potId
+    const pot = potId === null ? undefined : this.farm.pots.find(({ id }) => id === potId)
+    this.outline.visible = Boolean(pot)
+    if (pot) {
+      this.outline.scale.set(pot.w, 1, pot.h)
+      this.outline.position.set(pot.tile_x + pot.w / 2, 0.05, pot.tile_y + pot.h / 2)
+    }
+    return potId
+  }
+
+  lift(potId: number, clientX: number, clientY: number, rect: DOMRect) {
+    const pot = this.farm.pots.find(({ id }) => id === potId)
+    const model = this.models.get(potId)
+    const yard = pot && yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y })
+    const point = this.floorPoint(clientX, clientY, rect)
+    if (!pot || !model || !yard || !point) return false
+    this.settling.delete(potId)
+    this.hover(null)
+    const start = potRect(yard, pot)
+    const home = new THREE.Vector3(pot.tile_x + pot.w / 2, model.position.y, pot.tile_y + pot.h / 2)
+    this.lifted = {
+      potId,
+      yard,
+      start,
+      home,
+      grab: [model.position.x - point.x, model.position.z - point.z],
+      rect: start,
+      legal: true,
+      last: [model.position.x, model.position.z, performance.now()],
+      velocity: [0, 0],
+    }
+    model.position.y = home.y + LIFT
+    model.scale.setScalar(1.05)
+    this.mark(yard, start, true)
+    return true
+  }
+
+  dragLift(clientX: number, clientY: number, rect: DOMRect) {
+    const lifted = this.lifted
+    const model = lifted && this.models.get(lifted.potId)
+    const point = this.floorPoint(clientX, clientY, rect)
+    if (!lifted || !model || !point) return
+    const x = point.x + lifted.grab[0]
+    const z = point.z + lifted.grab[1]
+    const now = performance.now()
+    const dt = Math.max((now - lifted.last[2]) / 1000, 0.001)
+    lifted.velocity = [(x - lifted.last[0]) / dt, (z - lifted.last[1]) / dt]
+    lifted.last = [x, z, now]
+    model.position.set(x, lifted.home.y + LIFT, z)
+    lifted.rect = snapMove(lifted.start, x - lifted.home.x, z - lifted.home.z)
+    lifted.legal = fitsYard(this.farm, lifted.yard, lifted.rect, lifted.potId)
+    this.mark(lifted.yard, lifted.rect, lifted.legal)
+  }
+
+  drop(commit: boolean): ({ potId: number } & Point) | null {
+    const lifted = this.lifted
+    if (!lifted) return null
+    this.lifted = null
+    this.marquee.visible = false
+    const model = this.models.get(lifted.potId)
+    model?.scale.setScalar(1)
+    const { rect, start, yard, potId } = lifted
+    const moved = commit && lifted.legal && (rect.x !== start.x || rect.y !== start.y)
+    const to: [number, number] = moved
+      ? [yard.x + rect.x + rect.w / 2, yard.y + rect.y + rect.h / 2]
+      : [lifted.home.x, lifted.home.z]
+    if (model)
+      this.settling.set(potId, {
+        model,
+        x: { value: model.position.x, velocity: lifted.velocity[0] },
+        y: { value: model.position.y, velocity: 0 },
+        z: { value: model.position.z, velocity: lifted.velocity[1] },
+        to,
+      })
+    if (!moved) return null
+    window.clearTimeout(this.saving)
+    this.saving = window.setTimeout(() => {
+      if (!model || this.models.get(potId) !== model) return
+      const { x, y, z } = model.position
+      this.settling.set(potId, {
+        model,
+        x: { value: x, velocity: 0 },
+        y: { value: y, velocity: 0 },
+        z: { value: z, velocity: 0 },
+        to: [lifted.home.x, lifted.home.z],
+      })
+    }, SAVE_WAIT_MS)
+    return { potId, x: rect.x, y: rect.y }
+  }
+
+  beginSelect(tile: Point) {
+    const yard = yardAt(this.farm, tile)
+    if (!yard) return false
+    const from = cellIn(yard, tile)
+    const rect = rectFrom(from, from)
+    this.selecting = { yard, from, rect, legal: fitsYard(this.farm, yard, rect) }
+    this.mark(yard, rect, this.selecting.legal)
+    return true
+  }
+
+  dragSelect(clientX: number, clientY: number, rect: DOMRect) {
+    const tile = this.groundAt(clientX, clientY, rect)
+    const selecting = this.selecting
+    if (!selecting || !tile) return
+    selecting.rect = rectFrom(selecting.from, cellIn(selecting.yard, tile))
+    selecting.legal = fitsYard(this.farm, selecting.yard, selecting.rect)
+    this.mark(selecting.yard, selecting.rect, selecting.legal)
+  }
+
+  endSelect(commit: boolean): ({ areaId: number } & CellRect) | null {
+    const selecting = this.selecting
+    this.selecting = null
+    if (!selecting || !commit || !selecting.legal) {
+      this.marquee.visible = false
+      return null
+    }
+    return { areaId: selecting.yard.area_id, ...selecting.rect }
+  }
+
+  clearMark() {
+    this.marquee.visible = false
+  }
+
+  private mark(yard: Yard, rect: Rect, legal: boolean) {
+    const material = this.marquee.material
+    if (material instanceof THREE.MeshBasicMaterial) material.color.setHex(legal ? LEGAL : ILLEGAL)
+    this.marquee.scale.set(rect.w - 0.06, 1, rect.h - 0.06)
+    this.marquee.position.set(yard.x + rect.x + rect.w / 2, 0.06, yard.y + rect.y + rect.h / 2)
+    this.marquee.visible = true
+  }
+
+  private settle(dt: number) {
+    for (const [potId, motion] of this.settling) {
+      motion.x = springStep(motion.x, motion.to[0], dt)
+      motion.z = springStep(motion.z, motion.to[1], dt)
+      const rest = motion.model.userData.rest ?? 0
+      motion.y = springStep(motion.y, rest, dt)
+      motion.model.position.set(motion.x.value, motion.y.value, motion.z.value)
+      const still = [motion.x, motion.y, motion.z].every(({ velocity }) => Math.abs(velocity) < 0.01)
+      if (still && Math.abs(motion.x.value - motion.to[0]) < 0.002 && Math.abs(motion.z.value - motion.to[1]) < 0.002) {
+        motion.model.position.set(motion.to[0], rest, motion.to[1])
+        this.settling.delete(potId)
+      }
+    }
   }
 
   tick(dt: number) {
     this.clock += dt
     const held = this.heldDirection()
-    if (held) this.route = []
+    if (held) {
+      this.route = []
+      this.asked = null
+    }
+    this.settle(dt)
     if (this.walking) this.advance(dt)
     else {
       if (held) this.facing = FACING[held]
@@ -362,41 +729,48 @@ export class FarmScene3D {
     const hero = this.body
     hero.rotation.y += shortestTurn(hero.rotation.y, this.facing) * Math.min(1, dt * 14)
     this.hero?.update(dt)
-    this.flies.update(this.clock, this.glowLevel)
-    this.follow(dt)
+    this.aim(dt)
   }
 
-  private follow(dt: number) {
+  private aim(dt: number) {
     const { camera, scene } = this.stage
-    const hero = this.body.position
-    const { clientWidth, clientHeight } = this.canvas
-    const across = tilesAcross(this.view.zoom, Math.min(clientWidth, clientHeight))
-    const wanted = distanceFor(across, camera.fov, camera.aspect)
-    const ease = this.view.distance ? dt : Infinity
-    this.view.distance = approach(this.view.distance, wanted, ease, 6)
-    this.view.turnNow = approach(this.view.turnNow, this.view.turn, dt, 10)
-    const half = reach(this.view.distance, camera.fov, camera.aspect, this.view.turnNow)
-    this.focus.set(
-      approach(this.focus.x, keepInside(hero.x, this.plan.width, half.x), ease, 5),
-      0.8,
-      approach(this.focus.z, keepInside(hero.z, this.plan.depth, half.z), ease, 5),
-    )
-    this.view.tilt = approach(this.view.tilt, tiltFor(this.view.zoom), dt, 6)
-    const eye = eyeFor(this.focus, this.view.turnNow, this.view.distance, this.view.tilt)
+    const half = reach(this.distance, camera.fov, camera.aspect)
+    const bounds = (size: number, extent: number) => (size <= extent * 2 ? [size / 2, size / 2] : [extent, size - extent])
+    const [left, right] = bounds(this.plan.width, half.x)
+    const [top, bottom] = bounds(this.plan.depth, half.z * 0.75)
+    if (this.panning)
+      this.focus = {
+        x: rubberBand(this.raw.x, left, right, half.x * 0.15),
+        z: rubberBand(this.raw.z, top, bottom, half.z * 0.15),
+      }
+    else {
+      if (this.following && !this.editing) {
+        const hero = this.body.position
+        this.focus = { x: approach(this.focus.x, hero.x, dt, 5), z: approach(this.focus.z, hero.z, dt, 5) }
+        this.velocity = { x: 0, z: 0 }
+      } else ({ focus: this.focus, velocity: this.velocity } = coast(this.focus, this.velocity, dt))
+      const held = {
+        x: keepInside(this.focus.x, this.plan.width, half.x),
+        z: keepInside(this.focus.z, this.plan.depth, half.z * 0.75),
+      }
+      if (held.x !== this.focus.x) this.velocity.x = 0
+      if (held.z !== this.focus.z) this.velocity.z = 0
+      this.focus = { x: approach(this.focus.x, held.x, dt, 12), z: approach(this.focus.z, held.z, dt, 12) }
+    }
+    const eye = eyeFor(this.focus, this.distance)
     camera.position.set(eye.x, eye.y, eye.z)
-    camera.lookAt(this.focus)
+    camera.lookAt(this.focus.x, 0.4, this.focus.z)
     camera.near = 0.3
-    camera.far = this.view.distance * 6
+    camera.far = this.distance * 6
     camera.updateProjectionMatrix()
     if (scene.fog instanceof THREE.Fog) {
-      scene.fog.near = this.view.distance * 1.5
-      scene.fog.far = this.view.distance * 4
+      scene.fog.near = this.distance * 1.5
+      scene.fog.far = this.distance * 4
     }
   }
 
   private heldDirection() {
-    const key = this.held.at(-1)
-    return key && mapDirection(key, this.view.turn)
+    return this.held.at(-1)
   }
 
   private onward() {
@@ -418,15 +792,38 @@ export class FarmScene3D {
       const box = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(this.plan.width, 3, this.plan.depth))
       this.stage.frame(box)
     }
+    const before = new Map([...this.models].map(([id, model]) => [id, model.userData.marker as THREE.Object3D | undefined]))
+    const first = !this.stages.size && !this.models.size
     this.stage.scene.remove(this.things)
     this.things = new THREE.Group()
+    window.clearTimeout(this.saving)
+    this.settling.clear()
+    this.lifted = null
+    this.models = new Map()
     const pots = this.plan.pots.map((planned) => {
       const { pot, x, z, bed } = planned
       const model = potModel(planned)
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
+      model.userData.rest = model.position.y
+      this.models.set(pot.id, model)
+      const gone = before.get(pot.id)
+      if (gone && !model.userData.marker) {
+        model.add(gone)
+        popMarker(gone)
+      }
       return model
     })
+    const stages = new Map<number, string>()
+    for (const model of this.models.values())
+      for (const plant of model.children)
+        if (plant.userData.plantId !== undefined) {
+          stages.set(plant.userData.plantId, plant.userData.stage)
+          if (!first && this.stages.get(plant.userData.plantId) !== plant.userData.stage) animatePlantIn(plant)
+        }
+    this.stages = stages
+    this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
+    if (this.editing) this.setEditMode(true)
     const decorations = this.plan.decorations.map(({ key: item, x, z }) => {
       const model = decoration(item, this.glow)
       model.position.set(x, 0, z)
@@ -458,25 +855,30 @@ export class FarmScene3D {
 
   private tileAt(clientX: number, clientY: number, rect: DOMRect): Point | null {
     const picked = this.stage.pick(clientX, clientY, this.targets)
-    if (picked) return picked.userData.tile
+    return picked ? picked.userData.tile : this.groundAt(clientX, clientY, rect)
+  }
+
+  groundAt(clientX: number, clientY: number, rect: DOMRect): Point | null {
+    const hit = this.floorPoint(clientX, clientY, rect)
+    return hit && { x: Math.floor(hit.x), y: Math.floor(hit.z) }
+  }
+
+  private floorPoint(clientX: number, clientY: number, rect: DOMRect) {
     this.raycaster.setFromCamera(
       new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1),
       this.stage.camera,
     )
-    const hit = this.raycaster.ray.intersectPlane(this.floor, new THREE.Vector3())
-    return hit && { x: Math.floor(hit.x), y: Math.floor(hit.z) }
+    return this.raycaster.ray.intersectPlane(this.floor, new THREE.Vector3())
   }
 
   private walk(next: Point) {
     this.walking = true
-    this.asked = null
     this.facing = FACING[directionTo(this.tile, next)]
     this.step.from.copy(this.body.position)
     const { x, z } = centre(next)
     this.step.to.set(x, 0.02, z)
     this.step.t = 0
     this.tile = next
-    sfx.play('step', { surface: this.farm.layout.rows[next.y]?.[next.x] === 'g' ? 'grass' : 'path' })
   }
 
   private advance(dt: number) {
@@ -499,30 +901,39 @@ export class FarmScene3D {
   private arrive() {
     this.walking = false
     if (this.placing !== null) this.retint()
-    const { next, interaction } = this.onward()
-    if (next) this.walk(next)
-    else bridge.emit('interact', interaction)
+    const { next, interaction, open } = this.onward()
+    if (next) return this.walk(next)
+    bridge.emit('interact', interaction)
+    this.asked = null
+    if (open !== null) bridge.emit('open-pot', open)
   }
 
   dispose() {
     this.gone = true
+    this.life.dispose()
     this.textures.forEach((texture) => texture.dispose())
   }
 }
 
-function zoomButtons(parent: HTMLElement, onZoom: (step: number) => void) {
+function viewButtons(parent: HTMLElement, canvas: HTMLCanvasElement, scene: FarmScene3D) {
   const holder = document.createElement('div')
   holder.className = 'absolute top-2 right-2 grid gap-2'
-  for (const [label, text, step] of [
-    ['Zoom in', '+', -1],
-    ['Zoom out', '−', 1],
+  const zoom = (ratio: number) => () => {
+    const rect = canvas.getBoundingClientRect()
+    scene.zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, rect, ratio)
+  }
+  for (const [label, text, act] of [
+    ['Zoom in', '+', zoom(1 / 1.35)],
+    ['Zoom out', '−', zoom(1.35)],
+    ['Find me', '◎', () => scene.findHero()],
   ] as const) {
     const button = document.createElement('button')
     button.type = 'button'
     button.ariaLabel = label
+    button.title = label
     button.textContent = text
     button.className = 'grid size-11 place-items-center rounded-full bg-ink/60 text-2xl leading-none text-paper'
-    button.addEventListener('click', () => onZoom(step))
+    button.addEventListener('click', act)
     holder.append(button)
   }
   parent.append(holder)
@@ -559,27 +970,184 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
   relight()
   const glowTimer = window.setInterval(relight, 60000)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
-  const buttons = zoomButtons(parent, (step) => scene.zoom(step))
+  scene.frameHome()
+  const weather = createWeather(
+    stage,
+    new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(farm.layout.width, 14, farm.layout.height)),
+    { scale: 1 },
+  )
+  const buttons = viewButtons(parent, canvas, scene)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(parent, stage) : () => {}
 
-  let drag: { x: number; startX: number; startY: number; moved: boolean } | null = null
+  type Edit =
+    | {
+        kind: 'press'
+        id: number
+        x: number
+        y: number
+        at: number
+        potId: number | null
+        tile: Point | null
+        timer: number
+      }
+    | { kind: 'lift'; id: number }
+    | { kind: 'select'; id: number }
+  let editing = false
+  let edit: Edit | null = null
+  const touches = new Map<number, { x: number; y: number }>()
+  let press: { id: number; x: number; y: number; at: number } | null = null
+  let pan: number | null = null
+  let pinch: { spread: number } | null = null
+  const box = () => canvas.getBoundingClientRect()
+
+  const startLift = (id: number, potId: number, x: number, y: number) => {
+    edit = null
+    if (!scene.lift(potId, x, y, box())) return
+    edit = { kind: 'lift', id }
+    canvas.setPointerCapture(id)
+  }
+  const editDown = (event: PointerEvent) => {
+    if (edit || event.button !== 0) return
+    const { clientX: x, clientY: y, pointerId: id } = event
+    const potId = scene.potUnder(x, y, box())
+    const tile = scene.groundAt(x, y, box())
+    scene.clearMark()
+    const timer =
+      event.pointerType === 'touch' && potId !== null ? window.setTimeout(() => startLift(id, potId, x, y), HOLD_MS) : 0
+    edit = { kind: 'press', id, x, y, at: event.timeStamp, potId, tile, timer }
+  }
+  const editMove = (event: PointerEvent) => {
+    const current = edit
+    if (!current || current.id !== event.pointerId) return
+    const { clientX: x, clientY: y } = event
+    if (current.kind === 'lift') return scene.dragLift(x, y, box())
+    if (current.kind === 'select') return scene.dragSelect(x, y, box())
+    if (Math.hypot(x - current.x, y - current.y) < TAP_SLOP) return
+    window.clearTimeout(current.timer)
+    edit = null
+    if (current.potId !== null) {
+      if (event.pointerType === 'touch') return
+      startLift(current.id, current.potId, current.x, current.y)
+      scene.dragLift(x, y, box())
+    } else if (current.tile && scene.beginSelect(current.tile)) {
+      edit = { kind: 'select', id: current.id }
+      canvas.setPointerCapture(event.pointerId)
+      scene.dragSelect(x, y, box())
+    }
+  }
+  const editUp = (event: PointerEvent, report: boolean) => {
+    const current = edit
+    if (!current || current.id !== event.pointerId) return
+    edit = null
+    if (current.kind === 'lift') {
+      const moved = scene.drop(report)
+      if (moved) bridge.emit('move-pot', moved)
+      return
+    }
+    if (current.kind === 'select') {
+      const picked = scene.endSelect(report)
+      if (picked) bridge.emit('select-cells', picked)
+      return
+    }
+    window.clearTimeout(current.timer)
+    if (!report || !isTap(event.clientX - current.x, event.clientY - current.y, event.timeStamp - current.at)) return
+    if (current.potId !== null) return bridge.emit('open-pot', current.potId)
+    if (current.tile && scene.beginSelect(current.tile)) {
+      const picked = scene.endSelect(true)
+      if (picked) bridge.emit('select-cells', picked)
+    }
+  }
+
+  const cancelEdit = () => {
+    const current = edit
+    edit = null
+    if (current?.kind === 'press') window.clearTimeout(current.timer)
+    if (current?.kind === 'lift') scene.drop(false)
+    if (current?.kind === 'select') scene.endSelect(false)
+  }
+  const middle = () => {
+    const [a, b] = [...touches.values()]
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) }
+  }
+
   const down = (event: PointerEvent) => {
-    drag = { x: event.clientX, startX: event.clientX, startY: event.clientY, moved: false }
-    canvas.setPointerCapture(event.pointerId)
+    const { clientX: x, clientY: y, pointerId: id } = event
+    touches.set(id, { x, y })
+    if (touches.size === 2) {
+      cancelEdit()
+      press = null
+      scene.panEnd(false)
+      pan = null
+      const centre = middle()
+      scene.panStart(centre.x, centre.y, box())
+      pinch = { spread: centre.spread }
+      return
+    }
+    if (touches.size > 2) return
+    canvas.setPointerCapture(id)
+    if (event.button === 2) {
+      scene.panStart(x, y, box())
+      pan = id
+      return
+    }
+    if (editing) return editDown(event)
+    if (event.button === 0) press = { id, x, y, at: event.timeStamp }
   }
   const move = (event: PointerEvent) => {
-    if (!drag) return
-    if (Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) > TAP_SLOP) drag.moved = true
-    if (!drag.moved) return
-    scene.turn(-(event.clientX - drag.x) * 0.006)
-    drag.x = event.clientX
+    const { clientX: x, clientY: y, pointerId: id } = event
+    if (touches.has(id)) touches.set(id, { x, y })
+    if (pinch) {
+      if (touches.size < 2) return
+      const centre = middle()
+      scene.zoomAt(centre.x, centre.y, box(), pinch.spread / Math.max(centre.spread, 1))
+      scene.panMove(centre.x, centre.y, box())
+      pinch.spread = centre.spread
+      return
+    }
+    if (pan === id) return scene.panMove(x, y, box())
+    if (editing) return editMove(event)
+    if (press?.id === id) {
+      if (Math.hypot(x - press.x, y - press.y) < TAP_SLOP) return
+      scene.panStart(press.x, press.y, box())
+      scene.panMove(x, y, box())
+      pan = id
+      press = null
+      return
+    }
+    if (event.pointerType === 'mouse' && !touches.size) {
+      const potId = scene.hover(scene.potUnder(x, y, box()))
+      canvas.style.cursor = potId === null ? '' : 'pointer'
+    }
   }
-  const up = (event: PointerEvent) => {
-    if (drag && !drag.moved) scene.tap(event.clientX, event.clientY, canvas.getBoundingClientRect())
-    drag = null
+  const lift = (event: PointerEvent, report: boolean) => {
+    const { clientX: x, clientY: y, pointerId: id } = event
+    if (!touches.delete(id)) return
+    if (pinch) {
+      if (touches.size < 2) {
+        pinch = null
+        scene.panEnd(false)
+      }
+      return
+    }
+    if (pan === id) {
+      pan = null
+      return scene.panEnd(report)
+    }
+    if (editing) return editUp(event, report)
+    if (press?.id === id && report && isTap(x - press.x, y - press.y, event.timeStamp - press.at))
+      scene.tap(x, y, box())
+    press = null
   }
-  const cancel = () => {
-    drag = null
+  const up = (event: PointerEvent) => lift(event, true)
+  const cancel = (event: PointerEvent) => lift(event, false)
+  const wheel = (event: WheelEvent) => {
+    event.preventDefault()
+    scene.zoomAt(event.clientX, event.clientY, box(), Math.exp(event.deltaY * 0.0015))
+  }
+  const menu = (event: Event) => event.preventDefault()
+  const leave = () => {
+    scene.hover(null)
+    canvas.style.cursor = ''
   }
   const keyDown = (event: KeyboardEvent) => {
     const key = KEYS[event.key]
@@ -596,6 +1164,9 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
   canvas.addEventListener('pointermove', move)
   canvas.addEventListener('pointerup', up)
   canvas.addEventListener('pointercancel', cancel)
+  canvas.addEventListener('pointerleave', leave)
+  canvas.addEventListener('wheel', wheel, { passive: false })
+  canvas.addEventListener('contextmenu', menu)
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', blur)
@@ -603,6 +1174,17 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
   const offs = [
     bridge.on('set-farm', (next) => scene.setFarm(next)),
     bridge.on('set-place-mode', (placing) => scene.setPlaceMode(placing)),
+    bridge.on('set-weather', (now) => weather.set(now)),
+    bridge.on('quest-answered', ({ potId, kind }) => {
+      if (kind === 'water') scene.splash(potId)
+    }),
+    bridge.on('set-edit-mode', (on) => {
+      cancelEdit()
+      editing = on
+      press = null
+      leave()
+      scene.setEditMode(on)
+    }),
   ]
   return () => {
     offs.forEach((off) => off())
@@ -612,6 +1194,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     window.clearInterval(glowTimer)
     stopTick()
     stopRate()
+    weather.dispose()
     buttons.remove()
     scene.dispose()
     stage.dispose()

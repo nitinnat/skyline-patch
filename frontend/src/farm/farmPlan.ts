@@ -22,6 +22,7 @@ export interface Gate {
   x: number
   z: number
   name: string
+  side: 1 | -1
 }
 
 export interface PlannedBuilding {
@@ -126,9 +127,13 @@ export function planFarm(farm: FarmOut): FarmPlan {
       if (tile(x, y + 1) === 'f') plan.rails.push({ x: x + 0.5, z: y + 1, along: 'z' })
     }),
   )
+  const doors = BUILDINGS.map((name) => farm.layout[name].door)
   plan.gates = yards.map((yard) => {
     const x = yard.x + Math.floor(yard.w / 2)
-    return { ...centre({ x, y: yard.y - 2 }), name: yard.name }
+    const at = centre({ x, y: yard.y - 2 })
+    const room = (side: number) =>
+      Math.min(...doors.filter(([doorX]) => Math.sign(doorX - x) === side).map(([doorX]) => Math.abs(doorX - x)))
+    return { ...at, name: yard.name, side: room(1) > room(-1) ? 1 : -1 }
   })
   return plan
 }

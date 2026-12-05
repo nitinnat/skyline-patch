@@ -1,0 +1,70 @@
+import { useState } from 'react'
+import type { Condition, WeatherNow } from '../api/types'
+
+export const CHOICE_LABELS = {
+  live: 'Live',
+  clear: 'Clear',
+  cloudy: 'Cloudy',
+  fog: 'Fog',
+  drizzle: 'Drizzle',
+  rain: 'Rain',
+  heavy_rain: 'Heavy rain',
+  snow: 'Snow',
+  storm: 'Storm',
+  windy: 'Windy',
+}
+
+export type Choice = keyof typeof CHOICE_LABELS
+
+const SYNTHETIC: Record<Exclude<Choice, 'live'>, [Condition, number, number, number]> = {
+  clear: ['clear', 5, 0, 4],
+  cloudy: ['cloudy', 95, 0, 6],
+  fog: ['fog', 100, 0, 2],
+  drizzle: ['drizzle', 90, 0.01, 5],
+  rain: ['rain', 100, 0.12, 8],
+  heavy_rain: ['heavy_rain', 100, 0.45, 14],
+  snow: ['snow', 100, 0.08, 6],
+  storm: ['storm', 100, 0.5, 28],
+  windy: ['clear', 20, 0, 25],
+}
+
+export function weatherFor(choice: Choice, live: WeatherNow | undefined): WeatherNow | undefined {
+  if (choice === 'live') return live
+  const [condition, cloud_cover, precipitation_in, wind_mph] = SYNTHETIC[choice]
+  return {
+    condition,
+    temperature_f: live?.temperature_f ?? null,
+    cloud_cover,
+    precipitation_in,
+    wind_mph,
+    wind_direction_deg: live?.wind_direction_deg ?? 225,
+    is_day: live?.is_day ?? null,
+    observed_at: live?.observed_at ?? null,
+  }
+}
+
+const KEY = 'garden.weather-choice'
+
+const isChoice = (value: string | null): value is Choice => value !== null && value in CHOICE_LABELS
+
+function stored(): Choice {
+  try {
+    const value = window.localStorage.getItem(KEY)
+    return isChoice(value) ? value : 'live'
+  } catch {
+    return 'live'
+  }
+}
+
+export function useWeatherChoice() {
+  const [choice, setChoice] = useState(stored)
+  const choose = (next: Choice) => {
+    setChoice(next)
+    try {
+      window.localStorage.setItem(KEY, next)
+    } catch {
+      // Private windows and blocked storage keep the choice for this visit only.
+    }
+  }
+  return [choice, choose] as const
+}

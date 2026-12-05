@@ -1,50 +1,65 @@
-import type { Direction } from './grid'
+// The farm camera: north up, no turn, looking down at a fixed angle. Pure maths only; FarmScene3D owns the state.
 
-export const ZOOMS = [7, 10, 14, 20, 28]
-export const START_ZOOM = 1
+export const TILT = 0.66
+export const FOV = 35
+export const NEAREST = 7
+export const FARTHEST = 70
 
-const TURNS: Direction[] = ['up', 'left', 'down', 'right']
-
-// How many tiles fit across the narrower side of the view: fewer on a small screen, so the hero stays a good size.
-export const tilesAcross = (zoom: number, narrowPixels: number) =>
-  ZOOMS[zoom] * Math.min(1, Math.max(0.7, narrowPixels / 800))
-
-// The distance at which `across` tiles fill the narrower side of the view.
-export function distanceFor(across: number, fov: number, aspect: number) {
-  const vertical = (fov * Math.PI) / 360
-  const horizontal = Math.atan(Math.tan(vertical) * aspect)
-  return across / 2 / Math.tan(Math.min(vertical, horizontal))
+export interface Ground {
+  x: number
+  z: number
 }
 
-// The camera's angle from straight down: lower over the hero's shoulder close up, steeper when zoomed out.
-export const tiltFor = (zoom: number) => 0.95 - (0.25 * zoom) / (ZOOMS.length - 1)
+const halfAngle = (fov: number) => (fov * Math.PI) / 360
 
-// Where the camera stands to look at `target` from above and behind, `turn` radians round from the south.
-export function eyeFor(target: { x: number; y: number; z: number }, turn: number, distance: number, tilt: number) {
-  return {
-    x: target.x + distance * Math.sin(tilt) * Math.sin(turn),
-    y: target.y + distance * Math.cos(tilt),
-    z: target.z + distance * Math.sin(tilt) * Math.cos(turn),
-  }
+// Where the camera stands to look at `focus`: due south of it, `distance` away, TILT from straight down.
+export const eyeFor = (focus: Ground, distance: number, tilt = TILT) => ({
+  x: focus.x,
+  y: distance * Math.cos(tilt),
+  z: focus.z + distance * Math.sin(tilt),
+})
+
+// How far the view reaches from its centre across the ground (x) and into it (z), near enough for keeping it on the map.
+export function reach(distance: number, fov: number, aspect: number, tilt = TILT) {
+  const up = distance * Math.tan(halfAngle(fov))
+  return { x: up * aspect, z: up / Math.cos(tilt) }
 }
 
-// How far the view reaches from its centre along the map's x and z, at the distance of what it looks at.
-export function reach(distance: number, fov: number, aspect: number, turn: number) {
-  const up = distance * Math.tan((fov * Math.PI) / 360)
-  const side = up * aspect
-  const along = Math.abs(Math.cos(turn))
-  const across = Math.abs(Math.sin(turn))
-  return { x: along * side + across * up, z: across * side + along * up }
+// The distance at which a box of the ground `width` by `depth` fits the view.
+export function fitDistance(width: number, depth: number, fov: number, aspect: number, tilt = TILT) {
+  const tan = Math.tan(halfAngle(fov))
+  return Math.max(width / 2 / (tan * aspect), (depth / 2) * Math.cos(tilt) / tan)
 }
 
-// Moves the view's centre in from the edge so the view stays on the map, or centres a map smaller than the view.
+export const clampDistance = (distance: number) => Math.min(FARTHEST, Math.max(NEAREST, distance))
+
+// The view's centre moved in from the edge so the view stays on the map, or a map smaller than the view centred.
 export const keepInside = (at: number, size: number, half: number) =>
   size <= half * 2 ? size / 2 : Math.min(Math.max(at, half), size - half)
 
-// An arrow key means a direction on screen; this is the map direction it points to once the view has been turned.
-export function mapDirection(key: Direction, turn: number): Direction {
-  const quarters = Math.round(turn / (Math.PI / 2))
-  return TURNS[(((TURNS.indexOf(key) + quarters) % 4) + 4) % 4]
+// Past an edge the view follows the finger less and less, like a rubber band: never a hard stop.
+export function rubberBand(at: number, low: number, high: number, give: number) {
+  if (low > high) return (low + high) / 2
+  const over = at < low ? at - low : at > high ? at - high : 0
+  if (!over) return at
+  const eased = (give * over) / (give + Math.abs(over))
+  return (over < 0 ? low : high) + eased
+}
+
+// Zooming keeps the ground point under the cursor where it is: the view's centre moves towards it by the zoom ratio.
+export const zoomToward = (focus: Ground, point: Ground, ratio: number): Ground => ({
+  x: point.x + (focus.x - point.x) * ratio,
+  z: point.z + (focus.z - point.z) * ratio,
+})
+
+// After a fling the view glides on and slows down, as a scroll does.
+export function coast(focus: Ground, velocity: Ground, dt: number, friction = 4) {
+  const keep = Math.exp(-friction * dt)
+  const travel = (1 - keep) / friction
+  return {
+    focus: { x: focus.x + velocity.x * travel, z: focus.z + velocity.z * travel },
+    velocity: { x: velocity.x * keep, z: velocity.z * keep },
+  }
 }
 
 export const approach = (from: number, to: number, dt: number, rate: number) => to + (from - to) * Math.exp(-rate * dt)

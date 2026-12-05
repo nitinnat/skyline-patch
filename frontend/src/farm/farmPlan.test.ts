@@ -85,6 +85,16 @@ test('each yard has one gate on the path tile in its top fence, carrying the are
   }
 })
 
+test('each gate sign stands beside the path on the side with more room before a building door', () => {
+  const doors = (['cottage', 'shop', 'shed'] as const).map((name) => demoFarm.layout[name].door[0])
+  const room = (x: number, side: number) =>
+    Math.min(...doors.filter((door) => Math.sign(door - x) === side).map((door) => Math.abs(door - x)))
+  for (const { x, side } of planFarm(demoFarm).gates) {
+    const column = Math.floor(x)
+    expect(room(column, side)).toBeGreaterThanOrEqual(room(column, -side))
+  }
+})
+
 test('the buildings sit on their footprints with the door on the front at its column', () => {
   const { buildings } = planFarm(demoFarm)
 

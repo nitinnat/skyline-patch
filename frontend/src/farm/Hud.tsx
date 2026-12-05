@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import type { ComponentProps, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import type { Condition, TodayOut } from '../api/types'
+import type { Condition, TodayOut, WeatherNow } from '../api/types'
 import { ConditionIcon } from '../components/icons'
+import { keysOf } from '../labels'
 import { sunPhase } from '../world/sun'
+import { type Choice, CHOICE_LABELS } from './weatherChoice'
 
 const CONDITION_LABELS: Record<Condition, string> = {
   clear: 'Clear',
@@ -39,13 +41,19 @@ export function GardenChip({
   latitude,
   longitude,
   today,
+  now,
+  choice,
+  onChoose,
 }: {
   name: string
   latitude: number
   longitude: number
   today: TodayOut | undefined
+  now: WeatherNow | undefined
+  choice: Choice
+  onChoose: (choice: Choice) => void
 }) {
-  const now = useWeatherNow().data
+  const windy = choice === 'windy'
   const night =
     now?.is_day === false || (now?.is_day == null && sunPhase(latitude, longitude, new Date()).phase === 'night')
   const condition = now?.condition ?? 'unknown'
@@ -53,7 +61,7 @@ export function GardenChip({
   const temperature = now?.temperature_f
   const summary =
     temperature != null
-      ? `${Math.round(temperature)}°F, ${CONDITION_LABELS[condition].toLowerCase()}`
+      ? `${Math.round(temperature)}°F, ${(windy ? 'Windy' : CONDITION_LABELS[condition]).toLowerCase()}`
       : forecast
         ? `High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`
         : today
@@ -71,7 +79,14 @@ export function GardenChip({
           <ConditionIcon condition={condition} night={night} size={30} />
         </span>
         <div className="grid min-w-0 leading-tight">
-          <h1 className="truncate text-[1.0625rem] font-semibold">{name}</h1>
+          <h1 className="flex min-w-0 items-center gap-1.5 text-[1.0625rem] font-semibold">
+            <span className="truncate">{name}</span>
+            {choice !== 'live' && (
+              <span className="shrink-0 rounded-full bg-coin px-1.5 py-0.5 font-sans text-[0.625rem] leading-none font-extrabold tracking-wide text-ink uppercase">
+                Not live
+              </span>
+            )}
+          </h1>
           <p className="tabular truncate text-[0.8125rem] font-bold text-ink-soft">
             {summary ?? <span className="skeleton block h-3 w-28 rounded-full" />}
           </p>
@@ -104,7 +119,11 @@ export function GardenChip({
                   {temperature != null ? `${Math.round(temperature)}°F` : 'Weather'}
                 </Popover.Title>
                 <p className="text-sm font-semibold text-ink-soft">
-                  {condition === 'unknown' ? 'Current conditions unavailable' : CONDITION_LABELS[condition]}
+                  {windy
+                    ? 'Windy'
+                    : condition === 'unknown'
+                      ? 'Current conditions unavailable'
+                      : CONDITION_LABELS[condition]}
                 </p>
               </div>
             </div>
@@ -126,6 +145,28 @@ export function GardenChip({
             {today?.headline && (
               <p className="mt-2 rounded-[0.75rem] bg-sun-soft px-3 py-2 text-sm font-bold">{today.headline}</p>
             )}
+            <fieldset className="mt-3 border-t border-line pt-3">
+              <legend className="sr-only">Weather on the farm</legend>
+              <p aria-hidden className="mb-2 text-[0.8125rem] font-bold text-ink-soft">
+                Weather on the farm
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {keysOf(CHOICE_LABELS).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={option === choice}
+                    className={
+                      'pressable min-h-9 rounded-full px-3 text-[0.8125rem] font-bold ring-1 ' +
+                      (option === choice ? 'bg-leaf text-white ring-leaf-deep/50' : 'bg-cream/80 text-ink ring-line')
+                    }
+                    onClick={() => onChoose(option)}
+                  >
+                    {CHOICE_LABELS[option]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
