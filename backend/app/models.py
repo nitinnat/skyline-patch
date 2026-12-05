@@ -97,6 +97,7 @@ class Garden(Base):
     outfit: Mapped[Outfit] = mapped_column(str_enum(Outfit), default=Outfit.everyday, server_default=Outfit.everyday)
     beard: Mapped[bool] = mapped_column(default=True, server_default=true())
     wrap_up_on: Mapped[date | None]
+    season_seen: Mapped[str | None]
 
     areas: Mapped[list["Area"]] = relationship(order_by="Area.sort_order, Area.id")
 
@@ -243,6 +244,31 @@ class OwnedDecoration(Base):
     item_key: Mapped[str]
     x: Mapped[int | None]
     y: Mapped[int | None]
+
+
+class SeasonName(StrEnum):
+    spring = "spring"
+    summer = "summer"
+    autumn = "autumn"
+    winter = "winter"
+
+
+class PostcardKind(StrEnum):
+    season = "season"
+    manual = "manual"
+
+
+class Postcard(Base):
+    __tablename__ = "postcards"
+    __table_args__ = (Index("ix_postcards_garden_created", "garden_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    season: Mapped[SeasonName] = mapped_column(str_enum(SeasonName))
+    year: Mapped[int]
+    kind: Mapped[PostcardKind] = mapped_column(str_enum(PostcardKind))
+    photo_path: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PairedDevice(Base):

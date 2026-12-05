@@ -67,3 +67,11 @@ test('nothing on screen to end, or no visit to finish, changes nothing', () => {
   expect(rewardsReducer(walking, next)).toBe(walking)
   expect(rewardsReducer(shown, visited)).toBe(shown)
 })
+
+test('the season turning plays first on arrival and is never cut short by what comes after it', () => {
+  const season: Moment = { kind: 'season', season: 'autumn' }
+  expect(run([add(wrap), add(level), add(grow(1)), add(season)])).toEqual([wrap, season, grow(1), level])
+  const playing = run([add(season), add(level), add(toast(1))])
+  expect(showing(playing)).toEqual(season)
+  expect(run([next], playing)).toEqual([toast(1), level])
+})

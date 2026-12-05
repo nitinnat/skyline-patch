@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
+  Postcard,
   ActionOut,
   BuyOut,
   CareProfile,
@@ -185,6 +186,7 @@ export const demoGarden: Garden = {
   next_level_xp: 136,
   outfit: 'everyday',
   beard: true,
+  season_seen: null,
   areas: [
     {
       id: 1,
@@ -562,6 +564,11 @@ export const demoWeatherNow: WeatherNow = {
   observed_at: '2026-06-15T18:00:00Z',
 }
 
+export const demoPostcards: Postcard[] = [
+  { id: 1, season: 'summer', year: 2026, kind: 'manual', created_at: '2026-07-04T17:00:00Z', photo_url: '/media/a.webp' },
+  { id: 2, season: 'autumn', year: 2026, kind: 'season', created_at: '2026-09-01T15:00:00Z', photo_url: '/media/b.webp' },
+]
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -603,6 +610,9 @@ export const handlers = [
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),
+  http.post('/api/season/seen', noContent),
+  http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
+  http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),

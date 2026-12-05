@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useReducer } from 'react'
 import type { Stage, WrapUp } from '../api/types'
+import { sfx } from '../audio'
 import { buzz, play } from '../components/sound'
+import type { Season } from '../world/season'
 import { bridge } from './bridge'
 
 // The farm's reward moments, one at a time. The head of the queue is on screen, except a quest visit, which plays in
@@ -8,13 +10,14 @@ import { bridge } from './bridge'
 export type Moment =
   | { kind: 'toast'; id: number; message: string; coins: number }
   | { kind: 'visit' }
+  | { kind: 'season'; season: Season }
   | { kind: 'grow'; potId: number; plantId: number; name: string; stage: Stage }
   | { kind: 'level'; level: number; unlocked: string[] }
   | { kind: 'wrap'; wrap: WrapUp }
 
 export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }
 
-const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, grow: 2, level: 3, wrap: 4 }
+const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, season: 2, grow: 3, level: 4, wrap: 5 }
 
 export const showing = (queue: Moment[]) => (queue[0]?.kind === 'visit' ? undefined : queue[0])
 
@@ -46,6 +49,11 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
     bridge.emit('celebrate', null)
   },
   wrap: () => play('wrapup'),
+  season: (moment) => {
+    if (moment.kind !== 'season') return
+    sfx.play('season', { season: moment.season })
+    bridge.emit('season-tour', null)
+  },
 }
 
 export function useRewards() {
