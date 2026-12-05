@@ -137,11 +137,17 @@ const glass = () =>
         roughness: 0.04,
         metalness: 0,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.3,
         envMapIntensity: 1.4,
         depthWrite: false,
         side: THREE.DoubleSide,
       }),
+  )
+
+const rim = () =>
+  material(
+    'glass-rim',
+    () => new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.2, transparent: true, opacity: 0.75, depthWrite: false }),
   )
 
 const CLOCHE: Record<Size, number> = { S: 0.8, M: 1.05, L: 1.35 }
@@ -150,6 +156,7 @@ export function buildCloche(size: Size) {
   const radius = POT_DIMS[size].radius * 1.22
   const height = CLOCHE[size]
   const group = new THREE.Group()
+  group.name = 'cloche'
   const bell = geometry(`cloche-${radius.toFixed(3)}-${height.toFixed(3)}`, () => {
     const points: [number, number][] = [[radius, 0]]
     for (let i = 1; i <= 14; i++) {
@@ -169,11 +176,11 @@ export function buildCloche(size: Size) {
   )
   wall.renderOrder = 2
   group.add(wall)
-  const knob = mesh(geometry('cloche-knob', () => new THREE.SphereGeometry(0.045, 16, 12)), glass(), false)
+  const knob = mesh(geometry('cloche-knob', () => new THREE.SphereGeometry(0.045, 16, 12)), rim(), false)
   knob.position.y = height * 0.95 + 0.035
   knob.renderOrder = 2
   group.add(knob)
-  const lip = mesh(geometry(`cloche-lip-${radius.toFixed(3)}`, () => new THREE.TorusGeometry(radius, 0.012, 8, 48).rotateX(Math.PI / 2)), glass(), false)
+  const lip = mesh(geometry(`cloche-lip-${radius.toFixed(3)}`, () => new THREE.TorusGeometry(radius, 0.02, 8, 48).rotateX(Math.PI / 2)), rim(), false)
   lip.renderOrder = 2
   group.add(lip)
   return group

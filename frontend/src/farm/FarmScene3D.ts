@@ -1,6 +1,18 @@
 import * as THREE from 'three'
 import type { FarmOut, QuestKind, WeatherNow, Yard } from '../api/types'
-import { addAmbientLife, animatePlantIn, createStage, createWeather, playWaterSplash, popMarker, type Stage, type Weather } from '../world'
+import {
+  addAmbientLife,
+  animatePlantIn,
+  createStage,
+  createWeather,
+  liftCloche,
+  playLevelBurst,
+  playWaterSplash,
+  popMarker,
+  settleCloche,
+  type Stage,
+  type Weather,
+} from '../world'
 import { reducedMotion } from '../world/motion'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
@@ -26,6 +38,7 @@ import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor } from './follow'
 import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, trapped, visitRoute } from './grid'
 import { HeroWalker } from './heroWalker'
+import { buildMeadow, meadowPlan, wetMeadow } from './meadow'
 import { act, actionFor, effectAt, heldShelter, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
@@ -85,6 +98,8 @@ export class FarmScene3D implements Surface {
   private weatherNow: WeatherNow | null = null
   private land = new THREE.Group()
   private things = new THREE.Group()
+  private meadow = buildMeadow([])
+  private meadowKey = ''
   private buildings: THREE.Object3D[] = []
   private targets: THREE.Object3D[] = []
   private landKey = ''
@@ -334,7 +349,12 @@ export class FarmScene3D implements Surface {
     if (!model || !pot) return
     const soil = pot.plants.length ? model.children.find((child) => child.userData.plantId !== undefined) : null
     const at = new THREE.Vector3(model.position.x, (soil?.position.y ?? 0.3) + model.position.y, model.position.z)
-    playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h))
+    const top = soil ? new THREE.Box3().setFromObject(soil).max.y : 0
+    playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h), Math.max(0.6, top - at.y))
+  }
+
+  celebrate() {
+    playLevelBurst(this.walker.body)
   }
 
   visit(potId: number, kind: QuestKind) {
@@ -420,9 +440,14 @@ export class FarmScene3D implements Surface {
     this.visiting = { visit, phase: 'acting', elapsed: 0 }
   }
 
-  private finish(visit: Visit) {
-    if (visit.kind === 'water') this.splash(visit.potId)
-    if (this.showCloche(visit)) this.draw()
+  private finish({ potId, kind }: Visit) {
+    if (kind === 'water') this.splash(potId)
+    if (!this.showCloche({ potId, kind })) return
+    const off = kind === 'bring_out' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    this.draw()
+    const on = kind === 'protect' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    if (off) liftCloche(this.stage.scene, off)
+    if (on) settleCloche(on)
   }
 
   // Shows the cloche a confirmed answer leaves, until a refreshed farm agrees with it.
@@ -605,6 +630,7 @@ export class FarmScene3D implements Surface {
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
     this.settle(dt)
+    wetMeadow(this.weather?.look.wet ?? 0)
     this.walker.tick(dt)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
@@ -675,6 +701,7 @@ export class FarmScene3D implements Surface {
     })
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
+    this.regrow()
     this.targets = [...pots, ...decorations, ...this.buildings]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
@@ -683,6 +710,17 @@ export class FarmScene3D implements Surface {
     this.keepHeld(held)
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
     this.retint()
+  }
+
+  private regrow() {
+    const { layout, pots, decorations } = this.farm
+    const key = JSON.stringify([layout.rows, pots.map(({ tiles }) => tiles), decorations.map(({ x, y }) => [x, y])])
+    if (key === this.meadowKey) return
+    this.meadowKey = key
+    this.stage.scene.remove(this.meadow.group)
+    this.meadow.dispose()
+    this.meadow = buildMeadow(meadowPlan(this.farm))
+    this.stage.scene.add(this.meadow.group)
   }
 
   // A pot held while the farm refreshes stays in the hand only if its yard and its footprint are exactly as they were
@@ -777,6 +815,7 @@ export class FarmScene3D implements Surface {
     this.life?.dispose()
     this.weather?.dispose()
     this.overlay.dispose()
+    this.meadow.dispose()
     disposeOwned(this.land)
     this.glow.dispose()
   }
@@ -856,6 +895,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
       scene.visit(potId, kind)
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
+    bridge.on('level-up', () => scene.celebrate()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

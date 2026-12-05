@@ -9,6 +9,7 @@ export type Overlay =
   | { kind: 'today' }
   | { kind: 'pot'; id: number }
   | { kind: 'weather' }
+  | { kind: 'level' }
   | { kind: 'shop' }
   | { kind: 'shed' }
 
@@ -35,7 +36,7 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
   const { mode, overlay } = state
   switch (action.type) {
     case 'open':
-      if (mode.kind === 'edit' && action.overlay.kind !== 'weather') return state
+      if (mode.kind === 'edit' && action.overlay.kind !== 'weather' && action.overlay.kind !== 'level') return state
       return { mode: action.overlay.kind === 'shop' && mode.kind === 'place' ? PLAY : mode, overlay: action.overlay }
     case 'close':
       return overlay.kind === action.kind ? { mode, overlay: NONE } : state

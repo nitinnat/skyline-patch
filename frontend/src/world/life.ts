@@ -29,13 +29,22 @@ const at = new THREE.Vector3()
 const spin = new THREE.Quaternion()
 const size = new THREE.Vector3()
 
-export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1) {
+// Drops thrown from the soil up to `rise` above it, so they clear the leaves of the plant they water.
+export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1, rise = 0.6) {
   const reduced = reducedMotion()
-  const count = reduced ? 8 : 48
-  const material = new THREE.MeshStandardMaterial({ color: 0x8fd0ff, roughness: 0.15, transparent: true, opacity: 0.85, depthWrite: false })
+  const count = reduced ? 12 : 56
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x6ec6ff,
+    emissive: 0x1f6fb5,
+    emissiveIntensity: 0.35,
+    roughness: 0.15,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+  })
   const drops = new THREE.InstancedMesh(dropGeo, material, count)
   drops.frustumCulled = false
-  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.6, depthWrite: false })
+  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.85, depthWrite: false })
   const ring = new THREE.Mesh(ringGeo, ringMaterial)
   ring.position.copy(position).setY(position.y + 0.01 * scale)
   const outer = new THREE.Mesh(ringGeo, ringMaterial)
@@ -44,9 +53,9 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
   const velocities = Array.from({ length: count }, (_, i) => {
     const a = rand(i + 1) * Math.PI * 2
     const out = (0.4 + rand(i + 7) * 1.3) * scale
-    return new THREE.Vector3(Math.cos(a) * out, (1.3 + rand(i + 13) * 1.6) * scale, Math.sin(a) * out)
+    return new THREE.Vector3(Math.cos(a) * out, Math.sqrt(19.6 * scale * rise * (0.55 + rand(i + 13) * 0.5)), Math.sin(a) * out)
   })
-  const life = reduced ? 0.45 : 1.1
+  const life = reduced ? 0.45 : 1.3
   play((t) => {
     if (t >= life) {
       scene.remove(drops, ring, outer)
@@ -59,15 +68,94 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
     velocities.forEach((v, i) => {
       at.copy(position).addScaledVector(v, t)
       at.y = Math.max(position.y, at.y - 4.9 * scale * t * t)
-      const r = 0.036 * scale * (0.45 + fade * 0.55)
+      const r = 0.055 * scale * (0.45 + fade * 0.55)
       drops.setMatrixAt(i, matrix.compose(at, spin.identity(), size.set(r, r * 1.3, r)))
     })
     drops.instanceMatrix.needsUpdate = true
-    material.opacity = 0.85 * fade
+    material.opacity = 0.95 * fade
     ring.scale.setScalar(scale * (0.08 + t * 0.6))
     outer.scale.setScalar(scale * (0.05 + Math.max(0, t - 0.15) * 0.95))
     outer.visible = t > 0.15
-    ringMaterial.opacity = 0.7 * fade
+    ringMaterial.opacity = 0.85 * fade
+    return true
+  })
+}
+
+// A cloche set over a pot drops into place with a small bounce.
+export function settleCloche(cloche: THREE.Object3D) {
+  if (reducedMotion()) return
+  const { y } = cloche.position
+  const base = cloche.scale.clone()
+  play((t) => {
+    if (t >= 0.7) {
+      cloche.position.y = y
+      cloche.scale.copy(base)
+      return false
+    }
+    const k = spring(t, 16, 7)
+    cloche.position.y = y + 0.6 * (1 - k)
+    cloche.scale.copy(base).multiplyScalar(1.15 - 0.15 * k)
+    return true
+  })
+}
+
+// A cloche taken off rises and shrinks away from where it stood.
+export function liftCloche(scene: THREE.Object3D, cloche: THREE.Object3D) {
+  if (reducedMotion()) return
+  scene.attach(cloche)
+  const { y } = cloche.position
+  const base = cloche.scale.clone()
+  play((t) => {
+    if (t >= 0.6) {
+      scene.remove(cloche)
+      return false
+    }
+    const k = t / 0.6
+    cloche.position.y = y + 0.9 * (1 - (1 - k) ** 2)
+    cloche.scale.copy(base).multiplyScalar(1 - 0.7 * k)
+    return true
+  })
+}
+
+export function playLevelBurst(parent: THREE.Object3D, height = 1.7) {
+  const reduced = reducedMotion()
+  const count = reduced ? 10 : 36
+  const life = reduced ? 0.7 : 1.6
+  const material = new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  const sparks = new THREE.InstancedMesh(sparkGeo, material, count)
+  sparks.frustumCulled = false
+  const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  const glow = new THREE.Mesh(ringGeo, glowMaterial)
+  glow.position.y = 0.03
+  const burst = new THREE.Group().add(sparks, glow)
+  parent.add(burst)
+  const seeds = Array.from({ length: count }, (_, i) => ({
+    angle: (i / count) * Math.PI * 2 + rand(i + 2),
+    reach: height * (0.32 + rand(i + 4) * 0.22),
+    rise: height * (0.35 + rand(i + 6) * 0.75),
+    delay: rand(i + 8) * life * 0.3,
+  }))
+  play((t) => {
+    if (t >= life) {
+      parent.remove(burst)
+      sparks.dispose()
+      material.dispose()
+      glowMaterial.dispose()
+      return false
+    }
+    seeds.forEach(({ angle, reach, rise, delay }, i) => {
+      const k = Math.max(0, Math.min(1, (t - delay) / (life - delay)))
+      const out = 1 - (1 - k) ** 3
+      const a = angle + (reduced ? 0 : out * 2.4)
+      at.set(Math.cos(a) * reach * (0.6 + out * 0.4), height * 0.15 + rise * (reduced ? 0.5 : out), Math.sin(a) * reach * (0.6 + out * 0.4))
+      const s = 0.075 * height * Math.sin(k * Math.PI)
+      sparks.setMatrixAt(i, matrix.compose(at, spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 6 + i), size.set(s * 0.7, s * 1.4, s * 0.7)))
+    })
+    sparks.instanceMatrix.needsUpdate = true
+    material.opacity = Math.min(1, (life - t) / (life * 0.35))
+    const swell = 1 - (1 - Math.min(1, t / (life * 0.6))) ** 3
+    glow.scale.setScalar(height * (0.15 + swell * 0.55))
+    glowMaterial.opacity = 0.65 * (1 - t / life)
     return true
   })
 }

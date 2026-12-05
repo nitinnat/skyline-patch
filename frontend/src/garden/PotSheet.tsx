@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Quest, TodayPot } from '../api/types'
 import { NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
-import { Sheet } from '../components/Sheet'
+import { type Cover, Sheet } from '../components/Sheet'
 import { ErrorText, Pill } from '../components/ui'
 import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
 import { type Answer, type CareEvents, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
@@ -151,7 +151,7 @@ export function PotSheet({
   day: string
   timezone: string
   hold?: boolean
-  onCover?: (height: number) => void
+  onCover?: (cover: Cover) => void
   onLift?: () => void
   onClose: () => void
 }) {
