@@ -666,7 +666,7 @@ test('holding a pot outside arranging switches arranging on and says how to move
   off()
 })
 
-test('an answered quest tells the farm which pot it was for', async () => {
+test('an answered quest tells the farm which pot it was for and what care it got', async () => {
   const answered = vi.fn()
   const off = bridge.on('quest-answered', answered)
   const user = renderFarm()
@@ -674,7 +674,7 @@ test('an answered quest tells the farm which pot it was for', async () => {
 
   await user.click(sheet.getByRole('button', { name: 'Watered' }))
 
-  await waitFor(() => expect(answered).toHaveBeenCalledWith({ potId: BASIL, kind: 'water' }))
+  await waitFor(() => expect(answered).toHaveBeenCalledWith({ potId: BASIL, kind: 'water', care: 'watered' }))
   off()
 })
 
