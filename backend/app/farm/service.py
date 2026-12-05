@@ -49,7 +49,9 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     no yard."""
     await session.commit()
     await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
-    hero = (await session.execute(select(Garden.coins, Garden.outfit, Garden.beard).where(Garden.id == garden.id))).one()
+    hero = (
+        await session.execute(select(Garden.coins, Garden.xp, Garden.outfit, Garden.beard).where(Garden.id == garden.id))
+    ).one()
     layout = await load_layout(session, garden)
     pots = await session.scalars(
         select(Pot)
@@ -84,6 +86,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     area_of = {row.id: row for row in areas}
     return {
         "coins": hero.coins,
+        "xp": hero.xp,
         "outfit": hero.outfit,
         "beard": hero.beard,
         "layout": {
