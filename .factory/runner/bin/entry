@@ -44,8 +44,13 @@ case $role in
   *) echo "[entry] unknown role $role" >&2; finish 2 ;;
 esac
 
+message="$message This job is stopped at $(date -u -d "+${JOB_TIMEOUT_MIN:-40} min" +%H:%M) UTC (check with \`date -u\`). Keep the last 8 minutes for committing, pushing, the pull request, the board and result.json."
+
+# From a file, not argv, so `pgrep -f` from inside the job can never match the agent's own command line.
+cat /opt/factory/agents/common.txt /opt/factory/agents/"$role".txt >/tmp/instructions.txt
+
 timeout --signal=TERM --kill-after=60 "${JOB_TIMEOUT_MIN:-40}m" claude -p "$message" \
-  --append-system-prompt "$(cat /opt/factory/agents/common.txt /opt/factory/agents/"$role".txt)" \
+  --append-system-prompt-file /tmp/instructions.txt \
   --dangerously-skip-permissions \
   --disallowedTools WebSearch,WebFetch \
   --model "${MODEL:-claude-opus-5-5}" \
