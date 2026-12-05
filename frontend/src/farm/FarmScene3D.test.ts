@@ -1089,6 +1089,8 @@ test('a postcard from the view keeps what is on screen in the middle of the pict
   const middle = new THREE.Vector3(0, 0, -1).applyQuaternion(stage.camera.quaternion)
   const seen = stage.camera.position.clone().addScaledVector(middle, -stage.camera.position.y / middle.y)
   expect(at.distanceTo(seen)).toBeLessThan(0.5)
+})
+
 test('bought land clears in the world before the farm it was bought in is drawn, then the page is told', () => {
   const { scene, stage } = mount()
   const cleared = vi.fn()
