@@ -130,14 +130,6 @@ class AreaCreate(BaseModel):
     kind: AreaKind = AreaKind.balcony
 
 
-class PotCreate(BaseModel):
-    x: int
-    y: int
-    w: Cells = 1
-    h: Cells = 1
-    size: PotSize
-
-
 class PlantingItem(BaseModel):
     catalogue_key: str
     stage: Stage
@@ -148,7 +140,7 @@ class PlantingItem(BaseModel):
 
 
 class PlantingsCreate(BaseModel):
-    items: Annotated[list[PlantingItem], Field(min_length=1)]
+    items: Annotated[list[PlantingItem], Field(min_length=1, max_length=50)]
 
 
 class PlantCreate(BaseModel):
@@ -165,6 +157,15 @@ class PlantCreate(BaseModel):
         if [self.name, self.catalogue_key, self.scientific_name].count(None) != 2:
             raise ValueError("Give one of a name, a catalogue key or a scientific name.")
         return self
+
+
+class PotCreate(BaseModel):
+    x: int
+    y: int
+    w: Cells = 1
+    h: Cells = 1
+    size: PotSize
+    plant: PlantCreate | None = None
 
 
 class Patch(BaseModel):

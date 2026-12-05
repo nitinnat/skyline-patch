@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from app.farm.layout import build_layout
+from app.farm.service import reconcile_every_garden
 from app.models import (
     Area,
     Garden,
@@ -310,11 +311,12 @@ async def test_farm_lists_owned_decorations(client, placed_bench, owned_lantern)
 
 
 @pytest.mark.parametrize("where", ["fence", "yard gate", "yard ring", "path"])
-async def test_reading_the_farm_returns_a_decoration_on_an_unusable_tile_to_the_shed(
+async def test_starting_the_app_returns_a_decoration_on_an_unusable_tile_to_the_shed(
     client, session, garden, area, placed_bench, where
 ):
     stranded = await own(session, garden, "lantern", UNUSABLE[where])
 
+    await reconcile_every_garden(session)
     payload = await farm(client)
 
     assert payload["decorations"] == [
@@ -325,9 +327,19 @@ async def test_reading_the_farm_returns_a_decoration_on_an_unusable_tile_to_the_
     assert (await farm(client))["decorations"] == payload["decorations"]
 
 
-async def test_reading_the_farm_keeps_legal_decorations_where_they_are(client, session, garden, area, placed_bench):
+async def test_reading_the_farm_writes_nothing(client, session, garden, area, placed_bench):
+    stranded = await own(session, garden, "lantern", UNUSABLE["fence"])
+
+    payload = await farm(client)
+
+    assert {"id": stranded.id, "item_key": "lantern", "x": UNUSABLE["fence"][0], "y": UNUSABLE["fence"][1]} in payload["decorations"]
+    assert await spots(session) == [("bench", 10, 20), ("lantern", *UNUSABLE["fence"])]
+
+
+async def test_starting_the_app_keeps_legal_decorations_where_they_are(client, session, garden, area, placed_bench):
     await own(session, garden, "lantern", (ONE_AREA.yards[1].x - 3, ONE_AREA.yards[1].y))
 
+    await reconcile_every_garden(session)
     payload = await farm(client)
 
     assert [(d["x"], d["y"]) for d in payload["decorations"]] == [(10, 20), (2, 9)]

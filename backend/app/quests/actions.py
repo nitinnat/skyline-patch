@@ -78,6 +78,7 @@ async def water_pot(
     if duplicate is not None:
         logger.info("[water] pot=%s answer=%s duplicate_of=%s", pot_id, body.answer, duplicate)
         return ActionOut(log_id=duplicate, coins_earned=0, coins=await session.scalar(balance), message=LOGGED)
+    # An open Water quest pays even after a Rest marker appeared later the same day; see `sync_quests`.
     quest = await session.scalar(
         select(Quest)
         .where(Quest.garden_id == garden.id, Quest.pot_id == pot_id, Quest.day == synced.today)
@@ -114,11 +115,14 @@ async def water_pot(
 async def complete_quest(
     session: AsyncSession, garden: Garden, synced: Synced, quest_id: int, body: CompleteIn, now: datetime
 ) -> ActionOut:
-    quest = await session.scalar(
-        select(Quest).where(Quest.id == quest_id, Quest.garden_id == garden.id).with_for_update()
-    )
-    if quest is None:
+    pot_id = await session.scalar(select(Quest.pot_id).where(Quest.id == quest_id, Quest.garden_id == garden.id))
+    if pot_id is None:
         raise HTTPException(404, "Quest not found.")
+    # The pot first, as removing a pot and watering it lock it: see `app.garden.service`.
+    await session.execute(select(Pot.id).where(Pot.id == pot_id).with_for_update(key_share=True))
+    quest = await session.scalar(
+        select(Quest).where(Quest.id == quest_id).with_for_update().execution_options(populate_existing=True)
+    )
     if quest.status is not QuestStatus.open:
         raise HTTPException(409, "This quest is already closed.")
     if quest.kind is QuestKind.water:

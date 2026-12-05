@@ -122,7 +122,6 @@ export function PlantPicker({
   const [pending, setPending] = useState<Pending>()
   const [online, setOnline] = useState('')
   const [basket, setBasket] = useState<{ plant: Choice; count: number }[]>([])
-  const [potId, setPotId] = useState(target.kind === 'pot' ? target.potId : undefined)
   const recent = useRecent()
   const q = useSettled(term.trim(), 250)
   const several = target.kind === 'several'
@@ -140,14 +139,11 @@ export function PlantPicker({
   })
   const add = useMutation({
     mutationFn: async (source: PlantSource) => {
-      const id =
-        potId ??
-        (target.kind === 'spot'
-          ? (await api.createPot(areaId, { x: target.x, y: target.y, w: target.w, h: target.h, size })).id
-          : undefined)
-      if (id === undefined) throw new Error('Choose where the plant goes first.')
-      setPotId(id)
-      return api.addPlant(id, { ...source, stage })
+      const plant = { ...source, stage }
+      if (target.kind === 'pot') return api.addPlant(target.potId, plant)
+      if (target.kind === 'several') throw new Error('Choose where the plant goes first.')
+      const { x, y, w, h } = target
+      return (await api.createPot(areaId, { x, y, w, h, size, plant })).plants[0]
     },
     onSettled: () => invalidateGarden(client),
     onSuccess: onAdded,

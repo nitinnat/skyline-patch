@@ -21,19 +21,22 @@ class Footprint:
         return [(x, y) for y in range(self.y, self.y + self.h) for x in range(self.x, self.x + self.w)]
 
 
-def first_free(width: int, depth: int, w: int, h: int, taken: list[Footprint]) -> Footprint | None:
-    spots = (Footprint(x, y, w, h) for y in range(depth - h + 1) for x in range(width - w + 1))
-    return next((spot for spot in spots if not any(spot.overlaps(other) for other in taken)), None)
-
-
 def place_all(
     width: int, depth: int, taken: list[Footprint], sizes: list[tuple[int, int]]
 ) -> list[Footprint] | None:
-    """Each size in turn takes the first free spot from the back row (y 0), left to right; None if one does not fit."""
+    """Each size in turn takes the first free spot from the back row (y 0), left to right; None if one does not fit.
+    Taking cells never frees an earlier spot, so the search for a size resumes where it last found one."""
+    occupied = {tile for footprint in taken for tile in footprint.tiles()}
+    resume: dict[tuple[int, int], int] = {}
     placed: list[Footprint] = []
     for w, h in sizes:
-        spot = first_free(width, depth, w, h, [*taken, *placed])
+        columns = width - w + 1
+        starts = range(resume.get((w, h), 0), columns * (depth - h + 1)) if columns > 0 else range(0)
+        spots = (Footprint(i % columns, i // columns, w, h) for i in starts)
+        spot = next((spot for spot in spots if occupied.isdisjoint(spot.tiles())), None)
         if spot is None:
             return None
+        resume[w, h] = spot.y * columns + spot.x
+        occupied.update(spot.tiles())
         placed.append(spot)
     return placed

@@ -8,7 +8,7 @@ from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_http, get_now, get_session
-from app.garden.router import POTS, get_pot
+from app.garden.deps import POTS, get_pot
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, complete_quest, pot_history, water_pot
 from app.quests.economy import RAIN_RESET_IN

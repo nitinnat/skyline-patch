@@ -3,7 +3,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta
 
 import httpx
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,8 +20,26 @@ REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "fetched_
 # Garden id to the earliest next attempt after a failed fetch. Process memory only: a restart allows one attempt.
 retry_at: dict[int, datetime] = {}
 CURRENT_FOR = timedelta(minutes=10)
-# Garden id to the current conditions and when they go stale; None after a failed fetch, which is not retried sooner.
-current_cache: dict[int, tuple[Current | None, datetime]] = {}
+# Garden id to the place asked about, its current conditions and when they go stale; None after a failed fetch,
+# which is not retried sooner. An answer for a place the garden has since moved from is never used.
+current_cache: dict[int, tuple[tuple[float, float, str], Current | None, datetime]] = {}
+WEATHER_LOCK = 1
+
+
+def place_of(garden: Garden) -> tuple[float, float, str]:
+    return garden.latitude, garden.longitude, garden.timezone
+
+
+async def lock_weather(session: AsyncSession, garden: Garden) -> None:
+    """Refreshing the forecast and moving the garden take this lock until they commit, so a forecast fetched for the
+    old place is never written after the move has forgotten it, and two stale reads fetch once."""
+    await session.execute(select(func.pg_advisory_xact_lock(WEATHER_LOCK, garden.id)))
+
+
+async def newest_fetch(session: AsyncSession, garden: Garden, today: date) -> datetime | None:
+    return await session.scalar(
+        select(func.max(WeatherDay.fetched_at)).where(WeatherDay.garden_id == garden.id, WeatherDay.day > today)
+    )
 
 
 async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> None:
@@ -53,11 +71,18 @@ async def get_weather(
     session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient
 ) -> dict[date, DayWeather]:
     today = garden_today(garden.timezone, now)
-    newest = await session.scalar(
-        select(func.max(WeatherDay.fetched_at)).where(WeatherDay.garden_id == garden.id, WeatherDay.day > today)
-    )
-    if (newest is None or now - newest > STALE_AFTER) and now >= retry_at.get(garden.id, now):
-        await refresh(session, garden, now, http)
+
+    def stale(newest: datetime | None) -> bool:
+        return (newest is None or now - newest > STALE_AFTER) and now >= retry_at.get(garden.id, now)
+
+    if stale(await newest_fetch(session, garden, today)):
+        await lock_weather(session, garden)
+        moved = await session.scalar(
+            select(tuple_(Garden.latitude, Garden.longitude, Garden.timezone) != place_of(garden))
+            .where(Garden.id == garden.id)
+        )
+        if not moved and stale(await newest_fetch(session, garden, today)):
+            await refresh(session, garden, now, http)
     rows = await session.execute(
         select(
             WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph
@@ -80,15 +105,17 @@ async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, 
 
 
 async def current_weather(garden: Garden, now: datetime, http: httpx.AsyncClient) -> Current | None:
-    if garden.id in current_cache and now < current_cache[garden.id][1]:
-        return current_cache[garden.id][0]
+    place = place_of(garden)
+    cached = current_cache.get(garden.id)
+    if cached is not None and cached[0] == place and now < cached[2]:
+        return cached[1]
     try:
         current = await fetch_current(garden.latitude, garden.longitude, garden.timezone, http)
     except httpx.HTTPStatusError as exc:
         current, failure = None, f"HTTPStatusError {exc.response.status_code}"
     except (httpx.HTTPError, ValueError, TimeoutError) as exc:
         current, failure = None, type(exc).__name__
-    current_cache[garden.id] = (current, now + CURRENT_FOR)
+    current_cache[garden.id] = (place, current, now + CURRENT_FOR)
     if current is None:
         logger.warning("[current_weather] garden=%s fetch failed (%s), no retry before %s", garden.id, failure,
                        (now + CURRENT_FOR).isoformat())
