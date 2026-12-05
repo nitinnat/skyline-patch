@@ -11,7 +11,7 @@ import { gardenDay, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import { seasonName } from './postcard'
-import { seasonKey } from './seasonTurn'
+import { seasonKey } from './seasonChange'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
 vi.mock('./postcard', async (original) => ({
