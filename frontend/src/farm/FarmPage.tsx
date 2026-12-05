@@ -25,6 +25,7 @@ import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useFarmScene } from './useFarmScene'
 import { useWeatherChoice, weatherFor } from './weatherChoice'
+import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
 const askedToArrange = (state: unknown) =>
   typeof state === 'object' && state !== null && 'arrange' in state && state.arrange === true
@@ -78,6 +79,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
     season,
   })
+  const wrapUp = useWrapUpCard(
+    !!today.data,
+    !!reached || !!flight || mode.kind !== 'play' || overlay.kind !== 'none' || scene.game !== 'ready',
+  )
 
   useEffect(() => {
     pots.current = new Set(today.data?.areas.flatMap((area) => area.pots.map(({ id }) => id)))
@@ -106,6 +111,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       bridge.on('hero-failed', () => setHeroFailed(true)),
       bridge.on('visits-pending', setVisiting),
       bridge.on('level-up', setReached),
+      bridge.on('plant-grew', () => play('grow')),
     ]
     return () => offs.forEach((off) => off())
   }, [show])
@@ -387,6 +393,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       )}
       {toast}
       {reached && <LevelUpCard key={reached.level} {...reached} onDone={celebrated} />}
+      {wrapUp.shown && <WrapUpCard wrap={wrapUp.shown} onDone={wrapUp.dismiss} />}
       {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
     </div>
   )
