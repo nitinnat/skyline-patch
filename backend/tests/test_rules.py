@@ -12,7 +12,7 @@ from app.quests.rules import (
     bring_out_ready,
     generate_quests,
     last_wet_on,
-    pick_look_in,
+    least_recently_seen,
     protect_reason,
     rest_reason,
     water_due,
@@ -24,6 +24,9 @@ D = date(2026, 1, 15)
 def ago(n): return D - timedelta(days=n)
 def wx(offset=0, lo=50, hi=75, rain=0.0, gust=5): return DayWeather(D + timedelta(days=offset), lo, hi, rain, gust)
 MILD = {wx(i).day: wx(i) for i in range(-2, 4)}
+def pick_look_in(pots):
+    found = least_recently_seen(pots)
+    return found and (found[0].id, found[1].id)
 def plant(id=1, name="basil", stage=Stage.growing, interval=3, lo=40, hi=95, wind=30, looked=None):
     return PlantFacts(id, name, stage, interval, lo, hi, wind, looked)
 def pot(id=1, size=PotSize.M, sheltered=False, factor=1.0, sun=Sun.SE, rain=True, plants=None, watered=None, soil_wet=None, created=None, spans=()):

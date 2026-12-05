@@ -7,14 +7,19 @@ from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import settings
-from app.db import Base
-from app.deps import get_http, get_now, get_profile_client, get_session
-from app.main import app, media
+from app.db import Base, SessionLocal
+from app.deps import get_http, get_now, get_session
+from app.gate import REQUEST_HEADER
+from app.local_tls import ensure_local_tls
+from app.main import app
 from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
+from app.pairing.access import INGRESS_HEADER, codes
 from app.weather.service import current_cache, retry_at
-from tests.fakes import HANDLERS, VALID, WEATHER_HOST, FakeClient, forecast, open_meteo, refuse
+from tests.fakes import HANDLERS, WEATHER_HOST, forecast, open_meteo, refuse
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
+INGRESS_SECRET = "test-ingress-secret"
+LAPTOP = f"local {INGRESS_SECRET}"
 
 assert make_url(settings.test_database_url).database == "garden_test"
 
@@ -40,32 +45,45 @@ async def session(engine):
 
 
 @pytest.fixture(autouse=True)
-def forget_failed_fetches():
+def forget_process_state():
     retry_at.clear()
     current_cache.clear()
+    codes.__init__()
+
+
+@pytest.fixture
+def tls_dir(tmp_path_factory, monkeypatch):
+    directory, ca_dir = tmp_path_factory.mktemp("tls"), tmp_path_factory.mktemp("ca")
+    ensure_local_tls(ca_dir, directory, ["garden-laptop.local", "192.168.1.30"], DEFAULT_NOW)
+    monkeypatch.setattr(settings, "tls_dir", directory)
+    monkeypatch.setattr(settings, "ca_dir", ca_dir)
+    monkeypatch.setattr(settings, "lan_hosts", "garden-laptop.local,192.168.1.30")
+    return directory
 
 
 @pytest.fixture(autouse=True)
 def media_dir(tmp_path, monkeypatch):
     """Nothing a test uploads reaches the real media volume, and `/media` serves what the test stored."""
     monkeypatch.setattr(settings, "media_dir", tmp_path)
-    monkeypatch.setattr(media, "directory", tmp_path)
-    monkeypatch.setattr(media, "all_directories", [tmp_path])
     return tmp_path
 
 
 @pytest.fixture
 def set_now():
     def set_now(dt: datetime) -> None:
-        app.dependency_overrides[get_now] = lambda: dt
+        app.dependency_overrides[get_now] = app.state.clock = lambda: dt
 
     set_now(DEFAULT_NOW)
     yield set_now
     del app.dependency_overrides[get_now]
+    app.state.clock = get_now
 
 
 @pytest.fixture
 async def client(session, set_now):
+    app.state.ingress_secret = INGRESS_SECRET
+    app.state.sessions = lambda: AsyncSession(session.bind, expire_on_commit=False)
+
     async def get_request_session():
         async with AsyncSession(session.bind, expire_on_commit=False) as request_session:
             yield request_session
@@ -74,20 +92,23 @@ async def client(session, set_now):
         async with httpx.AsyncClient(transport=httpx.MockTransport(open_meteo)) as http:
             yield http
 
-    profile_client = FakeClient(result=VALID)
-    overrides = {get_session: get_request_session, get_http: get_mock_http, get_profile_client: lambda: profile_client}
+    overrides = {get_session: get_request_session, get_http: get_mock_http}
     app.dependency_overrides.update(overrides)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://localhost", headers={INGRESS_HEADER: LAPTOP, REQUEST_HEADER: "1"}) as client:
         yield client
     for dependency in overrides:
         del app.dependency_overrides[dependency]
+    app.state.ingress_secret, app.state.sessions = None, SessionLocal
 
 
 @pytest.fixture
-def failing_profile_client(client):
-    profile_client = FakeClient(error=RuntimeError("no key"))
-    app.dependency_overrides[get_profile_client] = lambda: profile_client
-    return profile_client
+async def failing_client(client):
+    """For a route that is meant to fail: the error becomes a 500 answer, and the request's session is closed,
+    instead of the exception reaching the test with the session left open."""
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://localhost", headers=client.headers) as failing:
+        yield failing
 
 
 @pytest.fixture

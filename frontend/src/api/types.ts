@@ -1,4 +1,4 @@
-import type { Outfit, PlantLook } from '../world/types'
+import type { ModelId, Outfit, PlantForm, PlantLook } from '../world/types'
 
 export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export type PotSize = 'S' | 'M' | 'L'
@@ -23,12 +23,11 @@ export interface ProfileSummary extends PlantLooks {
   min_temp_f: number
   max_temp_f: number
   max_wind_mph: number
-  needs_review: boolean
 }
 
 export interface CareProfile extends ProfileSummary {
   species_key: string
-  details: Partial<Record<string, string>>
+  details: Record<string, unknown>
 }
 
 export interface Plant {
@@ -89,8 +88,9 @@ export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'tim
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
 export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
 export type AreaPatch = Partial<AreaCreate>
-export type PotCreate = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
-export type PotPatch = Partial<PotCreate & Pick<Pot, 'sheltered'>>
+type PotPlace = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
+export type PotCreate = PotPlace & { plant?: PlantCreate }
+export type PotPatch = Partial<PotPlace & Pick<Pot, 'sheltered'>>
 export type PlantSource =
   | { name: string }
   | { catalogue_key: string }
@@ -107,15 +107,14 @@ export interface TodayPlant extends PlantLooks {
   variety: string | null
   stage: Stage
   profile_id: number
-  needs_review: boolean
 }
 
 export interface TodayPot {
   id: number
   x: number
   y: number
-  w?: number
-  h?: number
+  w: number
+  h: number
   size: PotSize
   sheltered: boolean
   rest_reason: string | null
@@ -193,12 +192,9 @@ export interface ActionOut {
   message: string
 }
 
-export interface PhotoOut {
-  photo_url: string
-}
-
-export interface PotPhotoOut extends PhotoOut {
+export interface PotPhotoOut {
   log_id: number
+  photo_url: string
 }
 
 export interface HistoryEntry {
@@ -216,15 +212,16 @@ export type Light = 'full_sun' | 'part_sun' | 'shade'
 export interface PlantLooks {
   category: Category
   catalogue_key: string | null
-  model: string | null
-  form: string
+  model: ModelId | null
+  form: PlantForm
   look: PlantLook
   light: Light | null
   notes: string | null
   estimated: boolean
 }
 
-export interface CataloguePlant extends Pick<PlantLooks, 'category' | 'light' | 'model' | 'form' | 'look'> {
+export interface CataloguePlant extends Pick<PlantLooks, 'category' | 'model' | 'form' | 'look'> {
+  light: Light
   key: string
   name: string
   scientific_name: string
@@ -305,7 +302,6 @@ export interface CatalogueItem {
   key: string
   name: string
   price: number
-  sprite: string
   walkable: boolean
 }
 
@@ -324,6 +320,35 @@ export interface FarmOut {
   pots: FarmPot[]
   catalogue: CatalogueItem[]
   decorations: Decoration[]
+}
+
+export type Access = 'local' | 'paired' | 'none'
+
+export interface AccessOut {
+  access: Access
+}
+
+export interface PairingCode {
+  id: number
+  code: string
+  expires_in: number
+}
+
+export interface CodeLeft {
+  expires_in: number | null
+  code_works: boolean
+}
+
+export interface PhoneSetup {
+  url: string | null
+  fingerprint: string
+}
+
+export interface PairedDevice {
+  id: number
+  name: string
+  created_at: string
+  last_seen: string
 }
 
 export interface BuyOut {

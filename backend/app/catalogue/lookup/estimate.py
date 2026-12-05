@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from app.catalogue.schemas import Form, Light, Look, default_look
 from app.models import Category
-from app.profiles.generator import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays, default_profile
+from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays, default_profile
 
 CHECKLIST = Path(__file__).parents[1] / "wcvp.tsv.gz"
 

@@ -155,3 +155,115 @@ def test_0004_downgrade_refuses_while_a_garden_has_a_place_name(scratch_database
     sql("UPDATE gardens SET place_name = NULL")
     assert alembic("downgrade", "0003").returncode == 0
     assert sql(VERSION) == [("0003",)]
+
+
+@pytest.mark.parametrize(
+    ("change", "undo"),
+    [
+        ("UPDATE areas SET kind = 'bed'", "UPDATE areas SET kind = 'balcony'"),
+        ("UPDATE gardens SET outfit = 'gardening'", "UPDATE gardens SET outfit = 'everyday'"),
+        ("UPDATE gardens SET beard = false", "UPDATE gardens SET beard = true"),
+        ("UPDATE care_profiles SET form = 'fern', light = 'shade' WHERE id = 2",
+         "UPDATE care_profiles SET form = NULL, light = NULL"),
+        ("UPDATE care_profiles SET look = '{}' WHERE id = 2", "UPDATE care_profiles SET look = NULL"),
+    ],
+)
+def test_0002_downgrade_refuses_while_stage_two_settings_would_be_lost(scratch_database, change, undo):
+    stage_one_garden()
+    alembic("upgrade", "0002")
+    sql(change)
+
+    refused = alembic("downgrade", "0001")
+
+    assert refused.returncode != 0 and "Refusing to downgrade" in refused.stderr
+    assert sql(VERSION) == [("0002",)]
+
+    sql(undo)
+    assert alembic("downgrade", "0001").returncode == 0
+
+
+def test_0005_allows_one_garden_and_adds_paired_devices(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+
+    with pytest.raises(Exception, match="uq_gardens_one"):
+        sql("INSERT INTO gardens (name, latitude, longitude, timezone, coins) VALUES ('Two', 40.0, -100.0, 'America/Chicago', 0)")
+    sql("INSERT INTO paired_devices (token_hash, name, created_at, last_seen) VALUES ('h', 'Safari on iPhone', now(), now())")
+    assert sql("SELECT name FROM paired_devices") == [("Safari on iPhone",)]
+
+
+def test_0005_downgrade_refuses_while_devices_are_paired(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "head")
+    sql("INSERT INTO paired_devices (token_hash, name, created_at, last_seen) VALUES ('h', 'Phone', now(), now())")
+
+    refused = alembic("downgrade", "0004")
+
+    assert refused.returncode != 0 and "1 paired devices" in refused.stderr
+    sql("DELETE FROM paired_devices")
+    assert alembic("downgrade", "0004").returncode == 0
+
+
+def test_the_migrations_build_exactly_the_models(scratch_database):
+    assert alembic("upgrade", "head").returncode == 0
+
+    checked = alembic("check")
+
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+APP_START = """
+import asyncio
+from app.db import SessionLocal
+from app.deps import current_garden
+from app.main import app, lifespan
+
+async def main():
+    async with lifespan(app):
+        async with SessionLocal() as session:
+            print("uses", (await current_garden(session)).name)
+
+asyncio.run(main())
+"""
+
+
+def start_app(tmp_path) -> subprocess.CompletedProcess:
+    env = {**os.environ, "DATABASE_URL": SCRATCH.render_as_string(hide_password=False),
+           "CA_DIR": str(tmp_path / "ca"), "TLS_DIR": str(tmp_path / "tls")}
+    return subprocess.run([sys.executable, "-c", APP_START], cwd=BACKEND, env=env, capture_output=True, text=True)
+
+
+def test_0005_keeps_two_gardens_from_an_old_save_and_the_app_still_starts(scratch_database, tmp_path):
+    stage_one_garden()
+    assert alembic("upgrade", "0004").returncode == 0
+    sql(
+        "INSERT INTO gardens (name, latitude, longitude, timezone, coins) VALUES ('Twice', 40.0, -100.0, 'America/Chicago', 0)",
+        "INSERT INTO care_logs (garden_id, pot_id, action, created_at) VALUES (1, 1, 'watered', now()), (2, NULL, 'watered', now())",
+    )
+
+    upgraded = alembic("upgrade", "head")
+
+    assert upgraded.returncode == 0, upgraded.stderr
+    assert "2 gardens exist (ids [1, 2]); the game uses garden 1" in upgraded.stderr
+    assert sql("SELECT id, name FROM gardens ORDER BY id") == [(1, "Home"), (2, "Twice")]
+    assert sql("SELECT count(*) FROM care_logs") == [(2,)]
+    assert sql("SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_gardens_one'") == [(0,)]
+    started = start_app(tmp_path)
+    assert started.returncode == 0, started.stderr
+    assert "uses Home" in started.stdout and "[gardens] 2 gardens exist (ids [1, 2]); the game uses garden 1" in started.stderr
+
+    assert alembic("downgrade", "0004").returncode == 0
+    assert sql("SELECT count(*) FROM gardens") == [(2,)]
+
+
+def test_after_the_owner_keeps_one_garden_the_schema_matches_the_models(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "0004")
+    sql("INSERT INTO gardens (name, latitude, longitude, timezone, coins) VALUES ('Twice', 40.0, -100.0, 'America/Chicago', 0)")
+    alembic("upgrade", "head")
+    assert alembic("check").returncode != 0
+
+    sql("DELETE FROM gardens WHERE id = 2", "CREATE UNIQUE INDEX uq_gardens_one ON gardens ((true))")
+
+    checked = alembic("check")
+    assert checked.returncode == 0, checked.stdout + checked.stderr
