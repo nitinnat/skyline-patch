@@ -71,11 +71,13 @@ function signMaker(boards: THREE.MeshStandardMaterial[]) {
   }
 }
 
-// Trees in a few instanced meshes, coloured for the season. The woods off the map cast no shadow: the sun's shadow
-// camera covers only the map, and they would double the triangles of the shadow pass.
-function forest(land: THREE.Group, planned: Tree[], look: WorldLook, shadow: boolean) {
+// Trees in a few instanced meshes, coloured for the season. The woods off the map are `light`: coarser crowns, which
+// read the same from the distance the camera keeps from them, and no shadow, since the sun's shadow camera covers only
+// the map.
+function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: boolean) {
+  const shadow = !light
   const bark = paint(look.bark)
-  const trunks = instanced(TREE.trunk(), bark, planned.length, shadow)
+  const trunks = instanced(TREE.trunk(light), bark, planned.length, shadow)
   planned.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
   land.add(trunks)
   const trees = planned.map((tree) => ({ ...tree, ...treeLook(look.mix, tree, noise(tree.x * 3, tree.z * 7) * 0.35) }))
@@ -87,7 +89,7 @@ function forest(land: THREE.Group, planned: Tree[], look: WorldLook, shadow: boo
   }
   for (const pine of [false, true]) {
     const leafy = trees.filter((tree) => tree.pine === pine && !tree.bare)
-    const layers = pine ? TREE.pine() : TREE.round()
+    const layers = pine ? TREE.pine(light) : TREE.round(light)
     layers.forEach((layer, k) => {
       const mesh = instanced(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), leafy.length, shadow)
       leafy.forEach(({ x, z, scale: size, turn, crown }, i) => {
@@ -138,8 +140,8 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     for (const x of [yard.x - 0.03, yard.x + yard.w + 0.03]) part(land, short, edge, x, 0.06, yard.y + yard.h / 2)
   }
 
-  const trees = forest(land, plan.trees, look, true)
-  forest(land, plan.woods, look, false)
+  const trees = forest(land, plan.trees, look, false)
+  forest(land, plan.woods, look, true)
 
   const posts = instanced(FENCE.post(), FENCE.material(), plan.posts.length)
   plan.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, 0.39, y + 0.5)))

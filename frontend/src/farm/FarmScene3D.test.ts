@@ -713,6 +713,20 @@ test('tree colours are the same after a reload', () => {
   expect(crowns()[0].length).toBeGreaterThan(0)
 })
 
+test('the woods off the map are drawn with light trees that cast no shadow, and the map keeps its full trees', () => {
+  const triangles = (geometries: THREE.BufferGeometry[]) =>
+    geometries.reduce((sum, geometry) => sum + (geometry.index?.count ?? geometry.attributes.position.count) / 3, 0)
+  const meshes = instanced(mount().stage.scene)
+  const light = meshes.filter((mesh) => TREE.round(true).includes(mesh.geometry))
+  const full = meshes.filter((mesh) => TREE.round().includes(mesh.geometry))
+
+  expect(light.length).toBeGreaterThan(0)
+  expect(light.every((mesh) => !mesh.castShadow)).toBe(true)
+  expect(full.every((mesh) => mesh.castShadow)).toBe(true)
+  expect(triangles(TREE.round(true))).toBeLessThan(triangles(TREE.round()) * 0.4)
+  expect(triangles(TREE.pine(true))).toBeLessThan(triangles(TREE.pine()) * 0.6)
+})
+
 test('a new layout in autumn frees the old leaves and sheds new ones', () => {
   const { scene, stage } = mount(structuredClone(demoFarm), 'autumn')
   const [leaves] = drifts(stage.scene)
