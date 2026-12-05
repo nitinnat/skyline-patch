@@ -243,6 +243,16 @@ export function Toggle({
   )
 }
 
+// A whole card that closes on any press says so in the device's own word.
+export function CloseHint() {
+  return (
+    <span className="justify-self-center text-xs font-bold text-ink-soft/80">
+      <span className="pointer-fine:hidden">Tap</span>
+      <span className="hidden pointer-fine:inline">Click</span> anywhere to close
+    </span>
+  )
+}
+
 export function ErrorText({ error }: { error: Error | null }) {
   return (
     error && (
