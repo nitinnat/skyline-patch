@@ -204,7 +204,13 @@ export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: To
     mutationFn: () => api.markJournalSeen(plant.id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.farm }),
   })
-  useEffect(() => markSeen(), [markSeen])
+  // Strict Mode runs the effect twice in development, so the ref keeps a single request for this open.
+  const sent = useRef(false)
+  useEffect(() => {
+    if (sent.current) return
+    sent.current = true
+    markSeen()
+  }, [markSeen])
   const [viewing, setViewing] = useState<number | null>(null)
   const facts = journal.data?.plant
   return (
