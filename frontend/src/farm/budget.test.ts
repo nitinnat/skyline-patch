@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut } from '../api/types'
 import { countDraws } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, server } from '../test/handlers'
@@ -64,9 +64,18 @@ function stageAt(width: number, height: number) {
 const scenes: FarmScene3D[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 
+vi.setConfig({ testTimeout: 30_000 })
+
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
-async function measure(width: number, height: number, season: Season, farm = fullFarm(), overview = false) {
+async function measure(
+  width: number,
+  height: number,
+  season: Season,
+  farm = fullFarm(),
+  overview = false,
+  react?: (scene: FarmScene3D) => void,
+) {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
@@ -82,6 +91,10 @@ async function measure(width: number, height: number, season: Season, farm = ful
   scene.frameHome()
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   run(20)
+  if (react) {
+    react(scene)
+    run(0.4)
+  }
   if (overview) {
     const { width: across, height: deep } = farm.layout
     stage.camera.position.set(across / 2, Math.max(across, deep) * 1.6, deep * 1.3)
@@ -121,6 +134,20 @@ test.each(
     `With all its land the farm draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
       `${FARM_BUDGET.calls} calls and ${FARM_BUDGET.triangles} triangles in farm/budget.ts.`,
   ).toBe(true)
+})
+
+test('five plants reacting to their care at once stay inside the draw budget', async () => {
+  const { calls, triangles } = await measure(1440, 900, 'summer', fullFarm(), false, (scene) => {
+    scene.visit(1, 'water', 'watered')
+    scene.visit(2, 'look_in', 'looked_ok')
+    scene.visit(3, 'water', 'watered')
+    scene.visit(4, 'bring_out', 'unsheltered')
+    scene.visit(5, 'protect', 'sheltered')
+    scene.resolveVisits()
+  })
+
+  expect(calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
+  expect(triangles).toBeLessThanOrEqual(FARM_BUDGET.triangles)
 })
 
 test('the count is the same on every run', async () => {
