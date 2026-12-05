@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { api } from '../api/client'
 import type { Area, Garden } from '../api/types'
 import { ChevronIcon, LayoutIcon, PlusIcon } from '../components/icons'
@@ -200,7 +200,7 @@ function Areas({ garden, onSaved }: { garden: Garden; onSaved: (message: string)
 function TopBar({ back }: { back: boolean }) {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-5xl items-center gap-2 px-3 pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 pt-[env(safe-area-inset-top)]">
         {back && (
           <Link
             to="/"
@@ -308,6 +308,7 @@ function FirstRun({ garden }: { garden: Garden | null }) {
 
 export function Setup({ garden }: { garden: Garden | null }) {
   const [welcome] = useState(() => !garden?.areas.length)
+  const { state } = useLocation()
   const { toast, show } = useToast()
   return (
     <div className="min-h-dvh bg-paper bg-[radial-gradient(ellipse_at_top,#f3ead3,transparent_60%)] pb-[calc(env(safe-area-inset-bottom)+2rem)]">
@@ -315,14 +316,16 @@ export function Setup({ garden }: { garden: Garden | null }) {
       {!garden || welcome ? (
         <FirstRun garden={garden} />
       ) : (
-        <div className="mx-auto grid max-w-6xl items-start gap-4 px-4 py-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6 lg:py-8">
-          <div className="grid gap-4 lg:sticky lg:top-24">
-            <div className={panel}>
-              <GardenDetails garden={garden} onSaved={(message) => show(message)} />
-            </div>
+        <div className="mx-auto max-w-6xl px-4 py-5 lg:py-8">
+          <GardenDetails
+            garden={garden}
+            panel={panel}
+            startEditing={state?.locate === true}
+            onSaved={(message) => show(message)}
+          >
+            <Areas garden={garden} onSaved={(message) => show(message)} />
             <PairingPanel className={panel} />
-          </div>
-          <Areas garden={garden} onSaved={(message) => show(message)} />
+          </GardenDetails>
         </div>
       )}
       {toast}

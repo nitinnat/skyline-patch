@@ -8,6 +8,8 @@ import { demoFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
+import { now, runMotion } from '../world/motion'
+import { only, SEASONS, type Season } from '../world/season'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
 import { freeForDecoration } from './grid'
@@ -45,7 +47,11 @@ function stageAt(width: number, height: number) {
     dispose() {},
   }
   const run = (seconds: number) => {
-    for (let t = 0; t < seconds; t += 1 / 30) for (const tick of [...tickers]) tick(1 / 30)
+    const start = now()
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      runMotion(start + t)
+      for (const tick of [...tickers]) tick(1 / 30)
+    }
   }
   return { stage, run }
 }
@@ -55,7 +61,7 @@ afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
-async function measure(width: number, height: number) {
+async function measure(width: number, height: number, season: Season) {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
@@ -64,7 +70,7 @@ async function measure(width: number, height: number) {
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const { stage, run } = stageAt(width, height)
-  const scene = new FarmScene3D(stage, canvas, fullFarm())
+  const scene = new FarmScene3D(stage, canvas, fullFarm(), { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
   stage.onTick((dt) => scene.tick(dt))
   scene.setWeather({ ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, is_day: false })
@@ -74,11 +80,13 @@ async function measure(width: number, height: number) {
   return countDraws(stage.scene, stage.camera)
 }
 
-test.each([
-  ['laptop', 1440, 900],
-  ['phone', 390, 844],
-])('the full farm at night in heavy rain stays inside the draw budget on a %s', async (_size, width, height) => {
-  const { calls, triangles } = await measure(width, height)
+test.each(
+  SEASONS.flatMap((season) => [
+    ['laptop', season, 1440, 900],
+    ['phone', season, 390, 844],
+  ] as const),
+)('the full farm at night in heavy rain stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
+  const { calls, triangles } = await measure(width, height, season)
 
   expect(
     calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles,
@@ -89,5 +97,5 @@ test.each([
 })
 
 test('the count is the same on every run', async () => {
-  expect(await measure(1440, 900)).toEqual(await measure(1440, 900))
+  expect(await measure(1440, 900, 'autumn')).toEqual(await measure(1440, 900, 'autumn'))
 })

@@ -24,6 +24,10 @@ export const SOUNDS = [
   'step',
   'door',
   'levelup',
+  'flutter',
+  'hum',
+  'grow',
+  'wrapup',
   'chime',
   'croak',
 ] as const
@@ -237,6 +241,48 @@ const recipes: Record<SoundName, Recipe> = {
       vibrato: { rate: 5.5, depth: 6 },
     })
     bell(v, 2093, 0.27, 0.05, 0.5)
+  },
+  flutter: (v) => {
+    for (let i = 0; i < 6; i++)
+      noise(v, {
+        delay: i * 0.045 + range(0, 0.012),
+        filter: 'bandpass',
+        freq: range(900, 1500) - i * 60,
+        q: 0.8,
+        peak: 0.07 * (1 - i * 0.12),
+        attack: 0.006,
+        decay: 0.035,
+        pan: range(-0.3, 0.3),
+      })
+  },
+  hum: (v) => {
+    tone(v, {
+      type: 'sawtooth',
+      freq: 218,
+      to: 232,
+      glide: 0.9,
+      peak: 0.022,
+      attack: 0.25,
+      hold: 0.5,
+      decay: 0.45,
+      vibrato: { rate: 11, depth: 7 },
+      filter: { type: 'lowpass', freq: 900, q: 0.7 },
+    })
+  },
+  grow: (v) => {
+    noise(v, { filter: 'bandpass', freq: 900, to: 3600, glide: 0.5, q: 1.1, peak: 0.12, attack: 0.12, decay: 0.4, wet: 0.25 })
+    ;[783.99, 880, 1046.5, 1174.7, 1568].forEach((freq, i) =>
+      tone(v, { delay: 0.08 + i * 0.075, type: 'triangle', freq, peak: 0.1, attack: 0.008, decay: 0.22, wet: 0.3 }),
+    )
+    bell(v, 2349.3, 0.47, 0.06, 0.7)
+  },
+  wrapup: (v) => {
+    tone(v, { type: 'sine', freq: 261.63, peak: 0.09, attack: 0.25, hold: 0.5, decay: 1.2, wet: 0.4 })
+    tone(v, { type: 'sine', freq: 392, peak: 0.06, attack: 0.3, hold: 0.4, decay: 1.1, wet: 0.4 })
+    ;[659.25, 587.33, 523.25].forEach((freq, i) =>
+      tone(v, { delay: 0.1 + i * 0.16, type: 'triangle', freq, peak: 0.11, attack: 0.012, decay: 0.42, wet: 0.35 }),
+    )
+    bell(v, 1568, 0.56, 0.05, 0.9, 0.45)
   },
   chime: (v, { gain = 1, pan = 0 }) => {
     let delay = 0

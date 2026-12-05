@@ -4,7 +4,7 @@ import type { Stage } from '../../api/types'
 import { FORMS, MODEL_IDS } from '../types'
 import { buildPlant } from '.'
 import { FORM_DEFAULTS, MODEL_DEFAULTS } from './looks'
-import { blendHex, countFor, fruitColor, plantSize, ripeness } from './stage'
+import { blendHex, countFor, fruitColor, grows, plantSize, ripeness } from './stage'
 
 const STAGES: Stage[] = ['seedling', 'growing', 'blooming', 'dormant']
 
@@ -89,5 +89,21 @@ describe('stage rules', () => {
     expect(countFor(10, 1, 1)).toBeGreaterThan(countFor(10, 0, 1))
     expect(countFor(10, 0.7, 1)).toBeGreaterThan(countFor(10, 0.7, 0.55))
     expect(countFor(1, 0, 0.1)).toBe(1)
+  })
+})
+
+describe('grows', () => {
+  test.each([
+    ['seedling', 'growing', true],
+    ['growing', 'blooming', true],
+    ['seedling', 'blooming', true],
+    ['dormant', 'growing', true],
+    ['dormant', 'seedling', true],
+    ['blooming', 'growing', false],
+    ['growing', 'seedling', false],
+    ['blooming', 'dormant', false],
+    ['growing', 'growing', false],
+  ] satisfies [Stage, Stage, boolean][])('%s to %s grew: %s', (before, after, grew) => {
+    expect(grows(before, after)).toBe(grew)
   })
 })

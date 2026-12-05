@@ -18,6 +18,7 @@ import {
   tapAction,
   tapRoute,
   trapped,
+  visitRoute,
 } from './grid'
 
 const ROWS = [
@@ -158,20 +159,20 @@ test('no decoration goes on a tile under a pot', () => {
 })
 
 const POND: Decoration = { id: 9, item_key: 'pond', x: null, y: null }
-const meadow: FarmOut = {
+const lawn: FarmOut = {
   ...farm,
   layout: { ...farm.layout, width: 6, height: 5, rows: ['tttttt', 'tggggt', 'tggggt', 'tgggft', 'tttttt'] },
   pots: [],
   decorations: [POND, { id: 10, item_key: 'bench', x: 4, y: 1 }],
 }
-const pond = (x: number, y: number): FarmOut => ({ ...meadow, decorations: [{ ...POND, x, y }] })
+const pond = (x: number, y: number): FarmOut => ({ ...lawn, decorations: [{ ...POND, x, y }] })
 
 test('a pond goes only where two by two tiles of free grass start at the tile chosen', () => {
-  expect(placeable(meadow, at(1, 3), at(1, 1), POND.id)).toBe(true)
-  expect(placeable(meadow, at(1, 3), at(3, 1), POND.id)).toBe(false)
-  expect(placeable(meadow, at(1, 3), at(3, 2), POND.id)).toBe(false)
-  expect(placeable(meadow, at(1, 3), at(4, 2), POND.id)).toBe(false)
-  expect(placeable(meadow, at(2, 2), at(1, 1), POND.id)).toBe(false)
+  expect(placeable(lawn, at(1, 3), at(1, 1), POND.id)).toBe(true)
+  expect(placeable(lawn, at(1, 3), at(3, 1), POND.id)).toBe(false)
+  expect(placeable(lawn, at(1, 3), at(3, 2), POND.id)).toBe(false)
+  expect(placeable(lawn, at(1, 3), at(4, 2), POND.id)).toBe(false)
+  expect(placeable(lawn, at(2, 2), at(1, 1), POND.id)).toBe(false)
 })
 
 test('a placed pond blocks walking and holds every tile of its footprint', () => {
@@ -186,7 +187,7 @@ test('a placed pond blocks walking and holds every tile of its footprint', () =>
 })
 
 test('a trellis arch is walked through', () => {
-  const arch = { ...meadow, decorations: [{ id: 11, item_key: 'trellis_arch', x: 2, y: 2 }] }
+  const arch = { ...lawn, decorations: [{ id: 11, item_key: 'trellis_arch', x: 2, y: 2 }] }
 
   expect(blockedTiles(arch).has('2,2')).toBe(false)
   expect(freeForDecoration(arch, at(2, 2))).toBe(false)
@@ -498,3 +499,27 @@ test('a tap on the shop or shed body or door names its panel; the cottage and op
   expect(panelAt(farm, SPAWN)).toBeNull()
 })
 
+
+const meadow = (pots: FarmPot[]): FarmOut => ({ ...farm, layout: { ...farm.layout, rows: Array(7).fill('ggggggg') }, pots })
+
+test('a visit walks round to the front of a pot rather than stopping behind it, where its plant would hide him', () => {
+  const map = meadow([pot(1, 3, 3)])
+  expect(visitRoute(map, blockedTiles(map), at(3, 1), map.pots[0])?.at(-1)).toEqual(at(3, 4))
+})
+
+test('a visit walks round a large pot to its front too', () => {
+  const map = meadow([pot(1, 2, 2, 2, 2)])
+  expect(visitRoute(map, blockedTiles(map), at(4, 0), map.pots[0])?.at(-1)?.y).toBe(4)
+})
+
+test('a visit takes a side of the pot when its front is blocked', () => {
+  const map = meadow([pot(1, 3, 3), pot(2, 3, 4)])
+  expect(visitRoute(map, blockedTiles(map), at(3, 1), map.pots[0])?.at(-1)?.y).toBe(3)
+})
+
+test('a visit stops behind a pot only when no other side is near, even if he already stands there', () => {
+  const boxed = meadow([pot(1, 3, 3), pot(2, 2, 3), pot(3, 4, 3), pot(4, 3, 4)])
+  expect(visitRoute(boxed, blockedTiles(boxed), at(3, 1), boxed.pots[0])).toEqual([at(3, 2)])
+  const beside = meadow([pot(1, 3, 3), pot(2, 3, 4)])
+  expect(visitRoute(beside, blockedTiles(beside), at(3, 2), beside.pots[0])).toEqual([at(2, 2), at(2, 3)])
+})

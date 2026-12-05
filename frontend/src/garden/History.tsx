@@ -16,6 +16,7 @@ const DOTS: Record<LogAction, string> = {
   looked_ok: 'bg-gem',
   looked_off: 'bg-berry',
   stage_changed: 'bg-leaf',
+  grew: 'bg-leaf ring-leaf-soft!',
   photo: 'bg-coin',
 }
 
@@ -57,7 +58,7 @@ export function History({ potId, day, timezone }: { potId: number; day: string; 
                 </p>
                 <p className="text-xs font-semibold text-ink-soft">{dayLabel(entry.created_at, day, timezone)}</p>
               </div>
-              {entry.action !== 'stage_changed' && entry.note && <p className="text-ink-soft">{entry.note}</p>}
+              {entry.action !== 'stage_changed' && entry.action !== 'grew' && entry.note && <p className="text-ink-soft">{entry.note}</p>}
               {entry.photo_url && (
                 <a href={entry.photo_url} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
                   <img
