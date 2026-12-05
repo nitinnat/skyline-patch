@@ -45,7 +45,7 @@ function NoteField({ value, onChange }: { value: string; onChange: (value: strin
               }
             />
           </label>
-          <p className="px-0.5 pb-1 text-[0.8125rem] font-semibold text-ink-soft">Goes with the next thing you log.</p>
+          <p className="px-0.5 pb-3 text-[0.8125rem] font-semibold text-ink-soft">Goes with the next thing you log.</p>
         </div>
       </div>
     </div>

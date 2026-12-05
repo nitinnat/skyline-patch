@@ -643,3 +643,30 @@ test('a garden with no areas points to Setup from the farm', async () => {
   expect(await screen.findByText('Your garden has no areas yet')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Go to Setup' })).toHaveAttribute('href', '/setup')
 })
+
+test('the weather can be set by hand: it drives the farm, shows a Not live badge and is remembered', async () => {
+  window.localStorage.clear()
+  const sent = vi.fn()
+  const off = bridge.on('set-weather', sent)
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Weather details' }))
+  const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
+  expect(popover.getByRole('button', { name: 'Live' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
+
+  expect(screen.getByText('Not live')).toBeInTheDocument()
+  expect(await screen.findByText('72°F, heavy rain')).toBeInTheDocument()
+  await waitFor(() => expect(sent).toHaveBeenLastCalledWith(expect.objectContaining({ condition: 'heavy_rain' })))
+  expect(window.localStorage.getItem('garden.weather-choice')).toBe('heavy_rain')
+
+  await user.click(popover.getByRole('button', { name: 'Windy' }))
+  await waitFor(() =>
+    expect(sent).toHaveBeenLastCalledWith(expect.objectContaining({ condition: 'clear', wind_mph: 25 })),
+  )
+  await user.click(popover.getByRole('button', { name: 'Live' }))
+  await waitFor(() => expect(sent).toHaveBeenLastCalledWith(demoWeatherNow))
+  expect(screen.queryByText('Not live')).not.toBeInTheDocument()
+  off()
+  window.localStorage.clear()
+})

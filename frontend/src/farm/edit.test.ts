@@ -1,0 +1,107 @@
+import { expect, test } from 'vitest'
+import type { FarmOut, FarmPot, Yard } from '../api/types'
+import { demoFarm } from '../test/handlers'
+import {
+  cellIn,
+  fitsYard,
+  isTap,
+  potRect,
+  rectFrom,
+  snapMove,
+  springStep,
+  TAP_MS,
+  TAP_SLOP,
+  yardAt,
+  yardPots,
+} from './edit'
+
+const pot = (id: number, tile_x: number, tile_y: number, w = 1, h = 1): FarmPot => ({
+  id,
+  tile_x,
+  tile_y,
+  w,
+  h,
+  tiles: Array.from({ length: w * h }, (_, i): [number, number] => [tile_x + (i % w), tile_y + Math.floor(i / w)]),
+  size: 'M',
+  sheltered: false,
+  plants: [],
+  last_care: null,
+  open_quests: [],
+  open_quest_kinds: [],
+})
+
+const east: Yard = { area_id: 1, name: 'East', kind: 'balcony', x: 5, y: 9, w: 6, h: 4 }
+const west: Yard = { area_id: 2, name: 'West', kind: 'bed', x: 17, y: 9, w: 4, h: 3 }
+const farm: FarmOut = {
+  ...demoFarm,
+  layout: { ...demoFarm.layout, yards: [east, west] },
+  pots: [pot(1, 5, 9), pot(2, 7, 10, 2, 2), pot(3, 18, 9)],
+}
+
+test('a tile belongs to the yard it lies in, and to none outside', () => {
+  expect(yardAt(farm, { x: 5, y: 9 })).toBe(east)
+  expect(yardAt(farm, { x: 10, y: 12 })).toBe(east)
+  expect(yardAt(farm, { x: 20, y: 11 })).toBe(west)
+  expect(yardAt(farm, { x: 11, y: 9 })).toBeUndefined()
+  expect(yardAt(farm, { x: 5, y: 8 })).toBeUndefined()
+})
+
+test('farm tiles map to the area cells pots use, held inside the yard while dragging', () => {
+  expect(cellIn(east, { x: 7, y: 10 })).toEqual({ x: 2, y: 1 })
+  expect(cellIn(east, { x: 2, y: 20 })).toEqual({ x: 0, y: 3 })
+  expect(cellIn(east, { x: 30, y: 0 })).toEqual({ x: 5, y: 0 })
+  expect(potRect(east, farm.pots[1])).toEqual({ x: 2, y: 1, w: 2, h: 2 })
+  expect(yardPots(farm, east).map(({ id }) => id)).toEqual([1, 2])
+  expect(yardPots(farm, west).map(({ id }) => id)).toEqual([3])
+})
+
+test('a drag selects the rectangle between its first and last cell, in any direction', () => {
+  expect(rectFrom({ x: 1, y: 1 }, { x: 1, y: 1 })).toEqual({ x: 1, y: 1, w: 1, h: 1 })
+  expect(rectFrom({ x: 4, y: 3 }, { x: 2, y: 0 })).toEqual({ x: 2, y: 0, w: 3, h: 4 })
+})
+
+test.each([
+  ['free cells', { x: 4, y: 0, w: 2, h: 2 }, null, true],
+  ['a rectangle over a pot', { x: 1, y: 1, w: 2, h: 1 }, null, false],
+  ['a rectangle touching a pot edge', { x: 1, y: 0, w: 1, h: 4 }, null, true],
+  ['a rectangle leaving the yard', { x: 5, y: 3, w: 2, h: 1 }, null, false],
+  ['a negative corner', { x: -1, y: 0, w: 1, h: 1 }, null, false],
+  ['a pot over its own old place', { x: 3, y: 1, w: 2, h: 2 }, 2, true],
+  ['a pot onto another pot', { x: 0, y: 0, w: 2, h: 2 }, 2, false],
+])('%s in a yard: legal is %s', (_, rect, ignore, legal) => {
+  expect(fitsYard(farm, east, rect, ignore)).toBe(legal)
+})
+
+test('pots in another yard never block', () => {
+  expect(fitsYard(farm, west, { x: 0, y: 0, w: 1, h: 3 })).toBe(true)
+  expect(fitsYard(farm, west, { x: 1, y: 0, w: 1, h: 1 })).toBe(false)
+})
+
+test('a dragged pot snaps to the nearest whole cell from where it started', () => {
+  const start = { x: 2, y: 1, w: 2, h: 2 }
+  expect(snapMove(start, 0.4, -0.4)).toEqual(start)
+  expect(snapMove(start, 1.6, 0.51)).toEqual({ x: 4, y: 2, w: 2, h: 2 })
+  expect(snapMove(start, -2.2, -1.4)).toEqual({ x: 0, y: 0, w: 2, h: 2 })
+})
+
+test('a tap moves less than the slop and is short; anything else is a drag or a hold', () => {
+  expect(isTap(0, 0, 50)).toBe(true)
+  expect(isTap(TAP_SLOP - 1, 0, TAP_MS - 1)).toBe(true)
+  expect(isTap(TAP_SLOP, 0, 50)).toBe(false)
+  expect(isTap(4, 4.5, 50)).toBe(false)
+  expect(isTap(0, 0, TAP_MS)).toBe(false)
+})
+
+test('a dropped pot springs into its cell quickly and settles without a big overshoot, even when thrown', () => {
+  let spring = { value: 0, velocity: 0 }
+  let peak = 0
+  for (let k = 0; k < 144; k++) {
+    spring = springStep(spring, 1, 1 / 120)
+    peak = Math.max(peak, spring.value)
+  }
+  expect(spring.value).toBeCloseTo(1, 3)
+  expect(peak).toBeLessThan(1.05)
+  let thrown = { value: 0, velocity: 6 }
+  for (let k = 0; k < 240; k++) thrown = springStep(thrown, 0, 1 / 120)
+  expect(Math.abs(thrown.value)).toBeLessThan(0.001)
+})

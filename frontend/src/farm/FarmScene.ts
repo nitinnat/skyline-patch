@@ -47,7 +47,7 @@ export class FarmScene extends Phaser.Scene {
   private foot = 0
   private walking = false
   private placing: number | null = null
-  private asked: Interaction | null = null
+  private asked: number | null = null
 
   constructor(farm: FarmOut) {
     super('farm')
@@ -164,16 +164,18 @@ export class FarmScene extends Phaser.Scene {
   private tap(at: Point) {
     const action = tapAction(this.farm, this.blocked, this.tile, at, this.placing)
     if ('place' in action) bridge.emit('tile-tap', action.place)
-    else if ('show' in action) {
+    else if ('open' in action && action.route === null) {
       this.route = []
-      this.asked = action.show
-      if (!this.walking) bridge.emit('interact', action.show)
-    } else this.route = action.route ?? this.route
+      this.asked = action.open
+      if (!this.walking) bridge.emit('open-pot', action.open)
+    } else {
+      this.route = action.route ?? this.route
+      this.asked = 'open' in action ? action.open : null
+    }
   }
 
   private walk(hero: Image, next: Point) {
     this.walking = true
-    this.asked = null
     this.foot = 1 - this.foot
     hero.setFrame(`hero_${directionTo(this.tile, next)}_${this.foot}`).setDepth(Math.max(this.tile.y, next.y) + 1.5)
     this.tile = next
@@ -197,8 +199,10 @@ export class FarmScene extends Phaser.Scene {
     this.walking = false
     hero.setDepth(this.tile.y + 1.5)
     if (this.placing !== null) this.tint()
-    const { next, interaction } = this.onward()
-    if (next) this.walk(hero, next)
-    else bridge.emit('interact', interaction)
+    const { next, interaction, open } = this.onward()
+    if (next) return this.walk(hero, next)
+    bridge.emit('interact', interaction)
+    this.asked = null
+    if (open !== null) bridge.emit('open-pot', open)
   }
 }

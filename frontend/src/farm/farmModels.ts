@@ -248,15 +248,18 @@ export function buildingModel(building: PlannedBuilding, glow: Glow, sign: Sign)
   return merged(shop(building, glow, sign))
 }
 
-export function gate(name: string, sign: Sign) {
+// A low gate: two posts and a beam, and the yard's name on a board beside the path, on the side away from any door.
+export function gate(name: string, sign: Sign, side: 1 | -1 = -1) {
   const group = new THREE.Group()
-  for (const side of [-1, 1]) part(group, rounded(0.16, 2.3, 0.16, 0.04), paint(WOOD), side * 0.6, 1.15, 0)
-  part(group, rounded(1.62, 0.14, 0.2, 0.04), paint(WOOD), 0, 2.25, 0)
-  part(group, rounded(2.5, 0.62, 0.1, 0.04), paint(DARK_WOOD), 0, 2.64, 0)
-  for (const side of [-1, 1]) {
-    const plate = sign(name, 2.32, 0.46)
-    plate.position.set(0, 2.64, side * 0.055)
-    plate.rotation.y = side > 0 ? 0 : Math.PI
+  for (const post of [-1, 1]) part(group, rounded(0.16, 1.5, 0.16, 0.04), paint(WOOD), post * 0.6, 0.75, 0)
+  part(group, rounded(1.62, 0.14, 0.2, 0.04), paint(WOOD), 0, 1.45, 0)
+  const x = side * 1.75
+  part(group, rounded(0.12, 0.9, 0.12, 0.03), paint(WOOD), x, 0.45, 0)
+  part(group, rounded(1.9, 0.5, 0.1, 0.04), paint(DARK_WOOD), x, 0.95, 0)
+  for (const face of [-1, 1]) {
+    const plate = sign(name, 1.76, 0.38)
+    plate.position.set(x, 0.95, face * 0.055)
+    plate.rotation.y = face > 0 ? 0 : Math.PI
     group.add(plate)
   }
   return merged(group)

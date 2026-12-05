@@ -96,26 +96,22 @@ export const trapped = (farm: FarmOut, blocked: Set<string>, at: Point) =>
 export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
   if (same(at, pointOf(farm.layout.shop.door))) return { kind: 'shop' }
   if (same(at, pointOf(farm.layout.shed.door))) return { kind: 'shed' }
-  for (const beside of neighbours(at)) {
-    const pot = potAt(farm, beside)
-    if (pot) return { kind: 'plant', potId: pot.id }
-  }
   return null
 }
 
 // What the end of a step leads to: the step that follows at once (a held key wins over a tap route), or, when none
-// does, what the hero has come to rest at. A door or a pot he only passes is never announced. `asked` is a card a
-// tap asked for (see tapAction): it is what shows at rest, wherever the hero is.
+// does, what the hero has come to rest at. A door he only passes is never announced, and standing beside a pot opens
+// nothing. `asked` is the pot a tap asked to open (see tapAction): it opens once he is at rest, wherever that is.
 export function arrival(
   farm: FarmOut,
   blocked: Set<string>,
   at: Point,
   held: Direction | undefined,
   route: Point[],
-  asked: Interaction | null = null,
-): { next: Point | null; interaction: Interaction | null } {
+  asked: number | null = null,
+): { next: Point | null; interaction: Interaction | null; open: number | null } {
   const next = held ? stepFrom(farm, blocked, at, held) : (route.at(0) ?? null)
-  return { next, interaction: next ? null : (asked ?? interactionAt(farm, at)) }
+  return next ? { next, interaction: null, open: null } : { next, interaction: interactionAt(farm, at), open: asked }
 }
 
 export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
@@ -127,18 +123,19 @@ export const placeable = (farm: FarmOut, hero: Point, at: Point, moving: number 
   freeForDecoration(farm, at, moving) && !same(at, hero)
 
 // `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
-// A pot the hero cannot get next to, such as one with pots on every side, shows its card from where he stands.
+// A tap on a tile under a pot walks beside the pot and asks to open it; a pot the hero cannot get next to, such as
+// one with pots on every side, opens from where he stands (route null). A tap on any other tile only walks.
 export function tapAction(
   farm: FarmOut,
   blocked: Set<string>,
   hero: Point,
   at: Point,
   placing: number | null,
-): { place: Point } | { show: Interaction } | { route: Point[] | null } {
+): { place: Point } | { open: number; route: Point[] | null } | { route: Point[] | null } {
   if (placing !== null && placeable(farm, hero, at, placing)) return { place: at }
   const route = tapRoute(farm, blocked, hero, at)
-  const pot = route === null && potAt(farm, at)
-  return pot ? { show: { kind: 'plant', potId: pot.id } } : { route }
+  const pot = potAt(farm, at)
+  return pot ? { open: pot.id, route } : { route }
 }
 
 export const zoomFor = (width: number, height: number) =>

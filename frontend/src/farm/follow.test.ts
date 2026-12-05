@@ -1,95 +1,104 @@
 import { expect, test } from 'vitest'
 import {
   approach,
-  distanceFor,
+  clampDistance,
+  coast,
   eyeFor,
+  FARTHEST,
+  fitDistance,
   keepInside,
-  mapDirection,
+  NEAREST,
   reach,
+  rubberBand,
   shortestTurn,
-  tiltFor,
-  tilesAcross,
-  ZOOMS,
+  TILT,
+  zoomToward,
 } from './follow'
-import type { Direction } from './grid'
 
 const FOV = 35
 const HALF = Math.tan((FOV * Math.PI) / 360)
 
-test('the zoom fills the narrower side of the view with that many tiles', () => {
-  expect(distanceFor(10, FOV, 2) * HALF).toBeCloseTo(5)
-  expect(distanceFor(10, FOV, 0.5) * HALF * 0.5).toBeCloseTo(5)
-  expect(distanceFor(20, FOV, 1.5)).toBeCloseTo(distanceFor(10, FOV, 1.5) * 2)
+test('the camera stands due south of what it looks at, north up, about 52 degrees above the ground', () => {
+  const eye = eyeFor({ x: 10, z: 6 }, 20)
+  expect(eye.x).toBe(10)
+  expect(eye.z).toBeGreaterThan(6)
+  const elevation = (Math.atan2(eye.y, eye.z - 6) * 180) / Math.PI
+  expect(elevation).toBeGreaterThanOrEqual(50)
+  expect(elevation).toBeLessThanOrEqual(55)
+  expect(Math.hypot(eye.y, eye.z - 6)).toBeCloseTo(20)
 })
 
-test('a small screen shows fewer tiles, down to seven tenths, and a large one the full zoom', () => {
-  expect(tilesAcross(1, 1200)).toBe(ZOOMS[1])
-  expect(tilesAcross(1, 800)).toBe(ZOOMS[1])
-  expect(tilesAcross(1, 640)).toBeCloseTo(ZOOMS[1] * 0.8)
-  expect(tilesAcross(1, 390)).toBeCloseTo(ZOOMS[1] * 0.7)
+test('the view reaches further into the ground than across it, and both grow with distance', () => {
+  const near = reach(10, FOV, 1.6)
+  const far = reach(20, FOV, 1.6)
+  expect(near.x).toBeCloseTo(10 * HALF * 1.6)
+  expect(near.z).toBeCloseTo((10 * HALF) / Math.cos(TILT))
+  expect(far.x).toBeCloseTo(near.x * 2)
 })
 
-test('the camera looks from above and behind: south of the hero unturned, east after a quarter turn', () => {
-  const hero = { x: 10, y: 0.8, z: 6 }
-  const south = eyeFor(hero, 0, 20, 0.9)
-  const east = eyeFor(hero, Math.PI / 2, 20, 0.9)
-
-  expect(south.x).toBeCloseTo(10)
-  expect(south.z).toBeGreaterThan(hero.z)
-  expect(south.y).toBeGreaterThan(hero.y)
-  expect(east.x).toBeGreaterThan(hero.x)
-  expect(east.z).toBeCloseTo(6)
-  for (const eye of [south, east]) expect(Math.hypot(eye.x - hero.x, eye.y - hero.y, eye.z - hero.z)).toBeCloseTo(20)
+test('the opening distance fits a box of ground, by its width on a wide screen and its depth on a tall one', () => {
+  const wide = fitDistance(30, 10, FOV, 2)
+  expect(wide * HALF * 2).toBeCloseTo(15)
+  const tall = fitDistance(10, 30, FOV, 0.5)
+  expect(tall * HALF).toBeCloseTo(15 * Math.cos(TILT))
+  expect(fitDistance(30, 10, FOV, 2)).toBeGreaterThan(fitDistance(15, 10, FOV, 2))
 })
 
-test('zooming out tilts the view towards straight down', () => {
-  const tilts = ZOOMS.map((_, zoom) => tiltFor(zoom))
-
-  expect(tilts).toEqual([...tilts].sort((a, b) => b - a))
-  expect(tilts[0]).toBeCloseTo(0.95)
-  expect(tilts.at(-1)).toBeCloseTo(0.7)
+test('zoom stays between the nearest and farthest distances', () => {
+  expect(clampDistance(1)).toBe(NEAREST)
+  expect(clampDistance(500)).toBe(FARTHEST)
+  expect(clampDistance(20)).toBe(20)
 })
 
-test('arrow keys follow the screen once the view is turned', () => {
-  const keys: Direction[] = ['up', 'left', 'down', 'right']
-  expect(keys.map((key) => mapDirection(key, 0))).toEqual(keys)
-  expect(mapDirection('up', Math.PI / 2)).toBe('left')
-  expect(mapDirection('right', Math.PI / 2)).toBe('up')
-  expect(mapDirection('up', Math.PI)).toBe('down')
-  expect(mapDirection('up', -Math.PI / 2)).toBe('right')
-  expect(mapDirection('left', 5 * Math.PI)).toBe('right')
-  expect(mapDirection('up', 0.7)).toBe('up')
-  expect(mapDirection('up', 0.8)).toBe('left')
-})
-
-test('the view reaches its sides along x unturned and along z after a quarter turn', () => {
-  const unturned = reach(20, FOV, 2, 0)
-  const turned = reach(20, FOV, 2, Math.PI / 2)
-
-  expect(unturned.x).toBeCloseTo(20 * HALF * 2)
-  expect(unturned.z).toBeCloseTo(20 * HALF)
-  expect(turned.x).toBeCloseTo(unturned.z)
-  expect(turned.z).toBeCloseTo(unturned.x)
-})
-
-test('the view centre keeps off the edges of the map, and a map smaller than the view is centred', () => {
-  expect(keepInside(3, 40, 6)).toBe(6)
-  expect(keepInside(20, 40, 6)).toBe(20)
+test('the view stays on the map, and a map smaller than the view is centred', () => {
+  expect(keepInside(1, 40, 6)).toBe(6)
   expect(keepInside(39, 40, 6)).toBe(34)
+  expect(keepInside(20, 40, 6)).toBe(20)
   expect(keepInside(3, 10, 6)).toBe(5)
 })
 
-test('approach eases towards its target without passing it', () => {
-  expect(approach(0, 10, 0, 5)).toBe(0)
-  expect(approach(0, 10, Infinity, 5)).toBe(10)
-  const step = approach(0, 10, 0.1, 5)
-  expect(step).toBeGreaterThan(0)
-  expect(step).toBeLessThan(10)
-  expect(approach(step, 10, 0.1, 5)).toBeGreaterThan(step)
+test('past an edge the view follows the finger less and less, and never further than the give', () => {
+  expect(rubberBand(5, 0, 10, 2)).toBe(5)
+  const little = rubberBand(-1, 0, 10, 2)
+  const lots = rubberBand(-50, 0, 10, 2)
+  expect(little).toBeLessThan(0)
+  expect(little).toBeGreaterThan(-1)
+  expect(lots).toBeGreaterThan(-2)
+  expect(lots).toBeLessThan(little)
+  expect(rubberBand(13, 0, 10, 2) - 10).toBeCloseTo(-(rubberBand(-3, 0, 10, 2) - 0))
+  expect(rubberBand(4, 6, 2, 1)).toBe(4)
 })
 
-test('turning takes the short way round', () => {
+test('zooming towards the cursor keeps the ground under it in place', () => {
+  const point = { x: 8, z: 3 }
+  expect(zoomToward({ x: 10, z: 10 }, point, 0.5)).toEqual({ x: 9, z: 6.5 })
+  expect(zoomToward({ x: 10, z: 10 }, point, 1)).toEqual({ x: 10, z: 10 })
+  expect(zoomToward({ x: 10, z: 10 }, point, 2)).toEqual({ x: 12, z: 17 })
+})
+
+test('a fling glides on, slows down and comes to rest a finite distance away', () => {
+  let state = { focus: { x: 0, z: 0 }, velocity: { x: 10, z: -5 } }
+  const first = coast(state.focus, state.velocity, 1 / 60)
+  expect(first.focus.x).toBeGreaterThan(0)
+  expect(first.velocity.x).toBeLessThan(10)
+  for (let k = 0; k < 600; k++) state = coast(state.focus, state.velocity, 1 / 60)
+  expect(Math.abs(state.velocity.x)).toBeLessThan(0.01)
+  expect(state.focus.x).toBeCloseTo(10 / 4, 1)
+  expect(state.focus.z).toBeCloseTo(-5 / 4, 1)
+  const once = coast({ x: 0, z: 0 }, { x: 10, z: 0 }, 1)
+  let stepped = { focus: { x: 0, z: 0 }, velocity: { x: 10, z: 0 } }
+  for (let k = 0; k < 100; k++) stepped = coast(stepped.focus, stepped.velocity, 0.01)
+  expect(stepped.focus.x).toBeCloseTo(once.focus.x)
+})
+
+test('easing approaches the target without passing it', () => {
+  expect(approach(0, 10, 0, 5)).toBe(0)
+  expect(approach(0, 10, 0.1, 5)).toBeGreaterThan(0)
+  expect(approach(0, 10, 0.1, 5)).toBeLessThan(10)
+  expect(approach(0, 10, 10, 5)).toBeCloseTo(10)
+})
+
+test('turns take the short way round', () => {
   expect(shortestTurn(0, Math.PI / 2)).toBeCloseTo(Math.PI / 2)
-  expect(shortestTurn(-3, 3)).toBeCloseTo(6 - 2 * Math.PI)
-  expect(Math.abs(shortestTurn(3 * Math.PI, 0))).toBeCloseTo(Math.PI)
+  expect(shortestTurn(0.1, Math.PI * 2 - 0.1)).toBeCloseTo(-0.2)
 })
