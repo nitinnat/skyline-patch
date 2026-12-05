@@ -237,7 +237,6 @@ test('a failed care action is sent once and shows the server message', async () 
   expect(await sheet.findByRole('alert')).toHaveTextContent('The garden is napping.')
   expect(posted).toHaveBeenCalledOnce()
   expect(sheet.getByRole('button', { name: 'Watered' })).toBeEnabled()
-  expect(sheet.getByLabelText('Add photo')).toBeDisabled()
 })
 
 test('closing the sheet while the request runs still shows the toast', async () => {
@@ -295,89 +294,50 @@ test('the title and Close stay outside the part that scrolls', async () => {
   expect(scrolls(sheet.getByRole('heading', { name: 'History' }))).not.toBeNull()
 })
 
-test('with nothing logged yet the photo button is disabled, and after an action it uploads to the returned log id', async () => {
+test('a photo can be added at any time and goes into the history', async () => {
   const uploaded = vi.fn()
+  const history = vi.fn()
   server.use(
-    http.post('/api/care-log/:id/photo', async ({ params, request }) => {
+    http.post('/api/pots/:id/photo', async ({ params, request }) => {
       uploaded(params.id, (await request.formData()).get('file'))
-      return HttpResponse.json(demoPhoto)
+      return HttpResponse.json({ log_id: 99, photo_url: demoPhoto.photo_url }, { status: 201 })
     }),
-    http.get('/api/pots/:id/history', () => HttpResponse.json([])),
+    http.get('/api/pots/:id/history', () => {
+      history()
+      return HttpResponse.json([])
+    }),
   )
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:leaf' }))
   const user = renderFarm()
   const sheet = await openPot(BASIL, 'Basil')
   const photo = sheet.getByLabelText('Add photo')
 
-  expect(photo).toBeDisabled()
+  expect(photo).toBeEnabled()
   expect(photo).toHaveAttribute('type', 'file')
   expect(photo).toHaveAttribute('accept', 'image/*')
   expect(photo).toHaveAttribute('capture', 'environment')
-  expect(sheet.getByText('Log something first, then add a photo of it.')).toBeInTheDocument()
-
-  await user.click(sheet.getByRole('button', { name: 'Watered' }))
-  await waitFor(() => expect(sheet.getByLabelText('Add photo')).toBeEnabled())
-  await user.upload(sheet.getByLabelText('Add photo'), new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
+  await user.upload(photo, new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
 
   expect(await sheet.findByText('Photo saved')).toBeInTheDocument()
-  expect(uploaded).toHaveBeenCalledExactlyOnceWith(
-    String(demoAction.log_id),
-    expect.objectContaining({ type: 'image/jpeg', size: 4 }),
-  )
-  expect(sheet.getByLabelText('Add photo')).toBeDisabled()
-  expect(sheet.getByText('This entry already has a photo. Log something new to add another.')).toBeInTheDocument()
-})
-
-test('a photo can go with the latest history entry without logging anything new', async () => {
-  const uploaded = vi.fn()
-  server.use(
-    http.post('/api/care-log/:id/photo', ({ params }) => {
-      uploaded(params.id)
-      return HttpResponse.json(demoPhoto)
-    }),
-  )
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:leaf' }))
-  const user = renderFarm()
-  const sheet = await openPot(BASIL, 'Basil')
-
-  await waitFor(() => expect(sheet.getByLabelText('Add photo')).toBeEnabled())
-  expect(sheet.getByText('Goes with the latest entry in the history below.')).toBeInTheDocument()
-  await user.upload(sheet.getByLabelText('Add photo'), new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
-
-  expect(await sheet.findByText('Photo saved')).toBeInTheDocument()
-  expect(uploaded).toHaveBeenCalledExactlyOnceWith(String(demoHistory[0].id))
-})
-
-test('an entry that already has a photo takes no second one until something new is logged', async () => {
-  server.use(http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory.slice(1))))
-  const user = renderFarm()
-  const sheet = await openPot(BASIL, 'Basil')
-
-  expect(
-    await sheet.findByText('This entry already has a photo. Log something new to add another.'),
-  ).toBeInTheDocument()
-  expect(sheet.getByLabelText('Add photo')).toBeDisabled()
-
-  await user.click(sheet.getByRole('button', { name: 'Watered' }))
-
-  await waitFor(() => expect(sheet.getByLabelText('Add photo')).toBeEnabled())
-  expect(sheet.getByText('Goes with the latest entry in the history below.')).toBeInTheDocument()
+  expect(uploaded).toHaveBeenCalledExactlyOnceWith('1', expect.objectContaining({ type: 'image/jpeg', size: 4 }))
+  await waitFor(() => expect(history).toHaveBeenCalledTimes(2))
+  expect(sheet.getByLabelText('Add photo')).toBeEnabled()
 })
 
 test('a photo the server refuses shows its message', async () => {
   server.use(
-    http.post('/api/care-log/:id/photo', () =>
+    http.post('/api/pots/:id/photo', () =>
       HttpResponse.json({ detail: 'Photos can be at most 10 MB.' }, { status: 413 }),
     ),
   )
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:leaf' }))
   const user = renderFarm()
   const sheet = await openPot(BASIL, 'Basil')
-  await waitFor(() => expect(sheet.getByLabelText('Add photo')).toBeEnabled())
 
   await user.upload(sheet.getByLabelText('Add photo'), new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
 
   expect(await sheet.findByRole('alert')).toHaveTextContent('Photos can be at most 10 MB.')
+  expect(sheet.queryByText('Photo saved')).not.toBeInTheDocument()
 })
 
 test('each plant has a stage control with the current stage chosen, and a change sends the patch', async () => {

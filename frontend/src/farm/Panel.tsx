@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { CloseIcon } from '../components/icons'
 import { IconButton } from '../components/ui'
 
@@ -13,6 +13,12 @@ export function Panel({
   onClose?: () => void
   children: ReactNode
 }) {
+  useEffect(() => {
+    if (!onClose) return
+    const escape = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [onClose])
   return (
     <section
       aria-label={label}
@@ -22,7 +28,7 @@ export function Panel({
       }
     >
       {onClose && (
-        <header className="flex items-center gap-3">
+        <header className="sticky -top-4 z-10 -mx-4 -mt-4 flex items-center gap-3 rounded-t-panel bg-cream/95 px-4 pt-4 pb-2 backdrop-blur-md">
           {icon && (
             <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-white/70 text-wood">
               {icon}

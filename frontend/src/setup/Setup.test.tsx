@@ -287,7 +287,7 @@ test('Setup says that plants are arranged on the farm, and links back to it', as
   serveGarden()
   renderSetup()
 
-  expect(await screen.findByText('Plants are added and arranged on the farm: tap Arrange.')).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'Arrange plants on the farm' })).toHaveAttribute('href', '/')
   expect(screen.getByRole('link', { name: 'Garden' })).toHaveAttribute('href', '/')
 })
 
@@ -347,7 +347,38 @@ test('a refused location says so plainly and leaves the search to use', async ()
   await user.click(screen.getByRole('button', { name: 'Use my location' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Location permission was turned down. Search for your town instead.',
+    "Location access is blocked for this site. Allow it in your browser's site settings, or search for your town.",
   )
   expect(screen.getByLabelText('Nearest town or city')).toBeInTheDocument()
+})
+
+test('a saved garden says so in place and with a toast, and shows the place name that was picked', async () => {
+  const garden = serveGarden()
+  server.use(
+    http.patch<never, GardenPatch>('/api/garden', async ({ request }) => {
+      Object.assign(garden, await request.json())
+      return HttpResponse.json(garden)
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit garden' }))
+  await user.type(screen.getByLabelText('Nearest town or city'), 'Demo')
+  await user.click(await screen.findByRole('button', { name: 'Demo Springs' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(screen.getByText('Garden saved.')).toBeInTheDocument()
+  expect(screen.getByText('Demo Springs')).toBeInTheDocument()
+  window.localStorage.clear()
+})
+
+test('making an area smaller than its pots warns before saving', async () => {
+  serveGarden()
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Front yard' }))
+  for (let k = 0; k < 4; k++) await user.click(screen.getByRole('button', { name: 'Narrower' }))
+
+  expect(screen.getByRole('alert')).toHaveTextContent(/pots? would sit outside this size/)
 })

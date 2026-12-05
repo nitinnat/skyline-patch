@@ -57,10 +57,12 @@ export function PotSheet({
   quests,
   day,
   timezone,
+  dip,
   onToast,
   onPaid,
   onClose,
 }: CareEvents & {
+  dip?: number
   pot: TodayPot
   quests: Quest[]
   day: string
@@ -68,17 +70,11 @@ export function PotSheet({
   onClose: () => void
 }) {
   const [draft, setDraft] = useState('')
-  const [logId, setLogId] = useState<number>()
   const history = usePotHistory(pot.id).data
-  const photoLogId = logId ?? history?.[0]?.id
-  const photo = history?.find(({ id }) => id === photoLogId)?.photo_url
   const wateredToday = history?.some(
     ({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today',
   )
-  const care = useCare(pot.id, { onToast, onPaid }, (id) => {
-    setDraft('')
-    setLogId(id)
-  })
+  const care = useCare(pot.id, { onToast, onPaid }, () => setDraft(''))
   const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
   const water = open.find((quest) => quest.kind === 'water')
   const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) =>
@@ -98,6 +94,8 @@ export function PotSheet({
       title={plantNames(pot.plants) || 'Empty pot'}
       media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
       subtitle={subtitle}
+      snap
+      dip={dip}
       onClose={onClose}
     >
       {pot.plants.length ? (
@@ -141,7 +139,7 @@ export function PotSheet({
           <ErrorText error={care.error} />
           <div className="grid grid-cols-2 gap-x-2">
             <NoteField value={draft} onChange={setDraft} />
-            <PhotoInput key={photoLogId} potId={pot.id} logId={photoLogId} hasPhoto={!!photo} photo={photo} />
+            <PhotoInput potId={pot.id} />
           </div>
           <section aria-label="Plants" className="grid gap-3">
             {pot.plants.map((plant) => (

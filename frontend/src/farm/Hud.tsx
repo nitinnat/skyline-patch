@@ -100,7 +100,7 @@ export function GardenChip({
         <Popover.Positioner sideOffset={8} align="start" className="z-50">
           <Popover.Popup
             className={
-              'glass w-72 origin-(--transform-origin) rounded-[1.25rem] p-4 outline-none transition-[transform,opacity] ' +
+              'w-72 origin-(--transform-origin) bg-cream shadow-float ring-1 ring-line rounded-[1.25rem] p-4 outline-none transition-[transform,opacity] ' +
               'duration-200 ease-(--ease-out) data-ending-style:scale-95 data-ending-style:opacity-0 ' +
               'data-ending-style:duration-150 data-starting-style:scale-95 data-starting-style:opacity-0'
             }
@@ -183,8 +183,8 @@ export function Headline({ text }: { text: string }) {
 }
 
 const dockItem =
-  'pressable relative grid min-w-16 place-items-center gap-0.5 rounded-[1.1rem] px-3 pt-2 pb-1.5 text-[0.6875rem] ' +
-  'font-extrabold tracking-wide text-ink-soft aria-[current=page]:text-leaf-deep aria-pressed:bg-white/70 ' +
+  'pressable relative grid min-w-16 place-items-center gap-0.5 rounded-[1.1rem] px-3 pt-2 pb-1.5 text-[0.8125rem] ' +
+  'font-extrabold text-ink-soft aria-[current=page]:text-leaf-deep aria-pressed:bg-white/70 ' +
   'aria-pressed:text-leaf-deep hover:bg-white/50'
 
 export function DockButton({

@@ -11,6 +11,7 @@ import { Panel } from './Panel'
 
 export function PlaceBanner({ chosen: { decoration, item }, onDone }: { chosen: Owned; onDone: () => void }) {
   const client = useQueryClient()
+  const moving = decoration.x !== null
   const { mutate, isPending, error } = useMutation({
     mutationFn: ({ x, y }: Point) => api.placeDecoration(decoration.id, x, y),
     onSuccess: async () => {
@@ -31,12 +32,14 @@ export function PlaceBanner({ chosen: { decoration, item }, onDone }: { chosen: 
     if (!isPending) return bridge.on('tile-tap', mutate)
   }, [isPending, mutate])
   return (
-    <Panel label="Place a decoration">
+    <Panel label={moving ? 'Move a decoration' : 'Place a decoration'}>
       <div className="flex items-center gap-3">
         <span className="grid size-12 shrink-0 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
           <DecorationIcon item={item.key} size={34} />
         </span>
-        <p className="flex-1 font-bold">Tap a free spot for the {item.name}.</p>
+        <p className="flex-1 font-bold">
+          {moving ? `Tap a new spot for the ${item.name}.` : `Tap a free spot for the ${item.name}.`}
+        </p>
         <Button disabled={isPending} onClick={onDone}>
           Cancel
         </Button>

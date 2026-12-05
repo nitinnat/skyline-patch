@@ -37,6 +37,7 @@ function OpenQuest({
         onAnswer={(answer, from) => care.mutate({ send: answer.send, note: null, from, kind: quest.kind })}
         openLabel={pot ? `Open ${plantNames(pot.plants) || 'pot'}` : undefined}
         onOpen={pot && (() => onOpen(pot.id))}
+        compact
       />
       {care.error && (
         <p role="alert" className="px-2 pt-1.5 text-sm font-semibold text-berry">
@@ -129,36 +130,45 @@ export function TodayPanel({
   const earned = done.reduce((sum, quest) => sum + quest.reward_coins, 0)
   const total = today.quests.length
   return (
-    <section aria-labelledby={heading} className="grid content-start gap-3">
-      <div className="flex items-end justify-between gap-3 px-1">
-        <div>
-          <h2 id={heading} className={inSheet ? 'sr-only' : 'text-[1.375rem] leading-tight font-semibold'}>
-            Today
-          </h2>
-          <p className="text-sm font-semibold text-ink-soft">
-            {total ? `${done.length} of ${total} done` : 'Nothing asked of you'}
-          </p>
+    <section aria-labelledby={heading} className="grid content-start gap-2.5">
+      <div
+        className={
+          'sticky z-20 grid gap-2.5 pb-1 ' +
+          (inSheet
+            ? '-top-px -mx-5 bg-paper px-5 pt-0.5'
+            : '-top-4 -mx-4 -mt-4 rounded-t-panel bg-cream/95 px-4 pt-4 backdrop-blur-md')
+        }
+      >
+        <div className="flex items-end justify-between gap-3 px-1">
+          <div>
+            <h2 id={heading} className={inSheet ? 'sr-only' : 'text-[1.375rem] leading-tight font-semibold'}>
+              Today
+            </h2>
+            <p className="text-sm font-semibold text-ink-soft">
+              {total ? `${done.length} of ${total} done` : 'Nothing asked of you'}
+            </p>
+          </div>
+          <div className="flex items-center gap-1">
+            {open.length > 0 && <CoinPill coins={open.reduce((sum, quest) => sum + quest.reward_coins, 0)} />}
+            {onCollapse && (
+              <IconButton label="Hide today's quests" look="ghost" className="-mr-1.5" onClick={onCollapse}>
+                <ChevronIcon size={20} className="rotate-180" />
+              </IconButton>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {open.length > 0 && <CoinPill coins={open.reduce((sum, quest) => sum + quest.reward_coins, 0)} />}
-          {onCollapse && (
-            <IconButton label="Hide today's quests" look="ghost" className="-mr-1.5" onClick={onCollapse}>
-              <ChevronIcon size={20} className="rotate-180" />
-            </IconButton>
-          )}
-        </div>
+        {total > 0 && (
+          <div aria-hidden className="h-2 overflow-hidden rounded-full bg-ink/[0.07]">
+            <div
+              className="h-full origin-left rounded-full bg-linear-to-r from-leaf to-[#6fb35a] transition-transform duration-700 ease-(--ease-out)"
+              style={{ transform: `scaleX(${done.length / total})` }}
+            />
+          </div>
+        )}
       </div>
-      {total > 0 && (
-        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-ink/[0.07]">
-          <div
-            className="h-full origin-left rounded-full bg-linear-to-r from-leaf to-[#6fb35a] transition-transform duration-700 ease-(--ease-out)"
-            style={{ transform: `scaleX(${done.length / total})` }}
-          />
-        </div>
-      )}
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
       {total + resting.length ? (
-        <ul aria-label="Today's quests" className="grid gap-2.5">
+        <ul aria-label="Today's quests" className="grid gap-2">
           {open.map((quest, index) => (
             <OpenQuest
               key={quest.id}

@@ -11,10 +11,12 @@ import { Panel } from './Panel'
 export function ShopPanel({
   farm,
   onToast,
+  onToday,
   onClose,
 }: {
   farm: FarmOut
   onToast: (message: string) => void
+  onToday: () => void
   onClose: () => void
 }) {
   const client = useQueryClient()
@@ -29,6 +31,15 @@ export function ShopPanel({
   })
   return (
     <Panel label="Shop" icon={<ShopIcon size={22} />} onClose={onClose}>
+      {farm.catalogue.some((item) => item.price > farm.coins) && (
+        <div className="flex items-center gap-3 rounded-card bg-coin-soft/80 p-2.5 pl-3.5 ring-1 ring-coin/30">
+          <CoinIcon size={22} />
+          <p className="flex-1 text-sm font-bold">Coins come from today's quests.</p>
+          <Button size="sm" onClick={onToday}>
+            See Today
+          </Button>
+        </div>
+      )}
       <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {farm.catalogue.map((item) => {
           const short = farm.coins < item.price
@@ -40,9 +51,9 @@ export function ShopPanel({
               <div className="grid h-20 place-items-center rounded-[0.9rem] bg-radial-[at_50%_40%] from-white to-floor">
                 <DecorationIcon item={item.key} size={52} />
               </div>
-              <div className="flex items-center justify-between gap-1 px-0.5">
-                <span className="truncate text-sm font-extrabold">{item.name}</span>
-                <span className="tabular flex shrink-0 items-center gap-0.5 text-sm font-extrabold text-[#7a5408]">
+              <div className="grid gap-0.5 px-0.5">
+                <span className="line-clamp-2 min-h-[2.5em] text-sm leading-tight font-extrabold">{item.name}</span>
+                <span className="tabular flex items-center gap-0.5 text-sm font-extrabold text-[#7a5408]">
                   <CoinIcon size={16} />
                   {item.price}
                 </span>
@@ -54,7 +65,7 @@ export function ShopPanel({
                 disabled={buy.isPending || short}
                 onClick={() => buy.mutate(item)}
               >
-                Buy
+                {short ? `Need ${item.price - farm.coins} more` : 'Buy'}
               </Button>
               {buy.variables?.key === item.key && <ErrorText error={buy.error} />}
             </li>

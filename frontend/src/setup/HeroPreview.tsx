@@ -3,7 +3,15 @@ import { useGarden } from '../api/queries'
 import type { Outfit } from '../world/types'
 import type { HeroView } from './heroView'
 
-export function HeroPreview({ outfit, beard }: { outfit: Outfit; beard: boolean }) {
+export function HeroPreview({
+  outfit,
+  beard,
+  className = 'h-56 w-40',
+}: {
+  outfit: Outfit
+  beard: boolean
+  className?: string
+}) {
   const garden = useGarden().data
   const canvas = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState<HeroView>()
@@ -34,7 +42,9 @@ export function HeroPreview({ outfit, beard }: { outfit: Outfit; beard: boolean 
   }, [view, outfit, beard])
 
   return (
-    <div className="relative h-56 w-40 shrink-0 overflow-hidden rounded-[1.25rem] bg-linear-to-b from-[#cfeaff] via-[#e9f3f5] to-[#f6eedd] ring-1 ring-line">
+    <div
+      className={`relative shrink-0 overflow-hidden rounded-[1.25rem] bg-linear-to-b from-[#cfeaff] via-[#e9f3f5] to-[#f6eedd] ring-1 ring-line ${className}`}
+    >
       <canvas ref={canvas} role="img" aria-label="Your character" className="absolute inset-0 size-full" />
       {status === 'unsupported' ? (
         <p className="absolute inset-0 grid place-items-center p-2 text-center text-sm">

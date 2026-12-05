@@ -7,6 +7,7 @@ import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { type Owned, owned } from './grid'
 import { Panel } from './Panel'
+import { shedNames, whereIs } from './shedLabels'
 
 export function ShedPanel({
   farm,
@@ -26,11 +27,12 @@ export function ShedPanel({
     },
   })
   const items = owned(farm)
+  const names = shedNames(items)
   return (
     <Panel label="Shed" icon={<ShedIcon size={22} />} onClose={onClose}>
       {items.length ? (
         <ul className="grid gap-2">
-          {items.map((entry) => (
+          {items.map((entry, index) => (
             <li
               key={entry.decoration.id}
               className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-cream/90 p-2 pr-2.5 shadow-chip ring-1 ring-line"
@@ -39,16 +41,18 @@ export function ShedPanel({
                 <DecorationIcon item={entry.item.key} size={34} />
               </span>
               <span className="grid flex-1 leading-tight">
-                <span className="font-extrabold">{entry.item.name}</span>
+                <span className="font-extrabold">{names[index]}</span>
                 <span className="text-xs font-bold text-ink-soft">
-                  {entry.decoration.x === null ? 'In the shed' : 'On the farm'}
+                  {entry.decoration.x === null || entry.decoration.y === null
+                    ? 'In the shed'
+                    : whereIs(farm.layout, entry.decoration.x, entry.decoration.y)}
                 </span>
               </span>
               {entry.decoration.x === null ? (
                 <Button
                   look="primary"
                   size="sm"
-                  aria-label={`Place ${entry.item.name}`}
+                  aria-label={`Place ${names[index]}`}
                   disabled={store.isPending}
                   onClick={() => onPlace(entry)}
                 >
@@ -58,7 +62,7 @@ export function ShedPanel({
                 <div className="flex gap-1.5">
                   <Button
                     size="sm"
-                    aria-label={`Move ${entry.item.name}`}
+                    aria-label={`Move ${names[index]}`}
                     disabled={store.isPending}
                     onClick={() => onPlace(entry)}
                   >
@@ -67,7 +71,7 @@ export function ShedPanel({
                   <Button
                     size="sm"
                     look="ghost"
-                    aria-label={`Put away ${entry.item.name}`}
+                    aria-label={`Put away ${names[index]}`}
                     disabled={store.isPending}
                     onClick={() => store.mutate(entry.decoration.id)}
                   >

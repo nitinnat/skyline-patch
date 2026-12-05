@@ -3,11 +3,18 @@ import type { Area, Pot, PotPatch, PotSize } from '../api/types'
 import { MoveIcon, PlusIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { Button, Confirm, ErrorText, Sheet } from '../components/ui'
-import { SIZE_LABELS, spot } from '../labels'
+import { plantNames, SIZE_LABELS, spot } from '../labels'
 import { Chips, Stepper } from './controls'
 import { footprint, unless409 } from './footprint'
 import { PlantRow } from './PlantRow'
 import { useGardenMutation } from './useGardenMutation'
+
+const removal = (names: string[]) =>
+  names.length === 0
+    ? 'Remove this empty pot?'
+    : names.length === 1
+      ? `Remove the ${names[0]}'s pot? Its care history stays.`
+      : `Remove the pot with the ${names.join(' and ')}? Their care history stays.`
 
 export function PotPanel({
   pot,
@@ -17,7 +24,7 @@ export function PotPanel({
   onAddPlant,
 }: {
   pot: Pot
-  area: Pick<Area, 'width_ft' | 'depth_ft'>
+  area: Pick<Area, 'width_ft' | 'depth_ft'> & { name?: string }
   onClose: () => void
   onMove: () => void
   onAddPlant: () => void
@@ -29,7 +36,7 @@ export function PotPanel({
   const cover = (next: { w: number; h: number }) => change.mutate(next)
   return (
     <Sheet
-      title={`Pot at ${spot(x, y)}`}
+      title={plantNames(pot.plants) || 'Empty pot'}
       media={
         <PlantThumb
           plants={pot.plants.map((plant) => ({ ...plant.profile, stage: plant.stage }))}
@@ -40,7 +47,7 @@ export function PotPanel({
       }
       subtitle={
         <p className="text-sm font-semibold text-ink-soft">
-          {w} by {h} feet
+          {[area.name, spot(x, y), `${w} by ${h} feet`].filter(Boolean).join(', ')}
         </p>
       }
       onClose={onClose}
@@ -88,12 +95,17 @@ export function PotPanel({
       </div>
       <ErrorText error={unless409(change.error, "It doesn't fit: that space is taken or off the edge.")} />
       <div className="flex flex-wrap gap-2">
-        <Button onClick={onMove}>
+        <Button
+          onClick={() => {
+            change.reset()
+            onMove()
+          }}
+        >
           <MoveIcon size={18} /> Move
         </Button>
         <Confirm
           label="Remove pot"
-          question={pot.plants.length ? "Remove this pot? Its plants' care history stays." : 'Remove this pot?'}
+          question={removal(pot.plants.map(({ name }) => name))}
           choices={{ Remove: () => api.deletePot(pot.id) }}
         />
       </div>

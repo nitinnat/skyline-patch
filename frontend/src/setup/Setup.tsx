@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import type { Area, Garden } from '../api/types'
 import { ChevronIcon, LayoutIcon, PlusIcon } from '../components/icons'
 import { play } from '../components/sound'
+import { useToast } from '../components/Toast'
 import { Button, Confirm } from '../components/ui'
 import { count, KIND_LABELS, SUN_LABELS } from '../labels'
 import { AreaForm, type Draft, draftOf, NEW_AREA } from './AreaForm'
@@ -17,11 +18,12 @@ const describe = (area: Pick<Area, 'width_ft' | 'depth_ft' | 'kind' | 'sun' | 'r
 
 const panel = 'rounded-panel bg-cream p-4 shadow-card ring-1 ring-line sm:p-5'
 
-function Preview({ draft, pots }: { draft: Draft; pots?: Area['pots'] }) {
+function Preview({ draft, pots = [] }: { draft: Draft; pots?: Area['pots'] }) {
+  const outside = pots.filter(({ x, y, w, h }) => x + w > draft.width_ft || y + h > draft.depth_ft).length
   return (
     <div
       data-testid="preview"
-      className="grid place-items-center rounded-card bg-radial-[at_50%_30%] from-[#eef6e6] to-[#d7e8c8] p-3"
+      className="grid place-items-center gap-2 rounded-card bg-radial-[at_50%_30%] from-[#eef6e6] to-[#d7e8c8] p-3"
     >
       <YardPreview
         width={draft.width_ft}
@@ -29,8 +31,14 @@ function Preview({ draft, pots }: { draft: Draft; pots?: Area['pots'] }) {
         kind={draft.kind}
         sun={draft.sun}
         pots={pots}
-        className="max-h-44 w-full"
+        className="max-h-48 w-full"
       />
+      {outside > 0 && (
+        <p role="alert" className="rounded-full bg-berry/10 px-3 py-1 text-sm font-bold text-berry">
+          {outside === 1 ? '1 pot would sit' : `${outside} pots would sit`} outside this size. Move it on the farm
+          first.
+        </p>
+      )}
     </div>
   )
 }
@@ -62,7 +70,7 @@ function NewArea({ onAdded, onCancel }: { onAdded: (area: Area) => void; onCance
   )
 }
 
-function AreaCard({ area }: { area: Area }) {
+function AreaCard({ area, onSaved }: { area: Area; onSaved: (message: string) => void }) {
   const [draft, setDraft] = useState<Draft>()
   const save = useGardenMutation((body: Draft) => api.updateArea(area.id, body))
   const close = () => {
@@ -80,7 +88,14 @@ function AreaCard({ area }: { area: Area }) {
           pending={save.isPending}
           error={save.error}
           onChange={setDraft}
-          onSubmit={() => save.mutate(draft, { onSuccess: close })}
+          onSubmit={() =>
+            save.mutate(draft, {
+              onSuccess: () => {
+                close()
+                onSaved(`${draft.name} saved.`)
+              },
+            })
+          }
           onCancel={close}
         >
           <Confirm
@@ -120,10 +135,30 @@ function AreaCard({ area }: { area: Area }) {
   )
 }
 
-function Areas({ garden }: { garden: Garden }) {
+function Hills() {
+  return (
+    <svg aria-hidden viewBox="0 0 400 90" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
+      <defs>
+        <linearGradient id="setup-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#cfe9f7" />
+          <stop offset="1" stopColor="#eef6e6" />
+        </linearGradient>
+      </defs>
+      <rect width="400" height="90" fill="url(#setup-sky)" />
+      <circle cx="338" cy="30" r="16" fill="#f7c84a" />
+      <path d="M0 62 C60 40 120 44 180 58 C240 72 300 46 400 52 V90 H0Z" fill="#a9d18c" />
+      <path d="M0 74 C80 60 150 66 220 76 C290 86 340 70 400 72 V90 H0Z" fill="#7fb663" />
+    </svg>
+  )
+}
+
+function Areas({ garden, onSaved }: { garden: Garden; onSaved: (message: string) => void }) {
   const [adding, setAdding] = useState(false)
   return (
-    <section aria-label="Areas" className={`${panel} grid content-start gap-4`}>
+    <section aria-label="Areas" className={`${panel} grid content-start gap-4 overflow-hidden`}>
+      <div className="relative -mx-4 -mt-4 h-20 sm:-mx-5 sm:-mt-5">
+        <Hills />
+      </div>
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Areas</h2>
@@ -139,7 +174,7 @@ function Areas({ garden }: { garden: Garden }) {
       {garden.areas.length > 0 ? (
         <ul className="grid gap-2.5">
           {garden.areas.map((area) => (
-            <AreaCard key={area.id} area={area} />
+            <AreaCard key={area.id} area={area} onSaved={onSaved} />
           ))}
         </ul>
       ) : (
@@ -147,10 +182,16 @@ function Areas({ garden }: { garden: Garden }) {
           <p className="rounded-card bg-paper p-4 text-center text-ink-soft">No areas yet. Add your first one.</p>
         )
       )}
-      <p className="flex items-start gap-2 rounded-card bg-leaf-soft/70 p-3 text-sm font-semibold text-leaf-deep">
-        <LayoutIcon size={18} className="mt-0.5 shrink-0" />
-        Plants are added and arranged on the farm: tap Arrange.
-      </p>
+      {garden.areas.length > 0 && (
+        <Link
+          to="/"
+          state={{ arrange: true }}
+          className="pressable flex min-h-12 items-center justify-center gap-2 rounded-[0.875rem] bg-leaf-soft px-4 font-bold text-leaf-deep ring-1 ring-leaf/30"
+        >
+          <LayoutIcon size={18} />
+          Arrange plants on the farm
+        </Link>
+      )}
     </section>
   )
 }
@@ -266,19 +307,21 @@ function FirstRun({ garden }: { garden: Garden | null }) {
 
 export function Setup({ garden }: { garden: Garden | null }) {
   const [welcome] = useState(() => !garden?.areas.length)
+  const { toast, show } = useToast()
   return (
     <div className="min-h-dvh bg-paper bg-[radial-gradient(ellipse_at_top,#f3ead3,transparent_60%)] pb-[calc(env(safe-area-inset-bottom)+2rem)]">
       <TopBar back={!!garden && !welcome} />
       {!garden || welcome ? (
         <FirstRun garden={garden} />
       ) : (
-        <div className="mx-auto grid max-w-5xl items-start gap-4 px-4 py-5 lg:grid-cols-2 lg:gap-5">
-          <div className={panel}>
-            <GardenDetails garden={garden} />
+        <div className="mx-auto grid max-w-6xl items-start gap-4 px-4 py-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6 lg:py-8">
+          <div className={`${panel} lg:sticky lg:top-24`}>
+            <GardenDetails garden={garden} onSaved={(message) => show(message)} />
           </div>
-          <Areas garden={garden} />
+          <Areas garden={garden} onSaved={(message) => show(message)} />
         </div>
       )}
+      {toast}
     </div>
   )
 }

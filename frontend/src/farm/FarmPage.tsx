@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { ambience } from '../audio'
 import { SoundControl } from '../audio/SoundControl'
 import { useFarm, useGarden, useToday } from '../api/queries'
@@ -40,7 +40,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
   const base = useRef<HTMLDivElement>(null)
-  const [editing, setEditing] = useState(false)
+  const arrange = useLocation().state?.arrange === true
+  const [editing, setEditing] = useState(arrange)
+  const [dip, setDip] = useState(0)
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
   const [game, setGame] = useState<'loading' | 'ready' | 'failed' | 'no-webgl'>('loading')
@@ -138,7 +140,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
   const events = {
     onToast: show,
-    onPaid: (from: Element | null) => setFlight(flightFromElement(from)),
+    onPaid: (from: Element | null) => {
+      setFlight(flightFromElement(from))
+      setDip((n) => n + 1)
+    },
   }
   const openPot = (id: number) => {
     play('open')
@@ -149,7 +154,19 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const panel = () => {
     if (placing) return <PlaceBanner chosen={placing} onDone={() => setPlacing(undefined)} />
     if (closed) return null
-    if (interaction?.kind === 'shop') return <ShopPanel farm={farm} onToast={show} onClose={() => setClosed(true)} />
+    if (interaction?.kind === 'shop')
+      return (
+        <ShopPanel
+          farm={farm}
+          onToast={show}
+          onToday={() => {
+            setClosed(true)
+            if (wide) setPanelOpen(true)
+            else setTodayOpen(true)
+          }}
+          onClose={() => setClosed(true)}
+        />
+      )
     if (interaction?.kind === 'shed')
       return <ShedPanel farm={farm} onPlace={setPlacing} onClose={() => setClosed(true)} />
     return null
@@ -328,7 +345,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       </div>
 
       {!wide && todayOpen && today.data && (
-        <Sheet title="Today" onClose={() => setTodayOpen(false)}>
+        <Sheet title="Today" snap dip={dip} onClose={() => setTodayOpen(false)}>
           {quests(true)}
         </Sheet>
       )}
@@ -339,6 +356,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           quests={today.data.quests}
           day={today.data.day}
           timezone={garden.timezone}
+          dip={dip}
           {...events}
           onClose={() => setPotId(undefined)}
         />

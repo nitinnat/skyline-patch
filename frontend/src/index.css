@@ -249,3 +249,11 @@
 .farm-scene > div:has(> button[aria-label^='Zoom']) > button:active {
   transform: scale(0.94);
 }
+
+.farm-scene > div:has(> button[aria-label^='Zoom']) > button[aria-label='Find me'] {
+  font-size: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232f2520' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%232f2520'/%3E%3Cpath d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3'/%3E%3C/svg%3E"), linear-gradient(rgb(255 251 243 / 0.78), rgb(255 251 243 / 0.78));
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 22px 22px, cover;
+}

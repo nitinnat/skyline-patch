@@ -325,7 +325,7 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
   await stand(SHED)
 
   expect(screen.getByRole('heading', { name: 'Shed' })).toBeInTheDocument()
-  expect(rows('Shed')).toEqual(['BenchOn the farmMovePut away', 'LanternIn the shedPlace'])
+  expect(rows('Shed')).toEqual([expect.stringMatching(/^BenchBy the .+MovePut away$/), 'LanternIn the shedPlace'])
 })
 
 test('an empty shed points to the shop', async () => {
@@ -416,7 +416,8 @@ test('Move places a decoration that is already out, and tells the farm which one
 
   await user.click(panel('Shed').getByRole('button', { name: 'Move Bench' }))
 
-  expect(screen.getByText('Tap a free spot for the Bench.')).toBeInTheDocument()
+  expect(screen.getByText('Tap a new spot for the Bench.')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Move a decoration' })).toBeInTheDocument()
   expect(mode.mock.calls).toEqual([[bench.id]])
 
   await tap()
@@ -500,5 +501,21 @@ test('the Shop button in the dock opens and closes the shop without walking ther
 
   expect(screen.getByRole('region', { name: 'Shop' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Shop' }))
+  expect(screen.queryByRole('region', { name: 'Shop' })).not.toBeInTheDocument()
+})
+
+test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
+  serveFarm((farm) => {
+    farm.coins = 50
+  })
+  const { user } = await renderFarm()
+  await stand(SHOP)
+
+  await waitFor(() =>
+    expect(panel('Shop').getByRole('button', { name: 'Buy Lantern' })).toHaveTextContent('Need 10 more'),
+  )
+  expect(panel('Shop').getByText("Coins come from today's quests.")).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+
   expect(screen.queryByRole('region', { name: 'Shop' })).not.toBeInTheDocument()
 })

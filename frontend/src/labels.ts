@@ -65,6 +65,7 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   looked_ok: 'Looked good',
   looked_off: 'Something was off',
   stage_changed: 'Stage changed',
+  photo: 'Photo',
 }
 
 export function keysOf<K extends string>(labels: Record<K, string>) {
