@@ -168,7 +168,7 @@ async def test_media_serves_only_stored_photo_names(client, media_dir, name):
         ("localhost:5180", True),
         ("127.0.0.1:5180", True),
         ("[::1]:5180", True),
-        ("192.168.4.20:5181", True),
+        ("192.168.1.30:5181", True),
         ("10.0.0.7:5181", True),
         ("garden-laptop.local:5181", True),
         ("evil.example", False),
