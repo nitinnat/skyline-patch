@@ -32,6 +32,19 @@ test('a splash adds droplets for a moment and then cleans up', () => {
   expect(scene.children.length).toBe(0)
 })
 
+test('a splash throws drops big and bright enough to read at the zoom of a laptop', () => {
+  const scene = new THREE.Scene()
+  playWaterSplash(scene, new THREE.Vector3(1, 0.4, 2))
+  after(0.3)
+  const drops = scene.children.find((child): child is THREE.InstancedMesh => child instanceof THREE.InstancedMesh)
+  const shape = new THREE.Matrix4()
+  drops?.getMatrixAt(0, shape)
+  const scale = new THREE.Vector3().setFromMatrixScale(shape)
+  const material = drops?.material
+  expect(scale.x).toBeGreaterThan(0.09)
+  expect(material instanceof THREE.MeshStandardMaterial && material.emissiveIntensity).toBeGreaterThan(0.5)
+})
+
 test('a popped marker sparkles, then leaves its parent', async () => {
   const pot = new THREE.Group()
   const marker = new THREE.Group()
@@ -71,4 +84,17 @@ test('wildlife draws its creatures on the motion runner and leaves nothing behin
   life.dispose()
   expect(after(0)).toBe(false)
   expect(scene.children).toEqual([])
+})
+
+test('on a day too cold for insects only the birds come out', () => {
+  const scene = new THREE.Scene()
+  const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
+  const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
+    habitat: { flowers: spots, ground: spots, shelter: [], perches: [], lamps: [] },
+  })
+  life.feel(41)
+  for (let t = 0.1; t < 3; t += 0.1) after(t)
+  const drawn = life.object.children.flatMap((child) => (child instanceof THREE.InstancedMesh && child.visible ? [child.count] : []))
+  expect(drawn).toEqual([3])
+  life.dispose()
 })

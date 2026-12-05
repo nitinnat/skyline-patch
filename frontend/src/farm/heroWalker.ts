@@ -33,6 +33,8 @@ export class HeroWalker {
   private facing = 0
   private pose: Pose = 'idle'
   private acting: { action: Action; left: number } | null = null
+  // Where he steps to within his tile to tend a pot, until he walks on.
+  private standing: THREE.Vector3 | null = null
   private hero: Hero | null = null
   private opened: Interaction | null = null
   private gone = false
@@ -99,8 +101,9 @@ export class HeroWalker {
     this.acting = null
   }
 
-  act(action: Action, toward: Point) {
-    this.facing = FACING[directionTo(this.tile, toward)]
+  act(action: Action, { at, face }: { at: { x: number; z: number }; face: number }) {
+    this.facing = face
+    this.standing = new THREE.Vector3(at.x, 0.02, at.z)
     this.acting = { action, left: ACTION_SECONDS[action] }
   }
 
@@ -114,6 +117,7 @@ export class HeroWalker {
     this.tile = tile
     const { x, z } = centre(tile)
     this.body.position.set(x, 0.02, z)
+    this.standing = null
     this.step.t = 1
     this.arrive()
   }
@@ -123,6 +127,7 @@ export class HeroWalker {
     if (held) this.route = []
     if (this.walking) this.advance(dt)
     else {
+      if (this.standing) this.body.position.lerp(this.standing, Math.min(1, dt * 8))
       if (held) this.facing = FACING[held]
       const next = this.onward().next
       if (next) {
@@ -147,6 +152,7 @@ export class HeroWalker {
   private walk(next: Point) {
     this.walking = true
     this.acting = null
+    this.standing = null
     this.facing = FACING[directionTo(this.tile, next)]
     this.step.from.copy(this.body.position)
     const { x, z } = centre(next)
