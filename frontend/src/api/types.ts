@@ -195,6 +195,10 @@ export interface PhotoOut {
   photo_url: string
 }
 
+export interface PotPhotoOut extends PhotoOut {
+  log_id: number
+}
+
 export interface HistoryEntry {
   id: number
   action: LogAction

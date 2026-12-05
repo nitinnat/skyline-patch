@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.router import POTS, get_pot
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
-from app.quests.actions import attach_photo, complete_quest, pot_history, water_pot
+from app.quests.actions import add_pot_photo, attach_photo, complete_quest, pot_history, water_pot
 from app.quests.economy import RAIN_RESET_IN
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PhotoOut, TodayOut, WaterIn
+from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PhotoOut, PotPhotoOut, TodayOut, WaterIn
 from app.quests.sync import sync_quests
 from app.quests.titles import quest_title
 from app.weather.client import DayWeather
@@ -122,6 +122,19 @@ async def add_photo(
     photo_url = await attach_photo(session, garden, log_id, file)
     await session.commit()
     return PhotoOut(photo_url=photo_url)
+
+
+@router.post("/pots/{pot_id}/photo", response_model=PotPhotoOut, status_code=201)
+async def add_pot_photo_route(
+    file: UploadFile,
+    pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> PotPhotoOut:
+    result = await add_pot_photo(session, garden, pot, file, now)
+    await session.commit()
+    return result
 
 
 @router.get("/pots/{pot_id}/history", response_model=list[HistoryEntry])

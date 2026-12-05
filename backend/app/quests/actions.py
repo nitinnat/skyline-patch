@@ -10,7 +10,7 @@ from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind,
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
 from app.quests.photos import MEDIA_URL, save_photo
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import ActionOut, CompleteIn, WaterIn
+from app.quests.schemas import ActionOut, CompleteIn, PotPhotoOut, WaterIn
 from app.quests.sync import WETTINGS, Synced
 
 logger = logging.getLogger(__name__)
@@ -160,6 +160,15 @@ async def attach_photo(session: AsyncSession, garden: Garden, log_id: int, file:
     log.photo_path = await save_photo(file)
     logger.info("[photo] log=%s file=%s bytes=%s", log.id, log.photo_path, file.size)
     return f"{MEDIA_URL}/{log.photo_path}"
+
+
+async def add_pot_photo(
+    session: AsyncSession, garden: Garden, pot: Pot, file: UploadFile, now: datetime
+) -> PotPhotoOut:
+    photo_path = await save_photo(file)
+    log_id = await add_log(session, garden, now, pot_id=pot.id, action=LogAction.photo, photo_path=photo_path)
+    logger.info("[pot_photo] pot=%s log=%s file=%s bytes=%s", pot.id, log_id, photo_path, file.size)
+    return PotPhotoOut(log_id=log_id, photo_url=f"{MEDIA_URL}/{photo_path}")
 
 
 async def pot_history(session: AsyncSession, pot_id: int, limit: int) -> Sequence[RowMapping]:
