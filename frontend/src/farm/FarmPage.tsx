@@ -9,11 +9,12 @@ import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
-import { CoinFlight, type Flight, flightFromElement } from '../garden/CoinFlight'
+import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
 import { seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
+import { useAnswerBeat } from './beat'
 import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
@@ -58,8 +59,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1440)
   const [yards, setYards] = useState<{ areaId: number; name: string }[]>([])
   const [yard, setYard] = useState<number>()
-  const [flight, setFlight] = useState<Flight>()
-  const [landed] = useState(() => () => setFlight(undefined))
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
   const [visiting, setVisiting] = useState(false)
@@ -69,6 +68,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const pots = useRef(new Set<number>())
   const rewards = useRewards()
   const { add, next, visited } = rewards
+  const beat = useAnswerBeat(farm)
+  const { landed, released } = beat
   const show = useCallback(
     (message: string, coins = 0) => add({ kind: 'toast', id: performance.now(), message, coins }),
     [add],
@@ -88,7 +89,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   })
   useWrapUpCard(
     !!today.data,
-    rewards.queue.length > 0 || !!flight || mode.kind !== 'play' || overlay.kind !== 'none' || scene.game !== 'ready',
+    rewards.queue.length > 0 ||
+      beat.beats.length > 0 ||
+      mode.kind !== 'play' ||
+      overlay.kind !== 'none' ||
+      scene.game !== 'ready',
     useCallback((wrap: WrapUp) => add({ kind: 'wrap', wrap }), [add]),
   )
 
@@ -117,16 +122,18 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         show('Arranging is on. Drag the pot to a free square.')
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
+      bridge.on('visit-landed', ({ potId, at }) => landed(potId, at)),
       bridge.on('visits-pending', (pending) => {
         setVisiting(pending)
-        if (pending) add({ kind: 'visit' })
-        else visited()
+        if (pending) return add({ kind: 'visit' })
+        visited()
+        released()
       }),
       bridge.on('level-up', ({ level, unlocked }) => add({ kind: 'level', level, unlocked })),
       bridge.on('plant-grew', () => play('grow')),
     ]
     return () => offs.forEach((off) => off())
-  }, [show, add, visited])
+  }, [show, add, visited, landed, released])
   useEffect(() => {
     if (editing) return
     return bridge.on('open-pot', (id) => {
@@ -198,7 +205,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
   const events = {
     onToast: show,
-    onPaid: (from: Element | null) => setFlight(flightFromElement(from)),
+    onPaid: (potId: number, from: Element | null) => {
+      beat.paid({ id: performance.now(), potId, from: centreOf(from) })
+      if (scene.game !== 'ready') released()
+    },
   }
   const held = { hold: visiting, onCover: setCover, onLift: () => bridge.emit('resolve-visits', null) }
   const openToday = () => {
@@ -267,8 +277,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       <FarmHeader
         ref={header}
         garden={garden}
-        coins={farm.coins}
-        progress={farm}
+        coins={beat.coins}
+        progress={beat.progress}
         celebrating={rewards.current?.kind === 'level'}
         today={today.data}
         now={weather}
@@ -437,7 +447,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       )}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
-      {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
+      {beat.beats.map(
+        (flying) =>
+          flying.phase !== 'waiting' && (
+            <CoinFlight key={flying.id} id={flying.id} from={flying.from} onLand={beat.arrived} onDone={beat.done} />
+          ),
+      )}
     </div>
   )
 }

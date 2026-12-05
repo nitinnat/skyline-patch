@@ -16,13 +16,19 @@ const memory = (saved?: string) => {
 describe('audio settings', () => {
   it('starts gentle and unmuted', () => {
     expect(createSettings(() => memory()).get()).toEqual(DEFAULTS)
-    expect(DEFAULTS).toEqual({ muted: false, volume: 0.7, musicMuted: false, music: 0.5 })
+    expect(DEFAULTS).toEqual({ muted: false, volume: 0.7, musicMuted: false, music: 0.5, haptics: true })
   })
 
   it('keeps a change for the next visit', () => {
     const storage = memory()
-    createSettings(() => storage).set({ muted: true, volume: 0.4, musicMuted: true, music: 0.2 })
-    expect(createSettings(() => storage).get()).toEqual({ muted: true, volume: 0.4, musicMuted: true, music: 0.2 })
+    createSettings(() => storage).set({ muted: true, volume: 0.4, musicMuted: true, music: 0.2, haptics: false })
+    expect(createSettings(() => storage).get()).toEqual({
+      muted: true,
+      volume: 0.4,
+      musicMuted: true,
+      music: 0.2,
+      haptics: false,
+    })
   })
 
   it('changes one field without losing the other', () => {
@@ -47,7 +53,7 @@ describe('audio settings', () => {
   it('falls back to the defaults on damaged or odd saved values', () => {
     expect(createSettings(() => memory('{not json')).get()).toEqual(DEFAULTS)
     expect(createSettings(() => memory('null')).get()).toEqual(DEFAULTS)
-    expect(createSettings(() => memory('{"muted":"yes","volume":"loud"}')).get()).toEqual(DEFAULTS)
+    expect(createSettings(() => memory('{"muted":"yes","volume":"loud","haptics":"no"}')).get()).toEqual(DEFAULTS)
     expect(createSettings(() => memory('{"muted":false,"volume":0.3}')).get()).toEqual({ ...DEFAULTS, volume: 0.3 })
   })
 
