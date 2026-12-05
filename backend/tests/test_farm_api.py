@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from app.farm.layout import build_layout
+from app.farm.service import reconcile_every_garden
 from app.models import (
     Area,
     Garden,
@@ -30,14 +31,14 @@ NOT_ENOUGH = {"detail": "Not enough coins."}
 TAKEN = {"detail": "That spot is taken."}
 NO_DECORATION = {"detail": "Decoration not found."}
 CATALOGUE = [
-    {"key": "fence", "name": "Fence", "price": 30, "sprite": "deco_fence", "walkable": False},
-    {"key": "stepping_stone", "name": "Stepping stone", "price": 30, "sprite": "deco_stepping_stone", "walkable": True},
-    {"key": "flower_bed", "name": "Flower bed", "price": 40, "sprite": "deco_flower_bed", "walkable": False},
-    {"key": "signpost", "name": "Signpost", "price": 40, "sprite": "deco_signpost", "walkable": False},
-    {"key": "barrel", "name": "Barrel", "price": 50, "sprite": "deco_barrel", "walkable": False},
-    {"key": "lantern", "name": "Lantern", "price": 60, "sprite": "deco_lantern", "walkable": False},
-    {"key": "bench", "name": "Bench", "price": 80, "sprite": "deco_bench", "walkable": False},
-    {"key": "well", "name": "Well", "price": 120, "sprite": "deco_well", "walkable": False},
+    {"key": "fence", "name": "Fence", "price": 30, "walkable": False},
+    {"key": "stepping_stone", "name": "Stepping stone", "price": 30, "walkable": True},
+    {"key": "flower_bed", "name": "Flower bed", "price": 40, "walkable": False},
+    {"key": "signpost", "name": "Signpost", "price": 40, "walkable": False},
+    {"key": "barrel", "name": "Barrel", "price": 50, "walkable": False},
+    {"key": "lantern", "name": "Lantern", "price": 60, "walkable": False},
+    {"key": "bench", "name": "Bench", "price": 80, "walkable": False},
+    {"key": "well", "name": "Well", "price": 120, "walkable": False},
 ]
 UNUSABLE = {
     "tree corner": (0, 0),
@@ -310,11 +311,12 @@ async def test_farm_lists_owned_decorations(client, placed_bench, owned_lantern)
 
 
 @pytest.mark.parametrize("where", ["fence", "yard gate", "yard ring", "path"])
-async def test_reading_the_farm_returns_a_decoration_on_an_unusable_tile_to_the_shed(
+async def test_starting_the_app_returns_a_decoration_on_an_unusable_tile_to_the_shed(
     client, session, garden, area, placed_bench, where
 ):
     stranded = await own(session, garden, "lantern", UNUSABLE[where])
 
+    await reconcile_every_garden(session)
     payload = await farm(client)
 
     assert payload["decorations"] == [
@@ -325,9 +327,19 @@ async def test_reading_the_farm_returns_a_decoration_on_an_unusable_tile_to_the_
     assert (await farm(client))["decorations"] == payload["decorations"]
 
 
-async def test_reading_the_farm_keeps_legal_decorations_where_they_are(client, session, garden, area, placed_bench):
+async def test_reading_the_farm_writes_nothing(client, session, garden, area, placed_bench):
+    stranded = await own(session, garden, "lantern", UNUSABLE["fence"])
+
+    payload = await farm(client)
+
+    assert {"id": stranded.id, "item_key": "lantern", "x": UNUSABLE["fence"][0], "y": UNUSABLE["fence"][1]} in payload["decorations"]
+    assert await spots(session) == [("bench", 10, 20), ("lantern", *UNUSABLE["fence"])]
+
+
+async def test_starting_the_app_keeps_legal_decorations_where_they_are(client, session, garden, area, placed_bench):
     await own(session, garden, "lantern", (ONE_AREA.yards[1].x - 3, ONE_AREA.yards[1].y))
 
+    await reconcile_every_garden(session)
     payload = await farm(client)
 
     assert [(d["x"], d["y"]) for d in payload["decorations"]] == [(10, 20), (2, 9)]
@@ -445,28 +457,6 @@ async def test_place_and_store_unknown_decoration(client, garden):
 
     assert placed.status_code == 404 and placed.json() == NO_DECORATION
     assert stored.status_code == 404 and stored.json() == NO_DECORATION
-
-
-async def test_another_gardens_decoration_is_not_found(client, session, garden):
-    other = Garden(name="Other", latitude=40.0, longitude=-100.0, timezone="America/Chicago", coins=0)
-    session.add(other)
-    await session.flush()
-    theirs = await own(session, other, "well", FREE)
-
-    placed, stored = await place(client, theirs, (11, 20)), await store(client, theirs)
-
-    assert placed.status_code == 404 and stored.status_code == 404
-    assert await spots(session) == [("well", 10, 20)]
-    assert (await farm(client))["decorations"] == []
-
-
-async def test_another_gardens_decoration_does_not_take_a_tile(client, session, garden, owned_lantern):
-    other = Garden(name="Other", latitude=40.0, longitude=-100.0, timezone="America/Chicago", coins=0)
-    session.add(other)
-    await session.flush()
-    await own(session, other, "well", FREE)
-
-    assert (await place(client, owned_lantern, FREE)).status_code == 200
 
 
 async def test_store_returns_to_shed(client, session, placed_bench):

@@ -1,0 +1,530 @@
+#!/usr/bin/env bash
+# The Skyline Patch software factory's orchestrator. Host: macOS with bash 3.2, BSD date, lockf, launchd, Docker Desktop, gh
+# and jq. launchd runs `factory tick` every 5 minutes. Each job runs in three containers (.factory/runner/bin/entry): prepare
+# and publish hold the GitHub token and run no repository code; agent holds the Claude token, and the commands it runs execute
+# as a user with neither credential and no network.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: bin/factory <command>
+  status              what is running, the board by status, today's work units and cost, and the caps
+  pause | resume      stop or restart the 5-minute ticks (running jobs finish); resume also clears a tripwire pause
+  run-once [stage]    one tick now, even while paused; with a stage (answers, test, implement, review, pm) only that
+                      stage, then wait for its job outside the lock
+  logs [job] [--raw]  recent jobs with their cost, or one job's logs (by job id, role or issue)
+  build               build the job and proxy images from the base branch's lockfiles at one commit
+  labels              create the board's labels that are missing
+  protect-main        once the repository is public: protect main (PRs required, no force-push or deletion, admins too),
+                      with the owner's own gh login
+  install | uninstall the launchd user agent that runs `tick` every 5 minutes
+USAGE
+  exit 1
+}
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# Outside ~/Documents, which macOS does not let a launchd agent read.
+home=${FACTORY_HOME:-$HOME/.skyline-factory}
+source "$root/.factory/config.env"
+[[ ! -f $home/local.env ]] || source "$home/local.env"
+state=$home/state logs=$home/logs secrets=$home/secrets jobs=$home/state/jobs
+agent=com.skyline-patch.factory
+plist=$HOME/Library/LaunchAgents/$agent.plist
+export FACTORY_REPO PATH="/usr/local/bin:/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
+repo=$FACTORY_REPO
+only="" started_jobs="" slots=0
+mkdir -p "$state/attempts" "$state/questions" "$jobs" "$logs"
+touch "$state/jobs.tsv" "$state/costs.tsv"
+
+say() { echo "[factory $(date '+%F %T')] $*"; }
+with_token() { (set -a && source "$secrets/github.env" && set +a && "$@"); }
+gh_() { with_token gh "$@"; }
+board() { with_token "$root/.factory/runner/bin/board" "$@"; }
+redact() { sed -E 's/(sk-ant-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/\1[REDACTED]/g; s/(gh[pousr]_|github_pat_)[A-Za-z0-9_]+/\1[REDACTED]/g' | head -c 20000000; }
+
+notify() {
+  say "notify: $1"
+  echo "$(date '+%F %T') $1" >>"$logs/notifications.log"
+  osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Skyline factory"' -e 'end run' "$1" >/dev/null 2>&1 || true
+}
+
+# --- the ledger: jobs.tsv reserves work units at dispatch (time role item job units), costs.tsv records each finished job once
+# (time role item job status cost seconds). The cost cap is advisory: it counts finished jobs plus an estimate per running one,
+# and each job's own spend is capped by Claude Code's --max-budget-usd.
+midnight() { date -v0H -v0M -v0S +%s; }
+units_since() { awk -F'\t' -v t="$1" '$1 >= t { u += ($5 == "" ? 1 : $5) } END { print u + 0 }' "$state/jobs.tsv"; }
+cost_since() { awk -F'\t' -v t="$1" '$1 >= t { s += $6 } END { printf "%.2f", s }' "$state/costs.tsv"; }
+
+# Running jobs as "id|role|item|started", one per line (item may be empty).
+running() {
+  local dir
+  for dir in "$jobs"/*/; do
+    [[ -d $dir && ! -f $dir/done ]] || continue
+    printf '%s|%s|%s|%s\n' "$(basename "$dir")" "$(cat "$dir/role")" "$(cat "$dir/item")" "$(cat "$dir/started")"
+  done
+}
+busy() { running | awk -F'|' -v r="$1" -v i="${2:-}" '$2 == r && (i == "" || $3 == i) { found = 1 } END { exit !found }'; }
+
+# --- networks: prepare and publish share the internal network factory-github; each agent phase gets its own internal network
+# (so jobs cannot reach each other); every internal network's only way out is a Squid proxy with that side's allowlist.
+internal_network() {
+  local net=$1 internal owner
+  if docker network inspect "$net" >/dev/null 2>&1; then
+    internal=$(docker network inspect -f '{{.Internal}}' "$net") owner=$(docker network inspect -f '{{index .Labels "factory"}}' "$net")
+    [[ $internal == true && $owner == 1 ]] || { say "network $net exists but is not the factory's internal network"; return 1; }
+  else
+    docker network create --internal --label factory=1 "${@:2}" -o com.docker.network.bridge.gateway_mode_ipv4=isolated "$net" >/dev/null
+  fi
+}
+
+proxy() {
+  local name=$1 role=$2 net
+  if [[ $(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null) != true ]]; then
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    docker run -d --name "$name" --label factory=1 --restart unless-stopped -e PROXY_ROLE="$role" --network factory-egress "$IMAGE-proxy" >/dev/null || return 1
+  fi
+  for net in "${@:3}"; do
+    docker inspect -f '{{json .NetworkSettings.Networks}}' "$name" | jq -e --arg n "$net" 'has($n)' >/dev/null ||
+      docker network connect "$net" "$name" || return 1
+  done
+}
+
+ensure_networks() {
+  if ! docker network inspect factory-egress >/dev/null 2>&1; then docker network create --label factory=1 factory-egress >/dev/null; fi
+  internal_network factory-github || return 1
+  proxy factory-proxy-github github factory-github || return 1
+  proxy factory-proxy-agent agent || return 1
+}
+
+# --- one job, run in the background by dispatch: prepare, agent, publish, each a container that must finish before the next.
+phase() {
+  local id=$1 p=$2 dir=$jobs/$1 name=factory-$1-$2 args remaining code
+  case $p in
+    prepare) args=(--network factory-github -e HTTPS_PROXY=http://factory-proxy-github:3128 -e https_proxy=http://factory-proxy-github:3128
+      --env-file "$secrets/github.env" -v "factory-$id-repo:/work/repo" -v "factory-$id-io:/work/io" --memory 4g --cpus 2) ;;
+    agent)
+      remaining=$((($(cat "$dir/started") + JOB_TIMEOUT_MIN * 60 - $(date +%s)) / 60))
+      ((remaining >= 5)) || return 124
+      internal_network "factory-$id" --label "factory.job=$id" && docker network connect "factory-$id" factory-proxy-agent || return 125
+      args=(--network "factory-$id" -e HTTPS_PROXY=http://factory-proxy-agent:3128 -e https_proxy=http://factory-proxy-agent:3128
+        -e NO_PROXY=localhost,127.0.0.1,backend -e no_proxy=localhost,127.0.0.1,backend --env-file "$secrets/claude.env"
+        -v "factory-$id-repo:/work/repo" -v "factory-$id-io:/work/io" --cap-add NET_ADMIN --add-host backend:127.0.0.1
+        --memory 8g --cpus 4 --shm-size 1g -e "JOB_TIMEOUT_MIN=$remaining" -e "MODEL=$MODEL" -e "MAX_JOB_COST=$MAX_JOB_COST") ;;
+    publish) args=(--network factory-github -e HTTPS_PROXY=http://factory-proxy-github:3128 -e https_proxy=http://factory-proxy-github:3128
+      --env-file "$secrets/github.env" -v "factory-$id-io:/work/io:ro" -e "CONTEXT_JSON=$(cat "$dir/context.json")" --memory 2g --cpus 1) ;;
+  esac
+  docker run -d --name "$name" --label "factory.job=$id" --label "factory.phase=$p" -e "ROLE=$(cat "$dir/role")" \
+    -e "ITEM=$(cat "$dir/item")" -e "BASE_BRANCH=$BASE_BRANCH" -e "FACTORY_REPO=$repo" "${args[@]}" "$IMAGE" "$p" >/dev/null || return 125
+  echo "$p" >"$dir/phase"
+  code=$(docker wait "$name")
+  docker logs "$name" 2>&1 | redact >"$logs/factory-$id-$p.log"
+  return "$code"
+}
+
+clean_job() {
+  local id=$1 c
+  for c in $(docker ps -aq --filter "label=factory.job=$id"); do docker rm -f "$c" >/dev/null 2>&1 || true; done
+  docker network disconnect -f "factory-$id" factory-proxy-agent >/dev/null 2>&1 || true
+  docker network rm "factory-$id" >/dev/null 2>&1 || true
+  docker volume rm "factory-$id-repo" "factory-$id-io" >/dev/null 2>&1 || true
+}
+
+finish_job() { echo "$2" >"$jobs/$1/done"; clean_job "$1"; }
+
+run_job() {
+  local id=$1 dir=$jobs/$1 code=0
+  docker volume create --label "factory.job=$id" "factory-$id-repo" >/dev/null
+  docker volume create --label "factory.job=$id" "factory-$id-io" >/dev/null
+  phase "$id" prepare || code=$?
+  if ((code)); then
+    [[ $code != 3 ]] || touch "$state/rebuild-needed"
+    finish_job "$id" "prepare-$code"
+    return
+  fi
+  docker cp "factory-$id-prepare:/tmp/context.json" "$dir/context.json" >/dev/null && jq -e '.role and .start_sha' "$dir/context.json" >/dev/null ||
+    { finish_job "$id" prepare-no-context; return; }
+  [[ ! -f $dir/killed ]] || { finish_job "$id" killed; return; }
+  phase "$id" agent || code=$?
+  docker cp "factory-$id-agent:/work/io/sealed/result.json" "$dir/agent.json" >/dev/null 2>&1 || true
+  [[ ! -f $dir/killed ]] || { finish_job "$id" killed; return; }
+  ((code == 0 || code == 124)) || { finish_job "$id" "agent-$code"; return; }
+  code=0
+  phase "$id" publish || code=$?
+  docker cp "factory-$id-publish:/tmp/published.json" "$dir/published.json" >/dev/null 2>&1 || true
+  finish_job "$id" "$([[ $code == 0 ]] && echo ok || echo "publish-$code")"
+}
+
+dispatch() {
+  local role=$1 item=${2:-} units=${3:-1} now id dir
+  now=$(date +%s) id=$(date +%s)-$role${item:+-$item}
+  dir=$jobs/$id
+  mkdir -p "$dir"
+  echo "$role" >"$dir/role" && echo "$item" >"$dir/item" && echo "$now" >"$dir/started" && echo "$units" >"$dir/units"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$role" "$item" "$id" "$units" >>"$state/jobs.tsv"
+  [[ $role != implement ]] || echo "$now" >>"$state/attempts/$item"
+  nohup /bin/bash "$root/bin/factory" _job "$id" >>"$logs/factory-$id-runner.log" 2>&1 </dev/null &
+  echo $! >"$dir/pid"
+  say "started $id"
+  started_jobs="$started_jobs $id"
+  slots=$((slots - 1))
+}
+
+# Room for a job of `units` work units: a free container slot, the hourly and daily unit caps, the advisory cost cap, and no
+# pending image rebuild.
+room() {
+  local units=${1:-1} now inflight
+  now=$(date +%s)
+  ((slots > 0)) || return 1
+  [[ ! -f $state/rebuild-needed ]] || { say "waiting for an image rebuild"; return 1; }
+  (($(units_since $((now - 3600))) + units <= MAX_JOBS_PER_HOUR)) || { say "hourly cap of $MAX_JOBS_PER_HOUR work units reached"; return 1; }
+  (($(units_since "$(midnight)") + units <= MAX_JOBS_PER_DAY)) || { say "daily cap of $MAX_JOBS_PER_DAY work units reached"; return 1; }
+  inflight=$(running | grep -c . || true)
+  awk -v c="$(cost_since "$(midnight)")" -v r="$((inflight * ESTIMATE_JOB_COST))" -v m="$MAX_COST_PER_DAY" 'BEGIN { exit !(c + r < m) }' ||
+    { say "daily cost cap of \$$MAX_COST_PER_DAY reached"; return 1; }
+}
+
+# --- after a job: one costs.tsv line per job id, the question comments it made, and its summary in the tick log.
+collect() {
+  local dir id cost seconds status
+  for dir in "$jobs"/*/; do
+    [[ -f $dir/done && ! -f $dir/collected ]] || continue
+    id=$(basename "$dir") status=$(cat "$dir/done") cost=0 seconds=0
+    if [[ -f $dir/agent.json ]]; then
+      if jq -e '(.cost | type) == "number" and (.seconds | type) == "number"' "$dir/agent.json" >/dev/null 2>&1; then
+        cost=$(jq -r .cost "$dir/agent.json") seconds=$(jq -r .seconds "$dir/agent.json")
+      else
+        mv "$dir/agent.json" "$dir/agent.invalid"
+        say "$id: its agent result was not valid; kept as agent.invalid"
+      fi
+    fi
+    grep -qF "$(printf '	%s	' "$id")" "$state/costs.tsv" ||
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$(cat "$dir/role")" "$(cat "$dir/item")" "$id" "$status" "$cost" "$seconds" >>"$state/costs.tsv"
+    if jq -e '.questions | type == "object"' "$dir/published.json" >/dev/null 2>&1; then
+      jq -r '.questions | to_entries[] | "\(.key) \(.value)"' "$dir/published.json" | while read -r n comment; do
+        [[ $n =~ ^[0-9]+$ && $comment =~ ^[0-9]+$ ]] && echo "$comment" >"$state/questions/$n"
+      done
+    fi
+    say "finished $id status=$status cost=\$$cost: $(jq -r '[.summary // "", (.refused // [] | join("; "))] | join(" refused: ")' "$dir/published.json" 2>/dev/null | head -c 400)"
+    touch "$dir/collected"
+  done
+}
+
+# A job whose runner is gone (reboot, crash) is cleaned up; a job past its time (counted from dispatch, so preflight and sleep
+# count too) is stopped and its runner finishes it. The item is picked up again by a later tick.
+reap() {
+  local id role item started pid now
+  now=$(date +%s)
+  while IFS='|' read -r id role item started; do
+    [[ -n $id ]] || continue
+    pid=$(cat "$jobs/$id/pid" 2>/dev/null || true)
+    if [[ -z $pid ]] || ! kill -0 "$pid" 2>/dev/null; then
+      say "$id: its runner is gone; cleaning up"
+      finish_job "$id" orphaned
+    elif ((now - started > (JOB_TIMEOUT_MIN + 5) * 60)); then
+      say "$id: over $((JOB_TIMEOUT_MIN + 5)) minutes; stopping it"
+      touch "$jobs/$id/killed"
+      docker ps -q --filter "label=factory.job=$id" | while read -r c; do docker stop -t 30 "$c" >/dev/null || true; done
+    fi
+  done < <(running)
+}
+
+# Main must only move through merged pull requests. GitHub enforces it once `protect-main` has run; until then this pauses the
+# factory, in a way run-once does not override, when main moves to a commit no merged PR contains.
+tripwire() {
+  local sha merged
+  sha=$(gh_ api "repos/$repo/commits/main" --jq .sha)
+  if [[ -f $state/main.sha && $(cat "$state/main.sha") != "$sha" ]]; then
+    merged=$(gh_ api "repos/$repo/commits/$sha/pulls" --jq 'map(select(.merged_at != null)) | length')
+    if [[ $merged == 0 ]]; then
+      touch "$state/tripped"
+      notify "main moved to ${sha:0:7} without a merged pull request. The factory stopped itself; bin/factory resume restarts it."
+    fi
+  fi
+  echo "$sha" >"$state/main.sha"
+}
+
+# --- the owner: told when an item enters Needs owner; an answer is a comment by the configured owner (by immutable user id),
+# without the factory marker, after the question comment the factory recorded.
+open_pr() { jq -r --arg p "factory/$1-" '[.[] | select(.headRefName | startswith($p))] | if length == 1 then .[0].number else empty end' <<<"$prs"; }
+
+tell_owner() {
+  local seen n status title pr
+  seen=$(cat "$state/seen.json" 2>/dev/null || echo '{}')
+  while IFS='|' read -r n status title; do
+    [[ -n $n ]] || continue
+    if [[ $status == "Ready to merge" ]]; then
+      pr=$(open_pr "$n")
+      [[ -z $pr ]] || jq -e --argjson p "$pr" '.[] | select(.number == $p) | .labels | index("needs-sol-review")' <<<"$prs" >/dev/null ||
+        gh_ pr edit "$pr" --repo "$repo" --add-label needs-sol-review >/dev/null
+    elif [[ $(jq -r --arg n "$n" '.[$n] // ""' <<<"$seen") != "$status" ]]; then
+      notify "Needs owner: #$n $title https://github.com/$repo/issues/$n"
+    fi
+  done < <(jq -r '.[] | select(.status == "Needs owner" or .status == "Ready to merge") | "\(.number)|\(.status)|\(.title)"' <<<"$items")
+  jq 'map({key: (.number | tostring), value: .status}) | from_entries' <<<"$items" >"$state/seen.json"
+}
+
+escalate() {
+  local n=$1 text=$2 url
+  if [[ ! -s $state/questions/$n ]]; then
+    url=$(gh_ issue comment "$n" --repo "$repo" --body "<!-- factory -->"$'\n'"<!-- factory:question -->"$'\n'"$text")
+    echo "${url##*issuecomment-}" >"$state/questions/$n"
+  fi
+  gh_ issue edit "$n" --repo "$repo" --add-label needs-owner >/dev/null
+  board set "$n" status "Needs owner"
+}
+
+answers() {
+  local n question comments answered
+  for n in $(jq -r '.[] | select(.status == "Needs owner") | .number' <<<"$items"); do
+    comments=$(gh_ api --paginate "repos/$repo/issues/$n/comments" --jq '.[] | {id, user: .user.id, body}' | jq -s .)
+    question=$(cat "$state/questions/$n" 2>/dev/null || jq -r '[.[] | select(.body | test("<!-- factory:question -->"))] | last.id // empty' <<<"$comments")
+    if [[ -z $question ]]; then
+      escalate "$n" "This item is waiting for you, but the factory lost its question. What should happen to it: (a) back to Ideas for review, (b) drop it? Recommendation: (a)."
+      continue
+    fi
+    answered=$(jq --argjson q "$question" --argjson owner "$OWNER_ID" 'any(.[]; .id > $q and .user == $owner and (.body | test("<!-- factory") | not))' <<<"$comments")
+    if [[ $answered == true ]]; then
+      board set "$n" status Ideas
+      gh_ issue edit "$n" --repo "$repo" --remove-label needs-owner >/dev/null || true
+      rm -f "$state/attempts/$n" "$state/questions/$n"
+      say "#$n: the owner answered; back to Ideas"
+    elif ! jq -e --argjson n "$n" '.[] | select(.number == $n) | .labels | index("needs-owner")' <<<"$items" >/dev/null; then
+      gh_ issue edit "$n" --repo "$repo" --add-label needs-owner >/dev/null
+    fi
+  done
+}
+
+# --- what to start, in order: testing, implementing (continuing Building items first), reviewing, the PM.
+by_priority() {
+  jq -r --arg s "$1" '[.[] | select(.status == $s and (.conflict | not))]
+    | sort_by((.priority // "P3"), ({"S": 0, "M": 1, "L": 2}[.size // "M"]), .number) | .[].number' <<<"$items"
+}
+count() { jq --arg s "$1" '[.[] | select(.status == $s)] | length' <<<"$items"; }
+
+plan_test() {
+  local n
+  for n in $(by_priority Testing); do
+    busy test "$n" || busy implement "$n" && continue
+    room 1 || return 1
+    dispatch test "$n"
+  done
+}
+
+plan_implement() {
+  local n attempts building
+  for n in $(by_priority Building); do
+    busy implement "$n" || busy test "$n" && continue
+    attempts=$(grep -c . "$state/attempts/$n" 2>/dev/null || true)
+    if ((${attempts:-0} >= MAX_IMPLEMENT_ATTEMPTS)); then
+      escalate "$n" "The implementer has started this item ${attempts} times without the tester passing it. Should the factory (a) try again with the findings so far, (b) cut the scope to what already works, or (c) drop it? Recommendation: (b) if the PR's clip shows a working core, otherwise (c)."
+      continue
+    fi
+    room 1 || return 1
+    dispatch implement "$n"
+  done
+  building=$(count Building)
+  for n in $(by_priority Ready); do
+    ((building < MAX_BUILDING)) || break
+    room 1 || return 1
+    board set "$n" status Building
+    building=$((building + 1))
+    dispatch implement "$n"
+  done
+}
+
+plan_review() {
+  local ideas
+  ideas=$(count Ideas)
+  ((ideas > 0)) && ! busy review || return 0
+  room "$((ideas < 4 ? ideas : 4))" || return 1
+  dispatch review "" "$((ideas < 4 ? ideas : 4))"
+}
+
+plan_pm() {
+  local ideas ready last
+  busy pm && return 0
+  ideas=$(count Ideas) ready=$(count Ready)
+  last=$(awk -F'\t' '$2 == "pm" { t = $1 } END { print t + 0 }' "$state/jobs.tsv")
+  [[ $only == pm ]] || ((ideas < 8 && ideas + ready < 15 && $(date +%s) - last > PM_COOLDOWN_MIN * 60)) || return 0
+  room 1 || return 1
+  dispatch pm
+}
+
+plan() {
+  local stage
+  for stage in test implement review pm; do
+    [[ -z $only || $only == "$stage" ]] || continue
+    "plan_$stage" || return 0
+  done
+}
+
+tick() {
+  docker info >/dev/null 2>&1 || { say "Docker is not answering; nothing to do"; return; }
+  if [[ -f $state/rebuild-needed ]]; then
+    say "rebuilding the image"
+    if build >>"$logs/build.log" 2>&1; then rm -f "$state/rebuild-needed"; else notify "Rebuilding the factory image failed; see ~/.skyline-factory/logs/build.log"; fi
+  fi
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || { say "no $IMAGE image; run bin/factory build"; return; }
+  ensure_networks || { notify "The factory's networks are not as expected; nothing was started. See ~/.skyline-factory/logs/tick.log."; return; }
+  collect
+  reap
+  tripwire
+  [[ ! -f $state/tripped ]] || { say "stopped by the main tripwire; bin/factory resume restarts it"; return; }
+  [[ ! -f $state/paused || -n ${FACTORY_FORCE:-} ]] || { say "paused"; return; }
+  items=$(board list)
+  prs=$(gh_ pr list --repo "$repo" --state open --limit 1000 --json number,url,headRefName,labels --jq '[.[] | .labels = [.labels[].name]]')
+  tell_owner
+  [[ -n $only && $only != answers ]] || answers
+  [[ $only != answers ]] || return 0
+  slots=$((MAX_CONTAINERS - $(running | grep -c . || true)))
+  plan
+}
+
+# Every input of the image comes from one commit of the base branch; any failure leaves the old image and the rebuild pending.
+build() {
+  local ctx sha skill file
+  sha=$(gh_ api "repos/$repo/commits/$BASE_BRANCH" --jq .sha) || return 1
+  ctx=$(mktemp -d)
+  cp -R "$root/.factory/runner/." "$ctx/" && cp -R "$root/.factory/agents" "$ctx/agents" && mkdir -p "$ctx/skills" "$ctx/backend" "$ctx/frontend" || return 1
+  for skill in $SKILLS; do cp -RL "$HOME/.claude/skills/$skill" "$ctx/skills/" || return 1; done
+  for file in backend/pyproject.toml backend/poetry.lock frontend/package.json frontend/package-lock.json; do
+    gh_ api "repos/$repo/contents/$file?ref=$sha" -H "Accept: application/vnd.github.raw" >"$ctx/$file" || return 1
+  done
+  docker build -q -t "$IMAGE-proxy" "$ctx/proxy" >/dev/null || return 1
+  docker build --label "factory.base_sha=$sha" -t "$IMAGE" "$ctx" || return 1
+  rm -rf "$ctx"
+  docker run --rm --entrypoint true "$IMAGE" || return 1
+  say "built $IMAGE from $BASE_BRANCH at ${sha:0:7}"
+}
+
+protect_main() {
+  [[ $(env -u GH_TOKEN gh api "repos/$repo" --jq .visibility) == public ]] ||
+    { echo "The repository is not public yet; GitHub only protects branches of private repositories on paid plans." >&2; return 1; }
+  jq -n '{required_status_checks: null, enforce_admins: true, required_pull_request_reviews: {required_approving_review_count: 0},
+          restrictions: null, allow_force_pushes: false, allow_deletions: false}' |
+    env -u GH_TOKEN gh api -X PUT "repos/$repo/branches/main/protection" --input - >/dev/null
+  echo "main is protected: pull requests required, no force-pushes or deletion, admins included."
+}
+
+status() {
+  local now
+  now=$(date +%s)
+  echo "Factory: $([[ -f $state/tripped ]] && echo "stopped by the main tripwire" || { [[ -f $state/paused ]] && echo paused || echo running; })  (launchd agent $(launchctl print "gui/$(id -u)/$agent" >/dev/null 2>&1 && echo installed || echo "not installed"))"
+  echo "Base branch: $BASE_BRANCH   Model: $MODEL   Image: $(docker image inspect -f '{{.Created}}' "$IMAGE" 2>/dev/null | cut -c1-16 || echo missing)$([[ ! -f $state/rebuild-needed ]] || echo "  (rebuild pending)")"
+  echo "Proxies: github $(docker inspect -f '{{.State.Status}}' factory-proxy-github 2>/dev/null || echo missing), agent $(docker inspect -f '{{.State.Status}}' factory-proxy-agent 2>/dev/null || echo missing)"
+  echo
+  echo "Running jobs:"
+  running | while IFS='|' read -r id role item started; do printf '  %-36s %-8s %3d min\n' "$id" "$(cat "$jobs/$id/phase" 2>/dev/null || echo starting)" $(((now - started) / 60)); done
+  echo
+  echo "Board (status:, priority: and size: labels):"
+  board list | jq -r 'group_by(.status) | map("  \(.[0].status): \(length)  " + (map("#\(.number)" + (if .conflict then "(conflict)" else "" end)) | join(" "))) | .[]'
+  echo
+  echo "Work units: $(units_since $((now - 3600)))/$MAX_JOBS_PER_HOUR this hour, $(units_since "$(midnight)")/$MAX_JOBS_PER_DAY today; cost today \$$(cost_since "$(midnight)") of \$$MAX_COST_PER_DAY (advisory; \$$MAX_JOB_COST per job enforced)"
+  echo "Caps: $MAX_CONTAINERS jobs at once, $MAX_BUILDING in Building, $JOB_TIMEOUT_MIN min per job, PM at most every $PM_COOLDOWN_MIN min"
+}
+
+show_logs() {
+  local job=${1:-} raw=${2:-} id file
+  if [[ -z $job ]]; then
+    echo "Running:"; running | awk -F'|' '{ print "  " $1 }'
+    echo "Finished (newest last):"
+    tail -n 20 "$state/costs.tsv" | awk -F'\t' '{ printf "  %-36s %-14s $%.2f  %dm\n", $4, $5, $6, $7 / 60 }'
+    return
+  fi
+  id=$(ls -t "$jobs" 2>/dev/null | grep -E "(^|-)$job(-|$)" | head -n 1 || true)
+  [[ -n $id ]] || { echo "No job matches $job" >&2; return 1; }
+  for file in "$logs/factory-$id-prepare.log" "$logs/factory-$id-agent.log" "$logs/factory-$id-publish.log" "$logs/factory-$id-runner.log"; do
+    [[ -f $file ]] || { docker logs "factory-$id-$(basename "$file" .log | sed "s/factory-$id-//")" 2>&1 | redact >"$file" 2>/dev/null || continue; }
+    echo "== $(basename "$file")"
+    if [[ $raw == --raw ]]; then cat "$file"; continue; fi
+    grep -v '^{' "$file" || true
+    grep '^{' "$file" | jq -r '
+      if .type == "assistant" then .message.content[] | if .type == "text" then "> " + .text elif .type == "tool_use" then "  [\(.name)] " + ((.input.command // .input.file_path // .input.description // "") | tostring | .[0:160]) else empty end
+      elif .type == "result" then "RESULT \(.subtype) turns=\(.num_turns) cost=$\(.total_cost_usd)" else empty end' 2>/dev/null || true
+  done
+}
+
+xml() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' <<<"$1"; }
+
+# launchd runs a copy of the factory from $home/app, with the secrets copied beside it (from FACTORY_SECRETS_FROM, by default this
+# checkout's .factory/secrets). The copy is staged and checked first, then swapped in; run install again after changing either.
+install_factory() {
+  local app=$home/app new=$home/app.new old=$home/app.old from=${FACTORY_SECRETS_FROM:-$root/.factory/secrets} f
+  rm -rf "$new" && mkdir -p "$new/.factory" || return 1
+  cp -R "$root/bin" "$new/" && cp -R "$root/.factory/config.env" "$root/.factory/runner" "$root/.factory/agents" "$new/.factory/" || return 1
+  bash -n "$new/bin/factory" && [[ -x $new/.factory/runner/bin/board ]] || { echo "The staged copy is incomplete; nothing changed." >&2; return 1; }
+  ls "$from"/claude.env "$from"/github.env >/dev/null || return 1
+  (umask 077 && mkdir -p "$secrets" && for f in "$from"/*.env; do install -m 600 "$f" "$secrets/"; done) || return 1
+  chmod 700 "$home" "$secrets"
+  rm -rf "$old" && { [[ ! -d $app ]] || mv "$app" "$old"; } && mv "$new" "$app" && rm -rf "$old" || return 1
+  mkdir -p "$(dirname "$plist")"
+  cat >"$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$agent</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$(xml "$app/bin/factory")</string><string>tick</string></array>
+  <key>EnvironmentVariables</key><dict><key>FACTORY_HOME</key><string>$(xml "$home")</string></dict>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><false/>
+  <key>AbandonProcessGroup</key><true/>
+  <key>StandardOutPath</key><string>$(xml "$logs/tick.log")</string>
+  <key>StandardErrorPath</key><string>$(xml "$logs/tick.log")</string>
+</dict>
+</plist>
+PLIST
+  launchctl bootout "gui/$(id -u)/$agent" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+  echo "Installed $plist running $app/bin/factory every 5 minutes ($([[ -f $state/paused ]] && echo "paused; bin/factory resume starts it" || echo running))."
+}
+
+uninstall() {
+  launchctl bootout "gui/$(id -u)/$agent" 2>/dev/null || true
+  rm -f "$plist"
+  echo "Uninstalled the launchd agent. Running jobs finish on their own."
+}
+
+locked() {
+  case $1 in
+    tick) tick ;;
+    collect) collect ;;
+    install) install_factory ;;
+    run-once)
+      only=${2:-}
+      FACTORY_FORCE=1 tick
+      echo "$started_jobs" >"$state/run-once.jobs"
+      ;;
+  esac
+}
+
+main() {
+  case ${1:-} in
+    tick) exec lockf -s -t 0 "$state/lock" "$0" _locked tick ;;
+    run-once)
+      case ${2:-} in "" | answers | test | implement | review | pm) ;; *) usage ;; esac
+      lockf -s -t 0 "$state/lock" "$0" _locked run-once "${2:-}"
+      if [[ -n ${2:-} ]]; then
+        for id in $(cat "$state/run-once.jobs"); do
+          say "waiting for $id (bin/factory logs $id)"
+          while [[ ! -f $jobs/$id/done ]]; do sleep 10; done
+        done
+        lockf -s -t 900 "$state/lock" "$0" _locked collect
+      fi
+      ;;
+    _locked) shift; locked "$@" ;;
+    _job) run_job "$2" ;;
+    status) status ;;
+    pause) touch "$state/paused" && echo "Paused. Running jobs finish; no new ones start." ;;
+    resume) rm -f "$state/paused" "$state/tripped" && echo "Resumed. The next tick is within 5 minutes." ;;
+    logs) show_logs "${2:-}" "${3:-}" ;;
+    build) build ;;
+    labels) board labels ;;
+    protect-main) protect_main ;;
+    install) lockf -s -t 900 "$state/lock" "$0" _locked install ;;
+    uninstall) uninstall ;;
+    *) usage ;;
+  esac
+}
+
+[[ -n ${FACTORY_LIB:-} ]] || main "$@"

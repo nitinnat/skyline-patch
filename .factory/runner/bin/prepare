@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# The prepare phase, as sandbox with GH_TOKEN: the checkout in /work/repo and the agent's read-only inputs in /work/io/in.
+# Runs no repository code. Ends with the job's context (also /tmp/context.json, which bin/factory reads for publish):
+# role, item, base and start commits, branch, pull request and its head, and the issues the job may touch.
+set -euo pipefail
+repo=${FACTORY_REPO:?} base=${BASE_BRANCH:?} role=${ROLE:?} item=${ITEM:-}
+in=/work/io/in
+mkdir -p "$in"
+fail() { echo "[prepare] $*" >&2; exit "${2:-4}"; }
+issue_json() { gh issue view "$1" --repo "$repo" --json number,title,body,labels,state,url,comments \
+  --jq '{number, title, body, url, state, labels: [.labels[].name],
+         comments: [.comments[] | {id: .id, author: .author.login, factory: (.body | test("<!-- factory")), createdAt, body}]}'; }
+
+gh auth setup-git
+cd /work/repo
+git init -q && git remote add origin "https://github.com/$repo.git" && git fetch -q origin
+base_sha=$(git rev-parse "origin/$base")
+for pair in backend/poetry.lock:/opt/backend/poetry.lock frontend/package-lock.json:/opt/frontend/package-lock.json; do
+  git show "$base_sha:${pair%%:*}" | cmp -s - "${pair#*:}" || fail "STALE_IMAGE ${pair%%:*} on $base differs from the image" 3
+done
+
+gh issue list --repo "$repo" --state all --limit 1000 --json number,title,state,labels,closedAt,url \
+  --jq '[.[] | {number, title, state, closedAt, url, labels: [.labels[].name]}]' >"$in/issues.json"
+board list >"$in/board.json"
+git log --oneline -30 "$base_sha" >"$in/recent-commits.txt"
+
+prs=$(gh pr list --repo "$repo" --state open --limit 1000 --json number,headRefName,headRefOid,url)
+pr_for() { jq -c --arg p "$1" '[.[] | select(.headRefName | startswith($p))]' <<<"$prs"; }
+pr='{}' targets='[]'
+case $role in
+  pm)
+    pr=$(pr_for factory/roadmap- | jq -c 'first // {}') ;;
+  review)
+    targets=$(jq -c '[.[] | select(.status == "Ideas")] | sort_by((.priority // "P3"), .number) | .[:4] | map(.number)' "$in/board.json") ;;
+  implement | test)
+    [[ $item =~ ^[0-9]+$ ]] || fail "no issue number"
+    targets="[$item]"
+    matches=$(pr_for "factory/$item-")
+    (($(jq length <<<"$matches") <= 1)) || fail "more than one open pull request for issue #$item"
+    pr=$(jq -c 'first // {}' <<<"$matches")
+    [[ $role == implement || $pr != '{}' ]] || fail "issue #$item has no open pull request" ;;
+  *) fail "unknown role $role" 2 ;;
+esac
+
+for n in $(jq -r '.[]' <<<"$targets"); do issue_json "$n" >"$in/issue-$n.json"; done
+if [[ $pr != '{}' ]]; then
+  number=$(jq -r .number <<<"$pr")
+  gh pr view "$number" --repo "$repo" --json number,title,body,url,headRefName,headRefOid,baseRefName,comments,reviews \
+    --jq '{number, title, body, url, headRefName, headRefOid, baseRefName,
+           comments: [(.comments + .reviews)[] | {author: .author.login, factory: (.body | test("<!-- factory")), body}]}' >"$in/pr.json"
+  gh pr diff "$number" --repo "$repo" >"$in/pr.diff"
+  git checkout -q -B "$(jq -r .headRefName <<<"$pr")" "$(jq -r .headRefOid <<<"$pr")"
+  [[ $role != test ]] || fetch-media "$number" "$in/media"
+else
+  git checkout -q -B work "$base_sha"
+fi
+
+jq -n --arg role "$role" --arg item "$item" --arg base "$base" --arg base_sha "$base_sha" --arg start "$(git rev-parse HEAD)" \
+  --argjson pr "$pr" --argjson targets "$targets" \
+  '{role: $role, item: $item, base: $base, base_sha: $base_sha, start_sha: $start, targets: $targets,
+    pr: ($pr.number // null), branch: ($pr.headRefName // null), head_sha: ($pr.headRefOid // null)}' | tee "$in/context.json" >/tmp/context.json
+cat /tmp/context.json

@@ -83,6 +83,7 @@ def str_enum(enum: type[StrEnum]) -> Enum:
 
 class Garden(Base):
     __tablename__ = "gardens"
+    __table_args__ = (Index("uq_gardens_one", text("(true)"), unique=True),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
@@ -203,6 +204,10 @@ class Quest(Base):
 
 class CareLog(Base):
     __tablename__ = "care_logs"
+    __table_args__ = (
+        Index("ix_care_logs_pot_created", "pot_id", "created_at"),
+        Index("ix_care_logs_garden_action", "garden_id", "action"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
@@ -235,3 +240,13 @@ class OwnedDecoration(Base):
     item_key: Mapped[str]
     x: Mapped[int | None]
     y: Mapped[int | None]
+
+
+class PairedDevice(Base):
+    __tablename__ = "paired_devices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))

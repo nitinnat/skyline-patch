@@ -2,13 +2,13 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from sqlalchemy import RowMapping, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
-from app.quests.photos import MEDIA_URL, save_photo
+from app.quests.photos import MEDIA_URL, photo_url
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import ActionOut, CompleteIn, PotPhotoOut, WaterIn
 from app.quests.sync import WETTINGS, Synced
@@ -66,8 +66,14 @@ async def water_pot(
     # FOR NO KEY UPDATE: a plain FOR UPDATE would block another action's care log insert, which key-share locks the
     # pot it references, and deadlock with it once both reach the garden's coins.
     factor = await session.scalar(
-        select(Pot.interval_factor).where(Pot.id == pot_id).with_for_update(key_share=True)
+        select(Pot.interval_factor).where(Pot.id == pot_id, Pot.removed_at.is_(None)).with_for_update(key_share=True)
     )
+    if factor is None:
+        raise HTTPException(404, "Pot not found.")
+    # Removing a plant takes this lock too, so the pot's plants are counted as they are now, not as sync saw them.
+    live = select(Plant.id).where(Plant.pot_id == pot_id, Plant.removed_at.is_(None)).exists()
+    if not await session.scalar(select(live)):
+        raise HTTPException(409, "This pot has no plant.")
     duplicate = await session.scalar(
         select(CareLog.id)
         .where(CareLog.pot_id == pot_id, CareLog.action.in_(WETTINGS), CareLog.created_at >= now - DUPLICATE_WINDOW)
@@ -78,6 +84,7 @@ async def water_pot(
     if duplicate is not None:
         logger.info("[water] pot=%s answer=%s duplicate_of=%s", pot_id, body.answer, duplicate)
         return ActionOut(log_id=duplicate, coins_earned=0, coins=await session.scalar(balance), message=LOGGED)
+    # An open Water quest pays even after a Rest marker appeared later the same day; see `sync_quests`.
     quest = await session.scalar(
         select(Quest)
         .where(Quest.garden_id == garden.id, Quest.pot_id == pot_id, Quest.day == synced.today)
@@ -114,11 +121,14 @@ async def water_pot(
 async def complete_quest(
     session: AsyncSession, garden: Garden, synced: Synced, quest_id: int, body: CompleteIn, now: datetime
 ) -> ActionOut:
-    quest = await session.scalar(
-        select(Quest).where(Quest.id == quest_id, Quest.garden_id == garden.id).with_for_update()
-    )
-    if quest is None:
+    pot_id = await session.scalar(select(Quest.pot_id).where(Quest.id == quest_id, Quest.garden_id == garden.id))
+    if pot_id is None:
         raise HTTPException(404, "Quest not found.")
+    # The pot first, as removing a pot and watering it lock it: see `app.garden.service`.
+    await session.execute(select(Pot.id).where(Pot.id == pot_id).with_for_update(key_share=True))
+    quest = await session.scalar(
+        select(Quest).where(Quest.id == quest_id).with_for_update().execution_options(populate_existing=True)
+    )
     if quest.status is not QuestStatus.open:
         raise HTTPException(409, "This quest is already closed.")
     if quest.kind is QuestKind.water:
@@ -148,27 +158,12 @@ async def complete_quest(
     )
 
 
-async def attach_photo(session: AsyncSession, garden: Garden, log_id: int, file: UploadFile) -> str:
-    # Two uploads to one entry queue on its row, so the second finds the first one's photo and stores nothing.
-    log = await session.scalar(
-        select(CareLog).where(CareLog.id == log_id, CareLog.garden_id == garden.id).with_for_update()
-    )
-    if log is None:
-        raise HTTPException(404, "Care log entry not found.")
-    if log.photo_path is not None:
-        raise HTTPException(409, "This entry already has a photo.")
-    log.photo_path = await save_photo(file)
-    logger.info("[photo] log=%s file=%s bytes=%s", log.id, log.photo_path, file.size)
-    return f"{MEDIA_URL}/{log.photo_path}"
-
-
 async def add_pot_photo(
-    session: AsyncSession, garden: Garden, pot: Pot, file: UploadFile, now: datetime
+    session: AsyncSession, garden: Garden, pot: Pot, photo_path: str, size: int, now: datetime
 ) -> PotPhotoOut:
-    photo_path = await save_photo(file)
     log_id = await add_log(session, garden, now, pot_id=pot.id, action=LogAction.photo, photo_path=photo_path)
-    logger.info("[pot_photo] pot=%s log=%s file=%s bytes=%s", pot.id, log_id, photo_path, file.size)
-    return PotPhotoOut(log_id=log_id, photo_url=f"{MEDIA_URL}/{photo_path}")
+    logger.info("[pot_photo] pot=%s log=%s file=%s bytes=%s", pot.id, log_id, photo_path, size)
+    return PotPhotoOut(log_id=log_id, photo_url=photo_url(photo_path))
 
 
 async def pot_history(session: AsyncSession, pot_id: int, limit: int) -> Sequence[RowMapping]:

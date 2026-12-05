@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalogue import Entry, match_name
 from app.catalogue.lookup import OnlinePlant
 from app.models import CareProfile
-from app.profiles.generator import default_profile, species_key
+from app.profiles.data import default_profile, species_key
 
 NUMBERS = {"category", "water_interval_days", "min_temp_f", "max_temp_f", "max_wind_mph"}
 

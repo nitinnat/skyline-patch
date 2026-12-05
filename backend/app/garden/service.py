@@ -1,0 +1,125 @@
+import logging
+from collections.abc import Iterable
+from datetime import datetime
+
+import httpx
+from fastapi import HTTPException
+from sqlalchemy import ColumnElement, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.catalogue import Entry, get, match_scientific_name
+from app.catalogue.lookup import OnlinePlant, look_up
+from app.garden.deps import LIVE_PLANTS, POTS
+from app.garden.footprints import Footprint
+from app.garden.schemas import PlantCreate
+from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
+from app.profiles.service import get_or_create_profile
+
+logger = logging.getLogger(__name__)
+
+REMOVED_WITH_POT = "Removed with its pot"
+
+# Writers lock rows in one order, area, then pot, then its plants and quests, then the garden, so no two of them
+# wait on each other. Each lock re-reads the row and refuses one that was removed while the request waited for it.
+# Quest sync is not part of this order: it takes the weather advisory lock and quest rows only, and every caller
+# commits it before an action takes any lock here.
+
+
+async def lock_area(session: AsyncSession, area: Area) -> dict[int, Footprint]:
+    """Pots in one area are placed one request at a time: the area's row stays locked until the commit, and the
+    footprints are read after the lock, so two requests never both find the same cells free."""
+    locked = await session.scalar(
+        select(Area)
+        .where(Area.id == area.id, Area.removed_at.is_(None))
+        .with_for_update(key_share=True)
+        .options(POTS)
+        .execution_options(populate_existing=True)
+    )
+    if locked is None:
+        raise HTTPException(404, "Area not found.")
+    rows = await session.execute(
+        select(Pot.id, Pot.x, Pot.y, Pot.w, Pot.h).where(Pot.area_id == area.id, Pot.removed_at.is_(None))
+    )
+    return {pot_id: Footprint(x, y, w, h) for pot_id, x, y, w, h in rows}
+
+
+async def lock_pot(session: AsyncSession, pot_id: int) -> None:
+    """FOR NO KEY UPDATE, so care log rows that reference the pot can still be inserted. The pot is re-read under the
+    lock, so a request that waited acts on what the request before it committed."""
+    locked = await session.scalar(
+        select(Pot)
+        .where(Pot.id == pot_id, Pot.removed_at.is_(None))
+        .with_for_update(key_share=True)
+        .options(LIVE_PLANTS)
+        .execution_options(populate_existing=True)
+    )
+    if locked is None:
+        raise HTTPException(404, "Pot not found.")
+
+
+def require_free(spot: Footprint, area: Area, taken: Iterable[Footprint]) -> None:
+    if not spot.inside(area.width_ft, area.depth_ft):
+        raise HTTPException(409, "The pot must sit inside the area.")
+    if any(spot.overlaps(other) for other in taken):
+        raise HTTPException(409, "That spot already has a pot.")
+
+
+async def commit_pot(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except IntegrityError:
+        raise HTTPException(409, "That spot already has a pot.") from None
+
+
+def catalogue_entry(key: str) -> Entry:
+    entry = get(key)
+    if entry is None:
+        raise HTTPException(422, "That plant is not in the catalogue.")
+    return entry
+
+
+async def remove_pots(session: AsyncSession, which: ColumnElement[bool], now: datetime) -> None:
+    """Statements rather than loaded objects, so a plant another request added while this one waited for the pot's
+    lock is removed with it."""
+    pots = list(await session.scalars(
+        update(Pot).where(which, Pot.removed_at.is_(None)).values(removed_at=now).returning(Pot.id)
+    ))
+    plants = list(await session.scalars(
+        update(Plant)
+        .where(Plant.pot_id.in_(pots), Plant.removed_at.is_(None))
+        .values(removed_at=now, removed_reason=REMOVED_WITH_POT)
+        .returning(Plant.id)
+    ))
+    expired = await session.execute(
+        update(Quest).where(Quest.pot_id.in_(pots), Quest.status == QuestStatus.open).values(status=QuestStatus.expired)
+    )
+    logger.info("[remove_pots] pots=%s plants=%s expired=%s", pots, plants, expired.rowcount)
+
+
+async def garden_tree(session: AsyncSession, garden: Garden) -> Garden:
+    areas = selectinload(Garden.areas.and_(Area.removed_at.is_(None))).options(POTS)
+    return (await session.execute(select(Garden).where(Garden.id == garden.id).options(areas))).scalar_one()
+
+
+async def plant_source(body: PlantCreate, http: httpx.AsyncClient) -> Entry | OnlinePlant | str:
+    if body.catalogue_key is not None:
+        return catalogue_entry(body.catalogue_key)
+    if body.scientific_name is None:
+        return body.name
+    entry = match_scientific_name(body.scientific_name, body.common_name)
+    if entry is not None:
+        return entry
+    plant = await look_up(body.scientific_name, body.common_name, http)
+    logger.info(
+        "[create_plant] online pick inat_id=%s species=%s matched=%s notes=%s",
+        body.inat_id, plant.scientific_name, plant.estimate.matched, plant.notes is not None,
+    )
+    return plant
+
+
+async def new_plant(session: AsyncSession, body: PlantCreate, source: Entry | OnlinePlant | str) -> Plant:
+    profile = await get_or_create_profile(session, source)
+    name = source if isinstance(source, str) else source.name
+    return Plant(care_profile=profile, name=name, variety=body.variety, stage=body.stage)

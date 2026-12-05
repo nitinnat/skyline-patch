@@ -8,7 +8,7 @@ from app.catalogue import match_name
 from app.db import SessionLocal, engine
 from app.deps import get_now
 from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
-from app.profiles.generator import species_key
+from app.profiles.data import species_key
 
 # name: category, water interval in days, coldest and hottest temperature in F, strongest gust in mph
 PROFILES = {

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# fetch-media <issue-or-pr-number> <dir>: downloads the images and videos attached to the body and comments into <dir>, with a
+# manifest.json saying what each file is or why it was not fetched. Private attachments are reachable only through the
+# short-lived signed links in GitHub's rendered HTML. At most 12 files of 25 MB, 60 seconds each, images and videos only.
+set -euo pipefail
+n=${1:?usage: fetch-media <number> <dir>} dir=${2:?usage: fetch-media <number> <dir>}
+mkdir -p "$dir"
+urls=$({
+  gh api "repos/$FACTORY_REPO/issues/$n" -H "Accept: application/vnd.github.html+json" --jq .body_html
+  gh api --paginate "repos/$FACTORY_REPO/issues/$n/comments" -H "Accept: application/vnd.github.html+json" --jq '.[].body_html'
+} | grep -oE 'https://private-user-images\.githubusercontent\.com/[0-9]+/[A-Za-z0-9._-]+\?jwt=[A-Za-z0-9._-]+' | awk '!seen[$0]++' | head -n 12 || true)
+i=0
+while read -r url; do
+  [[ -n $url ]] || continue
+  i=$((i + 1))
+  name=$(printf '%02d-%s' "$i" "$(basename "${url%%\?*}")")
+  if curl -fsS --proto =https --max-time 60 --max-filesize $((25 * 1024 * 1024)) -o "$dir/$name" "$url" 2>"$dir/.err"; then
+    type=$(file -b --mime-type "$dir/$name")
+    if [[ $type == image/* || $type == video/* ]]; then
+      jq -cn --arg file "$name" --arg type "$type" '{file: $file, type: $type, ok: true}'
+    else
+      rm -f "$dir/$name"
+      jq -cn --arg file "$name" --arg type "$type" '{file: $file, ok: false, error: ("not an image or video: " + $type)}'
+    fi
+  else
+    rm -f "$dir/$name"
+    jq -cn --arg file "$name" --arg error "$(head -c 200 "$dir/.err")" '{file: $file, ok: false, error: $error}'
+  fi
+done <<<"$urls" | jq -s . >"$dir/manifest.json"
+rm -f "$dir/.err"
+jq -r '.[] | "[fetch-media] \(.file) \(if .ok then .type else "FAILED " + .error end)"' "$dir/manifest.json" >&2

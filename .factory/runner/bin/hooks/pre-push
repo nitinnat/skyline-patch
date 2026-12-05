@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Refuses what the factory may never do: push to main, delete a remote branch, or rewrite one.
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [[ $remote_ref == refs/heads/main ]]; then echo "pre-push: the factory never pushes to main" >&2; exit 1; fi
+  if [[ $local_sha == "$zero" ]]; then echo "pre-push: the factory never deletes a branch ($remote_ref)" >&2; exit 1; fi
+  if [[ $remote_sha != "$zero" ]] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "pre-push: $remote_ref would be rewritten; the factory never force-pushes" >&2
+    exit 1
+  fi
+done
