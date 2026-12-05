@@ -139,15 +139,17 @@ function Where({ garden }: { garden: Garden }) {
 export function GardenDetails({
   garden,
   panel,
+  startEditing = false,
   onSaved,
   children,
 }: {
   garden: Garden
   panel: string
+  startEditing?: boolean
   onSaved: (message: string) => void
   children: ReactNode
 }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(startEditing)
   const [saved, setSaved] = useState(false)
   const [look, setLook] = useState<Look>({ outfit: garden.outfit, beard: garden.beard })
   useEffect(() => {

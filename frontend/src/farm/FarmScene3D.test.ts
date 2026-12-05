@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
 import { demoFarm } from '../test/handlers'
 import type { Stage } from '../world'
@@ -8,6 +8,7 @@ import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
+import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
 
@@ -287,6 +288,41 @@ test('choosing a yard during a pan leaves the camera with the pointer and keeps 
   expect(focused).not.toHaveBeenCalledWith(far.area_id)
 })
 
+test('a plant moving on to a later stage plays a growth moment on its pot that cleans up after itself', () => {
+  const staged = (growth: Growth) => {
+    const farm = structuredClone(demoFarm)
+    farm.pots[0].plants[0].stage = growth
+    return farm
+  }
+  const glows = () =>
+    everything(stage.scene).filter(
+      (object) =>
+        object instanceof THREE.Mesh &&
+        [object.material].flat().some(({ blending }) => blending === THREE.AdditiveBlending),
+    ).length
+  const grew = vi.fn()
+  offs.push(bridge.on('plant-grew', grew))
+  const { scene, stage } = mount(staged('seedling'))
+  const before = glows()
+
+  scene.setFarm(staged('growing'))
+
+  expect(grew).toHaveBeenCalledExactlyOnceWith({ potId: first.id, plantId: first.plants[0].id })
+  expect(glows()).toBe(before + 1)
+  runMotion(now() + 2)
+  expect(glows()).toBe(before)
+
+  scene.setFarm(staged('dormant'))
+  scene.setFarm(staged('dormant'))
+  scene.setFarm(staged('blooming'))
+  scene.setFarm(staged('growing'))
+
+  expect(grew.mock.calls).toEqual([
+    [{ potId: first.id, plantId: first.plants[0].id }],
+    [{ potId: first.id, plantId: first.plants[0].id }],
+  ])
+})
+
 const run = (scene: FarmScene3D, seconds: number) => {
   for (let t = 0; t < seconds; t += 1 / 30) scene.tick(1 / 30)
 }
@@ -418,7 +454,9 @@ test('a refresh that takes away the visited pot moves on to the next visit', () 
 test('placing a decoration regrows the meadow and frees the old detail, and disposing frees the rest', () => {
   const { scene, stage } = mount()
   const detail = () =>
-    everything(stage.scene).filter((object) => object instanceof THREE.InstancedMesh && object.material.vertexColors)
+    everything(stage.scene).filter(
+      (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway',
+    )
   const freed = new Set<THREE.Object3D>()
   const old = detail()
   for (const mesh of old) mesh.addEventListener('dispose', () => freed.add(mesh))

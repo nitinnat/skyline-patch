@@ -135,6 +135,18 @@ def test_a_photo_entry_fits_the_care_log_after_the_upgrade(scratch_database):
     assert sql("SELECT action, photo_path FROM care_logs") == [("photo", "a.png")]
 
 
+def test_0007_adds_an_empty_wrap_up_day_and_a_grew_entry_fits_the_care_log(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+
+    sql("INSERT INTO care_logs (garden_id, pot_id, action, note, created_at) VALUES (1, 1, 'grew', 'blooming', now())")
+
+    assert sql("SELECT name, wrap_up_on FROM gardens") == [("Home", None)]
+    assert sql("SELECT action, note FROM care_logs") == [("grew", "blooming")]
+    assert alembic("downgrade", "0006").returncode == 0
+    assert sql("SELECT name, coins FROM gardens") == [("Home", 0)]
+
+
 def test_0004_adds_an_empty_place_name(scratch_database):
     stage_one_garden()
 
