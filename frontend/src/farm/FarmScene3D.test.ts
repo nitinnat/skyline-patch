@@ -8,6 +8,7 @@ import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
+import { placeable, pointOf } from './grid'
 import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
@@ -567,6 +568,50 @@ test('raising the sheet after the can has tipped does not splash that pot twice'
   expect(splash).toHaveBeenCalledOnce()
 })
 
+test('the page hears where each pot is on screen the moment its visit lands, never before', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const order: string[] = []
+  vi.spyOn(scene, 'splash').mockImplementation((potId) => void order.push(`splash ${potId}`))
+  const spots: { x: number; y: number }[] = []
+  offs.push(
+    bridge.on('visit-landed', ({ potId, at }) => {
+      order.push(`landed ${potId}`)
+      if (at) spots.push(at)
+    }),
+  )
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'protect')
+  run(scene, 1)
+  expect(order).toEqual([])
+  run(scene, 30)
+
+  expect(order).toEqual([`landed ${first.id}`, `splash ${first.id}`, `landed ${second.id}`])
+  expect(spots).toHaveLength(2)
+  for (const { x, y } of spots) {
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x).toBeLessThanOrEqual(800)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(y).toBeLessThanOrEqual(600)
+  }
+})
+
+test('cancelled visits land at once, but a pot whose can has already tipped does not land twice', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+  const landed: number[] = []
+  offs.push(bridge.on('visit-landed', ({ potId }) => landed.push(potId)))
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'water')
+  while (!splash.mock.calls.length) run(scene, 1 / 30)
+  scene.tap(400, 300)
+
+  expect(landed).toEqual([first.id, second.id])
+})
+
 test('the page hears when visits start and when the last one has played out', () => {
   const { scene } = mount()
   const [, second] = demoFarm.pots
@@ -679,4 +724,97 @@ test('a new layout in autumn frees the old leaves and sheds new ones', () => {
   expect(freed).toHaveBeenCalledOnce()
   expect(leaves.parent).toBeNull()
   expect(drifts(stage.scene)).toHaveLength(1)
+})
+
+const withPond = () => {
+  const farm = structuredClone(demoFarm)
+  farm.decorations.push({ id: 50, item_key: 'pond', x: null, y: null })
+  return farm
+}
+
+const listen = (event: 'place-aim' | 'tile-tap') => {
+  const listener = vi.fn()
+  offs.push(bridge.on(event, listener))
+  return listener
+}
+
+const added = (stage: Stage, before: THREE.Object3D[]) => stage.scene.children.filter((child) => !before.includes(child))
+
+test('a bought pond hovers over a free two by two near the view, lands where it was saved, then the farm draws it', () => {
+  const farm = withPond()
+  const { scene, stage } = mount(farm)
+  const aim = listen('place-aim')
+  const play = vi.spyOn(sfx, 'play').mockImplementation(() => {})
+  const before = [...stage.scene.children]
+  const water = () => everything(stage.scene).filter(({ name }) => name === 'living-water')
+
+  scene.setPlaceMode({ id: 50, at: null })
+
+  const [ghost] = added(stage, before)
+  const [[spot]] = aim.mock.calls
+  expect(placeable(farm, pointOf(farm.layout.spawn), spot, 50)).toBe(true)
+  run(scene, 1)
+  expect(ghost.position.x).toBeCloseTo(spot.x + 1, 1)
+  expect(ghost.position.z).toBeCloseTo(spot.y + 1, 1)
+
+  scene.setPlaceMode({ id: 50, at: spot })
+  scene.setPlaceMode(null)
+  const saved = structuredClone(farm)
+  saved.decorations[2] = { ...saved.decorations[2], ...spot }
+  scene.setFarm(saved)
+
+  expect(water()).toHaveLength(0)
+  expect(play).not.toHaveBeenCalledWith('place')
+  run(scene, 1)
+
+  expect(play).toHaveBeenCalledWith('place')
+  expect(play.mock.calls.filter(([name]) => name === 'place')).toHaveLength(1)
+  expect(ghost.parent).toBeNull()
+  expect(water()).toHaveLength(1)
+})
+
+test('a tap on a free spot moves the ghost there and asks the page to save it', () => {
+  const { scene } = mount()
+  const aim = listen('place-aim')
+  const tap = listen('tile-tap')
+  scene.setPlaceMode({ id: 2, at: null })
+  const free = { x: 12, y: 15 }
+  vi.spyOn(scene, 'tileUnder').mockReturnValue(free)
+
+  scene.tap(400, 300)
+
+  expect(aim).toHaveBeenLastCalledWith(free)
+  expect(tap).toHaveBeenCalledExactlyOnceWith(free)
+})
+
+test('a placement ended before saving sends the ghost away', () => {
+  const { scene, stage } = mount()
+  const before = [...stage.scene.children]
+  scene.setPlaceMode({ id: 2, at: null })
+  const [ghost] = added(stage, before)
+
+  scene.setPlaceMode(null)
+  expect(ghost.parent).toBe(stage.scene)
+  run(scene, 0.5)
+
+  expect(ghost.parent).toBeNull()
+  expect(added(stage, before)).toEqual([])
+})
+
+test('a held ghost whose save was refused aims again, and one whose placement ends unsaved leaves', () => {
+  const { scene, stage } = mount()
+  const before = [...stage.scene.children]
+  scene.setPlaceMode({ id: 2, at: null })
+  const [ghost] = added(stage, before)
+  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 } })
+
+  scene.setPlaceMode({ id: 2, at: null })
+  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 } })
+  scene.setPlaceMode(null)
+  run(scene, 0.5)
+  expect(ghost.parent).toBe(stage.scene)
+
+  scene.setFarm(structuredClone(demoFarm))
+  run(scene, 0.5)
+  expect(ghost.parent).toBeNull()
 })

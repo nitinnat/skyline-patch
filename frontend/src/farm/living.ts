@@ -346,10 +346,9 @@ export class LivingDecorations {
       if (item === 'wind_chime') this.chimes.push({ at: at.clone().add(new THREE.Vector3(CHIME.x, CHIME.y - 0.4, 0)), wait: this.random() * 4 })
       if (item === 'pond') this.frogs.push(at.clone().add(new THREE.Vector3(FROG.x, 0, FROG.z)))
     })
-    const materials = { solid: this.solid, water: this.water, glass: this.glass, pool: this.pool }
     for (const layer of LAYERS) {
       if (!lists[layer].length) continue
-      const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), materials[layer])
+      const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), this.materials[layer])
       lists[layer].forEach((geometry) => geometry.dispose())
       mesh.castShadow = layer === 'solid'
       mesh.receiveShadow = layer !== 'pool'
@@ -360,6 +359,25 @@ export class LivingDecorations {
     if (this.visitor.mode === 'visiting') this.visitor = { mode: 'away', wait: 4 }
     for (const object of [...this.meshes, ...this.proxies]) this.group.add(object)
     return this.proxies
+  }
+
+  private get materials() {
+    return { solid: this.solid, water: this.water, glass: this.glass, pool: this.pool }
+  }
+
+  // One living decoration on its own, to show before it is placed. It shares the built model and these materials, so
+  // it owns nothing to dispose.
+  preview(key: LivingKey) {
+    const model = livingModel(key)
+    const group = new THREE.Group()
+    for (const layer of LAYERS) {
+      const geometry = model[layer]
+      if (!geometry || layer === 'pool') continue
+      const mesh = new THREE.Mesh(geometry, this.materials[layer])
+      mesh.castShadow = layer === 'solid'
+      group.add(mesh)
+    }
+    return group
   }
 
   tick(dt: number, { hero, look, sun, glow }: World) {
