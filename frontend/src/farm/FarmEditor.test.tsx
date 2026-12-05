@@ -1,0 +1,497 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { Garden, Plant, PlantCreate, PlantingItem, Pot, PotCreate, PotPatch, ProfileSummary } from '../api/types'
+import App from '../App'
+import { demoCatalogue, demoGarden, demoOnline, server } from '../test/handlers'
+import { bridge, type CellRect } from './bridge'
+
+vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null }))
+
+const offs: (() => void)[] = []
+
+afterEach(() => {
+  offs.splice(0).forEach((off) => off())
+})
+
+const estimated: ProfileSummary = {
+  ...demoGarden.areas[0].pots[0].plants[0].profile,
+  id: 9,
+  display_name: 'Curry leaf',
+  category: 'shrub',
+  catalogue_key: null,
+  model: null,
+  form: 'upright_shrub',
+  needs_review: true,
+  estimated: true,
+  light: 'part_sun',
+  notes: 'A small tropical tree whose leaves are used in cooking.',
+}
+
+function serveGarden() {
+  const garden = structuredClone(demoGarden)
+  server.use(http.get('/api/garden', () => HttpResponse.json(garden)))
+  return garden
+}
+
+function servePlanting(garden: Garden) {
+  const calls: unknown[][] = []
+  let nextPot = 20
+  let nextPlant = 40
+  server.use(
+    http.post<{ id: string }, PotCreate>('/api/areas/:id/pots', async ({ request, params }) => {
+      const body = await request.json()
+      calls.push(['pot', params.id, body])
+      const pot: Pot = { w: 1, h: 1, ...body, id: nextPot++, area_id: Number(params.id), sheltered: false, plants: [] }
+      garden.areas.find(({ id }) => id === Number(params.id))?.pots.push(pot)
+      return HttpResponse.json(pot, { status: 201 })
+    }),
+    http.post<{ id: string }, PlantCreate>('/api/pots/:id/plants', async ({ request, params }) => {
+      const body = await request.json()
+      calls.push(['plant', params.id, body])
+      const pot = garden.areas.flatMap(({ pots }) => pots).find(({ id }) => id === Number(params.id))
+      const entry = 'catalogue_key' in body && demoCatalogue.find(({ key }) => key === body.catalogue_key)
+      const profile: ProfileSummary = entry
+        ? { ...estimated, display_name: entry.name, catalogue_key: entry.key, needs_review: false, estimated: false }
+        : estimated
+      const plant: Plant = {
+        id: nextPlant++,
+        pot_id: Number(params.id),
+        name: profile.display_name,
+        variety: null,
+        stage: body.stage,
+        profile,
+      }
+      pot?.plants.push(plant)
+      return HttpResponse.json(plant, { status: 201 })
+    }),
+  )
+  return calls
+}
+
+function servePatch(garden: Garden, fail = () => false) {
+  const patched = vi.fn()
+  server.use(
+    http.patch<{ id: string }, PotPatch>('/api/pots/:id', async ({ request, params }) => {
+      const body = await request.json()
+      patched(params.id, body)
+      if (fail()) return HttpResponse.json({ detail: 'That overlaps another pot.' }, { status: 409 })
+      const pot = garden.areas.flatMap(({ pots }) => pots).find(({ id }) => id === Number(params.id))
+      Object.assign(pot!, body)
+      return HttpResponse.json(pot)
+    }),
+  )
+  return patched
+}
+
+async function editFarm() {
+  const modes = vi.fn()
+  offs.push(bridge.on('set-edit-mode', modes))
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  await user.click(await screen.findByRole('button', { name: 'Arrange' }))
+  await screen.findByText('Arrange your garden')
+  return { user, modes }
+}
+
+type User = ReturnType<typeof userEvent.setup>
+
+const select = (rect: CellRect, areaId = 1) => act(() => bridge.emit('select-cells', { areaId, ...rect }))
+const openPot = (potId: number) => act(() => bridge.emit('open-pot', potId))
+const settle = () => new Promise((resolve) => setTimeout(resolve, 400))
+
+async function openPicker(user: User, rect: CellRect = { x: 1, y: 0, w: 1, h: 1 }) {
+  await select(rect)
+  await user.click(screen.getByRole('button', { name: 'Add plant here' }))
+  return within(await screen.findByRole('dialog', { name: /^Plant at / }))
+}
+
+test('Arrange puts the farm into edit mode, hides the dock, and Done brings it back', async () => {
+  const { user, modes } = await editFarm()
+
+  expect(modes).toHaveBeenLastCalledWith(true)
+  expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Done' }))
+
+  expect(modes).toHaveBeenLastCalledWith(false)
+  expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
+})
+
+test('a selection names its size and yard until it is cleared', async () => {
+  serveGarden()
+  const { user } = await editFarm()
+
+  const cleared = vi.fn()
+  offs.push(bridge.on('clear-selection', cleared))
+  await select({ x: 1, y: 0, w: 2, h: 2 })
+  expect(screen.getByText('2 by 2 feet in Front yard')).toBeInTheDocument()
+  expect(screen.getByText('From column 2, row 1')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(cleared).toHaveBeenCalledOnce()
+
+  expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
+})
+
+test('a free spot and then a plant makes a pot there with that plant', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const searches: (string | null)[] = []
+  server.use(
+    http.get('/api/catalogue', ({ request }) => {
+      searches.push(new URL(request.url).searchParams.get('q'))
+      return HttpResponse.json(demoCatalogue)
+    }),
+  )
+  const { user } = await editFarm()
+
+  const picker = await openPicker(user)
+  expect(screen.getByRole('dialog', { name: 'Plant at column 2, row 1' })).toBeInTheDocument()
+  await user.type(picker.getByLabelText('Search plants'), 'tul')
+  const tulsi = await picker.findByRole('button', { name: /^Tulsi/ })
+  expect(searches).toEqual(['tul'])
+  expect(within(tulsi).getByText('Ocimum tenuiflorum')).toBeInTheDocument()
+  expect(within(tulsi).getByText('Full sun')).toBeInTheDocument()
+  await user.click(tulsi)
+  expect(calls).toEqual([])
+  expect(picker.getByText('Tulsi')).toBeInTheDocument()
+  expect(picker.getByRole('button', { name: 'Growing' })).toHaveAttribute('aria-pressed', 'true')
+  expect(picker.getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(picker.getByRole('button', { name: 'Seedling' }))
+  await user.click(picker.getByRole('button', { name: 'Large' }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
+  expect(calls).toEqual([
+    ['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'L' }],
+    ['plant', '20', { catalogue_key: 'tulsi', stage: 'seedling' }],
+  ])
+})
+
+test('a selection of several squares makes one pot with that footprint, in the yard it was made in', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const { user } = await editFarm()
+
+  await select({ x: 0, y: 0, w: 2, h: 2 }, 2)
+  await user.click(screen.getByRole('button', { name: 'Add plant here' }))
+  const picker = within(await screen.findByRole('dialog', { name: 'Plant at column 1, row 1, 2 by 2 feet' }))
+  await user.type(picker.getByLabelText('Search plants'), 'tul')
+  await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
+  expect(picker.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+
+  await waitFor(() => expect(calls[0]).toEqual(['pot', '2', { x: 0, y: 0, w: 2, h: 2, size: 'L' }]))
+})
+
+test('with an empty search box the plants added most recently come first', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const { user } = await editFarm()
+
+  const picker = await openPicker(user)
+  const recent = within(picker.getByRole('list', { name: 'Recently added' }))
+  expect(recent.getAllByRole('button').map((row) => within(row).getAllByText(/./)[0].textContent)).toEqual([
+    'Rosemary',
+    'Aloe',
+    'Marigold',
+    'Tomato',
+    'Basil',
+  ])
+  await user.click(recent.getByRole('button', { name: /^Rosemary/ }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+
+  await waitFor(() => expect(calls).toContainEqual(['plant', '20', { catalogue_key: 'rosemary', stage: 'growing' }]))
+})
+
+test('a plant found online is added by its scientific name and its pot opens showing Estimated', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const searched = vi.fn()
+  server.use(
+    http.get('/api/catalogue', () => HttpResponse.json([])),
+    http.get('/api/plant-search', ({ request }) => {
+      searched(new URL(request.url).searchParams.get('q'))
+      return HttpResponse.json(demoOnline)
+    }),
+  )
+  const { user } = await editFarm()
+
+  const picker = await openPicker(user)
+  await user.type(picker.getByLabelText('Search plants'), 'curry leaf')
+  await settle()
+  expect(searched).not.toHaveBeenCalled()
+  await user.click(await picker.findByRole('button', { name: 'Not here? Search online for "curry leaf"' }))
+  const online = within(await picker.findByRole('list', { name: 'Found online' }))
+  expect(online.getAllByRole('button')).toHaveLength(2)
+  await user.click(online.getByRole('button', { name: /^Curry Leaf/ }))
+  expect(picker.getByText('Found online: its care numbers will be estimates you can check.')).toBeInTheDocument()
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'Curry leaf' }))
+  const row = within(await sheet.findByRole('listitem', { name: 'Curry leaf' }))
+  expect(row.getByText('Estimated')).toBeInTheDocument()
+  expect(row.getByRole('button', { name: 'Check these numbers' })).toBeInTheDocument()
+  expect(row.getByText('Part sun. A small tropical tree whose leaves are used in cooking.')).toBeInTheDocument()
+  expect(calls[1]).toEqual([
+    'plant',
+    '20',
+    { scientific_name: 'Bergera koenigii', common_name: 'Curry Leaf', inat_id: 1579705, stage: 'growing' },
+  ])
+})
+
+test('when the online search cannot be reached the plant can go in with standard numbers', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  server.use(
+    http.get('/api/catalogue', () => HttpResponse.json([])),
+    http.get('/api/plant-search', () =>
+      HttpResponse.json({ detail: 'The online plant search cannot be reached right now.' }, { status: 503 }),
+    ),
+  )
+  const { user } = await editFarm()
+
+  const picker = await openPicker(user)
+  await user.type(picker.getByLabelText('Search plants'), 'Night jasmine')
+  await user.click(await picker.findByRole('button', { name: 'Not here? Search online for "Night jasmine"' }))
+  expect(await picker.findByText("The online search can't be reached right now.")).toBeInTheDocument()
+  await user.click(picker.getByRole('button', { name: 'Add "Night jasmine" with standard numbers' }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+
+  await waitFor(() => expect(calls).toContainEqual(['plant', '20', { name: 'Night jasmine', stage: 'growing' }]))
+})
+
+test('a pot tapped in edit mode opens its pot panel: stages, size and removal that keeps history', async () => {
+  const garden = serveGarden()
+  const requests: unknown[] = []
+  server.use(
+    http.patch<{ id: string }, PotPatch>('/api/pots/:id', async ({ request, params }) => {
+      const body = await request.json()
+      requests.push(['patch', params.id, body])
+      Object.assign(garden.areas[0].pots[1], body)
+      return HttpResponse.json(garden.areas[0].pots[1])
+    }),
+    http.delete('/api/pots/:id', ({ params }) => {
+      requests.push(['delete', params.id])
+      garden.areas[0].pots.splice(1, 1)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const { user } = await editFarm()
+
+  await openPot(2)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Tomato, Marigold' }))
+  const stage = (name: string) =>
+    within(sheet.getByRole('listitem', { name })).getByRole('radiogroup', { name: 'Stage' })
+  expect(within(stage('Tomato')).getByRole('radio', { name: 'Flowering or fruiting' })).toBeChecked()
+  expect(within(stage('Marigold')).getByRole('radio', { name: 'Seedling' })).toBeChecked()
+  expect(sheet.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(sheet.getByRole('button', { name: 'Small' }))
+  await waitFor(() => expect(sheet.getByRole('button', { name: 'Small' })).toHaveAttribute('aria-pressed', 'true'))
+  await user.click(sheet.getByRole('button', { name: 'Remove pot' }))
+  const question = within(sheet.getByRole('group', { name: 'Remove pot' }))
+  expect(
+    question.getByText('Remove the pot with the Tomato and Marigold? Their care history stays.'),
+  ).toBeInTheDocument()
+  await user.click(question.getByRole('button', { name: 'Remove' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(requests).toEqual([
+    ['patch', '2', { size: 'S' }],
+    ['delete', '2'],
+  ])
+})
+
+test('an empty pot is removed without a word about plants', async () => {
+  serveGarden()
+  const { user } = await editFarm()
+
+  await openPot(6)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Empty pot' }))
+  await user.click(sheet.getByRole('button', { name: 'Remove pot' }))
+
+  expect(
+    within(sheet.getByRole('group', { name: 'Remove pot' })).getByText('Remove this empty pot?'),
+  ).toBeInTheDocument()
+})
+
+test('Move, then a free spot in the same yard, moves the pot there', async () => {
+  const garden = serveGarden()
+  const patched = servePatch(garden)
+  const { user } = await editFarm()
+
+  await openPot(1)
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
+  expect(await screen.findByText('Tap a free spot in the same yard.')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await select({ x: 0, y: 0, w: 1, h: 1 }, 2)
+  expect(patched).not.toHaveBeenCalled()
+  await select({ x: 5, y: 3, w: 1, h: 1 })
+
+  await waitFor(() => expect(patched.mock.calls).toEqual([['1', { x: 5, y: 3 }]]))
+  await waitFor(() => expect(screen.queryByText('Tap a free spot in the same yard.')).not.toBeInTheDocument())
+})
+
+test('cancelling a move leaves the pot where it is, and the next selection is a selection', async () => {
+  serveGarden()
+  const { user } = await editFarm()
+
+  await openPot(1)
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByText('Tap a free spot in the same yard.')).not.toBeInTheDocument()
+
+  await openPicker(user, { x: 5, y: 3, w: 1, h: 1 })
+  expect(screen.getByRole('dialog', { name: 'Plant at column 6, row 4' })).toBeInTheDocument()
+})
+
+test('Add another plant puts the chosen plant into the same pot', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const { user } = await editFarm()
+
+  await openPot(1)
+  await user.click(await screen.findByRole('button', { name: 'Add another plant' }))
+  const picker = within(await screen.findByRole('dialog', { name: 'Add a plant to this pot' }))
+  expect(picker.queryByRole('group', { name: 'Pot size' })).not.toBeInTheDocument()
+  await user.type(picker.getByLabelText('Search plants'), 'mi')
+  await user.click(await picker.findByRole('button', { name: /^Mint/ }))
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+
+  const sheet = within(await screen.findByRole('dialog', { name: /^Basil/ }))
+  expect(await sheet.findByRole('listitem', { name: 'Mint' })).toBeInTheDocument()
+  expect(calls).toEqual([['plant', '1', { catalogue_key: 'mint', stage: 'growing' }]])
+})
+
+test('Add several asks which yard, then places every chosen plant with its count in one request', async () => {
+  serveGarden()
+  const posted = vi.fn()
+  server.use(
+    http.post<{ id: string }, { items: PlantingItem[] }>('/api/areas/:id/plantings', async ({ request, params }) => {
+      posted(params.id, await request.json())
+      return HttpResponse.json([], { status: 201 })
+    }),
+  )
+  const { user } = await editFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Add several' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Balcony' }))
+  const picker = within(await screen.findByRole('dialog', { name: 'Add several' }))
+  await user.type(picker.getByLabelText('Search plants'), 'herb')
+  await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
+  await user.click(picker.getByRole('button', { name: /^Mint/ }))
+  await user.click(picker.getByRole('button', { name: 'One more Tulsi' }))
+  await user.click(picker.getByRole('button', { name: 'One more Tulsi' }))
+  expect(picker.queryByRole('button', { name: /Search online/ })).not.toBeInTheDocument()
+  await user.click(picker.getByRole('button', { name: 'Small' }))
+  await user.click(picker.getByRole('button', { name: 'Place 4 plants' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(posted.mock.calls).toEqual([
+    [
+      '2',
+      {
+        items: [
+          { catalogue_key: 'tulsi', stage: 'growing', size: 'S', count: 3 },
+          { catalogue_key: 'mint', stage: 'growing', size: 'S', count: 1 },
+        ],
+      },
+    ],
+  ])
+})
+
+test('Add several says when there is not room', async () => {
+  serveGarden()
+  server.use(
+    http.post('/api/areas/:id/plantings', () =>
+      HttpResponse.json({ detail: 'There is not room for all of these.' }, { status: 409 }),
+    ),
+  )
+  const { user } = await editFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Add several' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Front yard' }))
+  const picker = within(await screen.findByRole('dialog', { name: 'Add several' }))
+  await user.type(picker.getByLabelText('Search plants'), 'tul')
+  await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
+  await user.click(picker.getByRole('button', { name: 'Place 1 plant' }))
+
+  expect(
+    await picker.findByText("There isn't room for all of these here. Choose fewer, or make the area bigger."),
+  ).toBeInTheDocument()
+})
+
+test('a pot dragged on the farm is saved where it was dropped', async () => {
+  const garden = serveGarden()
+  const patched = servePatch(garden)
+  await editFarm()
+
+  const results = vi.fn()
+  const off = bridge.on('move-pot-result', results)
+  act(() => bridge.emit('move-pot', { potId: 1, x: 5, y: 3 }))
+
+  await waitFor(() => expect(patched.mock.calls).toEqual([['1', { x: 5, y: 3 }]]))
+  await waitFor(() => expect(results).toHaveBeenCalledExactlyOnceWith({ potId: 1, ok: true }))
+  off()
+})
+
+test('a pot dropped where it cannot go says so', async () => {
+  const garden = serveGarden()
+  servePatch(garden, () => true)
+  await editFarm()
+
+  const results = vi.fn()
+  const off = bridge.on('move-pot-result', results)
+  act(() => bridge.emit('move-pot', { potId: 1, x: 2, y: 1 }))
+
+  expect(await screen.findByText('That overlaps another pot.')).toBeInTheDocument()
+  expect(results).toHaveBeenCalledExactlyOnceWith({ potId: 1, ok: false })
+  off()
+})
+
+test('the pot panel changes the footprint, and says when it does not fit', async () => {
+  const garden = serveGarden()
+  let full = false
+  const patched = servePatch(garden, () => full)
+  const { user } = await editFarm()
+
+  await openPot(1)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Basil' }))
+  expect(sheet.getByText('Front yard, column 1, row 1, 1 by 1 feet')).toBeInTheDocument()
+  expect(sheet.getByRole('button', { name: 'Cover less width' })).toBeDisabled()
+  await user.click(sheet.getByRole('button', { name: 'Cover more width' }))
+  await waitFor(() =>
+    expect(within(sheet.getByRole('group', { name: 'Width it covers' })).getByText('2 ft')).toBeInTheDocument(),
+  )
+  full = true
+  await user.click(sheet.getByRole('button', { name: 'Cover more depth' }))
+
+  expect(await sheet.findByText("It doesn't fit: that space is taken or off the edge.")).toBeInTheDocument()
+  expect(patched.mock.calls).toEqual([
+    ['1', { w: 2, h: 1 }],
+    ['1', { w: 2, h: 2 }],
+  ])
+})
+
+test('a move the farm refuses says why in the fixed slot, and the next action clears it', async () => {
+  serveGarden()
+  await editFarm()
+
+  act(() => bridge.emit('move-pot-refused', { potId: 1, reason: 'occupied' }))
+  expect(screen.getByText('That spot is taken.')).toBeInTheDocument()
+  act(() => bridge.emit('move-pot-refused', { potId: 1, reason: 'outside' }))
+  expect(screen.getByText("Keep it inside the yard's squares.")).toBeInTheDocument()
+  await select({ x: 5, y: 3, w: 1, h: 1 })
+
+  expect(screen.queryByText("Keep it inside the yard's squares.")).not.toBeInTheDocument()
+})

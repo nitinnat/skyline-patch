@@ -1,0 +1,400 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import type {
+  Area,
+  AreaCreate,
+  Garden,
+  GardenPatch,
+  PlantCreate,
+  PlantingItem,
+  Plant,
+  Pot,
+  PotCreate,
+  PotPatch,
+  ProfileSummary,
+} from '../api/types'
+import App from '../App'
+import { demoCatalogue, demoGarden, demoOnline, demoPlaces, server } from '../test/handlers'
+
+const world = vi.hoisted(() => ({ heroes: [] as unknown[] }))
+
+const drawn = () => screen.getByTestId('preview').querySelector('svg')?.getAttribute('aria-label')
+
+vi.mock('../world', async (importOriginal) => {
+  const THREE = await import('three')
+  const actual = await importOriginal<typeof import('../world')>()
+  return {
+    ...actual,
+    createStage: () => ({
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(35, 1, 0.05, 400),
+      frame() {},
+      pick: () => null,
+      onTick: () => () => {},
+      invalidate() {},
+      pause() {},
+      dispose() {},
+    }),
+    buildHero: (options: unknown) => {
+      world.heroes.push(options)
+      return Promise.resolve({ object: new THREE.Group(), play() {}, update() {} })
+    },
+  }
+})
+
+afterEach(() => {
+  world.heroes.length = 0
+})
+
+function serveGarden() {
+  const garden = structuredClone(demoGarden)
+  server.use(http.get('/api/garden', () => HttpResponse.json(garden)))
+  return garden
+}
+
+function renderSetup() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/setup']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return userEvent.setup()
+}
+
+test('first run is three steps on one page: the place, the first area, its plants', async () => {
+  let garden: Garden | undefined
+  const posted: unknown[] = []
+  server.use(
+    http.get('/api/garden', () => (garden ? HttpResponse.json(garden) : HttpResponse.json({}, { status: 404 }))),
+    http.post('/api/garden', async ({ request }) => {
+      posted.push(await request.json())
+      garden = { ...structuredClone(demoGarden), name: 'Balcony pots', areas: [] }
+      return HttpResponse.json(garden, { status: 201 })
+    }),
+    http.post<never, AreaCreate>('/api/areas', async ({ request }) => {
+      const body = await request.json()
+      posted.push(body)
+      const area: Area = { kind: 'balcony', ...body, id: 5, pots: [] }
+      garden?.areas.push(area)
+      return HttpResponse.json(area, { status: 201 })
+    }),
+  )
+  const user = renderSetup()
+
+  const steps = await screen.findByRole('list', { name: 'Steps' })
+  expect(
+    within(steps)
+      .getAllByRole('heading')
+      .map((heading) => heading.textContent),
+  ).toEqual(['1. Where your garden is', '2. Your first area', '3. Its plants'])
+  await user.type(screen.getByLabelText('Garden name'), 'Balcony pots')
+  await user.type(screen.getByLabelText('Nearest town or city'), 'Demo')
+  await user.click(await screen.findByRole('button', { name: 'Demo Town, Nebraska, United States' }))
+  await user.click(screen.getByRole('button', { name: 'Create garden' }))
+
+  const area = within(await screen.findByRole('form', { name: 'New area' }))
+  await user.type(area.getByLabelText('Name'), 'Terrace')
+  await user.click(area.getByRole('button', { name: 'Wider' }))
+  await user.click(area.getByRole('button', { name: 'Shallower' }))
+  await user.click(area.getByRole('button', { name: 'West' }))
+  await user.click(area.getByRole('button', { name: 'Ground bed' }))
+  await user.click(area.getByRole('button', { name: 'Add area' }))
+
+  expect(await screen.findByText(/^Terrace, 5 by 2 feet, ground bed, faces west/)).toBeInTheDocument()
+  expect(screen.getByText(/Tap Arrange, then drag across free squares/)).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: 'Steps' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Done, go to the garden' })).toHaveAttribute('href', '/')
+  expect(posted).toEqual([
+    {
+      name: 'Balcony pots',
+      latitude: 40,
+      longitude: -100,
+      timezone: 'America/Chicago',
+      place_name: 'Demo Town, Nebraska, United States',
+    },
+    { name: 'Terrace', width_ft: 5, depth_ft: 2, sun: 'W', rain_reaches: false, kind: 'bed' },
+  ])
+})
+
+test('garden details save the name, a new place and the character, with a live preview', async () => {
+  const garden = serveGarden()
+  const patched = vi.fn()
+  server.use(
+    http.patch<never, GardenPatch>('/api/garden', async ({ request }) => {
+      const body = await request.json()
+      patched(body)
+      Object.assign(garden, body)
+      return HttpResponse.json(garden)
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit garden' }))
+  const form = within(screen.getByRole('form', { name: 'Garden details' }))
+  await waitFor(() => expect(world.heroes).toContainEqual({ outfit: 'everyday', beard: true }))
+  expect(form.getByRole('button', { name: 'Everyday' })).toHaveAttribute('aria-pressed', 'true')
+  await user.clear(form.getByLabelText('Garden name'))
+  await user.type(form.getByLabelText('Garden name'), 'Rooftop')
+  await user.type(form.getByLabelText('Nearest town or city'), 'Demo')
+  await user.click(await form.findByRole('button', { name: 'Demo Springs' }))
+  await user.click(form.getByRole('button', { name: 'Gardening' }))
+  await user.click(form.getByLabelText('Beard'))
+  await waitFor(() => expect(world.heroes.at(-1)).toEqual({ outfit: 'gardening', beard: false }))
+  await user.click(form.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(screen.queryByRole('form', { name: 'Garden details' })).not.toBeInTheDocument())
+  expect(patched.mock.calls).toEqual([
+    [
+      {
+        name: 'Rooftop',
+        outfit: 'gardening',
+        beard: false,
+        latitude: demoPlaces[1].latitude,
+        longitude: demoPlaces[1].longitude,
+        timezone: demoPlaces[1].timezone,
+        place_name: 'Demo Springs',
+      },
+    ],
+  ])
+})
+
+test('garden details without a new place leave the place alone', async () => {
+  serveGarden()
+  const patched = vi.fn()
+  server.use(
+    http.patch('/api/garden', async ({ request }) => {
+      patched(await request.json())
+      return HttpResponse.json(demoGarden)
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit garden' }))
+  await user.click(screen.getByRole('button', { name: 'Weekend' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(patched).toHaveBeenCalledWith({ name: 'Demo garden', outfit: 'weekend', beard: true }))
+})
+
+test('the area editor redraws the area as the numbers change and saves every field', async () => {
+  const garden = serveGarden()
+  const patched = vi.fn()
+  server.use(
+    http.patch<{ id: string }, Partial<Area>>('/api/areas/:id', async ({ request, params }) => {
+      const body = await request.json()
+      patched(params.id, body)
+      Object.assign(garden.areas[0], body)
+      return HttpResponse.json(garden.areas[0])
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Front yard' }))
+  const form = within(screen.getByRole('form', { name: 'Front yard' }))
+  expect(form.getByRole('button', { name: 'South' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(form.getByRole('button', { name: 'Wider' }))
+  await user.click(form.getByRole('button', { name: 'Deeper' }))
+  expect(drawn()).toBe('Balcony, 7 by 5 feet, facing S')
+  await user.clear(form.getByLabelText('Name'))
+  await user.type(form.getByLabelText('Name'), 'Porch')
+  await user.click(form.getByRole('button', { name: 'North-east' }))
+  await user.click(form.getByLabelText('Rain reaches it'))
+  await user.click(form.getByRole('button', { name: 'Ground bed' }))
+  expect(drawn()).toBe('Ground bed, 7 by 5 feet, facing NE')
+  await user.click(form.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('button', { name: 'Edit Porch' })).toBeInTheDocument()
+  expect(patched).toHaveBeenCalledWith('1', {
+    name: 'Porch',
+    width_ft: 7,
+    depth_ft: 5,
+    sun: 'NE',
+    rain_reaches: false,
+    kind: 'bed',
+  })
+})
+
+test('cancelling the area editor puts the drawing back', async () => {
+  serveGarden()
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Front yard' }))
+  await user.click(screen.getByRole('button', { name: 'Narrower' }))
+  expect(drawn()).toBe('Balcony, 5 by 4 feet, facing S')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  expect(screen.queryByTestId('preview')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Edit Front yard' })).toHaveTextContent('6 by 4 feet')
+})
+
+test('a new area is drawn while it is filled in and added with its kind', async () => {
+  const garden = serveGarden()
+  const posted = vi.fn()
+  server.use(
+    http.post<never, AreaCreate>('/api/areas', async ({ request }) => {
+      const body = await request.json()
+      posted(body)
+      const area: Area = { kind: 'balcony', ...body, id: 3, pots: [] }
+      garden.areas.push(area)
+      return HttpResponse.json(area, { status: 201 })
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Add area' }))
+  const form = within(screen.getByRole('form', { name: 'New area' }))
+  expect(drawn()).toBe('Balcony, 4 by 3 feet, facing S')
+  await user.type(form.getByLabelText('Name'), 'Window box')
+  await user.click(form.getByRole('button', { name: 'Shallower' }))
+  expect(drawn()).toBe('Balcony, 4 by 2 feet, facing S')
+  await user.click(form.getByRole('button', { name: 'Add area' }))
+
+  expect(await screen.findByRole('button', { name: 'Edit Window box' })).toBeInTheDocument()
+  expect(posted).toHaveBeenCalledWith({
+    name: 'Window box',
+    width_ft: 4,
+    depth_ft: 2,
+    sun: 'S',
+    rain_reaches: false,
+    kind: 'balcony',
+  })
+  expect(screen.queryByRole('form', { name: 'New area' })).not.toBeInTheDocument()
+})
+
+test('removing an area says its history stays', async () => {
+  const garden = serveGarden()
+  const deleted = vi.fn()
+  server.use(
+    http.delete('/api/areas/:id', ({ params }) => {
+      deleted(params.id)
+      garden.areas.shift()
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Front yard' }))
+  await user.click(screen.getByRole('button', { name: 'Remove area' }))
+  expect(screen.getByText("Remove Front yard? Its pots' care history stays.")).toBeInTheDocument()
+  expect(deleted).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Front yard' })).not.toBeInTheDocument())
+  expect(screen.getByRole('button', { name: 'Edit Balcony' })).toBeInTheDocument()
+  expect(deleted).toHaveBeenCalledWith('1')
+})
+
+test('Setup says that plants are arranged on the farm, and links back to it', async () => {
+  serveGarden()
+  renderSetup()
+
+  expect(await screen.findByRole('link', { name: 'Arrange plants on the farm' })).toHaveAttribute('href', '/')
+  expect(screen.getByRole('link', { name: 'Garden' })).toHaveAttribute('href', '/')
+})
+
+function stubLocation(answer: (ok: PositionCallback, fail: PositionErrorCallback) => void) {
+  const getCurrentPosition = vi.fn(answer)
+  Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true })
+  return getCurrentPosition
+}
+
+test('Use my location asks only when tapped, looks up the time zone and saves it with the garden', async () => {
+  serveGarden()
+  const patched = vi.fn()
+  const asked = vi.fn()
+  server.use(
+    http.patch('/api/garden', async ({ request }) => {
+      patched(await request.json())
+      return HttpResponse.json(demoGarden)
+    }),
+    http.get('/api/timezone', ({ request }) => {
+      asked(new URL(request.url).search)
+      return HttpResponse.json({ timezone: 'America/Denver' })
+    }),
+  )
+  const locate = stubLocation((ok) =>
+    ok({ coords: { latitude: 40.0123, longitude: -100.0456 } } as GeolocationPosition),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit garden' }))
+  expect(locate).not.toHaveBeenCalled()
+  expect(
+    screen.getByText('Used only to read the weather for your garden. Your browser will ask first.'),
+  ).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+  expect(await screen.findByText('Your location')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() =>
+    expect(patched).toHaveBeenCalledWith({
+      name: 'Demo garden',
+      outfit: 'everyday',
+      beard: true,
+      latitude: 40.01,
+      longitude: -100.05,
+      timezone: 'America/Denver',
+      place_name: null,
+    }),
+  )
+  expect(asked).toHaveBeenCalledWith('?lat=40.01&lon=-100.05')
+})
+
+test('a refused location says so plainly and leaves the search to use', async () => {
+  serveGarden()
+  stubLocation((_, fail) => fail({ code: 1 } as GeolocationPositionError))
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit garden' }))
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    "Location access is blocked for this site. Allow it in your browser's site settings, or search for your town.",
+  )
+  expect(screen.getByLabelText('Nearest town or city')).toBeInTheDocument()
+})
+
+test('a saved garden says so in place and with a toast, and shows the place name that was picked', async () => {
+  const garden = serveGarden()
+  server.use(
+    http.patch<never, GardenPatch>('/api/garden', async ({ request }) => {
+      Object.assign(garden, await request.json())
+      return HttpResponse.json(garden)
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit garden' }))
+  await user.type(screen.getByLabelText('Nearest town or city'), 'Demo')
+  await user.click(await screen.findByRole('button', { name: 'Demo Springs' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(screen.getByText('Garden saved.')).toBeInTheDocument()
+  expect(screen.getByText('Demo Springs')).toBeInTheDocument()
+})
+
+test('making an area smaller than its pots warns before saving', async () => {
+  serveGarden()
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit Front yard' }))
+  for (let k = 0; k < 4; k++) await user.click(screen.getByRole('button', { name: 'Narrower' }))
+
+  expect(screen.getByRole('alert')).toHaveTextContent(/pots? would sit outside this size/)
+})
+
+test('a garden with no place name shows Your location with the coordinates', async () => {
+  const garden = serveGarden()
+  garden.place_name = null
+  renderSetup()
+
+  expect(await screen.findByText('Your location')).toBeInTheDocument()
+  expect(screen.getByText('40.00° N, 100.00° W')).toBeInTheDocument()
+})

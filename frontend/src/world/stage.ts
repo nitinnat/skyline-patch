@@ -1,0 +1,180 @@
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { createLightRig, lightFor } from './light'
+import { now as clockNow, onMotion, runMotion } from './motion'
+import { sunPhase } from './sun'
+
+export class NoWebGL extends Error {
+  constructor() {
+    super('This device cannot show the 3D view.')
+    this.name = 'NoWebGL'
+  }
+}
+
+export interface Place {
+  latitude: number
+  longitude: number
+}
+
+export interface StageOptions {
+  when?: () => Date
+}
+
+const TILT = 0.95
+
+export function createStage(canvas: HTMLCanvasElement, place: Place, { when = () => new Date() }: StageOptions = {}) {
+  let renderer: THREE.WebGLRenderer
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+  } catch {
+    throw new NoWebGL()
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+
+  const scene = new THREE.Scene()
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  pmrem.dispose()
+  scene.environment = environment
+  const fog = new THREE.Fog(0xd7efff, 60, 160)
+  scene.fog = fog
+
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 400)
+  const rig = createLightRig(scene)
+  const sky = { cloud: 0, flash: 0, fog: 0, gloom: 0 }
+  const relight = () => {
+    rig.apply(lightFor(sunPhase(place.latitude, place.longitude, when()), sky))
+  }
+  const draw = () => {
+    const { near, far } = fog
+    fog.near = near * (1 - 0.85 * sky.fog)
+    fog.far = far * (1 - 0.68 * sky.fog)
+    renderer.render(scene, camera)
+    fog.near = near
+    fog.far = far
+  }
+  relight()
+
+  const tickers = new Set<(dt: number) => void>()
+  let last = 0
+  let frameId = 0
+  let dirty = true
+  let paused = false
+
+  const loop = () => {
+    frameId = 0
+    const now = performance.now()
+    const dt = Math.min((now - last) / 1000, 0.05)
+    last = now
+    const moving = runMotion(clockNow())
+    for (const tick of tickers) tick(dt)
+    if (dirty || tickers.size || moving) draw()
+    dirty = false
+    if (tickers.size || moving) schedule()
+  }
+  const schedule = () => {
+    if (frameId || paused || document.hidden) return
+    if (!tickers.size || performance.now() - last > 100) last = performance.now()
+    frameId = requestAnimationFrame(loop)
+  }
+  const stop = () => {
+    if (frameId) cancelAnimationFrame(frameId)
+    frameId = 0
+  }
+  const invalidate = () => {
+    dirty = true
+    schedule()
+  }
+  const onVisibility = () => (document.hidden ? stop() : invalidate())
+  const stopMotion = onMotion(invalidate)
+  document.addEventListener('visibilitychange', onVisibility)
+
+  const resize = () => {
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    if (!width || !height) return
+    renderer.setSize(width, height, false)
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
+    invalidate()
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  resize()
+  const relightTimer = window.setInterval(() => {
+    relight()
+    invalidate()
+  }, 60000)
+
+  const raycaster = new THREE.Raycaster()
+  const pointer = new THREE.Vector2()
+
+  return {
+    scene,
+    camera,
+    frame(box: THREE.Box3, angle = 0) {
+      const center = box.getCenter(new THREE.Vector3())
+      const radius = Math.max(0.5, box.getSize(new THREE.Vector3()).length() / 2)
+      const vertical = (camera.fov * Math.PI) / 360
+      const horizontal = Math.atan(Math.tan(vertical) * camera.aspect)
+      const distance = (radius / Math.sin(Math.min(vertical, horizontal))) * 0.82
+      camera.position.set(
+        center.x + distance * Math.sin(TILT) * Math.sin(angle),
+        center.y + distance * Math.cos(TILT),
+        center.z + distance * Math.sin(TILT) * Math.cos(angle),
+      )
+      camera.lookAt(center)
+      camera.near = Math.max(0.05, distance - radius * 3)
+      camera.far = distance + radius * 4
+      camera.updateProjectionMatrix()
+      fog.near = distance + radius
+      fog.far = distance + radius * 6
+      rig.fit(center, radius * 1.2)
+      relight()
+      invalidate()
+    },
+    pick(clientX: number, clientY: number, targets: THREE.Object3D[]) {
+      const rect = canvas.getBoundingClientRect()
+      pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+      raycaster.setFromCamera(pointer, camera)
+      const hit = raycaster.intersectObjects(targets, true)[0]
+      if (!hit) return null
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (targets.includes(o)) return o
+      return null
+    },
+    onTick(fn: (dt: number) => void) {
+      tickers.add(fn)
+      schedule()
+      return () => {
+        tickers.delete(fn)
+      }
+    },
+    invalidate,
+    setSky(next: { cloud: number; fog: number; flash: number; gloom?: number }) {
+      Object.assign(sky, next)
+      relight()
+      invalidate()
+    },
+    pause(on: boolean) {
+      paused = on
+      if (on) stop()
+      else invalidate()
+    },
+    dispose() {
+      observer.disconnect()
+      stopMotion()
+      window.clearInterval(relightTimer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      stop()
+      tickers.clear()
+      environment.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+    },
+  }
+}
+
+export type Stage = ReturnType<typeof createStage>

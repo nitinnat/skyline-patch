@@ -1,0 +1,239 @@
+import { bell, noise, range, tone, type Voice } from './synth'
+
+export type SoundOptions = { surface?: 'grass' | 'path'; bell?: boolean }
+
+type Recipe = (v: Voice, options: SoundOptions & { foot: number }) => void
+
+export const SOUNDS = [
+  'tap',
+  'open',
+  'close',
+  'toggle',
+  'coin',
+  'coins',
+  'water',
+  'look',
+  'shelter',
+  'pick',
+  'drop',
+  'deny',
+  'plant',
+  'remove',
+  'buy',
+  'place',
+  'step',
+  'door',
+  'levelup',
+] as const
+
+export type SoundName = (typeof SOUNDS)[number]
+
+const C6 = 1046.5
+const E6 = 1318.5
+
+const recipes: Record<SoundName, Recipe> = {
+  tap: (v) => {
+    tone(v, { type: 'triangle', freq: 1250, to: 820, glide: 0.03, peak: 0.12, attack: 0.002, decay: 0.07, wet: 0.05 })
+    noise(v, { filter: 'bandpass', freq: 3200, q: 1.2, peak: 0.03, attack: 0.001, decay: 0.012 })
+  },
+  open: (v) => {
+    noise(v, {
+      filter: 'bandpass',
+      freq: 380,
+      to: 1900,
+      glide: 0.26,
+      q: 0.9,
+      peak: 0.34,
+      attack: 0.09,
+      decay: 0.2,
+      wet: 0.2,
+    })
+    tone(v, { freq: 523, to: 784, glide: 0.18, peak: 0.04, attack: 0.04, decay: 0.2, wet: 0.3 })
+  },
+  close: (v) => {
+    noise(v, {
+      filter: 'bandpass',
+      freq: 1700,
+      to: 340,
+      glide: 0.22,
+      q: 0.9,
+      peak: 0.3,
+      attack: 0.04,
+      decay: 0.2,
+      wet: 0.15,
+    })
+    tone(v, { freq: 659, to: 440, glide: 0.16, peak: 0.035, attack: 0.03, decay: 0.18, wet: 0.25 })
+  },
+  toggle: (v) => {
+    tone(v, { freq: 740, to: 1100, glide: 0.035, peak: 0.14, attack: 0.003, decay: 0.09, wet: 0.08 })
+    tone(v, { delay: 0.045, freq: 1100, peak: 0.07, attack: 0.003, decay: 0.08, wet: 0.1 })
+  },
+  coin: (v) => {
+    bell(v, 987.8, 0, 0.2, 0.3)
+    bell(v, E6, 0.075, 0.2, 0.55)
+  },
+  coins: (v) => {
+    ;[C6, 1174.7, E6, 1568, 1760, 2093].forEach((freq, i) =>
+      bell(v, freq, i * 0.06 + range(0, 0.015), 0.12, i === 5 ? 0.6 : 0.28),
+    )
+  },
+  water: (v) => {
+    noise(v, {
+      filter: 'bandpass',
+      freq: 1100,
+      to: 800,
+      glide: 0.6,
+      q: 1.4,
+      peak: 0.44,
+      attack: 0.08,
+      hold: 0.25,
+      decay: 0.3,
+      wet: 0.2,
+    })
+    noise(v, { filter: 'lowpass', freq: 500, peak: 0.28, attack: 0.06, hold: 0.2, decay: 0.25 })
+    for (let i = 0; i < 9; i++) {
+      const freq = range(500, 1200)
+      tone(v, {
+        delay: range(0.03, 0.5),
+        freq,
+        to: freq * 2.2,
+        glide: 0.04,
+        peak: range(0.1, 0.2),
+        attack: 0.003,
+        decay: 0.05,
+        wet: 0.3,
+      })
+    }
+  },
+  look: (v) => {
+    tone(v, { freq: 659.3, peak: 0.13, attack: 0.02, decay: 0.45, wet: 0.35, fm: { ratio: 3, index: 0.25 } })
+    tone(v, { delay: 0.12, freq: 880, peak: 0.1, attack: 0.02, decay: 0.6, wet: 0.35, fm: { ratio: 3, index: 0.2 } })
+  },
+  shelter: (v) => {
+    for (const [ratio, peak, decay] of [
+      [1, 0.12, 0.35],
+      [2.32, 0.06, 0.22],
+      [4.25, 0.035, 0.12],
+    ])
+      tone(v, { freq: 1700 * ratio, peak, attack: 0.001, decay, wet: 0.35 })
+    noise(v, { filter: 'lowpass', freq: 350, peak: 0.2, attack: 0.004, decay: 0.06 })
+  },
+  pick: (v) => {
+    tone(v, { type: 'triangle', freq: 220, to: 330, glide: 0.07, peak: 0.22, attack: 0.004, decay: 0.12, wet: 0.08 })
+    noise(v, { filter: 'bandpass', freq: 900, to: 1600, q: 1.5, peak: 0.12, attack: 0.01, decay: 0.08 })
+  },
+  drop: (v) => {
+    tone(v, { freq: 160, to: 70, glide: 0.09, peak: 0.28, attack: 0.003, decay: 0.16, wet: 0.08 })
+    noise(v, { filter: 'lowpass', freq: 600, q: 0.8, peak: 0.18, attack: 0.002, decay: 0.06 })
+    tone(v, { delay: 0.004, freq: 940, peak: 0.035, attack: 0.002, decay: 0.12, wet: 0.2 })
+  },
+  deny: (v) => {
+    for (const [delay, freq] of [
+      [0, 196],
+      [0.09, 147],
+    ])
+      tone(v, {
+        type: 'triangle',
+        delay,
+        freq,
+        to: freq * 0.9,
+        glide: 0.08,
+        peak: 0.21,
+        attack: 0.006,
+        decay: 0.1,
+        filter: { type: 'lowpass', freq: 700, q: 0.7 },
+      })
+  },
+  plant: (v) => {
+    for (let i = 0; i < 5; i++)
+      noise(v, {
+        delay: i * 0.035 + range(0, 0.02),
+        filter: 'bandpass',
+        freq: range(2500, 4500),
+        q: 1.2,
+        peak: range(0.06, 0.11),
+        decay: 0.05,
+      })
+    for (const delay of [0.22, 0.34]) {
+      noise(v, { delay, filter: 'lowpass', freq: 320, q: 1, peak: 0.35, attack: 0.003, decay: 0.07 })
+      tone(v, { delay, freq: 110, to: 70, glide: 0.06, peak: 0.2, attack: 0.003, decay: 0.08 })
+    }
+  },
+  remove: (v) => {
+    tone(v, { freq: 784, to: 392, glide: 0.38, peak: 0.14, attack: 0.02, decay: 0.42, wet: 0.25 })
+    tone(v, { freq: 1176, to: 588, glide: 0.38, peak: 0.03, attack: 0.02, decay: 0.3 })
+  },
+  buy: (v) => {
+    noise(v, { filter: 'highpass', freq: 3500, peak: 0.1, attack: 0.002, decay: 0.07 })
+    tone(v, {
+      delay: 0.01,
+      freq: 2093,
+      peak: 0.16,
+      attack: 0.002,
+      decay: 0.6,
+      wet: 0.3,
+      fm: { ratio: 3.01, index: 0.5 },
+    })
+    ;[1568, 2093, 2637, 3136].forEach((freq, i) => bell(v, freq, 0.08 + i * 0.045, 0.06, 0.25))
+  },
+  place: (v) => {
+    tone(v, { freq: 130, to: 75, glide: 0.08, peak: 0.28, attack: 0.003, decay: 0.12 })
+    noise(v, { filter: 'lowpass', freq: 900, peak: 0.18, attack: 0.002, decay: 0.05 })
+    tone(v, { delay: 0.1, freq: 150, to: 90, glide: 0.05, peak: 0.12, attack: 0.003, decay: 0.08 })
+    noise(v, { delay: 0.1, filter: 'bandpass', freq: 2200, q: 1, peak: 0.04, decay: 0.06 })
+  },
+  step: (v, { surface, foot }) => {
+    const pan = foot * 0.12
+    if (surface === 'path') {
+      noise(v, { filter: 'lowpass', freq: 900 + foot * 80, q: 0.9, peak: 0.16, attack: 0.004, decay: 0.05, pan })
+      noise(v, { filter: 'bandpass', freq: 2600, q: 2, peak: 0.04, attack: 0.002, decay: 0.02, pan })
+    } else {
+      noise(v, { filter: 'bandpass', freq: 1500 + foot * 150, q: 0.8, peak: 0.1, attack: 0.012, decay: 0.07, pan })
+      noise(v, { filter: 'lowpass', freq: 300, peak: 0.12, attack: 0.006, decay: 0.05, pan })
+    }
+  },
+  door: (v, options) => {
+    tone(v, { freq: 1700, peak: 0.08, attack: 0.001, decay: 0.03 })
+    noise(v, { filter: 'highpass', freq: 2500, peak: 0.07, attack: 0.001, decay: 0.015 })
+    tone(v, { delay: 0.05, freq: 1200, peak: 0.05, attack: 0.001, decay: 0.03 })
+    tone(v, {
+      delay: 0.08,
+      type: 'sawtooth',
+      freq: 110,
+      to: 92,
+      glide: 0.35,
+      peak: 0.1,
+      attack: 0.08,
+      hold: 0.12,
+      decay: 0.18,
+      wet: 0.15,
+      vibrato: { rate: 7, depth: 9 },
+      filter: { type: 'bandpass', freq: 1100, q: 5 },
+    })
+    if (options.bell) [2637, 3520].forEach((freq, i) => bell(v, freq, 0.12 + i * 0.09, 0.07, 0.5))
+  },
+  levelup: (v) => {
+    ;[523.25, 659.25, 783.99].forEach((freq, i) =>
+      tone(v, { delay: i * 0.09, type: 'triangle', freq, peak: 0.14, attack: 0.006, decay: 0.18, wet: 0.2 }),
+    )
+    tone(v, {
+      delay: 0.27,
+      type: 'triangle',
+      freq: 1046.5,
+      peak: 0.16,
+      attack: 0.01,
+      hold: 0.2,
+      decay: 0.45,
+      wet: 0.3,
+      vibrato: { rate: 5.5, depth: 6 },
+    })
+    bell(v, 2093, 0.27, 0.05, 0.5)
+  },
+}
+
+const SPREAD: Partial<Record<SoundName, number>> = { deny: 0.2, step: 1.2, drop: 0.8, place: 0.8 }
+
+export function voice(name: SoundName, v: Omit<Voice, 'pitch'>, options: SoundOptions & { foot: number }) {
+  const cents = (Math.random() * 2 - 1) * 45 * (SPREAD[name] ?? 1)
+  recipes[name]({ ...v, pitch: 2 ** (cents / 1200) }, options)
+}

@@ -1,0 +1,299 @@
+import * as THREE from 'three'
+import type { PotSize as Size, QuestKind } from '../api/types'
+import { leaf } from './plants/kit'
+import type { Glaze } from './types'
+
+export const POT_DIMS: Record<Size, { radius: number; height: number }> = {
+  S: { radius: 0.24, height: 0.3 },
+  M: { radius: 0.31, height: 0.4 },
+  L: { radius: 0.4, height: 0.5 },
+}
+
+export const GLAZES: Glaze[] = ['terracotta', 'indigo', 'cream']
+const glazeOf = (glaze: number) => GLAZES[((Math.round(glaze) % 3) + 3) % 3]
+
+const GLAZE_LOOK: Record<Glaze, { body: number; rim: number; roughness: number }> = {
+  terracotta: { body: 0xc06a42, rim: 0xcf7a50, roughness: 0.85 },
+  indigo: { body: 0x3d5f92, rim: 0x5677a8, roughness: 0.28 },
+  cream: { body: 0xe6d9bd, rim: 0xf1e7d2, roughness: 0.32 },
+}
+
+export const soilHeight = (size: Size) => POT_DIMS[size].height * 0.92
+
+const materials = new Map<string, THREE.Material>()
+function material(key: string, make: () => THREE.Material) {
+  let found = materials.get(key)
+  if (!found) {
+    found = make()
+    materials.set(key, found)
+  }
+  return found
+}
+const standard = (color: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
+  material(`${color}-${roughness}-${JSON.stringify(extra)}`, () => new THREE.MeshStandardMaterial({ color, roughness, ...extra }))
+
+const geometries = new Map<string, THREE.BufferGeometry>()
+function geometry(key: string, make: () => THREE.BufferGeometry) {
+  let found = geometries.get(key)
+  if (!found) {
+    found = make()
+    geometries.set(key, found)
+  }
+  return found
+}
+
+const lathe = (points: [number, number][], segments = 48) =>
+  new THREE.LatheGeometry(
+    points.map(([r, y]) => new THREE.Vector2(r, y)),
+    segments,
+  )
+
+function potBody(size: Size) {
+  return geometry(`pot-${size}`, () => {
+    const { radius: r, height: h } = POT_DIMS[size]
+    return lathe([
+      [0.001, 0],
+      [r * 0.7, 0],
+      [r * 0.74, h * 0.04],
+      [r * 0.92, h * 0.78],
+      [r * 0.96, h * 0.8],
+      [r * 1.06, h * 0.82],
+      [r * 1.1, h * 0.88],
+      [r * 1.08, h * 0.98],
+      [r * 1.02, h],
+      [r * 0.95, h * 0.99],
+      [r * 0.9, h * 0.9],
+    ])
+  })
+}
+
+function rimBand(size: Size) {
+  return geometry(`rim-${size}`, () => {
+    const { radius: r, height: h } = POT_DIMS[size]
+    return lathe([
+      [r * 1.065, h * 0.815],
+      [r * 1.105, h * 0.88],
+      [r * 1.085, h * 0.985],
+      [r * 1.025, h * 1.003],
+    ])
+  })
+}
+
+function soil(size: Size) {
+  return geometry(`soil-${size}`, () => {
+    const { radius: r } = POT_DIMS[size]
+    const g = new THREE.CircleGeometry(r * 0.91, 40, 0, Math.PI * 2).rotateX(-Math.PI / 2)
+    const pos = g.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      const z = pos.getZ(i)
+      pos.setY(i, 0.006 * Math.sin(x * 61) * Math.cos(z * 47) + 0.01 * (1 - Math.hypot(x, z) / r))
+    }
+    g.computeVertexNormals()
+    return g
+  })
+}
+
+const mesh = (g: THREE.BufferGeometry, m: THREE.Material, shadow = true) => {
+  const out = new THREE.Mesh(g, m)
+  out.castShadow = shadow
+  out.receiveShadow = true
+  return out
+}
+
+export function buildPot(size: Size, glaze: number) {
+  const look = GLAZE_LOOK[glazeOf(glaze)]
+  const group = new THREE.Group()
+  group.add(mesh(potBody(size), standard(look.body, look.roughness)))
+  group.add(mesh(rimBand(size), standard(look.rim, look.roughness)))
+  const ground = mesh(soil(size), standard(0x4a3426, 1))
+  ground.position.y = soilHeight(size) - 0.015
+  group.add(ground)
+  return group
+}
+
+export function buildBedPatch(size: Size) {
+  const { radius } = POT_DIMS[size]
+  const g = geometry(`mound-${size}`, () =>
+    lathe(
+      [
+        [0.001, 0.05],
+        [radius * 0.6, 0.042],
+        [radius * 1.05, 0.016],
+        [radius * 1.25, 0],
+      ],
+      32,
+    ),
+  )
+  return mesh(g, standard(0x5a3f2c, 1), false)
+}
+
+const glass = () =>
+  material(
+    'glass',
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe8f6ff,
+        roughness: 0.04,
+        metalness: 0,
+        transparent: true,
+        opacity: 0.22,
+        envMapIntensity: 1.4,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+  )
+
+const CLOCHE: Record<Size, number> = { S: 0.8, M: 1.05, L: 1.35 }
+
+export function buildCloche(size: Size) {
+  const radius = POT_DIMS[size].radius * 1.22
+  const height = CLOCHE[size]
+  const group = new THREE.Group()
+  const bell = geometry(`cloche-${radius.toFixed(3)}-${height.toFixed(3)}`, () => {
+    const points: [number, number][] = [[radius, 0]]
+    for (let i = 1; i <= 14; i++) {
+      const a = (i / 14) * (Math.PI / 2)
+      points.push([radius * Math.cos(a) ** 0.8, height * 0.55 + height * 0.4 * Math.sin(a)])
+    }
+    points.push([0.001, height * 0.95])
+    return lathe(points, 48)
+  })
+  const dome = mesh(bell, glass(), false)
+  dome.renderOrder = 2
+  group.add(dome)
+  const wall = mesh(
+    geometry(`cloche-wall-${radius.toFixed(3)}-${height.toFixed(3)}`, () => new THREE.CylinderGeometry(radius, radius, height * 0.55, 48, 1, true).translate(0, height * 0.275, 0)),
+    glass(),
+    false,
+  )
+  wall.renderOrder = 2
+  group.add(wall)
+  const knob = mesh(geometry('cloche-knob', () => new THREE.SphereGeometry(0.045, 16, 12)), glass(), false)
+  knob.position.y = height * 0.95 + 0.035
+  knob.renderOrder = 2
+  group.add(knob)
+  const lip = mesh(geometry(`cloche-lip-${radius.toFixed(3)}`, () => new THREE.TorusGeometry(radius, 0.012, 8, 48).rotateX(Math.PI / 2)), glass(), false)
+  lip.renderOrder = 2
+  group.add(lip)
+  return group
+}
+
+const glowing = (color: number, emissive: number, roughness = 0.3, extra: THREE.MeshStandardMaterialParameters = {}) =>
+  standard(color, roughness, { emissive, emissiveIntensity: 0.35, ...extra })
+
+function drop() {
+  const g = geometry('marker-drop', () => {
+    const r = 0.12
+    const touch = Math.PI / 6
+    const points: [number, number][] = []
+    for (let i = 0; i <= 20; i++) {
+      const a = -Math.PI / 2 + (i / 20) * (touch + Math.PI / 2)
+      points.push([Math.max(0.0005, r * Math.cos(a)), r * Math.sin(a)])
+    }
+    const tip = r / Math.sin(touch)
+    for (let i = 1; i <= 6; i++) {
+      const k = i / 6
+      const [x0, y0] = points[20]
+      points.push([Math.max(0.0005, x0 * (1 - k)), y0 + (tip - y0) * k])
+    }
+    return lathe(points, 40).translate(0, -0.02, 0)
+  })
+  const out = new THREE.Group()
+  out.add(mesh(g, glowing(0x3fa2ff, 0x1b6fd1, 0.15), false))
+  return out
+}
+
+function gem() {
+  const g = geometry('marker-gem', () => {
+    const geo = lathe(
+      [
+        [0.0005, -0.2],
+        [0.17, 0.02],
+        [0.14, 0.09],
+        [0.0005, 0.12],
+      ],
+      8,
+    ).toNonIndexed()
+    geo.computeVertexNormals()
+    return geo
+  })
+  const out = new THREE.Group()
+  out.add(mesh(g, glowing(0xb36cff, 0x6a2fc0, 0.2, { flatShading: true }), false))
+  return out
+}
+
+function shield() {
+  const g = geometry('marker-shield', () => {
+    const s = new THREE.Shape()
+    s.moveTo(0, 0.2)
+    s.quadraticCurveTo(0.09, 0.2, 0.16, 0.16)
+    s.quadraticCurveTo(0.17, -0.06, 0, -0.2)
+    s.quadraticCurveTo(-0.17, -0.06, -0.16, 0.16)
+    s.quadraticCurveTo(-0.09, 0.2, 0, 0.2)
+    return new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 4, curveSegments: 16 }).translate(0, 0, -0.02)
+  })
+  const band = geometry('marker-shield-band', () => new THREE.BoxGeometry(0.05, 0.3, 0.1))
+  const out = new THREE.Group()
+  out.add(mesh(g, glowing(0x4f7fd8, 0x2a4fa0, 0.35), false))
+  out.add(mesh(band, glowing(0xf0c34a, 0x8a6000, 0.35), false))
+  return out
+}
+
+function sunMark() {
+  const out = new THREE.Group()
+  const m = glowing(0xffc53d, 0xd08a00, 0.35)
+  const disc = mesh(geometry('marker-sun', () => new THREE.SphereGeometry(0.11, 24, 16).scale(1, 1, 0.45)), m, false)
+  out.add(disc)
+  const ray = geometry('marker-ray', () => new THREE.ConeGeometry(0.035, 0.09, 10).scale(1, 1, 0.5))
+  for (let k = 0; k < 8; k++) {
+    const r = mesh(ray, m, false)
+    const a = (k / 8) * Math.PI * 2
+    r.position.set(Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0)
+    r.rotation.z = a - Math.PI / 2
+    out.add(r)
+  }
+  return out
+}
+
+function restLeaf() {
+  const out = new THREE.Group()
+  const g = geometry('marker-leaf', () =>
+    leaf({ color: '#7cc45a', profile: 'ovate', aspect: 0.6, fold: 0.3, curl: -0.1, vein: 0.15, stalk: 0.12, segs: [12, 6] }).clone().translate(0, 0, -0.5).scale(0.28, 0.28, 0.28),
+  )
+  const m = standard(0xffffff, 0.5, { vertexColors: true, side: THREE.DoubleSide, emissive: 0x2a5a1a, emissiveIntensity: 0.25 })
+  const piece = mesh(g, m, false)
+  piece.rotation.set(-1.2, 0, 0.4)
+  out.add(piece)
+  return out
+}
+
+const MAKERS: Record<QuestKind | 'rest', () => THREE.Group> = {
+  water: drop,
+  look_in: gem,
+  protect: shield,
+  bring_out: sunMark,
+  rest: restLeaf,
+}
+
+export function buildMarker(kind: QuestKind | 'rest') {
+  const holder = new THREE.Group()
+  const pivot = MAKERS[kind]()
+  holder.add(pivot)
+  const phase = Math.random() * 6
+  const glows: { material: THREE.MeshStandardMaterial; base: number }[] = []
+  pivot.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) glows.push({ material: o.material, base: Number((o.material.userData.baseGlow ??= o.material.emissiveIntensity)) })
+  })
+  const first = pivot.children[0]
+  if (first instanceof THREE.Mesh)
+    first.onBeforeRender = (_renderer, scene) => {
+      const t = performance.now() / 1000
+      pivot.position.y = Math.sin(t * 2.2 + phase) * 0.06
+      pivot.rotation.y = t * 1.4 + phase
+      pivot.updateMatrixWorld(true)
+      const night = Number(scene.userData.glow ?? 0)
+      for (const { material, base } of glows) material.emissiveIntensity = base + 1.3 * night
+    }
+  return holder
+}

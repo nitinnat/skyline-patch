@@ -1,0 +1,112 @@
+import type {
+  ActionOut,
+  Area,
+  AreaCreate,
+  AreaPatch,
+  BuyOut,
+  CareProfile,
+  CataloguePlant,
+  CompleteIn,
+  Decoration,
+  FarmOut,
+  Garden,
+  GardenCreate,
+  GardenPatch,
+  HistoryEntry,
+  OnlinePlant,
+  PhotoOut,
+  Place,
+  Plant,
+  PlantCreate,
+  PlantingItem,
+  PlantPatch,
+  Pot,
+  PotCreate,
+  PotPatch,
+  PotPhotoOut,
+  ProfilePatch,
+  TodayOut,
+  WaterIn,
+  WeatherNow,
+} from './types'
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+  ) {
+    super(detail)
+    this.name = 'ApiError'
+  }
+}
+
+async function errorDetail(response: Response): Promise<string> {
+  const body: { detail?: string | { msg: string }[] } | null = await response.json().catch(() => null)
+  const detail = body?.detail
+  return (
+    (typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(({ msg }) => msg).join(' ') : '') ||
+    response.statusText ||
+    `Something went wrong (${response.status}).`
+  )
+}
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(`/api${path}`, init).catch(() => {
+    throw new ApiError(0, 'Could not reach the garden. Check your connection.')
+  })
+  if (!response.ok) throw new ApiError(response.status, await errorDetail(response))
+  return response
+}
+
+const json = async <T>(path: string, init?: RequestInit): Promise<T> => (await request(path, init)).json()
+
+const send = <T>(method: string, path: string, body: unknown) =>
+  json<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+const remove = async (path: string) => {
+  await request(path, { method: 'DELETE' })
+}
+
+export const api = {
+  getGarden: () => json<Garden>('/garden'),
+  createGarden: (body: GardenCreate) => send<Garden>('POST', '/garden', body),
+  updateGarden: (body: GardenPatch) => send<Garden>('PATCH', '/garden', body),
+  geocode: (q: string) => json<Place[]>(`/geocode?${new URLSearchParams({ q })}`),
+  timezoneAt: (lat: number, lon: number) =>
+    json<{ timezone: string }>(`/timezone?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
+  weatherNow: () => json<WeatherNow>('/weather/now'),
+  createArea: (body: AreaCreate) => send<Area>('POST', '/areas', body),
+  updateArea: (id: number, body: AreaPatch) => send<Area>('PATCH', `/areas/${id}`, body),
+  deleteArea: (id: number) => remove(`/areas/${id}`),
+  createPot: (areaId: number, body: PotCreate) => send<Pot>('POST', `/areas/${areaId}/pots`, body),
+  updatePot: (id: number, body: PotPatch) => send<Pot>('PATCH', `/pots/${id}`, body),
+  deletePot: (id: number) => remove(`/pots/${id}`),
+  addPlant: (potId: number, body: PlantCreate) => send<Plant>('POST', `/pots/${potId}/plants`, body),
+  plantMany: (areaId: number, items: PlantingItem[]) => send<Pot[]>('POST', `/areas/${areaId}/plantings`, { items }),
+  searchCatalogue: (q: string) => json<CataloguePlant[]>(`/catalogue?${new URLSearchParams({ q })}`),
+  searchOnline: (q: string) => json<OnlinePlant[]>(`/plant-search?${new URLSearchParams({ q })}`),
+  updatePlant: (id: number, body: PlantPatch) => send<Plant>('PATCH', `/plants/${id}`, body),
+  removePlant: (id: number, reason: 'died' | 'removed') => remove(`/plants/${id}?reason=${reason}`),
+  getProfile: (id: number) => json<CareProfile>(`/care-profiles/${id}`),
+  updateProfile: (id: number, body: ProfilePatch) => send<CareProfile>('PATCH', `/care-profiles/${id}`, body),
+  getToday: () => json<TodayOut>('/today'),
+  waterPot: (potId: number, body: WaterIn) => send<ActionOut>('POST', `/pots/${potId}/water`, body),
+  completeQuest: (questId: number, body: CompleteIn) => send<ActionOut>('POST', `/quests/${questId}/complete`, body),
+  uploadPhoto: (logId: number, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return json<PhotoOut>(`/care-log/${logId}/photo`, { method: 'POST', body })
+  },
+  addPotPhoto: (potId: number, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return json<PotPhotoOut>(`/pots/${potId}/photo`, { method: 'POST', body })
+  },
+  getHistory: (potId: number, limit?: number) =>
+    json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),
+  getFarm: () => json<FarmOut>('/farm'),
+  buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
+  placeDecoration: (id: number, x: number, y: number) =>
+    send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
+  storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+}

@@ -1,0 +1,71 @@
+import type { FarmOut, QuestKind, WeatherNow } from '../api/types'
+import type { Interaction, Point } from './grid'
+
+export interface ViewInset {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+export interface CellRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+type Events = {
+  interact: Interaction | null
+  'tile-tap': Point
+  'open-pot': number
+  'select-cells': { areaId: number } & CellRect
+  'move-pot': { potId: number; x: number; y: number }
+  'move-pot-result': { potId: number; ok: boolean }
+  'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' }
+  'clear-selection': null
+  yards: { areaId: number; name: string }[]
+  'focus-yard': number
+  'yard-focused': number
+  'set-farm': FarmOut
+  'set-place-mode': number | null
+  'set-edit-mode': boolean
+  'set-weather': WeatherNow
+  'quest-answered': { potId: number; kind: QuestKind }
+  'set-view-inset': ViewInset
+  'pot-long-press': number
+}
+type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
+
+const listeners: Listeners = {
+  interact: new Set(),
+  'tile-tap': new Set(),
+  'set-farm': new Set(),
+  'set-place-mode': new Set(),
+  'open-pot': new Set(),
+  'select-cells': new Set(),
+  'move-pot': new Set(),
+  'move-pot-result': new Set(),
+  'move-pot-refused': new Set(),
+  'clear-selection': new Set(),
+  yards: new Set(),
+  'focus-yard': new Set(),
+  'yard-focused': new Set(),
+  'set-edit-mode': new Set(),
+  'set-weather': new Set(),
+  'quest-answered': new Set(),
+  'set-view-inset': new Set(),
+  'pot-long-press': new Set(),
+}
+
+export const bridge = {
+  on<K extends keyof Events>(event: K, listener: (payload: Events[K]) => void) {
+    listeners[event].add(listener)
+    return () => {
+      listeners[event].delete(listener)
+    }
+  },
+  emit<K extends keyof Events>(event: K, payload: Events[K]) {
+    listeners[event].forEach((listener) => listener(payload))
+  },
+}

@@ -1,0 +1,100 @@
+from datetime import datetime
+
+from pydantic import BaseModel
+
+from app.garden.schemas import Out, PlantLook
+from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
+
+
+class YardOut(BaseModel):
+    area_id: int
+    name: str
+    kind: AreaKind
+    x: int
+    y: int
+    w: int
+    h: int
+
+
+class BuildingOut(BaseModel):
+    x: int
+    y: int
+    w: int
+    h: int
+    door: tuple[int, int]
+
+
+class LayoutOut(BaseModel):
+    width: int
+    height: int
+    rows: list[str]
+    yards: list[YardOut]
+    cottage: BuildingOut
+    shop: BuildingOut
+    shed: BuildingOut
+    spawn: tuple[int, int]
+
+
+class FarmPlant(PlantLook):
+    id: int
+    name: str
+    stage: Stage
+
+
+class LastCare(Out):
+    action: LogAction
+    created_at: datetime
+
+
+class FarmPot(BaseModel):
+    id: int
+    tile_x: int
+    tile_y: int
+    w: int
+    h: int
+    tiles: list[tuple[int, int]]
+    size: PotSize
+    sheltered: bool
+    plants: list[FarmPlant]
+    last_care: LastCare | None
+    open_quests: list[str]
+    open_quest_kinds: list[QuestKind]
+
+
+class ItemOut(Out):
+    key: str
+    name: str
+    price: int
+    sprite: str
+    walkable: bool
+
+
+class DecorationOut(Out):
+    id: int
+    item_key: str
+    x: int | None
+    y: int | None
+
+
+class FarmOut(BaseModel):
+    coins: int
+    outfit: Outfit
+    beard: bool
+    layout: LayoutOut
+    pots: list[FarmPot]
+    catalogue: list[ItemOut]
+    decorations: list[DecorationOut]
+
+
+class BuyIn(BaseModel):
+    item_key: str
+
+
+class BuyOut(BaseModel):
+    coins: int
+    decoration: DecorationOut
+
+
+class PlaceIn(BaseModel):
+    x: int
+    y: int

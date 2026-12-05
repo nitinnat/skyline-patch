@@ -1,0 +1,1116 @@
+[
+  {
+    "key": "spinach",
+    "name": "Spinach",
+    "scientific_name": "Spinacia oleracea",
+    "aliases": [
+      "palak",
+      "paalak",
+      "pasalai keerai",
+      "palakura",
+      "palak saag",
+      "spinach leaves",
+      "palong"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A cool-season green; pick outer leaves and it keeps producing.",
+    "model": "spinach",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a32",
+      "leaf_size": 1.2,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.85,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "savoy-spinach",
+    "name": "Savoy spinach",
+    "scientific_name": "Spinacia oleracea",
+    "aliases": [
+      "crinkled spinach"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Crinkly dark leaves; bolts in hot weather.",
+    "model": "spinach",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f6a2a",
+      "leaf_size": 1.3,
+      "height_in": 10,
+      "spread_in": 10,
+      "density": 0.85,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fenugreek",
+    "name": "Fenugreek",
+    "scientific_name": "Trigonella foenum-graecum",
+    "aliases": [
+      "methi",
+      "menthi",
+      "vendhayam",
+      "menthya",
+      "methi leaves",
+      "venthayam keerai"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 90,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Sow thickly and cut as microgreens or let it grow for leaves.",
+    "model": "fenugreek",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#5a9a3a",
+      "leaf_size": 0.6,
+      "height_in": 10,
+      "spread_in": 8,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kasuri-methi",
+    "name": "Kasuri methi",
+    "scientific_name": "Trigonella corniculata",
+    "aliases": [
+      "kasoori methi",
+      "champa methi",
+      "sickle-fruit fenugreek"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 90,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "A fragrant methi grown for dried leaves.",
+    "model": "fenugreek",
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#5a9a3a",
+      "leaf_size": 0.6,
+      "height_in": 14,
+      "spread_in": 8,
+      "density": 0.75,
+      "flower_color": "#f2c230",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "amaranth",
+    "name": "Amaranth",
+    "scientific_name": "Amaranthus tricolor",
+    "aliases": [
+      "chaulai",
+      "cholai",
+      "thotakura",
+      "harive soppu",
+      "keerai",
+      "amaranth greens",
+      "data shak"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "A fast summer green; pinch the tips to keep it leafy.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 1.2,
+      "height_in": 20,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_color": "#8a2f4a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "red-amaranth",
+    "name": "Red amaranth",
+    "scientific_name": "Amaranthus tricolor",
+    "aliases": [
+      "lal saag",
+      "laal maath",
+      "chuvanna cheera",
+      "red cheera",
+      "kempu harive"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Red-leaved amaranth; colours best in full sun.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#9a2f3a",
+      "leaf_size": 1.2,
+      "height_in": 20,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_color": "#8a2f4a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "green-amaranth",
+    "name": "Green amaranth",
+    "scientific_name": "Amaranthus viridis",
+    "aliases": [
+      "slender amaranth",
+      "pacha cheera",
+      "green cheera",
+      "kuppai keerai"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Tender green leaves; grows readily from seed.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5f9a3a",
+      "leaf_size": 1.2,
+      "height_in": 20,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_color": "#8faa5a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mulai-keerai",
+    "name": "Mulai keerai",
+    "scientific_name": "Amaranthus blitum",
+    "aliases": [
+      "purple amaranth",
+      "arai keerai",
+      "lal chaulai"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Small-leaved amaranth for quick, repeated cuttings.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5a7a3a",
+      "leaf_size": 0.8,
+      "height_in": 14,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_color": "#8a2f4a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "josephs-coat",
+    "name": "Joseph's coat",
+    "scientific_name": "Amaranthus tricolor 'Splendens'",
+    "aliases": [
+      "fountain plant",
+      "tampala",
+      "summer poinsettia"
+    ],
+    "category": "flowering",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 25,
+    "light": "full_sun",
+    "notes": "Grown for its red, yellow and green top leaves.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#c8402a",
+      "leaf_size": 1.2,
+      "height_in": 30,
+      "spread_in": 12,
+      "density": 0.75,
+      "flower_color": "#d84a2a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "malabar-spinach",
+    "name": "Malabar spinach",
+    "scientific_name": "Basella alba",
+    "aliases": [
+      "poi",
+      "poi saag",
+      "basale",
+      "vasala keerai",
+      "pui shaak",
+      "ceylon spinach",
+      "bachali"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "Thick glossy leaves on a heat-loving vine; give it a trellis.",
+    "model": null,
+    "form": "climber",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#3f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_color": "#f0e0e8",
+      "flower_shape": "cluster",
+      "fruit_color": "#3a1f3a",
+      "fruit_unripe_color": "#6f8a4a",
+      "fruit_shape": "berry",
+      "fruit_size": 0.3
+    }
+  },
+  {
+    "key": "red-malabar-spinach",
+    "name": "Red Malabar spinach",
+    "scientific_name": "Basella alba 'Rubra'",
+    "aliases": [
+      "red basale",
+      "red poi",
+      "red vine spinach"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "Red stems and veins; grows like green Malabar spinach.",
+    "model": null,
+    "form": "climber",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#4f6a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_color": "#e8a0c0",
+      "flower_shape": "cluster",
+      "fruit_color": "#3a1f3a",
+      "fruit_unripe_color": "#6f8a4a",
+      "fruit_shape": "berry",
+      "fruit_size": 0.3
+    }
+  },
+  {
+    "key": "water-spinach",
+    "name": "Water spinach",
+    "scientific_name": "Ipomoea aquatica",
+    "aliases": [
+      "kalmi saag",
+      "kangkong",
+      "kalmi",
+      "water morning glory",
+      "nali bhaji"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "Keep the pot standing in a tray of water.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 12,
+      "spread_in": 30,
+      "density": 0.7,
+      "flower_color": "#f2e8f0",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "new-zealand-spinach",
+    "name": "New Zealand spinach",
+    "scientific_name": "Tetragonia tetragonoides",
+    "aliases": [
+      "warrigal greens"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 20,
+    "light": "full_sun",
+    "notes": "A heat-tolerant trailing green; cook before eating.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f8a3a",
+      "leaf_size": 0.9,
+      "height_in": 10,
+      "spread_in": 30,
+      "density": 0.7,
+      "flower_color": "#f2d23a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mustard-greens",
+    "name": "Mustard greens",
+    "scientific_name": "Brassica juncea",
+    "aliases": [
+      "sarson",
+      "sarson ka saag",
+      "rai saag",
+      "kadugu keerai",
+      "sorshe shak",
+      "sasive soppu"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 28,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A cool-season green; yellow flowers mean it is going to seed.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 1.3,
+      "height_in": 16,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_color": "#f2d23a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pak-choi",
+    "name": "Pak choi",
+    "scientific_name": "Brassica rapa subsp. chinensis",
+    "aliases": [
+      "bok choy",
+      "pak choy",
+      "chinese white cabbage"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 28,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Quick in cool weather; bolts in heat.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.3,
+      "height_in": 12,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mizuna",
+    "name": "Mizuna",
+    "scientific_name": "Brassica rapa var. nipposinica",
+    "aliases": [
+      "japanese mustard greens"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 28,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Feathery leaves for cut-and-come-again.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 16,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "tatsoi",
+    "name": "Tatsoi",
+    "scientific_name": "Brassica rapa subsp. narinosa",
+    "aliases": [
+      "rosette bok choy",
+      "spoon mustard"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 28,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A flat rosette of spoon-shaped leaves.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 0.8,
+      "height_in": 6,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "collard-greens",
+    "name": "Collard greens",
+    "scientific_name": "Brassica oleracea var. viridis",
+    "aliases": [
+      "collards",
+      "haakh",
+      "haak saag"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Big leaves picked from the bottom up.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#4f7a6a",
+      "leaf_size": 1.8,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "arugula",
+    "name": "Arugula",
+    "scientific_name": "Eruca vesicaria",
+    "aliases": [
+      "rocket",
+      "roquette",
+      "taramira",
+      "rocket leaves"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 28,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Peppery leaves; sow every few weeks in cool weather.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.9,
+      "height_in": 10,
+      "spread_in": 8,
+      "density": 0.8,
+      "flower_color": "#f2eadc",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "garden-cress",
+    "name": "Garden cress",
+    "scientific_name": "Lepidium sativum",
+    "aliases": [
+      "halim",
+      "aliv",
+      "chandrashoor",
+      "asaliya",
+      "halim seeds"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Ready to snip in about ten days.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.5,
+      "height_in": 6,
+      "spread_in": 6,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "watercress",
+    "name": "Watercress",
+    "scientific_name": "Nasturtium officinale",
+    "aliases": [
+      "water cress"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Wants constantly wet soil; stand the pot in water.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#4f8a3c",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lettuce",
+    "name": "Lettuce",
+    "scientific_name": "Lactuca sativa",
+    "aliases": [
+      "salad patta",
+      "leaf lettuce",
+      "loose-leaf lettuce",
+      "salad leaves"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 32,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Bolts and turns bitter in heat; give it afternoon shade.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#7fbf5a",
+      "leaf_size": 1.4,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "romaine-lettuce",
+    "name": "Romaine lettuce",
+    "scientific_name": "Lactuca sativa var. longifolia",
+    "aliases": [
+      "cos lettuce",
+      "romaine"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 32,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Tall upright heads.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f9a3a",
+      "leaf_size": 1.4,
+      "height_in": 12,
+      "spread_in": 8,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "iceberg-lettuce",
+    "name": "Iceberg lettuce",
+    "scientific_name": "Lactuca sativa var. capitata",
+    "aliases": [
+      "crisphead lettuce",
+      "iceberg"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 32,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Needs steady cool weather to head up.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#9fd07a",
+      "leaf_size": 1.6,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "butterhead-lettuce",
+    "name": "Butterhead lettuce",
+    "scientific_name": "Lactuca sativa var. capitata",
+    "aliases": [
+      "bibb lettuce",
+      "boston lettuce"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 32,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Soft loose heads; very quick in cool weather.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#8fc86a",
+      "leaf_size": 1.4,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "red-leaf-lettuce",
+    "name": "Red leaf lettuce",
+    "scientific_name": "Lactuca sativa",
+    "aliases": [
+      "red lettuce",
+      "lollo rosso"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 32,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Red-tinged frilly leaves.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "round",
+      "leaf_color": "#8a3a3a",
+      "leaf_size": 1.4,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "endive",
+    "name": "Endive",
+    "scientific_name": "Cichorium endivia",
+    "aliases": [
+      "frisee",
+      "escarole"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 32,
+    "max_temp_f": 80,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Slightly bitter leaves; blanch the heart for sweetness.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#9ac860",
+      "leaf_size": 1.4,
+      "height_in": 8,
+      "spread_in": 10,
+      "density": 0.9,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "swiss-chard",
+    "name": "Swiss chard",
+    "scientific_name": "Beta vulgaris subsp. vulgaris",
+    "aliases": [
+      "chard",
+      "silverbeet",
+      "leaf beet"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Pick outer leaves; tolerates more heat than spinach.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a32",
+      "leaf_size": 1.4,
+      "height_in": 16,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "rainbow-chard",
+    "name": "Rainbow chard",
+    "scientific_name": "Beta vulgaris subsp. vulgaris",
+    "aliases": [
+      "rainbow silverbeet"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Bright red, yellow and pink stems.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f6a2e",
+      "leaf_size": 1.4,
+      "height_in": 16,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "celery",
+    "name": "Celery",
+    "scientific_name": "Apium graveolens",
+    "aliases": [
+      "ajmod",
+      "celery stalks",
+      "ajmoda"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Needs steady moisture and rich soil.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#5f9a4a",
+      "leaf_size": 1.4,
+      "height_in": 18,
+      "spread_in": 10,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "sorrel",
+    "name": "Sorrel",
+    "scientific_name": "Rumex acetosa",
+    "aliases": [
+      "garden sorrel",
+      "khatta palak"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Lemony leaves; cut flower stalks to keep it leafy.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a32",
+      "leaf_size": 1.4,
+      "height_in": 16,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "chukka-kura",
+    "name": "Chukka kura",
+    "scientific_name": "Rumex vesicarius",
+    "aliases": [
+      "chukkakura",
+      "bladder dock",
+      "chukka koora"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Sour succulent leaves used in dal; grows fast in warm weather.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#6f9a4a",
+      "leaf_size": 0.9,
+      "height_in": 12,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bathua",
+    "name": "Bathua",
+    "scientific_name": "Chenopodium album",
+    "aliases": [
+      "lamb's quarters",
+      "chakvat",
+      "goosefoot",
+      "chilli bhaji",
+      "pigweed"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A winter green; mealy grey-green leaves.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#7f9a6a",
+      "leaf_size": 1.4,
+      "height_in": 24,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "purslane",
+    "name": "Purslane",
+    "scientific_name": "Portulaca oleracea",
+    "aliases": [
+      "kulfa",
+      "luni bhaji",
+      "paruppu keerai",
+      "ghol",
+      "kulfa saag"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A juicy, drought-tolerant creeping green.",
+    "model": null,
+    "form": "flower_clump",
+    "look": {
+      "leaf": "succulent",
+      "leaf_color": "#5f8f3a",
+      "leaf_size": 0.6,
+      "height_in": 4,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2d23a",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ponnaganti",
+    "name": "Ponnaganti",
+    "scientific_name": "Alternanthera sessilis",
+    "aliases": [
+      "ponnanganni keerai",
+      "sessile joyweed",
+      "matsyakshi",
+      "honagonne"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 1,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A low green that likes damp soil.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a32",
+      "leaf_size": 0.6,
+      "height_in": 8,
+      "spread_in": 14,
+      "density": 0.8,
+      "flower_color": "#f2f0e8",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "gongura",
+    "name": "Gongura",
+    "scientific_name": "Hibiscus sabdariffa",
+    "aliases": [
+      "roselle",
+      "ambadi",
+      "pulicha keerai",
+      "pundi",
+      "pitwa",
+      "mesta"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 55,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Sour leaves for pickle; the red calyces make a tart drink.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.8,
+      "flower_color": "#f4e2a0",
+      "flower_shape": "cup",
+      "fruit_color": "#b8262e",
+      "fruit_unripe_color": "#c86a5a",
+      "fruit_shape": "round",
+      "fruit_size": 0.6
+    }
+  },
+  {
+    "key": "chinese-celery",
+    "name": "Chinese celery",
+    "scientific_name": "Apium graveolens var. secalinum",
+    "aliases": [
+      "leaf celery",
+      "smallage"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 30,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Thin hollow stalks, stronger than celery.",
+    "model": null,
+    "form": "bushy_herb",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.4,
+      "height_in": 14,
+      "spread_in": 12,
+      "density": 0.8,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  }
+]

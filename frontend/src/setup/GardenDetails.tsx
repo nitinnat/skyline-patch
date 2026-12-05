@@ -1,0 +1,198 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { api } from '../api/client'
+import { invalidateGarden, keys } from '../api/queries'
+import type { Garden, GardenPatch, Place } from '../api/types'
+import type { Outfit } from '../world/types'
+import { CheckIcon, PinIcon } from '../components/icons'
+import { Button, ErrorText, Field, NOT_BLANK, Toggle } from '../components/ui'
+import { OUTFIT_LABELS } from '../labels'
+import { Chips } from './controls'
+import { HeroPreview } from './HeroPreview'
+import { PlaceSearch, placeName, YOUR_LOCATION } from './PlaceSearch'
+import { useGardenMutation } from './useGardenMutation'
+
+type Look = { outfit: Outfit; beard: boolean }
+
+const degrees = (value: number, positive: string, negative: string) =>
+  `${Math.abs(value).toFixed(2)}° ${value < 0 ? negative : positive}`
+
+export function FirstGarden() {
+  const [name, setName] = useState('')
+  const [place, setPlace] = useState<Place>()
+  const client = useQueryClient()
+  const create = useMutation({
+    mutationFn: api.createGarden,
+    onSuccess: (garden) => {
+      client.setQueryData(keys.garden, garden)
+      return invalidateGarden(client)
+    },
+  })
+  return (
+    <form
+      aria-label="Where your garden is"
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (place)
+          create.mutate({
+            name,
+            latitude: place.latitude,
+            longitude: place.longitude,
+            timezone: place.timezone,
+            place_name: placeName(place),
+          })
+      }}
+    >
+      <Field
+        label="Garden name"
+        required
+        pattern={NOT_BLANK}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <PlaceSearch place={place} onPick={setPlace} />
+      <Button type="submit" look="primary" disabled={!place || create.isPending}>
+        Create garden
+      </Button>
+      <ErrorText error={create.error} />
+    </form>
+  )
+}
+
+function GardenForm({
+  garden,
+  look,
+  onLook,
+  onSaved,
+  onClose,
+}: {
+  garden: Garden
+  look: Look
+  onLook: (look: Look) => void
+  onSaved: () => void
+  onClose: () => void
+}) {
+  const [name, setName] = useState(garden.name)
+  const [place, setPlace] = useState<Place>()
+  const save = useGardenMutation((body: GardenPatch) => api.updateGarden(body))
+  return (
+    <form
+      aria-label="Garden details"
+      className="grid gap-5"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const moved = place && {
+          latitude: place.latitude,
+          longitude: place.longitude,
+          timezone: place.timezone,
+          place_name: placeName(place),
+        }
+        save.mutate({ name, ...look, ...moved }, { onSuccess: onSaved })
+      }}
+    >
+      <Field
+        label="Garden name"
+        required
+        pattern={NOT_BLANK}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <PlaceSearch
+        place={place}
+        current={`The weather is read for ${garden.place_name ?? coordinates(garden)}. Search to move the garden.`}
+        onPick={setPlace}
+      />
+      <div className="grid gap-4 rounded-card bg-paper p-3.5 ring-1 ring-line">
+        <p className="font-display text-lg font-semibold">You in the game</p>
+        <Chips
+          label="Outfit"
+          options={OUTFIT_LABELS}
+          value={look.outfit}
+          onChange={(outfit) => onLook({ ...look, outfit })}
+        />
+        <Toggle label="Beard" checked={look.beard} onChange={(beard) => onLook({ ...look, beard })} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" look="primary" disabled={save.isPending}>
+          {save.isPending ? 'Saving...' : 'Save'}
+        </Button>
+        <Button onClick={onClose}>Cancel</Button>
+      </div>
+      <ErrorText error={save.error} />
+    </form>
+  )
+}
+
+const coordinates = (garden: Garden) => `${degrees(garden.latitude, 'N', 'S')}, ${degrees(garden.longitude, 'E', 'W')}`
+
+function Where({ garden }: { garden: Garden }) {
+  return garden.place_name ? (
+    <>{garden.place_name}</>
+  ) : (
+    <>
+      {YOUR_LOCATION} <span className="text-xs font-semibold">{coordinates(garden)}</span>
+    </>
+  )
+}
+
+export function GardenDetails({ garden, onSaved }: { garden: Garden; onSaved: (message: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [look, setLook] = useState<Look>({ outfit: garden.outfit, beard: garden.beard })
+  useEffect(() => {
+    if (!saved) return
+    const timer = setTimeout(() => setSaved(false), 4000)
+    return () => clearTimeout(timer)
+  }, [saved])
+  return (
+    <section aria-label="Your garden" className="grid gap-4">
+      <div className="relative">
+        <HeroPreview outfit={look.outfit} beard={look.beard} className="h-72 w-full sm:h-80 lg:h-[26rem]" />
+        <div className="glass absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-[1.1rem] p-3 pl-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-xl leading-tight font-semibold">{garden.name}</h2>
+            <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink-soft">
+              <PinIcon size={15} className="shrink-0" />
+              <Where garden={garden} />
+            </p>
+          </div>
+          {saved && (
+            <span
+              role="status"
+              className="flex items-center gap-1 rounded-full bg-leaf-soft px-2.5 py-1 text-sm font-bold text-leaf-deep"
+            >
+              <CheckIcon size={15} /> Saved
+            </span>
+          )}
+          {!editing && (
+            <Button size="sm" onClick={() => setEditing(true)}>
+              Edit garden
+            </Button>
+          )}
+        </div>
+      </div>
+      {editing ? (
+        <GardenForm
+          garden={garden}
+          look={look}
+          onLook={setLook}
+          onSaved={() => {
+            setEditing(false)
+            setSaved(true)
+            onSaved('Garden saved.')
+          }}
+          onClose={() => {
+            setLook({ outfit: garden.outfit, beard: garden.beard })
+            setEditing(false)
+          }}
+        />
+      ) : (
+        <p className="px-1 text-sm text-ink-soft">
+          You in the game: {OUTFIT_LABELS[garden.outfit].toLowerCase()} outfit,{' '}
+          {garden.beard ? 'with a beard' : 'clean-shaven'}.
+        </p>
+      )}
+    </section>
+  )
+}

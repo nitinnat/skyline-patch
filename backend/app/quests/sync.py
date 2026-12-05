@@ -1,0 +1,156 @@
+import logging
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
+from datetime import date, datetime
+
+import httpx
+from sqlalchemy import func, or_, select, tuple_, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.clock import garden_today
+from app.garden.router import LIVE_PLANTS
+from app.models import Area, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.quests.rules import PlantFacts, PotFacts, generate_quests
+from app.weather.client import DayWeather
+from app.weather.service import get_weather
+
+logger = logging.getLogger(__name__)
+
+Span = tuple[date, date | None]
+WETTINGS = (LogAction.watered, LogAction.soil_wet)
+MOVES = (LogAction.sheltered, LogAction.unsheltered)
+MOVE_QUESTS = (QuestKind.protect, QuestKind.bring_out)
+
+
+@dataclass(frozen=True)
+class Synced:
+    today: date
+    weather: dict[date, DayWeather]
+    pots: list[PotFacts]
+
+
+def sheltered_spans(
+    moves: Iterable[tuple[LogAction, date]], sheltered: bool, created_on: date, today: date
+) -> tuple[Span, ...]:
+    """`moves` are the pot's sheltered and unsheltered log rows in time order. The log speaks for the past and the
+    flag for today: a sheltered pot always ends inside, since it was made if the log does not say when, and a pot
+    that is out never does."""
+    spans: list[Span] = []
+    for action, day in moves:
+        inside = bool(spans) and spans[-1][1] is None
+        if action is LogAction.sheltered and not inside:
+            spans.append((day, None))
+        elif action is LogAction.unsheltered and inside:
+            spans[-1] = (spans[-1][0], day)
+    inside = bool(spans) and spans[-1][1] is None
+    if sheltered and not inside:
+        spans.append((created_on, None))
+    elif inside and not sheltered:
+        spans[-1] = (spans[-1][0], today)
+    return tuple(spans)
+
+
+async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> list[PotFacts]:
+    """Every date is a garden date and none is after `today`."""
+
+    def day_of(at: datetime) -> date:
+        return min(garden_today(garden.timezone, at), today)
+
+    logged = CareLog.garden_id == garden.id
+    latest = {
+        (row.pot_id, row.action): day_of(row.at)
+        for row in await session.execute(
+            select(CareLog.pot_id, CareLog.action, func.max(CareLog.created_at).label("at"))
+            .where(logged, CareLog.action.in_(WETTINGS))
+            .group_by(CareLog.pot_id, CareLog.action)
+        )
+    }
+    moves = defaultdict(list)
+    for row in await session.execute(
+        select(CareLog.pot_id, CareLog.action, CareLog.created_at)
+        .where(logged, CareLog.action.in_(MOVES))
+        .order_by(CareLog.created_at, CareLog.id)
+    ):
+        moves[row.pot_id].append((row.action, day_of(row.created_at)))
+    pots = await session.execute(
+        select(Pot, Area.sun, Area.rain_reaches)
+        .join(Area)
+        .where(Area.garden_id == garden.id, Pot.removed_at.is_(None))
+        .order_by(Pot.id)
+        .options(LIVE_PLANTS)
+    )
+    return [
+        PotFacts(
+            id=pot.id,
+            size=pot.size,
+            sheltered=pot.sheltered,
+            interval_factor=pot.interval_factor,
+            sun=sun,
+            rain_reaches=rain_reaches,
+            plants=tuple(
+                PlantFacts(
+                    id=plant.id,
+                    name=plant.name,
+                    stage=plant.stage,
+                    water_interval_days=plant.care_profile.water_interval_days,
+                    min_temp_f=plant.care_profile.min_temp_f,
+                    max_temp_f=plant.care_profile.max_temp_f,
+                    max_wind_mph=plant.care_profile.max_wind_mph,
+                    last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
+                )
+                for plant in pot.plants
+            ),
+            last_watered_on=latest.get((pot.id, LogAction.watered)),
+            last_soil_wet_on=latest.get((pot.id, LogAction.soil_wet)),
+            created_on=day_of(pot.created_at),
+            sheltered_spans=sheltered_spans(moves[pot.id], pot.sheltered, day_of(pot.created_at), today),
+        )
+        for pot, sun, rain_reaches in pots
+    ]
+
+
+async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> Synced:
+    """Leaves the commit to the caller. The weather is read before anything is written, so a slow fetch holds no
+    row locks.
+
+    A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
+    asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has
+    one row a day: the insert below never adds a second one beside a withdrawn or done quest, and reopening only
+    ever turns an expired row back to open, so a quest is paid at most once."""
+    today = garden_today(garden.timezone, now)
+    weather = await get_weather(session, garden, now, http)
+    removed = select(Plant.id).where(Plant.removed_at.is_not(None))
+    expired = await session.execute(
+        update(Quest)
+        .where(Quest.garden_id == garden.id, Quest.status == QuestStatus.open)
+        .where(or_(Quest.day < today, Quest.plant_id.in_(removed)))
+        .values(status=QuestStatus.expired)
+        .execution_options(synchronize_session=False)
+    )
+    pots = await load_pot_facts(session, garden, today)
+    drafts = generate_quests(pots, weather, today)
+    todays_moves = (
+        update(Quest)
+        .where(Quest.garden_id == garden.id, Quest.day == today, Quest.kind.in_(MOVE_QUESTS))
+        .execution_options(synchronize_session=False)
+    )
+    asked = tuple_(Quest.kind, Quest.pot_id).in_([(draft.kind, draft.pot_id) for draft in drafts])
+    withdrawn = await session.execute(
+        todays_moves.where(Quest.status == QuestStatus.open, ~asked).values(status=QuestStatus.expired)
+    )
+    reopened = await session.execute(
+        todays_moves.where(Quest.status == QuestStatus.expired, asked, Quest.plant_id.not_in(removed))
+        .values(status=QuestStatus.open)
+    )
+    inserted = 0
+    if drafts:
+        rows = [{"garden_id": garden.id, "day": today, **asdict(draft)} for draft in drafts]
+        result = await session.execute(insert(Quest).values(rows).on_conflict_do_nothing().returning(Quest.id))
+        inserted = len(result.all())
+    logger.info(
+        "[sync_quests] garden=%s day=%s weather_days=%s drafts=%s inserted=%s expired=%s withdrawn=%s reopened=%s",
+        garden.id, today, len(weather), len(drafts), inserted, expired.rowcount, withdrawn.rowcount, reopened.rowcount,
+    )
+    return Synced(today, weather, pots)

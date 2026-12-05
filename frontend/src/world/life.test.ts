@@ -1,0 +1,48 @@
+import * as THREE from 'three'
+import { expect, test } from 'vitest'
+import { animatePlantIn, playWaterSplash, popMarker } from './life'
+import { now, runMotion, spring } from './motion'
+
+const after = (seconds: number) => runMotion(now() + seconds)
+
+test('a spring overshoots a little and settles at one', () => {
+  expect(spring(0)).toBe(0)
+  expect(Math.max(...Array.from({ length: 60 }, (_, i) => spring(i / 60)))).toBeGreaterThan(1)
+  expect(spring(3)).toBeCloseTo(1, 3)
+})
+
+test('a plant pops in from small and ends at its own scale', () => {
+  const plant = new THREE.Group()
+  plant.scale.setScalar(1.5)
+  animatePlantIn(plant)
+  expect(plant.scale.x).toBeCloseTo(0.6)
+  after(0.1)
+  expect(plant.scale.x).toBeGreaterThan(0.6)
+  after(1)
+  expect(plant.scale.toArray()).toEqual([1.5, 1.5, 1.5])
+})
+
+test('a splash adds droplets for a moment and then cleans up', () => {
+  const scene = new THREE.Scene()
+  playWaterSplash(scene, new THREE.Vector3(1, 0.4, 2))
+  expect(scene.children.length).toBe(3)
+  after(0.3)
+  expect(scene.children.length).toBe(3)
+  after(2)
+  expect(scene.children.length).toBe(0)
+})
+
+test('a popped marker sparkles, then leaves its parent', async () => {
+  const pot = new THREE.Group()
+  const marker = new THREE.Group()
+  marker.scale.setScalar(1.4)
+  pot.add(marker)
+  const done = popMarker(marker)
+  expect(pot.children.length).toBe(2)
+  after(0.1)
+  expect(marker.scale.x).toBeGreaterThan(1.4)
+  after(1)
+  await done
+  expect(pot.children).toEqual([])
+  expect(marker.scale.x).toBeCloseTo(1.4)
+})

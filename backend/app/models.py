@@ -1,0 +1,237 @@
+from datetime import date, datetime
+from enum import StrEnum
+from typing import Any
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint, text, true
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class Sun(StrEnum):
+    N = "N"
+    NE = "NE"
+    E = "E"
+    SE = "SE"
+    S = "S"
+    SW = "SW"
+    W = "W"
+    NW = "NW"
+
+
+class PotSize(StrEnum):
+    S = "S"
+    M = "M"
+    L = "L"
+
+
+class Outfit(StrEnum):
+    everyday = "everyday"
+    weekend = "weekend"
+    gardening = "gardening"
+
+
+class AreaKind(StrEnum):
+    balcony = "balcony"
+    bed = "bed"
+
+
+class Category(StrEnum):
+    leafy_herb = "leafy_herb"
+    fruiting = "fruiting"
+    flowering = "flowering"
+    succulent = "succulent"
+    shrub = "shrub"
+    generic = "generic"
+
+
+class Stage(StrEnum):
+    seedling = "seedling"
+    growing = "growing"
+    blooming = "blooming"
+    dormant = "dormant"
+
+
+class QuestKind(StrEnum):
+    water = "water"
+    protect = "protect"
+    bring_out = "bring_out"
+    look_in = "look_in"
+
+
+class QuestStatus(StrEnum):
+    open = "open"
+    done = "done"
+    expired = "expired"
+
+
+class LogAction(StrEnum):
+    watered = "watered"
+    soil_wet = "soil_wet"
+    sheltered = "sheltered"
+    unsheltered = "unsheltered"
+    looked_ok = "looked_ok"
+    looked_off = "looked_off"
+    stage_changed = "stage_changed"
+    photo = "photo"
+
+
+def str_enum(enum: type[StrEnum]) -> Enum:
+    return Enum(enum, native_enum=False, values_callable=lambda members: [member.value for member in members])
+
+
+class Garden(Base):
+    __tablename__ = "gardens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    latitude: Mapped[float]
+    longitude: Mapped[float]
+    timezone: Mapped[str]
+    place_name: Mapped[str | None]
+    coins: Mapped[int] = mapped_column(default=0)
+    outfit: Mapped[Outfit] = mapped_column(str_enum(Outfit), default=Outfit.everyday, server_default=Outfit.everyday)
+    beard: Mapped[bool] = mapped_column(default=True, server_default=true())
+
+    areas: Mapped[list["Area"]] = relationship(order_by="Area.sort_order, Area.id")
+
+
+class Area(Base):
+    __tablename__ = "areas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    name: Mapped[str]
+    width_ft: Mapped[int]
+    depth_ft: Mapped[int]
+    sun: Mapped[Sun] = mapped_column(str_enum(Sun))
+    rain_reaches: Mapped[bool]
+    sort_order: Mapped[int]
+    kind: Mapped[AreaKind] = mapped_column(str_enum(AreaKind), default=AreaKind.balcony, server_default=AreaKind.balcony)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    pots: Mapped[list["Pot"]] = relationship(order_by="Pot.id", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class Pot(Base):
+    __tablename__ = "pots"
+    __table_args__ = (
+        Index("uq_pots_area_cell", "area_id", "x", "y", unique=True, postgresql_where=text("removed_at IS NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    area_id: Mapped[int] = mapped_column(ForeignKey("areas.id", ondelete="CASCADE"))
+    x: Mapped[int]
+    y: Mapped[int]
+    w: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    h: Mapped[int] = mapped_column(default=1, server_default=text("1"))
+    size: Mapped[PotSize] = mapped_column(str_enum(PotSize))
+    sheltered: Mapped[bool] = mapped_column(default=False)
+    interval_factor: Mapped[float] = mapped_column(default=1.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    plants: Mapped[list["Plant"]] = relationship(order_by="Plant.id", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class CareProfile(Base):
+    __tablename__ = "care_profiles"
+    __table_args__ = (UniqueConstraint("species_key", name="uq_care_profiles_species_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    species_key: Mapped[str]
+    display_name: Mapped[str]
+    category: Mapped[Category] = mapped_column(str_enum(Category))
+    water_interval_days: Mapped[float]
+    min_temp_f: Mapped[int]
+    max_temp_f: Mapped[int]
+    max_wind_mph: Mapped[int]
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    needs_review: Mapped[bool]
+    catalogue_key: Mapped[str | None]
+    model: Mapped[str | None]
+    form: Mapped[str | None]
+    look: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    light: Mapped[str | None]
+    notes: Mapped[str | None]
+
+
+class Plant(Base):
+    __tablename__ = "plants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pot_id: Mapped[int] = mapped_column(ForeignKey("pots.id", ondelete="CASCADE"))
+    care_profile_id: Mapped[int] = mapped_column(ForeignKey("care_profiles.id"))
+    name: Mapped[str]
+    variety: Mapped[str | None]
+    stage: Mapped[Stage] = mapped_column(str_enum(Stage))
+    last_looked_on: Mapped[date | None]
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    removed_reason: Mapped[str | None]
+
+    care_profile: Mapped[CareProfile] = relationship()
+
+
+class Quest(Base):
+    __tablename__ = "quests"
+    __table_args__ = (
+        Index(
+            "uq_quests_kind_pot_day",
+            "garden_id",
+            "day",
+            "kind",
+            "pot_id",
+            unique=True,
+            postgresql_where=text("kind != 'look_in'"),
+        ),
+        Index("uq_quests_look_in_day", "garden_id", "day", unique=True, postgresql_where=text("kind = 'look_in'")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    day: Mapped[date]
+    kind: Mapped[QuestKind] = mapped_column(str_enum(QuestKind))
+    pot_id: Mapped[int] = mapped_column(ForeignKey("pots.id", ondelete="CASCADE"))
+    plant_id: Mapped[int] = mapped_column(ForeignKey("plants.id", ondelete="CASCADE"))
+    reason: Mapped[str]
+    reward_coins: Mapped[int]
+    status: Mapped[QuestStatus] = mapped_column(str_enum(QuestStatus), default=QuestStatus.open)
+    answer: Mapped[str | None]
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CareLog(Base):
+    __tablename__ = "care_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    pot_id: Mapped[int | None] = mapped_column(ForeignKey("pots.id", ondelete="SET NULL"))
+    plant_id: Mapped[int | None] = mapped_column(ForeignKey("plants.id", ondelete="SET NULL"))
+    quest_id: Mapped[int | None] = mapped_column(ForeignKey("quests.id", ondelete="SET NULL"))
+    action: Mapped[LogAction] = mapped_column(str_enum(LogAction))
+    note: Mapped[str | None]
+    photo_path: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class WeatherDay(Base):
+    __tablename__ = "weather_days"
+
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), primary_key=True)
+    day: Mapped[date] = mapped_column(primary_key=True)
+    temp_min_f: Mapped[float]
+    temp_max_f: Mapped[float]
+    precip_in: Mapped[float]
+    wind_gust_mph: Mapped[float]
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class OwnedDecoration(Base):
+    __tablename__ = "owned_decorations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    item_key: Mapped[str]
+    x: Mapped[int | None]
+    y: Mapped[int | None]

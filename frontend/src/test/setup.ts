@@ -1,0 +1,29 @@
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterAll, afterEach, beforeAll, expect } from 'vitest'
+import { server } from './handlers'
+
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+let unhandled = 0
+
+beforeAll(() =>
+  server.listen({
+    onUnhandledFrame({ defaults }) {
+      unhandled += 1
+      defaults.error()
+    },
+  }),
+)
+afterEach(() => {
+  cleanup()
+  server.resetHandlers()
+  const count = unhandled
+  unhandled = 0
+  expect(count, 'requests with no MSW handler').toBe(0)
+})
+afterAll(() => server.close())

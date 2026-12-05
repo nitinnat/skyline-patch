@@ -1,0 +1,78 @@
+import { Popover } from '@base-ui/react/popover'
+import { audioSettings, sfx, useAudioSettings } from '.'
+
+function Speaker({ muted, volume }: { muted: boolean; volume: number }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden className="size-5.5" fill="none" stroke="currentColor" strokeWidth={2}>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" strokeLinejoin="round" />
+      {muted ? (
+        <path d="m16 9.5 5 5m0-5-5 5" strokeLinecap="round" />
+      ) : (
+        <>
+          <path d="M15.5 9a4 4 0 0 1 0 6" strokeLinecap="round" />
+          {volume > 0.5 && <path d="M18.5 6.5a7.5 7.5 0 0 1 0 11" strokeLinecap="round" />}
+        </>
+      )}
+    </svg>
+  )
+}
+
+export function SoundControl({ className = '' }: { className?: string }) {
+  const { muted, volume } = useAudioSettings()
+  const silent = muted || volume === 0
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        aria-label="Sound"
+        className={`grid size-11 place-items-center rounded-full transition-transform duration-100 active:scale-95 ${
+          className
+        }`}
+      >
+        <Speaker muted={silent} volume={volume} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={8} align="end" className="z-50">
+          <Popover.Popup
+            className={
+              'grid w-60 origin-(--transform-origin) gap-3 rounded-card bg-cream p-4 text-ink shadow-float ' +
+              'outline-none transition-[scale,opacity] duration-150 ease-out data-ending-style:scale-95 ' +
+              'data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 ' +
+              'motion-reduce:data-starting-style:scale-100 motion-reduce:data-ending-style:scale-100'
+            }
+          >
+            <div className="flex items-center justify-between gap-3">
+              <Popover.Title className="font-semibold">Sound</Popover.Title>
+              <button
+                type="button"
+                aria-pressed={!muted}
+                className={`min-h-11 rounded-chip px-4 text-sm font-semibold transition-colors ${
+                  muted ? 'bg-line text-ink-soft' : 'bg-leaf text-paper'
+                }`}
+                onClick={() => {
+                  audioSettings.set({ muted: !muted })
+                  if (muted) sfx.play('toggle')
+                }}
+              >
+                {muted ? 'Off' : 'On'}
+              </button>
+            </div>
+            <label className="grid gap-1 text-sm font-semibold">
+              Volume
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={volume}
+                className="h-11 w-full accent-leaf"
+                onChange={(event) => audioSettings.set({ volume: event.target.valueAsNumber, muted: false })}
+                onPointerUp={() => sfx.play('tap')}
+                onKeyUp={() => sfx.play('tap')}
+              />
+            </label>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
