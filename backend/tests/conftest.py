@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from app.config import settings
 from app.db import Base
 from app.deps import get_http, get_now, get_session
-from app.main import app, media
+from app.main import app
 from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
+from app.pairing.access import INGRESS_HEADER, codes
 from app.weather.service import current_cache, retry_at
 from tests.fakes import HANDLERS, WEATHER_HOST, forecast, open_meteo, refuse
 
@@ -40,17 +41,16 @@ async def session(engine):
 
 
 @pytest.fixture(autouse=True)
-def forget_failed_fetches():
+def forget_process_state():
     retry_at.clear()
     current_cache.clear()
+    codes.__init__()
 
 
 @pytest.fixture(autouse=True)
 def media_dir(tmp_path, monkeypatch):
     """Nothing a test uploads reaches the real media volume, and `/media` serves what the test stored."""
     monkeypatch.setattr(settings, "media_dir", tmp_path)
-    monkeypatch.setattr(media, "directory", tmp_path)
-    monkeypatch.setattr(media, "all_directories", [tmp_path])
     return tmp_path
 
 
@@ -76,7 +76,8 @@ async def client(session, set_now):
 
     overrides = {get_session: get_request_session, get_http: get_mock_http}
     app.dependency_overrides.update(overrides)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://localhost", headers={INGRESS_HEADER: "local"}) as client:
         yield client
     for dependency in overrides:
         del app.dependency_overrides[dependency]

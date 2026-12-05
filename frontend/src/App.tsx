@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useGarden } from './api/queries'
 import { Button } from './components/ui'
 import { FarmPage } from './farm/FarmPage'
+import { PairingScreen } from './pairing/PairingScreen'
+import { useAccess, useAccessFollowsRefusals } from './pairing/queries'
 import { Setup } from './setup/Setup'
 
 const GalleryPage = lazy(() => import('./gallery/GalleryPage'))
@@ -16,29 +18,42 @@ function Splash({ children }: { children: ReactNode }) {
   )
 }
 
-const spinner = (
-  <span
-    aria-hidden
-    className="size-12 animate-spin rounded-full border-4 border-white/60 border-t-leaf motion-reduce:animate-none"
-  />
+const loading = (
+  <Splash>
+    <span
+      aria-hidden
+      className="size-12 animate-spin rounded-full border-4 border-white/60 border-t-leaf motion-reduce:animate-none"
+    />
+    <p className="font-display text-xl font-semibold">Loading...</p>
+  </Splash>
 )
 
+// A device that is neither the laptop nor paired gets the pairing screen; if the check itself fails, the garden's
+// own request shows the error, since every garden route is behind the same check.
 export default function App() {
-  const garden = useGarden()
+  const access = useAccess()
   const { pathname } = useLocation()
+  useAccessFollowsRefusals()
   if (pathname === '/gallery' || pathname === '/sound')
     return (
       <Suspense fallback={<p className="grid min-h-dvh place-items-center">Loading...</p>}>
         {pathname === '/sound' ? <SoundPage /> : <GalleryPage />}
       </Suspense>
     )
-  if (garden.isPending)
+  if (access.isPending) return loading
+  if (access.data === 'none')
     return (
       <Splash>
-        {spinner}
-        <p className="font-display text-xl font-semibold">Loading...</p>
+        <PairingScreen />
       </Splash>
     )
+  return <Game />
+}
+
+function Game() {
+  const garden = useGarden()
+  const { pathname } = useLocation()
+  if (garden.isPending) return loading
   if (garden.isError)
     return (
       <Splash>

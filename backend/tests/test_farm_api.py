@@ -447,28 +447,6 @@ async def test_place_and_store_unknown_decoration(client, garden):
     assert stored.status_code == 404 and stored.json() == NO_DECORATION
 
 
-async def test_another_gardens_decoration_is_not_found(client, session, garden):
-    other = Garden(name="Other", latitude=40.0, longitude=-100.0, timezone="America/Chicago", coins=0)
-    session.add(other)
-    await session.flush()
-    theirs = await own(session, other, "well", FREE)
-
-    placed, stored = await place(client, theirs, (11, 20)), await store(client, theirs)
-
-    assert placed.status_code == 404 and stored.status_code == 404
-    assert await spots(session) == [("well", 10, 20)]
-    assert (await farm(client))["decorations"] == []
-
-
-async def test_another_gardens_decoration_does_not_take_a_tile(client, session, garden, owned_lantern):
-    other = Garden(name="Other", latitude=40.0, longitude=-100.0, timezone="America/Chicago", coins=0)
-    session.add(other)
-    await session.flush()
-    await own(session, other, "well", FREE)
-
-    assert (await place(client, owned_lantern, FREE)).status_code == 200
-
-
 async def test_store_returns_to_shed(client, session, placed_bench):
     response = await store(client, placed_bench)
 

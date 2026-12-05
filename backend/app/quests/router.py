@@ -12,6 +12,7 @@ from app.garden.router import POTS, get_pot
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, complete_quest, pot_history, water_pot
 from app.quests.economy import RAIN_RESET_IN
+from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PotPhotoOut, TodayOut, WaterIn
 from app.quests.sync import sync_quests
@@ -120,8 +121,9 @@ async def add_pot_photo_route(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> PotPhotoOut:
-    result = await add_pot_photo(session, garden, pot, file, now)
-    await session.commit()
+    async with stored_photo(file) as photo_path:
+        result = await add_pot_photo(session, garden, pot, photo_path, file.size, now)
+        await session.commit()
     return result
 
 

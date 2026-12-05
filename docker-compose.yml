@@ -20,11 +20,16 @@ services:
     container_name: backend
     restart: unless-stopped
     env_file: .env
-    ports:
-      - "8020:8000"
+    # Not published: the frontend's proxy reaches it on the compose network, and it trusts the proxy to say which
+    # listener each request came in on.
     volumes:
-      - ./backend:/app
       - media:/data/media
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
@@ -33,13 +38,13 @@ services:
     build: ./frontend
     container_name: frontend
     restart: unless-stopped
+    # 5180 is the laptop's own browser and needs no pairing; 5181 is for phones on the home network, which pair once.
     ports:
-      - "5180:5173"
-    volumes:
-      - ./frontend:/app
-      - frontend_node_modules:/app/node_modules
+      - "127.0.0.1:5180:5173"
+      - "5181:5174"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:

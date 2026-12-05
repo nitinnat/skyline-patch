@@ -322,6 +322,24 @@ export interface FarmOut {
   decorations: Decoration[]
 }
 
+export type Access = 'local' | 'paired' | 'none'
+
+export interface AccessOut {
+  access: Access
+}
+
+export interface PairingCode {
+  code: string
+  expires_at: string
+}
+
+export interface PairedDevice {
+  id: number
+  name: string
+  created_at: string
+  last_seen: string
+}
+
 export interface BuyOut {
   coins: number
   decoration: Decoration
