@@ -23,6 +23,7 @@ from app.models import (
     WeatherDay,
 )
 from app.quests.economy import level_need
+from app.season import Season
 from tests.conftest import DEFAULT_NOW, add_log
 from tests.fakes import HERB_LOOK
 
@@ -48,8 +49,28 @@ CATALOGUE = [
     {"key": "sundial", "name": "Sundial", "price": 600, "level": 16, "walkable": False},
     {"key": "lamp_post", "name": "Lamp post", "price": 500, "level": 20, "walkable": False},
     {"key": "pond", "name": "Pond", "price": 700, "level": 24, "walkable": False, "w": 2, "h": 2},
+    {"key": "blossom_planter", "name": "Blossom planter", "price": 200, "level": 1, "walkable": False, "season": "spring"},
+    {"key": "birdhouse", "name": "Birdhouse", "price": 240, "level": 1, "walkable": False, "season": "spring"},
+    {"key": "bulb_basket", "name": "Basket of bulbs", "price": 160, "level": 1, "walkable": False, "season": "spring"},
+    {"key": "deck_chair", "name": "Deck chair", "price": 260, "level": 1, "walkable": False, "season": "summer"},
+    {"key": "hammock", "name": "Hammock", "price": 380, "level": 1, "walkable": False, "w": 2, "season": "summer"},
+    {"key": "citrus_crate", "name": "Citrus crate", "price": 220, "level": 1, "walkable": False, "season": "summer"},
+    {"key": "pumpkin_stack", "name": "Pumpkin stack", "price": 250, "level": 1, "walkable": False, "season": "autumn"},
+    {"key": "leaf_pile", "name": "Leaf pile", "price": 200, "level": 1, "walkable": True, "season": "autumn"},
+    {"key": "wheelbarrow", "name": "Harvest wheelbarrow", "price": 310, "level": 1, "walkable": False, "season": "autumn"},
+    {"key": "frosted_evergreen", "name": "Frosted evergreen", "price": 320, "level": 1, "walkable": False,
+     "season": "winter"},
+    {"key": "brazier", "name": "Brazier", "price": 420, "level": 1, "walkable": False, "season": "winter"},
+    {"key": "woodpile", "name": "Woodpile", "price": 260, "level": 1, "walkable": False, "season": "winter"},
 ]
-CATALOGUE = [{"w": 1, "h": 1, **item} for item in CATALOGUE]
+CATALOGUE = [{"w": 1, "h": 1, "season": None, **item} for item in CATALOGUE]
+SEASONAL = [item["key"] for item in CATALOGUE if item["season"]]
+MID_SEASON = {
+    Season.spring: datetime(2026, 4, 15, 18, tzinfo=UTC),
+    Season.summer: datetime(2026, 7, 15, 18, tzinfo=UTC),
+    Season.autumn: datetime(2026, 10, 15, 18, tzinfo=UTC),
+    Season.winter: DEFAULT_NOW,
+}
 NEW_ITEMS = ["wind_chime", "bird_bath", "trellis_arch", "sundial", "lamp_post", "pond"]
 UNUSABLE = {
     "tree corner": (0, 0),
@@ -440,6 +461,55 @@ async def test_each_new_decoration_waits_for_its_level(client, session, garden, 
     response = await buy(client, item_key)
 
     assert response.status_code == 409 and response.json() == {"detail": f"Unlocks at level {item.level}."}
+
+
+@pytest.mark.parametrize("item_key", SEASONAL)
+async def test_each_seasonal_piece_is_sold_in_its_season(client, session, garden, set_now, item_key):
+    item = ITEMS[item_key]
+    set_now(MID_SEASON[item.season])
+    await give(session, item.price)
+
+    response = await buy(client, item_key)
+
+    assert response.status_code == 200 and await coins(session) == 0
+    assert await spots(session) == [(item_key, None, None)]
+
+
+@pytest.mark.parametrize("item_key", SEASONAL)
+async def test_each_seasonal_piece_is_refused_calmly_out_of_season(client, session, garden, set_now, item_key):
+    item = ITEMS[item_key]
+    set_now(MID_SEASON[next(season for season in Season if season != item.season)])
+    await give(session, 1000)
+
+    response = await buy(client, item_key)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": f"{item.name} comes back to the shop in {item.season}."}
+    assert await coins(session) == 1000 and await spots(session) == []
+
+
+async def test_the_shelf_follows_the_gardens_hemisphere(client, session, garden):
+    await session.execute(update(Garden).values(latitude=-34.0))
+    await give(session, 1000)
+
+    assert (await buy(client, "hammock")).status_code == 200
+    assert (await buy(client, "brazier")).status_code == 409
+
+
+async def test_the_shelf_turns_on_the_gardens_local_date(client, session, garden, set_now):
+    set_now(datetime(2026, 9, 1, 3, tzinfo=UTC))
+    await give(session, 1000)
+
+    assert (await buy(client, "deck_chair")).status_code == 200
+    assert (await buy(client, "pumpkin_stack")).status_code == 409
+
+
+async def test_an_owned_seasonal_piece_is_placed_and_stored_in_any_season(client, session, garden):
+    pumpkins = await own(session, garden, "pumpkin_stack")
+
+    assert (await place(client, pumpkins, FREE)).status_code == 200
+    assert (await store(client, pumpkins)).status_code == 200
+    assert await spots(session) == [("pumpkin_stack", None, None)]
 
 
 async def test_buy_unknown_item(client, session, garden):
