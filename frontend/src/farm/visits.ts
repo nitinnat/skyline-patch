@@ -56,3 +56,18 @@ export function nearestFirst(
   }
   return order
 }
+
+// Where he stands to tend a pot from his tile, and which way he faces. The camera looks north, so in front of the pot
+// he steps aside past its nearer edge (into the next tile only when it is free), and beside it he steps a little
+// towards the camera, so the pot shows next to him rather than behind him. Facing is the walker's turn: 0 looks south.
+export function stance(tile: Point, pot: FarmPot, free: (at: Point) => boolean) {
+  const centre = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
+  const at = { x: tile.x + 0.5, z: tile.y + 0.5 }
+  if (tile.y >= pot.tile_y + pot.h) {
+    const open = (side: number) => free({ x: tile.x + side, y: tile.y })
+    const side = Math.sign(at.x - centre.x) || (open(1) ? 1 : -1)
+    const edge = side > 0 ? pot.tile_x + pot.w + 0.2 : pot.tile_x - 0.2
+    at.x += side * Math.min(open(side) ? 0.75 : 0.25, Math.abs(edge - at.x))
+  } else if (tile.y >= pot.tile_y) at.z += free({ x: tile.x, y: tile.y + 1 }) ? 0.35 : 0.15
+  return { at, face: Math.atan2(centre.x - at.x, centre.z - at.z) }
+}

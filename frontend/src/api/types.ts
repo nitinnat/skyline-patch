@@ -1,3 +1,4 @@
+import type { Season } from '../world/season'
 import type { ModelId, Outfit, PlantForm, PlantLook } from '../world/types'
 
 export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
@@ -340,6 +341,7 @@ export interface CatalogueItem {
   walkable: boolean
   w: number
   h: number
+  season: Season | null
 }
 
 export interface Decoration {

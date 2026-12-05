@@ -7,36 +7,55 @@ export type LivingKey = (typeof LIVING)[number]
 export const isLiving = (key: string): key is LivingKey => LIVING.some((living) => living === key)
 
 // How a part moves in the living shader (`living.ts`), about its pivot.
-export const MOVE = { still: 0, flutter: 1, hang: 2, stalk: 3, shadow: 4, throat: 5, wing: 6 } as const
+export const MOVE = { still: 0, flutter: 1, hang: 2, stalk: 3, shadow: 4, throat: 5, wing: 6, scatter: 7, flame: 8, rock: 9 } as const
 
 // Stand-ins that tell `bake` which layer a part belongs to; they are never drawn.
 const WATER = new THREE.MeshStandardMaterial()
-const GLASS = new THREE.MeshStandardMaterial()
+export const GLASS = new THREE.MeshStandardMaterial()
+const embers = new Map<number, THREE.MeshStandardMaterial>()
+const fire = new WeakSet<THREE.Material>()
+// A part of a fire, drawn in its own glowing layer; unlike glass, each keeps its colour.
+export function ember(color: number) {
+  let found = embers.get(color)
+  if (!found) {
+    found = new THREE.MeshStandardMaterial({ color, roughness: 0.9 })
+    embers.set(color, found)
+    fire.add(found)
+  }
+  return found
+}
 
 export interface Baked {
   solid: THREE.BufferGeometry
   water: THREE.BufferGeometry | null
   glass: THREE.BufferGeometry | null
+  ember: THREE.BufferGeometry | null
   pool: THREE.BufferGeometry | null
   height: number
 }
 
-const rng = (seed: number) => () => {
+export const rng = (seed: number) => () => {
   seed = (seed * 16807) % 2147483647
   return (seed - 1) / 2147483646
 }
 
 // The pivot is in the part's own space, or in the model's when `inModel` is set.
-function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = new THREE.Vector3(), inModel = false) {
+export function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = new THREE.Vector3(), inModel = false) {
   mesh.userData.move = { code, pivot, inModel }
   return mesh
 }
 
-// One geometry per layer: positions and normals in model space, plus each part's colour and roughness, and how it
-// moves (its pivot in model space and a MOVE code), so a whole decoration draws with one material per layer.
-function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Baked {
+// One geometry per layer: positions and normals in model space, plus each part's colour and roughness, how it moves
+// (its pivot in model space and a MOVE code) and the decoration's foot, so a whole decoration draws with one material
+// per layer.
+export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Baked {
   model.updateMatrixWorld(true)
-  const layers = { solid: [] as THREE.BufferGeometry[], water: [] as THREE.BufferGeometry[], glass: [] as THREE.BufferGeometry[] }
+  const layers = {
+    solid: [] as THREE.BufferGeometry[],
+    water: [] as THREE.BufferGeometry[],
+    glass: [] as THREE.BufferGeometry[],
+    ember: [] as THREE.BufferGeometry[],
+  }
   const pivot = new THREE.Vector3()
   model.traverse((child) => {
     if (!(child instanceof THREE.Mesh) || !(child.material instanceof THREE.MeshStandardMaterial)) return
@@ -65,24 +84,33 @@ function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Bak
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     geometry.setAttribute('aRough', new THREE.BufferAttribute(rough, 1))
     geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
-    layers[child.material === WATER ? 'water' : child.material === GLASS ? 'glass' : 'solid'].push(geometry)
+    geometry.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
+    const layer = child.material === WATER ? 'water' : child.material === GLASS ? 'glass' : fire.has(child.material) ? 'ember' : 'solid'
+    layers[layer].push(geometry)
   })
   const join = (list: THREE.BufferGeometry[]) => (list.length ? mergeGeometries(list) : null)
   const solid = mergeGeometries(layers.solid)
   solid.computeBoundingBox()
-  return { solid, water: join(layers.water), glass: join(layers.glass), pool, height: solid.boundingBox?.max.y ?? 0 }
+  return {
+    solid,
+    water: join(layers.water),
+    glass: join(layers.glass),
+    ember: join(layers.ember),
+    pool,
+    height: solid.boundingBox?.max.y ?? 0,
+  }
 }
 
 // Low-poly shapes for the many small parts, so a whole decoration stays a few thousand triangles.
-const bead = (r: number) => geo(`living-bead-${r}`, () => new THREE.SphereGeometry(r, 10, 7))
-const blob = () => bead(1)
-const bar = (w: number, h: number, d: number) => geo(`living-bar-${w}-${h}-${d}`, () => new THREE.BoxGeometry(w, h, d))
+export const bead = (r: number) => geo(`living-bead-${r}`, () => new THREE.SphereGeometry(r, 10, 7))
+export const blob = () => bead(1)
+export const bar = (w: number, h: number, d: number) => geo(`living-bar-${w}-${h}-${d}`, () => new THREE.BoxGeometry(w, h, d))
 
 const STONE = 0xa39a88
 const MOSS = 0x5a6a3c
-const LEAVES = [0x3f6b35, 0x4d7d3c, 0x5b8a45, 0x37602f]
+export const LEAVES = [0x3f6b35, 0x4d7d3c, 0x5b8a45, 0x37602f]
 
-function moss(parent: THREE.Object3D, x: number, y: number, z: number, size: number) {
+export function moss(parent: THREE.Object3D, x: number, y: number, z: number, size: number) {
   part(parent, blob(), paint(MOSS, 1), x, y, z, false).scale.set(size * 1.4, size * 0.35, size)
 }
 
@@ -106,35 +134,46 @@ function birdBath() {
   return bake(group)
 }
 
+// Where the chime hangs from the end of its hook, in model space.
+export const CHIME = { x: 0.36, y: 1.86 }
+
+const sail = () =>
+  geo('chime-sail', () => {
+    const shape = new THREE.Shape()
+    shape.moveTo(0, 0)
+    shape.bezierCurveTo(0.1, -0.03, 0.11, -0.17, 0, -0.28)
+    shape.bezierCurveTo(-0.11, -0.17, -0.1, -0.03, 0, 0)
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.006)
+  })
+
+// A shepherd's hook in black iron with a chime hung from its tip: a turned wooden crown, six brass tubes round a
+// striker, and a leaf-shaped sail below that catches the wind. The whole chime swings from the hook as one.
 function windChime() {
   const group = new THREE.Group()
-  const wood = paint(0x6b4a2f, 0.8)
-  const light = paint(0x8b6a4c, 0.75)
+  const iron = paint(0x2e3236, 0.45)
+  const wood = paint(0x7a5232, 0.7)
   const cord = paint(0x3a3430, 0.9)
-  const metal = paint(0xb4955e, 0.32)
-  part(group, cylinder(0.1, 0.13, 0.08, 12), paint(0xa59d90, 0.95), 0, 0.04, 0)
-  part(group, rounded(0.08, 1.7, 0.08, 0.02), wood, 0, 0.85, 0)
-  part(group, cylinder(0.05, 0.05, 0.03, 12), wood, 0, 1.715, 0)
-  part(group, bead(0.035), light, 0, 1.75, 0)
-  part(group, rounded(0.5, 0.05, 0.05, 0.015), wood, 0.22, 1.58, 0)
-  part(group, rounded(0.04, 0.32, 0.04, 0.012), wood, 0.12, 1.45, 0).rotation.z = 0.8
-  const x = 0.42
-  part(group, cylinder(0.004, 0.004, 0.09, 4), cord, x, 1.51, 0, false)
-  part(group, cylinder(0.085, 0.085, 0.025, 20), light, x, 1.46, 0)
-  const top = 1.447
-  ;[0.34, 0.3, 0.27, 0.24, 0.21].forEach((length, i) => {
-    const a = (i / 5) * Math.PI * 2 + 0.3
-    const tx = x + Math.cos(a) * 0.06
-    const tz = Math.sin(a) * 0.06
-    const pivot = (y: number) => new THREE.Vector3(0, top - y, 0)
-    moving(part(group, cylinder(0.003, 0.003, 0.04, 4), cord, tx, top - 0.02, tz, false), MOVE.hang, pivot(top - 0.02))
-    const tube = part(group, cylinder(0.012, 0.012, length, 12), metal, tx, top - 0.04 - length / 2, tz)
-    moving(tube, MOVE.hang, pivot(top - 0.04 - length / 2))
+  const brass = paint(0xd2b26e, 0.28)
+  const { x, y: hook } = CHIME
+  part(group, cylinder(0.08, 0.11, 0.06, 16), paint(0xa59d90, 0.95), 0, 0.03, 0)
+  part(group, cylinder(0.02, 0.026, hook - 0.06, 10), iron, 0, 0.06 + (hook - 0.06) / 2, 0)
+  part(group, geo('chime-hook', () => new THREE.TorusGeometry(x / 2, 0.02, 8, 24, Math.PI)), iron, x / 2, hook, 0)
+  part(group, bead(0.03), iron, x, hook - 0.01, 0)
+  const swinging = (mesh: THREE.Mesh) => moving(mesh, MOVE.hang, new THREE.Vector3(x, hook, 0), true)
+  const crown = hook - 0.14
+  swinging(part(group, cylinder(0.006, 0.006, 0.12, 4), cord, x, hook - 0.07, 0, false))
+  swinging(part(group, lathe('chime-crown', [[0.001, 0], [0.13, 0], [0.13, 0.025], [0.07, 0.05], [0.02, 0.07], [0.001, 0.07]], 24), wood, x, crown - 0.03, 0))
+  const top = crown - 0.035
+  ;[0.52, 0.47, 0.43, 0.39, 0.35, 0.31].forEach((length, i) => {
+    const a = (i / 6) * Math.PI * 2 + 0.3
+    const tx = x + Math.cos(a) * 0.095
+    const tz = Math.sin(a) * 0.095
+    swinging(part(group, cylinder(0.004, 0.004, 0.04, 4), cord, tx, top - 0.02, tz, false))
+    swinging(part(group, cylinder(0.018, 0.018, length, 12), brass, tx, top - 0.04 - length / 2, tz))
   })
-  const centre = (y: number) => new THREE.Vector3(0, top - y, 0)
-  moving(part(group, cylinder(0.003, 0.003, 0.3, 4), cord, x, top - 0.15, 0, false), MOVE.hang, centre(top - 0.15))
-  moving(part(group, cylinder(0.032, 0.032, 0.012, 16), light, x, top - 0.16, 0), MOVE.hang, centre(top - 0.16))
-  moving(part(group, bar(0.08, 0.12, 0.012), light, x, top - 0.36, 0), MOVE.hang, centre(top - 0.36))
+  swinging(part(group, cylinder(0.005, 0.005, 0.6, 4), cord, x, top - 0.3, 0, false))
+  swinging(part(group, cylinder(0.05, 0.05, 0.016, 20), wood, x, top - 0.3, 0))
+  swinging(part(group, sail(), paint(0xc4774c, 0.7), x, top - 0.6, 0))
   return bake(group)
 }
 
@@ -259,7 +298,7 @@ function sundial() {
 
 const POOL_RADIUS = 1.6
 
-function lightPool() {
+export function lightPool() {
   const geometry = new THREE.CircleGeometry(POOL_RADIUS, 40, 0, Math.PI * 2).rotateX(-Math.PI / 2).translate(0, 0.04, 0)
   const position = geometry.getAttribute('position')
   const colors = new Float32Array(position.count * 3)

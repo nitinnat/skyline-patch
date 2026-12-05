@@ -7,6 +7,7 @@ import { Glow } from './farmModels'
 import { planFarm } from './farmPlan'
 import { archTurn, birdPose, chimeGap, chimeLevel, dialShadow, FLIGHT, LivingDecorations, visitTo, type World } from './living'
 import { LIVING, livingModel } from './livingModels'
+import { SEASONAL, seasonalModel } from './seasonalModels'
 
 const played = vi.hoisted(() => vi.fn())
 vi.mock('../audio', () => ({ sfx: { play: played } }))
@@ -61,7 +62,7 @@ test.each(LIVING)('the %s model builds once and is shared by every placement', (
 
   expect(livingModel(key)).toBe(model)
   expect(model.solid.getAttribute('position').count).toBeGreaterThan(100)
-  expect(['color', 'aRough', 'aMove'].every((name) => model.solid.getAttribute(name))).toBe(true)
+  expect(['color', 'aRough', 'aMove', 'aFoot'].every((name) => model.solid.getAttribute(name))).toBe(true)
   expect(Boolean(model.water)).toBe(key === 'pond' || key === 'bird_bath')
   expect(Boolean(model.glass) && Boolean(model.pool)).toBe(key === 'lamp_post')
   const layers = [model.solid, model.water, model.glass, model.pool].flatMap((geometry) => (geometry ? [geometry] : []))
@@ -76,6 +77,19 @@ test('every placement of all six kinds draws as at most one mesh per layer, with
   expect(drawn.map(({ name }) => name).sort()).toEqual(['living-glass', 'living-pool', 'living-solid', 'living-water'])
   expect(proxies).toHaveLength(12)
   expect(proxies.every((proxy) => !proxy.visible && proxy.userData.tile)).toBe(true)
+})
+
+test('every vertex knows the foot of the decoration it belongs to, so the shader can stand it upright', () => {
+  const { made, proxies } = layer(['lamp_post', 'wind_chime'])
+  const feet = new Set(proxies.map(({ position }) => position.toArray().join()))
+
+  for (const name of ['living-solid', 'living-glass']) {
+    const mesh = made.group.getObjectByName(name)
+    if (!(mesh instanceof THREE.Mesh)) throw new Error(`no ${name}`)
+    const foot = mesh.geometry.getAttribute('aFoot')
+    const seen = new Set(Array.from({ length: foot.count }, (_, i) => [foot.getX(i), foot.getY(i), foot.getZ(i)].join()))
+    expect([...seen].every((at) => feet.has(at))).toBe(true)
+  }
 })
 
 test('putting decorations away frees what their meshes held', () => {
@@ -228,4 +242,80 @@ test('an arch opens across a path that runs east to west through it, and north t
   expect(archTurn(map('ttttt', 'tpgpt', 'ttttt'), { x: 2, y: 1 })).toBe(Math.PI / 2)
   expect(archTurn(map('ttptt', 'tggpt', 'ttptt'), { x: 2, y: 1 })).toBe(0)
   expect(archTurn(map('ttttt', 'tgggt', 'ttttt'), { x: 2, y: 1 })).toBe(0)
+})
+
+test.each(SEASONAL)('the seasonal %s model builds once, shared, and stays on its own tiles', (key) => {
+  const model = seasonalModel(key)
+  const item = demoFarm.catalogue.find((entry) => entry.key === key)
+  model.solid.computeBoundingBox()
+  const box = model.solid.boundingBox ?? new THREE.Box3()
+
+  expect(seasonalModel(key)).toBe(model)
+  expect(model.solid.getAttribute('position').count).toBeGreaterThan(300)
+  expect(model.solid.getAttribute('position').count).toBeLessThan(80_000)
+  expect(Boolean(model.ember) && Boolean(model.pool)).toBe(key === 'brazier')
+  expect(Boolean(model.glass)).toBe(key === 'frosted_evergreen')
+  expect(model.water).toBeNull()
+  expect(Math.max(-box.min.x, box.max.x)).toBeLessThanOrEqual((item?.w ?? 1) / 2)
+  expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(0.5)
+  expect(box.min.y).toBeGreaterThanOrEqual(-0.16)
+  const layers = [model.solid, model.glass, model.ember].flatMap((geometry) => (geometry ? [geometry] : []))
+  expect(layers.flatMap((geometry) => Object.values(geometry.attributes).flatMap(({ array }) => Array.from(array))).every(Number.isFinite)).toBe(true)
+})
+
+test('a full year of seasonal pieces joins the living meshes, adding only the fire layer', () => {
+  const { made, proxies } = layer([...LIVING, ...SEASONAL])
+  const drawn = made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh)
+
+  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-ember', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
+  expect(proxies).toHaveLength(LIVING.length + SEASONAL.length)
+  expect(proxies.find(({ userData }) => userData.tile.x === 4 + (LIVING.length + 4) * 3)?.scale.x).toBe(1.9)
+})
+
+test('walking through a leaf pile lifts its leaves with a rustle, and they settle once the hero has passed', () => {
+  const { made, farm } = layer(['leaf_pile'])
+  const [pile] = planFarm(farm).decorations
+  const hero = new THREE.Vector3(pile.x - 1.2, 0, pile.z)
+
+  run(made, 1.6, world({ hero }), () => hero.setX(hero.x + 1 / 30))
+  expect(made.uniforms.uStir.value).toBeGreaterThan(0.9)
+  expect(made.uniforms.uStirAt.value.x).toBeCloseTo(hero.x - 1 / 30, 2)
+  expect(played.mock.calls.filter(([name]) => name === 'rustle')).toHaveLength(1)
+
+  hero.set(pile.x + 3, 0, pile.z)
+  run(made, 3, world({ hero }))
+  expect(made.uniforms.uStir.value).toBe(0)
+})
+
+test('standing still in a leaf pile, or with reduced motion, leaves the leaves lying', () => {
+  const { made, farm } = layer(['leaf_pile'])
+  const [pile] = planFarm(farm).decorations
+
+  run(made, 2, world({ hero: new THREE.Vector3(pile.x, 0, pile.z) }))
+  expect(made.uniforms.uStir.value).toBe(0)
+
+  reduce()
+  const hero = new THREE.Vector3(pile.x - 1, 0, pile.z)
+  run(made, 1, world({ hero }), () => hero.setX(hero.x + 1 / 30))
+  expect(made.uniforms.uStir.value).toBe(0)
+  expect(played).not.toHaveBeenCalled()
+})
+
+test('a brazier burns low by day and glows and crackles softly at night, heard only nearby', () => {
+  const { made, farm } = layer(['brazier'])
+  const [brazier] = planFarm(farm).decorations
+  const near = new THREE.Vector3(brazier.x + 1, 0, brazier.z)
+  const crackles = (at: World) => {
+    played.mockClear()
+    run(made, 30, at)
+    return played.mock.calls.filter(([name]) => name === 'crackle')
+  }
+
+  expect(crackles(world({ hero: near, glow: 0 }))).toEqual([])
+  const day = made.uniforms.uFlame.value
+  const evening = crackles(world({ hero: near, glow: 1 }))
+  expect(evening.length).toBeGreaterThan(4)
+  expect(Math.max(...evening.map(([, options]) => options.gain))).toBeLessThanOrEqual(0.7)
+  expect(made.uniforms.uFlame.value).toBeGreaterThan(day)
+  expect(crackles(world({ hero: new THREE.Vector3(brazier.x + 12, 0, brazier.z), glow: 1 }))).toEqual([])
 })
