@@ -12,6 +12,7 @@ function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }) {
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
     buildingUnder: vi.fn(() => false),
     hover: vi.fn(),
+    aim: vi.fn(),
     setCursor: vi.fn(),
     capture: vi.fn(),
     lift: vi.fn(() => true),
@@ -58,6 +59,17 @@ test('a tap walks: the scene gets the tap and nothing else', () => {
   expect(surface.tap).toHaveBeenCalledExactlyOnceWith(AT_GROUND.x, AT_GROUND.y)
   expect(surface.panStart).not.toHaveBeenCalled()
   expect(input.gesture.kind).toBe('idle')
+})
+
+test('a resting mouse aims a placement, a finger never does', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+
+  input.move(pointer('pointermove', AT_GROUND, { pointerType: 'mouse' }))
+  input.down(pointer('pointerdown', AT_GROUND))
+  input.move(pointer('pointermove', { x: 302, y: 300 }))
+
+  expect(surface.aim).toHaveBeenCalledExactlyOnceWith(AT_GROUND.x, AT_GROUND.y)
 })
 
 test('a drag on the ground pans and a quick release flings', () => {

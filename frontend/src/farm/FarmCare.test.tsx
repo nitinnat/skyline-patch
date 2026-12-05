@@ -900,18 +900,19 @@ test('a reward that lands after Today gave way to a pot sheet still toasts but n
   expect(bottoms.at(-1)).toBeCloseTo(covering(0.62))
 })
 
-test('a failed answer in Today shows why over the title, so its buttons stay put and the title cannot open the pot', async () => {
-  server.use(
-    http.post('/api/quests/:id/complete', () => HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })),
-  )
+test('a failed answer in Today keeps the title and shows the whole error without moving the buttons', async () => {
+  const message = 'The garden is napping, and this message is long enough that it has to wrap onto a second line.'
+  server.use(http.post('/api/quests/:id/complete', () => HttpResponse.json({ detail: message }, { status: 500 })))
   const user = renderFarm()
   const today = await openToday(user)
   const quest = within(today.getByRole('group', { name: 'Bring the Rosemary back out' }))
+  const buttons = quest.getAllByRole('button')
 
   await user.click(quest.getByRole('button', { name: 'Brought it out' }))
 
-  expect(await quest.findByRole('alert')).toHaveTextContent('The garden is napping.')
-  expect(quest.queryByRole('button', { name: 'Open Rosemary' })).not.toBeInTheDocument()
+  expect(await quest.findByRole('alert')).toHaveTextContent(message)
+  expect(quest.getByRole('button', { name: 'Open Rosemary' })).toHaveTextContent('Bring the Rosemary back out')
+  expect(quest.getAllByRole('button')).toEqual(buttons)
   expect(quest.getByRole('button', { name: 'Brought it out' })).toBeEnabled()
 })
 

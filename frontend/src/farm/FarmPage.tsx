@@ -3,24 +3,28 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
 import { useFarm, useGarden, useToday } from '../api/queries'
 import type { FarmOut, Garden, WrapUp } from '../api/types'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { QuestsIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
+import { withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
 import { seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { useAnswerBeat } from './beat'
-import { bridge } from './bridge'
+import { bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
+import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
+import type { Point } from './grid'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
@@ -30,6 +34,8 @@ import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
 import { useWeatherChoice, weatherFor } from './weatherChoice'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
+
+const sheetFallback = 'absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 z-30'
 
 const askedToArrange = (state: unknown) =>
   typeof state === 'object' && state !== null && 'arrange' in state && state.arrange === true
@@ -62,6 +68,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
   const [visiting, setVisiting] = useState(false)
+  const [aim, setAim] = useState<Point | null>(null)
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
   const base = useRef<HTMLDivElement>(null)
@@ -77,11 +84,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const editing = mode.kind === 'edit'
-  const placing = mode.kind === 'place' ? mode.chosen : undefined
+  const placing = mode.kind === 'place' ? mode : undefined
+  const placeId = placing?.chosen.decoration.id
+  const placeAt = placing?.step === 'save' ? placing.at : null
+  const placeMode = useMemo<PlaceMode | null>(
+    () => (placeId === undefined ? null : { id: placeId, at: placeAt }),
+    [placeId, placeAt],
+  )
   const scene = useFarmScene(garden, {
     farm,
     editing,
-    placing: placing?.decoration.id ?? null,
+    placing: placeMode,
     weather,
     frost: frostForecast(today.data?.weather ?? null),
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
@@ -131,6 +144,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       }),
       bridge.on('level-up', ({ level, unlocked }) => add({ kind: 'level', level, unlocked })),
       bridge.on('plant-grew', () => play('grow')),
+      bridge.on('place-aim', setAim),
     ]
     return () => offs.forEach((off) => off())
   }, [show, add, visited, landed, released])
@@ -195,6 +209,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     if (weather) ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0 })
   }, [weather])
 
+  const sheeted = overlay.kind !== 'none' && !placing
   const { current } = rewards
   const unlocked =
     current?.kind === 'level'
@@ -226,23 +241,25 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   }
   const quests = (inSheet: boolean) =>
     today.data && (
-      <TodayPanel
-        today={today.data}
-        inSheet={inSheet}
-        onOpen={(id) => {
-          play('open')
-          dispatch({ type: 'open', overlay: { kind: 'pot', id } })
-        }}
-        onCollapse={
-          inSheet
-            ? undefined
-            : () => {
-                play('close')
-                setPanelOpen(false)
-              }
-        }
-        {...events}
-      />
+      <ErrorBoundary label="Today">
+        <TodayPanel
+          today={today.data}
+          inSheet={inSheet}
+          onOpen={(id) => {
+            play('open')
+            dispatch({ type: 'open', overlay: { kind: 'pot', id } })
+          }}
+          onCollapse={
+            inSheet
+              ? undefined
+              : () => {
+                  play('close')
+                  setPanelOpen(false)
+                }
+          }
+          {...events}
+        />
+      </ErrorBoundary>
     )
 
   return (
@@ -274,28 +291,30 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </Splash>
       )}
 
-      <FarmHeader
-        ref={header}
-        garden={garden}
-        coins={beat.coins}
-        progress={beat.progress}
-        celebrating={rewards.current?.kind === 'level'}
-        today={today.data}
-        now={weather}
-        choice={choice}
-        yards={yards}
-        yard={yard}
-        onWeather={openWeather}
-        onLevel={() => {
-          play('open')
-          dispatch({ type: 'open', overlay: { kind: 'level' } })
-        }}
-        onYard={(areaId) => {
-          play('toggle')
-          setYard(areaId)
-          bridge.emit('focus-yard', areaId)
-        }}
-      />
+      <ErrorBoundary label="The farm's header" className="absolute top-[calc(var(--spacing-safe-t)+1rem)] inset-x-5 z-20">
+        <FarmHeader
+          ref={header}
+          garden={garden}
+          coins={beat.coins}
+          progress={beat.progress}
+          celebrating={rewards.current?.kind === 'level'}
+          today={today.data}
+          now={weather}
+          choice={choice}
+          yards={yards}
+          yard={yard}
+          onWeather={openWeather}
+          onLevel={() => {
+            play('open')
+            dispatch({ type: 'open', overlay: { kind: 'level' } })
+          }}
+          onYard={(areaId) => {
+            play('toggle')
+            setYard(areaId)
+            bridge.emit('focus-yard', areaId)
+          }}
+        />
+      </ErrorBoundary>
 
       {wide && today.data && !panelOpen && !editing && (
         <button
@@ -347,10 +366,27 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             </Link>
           </div>
         )}
-        {!editing && areas.length > 0 && <LocationPrompt latitude={latitude} longitude={longitude} />}
-        {placing && (
+        {!editing && !sheeted && areas.length > 0 && (
+          <LocationPrompt
+            latitude={latitude}
+            longitude={longitude}
+            onSet={() => {
+              play('open')
+              dispatch({ type: 'open', overlay: { kind: 'location' } })
+            }}
+          />
+        )}
+        {placing && placing.step !== 'lift' && (
           <div className="pointer-events-auto flex w-full max-w-xl justify-center">
-            <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'placed', chosen: placing })} />
+            <PlaceBanner
+              placement={placing}
+              aim={aim}
+              dispatch={dispatch}
+              onKeep={() => {
+                if (overlay.kind !== 'shed' && placing.chosen.decoration.x === null)
+                  show(`Kept ${withArticle(placing.chosen.item.name)} in your shed. Find it from the Shop.`)
+              }}
+            />
           </div>
         )}
         <div ref={base} className="grid w-full justify-items-center gap-3">
@@ -381,59 +417,84 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </Sheet>
       )}
       {pot && today.data && (
-        <PotSheet
-          key={pot.id}
-          pot={pot}
-          quests={today.data.quests}
-          day={today.data.day}
-          timezone={garden.timezone}
-          {...held}
-          {...events}
-          onClose={() => dispatch({ type: 'close', kind: 'pot' })}
-        />
+        <ErrorBoundary label="This pot" className={sheetFallback}>
+          <PotSheet
+            key={pot.id}
+            pot={pot}
+            quests={today.data.quests}
+            day={today.data.day}
+            timezone={garden.timezone}
+            {...held}
+            {...events}
+            onClose={() => dispatch({ type: 'close', kind: 'pot' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'weather' && (
-        <WeatherSheet
-          name={garden.name}
-          latitude={latitude}
-          longitude={longitude}
-          today={today.data}
-          now={weather}
-          choice={choice}
-          season={season}
-          onChoose={(next) => {
-            play('toggle')
-            choose(next)
-          }}
-          onClose={() => dispatch({ type: 'close', kind: 'weather' })}
-        />
+        <ErrorBoundary label="The weather" className={sheetFallback}>
+          <WeatherSheet
+            name={garden.name}
+            latitude={latitude}
+            longitude={longitude}
+            today={today.data}
+            now={weather}
+            choice={choice}
+            season={season}
+            onChoose={(next) => {
+              play('toggle')
+              choose(next)
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'weather' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'shop' && (
-        <ShopPanel
-          farm={farm}
-          focus={overlay.focus}
-          onToast={show}
-          onToday={() => {
-            dispatch({ type: 'close', kind: 'shop' })
-            if (wide) setPanelOpen(true)
-            else openToday()
-          }}
-          onClose={() => dispatch({ type: 'close', kind: 'shop' })}
-        />
+        <ErrorBoundary label="The shop" className={sheetFallback}>
+          <ShopPanel
+            farm={farm}
+            focus={overlay.focus}
+            dismissed={mode.kind === 'place'}
+            onBought={(chosen) => dispatch({ type: 'bought', chosen })}
+            onShed={() => {
+              play('open')
+              dispatch({ type: 'open', overlay: { kind: 'shed' } })
+            }}
+            onToday={() => {
+              dispatch({ type: 'close', kind: 'shop' })
+              if (wide) setPanelOpen(true)
+              else openToday()
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'shop' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'shed' && !placing && (
-        <ShedPanel
-          farm={farm}
-          onPlace={(chosen) => dispatch({ type: 'place', chosen })}
-          onClose={() => dispatch({ type: 'close', kind: 'shed' })}
-        />
+        <ErrorBoundary label="The shed" className={sheetFallback}>
+          <ShedPanel
+            farm={farm}
+            onPlace={(chosen) => dispatch({ type: 'place', chosen })}
+            onClose={() => dispatch({ type: 'close', kind: 'shed' })}
+          />
+        </ErrorBoundary>
       )}
       {overlay.kind === 'level' && (
-        <LevelSheet
-          progress={farm}
-          catalogue={farm.catalogue}
-          onItem={(key) => openShop([key])}
-          onClose={() => dispatch({ type: 'close', kind: 'level' })}
+        <ErrorBoundary label="Your level" className={sheetFallback}>
+          <LevelSheet
+            progress={farm}
+            catalogue={farm.catalogue}
+            onItem={(key) => openShop([key])}
+            onClose={() => dispatch({ type: 'close', kind: 'level' })}
+          />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'location' && (
+        <LocationSheet
+          garden={garden}
+          onSaved={() => {
+            dispatch({ type: 'close', kind: 'location' })
+            show('Location saved.')
+          }}
+          onClose={() => dispatch({ type: 'close', kind: 'location' })}
         />
       )}
       {current?.kind === 'toast' && <Toast key={current.id} message={current.message} coins={current.coins} onDone={next} />}
@@ -459,7 +520,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
 export function FarmPage({ garden }: { garden: Garden }) {
   const farm = useFarm()
-  if (farm.data) return <Farm farm={farm.data} garden={garden} />
+  if (farm.data)
+    return (
+      <ErrorBoundary label="The farm" className="fixed top-1/2 inset-x-4 mx-auto max-w-sm -translate-y-1/2">
+        <Farm farm={farm.data} garden={garden} />
+      </ErrorBoundary>
+    )
   if (farm.isError)
     return (
       <div className="fixed inset-0 grid place-content-center justify-items-center gap-4 bg-paper p-6 text-center">
