@@ -297,9 +297,11 @@ show_logs() {
     tail -n 20 "$state/costs.tsv" | awk -F'\t' '{ printf "  %-40s exit=%s  $%.2f  %dm\n", $4, $5, $6, $7 / 60 }'
     return
   fi
-  if docker inspect "$job" >/dev/null 2>&1; then file=$(mktemp) && docker logs "$job" >"$file" 2>&1; else
+  local name
+  name=$(running | awk -F'\t' -v j="$job" '$1 == j || $2 == j || $3 == j { print $3; exit }')
+  if [[ -n $name ]]; then file=$(mktemp) && docker logs "$name" >"$file" 2>&1; else
     file=$(ls -t "$logs"/factory-*"$job"*.log 2>/dev/null | head -n 1 || true)
-    [[ -n $file ]] || { file=$(mktemp) && docker logs "$(running | awk -F'\t' -v j="$job" '$1 == j || $2 == j { print $3; exit }')" >"$file" 2>&1; }
+    [[ -n $file ]] || { echo "No job matches $job" >&2; return 1; }
   fi
   if [[ $raw == --raw ]]; then cat "$file"; return; fi
   grep -v '^{' "$file" || true
