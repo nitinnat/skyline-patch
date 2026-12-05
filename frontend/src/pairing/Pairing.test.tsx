@@ -122,3 +122,26 @@ test('a paired phone does not see the pairing controls in Setup', async () => {
   expect(await screen.findByRole('heading', { name: 'Setup' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Phones' })).not.toBeInTheDocument()
 })
+
+test('a code goes away once a phone has used it, and removing that phone does not bring it back', async () => {
+  const devices: { id: number; name: string; created_at: string; last_seen: string }[] = []
+  server.use(
+    http.get('/api/pairing/devices', () => HttpResponse.json(devices)),
+    http.delete('/api/pairing/devices/:id', () => {
+      devices.splice(0)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = renderApp('/setup')
+  const phones = await screen.findByRole('region', { name: 'Phones' })
+  await user.click(within(phones).getByRole('button', { name: 'Pair a phone' }))
+  expect(await within(phones).findByText(demoCode.code)).toBeInTheDocument()
+
+  devices.push({ id: 3, name: 'Safari on iPhone', created_at: '2026-06-15T08:30:00Z', last_seen: '2026-06-15T08:30:00Z' })
+  await within(phones).findByText('Safari on iPhone', {}, { timeout: 4000 })
+  expect(within(phones).queryByText(demoCode.code)).not.toBeInTheDocument()
+  await user.click(within(phones).getByRole('button', { name: 'Remove Safari on iPhone' }))
+
+  expect(await within(phones).findByRole('button', { name: 'Pair a phone' })).toBeInTheDocument()
+  expect(within(phones).queryByText(demoCode.code)).not.toBeInTheDocument()
+})

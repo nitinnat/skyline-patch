@@ -34,8 +34,10 @@ class CodeIn(BaseModel):
 
 
 class CodeOut(BaseModel):
+    """Seconds left rather than a time, so a device whose clock differs from the server's counts down right."""
+
     code: str
-    expires_at: datetime
+    expires_in: int
 
 
 class DeviceOut(BaseModel):
@@ -79,7 +81,7 @@ async def pair(
 async def new_code(now: datetime = Depends(get_now)) -> CodeOut:
     code, expires_at = codes.issue(now)
     logger.info("[pairing_code] expires=%s", expires_at.isoformat())
-    return CodeOut(code=code, expires_at=expires_at)
+    return CodeOut(code=code, expires_in=round((expires_at - now).total_seconds()))
 
 
 @router.get("/devices", response_model=list[DeviceOut], dependencies=[Depends(require_local)])

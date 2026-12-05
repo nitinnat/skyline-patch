@@ -48,7 +48,7 @@ async def test_the_laptop_needs_no_code(client, garden):
 async def test_a_code_from_the_laptop_pairs_a_phone_for_good(client, phone, session, garden):
     code = await client.post("/api/pairing/codes")
     assert code.status_code == 201
-    assert code.json()["expires_at"] == (DEFAULT_NOW + timedelta(minutes=5)).isoformat().replace("+00:00", "Z")
+    assert code.json()["expires_in"] == 300
 
     r = await pair(phone, code.json()["code"])
 
