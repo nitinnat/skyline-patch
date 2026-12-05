@@ -62,7 +62,14 @@ export interface Area {
   pots: Pot[]
 }
 
-export interface Garden {
+export interface Progress {
+  xp: number
+  level: number
+  level_xp: number
+  next_level_xp: number
+}
+
+export interface Garden extends Progress {
   id: number
   name: string
   latitude: number
@@ -185,10 +192,12 @@ export interface CompleteIn {
   note?: string | null
 }
 
-export interface ActionOut {
+export interface ActionOut extends Progress {
   log_id: number
   coins_earned: number
   coins: number
+  xp_earned: number
+  leveled_up: boolean
   message: string
 }
 
@@ -312,7 +321,7 @@ export interface Decoration {
   y: number | null
 }
 
-export interface FarmOut {
+export interface FarmOut extends Progress {
   coins: number
   outfit: Outfit
   beard: boolean

@@ -148,7 +148,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     payload = await farm(client)
     yard = payload["layout"]["yards"][0]
 
-    assert set(payload) == {"coins", "outfit", "beard", "layout", "pots", "catalogue", "decorations"}
+    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "catalogue", "decorations"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"
@@ -158,6 +158,18 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
          "last_care": None, "open_quests": [], "open_quest_kinds": []}
     ]
     assert payload["coins"] == 0 and payload["decorations"] == []
+
+
+async def test_farm_shows_the_level_and_buying_leaves_experience_alone(client, session, garden):
+    await session.execute(update(Garden).values(coins=100, xp=300))
+    await session.commit()
+
+    await buy(client, "lantern")
+    payload = await farm(client)
+
+    assert {key: payload[key] for key in ("coins", "xp", "level", "level_xp", "next_level_xp")} == {
+        "coins": 40, "xp": 300, "level": 3, "level_xp": 74, "next_level_xp": 174
+    }
 
 
 async def test_farm_with_no_areas(client, session, garden):

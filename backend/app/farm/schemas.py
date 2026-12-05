@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.garden.schemas import Out, PlantLook
+from app.garden.schemas import Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
 
 
@@ -75,7 +75,7 @@ class DecorationOut(Out):
     y: int | None
 
 
-class FarmOut(BaseModel):
+class FarmOut(Progress):
     coins: int
     outfit: Outfit
     beard: bool
