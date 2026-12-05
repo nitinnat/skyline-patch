@@ -145,7 +145,7 @@ export class FarmScene3D implements Surface {
     if (trapped(farm, this.blocked, this.walker.tile)) {
       this.cancelVisits()
       this.walker.stand(pointOf(farm.layout.spawn))
-    } else if (this.visiting?.phase === 'walking') this.head(this.visiting.visit, this.routeTo(this.visiting.visit.potId))
+    } else if (this.visiting?.phase === 'walking') this.reroute(this.visiting.visit)
   }
 
   setPlaceMode(placing: number | null) {
@@ -340,7 +340,7 @@ export class FarmScene3D implements Surface {
   }
 
   // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
-  // action. A pot he cannot see or reach, or reduced motion, gets its effect at once.
+  // action. A pot he cannot see or reach, a key held down, or reduced motion, gets its effect at once.
   visit(potId: number, kind: QuestKind) {
     const held = heldShelter(kind)
     if (held !== null && !this.cloches.has(potId)) this.cloches.set(potId, held)
@@ -352,7 +352,7 @@ export class FarmScene3D implements Surface {
     const visit = this.visits.shift()
     this.visiting = visit ? { visit, phase: 'walking' } : null
     if (!visit) return
-    const seen = !this.editing && !reducedMotion() && this.onScreen(visit.potId)
+    const seen = !this.editing && !this.walker.steering && !reducedMotion() && this.onScreen(visit.potId)
     this.head(visit, seen ? this.routeTo(visit.potId) : null)
   }
 
@@ -365,6 +365,16 @@ export class FarmScene3D implements Surface {
     this.walker.walkTo(route, null)
     this.overlay.walkTo(this.walker.destination)
     if (!route.length && !this.walker.moving) this.reach()
+  }
+
+  // A refresh that leaves the pot unreachable drops the route the visit gave him; a step under way still ends.
+  private reroute(visit: Visit) {
+    const route = this.routeTo(visit.potId)
+    if (!route) {
+      this.walker.walkTo([], null)
+      this.overlay.walkTo(undefined)
+    }
+    this.head(visit, route)
   }
 
   private routeTo(potId: number) {
