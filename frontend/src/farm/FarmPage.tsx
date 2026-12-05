@@ -321,7 +321,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         {!editing && <div className="pointer-events-auto flex w-full max-w-xl justify-center empty:hidden">{panel()}</div>}
         <div ref={base} className="grid w-full justify-items-center gap-3">
           {editing ? (
-            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} />
+            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
           ) : (
             <FarmDock
               wide={wide}
