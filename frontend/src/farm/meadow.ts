@@ -335,7 +335,7 @@ const where = new THREE.Vector3()
 const size = new THREE.Vector3()
 const tint = new THREE.Color()
 
-// One instanced mesh per kind for each of `parts` and one for the rest, swaying with the plants, so the wind and
+// One instanced mesh per kind present in each of `parts` and in the rest, swaying with the plants, so the wind and
 // reduced motion drive it the same way; a part the camera cannot see is not drawn. Tufts and clover take the colour of
 // the grass they stand in, lit by `sun`, and only the season's share of flower drifts is in bloom, whole drifts at a
 // time. The geometry is shared for the page; dispose frees only the instances.
@@ -344,18 +344,20 @@ export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, part
   const blooming = ({ kind, x, z }: Detail) =>
     !FLOWERS.includes(kind) || lattice(Math.floor(x) + 101, Math.floor(z) + 57) < look.bloom
   const partOf = ({ x, z }: Detail) => parts.findIndex((part) => within(part, { x, y: z }))
-  const meshes = [...parts.keys(), -1].flatMap((part) => KINDS.map((kind) => [part, kind] as const)).map(([part, kind]) => {
-    const mine = details.filter((detail) => detail.kind === kind && partOf(detail) === part && blooming(detail))
-    const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, Math.max(mine.length, 1))
-    mesh.count = mine.length
-    mesh.receiveShadow = true
-    mine.forEach(({ x, z, turn, scale }, i) => {
-      mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(scale * SIZES[kind])))
-      if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, look.grass, tint).multiplyScalar(sun))
-    })
-    mesh.computeBoundingSphere()
-    group.add(mesh)
-    return mesh
-  })
+  const meshes = [...parts.keys(), -1].flatMap((part) =>
+    KINDS.flatMap((kind) => {
+      const mine = details.filter((detail) => detail.kind === kind && partOf(detail) === part && blooming(detail))
+      if (!mine.length) return []
+      const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, mine.length)
+      mesh.receiveShadow = true
+      mine.forEach(({ x, z, turn, scale }, i) => {
+        mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(scale * SIZES[kind])))
+        if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, look.grass, tint).multiplyScalar(sun))
+      })
+      mesh.computeBoundingSphere()
+      group.add(mesh)
+      return [mesh]
+    }),
+  )
   return { group, meshes, dispose: () => meshes.forEach((mesh) => mesh.dispose()) }
 }

@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.garden.schemas import Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
+from app.season import Season
 
 
 class YardOut(BaseModel):
@@ -69,6 +70,7 @@ class ItemOut(Out):
     walkable: bool
     w: int
     h: int
+    season: Season | None
 
 
 class DecorationOut(Out):

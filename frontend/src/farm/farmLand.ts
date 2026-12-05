@@ -74,8 +74,9 @@ function signMaker(boards: THREE.MeshStandardMaterial[]) {
 
 // Trees in a few instanced meshes, coloured for the season. The woods off the map are `light`: coarser crowns, which
 // read the same from the distance the camera keeps from them, and no shadow, since the sun's shadow camera covers only
-// the map. The trees along the map's outer edge cast none either: it would fall in the woods past them.
-function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: boolean, shadow = !light) {
+// the map. The trees along the map's outer edge are drawn like the woods they stand against.
+function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: boolean) {
+  const shadow = !light
   const bark = paint(look.bark)
   const trunks = instanced(TREE.trunk(light), bark, planned.length, shadow)
   planned.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
@@ -152,7 +153,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
 
   const edge = ({ x, z }: Tree) => x < 1 || z < 1 || x > width - 1 || z > depth - 1
   const inner = forest(land, plan.trees.filter((tree) => !edge(tree)), look, false)
-  const outer = forest(land, plan.trees.filter(edge), look, false, false)
+  const outer = forest(land, plan.trees.filter(edge), look, true)
   const woods = forest(land, plan.woods, look, true)
   const trees = [...inner.trees, ...outer.trees]
   land.add(buildScenery(plan, look))

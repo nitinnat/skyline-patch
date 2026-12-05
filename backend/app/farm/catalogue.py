@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from app.season import Season
+
 
 @dataclass(frozen=True)
 class Item:
@@ -10,6 +12,7 @@ class Item:
     walkable: bool
     w: int = 1
     h: int = 1
+    season: Season | None = None
 
     def tiles(self, x: int, y: int) -> list[tuple[int, int]]:
         return [(x + dx, y + dy) for dy in range(self.h) for dx in range(self.w)]
@@ -30,6 +33,18 @@ CATALOGUE = (
     Item("sundial", "Sundial", 600, 16, False),
     Item("lamp_post", "Lamp post", 500, 20, False),
     Item("pond", "Pond", 700, 24, False, 2, 2),
+    Item("blossom_planter", "Blossom planter", 200, 1, False, season=Season.spring),
+    Item("birdhouse", "Birdhouse", 240, 1, False, season=Season.spring),
+    Item("bulb_basket", "Basket of bulbs", 160, 1, False, season=Season.spring),
+    Item("deck_chair", "Deck chair", 260, 1, False, season=Season.summer),
+    Item("hammock", "Hammock", 380, 1, False, 2, 1, Season.summer),
+    Item("citrus_crate", "Citrus crate", 220, 1, False, season=Season.summer),
+    Item("pumpkin_stack", "Pumpkin stack", 250, 1, False, season=Season.autumn),
+    Item("leaf_pile", "Leaf pile", 200, 1, True, season=Season.autumn),
+    Item("wheelbarrow", "Harvest wheelbarrow", 310, 1, False, season=Season.autumn),
+    Item("frosted_evergreen", "Frosted evergreen", 320, 1, False, season=Season.winter),
+    Item("brazier", "Brazier", 420, 1, False, season=Season.winter),
+    Item("woodpile", "Woodpile", 260, 1, False, season=Season.winter),
 )
 ITEMS = {item.key: item for item in CATALOGUE}
 
@@ -44,9 +59,9 @@ class Plot:
 
 
 LAND = (
-    Plot("east_meadow", "East Meadow", "Open grass past the trees, east of the shop.", 900, 5),
-    Plot("south_orchard", "South Orchard Corner", "Grass below the yards, with three old fruit trees.", 2200, 10),
-    Plot("brook_clearing", "Brook Clearing", "The far corner, where a shallow brook runs under a footbridge.", 4800, 16),
+    Plot("east_meadow", "East Meadow", "Open grass past the trees, east of the shop.", 800, 5),
+    Plot("south_orchard", "South Orchard Corner", "Grass below the yards, with three old fruit trees.", 2000, 10),
+    Plot("brook_clearing", "Brook Clearing", "The far corner, where a shallow brook runs under a footbridge.", 3800, 16),
 )
 PLOTS = {plot.key: plot for plot in LAND}
 
