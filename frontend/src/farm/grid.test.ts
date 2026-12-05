@@ -18,6 +18,7 @@ import {
   tapAction,
   tapRoute,
   trapped,
+  visitRoute,
 } from './grid'
 
 const ROWS = [
@@ -463,3 +464,17 @@ test('a tap on the shop or shed body or door names its panel; the cottage and op
   expect(panelAt(farm, SPAWN)).toBeNull()
 })
 
+
+const meadow = (pots: FarmPot[]): FarmOut => ({ ...farm, layout: { ...farm.layout, rows: Array(7).fill('ggggggg') }, pots })
+
+test('a visit walks round to the side of a pot rather than stopping behind it, where its plant would hide him', () => {
+  const map = meadow([pot(1, 3, 3)])
+  expect(visitRoute(map, blockedTiles(map), at(3, 1), map.pots[0])?.at(-1)?.y).toBe(3)
+})
+
+test('a visit stops behind a pot only when no other side is near, even if he already stands there', () => {
+  const boxed = meadow([pot(1, 3, 3), pot(2, 2, 3), pot(3, 4, 3), pot(4, 3, 4)])
+  expect(visitRoute(boxed, blockedTiles(boxed), at(3, 1), boxed.pots[0])).toEqual([at(3, 2)])
+  const beside = meadow([pot(1, 3, 3)])
+  expect(visitRoute(beside, blockedTiles(beside), at(3, 2), beside.pots[0])).toEqual([at(2, 2), at(2, 3)])
+})

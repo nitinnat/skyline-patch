@@ -5,7 +5,7 @@ import { DIP_MS, Sheet, SNAPS, type Snap, type SnapAction, snapReducer, useSheet
 const run = (actions: SnapAction[], from: Snap = { kind: 'resting', at: SNAPS[1] }) => actions.reduce(snapReducer, from)
 
 test('a dip drops the sheet for a moment and rises back to where the owner left it', () => {
-  expect(run([{ type: 'dip' }])).toEqual({ kind: 'dipped', back: SNAPS[1] })
+  expect(run([{ type: 'dip' }])).toEqual({ kind: 'dipped', back: SNAPS[1], flight: true, visits: false })
   expect(run([{ type: 'snap', to: 1 }, { type: 'dip' }, { type: 'rise' }])).toEqual({ kind: 'resting', at: 1 })
 })
 
@@ -22,6 +22,33 @@ test('the lowest snap point is a resting place of its own', () => {
 
 test('a second reward during a dip does not stack', () => {
   expect(run([{ type: 'dip' }, { type: 'dip' }, { type: 'rise' }])).toEqual({ kind: 'resting', at: SNAPS[1] })
+})
+
+test('a quest visit holds the dip past the coin flight and the sheet rises only once the visits drain', () => {
+  const held = run([{ type: 'snap', to: 1 }, { type: 'dip' }, { type: 'visits', pending: true }, { type: 'rise' }])
+  expect(held).toEqual({ kind: 'dipped', back: 1, flight: false, visits: true })
+  expect(run([{ type: 'visits', pending: false }], held)).toEqual({ kind: 'resting', at: 1 })
+})
+
+test('visits that drain before the coin flight ends leave the dip to the flight', () => {
+  expect(run([{ type: 'dip' }, { type: 'visits', pending: true }, { type: 'visits', pending: false }])).toEqual({
+    kind: 'dipped',
+    back: SNAPS[1],
+    flight: true,
+    visits: false,
+  })
+})
+
+test('an unpaid answer still dips the sheet for its visit', () => {
+  expect(run([{ type: 'visits', pending: true }, { type: 'visits', pending: false }])).toEqual({ kind: 'resting', at: SNAPS[1] })
+  expect(run([{ type: 'visits', pending: true }]).kind).toBe('dipped')
+})
+
+test('a snap by the owner during a visit wins, and the visits draining after it change nothing', () => {
+  expect(run([{ type: 'dip' }, { type: 'visits', pending: true }, { type: 'snap', to: 1 }, { type: 'visits', pending: false }])).toEqual({
+    kind: 'resting',
+    at: 1,
+  })
 })
 
 afterEach(() => vi.restoreAllMocks())
@@ -52,6 +79,26 @@ test('a reward inside a sheet dips that sheet for a moment, then it rises back',
   act(() => grabbed.dip?.())
   expect(cover).toHaveBeenLastCalledWith(at(SNAPS[0]))
   act(() => vi.advanceTimersByTime(DIP_MS))
+  expect(cover).toHaveBeenLastCalledWith(at(SNAPS[1]))
+  vi.useRealTimers()
+})
+
+test('a sheet held by quest visits stays low until they drain, however long they take', () => {
+  vi.useFakeTimers()
+  const cover = covers()
+  const grabbed: { dip?: () => void } = {}
+  const sheet = (hold: boolean) => (
+    <Sheet title="Today" snap hold={hold} onCover={cover} onClose={() => {}}>
+      <Grab into={grabbed} />
+    </Sheet>
+  )
+  const { rerender } = render(sheet(false))
+
+  rerender(sheet(true))
+  act(() => grabbed.dip?.())
+  act(() => vi.advanceTimersByTime(DIP_MS * 3))
+  expect(cover).toHaveBeenLastCalledWith(at(SNAPS[0]))
+  rerender(sheet(false))
   expect(cover).toHaveBeenLastCalledWith(at(SNAPS[1]))
   vi.useRealTimers()
 })

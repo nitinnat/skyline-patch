@@ -56,6 +56,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [landed] = useState(() => () => setFlight(undefined))
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState(0)
+  const [visiting, setVisiting] = useState(false)
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
   const base = useRef<HTMLDivElement>(null)
@@ -97,6 +98,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         show('Arranging is on. Drag the pot to a free square.')
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
+      bridge.on('visits-pending', setVisiting),
     ]
     return () => offs.forEach((off) => off())
   }, [show])
@@ -147,6 +149,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     onToast: show,
     onPaid: (from: Element | null) => setFlight(flightFromElement(from)),
   }
+  const held = { hold: visiting, onCover: setCover, onLift: () => bridge.emit('resolve-visits', null) }
   const openToday = () => {
     if (!today.data) return
     play('open')
@@ -331,7 +334,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       </div>
 
       {!wide && overlay.kind === 'today' && today.data && (
-        <Sheet title="Today" snap onCover={setCover} onClose={() => dispatch({ type: 'close', kind: 'today' })}>
+        <Sheet title="Today" snap {...held} onClose={() => dispatch({ type: 'close', kind: 'today' })}>
           {quests(true)}
         </Sheet>
       )}
@@ -342,7 +345,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           quests={today.data.quests}
           day={today.data.day}
           timezone={garden.timezone}
-          onCover={setCover}
+          {...held}
           {...events}
           onClose={() => dispatch({ type: 'close', kind: 'pot' })}
         />

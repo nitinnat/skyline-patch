@@ -140,7 +140,9 @@ function PotCare({
 }
 
 export function PotSheet({
+  hold,
   onCover,
+  onLift,
   onClose,
   ...care
 }: CareEvents & {
@@ -148,7 +150,9 @@ export function PotSheet({
   quests: Quest[]
   day: string
   timezone: string
+  hold?: boolean
   onCover?: (height: number) => void
+  onLift?: () => void
   onClose: () => void
 }) {
   const { pot } = care
@@ -168,7 +172,9 @@ export function PotSheet({
       media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
       subtitle={subtitle}
       snap
+      hold={hold}
       onCover={onCover}
+      onLift={onLift}
       onClose={onClose}
     >
       <PotCare {...care} />

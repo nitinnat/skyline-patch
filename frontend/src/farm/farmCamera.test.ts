@@ -124,6 +124,24 @@ test('a tall pot sheet frames its pot, and lowering it glides back to the earlie
   expect(cam.distance).toBeCloseTo(earlier.distance, 1)
 })
 
+test('lowering a pot sheet during a visit keeps the camera with the hero and the pot', () => {
+  const { cam } = camera()
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
+  cam.noteSheet(YARD)
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 520 }, false)
+  run(cam, 1)
+  cam.alongside = YARD
+  cam.follow()
+
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 290 }, false)
+  run(cam, 3)
+
+  expect(cam.mode.kind).toBe('follow')
+  const centre = cam.centre()
+  const between = { x: (HERO.x + YARD.x + YARD.w / 2) / 2, z: (HERO.z + YARD.y + YARD.h / 2) / 2 }
+  expect(Math.hypot(centre.x - between.x, centre.z - between.z)).toBeLessThan(2)
+})
+
 test('a sheet that has closed leaves no pot behind for a later tall inset to fly to', () => {
   const { cam } = camera()
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)

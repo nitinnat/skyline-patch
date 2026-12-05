@@ -39,16 +39,23 @@ export const DIP_MS = 1700
 
 type Point = number | string | null
 
-// A phone sheet rests at a snap point the owner chose, or dips to the lowest one for a moment after a reward so the
-// coin flight shows, then rises back. A snap by the owner during a dip wins and ends it.
-export type Snap = { kind: 'resting'; at: Point } | { kind: 'dipped'; back: Point }
+// A phone sheet rests at a snap point the owner chose, or dips to the lowest one while something plays out above it:
+// the coin flight for a moment after a reward, and every quest visit until the queue drains. It rises back once both
+// are over. A snap by the owner during a dip wins and ends it.
+type Dipped = { kind: 'dipped'; back: Point; flight: boolean; visits: boolean }
+export type Snap = { kind: 'resting'; at: Point } | Dipped
 
-export type SnapAction = { type: 'snap'; to: Point } | { type: 'dip' } | { type: 'rise' }
+export type SnapAction = { type: 'snap'; to: Point } | { type: 'dip' } | { type: 'rise' } | { type: 'visits'; pending: boolean }
+
+const settle = (state: Dipped): Snap => (state.flight || state.visits ? state : { kind: 'resting', at: state.back })
 
 export function snapReducer(state: Snap, action: SnapAction): Snap {
   if (action.type === 'snap') return { kind: 'resting', at: action.to }
-  if (action.type === 'dip') return state.kind === 'resting' ? { kind: 'dipped', back: state.at } : state
-  return state.kind === 'dipped' ? { kind: 'resting', at: state.back } : state
+  if (action.type === 'rise') return state.kind === 'dipped' ? settle({ ...state, flight: false }) : state
+  if (action.type === 'visits' && !action.pending) return state.kind === 'dipped' ? settle({ ...state, visits: false }) : state
+  const dipped: Dipped = state.kind === 'dipped' ? state : { kind: 'dipped', back: state.at, flight: false, visits: false }
+  if (action.type === 'dip') return dipped.flight ? state : { ...dipped, flight: true }
+  return dipped.visits ? state : { ...dipped, visits: true }
 }
 
 // Lets what a sheet shows dip that same sheet after a reward. A dip asked for after the sheet began closing, or by
@@ -64,7 +71,9 @@ export function Sheet({
   media,
   subtitle,
   snap = false,
+  hold = false,
   onCover,
+  onLift,
   onClose,
   children,
 }: {
@@ -73,7 +82,9 @@ export function Sheet({
   media?: ReactNode
   subtitle?: ReactNode
   snap?: boolean
+  hold?: boolean
   onCover?: (height: number) => void
+  onLift?: () => void
   onClose: () => void
   children: ReactNode
 }) {
@@ -91,6 +102,7 @@ export function Sheet({
   const wide = useWide()
   const snapping = snap && !wide
   const point = pointOf(state)
+  const flying = state.kind === 'dipped' && state.flight
 
   useEffect(() => {
     live.current = open && snapping
@@ -102,10 +114,13 @@ export function Sheet({
     if (live.current) dispatch({ type: 'dip' })
   }, [])
   useEffect(() => {
-    if (state.kind !== 'dipped') return
+    if (!flying) return
     const timer = setTimeout(() => dispatch({ type: 'rise' }), DIP_MS)
     return () => clearTimeout(timer)
-  }, [state])
+  }, [flying])
+  useEffect(() => {
+    if (snapping) dispatch({ type: 'visits', pending: hold })
+  }, [snapping, hold])
   useEffect(() => {
     if (!onCover) return
     onCover(!open || wide ? 0 : snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height)
@@ -118,7 +133,14 @@ export function Sheet({
       modal="trap-focus"
       snapPoints={snapping ? SNAPS : undefined}
       snapPoint={snapping ? point : undefined}
-      onSnapPointChange={snapping ? (to) => dispatch({ type: 'snap', to }) : undefined}
+      onSnapPointChange={
+        snapping
+          ? (to) => {
+              if (state.kind === 'dipped' && state.visits && typeof to === 'number' && to > SNAPS[0]) onLift?.()
+              dispatch({ type: 'snap', to })
+            }
+          : undefined
+      }
       swipeDirection={wide ? 'right' : 'down'}
       onOpenChange={(next) => {
         if (next) return
