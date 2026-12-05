@@ -1,0 +1,186 @@
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+
+from app.models import Area, CareLog, CareProfile, Category, LogAction, Plant, Pot, PotSize, Stage, Sun
+from app.quests.rules import PlantFacts, PotFacts
+from app.quests.sync import load_pot_facts, sheltered_spans
+
+D = date(2026, 1, 15)
+CREATED = date(2025, 12, 26)
+IN, OUT = LogAction.sheltered, LogAction.unsheltered
+BASIL = PlantFacts(1, "basil", Stage.growing, 3.0, 40, 95, 30, None)
+
+
+def ago(n: int) -> date:
+    return D - timedelta(days=n)
+
+
+def noon(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day, 18, 0, tzinfo=UTC)
+
+
+async def log(session, pot: Pot, action: LogAction, at: datetime) -> None:
+    session.add(CareLog(garden_id=1, pot_id=pot.id, action=action, created_at=at))
+    await session.commit()
+
+
+@pytest.mark.parametrize(
+    ("moves", "sheltered", "spans"),
+    [
+        pytest.param([], False, (), id="never moved"),
+        pytest.param([], True, ((CREATED, None),), id="sheltered with no log"),
+        pytest.param([(IN, ago(5))], True, ((ago(5), None),), id="still inside"),
+        pytest.param([(IN, ago(5)), (OUT, ago(2))], False, ((ago(5), ago(2)),), id="brought back out"),
+        pytest.param(
+            [(IN, ago(9)), (OUT, ago(7)), (IN, ago(3))], True, ((ago(9), ago(7)), (ago(3), None)), id="inside again"
+        ),
+        pytest.param([(IN, D), (OUT, D)], False, ((D, D),), id="in and out the same day"),
+        pytest.param([(IN, ago(5))], False, ((ago(5), D),), id="out with the log left open"),
+        pytest.param(
+            [(IN, ago(5)), (OUT, ago(2))], True, ((ago(5), ago(2)), (CREATED, None)), id="sheltered with the log closed"
+        ),
+        pytest.param([(IN, ago(5)), (IN, ago(3))], True, ((ago(5), None),), id="sheltered twice running"),
+        pytest.param([(OUT, ago(4))], False, (), id="brought out with nothing open"),
+        pytest.param([(OUT, ago(4)), (IN, ago(2))], True, ((ago(2), None),), id="brought out first"),
+    ],
+)
+def test_sheltered_spans(moves, sheltered, spans):
+    assert sheltered_spans(moves, sheltered, CREATED, D) == spans
+    assert (bool(spans) and spans[-1][1] is None) == sheltered
+
+
+async def test_facts_for_a_new_pot(session, garden, pot, plant):
+    assert await load_pot_facts(session, garden, D) == [
+        PotFacts(
+            id=1,
+            size=PotSize.M,
+            sheltered=False,
+            interval_factor=1.0,
+            sun=Sun.SE,
+            rain_reaches=True,
+            plants=(BASIL,),
+            last_watered_on=None,
+            last_soil_wet_on=None,
+            created_on=D,
+            sheltered_spans=(),
+        )
+    ]
+
+
+async def test_facts_carry_the_pots_own_settings(session, garden, pot, plant):
+    pot.size, pot.interval_factor = PotSize.L, 1.15
+    plant.stage, plant.last_looked_on = Stage.dormant, ago(3)
+    await session.commit()
+
+    [facts] = await load_pot_facts(session, garden, D)
+
+    assert (facts.size, facts.interval_factor) == (PotSize.L, 1.15)
+    assert facts.plants == (PlantFacts(1, "basil", Stage.dormant, 3.0, 40, 95, 30, ago(3)),)
+
+
+async def test_pots_come_in_id_order_with_their_areas_exposure(session, garden, area, pot, plant):
+    porch = Area(garden_id=garden.id, name="Porch", width_ft=4, depth_ft=4, sun=Sun.N, rain_reaches=False, sort_order=1)
+    session.add(porch)
+    await session.flush()
+    session.add(Pot(area_id=porch.id, x=0, y=0, size=PotSize.S, created_at=noon(D)))
+    await session.commit()
+
+    facts = await load_pot_facts(session, garden, D)
+
+    assert [(pot.id, pot.sun, pot.rain_reaches, pot.plants) for pot in facts] == [
+        (1, Sun.SE, True, (BASIL,)),
+        (2, Sun.N, False, ()),
+    ]
+
+
+async def test_plants_of_one_pot_come_in_id_order_with_their_own_profiles(session, garden, pot, plant):
+    fig = CareProfile(species_key="fig", display_name="Fig", category=Category.shrub, water_interval_days=7,
+                      min_temp_f=20, max_temp_f=100, max_wind_mph=40, details={}, needs_review=True)
+    session.add(fig)
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=fig.id, name="fig", stage=Stage.seedling))
+    await session.commit()
+
+    [facts] = await load_pot_facts(session, garden, D)
+
+    assert facts.plants == (BASIL, PlantFacts(2, "fig", Stage.seedling, 7.0, 20, 100, 40, None))
+
+
+async def test_removed_plants_are_left_out(session, garden, pot, plant):
+    plant.removed_at, plant.removed_reason = noon(D), "died"
+    await session.commit()
+
+    [facts] = await load_pot_facts(session, garden, D)
+
+    assert facts.plants == ()
+
+
+async def test_latest_watering_and_wet_soil_are_garden_dates(session, garden, pot, other_pot, plant):
+    await log(session, pot, LogAction.watered, noon(ago(9)))
+    await log(session, pot, LogAction.watered, datetime(2026, 1, 13, 5, 59, tzinfo=UTC))
+    await log(session, pot, LogAction.soil_wet, datetime(2026, 1, 14, 6, 0, tzinfo=UTC))
+    await log(session, pot, LogAction.soil_wet, noon(ago(6)))
+    await log(session, pot, LogAction.looked_ok, noon(D))
+    await log(session, other_pot, LogAction.watered, noon(ago(1)))
+
+    first, second = await load_pot_facts(session, garden, D)
+
+    assert (first.last_watered_on, first.last_soil_wet_on) == (date(2026, 1, 12), date(2026, 1, 14))
+    assert (second.last_watered_on, second.last_soil_wet_on) == (ago(1), None)
+
+
+async def test_created_on_is_a_garden_date(session, garden, pot):
+    pot.created_at = datetime(2026, 1, 10, 3, 0, tzinfo=UTC)
+    await session.commit()
+
+    [facts] = await load_pot_facts(session, garden, D)
+
+    assert facts.created_on == date(2026, 1, 9)
+
+
+async def test_sheltered_spans_come_from_the_log_in_time_order(session, garden, pot, other_pot):
+    pot.sheltered = True
+    await session.commit()
+    await log(session, pot, IN, noon(ago(1)))
+    await log(session, pot, OUT, noon(ago(3)))
+    await log(session, pot, IN, datetime(2026, 1, 10, 3, 0, tzinfo=UTC))
+    await log(session, other_pot, IN, noon(ago(4)))
+    await log(session, other_pot, OUT, noon(ago(2)))
+
+    first, second = await load_pot_facts(session, garden, D)
+
+    assert first.sheltered_spans == ((date(2026, 1, 9), ago(3)), (ago(1), None))
+    assert second.sheltered_spans == ((ago(4), ago(2)),)
+
+
+async def test_a_sheltered_pot_with_no_log_has_been_inside_since_it_was_made(session, garden, pot):
+    pot.sheltered, pot.created_at = True, noon(ago(8))
+    await session.commit()
+
+    [facts] = await load_pot_facts(session, garden, D)
+
+    assert facts.sheltered and facts.sheltered_spans == ((ago(8), None),)
+
+
+async def test_a_pot_that_is_out_has_no_open_span(session, garden, pot):
+    await log(session, pot, IN, noon(ago(5)))
+
+    [facts] = await load_pot_facts(session, garden, D)
+
+    assert not facts.sheltered and facts.sheltered_spans == ((ago(5), D),)
+
+
+async def test_no_date_is_after_today(session, garden, pot, plant):
+    tomorrow = noon(D + timedelta(days=1))
+    pot.created_at, pot.sheltered = tomorrow, True
+    plant.last_looked_on = tomorrow.date()
+    await session.commit()
+    for action in (LogAction.watered, LogAction.soil_wet, OUT, IN):
+        await log(session, pot, action, tomorrow)
+
+    [facts] = await load_pot_facts(session, garden, D)
+
+    assert (facts.created_on, facts.last_watered_on, facts.last_soil_wet_on) == (D, D, D)
+    assert facts.sheltered_spans == ((D, None),)
+    assert facts.plants[0].last_looked_on == D

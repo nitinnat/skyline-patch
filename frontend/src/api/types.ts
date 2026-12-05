@@ -1,0 +1,332 @@
+import type { Outfit, PlantLook } from '../world/types'
+
+export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
+export type PotSize = 'S' | 'M' | 'L'
+export type Category = 'leafy_herb' | 'fruiting' | 'flowering' | 'succulent' | 'shrub' | 'generic'
+export type Stage = 'seedling' | 'growing' | 'blooming' | 'dormant'
+export type QuestKind = 'water' | 'protect' | 'bring_out' | 'look_in'
+export type QuestStatus = 'open' | 'done' | 'expired'
+export type LogAction =
+  | 'watered'
+  | 'soil_wet'
+  | 'sheltered'
+  | 'unsheltered'
+  | 'looked_ok'
+  | 'looked_off'
+  | 'stage_changed'
+  | 'photo'
+
+export interface ProfileSummary extends PlantLooks {
+  id: number
+  display_name: string
+  water_interval_days: number
+  min_temp_f: number
+  max_temp_f: number
+  max_wind_mph: number
+  needs_review: boolean
+}
+
+export interface CareProfile extends ProfileSummary {
+  species_key: string
+  details: Partial<Record<string, string>>
+}
+
+export interface Plant {
+  id: number
+  pot_id: number
+  name: string
+  variety: string | null
+  stage: Stage
+  profile: ProfileSummary
+}
+
+export interface Pot {
+  id: number
+  area_id: number
+  x: number
+  y: number
+  w: number
+  h: number
+  size: PotSize
+  sheltered: boolean
+  plants: Plant[]
+}
+
+export interface Area {
+  id: number
+  name: string
+  width_ft: number
+  depth_ft: number
+  sun: Sun
+  rain_reaches: boolean
+  kind: AreaKind
+  pots: Pot[]
+}
+
+export interface Garden {
+  id: number
+  name: string
+  latitude: number
+  longitude: number
+  timezone: string
+  place_name: string | null
+  coins: number
+  outfit: Outfit
+  beard: boolean
+  areas: Area[]
+}
+
+export interface Place {
+  name: string
+  region: string | null
+  country: string | null
+  latitude: number
+  longitude: number
+  timezone: string
+}
+
+export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone' | 'place_name'>
+export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
+export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
+export type AreaPatch = Partial<AreaCreate>
+export type PotCreate = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
+export type PotPatch = Partial<PotCreate & Pick<Pot, 'sheltered'>>
+export type PlantSource =
+  | { name: string }
+  | { catalogue_key: string }
+  | { scientific_name: string; common_name: string | null; inat_id: number }
+export type PlantCreate = PlantSource & Pick<Plant, 'stage'> & { variety?: string | null }
+export type PlantPatch = Partial<Pick<Plant, 'name' | 'stage' | 'variety'>>
+export type ProfilePatch = Partial<
+  Pick<ProfileSummary, 'category' | 'water_interval_days' | 'min_temp_f' | 'max_temp_f' | 'max_wind_mph'>
+>
+
+export interface TodayPlant extends PlantLooks {
+  id: number
+  name: string
+  variety: string | null
+  stage: Stage
+  profile_id: number
+  needs_review: boolean
+}
+
+export interface TodayPot {
+  id: number
+  x: number
+  y: number
+  w?: number
+  h?: number
+  size: PotSize
+  sheltered: boolean
+  rest_reason: string | null
+  plants: TodayPlant[]
+}
+
+export interface TodayArea extends Omit<Area, 'pots'> {
+  pots: TodayPot[]
+}
+
+export interface Weather {
+  temp_min_f: number
+  temp_max_f: number
+  precip_in: number
+  wind_gust_mph: number
+}
+
+export type Condition =
+  | 'clear'
+  | 'partly_cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'drizzle'
+  | 'rain'
+  | 'heavy_rain'
+  | 'snow'
+  | 'storm'
+  | 'unknown'
+
+export interface WeatherNow {
+  condition: Condition
+  temperature_f: number | null
+  cloud_cover: number | null
+  precipitation_in: number | null
+  wind_mph: number | null
+  wind_direction_deg: number | null
+  is_day: boolean | null
+  observed_at: string | null
+}
+
+export interface Quest {
+  id: number
+  kind: QuestKind
+  pot_id: number
+  plant_id: number
+  title: string
+  reason: string
+  reward_coins: number
+  status: QuestStatus
+}
+
+export interface TodayOut {
+  garden: Pick<Garden, 'name' | 'coins'>
+  day: string
+  headline: string | null
+  weather: Weather | null
+  areas: TodayArea[]
+  quests: Quest[]
+}
+
+export interface WaterIn {
+  answer: 'watered' | 'soil_wet'
+  note?: string | null
+}
+
+export interface CompleteIn {
+  answer: 'done' | 'looks_good' | 'something_off'
+  note?: string | null
+}
+
+export interface ActionOut {
+  log_id: number
+  coins_earned: number
+  coins: number
+  message: string
+}
+
+export interface PhotoOut {
+  photo_url: string
+}
+
+export interface PotPhotoOut extends PhotoOut {
+  log_id: number
+}
+
+export interface HistoryEntry {
+  id: number
+  action: LogAction
+  note: string | null
+  photo_url: string | null
+  plant_name: string | null
+  created_at: string
+}
+
+export type AreaKind = 'balcony' | 'bed'
+export type Light = 'full_sun' | 'part_sun' | 'shade'
+
+export interface PlantLooks {
+  category: Category
+  catalogue_key: string | null
+  model: string | null
+  form: string
+  look: PlantLook
+  light: Light | null
+  notes: string | null
+  estimated: boolean
+}
+
+export interface CataloguePlant extends Pick<PlantLooks, 'category' | 'light' | 'model' | 'form' | 'look'> {
+  key: string
+  name: string
+  scientific_name: string
+}
+
+export interface OnlinePlant {
+  common_name: string | null
+  scientific_name: string
+  rank: string
+  inat_id: number
+}
+
+export interface PlantingItem {
+  catalogue_key: string
+  stage: Stage
+  size: PotSize
+  w?: number
+  h?: number
+  count: number
+}
+
+export interface Yard {
+  area_id: number
+  name: string
+  kind: AreaKind
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface Building {
+  x: number
+  y: number
+  w: number
+  h: number
+  door: [number, number]
+}
+
+export interface Layout {
+  width: number
+  height: number
+  rows: string[]
+  yards: Yard[]
+  cottage: Building
+  shop: Building
+  shed: Building
+  spawn: [number, number]
+}
+
+export interface FarmPlant extends PlantLooks {
+  id: number
+  name: string
+  stage: Stage
+}
+
+export interface LastCare {
+  action: LogAction
+  created_at: string
+}
+
+export interface FarmPot {
+  id: number
+  tile_x: number
+  tile_y: number
+  w: number
+  h: number
+  tiles: [number, number][]
+  size: PotSize
+  sheltered: boolean
+  plants: FarmPlant[]
+  last_care: LastCare | null
+  open_quests: string[]
+  open_quest_kinds: QuestKind[]
+}
+
+export interface CatalogueItem {
+  key: string
+  name: string
+  price: number
+  sprite: string
+  walkable: boolean
+}
+
+export interface Decoration {
+  id: number
+  item_key: string
+  x: number | null
+  y: number | null
+}
+
+export interface FarmOut {
+  coins: number
+  outfit: Outfit
+  beard: boolean
+  layout: Layout
+  pots: FarmPot[]
+  catalogue: CatalogueItem[]
+  decorations: Decoration[]
+}
+
+export interface BuyOut {
+  coins: number
+  decoration: Decoration
+}

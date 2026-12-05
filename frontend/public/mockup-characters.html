@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Character</title>
+<style>
+  :root { --bg: #f7f2eb; --fg: #2f2a25; --muted: #776c62; --card: #fffaf3; --line: #e6dccd; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #1d1b19; --fg: #f1ebe3; --muted: #aca196; --card: #282522; --line: #3b3631; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  h1 { font-size: 20px; margin: 4px 0 0; }
+  p { margin: 0; color: var(--muted); font-size: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bar button { border: 1px solid var(--line); background: var(--card); color: var(--fg); padding: 7px 14px; border-radius: 999px; font-size: 14px; cursor: pointer; }
+  .bar button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .stage { position: relative; height: min(70vh, 640px); min-height: 400px; border-radius: 16px; overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 0%, #fff6e8 0%, #f3e3cf 50%, #d8e7ef 100%); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .msg { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: #6b5d50; }
+  .cast { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .cast div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 14px; }
+  .cast b { display: block; margin-bottom: 2px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main>
+  <h1>Your character</h1>
+  <p>Mock-up: you, in three outfits. Drag to turn, scroll or pinch to zoom. Not connected to the game.</p>
+  <div class="bar" id="anim">
+    <button data-v="idle" class="on">Idle</button>
+    <button data-v="walk">Walk</button>
+    <button data-v="water">Watering</button>
+    <button data-v="wave">Wave</button>
+  </div>
+  <div class="bar" id="beard">
+    <button data-v="on" class="on">Beard</button>
+    <button data-v="off">No beard</button>
+  </div>
+  <div class="stage"><canvas></canvas><div class="msg">Sculpting...</div></div>
+  <div class="cast">
+    <div><b>1. Everyday</b>Olive henley with rolled sleeves, jeans, white sneakers.</div>
+    <div><b>2. Weekend</b>Indigo short kurta with a band collar, beige chinos, sandals.</div>
+    <div><b>3. Gardening</b>Grey tee under an open rust overshirt, cargo trousers, boots.</div>
+  </div>
+</main>
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js'
+
+const stage = document.querySelector('.stage'), canvas = stage.querySelector('canvas'), msg = stage.querySelector('.msg')
+const flags = location.hash
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+const scene = new THREE.Scene()
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture
+const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 100)
+const controls = new OrbitControls(camera, canvas)
+controls.enablePan = false
+controls.enableDamping = true
+controls.minDistance = 0.8
+controls.maxDistance = 12
+controls.maxPolarAngle = 1.5
+if (flags.includes('face')) {
+  camera.position.set(0.28, 1.2, 1.55)
+  controls.target.set(0, 1.13, 0)
+} else {
+  camera.position.set(0, 1.45, 6.4)
+  controls.target.set(0, 0.78, 0)
+}
+
+scene.add(new THREE.HemisphereLight(0xfff6ea, 0xb9c7a8, 0.95))
+const sun = new THREE.DirectionalLight(0xfff0dc, 2.4)
+sun.position.set(-2.5, 5, 4)
+sun.castShadow = true
+sun.shadow.mapSize.set(2048, 2048)
+Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 1, far: 15 })
+sun.shadow.bias = -0.0004
+sun.shadow.normalBias = 0.015
+scene.add(sun)
+const rim = new THREE.DirectionalLight(0xdbe8ff, 1.3)
+rim.position.set(3, 3, -4)
+scene.add(rim)
+const fill = new THREE.DirectionalLight(0xffe8d6, 0.5)
+fill.position.set(3, 1.5, 3)
+scene.add(fill)
+
+const mats = new Map()
+const mat = (color, roughness = 0.8, sheen = 0) => {
+  const id = `${color}-${roughness}-${sheen}`
+  if (!mats.has(id))
+    mats.set(id, new THREE.MeshPhysicalMaterial({ color, roughness, metalness: 0, envMapIntensity: 0.5, sheen, sheenRoughness: 0.8, sheenColor: 0xffffff, side: THREE.DoubleSide }))
+  return mats.get(id)
+}
+const place = (parent, geometry, material, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(geometry, material)
+  m.position.set(x, y, z)
+  m.castShadow = true
+  m.receiveShadow = true
+  parent.add(m)
+  return m
+}
+const group = (parent, x = 0, y = 0, z = 0) => {
+  const g = new THREE.Group()
+  g.position.set(x, y, z)
+  parent.add(g)
+  return g
+}
+
+// ---------- signed distance sculpting ----------
+const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z)
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+const smin = (a, b, k) => {
+  const h = Math.max(k - Math.abs(a - b), 0) / k
+  return Math.min(a, b) - h * h * k * 0.25
+}
+const smax = (a, b, k) => -smin(-a, -b, k)
+function ellipsoid(px, py, pz, cx, cy, cz, rx, ry, rz) {
+  const x = px - cx, y = py - cy, z = pz - cz
+  const k0 = len3(x / rx, y / ry, z / rz), k1 = len3(x / (rx * rx), y / (ry * ry), z / (rz * rz))
+  return k1 < 1e-9 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1
+}
+function cone(px, py, pz, ax, ay, az, bx, by, bz, r1, r2) {
+  const pax = px - ax, pay = py - ay, paz = pz - az, bax = bx - ax, bay = by - ay, baz = bz - az
+  const h = clamp((pax * bax + pay * bay + paz * baz) / (bax * bax + bay * bay + baz * baz), 0, 1)
+  return len3(pax - bax * h, pay - bay * h, paz - baz * h) - (r1 + (r2 - r1) * h)
+}
+const sphereD = (px, py, pz, cx, cy, cz, r) => len3(px - cx, py - cy, pz - cz) - r
+function torusY(px, py, pz, cx, cy, cz, R, r, sz = 1) {
+  const q = Math.sqrt((px - cx) ** 2 + ((pz - cz) / sz) ** 2) - R
+  return Math.sqrt(q * q + (py - cy) ** 2) - r
+}
+function roundBox(px, py, pz, cx, cy, cz, hx, hy, hz, r) {
+  const qx = Math.abs(px - cx) - hx + r, qy = Math.abs(py - cy) - hy + r, qz = Math.abs(pz - cz) - hz + r
+  return len3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r
+}
+
+const dummy = new THREE.MeshBasicMaterial()
+function sculptSDF(sdf, [cx, cy, cz], half, res, maxPoly = 120000) {
+  const mc = new MarchingCubes(res, dummy, false, false, maxPoly)
+  mc.isolation = 0
+  const field = mc.field, hs = res / 2
+  for (let z = 0; z < res; z++) {
+    const pz = cz + ((z - hs) / hs) * half
+    for (let y = 0; y < res; y++) {
+      const py = cy + ((y - hs) / hs) * half
+      for (let x = 0; x < res; x++) field[x + y * res + z * res * res] = -sdf(cx + ((x - hs) / hs) * half, py, pz)
+    }
+  }
+  mc.update()
+  const n = mc.count
+  const pos = mc.positionArray.slice(0, n * 3), nor = mc.normalArray.slice(0, n * 3)
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = pos[i * 3] * half + cx
+    pos[i * 3 + 1] = pos[i * 3 + 1] * half + cy
+    pos[i * 3 + 2] = pos[i * 3 + 2] * half + cz
+    const l = len3(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]) || 1
+    nor[i * 3] /= l
+    nor[i * 3 + 1] /= l
+    nor[i * 3 + 2] /= l
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+  return g
+}
+
+// ---------- the head ----------
+const SKIN = 0xb47e57, HAIR = 0x1a1412, BEARD = 0x231a16
+function headSDF(x, y, z) {
+  let d = ellipsoid(x, y, z, 0, 0.035, -0.012, 0.236, 0.25, 0.24)
+  d = smin(d, ellipsoid(x, y, z, 0, -0.06, 0.03, 0.19, 0.15, 0.19), 0.09)
+  d = smin(d, ellipsoid(x, y, z, 0, -0.165, 0.095, 0.08, 0.055, 0.072), 0.07)
+  for (const s of [-1, 1]) {
+    d = smin(d, ellipsoid(x, y, z, s * 0.115, -0.035, 0.16, 0.07, 0.05, 0.055), 0.06)
+    d = smax(d, -sphereD(x, y, z, s * 0.083, 0.012, 0.262, 0.042), 0.035)
+    let ear = ellipsoid(x, y, z, s * 0.232, -0.012, -0.015, 0.03, 0.055, 0.038)
+    ear = smax(ear, -sphereD(x, y, z, s * 0.256, -0.014, -0.004, 0.021), 0.012)
+    d = smin(d, ear, 0.02)
+  }
+  d = smin(d, cone(x, y, z, 0, 0.012, 0.232, 0, -0.05, 0.262, 0.013, 0.022), 0.03)
+  for (const s of [-1, 1]) d = smin(d, sphereD(x, y, z, s * 0.02, -0.055, 0.243, 0.014), 0.018)
+  d = smax(d, -cone(x, y, z, -0.026, -0.103, 0.24, 0.026, -0.103, 0.24, 0.004, 0.004), 0.008)
+  d = smin(d, ellipsoid(x, y, z, 0, -0.116, 0.224, 0.02, 0.007, 0.008), 0.01)
+  d = smin(d, cone(x, y, z, 0, -0.16, -0.025, 0, -0.34, -0.025, 0.058, 0.064), 0.05)
+  return d
+}
+function surfaceAlong(ox, oy, oz, dx, dy, dz) {
+  let lo = 0, hi = 0.45
+  for (let i = 0; i < 26; i++) {
+    const mid = (lo + hi) / 2
+    if (headSDF(ox + dx * mid, oy + dy * mid, oz + dz * mid) < 0) lo = mid
+    else hi = mid
+  }
+  return lo
+}
+const faceZ = (x, y) => surfaceAlong(x, y, 0, 0, 0, 1)
+
+const smooth = (e0, e1, v) => {
+  const t = clamp((v - e0) / (e1 - e0), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+const table = (points, v) => {
+  for (let i = 1; i < points.length; i++)
+    if (v <= points[i][0]) {
+      const [x0, y0] = points[i - 1], [x1, y1] = points[i]
+      return y0 + ((y1 - y0) * (v - x0)) / (x1 - x0)
+    }
+  return points.at(-1)[1]
+}
+const CENTRE = [0, 0.035, -0.012]
+function shell(thickness, segments = 220) {
+  const geometry = new THREE.SphereGeometry(1, segments, Math.round(segments * 0.78))
+  const pos = geometry.attributes.position, u = new THREE.Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    u.fromBufferAttribute(pos, i).normalize()
+    const theta = Math.acos(clamp(u.y, -1, 1)), phi = Math.atan2(u.x, u.z)
+    const r = surfaceAlong(...CENTRE, u.x, u.y, u.z) + thickness(theta, phi) - 0.003
+    pos.setXYZ(i, CENTRE[0] + u.x * r, CENTRE[1] + u.y * r, CENTRE[2] + u.z * r)
+  }
+  geometry.computeVertexNormals()
+  return geometry
+}
+const HAIRLINE = [[0, 0.93], [0.42, 0.86], [0.8, 0.98], [1.06, 1.1], [1.13, 1.56], [1.24, 1.56], [1.31, 1.33], [1.85, 1.38], [2.35, 1.82], [Math.PI, 1.95]]
+function hair(theta, phi) {
+  const a = Math.abs(phi), line = table(HAIRLINE, a)
+  const inside = smooth(line, line - (0.08 + 0.1 * smooth(0.55, 1.0, a)), theta)
+  if (inside <= 0) return 0
+  const sides = Math.max(
+    smooth(0.52, 0.86, Math.abs(Math.sin(phi)) * Math.sin(theta)) * smooth(0.75, 1.2, theta),
+    smooth(1.25, 1.62, theta) * Math.max(0, -Math.cos(phi)),
+  )
+  const top = 0.05 + 0.045 * Math.exp(-((phi + 0.35) ** 2) / 0.35 - ((theta - 0.62) ** 2) / 0.2)
+  let t = top + (0.011 - top) * sides
+  t += 0.006 * Math.sin(8 * phi - 5.5 * theta + 0.6) * (1 - sides) * smooth(0.1, 0.4, theta)
+  t -= 0.018 * Math.exp(-((phi - 0.52) ** 2) / 0.0022) * smooth(0.12, 0.4, theta) * (1 - smooth(0.82, 0.95, theta))
+  return inside * t
+}
+const BEARDLINE = [[0, 2.24], [0.22, 2.2], [0.5, 2.08], [0.8, 1.93], [1.05, 1.72], [1.18, 1.56], [1.28, 1.5]]
+function beard(theta, phi) {
+  const a = Math.abs(phi)
+  if (a > 1.32) return 0
+  const line = table(BEARDLINE, a)
+  const full = smooth(line, line + 0.06, theta) * smooth(1.32, 1.2, a) * smooth(2.78, 2.62, theta)
+  const tash = smooth(1.95, 1.98, theta) * smooth(2.05, 2.02, theta) * smooth(0.3, 0.24, a)
+  return Math.max(full, tash) * (0.008 + 0.003 * smooth(0.9, 0.2, a))
+}
+
+function browSDF(x, y, z) {
+  let d = 1
+  for (const s of [-1, 1]) {
+    const pts = [[0.035, 0.078], [0.082, 0.094], [0.128, 0.08]].map(([px, py]) => [s * px, py, faceZ(s * px, py) - 0.002])
+    const zc = pts[1][2], zz = zc + (z - zc) * 1.8
+    d = Math.min(d, cone(x, y, zz, ...pts[0], ...pts[1], 0.012, 0.011), cone(x, y, zz, ...pts[1], ...pts[2], 0.011, 0.006))
+  }
+  return d
+}
+
+function buildHeadParts() {
+  return {
+    face: sculptSDF(headSDF, [0, -0.06, 0.02], 0.36, 112, 160000),
+    hair: shell(hair),
+    beard: shell(beard, 200),
+    brows: sculptSDF(browSDF, [0, 0.085, 0.2], 0.16, 80, 20000),
+  }
+}
+
+function eyes(head) {
+  const out = []
+  for (const s of [-1, 1]) {
+    const x = s * 0.083, y = 0.012, z = faceZ(x, y) - 0.012
+    const eye = group(head, x, y, z)
+    eye.rotation.y = s * 0.22
+    place(eye, new THREE.SphereGeometry(1, 32, 20), mat(0xf3eee7, 0.25)).scale.set(0.034, 0.028, 0.02)
+    place(eye, new THREE.SphereGeometry(1, 32, 20), mat(0x3b2416, 0.2), 0, -0.001, 0.012).scale.set(0.019, 0.02, 0.012)
+    place(eye, new THREE.SphereGeometry(1, 24, 16), mat(0x0d0907, 0.15), 0, -0.001, 0.019).scale.set(0.009, 0.0095, 0.006)
+    place(eye, new THREE.SphereGeometry(0.0045, 12, 8), mat(0xffffff, 0.05), -0.006, 0.007, 0.024)
+    const lash = place(eye, new THREE.TorusGeometry(0.031, 0.0045, 8, 32, Math.PI * 0.92), mat(0x161110, 0.6), 0, -0.001, 0.009)
+    lash.rotation.z = Math.PI * 0.04
+    out.push(eye)
+  }
+  return out
+}
+
+function mouth(head) {
+  const y = -0.106, z = faceZ(0, y)
+  const m = place(head, new THREE.TorusGeometry(0.036, 0.0045, 8, 28, 1.75), mat(0x5a2e24, 0.6), 0, y + 0.033, z - 0.005)
+  m.rotation.set(-0.22, 0, -Math.PI / 2 - 0.875)
+  m.castShadow = false
+}
+
+// ---------- body parts ----------
+function torsoSDF(o) {
+  return (x, y, z) => {
+    let d = ellipsoid(x, y, z, 0, 0.69, 0, 0.185, 0.17, 0.125)
+    d = smin(d, ellipsoid(x, y, z, 0, 0.545, 0.006, 0.172, 0.16, 0.125), 0.1)
+    d = smin(d, cone(x, y, z, -0.16, 0.785, 0, 0.16, 0.785, 0, 0.068, 0.068), 0.08)
+    if (o.long) d = smin(d, ellipsoid(x, y, z, 0, 0.36, 0, 0.18, 0.25, 0.132), 0.08)
+    if (o.offset) d -= o.offset
+    d = smax(d, -cone(x, y, z, 0, 0.8, -0.02, 0, 1.0, -0.02, 0.058, 0.058), 0.012)
+    d = smax(d, o.hem - y, 0.012)
+    if (o.collar) d = smin(d, o.collar(x, y, z), 0.012)
+    if (o.open) d = smax(d, -roundBox(x, y, z, 0, 0.6, 0.2, 0.05, 0.32, 0.12, 0.01), 0.006)
+    return d
+  }
+}
+const henleyCollar = (x, y, z) => Math.min(
+  torusY(x, y, z, 0, 0.855, -0.012, 0.064, 0.016, 1.1),
+  roundBox(x, y, z, 0, 0.775, 0.112, 0.02, 0.06, 0.012, 0.006),
+)
+const bandCollar = (x, y, z) => Math.min(torusY(x, y, z, 0, 0.86, -0.012, 0.066, 0.017, 1.1), torusY(x, y, z, 0, 0.885, -0.014, 0.064, 0.015, 1.1))
+const lapel = (x, y, z) => Math.min(
+  ...[-1, 1].map((s) => roundBox(x, y, z, s * 0.065, 0.79, 0.1, 0.028, 0.045, 0.012, 0.01)),
+  torusY(x, y, z, 0, 0.858, -0.014, 0.07, 0.016, 1.15),
+)
+
+const pelvisSDF = (x, y, z) => {
+  let d = ellipsoid(x, y, z, 0, 0.45, 0, 0.165, 0.1, 0.122)
+  for (const s of [-1, 1]) d = smin(d, cone(x, y, z, s * 0.082, 0.43, 0, s * 0.085, 0.33, 0, 0.08, 0.077), 0.04)
+  return d
+}
+const legSDF = (cargo) => (x, y, z) => {
+  let d = cone(x, y, z, 0, 0.02, 0, 0, -0.33, 0, 0.079, 0.064)
+  d = smin(d, torusY(x, y, z, 0, -0.33, 0, 0.062, 0.011), 0.01)
+  if (cargo) d = smin(d, roundBox(x, y, z, 0.068 * cargo, -0.12, 0, 0.022, 0.05, 0.045, 0.012), 0.012)
+  return d
+}
+const sleeveSDF = (len) => (x, y, z) => {
+  const d = smin(sphereD(x, y, z, 0, 0, 0, 0.075), cone(x, y, z, 0, -0.01, 0, 0, -len, 0, 0.072, 0.06), 0.04)
+  return smin(d, torusY(x, y, z, 0, -len, 0, 0.058, 0.017), 0.012)
+}
+function armSkinSDF(x, y, z) {
+  let d = cone(x, y, z, 0, -0.12, 0, 0, -0.3, 0, 0.049, 0.042)
+  d = smin(d, ellipsoid(x, y, z, 0, -0.35, 0.004, 0.034, 0.05, 0.042), 0.03)
+  d = smin(d, ellipsoid(x, y, z, 0, -0.395, 0.01, 0.03, 0.035, 0.038), 0.02)
+  d = smin(d, cone(x, y, z, 0, -0.335, 0.03, 0, -0.375, 0.052, 0.015, 0.013), 0.014)
+  return d
+}
+const sneakerSDF = (x, y, z) => {
+  let d = ellipsoid(x, y, z, 0, -0.372, 0.04, 0.056, 0.048, 0.1)
+  d = smin(d, ellipsoid(x, y, z, 0, -0.36, -0.03, 0.052, 0.058, 0.06), 0.04)
+  return smax(d, -0.404 - y, 0.006)
+}
+const soleSDF = (x, y, z) => roundBox(x, y, z, 0, -0.407, 0.022, 0.058, 0.016, 0.118, 0.014)
+const bootSDF = (x, y, z) => {
+  let d = ellipsoid(x, y, z, 0, -0.37, 0.04, 0.058, 0.052, 0.1)
+  d = smin(d, cone(x, y, z, 0, -0.38, -0.02, 0, -0.27, -0.01, 0.062, 0.066), 0.04)
+  return smax(d, -0.404 - y, 0.006)
+}
+const sandalSDF = (x, y, z) => Math.min(
+  roundBox(x, y, z, 0, -0.41, 0.02, 0.055, 0.012, 0.115, 0.01),
+  torusY(x, y, z, 0, -0.39, 0.065, 0.042, 0.009, 0.6),
+  torusY(x, y, z, 0, -0.375, -0.005, 0.047, 0.009, 0.75),
+)
+const footSDF = (x, y, z) => smin(ellipsoid(x, y, z, 0, -0.388, 0.04, 0.045, 0.026, 0.092), cone(x, y, z, 0, -0.38, -0.02, 0, -0.3, -0.01, 0.042, 0.046), 0.03)
+
+const geo = {}
+const cached = (key, make) => (geo[key] ??= make())
+
+function character(o) {
+  const root = new THREE.Group()
+  const body = group(root)
+  place(body, cached(`torso-${o.key}`, () => sculptSDF(torsoSDF(o.torso), [0, o.torso.long ? 0.5 : 0.62, 0], o.torso.long ? 0.42 : 0.32, o.torso.long ? 104 : 96)), mat(o.top, 0.92, 0.4))
+  if (o.over) place(body, cached(`over-${o.key}`, () => sculptSDF(torsoSDF(o.over), [0, 0.6, 0], 0.33, 96)), mat(o.overColor, 0.95, 0.5))
+  o.details?.(body)
+  place(body, cached('pelvis', () => sculptSDF(pelvisSDF, [0, 0.42, 0], 0.2, 64)), mat(o.pants, 0.95, 0.3))
+
+  const neck = group(body, 0, 0.86, 0)
+  const head = group(neck, 0, 0.27, 0)
+  const parts = cached('head', buildHeadParts)
+  place(head, parts.face, mat(SKIN, 0.55, 0.15))
+  place(head, parts.hair, mat(HAIR, 0.42, 0.2))
+  const beardMesh = place(head, parts.beard, mat(BEARD, 0.9))
+  place(head, parts.brows, mat(HAIR, 0.7))
+  const eyeGroups = eyes(head)
+  mouth(head)
+
+  const arms = [-1, 1].map((s) => {
+    const shoulder = group(body, s * 0.205, 0.775, 0)
+    shoulder.rotation.z = s * 0.1
+    place(shoulder, cached(`sleeve-${o.sleeve}`, () => sculptSDF(sleeveSDF(o.sleeve), [0, -0.13, 0], 0.24, 76)), mat(o.sleeveColor ?? o.top, 0.92, 0.4))
+    place(shoulder, cached('arm', () => sculptSDF(armSkinSDF, [0, -0.26, 0.01], 0.17, 72)), mat(SKIN, 0.55, 0.15))
+    return { shoulder, hand: group(shoulder, 0, -0.39, 0.03) }
+  })
+  const watch = place(arms[1].shoulder, new THREE.TorusGeometry(0.046, 0.009, 10, 32), mat(0x2b2724, 0.35), 0, -0.29, 0)
+  watch.rotation.x = Math.PI / 2
+  place(arms[1].shoulder, new THREE.CylinderGeometry(0.018, 0.018, 0.008, 24), mat(0xd9d4cb, 0.2), 0.045, -0.29, 0).rotation.z = Math.PI / 2
+
+  const legs = [-1, 1].map((s) => {
+    const hip = group(root, s * 0.085, 0.41, 0)
+    place(hip, cached(`leg-${o.cargo ? s : 0}`, () => sculptSDF(legSDF(o.cargo ? s : 0), [0, -0.16, 0], 0.22, 64)), mat(o.pants, 0.95, 0.3))
+    o.feet(hip)
+    return hip
+  })
+
+  const can = group(arms[0].hand, 0, -0.02, 0.06)
+  place(can, new THREE.CylinderGeometry(0.07, 0.078, 0.15, 32), mat(0x5d8f7b, 0.35), 0, -0.07, 0.02)
+  place(can, new THREE.TorusGeometry(0.055, 0.011, 10, 28, Math.PI), mat(0x4c7a68, 0.35), 0, 0.02, 0.02)
+  place(can, new THREE.CylinderGeometry(0.009, 0.018, 0.2, 14), mat(0x5d8f7b, 0.35), 0, -0.05, 0.13).rotation.x = 1.05
+
+  root.userData = { body, neck, head, arms, legs, eyes: eyeGroups, beard: beardMesh, can, blinkAt: 1 + Math.random() * 3 }
+  return root
+}
+
+const shoes = {
+  sneakers: (hip) => {
+    place(hip, cached('sneaker', () => sculptSDF(sneakerSDF, [0, -0.36, 0.02], 0.14, 56)), mat(0xf2f0eb, 0.6))
+    place(hip, cached('sole', () => sculptSDF(soleSDF, [0, -0.4, 0.02], 0.14, 56)), mat(0xd3cdc3, 0.85))
+  },
+  sandals: (hip) => {
+    place(hip, cached('foot', () => sculptSDF(footSDF, [0, -0.36, 0.02], 0.14, 56)), mat(SKIN, 0.55, 0.15))
+    place(hip, cached('sandal', () => sculptSDF(sandalSDF, [0, -0.38, 0.02], 0.14, 64)), mat(0x744b2d, 0.6))
+  },
+  boots: (hip) => {
+    place(hip, cached('boot', () => sculptSDF(bootSDF, [0, -0.34, 0.02], 0.14, 56)), mat(0x6e482d, 0.7))
+    place(hip, cached('sole', () => sculptSDF(soleSDF, [0, -0.4, 0.02], 0.14, 56)), mat(0x2f241d, 0.9))
+  },
+}
+
+const looks = [
+  character({
+    key: 'everyday', top: 0x6b7550, pants: 0x2e3a55, sleeve: 0.2, feet: shoes.sneakers,
+    torso: { hem: 0.43, collar: henleyCollar },
+    details: (body) => {
+      for (let k = 0; k < 3; k++) place(body, new THREE.SphereGeometry(0.009, 12, 8), mat(0xe3dccb, 0.3), 0, 0.81 - k * 0.032, 0.126 - k * 0.002)
+    },
+  }),
+  character({
+    key: 'weekend', top: 0x34497a, pants: 0xc9b48d, sleeve: 0.29, feet: shoes.sandals,
+    torso: { hem: 0.2, long: true, collar: bandCollar },
+    details: (body) => {
+      for (let k = 0; k < 4; k++) place(body, new THREE.SphereGeometry(0.008, 12, 8), mat(0xe8dcc1, 0.3), 0, 0.82 - k * 0.04, 0.124 - k * 0.003)
+    },
+  }),
+  character({
+    key: 'gardening', top: 0x9b9d9f, pants: 0x5d5a47, sleeve: 0.18, sleeveColor: 0x8a4334, feet: shoes.boots, cargo: true,
+    torso: { hem: 0.44 },
+    over: { hem: 0.4, offset: 0.012, open: true, collar: lapel },
+    overColor: 0x8a4334,
+  }),
+]
+looks.forEach((who, i) => {
+  who.position.x = (i - 1) * 1.05
+  who.rotation.y = (1 - i) * 0.22
+  scene.add(who)
+})
+
+const floor = new THREE.Group()
+scene.add(floor)
+place(floor, new THREE.CylinderGeometry(2.3, 2.36, 0.08, 96), mat(0xd9cdb9, 0.9), 0, -0.04, 0)
+for (let i = 0; i < 3; i++) {
+  const potGroup = group(floor, [-1.75, 1.8, -1.35][i], 0, [-0.7, -0.6, -1.25][i])
+  potGroup.scale.setScalar([1.1, 0.9, 0.8][i])
+  place(potGroup, new THREE.LatheGeometry([[0.001, 0], [0.13, 0], [0.165, 0.25], [0.185, 0.26], [0.185, 0.3], [0.001, 0.3]].map(([r, y]) => new THREE.Vector2(r, y)), 40), mat(0xc4693f, 0.8))
+  for (let k = 0; k < 9; k++) {
+    const leaf = place(potGroup, new THREE.SphereGeometry(1, 20, 14), mat([0x4f8f45, 0x5f9f50][k % 2], 0.7), Math.cos(k * 0.7) * 0.07, 0.38 + (k % 4) * 0.06, Math.sin(k * 0.7) * 0.07)
+    leaf.scale.set(0.05, 0.022, 0.13)
+    leaf.rotation.set(0.5, k * 0.7, 0.3)
+  }
+}
+
+let mode = ['walk', 'water', 'wave'].find((m) => flags.includes(m)) ?? 'idle'
+let beardOn = !flags.includes('clean')
+const animBar = document.querySelector('#anim'), beardBar = document.querySelector('#beard')
+const mark = () => {
+  animBar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode))
+  beardBar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === (beardOn ? 'on' : 'off')))
+  looks.forEach((who) => (who.userData.beard.visible = beardOn))
+}
+animBar.addEventListener('click', (e) => {
+  if (!e.target.dataset.v) return
+  mode = e.target.dataset.v
+  mark()
+})
+beardBar.addEventListener('click', (e) => {
+  if (!e.target.dataset.v) return
+  beardOn = e.target.dataset.v === 'on'
+  mark()
+})
+mark()
+
+const ease = (from, to, k) => from + (to - from) * k
+function animate(who, t, dt) {
+  const { body, neck, arms, legs, eyes: eyeGroups, can } = who.userData
+  const k = t < 0.3 ? 1 : Math.min(1, dt * 9)
+  const walk = mode === 'walk', water = mode === 'water', wave = mode === 'wave'
+  const c = t * 7
+  body.position.y = ease(body.position.y, walk ? Math.abs(Math.sin(c)) * 0.03 : Math.sin(t * 2) * 0.005, k)
+  body.rotation.x = ease(body.rotation.x, walk ? 0.05 : water ? 0.08 : 0, k)
+  neck.rotation.x = ease(neck.rotation.x, water ? 0.3 : Math.sin(t * 0.8) * 0.025, k)
+  neck.rotation.y = ease(neck.rotation.y, wave ? 0.15 : Math.sin(t * 0.5) * 0.1, k)
+  neck.rotation.z = ease(neck.rotation.z, wave ? 0.08 : 0, k)
+  legs[0].rotation.x = ease(legs[0].rotation.x, walk ? -Math.sin(c) * 0.5 : 0, k)
+  legs[1].rotation.x = ease(legs[1].rotation.x, walk ? Math.sin(c) * 0.5 : 0, k)
+  arms[0].shoulder.rotation.x = ease(arms[0].shoulder.rotation.x, walk ? -Math.sin(c) * 0.45 : water ? -0.9 : 0.02, k)
+  arms[0].shoulder.rotation.z = ease(arms[0].shoulder.rotation.z, wave ? -2.55 + Math.sin(t * 8) * 0.25 : -0.1, k)
+  arms[1].shoulder.rotation.x = ease(arms[1].shoulder.rotation.x, walk ? Math.sin(c) * 0.45 : 0.02, k)
+  can.visible = !wave
+  can.rotation.x = ease(can.rotation.x, water ? 1.0 + Math.sin(t * 3) * 0.06 : 0, k)
+  const d = who.userData, since = t - d.blinkAt
+  if (since > 0.13) d.blinkAt = t + 2.5 + Math.random() * 3
+  eyeGroups.forEach((eye) => (eye.scale.y = since > 0 && since < 0.13 ? 0.1 : 1))
+}
+
+const drops = [], dropGeo = new THREE.SphereGeometry(0.011, 8, 6)
+const dropMat = new THREE.MeshStandardMaterial({ color: 0x9ad3ff, roughness: 0.2, transparent: true, opacity: 0.85 })
+function pour(dt) {
+  if (mode !== 'water') return
+  for (const who of looks) {
+    if (Math.random() > dt * 25) continue
+    const drop = new THREE.Mesh(dropGeo, dropMat)
+    who.userData.can.localToWorld(drop.position.set(0, -0.12, 0.23))
+    drop.userData.v = new THREE.Vector3(0, -0.2, 0.5).applyQuaternion(who.quaternion)
+    scene.add(drop)
+    drops.push(drop)
+  }
+}
+
+function resize() {
+  const { width, height } = stage.getBoundingClientRect()
+  renderer.setSize(width, height, false)
+  camera.aspect = width / height
+  camera.fov = width < 600 ? 40 : 28
+  camera.updateProjectionMatrix()
+}
+new ResizeObserver(resize).observe(stage)
+resize()
+msg.textContent = 'Drag to turn · scroll or pinch to zoom'
+
+const clock = new THREE.Clock()
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime
+  looks.forEach((who, i) => animate(who, t + i * 0.4, dt))
+  pour(dt)
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const drop = drops[i]
+    drop.userData.v.y -= 3 * dt
+    drop.position.addScaledVector(drop.userData.v, dt)
+    if (drop.position.y < 0.01) {
+      scene.remove(drop)
+      drops.splice(i, 1)
+    }
+  }
+  controls.update()
+  renderer.render(scene, camera)
+})
+</script>
+</body>
+</html>

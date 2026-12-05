@@ -1,0 +1,9 @@
+wcvp.tsv.gz is a slimmed copy of the World Checklist of Vascular Plants (WCVP): accepted species only, with family,
+genus, species, life form and climate. It is built by backend/scripts/build_checklist.py from wcvp_names.csv, as
+downloaded from https://sftp.kew.org/pub/data-repositories/WCVP/ on 2026-12-03.
+
+Source: WCVP (2026). World Checklist of Vascular Plants. Facilitated by the Royal Botanic Gardens, Kew.
+Published on the Internet; http://wcvp.science.kew.org/
+
+Licence: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+The data has been changed: columns and rows were removed and hybrid marks dropped from the names.

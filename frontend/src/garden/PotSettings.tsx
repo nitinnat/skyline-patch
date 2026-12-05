@@ -1,0 +1,57 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api } from '../api/client'
+import { invalidateGarden, invalidateHistory } from '../api/queries'
+import type { Stage, TodayPlant, TodayPot } from '../api/types'
+import { ShelterIcon, StageIcon } from '../components/icons'
+import { ErrorText, Segmented, Toggle } from '../components/ui'
+import { STAGE_LABELS } from '../labels'
+
+function usePotChange<Variables>(potId: number, mutationFn: (variables: Variables) => Promise<unknown>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () => Promise.all([invalidateGarden(client), invalidateHistory(client, potId)]),
+  })
+}
+
+export function StageSelect({ potId, plant }: { potId: number; plant: TodayPlant }) {
+  const restage = usePotChange(potId, (stage: Stage) => api.updatePlant(plant.id, { stage }))
+  const label = `${plant.name} stage`
+  return (
+    <div className="grid gap-1.5">
+      <p aria-hidden className="text-[0.8125rem] font-bold text-ink-soft">
+        {label}
+      </p>
+      <Segmented
+        label={label}
+        value={restage.isPending ? restage.variables : plant.stage}
+        options={STAGE_LABELS}
+        icon={(stage) => <StageIcon stage={stage} size={22} />}
+        disabled={restage.isPending}
+        onChange={restage.mutate}
+      />
+      <ErrorText error={restage.error} />
+    </div>
+  )
+}
+
+export function ShelterSwitch({ pot, asked }: { pot: TodayPot; asked: boolean }) {
+  const shelter = usePotChange(pot.id, (sheltered: boolean) => api.updatePot(pot.id, { sheltered }))
+  return (
+    <>
+      <Toggle
+        label="Sheltered"
+        hint={asked ? 'Answer the quest above instead.' : 'Moved indoors or under cover.'}
+        icon={
+          <span className="grid size-10 place-items-center rounded-[0.8rem] bg-shield-soft text-shield">
+            <ShelterIcon size={22} />
+          </span>
+        }
+        checked={shelter.isPending ? shelter.variables : pot.sheltered}
+        disabled={asked || shelter.isPending}
+        onChange={shelter.mutate}
+      />
+      <ErrorText error={shelter.error} />
+    </>
+  )
+}

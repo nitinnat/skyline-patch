@@ -1,0 +1,597 @@
+[
+  {
+    "key": "kentia-palm",
+    "name": "Kentia palm",
+    "scientific_name": "Howea forsteriana",
+    "aliases": [
+      "thatch palm",
+      "kentia"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Slow and elegant; tolerates shade and cool spells.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 1.2,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "parlour-palm",
+    "name": "Parlour palm",
+    "scientific_name": "Chamaedorea elegans",
+    "aliases": [
+      "parlor palm",
+      "neanthe bella"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "shade",
+    "notes": "A small palm for shady corners.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bamboo-palm",
+    "name": "Bamboo palm",
+    "scientific_name": "Chamaedorea seifrizii",
+    "aliases": [
+      "reed palm",
+      "cane palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "shade",
+    "notes": "Clumping canes; keep evenly moist.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cat-palm",
+    "name": "Cat palm",
+    "scientific_name": "Chamaedorea cataractarum",
+    "aliases": [
+      "cascade palm",
+      "cataract palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A stemless, clumping palm that loves water.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 36,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lady-palm",
+    "name": "Lady palm",
+    "scientific_name": "Rhapis excelsa",
+    "aliases": [
+      "rhapis palm",
+      "broadleaf lady palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 35,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "shade",
+    "notes": "Fan leaves on bamboo-like stems; very adaptable.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 1.2,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fishtail-palm",
+    "name": "Fishtail palm",
+    "scientific_name": "Caryota mitis",
+    "aliases": [
+      "clustering fishtail palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Ragged leaflets shaped like fish tails.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "split",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "chinese-fan-palm",
+    "name": "Chinese fan palm",
+    "scientific_name": "Livistona chinensis",
+    "aliases": [
+      "fountain palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 30,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Big drooping fan leaves.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.6,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "majesty-palm",
+    "name": "Majesty palm",
+    "scientific_name": "Ravenea rivularis",
+    "aliases": [
+      "majestic palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 2,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Needs lots of water and light.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pygmy-date-palm",
+    "name": "Pygmy date palm",
+    "scientific_name": "Phoenix roebelenii",
+    "aliases": [
+      "miniature date palm",
+      "dwarf date palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 35,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fine arching fronds on a slim trunk; watch the spines.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bottle-palm",
+    "name": "Bottle palm",
+    "scientific_name": "Hyophorbe lagenicaulis",
+    "aliases": [
+      "bottle palm tree"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A swollen bottle-shaped trunk.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "foxtail-palm",
+    "name": "Foxtail palm",
+    "scientific_name": "Wodyetia bifurcata",
+    "aliases": [
+      "foxtail"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Bushy fronds like a fox's tail.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 84,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mexican-fan-palm",
+    "name": "Mexican fan palm",
+    "scientific_name": "Washingtonia robusta",
+    "aliases": [
+      "washingtonia",
+      "skyduster"
+    ],
+    "category": "generic",
+    "water_interval_days": 5,
+    "min_temp_f": 25,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fast and drought tolerant.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 84,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "european-fan-palm",
+    "name": "European fan palm",
+    "scientific_name": "Chamaerops humilis",
+    "aliases": [
+      "mediterranean fan palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 5,
+    "min_temp_f": 15,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A hardy, clumping fan palm.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#6f8a6a",
+      "leaf_size": 1.2,
+      "height_in": 48,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "windmill-palm",
+    "name": "Windmill palm",
+    "scientific_name": "Trachycarpus fortunei",
+    "aliases": [
+      "chusan palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "The hardiest common palm.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "triangle-palm",
+    "name": "Triangle palm",
+    "scientific_name": "Dypsis decaryi",
+    "aliases": [
+      "triangle palm tree"
+    ],
+    "category": "generic",
+    "water_interval_days": 4,
+    "min_temp_f": 45,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fronds rise in three neat ranks.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#7a9a8a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lipstick-palm",
+    "name": "Lipstick palm",
+    "scientific_name": "Cyrtostachys renda",
+    "aliases": [
+      "red sealing wax palm"
+    ],
+    "category": "generic",
+    "water_interval_days": 1,
+    "min_temp_f": 60,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Brilliant red stems; needs warmth and wet soil.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "sago-palm",
+    "name": "Sago palm",
+    "scientific_name": "Cycas revoluta",
+    "aliases": [
+      "cycas",
+      "king sago"
+    ],
+    "category": "generic",
+    "water_interval_days": 7,
+    "min_temp_f": 30,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Not a true palm; every part is poisonous.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#2f5a2f",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "queen-sago",
+    "name": "Queen sago",
+    "scientific_name": "Cycas circinalis",
+    "aliases": [
+      "indian cycad",
+      "eenthu"
+    ],
+    "category": "generic",
+    "water_interval_days": 7,
+    "min_temp_f": 40,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Soft arching fronds; a native of Indian forests.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 1.2,
+      "height_in": 60,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "coconut-palm",
+    "name": "Coconut palm",
+    "scientific_name": "Cocos nucifera",
+    "aliases": [
+      "nariyal",
+      "thengu",
+      "tenginamara",
+      "kobbari",
+      "narkel"
+    ],
+    "category": "fruiting",
+    "water_interval_days": 2,
+    "min_temp_f": 55,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Only dwarf types suit a tub; needs heat and plenty of water.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 96,
+      "spread_in": 60,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_color": "#8a6a3a",
+      "fruit_unripe_color": "#6f9a3a",
+      "fruit_shape": "round",
+      "fruit_size": 1.6
+    }
+  },
+  {
+    "key": "date-palm",
+    "name": "Date palm",
+    "scientific_name": "Phoenix dactylifera",
+    "aliases": [
+      "khajoor",
+      "khajur",
+      "eechampazham"
+    ],
+    "category": "fruiting",
+    "water_interval_days": 5,
+    "min_temp_f": 25,
+    "max_temp_f": 115,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Needs dry heat to ripen dates.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#7a9a8a",
+      "leaf_size": 1.2,
+      "height_in": 96,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_color": "#8a4a1e",
+      "fruit_unripe_color": "#e0b03a",
+      "fruit_shape": "oval",
+      "fruit_size": 0.4
+    }
+  },
+  {
+    "key": "areca-nut-palm",
+    "name": "Areca nut palm",
+    "scientific_name": "Areca catechu",
+    "aliases": [
+      "supari",
+      "adike",
+      "kamuku",
+      "paan supari tree",
+      "tamul"
+    ],
+    "category": "fruiting",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 100,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A slender palm grown for betel nuts; likes warmth and moisture.",
+    "model": null,
+    "form": "palm",
+    "look": {
+      "leaf": "frond",
+      "leaf_color": "#4f8a3a",
+      "leaf_size": 1.2,
+      "height_in": 96,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_color": "#e08a2a",
+      "fruit_unripe_color": "#5f9a3a",
+      "fruit_shape": "oval",
+      "fruit_size": 0.5
+    }
+  }
+]

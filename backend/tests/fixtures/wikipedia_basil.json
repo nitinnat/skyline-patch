@@ -1,0 +1,32 @@
+{
+ "type": "standard",
+ "title": "Basil",
+ "namespace": {
+  "id": 0,
+  "text": ""
+ },
+ "wikibase_item": "Q38859",
+ "pageid": 346865,
+ "lang": "en",
+ "dir": "ltr",
+ "revision": "1375753314",
+ "tid": "bcf8ff36-b46f-11f1-acb7-b957483f3efb",
+ "timestamp": "2026-09-19T21:19:03Z",
+ "description": "Culinary herb",
+ "description_source": "local",
+ "content_urls": {
+  "desktop": {
+   "page": "https://en.wikipedia.org/wiki/Basil",
+   "revisions": "https://en.wikipedia.org/wiki/Basil?action=history",
+   "edit": "https://en.wikipedia.org/wiki/Basil?action=edit",
+   "talk": "https://en.wikipedia.org/wiki/Talk:Basil"
+  },
+  "mobile": {
+   "page": "https://en.wikipedia.org/wiki/Basil",
+   "revisions": "https://en.wikipedia.org/wiki/Special:History/Basil",
+   "edit": "https://en.wikipedia.org/wiki/Basil?action=edit",
+   "talk": "https://en.wikipedia.org/wiki/Talk:Basil"
+  }
+ },
+ "extract": "Basil, also called great basil, is a culinary herb of the family Lamiaceae (mints). It is a tender plant and is used in cuisines worldwide. In Western cuisine, the generic term \"basil\" refers to the variety also known as Genovese basil or sweet basil. Basil is native to tropical and subtopical Asia and Australasia from India and Sri Lanka east to southeastern China, Taiwan, and south through Southeast Asia, the Philippines, New Guinea, to northern Australia. In temperate climates basil is treated as an annual plant, but it can be grown as a short-lived perennial or biennial in warmer horticultural zones with tropical or Mediterranean climates."
+}

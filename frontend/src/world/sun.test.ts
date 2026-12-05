@@ -1,0 +1,66 @@
+import { describe, expect, test } from 'vitest'
+import { sunPhase } from './sun'
+
+const LAT = 40
+const LON = -100
+
+describe('sunPhase', () => {
+  test('summer solar noon is high in the south', () => {
+    const sun = sunPhase(LAT, LON, new Date('2026-06-21T18:42:00Z'))
+    expect(sun.elevation).toBeCloseTo(73.4, 0)
+    expect(sun.azimuth).toBeGreaterThan(170)
+    expect(sun.azimuth).toBeLessThan(190)
+    expect(sun.phase).toBe('day')
+    expect(sun.day).toBe(1)
+  })
+
+  test('winter solar noon is low', () => {
+    const sun = sunPhase(LAT, LON, new Date('2026-12-21T18:38:00Z'))
+    expect(sun.elevation).toBeCloseTo(26.6, 0)
+    expect(sun.phase).toBe('day')
+  })
+
+  test('local midnight is night', () => {
+    const sun = sunPhase(LAT, LON, new Date('2026-06-21T06:42:00Z'))
+    expect(sun.elevation).toBeCloseTo(-26.6, 0)
+    expect(sun.phase).toBe('night')
+    expect(sun.night).toBe(1)
+    expect(sun.day).toBe(0)
+  })
+
+  test('equinox sunrise is dusk light from the east', () => {
+    const sun = sunPhase(LAT, LON, new Date('2026-03-20T12:47:00Z'))
+    expect(Math.abs(sun.elevation)).toBeLessThan(2)
+    expect(sun.azimuth).toBeGreaterThan(80)
+    expect(sun.azimuth).toBeLessThan(100)
+    expect(sun.phase).toBe('dusk')
+    expect(sun.dusk).toBeGreaterThan(0.8)
+  })
+
+  test('the southern hemisphere has its summer in December', () => {
+    const noon = new Date('2026-12-21T12:00:00Z')
+    const sun = sunPhase(-35, 0, noon)
+    expect(sun.elevation).toBeCloseTo(78.4, 0)
+    expect(Math.cos((sun.azimuth * Math.PI) / 180)).toBeGreaterThan(0.98)
+  })
+
+  test('the blends always sum to one and change smoothly through a day', () => {
+    let last = sunPhase(LAT, LON, new Date('2026-09-10T00:00:00Z'))
+    for (let minute = 1; minute <= 24 * 60; minute++) {
+      const sun = sunPhase(LAT, LON, new Date(Date.UTC(2026, 8, 10, 0, minute)))
+      expect(sun.day + sun.dusk + sun.night).toBeCloseTo(1, 9)
+      for (const key of ['day', 'dusk', 'night'] as const) {
+        expect(sun[key]).toBeGreaterThanOrEqual(0)
+        expect(Math.abs(sun[key] - last[key])).toBeLessThan(0.05)
+      }
+      last = sun
+    }
+  })
+
+  test('a day passes through day, dusk and night', () => {
+    const phases = new Set(
+      Array.from({ length: 96 }, (_, k) => sunPhase(LAT, LON, new Date(Date.UTC(2026, 8, 10, 0, k * 15))).phase),
+    )
+    expect(phases).toEqual(new Set(['day', 'dusk', 'night']))
+  })
+})

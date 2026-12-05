@@ -1,0 +1,2534 @@
+[
+  {
+    "key": "ixora",
+    "name": "Ixora",
+    "scientific_name": "Ixora coccinea",
+    "aliases": [
+      "jungle geranium",
+      "rugmini",
+      "rangan",
+      "vetchi",
+      "kepala",
+      "jungle flame",
+      "chethi"
+    ],
+    "category": "shrub",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Likes slightly acidic soil; yellow leaves mean it needs iron.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#e0302a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "dwarf-ixora",
+    "name": "Dwarf ixora",
+    "scientific_name": "Ixora chinensis 'Dwarf'",
+    "aliases": [
+      "mini ixora",
+      "chinese ixora",
+      "dwarf rangan"
+    ],
+    "category": "shrub",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A compact ixora for small pots and edging.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 18,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_color": "#f05a2a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "firebush",
+    "name": "Firebush",
+    "scientific_name": "Hamelia patens",
+    "aliases": [
+      "scarlet bush",
+      "hamelia"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Orange-red tubular flowers that birds love.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#e0502a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "yellow-bells",
+    "name": "Yellow bells",
+    "scientific_name": "Tecoma stans",
+    "aliases": [
+      "yellow elder",
+      "trumpet bush",
+      "ghanti phool",
+      "tecoma"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Masses of yellow trumpets; very heat tolerant.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f2d01e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cape-honeysuckle",
+    "name": "Cape honeysuckle",
+    "scientific_name": "Tecomaria capensis",
+    "aliases": [
+      "orange tecoma",
+      "tecomaria"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 30,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Orange trumpets on a scrambling shrub.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f05a1e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "plumbago",
+    "name": "Plumbago",
+    "scientific_name": "Plumbago auriculata",
+    "aliases": [
+      "cape leadwort",
+      "blue plumbago"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Sky-blue flower clusters for months.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#5f8a4a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#8ab0e0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lantana",
+    "name": "Lantana",
+    "scientific_name": "Lantana camara",
+    "aliases": [
+      "raimuniya",
+      "ghaneri",
+      "unnichedi",
+      "chaturangi"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Thrives on heat and neglect; the berries are poisonous.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f08a2a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "trailing-lantana",
+    "name": "Trailing lantana",
+    "scientific_name": "Lantana montevidensis",
+    "aliases": [
+      "weeping lantana",
+      "purple lantana"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Lilac flowers on trailing stems.",
+    "model": null,
+    "form": "trailing_vine",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 10,
+      "spread_in": 30,
+      "density": 0.75,
+      "flower_color": "#a07ad0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "duranta",
+    "name": "Duranta",
+    "scientific_name": "Duranta erecta",
+    "aliases": [
+      "golden dewdrop",
+      "pigeon berry",
+      "sky flower"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Violet flowers then golden berries.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#7a6ad0",
+      "flower_shape": "cluster",
+      "fruit_color": "#f2b01e",
+      "fruit_unripe_color": "#9cc060",
+      "fruit_shape": "berry",
+      "fruit_size": 0.3
+    }
+  },
+  {
+    "key": "golden-duranta",
+    "name": "Golden duranta",
+    "scientific_name": "Duranta erecta 'Gold Mound'",
+    "aliases": [
+      "duranta gold",
+      "golden duranta hedge"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Lime-gold leaves; the common bright hedge.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#c8c03a",
+      "leaf_size": 0.6,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kamini",
+    "name": "Kamini",
+    "scientific_name": "Murraya paniculata",
+    "aliases": [
+      "orange jessamine",
+      "orange jasmine",
+      "marchula",
+      "kamini phool"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Glossy leaves and very fragrant white flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_color": "#d83a2a",
+      "fruit_unripe_color": "#9cc060",
+      "fruit_shape": "berry",
+      "fruit_size": 0.3
+    }
+  },
+  {
+    "key": "tagar",
+    "name": "Tagar",
+    "scientific_name": "Tabernaemontana divaricata",
+    "aliases": [
+      "crape jasmine",
+      "chandni",
+      "nandiyavattai",
+      "nandi battalu",
+      "pinwheel flower"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Pinwheel-shaped white flowers almost all year.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f6a2f",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "double-tagar",
+    "name": "Double tagar",
+    "scientific_name": "Tabernaemontana divaricata 'Flore Pleno'",
+    "aliases": [
+      "double chandni",
+      "double crape jasmine"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fully double white flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f6a2f",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "rose",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "raat-ki-rani",
+    "name": "Raat ki rani",
+    "scientific_name": "Cestrum nocturnum",
+    "aliases": [
+      "night-blooming jasmine",
+      "night jessamine",
+      "lady of the night",
+      "raat rani"
+    ],
+    "category": "shrub",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Intensely fragrant at night; keep it away from bedroom windows if the scent is too strong.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#e8f0c0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "din-ka-raja",
+    "name": "Din ka raja",
+    "scientific_name": "Cestrum diurnum",
+    "aliases": [
+      "day jessamine",
+      "day-blooming jasmine"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fragrant by day; white tubular flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "gardenia",
+    "name": "Gardenia",
+    "scientific_name": "Gardenia jasminoides",
+    "aliases": [
+      "gandharaj",
+      "cape jasmine",
+      "gandhraj"
+    ],
+    "category": "shrub",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Wants acidic soil, steady moisture and bright shade.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "rose",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kaner",
+    "name": "Kaner",
+    "scientific_name": "Nerium oleander",
+    "aliases": [
+      "oleander",
+      "arali",
+      "ganneru",
+      "kanher",
+      "karabi"
+    ],
+    "category": "shrub",
+    "water_interval_days": 4,
+    "min_temp_f": 25,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Tough and drought hardy; every part is poisonous.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 1.0,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#e070a0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "yellow-oleander",
+    "name": "Yellow oleander",
+    "scientific_name": "Cascabela thevetia",
+    "aliases": [
+      "pila kaner",
+      "manja arali",
+      "lucky nut",
+      "karabi yellow"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Yellow trumpets; poisonous like oleander.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f2d01e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "mussaenda",
+    "name": "Mussaenda",
+    "scientific_name": "Mussaenda erythrophylla",
+    "aliases": [
+      "ashanti blood",
+      "red flag bush"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Showy red sepals around tiny flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#d0203a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pink-mussaenda",
+    "name": "Pink mussaenda",
+    "scientific_name": "Mussaenda philippica",
+    "aliases": [
+      "queen sirikit",
+      "dona luz"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Clusters of pink sepals like paper.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f0a0b8",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bush-allamanda",
+    "name": "Bush allamanda",
+    "scientific_name": "Allamanda schottii",
+    "aliases": [
+      "bush yellow allamanda"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Yellow trumpets on a compact shrub.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f2d01e",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "copperleaf",
+    "name": "Copperleaf",
+    "scientific_name": "Acalypha wilkesiana",
+    "aliases": [
+      "jacob's coat",
+      "acalypha"
+    ],
+    "category": "generic",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Mottled copper and red leaves.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#a03a2a",
+      "leaf_size": 1.4,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "chenille-plant",
+    "name": "Chenille plant",
+    "scientific_name": "Acalypha hispida",
+    "aliases": [
+      "red hot cat's tail",
+      "foxtail acalypha"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 55,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Long fuzzy red tails.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#d0203a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "philippine-violet",
+    "name": "Philippine violet",
+    "scientific_name": "Barleria cristata",
+    "aliases": [
+      "bluebell barleria",
+      "crested barleria"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Violet trumpets in autumn.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#8a6ad0",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "vasaka",
+    "name": "Vasaka",
+    "scientific_name": "Justicia adhatoda",
+    "aliases": [
+      "adulsa",
+      "adusa",
+      "malabar nut",
+      "vasa",
+      "adathoda"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A medicinal shrub with white spikes.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "henna",
+    "name": "Henna",
+    "scientific_name": "Lawsonia inermis",
+    "aliases": [
+      "mehndi",
+      "mehendi",
+      "maruthani",
+      "gorintaku",
+      "madarangi",
+      "mailanchi"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Tough and heat loving; prune often for fresh leaves.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.5,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f0d0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "poinsettia",
+    "name": "Poinsettia",
+    "scientific_name": "Euphorbia pulcherrima",
+    "aliases": [
+      "christmas flower",
+      "lal patta",
+      "christmas star"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Red bracts appear as the days shorten; keep it out of street lights.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#d0203a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "yesterday-today-and-tomorrow",
+    "name": "Yesterday-today-and-tomorrow",
+    "scientific_name": "Brunfelsia pauciflora",
+    "aliases": [
+      "brunfelsia",
+      "kiss me quick"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Flowers open purple and fade to white over three days.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#7a4ab0",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pride-of-barbados",
+    "name": "Pride of Barbados",
+    "scientific_name": "Caesalpinia pulcherrima",
+    "aliases": [
+      "peacock flower",
+      "radhachura",
+      "mayilkonrai",
+      "ratnagandhi"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Feathery leaves and flaming flower clusters.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f05a1e",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "powder-puff",
+    "name": "Powder puff",
+    "scientific_name": "Calliandra haematocephala",
+    "aliases": [
+      "red powder puff",
+      "calliandra"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fluffy red pompom flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#d0203a",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "jatropha",
+    "name": "Jatropha",
+    "scientific_name": "Jatropha integerrima",
+    "aliases": [
+      "peregrina",
+      "spicy jatropha"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Red star clusters all year.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#e0306a",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "buddha-belly-plant",
+    "name": "Buddha belly plant",
+    "scientific_name": "Jatropha podagrica",
+    "aliases": [
+      "bottleplant shrub",
+      "gout plant"
+    ],
+    "category": "succulent",
+    "water_interval_days": 7,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A swollen stem with coral flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 24,
+      "spread_in": 18,
+      "density": 0.75,
+      "flower_color": "#f04a3a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "pagoda-flower",
+    "name": "Pagoda flower",
+    "scientific_name": "Clerodendrum paniculatum",
+    "aliases": [
+      "pagoda flower bush"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Tall tiered orange-red flower heads.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.6,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#e0402a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bottlebrush",
+    "name": "Bottlebrush",
+    "scientific_name": "Callistemon citrinus",
+    "aliases": [
+      "crimson bottlebrush"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 25,
+    "max_temp_f": 105,
+    "max_wind_mph": 40,
+    "light": "full_sun",
+    "notes": "Bright red brush flowers; tolerates wind.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#d0203a",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "hydrangea",
+    "name": "Hydrangea",
+    "scientific_name": "Hydrangea macrophylla",
+    "aliases": [
+      "bigleaf hydrangea",
+      "hortensia"
+    ],
+    "category": "shrub",
+    "water_interval_days": 2,
+    "min_temp_f": 20,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Needs shade from hot sun and plenty of water.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.6,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#6a8ad8",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "azalea",
+    "name": "Azalea",
+    "scientific_name": "Rhododendron simsii",
+    "aliases": [
+      "indian azalea"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 30,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Needs acidic soil and cool roots.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#e0508a",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "camellia",
+    "name": "Camellia",
+    "scientific_name": "Camellia japonica",
+    "aliases": [
+      "japanese camellia"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Glossy leaves; flowers in the cool season.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#d0304a",
+      "flower_shape": "rose",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "tea-plant",
+    "name": "Tea plant",
+    "scientific_name": "Camellia sinensis",
+    "aliases": [
+      "chai patti plant",
+      "chai ka paudha",
+      "tea bush"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 25,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "The tea bush; pluck two leaves and a bud.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f2e8",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fuchsia",
+    "name": "Fuchsia",
+    "scientific_name": "Fuchsia hybrida",
+    "aliases": [
+      "lady's eardrops"
+    ],
+    "category": "shrub",
+    "water_interval_days": 2,
+    "min_temp_f": 35,
+    "max_temp_f": 85,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Dangling two-tone flowers; hates heat.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#c0307a",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "butterfly-bush",
+    "name": "Butterfly bush",
+    "scientific_name": "Buddleja davidii",
+    "aliases": [
+      "summer lilac",
+      "buddleia"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Scented spikes that pull in butterflies.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#8a5ac0",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lilac",
+    "name": "Lilac",
+    "scientific_name": "Syringa vulgaris",
+    "aliases": [
+      "common lilac"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 0,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Needs cold winters to flower.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 60,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#a080d0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "boxwood",
+    "name": "Boxwood",
+    "scientific_name": "Buxus sempervirens",
+    "aliases": [
+      "box",
+      "common box"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 95,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Small leaves that clip into neat shapes.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 0.4,
+      "height_in": 24,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "japanese-mock-orange",
+    "name": "Japanese mock orange",
+    "scientific_name": "Pittosporum tobira",
+    "aliases": [
+      "pittosporum"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 15,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Glossy rosettes and orange-scented flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f2e0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "red-tip-photinia",
+    "name": "Red tip photinia",
+    "scientific_name": "Photinia × fraseri",
+    "aliases": [
+      "photinia"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Bright red new growth.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#a03a2a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "heavenly-bamboo",
+    "name": "Heavenly bamboo",
+    "scientific_name": "Nandina domestica",
+    "aliases": [
+      "sacred bamboo",
+      "nandina"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Lacy leaves that colour red in cold.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#7a5a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f2ee",
+      "flower_shape": "cluster",
+      "fruit_color": "#d0203a",
+      "fruit_unripe_color": "#9cc060",
+      "fruit_shape": "berry",
+      "fruit_size": 0.3
+    }
+  },
+  {
+    "key": "japanese-spindle",
+    "name": "Japanese spindle",
+    "scientific_name": "Euonymus japonicus",
+    "aliases": [
+      "euonymus"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Glossy evergreen, often variegated.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#8aa04a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "myrtle",
+    "name": "Myrtle",
+    "scientific_name": "Myrtus communis",
+    "aliases": [
+      "common myrtle"
+    ],
+    "category": "shrub",
+    "water_interval_days": 4,
+    "min_temp_f": 20,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Aromatic small leaves and white flowers.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.4,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "pom",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "fukien-tea",
+    "name": "Fukien tea",
+    "scientific_name": "Ehretia microphylla",
+    "aliases": [
+      "carmona",
+      "fukien tea tree"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "A favourite small-leaved bonsai.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 0.4,
+      "height_in": 18,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "snowflake",
+    "name": "Snowflake",
+    "scientific_name": "Wrightia antidysenterica",
+    "aliases": [
+      "white angel",
+      "snowflake plant",
+      "arctic snow"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Pure white starry flowers almost all year; a popular bonsai.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "water-jasmine",
+    "name": "Water jasmine",
+    "scientific_name": "Wrightia religiosa",
+    "aliases": [
+      "wild water plum"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Tiny fragrant hanging flowers; great for bonsai.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.5,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "autograph-tree",
+    "name": "Autograph tree",
+    "scientific_name": "Clusia rosea",
+    "aliases": [
+      "pitch apple",
+      "clusia"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Thick paddle leaves you can scratch.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f6a3a",
+      "leaf_size": 1.6,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "juniper",
+    "name": "Juniper",
+    "scientific_name": "Juniperus chinensis",
+    "aliases": [
+      "chinese juniper",
+      "bonsai juniper"
+    ],
+    "category": "shrub",
+    "water_interval_days": 4,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Needle foliage; keep the roots cool.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#3f6a4a",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "morpankhi",
+    "name": "Morpankhi",
+    "scientific_name": "Platycladus orientalis",
+    "aliases": [
+      "oriental arborvitae",
+      "chinese thuja",
+      "morpankhi plant"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Flat fan-like sprays; very common in Indian gardens.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#5f8a3a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "lemon-cypress",
+    "name": "Lemon cypress",
+    "scientific_name": "Cupressus macrocarpa 'Goldcrest'",
+    "aliases": [
+      "goldcrest",
+      "golden cypress"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Lemon-scented yellow-green cone; dislikes heat.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#c8d050",
+      "leaf_size": 1.0,
+      "height_in": 36,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "arborvitae",
+    "name": "Arborvitae",
+    "scientific_name": "Thuja occidentalis",
+    "aliases": [
+      "white cedar",
+      "thuja"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 0,
+    "max_temp_f": 90,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A narrow evergreen for cold places.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "needle",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "buddhist-pine",
+    "name": "Buddhist pine",
+    "scientific_name": "Podocarpus macrophyllus",
+    "aliases": [
+      "yew pine",
+      "podocarpus"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Narrow leathery leaves; a tidy upright shrub.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#2f5a3a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "bay-laurel",
+    "name": "Bay laurel",
+    "scientific_name": "Laurus nobilis",
+    "aliases": [
+      "sweet bay",
+      "bay tree"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 4,
+    "min_temp_f": 20,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "The European bay leaf; slow and tidy in a pot.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.0,
+      "height_in": 48,
+      "spread_in": 24,
+      "density": 0.75,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "parijat",
+    "name": "Parijat",
+    "scientific_name": "Nyctanthes arbor-tristis",
+    "aliases": [
+      "harsingar",
+      "night jasmine",
+      "pavazhamalli",
+      "shiuli",
+      "prajakta",
+      "coral jasmine"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fragrant night flowers with orange tubes drop by morning.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.0,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "champa",
+    "name": "Champa",
+    "scientific_name": "Plumeria rubra",
+    "aliases": [
+      "frangipani",
+      "temple tree",
+      "chafa",
+      "gulachin",
+      "deva ganagalu"
+    ],
+    "category": "shrub",
+    "water_interval_days": 7,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Keep it dry in winter, when it drops its leaves.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.8,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.5,
+      "flower_color": "#f0a0b0",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "white-champa",
+    "name": "White champa",
+    "scientific_name": "Plumeria obtusa",
+    "aliases": [
+      "singapore plumeria",
+      "white frangipani"
+    ],
+    "category": "shrub",
+    "water_interval_days": 7,
+    "min_temp_f": 50,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Evergreen with white fragrant flowers.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.6,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.5,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "dwarf-plumeria",
+    "name": "Dwarf plumeria",
+    "scientific_name": "Plumeria pudica",
+    "aliases": [
+      "bridal bouquet",
+      "fiddle leaf plumeria"
+    ],
+    "category": "shrub",
+    "water_interval_days": 5,
+    "min_temp_f": 50,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Spoon-shaped leaves and white flowers.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 48,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "sampige",
+    "name": "Sampige",
+    "scientific_name": "Magnolia champaca",
+    "aliases": [
+      "champak",
+      "son champa",
+      "sampangi",
+      "chempakam"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Golden, intensely fragrant flowers.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f2b01e",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "ashoka",
+    "name": "Ashoka",
+    "scientific_name": "Saraca asoca",
+    "aliases": [
+      "sita ashok",
+      "ashok tree",
+      "kankeli"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Orange flower clusters on the trunk; likes shade when young.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f08a2a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "false-ashoka",
+    "name": "False ashoka",
+    "scientific_name": "Polyalthia longifolia",
+    "aliases": [
+      "mast tree",
+      "debdaru",
+      "nettilingam"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A narrow column of wavy leaves.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 18,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "drumstick",
+    "name": "Drumstick",
+    "scientific_name": "Moringa oleifera",
+    "aliases": [
+      "moringa",
+      "sahjan",
+      "shevaga",
+      "murungai",
+      "munaga",
+      "nugge",
+      "sajna",
+      "horseradish tree"
+    ],
+    "category": "fruiting",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fast and drought tolerant; leaves, flowers and pods are all eaten.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#5f9a3a",
+      "leaf_size": 0.5,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.5,
+      "flower_color": "#f6f2e0",
+      "flower_shape": "cluster",
+      "fruit_color": "#6f9a3a",
+      "fruit_unripe_color": "#8fbf5a",
+      "fruit_shape": "long",
+      "fruit_size": 1.6
+    }
+  },
+  {
+    "key": "agathi",
+    "name": "Agathi",
+    "scientific_name": "Sesbania grandiflora",
+    "aliases": [
+      "agathi keerai",
+      "hummingbird tree",
+      "agasta",
+      "vegetable hummingbird",
+      "basna"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Leaves and big white flowers are cooked as greens.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f6f2ee",
+      "flower_shape": "trumpet",
+      "fruit_color": "#7fa04a",
+      "fruit_unripe_color": "#9cc060",
+      "fruit_shape": "pod",
+      "fruit_size": 1.2
+    }
+  },
+  {
+    "key": "neem",
+    "name": "Neem",
+    "scientific_name": "Azadirachta indica",
+    "aliases": [
+      "nimba",
+      "vepa",
+      "vembu",
+      "bevu",
+      "nim"
+    ],
+    "category": "shrub",
+    "water_interval_days": 4,
+    "min_temp_f": 40,
+    "max_temp_f": 115,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Hardy and drought proof; keep it pruned in a pot.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.6,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f6f2e0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "shami",
+    "name": "Shami",
+    "scientific_name": "Prosopis cineraria",
+    "aliases": [
+      "khejri",
+      "jand",
+      "banni",
+      "vanni"
+    ],
+    "category": "shrub",
+    "water_interval_days": 7,
+    "min_temp_f": 30,
+    "max_temp_f": 115,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A thorny desert tree with tiny leaflets.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#7a8a6a",
+      "leaf_size": 0.3,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f2d870",
+      "flower_shape": "spike",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "peepal",
+    "name": "Peepal",
+    "scientific_name": "Ficus religiosa",
+    "aliases": [
+      "pipal",
+      "bodhi tree",
+      "arali maram",
+      "raavi",
+      "ashwatha"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Heart leaves with long tips; a classic bonsai.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "heart",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "banyan",
+    "name": "Banyan",
+    "scientific_name": "Ficus benghalensis",
+    "aliases": [
+      "bargad",
+      "vad",
+      "aalamaram",
+      "marri",
+      "ala"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Leathery leaves and aerial roots; bonsai only.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.4,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "kachnar",
+    "name": "Kachnar",
+    "scientific_name": "Bauhinia variegata",
+    "aliases": [
+      "orchid tree",
+      "mandaram",
+      "kanchan",
+      "mountain ebony"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Two-lobed leaves and orchid-like flowers.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#d070b0",
+      "flower_shape": "cup",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "amaltas",
+    "name": "Amaltas",
+    "scientific_name": "Cassia fistula",
+    "aliases": [
+      "golden shower",
+      "konnai",
+      "kanikonna",
+      "bahava",
+      "rela"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 35,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Hanging chains of yellow flowers in summer.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#f2d01e",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "gulmohar",
+    "name": "Gulmohar",
+    "scientific_name": "Delonix regia",
+    "aliases": [
+      "flame tree",
+      "royal poinciana",
+      "krishnachura",
+      "gulmohur"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Fern-like leaves and scarlet flowers; best as bonsai in a pot.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "compound",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.4,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#e0302a",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "crepe-myrtle",
+    "name": "Crepe myrtle",
+    "scientific_name": "Lagerstroemia indica",
+    "aliases": [
+      "crape myrtle",
+      "chinese crepe myrtle",
+      "saoni"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 20,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Crinkled flower clusters through summer.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#d070b0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "jarul",
+    "name": "Jarul",
+    "scientific_name": "Lagerstroemia speciosa",
+    "aliases": [
+      "pride of india",
+      "queen's crape myrtle",
+      "banaba"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Big mauve flower spikes; keep it small in a tub.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.6,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_color": "#b080d0",
+      "flower_shape": "cluster",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "japanese-maple",
+    "name": "Japanese maple",
+    "scientific_name": "Acer palmatum",
+    "aliases": [
+      "maple"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 90,
+    "max_wind_mph": 25,
+    "light": "part_sun",
+    "notes": "Lacy red leaves; needs shelter from hot sun and wind.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "lobed",
+      "leaf_color": "#a03a2a",
+      "leaf_size": 1.2,
+      "height_in": 48,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "chinese-elm",
+    "name": "Chinese elm",
+    "scientific_name": "Ulmus parvifolia",
+    "aliases": [
+      "lacebark elm"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 10,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "A tough small-leaved bonsai tree.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 0.4,
+      "height_in": 36,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "indian-bay-leaf",
+    "name": "Indian bay leaf",
+    "scientific_name": "Cinnamomum tamala",
+    "aliases": [
+      "tej patta",
+      "tejpat",
+      "tamalpatra",
+      "malabathrum"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "The bay leaf of Indian cooking; three veins run down each leaf.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#3f7a3a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "cinnamon",
+    "name": "Cinnamon",
+    "scientific_name": "Cinnamomum verum",
+    "aliases": [
+      "dalchini",
+      "ceylon cinnamon",
+      "karuvapattai",
+      "lavangapatta"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 50,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "New leaves flush red; keep it warm and moist.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "allspice",
+    "name": "Allspice",
+    "scientific_name": "Pimenta dioica",
+    "aliases": [
+      "jamaica pepper",
+      "sarvasugandhi"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 3,
+    "min_temp_f": 45,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Leaves smell of clove and cinnamon.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "clove",
+    "name": "Clove",
+    "scientific_name": "Syzygium aromaticum",
+    "aliases": [
+      "laung",
+      "lavang",
+      "grambu",
+      "kirambu"
+    ],
+    "category": "leafy_herb",
+    "water_interval_days": 2,
+    "min_temp_f": 55,
+    "max_temp_f": 105,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Needs warmth, humidity and shade when young.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#2f5a2a",
+      "leaf_size": 1.2,
+      "height_in": 72,
+      "spread_in": 36,
+      "density": 0.7,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "crown-flower",
+    "name": "Crown flower",
+    "scientific_name": "Calotropis gigantea",
+    "aliases": [
+      "aak",
+      "erukku",
+      "madar",
+      "jilledu",
+      "ekka"
+    ],
+    "category": "shrub",
+    "water_interval_days": 7,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Waxy crown flowers; the milky sap is toxic.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#7a9a8a",
+      "leaf_size": 1.4,
+      "height_in": 48,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_color": "#c0a0d8",
+      "flower_shape": "star",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "datura",
+    "name": "Datura",
+    "scientific_name": "Datura metel",
+    "aliases": [
+      "dhatura",
+      "umattai",
+      "ummetha",
+      "devil's trumpet"
+    ],
+    "category": "shrub",
+    "water_interval_days": 3,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Big upward trumpets; every part is very poisonous.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 36,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_color": "#f6f4ee",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "angels-trumpet",
+    "name": "Angel's trumpet",
+    "scientific_name": "Brugmansia × candida",
+    "aliases": [
+      "brugmansia"
+    ],
+    "category": "shrub",
+    "water_interval_days": 2,
+    "min_temp_f": 40,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "part_sun",
+    "notes": "Huge hanging fragrant trumpets; poisonous.",
+    "model": null,
+    "form": "upright_shrub",
+    "look": {
+      "leaf": "oval",
+      "leaf_color": "#4f7a3a",
+      "leaf_size": 1.4,
+      "height_in": 60,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_color": "#f6f0e0",
+      "flower_shape": "trumpet",
+      "fruit_shape": "none"
+    }
+  },
+  {
+    "key": "eucalyptus",
+    "name": "Eucalyptus",
+    "scientific_name": "Eucalyptus globulus",
+    "aliases": [
+      "nilgiri",
+      "safeda",
+      "blue gum"
+    ],
+    "category": "shrub",
+    "water_interval_days": 4,
+    "min_temp_f": 25,
+    "max_temp_f": 110,
+    "max_wind_mph": 30,
+    "light": "full_sun",
+    "notes": "Aromatic blue leaves; grows fast, so prune hard.",
+    "model": null,
+    "form": "small_tree",
+    "look": {
+      "leaf": "lance",
+      "leaf_color": "#8aa0a8",
+      "leaf_size": 1.4,
+      "height_in": 72,
+      "spread_in": 30,
+      "density": 0.6,
+      "flower_shape": "none",
+      "fruit_shape": "none"
+    }
+  }
+]

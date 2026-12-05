@@ -1,0 +1,100 @@
+import type {
+  AreaKind,
+  Category,
+  HistoryEntry,
+  Light,
+  LogAction,
+  PotSize,
+  ProfileSummary,
+  QuestKind,
+  Stage,
+  Sun,
+} from './api/types'
+import type { Outfit } from './world/types'
+
+export const STAGE_LABELS: Record<Stage, string> = {
+  seedling: 'Seedling',
+  growing: 'Growing',
+  blooming: 'Flowering or fruiting',
+  dormant: 'Dormant',
+}
+
+export const SIZE_LABELS: Record<PotSize, string> = { S: 'Small', M: 'Medium', L: 'Large' }
+
+export const SUN_LABELS: Record<Sun, string> = {
+  N: 'North',
+  NE: 'North-east',
+  E: 'East',
+  SE: 'South-east',
+  S: 'South',
+  SW: 'South-west',
+  W: 'West',
+  NW: 'North-west',
+}
+
+export const LIGHT_LABELS: Record<Light, string> = { full_sun: 'Full sun', part_sun: 'Part sun', shade: 'Shade' }
+
+export const KIND_LABELS: Record<AreaKind, string> = { balcony: 'Balcony', bed: 'Ground bed' }
+
+export const OUTFIT_LABELS: Record<Outfit, string> = { everyday: 'Everyday', weekend: 'Weekend', gardening: 'Gardening' }
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  leafy_herb: 'Leafy herb',
+  fruiting: 'Fruiting',
+  flowering: 'Flowering',
+  succulent: 'Succulent',
+  shrub: 'Shrub',
+  generic: 'Other',
+}
+
+export type Mark = QuestKind | 'rest'
+
+export const MARK_LABELS: Record<Mark, string> = {
+  water: 'Water quest',
+  protect: 'Protect quest',
+  bring_out: 'Bring out quest',
+  look_in: 'Look in quest',
+  rest: 'Resting',
+}
+
+export const ACTION_LABELS: Record<LogAction, string> = {
+  watered: 'Watered',
+  soil_wet: 'Soil was still wet',
+  sheltered: 'Moved to shelter',
+  unsheltered: 'Brought back out',
+  looked_ok: 'Looked good',
+  looked_off: 'Something was off',
+  stage_changed: 'Stage changed',
+  photo: 'Photo',
+}
+
+export function keysOf<K extends string>(labels: Record<K, string>) {
+  const keys: K[] = []
+  for (const key in labels) keys.push(key)
+  return keys
+}
+
+export const spot = (x: number, y: number) => `column ${x + 1}, row ${y + 1}`
+
+export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
+export const withArticle = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
+
+export const careSummary = ({ water_interval_days, min_temp_f, max_temp_f, max_wind_mph }: ProfileSummary) =>
+  `Water about every ${count(water_interval_days, 'day')}. ` +
+  `Happy between ${min_temp_f}°F and ${max_temp_f}°F. Shelter above ${max_wind_mph} mph wind.`
+
+export const plantNames = (plants: { name: string }[]) => plants.map(({ name }) => name).join(', ')
+
+export function careWords({ action, note }: Pick<HistoryEntry, 'action' | 'note'>) {
+  const stage = action === 'stage_changed' && keysOf(STAGE_LABELS).find((key) => key === note)
+  return stage ? `${ACTION_LABELS[action]} to ${STAGE_LABELS[stage]}` : ACTION_LABELS[action]
+}
+
+const DAY_MS = 86_400_000
+
+export function dayLabel(at: string, today: string, timeZone: string) {
+  const days =
+    (Date.parse(today) - Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at)))) / DAY_MS
+  return days < 1 ? 'Today' : days === 1 ? 'Yesterday' : `${count(days, 'day')} ago`
+}

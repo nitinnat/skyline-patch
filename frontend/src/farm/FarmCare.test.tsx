@@ -1,0 +1,726 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { ActionOut, HistoryEntry } from '../api/types'
+import App from '../App'
+import { demoAction, demoGarden, demoHistory, demoPhoto, demoToday, demoWeatherNow, server } from '../test/handlers'
+import { bridge } from './bridge'
+
+vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null }))
+
+const BASIL = 1
+const TOMATO = 2
+const ALOE = 3
+const ROSEMARY = 4
+const EMPTY = 6
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function serveToday() {
+  const today = structuredClone(demoToday)
+  const reads = vi.fn()
+  server.use(
+    http.get('/api/today', () => {
+      reads()
+      return HttpResponse.json(today)
+    }),
+  )
+  return { today, reads }
+}
+
+function renderFarm() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return userEvent.setup({ pointerEventsCheck: 0 })
+}
+
+async function openPot(potId: number, title: string) {
+  await screen.findByRole('navigation', { name: 'Game' })
+  await screen.findByRole('button', { name: /^Today/ })
+  act(() => bridge.emit('open-pot', potId))
+  return within(await screen.findByRole('dialog', { name: title }))
+}
+
+async function openToday(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: /^Today/ }))
+  return within(await screen.findByRole('dialog', { name: 'Today' }))
+}
+
+const coins = () => document.querySelectorAll('[data-flight] > span')
+
+test('a pot tapped on the farm opens its sheet with its quests as reward cards', async () => {
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  expect(sheet.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual([
+    'Shelter the Tomato',
+    'Look in on the Marigold',
+    'Watering',
+  ])
+  expect(within(sheet.getByRole('group', { name: 'Shelter the Tomato' })).getByText('+15')).toBeInTheDocument()
+  expect(within(sheet.getByRole('group', { name: 'Watering' })).getByRole('button', { name: 'Watered' })).toBeEnabled()
+})
+
+test('a water quest holds the water answers, and the sheet says why it is there', async () => {
+  renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  const water = within(sheet.getByRole('group', { name: 'Water the Basil' }))
+
+  expect(water.getByText(demoToday.quests[0].reason)).toBeInTheDocument()
+  expect(water.getByRole('button', { name: 'Watered' })).toBeInTheDocument()
+  expect(water.getByRole('button', { name: 'Soil still wet' })).toBeInTheDocument()
+  expect(sheet.queryByText('No need to water today.')).not.toBeInTheDocument()
+})
+
+test('a resting pot says why and still takes a water answer', async () => {
+  renderFarm()
+  const sheet = await openPot(ALOE, 'Aloe')
+
+  expect(sheet.getByText('You found the soil still wet.')).toBeInTheDocument()
+  expect(sheet.getByText('No need to water today.')).toBeInTheDocument()
+  expect(sheet.getByRole('button', { name: 'Watered' })).toBeEnabled()
+})
+
+test('Watered posts the answer, toasts the reward and the counter ticks to the new coins', async () => {
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/water', async ({ params, request }) => {
+      posted(params.id, await request.json())
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Nice work. +10 coins.')
+  expect(posted).toHaveBeenCalledExactlyOnceWith('1', { answer: 'watered', note: null })
+  await waitFor(() => expect(coins()).toHaveLength(5))
+})
+
+test('an unpaid answer sends no coins flying', async () => {
+  server.use(http.post('/api/pots/:id/water', () => HttpResponse.json({ ...demoAction, coins_earned: 0 })))
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Soil still wet' }))
+
+  await screen.findByRole('status')
+  expect(coins()).toHaveLength(0)
+})
+
+test('every answer is disabled while one is pending, and Close is not', async () => {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/water', async () => {
+      posted()
+      await gate
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const buttons = ['Watered', 'Soil still wet', 'Sheltered it', 'Looks good', "Something's off"].map((name) =>
+    sheet.getByRole('button', { name }),
+  )
+
+  await user.click(buttons[0])
+
+  await waitFor(() => expect(buttons[0]).toBeDisabled())
+  for (const button of buttons) expect(button).toBeDisabled()
+  expect(sheet.getByRole('button', { name: 'Close' })).toBeEnabled()
+  release()
+  await waitFor(() => expect(buttons[0]).toBeEnabled())
+  expect(posted).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['Sheltered it', 'Shelter the Tomato', '3', 'done'],
+  ['Looks good', 'Look in on the Marigold', '5', 'looks_good'],
+])('%s completes the quest under %s', async (button, title, questId, answer) => {
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/quests/:id/complete', async ({ params, request }) => {
+      posted(params.id, await request.json())
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(within(sheet.getByRole('group', { name: title })).getByRole('button', { name: button }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(demoAction.message)
+  expect(posted).toHaveBeenCalledExactlyOnceWith(questId, { answer, note: null })
+})
+
+test("the note opens from Add a note, goes with Something's off and clears after", async () => {
+  const posted = vi.fn()
+  const answer: ActionOut = { ...demoAction, message: 'Thanks for looking. +5 coins. Your note is saved.' }
+  server.use(
+    http.post('/api/quests/:id/complete', async ({ params, request }) => {
+      posted(params.id, await request.json())
+      return HttpResponse.json(answer)
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(sheet.getByRole('button', { name: 'Add a note' }))
+  expect(sheet.getByText('Goes with the next thing you log.')).toBeInTheDocument()
+  await user.type(sheet.getByLabelText('Note (optional)'), ' Yellow lower leaves ')
+  await user.click(
+    within(sheet.getByRole('group', { name: 'Look in on the Marigold' })).getByRole('button', {
+      name: "Something's off",
+    }),
+  )
+
+  expect(await screen.findByRole('status')).toHaveTextContent(answer.message)
+  expect(posted).toHaveBeenCalledExactlyOnceWith('5', { answer: 'something_off', note: 'Yellow lower leaves' })
+  expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
+})
+
+test('a 409 shows its message, refreshes today and keeps the note', async () => {
+  const { today, reads } = serveToday()
+  server.use(
+    http.post('/api/quests/:id/complete', () => {
+      today.quests[1].status = 'done'
+      return HttpResponse.json({ detail: 'This quest is already closed.' }, { status: 409 })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  await user.click(sheet.getByRole('button', { name: 'Add a note' }))
+  await user.type(sheet.getByLabelText('Note (optional)'), 'Windy')
+  reads.mockClear()
+
+  await user.click(sheet.getByRole('button', { name: 'Sheltered it' }))
+
+  expect(await sheet.findByRole('alert')).toHaveTextContent('This quest is already closed.')
+  await waitFor(() => expect(sheet.queryByRole('button', { name: 'Sheltered it' })).not.toBeInTheDocument())
+  expect(reads).toHaveBeenCalled()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(sheet.getByLabelText('Note (optional)')).toHaveValue('Windy')
+})
+
+test('a failed care action is sent once and shows the server message', async () => {
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/water', () => {
+      posted()
+      return HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })
+    }),
+    http.get('/api/pots/:id/history', () => HttpResponse.json([])),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+
+  expect(await sheet.findByRole('alert')).toHaveTextContent('The garden is napping.')
+  expect(posted).toHaveBeenCalledOnce()
+  expect(sheet.getByRole('button', { name: 'Watered' })).toBeEnabled()
+})
+
+test('closing the sheet while the request runs still shows the toast', async () => {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    http.post('/api/pots/:id/water', async () => {
+      await gate
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Soil still wet' }))
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+  release()
+
+  expect(await screen.findByRole('status')).toHaveTextContent(demoAction.message)
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+
+test('a pot watered today says so in its water card, and the buttons stay enabled', async () => {
+  renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  const water = within(sheet.getByRole('group', { name: 'Water the Basil' }))
+
+  expect(await water.findByText('Watered today.')).toBeInTheDocument()
+  expect(water.getByRole('button', { name: 'Watered' })).toBeEnabled()
+})
+
+test.each<[string, HistoryEntry[]]>([
+  ['watered yesterday', [{ ...demoHistory[0], created_at: '2026-06-15T03:30:00Z' }]],
+  ['only checked today', [{ ...demoHistory[0], action: 'soil_wet' }]],
+  ['with no history', []],
+])('a pot %s has no Watered today. line', async (_, entries) => {
+  server.use(http.get('/api/pots/:id/history', () => HttpResponse.json(entries)))
+  renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await (entries.length ? sheet.findByRole('listitem') : sheet.findByText('Nothing logged for this pot yet.'))
+
+  expect(sheet.queryByText('Watered today.')).not.toBeInTheDocument()
+})
+
+test('the title and Close stay outside the part that scrolls', async () => {
+  renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  const scrolls = (element: HTMLElement) => element.closest<HTMLElement>('.overflow-y-auto')
+
+  expect(scrolls(sheet.getByRole('heading', { name: 'Basil' }))).toBeNull()
+  expect(scrolls(sheet.getByRole('button', { name: 'Close' }))).toBeNull()
+  expect(scrolls(sheet.getByRole('heading', { name: 'History' }))).not.toBeNull()
+})
+
+test('a photo can be added at any time and goes into the history', async () => {
+  const uploaded = vi.fn()
+  const history = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/photo', async ({ params, request }) => {
+      uploaded(params.id, (await request.formData()).get('file'))
+      return HttpResponse.json({ log_id: 99, photo_url: demoPhoto.photo_url }, { status: 201 })
+    }),
+    http.get('/api/pots/:id/history', () => {
+      history()
+      return HttpResponse.json([])
+    }),
+  )
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:leaf' }))
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  const photo = sheet.getByLabelText('Add photo')
+
+  expect(photo).toBeEnabled()
+  expect(photo).toHaveAttribute('type', 'file')
+  expect(photo).toHaveAttribute('accept', 'image/*')
+  expect(photo).toHaveAttribute('capture', 'environment')
+  await user.upload(photo, new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
+
+  expect(await sheet.findByText('Photo saved')).toBeInTheDocument()
+  expect(uploaded).toHaveBeenCalledExactlyOnceWith('1', expect.objectContaining({ type: 'image/jpeg', size: 4 }))
+  await waitFor(() => expect(history).toHaveBeenCalledTimes(2))
+  expect(sheet.getByLabelText('Add photo')).toBeEnabled()
+})
+
+test('a photo the server refuses shows its message', async () => {
+  server.use(
+    http.post('/api/pots/:id/photo', () =>
+      HttpResponse.json({ detail: 'Photos can be at most 10 MB.' }, { status: 413 }),
+    ),
+  )
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:leaf' }))
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.upload(sheet.getByLabelText('Add photo'), new File(['leaf'], 'leaf.jpg', { type: 'image/jpeg' }))
+
+  expect(await sheet.findByRole('alert')).toHaveTextContent('Photos can be at most 10 MB.')
+  expect(sheet.queryByText('Photo saved')).not.toBeInTheDocument()
+})
+
+test('each plant has a stage control with the current stage chosen, and a change sends the patch', async () => {
+  const { today } = serveToday()
+  const patched = vi.fn()
+  server.use(
+    http.patch('/api/plants/:id', async ({ params, request }) => {
+      patched(params.id, await request.json())
+      today.areas[0].pots[1].plants[1].stage = 'growing'
+      return HttpResponse.json(demoGarden.areas[0].pots[1].plants[1])
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const marigold = within(sheet.getByRole('radiogroup', { name: 'Marigold stage' }))
+
+  expect(
+    within(sheet.getByRole('radiogroup', { name: 'Tomato stage' })).getByRole('radio', {
+      name: 'Flowering or fruiting',
+    }),
+  ).toBeChecked()
+  expect(marigold.getByRole('radio', { name: 'Seedling' })).toBeChecked()
+  await user.click(marigold.getByRole('radio', { name: 'Growing' }))
+
+  await waitFor(() => expect(patched).toHaveBeenCalledExactlyOnceWith('3', { stage: 'growing' }))
+  await waitFor(() => expect(marigold.getByRole('radio', { name: 'Growing' })).toBeEnabled())
+  expect(marigold.getByRole('radio', { name: 'Growing' })).toBeChecked()
+})
+
+test('the Sheltered switch sends the patch', async () => {
+  const { today } = serveToday()
+  const patched = vi.fn()
+  server.use(
+    http.patch('/api/pots/:id', async ({ params, request }) => {
+      patched(params.id, await request.json())
+      today.areas[0].pots[0].sheltered = true
+      return HttpResponse.json(demoGarden.areas[0].pots[0])
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  const toggle = sheet.getByRole('switch', { name: 'Sheltered' })
+
+  expect(toggle).not.toBeChecked()
+  expect(toggle).toHaveAccessibleDescription('Moved indoors or under cover.')
+  await user.click(toggle)
+
+  await waitFor(() => expect(patched).toHaveBeenCalledExactlyOnceWith('1', { sheltered: true }))
+  await waitFor(() => expect(toggle).toBeChecked())
+})
+
+test.each([
+  [TOMATO, 'Tomato, Marigold'],
+  [ROSEMARY, 'Rosemary'],
+])('the Sheltered switch gives way to an open protect or bring-out quest on pot %i', async (potId, title) => {
+  renderFarm()
+  const sheet = await openPot(potId, title)
+  const toggle = sheet.getByRole('switch', { name: 'Sheltered' })
+
+  expect(toggle).toBeDisabled()
+  expect(toggle).toHaveAccessibleDescription('Answer the quest above instead.')
+})
+
+test('an empty pot shows no care buttons', async () => {
+  renderFarm()
+  const sheet = await openPot(EMPTY, 'Empty pot')
+
+  expect(sheet.getByText('This pot is empty. Tap Arrange to add a plant.')).toBeInTheDocument()
+  expect(sheet.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+  expect(sheet.queryByLabelText('Add photo')).not.toBeInTheDocument()
+  expect(sheet.getByRole('switch', { name: 'Sheltered' })).toBeInTheDocument()
+})
+
+test('history entries render as a timeline with their words and day', async () => {
+  const asked = vi.fn()
+  const entries: HistoryEntry[] = [
+    { id: 9, action: 'soil_wet', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z' },
+    ...demoHistory.slice(1),
+  ]
+  server.use(
+    http.get('/api/pots/:id/history', ({ params, request }) => {
+      asked(params.id, new URL(request.url).search)
+      return HttpResponse.json(entries)
+    }),
+  )
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  const items = within(await sheet.findByRole('list', { name: 'History' })).getAllByRole('listitem')
+
+  expect(items).toHaveLength(entries.length)
+  expect(within(items[0]).getByText('Soil was still wet')).toBeInTheDocument()
+  expect(within(items[0]).getByText('Today')).toBeInTheDocument()
+  expect(within(items[1]).getByText('Yellow lower leaves.')).toBeInTheDocument()
+  expect(within(items[1]).getByRole('link', { name: 'Photo' })).toHaveAttribute('href', demoPhoto.photo_url)
+  expect(asked).toHaveBeenCalledExactlyOnceWith('2', '?limit=10')
+})
+
+test('a new toast replaces the one showing, and it goes away after 4 seconds', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+  server.use(
+    http.post('/api/quests/:id/complete', ({ params }) =>
+      HttpResponse.json({ ...demoAction, message: `Quest ${String(params.id)} paid.` }),
+    ),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(sheet.getByRole('button', { name: 'Sheltered it' }))
+  expect(await screen.findByText('Quest 3 paid.')).toBeInTheDocument()
+  await waitFor(() => expect(sheet.getByRole('button', { name: 'Looks good' })).toBeEnabled())
+  await user.click(sheet.getByRole('button', { name: 'Looks good' }))
+  expect(await screen.findByText('Quest 5 paid.')).toBeInTheDocument()
+  expect(screen.getAllByRole('status').filter((element) => element.tagName === 'P')).toHaveLength(1)
+
+  act(() => {
+    vi.advanceTimersByTime(3000)
+  })
+  expect(screen.getByText('Quest 5 paid.')).toBeInTheDocument()
+  act(() => {
+    vi.advanceTimersByTime(1000)
+  })
+  expect(screen.queryByText('Quest 5 paid.')).not.toBeInTheDocument()
+})
+
+test('Today lists open quests with rewards, then resting pots, then done quests, and badges the dock', async () => {
+  const user = renderFarm()
+
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Today/ })).toHaveTextContent('4'))
+  const today = await openToday(user)
+  const list = within(today.getByRole('list', { name: "Today's quests" }))
+
+  expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    expect.stringMatching(/^Water the Basil\+10/),
+    expect.stringMatching(/^Shelter the Tomato\+15/),
+    expect.stringMatching(/^Bring the Rosemary back out\+10/),
+    expect.stringMatching(/^Look in on the Marigold\+5/),
+    'Let the Aloe restYou found the soil still wet.',
+    'Water the TomatoDone',
+  ])
+  expect(today.getByText('1 of 5 done')).toBeInTheDocument()
+})
+
+test('a quest is answered straight from Today without opening its pot', async () => {
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/quests/:id/complete', async ({ params, request }) => {
+      posted(params.id, await request.json())
+      return HttpResponse.json(demoAction)
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(
+    within(today.getByRole('group', { name: 'Bring the Rosemary back out' })).getByRole('button', {
+      name: 'Brought it out',
+    }),
+  )
+
+  expect(await screen.findByRole('status')).toHaveTextContent(demoAction.message)
+  expect(posted).toHaveBeenCalledExactlyOnceWith('4', { answer: 'done', note: null })
+})
+
+test("a quest's title in Today opens its pot sheet", async () => {
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(today.getByRole('button', { name: 'Open Rosemary' }))
+
+  expect(await screen.findByRole('dialog', { name: 'Rosemary' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Today' })).not.toBeInTheDocument())
+})
+
+test('a day with every quest answered is celebrated', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('All done for today')).toBeInTheDocument()
+  expect(panel.getByText(/^You earned \d+ coins\./)).toBeInTheDocument()
+})
+
+test('says so kindly when today asks for nothing', async () => {
+  const { today } = serveToday()
+  today.quests = []
+  today.areas[0].pots[2].rest_reason = null
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('Nothing needs doing today.')).toBeInTheDocument()
+})
+
+function laptop(width: number) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('min-width'),
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  vi.stubGlobal('innerWidth', width)
+}
+
+test('on a wide laptop Today is an open side panel, not a drawer, and it can be hidden to a pill', async () => {
+  laptop(1600)
+  const user = renderFarm()
+
+  expect(await screen.findByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Today\d/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: "Hide today's quests" }))
+
+  expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Today, 4 to do' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('on a narrower laptop Today starts as a pill that opens the panel', async () => {
+  laptop(1280)
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Today, 4 to do' }))
+
+  expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+})
+
+test('the farm is told which part of the view the HUD covers', async () => {
+  const insets = vi.fn()
+  const off = bridge.on('set-view-inset', insets)
+  renderFarm()
+
+  await waitFor(() =>
+    expect(insets).toHaveBeenCalledWith(
+      expect.objectContaining({ left: expect.any(Number), top: expect.any(Number), bottom: expect.any(Number) }),
+    ),
+  )
+  off()
+})
+
+test('holding a pot outside arranging switches arranging on and says how to move it', async () => {
+  const modes = vi.fn()
+  const off = bridge.on('set-edit-mode', modes)
+  renderFarm()
+  await screen.findByRole('navigation', { name: 'Game' })
+
+  act(() => bridge.emit('pot-long-press', BASIL))
+
+  expect(await screen.findByText('Arranging is on. Drag the pot to a free square.')).toBeInTheDocument()
+  expect(modes).toHaveBeenLastCalledWith(true)
+  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+  off()
+})
+
+test('an answered quest tells the farm which pot it was for', async () => {
+  const answered = vi.fn()
+  const off = bridge.on('quest-answered', answered)
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+
+  await waitFor(() => expect(answered).toHaveBeenCalledWith({ potId: BASIL, kind: 'water' }))
+  off()
+})
+
+test('the HUD shows the live temperature and condition, and its popover the day ahead', async () => {
+  const user = renderFarm()
+
+  expect(await screen.findByText('72°F, partly cloudy')).toBeInTheDocument()
+  expect(screen.getByText('Windy today')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Weather details' }))
+
+  const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
+  expect(popover.getByText('High 84°F, low 58°F')).toBeInTheDocument()
+  expect(popover.getByText('8 mph')).toBeInTheDocument()
+})
+
+test('with no live weather the HUD shows the forecast', async () => {
+  server.use(
+    http.get('/api/weather/now', () =>
+      HttpResponse.json({ ...demoWeatherNow, condition: 'unknown', temperature_f: null, wind_mph: null, is_day: null }),
+    ),
+  )
+  const { today } = serveToday()
+  renderFarm()
+
+  expect(await screen.findByText('High 84°F, low 58°F')).toBeInTheDocument()
+  expect(today.weather).not.toBeNull()
+})
+
+test('the HUD says Weather unavailable when there is no weather at all', async () => {
+  server.use(
+    http.get('/api/weather/now', () =>
+      HttpResponse.json({ ...demoWeatherNow, condition: 'unknown', temperature_f: null, wind_mph: null, is_day: null }),
+    ),
+  )
+  const { today } = serveToday()
+  today.weather = null
+  renderFarm()
+
+  expect(await screen.findByText('Weather unavailable')).toBeInTheDocument()
+})
+
+test('when today cannot be loaded the farm says so with Try again', async () => {
+  server.use(http.get('/api/today', () => HttpResponse.json({ detail: 'The garden is napping.' }, { status: 500 })))
+  const user = renderFarm()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("Today's quests could not load. The garden is napping.")
+  server.resetHandlers()
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+})
+
+test('a garden with no areas points to Setup from the farm', async () => {
+  server.use(http.get('/api/garden', () => HttpResponse.json({ ...demoGarden, areas: [] })))
+  renderFarm()
+
+  expect(await screen.findByText('Your garden has no areas yet')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Go to Setup' })).toHaveAttribute('href', '/setup')
+})
+
+test('the weather can be set by hand: it drives the farm, shows a Not live badge and is remembered', async () => {
+  window.localStorage.clear()
+  const sent = vi.fn()
+  const off = bridge.on('set-weather', sent)
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Weather details' }))
+  const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
+  expect(popover.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
+
+  expect(screen.getByText('Not live')).toBeInTheDocument()
+  expect(await screen.findByText('72°F, heavy rain')).toBeInTheDocument()
+  await waitFor(() => expect(sent).toHaveBeenLastCalledWith(expect.objectContaining({ condition: 'heavy_rain' })))
+  expect(window.localStorage.getItem('garden.weather-choice')).toBe('heavy_rain')
+
+  await user.click(popover.getByRole('button', { name: 'Windy' }))
+  await waitFor(() =>
+    expect(sent).toHaveBeenLastCalledWith(expect.objectContaining({ condition: 'clear', wind_mph: 25 })),
+  )
+  await user.click(popover.getByRole('button', { name: /^Live weather/ }))
+  await waitFor(() => expect(sent).toHaveBeenLastCalledWith(demoWeatherNow))
+  expect(screen.queryByText('Not live')).not.toBeInTheDocument()
+  off()
+  window.localStorage.clear()
+})
+
+test('the yard switch lists the yards the farm reports, focuses the one chosen and follows the yard in view', async () => {
+  const focused = vi.fn()
+  const off = bridge.on('focus-yard', focused)
+  const user = renderFarm()
+  await screen.findByRole('navigation', { name: 'Game' })
+
+  act(() =>
+    bridge.emit('yards', [
+      { areaId: 1, name: 'Front yard' },
+      { areaId: 2, name: 'Balcony' },
+    ]),
+  )
+  const yards = within(screen.getByRole('radiogroup', { name: 'Yards' }))
+  expect(yards.getByRole('radio', { name: 'Front yard' })).toBeChecked()
+  await user.click(yards.getByRole('radio', { name: 'Balcony' }))
+
+  expect(focused).toHaveBeenCalledWith(2)
+  expect(yards.getByRole('radio', { name: 'Balcony' })).toBeChecked()
+  act(() => bridge.emit('yard-focused', 1))
+  expect(yards.getByRole('radio', { name: 'Front yard' })).toBeChecked()
+  off()
+})
+
+test('the dock has a Weather button that opens the weather sheet with a tile for every sky', async () => {
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Weather' }))
+
+  const sheet = within(await screen.findByRole('dialog', { name: '72°F' }))
+  expect(
+    ['Clear', 'Cloudy', 'Fog', 'Drizzle', 'Rain', 'Heavy rain', 'Snow', 'Storm', 'Windy'].map((name) =>
+      sheet.getByRole('button', { name }).getAttribute('aria-pressed'),
+    ),
+  ).toEqual(Array(9).fill('false'))
+  expect(sheet.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
+})

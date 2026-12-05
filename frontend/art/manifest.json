@@ -1,0 +1,179 @@
+{
+  "pot_s": {
+    "grid": "sprites/pot_s.txt"
+  },
+  "pot_m": {
+    "grid": "sprites/pot_m.txt"
+  },
+  "pot_l": {
+    "grid": "sprites/pot_l.txt"
+  },
+  "cover": {
+    "grid": "sprites/cover.txt"
+  },
+  "plant_leafy_herb_seedling": {
+    "grid": "sprites/plant_leafy_herb_seedling.txt"
+  },
+  "plant_leafy_herb_growing": {
+    "grid": "sprites/plant_leafy_herb_growing.txt"
+  },
+  "plant_leafy_herb_blooming": {
+    "grid": "sprites/plant_leafy_herb_blooming.txt"
+  },
+  "plant_leafy_herb_dormant": {
+    "grid": "sprites/plant_leafy_herb_dormant.txt"
+  },
+  "plant_fruiting_seedling": {
+    "grid": "sprites/plant_fruiting_seedling.txt"
+  },
+  "plant_fruiting_growing": {
+    "grid": "sprites/plant_fruiting_growing.txt"
+  },
+  "plant_fruiting_blooming": {
+    "grid": "sprites/plant_fruiting_blooming.txt"
+  },
+  "plant_fruiting_dormant": {
+    "grid": "sprites/plant_fruiting_dormant.txt"
+  },
+  "plant_flowering_seedling": {
+    "grid": "sprites/plant_flowering_seedling.txt"
+  },
+  "plant_flowering_growing": {
+    "grid": "sprites/plant_flowering_growing.txt"
+  },
+  "plant_flowering_blooming": {
+    "grid": "sprites/plant_flowering_blooming.txt"
+  },
+  "plant_flowering_dormant": {
+    "grid": "sprites/plant_flowering_dormant.txt"
+  },
+  "plant_succulent_seedling": {
+    "grid": "sprites/plant_succulent_seedling.txt"
+  },
+  "plant_succulent_growing": {
+    "grid": "sprites/plant_succulent_growing.txt"
+  },
+  "plant_succulent_blooming": {
+    "grid": "sprites/plant_succulent_blooming.txt"
+  },
+  "plant_succulent_dormant": {
+    "grid": "sprites/plant_succulent_dormant.txt"
+  },
+  "plant_shrub_seedling": {
+    "grid": "sprites/plant_shrub_seedling.txt"
+  },
+  "plant_shrub_growing": {
+    "grid": "sprites/plant_shrub_growing.txt"
+  },
+  "plant_shrub_blooming": {
+    "grid": "sprites/plant_shrub_blooming.txt"
+  },
+  "plant_shrub_dormant": {
+    "grid": "sprites/plant_shrub_dormant.txt"
+  },
+  "plant_generic_seedling": {
+    "grid": "sprites/plant_generic_seedling.txt"
+  },
+  "plant_generic_growing": {
+    "grid": "sprites/plant_generic_growing.txt"
+  },
+  "plant_generic_blooming": {
+    "grid": "sprites/plant_generic_blooming.txt"
+  },
+  "plant_generic_dormant": {
+    "grid": "sprites/plant_generic_dormant.txt"
+  },
+  "mark_water": {
+    "grid": "sprites/mark_water.txt"
+  },
+  "mark_protect": {
+    "grid": "sprites/mark_protect.txt"
+  },
+  "mark_bring_out": {
+    "grid": "sprites/mark_bring_out.txt"
+  },
+  "mark_look_in": {
+    "grid": "sprites/mark_look_in.txt"
+  },
+  "mark_rest": {
+    "grid": "sprites/mark_rest.txt"
+  },
+  "tile_grass": {
+    "grid": "sprites/tile_grass.txt"
+  },
+  "tile_path": {
+    "grid": "sprites/tile_path.txt"
+  },
+  "tile_tree": {
+    "grid": "sprites/tile_tree.txt"
+  },
+  "tile_fence": {
+    "grid": "sprites/tile_fence.txt"
+  },
+  "tile_yard": {
+    "grid": "sprites/tile_yard.txt"
+  },
+  "tile_balcony": {
+    "grid": "sprites/tile_balcony.txt"
+  },
+  "tile_railing": {
+    "grid": "sprites/tile_railing.txt"
+  },
+  "cottage": {
+    "grid": "sprites/cottage.txt"
+  },
+  "shop": {
+    "grid": "sprites/shop.txt"
+  },
+  "shed": {
+    "grid": "sprites/shed.txt"
+  },
+  "hero_down_0": {
+    "grid": "sprites/hero_down_0.txt"
+  },
+  "hero_down_1": {
+    "grid": "sprites/hero_down_1.txt"
+  },
+  "hero_up_0": {
+    "grid": "sprites/hero_up_0.txt"
+  },
+  "hero_up_1": {
+    "grid": "sprites/hero_up_1.txt"
+  },
+  "hero_left_0": {
+    "grid": "sprites/hero_left_0.txt"
+  },
+  "hero_left_1": {
+    "grid": "sprites/hero_left_1.txt"
+  },
+  "hero_right_0": {
+    "grid": "sprites/hero_right_0.txt"
+  },
+  "hero_right_1": {
+    "grid": "sprites/hero_right_1.txt"
+  },
+  "deco_fence": {
+    "grid": "sprites/deco_fence.txt"
+  },
+  "deco_stepping_stone": {
+    "grid": "sprites/deco_stepping_stone.txt"
+  },
+  "deco_flower_bed": {
+    "grid": "sprites/deco_flower_bed.txt"
+  },
+  "deco_signpost": {
+    "grid": "sprites/deco_signpost.txt"
+  },
+  "deco_barrel": {
+    "grid": "sprites/deco_barrel.txt"
+  },
+  "deco_lantern": {
+    "grid": "sprites/deco_lantern.txt"
+  },
+  "deco_bench": {
+    "grid": "sprites/deco_bench.txt"
+  },
+  "deco_well": {
+    "grid": "sprites/deco_well.txt"
+  }
+}

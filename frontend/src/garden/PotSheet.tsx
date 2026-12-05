@@ -1,0 +1,165 @@
+import { useState } from 'react'
+import type { Quest, TodayPot } from '../api/types'
+import { NoteIcon } from '../components/icons'
+import { PlantThumb } from '../components/PlantThumb'
+import { ErrorText, Pill, Sheet } from '../components/ui'
+import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
+import { type Answer, type CareEvents, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
+import { History, usePotHistory } from './History'
+import { PhotoInput } from './PhotoInput'
+import { ShelterSwitch, StageSelect } from './PotSettings'
+
+function NoteField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="contents">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="pressable order-1 flex min-h-11 items-center justify-center gap-2 rounded-full bg-cream py-1 pr-4 pl-1 text-sm font-bold text-ink shadow-chip ring-1 ring-line"
+        onClick={() => setOpen(!open)}
+      >
+        <span className="grid size-9 place-items-center rounded-full bg-sun-soft text-[#7a5408]">
+          <NoteIcon size={18} />
+        </span>
+        {open ? 'Hide the note' : value ? 'Edit the note' : 'Add a note'}
+      </button>
+      <div
+        className={
+          'order-3 col-span-2 grid transition-[grid-template-rows,opacity] duration-300 ease-(--ease-out) motion-reduce:transition-none ' +
+          (open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')
+        }
+        inert={!open}
+      >
+        <div className="overflow-hidden">
+          <label className="mt-1 grid gap-1.5 px-0.5 pb-1 text-[0.8125rem] font-bold text-ink-soft">
+            Note (optional)
+            <textarea
+              rows={2}
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              placeholder="Yellow lower leaves, new buds..."
+              className={
+                'w-full resize-none rounded-[0.875rem] bg-cream px-3.5 py-3 font-semibold text-ink ring-1 ring-line ' +
+                'outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60'
+              }
+            />
+          </label>
+          <p className="px-0.5 pb-3 text-[0.8125rem] font-semibold text-ink-soft">Goes with the next thing you log.</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function PotSheet({
+  pot,
+  quests,
+  day,
+  timezone,
+  dip,
+  onToast,
+  onPaid,
+  onClose,
+}: CareEvents & {
+  dip?: number
+  pot: TodayPot
+  quests: Quest[]
+  day: string
+  timezone: string
+  onClose: () => void
+}) {
+  const [draft, setDraft] = useState('')
+  const history = usePotHistory(pot.id).data
+  const wateredToday = history?.some(
+    ({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today',
+  )
+  const care = useCare(pot.id, { onToast, onPaid }, () => setDraft(''))
+  const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
+  const water = open.find((quest) => quest.kind === 'water')
+  const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) =>
+    care.mutate({ send: choice.send, note: draft.trim() || null, from, kind: quest.kind })
+  const [lead] = pot.plants
+  const subtitle = pot.plants.length > 0 && (
+    <div className="flex flex-wrap gap-1.5">
+      {lead.light && <Pill className="bg-sun-soft text-[#7a5408]">{LIGHT_LABELS[lead.light]}</Pill>}
+      {pot.plants.some(({ estimated }) => estimated) && (
+        <Pill className="bg-coin-soft text-[#7a5408] ring-1 ring-coin/40">Estimated</Pill>
+      )}
+      {pot.sheltered && <Pill className="bg-shield-soft text-shield">Sheltered</Pill>}
+    </div>
+  )
+  return (
+    <Sheet
+      title={plantNames(pot.plants) || 'Empty pot'}
+      media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
+      subtitle={subtitle}
+      snap
+      dip={dip}
+      onClose={onClose}
+    >
+      {pot.plants.length ? (
+        <>
+          {pot.rest_reason && (
+            <div className="flex items-start gap-3 rounded-card bg-rest-soft p-3.5">
+              <MarkBadge mark="rest" size="sm" />
+              <div>
+                <p className="font-bold">{pot.rest_reason}</p>
+                <p className="text-sm text-ink-soft">No need to water today.</p>
+              </div>
+            </div>
+          )}
+          <div className="grid gap-3">
+            {open
+              .filter((quest) => quest.kind !== 'water')
+              .map((quest) => (
+                <QuestCard
+                  key={quest.id}
+                  mark={quest.kind}
+                  title={quest.title}
+                  reason={quest.reason}
+                  reward={quest.reward_coins}
+                  answers={questAnswers(quest)}
+                  pending={care.isPending}
+                  onAnswer={answer(quest)}
+                />
+              ))}
+            <QuestCard
+              mark="water"
+              title={water ? water.title : 'Watering'}
+              reason={water ? water.reason : 'Log it whenever you water.'}
+              note={wateredToday ? 'Watered today.' : undefined}
+              reward={water?.reward_coins}
+              answers={waterAnswers(pot.id)}
+              pending={care.isPending}
+              onAnswer={answer({ kind: 'water' })}
+              className={water ? '' : 'bg-transparent shadow-none'}
+            />
+          </div>
+          <ErrorText error={care.error} />
+          <div className="grid grid-cols-2 gap-x-2">
+            <NoteField value={draft} onChange={setDraft} />
+            <PhotoInput potId={pot.id} />
+          </div>
+          <section aria-label="Plants" className="grid gap-3">
+            {pot.plants.map((plant) => (
+              <StageSelect key={plant.id} potId={pot.id} plant={plant} />
+            ))}
+          </section>
+        </>
+      ) : (
+        <p className="rounded-card bg-cream p-4 text-ink-soft ring-1 ring-line">
+          This pot is empty. Tap Arrange to add a plant.
+        </p>
+      )}
+      <ShelterSwitch
+        pot={pot}
+        asked={quests.some(
+          ({ pot_id, status, kind }) =>
+            pot_id === pot.id && status === 'open' && (kind === 'protect' || kind === 'bring_out'),
+        )}
+      />
+      <History potId={pot.id} day={day} timezone={timezone} />
+    </Sheet>
+  )
+}

@@ -1,0 +1,39 @@
+import { type DefaultOptions, type QueryClient, useQuery } from '@tanstack/react-query'
+import { api, ApiError } from './client'
+
+export const keys = {
+  garden: ['garden'],
+  today: ['today'],
+  farm: ['farm'],
+  history: (potId: number) => ['history', potId],
+  profile: (id: number) => ['profile', id],
+}
+
+export const retry = (failures: number, error: Error) =>
+  failures < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500)
+
+// The default network mode parks a request made while the browser says it is offline and sends it later,
+// so a tap in the garden could be logged hours afterwards. Always send at once and fail visibly instead.
+export const defaultOptions: DefaultOptions = {
+  queries: { retry, networkMode: 'always' },
+  mutations: { networkMode: 'always' },
+}
+
+export const invalidateCoinsAndQuests = (client: QueryClient) =>
+  Promise.all([keys.today, keys.farm].map((queryKey) => client.invalidateQueries({ queryKey })))
+
+export const invalidateGarden = (client: QueryClient) =>
+  Promise.all([client.invalidateQueries({ queryKey: keys.garden }), invalidateCoinsAndQuests(client)])
+
+export const invalidateHistory = (client: QueryClient, potId: number) =>
+  client.invalidateQueries({ queryKey: keys.history(potId) })
+
+const gardenIfAny = () =>
+  api.getGarden().catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  })
+
+export const useGarden = () => useQuery({ queryKey: keys.garden, queryFn: gardenIfAny })
+export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getToday })
+export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })

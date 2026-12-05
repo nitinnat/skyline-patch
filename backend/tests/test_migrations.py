@@ -1,0 +1,157 @@
+import asyncio
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from sqlalchemy import make_url, text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from app.config import settings
+
+BACKEND = Path(__file__).resolve().parents[1]
+SCRATCH = make_url(settings.test_database_url).set(database="garden_migration_test")
+assert SCRATCH.database == "garden_migration_test"
+VERSION = "SELECT version_num FROM alembic_version"
+
+
+async def run(url, *statements: str) -> list:
+    engine = create_async_engine(url, isolation_level="AUTOCOMMIT")
+    async with engine.connect() as conn:
+        results = [(await conn.execute(text(statement))) for statement in statements]
+        rows = results[-1].all() if results[-1].returns_rows else []
+    await engine.dispose()
+    return rows
+
+
+def sql(*statements: str) -> list:
+    return asyncio.run(run(SCRATCH, *statements))
+
+
+def alembic(*args: str) -> subprocess.CompletedProcess:
+    env = {**os.environ, "DATABASE_URL": SCRATCH.render_as_string(hide_password=False)}
+    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True)
+
+
+@pytest.fixture
+def scratch_database():
+    """A database of its own on the test server, so the real migrations run on something other than `garden`."""
+    drop = f'DROP DATABASE IF EXISTS "{SCRATCH.database}" WITH (FORCE)'
+    asyncio.run(run(settings.test_database_url, drop, f'CREATE DATABASE "{SCRATCH.database}"'))
+    yield
+    asyncio.run(run(settings.test_database_url, drop))
+
+
+def stage_one_garden() -> None:
+    assert alembic("upgrade", "0001").returncode == 0
+    sql(
+        "INSERT INTO gardens (name, latitude, longitude, timezone, coins) VALUES ('Home', 40.0, -100.0, 'America/Chicago', 0)",
+        "INSERT INTO areas (garden_id, name, width_ft, depth_ft, sun, rain_reaches, sort_order) VALUES (1, 'Balcony', 4, 2, 'S', true, 0)",
+        "INSERT INTO pots (area_id, x, y, size, sheltered, interval_factor, created_at) VALUES (1, 0, 0, 'M', false, 1.0, now())",
+        "INSERT INTO care_profiles (species_key, display_name, category, water_interval_days, min_temp_f, max_temp_f, "
+        "max_wind_mph, details, needs_review) VALUES "
+        "('pudina', 'Pudina', 'leafy_herb', 4, 33, 91, 22, '{}', false), "
+        "('mystery cutting', 'Mystery cutting', 'generic', 3, 40, 95, 30, '{}', true)",
+    )
+
+
+def test_upgrade_links_stage_one_profiles_and_keeps_their_numbers(scratch_database):
+    stage_one_garden()
+
+    upgraded = alembic("upgrade", "head")
+
+    assert upgraded.returncode == 0, upgraded.stderr
+    assert sql(
+        "SELECT species_key, catalogue_key, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, look, form "
+        "FROM care_profiles ORDER BY id"
+    ) == [("pudina", "mint", 4.0, 33, 91, 22, None, None), ("mystery cutting", None, 3.0, 40, 95, 30, None, None)]
+    assert sql("SELECT outfit, beard FROM gardens") == [("everyday", True)]
+    assert sql("SELECT kind, removed_at FROM areas") == [("balcony", None)]
+
+
+def test_a_removed_pot_frees_its_cell_after_the_upgrade(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "head")
+
+    sql(
+        "UPDATE pots SET removed_at = now()",
+        "INSERT INTO pots (area_id, x, y, size, sheltered, interval_factor, created_at) VALUES (1, 0, 0, 'S', false, 1.0, now())",
+    )
+
+    assert sql("SELECT count(*) FROM pots") == [(2,)]
+
+
+def test_downgrade_refuses_while_removed_things_exist(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "head")
+    sql("UPDATE pots SET removed_at = now()")
+    head = sql(VERSION)
+
+    refused = alembic("downgrade", "0001")
+
+    assert refused.returncode != 0 and "1 removed pots and 0 removed areas" in refused.stderr
+    assert sql(VERSION) == head
+    assert sql("SELECT count(*) FROM pots WHERE removed_at IS NOT NULL") == [(1,)]
+
+    sql("UPDATE pots SET removed_at = NULL")
+    downgraded = alembic("downgrade", "0001")
+    assert downgraded.returncode == 0, downgraded.stderr
+    assert sql(VERSION) == [("0001",)]
+
+
+def test_0003_gives_every_existing_pot_a_one_cell_footprint(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0002").returncode == 0
+
+    upgraded = alembic("upgrade", "0003")
+
+    assert upgraded.returncode == 0, upgraded.stderr
+    assert sql("SELECT x, y, w, h, size FROM pots") == [(0, 0, 1, 1, "M")]
+
+
+def test_0003_downgrade_refuses_while_a_pot_covers_more_than_one_cell(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "head")
+    sql("UPDATE pots SET w = 2")
+    head = sql(VERSION)
+
+    refused = alembic("downgrade", "0002")
+
+    assert refused.returncode != 0 and "1 pots cover more than one cell" in refused.stderr
+    assert sql(VERSION) == head
+
+    sql("UPDATE pots SET w = 1")
+    assert alembic("downgrade", "0002").returncode == 0
+    assert sql(VERSION) == [("0002",)]
+
+
+def test_a_photo_entry_fits_the_care_log_after_the_upgrade(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+
+    sql("INSERT INTO care_logs (garden_id, pot_id, action, photo_path, created_at) VALUES (1, 1, 'photo', 'a.png', now())")
+
+    assert sql("SELECT action, photo_path FROM care_logs") == [("photo", "a.png")]
+
+
+def test_0004_adds_an_empty_place_name(scratch_database):
+    stage_one_garden()
+
+    assert alembic("upgrade", "head").returncode == 0
+    assert sql("SELECT name, place_name FROM gardens") == [("Home", None)]
+
+
+def test_0004_downgrade_refuses_while_a_garden_has_a_place_name(scratch_database):
+    stage_one_garden()
+    alembic("upgrade", "head")
+    sql("UPDATE gardens SET place_name = 'Plainview, Nebraska'")
+
+    refused = alembic("downgrade", "0003")
+
+    assert refused.returncode != 0 and "1 gardens have a place name" in refused.stderr
+    assert sql("SELECT place_name FROM gardens") == [("Plainview, Nebraska",)]
+
+    sql("UPDATE gardens SET place_name = NULL")
+    assert alembic("downgrade", "0003").returncode == 0
+    assert sql(VERSION) == [("0003",)]
