@@ -91,6 +91,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     })
   }, [editing])
   useEffect(() => () => bridge.emit('set-edit-mode', false), [])
+  useEffect(() => bridge.on('yard-focused', setYard), [])
   useEffect(
     () =>
       bridge.on('yards', (next) => {
