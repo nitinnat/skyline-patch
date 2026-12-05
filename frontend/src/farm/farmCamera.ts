@@ -37,6 +37,8 @@ export type CameraMode =
   | { kind: 'pan'; grab: Ground; raw: Ground; last: [number, number, number]; velocity: Ground }
   | { kind: 'glide'; left: Ground }
 
+export const around = ({ x, z }: Ground): Box => ({ x: x - 0.5, y: z - 0.5, w: 1, h: 1 })
+
 const STILL: Ground = { x: 0, z: 0 }
 const NO_INSET: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
 const REST_SPEED = 0.05
@@ -52,6 +54,8 @@ export class FarmCamera {
   focus: Ground = { x: 0, z: 0 }
   distance = 20
   inset: ViewInset = NO_INSET
+  // A box that following keeps in view beside the hero, such as the pot a quest visit walks him to.
+  alongside: Box | null = null
   private zoomTarget: number | null = null
   private waiting: ViewInset | null = null
   private sheetPot: Box | null = null
@@ -219,6 +223,7 @@ export class FarmCamera {
       const { focus, distance } = this.beforeSheet
       this.beforeSheet = null
       this.inset = inset
+      if (this.mode.kind === 'follow') return
       this.mode = { kind: 'glide', left: { x: focus.x - this.focus.x, z: focus.z - this.focus.z } }
       this.zoomTarget = distance
       return
@@ -285,8 +290,10 @@ export class FarmCamera {
       mode.left = { x: mode.left.x - step.x, z: mode.left.z - step.z }
       if (Math.abs(mode.left.x) + Math.abs(mode.left.z) <= 0.001) this.mode = { kind: 'free', velocity: STILL }
     } else if (mode.kind === 'follow') {
+      const { centre, distance } = this.alongside ? this.frame([around(hero), this.alongside]) : { centre: hero, distance: 0 }
+      if (distance > this.distance) this.distance = approach(this.distance, clampDistance(distance, aspect), dt, 4)
       const shift = this.shiftFrom(this.focus)
-      this.focus = { x: approach(this.focus.x, hero.x + shift.x, dt, 5), z: approach(this.focus.z, hero.z + shift.z, dt, 5) }
+      this.focus = { x: approach(this.focus.x, centre.x + shift.x, dt, 5), z: approach(this.focus.z, centre.z + shift.z, dt, 5) }
     } else {
       const coasted = coast(this.focus, mode.velocity, dt)
       this.focus = coasted.focus

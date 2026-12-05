@@ -1,4 +1,4 @@
-import type { CatalogueItem, Decoration, FarmOut } from '../api/types'
+import type { CatalogueItem, Decoration, FarmOut, FarmPot } from '../api/types'
 
 export type Point = { x: number; y: number }
 export type Direction = 'up' | 'left' | 'right' | 'down'
@@ -64,6 +64,20 @@ export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: P
     }
   }
   return null
+}
+
+// The camera looks north, so a tall plant hides a hero standing behind it. A visit walks him to a side of the pot or
+// in front of it unless going round is more than BEHIND_STEPS longer.
+const BEHIND_STEPS = 6
+
+export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot: FarmPot): Point[] | null {
+  const scored = pot.tiles.flatMap((tile) =>
+    neighbours(pointOf(tile)).flatMap((beside) => {
+      const path = findPath(farm, blocked, from, beside)
+      return path ? [{ path, cost: path.length + (beside.y < pot.tile_y ? BEHIND_STEPS : 0) }] : []
+    }),
+  )
+  return scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
 }
 
 // The shop or shed a tap lands on, by its whole footprint or its door: the panel it opens straight away.
