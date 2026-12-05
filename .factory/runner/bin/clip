@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# clip <recording.webm> <out-name> [width] [fps]: turns a Playwright recording into <out-name>.gif (palette-optimised, loops,
+# plays inline on GitHub) and <out-name>.mp4 (to link under it). Keep the GIF under about 8 MB: fewer seconds, or a smaller width.
+set -euo pipefail
+in=${1:?usage: clip <recording.webm> <out-name> [width] [fps]}
+out=${2:?usage: clip <recording.webm> <out-name> [width] [fps]}
+width=${3:-800}
+fps=${4:-12}
+ffmpeg -loglevel error -y -i "$in" -vf "fps=$fps,scale=$width:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" -loop 0 "$out.gif"
+ffmpeg -loglevel error -y -i "$in" -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart -an "$out.mp4"
+ls -lh "$out.gif" "$out.mp4" | awk '{print $5, $NF}'
+size=$(stat -c %s "$out.gif")
+((size <= 8 * 1024 * 1024)) || echo "clip: $out.gif is over 8 MB; record fewer seconds or pass a smaller width" >&2
