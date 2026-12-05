@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# app-up [repo]: (re)starts the game from a checkout on a fresh throwaway database holding the demo garden.
+# Backend on http://localhost:8000, the game on http://localhost:5173 (its /api proxy reaches "backend", which is this box).
+set -euo pipefail
+repo=$(cd "${1:-/work/repo}" && pwd)
+pg-start
+for name in backend frontend; do
+  [[ ! -f /tmp/app-$name.pid ]] || kill "$(cat /tmp/app-$name.pid)" 2>/dev/null || true
+done
+sleep 1
+PGOPTIONS="-c client_min_messages=warning" psql -q -h localhost -U postgres -c "drop database if exists garden_play with (force)" -c "create database garden_play owner garden"
+export DATABASE_URL=postgresql+asyncpg://garden:garden@localhost:5432/garden_play
+mkdir -p /tmp/media
+cd "$repo/backend"
+alembic upgrade head >/tmp/app-migrate.log 2>&1 || { cat /tmp/app-migrate.log; exit 1; }
+python -m app.dev.seed
+nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 >/tmp/app-backend.log 2>&1 &
+echo $! >/tmp/app-backend.pid
+cd "$repo/frontend"
+nohup node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort >/tmp/app-frontend.log 2>&1 &
+echo $! >/tmp/app-frontend.pid
+for _ in $(seq 60); do
+  if curl -fs http://localhost:8000/api/health >/dev/null && curl -fs http://localhost:5173/ >/dev/null; then
+    echo "The game is up at http://localhost:5173 (logs: /tmp/app-backend.log, /tmp/app-frontend.log)"
+    exit 0
+  fi
+  sleep 1
+done
+echo "The game did not come up. Last lines of each log:" >&2
+tail -n 20 /tmp/app-backend.log /tmp/app-frontend.log >&2
+exit 1
