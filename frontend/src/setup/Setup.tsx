@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { api } from '../api/client'
 import type { Area, Garden } from '../api/types'
 import { ChevronIcon, LayoutIcon, PlusIcon } from '../components/icons'
@@ -308,6 +308,7 @@ function FirstRun({ garden }: { garden: Garden | null }) {
 
 export function Setup({ garden }: { garden: Garden | null }) {
   const [welcome] = useState(() => !garden?.areas.length)
+  const { state } = useLocation()
   const { toast, show } = useToast()
   return (
     <div className="min-h-dvh bg-paper bg-[radial-gradient(ellipse_at_top,#f3ead3,transparent_60%)] pb-[calc(env(safe-area-inset-bottom)+2rem)]">
@@ -316,7 +317,12 @@ export function Setup({ garden }: { garden: Garden | null }) {
         <FirstRun garden={garden} />
       ) : (
         <div className="mx-auto max-w-6xl px-4 py-5 lg:py-8">
-          <GardenDetails garden={garden} panel={panel} onSaved={(message) => show(message)}>
+          <GardenDetails
+            garden={garden}
+            panel={panel}
+            startEditing={state?.locate === true}
+            onSaved={(message) => show(message)}
+          >
             <Areas garden={garden} onSaved={(message) => show(message)} />
             <PairingPanel className={panel} />
           </GardenDetails>
