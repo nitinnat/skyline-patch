@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../world/motion'
 import { CoinIcon } from './icons'
 
-const TICK_MS = 650
+export const TICK_MS = 650
 
 export function useEased(value: number, ms: number) {
   const [shown, setShown] = useState(value)
