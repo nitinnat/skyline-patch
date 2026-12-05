@@ -187,7 +187,7 @@ export function QuestCard({
   ) : (
     title
   )
-  // The error line is always two lines tall, so the answers stay put when a failed answer shows its message.
+  // A failed answer's message lays over the reason line, so the answers never move under the finger.
   if (compact)
     return (
       <div
@@ -202,12 +202,16 @@ export function QuestCard({
           <p className="min-w-0">{heading}</p>
           {reward !== undefined && <CoinPill coins={reward} />}
         </div>
-        <p
-          role={error ? 'alert' : undefined}
-          className="min-h-[2lh] text-sm leading-tight font-bold break-words text-berry"
-        >
-          {error}
-        </p>
+        {reason && (
+          <div className="relative min-w-0">
+            <p className="text-sm leading-tight break-words text-ink-soft">{reason}</p>
+            {error && (
+              <p role="alert" className="absolute inset-0 bg-cream text-sm leading-tight font-bold break-words text-berry">
+                {error}
+              </p>
+            )}
+          </div>
+        )}
         {answers.length > 0 && (
           <div className="grid auto-cols-fr grid-flow-col gap-1.5">
             {answers.map((answer) => (
