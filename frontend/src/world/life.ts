@@ -72,6 +72,49 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
   })
 }
 
+export function playLevelBurst(parent: THREE.Object3D, height = 1.7) {
+  const reduced = reducedMotion()
+  const count = reduced ? 10 : 36
+  const life = reduced ? 0.7 : 1.6
+  const material = new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  const sparks = new THREE.InstancedMesh(sparkGeo, material, count)
+  sparks.frustumCulled = false
+  const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  const glow = new THREE.Mesh(ringGeo, glowMaterial)
+  glow.position.y = 0.03
+  const burst = new THREE.Group().add(sparks, glow)
+  parent.add(burst)
+  const seeds = Array.from({ length: count }, (_, i) => ({
+    angle: (i / count) * Math.PI * 2 + rand(i + 2),
+    reach: height * (0.32 + rand(i + 4) * 0.22),
+    rise: height * (0.35 + rand(i + 6) * 0.75),
+    delay: rand(i + 8) * life * 0.3,
+  }))
+  play((t) => {
+    if (t >= life) {
+      parent.remove(burst)
+      sparks.dispose()
+      material.dispose()
+      glowMaterial.dispose()
+      return false
+    }
+    seeds.forEach(({ angle, reach, rise, delay }, i) => {
+      const k = Math.max(0, Math.min(1, (t - delay) / (life - delay)))
+      const out = 1 - (1 - k) ** 3
+      const a = angle + (reduced ? 0 : out * 2.4)
+      at.set(Math.cos(a) * reach * (0.6 + out * 0.4), height * 0.15 + rise * (reduced ? 0.5 : out), Math.sin(a) * reach * (0.6 + out * 0.4))
+      const s = 0.055 * height * Math.sin(k * Math.PI)
+      sparks.setMatrixAt(i, matrix.compose(at, spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 6 + i), size.set(s * 0.7, s * 1.4, s * 0.7)))
+    })
+    sparks.instanceMatrix.needsUpdate = true
+    material.opacity = Math.min(1, (life - t) / (life * 0.35))
+    const swell = 1 - (1 - Math.min(1, t / (life * 0.6))) ** 3
+    glow.scale.setScalar(height * (0.15 + swell * 0.55))
+    glowMaterial.opacity = 0.65 * (1 - t / life)
+    return true
+  })
+}
+
 export function popMarker(marker: THREE.Object3D) {
   const parent = marker.parent
   if (!parent || reducedMotion()) {
