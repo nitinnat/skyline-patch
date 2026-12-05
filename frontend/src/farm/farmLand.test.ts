@@ -1,0 +1,110 @@
+import * as THREE from 'three'
+import { assert, expect, test } from 'vitest'
+import type { FarmOut } from '../api/types'
+import { demoFarm } from '../test/handlers'
+import { worldLook } from '../world/palette'
+import { only } from '../world/season'
+import { buildLand, groundShadows, potModel } from './farmLand'
+import { contactShadows, disposeOwned, Glow } from './farmModels'
+import { planFarm } from './farmPlan'
+
+const summer = worldLook(only('summer'))
+const withBed: FarmOut = {
+  ...demoFarm,
+  layout: {
+    ...demoFarm.layout,
+    yards: demoFarm.layout.yards.map((yard, index) => ({ ...yard, kind: index ? 'balcony' : 'bed' })),
+  },
+}
+
+function land(farm: FarmOut) {
+  const plan = planFarm(farm)
+  const built = buildLand(plan, farm, new Glow(), summer, { level: 0, season: 'summer' }).land
+  const instances = (name: string) => {
+    const found = built.getObjectByName(name)
+    assert(found instanceof THREE.InstancedMesh, `no ${name}`)
+    return found
+  }
+  return { plan, built, instances }
+}
+
+const boxesOf = (mesh: THREE.InstancedMesh) =>
+  Array.from({ length: mesh.count }, (_, i) => {
+    const matrix = new THREE.Matrix4()
+    mesh.getMatrixAt(i, matrix)
+    return new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5)).applyMatrix4(matrix)
+  })
+
+test('each balcony is decked at its real size, two boards to a cell, in staggered lengths', () => {
+  const { built, instances } = land(demoFarm)
+  const boards = boxesOf(instances('decking'))
+
+  for (const yard of demoFarm.layout.yards) {
+    const mine = boards.filter((box) => {
+      const { x, z } = box.getCenter(new THREE.Vector3())
+      return x > yard.x && x < yard.x + yard.w && z > yard.y - 0.1 && z < yard.y + yard.h + 0.1
+    })
+    const deck = mine.reduce((all, box) => all.union(box), new THREE.Box3())
+    const rows = new Set(mine.map((box) => box.getCenter(new THREE.Vector3()).z.toFixed(3)))
+
+    expect(deck.min.x).toBeCloseTo(yard.x, 0)
+    expect(deck.max.x).toBeCloseTo(yard.x + yard.w, 0)
+    expect(deck.min.z).toBeCloseTo(yard.y, 0)
+    expect(deck.max.z).toBeCloseTo(yard.y + yard.h, 0)
+    expect(deck.max.x - deck.min.x).toBeLessThan(yard.w + 0.2)
+    expect(rows.size).toBe(yard.h * 2)
+    expect(mine.length).toBeGreaterThan(rows.size)
+  }
+  disposeOwned(built)
+})
+
+test('a balcony has a railing round it and a bed keeps its garden fence', () => {
+  const balconies = land(demoFarm)
+
+  expect(balconies.built.getObjectByName('fence')).toBeUndefined()
+  expect(balconies.instances('railing').count).toBe(balconies.plan.rails.length)
+
+  const mixed = land(withBed)
+  const railing = mixed.instances('railing').count
+  const fence = mixed.instances('fence').count / 2
+
+  expect(railing).toBeGreaterThan(0)
+  expect(fence).toBeGreaterThan(0)
+  expect(railing + fence).toBe(mixed.plan.rails.length)
+  disposeOwned(balconies.built)
+  disposeOwned(mixed.built)
+})
+
+test('a pot fills more of its cell and stays inside it, and every pot shares one mesh of soft contact shadows', () => {
+  const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
+  const models = (['S', 'M', 'L'] as const).map((size) => {
+    const [planned] = planFarm(demoFarm).pots
+    const model = potModel({ ...planned, pot: { ...planned.pot, size, plants: [] } }, season)
+    const vessel = model.getObjectByName('vessel')
+    assert(vessel)
+    const across = new THREE.Box3().setFromObject(vessel).getSize(new THREE.Vector3())
+
+    expect(Math.max(across.x, across.z)).toBeGreaterThan(size === 'L' ? 0.85 : 0.6)
+    expect(Math.max(across.x, across.z)).toBeLessThanOrEqual(0.95)
+    expect(model.userData.shadow.w).toBeGreaterThan(across.x)
+    expect(model.userData.shadow.w).toBeLessThan(1.3)
+    return model
+  })
+  models.forEach((model, i) => {
+    model.position.set(i * 2, 0.05, 1)
+    model.userData.rest = 0.05
+  })
+  models[2].position.y += 0.35
+  const shadows = contactShadows(models.length)
+  groundShadows(shadows, models)
+  const spot = (i: number) => {
+    const matrix = new THREE.Matrix4()
+    shadows.getMatrixAt(i, matrix)
+    return new THREE.Vector3().setFromMatrixPosition(matrix)
+  }
+
+  expect(shadows.count).toBe(3)
+  expect(spot(1).x).toBeCloseTo(2)
+  expect(spot(2).y).toBeLessThan(0.06)
+  shadows.dispose()
+})
