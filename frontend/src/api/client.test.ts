@@ -21,6 +21,7 @@ const [area] = demoGarden.areas
 const [pot] = area.pots
 const [plant] = pot.plants
 const [placed, stored] = demoFarm.decorations
+const photo = new File(['pixels'], 'leaf.jpg', { type: 'image/jpeg' })
 const newGarden: GardenCreate = {
   name: 'Demo garden',
   latitude: 40.0,
@@ -40,7 +41,6 @@ const online: PlantCreate = {
 }
 const several: PlantingItem[] = [{ catalogue_key: 'mint', stage: 'seedling', size: 'S', count: 3 }]
 const wetSoil: WaterIn = { answer: 'soil_wet', note: 'Damp' }
-const photo = new File(['pixels'], 'leaf.jpg', { type: 'image/jpeg' })
 
 afterEach(() => vi.restoreAllMocks())
 

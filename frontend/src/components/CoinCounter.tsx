@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { reducedMotion } from '../world/motion'
 import { CoinIcon } from './icons'
 
 const TICK_MS = 650
-
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 export function useTicker(value: number) {
   const [shown, setShown] = useState(value)
@@ -11,7 +10,7 @@ export function useTicker(value: number) {
   useEffect(() => {
     const start = from.current
     from.current = value
-    if (start === value || value < start || reduced()) {
+    if (start === value || value < start || reducedMotion()) {
       setShown(value)
       return
     }

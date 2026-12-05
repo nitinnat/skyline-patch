@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
-import { footprintScale, planFarm } from './farmPlan'
+import { footprintScale, planFarm, plantSpots } from './farmPlan'
 
 const { rows, width, height, yards } = demoFarm.layout
 const tiles = (kind: string) => rows.flatMap((row, y) => [...row].flatMap((tile, x) => (tile === kind ? [{ x, y }] : [])))
@@ -144,4 +144,13 @@ test('a pot covering several cells stands at the middle of its footprint, stretc
   expect([pot[0], pot[2]]).toEqual([3, 2])
   expect(pot[1]).toBeCloseTo(2 ** 0.7)
   expect(plant).toBeCloseTo(2 ** 0.4)
+})
+
+test('one plant stands in the middle, several share the pot side by side', () => {
+  expect(plantSpots(1)).toEqual([[0, 0]])
+  const [left, right] = plantSpots(2)
+  expect(left[0]).toBeCloseTo(-0.5)
+  expect(right[0]).toBeCloseTo(0.5)
+  expect(left[1]).toBeCloseTo(0)
+  for (const [x, z] of plantSpots(3)) expect(Math.hypot(x, z)).toBeCloseTo(0.5)
 })

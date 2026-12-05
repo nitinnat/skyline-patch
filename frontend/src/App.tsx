@@ -1,6 +1,7 @@
-import { lazy, type ReactNode, Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useGarden } from './api/queries'
+import { Splash, Spinner } from './components/Splash'
 import { Button } from './components/ui'
 import { FarmPage } from './farm/FarmPage'
 import { PairingScreen } from './pairing/PairingScreen'
@@ -10,20 +11,9 @@ import { Setup } from './setup/Setup'
 const GalleryPage = lazy(() => import('./gallery/GalleryPage'))
 const SoundPage = lazy(() => import('./audio/SoundPage'))
 
-function Splash({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid min-h-dvh place-content-center justify-items-center gap-4 bg-linear-to-b from-[#bfe0f2] via-[#d8ecd2] to-[#9cc58f] p-6 text-center">
-      {children}
-    </div>
-  )
-}
-
 const loading = (
   <Splash>
-    <span
-      aria-hidden
-      className="size-12 animate-spin rounded-full border-4 border-white/60 border-t-leaf motion-reduce:animate-none"
-    />
+    <Spinner />
     <p className="font-display text-xl font-semibold">Loading...</p>
   </Splash>
 )
@@ -54,7 +44,8 @@ function Game() {
   const garden = useGarden()
   const { pathname } = useLocation()
   if (garden.isPending) return loading
-  if (garden.isError)
+  // A failed refetch keeps the last good garden: only a garden that never loaded takes the whole screen.
+  if (garden.isError && !garden.data)
     return (
       <Splash>
         <p className="max-w-sm font-display text-xl font-semibold">{garden.error.message}</p>

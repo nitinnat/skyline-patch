@@ -24,8 +24,6 @@ export function flightFromElement(element: Element | null): Flight | undefined {
   return from && to ? { id: performance.now(), from, to } : undefined
 }
 
-export const flightFrom = (potId: number) => flightFromElement(document.querySelector(`[data-pot="${potId}"]`))
-
 const COINS = [0, 1, 2, 3, 4]
 
 export function CoinFlight({ from, to, onDone }: Flight & { onDone: () => void }) {

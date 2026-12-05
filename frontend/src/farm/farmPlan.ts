@@ -81,6 +81,14 @@ export const footprintScale = ({ w, h }: { w: number; h: number }) => ({
   plant: Math.min(w, h) ** 0.4,
 })
 
+export function plantSpots(count: number): [number, number][] {
+  if (count < 2) return [[0, 0]]
+  return Array.from({ length: count }, (_, i) => {
+    const a = -Math.PI / 2 + (i / count) * Math.PI * 2
+    return [Math.sin(a) * 0.5, Math.cos(a) * 0.5]
+  })
+}
+
 export function planFarm(farm: FarmOut): FarmPlan {
   const { rows, yards, width, height } = farm.layout
   const tile = (x: number, y: number) => rows[y]?.[x]
