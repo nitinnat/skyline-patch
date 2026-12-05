@@ -5,10 +5,10 @@ import { sfx } from '../audio'
 import { reducedMotion } from '../world/motion'
 import type { SunPhase } from '../world/sun'
 import { type WeatherLook, windVector } from '../world/weatherModel'
-import type { Glow } from './farmModels'
+import { type Glow, LAMP } from './farmModels'
 import type { PlannedDecoration } from './farmPlan'
 import { owned, type Point } from './grid'
-import { birdGeometry, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
+import { birdGeometry, CHIME, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
 import { BRAZIER_FIRE, isSeasonal, seasonalModel } from './seasonalModels'
 
 const HEARING = 14
@@ -196,6 +196,27 @@ vRough = aRough;
   }
 }`
 
+// Stands a decoration up on screen: each vertex keeps its depth, but the foot's sideways offset scales with that depth
+// as it would in a flat projection, so a tall post off to the side no longer leans out towards the screen's edge.
+const UPRIGHT = `#include <project_vertex>
+{
+  vec4 foot = modelViewMatrix * vec4(aFoot, 1.0);
+  mvPosition.x += foot.x * (mvPosition.z / foot.z - 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+}`
+
+function standUp(shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec3 aFoot;')
+    .replace('#include <project_vertex>', UPRIGHT)
+}
+
+function upright<T extends THREE.Material>(material: T) {
+  material.onBeforeCompile = standUp
+  material.customProgramCacheKey = () => 'living-upright'
+  return material
+}
+
 const WATER_NORMAL = `#include <normal_fragment_maps>
 {
   vec2 p = vWaterXZ;
@@ -230,6 +251,7 @@ function livingMaterial(uniforms: Record<string, THREE.IUniform>, emissive = 0x0
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${LIVING_VERTEX_HEAD}`)
       .replace('#include <begin_vertex>', LIVING_VERTEX)
+    standUp(shader)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vRough;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRough;')
@@ -245,6 +267,7 @@ function waterMaterial(uniforms: Record<string, THREE.IUniform>) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;')
+    standUp(shader)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;\nuniform float uTime, uRipple, uRain;')
       .replace('#include <normal_fragment_maps>', WATER_NORMAL)
@@ -253,15 +276,17 @@ function waterMaterial(uniforms: Record<string, THREE.IUniform>) {
   return material
 }
 
-// A copy of a model's layer moved into place, its pivots with it.
+// A copy of a model's layer moved into place, its pivots and foot with it.
 function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
   const copy = geometry.clone().applyMatrix4(matrix)
-  const move = copy.getAttribute('aMove')
-  if (!move) return copy
-  const pivot = new THREE.Vector3()
-  for (let i = 0; i < move.count; i++) {
-    pivot.set(move.getX(i), move.getY(i), move.getZ(i)).applyMatrix4(matrix)
-    move.setXYZ(i, pivot.x, pivot.y, pivot.z)
+  const point = new THREE.Vector3()
+  for (const name of ['aMove', 'aFoot']) {
+    const attribute = copy.getAttribute(name)
+    if (!attribute) continue
+    for (let i = 0; i < attribute.count; i++) {
+      point.set(attribute.getX(i), attribute.getY(i), attribute.getZ(i)).applyMatrix4(matrix)
+      attribute.setXYZ(i, point.x, point.y, point.z)
+    }
   }
   return copy
 }
@@ -294,6 +319,7 @@ export class LivingDecorations {
   private readonly solid = livingMaterial(this.uniforms)
   private readonly ember = livingMaterial(this.uniforms, BRAZIER_FIRE)
   private readonly water = waterMaterial(this.uniforms)
+  private readonly glass: THREE.MeshStandardMaterial
   private readonly pool = new THREE.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -318,9 +344,10 @@ export class LivingDecorations {
   private visitor: Bird = { mode: 'away', wait: 9 }
 
   constructor(
-    private readonly glow: Glow,
+    glow: Glow,
     private readonly random: () => number = Math.random,
   ) {
+    this.glass = upright(glow.material(...LAMP))
     this.bird.castShadow = true
     this.bird.visible = false
     this.bird.rotation.order = 'YXZ'
@@ -352,7 +379,7 @@ export class LivingDecorations {
       this.proxies.push(proxy)
       const at = new THREE.Vector3(x, 0, z)
       if (item === 'bird_bath') this.baths.push(at)
-      if (item === 'wind_chime') this.chimes.push({ at: at.clone().add(new THREE.Vector3(0.42, 1.3, 0)), wait: this.random() * 4 })
+      if (item === 'wind_chime') this.chimes.push({ at: at.clone().add(new THREE.Vector3(CHIME.x, CHIME.y - 0.4, 0)), wait: this.random() * 4 })
       if (item === 'pond') this.frogs.push(at.clone().add(new THREE.Vector3(FROG.x, 0, FROG.z)))
       if (item === 'leaf_pile') this.piles.push(at)
       if (item === 'brazier') this.braziers.push({ at: at.clone().setY(0.7), wait: this.random() * 3 })
@@ -373,7 +400,7 @@ export class LivingDecorations {
   }
 
   private get materials() {
-    return { solid: this.solid, water: this.water, glass: this.glow.lamp, ember: this.ember, pool: this.pool }
+    return { solid: this.solid, water: this.water, glass: this.glass, ember: this.ember, pool: this.pool }
   }
 
   // One living decoration on its own, to show before it is placed. It shares the built model and these materials, so

@@ -69,7 +69,7 @@ import { buildHomestead, doorOf } from './homestead'
 import { archTurn, isAnimated, LivingDecorations } from './living'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
-import { act, actionFor, effectAt, heldShelter, touching, type Visit, type VisitState } from './visits'
+import { act, actionFor, effectAt, heldShelter, stance, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
@@ -103,6 +103,11 @@ interface Selecting {
 }
 
 const sameBox = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+
+const GROWTH_LABEL = 2.6
+const growthBox = new THREE.Box3()
+const growthAt = new THREE.Vector3()
+const growthNdc = new THREE.Vector3()
 
 const boundsOf = (farm: FarmOut, low: number, high: number) =>
   new THREE.Box3(new THREE.Vector3(0, low, 0), new THREE.Vector3(farm.layout.width, high, farm.layout.height))
@@ -146,6 +151,7 @@ export class FarmScene3D implements Surface {
   private targets: THREE.Object3D[] = []
   private landKey = ''
   private shownYard: number | null = null
+  private zoomLimit = { nearest: false, farthest: false }
   private view: DOMRect
   private readonly resize: ResizeObserver
   private readonly camera: FarmCamera
@@ -154,6 +160,8 @@ export class FarmScene3D implements Surface {
   private visits: Visit[] = []
   private visiting: VisitState | null = null
   private pending = false
+  private grown: { potId: number; plantId: number }[] = []
+  private growing: { anchor: THREE.Vector3; until: number } | null = null
   private readonly cloches = new Map<number, boolean>()
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
@@ -244,7 +252,7 @@ export class FarmScene3D implements Surface {
     this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion())
     this.stage.scene.add(model)
     const { w, h } = chosen.item
-    this.camera.lookAt({ centre: { x: spot.x + w / 2, z: spot.y + h / 2 }, distance: this.camera.distance }, false)
+    this.camera.lookAt([{ x: spot.x - 3, y: spot.y - 3, w: w + 6, h: h + 6 }], false)
   }
 
   private dropGhost() {
@@ -294,6 +302,7 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
+    this.life?.feel(now.temperature_f)
   }
 
   setFrostForecast(forecast: boolean) {
@@ -345,7 +354,7 @@ export class FarmScene3D implements Surface {
     const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1, area_id: 0 }]
     if (this.camera.aspect() < 1) {
       const score = (yard: Yard) => {
-        const pots = this.potsIn(yard)
+        const pots = this.farm.pots.filter((pot) => yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) === yard)
         return [pots.reduce((sum, pot) => sum + pot.open_quest_kinds.length, 0), pots.length]
       }
       const [first] = [...layout.yards].sort((a, b) => {
@@ -354,36 +363,25 @@ export class FarmScene3D implements Surface {
         return qb - qa || pb - pa
       })
       if (first) {
-        this.camera.lookAt(this.fillYard(first), true)
+        this.camera.lookAt([first], true)
         return this.reportYard(first.area_id)
       }
     }
-    const hero = { ...this.walker.tile, w: 1, h: 1 }
-    const plain = this.camera.frame([...yards, hero])
-    const wide = this.camera.frame([...yards, hero, ...BUILDINGS.map((name) => layout[name])])
-    this.camera.lookAt(wide.distance <= plain.distance * 1.25 ? wide : plain, true)
+    const plain = [...yards, { ...this.walker.tile, w: 1, h: 1 }]
+    const wide = [...plain, ...BUILDINGS.map((name) => layout[name])]
+    const fits = this.camera.frame(wide).distance <= this.camera.frame(plain).distance * 1.25
+    this.camera.lookAt(fits ? wide : plain, true)
   }
 
-  // Eases to one yard, filling the uncovered area with it; the page's yard switcher sends this. A pan under way keeps
-  // the camera, and the switch is told the yard still in view.
+  // Eases to one yard, framed whole in the uncovered area as Arrange frames it; the page's yard switcher sends this. A
+  // pan under way keeps the camera, and the switch is told the yard still in view.
   focusYard(areaId: number) {
     const yard = this.farm.layout.yards.find(({ area_id }) => area_id === areaId)
     if (this.camera.panning && this.shownYard !== null) return bridge.emit('yard-focused', this.shownYard)
     if (!yard || this.camera.panning) return
     if (this.editing) this.camera.keep(yard)
-    else this.camera.lookAt(this.fillYard(yard), false)
+    else this.camera.lookAt([yard], false)
     this.reportYard(areaId)
-  }
-
-  private potsIn(yard: Yard) {
-    return this.farm.pots.filter((pot) => yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) === yard)
-  }
-
-  private fillYard(yard: Yard) {
-    return this.camera.fill(
-      yard,
-      this.potsIn(yard).map(({ tile_x, tile_y, w, h }) => ({ x: tile_x, y: tile_y, w, h })),
-    )
   }
 
   // The yard Arrange works on: the one last shown, or else the one nearest the middle of the view.
@@ -529,23 +527,23 @@ export class FarmScene3D implements Surface {
     this.announce()
   }
 
-  // After the last visit a camera still following him eases back to frame the yard he ended in.
+  // After the last visit a camera still following him eases back to frame the yard he ended in, in whatever the sheet
+  // leaves open once it rises back.
   private settleOnYard() {
     const box = this.camera.alongside?.box
     this.camera.setAlongside(null)
     const yard = box && yardAt(this.farm, box)
     if (!yard || this.camera.mode.kind !== 'follow') return
-    this.camera.lookAt(this.fillYard(yard), false)
+    this.camera.lookAt([yard], false)
     this.reportYard(yard.area_id)
   }
 
+  // The yard switch stays on the yard in view, and moves to the visited pot's yard once he gets there.
   private frameVisit(potId: number) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
     const box = pot && !this.editing ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
     this.camera.setAlongside(box)
-    const yard = box && yardAt(this.farm, box)
-    if (yard) this.reportYard(yard.area_id)
-    if (box && reducedMotion()) this.camera.lookAt(this.camera.frame([around(this.walker.body.position), box]), true)
+    if (box && reducedMotion()) this.camera.lookAt([around(this.walker.body.position), box], true)
     else if (box) this.camera.follow()
   }
 
@@ -590,7 +588,9 @@ export class FarmScene3D implements Surface {
       this.finish(visit)
       return this.nextVisit()
     }
-    this.walker.act(actionFor(visit.kind), toward)
+    const yard = yardAt(this.farm, toward)
+    if (yard) this.reportYard(yard.area_id)
+    this.walker.act(actionFor(visit.kind), stance(this.walker.tile, pot, ({ x, y }) => !this.blocked.has(`${x},${y}`)))
     this.visiting = { visit, phase: 'acting', elapsed: 0 }
   }
 
@@ -824,6 +824,11 @@ export class FarmScene3D implements Surface {
       if (!state) this.nextVisit()
     }
     if (this.camera.step(dt, { frozen: this.frozen, hero: this.walker.body.position })) this.yardInView()
+    const limit = this.camera.atLimit()
+    if (limit.nearest !== this.zoomLimit.nearest || limit.farthest !== this.zoomLimit.farthest) {
+      this.zoomLimit = limit
+      bridge.emit('zoom-limits', limit)
+    }
     const { camera, scene } = this.stage
     const { focus, distance } = this.camera
     const eye = eyeFor(focus, distance)
@@ -836,6 +841,61 @@ export class FarmScene3D implements Surface {
       scene.fog.near = distance * 1.5
       scene.fog.far = distance * 4
     }
+    camera.updateMatrixWorld()
+    this.offerGrowth()
+    this.placeGrowth()
+  }
+
+  // A growth moment waits until its plant shows on the farm with nothing over it, then joins the page's reward queue,
+  // which calls `showGrowth` when its turn comes.
+  private offerGrowth() {
+    if (!this.grown.length) return
+    this.grown = this.grown.filter(({ potId, plantId }) => {
+      const plant = this.plantOf(potId, plantId)
+      const grew = this.farm.pots.find(({ id }) => id === potId)?.plants.find(({ id }) => id === plantId)
+      if (!plant || !grew) return false
+      const foot = plant.getWorldPosition(growthAt)
+      const top = growthBox.setFromObject(plant).max.y
+      if (!this.uncovered(foot) || !this.uncovered(foot.setY(top))) return true
+      bridge.emit('plant-grew', { potId, plantId, name: grew.name, stage: grew.stage })
+      return false
+    })
+  }
+
+  showGrowth(potId: number, plantId: number) {
+    const plant = this.plantOf(potId, plantId)
+    if (!plant) return
+    const top = growthBox.setFromObject(plant).max.y
+    this.growing = { anchor: plant.getWorldPosition(new THREE.Vector3()).setY(top), until: this.time + GROWTH_LABEL }
+    playGrowth(plant)
+  }
+
+  // Where the growth label sits on screen, just above the growing plant, told to the page every frame it shows.
+  private placeGrowth() {
+    if (!this.growing) return
+    if (this.time > this.growing.until) {
+      this.growing = null
+      return
+    }
+    const { x, y } = this.toClient(this.growing.anchor)
+    bridge.emit('growth-at', { x, y })
+  }
+
+  private plantOf(potId: number, plantId: number) {
+    return this.models.get(potId)?.children.find(({ userData }) => userData.plantId === plantId)
+  }
+
+  private toClient(point: THREE.Vector3) {
+    const ndc = growthNdc.copy(point).project(this.stage.camera)
+    const { left, top, width, height } = this.view
+    return { x: left + ((ndc.x + 1) / 2) * width, y: top + ((1 - ndc.y) / 2) * height }
+  }
+
+  // On the canvas and not under any sheet, card or HUD control.
+  private uncovered(point: THREE.Vector3) {
+    const { x, y } = this.toClient(point)
+    const { left, top, right, bottom } = this.view
+    return x > left && x < right && y > top && y < bottom && document.elementFromPoint(x, y) === this.canvas
   }
 
   private draw() {
@@ -874,10 +934,8 @@ export class FarmScene3D implements Surface {
         stages.set(plantId, stage)
         const before = this.stages.get(plantId)
         if (first || before === stage) continue
-        if (before && grows(before, stage)) {
-          playGrowth(plant)
-          bridge.emit('plant-grew', { potId, plantId })
-        } else animatePlantIn(plant)
+        if (!before || !grows(before, stage)) animatePlantIn(plant)
+        else if (!this.grown.some((grown) => grown.plantId === plantId)) this.grown.push({ potId, plantId })
       }
     this.stages = stages
     const proxies = this.living.set(
@@ -1026,6 +1084,7 @@ export class FarmScene3D implements Surface {
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
     })
+    this.life.feel(this.weatherNow?.temperature_f ?? null)
     this.homestead?.dispose()
     this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
     scene.add(this.homestead.group)
@@ -1215,6 +1274,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
+    bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)
