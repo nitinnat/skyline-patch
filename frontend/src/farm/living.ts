@@ -180,9 +180,9 @@ vRough = aRough;
     float d = length(away);
     float lift = uStir * (1.0 - smoothstep(0.15, ${STIR_REACH.toFixed(2)}, d));
     float h = fract(sin(phase) * 43758.5453);
-    vec2 out2 = (d > 0.0001 ? away / d : vec2(cos(phase), sin(phase))) * lift * (0.2 + 0.35 * h);
+    vec2 out2 = (d > 0.0001 ? away / d : vec2(cos(phase), sin(phase))) * lift * (0.3 + 0.5 * h);
     transformed = pivot + livingTilt(o, lift * (1.5 + 2.5 * h) * sin(uTime * (3.0 + 4.0 * h) + phase));
-    transformed += vec3(out2.x, lift * (0.18 + 0.4 * h) * (0.75 + 0.25 * sin(uTime * 5.0 + phase)), out2.y);
+    transformed += vec3(out2.x, lift * (0.3 + 0.6 * h) * (0.75 + 0.25 * sin(uTime * 5.0 + phase)), out2.y);
   }
   else if (code > 7.5 && code < 8.5) {
     float lick = 0.82 + 0.18 * sin(uTime * 9.0 + phase) + 0.1 * sin(uTime * 23.0 + phase * 3.0);
