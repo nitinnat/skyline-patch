@@ -401,9 +401,8 @@ export class FarmScene3D implements Surface {
     const end = this.camera.framing(this.homeView())
     const yards = [...this.farm.layout.yards].sort((a, b) => a.x + a.y - (b.x + b.y)).slice(0, TOUR_YARDS)
     const sights = yards.map(({ x, y, w, h }) => this.camera.framing([{ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }]))
-    const { width, height } = this.farm.layout
-    const opening = { focus: { x: width / 2, z: height / 2 + 2 }, distance: end.distance * 1.45 }
     const box = groundBox(this.farm.layout.yards.length ? this.farm.layout.yards : this.wholeFarm())
+    const opening = { focus: { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }, distance: end.distance * 1.45 }
     this.flourish?.dispose()
     this.flourish = playSeasonFlourish(this.stage.scene, this.season.season, {
       x: box.left,

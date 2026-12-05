@@ -90,6 +90,7 @@ test('a new season plays its moment once, then keeps a postcard of the closing v
   await waitFor(() => expect(marked).toHaveBeenCalledExactlyOnceWith({ season: KEY }))
   expect(await screen.findByRole('heading', { name: TITLE }, SETTLED)).toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Game' }).closest('.opacity-0')).not.toBeNull()
+  expect(document.querySelector('header')).toHaveClass('opacity-0')
 
   act(() => bridge.emit('tour-ended', document.createElement('canvas')))
 

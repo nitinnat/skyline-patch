@@ -67,14 +67,14 @@ function Enlarged({ card, open, onClose }: { card: Postcard | null; open: boolea
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-[#1d1511]/72 transition-opacity duration-300 ease-(--ease-out) data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-200" />
+        <Dialog.Backdrop forceRender className="fixed inset-0 z-50 bg-[#1d1511]/72 transition-opacity duration-300 ease-(--ease-out) data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-200" />
         <Dialog.Popup className="fixed inset-0 z-50 grid place-items-center p-4 outline-none transition-[opacity,transform] duration-300 ease-(--ease-out) data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-ending-style:duration-200 motion-reduce:data-starting-style:scale-100">
           {card && (
-            <figure className="grid w-full max-w-[min(64rem,calc((100dvh-11rem)*1.4))] justify-items-center gap-4">
+            <figure className="grid w-full max-w-5xl justify-items-center gap-4">
               <img
                 src={card.photo_url}
                 alt={`The farm, ${postcardTitle(card.season, card.year)}`}
-                className="w-full rounded-[0.35rem] shadow-[0_2px_4px_rgb(0_0_0/0.18),0_30px_80px_rgb(0_0_0/0.45)]"
+                className="max-h-[calc(100dvh-12rem)] w-auto max-w-full rounded-[0.35rem] object-contain shadow-[0_2px_4px_rgb(0_0_0/0.18),0_30px_80px_rgb(0_0_0/0.45)]"
               />
               <figcaption className="grid justify-items-center gap-3 text-center text-cream">
                 <span className="grid gap-0.5">
