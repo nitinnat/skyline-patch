@@ -210,3 +210,25 @@ def test_the_migrations_build_exactly_the_models(scratch_database):
     checked = alembic("check")
 
     assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+def test_0005_keeps_two_gardens_from_an_old_save_and_still_starts(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0004").returncode == 0
+    sql(
+        "INSERT INTO gardens (name, latitude, longitude, timezone, coins) VALUES ('Twice', 40.0, -100.0, 'America/Chicago', 0)",
+        "INSERT INTO care_logs (garden_id, pot_id, action, created_at) VALUES (1, 1, 'watered', now()), (2, NULL, 'watered', now())",
+    )
+
+    upgraded = alembic("upgrade", "head")
+
+    assert upgraded.returncode == 0, upgraded.stderr
+    assert "2 gardens exist (ids [1, 2]); the game uses garden 1" in upgraded.stderr
+    assert sql("SELECT id, name FROM gardens ORDER BY id") == [(1, "Home"), (2, "Twice")]
+    assert sql("SELECT count(*) FROM care_logs") == [(2,)]
+    assert sql("SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_gardens_one'") == [(0,)]
+    assert sql("SELECT count(*) FROM paired_devices") == [(0,)]
+
+    sql("DELETE FROM care_logs WHERE garden_id = 2", "DELETE FROM gardens WHERE id = 2",
+        "CREATE UNIQUE INDEX uq_gardens_one ON gardens ((true))")
+    assert alembic("downgrade", "0004").returncode == 0

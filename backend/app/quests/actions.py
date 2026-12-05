@@ -66,8 +66,10 @@ async def water_pot(
     # FOR NO KEY UPDATE: a plain FOR UPDATE would block another action's care log insert, which key-share locks the
     # pot it references, and deadlock with it once both reach the garden's coins.
     factor = await session.scalar(
-        select(Pot.interval_factor).where(Pot.id == pot_id).with_for_update(key_share=True)
+        select(Pot.interval_factor).where(Pot.id == pot_id, Pot.removed_at.is_(None)).with_for_update(key_share=True)
     )
+    if factor is None:
+        raise HTTPException(404, "Pot not found.")
     duplicate = await session.scalar(
         select(CareLog.id)
         .where(CareLog.pot_id == pot_id, CareLog.action.in_(WETTINGS), CareLog.created_at >= now - DUPLICATE_WINDOW)

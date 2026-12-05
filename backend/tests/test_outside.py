@@ -97,7 +97,16 @@ async def test_a_long_summary_is_cut_at_a_word():
     async with fake_client(lambda request: httpx.Response(200, json={**WIKIPEDIA_ANSWER, "extract": extract})) as client:
         notes = await fetch_summary("Ocimum basilicum", client)
 
-    assert len(notes) <= 303 and notes.endswith(" many...") and "  " not in notes
+    assert len(notes) <= 300 and notes.endswith(" with...") and "  " not in notes
+
+
+async def test_a_long_summary_with_no_spaces_is_still_cut():
+    extract = "x" * 1000 + "."
+
+    async with fake_client(lambda request: httpx.Response(200, json={**WIKIPEDIA_ANSWER, "extract": extract})) as client:
+        notes = await fetch_summary("Ocimum basilicum", client)
+
+    assert notes == "x" * 297 + "..."
 
 
 @pytest.mark.parametrize("bad", [{"latitude": 400.0}, {"timezone": "Mars/Olympus"}, {"name": "x" * 201}])

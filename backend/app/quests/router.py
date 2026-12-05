@@ -90,6 +90,7 @@ async def water(
     http: httpx.AsyncClient = Depends(get_http),
 ) -> ActionOut:
     synced = await sync_quests(session, garden, now, http)
+    await session.commit()
     result = await water_pot(session, garden, synced, pot_id, body, now)
     await session.commit()
     return result
@@ -105,6 +106,7 @@ async def complete(
     http: httpx.AsyncClient = Depends(get_http),
 ) -> ActionOut:
     synced = await sync_quests(session, garden, now, http)
+    await session.commit()
     result = await complete_quest(session, garden, synced, quest_id, body, now)
     await session.commit()
     return result

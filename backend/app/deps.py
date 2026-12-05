@@ -24,7 +24,7 @@ def get_http(request: Request) -> httpx.AsyncClient:
 
 
 async def current_garden(session: AsyncSession = Depends(get_session)) -> Garden:
-    garden = await session.scalar(select(Garden))
+    garden = await session.scalar(select(Garden).order_by(Garden.id).limit(1))
     if garden is None:
         raise HTTPException(404, "No garden yet.")
     return garden

@@ -70,4 +70,7 @@ async def fetch_summary(scientific_name: str, client: httpx.AsyncClient) -> str 
     if summary.type != "standard" or not summary.extract.strip():
         return None
     notes = " ".join(SENTENCE_END.split(summary.extract.strip())[:2])
-    return notes if len(notes) <= MAX_NOTES else notes[: notes.rfind(" ", 0, MAX_NOTES)] + "..."
+    if len(notes) <= MAX_NOTES:
+        return notes
+    cut = notes.rfind(" ", 0, MAX_NOTES - 3)
+    return notes[: cut if cut > 0 else MAX_NOTES - 3] + "..."

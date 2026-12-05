@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from app.catalogue import Entry, get, match_scientific_name
 from app.catalogue.lookup import OnlinePlant, look_up
-from app.garden.deps import POTS
+from app.garden.deps import LIVE_PLANTS, POTS
 from app.garden.footprints import Footprint
 from app.garden.schemas import PlantCreate
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
@@ -23,6 +23,8 @@ REMOVED_WITH_POT = "Removed with its pot"
 
 # Writers lock rows in one order, area, then pot, then its plants and quests, then the garden, so no two of them
 # wait on each other. Each lock re-reads the row and refuses one that was removed while the request waited for it.
+# Quest sync is not part of this order: it takes the weather advisory lock and quest rows only, and every caller
+# commits it before an action takes any lock here.
 
 
 async def lock_area(session: AsyncSession, area: Area) -> dict[int, Footprint]:
@@ -44,9 +46,14 @@ async def lock_area(session: AsyncSession, area: Area) -> dict[int, Footprint]:
 
 
 async def lock_pot(session: AsyncSession, pot_id: int) -> None:
-    """FOR NO KEY UPDATE, so care log rows that reference the pot can still be inserted."""
+    """FOR NO KEY UPDATE, so care log rows that reference the pot can still be inserted. The pot is re-read under the
+    lock, so a request that waited acts on what the request before it committed."""
     locked = await session.scalar(
-        select(Pot.id).where(Pot.id == pot_id, Pot.removed_at.is_(None)).with_for_update(key_share=True)
+        select(Pot)
+        .where(Pot.id == pot_id, Pot.removed_at.is_(None))
+        .with_for_update(key_share=True)
+        .options(LIVE_PLANTS)
+        .execution_options(populate_existing=True)
     )
     if locked is None:
         raise HTTPException(404, "Pot not found.")
