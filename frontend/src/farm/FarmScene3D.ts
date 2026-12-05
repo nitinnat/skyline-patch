@@ -26,6 +26,7 @@ import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor } from './follow'
 import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, tapRoute, trapped } from './grid'
 import { HeroWalker } from './heroWalker'
+import { buildMeadow, meadowPlan, wetMeadow } from './meadow'
 import { act, actionFor, heldShelter, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
@@ -85,6 +86,8 @@ export class FarmScene3D implements Surface {
   private weatherNow: WeatherNow | null = null
   private land = new THREE.Group()
   private things = new THREE.Group()
+  private meadow = buildMeadow([])
+  private meadowKey = ''
   private buildings: THREE.Object3D[] = []
   private targets: THREE.Object3D[] = []
   private landKey = ''
@@ -586,6 +589,7 @@ export class FarmScene3D implements Surface {
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
     this.settle(dt)
+    wetMeadow(this.weather?.look.wet ?? 0)
     this.walker.tick(dt)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
@@ -656,6 +660,7 @@ export class FarmScene3D implements Surface {
     })
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
+    this.regrow()
     this.targets = [...pots, ...decorations, ...this.buildings]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
@@ -664,6 +669,17 @@ export class FarmScene3D implements Surface {
     this.keepHeld(held)
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
     this.retint()
+  }
+
+  private regrow() {
+    const { layout, pots, decorations } = this.farm
+    const key = JSON.stringify([layout.rows, pots.map(({ tiles }) => tiles), decorations.map(({ x, y }) => [x, y])])
+    if (key === this.meadowKey) return
+    this.meadowKey = key
+    this.stage.scene.remove(this.meadow.group)
+    this.meadow.dispose()
+    this.meadow = buildMeadow(meadowPlan(this.farm))
+    this.stage.scene.add(this.meadow.group)
   }
 
   // A pot held while the farm refreshes stays in the hand only if its yard and its footprint are exactly as they were
@@ -757,6 +773,7 @@ export class FarmScene3D implements Surface {
     this.life?.dispose()
     this.weather?.dispose()
     this.overlay.dispose()
+    this.meadow.dispose()
     disposeOwned(this.land)
     this.glow.dispose()
   }
