@@ -10,7 +10,7 @@ export type Overlay =
   | { kind: 'pot'; id: number }
   | { kind: 'weather' }
   | { kind: 'level' }
-  | { kind: 'shop' }
+  | { kind: 'shop'; focus?: string[] }
   | { kind: 'shed' }
   | { kind: 'location' }
 
