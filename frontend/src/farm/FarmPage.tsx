@@ -452,6 +452,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         <ErrorBoundary label="The shop" className={sheetFallback}>
           <ShopPanel
             farm={farm}
+            season={season.season}
             focus={overlay.focus}
             dismissed={mode.kind === 'place'}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}

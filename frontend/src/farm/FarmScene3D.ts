@@ -67,8 +67,7 @@ import {
 } from './grid'
 import { HeroWalker } from './heroWalker'
 import { buildHomestead, doorOf } from './homestead'
-import { archTurn, LivingDecorations } from './living'
-import { isLiving } from './livingModels'
+import { archTurn, isAnimated, LivingDecorations } from './living'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
 import { act, actionFor, effectAt, heldShelter, stance, touching, type Visit, type VisitState } from './visits'
@@ -253,7 +252,7 @@ export class FarmScene3D implements Surface {
     const spot = this.spot()
     if (!chosen || !spot) return
     const { key } = chosen.item
-    const model = isLiving(key) ? this.living.preview(key) : decoration(key, this.glow)
+    const model = isAnimated(key) ? this.living.preview(key) : decoration(key, this.glow)
     model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
     this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion())
     this.stage.scene.add(model)
@@ -265,7 +264,7 @@ export class FarmScene3D implements Surface {
     const ghost = this.ghost
     if (!ghost) return
     ghost.model.removeFromParent()
-    if (!isLiving(ghost.item.key)) disposeOwned(ghost.model)
+    if (!isAnimated(ghost.item.key)) disposeOwned(ghost.model)
     this.ghost = null
   }
 
@@ -993,10 +992,10 @@ export class FarmScene3D implements Surface {
       }
     this.stages = stages
     const proxies = this.living.set(
-      this.plan.decorations.filter(({ key }) => isLiving(key)),
+      this.plan.decorations.filter(({ key }) => isAnimated(key)),
       this.farm,
     )
-    const decorations = this.plan.decorations.filter(({ key }) => !isLiving(key)).map(({ key: item, x, z }) => {
+    const decorations = this.plan.decorations.filter(({ key }) => !isAnimated(key)).map(({ key: item, x, z }) => {
       const model = decoration(item, this.glow)
       model.position.set(x, 0, z)
       model.traverse((child) => {
