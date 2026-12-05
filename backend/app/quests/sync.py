@@ -116,8 +116,9 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
 
 
 async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> Synced:
-    """Leaves the commit to the caller. The weather is read before anything is written, so a slow fetch holds no
-    row locks.
+    """Leaves the commit to the caller, which commits before taking any pot or plant lock: the upsert below locks
+    every conflicting quest row, even one it does not change. The weather is read before anything is written, so a
+    slow fetch holds no row locks.
 
     A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
     asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has

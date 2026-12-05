@@ -1,3 +1,4 @@
+import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -17,6 +18,8 @@ EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 STORED_NAME = r"^[0-9a-f]{32}\.(jpg|png|webp)$"
 
 router = APIRouter()
+# One photo is checked against the quota and written at a time, so two uploads cannot both find room for one.
+writing = asyncio.Lock()
 
 
 def sniff(head: bytes) -> str | None:
@@ -45,13 +48,19 @@ async def save_photo(file: UploadFile) -> str:
     kind = sniff(await file.read(12))
     if file.content_type not in EXTENSIONS or kind is None:
         raise HTTPException(415, "Photos must be JPEG, PNG or WebP.")
-    if await run_in_threadpool(media_bytes) + file.size > settings.media_quota_bytes:
-        raise HTTPException(507, "The photo store is full.")
     name = uuid4().hex + EXTENSIONS[kind]
-    await file.seek(0)
-    with (settings.media_dir / name).open("wb") as stored:
-        while chunk := await file.read(CHUNK_BYTES):
-            await run_in_threadpool(stored.write, chunk)
+    path = settings.media_dir / name
+    async with writing:
+        if await run_in_threadpool(media_bytes) + file.size > settings.media_quota_bytes:
+            raise HTTPException(507, "The photo store is full.")
+        try:
+            await file.seek(0)
+            with path.open("wb") as stored:
+                while chunk := await file.read(CHUNK_BYTES):
+                    await run_in_threadpool(stored.write, chunk)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
     return name
 
 

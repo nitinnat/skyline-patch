@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 from datetime import date
@@ -7,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.models import CareLog, Garden, LogAction, Quest, QuestKind, QuestStatus
-from app.quests import router
+from app.quests import photos, router
 from tests.conftest import DEFAULT_NOW
 
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
@@ -143,3 +144,28 @@ async def test_a_full_photo_store_refuses_more(client, pot, media_dir, monkeypat
 
     assert r.status_code == 507 and r.json() == {"detail": "The photo store is full."}
     assert len(list(media_dir.iterdir())) == 1
+
+
+async def test_two_uploads_at_the_quota_boundary_store_one(client, pot, media_dir, monkeypatch):
+    monkeypatch.setattr(settings, "media_quota_bytes", len(PNG) + 10)
+
+    first, second = await asyncio.gather(snap(client, pot.id), snap(client, pot.id))
+
+    assert sorted([first.status_code, second.status_code]) == [201, 507]
+    assert len(list(media_dir.iterdir())) == 1
+
+
+async def test_a_photo_that_fails_while_being_written_leaves_no_file(client, pot, media_dir, monkeypatch):
+    run_in_threadpool = photos.run_in_threadpool
+
+    async def disk_full(func, *args):
+        if getattr(func, "__name__", "") == "write":
+            raise OSError("No space left on device")
+        return await run_in_threadpool(func, *args)
+
+    monkeypatch.setattr(photos, "run_in_threadpool", disk_full)
+
+    with pytest.raises(OSError):
+        await snap(client, pot.id)
+
+    assert list(media_dir.iterdir()) == []

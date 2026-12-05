@@ -152,11 +152,14 @@ async def create_pot(
     now: datetime = Depends(get_now),
     http: httpx.AsyncClient = Depends(get_http),
 ) -> Pot:
-    """A pot made with its first plant is one write, so a failure leaves neither behind."""
-    plants = [await new_plant(session, body.plant, await plant_source(body.plant, http))] if body.plant else []
+    """A pot made with its first plant is one write, so a failure leaves neither behind. The online lookup runs before
+    the area lock; the plant's profile is written after it, as batch planting does."""
+    source = await plant_source(body.plant, http) if body.plant else None
     taken = await lock_area(session, area)
-    pot = Pot(area_id=area.id, created_at=now, plants=plants, **body.model_dump(exclude={"plant"}))
+    pot = Pot(area_id=area.id, created_at=now, plants=[], **body.model_dump(exclude={"plant"}))
     require_free(Footprint(pot.x, pot.y, pot.w, pot.h), area, taken.values())
+    if body.plant:
+        pot.plants.append(await new_plant(session, body.plant, source))
     session.add(pot)
     await commit_pot(session)
     logger.info("[create_pot] area=%s pot=%s plants=%s", area.id, pot.id, [plant.id for plant in pot.plants])

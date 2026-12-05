@@ -7,7 +7,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.farm import service as farm_service
 from app.garden import router
-from app.models import Area, Garden, Plant, Pot, PotSize, Quest, QuestKind, QuestStatus, Sun, WeatherDay
+from app.models import (
+    Area,
+    CareLog,
+    CareProfile,
+    Garden,
+    LogAction,
+    Plant,
+    Pot,
+    PotSize,
+    Quest,
+    QuestKind,
+    QuestStatus,
+    Sun,
+    WeatherDay,
+)
+from app.quests import router as quests_router
 from app.weather import service as weather_service
 from tests.conftest import DEFAULT_NOW
 from tests.fakes import forecast_body
@@ -200,3 +215,65 @@ async def test_a_paid_quest_is_never_retargeted(client, session, garden, pot, pl
     rows = list(await session.execute(select(Quest.plant_id, Quest.status).where(Quest.kind == QuestKind.protect)))
     assert rows == [(plant.id, QuestStatus.done)]
     assert await session.scalar(select(Garden.coins)) == 15
+
+
+async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
+    client, session, garden, pot, plant, frosty_http, monkeypatch
+):
+    protect = next(q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "protect")
+    complete_quest = quests_router.complete_quest
+    removing = []
+
+    async def then_the_pot_is_removed_meanwhile(*args):
+        removing.append(asyncio.create_task(client.delete(f"/api/pots/{pot.id}")))
+        await asyncio.sleep(0.3)
+        return await complete_quest(*args)
+
+    monkeypatch.setattr(quests_router, "complete_quest", then_the_pot_is_removed_meanwhile)
+
+    async with asyncio.timeout(10):
+        completed = await client.post(f"/api/quests/{protect['id']}/complete", json={"answer": "done"})
+        removed = await removing[0]
+
+    assert (removed.status_code, completed.status_code) == (204, 409)
+    assert await session.scalar(select(Garden.coins)) == 0
+
+
+async def test_watering_a_pot_removed_while_it_waited_is_a_404(client, session, garden, pot, plant, monkeypatch):
+    first_caller_holds(monkeypatch, "lock_pot")
+
+    removing = await started(client.delete(f"/api/pots/{pot.id}"))
+    watered = await client.post(f"/api/pots/{pot.id}/water", json={"answer": "watered"})
+
+    assert ((await removing).status_code, watered.status_code) == (204, 404)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 0
+
+
+async def test_a_pot_move_acts_on_the_shelter_another_request_committed_while_it_waited(client, session, pot):
+    async with AsyncSession(session.bind) as other:
+        await other.execute(select(Pot.id).where(Pot.id == pot.id).with_for_update(key_share=True))
+        await other.execute(update(Pot).where(Pot.id == pot.id).values(sheltered=True))
+        patching = await started(client.patch(f"/api/pots/{pot.id}", json={"sheltered": False}))
+        await other.commit()
+
+    r = await patching
+
+    assert r.status_code == 200 and r.json()["sheltered"] is False
+    assert await session.scalar(select(Pot.sheltered).where(Pot.id == pot.id)) is False
+    assert [log.action for log in await session.scalars(select(CareLog))] == [LogAction.unsheltered]
+
+
+async def test_one_pot_and_a_batch_of_the_same_new_species_at_once_both_plant(client, session, garden, monkeypatch):
+    session.add(Area(garden_id=garden.id, name="Bed", width_ft=6, depth_ft=4, sun=Sun.S, rain_reaches=True,
+                     sort_order=0))
+    await session.commit()
+    first_caller_holds(monkeypatch, "lock_area")
+    plant = {"catalogue_key": "tulsi", "stage": "growing"}
+
+    single = await started(client.post("/api/areas/1/pots", json={"x": 0, "y": 0, "size": "M", "plant": plant}))
+    batch = await client.post("/api/areas/1/plantings",
+                              json={"items": [{**plant, "size": "S", "count": 3}]})
+
+    assert ((await single).status_code, batch.status_code) == (201, 201)
+    assert await session.scalar(select(func.count()).select_from(CareProfile)) == 1
+    assert await session.scalar(select(func.count()).select_from(Plant)) == 4
