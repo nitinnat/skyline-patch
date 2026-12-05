@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# One factory job: ROLE (pm, review, implement or test) on ITEM (an issue number, for implement and test) against a fresh
+# clone of FACTORY_REPO at BASE_BRANCH. Everything Claude prints is streamed to the container log; the last line is
+# {"factory": ...} with the outcome, cost and the agent's own summary.
+set -uo pipefail
+role=${ROLE:?} item=${ITEM:-} base=${BASE_BRANCH:?} repo=${FACTORY_REPO:?}
+started=$(date +%s)
+mkdir -p /work/out /work/shots
+
+finish() {
+  local code=$1 cost=0 turns=0 summary=""
+  local result
+  result=$(grep -s '"type":"result"' /work/out/stream.jsonl | tail -n 1)
+  if [[ -n $result ]]; then
+    cost=$(jq -r '.total_cost_usd // 0' <<<"$result")
+    turns=$(jq -r '.num_turns // 0' <<<"$result")
+  fi
+  [[ ! -s /work/out/result.json ]] || summary=$(jq -r '.summary // ""' /work/out/result.json 2>/dev/null)
+  jq -cn --arg role "$role" --arg item "$item" --argjson exit "$code" --argjson seconds $(($(date +%s) - started)) \
+    --argjson cost "$cost" --argjson turns "$turns" --arg summary "$summary" \
+    '{factory: "done", role: $role, item: $item, exit: $exit, seconds: $seconds, cost: $cost, turns: $turns, summary: $summary}'
+  exit "$code"
+}
+
+echo "[entry] role=$role item=${item:-none} base=$base repo=$repo" >&2
+pg-start || finish 2
+gh auth setup-git || finish 2
+cd /work/repo && git init -q && git remote add origin "https://github.com/$repo.git" && git fetch -q origin &&
+  git checkout -q -b "$base" --track "origin/$base" || finish 2
+
+# The dependencies are baked into the image from the base branch; a job cannot download others.
+for pair in backend/poetry.lock:/opt/backend/poetry.lock frontend/package-lock.json:/opt/frontend/package-lock.json; do
+  if ! cmp -s "${pair%%:*}" "${pair#*:}"; then
+    echo "[entry] STALE_IMAGE ${pair%%:*} on $base differs from the image; run bin/factory build" >&2
+    finish 3
+  fi
+done
+
+case $role in
+  pm) message="Run as the product manager now. The base branch is $base." ;;
+  review) message="Run as the feasibility reviewer now. Triage the items in Ideas, at most 4 this run, highest priority first. The base branch is $base." ;;
+  implement) message="Run as the implementer now on issue #$item, which the orchestrator has put in Building for you. The base branch is $base." ;;
+  test) message="Run as the tester now on issue #$item, which is in Testing. The base branch is $base." ;;
+  *) echo "[entry] unknown role $role" >&2; finish 2 ;;
+esac
+
+timeout --signal=TERM --kill-after=60 "${JOB_TIMEOUT_MIN:-40}m" claude -p "$message" \
+  --append-system-prompt "$(cat /opt/factory/agents/common.txt /opt/factory/agents/"$role".txt)" \
+  --dangerously-skip-permissions \
+  --disallowedTools WebSearch,WebFetch \
+  --model "${MODEL:-claude-opus-5-5}" \
+  --max-turns 400 \
+  --output-format stream-json --verbose |
+  tee /work/out/stream.jsonl
+finish "${PIPESTATUS[0]}"

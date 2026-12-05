@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# pr-media <pr-number> <file>...: adds the files to the orphan branch pr-media under <pr-number>/ (never rewriting it) and prints
+# one Markdown image line per file, to paste into the pull request body or a comment.
+set -euo pipefail
+repo=${FACTORY_REPO:?}
+pr=${1:?usage: pr-media <pr-number> <file>...}
+shift
+(($#)) || { echo "usage: pr-media <pr-number> <file>..." >&2; exit 1; }
+stamp=$(date -u +%Y%m%d-%H%M%S)
+for attempt in 1 2 3; do
+  dir=$(mktemp -d)
+  git clone -q --depth 1 --branch pr-media --single-branch "https://github.com/$repo.git" "$dir"
+  mkdir -p "$dir/$pr"
+  names=()
+  for file in "$@"; do
+    name="$stamp-$(basename "$file" | tr -c 'A-Za-z0-9._\n-' _)"
+    cp "$file" "$dir/$pr/$name"
+    names+=("$name")
+  done
+  git -C "$dir" add "$pr"
+  git -C "$dir" commit -qm "media for #$pr"
+  if git -C "$dir" push -q origin HEAD:pr-media; then
+    for name in "${names[@]}"; do
+      echo "![${name#"$stamp"-}](https://github.com/$repo/blob/pr-media/$pr/$name?raw=true)"
+    done
+    exit 0
+  fi
+  echo "pr-media: push attempt $attempt was refused, trying again on a fresh clone" >&2
+  sleep $((attempt * 3))
+done
+exit 1
