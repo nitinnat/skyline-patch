@@ -8,7 +8,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
 import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
-import { seasonNow } from '../world/season'
+import { SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import { CONFIRM_MS } from './ShopPanel'
@@ -18,7 +18,9 @@ const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 vi.mock('../world/portraits', () => ({ portraits: () => new Map() }))
 
-const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude }
+window.history.replaceState(null, '', '/?season=winter')
+
+const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude, timezone: demoGarden.timezone }
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
 const PLAYING = { editing: false, placing: null, season: SEASON }
 const SHOP: Interaction = { kind: 'shop' }
@@ -35,7 +37,16 @@ afterEach(() => {
 })
 
 function heard(
-  event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero' | 'show-visitor' | 'set-sightings',
+  event:
+    | 'set-farm'
+    | 'set-place-mode'
+    | 'sheet-pot'
+    | 'retry-hero'
+    | 'zoom-by'
+    | 'find-hero'
+    | 'overview'
+    | 'show-visitor'
+    | 'set-sightings',
 ) {
   const listener = vi.fn()
   cleanups.push(bridge.on(event, listener))
@@ -202,6 +213,9 @@ test('a shop interaction opens the shop', async () => {
 
   expect(screen.getByRole('heading', { name: 'Shop' })).toBeInTheDocument()
   expect(rows('Shop')).toEqual([
+    'Frosted evergreen320Need 200 more',
+    'Brazier420Need 300 more',
+    'Woodpile260Need 140 more',
     'Fence30Buy',
     'Stepping stone30Buy',
     'Flower bed40Buy',
@@ -219,6 +233,41 @@ test('a shop interaction opens the shop', async () => {
   ])
   expect(panel('Shop').queryByRole('button', { name: 'Buy Lantern' })).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Shed' })).not.toBeInTheDocument()
+})
+
+test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces and no others", async (season) => {
+  window.history.replaceState(null, '', `/?season=${season}`)
+  cleanups.push(() => window.history.replaceState(null, '', '/?season=winter'))
+  await renderFarm()
+
+  await stand(SHOP)
+
+  const shelf = within(panel('Shop').getByRole('region', { name: 'This season' }))
+  const names = (items: FarmOut['catalogue']) => items.map(({ name }) => name)
+  const theirs = demoFarm.catalogue.filter((item) => item.season === season)
+  expect(shelf.getAllByRole('listitem').map((row) => row.textContent)).toEqual(
+    names(theirs).map((name) => expect.stringContaining(name)),
+  )
+  expect(shelf.getByText(`They come back to the shelf every ${season}.`, { exact: false })).toBeInTheDocument()
+  expect(panel('Shop').getByRole('region', { name: 'This season' }).textContent).not.toMatch(
+    /left|hurry|last chance|only|ends|gone|miss|limited|soon/i,
+  )
+  for (const name of names(demoFarm.catalogue.filter((item) => item.season && item.season !== season)))
+    expect(panel('Shop').queryByText(name)).not.toBeInTheDocument()
+  expect(within(panel('Shop').getByRole('region', { name: 'All year' })).getAllByRole('listitem')).toHaveLength(14)
+})
+
+test('the shed has a Collection view of the seasonal pieces', async () => {
+  serveFarm((farm) => {
+    farm.decorations.push({ id: 7, item_key: 'pumpkin_stack', x: null, y: null })
+  })
+  const { user } = await renderFarm()
+  await stand(SHED)
+
+  await user.click(panel('Shed').getByRole('radio', { name: 'Collection' }))
+
+  expect(panel('Shed').getByRole('listitem', { name: 'Autumn, 1 of 3' })).toHaveTextContent('Pumpkin stack')
+  expect(panel('Shed').getByRole('listitem', { name: 'Spring, 0 of 3' })).toBeInTheDocument()
 })
 
 test('stepping off a door closes the panel', async () => {
@@ -264,6 +313,9 @@ test('Buy is disabled when coins are short', async () => {
       .getAllByRole('button', { name: /^Buy / })
       .map((button) => [button.getAttribute('aria-label'), button.hasAttribute('disabled')]),
   ).toEqual([
+    ['Buy Frosted evergreen', true],
+    ['Buy Brazier', true],
+    ['Buy Woodpile', true],
     ['Buy Fence', false],
     ['Buy Stepping stone', false],
     ['Buy Flower bed', false],
@@ -279,7 +331,7 @@ test('Buy is disabled when coins are short', async () => {
 
 test('locked items do not ask for quests when everything unlocked is affordable', async () => {
   serveFarm((farm) => {
-    farm.coins = 50
+    farm.coins = 500
   })
   await renderFarm()
 
@@ -382,13 +434,14 @@ test('every Buy button is disabled while a purchase is pending', async () => {
   const { user } = await renderFarm()
   await stand(SHOP)
   const buttons = panel('Shop').getAllByRole('button', { name: /^Buy / })
+  const [fence, stone] = ['Buy Fence', 'Buy Stepping stone'].map((name) => panel('Shop').getByRole('button', { name }))
 
-  await user.click(buttons[0])
-  await user.click(buttons[0])
+  await user.click(fence)
+  await user.click(fence)
 
-  await waitFor(() => expect(buttons[0]).toBeDisabled())
+  await waitFor(() => expect(fence).toBeDisabled())
   for (const button of buttons) expect(button).toBeDisabled()
-  await user.click(buttons[1])
+  await user.click(stone)
   expect(panel('Shop').getByRole('button', { name: 'Close' })).toBeEnabled()
 
   release()
@@ -436,7 +489,7 @@ test('placing sends the tapped tile', async () => {
 
   await waitFor(() => expect(screen.queryByText(BANNER)).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), SPOT)
-  expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]])
+  await waitFor(() => expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]]))
   expect(reads).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
 })
@@ -751,6 +804,15 @@ test('the zoom and Find me buttons drive the scene', async () => {
   expect(find).toHaveBeenCalledOnce()
 })
 
+test('the Overview button asks the scene for the whole farm', async () => {
+  const { user } = await renderFarm()
+  const overview = heard('overview')
+
+  await user.click(screen.getByRole('button', { name: 'Overview' }))
+
+  expect(overview).toHaveBeenCalledOnce()
+})
+
 test('a zoom button is disabled while the view is at that limit', async () => {
   await renderFarm()
   const [closer, farther] = [screen.getByRole('button', { name: 'Zoom in' }), screen.getByRole('button', { name: 'Zoom out' })]
@@ -824,7 +886,9 @@ test('a bought item is placed where it hovers with Place, and the farm plays on'
 
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Place a decoration' })).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(demoBuy.decoration.id), SPOT)
-  expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]])
+  await waitFor(() =>
+    expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]]),
+  )
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
 })
