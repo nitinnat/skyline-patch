@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { sfx } from '../audio'
-import type { FarmOut, Yard } from '../api/types'
+import type { FarmOut, QuestKind, Yard } from '../api/types'
 import {
   buildBedPatch,
   buildCloche,
@@ -21,6 +21,7 @@ import {
   type Stage,
 } from '../world'
 import { lightFor } from '../world/light'
+import { reducedMotion } from '../world/motion'
 import { sunPhase } from '../world/sun'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
@@ -78,8 +79,10 @@ import {
   type Point,
   pointOf,
   tapAction,
+  tapRoute,
   trapped,
 } from './grid'
+import { act, actionFor, heldShelter, type Visit, type VisitState } from './visits'
 
 const STEP_S = 0.2
 const HERO_SCALE = 1.45
@@ -412,6 +415,9 @@ export class FarmScene3D {
   private step = { from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1 }
   private facing = 0
   private pose: 'idle' | 'walk' = 'idle'
+  private visits: Visit[] = []
+  private visiting: VisitState | null = null
+  private cloches = new Map<number, boolean>()
   private focus: Ground = { x: 0, z: 0 }
   private raw: Ground = { x: 0, z: 0 }
   private velocity: Ground = { x: 0, z: 0 }
@@ -476,6 +482,7 @@ export class FarmScene3D {
     this.plan = planFarm(farm)
     this.draw()
     if (trapped(farm, this.blocked, this.tile)) this.stand(pointOf(farm.layout.spawn))
+    else if (this.visiting?.phase === 'walking') this.route = this.routeTo(this.visiting.visit.potId) ?? []
   }
 
   setPlaceMode(placing: number | null) {
@@ -789,6 +796,7 @@ export class FarmScene3D {
   tap(clientX: number, clientY: number, rect: DOMRect) {
     const tile = this.tileAt(clientX, clientY, rect)
     if (!tile) return
+    this.cancelVisits()
     const action = tapAction(this.farm, this.blocked, this.tile, tile, this.placing)
     if ('place' in action) return bridge.emit('tile-tap', action.place)
     this.following = true
@@ -811,8 +819,72 @@ export class FarmScene3D {
     playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h))
   }
 
+  // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
+  // action. Answers queue up in order. A pot he cannot see or reach, or reduced motion, gets its effect at once.
+  visit(potId: number, kind: QuestKind) {
+    const held = heldShelter(kind)
+    if (held !== null) this.cloches.set(potId, held)
+    this.visits.push({ potId, kind })
+    if (!this.visiting) this.nextVisit()
+  }
+
+  private nextVisit() {
+    for (let visit = this.visits.shift(); visit; visit = this.visits.shift()) {
+      const route = !this.editing && !reducedMotion() && this.onScreen(visit.potId) ? this.routeTo(visit.potId) : null
+      if (!route) {
+        this.finish(visit)
+        continue
+      }
+      this.visiting = { visit, phase: 'walking' }
+      this.following = true
+      this.asked = null
+      this.route = route
+      const end = route.at(-1)
+      this.destination.visible = Boolean(end)
+      if (end) this.destination.position.set(end.x + 0.5, 0.05, end.y + 0.5)
+      if (!this.walking && !end) this.reach()
+      return
+    }
+    this.visiting = null
+  }
+
+  private routeTo(potId: number) {
+    const pot = this.farm.pots.find(({ id }) => id === potId)
+    return pot ? tapRoute(this.farm, this.blocked, this.tile, { x: pot.tile_x, y: pot.tile_y }) : null
+  }
+
+  private onScreen(potId: number) {
+    const model = this.models.get(potId)
+    if (!model) return false
+    const { x, y } = model.position.clone().project(this.stage.camera)
+    return Math.abs(x) <= 1 && Math.abs(y) <= 1
+  }
+
+  private reach() {
+    if (this.visiting?.phase !== 'walking') return
+    const { visit } = this.visiting
+    const pot = this.farm.pots.find(({ id }) => id === visit.potId)
+    if (pot) this.facing = FACING[directionTo(this.tile, { x: pot.tile_x, y: pot.tile_y })]
+    this.hero?.play(actionFor(visit.kind))
+    this.visiting = { visit, phase: 'acting', elapsed: 0 }
+  }
+
+  private finish({ potId, kind }: Visit) {
+    if (kind === 'water') this.splash(potId)
+    if (this.cloches.delete(potId)) this.draw()
+  }
+
+  private cancelVisits() {
+    this.visits = []
+    this.visiting = null
+    if (!this.cloches.size) return
+    this.cloches.clear()
+    this.draw()
+  }
+
   setEditMode(on: boolean) {
     this.editing = on
+    this.cancelVisits()
     this.route = []
     this.asked = null
     this.held = []
@@ -1010,6 +1082,14 @@ export class FarmScene3D {
     if (held) {
       this.route = []
       this.asked = null
+      this.cancelVisits()
+    }
+    if (this.visiting?.phase === 'acting') {
+      const { visit } = this.visiting
+      const { state, land } = act(this.visiting, dt)
+      this.visiting = state
+      if (land) this.finish(visit)
+      if (!state) this.nextVisit()
     }
     this.settle(dt)
     if (!this.frozen && this.waitingInset) {
@@ -1123,7 +1203,8 @@ export class FarmScene3D {
     this.models = new Map()
     const pots = this.plan.pots.map((planned) => {
       const { pot, x, z, bed } = planned
-      const model = potModel(planned)
+      const sheltered = this.cloches.get(pot.id) ?? pot.sheltered
+      const model = potModel({ ...planned, pot: { ...pot, sheltered } })
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
       model.userData.rest = model.position.y
@@ -1225,6 +1306,7 @@ export class FarmScene3D {
     const { next, interaction, open } = this.onward()
     if (next) return this.walk(next)
     this.destination.visible = false
+    this.reach()
     if (interaction?.kind !== this.opened?.kind || !interaction) bridge.emit('interact', interaction)
     this.opened = null
     this.asked = null
@@ -1528,7 +1610,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     bridge.on('focus-yard', (areaId) => scene.focusYard(areaId)),
     bridge.on('open-pot', (potId) => scene.noteSheet(potId)),
     bridge.on('quest-answered', ({ potId, kind }) => {
-      if (kind === 'water') scene.splash(potId)
+      scene.visit(potId, kind)
     }),
     bridge.on('set-edit-mode', (on) => {
       if (on === editing) return
