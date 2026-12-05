@@ -220,8 +220,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
   const events = {
     onToast: show,
-    onPaid: (potId: number, from: Element | null) => {
-      beat.paid({ id: performance.now(), potId, from: centreOf(from) })
+    onPaid: (pots: number[], from: Element | null) => {
+      beat.paid({ id: performance.now(), pots, from: centreOf(from) })
       if (scene.game !== 'ready') released()
     },
   }
