@@ -103,14 +103,14 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
   },
   winter: {
     ...SUMMER,
-    grass: [0x667c62, 0x8b9c80, 0xc0c8b2],
-    worn: 0xb3ae96,
+    grass: [0x7f8f7c, 0xa6b2a0, 0xd3dbcd],
+    worn: 0xc4bfaa,
     path: [0xd2c4a6, 0xd9cbae],
     soil: [0x5c4433, 0x634a38],
     bark: 0x6a5444,
-    crowns: [[0x3c6448, 0x48724f, 0x5a8460]],
-    pine: [0x285a4a, 0x306756, 0x3a7562],
-    shade: 0x24402f,
+    crowns: [[0x44705a, 0x527e66, 0x678f78]],
+    pine: [0x2c6050, 0x386e5e, 0x47806e],
+    shade: 0x2c4a3c,
     bare: 0.7,
     bloom: 0.05,
     day: { sky: 0xbcd2f0, ground: 0x968c7c, sun: 0xffc285, fog: 0xdce6f0, hemi: 0.9, power: 2.7, env: 0.3 },
@@ -215,6 +215,15 @@ export function treeLook(mix: SeasonMix, { x, z, pine }: TreeSpot, shading: numb
 
 export const LITTER = [AUTUMN[0][1], AUTUMN[1][1], AUTUMN[2][2], AUTUMN[3][1], 0x9a6434, 0xc77f3a]
 export const PETALS = [BLOSSOM[0][1], BLOSSOM[0][2], BLOSSOM[1][1], BLOSSOM[1][2]]
+
+// What the seasons do to a potted plant's leaves: fresh green as a deciduous plant leafs out under its blossom, the
+// autumn trios, and the cold dull green an evergreen leans towards in winter.
+export const FOLIAGE = {
+  fresh: '#8fcd5e',
+  blush: '#e46d97',
+  autumn: AUTUMN.slice(0, 3).flatMap((trio) => trio.slice(0, 2).map((hex) => `#${hex.toString(16).padStart(6, '0')}`)),
+  chill: '#4b6455',
+}
 
 export const MEADOW = {
   blade: 0xd8e6c2,
