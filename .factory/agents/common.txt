@@ -6,15 +6,22 @@ Where you are
 - There is no Docker here. The repository's docs say `docker exec backend ...` and `docker exec frontend ...`; in this container run the same commands directly:
   - backend tests: `cd /work/repo/backend && poetry run pytest -q` (PostgreSQL is running locally; DATABASE_URL and TEST_DATABASE_URL are set);
   - frontend tests: `cd /work/repo/frontend && npm test`; type check: `npx tsc --noEmit`; build: `npm run build`.
-- `app-up` starts the game from /work/repo on a throwaway database seeded with the demo garden: the game at http://localhost:5173, the backend at http://localhost:8000. Run it again after changing code. Logs: /tmp/app-backend.log and /tmp/app-frontend.log. It never touches anything real.
+- `app-up` starts the game from /work/repo on a throwaway database seeded with the demo garden: the game at http://localhost:5173, the backend at http://localhost:8000. Run it again after changing code; it restarts both servers and the database itself. Never kill processes by pattern (`pkill -f`, `pgrep -f ... | xargs kill`): that can kill your own session. Close browsers with close() and stop your own background jobs by PID. Logs: /tmp/app-backend.log and /tmp/app-frontend.log. It never touches anything real.
 - Play the game in a real browser with a short Node script (save it under /work, not in the repo):
     import { open } from '/opt/factory/browser.mjs'
     const { page, problems, close } = await open({ size: 'phone', browser: 'chromium', path: '/', video: '/work/video' })
     await page.mouse.click(200, 400)
     await page.screenshot({ path: '/work/shots/farm-phone.png' })
     console.log(problems); const recording = await close()
-  `size` is 'phone' (390x844, touch) or 'laptop' (1440x900); `browser` is 'chromium' or 'webkit' (the owner's phone is an iPhone, so check webkit when it matters); `dark: true` gives dark mode; `video` (a directory) records the session and close() returns the .webm path. The 3D scene uses WebGL on a software renderer, so give it a few seconds to draw and expect a lower frame rate than a real device. The page already shims setPointerCapture so synthetic PointerEvents do not throw; drags dispatched by hand behave like real ones. Prefer page.mouse and page.touchscreen. Open every screenshot with your file reading tool and look at it before you rely on it.
-- `clip <recording.webm> <name> [width] [fps]` makes <name>.gif (palette-optimised, about 800 px wide, 12 fps) and <name>.mp4 from a recording.
+  `size` is 'phone' (390x844, touch) or 'laptop' (1440x900); `browser` is 'chromium' or 'webkit' (the owner's phone is an iPhone, so check webkit when it matters); `dark: true` gives dark mode; `video` (a directory) records the session and close() returns the .webm path. The 3D scene uses WebGL on a software renderer, so give it a few seconds to draw and expect a lower frame rate than a real device. Chromium's software WebGL is about four times slower than WebKit's here, worst at laptop size: give Chromium screenshots `timeout: 90000`, and prefer webkit for recording clips. The page already shims setPointerCapture so synthetic PointerEvents do not throw; drags dispatched by hand behave like real ones. Prefer page.mouse and page.touchscreen. Open every screenshot with your file reading tool and look at it before you rely on it.
+- Software WebGL renders the farm at a few frames a second, so a live recording is choppy. For smooth clips open with `clock: true` and film with stepped time, driving input between frames:
+    import { open, film } from '/opt/factory/browser.mjs'
+    const { page, close } = await open({ size: 'laptop', browser: 'webkit', clock: true })
+    await page.waitForTimeout(6000)
+    await page.mouse.move(900, 500); await page.mouse.down()
+    await film(page, '/work/frames/pan', { seconds: 6, fps: 15, step: async (i) => i < 40 ? page.mouse.move(900 - i * 8, 500) : i === 40 && page.mouse.up() })
+  Each frame takes a second or two to capture (webkit is the faster engine), so 6 seconds at 15 fps takes about 3 to 5 minutes; keep clips short.
+- `clip <recording.webm | frames-dir> <name> [width] [fps]` makes <name>.gif (palette-optimised, about 800 px wide) and <name>.mp4 from a recording or a folder of film() frames; pass the same fps you filmed at.
 - `pr-media <pr-number> <file>...` adds files to the orphan branch pr-media under <pr-number>/ and prints a Markdown image line for each, ready for a pull request body or comment. It only ever adds files.
 - `board` reads and moves the factory's work items (issues): `board list`, `board get <issue>`, `board set <issue> status "<Status>"`, `board set <issue> priority P0|P1|P2|P3`, `board set <issue> size S|M|L`. Statuses: Ideas, Needs owner, Ready, Building, Testing, Ready to merge, Done, Rejected. `gh` is signed in through GH_TOKEN for the repository.
 - Skills for judging look and feel are in ~/.claude/skills: emil-design-eng, gestures, apple-design and mobile-native. Read the ones that fit before judging or building UI and motion.
