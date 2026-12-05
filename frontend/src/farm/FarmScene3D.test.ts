@@ -545,6 +545,50 @@ test('raising the sheet after the can has tipped does not splash that pot twice'
   expect(splash).toHaveBeenCalledOnce()
 })
 
+test('the page hears where each pot is on screen the moment its visit lands, never before', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const order: string[] = []
+  vi.spyOn(scene, 'splash').mockImplementation((potId) => void order.push(`splash ${potId}`))
+  const spots: { x: number; y: number }[] = []
+  offs.push(
+    bridge.on('visit-landed', ({ potId, at }) => {
+      order.push(`landed ${potId}`)
+      if (at) spots.push(at)
+    }),
+  )
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'protect')
+  run(scene, 1)
+  expect(order).toEqual([])
+  run(scene, 30)
+
+  expect(order).toEqual([`landed ${first.id}`, `splash ${first.id}`, `landed ${second.id}`])
+  expect(spots).toHaveLength(2)
+  for (const { x, y } of spots) {
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x).toBeLessThanOrEqual(800)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(y).toBeLessThanOrEqual(600)
+  }
+})
+
+test('cancelled visits land at once, but a pot whose can has already tipped does not land twice', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+  const landed: number[] = []
+  offs.push(bridge.on('visit-landed', ({ potId }) => landed.push(potId)))
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'water')
+  while (!splash.mock.calls.length) run(scene, 1 / 30)
+  scene.tap(400, 300)
+
+  expect(landed).toEqual([first.id, second.id])
+})
+
 test('the page hears when visits start and when the last one has played out', () => {
   const { scene } = mount()
   const [, second] = demoFarm.pots

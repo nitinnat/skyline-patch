@@ -590,6 +590,7 @@ export class FarmScene3D implements Surface {
   }
 
   private finish({ potId, kind }: Visit) {
+    this.landed(potId)
     if (kind === 'water') this.splash(potId)
     if (!this.showCloche({ potId, kind })) return
     const off = kind === 'bring_out' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
@@ -614,24 +615,41 @@ export class FarmScene3D implements Surface {
     }
   }
 
+  // Where the answered pot is on screen as its effect lands, for the coins to fly from; null when out of view.
+  private landed(potId: number) {
+    const at = this.models.get(potId)?.position.clone().project(this.stage.camera)
+    const { left, top, width, height } = this.view
+    const shown = at && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1
+    bridge.emit('visit-landed', {
+      potId,
+      at: shown ? { x: left + ((at.x + 1) / 2) * width, y: top + ((1 - at.y) / 2) * height } : null,
+    })
+  }
+
+  private unlanded() {
+    const { visiting } = this
+    if (!visiting) return []
+    const landed = visiting.phase === 'acting' && visiting.elapsed >= effectAt(visiting.visit.kind)
+    return landed ? this.visits : [visiting.visit, ...this.visits]
+  }
+
   private cancelVisits() {
     if (!this.visiting) return
-    const landed = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
+    const unlanded = this.unlanded()
+    const cloched = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
     this.visits = []
     this.visiting = null
     this.camera.setAlongside(null)
     this.walker.stop()
     this.overlay.walkTo(undefined)
-    if (landed.length) this.draw()
+    if (cloched.length) this.draw()
+    for (const { potId } of unlanded) this.landed(potId)
     this.announce()
   }
 
   // The owner raised the sheet over a visit: every answered effect lands now instead of playing out hidden.
   resolveVisits() {
-    if (!this.visiting) return
-    const { visiting } = this
-    const splashed = visiting.phase === 'acting' && visiting.elapsed >= effectAt(visiting.visit.kind)
-    for (const { potId, kind } of splashed ? this.visits : [visiting.visit, ...this.visits]) if (kind === 'water') this.splash(potId)
+    for (const { potId, kind } of this.unlanded()) if (kind === 'water') this.splash(potId)
     this.cancelVisits()
   }
 
