@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.garden.schemas import Out, PlantLook
+from app.garden.schemas import Note, Out, PlantLook
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
 
 
@@ -72,12 +72,12 @@ class TodayOut(Out):
 
 class WaterIn(BaseModel):
     answer: Literal["watered", "soil_wet"]
-    note: str | None = None
+    note: Note | None = None
 
 
 class CompleteIn(BaseModel):
     answer: Literal["done", "looks_good", "something_off"]
-    note: str | None = None
+    note: Note | None = None
 
 
 class ActionOut(BaseModel):

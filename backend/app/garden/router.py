@@ -92,7 +92,7 @@ async def create_garden(body: GardenCreate, session: AsyncSession = Depends(get_
 async def geocode(q: str, http: httpx.AsyncClient = Depends(get_http)) -> list[Place]:
     try:
         return await search_places(q, http)
-    except (httpx.HTTPError, ValueError) as exc:
+    except (httpx.HTTPError, ValueError, TimeoutError) as exc:
         logger.warning("[geocode] place search failed with %s", type(exc).__name__)
         raise HTTPException(502, "Place search is unavailable.") from None
 
