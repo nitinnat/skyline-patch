@@ -176,6 +176,7 @@ export const demoGarden: Garden = {
   latitude: 40.0,
   longitude: -100.0,
   timezone: 'America/Chicago',
+  place_name: 'Demo Town, Nebraska',
   coins: 120,
   outfit: 'everyday',
   beard: true,

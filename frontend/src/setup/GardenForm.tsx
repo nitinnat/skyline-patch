@@ -41,7 +41,13 @@ export function GardenForm() {
       onSubmit={(event) => {
         event.preventDefault()
         if (place)
-          create.mutate({ name, latitude: place.latitude, longitude: place.longitude, timezone: place.timezone })
+          create.mutate({
+            name,
+            latitude: place.latitude,
+            longitude: place.longitude,
+            timezone: place.timezone,
+            place_name: place.name,
+          })
       }}
     >
       <h2 className="text-xl font-semibold">Welcome</h2>
