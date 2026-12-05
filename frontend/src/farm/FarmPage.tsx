@@ -11,6 +11,7 @@ import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { CoinFlight, type Flight, flightFromElement } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
+import { frostForecast } from '../world/frost'
 import { seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
@@ -81,6 +82,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     editing,
     placing: placing?.decoration.id ?? null,
     weather,
+    frost: frostForecast(today.data?.weather ?? null),
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
     season,
   })

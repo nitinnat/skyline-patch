@@ -31,6 +31,7 @@ type Events = {
   'set-place-mode': number | null
   'set-edit-mode': boolean
   'set-weather': WeatherNow
+  'set-frost': boolean
   'quest-answered': { potId: number; kind: QuestKind }
   'visits-pending': boolean
   'resolve-visits': null
@@ -63,6 +64,7 @@ const listeners: Listeners = {
   'yard-focused': new Set(),
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
+  'set-frost': new Set(),
   'quest-answered': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),

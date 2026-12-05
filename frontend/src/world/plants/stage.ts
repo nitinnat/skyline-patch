@@ -45,4 +45,4 @@ export const fruitColor = (look: PlantLook, ripe: number) =>
   blendHex(look.fruit_unripe_color ?? '#6f9e45', look.fruit_color ?? '#c8382a', ripe < 0.35 ? 0 : ripe > 0.75 ? 1 : (ripe - 0.35) / 0.4)
 
 export const countFor = (base: number, density: number, leafiness: number) =>
-  Math.max(1, Math.round(base * (0.55 + density * 0.6) * leafiness))
+  leafiness ? Math.max(1, Math.round(base * (0.55 + density * 0.6) * leafiness)) : 0
