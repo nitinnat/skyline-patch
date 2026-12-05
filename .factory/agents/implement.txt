@@ -6,7 +6,7 @@ Start or continue
 - Read the issue, all its comments and its "Suggested approach".
 - Look for an existing branch for it: `git ls-remote --heads origin "factory/<issue>-*"` and `gh pr list --state open --head <branch>`.
   - None: cut `factory/<issue>-<short-slug>` from the latest base branch (`git fetch origin && git checkout -b factory/<issue>-<slug> origin/<base>`).
-  - It exists: check it out and continue it. Read the latest tester review on its pull request (the newest review or comment starting with `<!-- factory -->`); fix every Critical and Important finding, and Minor ones that are cheap. If the base branch moved, merge it in (`git merge origin/<base>`); never rebase or force-push a pushed branch.
+  - It exists: check it out and continue it. Read the latest reviews on its pull request: the tester's (`<!-- factory:review ... -->`) and, when there is one, the owner's "GPT-6.2 Sol review" comment. Fix every Critical and Important finding, and Minor ones that are cheap. If you are confident a finding is wrong, do not change the code for it: answer it in your PR comment with the evidence (file, line, why), so the tester can take it to the owner. If the base branch moved, merge it in (`git merge origin/<base>`); never rebase or force-push a pushed branch.
 
 Build it
 - Write the code with tests, test-first where it fits: backend pytest in backend/tests, frontend vitest next to the code, following the patterns already there. Keep the change to what the issue asks.

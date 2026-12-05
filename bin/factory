@@ -158,7 +158,11 @@ tell_owner() {
     [[ -n $n ]] || continue
     if [[ $(jq -r --arg n "$n" '.[$n] // ""' <<<"$seen") != "$status" ]]; then
       link=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .url' <<<"$items")
-      [[ $status != "Ready to merge" ]] || link=$(pr_url "$n")
+      if [[ $status == "Ready to merge" ]]; then
+        link=$(pr_url "$n")
+        # The owner's GPT-6.2 Sol review runs outside the factory; the controller removes the label once it is clean.
+        [[ -z $link ]] || gh_ pr edit "$link" --add-label needs-sol-review >/dev/null
+      fi
       notify "$status: #$n $title $link"
     fi
   done < <(jq -r '.[] | select(.status == "Needs owner" or .status == "Ready to merge") | [.number, .status, .title] | @tsv' <<<"$items")
@@ -294,7 +298,7 @@ show_logs() {
     return
   fi
   if docker inspect "$job" >/dev/null 2>&1; then file=$(mktemp) && docker logs "$job" >"$file" 2>&1; else
-    file=$(ls -t "$logs"/factory-*"$job"*.log 2>/dev/null | head -n 1)
+    file=$(ls -t "$logs"/factory-*"$job"*.log 2>/dev/null | head -n 1 || true)
     [[ -n $file ]] || { file=$(mktemp) && docker logs "$(running | awk -F'\t' -v j="$job" '$1 == j || $2 == j { print $3; exit }')" >"$file" 2>&1; }
   fi
   if [[ $raw == --raw ]]; then cat "$file"; return; fi

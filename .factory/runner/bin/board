@@ -103,6 +103,7 @@ chore|ededed|Upkeep that players do not see
 needs-owner|e99695|Waiting for the owner's answer
 from-pm|bfd4f2|Filed by the factory's product manager
 blocked|b60205|Cannot move until something else lands
+needs-sol-review|0052cc|Ready to merge; waiting for the owner's GPT-6.2 Sol review
 $(for s in "${statuses[@]}"; do echo "status: $s|fbca04|Factory board status (until the Project is set up)"; done)
 $(for p in "${priorities[@]}"; do echo "priority: $p|0e8a16|Factory board priority (until the Project is set up)"; done)
 $(for s in "${sizes[@]}"; do echo "size: $s|5319e7|Factory board size (until the Project is set up)"; done)
