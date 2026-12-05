@@ -389,3 +389,63 @@ test('a refresh that takes away the visited pot moves on to the next visit', () 
 
   expect(splash).toHaveBeenLastCalledWith(second.id)
 })
+
+test('placing a decoration regrows the meadow and frees the old detail, and disposing frees the rest', () => {
+  const { scene, stage } = mount()
+  const detail = () =>
+    everything(stage.scene).filter((object) => object instanceof THREE.InstancedMesh && object.material.vertexColors)
+  const freed = new Set<THREE.Object3D>()
+  const old = detail()
+  for (const mesh of old) mesh.addEventListener('dispose', () => freed.add(mesh))
+  const moved = structuredClone(demoFarm)
+  moved.decorations[0] = { ...moved.decorations[0], x: 20, y: 22 }
+
+  scene.setFarm(structuredClone(demoFarm))
+  expect(freed.size).toBe(0)
+  scene.setFarm(moved)
+  const now = detail()
+  for (const mesh of now) mesh.addEventListener('dispose', () => freed.add(mesh))
+  scene.dispose()
+  scenes.splice(scenes.indexOf(scene), 1)
+
+  expect(old).toHaveLength(6)
+  expect(now.every((mesh) => !old.includes(mesh))).toBe(true)
+  expect(freed.size).toBe(12)
+})
+
+test('a key held against a fence while an answer saves does not hold up the answers after it', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.press('down')
+  scene.visit(first.id, 'water')
+  run(scene, 1 / 30)
+  scene.release('down')
+  scene.visit(second.id, 'water')
+  run(scene, 30)
+
+  expect(splash.mock.calls).toEqual([[first.id], [second.id]])
+})
+
+test.each([
+  ['before his first step', 0],
+  ['during a step', 0.3],
+])('a refresh that takes away the only visited pot %s stops him once the step under way ends', (_case, walked) => {
+  const { scene, stage } = mount()
+  const hero = stage.scene.getObjectByName('hero')
+  if (!hero) throw new Error('the hero is not in the scene')
+  const without = structuredClone(demoFarm)
+  without.pots = without.pots.filter(({ id }) => id !== first.id)
+
+  scene.visit(first.id, 'water')
+  run(scene, walked)
+  const removedAt = hero.position.clone()
+  scene.setFarm(without)
+  run(scene, 0.25)
+  const rested = hero.position.clone()
+  run(scene, 3)
+
+  expect(rested.distanceTo(removedAt)).toBeLessThanOrEqual(1)
+  expect(hero.position).toEqual(rested)
+})

@@ -36,6 +36,7 @@ import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor } from './follow'
 import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, tapRoute, trapped } from './grid'
 import { HeroWalker } from './heroWalker'
+import { buildMeadow, meadowPlan, wetMeadow } from './meadow'
 import { act, actionFor, heldShelter, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
@@ -95,6 +96,8 @@ export class FarmScene3D implements Surface {
   private weatherNow: WeatherNow | null = null
   private land = new THREE.Group()
   private things = new THREE.Group()
+  private meadow = buildMeadow([])
+  private meadowKey = ''
   private buildings: THREE.Object3D[] = []
   private targets: THREE.Object3D[] = []
   private landKey = ''
@@ -152,7 +155,7 @@ export class FarmScene3D implements Surface {
     if (trapped(farm, this.blocked, this.walker.tile)) {
       this.cancelVisits()
       this.walker.stand(pointOf(farm.layout.spawn))
-    } else if (this.visiting?.phase === 'walking') this.head(this.visiting.visit, this.routeTo(this.visiting.visit.potId))
+    } else if (this.visiting?.phase === 'walking') this.reroute(this.visiting.visit)
   }
 
   setPlaceMode(placing: number | null) {
@@ -351,7 +354,7 @@ export class FarmScene3D implements Surface {
   }
 
   // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
-  // action. A pot he cannot see or reach, or reduced motion, gets its effect at once.
+  // action. A pot he cannot see or reach, a key held down, or reduced motion, gets its effect at once.
   visit(potId: number, kind: QuestKind) {
     const held = heldShelter(kind)
     if (held !== null && !this.cloches.has(potId)) this.cloches.set(potId, held)
@@ -363,7 +366,7 @@ export class FarmScene3D implements Surface {
     const visit = this.visits.shift()
     this.visiting = visit ? { visit, phase: 'walking' } : null
     if (!visit) return
-    const seen = !this.editing && !reducedMotion() && this.onScreen(visit.potId)
+    const seen = !this.editing && !this.walker.steering && !reducedMotion() && this.onScreen(visit.potId)
     this.head(visit, seen ? this.routeTo(visit.potId) : null)
   }
 
@@ -376,6 +379,16 @@ export class FarmScene3D implements Surface {
     this.walker.walkTo(route, null)
     this.overlay.walkTo(this.walker.destination)
     if (!route.length && !this.walker.moving) this.reach()
+  }
+
+  // A refresh that leaves the pot unreachable drops the route the visit gave him; a step under way still ends.
+  private reroute(visit: Visit) {
+    const route = this.routeTo(visit.potId)
+    if (!route) {
+      this.walker.walkTo([], null)
+      this.overlay.walkTo(undefined)
+    }
+    this.head(visit, route)
   }
 
   private routeTo(potId: number) {
@@ -590,6 +603,7 @@ export class FarmScene3D implements Surface {
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
     this.settle(dt)
+    wetMeadow(this.weather?.look.wet ?? 0)
     this.walker.tick(dt)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
@@ -660,6 +674,7 @@ export class FarmScene3D implements Surface {
     })
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
+    this.regrow()
     this.targets = [...pots, ...decorations, ...this.buildings]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
@@ -668,6 +683,17 @@ export class FarmScene3D implements Surface {
     this.keepHeld(held)
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
     this.retint()
+  }
+
+  private regrow() {
+    const { layout, pots, decorations } = this.farm
+    const key = JSON.stringify([layout.rows, pots.map(({ tiles }) => tiles), decorations.map(({ x, y }) => [x, y])])
+    if (key === this.meadowKey) return
+    this.meadowKey = key
+    this.stage.scene.remove(this.meadow.group)
+    this.meadow.dispose()
+    this.meadow = buildMeadow(meadowPlan(this.farm))
+    this.stage.scene.add(this.meadow.group)
   }
 
   // A pot held while the farm refreshes stays in the hand only if its yard and its footprint are exactly as they were
@@ -761,6 +787,7 @@ export class FarmScene3D implements Surface {
     this.life?.dispose()
     this.weather?.dispose()
     this.overlay.dispose()
+    this.meadow.dispose()
     disposeOwned(this.land)
     this.glow.dispose()
   }
