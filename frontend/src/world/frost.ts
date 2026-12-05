@@ -2,7 +2,7 @@ import type * as THREE from 'three'
 import type { Weather } from '../api/types'
 import { clock } from './motion'
 
-// Frost on the ground as a material tweak rather than meshes: a patchy pale rime on whatever faces the sky, and tiny
+// Frost on the ground as a material tweak rather than meshes: an even pale rime on whatever faces the sky, and tiny
 // glints on a world-space grid that wink as the camera moves and the clock runs. Two shared amounts drive every frosted
 // material, so the scene sets them once a frame.
 
@@ -40,8 +40,8 @@ float frostNoise(vec2 p) {
 
 const RIME = `#include <normal_fragment_maps>
 float frostLie = smoothstep(0.25, 0.85, inverseTransformDirection(normal, viewMatrix).y);
-float frostPatch = frostNoise(vFrostAt.xz * 0.8) * 0.6 + frostNoise(vFrostAt.xz * 3.1) * 0.4;
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.83, 0.89, 0.96), uRime * frostLie * smoothstep(0.2, 0.75, frostPatch) * 0.7);`
+float frostPatch = 0.8 + 0.2 * frostNoise(vFrostAt.xz * 0.25);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.91, 0.96), uRime * frostLie * frostPatch * 0.6);`
 
 const GLINT = `#include <emissivemap_fragment>
 vec2 glintGrid = vFrostAt.xz * 7.0;
@@ -51,7 +51,7 @@ vec2 glintOffset = fract(glintGrid) - 0.5 - (vec2(frostHash(glintCell + 1.7), fr
 vec3 glintEye = normalize(cameraPosition - vFrostAt);
 float glintFacing = pow(max(0.0, sin(dot(glintEye, vec3(glintSeed * 91.0, 23.0, glintSeed * 57.0)) + uFrostTime * (0.6 + glintSeed) + glintSeed * 40.0)), 24.0);
 float glint = step(0.62, glintSeed) * smoothstep(0.16, 0.02, length(glintOffset)) * glintFacing;
-totalEmissiveRadiance += vec3(0.8, 0.9, 1.0) * uGlint * frostLie * smoothstep(0.3, 0.6, frostPatch) * glint * 3.0;`
+totalEmissiveRadiance += vec3(0.8, 0.9, 1.0) * uGlint * frostLie * frostPatch * glint * 3.0;`
 
 export function frosted<M extends THREE.MeshStandardMaterial>(material: M) {
   const before = material.onBeforeCompile

@@ -5,7 +5,7 @@ import { MEADOW, type WorldLook } from '../world/palette'
 import { at, blob, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
 import { freeForDecoration, type Point, within } from './grid'
 
-export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell' | 'bramble'
+export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell' | 'tall' | 'shrub'
 
 export interface Detail {
   kind: DetailKind
@@ -15,7 +15,7 @@ export interface Detail {
   scale: number
 }
 
-const KINDS: DetailKind[] = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell', 'bramble']
+const KINDS: DetailKind[] = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell', 'tall', 'shrub']
 const FLOWERS: DetailKind[] = ['daisy', 'buttercup', 'bluebell']
 const OPEN = 'gt'
 const DENSITY = [0, 0.15, 0.55, 0.85, 1]
@@ -47,7 +47,8 @@ export function grassAt(x: number, y: number, [deep, mid, sun]: THREE.Color[], t
 
 const TEXELS = 4
 
-// One mesh for every grass tile, coloured by a small texture of the drifting greens, lightly worn where it meets a path.
+// One mesh for every grass tile, coloured by a small texture of the drifting greens, lightly worn where it meets a path
+// or a yard's walkway and softly shaded where it runs in under the trees.
 export function meadowGround(width: number, depth: number, grass: Point[], rows: string[], look: WorldLook) {
   const w = width * TEXELS
   const h = depth * TEXELS
@@ -59,15 +60,21 @@ export function meadowGround(width: number, depth: number, grass: Point[], rows:
       const px = (i + 0.5) / TEXELS
       const py = (j + 0.5) / TEXELS
       let wear = 0
-      for (let dy = -1; dy <= 1; dy++)
-        for (let dx = -1; dx <= 1; dx++) {
+      let shade = 0
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
           const tx = Math.floor(px) + dx
           const ty = Math.floor(py) + dy
-          if (rows[ty]?.[tx] !== 'p') continue
+          const kind = rows[ty]?.[tx]
+          if (kind !== 'p' && kind !== 'y' && kind !== 't') continue
           const gap = Math.hypot(Math.max(tx - px, 0, px - tx - 1), Math.max(ty - py, 0, py - ty - 1))
-          wear = Math.max(wear, 1 - gap / 0.7)
+          if (kind !== 't') wear = Math.max(wear, 1 - gap / 0.7)
+          else shade = Math.max(shade, 1 - gap / 1.8)
         }
-      grassAt(px, py, look.grass, colour).lerp(look.worn, wear * 0.45).getRGB(rgb, THREE.SRGBColorSpace)
+      grassAt(px, py, look.grass, colour)
+        .lerp(look.worn, wear * 0.45)
+        .multiplyScalar(1 - 0.14 * shade)
+        .getRGB(rgb, THREE.SRGBColorSpace)
       data.set([rgb.r * 255, rgb.g * 255, rgb.b * 255, 255], (j * w + i) * 4)
     }
   const texture = new THREE.DataTexture(data, w, h)
@@ -146,8 +153,9 @@ export function meadowPlan(farm: FarmOut): Detail[] {
   return details
 }
 
-// Land for sale grown wild: tall grass thick on every tile, low brambles and the odd drift of flowers, densest away
-// from its edges. Seeded by the tile like the meadow.
+// Land for sale grown into a wild meadow: tall grass rising and falling in soft swells, lower where it thins at the
+// edges, drifts of one wildflower at a time standing above it and the odd round shrub. Seeded by the tile like the
+// meadow.
 export function overgrowthPlan(tiles: Point[]): Detail[] {
   const wild = new Set(tiles.map(({ x, y }) => `${x},${y}`))
   const details: Detail[] = []
@@ -156,12 +164,13 @@ export function overgrowthPlan(tiles: Point[]): Detail[] {
     const edge = [-1, 1].some((d) => !wild.has(`${x + d},${y}`) || !wild.has(`${x},${y + d}`))
     const add = (kind: DetailKind, spread: number, scale: number, turn = random() * Math.PI * 2) =>
       details.push({ kind, x: x + 0.5 + (random() - 0.5) * spread, z: y + 0.5 + (random() - 0.5) * spread, turn, scale })
-    const tufts = (edge ? 1 : 2) + Math.floor(random() * 2)
-    for (let i = 0; i < tufts; i++) add('tuft', 0.95, 2.6 + random() * 1.4, (random() - 0.5) * 1.4)
-    if (!edge && valueNoise(x / 3 + 5, y / 3 + 61) > 0.55 && random() < 0.6) add('bramble', 0.5, 0.8 + random() * 0.5)
-    if (valueNoise(x / 4 + 13, y / 4 + 7) > 0.62 && random() < 0.7) {
-      const kind = FLOWERS[Math.floor(random() * FLOWERS.length)]
-      for (let i = 0; i < 2 + Math.floor(random() * 3); i++) add(kind, 0.8, 1.3 + random() * 0.5, (random() - 0.5) * 0.8)
+    const height = edge ? 0.6 : 0.75 + 0.5 * valueNoise(x / 5 + 3, y / 5 + 19)
+    for (let i = 0; i < 3; i++) add('tall', 0.95, height * (0.8 + random() * 0.4), (random() - 0.5) * 1.2)
+    if (!edge && valueNoise(x / 4 + 51, y / 4 + 8) > 0.66 && random() < 0.2) add('shrub', 0.4, 0.9 + random() * 0.5)
+    if (valueNoise(x / 3.5 + 13, y / 3.5 + 7) > 0.56) {
+      const kind = FLOWERS[Math.min(2, Math.floor(valueNoise(x / 9 + 30, y / 9 + 70) * 3))]
+      const count = 2 + Math.floor(random() * 3)
+      for (let i = 0; i < count; i++) add(kind, 0.85, 1.5 + random() * 0.5, (random() - 0.5) * 0.8)
     }
   }
   return details
@@ -209,6 +218,9 @@ function bake(draw: (b: Builder, random: () => number) => void, seed: string, li
 }
 
 const BLADE: LeafSpec = { color: MEADOW.blade, profile: 'linear', aspect: 0.22, curl: 0.15, fold: 0, vein: 0, tip: 0.12, segs: [3, 1] }
+
+const STALK: LeafSpec = { ...BLADE, aspect: 0.05, curl: 0.05 }
+const SEED: LeafSpec = { ...BLADE, color: MEADOW.seed, profile: 'lance', aspect: 0.3, curl: 0 }
 
 function blades(b: Builder, random: () => number, count: number, height: number, lean: number) {
   for (let i = 0; i < count; i++) {
@@ -285,24 +297,35 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
   daisy: () => flower('daisy'),
   buttercup: () => flower('buttercup'),
   bluebell: () => flower('bluebell'),
-  bramble: () =>
+  tall: () =>
     bake(
       (b, random) => {
-        for (let k = 0; k < 5; k++) {
-          const a = (k / 5) * Math.PI * 2 + random() * 0.5
-          const r = k ? 0.22 + random() * 0.18 : 0
-          const size = 0.26 + random() * 0.12
-          const spot = v3(Math.cos(a) * r, 0.18 + random() * 0.16 + (k ? 0 : 0.14), Math.sin(a) * r)
-          blob(b, spot, v3(size, size * 0.72, size), MEADOW.bramble[k % 2], 'matte', 6, random() * 3)
-        }
-        for (let k = 0; k < 4; k++) {
-          const a = random() * Math.PI * 2
-          const spot = v3(Math.cos(a) * 0.36, 0.22 + random() * 0.2, Math.sin(a) * 0.36)
-          blob(b, spot, v3(0.045, 0.045, 0.045), MEADOW.berries[k % 2], 'matte', 4)
+        blades(b, random, 9, 1.5, 0.32)
+        for (let k = 0; k < 2; k++) {
+          const a = k * Math.PI + random()
+          const out = v3(Math.cos(a), 0, Math.sin(a))
+          const dir = out.clone().multiplyScalar(0.15).add(UP).normalize()
+          const length = 1.6 + random() * 0.3
+          b.add(leaf(STALK), orient(v3(0, 0, 0), dir, 0, length, out), 'matte')
+          b.add(leaf(SEED), orient(dir.clone().multiplyScalar(length - 0.05), dir, 0, 0.4, out), 'matte')
         }
       },
-      'bramble',
-      0.6,
+      'tall',
+      1.6,
+    ),
+  shrub: () =>
+    bake(
+      (b, random) => {
+        for (let k = 0; k < 7; k++) {
+          const a = (k / 6) * Math.PI * 2 + random() * 0.4
+          const r = k ? 0.24 + random() * 0.08 : 0
+          const size = k ? 0.24 + random() * 0.06 : 0.32
+          const spot = v3(Math.cos(a) * r, k ? 0.2 + random() * 0.1 : 0.34, Math.sin(a) * r)
+          blob(b, spot, v3(size, size * 0.85, size), MEADOW.leafy[k % 2], 'matte', 8, random() * 3)
+        }
+      },
+      'shrub',
+      0,
     ),
 }
 
@@ -313,7 +336,8 @@ const SIZES: Record<DetailKind, number> = {
   daisy: 0.24,
   buttercup: 0.24,
   bluebell: 0.24,
-  bramble: 1,
+  tall: 0.44,
+  shrub: 1,
 }
 const made = new Map<DetailKind, THREE.BufferGeometry>()
 const geometryOf = (kind: DetailKind) => {
@@ -337,12 +361,25 @@ const tint = new THREE.Color()
 
 // One instanced mesh per kind present in each of `parts` and in the rest, swaying with the plants, so the wind and
 // reduced motion drive it the same way; a part the camera cannot see is not drawn. Tufts and clover take the colour of
-// the grass they stand in, lit by `sun`, and only the season's share of flower drifts is in bloom, whole drifts at a
+// the grass they stand in, half buried in winter's snow, tall grass the drifting colours of the wild meadow and shrubs
+// the season's leaf, all lit by `sun`, and only the season's share of flower drifts is in bloom, whole drifts at a
 // time. The geometry is shared for the page; dispose frees only the instances.
 export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, parts: Tiles[] = []) {
   const group = new THREE.Group()
   const blooming = ({ kind, x, z }: Detail) =>
     !FLOWERS.includes(kind) || lattice(Math.floor(x) + 101, Math.floor(z) + 57) < look.bloom
+  const lawn = (x: number, z: number) => grassAt(x, z, look.grass, tint)
+  const buried: Partial<Record<DetailKind, number>> = {
+    tuft: 1 - 0.5 * look.mix.winter,
+    clover: 1 - 0.5 * look.mix.winter,
+    tall: 1 - 0.3 * look.mix.winter,
+  }
+  const tinted: Partial<Record<DetailKind, (x: number, z: number) => THREE.Color>> = {
+    tuft: lawn,
+    clover: lawn,
+    tall: (x, z) => grassAt(x + 50, z + 50, look.wild, tint),
+    shrub: (x, z) => tint.copy(look.shrub).multiplyScalar(0.85 + 0.3 * lattice(Math.floor(x * 7), Math.floor(z * 7))),
+  }
   const partOf = ({ x, z }: Detail) => parts.findIndex((part) => within(part, { x, y: z }))
   const meshes = [...parts.keys(), -1].flatMap((part) =>
     KINDS.flatMap((kind) => {
@@ -351,8 +388,10 @@ export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, part
       const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, mine.length)
       mesh.receiveShadow = true
       mine.forEach(({ x, z, turn, scale }, i) => {
-        mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(scale * SIZES[kind])))
-        if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, look.grass, tint).multiplyScalar(sun))
+        const height = scale * SIZES[kind] * (buried[kind] ?? 1)
+        mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(height)))
+        const colour = tinted[kind]?.(x, z)
+        if (colour) mesh.setColorAt(i, colour.multiplyScalar(sun))
       })
       mesh.computeBoundingSphere()
       group.add(mesh)
