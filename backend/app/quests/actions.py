@@ -223,10 +223,13 @@ async def answer_quest(
 
 
 async def add_pot_photo(
-    session: AsyncSession, garden: Garden, pot: Pot, photo_path: str, size: int, now: datetime
+    session: AsyncSession, garden: Garden, pot_id: int, photo_path: str, size: int, now: datetime,
+    plant_id: int | None = None,
 ) -> PotPhotoOut:
-    log_id = await add_log(session, garden, now, pot_id=pot.id, action=LogAction.photo, photo_path=photo_path)
-    logger.info("[pot_photo] pot=%s log=%s file=%s bytes=%s", pot.id, log_id, photo_path, size)
+    log_id = await add_log(
+        session, garden, now, pot_id=pot_id, plant_id=plant_id, action=LogAction.photo, photo_path=photo_path
+    )
+    logger.info("[pot_photo] pot=%s plant=%s log=%s file=%s bytes=%s", pot_id, plant_id, log_id, photo_path, size)
     return PotPhotoOut(log_id=log_id, photo_url=photo_url(photo_path))
 
 

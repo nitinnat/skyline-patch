@@ -398,6 +398,39 @@ test('a photo can be added at any time and goes into the history', async () => {
   expect(sheet.getByLabelText('Add photo')).toBeEnabled()
 })
 
+test('Journal in the pot sheet opens that plant’s journal, which clears its milestone badge on the farm', async () => {
+  const farmReads = vi.fn()
+  const seen = vi.fn()
+  server.use(
+    http.get('/api/farm', () => {
+      farmReads()
+      return HttpResponse.json(demoFarm)
+    }),
+    http.get('/api/plants/:id/journal', ({ params }) =>
+      HttpResponse.json({
+        plant: { id: Number(params.id), pot_id: BASIL, name: 'Basil', variety: null, species: 'Basil', stage: 'growing', yard: 'Balcony', since: null },
+        photos: [],
+        milestones: [],
+        totals: { watered: 0, sheltered: 0, photos: 0 },
+      }),
+    ),
+    http.post('/api/plants/:id/journal/seen', ({ params }) => {
+      seen(params.id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  await waitFor(() => expect(farmReads).toHaveBeenCalled())
+  const reads = farmReads.mock.calls.length
+
+  await user.click(sheet.getByRole('button', { name: /^Journal/ }))
+
+  expect(await screen.findByRole('dialog', { name: "Basil's journal" })).toBeInTheDocument()
+  await waitFor(() => expect(seen).toHaveBeenCalledExactlyOnceWith('1'))
+  await waitFor(() => expect(farmReads.mock.calls.length).toBeGreaterThan(reads))
+})
+
 test('a photo the server refuses shows its message', async () => {
   server.use(
     http.post('/api/pots/:id/photo', () =>

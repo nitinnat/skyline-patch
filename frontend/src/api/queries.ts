@@ -7,6 +7,7 @@ export const keys = {
   farm: ['farm'],
   wrapUp: ['wrap-up'],
   history: (potId: number) => ['history', potId],
+  journal: (plantId: number) => ['journal', plantId],
 }
 
 export const retry = (failures: number, error: Error) =>

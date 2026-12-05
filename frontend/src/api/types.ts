@@ -233,6 +233,33 @@ export interface PotPhotoOut {
   photo_url: string
 }
 
+export type Milestone =
+  | { kind: 'first_watered' | 'frost' | 'waterings_50' | 'waterings_100' | 'year'; day: string; stage: null }
+  | { kind: 'first_flower' | 'stage'; day: string; stage: Stage }
+
+export interface JournalPhoto {
+  id: number
+  url: string
+  day: string
+  stage: Stage
+}
+
+export interface Journal {
+  plant: {
+    id: number
+    pot_id: number
+    name: string
+    variety: string | null
+    species: string
+    stage: Stage
+    yard: string
+    since: string | null
+  }
+  photos: JournalPhoto[]
+  milestones: Milestone[]
+  totals: { watered: number; sheltered: number; photos: number }
+}
+
 export interface HistoryEntry {
   id: number
   action: LogAction
@@ -332,6 +359,7 @@ export interface FarmPot {
   last_care: LastCare | null
   open_quests: string[]
   open_quest_kinds: QuestKind[]
+  new_milestone: boolean
 }
 
 export interface CatalogueItem {
