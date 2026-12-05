@@ -128,3 +128,10 @@ test('keeping a bought item for later ends the placement and leaves it in the sh
 
   expect(state).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'none' } })
 })
+
+test('standing at a stake opens its land, and walking off closes it', () => {
+  const opened = run([{ type: 'interact', interaction: { kind: 'land', key: 'east_meadow' } }])
+
+  expect(opened.overlay).toEqual({ kind: 'land', key: 'east_meadow' })
+  expect(farmReducer(opened, { type: 'interact', interaction: null }).overlay).toEqual({ kind: 'none' })
+})

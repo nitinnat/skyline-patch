@@ -4,12 +4,13 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import func, select, update
 
-from app.farm.catalogue import ITEMS
+from app.farm.catalogue import ITEMS, LAND
 from app.farm.layout import build_layout
 from app.farm.service import reconcile_every_garden
 from app.models import (
     Area,
     Garden,
+    LandPlot,
     LogAction,
     OwnedDecoration,
     Plant,
@@ -34,6 +35,8 @@ NOT_ENOUGH = {"detail": "Not enough coins."}
 TAKEN = {"detail": "That spot is taken."}
 NO_DECORATION = {"detail": "Decoration not found."}
 LEVEL_FOUR_XP = 712
+LEVEL_SIXTEEN_XP = sum(level_need(level) for level in range(1, 16))
+ON_THE_MEADOW = (45, 10)
 CATALOGUE = [
     {"key": "fence", "name": "Fence", "price": 40, "level": 1, "walkable": False},
     {"key": "stepping_stone", "name": "Stepping stone", "price": 30, "level": 1, "walkable": True},
@@ -113,6 +116,14 @@ async def store(client, decoration: OwnedDecoration):
     return await client.post(f"/api/farm/decorations/{decoration.id}/store")
 
 
+async def buy_land(client, plot_key: str):
+    return await client.post(f"/api/farm/land/{plot_key}")
+
+
+async def land(session) -> list[str]:
+    return list(await session.scalars(select(LandPlot.plot_key).order_by(LandPlot.id)))
+
+
 async def give(session, coins: int, xp: int = LEVEL_FOUR_XP) -> None:
     await session.execute(update(Garden).values(coins=coins, xp=xp))
     await session.commit()
@@ -180,7 +191,8 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     payload = await farm(client)
     yard = payload["layout"]["yards"][0]
 
-    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "catalogue", "decorations"}
+    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "catalogue", "decorations",
+                            "land"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"
@@ -737,3 +749,101 @@ async def test_decoration_returns_to_shed_when_the_map_shrinks(client, session, 
 
     assert response.status_code == 200
     assert await spots(session) == [("bench", None, None), ("lantern", None, None), ("barrel", None, None)]
+
+
+async def test_farm_lists_every_plot_of_land_with_its_place(client, garden):
+    listed = (await farm(client))["land"]
+    meadow = build_layout([]).land["east_meadow"]
+
+    assert [(plot["key"], plot["name"], plot["price"], plot["level"], plot["owned"]) for plot in listed] == [
+        (plot.key, plot.name, plot.price, plot.level, False) for plot in LAND
+    ]
+    assert listed[0]["rect"] == {"x": 38, "y": 2, "w": 12, "h": 26} and listed[0]["stake"] == list(meadow.stake)
+    assert listed[0]["gap"] == {"x": 38, "y": 5, "w": 2, "h": 3} and listed[0]["features"] == []
+    assert {kind for _, _, kind in listed[2]["features"]} == {"b", "k"}
+
+
+async def test_buying_land_takes_its_price_and_grows_the_map(client, session, garden):
+    await give(session, 1000, LEVEL_SIXTEEN_XP)
+
+    response = await buy_land(client, "east_meadow")
+    payload = await farm(client)
+
+    assert response.status_code == 200 and response.json() == {"coins": 1000 - LAND[0].price, "key": "east_meadow"}
+    assert payload["coins"] == 1000 - LAND[0].price and payload["xp"] == LEVEL_SIXTEEN_XP
+    assert payload["layout"]["rows"] == list(build_layout([], {"east_meadow"}).rows)
+    assert (payload["layout"]["width"], payload["layout"]["height"]) == (52, 30)
+    assert [(plot["owned"], plot["stake"] is None) for plot in payload["land"]] == [(True, True), (False, False), (False, False)]
+    assert await session.scalar(select(LandPlot.bought_at)) == DEFAULT_NOW
+
+
+async def test_buying_land_below_its_level_is_refused_calmly(client, session, garden):
+    await give(session, 10_000, LEVEL_SIXTEEN_XP - 1)
+
+    response = await buy_land(client, "brook_clearing")
+
+    assert response.status_code == 409 and response.json() == {"detail": "Unlocks at level 16."}
+    assert await coins(session) == 10_000 and await land(session) == []
+
+
+async def test_buying_land_without_enough_coins(client, session, garden):
+    await give(session, LAND[0].price - 1, LEVEL_SIXTEEN_XP)
+
+    response = await buy_land(client, "east_meadow")
+
+    assert response.status_code == 402 and response.json() == NOT_ENOUGH
+    assert await coins(session) == LAND[0].price - 1 and await land(session) == []
+
+
+async def test_buying_land_already_owned(client, session, garden):
+    await give(session, 10_000, LEVEL_SIXTEEN_XP)
+    await buy_land(client, "east_meadow")
+
+    response = await buy_land(client, "east_meadow")
+
+    assert response.status_code == 409 and response.json() == {"detail": "East Meadow is already yours."}
+    assert await coins(session) == 10_000 - LAND[0].price and await land(session) == ["east_meadow"]
+
+
+async def test_buying_unknown_land(client, session, garden):
+    await give(session, 10_000, LEVEL_SIXTEEN_XP)
+
+    response = await buy_land(client, "moon")
+
+    assert response.status_code == 404 and response.json() == {"detail": "Land not found."}
+    assert await coins(session) == 10_000
+
+
+async def test_two_purchases_of_one_plot_at_once_take_the_coins_once(client, session, garden):
+    await give(session, 10_000, LEVEL_SIXTEEN_XP)
+
+    async with asyncio.timeout(10):
+        responses = await asyncio.gather(buy_land(client, "east_meadow"), buy_land(client, "east_meadow"))
+
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    assert await coins(session) == 10_000 - LAND[0].price and await land(session) == ["east_meadow"]
+
+
+async def test_land_for_sale_and_its_stake_take_no_decoration(client, session, garden, owned_lantern):
+    stake = build_layout([]).land["east_meadow"].stake
+
+    for spot in (ON_THE_MEADOW, stake):
+        response = await place(client, owned_lantern, spot)
+        assert response.status_code == 409 and response.json() == TAKEN
+    assert await spots(session) == [("lantern", None, None)]
+
+
+async def test_a_decoration_on_bought_land_stays_through_a_restart(client, session, garden, owned_lantern):
+    await give(session, 10_000, LEVEL_SIXTEEN_XP)
+    await buy_land(client, "east_meadow")
+    stake = build_layout([]).land["east_meadow"].stake
+    bench = await own(session, garden, "bench")
+
+    placed = [await place(client, owned_lantern, ON_THE_MEADOW), await place(client, bench, stake)]
+    for decoration in (owned_lantern, bench):
+        await session.refresh(decoration)
+    await reconcile_every_garden(session)
+
+    assert [response.status_code for response in placed] == [200, 200]
+    assert await spots(session) == [("lantern", *ON_THE_MEADOW), ("bench", *stake)]
+    assert [(d["x"], d["y"]) for d in (await farm(client))["decorations"]] == [ON_THE_MEADOW, stake]

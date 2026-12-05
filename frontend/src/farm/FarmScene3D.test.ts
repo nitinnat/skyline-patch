@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
-import { demoFarm, demoGarden } from '../test/handlers'
+import { demoFarm, demoGarden, demoLandFarm } from '../test/handlers'
 import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
@@ -622,7 +622,8 @@ test('a refresh that takes away the visited pot moves on to the next visit', () 
 })
 
 test('placing a decoration regrows the meadow and frees the old detail, and disposing frees the rest', () => {
-  const { scene, stage } = mount()
+  const bought = { ...structuredClone(demoFarm), land: [] }
+  const { scene, stage } = mount(bought)
   const detail = () =>
     everything(stage.scene).filter(
       (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway-frost',
@@ -630,10 +631,10 @@ test('placing a decoration regrows the meadow and frees the old detail, and disp
   const freed = new Set<THREE.Object3D>()
   const old = detail()
   for (const mesh of old) mesh.addEventListener('dispose', () => freed.add(mesh))
-  const moved = structuredClone(demoFarm)
+  const moved = structuredClone(bought)
   moved.decorations[0] = { ...moved.decorations[0], x: 20, y: 22 }
 
-  scene.setFarm(structuredClone(demoFarm))
+  scene.setFarm(structuredClone(bought))
   expect(freed.size).toBe(0)
   scene.setFarm(moved)
   const now = detail()
@@ -874,7 +875,7 @@ test('autumn sheds leaves, spring petals, winter strips the trees and the woods 
   expect(touches('summer')).toEqual({ drifts: 0, bare: 0 })
   expect(touches('autumn')).toEqual({ drifts: 1, bare: 0 })
   expect(touches('spring')).toEqual({ drifts: 1, bare: 0 })
-  expect(touches('winter')).toEqual({ drifts: 0, bare: 2 })
+  expect(touches('winter')).toEqual({ drifts: 0, bare: 3 })
 })
 
 test('tree colours are the same after a reload', () => {
@@ -1088,4 +1089,21 @@ test('a postcard from the view keeps what is on screen in the middle of the pict
   const middle = new THREE.Vector3(0, 0, -1).applyQuaternion(stage.camera.quaternion)
   const seen = stage.camera.position.clone().addScaledVector(middle, -stage.camera.position.y / middle.y)
   expect(at.distanceTo(seen)).toBeLessThan(0.5)
+test('bought land clears in the world before the farm it was bought in is drawn, then the page is told', () => {
+  const { scene, stage } = mount()
+  const cleared = vi.fn()
+  const off = bridge.on('land-cleared', cleared)
+  const stakes = () => everything(stage.scene).filter(({ userData }) => userData.tile?.x === 37 && userData.tile?.y === 6)
+  const start = now()
+
+  scene.clearLand('east_meadow')
+  scene.setFarm(structuredClone(demoLandFarm))
+  runMotion(start + 1)
+  expect(cleared).not.toHaveBeenCalled()
+  expect(stakes()).toHaveLength(1)
+  runMotion(start + 5)
+  off()
+
+  expect(cleared).toHaveBeenCalledExactlyOnceWith('east_meadow')
+  expect(stakes()).toEqual([])
 })

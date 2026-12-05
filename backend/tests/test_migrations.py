@@ -363,3 +363,18 @@ def test_after_the_owner_keeps_one_garden_the_schema_matches_the_models(scratch_
 
     checked = alembic("check")
     assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+def test_0010_adds_land_and_its_downgrade_refuses_while_any_is_owned(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    sql("INSERT INTO land_plots (garden_id, plot_key, bought_at) VALUES (1, 'east_meadow', now())")
+
+    refused = alembic("downgrade", "0009")
+
+    assert refused.returncode != 0 and "1 plots of land were bought" in refused.stderr
+    assert sql("SELECT plot_key FROM land_plots") == [("east_meadow",)]
+
+    sql("DELETE FROM land_plots")
+    assert alembic("downgrade", "0009").returncode == 0
+    assert sql(VERSION) == [("0009",)]
