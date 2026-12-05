@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { FarmOut } from '../api/types'
+import { MEADOW, type WorldLook } from '../world/palette'
 import { at, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
 import { freeForDecoration, type Point } from './grid'
 
@@ -37,21 +38,16 @@ function valueNoise(x: number, y: number) {
 
 const drift = (x: number, y: number) => 0.78 * valueNoise(x / 6, y / 6) + 0.22 * valueNoise(x / 3 + 31, y / 3 + 17)
 
-const DEEP = new THREE.Color(0x5e9a48)
-const MID = new THREE.Color(0x76b257)
-const SUN = new THREE.Color(0x98c463)
-
-// The meadow's colour at a point on the map, in tiles: deep and sunlit greens drifting over several tiles.
-export function grassAt(x: number, y: number, target: THREE.Color) {
+// The meadow's colour at a point on the map, in tiles: the season's deep and sunlit greens drifting over several tiles.
+export function grassAt(x: number, y: number, [deep, mid, sun]: THREE.Color[], target: THREE.Color) {
   const k = THREE.MathUtils.clamp((drift(x, y) - 0.25) / 0.5, 0, 1)
-  return k < 0.5 ? target.lerpColors(DEEP, MID, k * 2) : target.lerpColors(MID, SUN, k * 2 - 1)
+  return k < 0.5 ? target.lerpColors(deep, mid, k * 2) : target.lerpColors(mid, sun, k * 2 - 1)
 }
 
-const WORN = new THREE.Color(0xb7b77a)
 const TEXELS = 4
 
 // One mesh for every grass tile, coloured by a small texture of the drifting greens, lightly worn where it meets a path.
-export function meadowGround(width: number, depth: number, grass: Point[], rows: string[]) {
+export function meadowGround(width: number, depth: number, grass: Point[], rows: string[], look: WorldLook) {
   const w = width * TEXELS
   const h = depth * TEXELS
   const data = new Uint8Array(w * h * 4)
@@ -70,7 +66,7 @@ export function meadowGround(width: number, depth: number, grass: Point[], rows:
           const gap = Math.hypot(Math.max(tx - px, 0, px - tx - 1), Math.max(ty - py, 0, py - ty - 1))
           wear = Math.max(wear, 1 - gap / 0.7)
         }
-      grassAt(px, py, colour).lerp(WORN, wear * 0.45).getRGB(rgb, THREE.SRGBColorSpace)
+      grassAt(px, py, look.grass, colour).lerp(look.worn, wear * 0.45).getRGB(rgb, THREE.SRGBColorSpace)
       data.set([rgb.r * 255, rgb.g * 255, rgb.b * 255, 255], (j * w + i) * 4)
     }
   const texture = new THREE.DataTexture(data, w, h)
@@ -190,7 +186,7 @@ function bake(draw: (b: Builder, random: () => number) => void, seed: string, li
   return lift ? domed(geometry, lift) : geometry
 }
 
-const BLADE: LeafSpec = { color: 0xd8e6c2, profile: 'linear', aspect: 0.22, curl: 0.15, fold: 0, vein: 0, tip: 0.12, segs: [3, 1] }
+const BLADE: LeafSpec = { color: MEADOW.blade, profile: 'linear', aspect: 0.22, curl: 0.15, fold: 0, vein: 0, tip: 0.12, segs: [3, 1] }
 
 function blades(b: Builder, random: () => number, count: number, height: number, lean: number) {
   for (let i = 0; i < count; i++) {
@@ -202,19 +198,16 @@ function blades(b: Builder, random: () => number, count: number, height: number,
   }
 }
 
-const PETALS: Record<'daisy' | 'buttercup' | 'bluebell', [number, number, number]> = {
-  daisy: [0xf6f2e4, 0xe9b43a, 6],
-  buttercup: [0xf3c94a, 0xd9902a, 5],
-  bluebell: [0xa996dc, 0xf2e4a6, 5],
-}
+const PETAL_COUNTS = { daisy: 6, buttercup: 5, bluebell: 5 }
 
-function flower(kind: keyof typeof PETALS) {
-  const [petal, heart, count] = PETALS[kind]
+function flower(kind: keyof typeof PETAL_COUNTS) {
+  const [petal, heart] = MEADOW[kind]
+  const count = PETAL_COUNTS[kind]
   return bake(
     (b, random) => {
       blades(b, random, 3, 0.9, 0.7)
       const top = v3(0.06, 1.55, 0.04)
-      stem(b, [v3(0, 0, 0), v3(0.02, 0.8, 0), top], 0.035, 0.025, 0x5d8f42, 3)
+      stem(b, [v3(0, 0, 0), v3(0.02, 0.8, 0), top], 0.035, 0.025, MEADOW.stem, 3)
       for (let i = 0; i < count; i++)
         b.add(
           leaf({ color: petal, profile: 'petal', aspect: 0.55, curl: -0.05, fold: 0.05, vein: 0.04, tip: 0.04, segs: [3, 2] }),
@@ -243,10 +236,10 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
         for (let k = 0; k < 4; k++) {
           const root = v3((random() - 0.5) * 0.9, 0, (random() - 0.5) * 0.9)
           const top = root.clone().setY(0.28 + random() * 0.15)
-          stem(b, [root, top], 0.02, 0.015, 0x5d8f42, 3)
+          stem(b, [root, top], 0.02, 0.015, MEADOW.stem, 3)
           for (let i = 0; i < 3; i++)
             b.add(
-              palmLeaf({ color: 0xe4f0cc, outline: 'heart', cup: 0.05, curl: 0.05, vein: 0.1, segs: [3, 8] }),
+              palmLeaf({ color: MEADOW.clover, outline: 'heart', cup: 0.05, curl: 0.05, vein: 0.1, segs: [3, 8] }),
               at(top, 0.22, (i / 3) * Math.PI * 2 + k, -0.15),
               'matte',
             )
@@ -261,7 +254,7 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
         for (let k = 0; k < 3; k++) {
           const size = 0.12 + random() * 0.1
           const spot = v3((random() - 0.5) * 0.5, size * 0.15, (random() - 0.5) * 0.5)
-          b.add(sphereGeo(7), at(spot, v3(size * 1.3, size * 0.55, size), random() * 3), 'matte', [0xb3ac9e, 0x9c968a, 0xc2b8a3][k])
+          b.add(sphereGeo(7), at(spot, v3(size * 1.3, size * 0.55, size), random() * 3), 'matte', MEADOW.pebbles[k])
         }
       },
       'pebble',
@@ -294,18 +287,20 @@ const size = new THREE.Vector3()
 const tint = new THREE.Color()
 
 // One instanced mesh per kind, swaying with the plants, so the wind and reduced motion drive it the same way. Tufts
-// and clover take the colour of the grass they stand in. The geometry is shared for the page; dispose frees only the
-// instances.
-export function buildMeadow(details: Detail[]) {
+// and clover take the colour of the grass they stand in, and only the season's share of flower drifts is in bloom,
+// whole drifts at a time. The geometry is shared for the page; dispose frees only the instances.
+export function buildMeadow(details: Detail[], look: WorldLook) {
   const group = new THREE.Group()
+  const blooming = ({ kind, x, z }: Detail) =>
+    !FLOWERS.includes(kind) || lattice(Math.floor(x) + 101, Math.floor(z) + 57) < look.bloom
   const meshes = KINDS.map((kind) => {
-    const mine = details.filter((detail) => detail.kind === kind)
+    const mine = details.filter((detail) => detail.kind === kind && blooming(detail))
     const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, Math.max(mine.length, 1))
     mesh.count = mine.length
     mesh.receiveShadow = true
     mine.forEach(({ x, z, turn, scale }, i) => {
       mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(scale * SIZES[kind])))
-      if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, tint).multiplyScalar(1.35))
+      if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, look.grass, tint).multiplyScalar(1.35))
     })
     mesh.computeBoundingSphere()
     group.add(mesh)

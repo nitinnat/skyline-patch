@@ -9,6 +9,7 @@ import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { buildCloche } from '../world/pots'
+import { only, type Season } from '../world/season'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -39,12 +40,12 @@ afterEach(() => {
   offs.splice(0).forEach((off) => off())
 })
 
-function mount(farm: FarmOut = structuredClone(demoFarm)) {
+function mount(farm: FarmOut = structuredClone(demoFarm), season: Season = 'summer') {
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
   canvas.setPointerCapture = () => {}
   const stage = fakeStage()
-  const scene = new FarmScene3D(stage, canvas, farm)
+  const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
   scene.frameHome()
   scene.tick(1 / 60)
@@ -471,4 +472,49 @@ test.each([
 
   expect(rested.distanceTo(removedAt)).toBeLessThanOrEqual(1)
   expect(hero.position).toEqual(rested)
+})
+
+const instanced = (root: THREE.Object3D) =>
+  everything(root).filter((object): object is THREE.InstancedMesh => object instanceof THREE.InstancedMesh)
+const drifts = (scene: THREE.Scene) =>
+  scene.children.filter((object): object is THREE.InstancedMesh => object instanceof THREE.InstancedMesh)
+
+test('autumn sheds leaves, spring petals, winter strips trees bare, and summer adds nothing', () => {
+  const touches = (season: Season) => {
+    const { stage } = mount(structuredClone(demoFarm), season)
+    return {
+      drifts: drifts(stage.scene).length,
+      bare: instanced(stage.scene).filter((mesh) => mesh.geometry === TREE.bare()).length,
+    }
+  }
+
+  expect(touches('summer')).toEqual({ drifts: 0, bare: 0 })
+  expect(touches('autumn')).toEqual({ drifts: 1, bare: 0 })
+  expect(touches('spring')).toEqual({ drifts: 1, bare: 0 })
+  expect(touches('winter')).toEqual({ drifts: 0, bare: 1 })
+})
+
+test('tree colours are the same after a reload', () => {
+  const crowns = () =>
+    instanced(mount(structuredClone(demoFarm), 'autumn').stage.scene)
+      .filter((mesh) => TREE.round().includes(mesh.geometry))
+      .map((mesh) => Array.from(mesh.instanceColor?.array ?? []))
+
+  expect(crowns()).toEqual(crowns())
+  expect(crowns()[0].length).toBeGreaterThan(0)
+})
+
+test('a new layout in autumn frees the old leaves and sheds new ones', () => {
+  const { scene, stage } = mount(structuredClone(demoFarm), 'autumn')
+  const [leaves] = drifts(stage.scene)
+  const freed = vi.fn()
+  leaves.geometry.addEventListener('dispose', freed)
+  const renamed = structuredClone(demoFarm)
+  renamed.layout.yards[0].name = 'Back step'
+
+  scene.setFarm(renamed)
+
+  expect(freed).toHaveBeenCalledOnce()
+  expect(leaves.parent).toBeNull()
+  expect(drifts(stage.scene)).toHaveLength(1)
 })

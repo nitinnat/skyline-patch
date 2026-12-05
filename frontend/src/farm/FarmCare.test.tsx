@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { ActionOut, HistoryEntry } from '../api/types'
 import App from '../App'
 import { demoAction, demoGarden, demoHistory, demoPhoto, demoToday, demoWeatherNow, server } from '../test/handlers'
+import { seasonLabel, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
@@ -614,6 +615,17 @@ test('the HUD shows the live temperature and condition, and its popover the day 
   const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
   expect(popover.getByText('High 84°F, low 58°F')).toBeInTheDocument()
   expect(popover.getByText('8 mph')).toBeInTheDocument()
+  expect(popover.getByText('Season')).toBeInTheDocument()
+  expect(popover.getByText(seasonLabel(seasonNow(40, 'America/Chicago')))).toBeInTheDocument()
+})
+
+test('?season= previews a season in the weather sheet', async () => {
+  window.history.replaceState(null, '', '/?season=winter')
+  const user = renderFarm()
+  await user.click(await screen.findByRole('button', { name: 'Weather details' }))
+
+  expect(within(await screen.findByRole('dialog', { name: '72°F' })).getByText('Mid-winter')).toBeInTheDocument()
+  window.history.replaceState(null, '', '/')
 })
 
 test('with no live weather the HUD shows the forecast', async () => {

@@ -326,12 +326,43 @@ function crown(key: string, r: number, y: number, dx: number, dz: number, squash
 const pineLayer = (k: number) =>
   geo(`pine-${k}`, () => new THREE.ConeGeometry(0.95 - k * 0.24, 1.25, 14).translate(0, 1.45 + k * 0.72, 0))
 
+// A leafless crown: a leader rising out of the trunk and limbs forking up and out from it, each with a twig.
+function branches() {
+  const up = new THREE.Vector3(0, 1, 0)
+  const limb = (from: THREE.Vector3, to: THREE.Vector3, base: number, tip: number) => {
+    const along = to.clone().sub(from)
+    return new THREE.CylinderGeometry(tip, base, along.length(), 6)
+      .translate(0, along.length() / 2, 0)
+      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, along.normalize()))
+      .translate(from.x, from.y, from.z)
+  }
+  const parts = [limb(new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(0.05, 2.75, -0.03), 0.1, 0.025)]
+  const LIMBS: [number, number, number, number][] = [
+    [1.25, 0.3, 0.95, 1.0],
+    [1.45, 2.4, 0.85, 1.1],
+    [1.7, 4.3, 0.8, 0.95],
+    [1.95, 1.4, 0.7, 0.85],
+    [2.15, 3.4, 0.55, 0.75],
+    [2.4, 5.4, 0.45, 0.6],
+  ]
+  for (const [height, angle, reach, rise] of LIMBS) {
+    const from = new THREE.Vector3(0, height, 0)
+    const to = new THREE.Vector3(Math.cos(angle) * reach, height + rise, Math.sin(angle) * reach)
+    parts.push(limb(from, to, 0.05, 0.015))
+    const fork = from.clone().lerp(to, 0.55)
+    const twig = new THREE.Vector3(Math.cos(angle + 0.7) * reach * 0.45, rise * 0.45, Math.sin(angle + 0.7) * reach * 0.45)
+    parts.push(limb(fork, fork.clone().add(twig), 0.025, 0.008))
+  }
+  const merged = mergeGeometries(parts)
+  parts.forEach((part) => part.dispose())
+  return merged
+}
+
 export const TREE = {
   trunk: () => geo('trunk', () => new THREE.CylinderGeometry(0.1, 0.17, 1.2, 10).translate(0, 0.6, 0)),
   round: () => [crown('a', 0.95, 1.65, 0, 0), crown('b', 0.72, 2.25, 0.18, -0.1), crown('c', 0.52, 2.78, -0.08, 0.06)],
-  roundColors: [0x3f8f4f, 0x4fa35a, 0x66b86a],
   pine: () => [0, 1, 2].map(pineLayer),
-  pineColors: [0x2f7d55, 0x38906a, 0x45a57a],
+  bare: () => geo('bare', branches),
 }
 
 function picketFence() {
