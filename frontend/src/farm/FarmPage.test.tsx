@@ -386,7 +386,7 @@ test('a first tap on Buy only asks for a second, which lapses after a moment or 
   await stand(SHOP)
 
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
-  expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Tap to buy')
+  expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Tap again to buy')
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Barrel' }))
   expect(panel('Shop').getByRole('button', { name: 'Buy Fence' })).toHaveTextContent('Buy')
   act(() => vi.advanceTimersByTime(CONFIRM_MS))
@@ -407,6 +407,18 @@ test('a refused purchase shows the reason next to that item', async () => {
   expect(await panel('Shop').findByRole('alert')).toHaveTextContent('Not enough coins.')
   expect(rows('Shop').filter((row) => row?.includes('Not enough coins.'))).toEqual(['Not enough coins.Barrel50Buy'])
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('a device that hovers asks for a click to confirm a buy', async () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => Object.assign(original(query), { matches: query === '(hover: hover)' })
+  cleanups.push(() => (window.matchMedia = original))
+  const { user } = await renderFarm()
+  await stand(SHOP)
+
+  await user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
+
+  expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Click again to buy')
 })
 
 test('every Buy button is disabled while a purchase is pending', async () => {

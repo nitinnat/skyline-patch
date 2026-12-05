@@ -128,6 +128,7 @@ export class FarmScene3D implements Surface {
   private models = new Map<number, THREE.Object3D>()
   private stages = new Map<number, Growth>()
   private hovered: number | null = null
+  private sheeted: number | null = null
   private lifted: Lifted | null = null
   private selecting: Selecting | null = null
   private readonly settling = new Map<number, Settling>()
@@ -347,8 +348,10 @@ export class FarmScene3D implements Surface {
   }
 
   noteSheet(potId: number | null) {
+    this.sheeted = potId
     const pot = this.farm.pots.find(({ id }) => id === potId)
     this.camera.noteSheet(pot ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null)
+    this.overlay.select(pot)
   }
 
   // The opening view: the yards and buildings on a wide screen, and on a narrow one the yard with the most open
@@ -1025,6 +1028,7 @@ export class FarmScene3D implements Surface {
     if (this.editing) this.overlay.setEditing(true, this.farm)
     this.keepHeld(held)
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
+    this.overlay.select(this.farm.pots.find(({ id }) => id === this.sheeted))
     this.retint()
     this.life?.inhabit(this.habitat())
   }

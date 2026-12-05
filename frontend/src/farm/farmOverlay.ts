@@ -61,6 +61,10 @@ export class FarmOverlay {
     new THREE.RingGeometry(0.5, 0.57, 48).rotateX(-Math.PI / 2),
     basic({ color: 0xfff1b8, opacity: 0.9 }),
   )
+  private readonly selected = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.5, 48).rotateX(-Math.PI / 2),
+    basic({ color: 0xeba92b, opacity: 0.95 }),
+  )
   private readonly marquee = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), basic({ opacity: 0.55 }))
   private readonly rim = new THREE.Mesh(frameGeometry(0.06), basic({ opacity: 0.95, depthTest: false }))
   private readonly destination = new THREE.Mesh(
@@ -73,9 +77,9 @@ export class FarmOverlay {
   constructor() {
     this.marquee.renderOrder = 3
     this.rim.renderOrder = 6
-    for (const mesh of [this.grid, this.plantable, this.paved, this.outline, this.marquee, this.rim, this.destination, this.moving, this.aim])
+    for (const mesh of [this.grid, this.plantable, this.paved, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving, this.aim])
       mesh.visible = false
-    this.group.add(this.grid, this.plantable, this.paved, this.free, this.outline, this.marquee, this.rim)
+    this.group.add(this.grid, this.plantable, this.paved, this.free, this.outline, this.selected, this.marquee, this.rim)
     this.group.add(this.destination, this.moving, this.aim)
   }
 
@@ -136,6 +140,13 @@ export class FarmOverlay {
     this.outline.position.set(pot.tile_x + pot.w / 2, 0.05, pot.tile_y + pot.h / 2)
   }
 
+  select(pot: FarmPot | undefined) {
+    this.selected.visible = Boolean(pot)
+    if (!pot) return
+    this.selected.scale.set(pot.w, 1, pot.h)
+    this.selected.position.set(pot.tile_x + pot.w / 2, 0.055, pot.tile_y + pot.h / 2)
+  }
+
   walkTo(end: Point | undefined) {
     this.destination.visible = Boolean(end)
     if (end) this.destination.position.set(end.x + 0.5, 0.05, end.y + 0.5)
@@ -166,9 +177,9 @@ export class FarmOverlay {
   dispose() {
     this.group.removeFromParent()
     for (const mesh of [this.plantable, this.paved, this.free]) mesh.dispose()
-    for (const mesh of [this.grid, this.outline, this.marquee, this.rim, this.destination, this.aim]) mesh.geometry.dispose()
+    for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.aim]) mesh.geometry.dispose()
     for (const geometry of [this.cell, this.frame]) geometry.dispose()
-    for (const mesh of [this.grid, this.outline, this.marquee, this.rim, this.destination, this.moving, this.aim])
+    for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving, this.aim])
       mesh.material.dispose()
     for (const material of Object.values(this.tints)) material.dispose()
   }
