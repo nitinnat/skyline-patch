@@ -11,7 +11,8 @@ import {
   groundAt,
   MEDIUM,
   nearestFor,
-  panLimits,
+  SLACK,
+  viewLimits,
   keepInside,
   NEAREST,
   reach,
@@ -131,9 +132,32 @@ test('the ground under the middle of the screen is the focus, and above the hori
   expect(groundAt({ x: 7, z: 3 }, 20, 1.5, [0, 40])).toBeNull()
 })
 
-test('the view centre may travel over the whole map, so a pan is never damped while it stays on the map', () => {
-  expect(panLimits(40)).toEqual([0, 40])
-  expect(rubberBand(30, ...panLimits(40), 2)).toBe(30)
+test('inside its limits the view never shows the void: the top edge of the screen stays on the map', () => {
+  for (const [aspect, distance] of [
+    [430 / 932, 18],
+    [1.6, 30],
+    [1.6, 20],
+    [1, 12],
+  ]) {
+    const { x, z } = viewLimits(distance, aspect, 40, 30)
+    for (const fx of x)
+      for (const fz of z) {
+        const focus = { x: fx, z: fz }
+        const top = groundAt(focus, distance, aspect, [0, 1])!
+        const left = groundAt(focus, distance, aspect, [-1, 1])!
+        const right = groundAt(focus, distance, aspect, [1, 1])!
+        const bottom = groundAt(focus, distance, aspect, [0, -1])!
+        expect(top.z).toBeGreaterThanOrEqual(-SLACK - 1e-6)
+        if (right.x - left.x < 40) {
+          expect(left.x).toBeGreaterThanOrEqual(-1e-6)
+          expect(right.x).toBeLessThanOrEqual(40 + 1e-6)
+        } else {
+          expect(left.x).toBeLessThanOrEqual(1e-6)
+          expect(right.x).toBeGreaterThanOrEqual(40 - 1e-6)
+        }
+        if (z[0] < z[1]) expect(bottom.z).toBeLessThanOrEqual(30 + SLACK + 1e-6)
+      }
+  }
 })
 
 test('the closest zoom still shows a whole 2 by 2 pot with a margin, on a phone too', () => {

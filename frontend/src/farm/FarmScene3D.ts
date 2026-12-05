@@ -59,7 +59,7 @@ import {
   type Ground,
   groundAt,
   MEDIUM,
-  panLimits,
+  viewLimits,
   reach,
   rubberBand,
   shortestTurn,
@@ -72,6 +72,7 @@ import {
   type Direction,
   directionTo,
   type Interaction,
+  panelAt,
   interactionAt,
   placeable,
   type Point,
@@ -385,6 +386,13 @@ export class FarmScene3D {
   private plantable: THREE.InstancedMesh | null = null
   private paved: THREE.InstancedMesh | null = null
   private frozenUntil = 0
+  private opened: Interaction | null = null
+  private sheetPot: number | null = null
+  private beforeSheet: { focus: Ground; distance: number } | null = null
+  private readonly moving = new THREE.Mesh(
+    frameGeometry(0.08),
+    new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.85, depthWrite: false }),
+  )
   private zoomTarget: number | null = null
   private held: Direction[] = []
   private hero: Hero | null = null
@@ -455,6 +463,8 @@ export class FarmScene3D {
     this.rim.visible = false
     this.rim.renderOrder = 6
     this.destination.visible = false
+    this.moving.visible = false
+    scene.add(this.moving)
     scene.add(this.land, this.things, this.body, this.life.object, this.tint, this.outline, this.marquee)
     scene.add(this.rim, this.destination)
     this.draw()
@@ -470,6 +480,10 @@ export class FarmScene3D {
 
   setPlaceMode(placing: number | null) {
     this.placing = placing
+    const decoration = this.farm.decorations.find(({ id }) => id === placing)
+    this.moving.visible = Boolean(decoration && decoration.x !== null && decoration.y !== null)
+    if (decoration?.x != null && decoration.y != null)
+      this.moving.position.set(decoration.x + 0.5, 0.08, decoration.y + 0.5)
     this.retint()
   }
 
@@ -509,9 +523,32 @@ export class FarmScene3D {
 
   // A changed inset glides the view so the ground at the middle of the old uncovered area ends up at the middle of
   // the new one: what the owner was looking at stays in sight as a panel opens or closes.
+  // A pot sheet that rises over most of a phone screen moves the view to the tapped pot, centred above the sheet,
+  // and its closing brings the earlier view back.
+  noteSheet(potId: number) {
+    this.sheetPot = potId
+  }
+
   private placeInset(inset: ViewInset) {
     const first = !this.inset.left && !this.inset.right && !this.inset.top && !this.inset.bottom
     const rect = this.canvas.getBoundingClientRect()
+    const tall = inset.bottom > rect.height * 0.4
+    const pot = this.farm.pots.find(({ id }) => id === this.sheetPot)
+    if (tall && pot && !this.beforeSheet) {
+      this.beforeSheet = { focus: { ...this.focus }, distance: this.distance }
+      this.inset = inset
+      const around = { x: pot.tile_x - 1.5, y: pot.tile_y - 1.5, w: pot.w + 3, h: pot.h + 3 }
+      return this.lookAt(this.frameBoxes([around]), false)
+    }
+    if (!tall && this.beforeSheet) {
+      const { focus, distance } = this.beforeSheet
+      this.beforeSheet = null
+      this.sheetPot = null
+      this.inset = inset
+      this.glide = { x: focus.x - this.focus.x, z: focus.z - this.focus.z }
+      this.zoomTarget = distance
+      return
+    }
     const middle = ({ left, right, top, bottom }: ViewInset) =>
       this.groundUnder(
         rect.left + left + (rect.width - left - right) / 2,
@@ -554,14 +591,18 @@ export class FarmScene3D {
 
   // How far the view's centre must sit from a point for that point to show in the middle of the uncovered area.
   private shift(): Ground {
+    return this.shiftFrom(this.focus)
+  }
+
+  private shiftFrom(focus: Ground): Ground {
     const rect = this.canvas.getBoundingClientRect()
     const { left, right, top, bottom } = this.inset
-    const middle = this.groundUnder(rect.left + rect.width / 2, rect.top + rect.height / 2, rect, this.focus)
+    const middle = this.groundUnder(rect.left + rect.width / 2, rect.top + rect.height / 2, rect, focus)
     const open = this.groundUnder(
       rect.left + left + (rect.width - left - right) / 2,
       rect.top + top + (rect.height - top - bottom) / 2,
       rect,
-      this.focus,
+      focus,
     )
     return middle && open ? { x: middle.x - open.x, z: middle.z - open.z } : { x: 0, z: 0 }
   }
@@ -570,41 +611,85 @@ export class FarmScene3D {
   // framed inside the part of the screen the HUD leaves uncovered.
   frameHome() {
     const { layout } = this.farm
+    const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1, area_id: 0 }]
+    if (this.aspect() < 1) {
+      const busy = (yard: Yard) =>
+        this.farm.pots.filter((pot) => yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) === yard)
+      const score = (yard: Yard) => {
+        const pots = busy(yard)
+        return [pots.reduce((sum, pot) => sum + pot.open_quest_kinds.length, 0), pots.length]
+      }
+      const [first] = [...layout.yards].sort((a, b) => {
+        const [qa, pa] = score(a)
+        const [qb, pb] = score(b)
+        return qb - qa || pb - pa
+      })
+      if (first) return this.lookAt(this.frameBoxes([first]), true)
+    }
+    const plain = this.frameBoxes(yards)
+    const wide = this.frameBoxes([...yards, ...BUILDINGS.map((name) => layout[name])])
+    this.lookAt(wide.distance <= plain.distance * 1.25 ? wide : plain, true)
+  }
+
+  // Eases to one yard, filling the uncovered area with it; the page's yard switcher sends this.
+  focusYard(areaId: number) {
+    const yard = this.farm.layout.yards.find(({ area_id }) => area_id === areaId)
+    if (yard) this.lookAt(this.frameBoxes([yard]), false)
+  }
+
+  // The camera that shows these boxes whole inside the part of the canvas the HUD leaves uncovered.
+  private frameBoxes(boxes: { x: number; y: number; w: number; h: number }[]) {
     const { left: coverLeft, right: coverRight, top: coverTop, bottom: coverBottom } = this.inset
     const width = Math.max(this.canvas.clientWidth - coverLeft - coverRight, 1)
     const height = Math.max(this.canvas.clientHeight - coverTop - coverBottom, 1)
-    const aspect = width / height
     const full = Math.max(this.canvas.clientHeight, 1) / height
-    const span = (boxes: { x: number; y: number; w: number; h: number }[]) => {
-      const { focus, distance } = frameGround(
-        {
-          left: Math.min(...boxes.map(({ x }) => x)) - 1,
-          right: Math.max(...boxes.map(({ x, w }) => x + w)) + 1,
-          top: Math.min(...boxes.map(({ y }) => y)) - 1,
-          bottom: Math.max(...boxes.map(({ y, h }) => y + h)) + 1,
-        },
-        aspect,
-      )
-      return { centre: focus, distance: distance * full }
+    const { focus, distance } = frameGround(
+      {
+        left: Math.min(...boxes.map(({ x }) => x)) - 0.6,
+        right: Math.max(...boxes.map(({ x, w }) => x + w)) + 0.6,
+        top: Math.min(...boxes.map(({ y }) => y)) - 0.6,
+        bottom: Math.max(...boxes.map(({ y, h }) => y + h)) + 0.6,
+      },
+      width / height,
+    )
+    return { centre: focus, distance: distance * full }
+  }
+
+  private lookAt({ centre, distance }: { centre: Ground; distance: number }, now: boolean) {
+    const target = this.clampDistance(distance)
+    const shiftAt = (from: Ground) => {
+      const keep = this.distance
+      this.distance = target
+      const shift = this.shiftFrom(from)
+      this.distance = keep
+      return shift
     }
-    const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1 }]
-    const plain = span(yards)
-    const wide = span([...yards, ...BUILDINGS.map((name) => layout[name])])
-    const chosen = wide.distance <= plain.distance * 1.25 ? wide : plain
-    const canvasAspect = Math.max(this.canvas.clientWidth, 1) / Math.max(this.canvas.clientHeight, 1)
-    this.distance = clampDistance(chosen.distance, canvasAspect)
-    this.focus = chosen.centre
-    const shift = this.shift()
-    this.focus = { x: this.focus.x + shift.x, z: this.focus.z + shift.z }
-    this.raw = { ...this.focus }
-    this.velocity = { x: 0, z: 0 }
+    const shift = shiftAt(centre)
+    const limits = viewLimits(target, this.aspect(), this.plan.width, this.plan.depth)
+    const clamp = (at: number, [low, high]: number[]) => Math.min(high, Math.max(low, at))
+    const goal = { x: clamp(centre.x + shift.x, limits.x), z: clamp(centre.z + shift.z, limits.z) }
     this.following = false
+    this.velocity = { x: 0, z: 0 }
+    if (now) {
+      this.distance = target
+      this.focus = goal
+      this.raw = { ...goal }
+      this.glide = { x: 0, z: 0 }
+      this.zoomTarget = null
+      return
+    }
+    this.glide = { x: goal.x - this.focus.x, z: goal.z - this.focus.z }
+    this.zoomTarget = target
+  }
+
+  private clampDistance(distance: number) {
+    return clampDistance(distance, this.aspect())
   }
 
   findHero() {
     this.following = true
     this.panning = null
-    this.zoomTarget = clampDistance(MEDIUM, this.aspect())
+    this.zoomTarget = this.clampDistance(MEDIUM)
   }
 
   private aspect() {
@@ -652,7 +737,7 @@ export class FarmScene3D {
 
   zoomAt(clientX: number, clientY: number, rect: DOMRect, ratio: number) {
     const point = this.groundUnder(clientX, clientY, rect, this.focus)
-    const next = clampDistance(this.distance * ratio, rect.width / Math.max(rect.height, 1))
+    const next = this.clampDistance(this.distance * ratio)
     this.zoomTarget = null
     if (point) this.focus = zoomToward(this.focus, point, next / this.distance)
     this.raw = { ...this.focus }
@@ -677,6 +762,8 @@ export class FarmScene3D {
     this.following = true
     this.asked = null
     if ('open' in action) bridge.emit('open-pot', action.open)
+    this.opened = panelAt(this.farm, tile)
+    if (this.opened) bridge.emit('interact', this.opened)
     this.route = action.route ?? ('open' in action ? [] : this.route)
     const end = this.route.at(-1)
     this.destination.visible = Boolean(end)
@@ -903,7 +990,7 @@ export class FarmScene3D {
       if (held) this.facing = FACING[held]
       const { next } = this.onward()
       if (next) {
-        bridge.emit('interact', null)
+        if (!this.opened) bridge.emit('interact', null)
         this.walk(next)
       }
     }
@@ -931,10 +1018,11 @@ export class FarmScene3D {
       this.focus = { x: this.focus.x + step.x, z: this.focus.z + step.z }
       this.raw = { x: this.raw.x + step.x, z: this.raw.z + step.z }
     }
-    // The limits apply to the middle of the uncovered area, so the map may run under a HUD panel.
+    // The screen never shows the void past the map: the view's centre stays where its edges are all on the map.
     const shift = this.shift()
-    const [left, right] = panLimits(this.plan.width).map((edge) => edge + shift.x)
-    const [top, bottom] = panLimits(this.plan.depth).map((edge) => edge + shift.z)
+    const limits = viewLimits(this.distance, camera.aspect, this.plan.width, this.plan.depth)
+    const [left, right] = limits.x
+    const [top, bottom] = limits.z
     const clamp = (at: number, low: number, high: number) => Math.min(high, Math.max(low, at))
     if (this.panning)
       this.focus = {
@@ -987,6 +1075,10 @@ export class FarmScene3D {
       this.land = land
       this.landTargets = targets
       this.stage.scene.add(land)
+      bridge.emit(
+        'yards',
+        this.farm.layout.yards.map(({ area_id, name }) => ({ areaId: area_id, name })),
+      )
       const box = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(this.plan.width, 3, this.plan.depth))
       this.stage.frame(box)
     }
@@ -1101,7 +1193,8 @@ export class FarmScene3D {
     const { next, interaction, open } = this.onward()
     if (next) return this.walk(next)
     this.destination.visible = false
-    bridge.emit('interact', interaction)
+    if (interaction?.kind !== this.opened?.kind || !interaction) bridge.emit('interact', interaction)
+    this.opened = null
     this.asked = null
     if (open !== null) bridge.emit('open-pot', open)
   }
@@ -1397,6 +1490,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('clear-selection', () => scene.clearSelection()),
+    bridge.on('focus-yard', (areaId) => scene.focusYard(areaId)),
+    bridge.on('open-pot', (potId) => scene.noteSheet(potId)),
     bridge.on('quest-answered', ({ potId, kind }) => {
       if (kind === 'water') scene.splash(potId)
     }),

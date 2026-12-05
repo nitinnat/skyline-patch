@@ -65,6 +65,16 @@ export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: P
   return null
 }
 
+// The shop or shed a tap lands on, by its whole footprint or its door: the panel it opens straight away.
+export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
+  for (const kind of ['shop', 'shed'] as const) {
+    const { x, y, w, h, door } = farm.layout[kind]
+    const onBody = tap.x >= x && tap.x < x + w && tap.y >= y && tap.y < y + h
+    if (onBody || same(tap, pointOf(door))) return { kind }
+  }
+  return null
+}
+
 export function tapRoute(farm: FarmOut, blocked: Set<string>, from: Point, tap: Point): Point[] | null {
   const building = BUILDINGS.map((name) => farm.layout[name]).find(
     ({ x, y, w, h }) => tap.x >= x && tap.x < x + w && tap.y >= y && tap.y < y + h,

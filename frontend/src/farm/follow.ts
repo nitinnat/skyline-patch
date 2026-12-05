@@ -93,8 +93,25 @@ export function groundAt(focus: Ground, distance: number, aspect: number, ndc: [
   return { x: eye.x + t * direction[0], z: eye.z + t * direction[2] }
 }
 
-// How far the view's centre may travel: anywhere over the map, so the owner can bring any edge to the middle.
-export const panLimits = (size: number): [number, number] => [0, size]
+// Where the view's centre may go so the screen never shows the void past the map: the top edge of the screen stays
+// within the border trees (their crowns cover `SLACK` tiles past the map's far edge), and the bottom edge above the
+// map's near end. A view wider than the map may sit anywhere that keeps the map across its middle; a view deeper
+// than the map keeps its top edge on the trees first.
+export const SLACK = 1.5
+
+export function viewLimits(distance: number, aspect: number, width: number, depth: number, fov = FOV) {
+  const origin = { x: 0, z: 0 }
+  const top = groundAt(origin, distance, aspect, [0, 1], fov)
+  const corner = groundAt(origin, distance, aspect, [1, 1], fov)
+  const bottom = groundAt(origin, distance, aspect, [0, -1], fov)
+  if (!top || !corner || !bottom) return { x: [width / 2, width / 2], z: [depth / 2, depth / 2] }
+  const half = corner.x
+  const x: [number, number] = half * 2 >= width ? [width - half, half] : [half, width - half]
+  const low = -top.z - SLACK
+  const high = depth - bottom.z + SLACK
+  const z: [number, number] = low > high ? [low, low] : [low, high]
+  return { x, z }
+}
 
 // The view's centre moved in from the edge so the view stays on the map, or a map smaller than the view centred.
 export const keepInside = (at: number, size: number, half: number) =>

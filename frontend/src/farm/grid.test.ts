@@ -10,6 +10,7 @@ import {
   freeForDecoration,
   interactionAt,
   owned,
+  panelAt,
   placeable,
   type Point,
   pointOf,
@@ -511,3 +512,13 @@ test('a map smaller than the view is centred', () => {
   expect(onScreen(160, scroll, 1000, 2)).toBeCloseTo(660)
   expect(scrollFor(150, 1000, 160, 2)).toBe(scroll)
 })
+
+test('a tap on the shop or shed body or door names its panel; the cottage and open ground name none', () => {
+  expect(panelAt(farm, at(3, 1))).toEqual({ kind: 'shop' })
+  expect(panelAt(farm, at(5, 1))).toEqual({ kind: 'shop' })
+  expect(panelAt(farm, at(4, 2))).toEqual({ kind: 'shop' })
+  expect(panelAt(farm, at(7, 1))).toEqual({ kind: 'shed' })
+  expect(panelAt(farm, at(1, 1))).toBeNull()
+  expect(panelAt(farm, SPAWN)).toBeNull()
+})
+
