@@ -14,17 +14,18 @@ from app.quests.actions import add_pot_photo, complete_quest, pot_history, water
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PotPhotoOut, TodayOut, WaterIn
+from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PotPhotoOut, TodayOut, WaterIn, WrapUpOut
 from app.quests.sync import sync_quests
 from app.quests.titles import quest_title
+from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
 
 router = APIRouter()
 
 def headline(weather: Mapping[date, DayWeather], today: date) -> str | None:
-    lows = [weather[day].temp_min_f for day in (today, today + DAY) if day in weather]
-    if lows and min(lows) <= FROST_F:
-        return "Frost tonight"
+    for day, frost in ((today, "Frost tonight"), (today + DAY, "Frost tomorrow night")):
+        if day in weather and weather[day].temp_min_f <= FROST_F:
+            return frost
     if today not in weather:
         return None
     now = weather[today]
@@ -124,6 +125,25 @@ async def add_pot_photo_route(
         result = await add_pot_photo(session, garden, pot, photo_path, file.size, now)
         await session.commit()
     return result
+
+
+@router.get("/wrap-up", response_model=WrapUpOut)
+async def read_wrap_up_route(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> WrapUpOut:
+    return await read_wrap_up(session, garden, now)
+
+
+@router.post("/wrap-up/seen", status_code=204)
+async def mark_wrap_up_seen_route(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> None:
+    await mark_wrap_up_seen(session, garden, now)
+    await session.commit()
 
 
 @router.get("/pots/{pot_id}/history", response_model=list[HistoryEntry])

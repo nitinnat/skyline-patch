@@ -9,8 +9,12 @@ export const now = () => performance.now() / 1000
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function play(step: Step) {
-  running.add({ start: now(), step })
+  const item = { start: now(), step }
+  running.add(item)
   for (const wake of wakers) wake()
+  return () => {
+    running.delete(item)
+  }
 }
 
 export function runMotion(at: number) {

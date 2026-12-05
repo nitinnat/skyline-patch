@@ -110,3 +110,19 @@ class HistoryEntry(Out):
     photo_url: str | None
     plant_name: str | None
     created_at: datetime
+
+
+class GrewOut(BaseModel):
+    plant_id: int
+    name: str
+    stage: Stage
+
+
+class WrapUpOut(BaseModel):
+    day: date
+    show: bool
+    answered: int
+    coins_earned: int
+    xp_earned: int
+    grew: list[GrewOut]
+    tomorrow: str | None

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
-import { animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
+import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
 
 const after = (seconds: number) => runMotion(now() + seconds)
@@ -56,4 +56,19 @@ test('a level burst sparkles around the hero and then cleans up', () => {
   expect(hero.children.length).toBe(2)
   after(2)
   expect(hero.children.length).toBe(1)
+})
+
+test('wildlife draws its creatures on the motion runner and leaves nothing behind when disposed', () => {
+  const scene = new THREE.Scene()
+  const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
+  const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
+    habitat: { flowers: spots, ground: spots, shelter: [], perches: [], lamps: [] },
+  })
+  for (let t = 0.1; t < 3; t += 0.1) after(t)
+  const drawn = life.object.children.flatMap((child) => (child instanceof THREE.InstancedMesh && child.visible ? [child.count] : []))
+  expect(drawn).toEqual([4, 3, 3])
+  expect(after(0)).toBe(true)
+  life.dispose()
+  expect(after(0)).toBe(false)
+  expect(scene.children).toEqual([])
 })
