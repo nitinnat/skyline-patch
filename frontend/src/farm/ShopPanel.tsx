@@ -12,13 +12,19 @@ import { withArticle } from '../labels'
 // A first tap on Buy asks for a second within this long, so a stray tap on a phone never spends coins.
 export const CONFIRM_MS = 3000
 
+// Items the shop was opened on, from the level-up card or the level sheet.
+const FOCUSED = 'data-focus:bg-coin-soft/70 data-focus:ring-2 data-focus:ring-coin'
+const revealFocus = (list: HTMLUListElement | null) => list?.querySelector('[data-focus]')?.scrollIntoView({ block: 'start' })
+
 export function ShopPanel({
   farm,
+  focus = [],
   onToast,
   onToday,
   onClose,
 }: {
   farm: FarmOut
+  focus?: string[]
   onToast: (message: string) => void
   onToday: () => void
   onClose: () => void
@@ -58,16 +64,17 @@ export function ShopPanel({
           </Button>
         </div>
       )}
-      <ul className="grid grid-cols-2 gap-2.5">
+      <ul ref={revealFocus} className="grid grid-cols-2 gap-2.5">
         {stock.map((item) => {
-          if (locked(item)) return <LockedItem key={item.key} item={item} />
+          if (locked(item)) return <LockedItem key={item.key} item={item} focused={focus.includes(item.key)} />
           const short = farm.coins < item.price
           const confirming = armed === item.key
           const count = owned(item)
           return (
             <li
               key={item.key}
-              className="grid content-start gap-2 rounded-card bg-cream/90 p-2.5 shadow-chip ring-1 ring-line"
+              data-focus={focus.includes(item.key) || undefined}
+              className={`grid content-start gap-2 rounded-card bg-cream/90 p-2.5 shadow-chip ring-1 ring-line ${FOCUSED}`}
             >
               <div className="relative grid h-20 place-items-center overflow-hidden rounded-[0.9rem] bg-radial-[at_50%_40%] from-white to-floor">
                 <DecorationIcon item={item.key} size={52} />
@@ -118,9 +125,12 @@ export function ShopPanel({
   )
 }
 
-function LockedItem({ item }: { item: CatalogueItem }) {
+function LockedItem({ item, focused }: { item: CatalogueItem; focused: boolean }) {
   return (
-    <li className="grid content-start gap-2 rounded-card bg-cream/55 p-2.5 ring-1 ring-line">
+    <li
+      data-focus={focused || undefined}
+      className={`grid content-start gap-2 rounded-card bg-cream/55 p-2.5 ring-1 ring-line ${FOCUSED}`}
+    >
       <div className="relative grid h-20 place-items-center rounded-[0.9rem] bg-ink/[0.05]">
         <DecorationIcon item={item.key} size={52} className="opacity-40 grayscale" />
         <span className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-cream text-ink-soft shadow-chip">
