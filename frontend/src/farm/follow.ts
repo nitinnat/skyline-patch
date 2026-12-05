@@ -29,21 +29,30 @@ export function fitDistance(width: number, depth: number, fov: number, aspect: n
   return Math.max(width / 2 / (tan * aspect), (depth / 2) * Math.cos(tilt) / tan)
 }
 
-// Where a point of the ground shows on screen (ndc), for a camera looking at `focus` from `distance` away.
-export function screenOf(point: Ground, focus: Ground, distance: number, aspect: number, fov = FOV, tilt = TILT) {
+// Where a point `y` above the ground shows on screen (ndc), for a camera looking at `focus` from `distance` away.
+export function screenOf(
+  { x, y = 0, z }: Ground & { y?: number },
+  focus: Ground,
+  distance: number,
+  aspect: number,
+  fov = FOV,
+  tilt = TILT,
+) {
   const tanV = Math.tan(halfAngle(fov))
   const eye = eyeFor(focus, distance, tilt)
-  const rel = [point.x - eye.x, -eye.y, point.z - eye.z]
+  const rel = [x - eye.x, y - eye.y, z - eye.z]
   const depth = rel[1] * -Math.cos(tilt) + rel[2] * -Math.sin(tilt)
   const up = rel[1] * Math.sin(tilt) + rel[2] * -Math.cos(tilt)
   return [rel[0] / (depth * tanV * aspect), up / (depth * tanV)]
 }
 
-// The camera that shows a rectangle of ground whole, with perspective counted: near rows look wider than far ones,
-// so the rectangle is centred on screen and the distance grown until every corner is inside `margin`.
+// The camera that shows a rectangle of ground whole, and anything standing on it up to `tall`, with perspective
+// counted: near rows look wider than far ones, so it is centred on screen and the distance grown until every corner is
+// inside `margin`.
 export function frameGround(
   box: { left: number; right: number; top: number; bottom: number },
   aspect: number,
+  tall = 0,
   margin = 0.94,
   fov = FOV,
 ) {
@@ -52,7 +61,7 @@ export function frameGround(
     { x: box.right, z: box.top },
     { x: box.left, z: box.bottom },
     { x: box.right, z: box.bottom },
-  ]
+  ].flatMap((corner) => [corner, { ...corner, y: tall }])
   let focus = { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }
   let distance = fitDistance(box.right - box.left, box.bottom - box.top, fov, aspect)
   for (let pass = 0; pass < 40; pass++) {
@@ -113,12 +122,14 @@ export const RIM = 13
 export const SLACK = 1.5
 export const GIVE = 1
 
-// Where the view's centre may rest at this distance, so the whole screen shows the world.
+// Where the view's centre may rest at this distance, so the whole screen shows the world. A screen deeper than the
+// world keeps its near edge on it, so what lies past shows beyond the far woods, under the haze.
 export function viewLimits(distance: number, aspect: number, width: number, depth: number, fov = FOV) {
   const { half, far, near } = footprint(distance, aspect, fov)
+  const south = depth + RIM - GIVE - near
   return {
     x: [GIVE - RIM + half, width + RIM - GIVE - half] as [number, number],
-    z: [GIVE - RIM - SLACK - far, depth + RIM - GIVE - near] as [number, number],
+    z: [Math.min(GIVE - RIM - SLACK - far, south), south] as [number, number],
   }
 }
 

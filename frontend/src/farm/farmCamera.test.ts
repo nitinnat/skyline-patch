@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { type Box, FarmCamera, type Viewport } from './farmCamera'
-import { type Ground, nearestFor, RIM, screenOf } from './follow'
+import { type Ground, HERO_TALL, nearestFor, RIM, screenOf } from './follow'
 
 const PHONE = { left: 0, top: 0, width: 390, height: 844 }
 const YARD = { x: 10, y: 10, w: 6, h: 4 }
@@ -376,12 +376,12 @@ function garden(view: Viewport) {
   return cam
 }
 
-function pixel(cam: FarmCamera, view: Viewport, point: Ground) {
+function pixel(cam: FarmCamera, view: Viewport, point: Ground & { y?: number }) {
   const [x, y] = screenOf(point, cam.focus, cam.distance, view.width / view.height)
   return { x: ((x + 1) / 2) * view.width, y: ((1 - y) / 2) * view.height }
 }
 
-function inOpen(cam: FarmCamera, view: Viewport, point: Ground) {
+function inOpen(cam: FarmCamera, view: Viewport, point: Ground & { y?: number }) {
   const { x, y } = pixel(cam, view, point)
   const { left, right, top, bottom } = cam.inset
   return x >= left && x <= view.width - right && y >= top && y <= view.height - bottom
@@ -393,6 +393,54 @@ const cornersOf = ({ x, y, w, h }: Box) => [
   { x, z: y + h },
   { x: x + w, z: y + h },
 ]
+
+const COTTAGE = { x: 3, y: 2, w: 5, h: 3 }
+const SHOP = { x: 34, y: 2, w: 5, h: 3 }
+
+test.each([
+  ['phone', TALL_PHONE, PHONE_HUD],
+  ['laptop', LAPTOP, { left: 380, right: 0, top: 150, bottom: 120 }],
+] as const)('a visit from the nearest zoom frames the whole of a tall plant and the hero beside it at %s size', (_, view, hud) => {
+  const cam = garden(view)
+  cam.setInset(hud, false)
+  cam.zoomAt(view.width / 2, view.height / 2, 0.01, false)
+  const lemon = { x: 21, y: 10, w: 2, h: 2 }
+  cam.setAlongside(lemon, 3.4)
+  cam.follow()
+
+  const hero = { x: 23.45, z: 12.15 }
+  run(cam, 4, { frozen: false, hero })
+
+  for (const corner of cornersOf(lemon)) {
+    expect(inOpen(cam, view, corner)).toBe(true)
+    expect(inOpen(cam, view, { ...corner, y: 3.4 })).toBe(true)
+  }
+  expect(inOpen(cam, view, { ...hero, y: HERO_TALL })).toBe(true)
+})
+
+test('Overview on a portrait phone fits both yards and the cottage, showing past the world only into the distance', () => {
+  const cam = new FarmCamera(() => TALL_PHONE, vi.fn())
+  cam.setMap(54, 40, [EAST, WEST])
+  cam.setInset(PHONE_HUD, false)
+
+  cam.overview([EAST, WEST, COTTAGE], false)
+  run(cam, 4)
+
+  expect(cam.mode.kind).toBe('free')
+  for (const corner of [EAST, WEST, COTTAGE].flatMap(cornersOf)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  expect(cam.groundUnder(0, 932)?.z).toBeLessThanOrEqual(40 + RIM)
+})
+
+test('Overview on a laptop frames the whole farm as a yard framing would', () => {
+  const farm = [EAST, WEST, COTTAGE, SHOP]
+  const cam = garden(LAPTOP)
+  cam.overview(farm, true)
+  const framed = garden(LAPTOP)
+  framed.lookAt(farm, true)
+
+  expect(cam.focus).toEqual(framed.focus)
+  expect(cam.distance).toBeCloseTo(framed.distance)
+})
 
 test('a yard chosen on a portrait phone shows whole between the HUD and the dock, as Arrange frames it', () => {
   const cam = garden(TALL_PHONE)
