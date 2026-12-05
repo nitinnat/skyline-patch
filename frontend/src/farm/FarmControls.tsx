@@ -55,9 +55,9 @@ export function FarmHeader({
   return (
     <header
       ref={ref}
-      className={`pointer-events-none absolute top-0 right-safe-r left-safe-l z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] transition-opacity duration-500 lg:px-5 ${hidden ? 'opacity-0' : ''}`}
+      className={`pointer-events-none absolute top-0 right-safe-r left-safe-l z-20 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] transition-opacity duration-500 lg:px-5 ${hidden ? 'opacity-0' : ''}`}
     >
-      <div className="pointer-events-auto grid min-w-0 gap-1.5">
+      <div className="pointer-events-auto grid min-w-0 justify-self-start gap-1.5">
         <GardenChip
           name={garden.name}
           latitude={garden.latitude}
@@ -68,13 +68,17 @@ export function FarmHeader({
           onOpen={onWeather}
         />
         {today?.headline && <Headline text={today.headline} />}
-        {yards.length > 1 && <YardSwitch yards={yards} current={yard} onFocus={onYard} />}
       </div>
-      <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center gap-2 sm:grid-cols-[auto_auto_auto]">
+      <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center justify-self-end gap-2 sm:grid-cols-[auto_auto_auto]">
         <AlbumButton progress={progress} celebrating={celebrating} onOpen={onAlbum} />
         <CoinCounter coins={coins} />
         <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>
+      {yards.length > 1 && (
+        <div className="pointer-events-auto col-span-2 lg:hidden">
+          <YardSwitch yards={yards} current={yard} onFocus={onYard} />
+        </div>
+      )}
     </header>
   )
 }
