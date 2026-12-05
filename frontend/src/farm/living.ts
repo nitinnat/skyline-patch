@@ -1,0 +1,425 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { FarmOut } from '../api/types'
+import { sfx } from '../audio'
+import { reducedMotion } from '../world/motion'
+import type { SunPhase } from '../world/sun'
+import { type WeatherLook, windVector } from '../world/weatherModel'
+import type { Glow } from './farmModels'
+import type { PlannedDecoration } from './farmPlan'
+import { owned, type Point } from './grid'
+import { birdGeometry, DIAL, FROG, type LivingKey, livingModel } from './livingModels'
+
+const HEARING = 14
+const RIM = { radius: 0.34, height: 0.776 }
+export const FLIGHT = 1.8
+
+const windiness = (mph: number) => THREE.MathUtils.clamp((mph - 6) / 19, 0, 1)
+const nearby = (distance: number) => Math.max(0, 1 - distance / HEARING) ** 2
+
+// Silent in calm air, fullest in a gale beside the hero, fading out over HEARING tiles.
+export const chimeLevel = (windMph: number, distance: number) => windiness(windMph) * nearby(distance)
+export const chimeGap = (windMph: number) => 9 - 7.4 * windiness(windMph)
+
+// Where the gnomon's shadow falls on the dial, as a ground vector from its foot, and how dark it is: away from the
+// sun, longer as it sinks, gone below the horizon and faint under cloud.
+export function dialShadow({ azimuth, elevation }: Pick<SunPhase, 'azimuth' | 'elevation'>, cloud: number) {
+  const a = THREE.MathUtils.degToRad(azimuth)
+  const length = THREE.MathUtils.clamp(DIAL.gnomon / Math.tan(THREE.MathUtils.degToRad(Math.max(elevation, 1))), 0.03, DIAL.radius)
+  return {
+    x: -Math.sin(a) * length,
+    z: Math.cos(a) * length,
+    shade: THREE.MathUtils.smoothstep(elevation, 0, 8) * (1 - 0.75 * cloud),
+  }
+}
+
+const trodden = (farm: FarmOut, { x, y }: Point) =>
+  'py'.includes(farm.layout.rows[y]?.[x] ?? 't') ||
+  owned(farm).some(({ decoration, item }) => item.walkable && decoration.x === x && decoration.y === y)
+
+// An arch opens north to south unless more of the way runs east to west through it.
+export function archTurn(farm: FarmOut, { x, y }: Point) {
+  const across = [-1, 1].filter((dx) => trodden(farm, { x: x + dx, y })).length
+  const along = [-1, 1].filter((dy) => trodden(farm, { x, y: y + dy })).length
+  return across > along ? Math.PI / 2 : 0
+}
+
+export interface Visit {
+  perch: THREE.Vector3
+  facing: number
+  from: THREE.Vector3
+  to: THREE.Vector3
+  stay: number
+  dips: number[]
+}
+
+export interface Pose {
+  position: THREE.Vector3
+  heading: number
+  pitch: number
+  flap: number
+  done: boolean
+}
+
+const arc = (from: THREE.Vector3, to: THREE.Vector3, s: number) => {
+  const lift = new THREE.Vector3().lerpVectors(from, to, 0.5).setY(Math.max(from.y, to.y) + 0.8)
+  return new THREE.Vector3()
+    .copy(from)
+    .multiplyScalar((1 - s) ** 2)
+    .addScaledVector(lift, 2 * s * (1 - s))
+    .addScaledVector(to, s * s)
+}
+const headingOf = (from: THREE.Vector3, to: THREE.Vector3) => Math.atan2(to.x - from.x, to.z - from.z)
+
+// A visit's timeline: fly in, sit on the rim dipping to drink now and then, fly off. Without motion the bird only sits.
+export function birdPose(visit: Visit, t: number, still: boolean): Pose {
+  const { perch, facing, from, to, stay } = visit
+  const sitting = { position: perch.clone(), heading: facing, pitch: 0, flap: 0, done: false }
+  if (still) return { ...sitting, done: t >= stay }
+  if (t < FLIGHT) {
+    const s = 1 - (1 - t / FLIGHT) ** 2
+    const gliding = t > FLIGHT - 0.3
+    return {
+      position: arc(from, perch, s),
+      heading: headingOf(from, perch),
+      pitch: 0,
+      flap: gliding ? 0.5 : 0.35 + 0.85 * Math.sin(t * 24),
+      done: false,
+    }
+  }
+  const sat = t - FLIGHT
+  if (sat < stay) {
+    const dip = visit.dips.find((at) => sat >= at && sat < at + 0.5)
+    return { ...sitting, pitch: dip === undefined ? 0 : 0.85 * Math.sin((Math.PI * (sat - dip)) / 0.5) }
+  }
+  const s = Math.min(1, (sat - stay) / FLIGHT) ** 2
+  return {
+    position: arc(perch, to, s),
+    heading: headingOf(perch, to),
+    pitch: -0.2 * (1 - s),
+    flap: 0.35 + 0.85 * Math.sin(t * 26),
+    done: sat - stay >= FLIGHT,
+  }
+}
+
+export function visitTo(bath: THREE.Vector3, random: () => number): Visit {
+  const side = random() < 0.5 ? -1 : 1
+  const a = (side > 0 ? 0 : Math.PI) + (random() - 0.5) * 0.8
+  const perch = new THREE.Vector3(bath.x + Math.cos(a) * RIM.radius, RIM.height, bath.z + Math.sin(a) * RIM.radius)
+  const away = (turn: number, reach: number) =>
+    new THREE.Vector3(perch.x + Math.cos(turn) * reach, perch.y + 3.5, perch.z + Math.sin(turn) * reach)
+  const stay = 5 + random() * 5
+  return {
+    perch,
+    facing: headingOf(perch, bath.clone().setY(perch.y)),
+    from: away(a + (random() - 0.5) * 1.5, 6),
+    to: away(a + Math.PI * (random() - 0.5), 7),
+    stay,
+    dips: [0.8 + random(), stay * 0.5 + random(), stay - 1.4].filter((at, i, all) => i === 0 || at > all[i - 1] + 0.8),
+  }
+}
+
+type Bird = { mode: 'away'; wait: number } | { mode: 'visiting'; visit: Visit; t: number; still: boolean }
+
+export interface World {
+  hero: THREE.Vector3
+  look: WeatherLook
+  sun: SunPhase | undefined
+  glow: number
+}
+
+const LIVING_VERTEX_HEAD = `
+attribute float aRough;
+attribute vec4 aMove;
+varying float vRough;
+uniform float uTime, uSway, uSwing, uCroak, uFlap, uShade;
+uniform vec2 uWind, uShadow;
+vec3 livingTilt(vec3 o, float a) {
+  vec2 n = vec2(-uWind.y, uWind.x);
+  float u = dot(o.xz, uWind);
+  float w = dot(o.xz, n);
+  float c = cos(a);
+  float s = sin(a);
+  vec2 xz = uWind * (u * c - o.y * s) + n * w;
+  return vec3(xz.x, u * s + o.y * c, xz.y);
+}`
+
+const LIVING_VERTEX = `
+vec3 transformed = vec3(position);
+vRough = aRough;
+{
+  float code = aMove.w;
+  vec3 pivot = aMove.xyz;
+  vec3 o = position - pivot;
+  float phase = pivot.x * 3.1 + pivot.z * 2.3 + pivot.y * 5.7;
+  float flutter = 0.6 * sin(uTime * 3.3 + phase) + 0.4 * sin(uTime * 5.1 + phase * 1.7);
+  float swing = 0.65 + 0.35 * sin(uTime * 2.4 + phase) + 0.2 * sin(uTime * 6.3 + phase * 2.0);
+  if (code > 0.5 && code < 1.5) transformed = pivot + livingTilt(o, uSway * flutter);
+  else if (code > 1.5 && code < 2.5) transformed = pivot + livingTilt(o, uSwing * swing);
+  else if (code > 2.5 && code < 3.5) transformed = pivot + livingTilt(o, -uSway * (0.9 + 0.5 * sin(uTime * 1.7 + phase)));
+  else if (code > 3.5 && code < 4.5) {
+    float reach = length(uShadow);
+    vec2 ahead = reach > 0.0001 ? uShadow / reach : vec2(0.0, 1.0);
+    transformed.xz = pivot.xz + vec2(ahead.y, -ahead.x) * o.x + uShadow * o.z;
+    vColor.rgb *= 1.0 - 0.55 * uShade;
+  }
+  else if (code > 4.5 && code < 5.5) transformed = pivot + o * (1.0 + uCroak);
+  else if (code > 5.5) {
+    float a = sign(o.x) * uFlap;
+    transformed = pivot + vec3(o.x * cos(a) - o.y * sin(a), o.x * sin(a) + o.y * cos(a), o.z);
+  }
+}`
+
+const WATER_NORMAL = `#include <normal_fragment_maps>
+{
+  vec2 p = vWaterXZ;
+  vec2 g = uRipple * (
+    vec2(0.8, 0.3) * cos(dot(p, vec2(0.8, 0.3)) * 9.0 + uTime * 1.6) * 0.5 +
+    vec2(-0.4, 0.9) * cos(dot(p, vec2(-0.4, 0.9)) * 14.0 + uTime * 2.1) * 0.35 +
+    vec2(0.6, -0.7) * cos(dot(p, vec2(0.6, -0.7)) * 23.0 - uTime * 2.7) * 0.2);
+  float rings = 0.0;
+  if (uRain > 0.01) {
+    vec2 cell = floor(p / 0.3);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 c = cell + vec2(float(i), float(j));
+      vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+      float cycle = uTime * 0.9 + h.x;
+      float life = fract(cycle);
+      if (fract(h.y * 7.31 + floor(cycle) * 0.618) > uRain) continue;
+      vec2 d = p - (c + 0.2 + 0.6 * fract(h * 3.7 + floor(cycle) * 0.31)) * 0.3;
+      float r = length(d);
+      float ring = exp(-pow((r - life * 0.15) / 0.01, 2.0)) * (1.0 - life);
+      g += d / max(r, 0.0001) * ring * 0.5;
+      rings += ring;
+    }
+  }
+  normal = normalize((viewMatrix * vec4(normalize(vec3(-g.x, 1.0, -g.y)), 0.0)).xyz);
+  diffuseColor.rgb += rings * 0.06;
+}`
+
+function livingMaterial(uniforms: Record<string, THREE.IUniform>) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${LIVING_VERTEX_HEAD}`)
+      .replace('#include <begin_vertex>', LIVING_VERTEX)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vRough;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRough;')
+  }
+  material.customProgramCacheKey = () => 'living'
+  return material
+}
+
+function waterMaterial(uniforms: Record<string, THREE.IUniform>) {
+  const material = new THREE.MeshStandardMaterial({ color: 0x3f6b66, roughness: 0.1, metalness: 0.3, envMapIntensity: 2.2 })
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterXZ = (modelMatrix * vec4(transformed, 1.0)).xz;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vWaterXZ;\nuniform float uTime, uRipple, uRain;')
+      .replace('#include <normal_fragment_maps>', WATER_NORMAL)
+  }
+  material.customProgramCacheKey = () => 'living-water'
+  return material
+}
+
+// A copy of a model's layer moved into place, its pivots with it.
+function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
+  const copy = geometry.clone().applyMatrix4(matrix)
+  const move = copy.getAttribute('aMove')
+  if (!move) return copy
+  const pivot = new THREE.Vector3()
+  for (let i = 0; i < move.count; i++) {
+    pivot.set(move.getX(i), move.getY(i), move.getZ(i)).applyMatrix4(matrix)
+    move.setXYZ(i, pivot.x, pivot.y, pivot.z)
+  }
+  return copy
+}
+
+const LAYERS = ['solid', 'water', 'glass', 'pool'] as const
+
+// The six living decorations. Every placement of every kind is merged into one mesh per layer (stone and wood, water,
+// lamp glass, the lamps' pools of light), so they cost a handful of draw calls however many are placed. Their motion
+// runs in the shaders off a few shared uniforms; only the visiting bird is moved here.
+export class LivingDecorations {
+  readonly group = new THREE.Group()
+  // Bath rims a bird can stand on, for anything else that wants to land birds there.
+  perches: THREE.Vector3[] = []
+  readonly uniforms = {
+    uTime: { value: 0 },
+    uSway: { value: 0 },
+    uSwing: { value: 0 },
+    uCroak: { value: 0 },
+    uFlap: { value: 0 },
+    uShade: { value: 0 },
+    uWind: { value: new THREE.Vector2(1, 0) },
+    uShadow: { value: new THREE.Vector2() },
+    uRipple: { value: 0 },
+    uRain: { value: 0 },
+  }
+  private readonly solid = livingMaterial(this.uniforms)
+  private readonly water = waterMaterial(this.uniforms)
+  private readonly pool = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  })
+  private readonly hidden = new THREE.MeshBasicMaterial()
+  private readonly box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
+  private readonly bird = new THREE.Mesh(birdGeometry(), this.solid)
+  private meshes: THREE.Mesh[] = []
+  private proxies: THREE.Object3D[] = []
+  private key = ''
+  private baths: THREE.Vector3[] = []
+  private chimes: { at: THREE.Vector3; wait: number }[] = []
+  private frogs: THREE.Vector3[] = []
+  private croakWait = 3
+  private croakT = Infinity
+  private visitor: Bird = { mode: 'away', wait: 9 }
+
+  constructor(
+    private readonly glow: Glow,
+    private readonly random: () => number = Math.random,
+  ) {
+    this.bird.castShadow = true
+    this.bird.visible = false
+    this.bird.rotation.order = 'YXZ'
+    this.group.add(this.bird)
+  }
+
+  // Draws the living decorations among `decorations` and returns a hidden box over each, for taps to pick.
+  set(decorations: PlannedDecoration[], farm: FarmOut) {
+    const turns = decorations.map(({ key, tile }) => (key === 'trellis_arch' ? archTurn(farm, tile) : 0))
+    const key = JSON.stringify([decorations.map(({ key, x, z }) => [key, x, z]), turns])
+    if (key === this.key) return this.proxies
+    this.key = key
+    this.clear()
+    const lists = { solid: [], water: [], glass: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
+    const matrix = new THREE.Matrix4()
+    decorations.forEach(({ key: item, x, z, tile }, i) => {
+      const model = livingModel(item as LivingKey)
+      matrix.makeRotationY(turns[i]).setPosition(x, 0, z)
+      for (const layer of LAYERS) {
+        const geometry = model[layer]
+        if (geometry) lists[layer].push(placed(geometry, matrix))
+      }
+      const proxy = new THREE.Mesh(this.box, this.hidden)
+      proxy.visible = false
+      proxy.position.set(x, 0, z)
+      proxy.scale.set(item === 'pond' ? 1.8 : 0.7, model.height, item === 'pond' ? 1.8 : 0.7)
+      proxy.userData.tile = tile
+      this.proxies.push(proxy)
+      const at = new THREE.Vector3(x, 0, z)
+      if (item === 'bird_bath') this.baths.push(at)
+      if (item === 'wind_chime') this.chimes.push({ at: at.clone().add(new THREE.Vector3(0.42, 1.3, 0)), wait: this.random() * 4 })
+      if (item === 'pond') this.frogs.push(at.clone().add(new THREE.Vector3(FROG.x, 0, FROG.z)))
+    })
+    const materials = { solid: this.solid, water: this.water, glass: this.glow.lamp, pool: this.pool }
+    for (const layer of LAYERS) {
+      if (!lists[layer].length) continue
+      const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), materials[layer])
+      lists[layer].forEach((geometry) => geometry.dispose())
+      mesh.castShadow = layer === 'solid'
+      mesh.receiveShadow = layer !== 'pool'
+      mesh.name = `living-${layer}`
+      this.meshes.push(mesh)
+    }
+    this.perches = this.baths.map((bath) => bath.clone().setY(RIM.height))
+    if (this.visitor.mode === 'visiting') this.visitor = { mode: 'away', wait: 4 }
+    for (const object of [...this.meshes, ...this.proxies]) this.group.add(object)
+    return this.proxies
+  }
+
+  tick(dt: number, { hero, look, sun, glow }: World) {
+    const still = reducedMotion()
+    const u = this.uniforms
+    const wind = windiness(look.wind)
+    if (!still) u.uTime.value += dt
+    u.uSway.value = still ? 0 : 0.05 + 0.22 * wind
+    u.uSwing.value = still ? 0 : 0.04 + 0.26 * wind
+    u.uRipple.value = still ? 0.1 : 0.1 + 0.15 * wind
+    u.uRain.value = look.rain
+    const blow = windVector(look)
+    if (Math.hypot(blow.x, blow.z) > 0) u.uWind.value.set(blow.x, blow.z).normalize()
+    if (sun) {
+      const shadow = dialShadow(sun, look.cloud)
+      u.uShadow.value.set(shadow.x, shadow.z)
+      u.uShade.value = shadow.shade
+    }
+    this.pool.opacity = glow
+    const pool = this.meshes.find(({ material }) => material === this.pool)
+    if (pool) pool.visible = glow > 0.02
+    this.chime(dt, hero, look.wind)
+    this.croak(dt, hero, sun?.phase === 'dusk', still)
+    this.visit(dt, still, glow < 0.3 && look.rain < 0.1 && look.snow < 0.1)
+  }
+
+  private chime(dt: number, hero: THREE.Vector3, mph: number) {
+    for (const chime of this.chimes) {
+      chime.wait -= dt
+      if (chime.wait > 0) continue
+      chime.wait = chimeGap(mph) * (0.6 + this.random() * 0.8)
+      const gain = chimeLevel(mph, chime.at.distanceTo(hero))
+      if (gain > 0.01) sfx.play('chime', { gain, pan: THREE.MathUtils.clamp((chime.at.x - hero.x) / 6, -0.8, 0.8) })
+    }
+  }
+
+  private croak(dt: number, hero: THREE.Vector3, dusk: boolean, still: boolean) {
+    this.croakT += dt
+    const puff = (t: number, width: number) => (t > 0 && t < width ? Math.sin((Math.PI * t) / width) : 0)
+    this.uniforms.uCroak.value = still ? 0 : 0.9 * Math.max(puff(this.croakT, 0.14), puff(this.croakT - 0.24, 0.2))
+    if (!dusk || !this.frogs.length) return
+    this.croakWait -= dt
+    if (this.croakWait > 0) return
+    this.croakWait = 4 + this.random() * 8
+    const frog = this.frogs.reduce((best, at) => (at.distanceTo(hero) < best.distanceTo(hero) ? at : best))
+    const gain = nearby(frog.distanceTo(hero))
+    this.croakT = 0
+    if (gain > 0.01) sfx.play('croak', { gain, pan: THREE.MathUtils.clamp((frog.x - hero.x) / 6, -0.8, 0.8) })
+  }
+
+  private visit(dt: number, still: boolean, fair: boolean) {
+    const visitor = this.visitor
+    if (visitor.mode === 'away') {
+      this.bird.visible = false
+      this.uniforms.uFlap.value = 0
+      visitor.wait -= dt
+      if (visitor.wait > 0 || !fair || !this.baths.length) return
+      const bath = this.baths[Math.floor(this.random() * this.baths.length)]
+      this.visitor = { mode: 'visiting', visit: visitTo(bath, this.random), t: 0, still }
+      return
+    }
+    visitor.t += dt
+    const pose = birdPose(visitor.visit, visitor.t, visitor.still)
+    if (pose.done) {
+      this.visitor = { mode: 'away', wait: 10 + this.random() * 25 }
+      this.bird.visible = false
+      return
+    }
+    this.bird.visible = true
+    this.bird.position.copy(pose.position)
+    this.bird.rotation.set(pose.pitch, pose.heading, 0)
+    this.uniforms.uFlap.value = pose.flap
+  }
+
+  private clear() {
+    for (const object of [...this.meshes, ...this.proxies]) this.group.remove(object)
+    this.meshes.forEach((mesh) => mesh.geometry.dispose())
+    this.meshes = []
+    this.proxies = []
+    this.baths = []
+    this.chimes = []
+    this.frogs = []
+  }
+
+  dispose() {
+    this.clear()
+    this.group.removeFromParent()
+    for (const resource of [this.solid, this.water, this.pool, this.hidden, this.box]) resource.dispose()
+  }
+}

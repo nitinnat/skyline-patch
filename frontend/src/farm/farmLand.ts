@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import type { FarmOut } from '../api/types'
 import { treeLook, type WorldLook } from '../world/palette'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, POT_DIMS, setPlantSway, soilHeight } from '../world'
+import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
+import type { SeasonNow } from '../world/season'
 import { buildingModel, FENCE, gate, type Glow, paint, part, TREE } from './farmModels'
 import { type FarmPlan, footprintScale, type PlannedPot, plantSpots } from './farmPlan'
 import { meadowGround } from './meadow'
@@ -154,7 +155,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   return { land, buildings, boards, trees }
 }
 
-export function potModel({ pot, bed, mark }: PlannedPot) {
+export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const group = new THREE.Group()
   const { pot: [sx, sy, sz], plant: grown } = footprintScale(pot)
   const vessel = bed ? buildBedPatch(pot.size) : buildPot(pot.size, pot.id)
@@ -167,7 +168,7 @@ export function potModel({ pot, bed, mark }: PlannedPot) {
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
   pot.plants.forEach((plant, i) => {
-    const model = buildPlant(plant, plant.stage)
+    const model = buildPlant(plant, plant.stage, foliageFor(plant, season))
     model.scale.setScalar(grown)
     const [dx, dz] = spots[i]
     model.position.set(dx * spread * (bed ? pot.w : sx), base, dz * spread * (bed ? pot.h : sz))

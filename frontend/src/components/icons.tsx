@@ -547,6 +547,69 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M10.5 12h3v2h-3z" fill="#8c5a33" />
     </>
   ),
+  bird_bath: (
+    <>
+      <path d="M3.5 10.5h17c-.6 2.6-3.2 4-8.5 4s-7.9-1.4-8.5-4z" fill="#cfc7b8" stroke="#7c7468" />
+      <path d="M5.5 10.5c1.8-.7 4-1 6.5-1s4.7.3 6.5 1" fill="#7fb0bd" stroke="#7c7468" />
+      <path d="M10.6 14.4h2.8l-.5 4.2h-1.8z" fill="#cfc7b8" stroke="#7c7468" />
+      <path d="M8 21h8l-1.2-2.4H9.2z" fill="#bdb6aa" stroke="#7c7468" />
+      <path d="M14.6 9.2l.9-1.5c.4-1.4 2.3-1.8 3.2-.7l1.4.3-1.2.7c-.1 1.3-1.2 2-2.8 1.9z" fill="#9a7450" stroke="#5f4632" />
+    </>
+  ),
+  wind_chime: (
+    <>
+      <path d="M5 21V3M5 4.5h11" stroke="#6e4527" strokeWidth="2" />
+      <path d="M14.5 4.5v2.5M14.5 8v10" stroke="#3b3a3e" strokeWidth="0.8" />
+      <path d="M11.5 7.5h6" stroke="#8c5a33" strokeWidth="1.8" />
+      <path d="M12 8.5v7.5M13.4 8.5v9.5M15.6 8.5v8.5M17 8.5v6.5" stroke="#c4a364" strokeWidth="1.2" />
+      <path d="M13.6 18.5h1.8v2.5h-1.8z" fill="#a37a4f" />
+    </>
+  ),
+  trellis_arch: (
+    <>
+      <path d="M5 21V10a7 7 0 0 1 14 0v11" fill="none" stroke="#7f6c58" strokeWidth="2.2" />
+      <path d="M3.8 13.5h2.4M3.8 17.5h2.4M17.8 13.5h2.4M17.8 17.5h2.4M7.3 6.2l1.5 1.4M16.7 6.2l-1.5 1.4M12 3v2" stroke="#7f6c58" />
+      <g fill="#4d7d3c">
+        <ellipse cx="6.3" cy="9" rx="1.6" ry="1" transform="rotate(-40 6.3 9)" />
+        <ellipse cx="9.5" cy="4.4" rx="1.6" ry="1" transform="rotate(-15 9.5 4.4)" />
+        <ellipse cx="15" cy="4.6" rx="1.6" ry="1" transform="rotate(20 15 4.6)" />
+        <ellipse cx="18.4" cy="11" rx="1.6" ry="1" transform="rotate(60 18.4 11)" />
+        <ellipse cx="4.2" cy="15.5" rx="1.5" ry=".9" transform="rotate(70 4.2 15.5)" />
+        <ellipse cx="19.6" cy="16.5" rx="1.5" ry=".9" transform="rotate(-70 19.6 16.5)" />
+      </g>
+      <circle cx="12.3" cy="3.4" r="1.1" fill="#e9dff0" />
+      <circle cx="5.6" cy="12" r="1" fill="#c9b3e0" />
+      <circle cx="18.8" cy="8" r="1" fill="#e9dff0" />
+    </>
+  ),
+  sundial: (
+    <>
+      <path d="M4 9.5C4 8.1 7.6 7 12 7s8 1.1 8 2.5-3.6 2.5-8 2.5-8-1.1-8-2.5z" fill="#b08a55" stroke="#6e4f2c" />
+      <path d="M12 9.5l-4.8 1.1" stroke="#5c4426" strokeWidth="1.6" />
+      <path d="M11.2 9.6l4.6-4.8v4.6z" fill="#8a6a42" stroke="#5c4426" />
+      <path d="M9 12h6l-.8 6h-4.4z" fill="#cfc7b8" stroke="#7c7468" />
+      <path d="M6.5 21h11l-1-3h-9z" fill="#bdb6aa" stroke="#7c7468" />
+    </>
+  ),
+  lamp_post: (
+    <>
+      <path d="M12 9v11" stroke="#2e3236" strokeWidth="1.8" />
+      <path d="M8.5 21h7l-1-2h-5z" fill="#2e3236" />
+      <path d="M8.8 13h6.4" stroke="#2e3236" />
+      <path d="M9.5 3h5L16 4.8H8z" fill="#2e3236" stroke="#2e3236" />
+      <path d="M8.8 5h6.4l-1 4h-4.4z" fill="#ffd97a" stroke="#2e3236" />
+      <circle cx="12" cy="7" r="1.2" fill="#fff4c4" />
+    </>
+  ),
+  pond: (
+    <>
+      <path d="M3 14.5c0-3 4-5.5 9-5.5s9 2 9 5-4 5.5-9 5.5-9-2-9-5z" fill="#4f7f84" stroke="#8e877b" strokeWidth="1.8" />
+      <path d="M7 13.6c1.4-.9 2.9-1.1 4.3-.7" stroke="#a9cfd4" />
+      <path d="M13.5 16a2.3 1.3 0 1 0 2.8-1.6L14.7 16z" fill="#6a9a50" />
+      <path d="M5.5 11.5V5.5M7 11V7M4.2 12.3V8.2" stroke="#4d7d3c" />
+      <path d="M7 7.2V4.6" stroke="#6b4a2e" strokeWidth="1.8" />
+    </>
+  ),
 }
 
 export function DecorationIcon({ item, size = 40, ...props }: IconProps & { item: string }) {

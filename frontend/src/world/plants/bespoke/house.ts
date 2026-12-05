@@ -82,7 +82,7 @@ export const money_plant: Recipe = (b, c) => {
     recolor(palmLeaf({ color, outline: 'heart', aspect: 0.72, cup: 0.12, curl: 0.12, fold: 0.1 }), (p, col) => {
       col.lerp(gold, Math.max(0, Math.sin(p.x * 30 + p.z * 11) * Math.sin(p.z * 17 - p.x * 7)) ** 3 * 0.8)
     })
-  const leafTones = tones(c.leaf, c).map(variegated)
+  const leafTones = tones(c).map(variegated)
   if (c.stage === 'seedling') {
     stem(b, [v3(0, 0, 0), v3(0.01, 0.08, 0)], 0.006, 0.005, '#7a9a45', 4)
     for (const s of [0, 2.2]) b.add(leafTones[0], orient(v3(0.01, 0.07, 0), dirFrom(s, 0.4), 0, 0.08), 'gloss')
@@ -111,7 +111,7 @@ export const money_plant: Recipe = (b, c) => {
 
 export const monstera: Recipe = (b, c) => {
   const split = (color: string) => palmLeaf({ color, outline: 'split', aspect: 0.9, slits: c.stage === 'seedling' ? 0 : 9, holes: c.stage !== 'seedling', cup: 0.05, curl: 0.2, fold: 0.12, segs: [16, 44] })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = c.stage === 'seedling' ? 2 : countFor(7, c.density, c.style.leafiness)
   const H = c.stage === 'seedling' ? 0.35 : c.H
   for (let k = 0; k < count; k++) {
@@ -149,7 +149,7 @@ export const spider_plant: Recipe = (b, c) => {
 export const peace_lily: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'elliptic', aspect: 0.38, fold: 0.18, curl: 0.18, vein: 0.12, stalk: 0.4, segs: [16, 5] })
   if (c.stage === 'seedling') return void sprout(b, (o, d, s) => b.add(leaf(spec(c.leaf)), orient(o, d, 0, s * 2), 'gloss'), { leaves: 3, size: 0.07 })
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const count = countFor(14, c.density, c.style.leafiness)
   for (let k = 0; k < count; k++) b.add(leaf(spec(leafTones[k % 3])), orient(v3(0, 0, 0), dirFrom(k * 2.4, 0.95 + (k % 3) * 0.12), 0, c.H * (0.85 + c.rand() * 0.25)), 'gloss')
   if (!c.bloom) return
@@ -166,7 +166,7 @@ export const zz_plant: Recipe = (b, c) => {
   const spec = (color: string): LeafSpec => ({ color, profile: 'elliptic', aspect: 0.5, fold: 0.14, curl: 0.05, vein: 0.06, tip: 0.04, segs: [10, 4] })
   const H = c.stage === 'seedling' ? 0.3 : c.H
   const count = c.stage === 'seedling' ? 2 : countFor(8, c.density, c.style.leafiness)
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   for (let k = 0; k < count; k++) {
     const yaw = k * 2.4
     const out = dirFrom(yaw, 0)
@@ -186,7 +186,7 @@ export const areca_palm: Recipe = (b, c) => {
     for (let k = 0; k < 3; k++) b.add(leaf({ ...pinna(c.leaf), aspect: 0.14 }), orient(v3(0, 0, 0), dirFrom(k * 2.1, 1.1), 0, 0.25))
     return
   }
-  const leafTones = tones(c.leaf, c)
+  const leafTones = tones(c)
   const canes = countFor(7, c.density, c.style.leafiness)
   for (let k = 0; k < canes; k++) {
     const yaw = k * 2.4
