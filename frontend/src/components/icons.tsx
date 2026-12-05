@@ -41,6 +41,14 @@ export const MinusIcon = (p: IconProps) => (
   </Line>
 )
 
+export const FindIcon = (p: IconProps) => (
+  <Line {...p}>
+    <circle cx="12" cy="12" r="6.5" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </Line>
+)
+
 export const CheckIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />

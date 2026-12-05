@@ -3,12 +3,16 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { PlannedBuilding } from './farmPlan'
 
+// Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
+const shared = new WeakSet<object>()
+
 const geometries = new Map<string, THREE.BufferGeometry>()
 function geo(key: string, make: () => THREE.BufferGeometry) {
   let found = geometries.get(key)
   if (!found) {
     found = make()
     geometries.set(key, found)
+    shared.add(found)
   }
   return found
 }
@@ -20,8 +24,23 @@ export function paint(color: number, roughness = 0.85) {
   if (!found) {
     found = new THREE.MeshStandardMaterial({ color, roughness })
     materials.set(key, found)
+    shared.add(found)
   }
   return found
+}
+
+// Frees what one build made for itself: its geometries, materials, textures and instance buffers.
+export function disposeOwned(root: THREE.Object3D) {
+  root.traverse((object) => {
+    if (object instanceof THREE.InstancedMesh) object.dispose()
+    if (!(object instanceof THREE.Mesh)) return
+    if (!shared.has(object.geometry)) object.geometry.dispose()
+    for (const material of [object.material].flat()) {
+      if (shared.has(material)) continue
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
+      material.dispose()
+    }
+  })
 }
 
 export const rounded = (w: number, h: number, d: number, r = 0.04) =>
@@ -57,25 +76,37 @@ const METAL = 0x3c434d
 export class Glow {
   private materials: { material: THREE.MeshStandardMaterial; peak: number }[] = []
   private lights: { light: THREE.PointLight; peak: number }[] = []
+  level = 0
   readonly window = this.material(0x4a5a66, 0xff8a1e, 0.7)
   readonly lamp = this.material(0xf3e6c4, 0xffb347, 1.6)
 
   material(color: number, emissive: number, peak: number) {
     const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
     this.materials.push({ material, peak })
+    shared.add(material)
     return material
   }
 
   light(parent: THREE.Object3D, x: number, y: number, z: number, peak: number, distance: number) {
-    const light = new THREE.PointLight(0xffc66b, 0, distance, 1.6)
+    const light = new THREE.PointLight(0xffc66b, this.level * peak, distance, 1.6)
     light.position.set(x, y, z)
     parent.add(light)
     this.lights.push({ light, peak })
   }
 
   set(level: number) {
+    this.level = level
     for (const { material, peak } of this.materials) material.emissiveIntensity = level * peak
     for (const { light, peak } of this.lights) light.intensity = level * peak
+  }
+
+  // The lamps of land that is being replaced.
+  forgetLights() {
+    this.lights = []
+  }
+
+  dispose() {
+    for (const { material } of this.materials) material.dispose()
   }
 }
 

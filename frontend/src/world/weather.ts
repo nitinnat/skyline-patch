@@ -230,7 +230,8 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
   const span = bounds.getSize(new THREE.Vector3())
   const ground = bounds.min.y
   const box = new THREE.Vector3(Math.min(span.x, 24 * scale), 0, Math.min(span.z, 24 * scale))
-  const originals = new Map<THREE.MeshStandardMaterial, Original>()
+  const originals = new WeakMap<THREE.MeshStandardMaterial, Original>()
+  let wettable = new Set<THREE.MeshStandardMaterial>()
   const look = { now: CLEAR, target: CLEAR }
   const sky = { cloud: 0, fog: 0, flash: 0, gloom: 0 }
   const rainDay = new THREE.Color(0x7d8ea3)
@@ -262,24 +263,34 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     rings.uniforms.uOrigin.value.y = ground + 0.015 * scale
   }
 
+  const restore = (m: THREE.MeshStandardMaterial) => wetBy(m, 0)
+  function wetBy(m: THREE.MeshStandardMaterial, wet: number) {
+    const o = originals.get(m)
+    if (!o) return
+    m.roughness = o.roughness * (1 - 0.7 * wet)
+    m.color.copy(o.color).multiplyScalar(1 - 0.38 * wet)
+    m.envMapIntensity = o.env + 1.4 * wet
+  }
+
+  // Only materials still in the scene get wet; one that has left (land that was replaced) is let go.
   function scan(snowing: boolean) {
     if (time - scanned < 2) return
     scanned = time
+    const found = new Set<THREE.MeshStandardMaterial>()
     stage.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial) || o.material === pools.material) return
       const m = o.material
       if (snowing && m.type === 'MeshStandardMaterial' && !m.transparent && m.emissive.getHex() === 0) dust(m)
-      if (o.receiveShadow && !o.castShadow && !m.transparent && !m.vertexColors && !originals.has(m))
-        originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
+      if (!o.receiveShadow || o.castShadow || m.transparent || m.vertexColors) return
+      if (!originals.has(m)) originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
+      found.add(m)
     })
+    for (const m of wettable) if (!found.has(m)) restore(m)
+    wettable = found
   }
 
   function wetten(wet: number) {
-    for (const [m, o] of originals) {
-      m.roughness = o.roughness * (1 - 0.7 * wet)
-      m.color.copy(o.color).multiplyScalar(1 - 0.38 * wet)
-      m.envMapIntensity = o.env + 1.4 * wet
-    }
+    for (const m of wettable) wetBy(m, wet)
     pools.mesh.visible = wet > 0.05
     pools.material.opacity = 0.5 * wet
   }
@@ -351,11 +362,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     dispose() {
       stopTick?.()
       stage.scene.remove(group)
-      for (const [m, o] of originals) {
-        m.roughness = o.roughness
-        m.color.copy(o.color)
-        m.envMapIntensity = o.env
-      }
+      wettable.forEach(restore)
       stage.setSky({ cloud: 0, fog: 0, flash: 0, gloom: 0 })
       stage.scene.userData.precip = 0
       snowCover.value = 0

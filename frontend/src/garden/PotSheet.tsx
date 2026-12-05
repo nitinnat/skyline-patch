@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Quest, TodayPot } from '../api/types'
 import { NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
-import { ErrorText, Pill, Sheet } from '../components/ui'
+import { Sheet } from '../components/Sheet'
+import { ErrorText, Pill } from '../components/ui'
 import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
 import { type Answer, type CareEvents, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, usePotHistory } from './History'
@@ -60,9 +61,11 @@ export function PotSheet({
   dip,
   onToast,
   onPaid,
+  onCover,
   onClose,
 }: CareEvents & {
   dip?: number
+  onCover?: (height: number) => void
   pot: TodayPot
   quests: Quest[]
   day: string
@@ -96,6 +99,7 @@ export function PotSheet({
       subtitle={subtitle}
       snap
       dip={dip}
+      onCover={onCover}
       onClose={onClose}
     >
       {pot.plants.length ? (

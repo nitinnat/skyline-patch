@@ -19,7 +19,11 @@ type Mode =
   | { kind: 'pick'; areaId: number; target: PickerTarget; back?: number }
   | { kind: 'move'; potId: number }
 
-const REFUSED = { occupied: 'That spot is taken.', outside: "Keep it inside the yard's squares." }
+const REFUSED = {
+  occupied: 'That spot is taken.',
+  outside: "Keep it inside the yard's squares.",
+  changed: 'That pot changed while you held it. Try again.',
+}
 
 const menuItem =
   'flex min-h-11 cursor-default items-center rounded-[0.75rem] px-3 font-bold outline-none data-highlighted:bg-leaf-soft'
