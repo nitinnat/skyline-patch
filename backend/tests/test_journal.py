@@ -1,0 +1,233 @@
+import logging
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from sqlalchemy import select
+
+from app.journal.service import a_year_on, frost_night, stage_before
+from app.models import CareLog, LogAction, Plant, Stage, WeatherDay
+from tests.conftest import DEFAULT_NOW
+from tests.test_pot_photo import PNG
+
+ZONE = ZoneInfo("America/Chicago")
+TODAY = date(2026, 1, 15)
+
+
+def at(day: date, hour: int = 12) -> datetime:
+    return datetime(day.year, day.month, day.day, hour, tzinfo=ZONE)
+
+
+async def log(session, pot, action: LogAction, when: datetime, plant=None, note=None, photo=None) -> None:
+    session.add(CareLog(garden_id=1, pot_id=pot.id, plant_id=plant and plant.id, action=action, note=note,
+                        photo_path=photo, created_at=when))
+    await session.commit()
+
+
+async def frost(session, garden, day: date, low: float = 25.0) -> None:
+    session.add(WeatherDay(garden_id=garden.id, day=day, temp_min_f=low, temp_max_f=40.0, precip_in=0.0,
+                           wind_gust_mph=5.0, fetched_at=DEFAULT_NOW))
+    await session.commit()
+
+
+async def journal(client, plant) -> dict:
+    r = await client.get(f"/api/plants/{plant.id}/journal")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def photo(name: str) -> str:
+    return f"{name * 32}.png"
+
+
+async def test_a_year_of_care_becomes_milestones_in_date_order(client, session, garden, area, pot, plant):
+    start = date(2025, 1, 10)
+    for i in range(100):
+        await log(session, pot, LogAction.watered, at(start + timedelta(days=3 * i)))
+    await log(session, pot, LogAction.soil_wet, at(date(2025, 1, 12)))
+    await log(session, pot, LogAction.grew, at(date(2025, 3, 1)), plant, "blooming")
+    await log(session, pot, LogAction.stage_changed, at(date(2025, 4, 1)), plant, "growing")
+    await log(session, pot, LogAction.grew, at(date(2025, 5, 1)), plant, "blooming")
+    await log(session, pot, LogAction.stage_changed, at(date(2025, 11, 1)), plant, "dormant")
+    await log(session, pot, LogAction.sheltered, at(date(2025, 12, 20)))
+    await log(session, pot, LogAction.unsheltered, at(date(2025, 12, 23)))
+    await frost(session, garden, date(2025, 12, 1))
+    await frost(session, garden, date(2025, 12, 21))
+    await frost(session, garden, date(2025, 12, 22), low=31.0)
+
+    body = await journal(client, plant)
+
+    assert body["plant"] == {"id": plant.id, "pot_id": pot.id, "name": "basil", "variety": None, "species": "Basil",
+                             "stage": "growing", "yard": "Balcony", "since": "2025-01-10"}
+    assert body["milestones"] == [
+        {"kind": "first_watered", "day": "2025-01-10", "stage": None},
+        {"kind": "first_flower", "day": "2025-03-01", "stage": "blooming"},
+        {"kind": "waterings_50", "day": str(start + timedelta(days=3 * 49)), "stage": None},
+        {"kind": "stage", "day": "2025-11-01", "stage": "dormant"},
+        {"kind": "waterings_100", "day": str(start + timedelta(days=3 * 99)), "stage": None},
+        {"kind": "frost", "day": "2025-12-21", "stage": None},
+        {"kind": "year", "day": "2026-01-10", "stage": None},
+    ]
+    assert body["totals"] == {"watered": 100, "sheltered": 1, "photos": 0}
+    assert body["photos"] == []
+
+
+async def test_photos_group_by_the_stage_the_plant_was_in(client, session, garden, area, pot, plant, media_dir):
+    await log(session, pot, LogAction.photo, at(date(2025, 6, 1)), photo=photo("a"))
+    await log(session, pot, LogAction.grew, at(date(2025, 6, 10)), plant, "growing")
+    await log(session, pot, LogAction.photo, at(date(2025, 6, 20)), photo=photo("b"))
+    await log(session, pot, LogAction.photo, at(date(2025, 6, 21), hour=23), photo=photo("c"))
+    await log(session, pot, LogAction.grew, at(date(2025, 8, 1)), plant, "blooming")
+    await log(session, pot, LogAction.photo, at(date(2025, 8, 2)), plant, photo=photo("d"))
+
+    body = await journal(client, plant)
+
+    assert [(p["url"], p["day"], p["stage"]) for p in body["photos"]] == [
+        (f"/media/{photo('a')}", "2025-06-01", "seedling"),
+        (f"/media/{photo('b')}", "2025-06-20", "growing"),
+        (f"/media/{photo('c')}", "2025-06-21", "growing"),
+        (f"/media/{photo('d')}", "2025-08-02", "blooming"),
+    ]
+    assert body["milestones"] == [
+        {"kind": "stage", "day": "2025-06-10", "stage": "growing"},
+        {"kind": "first_flower", "day": "2025-08-01", "stage": "blooming"},
+    ]
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 4}
+
+
+async def test_a_plant_with_no_logs_has_an_empty_journal(client, session, garden, area, pot, plant):
+    body = await journal(client, plant)
+
+    assert body["plant"]["since"] is None
+    assert (body["photos"], body["milestones"]) == ([], [])
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0}
+
+
+async def test_a_plant_without_photos_still_has_its_milestones(client, session, garden, area, pot, plant):
+    await log(session, pot, LogAction.watered, at(date(2026, 1, 2)))
+
+    body = await journal(client, plant)
+
+    assert body["photos"] == [] and body["totals"]["photos"] == 0
+    assert body["milestones"] == [{"kind": "first_watered", "day": "2026-01-02", "stage": None}]
+    assert body["plant"]["since"] == "2026-01-02"
+
+
+async def test_a_moved_plant_keeps_what_names_it_and_takes_up_its_new_pots_history(
+    client, session, garden, area, pot, other_pot, plant
+):
+    plant.created_at = at(date(2025, 9, 1))
+    await session.commit()
+    await log(session, pot, LogAction.grew, at(date(2025, 9, 5)), plant, "blooming")
+    await log(session, pot, LogAction.photo, at(date(2025, 9, 6)), plant, photo=photo("a"))
+    await log(session, pot, LogAction.photo, at(date(2025, 9, 7)), photo=photo("b"))
+    await log(session, pot, LogAction.watered, at(date(2025, 9, 7)))
+    plant.pot_id = other_pot.id
+    await session.commit()
+    await log(session, other_pot, LogAction.photo, at(date(2025, 10, 1)), photo=photo("c"))
+    await log(session, other_pot, LogAction.watered, at(date(2025, 10, 2)))
+
+    body = await journal(client, plant)
+
+    assert [p["url"] for p in body["photos"]] == [f"/media/{photo('a')}", f"/media/{photo('c')}"]
+    assert body["totals"] == {"watered": 1, "sheltered": 0, "photos": 2}
+    assert body["plant"]["since"] == "2025-09-05"
+    assert body["milestones"] == [
+        {"kind": "first_flower", "day": "2025-09-05", "stage": "blooming"},
+        {"kind": "first_watered", "day": "2025-10-02", "stage": None},
+    ]
+
+
+async def test_a_removed_plants_photos_never_show_on_the_next_plant(client, session, set_now, pot, plant, media_dir):
+    set_now(DEFAULT_NOW - timedelta(days=30))
+    await client.post(f"/api/pots/{pot.id}/photo", files={"file": ("leaf.png", PNG, "image/png")})
+    await client.post(f"/api/plants/{plant.id}/photo", files={"file": ("leaf.png", PNG, "image/png")})
+    set_now(DEFAULT_NOW - timedelta(days=10))
+    assert (await client.delete(f"/api/plants/{plant.id}?reason=died")).status_code == 204
+    set_now(DEFAULT_NOW)
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "Mint", "stage": "seedling"})
+    mint = await session.get(Plant, r.json()["id"])
+    await client.post(f"/api/pots/{pot.id}/photo", files={"file": ("leaf.png", PNG, "image/png")})
+
+    body = await journal(client, mint)
+
+    assert [p["day"] for p in body["photos"]] == ["2026-01-15"]
+    assert (await client.get(f"/api/plants/{plant.id}/journal")).status_code == 404
+
+
+async def test_a_photo_from_the_journal_names_the_plant(client, session, pot, plant, media_dir, caplog):
+    caplog.set_level(logging.INFO, logger="app")
+
+    r = await client.post(f"/api/plants/{plant.id}/photo", files={"file": ("leaf.png", PNG, "image/png")})
+
+    assert r.status_code == 201
+    entry = await session.scalar(select(CareLog))
+    assert (entry.pot_id, entry.plant_id, entry.action) == (pot.id, plant.id, LogAction.photo)
+    assert [p["url"] for p in (await journal(client, plant))["photos"]] == [r.json()["photo_url"]]
+    assert (await client.post("/api/plants/99/photo", files={"file": ("leaf.png", PNG, "image/png")})).status_code == 404
+    assert list(media_dir.iterdir()) == [media_dir / r.json()["photo_url"].removeprefix("/media/")]
+
+
+async def test_a_milestone_today_badges_the_pot_until_its_journal_is_opened(client, session, garden, pot, plant, caplog):
+    caplog.set_level(logging.INFO, logger="app")
+    await log(session, pot, LogAction.watered, DEFAULT_NOW - timedelta(hours=1))
+
+    [before] = (await client.get("/api/farm")).json()["pots"]
+    seen = await client.post(f"/api/plants/{plant.id}/journal/seen")
+    [after] = (await client.get("/api/farm")).json()["pots"]
+
+    assert before["new_milestone"] is True
+    assert seen.status_code == 204
+    assert after["new_milestone"] is False
+    assert await session.scalar(select(Plant.journal_seen_on)) == TODAY
+    assert f"[journal] plant={plant.id} day={TODAY} seen" in caplog.messages
+    assert f"[milestones] garden={garden.id} day={TODAY} plants=1 fresh=[{plant.id}]" in caplog.messages
+
+
+async def test_an_older_milestone_does_not_badge_the_pot(client, session, pot, plant):
+    await log(session, pot, LogAction.watered, DEFAULT_NOW - timedelta(days=2))
+    await log(session, pot, LogAction.watered, DEFAULT_NOW - timedelta(hours=1))
+
+    [farm_pot] = (await client.get("/api/farm")).json()["pots"]
+
+    assert farm_pot["new_milestone"] is False
+
+
+@pytest.mark.parametrize(
+    ("shelter", "found"),
+    [
+        ([(date(2025, 12, 20), True)], date(2025, 12, 21)),
+        ([(date(2025, 12, 21), True), (date(2025, 12, 21), False)], date(2025, 12, 21)),
+        ([(date(2025, 12, 20), True), (date(2025, 12, 20), False)], None),
+        ([], None),
+    ],
+)
+def test_a_frost_counts_when_the_pot_was_sheltered_that_day(shelter, found):
+    assert frost_night(shelter, [date(2025, 12, 21)]) == found
+
+
+async def test_a_forecast_frost_is_not_a_milestone_yet(client, session, garden, pot, plant):
+    await log(session, pot, LogAction.sheltered, DEFAULT_NOW - timedelta(days=1))
+    await frost(session, garden, TODAY + timedelta(days=2))
+
+    assert (await journal(client, plant))["milestones"] == []
+
+
+@pytest.mark.parametrize(
+    ("action", "stage", "before"),
+    [
+        (LogAction.grew, Stage.growing, Stage.seedling),
+        (LogAction.grew, Stage.blooming, Stage.growing),
+        (LogAction.grew, Stage.seedling, Stage.dormant),
+        (LogAction.stage_changed, Stage.dormant, Stage.growing),
+        (LogAction.stage_changed, Stage.growing, Stage.blooming),
+        (LogAction.stage_changed, Stage.seedling, Stage.growing),
+    ],
+)
+def test_the_starting_stage_is_the_step_before_the_first_stage_log(action, stage, before):
+    assert stage_before(action, stage) is before
+
+
+def test_a_year_on_from_a_leap_day_is_the_first_of_march():
+    assert a_year_on(date(2024, 2, 29)) == date(2025, 3, 1)
+    assert a_year_on(date(2025, 1, 10)) == date(2026, 1, 10)
