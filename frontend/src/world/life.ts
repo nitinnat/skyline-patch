@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { createFlock, type Habitat, type Heard, type Kind, MOST, type Sky, type Spot } from './flock'
+import { chilly, createFlock, type Habitat, type Heard, type Kind, MOST, type Sky, type Spot } from './flock'
 import { now, play, reducedMotion, spring } from './motion'
 import { hash, rng, windStrength } from './plants/kit'
 
@@ -176,38 +176,43 @@ function softDisc() {
 }
 
 const discGeo = softDisc()
+const haloGeo = new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2)
 
+// A plant springs into its new stage: a flash of light on the soil with a ring running out from it, and leaves and
+// gold sparks spiralling up past the plant. The light is additive so it reads at normal zoom.
 export function playGrowth(plant: THREE.Object3D) {
   const parent = plant.parent
   if (!parent) return
   const reduced = reducedMotion()
-  const life = reduced ? 0.6 : 1.8
+  const life = reduced ? 0.8 : 2.2
   const height = Math.max(0.3, new THREE.Box3().setFromObject(plant).getSize(size).y)
-  const reach = Math.max(0.25, height * 0.5)
+  const reach = Math.max(0.35, height * 0.55)
   const base = plant.scale.clone()
   const turn = plant.rotation.y
-  const count = reduced ? 0 : 26
-  const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
-  const motes = new THREE.InstancedMesh(sparkGeo, material, count)
-  motes.frustumCulled = false
-  for (let i = 0; i < count; i++) motes.setColorAt(i, new THREE.Color(MOTES[i % MOTES.length]))
-  const glowMaterial = new THREE.MeshBasicMaterial({
-    color: 0xfff1b8,
-    vertexColors: true,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  })
+  const leaves = reduced ? 0 : 28
+  const glints = reduced ? 0 : 22
+  const additive = (color: number, vertexColors = false) =>
+    new THREE.MeshBasicMaterial({ color, vertexColors, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  const leafMaterial = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
+  const motes = new THREE.InstancedMesh(sparkGeo, leafMaterial, leaves)
+  for (let i = 0; i < leaves; i++) motes.setColorAt(i, new THREE.Color(MOTES[i % MOTES.length]))
+  const sparkMaterial = additive(0xffd76a)
+  const sparks = new THREE.InstancedMesh(sparkGeo, sparkMaterial, glints)
+  const glowMaterial = additive(0xffdf96, true)
   const glow = new THREE.Mesh(discGeo, glowMaterial)
-  glow.position.y = 0.03
-  const moment = new THREE.Group().add(motes, glow)
+  glow.position.y = 0.04
+  const ringMaterial = additive(0xffe08a)
+  const ring = new THREE.Mesh(haloGeo, ringMaterial)
+  ring.position.y = 0.05
+  motes.frustumCulled = sparks.frustumCulled = false
+  const moment = new THREE.Group().add(glow, ring, motes, sparks)
   moment.position.copy(plant.position)
   parent.add(moment)
-  const seeds = Array.from({ length: count }, (_, i) => ({
-    angle: (i / count) * Math.PI * 2 + rand(i + 21),
-    out: reach * (0.45 + rand(i + 23) * 0.55),
-    rise: height * (0.6 + rand(i + 25) * 0.8),
-    delay: 0.12 + rand(i + 27) * 0.4,
+  const seeds = Array.from({ length: leaves + glints }, (_, i) => ({
+    angle: (i / (i < leaves ? leaves : glints)) * Math.PI * 2 + rand(i + 21),
+    out: reach * (i < leaves ? 0.45 + rand(i + 23) * 0.55 : 0.25 + rand(i + 23) * 0.5),
+    rise: height * (i < leaves ? 0.6 + rand(i + 25) * 0.8 : 0.9 + rand(i + 25) * 0.9),
+    delay: 0.08 + rand(i + 27) * 0.45,
     whirl: 1.2 + rand(i + 29) * 1.6,
     tilt: rand(i + 31) * Math.PI,
   }))
@@ -217,8 +222,8 @@ export function playGrowth(plant: THREE.Object3D) {
       plant.rotation.y = turn
       parent.remove(moment)
       motes.dispose()
-      material.dispose()
-      glowMaterial.dispose()
+      sparks.dispose()
+      for (const material of [leafMaterial, sparkMaterial, glowMaterial, ringMaterial]) material.dispose()
       return false
     }
     if (!reduced) {
@@ -232,15 +237,27 @@ export function playGrowth(plant: THREE.Object3D) {
       const a = angle + eased * whirl
       const r = out * (0.3 + eased * 0.7)
       at.set(Math.cos(a) * r, height * 0.15 + rise * eased + Math.sin(k * Math.PI * 3 + i) * 0.04, Math.sin(a) * r)
-      const s = 0.14 * Math.max(height, 0.7) * Math.min(1, Math.sin(k * Math.PI) * 1.6)
-      spin.setFromEuler(euler.set(tilt + t * 2, a + t * 3, 0))
-      motes.setMatrixAt(i, matrix.compose(at, spin, size.set(s * 0.55, s, s * 0.18)))
+      const s = Math.max(height, 0.7) * Math.min(1, Math.sin(k * Math.PI) * 1.6)
+      if (i < leaves) {
+        spin.setFromEuler(euler.set(tilt + t * 2, a + t * 3, 0))
+        motes.setMatrixAt(i, matrix.compose(at, spin, size.set(s * 0.077, s * 0.14, s * 0.025)))
+      } else {
+        const twinkle = 0.6 + 0.4 * Math.sin(t * 14 + i * 2.3)
+        spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 5 + i)
+        sparks.setMatrixAt(i - leaves, matrix.compose(at, spin, size.set(s * 0.055, s * 0.11, s * 0.055).multiplyScalar(twinkle)))
+      }
     })
     motes.instanceMatrix.needsUpdate = true
-    material.opacity = Math.min(1, (life - t) / (life * 0.3))
-    const swell = 1 - (1 - Math.min(1, t / (life * 0.5))) ** 3
-    glow.scale.setScalar(reach * (0.5 + swell * 1.3))
-    glowMaterial.opacity = 0.7 * Math.min(1, t / 0.15) * (1 - t / life) ** 1.6
+    sparks.instanceMatrix.needsUpdate = true
+    const fade = Math.min(1, (life - t) / (life * 0.3))
+    leafMaterial.opacity = fade
+    sparkMaterial.opacity = fade
+    const swell = 1 - (1 - Math.min(1, t / (life * 0.4))) ** 3
+    glow.scale.setScalar(reach * (0.5 + swell * 1.1))
+    glowMaterial.opacity = 0.6 * Math.min(1, t / 0.12) * (1 - t / life) ** 1.4
+    const run = Math.min(1, t / (life * 0.55))
+    ring.scale.setScalar(reach * (0.4 + (1 - (1 - run) ** 2) * 1.8))
+    ringMaterial.opacity = 0.7 * (1 - run) * Math.min(1, t / 0.08)
     return true
   })
 }
@@ -411,11 +428,11 @@ export interface LifeOptions {
 }
 
 // The farm's small lives: butterflies, bees, birds and moths from the flock, and fireflies over the bounds at night,
-// drawn as four instanced meshes and stepped on the shared motion runner. Winter keeps only the birds, and reduced
-// motion shows none of them.
+// drawn as four instanced meshes and stepped on the shared motion runner. Winter, or air too cold for insects (`feel`),
+// keeps only the birds, and reduced motion shows none of them.
 export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
-  if (reducedMotion()) return { object, inhabit() {}, dispose() {} }
+  if (reducedMotion()) return { object, inhabit() {}, feel() {}, dispose() {} }
   const { scale = 1, winter = false, hero = { x: Infinity, y: 0, z: Infinity }, sound = () => {} } = options
   const span = bounds.getSize(new THREE.Vector3())
   const middle = bounds.getCenter(new THREE.Vector3())
@@ -514,6 +531,9 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
   return {
     object,
     inhabit: flock.inhabit,
+    feel(temperatureF: number | null) {
+      sky.cold = winter || chilly(temperatureF)
+    },
     dispose() {
       stop()
       scene.remove(object)

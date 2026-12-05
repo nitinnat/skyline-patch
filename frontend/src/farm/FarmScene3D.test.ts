@@ -8,6 +8,7 @@ import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
+import { placeable, pointOf } from './grid'
 import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
@@ -52,7 +53,7 @@ function mount(farm: FarmOut = structuredClone(demoFarm), season: Season = 'summ
   scene.frameHome()
   scene.tick(1 / 60)
   stage.camera.updateMatrixWorld()
-  return { scene, stage }
+  return { scene, stage, canvas }
 }
 
 const everything = (root: THREE.Object3D) => {
@@ -60,6 +61,17 @@ const everything = (root: THREE.Object3D) => {
   root.traverse((object) => found.push(object))
   return found
 }
+
+const staged = (growth: Growth) => {
+  const farm = structuredClone(demoFarm)
+  farm.pots[0].plants[0].stage = growth
+  return farm
+}
+
+const glows = (root: THREE.Object3D) =>
+  everything(root).filter(
+    (object) => object instanceof THREE.Mesh && [object.material].flat().some(({ blending }) => blending === THREE.AdditiveBlending),
+  ).length
 
 const geometries = (root: THREE.Object3D) =>
   new Set(
@@ -288,39 +300,51 @@ test('choosing a yard during a pan leaves the camera with the pointer and keeps 
   expect(focused).not.toHaveBeenCalledWith(far.area_id)
 })
 
-test('a plant moving on to a later stage plays a growth moment on its pot that cleans up after itself', () => {
-  const staged = (growth: Growth) => {
-    const farm = structuredClone(demoFarm)
-    farm.pots[0].plants[0].stage = growth
-    return farm
-  }
-  const glows = () =>
-    everything(stage.scene).filter(
-      (object) =>
-        object instanceof THREE.Mesh &&
-        [object.material].flat().some(({ blending }) => blending === THREE.AdditiveBlending),
-    ).length
+test('a plant moving on to a later stage offers one growth moment, which plays on its pot and cleans up after itself', () => {
   const grew = vi.fn()
   offs.push(bridge.on('plant-grew', grew))
-  const { scene, stage } = mount(staged('seedling'))
-  const before = glows()
+  const { scene, stage, canvas } = mount(staged('seedling'))
+  document.elementFromPoint = () => canvas
+  const before = glows(stage.scene)
 
   scene.setFarm(staged('growing'))
+  scene.tick(1 / 60)
 
-  expect(grew).toHaveBeenCalledExactlyOnceWith({ potId: first.id, plantId: first.plants[0].id })
-  expect(glows()).toBe(before + 1)
-  runMotion(now() + 2)
-  expect(glows()).toBe(before)
+  const [{ id: plantId, name }] = first.plants
+  expect(grew).toHaveBeenCalledExactlyOnceWith({ potId: first.id, plantId, name, stage: 'growing' })
+  expect(glows(stage.scene)).toBe(before)
+  const at = vi.fn()
+  offs.push(bridge.on('growth-at', at))
+  scene.showGrowth(first.id, plantId)
+  scene.tick(1 / 60)
+  expect(glows(stage.scene)).toBe(before + 3)
+  expect(at).toHaveBeenCalledTimes(1)
+  runMotion(now() + 3)
+  expect(glows(stage.scene)).toBe(before)
 
-  scene.setFarm(staged('dormant'))
-  scene.setFarm(staged('dormant'))
+  for (const growth of ['dormant', 'dormant', 'blooming', 'growing'] as const) {
+    scene.setFarm(staged(growth))
+    scene.tick(1 / 60)
+  }
+  expect(grew.mock.calls.map(([{ stage }]) => stage)).toEqual(['growing', 'blooming'])
+})
+
+test('a growth moment waits while a sheet covers its pot and is offered once the pot shows', () => {
+  const grew = vi.fn()
+  offs.push(bridge.on('plant-grew', grew))
+  const { scene, canvas } = mount(staged('seedling'))
+  const sheet = document.createElement('div')
+  document.elementFromPoint = () => sheet
+
   scene.setFarm(staged('blooming'))
-  scene.setFarm(staged('growing'))
+  for (let i = 0; i < 30; i++) scene.tick(1 / 60)
+  expect(grew).not.toHaveBeenCalled()
 
-  expect(grew.mock.calls).toEqual([
-    [{ potId: first.id, plantId: first.plants[0].id }],
-    [{ potId: first.id, plantId: first.plants[0].id }],
-  ])
+  document.elementFromPoint = () => canvas
+  scene.tick(1 / 60)
+  scene.tick(1 / 60)
+  expect(grew).toHaveBeenCalledOnce()
+  expect(grew.mock.calls[0][0]).toMatchObject({ potId: first.id, stage: 'blooming' })
 })
 
 const run = (scene: FarmScene3D, seconds: number) => {
@@ -455,7 +479,7 @@ test('placing a decoration regrows the meadow and frees the old detail, and disp
   const { scene, stage } = mount()
   const detail = () =>
     everything(stage.scene).filter(
-      (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway',
+      (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway-frost',
     )
   const freed = new Set<THREE.Object3D>()
   const old = detail()
@@ -542,6 +566,50 @@ test('raising the sheet after the can has tipped does not splash that pot twice'
   scene.resolveVisits()
 
   expect(splash).toHaveBeenCalledOnce()
+})
+
+test('the page hears where each pot is on screen the moment its visit lands, never before', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const order: string[] = []
+  vi.spyOn(scene, 'splash').mockImplementation((potId) => void order.push(`splash ${potId}`))
+  const spots: { x: number; y: number }[] = []
+  offs.push(
+    bridge.on('visit-landed', ({ potId, at }) => {
+      order.push(`landed ${potId}`)
+      if (at) spots.push(at)
+    }),
+  )
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'protect')
+  run(scene, 1)
+  expect(order).toEqual([])
+  run(scene, 30)
+
+  expect(order).toEqual([`landed ${first.id}`, `splash ${first.id}`, `landed ${second.id}`])
+  expect(spots).toHaveLength(2)
+  for (const { x, y } of spots) {
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x).toBeLessThanOrEqual(800)
+    expect(y).toBeGreaterThanOrEqual(0)
+    expect(y).toBeLessThanOrEqual(600)
+  }
+})
+
+test('cancelled visits land at once, but a pot whose can has already tipped does not land twice', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+  const landed: number[] = []
+  offs.push(bridge.on('visit-landed', ({ potId }) => landed.push(potId)))
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'water')
+  while (!splash.mock.calls.length) run(scene, 1 / 30)
+  scene.tap(400, 300)
+
+  expect(landed).toEqual([first.id, second.id])
 })
 
 test('the page hears when visits start and when the last one has played out', () => {
@@ -658,4 +726,97 @@ test('a new layout in autumn frees the old leaves and sheds new ones', () => {
   expect(freed).toHaveBeenCalledOnce()
   expect(leaves.parent).toBeNull()
   expect(drifts(stage.scene)).toHaveLength(1)
+})
+
+const withPond = () => {
+  const farm = structuredClone(demoFarm)
+  farm.decorations.push({ id: 50, item_key: 'pond', x: null, y: null })
+  return farm
+}
+
+const listen = (event: 'place-aim' | 'tile-tap') => {
+  const listener = vi.fn()
+  offs.push(bridge.on(event, listener))
+  return listener
+}
+
+const added = (stage: Stage, before: THREE.Object3D[]) => stage.scene.children.filter((child) => !before.includes(child))
+
+test('a bought pond hovers over a free two by two near the view, lands where it was saved, then the farm draws it', () => {
+  const farm = withPond()
+  const { scene, stage } = mount(farm)
+  const aim = listen('place-aim')
+  const play = vi.spyOn(sfx, 'play').mockImplementation(() => {})
+  const before = [...stage.scene.children]
+  const water = () => everything(stage.scene).filter(({ name }) => name === 'living-water')
+
+  scene.setPlaceMode({ id: 50, at: null })
+
+  const [ghost] = added(stage, before)
+  const [[spot]] = aim.mock.calls
+  expect(placeable(farm, pointOf(farm.layout.spawn), spot, 50)).toBe(true)
+  run(scene, 1)
+  expect(ghost.position.x).toBeCloseTo(spot.x + 1, 1)
+  expect(ghost.position.z).toBeCloseTo(spot.y + 1, 1)
+
+  scene.setPlaceMode({ id: 50, at: spot })
+  scene.setPlaceMode(null)
+  const saved = structuredClone(farm)
+  saved.decorations[2] = { ...saved.decorations[2], ...spot }
+  scene.setFarm(saved)
+
+  expect(water()).toHaveLength(0)
+  expect(play).not.toHaveBeenCalledWith('place')
+  run(scene, 1)
+
+  expect(play).toHaveBeenCalledWith('place')
+  expect(play.mock.calls.filter(([name]) => name === 'place')).toHaveLength(1)
+  expect(ghost.parent).toBeNull()
+  expect(water()).toHaveLength(1)
+})
+
+test('a tap on a free spot moves the ghost there and asks the page to save it', () => {
+  const { scene } = mount()
+  const aim = listen('place-aim')
+  const tap = listen('tile-tap')
+  scene.setPlaceMode({ id: 2, at: null })
+  const free = { x: 12, y: 15 }
+  vi.spyOn(scene, 'tileUnder').mockReturnValue(free)
+
+  scene.tap(400, 300)
+
+  expect(aim).toHaveBeenLastCalledWith(free)
+  expect(tap).toHaveBeenCalledExactlyOnceWith(free)
+})
+
+test('a placement ended before saving sends the ghost away', () => {
+  const { scene, stage } = mount()
+  const before = [...stage.scene.children]
+  scene.setPlaceMode({ id: 2, at: null })
+  const [ghost] = added(stage, before)
+
+  scene.setPlaceMode(null)
+  expect(ghost.parent).toBe(stage.scene)
+  run(scene, 0.5)
+
+  expect(ghost.parent).toBeNull()
+  expect(added(stage, before)).toEqual([])
+})
+
+test('a held ghost whose save was refused aims again, and one whose placement ends unsaved leaves', () => {
+  const { scene, stage } = mount()
+  const before = [...stage.scene.children]
+  scene.setPlaceMode({ id: 2, at: null })
+  const [ghost] = added(stage, before)
+  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 } })
+
+  scene.setPlaceMode({ id: 2, at: null })
+  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 } })
+  scene.setPlaceMode(null)
+  run(scene, 0.5)
+  expect(ghost.parent).toBe(stage.scene)
+
+  scene.setFarm(structuredClone(demoFarm))
+  run(scene, 0.5)
+  expect(ghost.parent).toBeNull()
 })

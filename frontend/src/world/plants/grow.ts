@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FOLIAGE } from '../palette'
 import type { Ctx } from './recipe'
 import { type Builder, dirFrom, type Finish, leaf, type LeafSpec, orient, palmLeaf, type PalmSpec, pointOn, stem, tangentOn, v3 } from './kit'
 import { cotyledons, seedlingStem } from './parts'
@@ -100,7 +101,8 @@ export const tipOf = (path: Path) => path[path.length - 1]
 export const upOf = (path: Path) => tangentOn(path, 1)
 export { pointOn }
 
-export function tones(color: string, c: Ctx) {
-  const base = new THREE.Color(color)
+export function tones(c: Ctx) {
+  if (c.foliage === 'autumn') return [0, 1, 2].map(() => FOLIAGE.autumn[Math.floor(c.rand() * FOLIAGE.autumn.length)])
+  const base = new THREE.Color(c.leaf)
   return [0, -0.05, 0.05].map((d) => `#${base.clone().offsetHSL((c.rand() - 0.5) * 0.01, 0, d).getHexString()}`)
 }

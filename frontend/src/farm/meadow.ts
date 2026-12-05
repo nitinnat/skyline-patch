@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { FarmOut } from '../api/types'
+import { frosted } from '../world/frost'
 import { MEADOW, type WorldLook } from '../world/palette'
 import { at, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
 import { freeForDecoration, type Point } from './grid'
@@ -96,7 +97,7 @@ export function meadowGround(width: number, depth: number, grass: Point[], rows:
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(index)
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: texture, roughness: 1 }))
+  const mesh = new THREE.Mesh(geometry, frosted(new THREE.MeshStandardMaterial({ map: texture, roughness: 1 })))
   mesh.receiveShadow = true
   return mesh
 }
@@ -274,7 +275,7 @@ const geometryOf = (kind: DetailKind) => {
 }
 
 // The detail's own swaying material, so rain can darken it with the ground it stands in without darkening the plants.
-const MATERIAL = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))
+const MATERIAL = frosted(swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })))
 
 export function wetMeadow(wet: number) {
   MATERIAL.color.setScalar(1 - 0.38 * wet)
