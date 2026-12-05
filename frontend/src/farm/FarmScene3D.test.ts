@@ -7,6 +7,7 @@ import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
+import { buildCloche } from '../world/pots'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -280,4 +281,111 @@ test('choosing a yard during a pan leaves the camera with the pointer and keeps 
   expect(during).toBeGreaterThan(start + 0.5)
   expect(focused).toHaveBeenCalledWith(near.area_id)
   expect(focused).not.toHaveBeenCalledWith(far.area_id)
+})
+
+const run = (scene: FarmScene3D, seconds: number) => {
+  for (let t = 0; t < seconds; t += 1 / 30) scene.tick(1 / 30)
+}
+
+test('an answered water quest splashes only once the hero has walked over and tipped the can', () => {
+  const { scene } = mount()
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.visit(first.id, 'water')
+  run(scene, 1)
+  expect(splash).not.toHaveBeenCalled()
+  run(scene, 11)
+
+  expect(splash).toHaveBeenCalledOnce()
+  expect(splash).toHaveBeenCalledWith(first.id)
+})
+
+test('answered quests are visited in the order answered', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.visit(second.id, 'water')
+  scene.visit(first.id, 'water')
+  run(scene, 30)
+
+  expect(splash.mock.calls).toEqual([[second.id], [first.id]])
+})
+
+test('tapping the ground cancels the queued visits', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'water')
+  scene.tap(400, 300)
+  run(scene, 30)
+
+  expect(splash).not.toHaveBeenCalled()
+})
+
+test('with reduced motion the splash lands at once, with no walk', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
+  try {
+    const { scene } = mount()
+    const splash = vi.spyOn(scene, 'splash')
+
+    scene.visit(first.id, 'water')
+
+    expect(splash).toHaveBeenCalledWith(first.id)
+  } finally {
+    window.matchMedia = original
+  }
+})
+
+const cloches = (stage: Stage, size: FarmOut['pots'][number]['size']) => {
+  const meshes = (root: THREE.Object3D, among: Set<THREE.BufferGeometry> | null = null) =>
+    everything(root).filter((object) => object instanceof THREE.Mesh && (!among || among.has(object.geometry))).length
+  const cloche = buildCloche(size)
+  return meshes(stage.scene, geometries(cloche)) / meshes(cloche)
+}
+
+test('a sheltered pot keeps its cloche off until the wave ends, then keeps it on while the refetch is slow', () => {
+  const { scene, stage } = mount()
+  const before = cloches(stage, first.size)
+
+  scene.visit(first.id, 'protect')
+  run(scene, 1)
+  expect(cloches(stage, first.size)).toBe(before)
+  run(scene, 12)
+  expect(cloches(stage, first.size)).toBe(before + 1)
+
+  const refreshed = structuredClone(demoFarm)
+  refreshed.pots[0].sheltered = true
+  scene.setFarm(refreshed)
+  expect(cloches(stage, first.size)).toBe(before + 1)
+})
+
+test('cancelling the visits shows every answered cloche at once', () => {
+  const { scene, stage } = mount()
+  const before = cloches(stage, first.size)
+
+  scene.visit(first.id, 'protect')
+  expect(cloches(stage, first.size)).toBe(before)
+  scene.tap(400, 300)
+
+  expect(cloches(stage, first.size)).toBe(before + 1)
+})
+
+test('a refresh that takes away the visited pot moves on to the next visit', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.visit(first.id, 'water')
+  scene.visit(second.id, 'water')
+  run(scene, 0.05)
+  const without = structuredClone(demoFarm)
+  without.pots = without.pots.filter(({ id }) => id !== first.id)
+  scene.setFarm(without)
+  run(scene, 30)
+
+  expect(splash).toHaveBeenLastCalledWith(second.id)
 })

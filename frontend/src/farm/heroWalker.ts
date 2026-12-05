@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { sfx } from '../audio'
 import type { FarmOut } from '../api/types'
 import { buildHero, type Hero } from '../world'
+import { ACTION_SECONDS, type Action, type Pose } from '../world/heroAnim'
 import type { Outfit } from '../world/types'
 import { bridge } from './bridge'
 import { centre } from './farmPlan'
@@ -21,7 +22,8 @@ export class HeroWalker {
   private held: Direction[] = []
   private readonly step = { from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1 }
   private facing = 0
-  private pose: 'idle' | 'walk' = 'idle'
+  private pose: Pose = 'idle'
+  private acting: { action: Action; left: number } | null = null
   private hero: Hero | null = null
   private opened: Interaction | null = null
   private gone = false
@@ -62,6 +64,10 @@ export class HeroWalker {
     this.route = end ? (findPath(farm, blocked, this.tile, end) ?? []) : []
   }
 
+  get moving() {
+    return this.walking
+  }
+
   get destination() {
     return this.route.at(-1)
   }
@@ -77,6 +83,12 @@ export class HeroWalker {
   stop() {
     this.route = []
     this.held = []
+    this.acting = null
+  }
+
+  act(action: Action, toward: Point) {
+    this.facing = FACING[directionTo(this.tile, toward)]
+    this.acting = { action, left: ACTION_SECONDS[action] }
   }
 
   // A tap's route, or `undefined` to keep walking where he was going. `opened` is a panel the tap opened at once.
@@ -105,7 +117,8 @@ export class HeroWalker {
         this.walk(next)
       }
     }
-    const pose = this.walking ? 'walk' : 'idle'
+    if (this.acting) this.acting = this.acting.left > dt ? { ...this.acting, left: this.acting.left - dt } : null
+    const pose = this.walking ? 'walk' : (this.acting?.action ?? 'idle')
     if (pose !== this.pose) this.hero?.play(pose)
     this.pose = pose
     this.body.rotation.y += shortestTurn(this.body.rotation.y, this.facing) * Math.min(1, dt * 14)
@@ -120,6 +133,7 @@ export class HeroWalker {
 
   private walk(next: Point) {
     this.walking = true
+    this.acting = null
     this.facing = FACING[directionTo(this.tile, next)]
     this.step.from.copy(this.body.position)
     const { x, z } = centre(next)

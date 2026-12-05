@@ -37,8 +37,9 @@ export function setMoving(state: AnimState, moving: boolean) {
 export const startAction = (state: AnimState, action: Action) =>
   retarget(state, { ...state, action, actionLeft: ACTION_SECONDS[action] })
 
+// A move ends any action still playing: he stops pouring the moment he walks off or is told to stand.
 export const play = (state: AnimState, pose: Pose) =>
-  pose === 'idle' || pose === 'walk' ? setMoving(state, pose === 'walk') : startAction(state, pose)
+  pose === 'idle' || pose === 'walk' ? retarget(state, { ...state, base: pose, action: null, actionLeft: 0 }) : startAction(state, pose)
 
 export function advance(state: AnimState, dt: number): AnimState {
   const blend = Math.min(1, state.blend + dt / FADE_SECONDS)

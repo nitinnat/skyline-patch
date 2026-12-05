@@ -331,7 +331,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       </div>
 
       {!wide && overlay.kind === 'today' && today.data && (
-        <Sheet title="Today" snap onClose={() => dispatch({ type: 'close', kind: 'today' })}>
+        <Sheet title="Today" snap onCover={setCover} onClose={() => dispatch({ type: 'close', kind: 'today' })}>
           {quests(true)}
         </Sheet>
       )}

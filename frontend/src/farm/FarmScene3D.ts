@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import type { FarmOut, WeatherNow, Yard } from '../api/types'
+import type { FarmOut, QuestKind, WeatherNow, Yard } from '../api/types'
 import { addAmbientLife, animatePlantIn, createStage, createWeather, playWaterSplash, popMarker, type Stage, type Weather } from '../world'
+import { reducedMotion } from '../world/motion'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
   cellIn,
@@ -23,8 +24,9 @@ import { decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor } from './follow'
-import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, trapped } from './grid'
+import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, tapRoute, trapped } from './grid'
 import { HeroWalker } from './heroWalker'
+import { act, actionFor, heldShelter, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
 const SETTLE_HOLD_MS = 300
@@ -92,6 +94,9 @@ export class FarmScene3D implements Surface {
   private readonly camera: FarmCamera
   private readonly overlay = new FarmOverlay()
   private readonly walker: HeroWalker
+  private visits: Visit[] = []
+  private visiting: VisitState | null = null
+  private readonly cloches = new Map<number, boolean>()
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -113,7 +118,9 @@ export class FarmScene3D implements Surface {
     )
     this.walker = new HeroWalker(farm, this.blocked, (rested) => {
       if (this.placing !== null) this.retint()
-      if (rested) this.overlay.walkTo(undefined)
+      if (!rested) return
+      this.overlay.walkTo(undefined)
+      this.reach()
     })
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
@@ -130,8 +137,12 @@ export class FarmScene3D implements Surface {
   setFarm(farm: FarmOut) {
     this.farm = farm
     this.plan = planFarm(farm)
+    this.reconcile(this.visiting ? [this.visiting.visit, ...this.visits] : this.visits)
     this.draw()
-    if (trapped(farm, this.blocked, this.walker.tile)) this.walker.stand(pointOf(farm.layout.spawn))
+    if (trapped(farm, this.blocked, this.walker.tile)) {
+      this.cancelVisits()
+      this.walker.stand(pointOf(farm.layout.spawn))
+    } else if (this.visiting?.phase === 'walking') this.head(this.visiting.visit, this.routeTo(this.visiting.visit.potId))
   }
 
   setPlaceMode(placing: number | null) {
@@ -289,6 +300,7 @@ export class FarmScene3D implements Surface {
   press(key: Direction) {
     if (this.editing) return
     this.camera.follow()
+    this.cancelVisits()
     this.walker.press(key)
   }
 
@@ -304,6 +316,7 @@ export class FarmScene3D implements Surface {
     const picked = this.stage.pick(clientX, clientY, this.targets)
     const tile: Point | null = picked ? picked.userData.tile : this.tileUnder(clientX, clientY)
     if (!tile) return
+    this.cancelVisits()
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile, this.placing)
     if ('place' in action) return bridge.emit('tile-tap', action.place)
     this.camera.follow()
@@ -323,8 +336,105 @@ export class FarmScene3D implements Surface {
     playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h))
   }
 
+  // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
+  // action. A pot he cannot see or reach, or reduced motion, gets its effect at once.
+  visit(potId: number, kind: QuestKind) {
+    const held = heldShelter(kind)
+    if (held !== null && !this.cloches.has(potId)) this.cloches.set(potId, held)
+    this.visits.push({ potId, kind })
+    if (!this.visiting) this.nextVisit()
+  }
+
+  private nextVisit() {
+    const visit = this.visits.shift()
+    this.visiting = visit ? { visit, phase: 'walking' } : null
+    if (!visit) return
+    const seen = !this.editing && !reducedMotion() && this.onScreen(visit.potId)
+    this.head(visit, seen ? this.routeTo(visit.potId) : null)
+  }
+
+  private head(visit: Visit, route: Point[] | null) {
+    if (!route) {
+      this.finish(visit)
+      return this.nextVisit()
+    }
+    this.camera.follow()
+    this.walker.walkTo(route, null)
+    this.overlay.walkTo(this.walker.destination)
+    if (!route.length && !this.walker.moving) this.reach()
+  }
+
+  private routeTo(potId: number) {
+    const pot = this.farm.pots.find(({ id }) => id === potId)
+    if (!pot) return null
+    return (
+      pot.tiles
+        .flatMap(([x, y]) => {
+          const route = tapRoute(this.farm, this.blocked, this.walker.tile, { x, y })
+          return route ? [route] : []
+        })
+        .sort((a, b) => a.length - b.length)
+        .at(0) ?? null
+    )
+  }
+
+  private onScreen(potId: number) {
+    const model = this.models.get(potId)
+    if (!model) return false
+    const { x, y } = model.position.clone().project(this.stage.camera)
+    const { width, height } = this.view
+    const { left, right, top, bottom } = this.camera.inset
+    const px = ((x + 1) / 2) * width
+    const py = ((1 - y) / 2) * height
+    return px >= left && px <= width - right && py >= top && py <= height - bottom
+  }
+
+  private reach() {
+    if (this.visiting?.phase !== 'walking') return
+    const { visit } = this.visiting
+    const pot = this.farm.pots.find(({ id }) => id === visit.potId)
+    const toward = pot && touching(this.walker.tile, pot)
+    if (!toward) {
+      this.finish(visit)
+      return this.nextVisit()
+    }
+    this.walker.act(actionFor(visit.kind), toward)
+    this.visiting = { visit, phase: 'acting', elapsed: 0 }
+  }
+
+  private finish(visit: Visit) {
+    if (visit.kind === 'water') this.splash(visit.potId)
+    if (this.showCloche(visit)) this.draw()
+  }
+
+  // Shows the cloche a confirmed answer leaves, until a refreshed farm agrees with it.
+  private showCloche({ potId, kind }: Visit) {
+    if (heldShelter(kind) === null) return false
+    this.cloches.set(potId, kind === 'protect')
+    this.reconcile(this.visits)
+    return true
+  }
+
+  private reconcile(pending: Visit[]) {
+    for (const [potId, sheltered] of this.cloches) {
+      const pot = this.farm.pots.find(({ id }) => id === potId)
+      if (!pending.some((visit) => visit.potId === potId) && (!pot || pot.sheltered === sheltered)) this.cloches.delete(potId)
+    }
+  }
+
+  private cancelVisits() {
+    if (!this.visiting) return
+    const landed = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
+    this.visits = []
+    this.visiting = null
+    this.walker.stop()
+    this.overlay.walkTo(undefined)
+    if (landed.length) this.draw()
+  }
+
   setEditMode(on: boolean) {
     this.editing = on
+    this.cancelVisits()
     this.walker.stop()
     this.hover(null)
     if (on) this.camera.stopFollowing()
@@ -467,6 +577,13 @@ export class FarmScene3D implements Surface {
     if (level !== this.glow.level) this.setGlow(level)
     this.settle(dt)
     this.walker.tick(dt)
+    if (this.visiting?.phase === 'acting') {
+      const { visit } = this.visiting
+      const { state, land } = act(this.visiting, dt)
+      this.visiting = state
+      if (land) this.finish(visit)
+      if (!state) this.nextVisit()
+    }
     if (this.camera.step(dt, { frozen: this.frozen, hero: this.walker.body.position })) this.yardInView()
     const { camera, scene } = this.stage
     const { focus, distance } = this.camera
@@ -497,7 +614,8 @@ export class FarmScene3D implements Surface {
     this.models = new Map()
     const pots = this.plan.pots.map((planned) => {
       const { pot, x, z, bed } = planned
-      const model = potModel(planned)
+      const sheltered = this.cloches.get(pot.id) ?? pot.sheltered
+      const model = potModel({ ...planned, pot: { ...pot, sheltered } })
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
       model.userData.rest = model.position.y
@@ -705,7 +823,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('find-hero', () => scene.findHero()),
     bridge.on('retry-hero', () => scene.retryHero()),
     bridge.on('quest-answered', ({ potId, kind }) => {
-      if (kind === 'water') scene.splash(potId)
+      scene.visit(potId, kind)
     }),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
