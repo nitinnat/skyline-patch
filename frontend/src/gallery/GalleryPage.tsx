@@ -15,12 +15,12 @@ const TIMES: Record<string, string> = {
 const CONDITIONS: Condition[] = ['clear', 'partly_cloudy', 'cloudy', 'fog', 'drizzle', 'rain', 'heavy_rain', 'snow', 'storm']
 
 function Card({ entry, when, tall, weather, onFail }: { entry: Entry; when: Date; tall: boolean; weather: Condition; onFail: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const holder = useRef<HTMLDivElement>(null)
   const actions = useRef<Record<string, () => void>>({})
   const [near, setNear] = useState(false)
 
   useEffect(() => {
-    const target = canvas.current
+    const target = holder.current
     if (!target) return
     const observer = new IntersectionObserver(([seen]) => setNear(seen.isIntersecting), { rootMargin: '300px 0px' })
     observer.observe(target)
@@ -31,24 +31,28 @@ function Card({ entry, when, tall, weather, onFail }: { entry: Entry; when: Date
     if (!near) return
     let stop: (() => void) | undefined
     let gone = false
+    // A fresh canvas for every mount: the last one's context was forced lost when its stage was disposed.
+    const canvas = document.createElement('canvas')
+    canvas.className = 'absolute inset-0 size-full'
+    holder.current?.prepend(canvas)
     import('./galleryScene')
-      .then(({ mountCard }) => (gone || !canvas.current ? undefined : mountCard(canvas.current, entry, when, weather)))
+      .then(({ mountCard }) => (gone ? undefined : mountCard(canvas, entry, when, weather)))
       .then(
         (card) => {
-          const target = canvas.current
-          if (gone || !target) return card?.stop()
+          if (gone) return card?.stop()
           stop = card?.stop
           actions.current = card?.actions ?? {}
-          requestAnimationFrame(() => requestAnimationFrame(() => (target.dataset.drawn = 'yes')))
+          requestAnimationFrame(() => requestAnimationFrame(() => (canvas.dataset.drawn = 'yes')))
         },
         (error: unknown) => {
-          if (!(error instanceof NoWebGL)) throw error
+          if (!(error instanceof NoWebGL)) console.error('[gallery] a card could not start', error)
           onFail()
         },
       )
     return () => {
       gone = true
       stop?.()
+      canvas.remove()
     }
   }, [near, entry, when, weather, onFail])
 
@@ -64,8 +68,7 @@ function Card({ entry, when, tall, weather, onFail }: { entry: Entry; when: Date
           </button>
         ))}
       </div>
-      <div className={`relative ${tall ? 'h-[520px]' : entry.kind === 'plant' ? 'h-90 @min-[560px]:h-64' : 'h-72'}`}>
-        <canvas ref={canvas} className="absolute inset-0 size-full" />
+      <div ref={holder} className={`relative ${tall ? 'h-[520px]' : entry.kind === 'plant' ? 'h-90 @min-[560px]:h-64' : 'h-72'}`}>
         {entry.kind === 'plant' && (
           <ol className="pointer-events-none absolute inset-0 grid grid-cols-2 grid-rows-2 text-xs text-wood @min-[560px]:grid-cols-4 @min-[560px]:grid-rows-1">
             {STAGES.map((stage) => (

@@ -1,5 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
-import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { CloseIcon } from './icons'
 import { play } from './sound'
 import { useWide } from './ui'
@@ -77,7 +77,14 @@ export function Sheet({
   const [open, setOpen] = useState(true)
   const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: SNAPS[1] })
   const seen = useRef(dip)
-  const popup = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState(0)
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return
+    const observer = new ResizeObserver(() => setHeight(node.offsetHeight))
+    observer.observe(node)
+    setHeight(node.offsetHeight)
+    return () => observer.disconnect()
+  }, [])
   const wide = useWide()
   const snapping = snap && !wide
   const point = pointOf(state)
@@ -94,9 +101,8 @@ export function Sheet({
   }, [state])
   useEffect(() => {
     if (!onCover) return
-    const height = popup.current?.offsetHeight ?? 0
     onCover(!open || wide ? 0 : snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height)
-  }, [onCover, open, wide, snapping, point])
+  }, [onCover, open, wide, snapping, point, height])
   useEffect(() => () => onCover?.(0), [onCover])
 
   return (
@@ -125,7 +131,7 @@ export function Sheet({
         />
         <Drawer.Viewport className="fixed inset-0 z-40 flex items-end justify-center lg:items-stretch lg:justify-end lg:p-3">
           <Drawer.Popup
-            ref={popup}
+            ref={measure}
             className={
               'relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-sheet bg-paper text-ink outline-none ' +
               'shadow-[0_-1px_0_rgb(255_255_255/0.8)_inset,0_-12px_40px_rgb(30_22_18/0.22)] ' +

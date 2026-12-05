@@ -81,7 +81,10 @@ async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
 export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: Date, condition: Condition) {
   const stage = createStage(canvas, { latitude: 40, longitude: -100 }, { when: () => when })
   const heroes: Hero[] = []
-  const slots = await slotsFor(entry, heroes)
+  const slots = await slotsFor(entry, heroes).catch((error: unknown) => {
+    stage.dispose()
+    throw error
+  })
   stage.scene.add(...slots)
   const floor = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.06, 64), new THREE.MeshStandardMaterial({ color: 0xe6dccb, roughness: 0.95 }))
   floor.receiveShadow = true
@@ -140,6 +143,7 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
   const weather = createWeather(stage, new THREE.Box3(crowd.min.clone().setY(0), crowd.max.clone()).expandByVector(new THREE.Vector3(1, 0, 1)))
   weather.set({ condition, wind_mph: 12, wind_direction_deg: 250 })
 
+  const timers = new Set<number>()
   const splash = () => {
     const slot = slots[entry.kind === 'plant' ? 2 : 0]
     playWaterSplash(stage.scene, slot.getWorldPosition(new THREE.Vector3()).setY(soilHeight(entry.kind === 'plant' ? 'M' : 'S')))
@@ -160,7 +164,7 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
             'Pop markers': () =>
               slots.forEach((slot, k) => {
                 const marker = slot.getObjectByName('marker')
-                if (marker) popMarker(marker).then(() => window.setTimeout(() => slot.add(markerFor(POTS[k].mark, POTS[k].size, POTS[k].cloche)), 900))
+                if (marker) popMarker(marker).then(() => timers.add(window.setTimeout(() => slot.add(markerFor(POTS[k].mark, POTS[k].size, POTS[k].cloche)), 900)))
               }),
             Splash: splash,
           }
@@ -169,6 +173,7 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
   return {
     actions,
     stop() {
+      timers.forEach((timer) => window.clearTimeout(timer))
       stopTick()
       weather.dispose()
       life?.dispose()
