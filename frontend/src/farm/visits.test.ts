@@ -92,7 +92,7 @@ test('in front of a pot he steps to one side, so the camera sees the pot beside 
   const { at, face } = stance({ x: 5, y: 6 }, pot, everywhere)
 
   expect(Math.abs(at.x - 5.5)).toBeGreaterThan(0.6)
-  expect(at.z).toBeCloseTo(6.5)
+  expect(at.z).toBeLessThan(6.5)
   expect(Math.sign(Math.sin(face))).toBe(Math.sign(5.5 - at.x))
   expect(Math.cos(face)).toBeLessThan(0)
 })
@@ -116,4 +116,12 @@ test('beside a pot he stands a little towards the camera; behind it he stays whe
   expect(side.x).toBeCloseTo(6.5)
   expect(side.z).toBeGreaterThan(5.7)
   expect(stance({ x: 5, y: 4 }, pot, everywhere).at).toEqual({ x: 5.5, z: 4.5 })
+})
+
+test('in front of a pot he stands clear of its side and level with its front, never between it and the camera', () => {
+  for (const pot of [potAt(5, 5), potAt(9, 9, 2, 2)]) {
+    const { at } = stance({ x: pot.tile_x, y: pot.tile_y + pot.h }, pot, everywhere)
+    expect(Math.max(pot.tile_x - at.x, at.x - (pot.tile_x + pot.w))).toBeGreaterThanOrEqual(0.4)
+    expect(at.z - (pot.tile_y + pot.h)).toBeLessThan(0.3)
+  }
 })

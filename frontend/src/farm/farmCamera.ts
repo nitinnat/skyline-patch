@@ -64,9 +64,10 @@ export class FarmCamera {
   focus: Ground = { x: 0, z: 0 }
   distance = 20
   inset: ViewInset = NO_INSET
-  // A box that following keeps in view beside the hero, such as the pot a quest visit walks him to, and the distance
-  // the view had when the first was set: following zooms out as far as both need, and back in no closer than that.
-  alongside: { box: Box; distance: number } | null = null
+  // A box that following keeps in view beside the hero, such as the pot a quest visit walks him to, how tall the two
+  // stand, and the distance the view had when the first was set: following zooms out as far as both need, and back in
+  // no closer than that, nor than shows them whole.
+  alongside: { box: Box; tall: number; distance: number } | null = null
   // The zoom following keeps when no visit asks for more.
   private wanted = 20
   private waiting: ViewInset | null = null
@@ -103,12 +104,17 @@ export class FarmCamera {
   // `centre` out of the middle: the farthest zoom of a tall phone has no room left to move into the ground.
   private place(centre: Ground, distance: number, nearest = distance): Placed {
     for (let at = this.clamp(distance); ; at = Math.max(this.clamp(nearest), at * 0.95)) {
-      const shift = this.shiftFrom(centre, at)
-      const goal = { x: centre.x + shift.x, z: centre.z + shift.z }
-      const limits = this.limits(at)
-      const focus = { x: hold(goal.x, limits.x), z: hold(goal.z, limits.z) }
-      if (at <= this.clamp(nearest) || Math.hypot(focus.x - goal.x, focus.z - goal.z) < 0.3) return { focus, distance: at }
+      const { goal, placed } = this.placeAt(centre, at)
+      const off = Math.hypot(placed.focus.x - goal.x, placed.focus.z - goal.z)
+      if (at <= this.clamp(nearest) || off < 0.3) return placed
     }
+  }
+
+  private placeAt(centre: Ground, distance: number) {
+    const shift = this.shiftFrom(centre, distance)
+    const goal = { x: centre.x + shift.x, z: centre.z + shift.z }
+    const limits = this.limits(distance)
+    return { goal, placed: { focus: { x: hold(goal.x, limits.x), z: hold(goal.z, limits.z) }, distance } }
   }
 
   groundUnder(clientX: number, clientY: number, focus = this.focus, distance = this.distance) {
@@ -131,26 +137,39 @@ export class FarmCamera {
     return middle && open ? { x: middle.x - open.x, z: middle.z - open.z } : STILL
   }
 
-  // The camera that shows these boxes whole inside the part of the view the HUD leaves uncovered.
-  frame(boxes: Box[]) {
+  // The camera that shows these boxes, and anything up to `tall` standing on them, whole inside the part of the view the
+  // HUD leaves uncovered.
+  frame(boxes: Box[], tall = 0) {
     const { width, height } = this.view()
     const cover = this.inset
     const open = Math.max(width - cover.left - cover.right, 1)
-    const tall = Math.max(height - cover.top - cover.bottom, 1)
-    const { focus, distance } = frameGround(groundBox(boxes), open / tall)
-    return { centre: focus, distance: (distance * Math.max(height, 1)) / tall }
+    const high = Math.max(height - cover.top - cover.bottom, 1)
+    const { focus, distance } = frameGround(groundBox(boxes), open / high, tall)
+    return { centre: focus, distance: (distance * Math.max(height, 1)) / high }
   }
 
   // Where the view goes to show these boxes whole in the uncovered area.
-  framing(boxes: Box[]): Placed {
-    const { centre, distance } = this.frame(boxes)
+  framing(boxes: Box[], tall = 0): Placed {
+    const { centre, distance } = this.frame(boxes, tall)
     return this.place(centre, distance, 0)
   }
 
   // Shows these boxes whole in the uncovered area, at once or by a glide.
-  lookAt(boxes: Box[], now: boolean) {
+  lookAt(boxes: Box[], now: boolean, tall = 0) {
+    this.aim(() => this.framing(boxes, tall), now)
+  }
+
+  // Shows these boxes whole however the screen is shaped, never closer than they fit: a tall phone goes past its
+  // farthest zoom to fit a wide farm, and then shows past the world only beyond the far woods.
+  overview(boxes: Box[], now: boolean) {
+    this.aim(() => {
+      const { centre, distance } = this.frame(boxes)
+      return this.placeAt(centre, Math.max(this.clamp(distance), distance)).placed
+    }, now)
+  }
+
+  private aim(goal: () => Placed, now: boolean) {
     if (this.panning) return
-    const goal = () => this.framing(boxes)
     if (!now) {
       this.mode = { kind: 'glide', goal }
       return
@@ -185,8 +204,8 @@ export class FarmCamera {
     if (box) this.lookAt([box], now)
   }
 
-  setAlongside(box: Box | null) {
-    this.alongside = box && { box, distance: this.alongside?.distance ?? this.distance }
+  setAlongside(box: Box | null, tall = 0) {
+    this.alongside = box && { box, tall, distance: this.alongside?.distance ?? this.distance }
   }
 
   stopFollowing() {
@@ -334,7 +353,7 @@ export class FarmCamera {
       if (left <= 0.001 && Math.abs(distance - this.distance) < 0.01) this.mode = { kind: 'free', velocity: STILL }
     } else {
       const goal = this.alongside
-        ? this.frame([around(hero), this.alongside.box])
+        ? this.frame([around(hero), this.alongside.box], this.alongside.tall)
         : { centre: hero, distance: this.wanted }
       const placed = this.place(goal.centre, Math.max(goal.distance, this.alongside?.distance ?? 0))
       this.distance = approach(this.distance, placed.distance, dt, 4)
