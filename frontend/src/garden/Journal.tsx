@@ -112,7 +112,7 @@ function Viewer({ name, photos, start, onClose }: { name: string; photos: Journa
   return (
     <Dialog.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={(next) => next || onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-[#140e0b]/95 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Backdrop forceRender className="fixed inset-0 z-50 bg-[#120d0a] transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
           onKeyDown={(event) => {
             if (event.key === 'ArrowRight') step(1)
@@ -254,9 +254,8 @@ export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: To
           </div>
           {journal.data.milestones.length > 0 && <Milestones milestones={journal.data.milestones} />}
           <p className="pt-1 text-center text-sm font-semibold text-ink-soft">
-            Watered {count(journal.data.totals.watered, 'time')} · Sheltered {count(journal.data.totals.sheltered, 'time')}
-            {' · '}
-            {count(journal.data.totals.photos, 'photo')} taken
+            {count(journal.data.totals.watered, 'watering')} · Sheltered {count(journal.data.totals.sheltered, 'time')} ·{' '}
+            {count(journal.data.totals.photos, 'photo')}
           </p>
           {viewing !== null && (
             <Viewer name={plant.name} photos={journal.data.photos} start={viewing} onClose={() => setViewing(null)} />
