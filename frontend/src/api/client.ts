@@ -29,6 +29,7 @@ import type {
   PotPatch,
   PotPhotoOut,
   ProfilePatch,
+  Sighting,
   TodayOut,
   WaterIn,
   WeatherNow,
@@ -114,6 +115,8 @@ export const api = {
   placeDecoration: (id: number, x: number, y: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+  getSightings: () => json<Sighting[]>('/farm/sightings'),
+  recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
   getAccess: () => json<AccessOut>('/pairing'),
   pair: (secret: { code: string } | { token: string }) => send<AccessOut>('POST', '/pairing', secret),
   newPairingCode: () => json<PairingCode>('/pairing/codes', { method: 'POST' }),

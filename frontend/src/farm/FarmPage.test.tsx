@@ -16,6 +16,7 @@ import type { Interaction } from './grid'
 
 const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
+vi.mock('../world/portraits', () => ({ portraits: () => new Map() }))
 
 const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude }
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
@@ -33,7 +34,9 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function heard(event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero') {
+function heard(
+  event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero' | 'show-visitor' | 'set-sightings',
+) {
   const listener = vi.fn()
   cleanups.push(bridge.on(event, listener))
   return listener
@@ -828,4 +831,36 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
   await user.click(panel('Shop').getByRole('button', { name: 'Shed, 2 to place' }))
 
   expect(rows('Shed')).toContain('FenceIn the shedPlace')
+})
+
+test('meeting a visitor saves it once, floats its name over it, and the guide shows it after a reload', async () => {
+  const saved: { kind: string; first_seen_at: string }[] = []
+  const posted = vi.fn()
+  server.use(
+    http.get('/api/farm/sightings', () => HttpResponse.json(saved)),
+    http.post('/api/farm/sightings/:kind', ({ params }) => {
+      posted(params.kind)
+      const sighting = { kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' }
+      if (!saved.some(({ kind }) => kind === sighting.kind)) saved.push(sighting)
+      return HttpResponse.json(sighting)
+    }),
+  )
+  const { unmount } = await renderFarm()
+  const shown = heard('show-visitor')
+  const known = heard('set-sightings')
+
+  act(() => bridge.emit('visitor-met', { key: 'american_goldfinch', name: 'American goldfinch', slot: 5 }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('New visitor: American goldfinch')
+  expect(shown).toHaveBeenCalledExactlyOnceWith(5)
+  await waitFor(() => expect(known).toHaveBeenLastCalledWith(['american_goldfinch']))
+  expect(posted).toHaveBeenCalledExactlyOnceWith('american_goldfinch')
+  unmount()
+
+  const { user } = await renderFarm()
+  await user.click(screen.getByRole('button', { name: 'Field guide' }))
+  const guide = panel('Field guide')
+  expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
+  expect(guide.getByText('1 of 24')).toBeInTheDocument()
+  expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })

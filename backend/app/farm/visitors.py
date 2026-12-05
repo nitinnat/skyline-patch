@@ -1,0 +1,28 @@
+# The field guide's visitors, in the guide's order. `frontend/src/world/visitors.ts` mirrors these keys with each
+# visitor's rules and colours.
+VISITORS = (
+    "american_robin",
+    "american_goldfinch",
+    "black_capped_chickadee",
+    "house_wren",
+    "song_sparrow",
+    "northern_cardinal",
+    "dark_eyed_junco",
+    "eastern_bluebird",
+    "blue_jay",
+    "monarch",
+    "eastern_tiger_swallowtail",
+    "cabbage_white",
+    "red_admiral",
+    "painted_lady",
+    "clouded_sulphur",
+    "spring_azure",
+    "mourning_cloak",
+    "luna_moth",
+    "rosy_maple_moth",
+    "miller_moth",
+    "honeybee",
+    "bumblebee",
+    "flower_fly",
+    "green_darner",
+)

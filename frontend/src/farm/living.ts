@@ -11,7 +11,7 @@ import { owned, type Point } from './grid'
 import { birdGeometry, CHIME, DIAL, FROG, type LivingKey, livingModel } from './livingModels'
 
 const HEARING = 14
-const RIM = { radius: 0.34, height: 0.776 }
+export const RIM = { radius: 0.34, height: 0.776 }
 export const FLIGHT = 1.8
 
 const windiness = (mph: number) => THREE.MathUtils.clamp((mph - 6) / 19, 0, 1)

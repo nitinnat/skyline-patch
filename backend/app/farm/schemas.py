@@ -100,3 +100,8 @@ class BuyOut(BaseModel):
 class PlaceIn(BaseModel):
     x: int
     y: int
+
+
+class SightingOut(Out):
+    kind: str
+    first_seen_at: datetime

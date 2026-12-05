@@ -245,6 +245,14 @@ class OwnedDecoration(Base):
     y: Mapped[int | None]
 
 
+class Sighting(Base):
+    __tablename__ = "sightings"
+
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PairedDevice(Base):
     __tablename__ = "paired_devices"
 
