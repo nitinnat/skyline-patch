@@ -36,6 +36,7 @@ const pot = (id: number, tile_x: number, tile_y: number, w = 1, h = 1): FarmPot 
   last_care: null,
   open_quests: [],
   open_quest_kinds: [],
+  new_milestone: false,
 })
 
 const east: Yard = { area_id: 1, name: 'East', kind: 'balcony', x: 5, y: 9, w: 6, h: 4 }

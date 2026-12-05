@@ -1,22 +1,27 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
-import { invalidateHistory } from '../api/queries'
+import { invalidateHistory, keys } from '../api/queries'
 import { CameraIcon, CheckIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { ErrorText } from '../components/ui'
 
-export function PhotoInput({ potId }: { potId: number }) {
+// A photo from a plant's journal names that plant; one from the pot sheet belongs to the pot.
+export function PhotoInput({ potId, plantId }: { potId: number; plantId?: number }) {
   const client = useQueryClient()
   const [preview, setPreview] = useState<string>()
   useEffect(() => {
     if (preview) return () => URL.revokeObjectURL(preview)
   }, [preview])
+  const where = plantId === undefined ? 'the history below' : 'this journal'
   const upload = useMutation({
-    mutationFn: (file: File) => api.addPotPhoto(potId, file),
+    mutationFn: (file: File) => (plantId === undefined ? api.addPotPhoto(potId, file) : api.addPlantPhoto(plantId, file)),
     onSuccess: () => {
       play('pick')
-      return invalidateHistory(client, potId)
+      return Promise.all([
+        invalidateHistory(client, potId),
+        plantId !== undefined && client.invalidateQueries({ queryKey: keys.journal(plantId) }),
+      ])
     },
     onError: () => {
       play('deny')
@@ -65,7 +70,7 @@ export function PhotoInput({ potId }: { potId: number }) {
         />
       </label>
       <p className="order-4 col-span-2 px-1 pt-2 text-xs text-ink-soft">
-        {upload.isSuccess ? 'Saved to the history below. Add another any time.' : 'Goes into the history below.'}
+        {upload.isSuccess ? `Saved to ${where}. Add another any time.` : `Goes into ${where}.`}
       </p>
       <div className="order-5 col-span-2 empty:hidden">
         <ErrorText error={upload.error} />

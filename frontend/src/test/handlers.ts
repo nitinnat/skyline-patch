@@ -330,7 +330,7 @@ export const demoToday: TodayOut = {
       pot_id: 2,
       plant_id: 2,
       title: 'Shelter the Tomato',
-      reason: 'Shelter the Tomato: gusts of 34 mph today, it suffers above 30 mph.',
+      reason: 'Gusts of 34 mph today, it suffers above 30 mph.',
       reward_coins: 15,
       status: 'open',
     },
@@ -427,7 +427,11 @@ const lastCare: Partial<Record<number, LastCare>> = {
 }
 const openQuests = (potId: number) => {
   const open = demoToday.quests.filter((quest) => quest.pot_id === potId && quest.status === 'open')
-  return { open_quests: open.map((quest) => quest.title), open_quest_kinds: open.map((quest) => quest.kind) }
+  return {
+    open_quests: open.map((quest) => quest.title),
+    open_quest_kinds: open.map((quest) => quest.kind),
+    new_milestone: false,
+  }
 }
 // The map the backend's build_layout draws for the demo garden's two areas.
 export const demoFarm: FarmOut = {

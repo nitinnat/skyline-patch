@@ -2,6 +2,7 @@ import asyncio
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -11,8 +12,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
-SCRATCH = make_url(settings.test_database_url).set(database="garden_migration_test")
-assert SCRATCH.database == "garden_migration_test"
+URL = make_url(settings.test_database_url)
+SCRATCH = URL.set(database=f"{URL.database}_migration")
 VERSION = "SELECT version_num FROM alembic_version"
 
 
@@ -145,6 +146,25 @@ def test_0007_adds_an_empty_wrap_up_day_and_a_grew_entry_fits_the_care_log(scrat
     assert sql("SELECT action, note FROM care_logs") == [("grew", "blooming")]
     assert alembic("downgrade", "0006").returncode == 0
     assert sql("SELECT name, coins FROM gardens") == [("Home", 0)]
+
+
+def test_0008_dates_each_plant_from_its_pot_or_the_plant_removed_before_it(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0007").returncode == 0
+    sql(
+        "UPDATE pots SET created_at = '2026-01-01T00:00:00Z'",
+        "INSERT INTO plants (pot_id, care_profile_id, name, stage, removed_at, removed_reason) VALUES "
+        "(1, 1, 'Pudina', 'growing', '2026-03-01T00:00:00Z', 'died'), (1, 1, 'Basil', 'seedling', NULL, NULL)",
+    )
+
+    assert alembic("upgrade", "head").returncode == 0
+
+    assert sql("SELECT name, created_at, journal_seen_on FROM plants ORDER BY id") == [
+        ("Pudina", datetime(2026, 1, 1, tzinfo=UTC), None),
+        ("Basil", datetime(2026, 3, 1, tzinfo=UTC), None),
+    ]
+    assert alembic("downgrade", "0007").returncode == 0
+    assert sql("SELECT name FROM plants ORDER BY id") == [("Pudina",), ("Basil",)]
 
 
 def test_0004_adds_an_empty_place_name(scratch_database):

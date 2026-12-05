@@ -25,7 +25,7 @@ async def test_each_request_gets_its_own_session(client, session, request_sessio
     first = await client.get("/probe")
     await client.get("/probe")
 
-    assert first.json()["database"] == "garden_test"
+    assert first.json()["database"].startswith("garden_test")
     assert len({id(s) for s in [session, *request_sessions]}) == 3
 
 

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Garden Game",
-  "short_name": "Garden",
+  "name": "Skyline Patch",
+  "short_name": "Skyline",
   "description": "A cozy game that turns looking after real potted plants into daily quests.",
   "start_url": "/",
   "scope": "/",
