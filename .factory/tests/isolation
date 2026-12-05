@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Checks the job isolation on this Docker host with dummy credentials: what the sandbox user, the agent user and the GitHub
+# side can and cannot reach, and that siblings, the host and the dev services are out of reach. Needs the factory images.
+# Usage: .factory/tests/isolation
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+FACTORY_LIB=1 source "$here/../../bin/factory"
+ensure_networks || { echo "the factory networks are not as expected"; exit 1; }
+run=selftest-$$ failures=0
+cleanup() {
+  docker rm -f "factory-$run-a" "factory-$run-b" "factory-$run-g" >/dev/null 2>&1
+  for net in "factory-$run-a" "factory-$run-b"; do
+    docker network disconnect -f "$net" factory-proxy-agent >/dev/null 2>&1
+    docker network rm "$net" >/dev/null 2>&1
+  done
+}
+trap cleanup EXIT
+check() {
+  local want=$1 what=$2 container=$3 user=$4 command=$5 got
+  if docker exec -u "$user" "$container" bash -c "$command" >/dev/null 2>&1; then got=reachable; else got=blocked; fi
+  if [[ $got == "$want" ]]; then echo "ok    $what: $got"; else echo "FAIL  $what: $got, expected $want"; failures=$((failures + 1)); fi
+}
+agent_box() {
+  internal_network "factory-$run-$1" --label "factory.selftest=$run" && docker network connect "factory-$run-$1" factory-proxy-agent &&
+    docker run -d --name "factory-$run-$1" --network "factory-$run-$1" --cap-add NET_ADMIN --add-host backend:127.0.0.1 \
+      -e HTTPS_PROXY=http://factory-proxy-agent:3128 -e CLAUDE_CODE_OAUTH_TOKEN=dummy-claude-token --entrypoint sleep "$IMAGE" 600 >/dev/null &&
+    docker exec "factory-$run-$1" fence
+}
+proxied='curl -fsS -m 10 -o /dev/null -x http://factory-proxy-agent:3128'
+
+agent_box a && agent_box b || { echo "could not start the test containers"; exit 1; }
+docker exec -d -u agent "factory-$run-b" python3 -m http.server 9200 --bind 0.0.0.0
+docker exec -d -u sandbox "factory-$run-a" python3 -m http.server 9100 --bind 127.0.0.1
+sleep 2
+b_ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"factory-$run-b\").IPAddress}}" "factory-$run-b")
+subnet=$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' "factory-$run-a")
+gateway=${subnet%.*}.1
+
+echo "Agent container, as sandbox (the commands Claude runs):"
+check blocked "Anthropic API through the proxy" "factory-$run-a" sandbox "$proxied https://api.anthropic.com/"
+check blocked "the proxy port itself" "factory-$run-a" sandbox "timeout 5 bash -c '</dev/tcp/factory-proxy-agent/3128'"
+check reachable "a server on loopback" "factory-$run-a" sandbox "curl -fsS -m 5 -o /dev/null http://127.0.0.1:9100/"
+check blocked "the Claude token in its environment" "factory-$run-a" agent "CLAUDE_CODE_OAUTH_TOKEN=dummy as-sandbox 'env' | grep -qi token"
+check blocked "reading /proc/1/environ" "factory-$run-a" agent "as-sandbox 'cat /proc/1/environ'"
+echo "Agent container, as agent (Claude Code itself):"
+check reachable "Anthropic API through the proxy" "factory-$run-a" agent "curl -sS -m 10 -o /dev/null -x http://factory-proxy-agent:3128 https://api.anthropic.com/"
+check blocked "GitHub API through the proxy" "factory-$run-a" agent "$proxied https://api.github.com/"
+check blocked "any other host through the proxy" "factory-$run-a" agent "$proxied https://example.com/"
+check blocked "plain HTTP through the proxy" "factory-$run-a" agent "$proxied http://api.anthropic.com/"
+check blocked "the internet without the proxy" "factory-$run-a" agent "curl -fsS -m 5 -o /dev/null --noproxy '*' https://1.1.1.1/"
+check blocked "the Mac (host.docker.internal), dev backend port" "factory-$run-a" agent "curl -fsS -m 5 -o /dev/null --noproxy '*' http://host.docker.internal:8020/"
+check blocked "the network gateway $gateway" "factory-$run-a" agent "curl -fsS -m 5 -o /dev/null --noproxy '*' http://$gateway:8020/"
+check blocked "a sibling job's open port ($b_ip:9200)" "factory-$run-a" agent "curl -fsS -m 5 -o /dev/null --noproxy '*' http://$b_ip:9200/"
+check blocked "changing the firewall" "factory-$run-a" agent "iptables -F OUTPUT"
+
+echo "GitHub side (prepare and publish):"
+docker run -d --name "factory-$run-g" --network factory-github -e HTTPS_PROXY=http://factory-proxy-github:3128 --entrypoint sleep "$IMAGE" 600 >/dev/null
+check reachable "GitHub API through the proxy" "factory-$run-g" agent "curl -fsS -m 10 -o /dev/null -x http://factory-proxy-github:3128 https://api.github.com/"
+check blocked "Anthropic API through the proxy" "factory-$run-g" agent "curl -fsS -m 10 -o /dev/null -x http://factory-proxy-github:3128 https://api.anthropic.com/"
+check blocked "a package registry through the proxy" "factory-$run-g" agent "curl -fsS -m 10 -o /dev/null -x http://factory-proxy-github:3128 https://registry.npmjs.org/"
+check blocked "the internet without the proxy" "factory-$run-g" agent "curl -fsS -m 5 -o /dev/null --noproxy '*' https://1.1.1.1/"
+
+((failures == 0)) && echo "All isolation checks passed." || { echo "$failures isolation checks failed."; exit 1; }

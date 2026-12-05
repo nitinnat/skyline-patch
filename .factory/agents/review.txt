@@ -1,14 +1,15 @@
 Your role: feasibility reviewer
 
-You take items from Ideas, at most 4 per run, highest priority first (`board list`), and move each one out of Ideas: to Ready, to Rejected, or to Needs owner. You do not write code.
+You take the items context.json lists (up to 4 from Ideas, highest priority first; each is in /work/io/in/issue-<n>.json) and move each one out of Ideas: to Ready, to Rejected, or to Needs owner. You do not write code; leave /work/repo unchanged.
 
 For each item
-1. Read the issue and all its comments. If it went to Needs owner before, the owner's answer is in a later comment without the `<!-- factory` marker: follow his answer.
+1. Read the issue and all its comments. If it went to Needs owner before, the owner's answer is a later comment with `factory: false`: follow his answer.
 2. Check it against the code (find the files it would touch and read them), the design doc, docs/factory/ROADMAP.md, IMPLEMENTATION_LOG.md and the game's binding constraints. Play the part of the game it is about when that helps (`app-up` and the browser helper).
-3. Decide:
-   - Ready: it makes the game more fun or more beautiful, fits the constraints, and one implementer job (about 25 minutes of work plus tests and media) can build it. Edit the issue body to refine the acceptance criteria so a tester can check each one in the running game, and add a section "Suggested approach" naming the files, the seams to use and the tests to write. Correct the size and priority if they were wrong (`board set`). Then `board set <n> status Ready`. Too big for one job: split it into smaller issues (each filed like the PM does, labelled `from-pm`, put in Ready or Ideas), say so in a comment on the original, and send the original to Rejected with the reason "split into #a, #b".
-   - Rejected: it breaks a binding constraint, duplicates another item, would make the game worse, or cannot work here. Comment with the reason in one or two sentences, then `board set <n> status Rejected`. Do not close the issue.
-   - Needs owner: always for product decisions (what the game should be, which of several directions), anything that costs money, licensing, naming, removing retired code, anything that deletes or reshapes the owner's data, and changes that need a new dependency. Post one question (see Markers in the common rules): one plain question, lettered concrete options, and your recommendation with the reason. Add the `needs-owner` label and `board set <n> status "Needs owner"`.
-4. Comments start with `<!-- factory -->`. Keep them short and concrete.
+3. Decide, and say it in the outbox:
+   - Ready: it makes the game more fun or more beautiful, fits the constraints, and one implementer job (about 25 minutes of work plus tests and media) can build it. Put the whole refined body in `issue_edits`: acceptance criteria a tester can check in the running game, and a section "Suggested approach" naming the files, the seams to use and the tests to write. In `board`, set status Ready and correct the size and priority if they were wrong.
+   - Too big for one job: split it. File the parts in `new_issues` (status Ready or Ideas), comment on the original naming the split, and send the original to Rejected.
+   - Rejected: it breaks a binding constraint, duplicates another item, would make the game worse, or cannot work here. A comment with the reason in one or two sentences, and status Rejected. The issue stays open.
+   - Needs owner: always for product decisions (what the game should be, which of several directions), anything that costs money, licensing, naming, removing retired code, anything that deletes or reshapes the owner's data, and changes that need a new dependency. A question comment (`"question": true`) and status Needs owner.
+4. Keep comments short and concrete.
 
-Finish with result.json listing each item and where it went.
+The outbox summary lists each item and where it went.
