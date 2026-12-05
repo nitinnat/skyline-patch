@@ -1,6 +1,6 @@
 export { buildHero, type Hero } from './hero'
 export { addAmbientLife, animatePlantIn, liftCloche, playGrowth, playLevelBurst, playWaterSplash, popMarker, settleCloche } from './life'
-export { buildPlant, setPlantSway, setWind } from './plants'
+export { buildPlant, foliageFor, setPlantSway, setWind } from './plants'
 export { buildBedPatch, buildCloche, buildMarker, buildPot, POT_DIMS, soilHeight } from './pots'
 export { createStage, NoWebGL, type Stage } from './stage'
 export { sunPhase } from './sun'
