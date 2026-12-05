@@ -7,6 +7,7 @@ import { play } from '../components/sound'
 import { useToast } from '../components/Toast'
 import { Button, Confirm } from '../components/ui'
 import { count, KIND_LABELS, SUN_LABELS } from '../labels'
+import { PairingPanel } from '../pairing/PairingPanel'
 import { AreaForm, type Draft, draftOf, NEW_AREA } from './AreaForm'
 import { FirstGarden, GardenDetails } from './GardenDetails'
 import { useGardenMutation } from './useGardenMutation'
@@ -315,8 +316,11 @@ export function Setup({ garden }: { garden: Garden | null }) {
         <FirstRun garden={garden} />
       ) : (
         <div className="mx-auto grid max-w-6xl items-start gap-4 px-4 py-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6 lg:py-8">
-          <div className={`${panel} lg:sticky lg:top-24`}>
-            <GardenDetails garden={garden} onSaved={(message) => show(message)} />
+          <div className="grid gap-4 lg:sticky lg:top-24">
+            <div className={panel}>
+              <GardenDetails garden={garden} onSaved={(message) => show(message)} />
+            </div>
+            <PairingPanel className={panel} />
           </div>
           <Areas garden={garden} onSaved={(message) => show(message)} />
         </div>

@@ -10,6 +10,8 @@ import type {
   HistoryEntry,
   LastCare,
   OnlinePlant,
+  PairedDevice,
+  PairingCode,
   Place,
   PotPhotoOut,
   ProfileSummary,
@@ -360,6 +362,12 @@ export const demoToday: TodayOut = {
   ],
 }
 
+export const demoCode: PairingCode = { code: '482913', expires_at: '2099-01-01T00:05:00Z' }
+
+export const demoDevices: PairedDevice[] = [
+  { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' },
+]
+
 export const demoAction: ActionOut = { log_id: 7, coins_earned: 10, coins: 130, message: 'Nice work. +10 coins.' }
 
 export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
@@ -558,6 +566,11 @@ export const handlers = [
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
+  http.get('/api/pairing', () => HttpResponse.json({ access: 'local' })),
+  http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' }, { status: 201 })),
+  http.post('/api/pairing/codes', () => HttpResponse.json(demoCode, { status: 201 })),
+  http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
+  http.delete('/api/pairing/devices/:id', noContent),
   http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),
 ]
 

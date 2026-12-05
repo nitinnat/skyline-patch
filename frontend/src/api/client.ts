@@ -1,4 +1,5 @@
 import type {
+  AccessOut,
   ActionOut,
   Area,
   AreaCreate,
@@ -14,6 +15,8 @@ import type {
   GardenPatch,
   HistoryEntry,
   OnlinePlant,
+  PairedDevice,
+  PairingCode,
   Place,
   Plant,
   PlantCreate,
@@ -102,4 +105,9 @@ export const api = {
   placeDecoration: (id: number, x: number, y: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+  getAccess: () => json<AccessOut>('/pairing'),
+  pair: (code: string) => send<AccessOut>('POST', '/pairing', { code }),
+  newPairingCode: () => json<PairingCode>('/pairing/codes', { method: 'POST' }),
+  getPairedDevices: () => json<PairedDevice[]>('/pairing/devices'),
+  removePairedDevice: (id: number) => remove(`/pairing/devices/${id}`),
 }

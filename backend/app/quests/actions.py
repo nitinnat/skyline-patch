@@ -2,13 +2,13 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from sqlalchemy import RowMapping, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
-from app.quests.photos import MEDIA_URL, save_photo
+from app.quests.photos import MEDIA_URL, photo_url
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import ActionOut, CompleteIn, PotPhotoOut, WaterIn
 from app.quests.sync import WETTINGS, Synced
@@ -149,12 +149,11 @@ async def complete_quest(
 
 
 async def add_pot_photo(
-    session: AsyncSession, garden: Garden, pot: Pot, file: UploadFile, now: datetime
+    session: AsyncSession, garden: Garden, pot: Pot, photo_path: str, size: int, now: datetime
 ) -> PotPhotoOut:
-    photo_path = await save_photo(file)
     log_id = await add_log(session, garden, now, pot_id=pot.id, action=LogAction.photo, photo_path=photo_path)
-    logger.info("[pot_photo] pot=%s log=%s file=%s bytes=%s", pot.id, log_id, photo_path, file.size)
-    return PotPhotoOut(log_id=log_id, photo_url=f"{MEDIA_URL}/{photo_path}")
+    logger.info("[pot_photo] pot=%s log=%s file=%s bytes=%s", pot.id, log_id, photo_path, size)
+    return PotPhotoOut(log_id=log_id, photo_url=photo_url(photo_path))
 
 
 async def pot_history(session: AsyncSession, pot_id: int, limit: int) -> Sequence[RowMapping]:

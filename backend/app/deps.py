@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
 import httpx
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,9 +19,8 @@ def get_now() -> datetime:
     return datetime.now(UTC)
 
 
-async def get_http() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient() as client:
-        yield client
+def get_http(request: Request) -> httpx.AsyncClient:
+    return request.app.state.http
 
 
 async def current_garden(session: AsyncSession = Depends(get_session)) -> Garden:
