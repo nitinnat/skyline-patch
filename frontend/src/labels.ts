@@ -66,7 +66,11 @@ export function keysOf<K extends string>(labels: Record<K, string>) {
   return keys
 }
 
-export const spot = (x: number, y: number) => `column ${x + 1}, row ${y + 1}`
+export function roomFor(w: number, h: number) {
+  if (w * h === 1) return 'a small pot'
+  if (Math.min(w, h) === 1) return 'a long planter'
+  return w * h <= 4 ? 'a big tub' : 'a raised bed'
+}
 
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
