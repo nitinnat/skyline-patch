@@ -13,6 +13,7 @@ interface SceneState {
   frost: boolean
   sheetPot: number | null
   season: SeasonNow
+  sightings: string[] | undefined
 }
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
@@ -25,7 +26,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const { latitude, longitude, timezone } = where
-  const { farm, editing, placing, weather, frost, sheetPot } = state
+  const { farm, editing, placing, weather, frost, sheetPot, sightings } = state
 
   useEffect(() => {
     latest.current = state
@@ -62,6 +63,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     if (generation) bridge.emit('sheet-pot', sheetPot)
   }, [generation, sheetPot])
+  useEffect(() => {
+    if (generation && sightings) bridge.emit('set-sightings', sightings)
+  }, [generation, sightings])
 
   return {
     holder,

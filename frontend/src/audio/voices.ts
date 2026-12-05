@@ -34,6 +34,7 @@ export const SOUNDS = [
   'crackle',
   'rustle',
   'collected',
+  'meet',
 ] as const
 
 export type SoundName = (typeof SOUNDS)[number]
@@ -358,6 +359,12 @@ const recipes: Record<SoundName, Recipe> = {
           wet: 0.2,
           filter: { type: 'bandpass', freq: 520, q: 3 },
         })
+  },
+  meet: (v) => {
+    ;[1318.5, 1975.5].forEach((freq, i) =>
+      tone(v, { delay: i * 0.14, type: 'sine', freq, peak: 0.06, attack: 0.012, decay: 0.7, wet: 0.45 }),
+    )
+    bell(v, 2637, 0.3, 0.025, 0.9, 0.5)
   },
 }
 
