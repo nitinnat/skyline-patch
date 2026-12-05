@@ -4,8 +4,8 @@ import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { worldLook } from '../world/palette'
 import { only } from '../world/season'
-import { buildLand, potModel } from './farmLand'
-import { disposeOwned, Glow } from './farmModels'
+import { buildLand, groundShadows, potModel } from './farmLand'
+import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { planFarm } from './farmPlan'
 
 const summer = worldLook(only('summer'))
@@ -19,7 +19,7 @@ const withBed: FarmOut = {
 
 function land(farm: FarmOut) {
   const plan = planFarm(farm)
-  const built = buildLand(plan, farm, new Glow(), summer).land
+  const built = buildLand(plan, farm, new Glow(), summer, { level: 0, season: 'summer' }).land
   const instances = (name: string) => {
     const found = built.getObjectByName(name)
     assert(found instanceof THREE.InstancedMesh, `no ${name}`)
@@ -75,21 +75,36 @@ test('a balcony has a railing round it and a bed keeps its garden fence', () => 
   disposeOwned(mixed.built)
 })
 
-test('a pot fills more of its cell, stays inside it and sits on a soft contact shadow', () => {
+test('a pot fills more of its cell and stays inside it, and every pot shares one mesh of soft contact shadows', () => {
   const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
-  for (const size of ['S', 'M', 'L'] as const) {
+  const models = (['S', 'M', 'L'] as const).map((size) => {
     const [planned] = planFarm(demoFarm).pots
     const model = potModel({ ...planned, pot: { ...planned.pot, size, plants: [] } }, season)
     const vessel = model.getObjectByName('vessel')
-    const contact = model.getObjectByName('contact')
-    assert(vessel && contact)
+    assert(vessel)
     const across = new THREE.Box3().setFromObject(vessel).getSize(new THREE.Vector3())
-    const shadow = new THREE.Box3().setFromObject(contact).getSize(new THREE.Vector3())
 
     expect(Math.max(across.x, across.z)).toBeGreaterThan(size === 'L' ? 0.85 : 0.6)
     expect(Math.max(across.x, across.z)).toBeLessThanOrEqual(0.95)
-    expect(shadow.x).toBeGreaterThan(across.x)
-    expect(shadow.x).toBeLessThan(1.3)
-    expect(contact.position.y).toBeLessThan(0.01)
+    expect(model.userData.shadow.w).toBeGreaterThan(across.x)
+    expect(model.userData.shadow.w).toBeLessThan(1.3)
+    return model
+  })
+  models.forEach((model, i) => {
+    model.position.set(i * 2, 0.05, 1)
+    model.userData.rest = 0.05
+  })
+  models[2].position.y += 0.35
+  const shadows = contactShadows(models.length)
+  groundShadows(shadows, models)
+  const spot = (i: number) => {
+    const matrix = new THREE.Matrix4()
+    shadows.getMatrixAt(i, matrix)
+    return new THREE.Vector3().setFromMatrixPosition(matrix)
   }
+
+  expect(shadows.count).toBe(3)
+  expect(spot(1).x).toBeCloseTo(2)
+  expect(spot(2).y).toBeLessThan(0.06)
+  shadows.dispose()
 })

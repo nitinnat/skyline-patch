@@ -4,8 +4,17 @@ import { treeLook, type WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
 import type { SeasonNow } from '../world/season'
-import { buildingModel, contactShadow, FENCE, gate, type Glow, paint, part, RAILING, TREE } from './farmModels'
-import { type FarmPlan, footprintScale, type PlannedPot, plantSpots, type Rail, type Tree } from './farmPlan'
+import { cottage, type HomeLook } from './cottage'
+import { buildingModel, FENCE, gate, type Glow, paint, part, RAILING, TREE } from './farmModels'
+import {
+  type FarmPlan,
+  footprintScale,
+  type PlannedBuilding,
+  type PlannedPot,
+  plantSpots,
+  type Rail,
+  type Tree,
+} from './farmPlan'
 import { RIM } from './follow'
 import { meadowGround } from './meadow'
 import { buildDecal, buildScenery, saleMarker } from './wildLand'
@@ -145,7 +154,14 @@ function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: bool
 
 // The ground, trees, fences, gates and buildings, coloured for the season. Everything built here belongs to this land
 // alone, except the shared geometries and paints from farmModels, so disposeOwned(land) frees it whole.
-export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: WorldLook) {
+export function standBuilding(model: THREE.Object3D, building: PlannedBuilding, farm: FarmOut) {
+  model.position.set(building.x, 0, building.z)
+  const { x, y } = farm.layout[building.name]
+  model.userData.tile = { x, y }
+  return model
+}
+
+export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: WorldLook, home: HomeLook) {
   const land = new THREE.Group()
   const boards: THREE.MeshStandardMaterial[] = []
   const sign = signMaker(boards)
@@ -228,16 +244,20 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     arch.position.set(x, 0, z)
     land.add(arch)
   }
-  const buildings: THREE.Object3D[] = []
-  for (const building of plan.buildings) {
-    const model = buildingModel(building, glow, sign)
-    model.position.set(building.x, 0, building.z)
-    const { x, y } = farm.layout[building.name]
-    model.userData.tile = { x, y }
-    land.add(model)
-    buildings.push(model)
-  }
+  const buildings = plan.buildings.map((building) =>
+    standBuilding(building.name === 'cottage' ? cottage(building, glow, home) : buildingModel(building, glow, sign), building, farm),
+  )
+  land.add(...buildings)
   return { land, buildings, boards, trees, wild, forest: [...meshes, ...woods.meshes] }
+}
+
+// Keeps each pot's contact shadow on the floor under it, wherever it is lifted or settling to.
+export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D[]) {
+  pots.forEach(({ position, userData: { rest, shadow } }, i) => {
+    at.set(position.x, rest + 0.004, position.z)
+    shadows.setMatrixAt(i, matrix.compose(at, turnQuaternion.identity(), scale.set(shadow.w, 1, shadow.d)))
+  })
+  shadows.instanceMatrix.needsUpdate = true
 }
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
@@ -252,11 +272,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   else {
     vessel.name = 'vessel'
     vessel.scale.set(sx, sy, sz)
-    const shadow = contactShadow()
-    shadow.name = 'contact'
-    shadow.position.y = 0.004
-    shadow.scale.set(radius * 3 * sx, 1, radius * 3 * sz)
-    group.add(shadow)
+    group.userData.shadow = { w: radius * 3 * sx, d: radius * 3 * sz }
   }
   group.add(vessel)
   const base = bed ? 0.03 : soilHeight(pot.size) * sy
