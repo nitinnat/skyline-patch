@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PARTS, VISITORS, ZONES } from './visitors'
+import { coloursOf, PARTS, VISITORS, ZONES } from './visitors'
 
 const CREATURE = `attribute float wing;
 attribute float zone;
@@ -23,17 +23,11 @@ vec3 flapped(vec3 p) {
 // visitor lacks, which the shader folds away to nothing.
 function paintTable() {
   const data = new Uint8Array(ZONES * VISITORS.length * 4)
-  const colour = new THREE.Color()
-  VISITORS.forEach((visitor, row) => {
-    const parts: readonly string[] = PARTS[visitor.body === 'moth' ? 'butterfly' : visitor.body]
-    const paint: Partial<Record<string, number>> = { legs: 0x9b7b5e, ...visitor.paint }
-    parts.forEach((part, column) => {
-      const hex = paint[part]
-      if (hex === undefined) return
-      colour.setHex(hex)
-      data.set([colour.r * 255, colour.g * 255, colour.b * 255, 255], (row * ZONES + column) * 4)
-    })
-  })
+  VISITORS.forEach((visitor, row) =>
+    coloursOf(visitor).forEach((hex, column) => {
+      if (hex !== undefined) data.set([hex >> 16, (hex >> 8) & 255, hex & 255, 255], (row * ZONES + column) * 4)
+    }),
+  )
   const texture = new THREE.DataTexture(data, ZONES, VISITORS.length)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.needsUpdate = true
@@ -122,11 +116,8 @@ function merged(parts: THREE.BufferGeometry[]) {
   return geometry
 }
 
-const zoneOf = <B extends keyof typeof PARTS>(body: B, part: (typeof PARTS)[B][number]) =>
-  (PARTS[body] as readonly string[]).indexOf(part)
-
 export function butterflyGeometry() {
-  const z = (part: (typeof PARTS)['butterfly'][number]) => zoneOf('butterfly', part)
+  const z = (part: (typeof PARTS)['butterfly'][number]) => PARTS.butterfly.indexOf(part)
   const reach = (p: THREE.Vector3) => Math.hypot(p.x, p.z)
   const soft = (p: THREE.Vector3) => 1 - 0.22 * smoothstep(0.15, 0.85, reach(p))
   const fore = (p: THREE.Vector3) => (reach(p) < 0.42 ? z('base') : reach(p) < 0.72 ? z('band') : z('tip'))
@@ -141,32 +132,32 @@ export function butterflyGeometry() {
 
 // A bee, and the head, thorax, abdomen and blades of a dragonfly sharing its head: each visitor shows one or the other.
 export function beeGeometry() {
-  const z = (part: (typeof PARTS)['bee'][number]) => zoneOf('bee', part)
+  const z = (part: (typeof PARTS)['bee'][number]) => PARTS.bee.indexOf(part)
   const stripes = (p: THREE.Vector3) => (p.z < -0.42 || Math.floor((p.z + 0.6) * 7) % 2 ? z('dark') : z('light'))
   const fuzz = (p: THREE.Vector3) => 0.82 + 0.18 * smoothstep(-0.3, 0.05, p.y)
   return merged([
     piece(new THREE.SphereGeometry(0.5, 12, 8).scale(0.32, 0.3, 0.5).translate(0, -0.14, -0.08), fuzz, stripes),
-    piece(new THREE.SphereGeometry(0.16, 8, 6).translate(0, -0.1, 0.44), 1, z('head')),
+    piece(new THREE.SphereGeometry(0.12, 10, 8).translate(0, -0.1, 0.27), 1, z('head')),
     ...wings([[0.02, 0.02], [0.2, -0.16, 0.5, 0.08], [0.45, 0.32, 0.02, 0.12]], 1, z('wings')),
-    piece(new THREE.SphereGeometry(0.14, 10, 8).scale(0.9, 0.9, 1.2).translate(0, -0.1, 0.24), fuzz, z('thorax')),
+    piece(new THREE.SphereGeometry(0.14, 10, 8).scale(0.9, 0.9, 1.2).translate(0, -0.1, 0.14), fuzz, z('thorax')),
     piece(new THREE.CapsuleGeometry(0.045, 0.95, 3, 8).rotateX(Math.PI / 2).translate(0, -0.1, -0.42), fuzz, z('abdomen')),
-    ...wings([[0, 0.03], [0.4, -0.05, 0.8, 0.0], [0.4, 0.1, 0, 0.08]], 1, z('blades'), -0.02, 0.28),
-    ...wings([[0, 0.03], [0.4, -0.04, 0.76, 0.02], [0.4, 0.12, 0, 0.09]], 0.95, z('blades'), -0.025, 0.14),
+    ...wings([[0, 0.03], [0.4, -0.05, 0.8, 0.0], [0.4, 0.1, 0, 0.08]], 1, z('blades'), -0.02, 0.18),
+    ...wings([[0, 0.03], [0.4, -0.04, 0.76, 0.02], [0.4, 0.12, 0, 0.09]], 0.95, z('blades'), -0.025, 0.05),
   ])
 }
 
 export function birdGeometry() {
-  const z = (part: (typeof PARTS)['bird'][number]) => zoneOf('bird', part)
+  const z = (part: (typeof PARTS)['bird'][number]) => PARTS.bird.indexOf(part)
   const breast = (p: THREE.Vector3) => (p.y < -0.13 + 0.12 * smoothstep(-0.1, 0.25, p.z) ? z('belly') : z('back'))
   const rounded = (p: THREE.Vector3) => 0.85 + 0.15 * smoothstep(-0.3, 0.1, p.y)
-  const head = (p: THREE.Vector3) => (p.y > 0.1 ? z('crown') : p.z > 0.47 ? z('mask') : z('cheek'))
+  const head = (p: THREE.Vector3) => (p.y > 0.09 ? z('crown') : p.z > 0.47 ? z('mask') : z('cheek'))
   const tipped = (p: THREE.Vector3) => 1 - 0.25 * smoothstep(0.2, 0.6, p.x)
   return merged([
     piece(new THREE.SphereGeometry(0.5, 14, 10).scale(0.44, 0.38, 0.6).translate(0, -0.12, -0.02), rounded, breast),
-    piece(new THREE.SphereGeometry(0.22, 12, 8).translate(0, 0.05, 0.36), 1, head),
+    piece(new THREE.SphereGeometry(0.19, 12, 8).translate(0, 0.04, 0.37), 1, head),
     piece(new THREE.ConeGeometry(0.055, 0.17, 6).rotateX(Math.PI / 2).translate(0, 0.02, 0.6), 1, z('beak')),
     piece(new THREE.BoxGeometry(0.2, 0.035, 0.36).rotateX(0.35).translate(0, -0.06, -0.5), 1, z('tail')),
-    piece(new THREE.ConeGeometry(0.075, 0.24, 6).rotateX(-0.55).translate(0, 0.3, 0.3), 1, z('crest')),
+    piece(new THREE.ConeGeometry(0.075, 0.24, 6).rotateX(-0.55).translate(0, 0.26, 0.32), 1, z('crest')),
     ...[-0.08, 0.08].map((x) => piece(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 4).translate(x, -0.31, 0.04), 1, z('legs'))),
     ...wings([[0, -0.16], [0.45, -0.08, 0.66, 0.4], [0.4, 0.3, 0.38, 0.32], [0.2, 0.36, 0, 0.3]], tipped, z('wing'), 0.02),
   ])
