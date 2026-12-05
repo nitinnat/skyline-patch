@@ -32,7 +32,7 @@ type Events = {
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'quest-answered': { potId: number; kind: QuestKind }
-  'level-up': { level: number }
+  'level-up': { level: number; unlocked: string[] }
   'set-view-inset': ViewInset
   'pot-long-press': number
   'sheet-pot': number | null

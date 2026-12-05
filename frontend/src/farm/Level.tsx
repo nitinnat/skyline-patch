@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Progress } from '../api/types'
+import type { CatalogueItem, Progress } from '../api/types'
 import { useEased } from '../components/CoinCounter'
+import { DecorationIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 
 const FILL_MS = 900
@@ -79,7 +80,15 @@ function Medallion({ level, size }: { level: number; size: 'md' | 'lg' }) {
   )
 }
 
-export function LevelSheet({ progress, onClose }: { progress: Progress; onClose: () => void }) {
+export function LevelSheet({
+  progress,
+  unlocks,
+  onClose,
+}: {
+  progress: Progress
+  unlocks: CatalogueItem[]
+  onClose: () => void
+}) {
   const { level, level_xp, next_level_xp } = progress
   return (
     <Sheet
@@ -103,9 +112,25 @@ export function LevelSheet({ progress, onClose }: { progress: Progress; onClose:
         </div>
         <p className="text-sm text-ink-soft">Every quest you answer adds its coins as experience.</p>
       </div>
-      <div className="grid gap-1 rounded-card bg-leaf-soft p-4">
+      <div className="grid gap-2 rounded-card bg-leaf-soft p-4">
         <p className="text-xs font-extrabold tracking-wide text-leaf-deep uppercase">Level {level + 1} brings</p>
-        <p className="font-display text-lg font-semibold">More coming</p>
+        {unlocks.length ? (
+          <ul aria-label={`New in the shop at level ${level + 1}`} className="flex flex-wrap gap-2">
+            {unlocks.map((item) => (
+              <li
+                key={item.key}
+                className="flex items-center gap-2 rounded-full bg-cream/85 py-1 pr-3.5 pl-1 shadow-chip ring-1 ring-leaf/15"
+              >
+                <span className="grid size-8 place-items-center rounded-full bg-radial-[at_50%_40%] from-white to-floor">
+                  <DecorationIcon item={item.key} size={24} />
+                </span>
+                <span className="font-display text-base font-semibold">{item.name}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="font-display text-lg font-semibold">More coming</p>
+        )}
       </div>
     </Sheet>
   )
@@ -120,7 +145,7 @@ const SPARKS = [
   ['top-1/3 -left-3', '200ms'],
 ]
 
-export function LevelUpCard({ level, onDone }: { level: number; onDone: () => void }) {
+export function LevelUpCard({ level, unlocked, onDone }: { level: number; unlocked: string[]; onDone: () => void }) {
   const [leaving, setLeaving] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setLeaving(true), SHOWN_MS - LEAVE_MS)
@@ -143,8 +168,11 @@ export function LevelUpCard({ level, onDone }: { level: number; onDone: () => vo
     >
       <button
         type="button"
-        aria-label={`Level ${level} reached. Dismiss`}
-        className="glass pressable pointer-events-auto flex items-center gap-3 rounded-full py-2 pr-6 pl-2 text-left"
+        aria-label={`Level ${level} reached. ${unlocked.length ? `New in the shop: ${unlocked.join(', ')}. ` : ''}Dismiss`}
+        className={
+          'glass pressable pointer-events-auto flex items-center gap-3 py-2 pr-6 pl-2 text-left ' +
+          (unlocked.length ? 'rounded-[1.875rem]' : 'rounded-full')
+        }
         onClick={() => setLeaving(true)}
       >
         <span className="relative">
@@ -163,6 +191,16 @@ export function LevelUpCard({ level, onDone }: { level: number; onDone: () => vo
         <span className="grid">
           <span className="text-[0.6875rem] font-extrabold tracking-wide text-leaf-deep uppercase">Level up</span>
           <span className="font-display text-xl leading-tight font-semibold">Level {level}</span>
+          {unlocked.length > 0 && (
+            <span
+              className={
+                'text-sm leading-snug font-bold text-ink-soft transition-[opacity,translate] delay-300 duration-300 ' +
+                'ease-(--ease-out) starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0'
+              }
+            >
+              New in the shop: {unlocked.join(', ')}
+            </span>
+          )}
         </span>
       </button>
     </div>,

@@ -30,15 +30,16 @@ ONE_AREA = build_layout([(1, 10, 3)])
 NOT_ENOUGH = {"detail": "Not enough coins."}
 TAKEN = {"detail": "That spot is taken."}
 NO_DECORATION = {"detail": "Decoration not found."}
+LEVEL_FOUR_XP = 712
 CATALOGUE = [
-    {"key": "fence", "name": "Fence", "price": 30, "walkable": False},
-    {"key": "stepping_stone", "name": "Stepping stone", "price": 30, "walkable": True},
-    {"key": "flower_bed", "name": "Flower bed", "price": 40, "walkable": False},
-    {"key": "signpost", "name": "Signpost", "price": 40, "walkable": False},
-    {"key": "barrel", "name": "Barrel", "price": 50, "walkable": False},
-    {"key": "lantern", "name": "Lantern", "price": 60, "walkable": False},
-    {"key": "bench", "name": "Bench", "price": 80, "walkable": False},
-    {"key": "well", "name": "Well", "price": 120, "walkable": False},
+    {"key": "fence", "name": "Fence", "price": 40, "level": 1, "walkable": False},
+    {"key": "stepping_stone", "name": "Stepping stone", "price": 30, "level": 1, "walkable": True},
+    {"key": "flower_bed", "name": "Flower bed", "price": 80, "level": 1, "walkable": False},
+    {"key": "signpost", "name": "Signpost", "price": 120, "level": 2, "walkable": False},
+    {"key": "barrel", "name": "Barrel", "price": 150, "level": 2, "walkable": False},
+    {"key": "lantern", "name": "Lantern", "price": 240, "level": 3, "walkable": False},
+    {"key": "bench", "name": "Bench", "price": 380, "level": 3, "walkable": False},
+    {"key": "well", "name": "Well", "price": 520, "level": 4, "walkable": False},
 ]
 UNUSABLE = {
     "tree corner": (0, 0),
@@ -81,8 +82,8 @@ async def store(client, decoration: OwnedDecoration):
     return await client.post(f"/api/farm/decorations/{decoration.id}/store")
 
 
-async def give(session, coins: int) -> None:
-    await session.execute(update(Garden).values(coins=coins))
+async def give(session, coins: int, xp: int = LEVEL_FOUR_XP) -> None:
+    await session.execute(update(Garden).values(coins=coins, xp=xp))
     await session.commit()
 
 
@@ -161,14 +162,13 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
 
 
 async def test_farm_shows_the_level_and_buying_leaves_experience_alone(client, session, garden):
-    await session.execute(update(Garden).values(coins=100, xp=300))
-    await session.commit()
+    await give(session, 200, xp=300)
 
-    await buy(client, "lantern")
+    await buy(client, "barrel")
     payload = await farm(client)
 
     assert {key: payload[key] for key in ("coins", "xp", "level", "level_xp", "next_level_xp")} == {
-        "coins": 40, "xp": 300, "level": 3, "level_xp": 74, "next_level_xp": 174
+        "coins": 50, "xp": 300, "level": 2, "level_xp": 140, "next_level_xp": 243
     }
 
 
@@ -359,18 +359,18 @@ async def test_starting_the_app_keeps_legal_decorations_where_they_are(client, s
 
 
 async def test_buy_deducts_coins(client, session, garden):
-    await give(session, 100)
+    await give(session, 300)
 
     response = await buy(client, "lantern")
 
     assert response.status_code == 200
-    assert response.json() == {"coins": 40, "decoration": {"id": 1, "item_key": "lantern", "x": None, "y": None}}
-    assert await coins(session) == 40 and await spots(session) == [("lantern", None, None)]
-    assert (await farm(client))["coins"] == 40
+    assert response.json() == {"coins": 60, "decoration": {"id": 1, "item_key": "lantern", "x": None, "y": None}}
+    assert await coins(session) == 60 and await spots(session) == [("lantern", None, None)]
+    assert (await farm(client))["coins"] == 60
 
 
 async def test_buy_with_exactly_the_price(client, session, garden):
-    await give(session, 120)
+    await give(session, 520)
 
     response = await buy(client, "well")
 
@@ -378,7 +378,7 @@ async def test_buy_with_exactly_the_price(client, session, garden):
     assert await coins(session) == 0 and await spots(session) == [("well", None, None)]
 
 
-@pytest.mark.parametrize("balance", [0, 59])
+@pytest.mark.parametrize("balance", [0, 239])
 async def test_buy_without_coins(client, session, garden, balance):
     await give(session, balance)
 
@@ -386,6 +386,29 @@ async def test_buy_without_coins(client, session, garden, balance):
 
     assert response.status_code == 409 and response.json() == NOT_ENOUGH
     assert await coins(session) == balance and await spots(session) == []
+
+
+async def test_buy_above_the_level_is_refused_calmly(client, session, garden):
+    await give(session, 1000, xp=LEVEL_FOUR_XP - 1)
+
+    response = await buy(client, "well")
+
+    assert response.status_code == 409 and response.json() == {"detail": "Unlocks at level 4."}
+    assert await coins(session) == 1000 and await spots(session) == []
+
+
+async def test_buy_once_the_level_is_reached(client, session, garden):
+    await give(session, 1000, xp=LEVEL_FOUR_XP)
+
+    response = await buy(client, "well")
+
+    assert response.status_code == 200 and response.json()["coins"] == 480
+
+
+async def test_an_owned_item_above_the_level_can_still_be_placed(client, session, owned_lantern):
+    response = await place(client, owned_lantern, FREE)
+
+    assert response.status_code == 200 and (await farm(client))["level"] == 1
 
 
 async def test_buy_unknown_item(client, session, garden):
@@ -398,13 +421,13 @@ async def test_buy_unknown_item(client, session, garden):
 
 
 async def test_two_buys_at_once_with_coins_for_one(client, session, garden):
-    await give(session, 100)
+    await give(session, 500)
 
     async with asyncio.timeout(10):
         responses = await asyncio.gather(buy(client, "bench"), buy(client, "bench"))
 
     assert sorted(response.status_code for response in responses) == [200, 409]
-    assert await coins(session) == 20 and await spots(session) == [("bench", None, None)]
+    assert await coins(session) == 120 and await spots(session) == [("bench", None, None)]
 
 
 async def test_place_on_free_grass(client, session, owned_lantern):
