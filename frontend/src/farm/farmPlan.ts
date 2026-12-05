@@ -1,4 +1,5 @@
 import type { FarmOut, FarmPot, QuestKind, Yard } from '../api/types'
+import { RIM } from './follow'
 import { BUILDINGS, owned, type Point } from './grid'
 
 export type Ground = 'grass' | 'path' | 'yard' | 'soil'
@@ -55,6 +56,7 @@ export interface FarmPlan {
   depth: number
   ground: Record<Ground, Point[]>
   trees: Tree[]
+  woods: Tree[]
   posts: Point[]
   rails: Rail[]
   gates: Gate[]
@@ -69,6 +71,25 @@ const MARKS: QuestKind[] = ['protect', 'water', 'bring_out', 'look_in']
 const hash = (x: number, y: number, salt: number) => {
   const n = Math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453
   return n - Math.floor(n)
+}
+
+const treeAt = (x: number, y: number): Tree => ({
+  x: x + 0.5 + (hash(x, y, 1) - 0.5) * 0.4,
+  z: y + 0.5 + (hash(x, y, 2) - 0.5) * 0.4,
+  scale: 0.8 + hash(x, y, 3) * 0.45,
+  turn: hash(x, y, 4) * Math.PI * 2,
+  pine: hash(x, y, 5) < 0.35,
+})
+
+// The woods round the map, `RIM` tiles deep: thick along its edge, thinning out into glades further off.
+function woods(width: number, depth: number) {
+  const trees: Tree[] = []
+  for (let y = -RIM; y < depth + RIM; y++)
+    for (let x = -RIM; x < width + RIM; x++) {
+      const out = Math.max(-1 - x, x - width, -1 - y, y - depth)
+      if (out >= 0 && hash(x, y, 6) < (out < 2 ? 0.7 : 0.18)) trees.push(treeAt(x, y))
+    }
+  return trees
 }
 
 const inside = ({ x, y, w, h }: Yard, at: Point) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
@@ -99,6 +120,7 @@ export function planFarm(farm: FarmOut): FarmPlan {
     depth: height,
     ground: { grass: [], path: [], yard: [], soil: [] },
     trees: [],
+    woods: woods(width, height),
     posts: [],
     rails: [],
     gates: [],
@@ -122,14 +144,7 @@ export function planFarm(farm: FarmOut): FarmPlan {
       if (kind === 'p') plan.ground.path.push(at)
       else if (kind === 'y') plan.ground[beds.some((yard) => inside(yard, at)) ? 'soil' : 'yard'].push(at)
       else plan.ground.grass.push(at)
-      if (kind === 't')
-        plan.trees.push({
-          x: x + 0.5 + (hash(x, y, 1) - 0.5) * 0.4,
-          z: y + 0.5 + (hash(x, y, 2) - 0.5) * 0.4,
-          scale: 0.8 + hash(x, y, 3) * 0.45,
-          turn: hash(x, y, 4) * Math.PI * 2,
-          pine: hash(x, y, 5) < 0.35,
-        })
+      if (kind === 't') plan.trees.push(treeAt(x, y))
       if (kind !== 'f') return
       plan.posts.push(at)
       if (tile(x + 1, y) === 'f') plan.rails.push({ x: x + 1, z: y + 0.5, along: 'x' })
