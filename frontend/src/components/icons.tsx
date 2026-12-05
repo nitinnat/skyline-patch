@@ -82,6 +82,13 @@ export const NoteIcon = (p: IconProps) => (
   </Line>
 )
 
+export const JournalIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 6.5C10 5 7.5 4.5 4.5 4.8v13c3-.3 5.5.2 7.5 1.7 2-1.5 4.5-2 7.5-1.7v-13c-3-.3-5.5.2-7.5 1.7z" />
+    <path d="M12 6.5v13" />
+  </Line>
+)
+
 export const MoveIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5" />

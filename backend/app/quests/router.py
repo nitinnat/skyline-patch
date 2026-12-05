@@ -8,7 +8,7 @@ from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_http, get_now, get_session
-from app.garden.deps import POTS, get_pot
+from app.garden.deps import POTS, get_plant, get_pot
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
@@ -122,7 +122,21 @@ async def add_pot_photo_route(
     now: datetime = Depends(get_now),
 ) -> PotPhotoOut:
     async with stored_photo(file) as photo_path:
-        result = await add_pot_photo(session, garden, pot, photo_path, file.size, now)
+        result = await add_pot_photo(session, garden, pot.id, photo_path, file.size, now)
+        await session.commit()
+    return result
+
+
+@router.post("/plants/{plant_id}/photo", response_model=PotPhotoOut, status_code=201)
+async def add_plant_photo_route(
+    file: UploadFile,
+    plant: Plant = Depends(get_plant),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> PotPhotoOut:
+    async with stored_photo(file) as photo_path:
+        result = await add_pot_photo(session, garden, plant.pot_id, photo_path, file.size, now, plant.id)
         await session.commit()
     return result
 

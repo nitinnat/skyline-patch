@@ -82,6 +82,7 @@ export function Sheet({
   subtitle,
   snap = false,
   compact,
+  full = false,
   hold = false,
   dismissed = false,
   onCover,
@@ -95,6 +96,7 @@ export function Sheet({
   subtitle?: ReactNode
   snap?: boolean
   compact?: string
+  full?: boolean
   hold?: boolean
   dismissed?: boolean
   onCover?: (cover: Cover) => void
@@ -189,7 +191,8 @@ export function Sheet({
             className={
               // A snapping sheet keeps its full height whatever it shows, so each snap point uncovers the same share of
               // the screen; a shorter one would grow by the offset padding and never move.
-              (snapping ? 'h-[92dvh] ' : '') +
+              (snapping || full ? 'h-[92dvh] ' : '') +
+              (full ? 'lg:w-[34rem] ' : 'lg:w-[27rem] ') +
               'relative flex max-h-[92dvh] w-full max-w-xl flex-col rounded-t-sheet bg-paper text-ink outline-none ' +
               'shadow-[0_-1px_0_rgb(255_255_255/0.8)_inset,0_-12px_40px_rgb(30_22_18/0.22)] ' +
               '[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y)))] ' +
@@ -198,7 +201,7 @@ export function Sheet({
               'ease-(--ease-drawer) data-swiping:select-none data-swiping:duration-0 ' +
               'data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)] ' +
               'data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] ' +
-              'lg:max-h-none lg:w-[27rem] lg:rounded-panel lg:shadow-[0_24px_60px_rgb(30_22_18/0.28)] ' +
+              'lg:max-h-none lg:rounded-panel lg:shadow-[0_24px_60px_rgb(30_22_18/0.28)] ' +
               'lg:[transform:translateX(var(--drawer-swipe-movement-x))] ' +
               'lg:data-starting-style:[transform:translateX(calc(100%+1rem))] ' +
               'lg:data-ending-style:[transform:translateX(calc(100%+1rem))] ' +

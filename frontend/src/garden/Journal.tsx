@@ -1,0 +1,268 @@
+import { Dialog } from '@base-ui/react/dialog'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { api } from '../api/client'
+import { keys } from '../api/queries'
+import type { JournalPhoto, Milestone, Stage, TodayPlant, TodayPot } from '../api/types'
+import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, LeafIcon, ShieldIcon, StageIcon } from '../components/icons'
+import { PlantThumb } from '../components/PlantThumb'
+import { Sheet } from '../components/Sheet'
+import { ErrorText } from '../components/ui'
+import { count, STAGE_LABELS } from '../labels'
+import { PhotoInput } from './PhotoInput'
+
+const TILTS = [-2, 1.5, -1, 2.5, -1.5, 1]
+
+const onDay = (day: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
+const dayWords = (day: string) => onDay(day, { month: 'short', day: 'numeric', year: 'numeric' })
+
+const REACHED: Record<Stage, string> = {
+  seedling: 'New sprouts',
+  growing: 'Started growing',
+  blooming: 'Flowering',
+  dormant: 'First rest',
+}
+
+function milestoneLook(milestone: Milestone): { title: string; tint: string; icon: ReactNode } {
+  switch (milestone.kind) {
+    case 'first_watered':
+      return { title: 'First watering', tint: 'bg-water-soft', icon: <DropIcon size={22} /> }
+    case 'first_flower':
+      return { title: 'First flower', tint: 'bg-coin-soft text-berry', icon: <StageIcon stage="blooming" size={22} /> }
+    case 'stage':
+      return {
+        title: REACHED[milestone.stage],
+        tint: 'bg-leaf-soft text-leaf-deep',
+        icon: <StageIcon stage={milestone.stage} size={22} />,
+      }
+    case 'frost':
+      return { title: 'Came through a frost', tint: 'bg-shield-soft', icon: <ShieldIcon size={22} /> }
+    case 'waterings_50':
+      return { title: '50 waterings', tint: 'bg-water-soft', icon: <DropIcon size={22} /> }
+    case 'waterings_100':
+      return { title: '100 waterings', tint: 'bg-water-soft', icon: <DropIcon size={22} /> }
+    case 'year':
+      return { title: 'A whole year together', tint: 'bg-rest-soft', icon: <LeafIcon size={22} /> }
+  }
+}
+
+// Photos in a row taken at the same stage make one group, so a plant that rests and grows again starts a new one.
+function byStage(photos: JournalPhoto[]) {
+  const groups: { stage: Stage; photos: { photo: JournalPhoto; index: number }[] }[] = []
+  photos.forEach((photo, index) => {
+    const last = groups.at(-1)
+    if (last?.stage === photo.stage) last.photos.push({ photo, index })
+    else groups.push({ stage: photo.stage, photos: [{ photo, index }] })
+  })
+  return groups
+}
+
+function Strip({ photos, onOpen }: { photos: JournalPhoto[]; onOpen: (index: number) => void }) {
+  return (
+    <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-7 overflow-x-auto px-5 pt-1 pb-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:snap-none lg:gap-5 lg:overflow-visible lg:px-0">
+      {byStage(photos).map(({ stage, photos: shots }) => (
+        <section key={shots[0].photo.id} aria-label={STAGE_LABELS[stage]} className="grid shrink-0 content-start gap-3">
+          <h5 className="flex items-center gap-1.5 text-xs font-extrabold tracking-[0.08em] text-leaf-deep uppercase">
+            <StageIcon stage={stage} size={16} />
+            {STAGE_LABELS[stage]}
+          </h5>
+          <ul className="flex gap-4 lg:grid lg:grid-cols-3">
+            {shots.map(({ photo, index }) => (
+              <li key={photo.id} className="shrink-0 snap-start pt-2">
+                <button
+                  type="button"
+                  aria-label={`Photo from ${dayWords(photo.day)}`}
+                  onClick={() => onOpen(index)}
+                  style={{ rotate: `${TILTS[photo.id % TILTS.length]}deg` }}
+                  className={
+                    'pressable relative block w-36 rounded-[0.3rem] bg-cream p-2 pb-1.5 shadow-card ring-1 ring-line lg:w-full ' +
+                    'before:absolute before:-top-2 before:left-1/2 before:h-4 before:w-11 before:-translate-x-1/2 ' +
+                    'before:rotate-[-4deg] before:rounded-[2px] before:bg-[#efd99a]/75'
+                  }
+                >
+                  <img src={photo.url} alt="" loading="lazy" className="aspect-[4/5] w-full rounded-[0.15rem] bg-floor object-cover" />
+                  <span className="mt-1.5 block text-left font-display text-[0.8125rem] text-ink-soft italic">
+                    {dayWords(photo.day)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function Viewer({ name, photos, start, onClose }: { name: string; photos: JournalPhoto[]; start: number; onClose: () => void }) {
+  const [open, setOpen] = useState(true)
+  const [at, setAt] = useState(start)
+  const list = useRef<HTMLUListElement>(null)
+  const opened = useCallback(
+    (node: HTMLUListElement | null) => {
+      list.current = node
+      if (node) node.scrollLeft = start * node.clientWidth
+    },
+    [start],
+  )
+  const step = (by: number) => list.current?.scrollBy({ left: by * list.current.clientWidth, behavior: 'smooth' })
+  const photo = photos[at]
+  const nav = 'pressable hidden size-12 place-items-center rounded-full bg-white/10 text-cream disabled:opacity-30 lg:grid'
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={(next) => next || onClose()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-[#140e0b]/95 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Popup
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowRight') step(1)
+            if (event.key === 'ArrowLeft') step(-1)
+          }}
+          className={
+            'fixed inset-0 z-50 flex flex-col pt-[env(safe-area-inset-top)] pb-[calc(1rem+env(safe-area-inset-bottom))] text-cream outline-none ' +
+            'transition-[opacity,scale] duration-250 ease-(--ease-out) data-ending-style:scale-[0.98] data-ending-style:opacity-0 ' +
+            'data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 motion-reduce:scale-100'
+          }
+        >
+          <Dialog.Title className="sr-only">Photos of {name}</Dialog.Title>
+          <div className="flex items-center justify-between px-4 py-3">
+            <p className="tabular text-sm font-bold text-cream/75">
+              {at + 1} of {photos.length}
+            </p>
+            <Dialog.Close aria-label="Close photos" className="pressable grid size-11 place-items-center rounded-full bg-white/10">
+              <CloseIcon size={20} />
+            </Dialog.Close>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center gap-3 lg:px-4">
+            <button type="button" aria-label="Previous photo" className={nav} disabled={at === 0} onClick={() => step(-1)}>
+              <ChevronIcon size={22} className="rotate-180" />
+            </button>
+            <ul
+              ref={opened}
+              onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
+              className="flex h-full min-w-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+            >
+              {photos.map((shot, index) => (
+                <li
+                  key={shot.id}
+                  aria-label={`Photo ${index + 1} of ${photos.length}`}
+                  aria-current={index === at || undefined}
+                  className="flex w-full shrink-0 snap-center items-center justify-center px-4"
+                >
+                  <img src={shot.url} alt="" className="max-h-full max-w-full rounded-[0.6rem] object-contain shadow-float" />
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              aria-label="Next photo"
+              className={nav}
+              disabled={at === photos.length - 1}
+              onClick={() => step(1)}
+            >
+              <ChevronIcon size={22} />
+            </button>
+          </div>
+          <p className="px-4 pt-3 text-center font-display text-lg italic">
+            {dayWords(photo.day)}
+            <span className="ml-2 font-sans text-sm font-bold text-cream/60 not-italic">{STAGE_LABELS[photo.stage]}</span>
+          </p>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+function Milestones({ milestones }: { milestones: Milestone[] }) {
+  return (
+    <section className="grid gap-3">
+      <h4 className="font-display text-lg font-semibold">Milestones</h4>
+      <ol className="grid gap-3 rounded-card bg-cream p-4 shadow-card ring-1 ring-line">
+        {milestones.map((milestone, index) => {
+          const { title, tint, icon } = milestoneLook(milestone)
+          return (
+            <li
+              key={`${milestone.kind}-${milestone.stage}`}
+              style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
+              className="flex animate-[card-in_320ms_var(--ease-out)_both] items-center gap-3 motion-reduce:animate-none"
+            >
+              <span className={`grid size-10 shrink-0 place-items-center rounded-full ${tint}`}>{icon}</span>
+              <span className="flex-1 font-bold">{title}</span>
+              <span className="font-display text-sm text-ink-soft italic">{dayWords(milestone.day)}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: TodayPlant; onClose: () => void }) {
+  const client = useQueryClient()
+  const journal = useQuery({ queryKey: keys.journal(plant.id), queryFn: () => api.getJournal(plant.id) })
+  const { mutate: markSeen } = useMutation({
+    mutationFn: () => api.markJournalSeen(plant.id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.farm }),
+  })
+  useEffect(() => markSeen(), [markSeen])
+  const [viewing, setViewing] = useState<number | null>(null)
+  const facts = journal.data?.plant
+  return (
+    <Sheet
+      title={`${plant.name}'s journal`}
+      media={<PlantThumb plants={[plant]} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
+      subtitle={
+        facts && (
+          <div className="grid gap-0.5">
+            <p className="text-sm font-semibold text-ink-soft">
+              {facts.species} · {facts.yard}
+            </p>
+            {facts.since && (
+              <p className="font-display text-[0.95rem] text-wood italic">With you since {onDay(facts.since, { month: 'long', year: 'numeric' })}</p>
+            )}
+          </div>
+        )
+      }
+      full
+      onClose={onClose}
+    >
+      <ErrorText error={journal.error} />
+      {journal.isPending && (
+        <div aria-hidden className="flex gap-4 pt-9">
+          {[0, 1, 2].map((k) => (
+            <div key={k} className="skeleton aspect-[4/5] w-36 shrink-0 rounded-[0.3rem]" />
+          ))}
+        </div>
+      )}
+      {journal.data && (
+        <>
+          <section aria-label="Photos" className="grid gap-2">
+            <h4 className="font-display text-lg font-semibold">Photos</h4>
+            {journal.data.photos.length ? (
+              <Strip photos={journal.data.photos} onOpen={setViewing} />
+            ) : (
+              <div className="grid place-items-center gap-2.5 rounded-card border-2 border-dashed border-ink/12 bg-cream/70 px-6 py-8 text-center">
+                <span className="grid size-12 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
+                  <CameraIcon size={24} />
+                </span>
+                <p className="font-display text-lg text-ink-soft italic">No photos yet, add the first one</p>
+              </div>
+            )}
+          </section>
+          <div className="grid grid-cols-[auto_1fr] gap-x-2">
+            <PhotoInput potId={pot.id} plantId={plant.id} />
+          </div>
+          {journal.data.milestones.length > 0 && <Milestones milestones={journal.data.milestones} />}
+          <p className="pt-1 text-center text-sm font-semibold text-ink-soft">
+            Watered {count(journal.data.totals.watered, 'time')} · Sheltered {count(journal.data.totals.sheltered, 'time')}
+            {' · '}
+            {count(journal.data.totals.photos, 'photo')} taken
+          </p>
+          {viewing !== null && (
+            <Viewer name={plant.name} photos={journal.data.photos} start={viewing} onClose={() => setViewing(null)} />
+          )}
+        </>
+      )}
+    </Sheet>
+  )
+}
