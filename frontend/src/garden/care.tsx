@@ -60,7 +60,7 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
     mutationFn: ({ send, note }: { send: Send; note: string | null; from: Element | null; kind: QuestKind }) =>
       send(note),
     onMutate: ({ kind }) => play(SOUNDS[kind] ?? 'tap'),
-    onSuccess: ({ log_id, message, coins_earned, leveled_up, level }, { from, kind }) => {
+    onSuccess: ({ log_id, message, coins_earned, leveled_up, level, unlocked }, { from, kind }) => {
       bridge.emit('quest-answered', { potId, kind })
       onLogged?.(log_id)
       onToast(message, coins_earned)
@@ -71,7 +71,7 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
       }
       if (leveled_up) {
         play('levelup')
-        bridge.emit('level-up', { level })
+        bridge.emit('level-up', { level, unlocked })
       }
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },
