@@ -25,9 +25,9 @@ import { sunPhase } from '../world/sun'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
   cellIn,
-  drifted,
   fitsYard,
   gateInset,
+  homeOf,
   HOLD_MS,
   isTap,
   potRect,
@@ -78,7 +78,6 @@ const HERO_SCALE = 1.45
 const MARKER_SCALE = 1.25
 const LIFT = 0.35
 const LONG_PRESS_MS = 400
-const CONFIRM_WAIT_MS = 1500
 const LEGAL = 0x8fdc5a
 const ILLEGAL = 0xe0402a
 const KEYS: Record<string, Direction> = {
@@ -328,7 +327,6 @@ export class FarmScene3D {
   private lifted: Lifted | null = null
   private selecting: { yard: Yard; from: Point; rect: Rect; legal: boolean } | null = null
   private readonly settling = new Map<number, Settling>()
-  private saving = 0
   private readonly outline = new THREE.Mesh(
     new THREE.RingGeometry(0.5, 0.57, 48).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, opacity: 0.9, depthWrite: false }),
@@ -424,25 +422,20 @@ export class FarmScene3D {
     this.glow.set(level)
   }
 
-  // A changed inset glides the view so the ground at the middle of the old uncovered area ends up at the middle of
-  // the new one: what the owner was looking at stays in sight as a panel opens or closes.
-  // Springs every pot drawn away from where the latest farm puts it back home.
-  private reconcile() {
-    const shown = new Map(
-      [...this.models].map(([id, model]): [number, [number, number]] => [id, [model.position.x, model.position.z]]),
-    )
-    for (const { potId, to } of drifted(shown, this.farm)) {
-      const model = this.models.get(potId)
-      if (!model || this.lifted?.potId === potId) continue
-      const { x, y, z } = model.position
-      this.settling.set(potId, {
-        model,
-        x: { value: x, velocity: 0 },
-        y: { value: y, velocity: 0 },
-        z: { value: z, velocity: 0 },
-        to,
-      })
-    }
+  // The page's answer to a move: a refused move springs the pot back to the cell the farm has for it at once; an
+  // accepted one stays where it was dropped until the next farm draws it there for good.
+  moveResult(potId: number, ok: boolean) {
+    const model = this.models.get(potId)
+    const pot = this.farm.pots.find(({ id }) => id === potId)
+    if (ok || !model || !pot || this.lifted?.potId === potId) return
+    const { x, y, z } = model.position
+    this.settling.set(potId, {
+      model,
+      x: { value: x, velocity: 0 },
+      y: { value: y, velocity: 0 },
+      z: { value: z, velocity: 0 },
+      to: homeOf(pot),
+    })
   }
 
   private get holding() {
@@ -461,6 +454,8 @@ export class FarmScene3D {
     if (apply) this.placeInset(apply)
   }
 
+  // A changed inset glides the view so the ground at the middle of the old uncovered area ends up at the middle of
+  // the new one: what the owner was looking at stays in sight as a panel opens or closes.
   private placeInset(inset: ViewInset) {
     const first = !this.inset.left && !this.inset.right && !this.inset.top && !this.inset.bottom
     const rect = this.canvas.getBoundingClientRect()
@@ -718,8 +713,6 @@ export class FarmScene3D {
         to,
       })
     if (!moved) return null
-    window.clearTimeout(this.saving)
-    this.saving = window.setTimeout(() => this.reconcile(), CONFIRM_WAIT_MS)
     return { potId, x: rect.x, y: rect.y }
   }
 
@@ -883,7 +876,6 @@ export class FarmScene3D {
     const first = !this.stages.size && !this.models.size
     this.stage.scene.remove(this.things)
     this.things = new THREE.Group()
-    window.clearTimeout(this.saving)
     this.settling.clear()
     this.lifted = null
     this.models = new Map()
@@ -1284,6 +1276,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     bridge.on('set-place-mode', (placing) => scene.setPlaceMode(placing)),
     bridge.on('set-weather', (now) => weather.set(now)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
+    bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('quest-answered', ({ potId, kind }) => {
       if (kind === 'water') scene.splash(potId)
     }),

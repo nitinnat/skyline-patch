@@ -3,7 +3,6 @@ import type { FarmOut, FarmPot, Yard } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import {
   cellIn,
-  drifted,
   fitsYard,
   gateInset,
   homeOf,
@@ -122,18 +121,9 @@ test('the drop spring stays stable through long frames and hard throws', () => {
   expect(throwOf(0.1, 0.05)).toBeCloseTo(2)
 })
 
-test('a refused move is undone: a pot drawn away from where the farm puts it goes back to its server cell', () => {
-  const shown = new Map<number, [number, number]>([
-    [1, [5.5, 9.5]],
-    [2, [6, 9]],
-    [3, [18.5, 9.5]],
-  ])
+test('a pot stands at the middle of its footprint', () => {
+  expect(homeOf(farm.pots[0])).toEqual([5.5, 9.5])
   expect(homeOf(farm.pots[1])).toEqual([8, 11])
-  expect(drifted(shown, farm)).toEqual([{ potId: 2, to: [8, 11] }])
-  shown.set(2, [8, 11])
-  expect(drifted(shown, farm)).toEqual([])
-  const moved: FarmOut = { ...farm, pots: [farm.pots[0], pot(2, 5, 11, 2, 2), farm.pots[2]] }
-  expect(drifted(shown, moved)).toEqual([{ potId: 2, to: [6, 12] }])
 })
 
 test('a view inset that arrives while a pot or selection is held waits for release, the latest one winning', () => {

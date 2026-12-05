@@ -21,6 +21,7 @@ type Events = {
   'open-pot': number
   'select-cells': { areaId: number } & CellRect
   'move-pot': { potId: number; x: number; y: number }
+  'move-pot-result': { potId: number; ok: boolean }
   'set-farm': FarmOut
   'set-place-mode': number | null
   'set-edit-mode': boolean
@@ -39,6 +40,7 @@ const listeners: Listeners = {
   'open-pot': new Set(),
   'select-cells': new Set(),
   'move-pot': new Set(),
+  'move-pot-result': new Set(),
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
   'quest-answered': new Set(),
