@@ -1,4 +1,5 @@
 import type { FarmOut, QuestKind, WeatherNow } from '../api/types'
+import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 
 export interface ViewInset {
@@ -33,6 +34,7 @@ type Events = {
   'set-weather': WeatherNow
   'set-frost': boolean
   'quest-answered': { potId: number; kind: QuestKind }
+  'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
   'level-up': { level: number; unlocked: string[] }
@@ -66,6 +68,7 @@ const listeners: Listeners = {
   'set-weather': new Set(),
   'set-frost': new Set(),
   'quest-answered': new Set(),
+  'visit-landed': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
   'level-up': new Set(),
