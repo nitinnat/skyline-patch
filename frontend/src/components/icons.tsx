@@ -49,6 +49,12 @@ export const FindIcon = (p: IconProps) => (
   </Line>
 )
 
+export const OverviewIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3.5 8.5v-5h5M15.5 3.5h5v5M20.5 15.5v5h-5M8.5 20.5h-5v-5" />
+  </Line>
+)
+
 export const CheckIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -79,6 +85,13 @@ export const NoteIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M14.5 4.5l5 5L9 20H4v-5z" />
     <path d="M12.5 6.5l5 5" />
+  </Line>
+)
+
+export const JournalIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 6.5C10 5 7.5 4.5 4.5 4.8v13c3-.3 5.5.2 7.5 1.7 2-1.5 4.5-2 7.5-1.7v-13c-3-.3-5.5.2-7.5 1.7z" />
+    <path d="M12 6.5v13" />
   </Line>
 )
 

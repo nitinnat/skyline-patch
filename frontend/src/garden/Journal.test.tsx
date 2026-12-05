@@ -1,0 +1,131 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { expect, test, vi } from 'vitest'
+import type { Journal } from '../api/types'
+import { demoToday, server } from '../test/handlers'
+import { JournalSheet } from './Journal'
+
+vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null }))
+
+const pot = demoToday.areas[0].pots[0]
+const [plant] = pot.plants
+
+const journal: Journal = {
+  plant: { id: plant.id, pot_id: pot.id, name: plant.name, variety: null, species: 'Basil', stage: 'blooming', yard: 'Balcony', since: '2025-03-04' },
+  photos: [
+    { id: 11, url: '/media/a.png', day: '2025-03-10', stage: 'seedling' },
+    { id: 12, url: '/media/b.png', day: '2025-04-02', stage: 'growing' },
+    { id: 13, url: '/media/c.png', day: '2025-04-20', stage: 'growing' },
+    { id: 14, url: '/media/d.png', day: '2025-06-01', stage: 'blooming' },
+  ],
+  milestones: [
+    { kind: 'first_watered', day: '2025-03-04', stage: null },
+    { kind: 'first_flower', day: '2025-05-28', stage: 'blooming' },
+    { kind: 'frost', day: '2025-12-21', stage: null },
+  ],
+  totals: { watered: 23, sheltered: 2, photos: 4 },
+}
+
+function serveJournal(first: Journal) {
+  let current = first
+  const seen = vi.fn()
+  server.use(
+    http.get(`/api/plants/${plant.id}/journal`, () => HttpResponse.json(current)),
+    http.post(`/api/plants/${plant.id}/journal/seen`, () => {
+      seen()
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.get(`/api/pots/${pot.id}/history`, () => HttpResponse.json([])),
+  )
+  return { seen, replace: (next: Journal) => (current = next) }
+}
+
+function renderJournal() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <JournalSheet pot={pot} plant={plant} onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+  return userEvent.setup({ pointerEventsCheck: 0 })
+}
+
+const sheet = async () => within(await screen.findByRole('dialog', { name: "Basil's journal" }))
+
+test('the journal reads as a keepsake: its story, milestones and care in one line', async () => {
+  const { seen } = serveJournal(journal)
+  renderJournal()
+  const page = await sheet()
+
+  expect(await page.findByText('With you since March 2025')).toBeInTheDocument()
+  expect(page.getByText('Basil · Balcony')).toBeInTheDocument()
+  expect(page.getAllByRole('listitem').filter((item) => item.closest('ol'))).toHaveLength(3)
+  expect(page.getByText('First watering')).toBeInTheDocument()
+  expect(page.getByText('Came through a frost')).toBeInTheDocument()
+  expect(page.getByText('23 waterings · Sheltered 2 times · 4 photos')).toBeInTheDocument()
+  await waitFor(() => expect(seen).toHaveBeenCalledTimes(1))
+})
+
+test('the photo strip groups photos by the stage they were taken in, in date order', async () => {
+  serveJournal(journal)
+  renderJournal()
+  const page = await sheet()
+  const strip = await page.findByRole('region', { name: 'Photos' })
+
+  const groups = within(strip)
+    .getAllByRole('region')
+    .map((group) => [group.getAttribute('aria-label'), within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))])
+  expect(groups).toEqual([
+    ['Seedling', ['Photo from Mar 10, 2025']],
+    ['Growing', ['Photo from Apr 2, 2025', 'Photo from Apr 20, 2025']],
+    ['Flowering or fruiting', ['Photo from Jun 1, 2025']],
+  ])
+})
+
+test('a plant without photos invites the first one, and milestones not reached are left out', async () => {
+  serveJournal({ ...journal, photos: [], milestones: [], totals: { watered: 0, sheltered: 0, photos: 0 } })
+  renderJournal()
+  const page = await sheet()
+
+  expect(await page.findByText('No photos yet, add the first one')).toBeInTheDocument()
+  expect(page.queryByText('Milestones')).not.toBeInTheDocument()
+  expect(page.queryByText(/days?\b/)).not.toBeInTheDocument()
+})
+
+test('tapping a photo opens the viewer on that photo', async () => {
+  serveJournal(journal)
+  const user = renderJournal()
+  const page = await sheet()
+
+  await user.click(await page.findByRole('button', { name: 'Photo from Apr 20, 2025' }))
+
+  const viewer = within(await screen.findByRole('dialog', { name: 'Photos of Basil' }))
+  expect(viewer.getByText('3 of 4')).toBeInTheDocument()
+  expect(viewer.getByText('Apr 20, 2025')).toBeInTheDocument()
+  expect(viewer.getByRole('listitem', { current: true })).toHaveAccessibleName('Photo 3 of 4')
+  await user.click(viewer.getByRole('button', { name: 'Close photos' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Photos of Basil' })).not.toBeInTheDocument())
+})
+
+test('a photo added from the journal names the plant and shows in the strip straight away', async () => {
+  const { replace } = serveJournal({ ...journal, photos: [], totals: { ...journal.totals, photos: 0 } })
+  const sent = vi.fn()
+  server.use(
+    http.post(`/api/plants/${plant.id}/photo`, () => {
+      sent()
+      replace({ ...journal, photos: [{ id: 15, url: '/media/new.png', day: '2026-06-15', stage: 'blooming' }] })
+      return HttpResponse.json({ log_id: 9, photo_url: '/media/new.png' }, { status: 201 })
+    }),
+  )
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:preview' }))
+  const user = renderJournal()
+  const page = await sheet()
+  await page.findByText('No photos yet, add the first one')
+
+  await user.upload(page.getByLabelText('Add photo'), new File(['x'], 'leaf.png', { type: 'image/png' }))
+
+  expect(await page.findByRole('button', { name: 'Photo from Jun 15, 2026' })).toBeInTheDocument()
+  expect(sent).toHaveBeenCalledTimes(1)
+  expect(page.getByText('Saved to this journal. Add another any time.')).toBeInTheDocument()
+})

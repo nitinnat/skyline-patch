@@ -21,7 +21,7 @@ DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 INGRESS_SECRET = "test-ingress-secret"
 LAPTOP = f"local {INGRESS_SECRET}"
 
-assert make_url(settings.test_database_url).database == "garden_test"
+assert make_url(settings.test_database_url).database.startswith("garden_test")
 
 
 @pytest.fixture(scope="session")
@@ -183,6 +183,20 @@ async def plant(session, pot):
     session.add(plant)
     await session.commit()
     return plant
+
+
+@pytest.fixture
+async def tender_pots(session, area, pot, plant, frosty_http) -> list[int]:
+    """Three pots of basil on a frosty night, so each one opens a Protect quest."""
+    ids = [pot.id]
+    for x in (1, 2):
+        other = Pot(area_id=area.id, x=x, y=0, size=PotSize.M, created_at=DEFAULT_NOW)
+        session.add(other)
+        await session.flush()
+        session.add(Plant(pot_id=other.id, care_profile_id=plant.care_profile_id, name="basil", stage=Stage.growing))
+        ids.append(other.id)
+    await session.commit()
+    return ids
 
 
 async def add_log(session, pot: Pot, action: LogAction, before: timedelta) -> None:

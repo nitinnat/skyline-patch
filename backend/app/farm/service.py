@@ -14,6 +14,7 @@ from app.farm.catalogue import CATALOGUE, ITEMS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
+from app.journal.service import fresh_milestones
 from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus
 from app.quests.economy import level_progress
 from app.quests.titles import quest_title
@@ -59,13 +60,16 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         await session.execute(select(Garden.coins, Garden.xp, Garden.outfit, Garden.beard).where(Garden.id == garden.id))
     ).one()
     layout = await load_layout(session, garden)
-    pots = await session.scalars(
-        select(Pot)
-        .join(Area)
-        .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
-        .order_by(Area.sort_order, Area.id, Pot.id)
-        .options(LIVE_PLANTS)
-    )
+    pots = (
+        await session.scalars(
+            select(Pot)
+            .join(Area)
+            .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
+            .order_by(Area.sort_order, Area.id, Pot.id)
+            .options(LIVE_PLANTS)
+        )
+    ).all()
+    fresh = await fresh_milestones(session, garden, [plant for pot in pots for plant in pot.plants], now)
     last_care = await session.execute(
         select(CareLog.pot_id, CareLog.action, CareLog.created_at)
         .where(CareLog.garden_id == garden.id, CareLog.pot_id.is_not(None))
@@ -122,6 +126,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
                 "last_care": last_care_of.get(pot.id),
                 "open_quests": open_quests[pot.id],
                 "open_quest_kinds": open_kinds[pot.id],
+                "new_milestone": any(plant.id in fresh for plant in pot.plants),
             }
             for pot in pots
         ],

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import type { Quest, TodayPot } from '../api/types'
-import { NoteIcon } from '../components/icons'
+import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
 import { ErrorText, Pill } from '../components/ui'
 import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
 import { type Answer, type CareEvents, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, usePotHistory } from './History'
+import { JournalSheet } from './Journal'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
 
@@ -62,6 +63,8 @@ function PotCare({
   onPaid,
 }: CareEvents & { pot: TodayPot; quests: Quest[]; day: string; timezone: string }) {
   const [draft, setDraft] = useState('')
+  const [journalOf, setJournalOf] = useState<number>()
+  const journal = pot.plants.find(({ id }) => id === journalOf)
   const history = usePotHistory(pot.id).data
   const wateredToday = history?.some(
     ({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today',
@@ -70,7 +73,7 @@ function PotCare({
   const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
   const water = open.find((quest) => quest.kind === 'water')
   const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) =>
-    care.mutate({ send: choice.send, note: draft.trim() || null, from, kind: quest.kind })
+    care.mutate({ answer: choice, note: draft.trim() || null, from, kind: quest.kind })
   return (
     <>
       {pot.plants.length ? (
@@ -116,6 +119,26 @@ function PotCare({
             <NoteField value={draft} onChange={setDraft} />
             <PhotoInput potId={pot.id} />
           </div>
+          <section aria-label="Journals" className="grid gap-2">
+            {pot.plants.map((plant) => (
+              <button
+                key={plant.id}
+                type="button"
+                className="pressable flex min-h-14 items-center gap-3 rounded-card bg-cream p-2.5 pr-3.5 text-left shadow-chip ring-1 ring-line"
+                onClick={() => setJournalOf(plant.id)}
+              >
+                <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-coin-soft text-wood">
+                  <JournalIcon size={22} />
+                </span>
+                <span className="grid flex-1">
+                  <span className="font-bold">{pot.plants.length > 1 ? `${plant.name}'s journal` : 'Journal'}</span>
+                  <span className="text-xs text-ink-soft">Photos and milestones</span>
+                </span>
+                <ChevronIcon size={18} className="text-ink-soft" />
+              </button>
+            ))}
+          </section>
+          {journal && <JournalSheet pot={pot} plant={journal} onClose={() => setJournalOf(undefined)} />}
           <section aria-label="Plants" className="grid gap-3">
             {pot.plants.map((plant) => (
               <StageSelect key={plant.id} potId={pot.id} plant={plant} />

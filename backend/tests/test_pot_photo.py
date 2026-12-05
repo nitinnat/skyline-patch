@@ -35,7 +35,7 @@ async def test_a_photo_of_a_pot_at_any_time(client, session, pot, plant, media_d
         pot.id, None, None, LogAction.photo, DEFAULT_NOW
     )
     assert [m for m in caplog.messages if m.startswith("[pot_photo]")] == [
-        f"[pot_photo] pot={pot.id} log={log.id} file={url.removeprefix('/media/')} bytes={len(PNG)}"
+        f"[pot_photo] pot={pot.id} plant=None log={log.id} file={url.removeprefix('/media/')} bytes={len(PNG)}"
     ]
 
 
