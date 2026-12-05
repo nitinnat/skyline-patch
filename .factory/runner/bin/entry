@@ -40,7 +40,7 @@ cat /opt/factory/agents/common.txt /opt/factory/agents/"$role".txt >/tmp/instruc
 
 timeout --signal=TERM --kill-after=60 "${JOB_TIMEOUT_MIN:-40}m" \
   setpriv --reuid=agent --regid=agent --init-groups --bounding-set=-net_admin,-net_raw -- \
-  env HOME=/home/agent CLAUDE_CODE_SHELL_PREFIX=/opt/factory/bin/as-sandbox CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 \
+  env HOME=/home/agent CLAUDE_CODE_SHELL_PREFIX=/opt/factory/bin/as-sandbox \
   sh -c 'umask 002 && cd /work/repo && exec claude -p "$1" --append-system-prompt-file /tmp/instructions.txt \
     --dangerously-skip-permissions --disallowedTools WebSearch,WebFetch --model "$2" --max-budget-usd "$3" \
     --max-turns 400 --output-format stream-json --verbose' sh "$message" "${MODEL:-claude-opus-5-5}" "${MAX_JOB_COST:-15}" |
