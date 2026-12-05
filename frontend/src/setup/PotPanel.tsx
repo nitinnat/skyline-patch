@@ -53,6 +53,7 @@ export function PotPanel({
           {SIZE_LABELS[size]} pot in {area.name}
         </p>
       }
+      snap
       onClose={onClose}
       onCover={onCover}
     >
