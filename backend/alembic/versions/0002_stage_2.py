@@ -51,24 +51,33 @@ def link_profiles() -> None:
                 keys.setdefault(fold(name), entry["key"])
     profiles = sa.table('care_profiles', sa.column('id'), sa.column('species_key'), sa.column('catalogue_key'))
     bind = op.get_bind()
-    linked = []
+    linked = 0
     for profile_id, species_key in bind.execute(sa.select(profiles.c.id, profiles.c.species_key)).all():
         key = keys.get(fold(species_key))
         if key is not None:
             bind.execute(profiles.update().where(profiles.c.id == profile_id).values(catalogue_key=key))
-            linked.append(f"{species_key}={key}")
-    logger.info("[0002] linked %s care profiles to the catalogue: %s", len(linked), ", ".join(linked))
+            linked += 1
+    logger.info("[0002] linked %s care profiles to the catalogue", linked)
 
 
 def downgrade() -> None:
-    pots, areas = op.get_bind().execute(sa.text(
+    """The catalogue links alone may go: upgrading again makes them from the names."""
+    pots, areas, beds, heroes, estimates = op.get_bind().execute(sa.text(
         "SELECT (SELECT count(*) FROM pots WHERE removed_at IS NOT NULL), "
-        "(SELECT count(*) FROM areas WHERE removed_at IS NOT NULL)"
+        "(SELECT count(*) FROM areas WHERE removed_at IS NOT NULL), "
+        "(SELECT count(*) FROM areas WHERE kind = 'bed'), "
+        "(SELECT count(*) FROM gardens WHERE outfit != 'everyday' OR NOT beard), "
+        "(SELECT count(*) FROM care_profiles WHERE COALESCE(look::text, model, form, light, notes) IS NOT NULL)"
     )).one()
     if pots or areas:
         raise RuntimeError(
             f"Refusing to downgrade: {pots} removed pots and {areas} removed areas would come back as live ones, "
             "or break the one pot to a cell rule. Nothing was changed."
+        )
+    if beds or heroes or estimates:
+        raise RuntimeError(
+            f"Refusing to downgrade: {beds} beds, {heroes} gardens with a chosen look and {estimates} care profiles "
+            "with a stored look would lose them. Nothing was changed."
         )
     op.drop_index('uq_pots_area_cell', table_name='pots', postgresql_where=sa.text('removed_at IS NULL'))
     op.create_unique_constraint('uq_pots_area_cell', 'pots', ['area_id', 'x', 'y'])

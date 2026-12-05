@@ -8,19 +8,16 @@ from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.clock import garden_today
 from app.farm.catalogue import CATALOGUE, ITEMS
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
+from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
 from app.models import Area, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestStatus
 from app.quests.titles import quest_title
 
 logger = logging.getLogger(__name__)
-
-# The garden router imports this module, so the loader it already has cannot be imported from there.
-LIVE_PLANTS = selectinload(Pot.plants.and_(Plant.removed_at.is_(None))).selectinload(Plant.care_profile)
 
 
 async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
@@ -48,11 +45,16 @@ def building_out(building: Building) -> dict[str, Any]:
 
 
 async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dict[str, Any]:
+    """Every read sees one snapshot: an area added between the layout and the pots would otherwise have a pot with
+    no yard."""
+    await session.commit()
+    await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+    hero = (await session.execute(select(Garden.coins, Garden.outfit, Garden.beard).where(Garden.id == garden.id))).one()
     layout = await load_layout(session, garden)
     pots = await session.scalars(
         select(Pot)
         .join(Area)
-        .where(Area.garden_id == garden.id, Pot.removed_at.is_(None))
+        .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
         .order_by(Area.sort_order, Area.id, Pot.id)
         .options(LIVE_PLANTS)
     )
@@ -81,9 +83,9 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     areas = await session.execute(select(Area.id, Area.name, Area.kind).where(Area.garden_id == garden.id))
     area_of = {row.id: row for row in areas}
     return {
-        "coins": garden.coins,
-        "outfit": garden.outfit,
-        "beard": garden.beard,
+        "coins": hero.coins,
+        "outfit": hero.outfit,
+        "beard": hero.beard,
         "layout": {
             "width": layout.width,
             "height": layout.height,
@@ -143,8 +145,12 @@ async def buy_item(session: AsyncSession, garden: Garden, item_key: str) -> dict
 
 
 async def get_decoration(session: AsyncSession, garden: Garden, decoration_id: int) -> OwnedDecoration:
+    """Placing, storing and redrawing queue on the garden row, and the decoration is read after the lock."""
+    await lock_farm(session, garden)
     decoration = await session.scalar(
-        select(OwnedDecoration).where(OwnedDecoration.id == decoration_id, OwnedDecoration.garden_id == garden.id)
+        select(OwnedDecoration)
+        .where(OwnedDecoration.id == decoration_id, OwnedDecoration.garden_id == garden.id)
+        .execution_options(populate_existing=True)
     )
     if decoration is None:
         raise HTTPException(404, "Decoration not found.")
@@ -155,7 +161,6 @@ async def place_decoration(
     session: AsyncSession, garden: Garden, decoration_id: int, x: int, y: int
 ) -> OwnedDecoration:
     decoration = await get_decoration(session, garden, decoration_id)
-    await lock_farm(session, garden)
     others = await session.execute(
         select(OwnedDecoration.x, OwnedDecoration.y).where(
             OwnedDecoration.garden_id == garden.id, OwnedDecoration.id != decoration.id, OwnedDecoration.x.is_not(None)
@@ -186,7 +191,16 @@ async def reconcile_decorations(session: AsyncSession, garden: Garden) -> None:
     returned = [decoration for decoration in placed if not can_place(layout, decoration.x, decoration.y, set())]
     for decoration in returned:
         decoration.x = decoration.y = None
-    logger.info(
-        "[reconcile_decorations] garden=%s size=%sx%s returned=%s",
-        garden.id, layout.width, layout.height, [decoration.id for decoration in returned],
-    )
+    if returned:
+        logger.info(
+            "[reconcile_decorations] garden=%s size=%sx%s returned=%s",
+            garden.id, layout.width, layout.height, [decoration.id for decoration in returned],
+        )
+
+
+async def reconcile_every_garden(session: AsyncSession) -> None:
+    """At start-up: decorations are tiles of a map drawn afresh from the areas, so a change to how it is drawn can
+    strand one where the hero walks."""
+    for garden in await session.scalars(select(Garden)):
+        await reconcile_decorations(session, garden)
+    await session.commit()

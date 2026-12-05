@@ -1,30 +1,38 @@
-import asyncio
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Annotated, Any
 from zoneinfo import available_timezones
-from typing import Any
 
 import httpx
-from pydantic import BaseModel, Field, FiniteFloat, field_validator
+from pydantic import AfterValidator, BaseModel, Field, FiniteFloat, field_validator
 
 from app.config import settings
+from app.outside import fetch
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 USABLE = ("name", "latitude", "longitude", "timezone")
 FETCH_SECONDS = 5
-HEADERS = {"User-Agent": "garden-game/0.1"}
 CURRENT_FIELDS = "weather_code,temperature_2m,cloud_cover,precipitation,wind_speed_10m,wind_direction_10m,is_day"
 # Rain is remembered this far back, so it must cover the longest watering interval, MAX_INTERVAL_DAYS.
 PAST_DAYS = 30
 
 
+def known_timezone(timezone: str) -> str:
+    if timezone not in available_timezones():
+        raise ValueError("unknown timezone")
+    return timezone
+
+
+KnownTimezone = Annotated[str, AfterValidator(known_timezone)]
+
+
 class Place(BaseModel):
-    name: str
-    region: str | None = Field(default=None, validation_alias="admin1")
-    country: str | None = None
-    latitude: float
-    longitude: float
-    timezone: str
+    name: Annotated[str, Field(max_length=200)]
+    region: Annotated[str | None, Field(max_length=200)] = Field(default=None, validation_alias="admin1")
+    country: Annotated[str | None, Field(max_length=200)] = None
+    latitude: Annotated[float, Field(ge=-90, le=90)]
+    longitude: Annotated[float, Field(ge=-180, le=180)]
+    timezone: KnownTimezone
 
 
 class SearchResults(BaseModel):
@@ -75,37 +83,23 @@ class CurrentAnswer(BaseModel):
 
 
 class TimezoneAnswer(BaseModel):
-    timezone: str
-
-    @field_validator("timezone")
-    @classmethod
-    def known(cls, timezone: str) -> str:
-        if timezone not in available_timezones():
-            raise ValueError("unknown timezone")
-        return timezone
+    timezone: KnownTimezone
 
 
 async def search_places(q: str, http: httpx.AsyncClient) -> list[Place]:
-    """Raises httpx.HTTPError when the request fails and ValueError when the answer is not a geocoding answer.
-    Open-Meteo leaves empty fields out, so a result without one of the USABLE fields is skipped."""
-    response = await http.get(GEOCODING_URL, params={"name": q, "count": 5})
-    response.raise_for_status()
-    results = SearchResults.model_validate_json(response.content).results
+    """Raises as `fetch` does, and ValueError when the answer is not a geocoding answer. Open-Meteo leaves empty
+    fields out, so a result without one of the USABLE fields is skipped."""
+    answer = await fetch(http, GEOCODING_URL, FETCH_SECONDS, params={"name": q, "count": 5})
+    results = SearchResults.model_validate_json(answer).results
     return [Place.model_validate(result) for result in results if all(result.get(key) is not None for key in USABLE)]
 
 
 async def get_forecast(params: dict, http: httpx.AsyncClient) -> bytes:
-    async with asyncio.timeout(FETCH_SECONDS):
-        response = await http.get(
-            f"{settings.weather_base_url}/v1/forecast", params=params, headers=HEADERS, timeout=FETCH_SECONDS
-        )
-    response.raise_for_status()
-    return response.content
+    return await fetch(http, f"{settings.weather_base_url}/v1/forecast", FETCH_SECONDS, params=params)
 
 
 async def fetch_daily(lat: float, lon: float, tz: str, http: httpx.AsyncClient) -> list[DayWeather]:
-    """Raises httpx.HTTPError when the request fails, TimeoutError when it takes longer than FETCH_SECONDS in all
-    (httpx only bounds each phase) and ValueError when the answer is not a daily forecast.
+    """Raises as `fetch` does, and ValueError when the answer is not a daily forecast.
     Open-Meteo sends null for a value it does not have, and a day with one is left out."""
     params = {
         "latitude": lat,

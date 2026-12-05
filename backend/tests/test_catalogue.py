@@ -4,8 +4,9 @@ import pytest
 
 from app.catalogue.schemas import Look, default_look
 from app.catalogue import get, match_name, search
-from app.catalogue.service import PLANTS_DIR, Catalogue, catalogue, load_entries, validate_entries
+from app.catalogue.service import PLANTS_DIR, Catalogue, catalogue, load_entries
 from app.models import Category
+from tests.fakes import validate_entries
 
 TOMATO = {
     "key": "tomato-cherry",

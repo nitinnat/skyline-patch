@@ -155,6 +155,7 @@ Watering is the rule that matters most. When a pot is due is an estimate from th
 
 - Coins and experience come from completing quests, logging milestones and logging harvests.
 - Care logged without a quest is recorded and earns nothing. Watering a pot that has a Rest marker shows a gentle note and earns nothing.
+- An open Water quest still pays when a Rest marker appears later the same day (a forecast of rain arrives after the morning's quest). It was asked for, and taking a reward back would feel like a penalty (owner decision, 2026-12-05). The rule above applies when no Water quest is open.
 - Coin amounts are tuned so that a typical winter week earns enough for one or two decorations.
 - Missed quests expire quietly at the end of the day.
 - A plant's sprite changes stage only when the owner logs a real milestone. It never advances by itself.
@@ -169,7 +170,7 @@ Claude's calls, following the owner's standing preferences:
 - **Frontend**: React, TypeScript and Tailwind. Garden mode, setup and the album are ordinary pages. Farm mode is a Phaser game mounted inside one page.
 - **Backend**: FastAPI with async SQLAlchemy, PostgreSQL and Alembic, with dependencies managed by Poetry. It owns the garden, Care Profiles, quest rules, Care Log, rewards, farm items and photos.
 - **One source of truth**: both modes read and write through the same API, so they always agree.
-- **Running it**: everything runs in Docker through docker-compose, on any machine with Docker. The owner chooses which. In stage 1 it is reached over the home network with no sign-in, so that machine must be awake when the game is used.
+- **Running it**: everything runs in Docker through docker-compose, on any machine with Docker. The owner chooses which. In stage 1 it was reached over the home network with no sign-in; since 2026-12-05 other devices pair once with a code (see "Playing from other devices" below). The machine must be awake when the game is used.
 - **Weather**: Open-Meteo, which needs no account or key.
 - **Care Profiles**: written by a Claude model as structured data when a species is first added.
 - **Art**: free pixel-art packs for the world, in one consistent tile size and style. Only public-domain (CC0) or attribution-only licences are acceptable, because the game may be opened to other people later. Pack art may be edited and combined. Potted plants seen from above are unlikely to exist in any pack, so the plan includes making them: a pot sprite plus a plant sprite set per category (leafy herb, fruiting, flowering, succulent, shrub and a generic set), each with seedling, growing, flowering or fruiting, and dormant stages. These may be drawn or AI-generated, and must be original. Nothing is bought without asking the owner. Every licence is recorded in the repository.
@@ -307,8 +308,8 @@ When nothing fits, the last row reads `Not here? Search online for "<text>"`. Th
   - Stage 1's six free-text detail keys are dropped; nothing ever displayed them. `light` and `notes` are shown under the plant's name on the pot sheet and on the farm's plant card, and `light` in the picker row.
   - `form`: which 3D model to use (see part 3)
   - `accent`: the colour of its flower or fruit, when it has one
-- The care profile table gains nullable `catalogue_key`, `form`, `accent`, `light` and `notes` columns. A profile row is created from the entry the first time that plant is added, with `needs_review` false. The owner's later edits live on that row, as now.
-- If a profile for the same plant name already exists (the demo garden's Basil, for example), it is reused: its numbers are kept as they are, and its empty catalogue columns are filled from the entry. A one-off step in the migration does the same for every existing profile whose name matches an entry, so plants added before the catalogue get their proper look. No number on an existing profile is changed.
+- As built: the care profile table gained nullable `catalogue_key`, `model`, `form`, `light` and `notes` columns and a `look` JSON column (leaf, flower and fruit shapes, colours and sizes) in place of `accent`. A profile row is created from the entry the first time that plant is added, with `needs_review` false. The owner's later edits to the numbers live on that row.
+- How a linked profile looks (`model`, `form`, `look`, `light`, `notes`) is read from its catalogue entry each time it is shown, so the catalogue's latest word wins; the stored columns speak only for an online estimate, which has no entry. If a profile for the same plant name already exists (the demo garden's Basil, for example), it is reused, its numbers are kept and it is linked to the entry. A one-off step in the migration links every existing profile whose name matches an entry. No number on an existing profile is changed.
 - The numbers are written by the build agents from horticultural knowledge. Every entry is range-checked by tests, and a sample of at least one entry in ten is compared with the NC State Extension Plant Toolbox page for that plant (hardiness zone and light). Disagreements are fixed or recorded. The file's header says plainly where the numbers come from.
 - A new plant in a pot the owner already answers quests for is tuned by those answers, as now. The catalogue is a starting point.
 
@@ -316,7 +317,7 @@ When nothing fits, the last row reads `Not here? Search online for "<text>"`. Th
 
 - Names: iNaturalist's taxon autocomplete, restricted to plants. No key. Results are shown to the owner; the first hit is often wrong for everyday names, which is why the owner picks.
 - Botany: a slimmed copy of Kew's World Checklist of Vascular Plants, bundled with the backend (species, family, life form, climate; about 3 MB compressed; licence CC BY 3.0, credited in the repository). The chosen scientific name is looked up in it. The full checklist downloaded without trouble on the build machine on 2026-12-03 (`https://sftp.kew.org/pub/data-repositories/WCVP/wcvp.zip`, 84 MB). If a download is refused during the build, the builder stops and reports; the refusal is not worked around.
-- A short description: the first sentence or two of the Wikipedia summary for the species, stored as the profile's `notes`, shown with a link to the article. Skipped without fuss if it fails.
+- A short description: the first sentence or two of the Wikipedia summary for the species, at most 300 characters, stored as the profile's `notes`. No link to the article is kept. Skipped without fuss if it fails.
 - Test fakes for both services are copied from one real answer each.
 - Numbers, by fixed and tested rules:
   - `category` from life form and family, with a hand list of fruiting genera
@@ -328,7 +329,7 @@ When nothing fits, the last row reads `Not here? Search online for "<text>"`. Th
 
 ### What happens to the AI writer
 
-It is switched off: nothing calls it. Its code and the `anthropic` dependency stay in place until the owner says to remove them, because removal is a deletion.
+Removed on 2026-12-05 with the owner's yes: the writer, its config, the `anthropic` dependency and their tests are gone. The profile numbers and defaults it shared with the catalogue live in `app/profiles/data.py`.
 
 ## Part 2: easier setup
 
@@ -394,6 +395,53 @@ The owner: "I just like the farm... the farm aesthetic is just way better done. 
 - The layout is edited on the farm: "Edit layout" lets the owner drag across a yard's free cells to add a plant there, drag pots within their yard to move them, and tap a pot to change it. Taps open a pot only when they land on that pot.
 - Setup keeps garden details, the character, and the areas list (name, size, facing, rain, kind). Planting and arranging happen on the farm.
 - The section below still applies, with "the 3D area" read as "the pot's yard on the farm".
+
+## Retired code removed (owner decision, 2026-12-05)
+
+The owner agreed to delete everything retired. On the backend side that is the AI care-profile writer and the `anthropic` dependency (above), `GET /api/care-profiles/{id}` and `POST /api/care-log/{id}/photo` (no live caller; pot photos go through `POST /api/pots/{id}/photo`), the duplicate `needs_review` flag in responses (`estimated` carries it), and helpers only the tests used. The frontend removals (the Phaser farm and sprite pipeline, the flat garden and balcony scene, the flat setup editors) are recorded with the frontend clean-up. `/gallery` and `/sound` stay in the build, unlinked.
+
+## Playing from other devices: pair once over HTTPS (owner decisions, 2026-12-05)
+
+- **Laptop:** its own browser opens the game at `http://localhost:5180` and needs nothing more.
+- **Phones:** they open `https://<laptop>.local:5181`, the first usable name in `LAN_HOSTS` in `.env`. The backend uses only `.local` names and private IPv4 addresses, normalised, in one list for the certificate and the QR code. Port 5181 is HTTPS only.
+- **The certificates:**
+  - On its first start the backend makes a local certificate authority (CA) in its own `local_ca` volume. The frontend never mounts that volume.
+  - It publishes a server certificate for `LAN_HOSTS`, its key and the laptop secret into `local_tls`. Each file is written beside its place and renamed over it, the key before the certificate.
+  - The server certificate lasts 397 days, inside Apple's limit. It is remade when the names or the CA change, a month before it ends, or if it no longer matches its key. The backend checks this at start-up and twice a day.
+  - The frontend follows the certificate file and swaps in the new pair without a restart.
+  - The CA carries critical name constraints (`localhost`, `.local`, the private ranges). Phones that honour them, as current iOS and Android do, trust it only for those names. A client may ignore constraints on a trust anchor it installed itself, which is why the key stays backend-only.
+  - The backend warns six months before the CA's ten years end. The README has the replacement steps: remove `local_ca`, start again, retrust on each phone.
+- **Trusting it on a phone, authenticated:**
+  - Only the laptop hands out the CA (`/api/pairing/ca.mobileconfig`, `/api/pairing/ca.crt`). A phone fetching it over the network, before it trusts anything, could not tell it from one swapped in on the way.
+  - The owner downloads it on the laptop and sends it by AirDrop, Nearby Share or a cable. These are device-to-device channels that a Wi-Fi intermediary cannot rewrite.
+  - Before turning on trust, the owner compares the SHA-256 fingerprint the phone shows with the one in Setup's Phones panel.
+  - The phone's pairing screen offers no download, and says to stop if the browser warns the connection is not private.
+- **Pairing:**
+  - "Pair a phone" opens a five-minute challenge with two secrets:
+    - a 6-digit code to type;
+    - a 256-bit token in the Phones panel's QR code (`https://<laptop>.local:5181/#pair=<token>`). The fragment never leaves the phone's browser; the pairing screen posts it and wipes it from the address bar.
+  - Typed codes are limited to ten tries a minute across all devices, which share one proxy and have no address the backend can see, and a code dies after five wrong guesses. A hostile device can therefore force that.
+  - The token cannot be guessed, so it has no limit, and noise against the typed code cannot stop the owner pairing by QR. Issuing a challenge starts a fresh attempt window.
+  - The panel follows each challenge by its id, so a late answer about a replaced one never hides the new code, and says when a typed code has been burned.
+- **The pairing cookie:**
+  - It is a 400-day httpOnly, SameSite=Strict, Secure cookie. The backend keeps a hash of it, with a name from the browser, when it paired and when it was last seen, and refuses it after 400 days even if a browser still sends it.
+  - Removing a device makes its next request fail, and losing access by either signal clears everything the browser had loaded. Private answers carry `Cache-Control: private, no-store`.
+- **How the backend knows the laptop:**
+  - Docker Desktop hides client addresses, so the frontend server listens twice: on 5173, published on the laptop's loopback only as 5180, and on 5174, published to the network as 5181.
+  - Before anything is proxied, it replaces `x-garden-ingress` on every request. The loopback listener's value carries a secret the backend wrote at start-up, and every other request is `lan`.
+  - The backend accepts only an exact match. With no secret yet, nothing is the laptop.
+  - The backend port is not published. This relies on a loopback publish that other machines cannot reach: Docker Desktop, or Docker Engine 28 or later.
+- **Admission:**
+  - Before any route runs and before any request body is read, the backend decides whether a request is from the laptop, a paired device, or nobody. Every route except pairing and health, and every photo under `/media`, needs the laptop or a paired device.
+  - Every `/api` request must carry `X-Garden-Request: 1`, which the game's own fetches send. Another site cannot add it without a CORS preflight, which nothing answers, and a link or form cannot add it at all, so no navigation can trigger a write or a quest sync. The only exceptions are the image and download links above and health.
+- **Also refused:**
+  - Host names other than `localhost`, private addresses and `.local` names (against DNS rebinding).
+  - Any request whose `Origin` is not this listener's scheme and host, or whose `Sec-Fetch-Site` shows another site. Each is checked whenever it is sent.
+  - Pairing bodies over 1 KB and other bodies over about 10 MB, before they are read.
+  - A body that does not arrive within 10 seconds.
+  - An upload slower than 60 seconds, or more than two at once. An upload is the photo route, or any multipart body as the form parser itself recognises one.
+- **Photos:** capped at 2 GB in all, checked and written one at a time.
+- **PWA:** phones get a secure context, which installing as an app needs. Adding to the iPhone home screen works through the existing Apple meta tags. Android's install prompt also needs a web app manifest with icons, which the game does not have yet.
 
 ## Live weather in the world (owner request, 2026-12-04)
 
