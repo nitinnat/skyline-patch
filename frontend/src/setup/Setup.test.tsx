@@ -25,6 +25,7 @@ vi.mock('../world', async (importOriginal) => {
       onTick: () => () => {},
       invalidate() {},
       pause() {},
+      drawn: () => ({ calls: 0, triangles: 0 }),
       dispose() {},
     }),
     buildHero: (options: unknown) => {

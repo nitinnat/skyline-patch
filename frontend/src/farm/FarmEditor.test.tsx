@@ -123,8 +123,8 @@ function held() {
 
 async function openPicker(user: User, rect: CellRect = { x: 1, y: 0, w: 1, h: 1 }) {
   await select(rect)
-  await user.click(screen.getByRole('button', { name: 'Add plant here' }))
-  return within(await screen.findByRole('dialog', { name: /^Plant at / }))
+  await user.click(screen.getByRole('button', { name: 'Plant here' }))
+  return within(await screen.findByRole('dialog', { name: /^Plant in / }))
 }
 
 test('Arrange puts the farm into edit mode, hides the dock, and Done brings it back', async () => {
@@ -138,19 +138,30 @@ test('Arrange puts the farm into edit mode, hides the dock, and Done brings it b
   expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
 })
 
-test('a selection names its size and yard until it is cleared', async () => {
+test('a selection says what fits there and in which yard, never grid squares, until it is cleared', async () => {
   serveGarden()
   const { user } = await editFarm()
 
   const cleared = vi.fn()
   offs.push(bridge.on('clear-selection', cleared))
   await select({ x: 1, y: 0, w: 2, h: 2 })
-  expect(screen.getByText('2 by 2 feet in Front yard')).toBeInTheDocument()
-  expect(screen.getByText('From column 2, row 1')).toBeInTheDocument()
+  expect(screen.getByText('Room for a big tub')).toBeInTheDocument()
+  expect(screen.getByText('In Front yard')).toBeInTheDocument()
+  expect(document.body).not.toHaveTextContent(/column|row \d|feet/)
   await user.click(screen.getByRole('button', { name: 'Clear' }))
   expect(cleared).toHaveBeenCalledOnce()
 
-  expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Plant here' })).not.toBeInTheDocument()
+})
+
+test('a long strip and a wide patch are named as a planter and a raised bed', async () => {
+  serveGarden()
+  await editFarm()
+
+  await select({ x: 0, y: 1, w: 3, h: 1 })
+  expect(screen.getByText('Room for a long planter')).toBeInTheDocument()
+  await select({ x: 0, y: 1, w: 3, h: 2 })
+  expect(screen.getByText('Room for a raised bed')).toBeInTheDocument()
 })
 
 test('a free spot and then a plant makes a pot there with that plant', async () => {
@@ -166,7 +177,8 @@ test('a free spot and then a plant makes a pot there with that plant', async () 
   const { user } = await editFarm()
 
   const picker = await openPicker(user)
-  expect(screen.getByRole('dialog', { name: 'Plant at column 2, row 1' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Plant in Front yard' })).toBeInTheDocument()
+  expect(picker.getByText('Room for a small pot')).toBeInTheDocument()
   await user.type(picker.getByLabelText('Search plants'), 'tul')
   const tulsi = await picker.findByRole('button', { name: /^Tulsi/ })
   expect(searches).toEqual(['tul'])
@@ -182,7 +194,7 @@ test('a free spot and then a plant makes a pot there with that plant', async () 
   await user.click(picker.getByRole('button', { name: 'Plant it' }))
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Plant here' })).not.toBeInTheDocument()
   expect(calls).toEqual([
     ['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'L', plant: { catalogue_key: 'tulsi', stage: 'seedling' } }],
   ])
@@ -194,8 +206,9 @@ test('a selection of several squares makes one pot with that footprint, in the y
   const { user } = await editFarm()
 
   await select({ x: 0, y: 0, w: 2, h: 2 }, 2)
-  await user.click(screen.getByRole('button', { name: 'Add plant here' }))
-  const picker = within(await screen.findByRole('dialog', { name: 'Plant at column 1, row 1, 2 by 2 feet' }))
+  await user.click(screen.getByRole('button', { name: 'Plant here' }))
+  const picker = within(await screen.findByRole('dialog', { name: 'Plant in Balcony' }))
+  expect(picker.getByText('Room for a big tub')).toBeInTheDocument()
   await user.type(picker.getByLabelText('Search plants'), 'tul')
   await user.click(await picker.findByRole('button', { name: /^Tulsi/ }))
   expect(picker.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true')
@@ -383,7 +396,7 @@ test('cancelling a move leaves the pot where it is, and the next selection is a 
   expect(screen.queryByText('Tap a free spot in the same yard.')).not.toBeInTheDocument()
 
   await openPicker(user, { x: 5, y: 3, w: 1, h: 1 })
-  expect(screen.getByRole('dialog', { name: 'Plant at column 6, row 4' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Plant in Front yard' })).toBeInTheDocument()
 })
 
 test('Add another plant puts the chosen plant into the same pot', async () => {
@@ -498,7 +511,7 @@ test('the pot panel changes the footprint, and says when it does not fit', async
 
   await openPot(1)
   const sheet = within(await screen.findByRole('dialog', { name: 'Basil' }))
-  expect(sheet.getByText('Front yard, column 1, row 1, 1 by 1 feet')).toBeInTheDocument()
+  expect(sheet.getByText('Medium pot in Front yard')).toBeInTheDocument()
   expect(sheet.getByRole('button', { name: 'Cover less width' })).toBeDisabled()
   await user.click(sheet.getByRole('button', { name: 'Cover more width' }))
   await waitFor(() =>
@@ -527,7 +540,7 @@ test('a move the farm refuses says why in the fixed slot, and the next action cl
   expect(screen.queryByText("Keep it inside the yard's squares.")).not.toBeInTheDocument()
 })
 
-test('a pot tapped while squares are selected drops the selection, so Add plant here cannot act on it later', async () => {
+test('a pot tapped while squares are selected drops the selection, so Plant here cannot act on it later', async () => {
   serveGarden()
   await editFarm()
   const cleared = vi.fn()
@@ -537,7 +550,7 @@ test('a pot tapped while squares are selected drops the selection, so Add plant 
   await openPot(1)
 
   expect(await screen.findByRole('button', { name: 'Move' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Add plant here' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Plant here' })).not.toBeInTheDocument()
   expect(cleared).toHaveBeenCalledOnce()
 })
 
