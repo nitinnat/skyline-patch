@@ -346,6 +346,7 @@ export interface CatalogueItem {
   walkable: boolean
   w: number
   h: number
+  season: Season | null
 }
 
 export interface Decoration {
