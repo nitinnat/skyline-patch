@@ -68,7 +68,6 @@ export function frameGround(
   return { focus, distance }
 }
 
-export const MEDIUM = 15
 // The gardener, head to toe, in tiles.
 export const HERO_TALL = 2.2
 
@@ -107,8 +106,10 @@ export function footprint(distance: number, aspect: number, fov = FOV, tilt = TI
   return { half: top.x, far: top.z, near: bottom.z }
 }
 
-// The world the screen may show: the map, and past its far edge the border trees' crowns, which cover `SLACK` tiles
-// beyond it. A pan rests `GIVE` inside that, so its rubber band never reaches past the world into empty space.
+// The world the screen may show: the map, the woods `RIM` tiles deep all round it, and past their far edge the trees'
+// crowns, which cover `SLACK` tiles beyond. A pan rests `GIVE` inside that, so its rubber band never reaches past the
+// world into empty space.
+export const RIM = 10
 export const SLACK = 1.5
 export const GIVE = 1
 
@@ -116,15 +117,15 @@ export const GIVE = 1
 export function viewLimits(distance: number, aspect: number, width: number, depth: number, fov = FOV) {
   const { half, far, near } = footprint(distance, aspect, fov)
   return {
-    x: [GIVE + half, width - GIVE - half] as [number, number],
-    z: [GIVE - SLACK - far, depth - GIVE - near] as [number, number],
+    x: [GIVE - RIM + half, width + RIM - GIVE - half] as [number, number],
+    z: [GIVE - RIM - SLACK - far, depth + RIM - GIVE - near] as [number, number],
   }
 }
 
 // The farthest the camera may go: the whole screen still shows the world, however the screen is shaped.
 export function farthestFor(aspect: number, width: number, depth: number, fov = FOV) {
   const { half, far, near } = footprint(1, aspect, fov)
-  return Math.min((width - 2 * GIVE) / (2 * half), (depth + SLACK - 2 * GIVE) / (near - far))
+  return Math.min((width + 2 * (RIM - GIVE)) / (2 * half), (depth + SLACK + 2 * (RIM - GIVE)) / (near - far))
 }
 
 export const clampDistance = (distance: number, aspect: number, width: number, depth: number) =>

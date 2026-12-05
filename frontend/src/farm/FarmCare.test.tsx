@@ -842,25 +842,20 @@ test('a failed answer in Today shows why over the title, so its buttons stay put
   expect(quest.getByRole('button', { name: 'Brought it out' })).toBeEnabled()
 })
 
-test('opening Today or the weather leaves the camera alone, and a quest visit frames past the dipped sheet', async () => {
+test('the farm hears how much the Today sheet covers through a visit, and again as it rises back after it', async () => {
   const bottoms = measureSheets()
   const user = renderFarm()
   await screen.findByRole('navigation', { name: 'Game' })
   await waitFor(() => expect(bottoms).not.toEqual([]))
 
   const today = await openToday(user)
-  expect(new Set(bottoms)).toEqual(new Set([0]))
+  await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.62)))
   act(() => bridge.emit('visits-pending', true))
   await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.34)))
   act(() => bridge.emit('visits-pending', false))
-  await waitFor(() => expect(bottoms.at(-1)).toBe(0))
-  const since = bottoms.length
+  await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.62)))
   await user.click(today.getByRole('button', { name: 'Close' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  await user.click(screen.getByRole('button', { name: 'Weather' }))
-  await screen.findByRole('dialog', { name: '72°F' })
-
-  expect(new Set(bottoms.slice(since))).toEqual(new Set([0]))
+  await waitFor(() => expect(bottoms.at(-1)).toBe(0))
 })
 
 test('an answer that reaches a level shows the level card, and one that does not shows none', async () => {

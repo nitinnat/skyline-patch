@@ -65,6 +65,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [visiting, setVisiting] = useState(false)
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
+  const pill = useRef<HTMLButtonElement>(null)
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
   const { toast, show } = useToast()
@@ -139,31 +140,28 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     }
   }, [])
   const panelShown = wide && panelOpen && !!today.data && !editing
-  // Opening a panel leaves the camera where it is. Only a pot sheet (the farm's, or Arrange's, the one sheet that
-  // reports a cover while arranging), which keeps its pot in view, and a quest visit, which frames its pot beside
-  // whatever is open, make the farm look past what covers it.
-  const framing = overlay.kind === 'pot' || editing || visiting
+  const pillShown = wide && !!today.data && !panelOpen && !editing
+  // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
+  // panel or sheet. The camera leaves a view at rest where it is as a panel opens; it frames the gardener, his visits
+  // and a pot sheet's pot in what is left open.
   useEffect(() => {
     if (!scene.generation) return
     const report = () =>
       bridge.emit('set-view-inset', {
-        left: framing ? (aside.current?.getBoundingClientRect().right ?? 0) : 0,
-        right: framing ? cover.right : 0,
-        top: header.current?.getBoundingClientRect().bottom ?? 0,
-        bottom: Math.max(
-          framing ? cover.bottom : 0,
-          window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight),
-        ),
+        left: aside.current?.getBoundingClientRect().right ?? 0,
+        right: cover.right,
+        top: Math.max(header.current?.getBoundingClientRect().bottom ?? 0, pill.current?.getBoundingClientRect().bottom ?? 0),
+        bottom: Math.max(cover.bottom, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
       })
     report()
     const observer = new ResizeObserver(report)
-    for (const element of [header.current, aside.current, base.current]) if (element) observer.observe(element)
+    for (const element of [header.current, aside.current, pill.current, base.current]) if (element) observer.observe(element)
     window.addEventListener('resize', report)
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', report)
     }
-  }, [scene.generation, panelShown, editing, cover, framing])
+  }, [scene.generation, panelShown, pillShown, editing, cover])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()
@@ -266,8 +264,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         }}
       />
 
-      {wide && today.data && !panelOpen && !editing && (
+      {pillShown && (
         <button
+          ref={pill}
           type="button"
           aria-expanded={false}
           aria-label={`Today, ${open} to do`}
@@ -293,7 +292,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </aside>
       )}
 
-      <div className="pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
+      <div ref={base} className="pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)]">
         {today.isError && !editing && (
           <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
         )}
@@ -322,7 +321,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'placed', chosen: placing })} />
           </div>
         )}
-        <div ref={base} className="grid w-full justify-items-center gap-3">
+        <div className="grid w-full justify-items-center gap-3">
           {editing ? (
             <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
           ) : (

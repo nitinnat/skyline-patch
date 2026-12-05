@@ -1,19 +1,15 @@
 import type { ViewInset } from './bridge'
-import { type Box2, gateInset, insetMatters } from './edit'
+import { gateInset } from './edit'
 import {
   approach,
   clampDistance,
-  FOV,
   frameGround,
   GIVE,
   type Ground,
   groundAt,
   hold,
-  MEDIUM,
   nearestFor,
-  reach,
   rubberBand,
-  screenOf,
   settle,
   viewLimits,
   zoomToward,
@@ -33,12 +29,18 @@ export interface Box {
   h: number
 }
 
-// What the camera is doing. A held pot (`frozen`), a pot sheet and the HUD inset are separate, orthogonal state.
+export interface Placed {
+  focus: Ground
+  distance: number
+}
+
+// What the camera is doing. A held pot (`frozen`), a pot sheet and the HUD inset are separate, orthogonal state. A
+// glide asks where it is going every frame, so a panel that moves meanwhile still lands the view in the open area.
 export type CameraMode =
   | { kind: 'free'; velocity: Ground }
   | { kind: 'follow' }
   | { kind: 'pan'; grab: Ground; raw: Ground; last: [number, number, number]; velocity: Ground }
-  | { kind: 'glide'; left: Ground }
+  | { kind: 'glide'; goal: () => Placed }
 
 export const around = ({ x, z }: Ground): Box => ({ x: x - 0.5, y: z - 0.5, w: 1, h: 1 })
 
@@ -60,13 +62,12 @@ export class FarmCamera {
   // A box that following keeps in view beside the hero, such as the pot a quest visit walks him to, and the distance
   // the view had when the first was set: following zooms out as far as both need, and back in no closer than that.
   alongside: { box: Box; distance: number } | null = null
-  private zoomTarget: number | null = null
-  // The zoom following keeps, which it comes back to after coming closer to show the gardener beside a world edge.
+  // The zoom following keeps when no visit asks for more.
   private wanted = 20
   private waiting: ViewInset | null = null
   private kept: Box | null = null
   private sheetPot: Box | null = null
-  private beforeSheet: { focus: Ground; distance: number } | null = null
+  private beforeSheet: Placed | null = null
   private unsettled = false
   private map = { width: 1, depth: 1, yards: [] as Box[] }
 
@@ -92,22 +93,16 @@ export class FarmCamera {
     return viewLimits(distance, this.aspect(), this.map.width, this.map.depth)
   }
 
-  // Where the view goes to show `centre` in the middle of the uncovered area. Near the world's edge it stops short so
-  // the screen never shows past the world, and when that would leave `centre` outside the middle of the uncovered area
-  // it comes closer, down to the nearest zoom, until it shows there.
-  private place(centre: Ground, distance: number) {
-    const { width, height } = this.view()
-    const { left, right, top, bottom } = this.inset
-    const open = { x: (width - left - right) / width, z: (height - top - bottom) / height }
-    const nearest = this.clamp(nearestFor(this.aspect()))
-    for (let at = this.clamp(distance); ; at = Math.max(nearest, at * 0.92)) {
+  // Where the view goes to show `centre` in the middle of the uncovered area, stopping short of the world's edge. A
+  // zoom the owner chose is kept as it is. A framing zoom may come closer, down to `nearest`, when the edge would keep
+  // `centre` out of the middle: the farthest zoom of a tall phone has no room left to move into the ground.
+  private place(centre: Ground, distance: number, nearest = distance): Placed {
+    for (let at = this.clamp(distance); ; at = Math.max(this.clamp(nearest), at * 0.95)) {
       const shift = this.shiftFrom(centre, at)
       const goal = { x: centre.x + shift.x, z: centre.z + shift.z }
       const limits = this.limits(at)
       const focus = { x: hold(goal.x, limits.x), z: hold(goal.z, limits.z) }
-      const half = reach(at, FOV, this.aspect())
-      const off = { x: Math.abs(focus.x - goal.x) / (half.x * open.x), z: Math.abs(focus.z - goal.z) / (half.z * open.z) }
-      if (at <= nearest || Math.max(off.x, off.z) <= 0.3) return { focus, distance: at }
+      if (at <= this.clamp(nearest) || Math.hypot(focus.x - goal.x, focus.z - goal.z) < 0.3) return { focus, distance: at }
     }
   }
 
@@ -149,54 +144,45 @@ export class FarmCamera {
     return { centre: focus, distance: (distance * Math.max(height, 1)) / tall }
   }
 
-  // A yard filling the uncovered area. A yard wider than that area, as on a portrait phone, shows at full depth with
-  // its sides cropped around the pots in it, rather than shrunk to a strip with empty ground above and below.
-  fill(yard: Box, pots: Box[]) {
-    const whole = this.frame([yard])
-    if (this.aspect() >= 1) return whole
-    const strip = this.frame([{ ...yard, w: 1, x: yard.x + yard.w / 2 - 0.5 }])
-    if (whole.distance <= strip.distance) return whole
-    const { width } = this.view()
-    const half = (reach(strip.distance, FOV, this.aspect()).x * (width - this.inset.left - this.inset.right)) / width
-    const shown = pots.length ? pots : [yard]
-    const left = Math.min(...shown.map(({ x }) => x))
-    const right = Math.max(...shown.map(({ x, w }) => x + w))
-    const middle = hold((left + right) / 2, [yard.x - 0.6 + half, yard.x + yard.w + 0.6 - half])
-    return { centre: { x: middle, z: strip.centre.z }, distance: strip.distance }
-  }
-
-  lookAt({ centre, distance }: { centre: Ground; distance: number }, now: boolean) {
+  // Shows these boxes whole in the uncovered area, at once or by a glide.
+  lookAt(boxes: Box[], now: boolean) {
     if (this.panning) return
-    const { focus: goal, distance: target } = this.place(centre, distance)
-    if (now) {
-      this.distance = target
-      this.focus = goal
-      this.zoomTarget = null
-      this.mode = { kind: 'free', velocity: STILL }
+    const goal = () => {
+      const { centre, distance } = this.frame(boxes)
+      return this.place(centre, distance, 0)
+    }
+    if (!now) {
+      this.mode = { kind: 'glide', goal }
       return
     }
-    this.mode = { kind: 'glide', left: { x: goal.x - this.focus.x, z: goal.z - this.focus.z } }
-    this.zoomTarget = target
+    const { focus, distance } = goal()
+    this.focus = focus
+    this.distance = distance
+    this.mode = { kind: 'free', velocity: STILL }
   }
 
   // A pan or pinch owns the camera until the pointer lets go: walking or Find me meanwhile does not take it over.
   follow() {
     if (this.mode.kind === 'pan' || this.mode.kind === 'follow') return
-    this.wanted = this.zoomTarget ?? this.distance
-    this.zoomTarget = null
+    this.wanted = this.mode.kind === 'glide' ? this.mode.goal().distance : this.distance
     this.mode = { kind: 'follow' }
   }
 
+  // Find me stands back to twice the nearest zoom: his whole figure, with the ground he stands on round him.
   findHero() {
     if (this.mode.kind === 'pan') return
     this.follow()
-    this.wanted = this.clamp(MEDIUM)
+    this.wanted = this.clamp(2 * nearestFor(this.aspect()))
+  }
+
+  atLimit() {
+    return { nearest: this.distance <= this.clamp(0) + 0.01, farthest: this.distance >= this.clamp(Infinity) - 0.01 }
   }
 
   // A box the view keeps framed in the uncovered area as the HUD around it changes, such as the yard being arranged.
   keep(box: Box | null, now = false) {
     this.kept = box
-    if (box) this.lookAt(this.frame([box]), now)
+    if (box) this.lookAt([box], now)
   }
 
   setAlongside(box: Box | null) {
@@ -210,7 +196,6 @@ export class FarmCamera {
   panStart(clientX: number, clientY: number) {
     const grab = this.groundUnder(clientX, clientY)
     if (!grab) return
-    this.zoomTarget = null
     this.mode = { kind: 'pan', grab, raw: { ...this.focus }, last: [this.focus.x, this.focus.z, performance.now()], velocity: STILL }
   }
 
@@ -246,7 +231,7 @@ export class FarmCamera {
     const from = pan ? pan.raw : this.focus
     const point = this.groundUnder(clientX, clientY, from)
     const next = this.clamp(this.distance * ratio)
-    this.zoomTarget = null
+    if (this.mode.kind === 'glide') this.mode = { kind: 'free', velocity: STILL }
     const to = point ? zoomToward(from, point, next / this.distance) : from
     if (pan) pan.raw = to
     else this.focus = to
@@ -273,55 +258,25 @@ export class FarmCamera {
     if (apply) this.placeInset(apply)
   }
 
-  // A changed inset glides the view so the ground at the middle of the old uncovered area ends up at the middle of
-  // the new one: what the owner was looking at stays in sight as a panel opens or closes.
+  // The inset is the whole of what covers the view, panels included. A view at rest stays where it is as a panel opens
+  // or closes; following, a glide, the kept yard and a pot sheet's pot use the new uncovered area.
   private placeInset(inset: ViewInset) {
     const first = Object.values(this.inset).every((side) => !side)
-    const view = this.view()
-    const covered = inset.bottom > view.height * TALL_SHEET || (inset.right > 0 && this.mode.kind !== 'follow')
+    const covered = inset.bottom > this.view().height * TALL_SHEET || (inset.right > 0 && this.mode.kind !== 'follow')
+    this.inset = inset
     if (covered && this.sheetPot) {
       this.beforeSheet ??= { focus: { ...this.focus }, distance: this.distance }
-      this.inset = inset
       const { x, y, w, h } = this.sheetPot
-      return this.lookAt(this.frame([{ x: x - 1.5, y: y - 1.5, w: w + 3, h: h + 3 }]), false)
+      return this.lookAt([{ x: x - 1.5, y: y - 1.5, w: w + 3, h: h + 3 }], false)
     }
     if (!covered && this.beforeSheet) {
-      const { focus, distance } = this.beforeSheet
+      const before = this.beforeSheet
       this.beforeSheet = null
-      this.inset = inset
-      if (this.mode.kind === 'follow') return
-      this.mode = { kind: 'glide', left: { x: focus.x - this.focus.x, z: focus.z - this.focus.z } }
-      this.zoomTarget = distance
+      if (this.mode.kind !== 'follow') this.mode = { kind: 'glide', goal: () => before }
       return
     }
-    const middle = ({ left, right, top, bottom }: ViewInset) =>
-      this.groundUnder(view.left + left + (view.width - left - right) / 2, view.top + top + (view.height - top - bottom) / 2)
-    const before = middle(this.inset)
-    const after = middle(inset)
-    const matters = insetMatters(this.inset, inset, view.width, view.height, this.yardBoxes())
-    this.inset = inset
     if (first && this.mode.kind !== 'follow' && this.mode.kind !== 'pan') return this.onFirstInset()
-    if (this.kept && this.mode.kind !== 'pan') return this.lookAt(this.frame([this.kept]), false)
-    if (!matters || !before || !after || this.mode.kind === 'follow' || this.mode.kind === 'pan') return
-    const left = this.mode.kind === 'glide' ? this.mode.left : STILL
-    this.mode = { kind: 'glide', left: { x: left.x + before.x - after.x, z: left.z + before.z - after.z } }
-  }
-
-  // Where each yard lies on screen now, for deciding whether a new HUD inset would cover one.
-  private yardBoxes(): Box2[] {
-    const { width, height } = this.view()
-    const aspect = this.aspect()
-    return this.map.yards.map(({ x, y, w, h }) => {
-      const corners = [
-        { x, z: y },
-        { x: x + w, z: y },
-        { x, z: y + h },
-        { x: x + w, z: y + h },
-      ].map((corner) => screenOf(corner, this.focus, this.distance, aspect, FOV))
-      const xs = corners.map(([sx]) => ((sx + 1) / 2) * width)
-      const ys = corners.map(([, sy]) => ((1 - sy) / 2) * height)
-      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
-    })
+    if (this.kept && this.mode.kind !== 'pan') this.lookAt([this.kept], false)
   }
 
   // One frame. Returns true when the view has just come to rest after a pan, a fling or a zoom.
@@ -332,10 +287,6 @@ export class FarmCamera {
       this.placeInset(inset)
     }
     if (frozen) return false
-    if (this.zoomTarget !== null) {
-      this.distance = approach(this.distance, this.zoomTarget, dt, 4)
-      if (Math.abs(this.distance - this.zoomTarget) < 0.05) this.zoomTarget = null
-    }
     const limits = this.limits()
     const mode = this.mode
     if (mode.kind === 'pan') {
@@ -348,11 +299,11 @@ export class FarmCamera {
       this.focus = { x: x.at, z: z.at }
       mode.velocity = { x: x.velocity, z: z.velocity }
     } else if (mode.kind === 'glide') {
-      const share = 1 - Math.exp(-8 * dt)
-      const step = { x: mode.left.x * share, z: mode.left.z * share }
-      this.focus = { x: this.focus.x + step.x, z: this.focus.z + step.z }
-      mode.left = { x: mode.left.x - step.x, z: mode.left.z - step.z }
-      if (Math.abs(mode.left.x) + Math.abs(mode.left.z) <= 0.001) this.mode = { kind: 'free', velocity: STILL }
+      const { focus, distance } = mode.goal()
+      this.focus = { x: approach(this.focus.x, focus.x, dt, 8), z: approach(this.focus.z, focus.z, dt, 8) }
+      this.distance = approach(this.distance, distance, dt, 4)
+      const left = Math.abs(focus.x - this.focus.x) + Math.abs(focus.z - this.focus.z)
+      if (left <= 0.001 && Math.abs(distance - this.distance) < 0.01) this.mode = { kind: 'free', velocity: STILL }
     } else {
       const goal = this.alongside
         ? this.frame([around(hero), this.alongside.box])

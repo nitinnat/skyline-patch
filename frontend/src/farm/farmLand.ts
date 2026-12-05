@@ -3,7 +3,8 @@ import type { FarmOut } from '../api/types'
 import { treeLook, type WorldLook } from '../world/palette'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, POT_DIMS, setPlantSway, soilHeight } from '../world'
 import { buildingModel, FENCE, gate, type Glow, paint, part, TREE } from './farmModels'
-import { type FarmPlan, footprintScale, type PlannedPot, plantSpots } from './farmPlan'
+import { type FarmPlan, footprintScale, type PlannedPot, plantSpots, type Tree } from './farmPlan'
+import { RIM } from './follow'
 import { meadowGround } from './meadow'
 
 const MARKER_SCALE = 1.25
@@ -69,6 +70,35 @@ function signMaker(boards: THREE.MeshStandardMaterial[]) {
   }
 }
 
+// Trees in a few instanced meshes, coloured for the season. The woods off the map cast no shadow: the sun's shadow
+// camera covers only the map, and they would double the triangles of the shadow pass.
+function forest(land: THREE.Group, planned: Tree[], look: WorldLook, shadow: boolean) {
+  const bark = paint(look.bark)
+  const trunks = instanced(TREE.trunk(), bark, planned.length, shadow)
+  planned.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
+  land.add(trunks)
+  const trees = planned.map((tree) => ({ ...tree, ...treeLook(look.mix, tree, noise(tree.x * 3, tree.z * 7) * 0.35) }))
+  const bare = trees.filter((tree) => tree.bare)
+  if (bare.length) {
+    const limbs = instanced(TREE.bare(), bark, bare.length, shadow)
+    bare.forEach(({ x, z, scale: size, turn }, i) => limbs.setMatrixAt(i, placed(x, 0, z, size, turn)))
+    land.add(limbs)
+  }
+  for (const pine of [false, true]) {
+    const leafy = trees.filter((tree) => tree.pine === pine && !tree.bare)
+    const layers = pine ? TREE.pine() : TREE.round()
+    layers.forEach((layer, k) => {
+      const mesh = instanced(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), leafy.length, shadow)
+      leafy.forEach(({ x, z, scale: size, turn, crown }, i) => {
+        mesh.setMatrixAt(i, placed(x, 0, z, size, turn))
+        mesh.setColorAt(i, crown(k, shade))
+      })
+      land.add(mesh)
+    })
+  }
+  return trees
+}
+
 // The ground, trees, fences, gates and buildings, coloured for the season. Everything built here belongs to this land
 // alone, except the shared geometries and paints from farmModels, so disposeOwned(land) frees it whole.
 export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: WorldLook) {
@@ -78,6 +108,8 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   const { width, depth } = plan
   part(land, new THREE.BoxGeometry(width, 1.2, depth), paint(look.earth, 1), width / 2, -0.61, depth / 2)
   part(land, new THREE.BoxGeometry(width - 4, 1.4, depth - 4), paint(look.bedrock, 1), width / 2, -1.8, depth / 2, false)
+  const floor = new THREE.PlaneGeometry(width + 2 * RIM, depth + 2 * RIM).rotateX(-Math.PI / 2)
+  part(land, floor, paint(look.grass[0].getHex(), 1), width / 2, -0.03, depth / 2, false)
 
   const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   const flagstone = new THREE.BoxGeometry(0.9, 0.05, 0.9)
@@ -105,29 +137,8 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     for (const x of [yard.x - 0.03, yard.x + yard.w + 0.03]) part(land, short, edge, x, 0.06, yard.y + yard.h / 2)
   }
 
-  const bark = paint(look.bark)
-  const trunks = instanced(TREE.trunk(), bark, plan.trees.length)
-  plan.trees.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
-  land.add(trunks)
-  const trees = plan.trees.map((tree) => ({ ...tree, ...treeLook(look.mix, tree, noise(tree.x * 3, tree.z * 7) * 0.35) }))
-  const bare = trees.filter((tree) => tree.bare)
-  if (bare.length) {
-    const limbs = instanced(TREE.bare(), bark, bare.length)
-    bare.forEach(({ x, z, scale: size, turn }, i) => limbs.setMatrixAt(i, placed(x, 0, z, size, turn)))
-    land.add(limbs)
-  }
-  for (const pine of [false, true]) {
-    const leafy = trees.filter((tree) => tree.pine === pine && !tree.bare)
-    const layers = pine ? TREE.pine() : TREE.round()
-    layers.forEach((layer, k) => {
-      const mesh = instanced(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), leafy.length)
-      leafy.forEach(({ x, z, scale: size, turn, crown }, i) => {
-        mesh.setMatrixAt(i, placed(x, 0, z, size, turn))
-        mesh.setColorAt(i, crown(k, shade))
-      })
-      land.add(mesh)
-    })
-  }
+  const trees = forest(land, plan.trees, look, true)
+  forest(land, plan.woods, look, false)
 
   const posts = instanced(FENCE.post(), FENCE.material(), plan.posts.length)
   plan.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, 0.39, y + 0.5)))

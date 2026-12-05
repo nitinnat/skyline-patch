@@ -592,7 +592,7 @@ test('on a phone, a long visit keeps the hero and the pot above the sheet as it 
   expect(shown(hero.position)).toBe(true)
 })
 
-test('a visit to another yard moves the yard switch with it, and the view settles on that yard when the visits end', () => {
+test('a visit to another yard moves the yard switch once he gets there, and the view settles on that yard at the end', () => {
   const { scene, stage } = mount()
   const far = demoFarm.pots.at(-1)
   const yard = demoFarm.layout.yards.find(({ x, y, w, h }) => far && far.tile_x >= x && far.tile_x < x + w && far.tile_y >= y && far.tile_y < y + h)
@@ -602,8 +602,10 @@ test('a visit to another yard moves the yard switch with it, and the view settle
   scene.focusYard(demoFarm.layout.yards[0].area_id)
 
   scene.visit(far.id, 'water')
-  expect(heard.at(-1)).toBe(yard.area_id)
+  run(scene, 0.5)
+  expect(heard.at(-1)).toBe(demoFarm.layout.yards[0].area_id)
   run(scene, 30)
+  expect(heard.at(-1)).toBe(yard.area_id)
 
   const settled = stage.camera.position.clone()
   scene.focusYard(demoFarm.layout.yards[0].area_id)
@@ -618,7 +620,7 @@ const instanced = (root: THREE.Object3D) =>
 const drifts = (scene: THREE.Scene) =>
   scene.children.filter((object): object is THREE.InstancedMesh => object instanceof THREE.InstancedMesh)
 
-test('autumn sheds leaves, spring petals, winter strips trees bare, and summer adds nothing', () => {
+test('autumn sheds leaves, spring petals, winter strips the trees and the woods bare, and summer adds nothing', () => {
   const touches = (season: Season) => {
     const { stage } = mount(structuredClone(demoFarm), season)
     return {
@@ -630,7 +632,7 @@ test('autumn sheds leaves, spring petals, winter strips trees bare, and summer a
   expect(touches('summer')).toEqual({ drifts: 0, bare: 0 })
   expect(touches('autumn')).toEqual({ drifts: 1, bare: 0 })
   expect(touches('spring')).toEqual({ drifts: 1, bare: 0 })
-  expect(touches('winter')).toEqual({ drifts: 0, bare: 1 })
+  expect(touches('winter')).toEqual({ drifts: 0, bare: 2 })
 })
 
 test('tree colours are the same after a reload', () => {
