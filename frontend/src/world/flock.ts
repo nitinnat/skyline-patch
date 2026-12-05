@@ -61,6 +61,10 @@ const HOP = 0.22
 const FADE = 0.8
 const FOLDED = 0.32
 
+// Too cold for butterflies, bees and moths to fly, in °F.
+export const CHILLY = 50
+export const chilly = (temperatureF: number | null) => temperatureF !== null && temperatureF < CHILLY
+
 export function census({ flowers, ground, lamps }: Habitat, { dark, wet, cold }: Sky): Record<Kind, number> {
   const dry = wet < 0.05
   return {

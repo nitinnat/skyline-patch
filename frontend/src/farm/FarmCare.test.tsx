@@ -619,12 +619,12 @@ test('the HUD shows the live temperature and condition, and its popover the day 
   expect(popover.getByText(seasonLabel(seasonNow(40, 'America/Chicago')))).toBeInTheDocument()
 })
 
-test('?season= previews a season in the weather sheet', async () => {
+test('?season= previews a season in the weather sheet, at a temperature that fits it', async () => {
   window.history.replaceState(null, '', '/?season=winter')
   const user = renderFarm()
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
 
-  expect(within(await screen.findByRole('dialog', { name: '72°F' })).getByText('Mid-winter')).toBeInTheDocument()
+  expect(within(await screen.findByRole('dialog', { name: '30°F' })).getByText('Mid-winter')).toBeInTheDocument()
   window.history.replaceState(null, '', '/')
 })
 

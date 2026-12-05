@@ -12,7 +12,7 @@ import { Button, ErrorText, useWide } from '../components/ui'
 import { CoinFlight, type Flight, flightFromElement } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
-import { seasonNow } from '../world/season'
+import { previewSeason, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
@@ -20,6 +20,7 @@ import { FarmEditor } from './FarmEditor'
 import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
 import { farmReducer, startState } from './farmState'
+import { GrowthLabel } from './GrowthLabel'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
@@ -27,7 +28,7 @@ import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
-import { useWeatherChoice, weatherFor } from './weatherChoice'
+import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
 const askedToArrange = (state: unknown) =>
@@ -48,7 +49,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const today = useToday()
   const live = useWeatherNow().data
   const [choice, choose] = useWeatherChoice()
-  const weather = useMemo(() => weatherFor(choice, live), [choice, live])
+  const weather = useMemo(() => previewed(weatherFor(choice, live), previewSeason()), [choice, live])
   const areas = useGarden().data?.areas ?? garden.areas
   const wide = useWide()
   const navigate = useNavigate()
@@ -123,7 +124,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         else visited()
       }),
       bridge.on('level-up', ({ level, unlocked }) => add({ kind: 'level', level, unlocked })),
-      bridge.on('plant-grew', () => play('grow')),
+      bridge.on('plant-grew', (grew) => add({ kind: 'grow', ...grew })),
     ]
     return () => offs.forEach((off) => off())
   }, [show, add, visited])
@@ -435,6 +436,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onShop={() => openShop(unlocked.map(({ key }) => key))}
           onDone={next}
         />
+      )}
+      {current?.kind === 'grow' && (
+        <GrowthLabel key={current.plantId} name={current.name} stage={current.stage} onDone={next} />
       )}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
       {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
