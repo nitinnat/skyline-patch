@@ -126,6 +126,9 @@ def match_scientific_name(scientific_name: str, common_name: str | None = None) 
 
 
 def shown_from_profile(field: str) -> BeforeValidator:
+    """Reads catalogue_key and category from the fields already validated, so a model must declare both before
+    any Shown field."""
+
     def pick(stored: Any, info: ValidationInfo) -> Any:
         return shown(field, stored, info.data["catalogue_key"], info.data["category"])
 

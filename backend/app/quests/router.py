@@ -11,7 +11,7 @@ from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_pot
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, complete_quest, pot_history, water_pot
-from app.quests.economy import RAIN_RESET_IN
+from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import ActionOut, CompleteIn, HistoryEntry, PotPhotoOut, TodayOut, WaterIn
@@ -20,9 +20,6 @@ from app.quests.titles import quest_title
 from app.weather.client import DayWeather
 
 router = APIRouter()
-
-FROST_F, HEAT_F, WINDY_MPH = 32, 95, 30
-
 
 def headline(weather: Mapping[date, DayWeather], today: date) -> str | None:
     lows = [weather[day].temp_min_f for day in (today, today + DAY) if day in weather]

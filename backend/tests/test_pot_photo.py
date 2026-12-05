@@ -5,7 +5,9 @@ from datetime import date
 import pytest
 from sqlalchemy import func, select
 
+from app.config import settings
 from app.models import CareLog, Garden, LogAction, Quest, QuestKind, QuestStatus
+from app.quests import router
 from tests.conftest import DEFAULT_NOW
 
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
@@ -119,3 +121,25 @@ async def test_a_photo_at_the_size_limit_is_kept(client, pot, media_dir):
 
     assert r.status_code == 413 and r.json() == {"detail": "Photos can be at most 10 MB."}
     assert [path.stat().st_size for path in media_dir.iterdir()] == [limit]
+
+
+async def test_a_photo_whose_entry_fails_to_save_leaves_no_file(client, pot, media_dir, monkeypatch):
+    async def fails(*args):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(router, "add_pot_photo", fails)
+
+    with pytest.raises(RuntimeError):
+        await snap(client, pot.id)
+
+    assert list(media_dir.iterdir()) == []
+
+
+async def test_a_full_photo_store_refuses_more(client, pot, media_dir, monkeypatch):
+    monkeypatch.setattr(settings, "media_quota_bytes", 100)
+    (media_dir / f"{'d' * 32}.png").write_bytes(bytes(90))
+
+    r = await snap(client, pot.id)
+
+    assert r.status_code == 507 and r.json() == {"detail": "The photo store is full."}
+    assert len(list(media_dir.iterdir())) == 1
