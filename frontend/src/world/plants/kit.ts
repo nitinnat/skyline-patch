@@ -25,13 +25,16 @@ const FINISHES: Record<Finish, number> = { matte: 0.8, waxy: 0.55, gloss: 0.3, p
 const swayAmp = { value: 0 }
 const SWAY = `#include <begin_vertex>
 float swayH = max(position.y, 0.0);
+transformed.y *= uLift;
+transformed.xz *= 1.0 - (uLift - 1.0) * 0.5;
+transformed.z += uNod * swayH * swayH;
 #ifdef USE_INSTANCING
 vec3 swayRoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 #else
 vec3 swayRoot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 #endif
 float swayPhase = swayRoot.x * 1.7 + swayRoot.z * 1.3;
-float swayBend = uSwayAmp * swayH * swayH;
+float swayBend = uSwayAmp * uSwayGain * swayH * swayH;
 transformed.x += swayBend * (sin(uSwayTime * 1.7 + swayPhase) * 0.7 + sin(uSwayTime * 2.9 + swayPhase * 1.3) * 0.3);
 transformed.z += swayBend * sin(uSwayTime * 1.3 + swayPhase + 1.7) * 0.5;`
 
@@ -42,12 +45,22 @@ setWind()
 
 export const windStrength = () => swayAmp.value / 0.02
 
-export function swaying(material: THREE.MeshStandardMaterial) {
+// A plant's own pose on top of the wind: how much harder it sways, how far it stretches up and how far it nods.
+export type Pose = { gain: { value: number }; lift: { value: number }; nod: { value: number } }
+const still: Pose = { gain: { value: 1 }, lift: { value: 1 }, nod: { value: 0 } }
+
+export function swaying(material: THREE.MeshStandardMaterial, pose = still) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSwayTime = clock
     shader.uniforms.uSwayAmp = swayAmp
+    shader.uniforms.uSwayGain = pose.gain
+    shader.uniforms.uLift = pose.lift
+    shader.uniforms.uNod = pose.nod
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nuniform float uSwayAmp;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uSwayTime;\nuniform float uSwayAmp;\nuniform float uSwayGain;\nuniform float uLift;\nuniform float uNod;',
+      )
       .replace('#include <begin_vertex>', SWAY)
   }
   material.customProgramCacheKey = () => 'plant-sway'
@@ -77,6 +90,12 @@ export function setPlantSway(plant: THREE.Object3D, sway: boolean) {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.finish)
       o.material = finishMaterial(o.material.userData.finish, sway)
   })
+}
+
+// A copy of a plant finish for one plant's reaction: a swaying finish keeps the wind and follows the pose.
+export function posed(material: THREE.MeshStandardMaterial, pose: Pose) {
+  const copy = material.clone()
+  return material === finishMaterial(material.userData.finish) ? swaying(copy, pose) : copy
 }
 
 const STRAW = new THREE.Color(0xb5a377)

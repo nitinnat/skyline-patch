@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { gardenDay, seasonLabel, seasonNow, seasonOn } from './season'
+import CASES from './seasonCases.json'
 
 const total = (mix: Record<string, number>) => Object.values(mix).reduce((sum, w) => sum + w, 0)
 
@@ -65,4 +66,9 @@ test('the label says how far into the season it is', () => {
   expect(seasonLabel(seasonOn('2026-09-10', 40))).toBe('Early autumn')
   expect(seasonLabel(seasonOn('2026-10-15', 40))).toBe('Mid-autumn')
   expect(seasonLabel(seasonOn('2026-11-25', 40))).toBe('Late autumn')
+})
+
+// The same cases as the backend's `tests/fixtures/season_cases.json`, so the shop's shelf and the buy route agree.
+test.each(CASES)('$date at latitude $latitude is $season, as the backend says', ({ date, latitude, season }) => {
+  expect(seasonOn(date, latitude).season).toBe(season)
 })

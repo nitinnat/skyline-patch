@@ -30,9 +30,12 @@ async def read_farm(
 
 @router.post("/buy", response_model=BuyOut)
 async def buy(
-    body: BuyIn, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+    body: BuyIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
 ) -> dict[str, Any]:
-    bought = await buy_item(session, garden, body.item_key)
+    bought = await buy_item(session, garden, body.item_key, now)
     await session.commit()
     return bought
 

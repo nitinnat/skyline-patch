@@ -9,17 +9,20 @@ from app.farm.catalogue import CATALOGUE, Item
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import MAX_FACTOR, SOIL_WET_NUDGE, level_progress
 from app.quests.rules import PlantFacts, PotFacts, QuestDraft, generate_quests
+from app.season import Season, season_on
 from app.weather.client import PAST_DAYS, DayWeather
 
 Pattern = Literal["watered", "soil_wet"]
 
 START = date(2027, 3, 1)
+LATITUDE = 40.0
 DAYS = 365
 ANSWER_RATE = 0.8
 FORECAST_DAYS = 3
 WANTED = Counter(
     fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=4, lantern=6, bench=3, well=2,
     wind_chime=2, bird_bath=1, trellis_arch=3, sundial=1, lamp_post=4, pond=1,
+    **{item.key: 1 for item in CATALOGUE if item.season},
 )
 # name: water interval in days, coldest and hottest temperature in F, strongest gust in mph
 PROFILES = {
@@ -74,6 +77,7 @@ class Day:
     coins: int
     level: int
     owned: int
+    collected: int
     bought: tuple[str, ...]
     waiting: bool
 
@@ -120,10 +124,14 @@ def answer(pot: PotFacts, quest: QuestDraft, pattern: Pattern, today: date) -> P
             return replace(pot, plants=tuple(replace(plant, last_looked_on=today) for plant in pot.plants))
 
 
-def shop(coins: int, level: int, wanted: Counter[str]) -> list[Item]:
+def in_stock(item: Item, level: int, season: Season) -> bool:
+    return item.level <= level and item.season in (None, season)
+
+
+def shop(coins: int, level: int, season: Season, wanted: Counter[str]) -> list[Item]:
     bought = []
     while True:
-        unlocked = [item for item in CATALOGUE if wanted[item.key] and item.level <= level]
+        unlocked = [item for item in CATALOGUE if wanted[item.key] and in_stock(item, level, season)]
         cheapest = min(unlocked, key=lambda item: item.price, default=None)
         if cheapest is None or cheapest.price > coins:
             return bought
@@ -150,7 +158,8 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
         coins += earned
         xp += earned
         level = level_progress(xp)[0]
-        bought = shop(coins, level, wanted)
+        season = season_on(today, LATITUDE)
+        bought = shop(coins, level, season, wanted)
         coins -= sum(item.price for item in bought)
         played.append(
             Day(
@@ -159,20 +168,22 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
                 coins=coins,
                 level=level,
                 owned=sum(WANTED.values()) - sum(wanted.values()),
+                collected=sum(not wanted[item.key] for item in CATALOGUE if item.season),
                 bought=tuple(item.key for item in bought),
-                waiting=any(wanted[item.key] and item.level <= level for item in CATALOGUE),
+                waiting=any(wanted[item.key] and in_stock(item, level, season) for item in CATALOGUE),
             )
         )
     return played
 
 
 def weekly_table(played: list[Day]) -> str:
-    rows = [f"{'week':>4}  {'level':>5}  {'coins':>5}  {'earned':>6}  {'owned':>5}"]
+    rows = [f"{'week':>4}  {'level':>5}  {'coins':>5}  {'earned':>6}  {'owned':>5}  {'collected':>9}"]
     for week in range(len(played) // 7):
         days = played[week * 7 : week * 7 + 7]
         end = days[-1]
         rows.append(
             f"{week + 1:>4}  {end.level:>5}  {end.coins:>5}  {sum(day.earned for day in days):>6}  {end.owned:>5}"
+            f"  {end.collected:>9}"
         )
     return "\n".join(rows)
 

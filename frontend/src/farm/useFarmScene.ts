@@ -19,13 +19,13 @@ interface SceneState {
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
 // the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
 // counts the starts, for effects that must repeat themselves to every new scene.
-export function useFarmScene(where: { latitude: number; longitude: number }, state: SceneState) {
+export function useFarmScene(where: { latitude: number; longitude: number; timezone: string }, state: SceneState) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(state)
   const [game, setGame] = useState<Game>('loading')
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
-  const { latitude, longitude } = where
+  const { latitude, longitude, timezone } = where
   const { farm, editing, placing, weather, frost, sheetPot, sightings } = state
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export function useFarmScene(where: { latitude: number; longitude: number }, sta
       .then(({ startFarm }) => {
         if (gone || !holder.current) return
         const { farm: current, editing: arranging, placing: chosen, season } = latest.current
-        stop = startFarm(holder.current, current, { latitude, longitude }, { editing: arranging, placing: chosen, season })
+        stop = startFarm(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season })
         setGame('ready')
         setGeneration((count) => count + 1)
       })
@@ -50,7 +50,7 @@ export function useFarmScene(where: { latitude: number; longitude: number }, sta
       gone = true
       stop?.()
     }
-  }, [attempt, latitude, longitude])
+  }, [attempt, latitude, longitude, timezone])
   useEffect(() => bridge.emit('set-farm', farm), [farm])
   useEffect(() => bridge.emit('set-edit-mode', editing), [editing])
   useEffect(() => bridge.emit('set-place-mode', placing), [placing])
