@@ -17,7 +17,7 @@ import type { Interaction } from './grid'
 const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 
-const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude }
+const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude, timezone: demoGarden.timezone }
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
 const PLAYING = { editing: false, placing: null, season: SEASON }
 const SHOP: Interaction = { kind: 'shop' }
@@ -33,7 +33,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function heard(event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero') {
+function heard(event: 'set-farm' | 'set-place-mode' | 'sheet-pot' | 'retry-hero' | 'zoom-by' | 'find-hero' | 'overview') {
   const listener = vi.fn()
   cleanups.push(bridge.on(event, listener))
   return listener
@@ -746,6 +746,15 @@ test('the zoom and Find me buttons drive the scene', async () => {
   expect(closer).toBeLessThan(1)
   expect(farther).toBeGreaterThan(1)
   expect(find).toHaveBeenCalledOnce()
+})
+
+test('the Overview button asks the scene for the whole farm', async () => {
+  const { user } = await renderFarm()
+  const overview = heard('overview')
+
+  await user.click(screen.getByRole('button', { name: 'Overview' }))
+
+  expect(overview).toHaveBeenCalledOnce()
 })
 
 test('a zoom button is disabled while the view is at that limit', async () => {

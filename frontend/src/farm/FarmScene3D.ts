@@ -40,7 +40,8 @@ import {
   throwOf,
   yardAt,
 } from './edit'
-import { around, FarmCamera } from './farmCamera'
+import { claimShot, OpeningShot } from './establishing'
+import { around, type Box, FarmCamera } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface } from './farmInput'
 import { buildLand, potModel } from './farmLand'
@@ -152,6 +153,8 @@ export class FarmScene3D implements Surface {
   private targets: THREE.Object3D[] = []
   private landKey = ''
   private shownYard: number | null = null
+  private shot: OpeningShot | null = null
+  private overviewing = false
   private zoomLimit = { nearest: false, farthest: false }
   private view: DOMRect
   private readonly resize: ResizeObserver
@@ -184,7 +187,9 @@ export class FarmScene3D implements Surface {
     this.resize.observe(canvas)
     this.camera = new FarmCamera(
       () => this.view,
-      () => this.frameHome(),
+      () => {
+        if (!this.shot) this.frameHome()
+      },
     )
     this.walker = new HeroWalker(farm, this.blocked, (rested) => {
       if (this.placing !== null) this.retint()
@@ -349,9 +354,25 @@ export class FarmScene3D implements Surface {
   // The opening view: the yards and buildings on a wide screen, and on a narrow one the yard with the most open
   // quests (then the most pots), framed inside the part of the screen the HUD leaves uncovered.
   frameHome() {
-    const { layout } = this.farm
     const arranged = this.editing && this.arrangedYard()
     if (arranged) return this.camera.keep(arranged, true)
+    const home = this.homeView()
+    this.camera.lookAt(home.boxes, true)
+    if (home.yard) this.reportYard(home.yard.area_id)
+  }
+
+  // The first open of a garden day eases from a wide shot of the whole farm down to the home view. Reduced motion, a
+  // later open that day and arranging open at the home view straight away.
+  open(timezone: string) {
+    if (this.editing || reducedMotion() || !claimShot(timezone)) return this.frameHome()
+    const home = this.homeView()
+    this.camera.lookAt(this.farmBoxes(), true)
+    this.shot = new OpeningShot(this.camera, home.boxes)
+    if (home.yard) this.reportYard(home.yard.area_id)
+  }
+
+  private homeView(): { boxes: Box[]; yard?: Yard } {
+    const { layout } = this.farm
     const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1, area_id: 0 }]
     if (this.camera.aspect() < 1) {
       const score = (yard: Yard) => {
@@ -363,15 +384,31 @@ export class FarmScene3D implements Surface {
         const [qb, pb] = score(b)
         return qb - qa || pb - pa
       })
-      if (first) {
-        this.camera.lookAt([first], true)
-        return this.reportYard(first.area_id)
-      }
+      if (first) return { boxes: [first], yard: first }
     }
     const plain = [...yards, { ...this.walker.tile, w: 1, h: 1 }]
     const wide = [...plain, ...BUILDINGS.map((name) => layout[name])]
     const fits = this.camera.frame(wide).distance <= this.camera.frame(plain).distance * 1.25
-    this.camera.lookAt(fits ? wide : plain, true)
+    return { boxes: fits ? wide : plain }
+  }
+
+  // Every yard, building and owned decoration on the farm: what the opening shot and Overview frame.
+  private farmBoxes(): Box[] {
+    const { layout } = this.farm
+    const decorations = owned(this.farm).flatMap(({ decoration: { x, y }, item: { w, h } }) =>
+      x === null || y === null ? [] : [{ x, y, w, h }],
+    )
+    return [...layout.yards, ...BUILDINGS.map((name) => layout[name]), ...decorations]
+  }
+
+  // A press, a drag, a key or a zoom takes the camera from the opening shot, which lands on the home view at once, and
+  // from Overview.
+  private takeOver() {
+    if (this.shot) {
+      this.shot = null
+      this.frameHome()
+    }
+    this.overviewing = false
   }
 
   // Eases to one yard, framed whole in the uncovered area as Arrange frames it; the page's yard switcher sends this. A
@@ -391,11 +428,22 @@ export class FarmScene3D implements Surface {
     return yards.find(({ area_id }) => area_id === this.shownYard) ?? this.nearestYard()
   }
 
+  // Overview glides out to the whole farm; a second press brings the gardener back, as Find me does.
+  overview() {
+    if (this.overviewing) return this.findHero()
+    this.shot = null
+    this.overviewing = true
+    this.camera.lookAt(this.farmBoxes(), reducedMotion())
+  }
+
   findHero() {
+    this.shot = null
+    this.overviewing = false
     this.camera.findHero()
   }
 
   zoomBy(ratio: number) {
+    this.takeOver()
     const { left, top, width, height } = this.view
     this.camera.zoomAt(left + width / 2, top + height / 2, ratio, this.frozen)
   }
@@ -444,10 +492,12 @@ export class FarmScene3D implements Surface {
   }
 
   capture(pointerId: number) {
+    this.takeOver()
     this.canvas.setPointerCapture(pointerId)
   }
 
   panStart(clientX: number, clientY: number) {
+    this.takeOver()
     this.camera.panStart(clientX, clientY)
   }
 
@@ -460,11 +510,13 @@ export class FarmScene3D implements Surface {
   }
 
   zoomAt(clientX: number, clientY: number, ratio: number) {
+    this.takeOver()
     this.camera.zoomAt(clientX, clientY, ratio, this.frozen)
   }
 
   press(key: Direction) {
     if (this.editing) return
+    this.takeOver()
     this.camera.follow()
     this.cancelVisits()
     this.walker.press(key)
@@ -825,6 +877,7 @@ export class FarmScene3D implements Surface {
       if (!state) this.nextVisit()
     }
     if (this.camera.step(dt, { frozen: this.frozen, hero: this.walker.body.position })) this.yardInView()
+    if (this.shot?.step(dt)) this.shot = null
     const limit = this.camera.atLimit()
     if (limit.nearest !== this.zoomLimit.nearest || limit.farthest !== this.zoomLimit.farthest) {
       this.zoomLimit = limit
@@ -1221,6 +1274,7 @@ function frameRate(parent: HTMLElement, stage: Stage) {
 export interface Where {
   latitude: number
   longitude: number
+  timezone: string
 }
 
 export interface StartState {
@@ -1241,7 +1295,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
   if (editing) scene.setEditMode(true)
   scene.setPlaceMode(placing)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
-  scene.frameHome()
+  scene.open(where.timezone)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(parent, stage) : () => {}
 
   const blur = () => scene.release()
@@ -1269,6 +1323,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('sheet-pot', (potId) => scene.noteSheet(potId)),
     bridge.on('zoom-by', (ratio) => scene.zoomBy(ratio)),
     bridge.on('find-hero', () => scene.findHero()),
+    bridge.on('overview', () => scene.overview()),
     bridge.on('retry-hero', () => scene.retryHero()),
     bridge.on('quest-answered', ({ potId, kind }) => {
       scene.visit(potId, kind)
