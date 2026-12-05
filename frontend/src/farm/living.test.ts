@@ -62,7 +62,7 @@ test.each(LIVING)('the %s model builds once and is shared by every placement', (
 
   expect(livingModel(key)).toBe(model)
   expect(model.solid.getAttribute('position').count).toBeGreaterThan(100)
-  expect(['color', 'aRough', 'aMove'].every((name) => model.solid.getAttribute(name))).toBe(true)
+  expect(['color', 'aRough', 'aMove', 'aFoot'].every((name) => model.solid.getAttribute(name))).toBe(true)
   expect(Boolean(model.water)).toBe(key === 'pond' || key === 'bird_bath')
   expect(Boolean(model.glass) && Boolean(model.pool)).toBe(key === 'lamp_post')
   const layers = [model.solid, model.water, model.glass, model.pool].flatMap((geometry) => (geometry ? [geometry] : []))
@@ -77,6 +77,19 @@ test('every placement of all six kinds draws as at most one mesh per layer, with
   expect(drawn.map(({ name }) => name).sort()).toEqual(['living-glass', 'living-pool', 'living-solid', 'living-water'])
   expect(proxies).toHaveLength(12)
   expect(proxies.every((proxy) => !proxy.visible && proxy.userData.tile)).toBe(true)
+})
+
+test('every vertex knows the foot of the decoration it belongs to, so the shader can stand it upright', () => {
+  const { made, proxies } = layer(['lamp_post', 'wind_chime'])
+  const feet = new Set(proxies.map(({ position }) => position.toArray().join()))
+
+  for (const name of ['living-solid', 'living-glass']) {
+    const mesh = made.group.getObjectByName(name)
+    if (!(mesh instanceof THREE.Mesh)) throw new Error(`no ${name}`)
+    const foot = mesh.geometry.getAttribute('aFoot')
+    const seen = new Set(Array.from({ length: foot.count }, (_, i) => [foot.getX(i), foot.getY(i), foot.getZ(i)].join()))
+    expect([...seen].every((at) => feet.has(at))).toBe(true)
+  }
 })
 
 test('putting decorations away frees what their meshes held', () => {

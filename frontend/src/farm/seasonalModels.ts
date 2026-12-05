@@ -75,8 +75,8 @@ function planterBox(parent: THREE.Object3D, size: number, height: number) {
   for (let k = 0; k < 3; k++) {
     const y = (k + 0.5) * row
     for (const side of [-1, 1]) {
-      part(parent, rounded(size, row - 0.012, 0.04, 0.01), planks[(k + side + 3) % 3], 0, y, side * (size / 2 - 0.02))
-      part(parent, rounded(0.04, row - 0.012, size - 0.08, 0.01), planks[(k + 2) % 3], side * (size / 2 - 0.02), y, 0)
+      part(parent, bar(size, row - 0.012, 0.04), planks[(k + side + 3) % 3], 0, y, side * (size / 2 - 0.02))
+      part(parent, bar(0.04, row - 0.012, size - 0.08), planks[(k + 2) % 3], side * (size / 2 - 0.02), y, 0)
     }
   }
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -89,7 +89,7 @@ function planterBox(parent: THREE.Object3D, size: number, height: number) {
 
 const lumpy = () =>
   geo('seasonal-lumpy', () => {
-    const sphere = new THREE.SphereGeometry(1, 18, 13)
+    const sphere = new THREE.SphereGeometry(1, 14, 10)
     const position = sphere.attributes.position
     const at = new THREE.Vector3()
     for (let i = 0; i < position.count; i++) {
@@ -101,7 +101,7 @@ const lumpy = () =>
     return sphere
   })
 
-const petal = () => geo('seasonal-petal', () => new THREE.SphereGeometry(1, 6, 4))
+const petal = () => geo('seasonal-petal', () => new THREE.SphereGeometry(1, 5, 3))
 
 const PINKS = [0xf6c1d1, 0xf2a9bf, 0xfbd9e3, 0xeb93ae, 0xfff4f7]
 
@@ -124,7 +124,7 @@ function blossomPlanter() {
     const mass = part(group, lumpy(), paint(color, 0.8), x, y, z)
     mass.scale.set(r, r * 0.85, r)
   }
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 120; i++) {
     const [cx, cy, cz, r] = masses[i % masses.length]
     const dir = v(random() * 2 - 1, random() * 1.6 - 0.5, random() * 2 - 1).normalize()
     const at = v(cx, cy, cz).addScaledVector(dir, r * 0.98)
@@ -304,7 +304,7 @@ function hammock() {
   return bake(group)
 }
 
-const citrus = () => smooth('citrus', 1)
+const citrus = () => geo('seasonal-citrus', () => new THREE.SphereGeometry(1, 12, 8))
 
 function citrusCrate() {
   const group = new THREE.Group()
@@ -313,8 +313,8 @@ function citrusCrate() {
   const [w, h, d] = [0.52, 0.28, 0.38]
   for (const y of [0.05, 0.13, 0.22]) {
     for (const side of [-1, 1]) {
-      part(group, rounded(w, 0.06, 0.02, 0.008), slat, 0, y, side * (d / 2))
-      part(group, rounded(0.02, 0.06, d, 0.008), slat, side * (w / 2), y, 0)
+      part(group, bar(w, 0.06, 0.02), slat, 0, y, side * (d / 2))
+      part(group, bar(0.02, 0.06, d), slat, side * (w / 2), y, 0)
     }
   }
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) part(group, rounded(0.04, h, 0.04, 0.01), corner, (x * w) / 2, h / 2, (z * d) / 2)
@@ -346,7 +346,7 @@ function citrusCrate() {
 
 function pumpkinShape(lobes: number) {
   return geo(`pumpkin-${lobes}`, () => {
-    const sphere = new THREE.SphereGeometry(1, 40, 20)
+    const sphere = new THREE.SphereGeometry(1, 30, 14)
     const position = sphere.attributes.position
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i)
@@ -398,7 +398,7 @@ const AUTUMN = [0xd9472e, 0xe9a23b, 0xc8662e, 0xf0c04a, 0xa8452a, 0xb8602a]
 // A leaf pointed at both ends, a unit long along z.
 const leafShape = () =>
   geo('autumn-leaf', () => {
-    const sphere = new THREE.SphereGeometry(1, 8, 5)
+    const sphere = new THREE.SphereGeometry(1, 6, 4)
     const position = sphere.attributes.position
     for (let i = 0; i < position.count; i++) position.setX(i, position.getX(i) * (1 - position.getZ(i) ** 2))
     sphere.computeVertexNormals()
@@ -416,7 +416,7 @@ function leafPile() {
     leaf.rotation.set(tilt * (random() - 0.5), random() * Math.PI * 2, tilt * (random() - 0.5))
     moving(leaf, MOVE.scatter)
   }
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 140; i++) {
     const a = random() * Math.PI * 2
     const r = Math.sqrt(random())
     scatter(Math.cos(a) * r * 0.4, 0.15 * Math.sqrt(Math.max(0, 1 - r * r)) + 0.008, Math.sin(a) * r * 0.36, 1.4)
