@@ -11,10 +11,12 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
  && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg \
  && echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" >/etc/apt/sources.list.d/pgdg.list \
- && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli.gpg \
- && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli.gpg] https://cli.github.com/packages stable main" >/etc/apt/sources.list.d/github-cli.list \
- && apt-get update && apt-get install -y --no-install-recommends postgresql-16 gh git jq ffmpeg procps \
+ && apt-get update && apt-get install -y --no-install-recommends postgresql-16 git jq ffmpeg procps \
  && rm -rf /var/lib/apt/lists/*
+# gh 2.106 or newer: --attach uploads PR and issue media to GitHub's own attachment storage.
+ARG GH_VERSION=2.106.1
+RUN curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_$(dpkg --print-architecture).tar.gz" \
+  | tar -xz -C /usr/local --strip-components=1 "gh_${GH_VERSION}_linux_$(dpkg --print-architecture)/bin/gh"
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 COPY package.json /opt/factory/

@@ -1,7 +1,9 @@
 ^github\.com$
 ^api\.github\.com$
+^uploads\.github\.com$
 ^api\.anthropic\.com$
 ^api\.open-meteo\.com$
 ^geocoding-api\.open-meteo\.com$
 ^api\.inaturalist\.org$
 ^en\.wikipedia\.org$
+^private-user-images\.githubusercontent\.com$
