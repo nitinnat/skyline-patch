@@ -11,6 +11,7 @@ import { useToast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { CoinFlight, type Flight, flightFromElement } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
+import { seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
@@ -64,7 +65,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const base = useRef<HTMLDivElement>(null)
   const pots = useRef(new Set<number>())
   const { toast, show } = useToast()
-  const { latitude, longitude } = garden
+  const { latitude, longitude, timezone } = garden
+  const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const editing = mode.kind === 'edit'
   const placing = mode.kind === 'place' ? mode.chosen : undefined
   const scene = useFarmScene(garden, {
@@ -73,6 +75,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     placing: placing?.decoration.id ?? null,
     weather,
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
+    season,
   })
 
   useEffect(() => {
@@ -364,6 +367,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           today={today.data}
           now={weather}
           choice={choice}
+          season={season}
           onChoose={(next) => {
             play('toggle')
             choose(next)
