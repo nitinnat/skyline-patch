@@ -64,6 +64,10 @@ export class HeroWalker {
     this.route = end ? (findPath(farm, blocked, this.tile, end) ?? []) : []
   }
 
+  get moving() {
+    return this.walking
+  }
+
   get destination() {
     return this.route.at(-1)
   }
@@ -82,7 +86,6 @@ export class HeroWalker {
     this.acting = null
   }
 
-  // Turns to face `toward` and plays an action pose until it ends or he walks off.
   act(action: Action, toward: Point) {
     this.facing = FACING[directionTo(this.tile, toward)]
     this.acting = { action, left: ACTION_SECONDS[action] }

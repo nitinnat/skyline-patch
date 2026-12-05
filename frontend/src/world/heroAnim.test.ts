@@ -74,6 +74,11 @@ describe('hero animation states', () => {
     expect(play(initialAnim(), 'wave')).toMatchObject({ base: 'idle', pose: 'wave', action: 'wave' })
   })
 
+  test('a move cuts a playing action short', () => {
+    expect(play(play(initialAnim(), 'water'), 'walk')).toMatchObject({ base: 'walk', pose: 'walk', action: null })
+    expect(play(play(initialAnim(), 'wave'), 'idle')).toMatchObject({ base: 'idle', pose: 'idle', action: null })
+  })
+
   test('weights always sum to one', () => {
     let state = setMoving(initialAnim(), true)
     for (let k = 0; k < 40; k++) {

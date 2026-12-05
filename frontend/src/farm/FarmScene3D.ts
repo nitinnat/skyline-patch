@@ -137,12 +137,12 @@ export class FarmScene3D implements Surface {
   setFarm(farm: FarmOut) {
     this.farm = farm
     this.plan = planFarm(farm)
+    this.reconcile(this.visiting ? [this.visiting.visit, ...this.visits] : this.visits)
     this.draw()
-    if (trapped(farm, this.blocked, this.walker.tile)) this.walker.stand(pointOf(farm.layout.spawn))
-    else if (this.visiting?.phase === 'walking') {
-      this.walker.walkTo(this.routeTo(this.visiting.visit.potId) ?? [], null)
-      this.overlay.walkTo(this.walker.destination)
-    }
+    if (trapped(farm, this.blocked, this.walker.tile)) {
+      this.cancelVisits()
+      this.walker.stand(pointOf(farm.layout.spawn))
+    } else if (this.visiting?.phase === 'walking') this.head(this.visiting.visit, this.routeTo(this.visiting.visit.potId))
   }
 
   setPlaceMode(placing: number | null) {
@@ -337,7 +337,7 @@ export class FarmScene3D implements Surface {
   }
 
   // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
-  // action. Answers queue up in order. A pot he cannot see or reach, or reduced motion, gets its effect at once.
+  // action. A pot he cannot see or reach, or reduced motion, gets its effect at once.
   visit(potId: number, kind: QuestKind) {
     const held = heldShelter(kind)
     if (held !== null && !this.cloches.has(potId)) this.cloches.set(potId, held)
@@ -346,28 +346,38 @@ export class FarmScene3D implements Surface {
   }
 
   private nextVisit() {
-    for (let visit = this.visits.shift(); visit; visit = this.visits.shift()) {
-      const route = !this.editing && !reducedMotion() && this.onScreen(visit.potId) ? this.routeTo(visit.potId) : null
-      if (!route) {
-        this.finish(visit)
-        continue
-      }
-      this.visiting = { visit, phase: 'walking' }
-      this.camera.follow()
-      this.walker.walkTo(route, null)
-      this.overlay.walkTo(this.walker.destination)
-      if (!route.length) this.reach()
-      return
+    const visit = this.visits.shift()
+    this.visiting = visit ? { visit, phase: 'walking' } : null
+    if (!visit) return
+    const seen = !this.editing && !reducedMotion() && this.onScreen(visit.potId)
+    this.head(visit, seen ? this.routeTo(visit.potId) : null)
+  }
+
+  private head(visit: Visit, route: Point[] | null) {
+    if (!route) {
+      this.finish(visit)
+      return this.nextVisit()
     }
-    this.visiting = null
+    this.camera.follow()
+    this.walker.walkTo(route, null)
+    this.overlay.walkTo(this.walker.destination)
+    if (!route.length && !this.walker.moving) this.reach()
   }
 
   private routeTo(potId: number) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
-    return pot ? tapRoute(this.farm, this.blocked, this.walker.tile, { x: pot.tile_x, y: pot.tile_y }) : null
+    if (!pot) return null
+    return (
+      pot.tiles
+        .flatMap(([x, y]) => {
+          const route = tapRoute(this.farm, this.blocked, this.walker.tile, { x, y })
+          return route ? [route] : []
+        })
+        .sort((a, b) => a.length - b.length)
+        .at(0) ?? null
+    )
   }
 
-  // Inside the part of the view the HUD leaves uncovered, so he never walks off behind a sheet.
   private onScreen(potId: number) {
     const model = this.models.get(potId)
     if (!model) return false
@@ -392,18 +402,34 @@ export class FarmScene3D implements Surface {
     this.visiting = { visit, phase: 'acting', elapsed: 0 }
   }
 
-  private finish({ potId, kind }: Visit) {
-    if (kind === 'water') this.splash(potId)
-    const pending = this.visits.some((queued) => queued.potId === potId && heldShelter(queued.kind) !== null)
-    if (!pending && this.cloches.delete(potId)) this.draw()
+  private finish(visit: Visit) {
+    if (visit.kind === 'water') this.splash(visit.potId)
+    if (this.showCloche(visit)) this.draw()
+  }
+
+  // Shows the cloche a confirmed answer leaves, until a refreshed farm agrees with it.
+  private showCloche({ potId, kind }: Visit) {
+    if (heldShelter(kind) === null) return false
+    this.cloches.set(potId, kind === 'protect')
+    this.reconcile(this.visits)
+    return true
+  }
+
+  private reconcile(pending: Visit[]) {
+    for (const [potId, sheltered] of this.cloches) {
+      const pot = this.farm.pots.find(({ id }) => id === potId)
+      if (!pending.some((visit) => visit.potId === potId) && (!pot || pot.sheltered === sheltered)) this.cloches.delete(potId)
+    }
   }
 
   private cancelVisits() {
+    if (!this.visiting) return
+    const landed = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
     this.visits = []
     this.visiting = null
-    if (!this.cloches.size) return
-    this.cloches.clear()
-    this.draw()
+    this.walker.stop()
+    this.overlay.walkTo(undefined)
+    if (landed.length) this.draw()
   }
 
   setEditMode(on: boolean) {
