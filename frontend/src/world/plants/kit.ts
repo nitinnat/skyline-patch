@@ -25,7 +25,11 @@ const FINISHES: Record<Finish, number> = { matte: 0.8, waxy: 0.55, gloss: 0.3, p
 const swayAmp = { value: 0 }
 const SWAY = `#include <begin_vertex>
 float swayH = max(position.y, 0.0);
+#ifdef USE_INSTANCING
+vec3 swayRoot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#else
 vec3 swayRoot = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#endif
 float swayPhase = swayRoot.x * 1.7 + swayRoot.z * 1.3;
 float swayBend = uSwayAmp * swayH * swayH;
 transformed.x += swayBend * (sin(uSwayTime * 1.7 + swayPhase) * 0.7 + sin(uSwayTime * 2.9 + swayPhase * 1.3) * 0.3);
@@ -35,6 +39,18 @@ export function setWind(mph?: number | null) {
   swayAmp.value = reducedMotion() ? 0 : 0.02 * (0.6 + Math.min(mph ?? 5, 40) / 12)
 }
 setWind()
+
+export function swaying(material: THREE.MeshStandardMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSwayTime = clock
+    shader.uniforms.uSwayAmp = swayAmp
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nuniform float uSwayAmp;')
+      .replace('#include <begin_vertex>', SWAY)
+  }
+  material.customProgramCacheKey = () => 'plant-sway'
+  return material
+}
 
 const materials = new Map<string, THREE.MeshStandardMaterial>()
 export function finishMaterial(finish: Finish, sway = true) {
@@ -48,16 +64,7 @@ export function finishMaterial(finish: Finish, sway = true) {
       envMapIntensity: finish === 'gloss' ? 1 : 0.6,
     })
     found.userData.finish = finish
-    if (sway) {
-      found.onBeforeCompile = (shader) => {
-        shader.uniforms.uSwayTime = clock
-        shader.uniforms.uSwayAmp = swayAmp
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nuniform float uSwayTime;\nuniform float uSwayAmp;')
-          .replace('#include <begin_vertex>', SWAY)
-      }
-      found.customProgramCacheKey = () => 'plant-sway'
-    }
+    if (sway) swaying(found)
     materials.set(key, found)
   }
   return found

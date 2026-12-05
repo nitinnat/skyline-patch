@@ -14,15 +14,15 @@ After changing `LAN_HOSTS`, recreate both services so the backend reads the new 
 
 Phones use `https://<first LAN_HOSTS name>:5181`, HTTPS only. The certificate comes from a local certificate authority (CA) the backend makes on its first start. The CA's key stays in the backend's own `local_ca` volume. Only the server certificate, its key and the laptop secret are shared with the frontend, in `local_tls`. None of it is committed. The CA is limited to `.local` names and private addresses on phones that honour certificate name constraints, as current iPhones and Android phones do.
 
-A phone must get the CA from the laptop, never over the network: before it trusts anything, it could not tell the real CA from a swapped one. In Setup, open Phones and expand "First time on a phone":
+A phone must get the CA from the laptop, never over the network: before it trusts anything, it could not tell the real CA from a swapped one. In Setup on the laptop, open Phones and tap "Set up a new phone". A sheet walks through three steps:
 
-1. Download the iPhone or iPad profile or the Android certificate on the laptop. Send it to the phone by AirDrop, Nearby Share or a cable.
-2. Install it.
+1. **Certificate.** Download the iPhone or iPad profile or the Android certificate on the laptop. Send it to the phone by AirDrop, Nearby Share or a cable, then install it.
    - iPhone: Settings, Profile Downloaded, Install.
    - Android: Settings, search "CA certificate", Install a certificate, CA certificate.
-3. Before trusting it, compare the SHA-256 fingerprint the phone shows for Garden Game local CA with the one in the Phones panel (iPhone: General, VPN and Device Management, the profile, More Details). If they differ, remove it and stop.
-4. iPhone only: General, About, Certificate Trust Settings, turn on Garden Game local CA.
-5. Tap "Pair a phone" on the laptop and scan the QR code: it opens the secure address and pairs the phone in one step. Typing the 6-digit code also works.
+2. **Check.** Before trusting it, compare the SHA-256 fingerprint the phone shows for Garden Game local CA with the sixteen groups in the sheet (iPhone: General, VPN and Device Management, the profile, More Details). If they differ, remove it and stop. If they match, on iPhone turn on Garden Game local CA in General, About, Certificate Trust Settings.
+3. **Pair.** Scan the QR code: it opens the secure address and pairs the phone in one step. Typing the 6-digit code also works. A phone that already trusts the CA can go straight to this step.
+
+On a paired phone, Setup's Phones panel only says the phone is paired and lists the paired devices. Removing a device is done on the laptop.
 
 A phone stays paired for 400 days, or until it is removed in the Phones panel.
 

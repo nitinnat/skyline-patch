@@ -3,12 +3,12 @@ import type { FarmOut } from '../api/types'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, POT_DIMS, setPlantSway, soilHeight } from '../world'
 import { buildingModel, FENCE, gate, type Glow, paint, part, TREE } from './farmModels'
 import { type FarmPlan, footprintScale, type PlannedPot, plantSpots } from './farmPlan'
+import { meadowGround } from './meadow'
 
 const MARKER_SCALE = 1.25
 const HIT = new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
 const GROUND_COLORS = {
-  grass: [0x7bc369, 0x88cc73],
   path: [0xdcbc86, 0xe2c38f],
   yard: [0xddd0b0, 0xe6d9bb],
   soil: [0x6b4a32, 0x725037],
@@ -86,8 +86,9 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow) {
 
   const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
   const flagstone = new THREE.BoxGeometry(0.9, 0.05, 0.9)
-  const heights = { grass: 0, path: 0.008, yard: 0.025, soil: 0.012 }
-  for (const kind of ['grass', 'path', 'yard', 'soil'] as const) {
+  const heights = { path: 0.008, yard: 0.025, soil: 0.012 }
+  land.add(meadowGround(width, depth, plan.ground.grass, farm.layout.rows))
+  for (const kind of ['path', 'yard', 'soil'] as const) {
     const tiles = plan.ground[kind]
     const material = new THREE.MeshStandardMaterial({ roughness: 1 })
     const mesh = instanced(kind === 'yard' ? flagstone : tile, material, tiles.length, false)

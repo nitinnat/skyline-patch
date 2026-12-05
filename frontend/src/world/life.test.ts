@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
-import { animatePlantIn, playWaterSplash, popMarker } from './life'
+import { animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
 
 const after = (seconds: number) => runMotion(now() + seconds)
@@ -45,4 +45,15 @@ test('a popped marker sparkles, then leaves its parent', async () => {
   await done
   expect(pot.children).toEqual([])
   expect(marker.scale.x).toBeCloseTo(1.4)
+})
+
+test('a level burst sparkles around the hero and then cleans up', () => {
+  const hero = new THREE.Group()
+  hero.add(new THREE.Group())
+  playLevelBurst(hero)
+  expect(hero.children.length).toBe(2)
+  after(0.5)
+  expect(hero.children.length).toBe(2)
+  after(2)
+  expect(hero.children.length).toBe(1)
 })

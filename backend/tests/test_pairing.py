@@ -126,11 +126,19 @@ async def test_a_code_is_six_digits(phone, code):
 async def test_only_the_laptop_hands_out_codes_and_manages_devices(client, phone, session):
     assert (await pair(phone, await new_code(client))).status_code == 201
 
-    for request in (phone.post("/api/pairing/codes"), phone.get("/api/pairing/devices"),
-                    phone.delete("/api/pairing/devices/1")):
+    for request in (phone.post("/api/pairing/codes"), phone.delete("/api/pairing/devices/1")):
         r = await request
         assert r.status_code == 403 and r.json() == {"detail": "Pairing is managed from the laptop."}
     assert await session.scalar(select(PairedDevice.id)) == 1
+
+
+async def test_a_paired_phone_sees_the_paired_devices_and_an_unpaired_one_does_not(client, phone):
+    r = await phone.get("/api/pairing/devices")
+    assert r.status_code == 401 and r.json() == {"detail": "Pair this device first."}
+
+    await pair(phone, await new_code(client))
+
+    assert [device["name"] for device in (await phone.get("/api/pairing/devices")).json()] == ["Safari on iPhone"]
 
 
 async def test_the_laptop_lists_and_removes_paired_devices(client, phone, garden):

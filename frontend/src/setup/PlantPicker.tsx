@@ -5,7 +5,7 @@ import { invalidateGarden, useGarden } from '../api/queries'
 import type { CataloguePlant, Light, Plant, PlantSource, PotSize, Stage } from '../api/types'
 import { Sheet } from '../components/Sheet'
 import { Button, ErrorText } from '../components/ui'
-import { count, LIGHT_LABELS, SIZE_LABELS, spot, STAGE_LABELS } from '../labels'
+import { count, LIGHT_LABELS, roomFor, SIZE_LABELS, STAGE_LABELS } from '../labels'
 import { MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import type { PlantLook } from '../world/types'
@@ -35,11 +35,10 @@ interface Choice {
 
 const NO_ROOM = "There isn't room for all of these here. Choose fewer, or make the area bigger."
 
-function titleFor(target: PickerTarget) {
+function titleFor(target: PickerTarget, areaName = 'the yard') {
   if (target.kind === 'pot') return 'Add a plant to this pot'
   if (target.kind === 'several') return 'Add several'
-  const at = `Plant at ${spot(target.x, target.y)}`
-  return target.w * target.h > 1 ? `${at}, ${target.w} by ${target.h} feet` : at
+  return `Plant in ${areaName}`
 }
 
 function Row({
@@ -124,6 +123,10 @@ export function PlantPicker({
   const [online, setOnline] = useState('')
   const [basket, setBasket] = useState<{ plant: Choice; count: number }[]>([])
   const recent = useRecent()
+  const title = titleFor(target, useGarden().data?.areas.find(({ id }) => id === areaId)?.name)
+  const subtitle = target.kind === 'spot' && (
+    <p className="text-sm font-semibold text-ink-soft">Room for {roomFor(target.w, target.h)}</p>
+  )
   const q = useSettled(term.trim(), 250)
   const several = target.kind === 'several'
   const found = useQuery({
@@ -199,7 +202,7 @@ export function PlantPicker({
 
   if (pending)
     return (
-      <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
+      <Sheet title={title} subtitle={subtitle} close="Cancel" onClose={onClose}>
         <div className="grid justify-items-center gap-3 rounded-card bg-cream p-4 text-center shadow-card ring-1 ring-line">
           <PlantThumb
             plants={pending.plant ? [{ ...pending.plant, stage }] : []}
@@ -245,7 +248,7 @@ export function PlantPicker({
     )
 
   return (
-    <Sheet title={titleFor(target)} close="Cancel" onClose={onClose}>
+    <Sheet title={title} subtitle={subtitle} close="Cancel" onClose={onClose}>
       <label className="relative grid">
         <span className="sr-only">Search plants</span>
         <SearchIcon
