@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest'
-import type { FarmOut } from '../api/types'
-import { demoFarm } from '../test/handlers'
+import type { FarmOut, Tiles } from '../api/types'
+import { demoFarm, demoLandFarm } from '../test/handlers'
 import { footprintScale, planFarm, plantSpots } from './farmPlan'
 import { RIM } from './follow'
 
 const { rows, width, height, yards } = demoFarm.layout
 const tiles = (kind: string) => rows.flatMap((row, y) => [...row].flatMap((tile, x) => (tile === kind ? [{ x, y }] : [])))
 const key = ({ x, y }: { x: number; y: number }) => `${x},${y}`
+const cells = ({ x, y, w, h }: Tiles) => Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
 const withBed: FarmOut = {
   ...demoFarm,
   layout: { ...demoFarm.layout, yards: yards.map((yard, index) => ({ ...yard, kind: index ? 'balcony' : 'bed' })) },
@@ -47,25 +48,31 @@ test('pots stand on their tile centres, and only pots in a bed yard are bed plan
   expect(bedded.some(({ bed }) => bed)).toBe(true)
 })
 
-test('trees grow only on tree tiles, one each, inside their tile, the same every time', () => {
+test('trees grow only on tree tiles, one each, inside their tile, but for the gaps in front of land for sale', () => {
   const { trees } = planFarm(demoFarm)
+  const gaps = new Set(demoFarm.land.flatMap(({ gap }) => (gap ? cells(gap) : [])).map(key))
 
-  expect(trees.map(({ x, z }) => key({ x: Math.floor(x), y: Math.floor(z) }))).toEqual(tiles('t').map(key))
-  expect(trees.every(({ scale }) => scale >= 0.8 && scale <= 1.25)).toBe(true)
+  expect(gaps.size).toBe(18)
+  expect(trees.map(({ x, z }) => key({ x: Math.floor(x), y: Math.floor(z) }))).toEqual(
+    tiles('t').map(key).filter((tile) => !gaps.has(tile)),
+  )
+  expect(trees.every(({ scale }) => scale >= 0.64 && scale <= 1.25)).toBe(true)
   expect(trees.some(({ pine }) => pine)).toBe(true)
   expect(trees.some(({ pine }) => !pine)).toBe(true)
   expect(planFarm(demoFarm).trees).toEqual(trees)
 })
 
-test('woods stand round the map as deep as the camera may look past its edge, thick enough to read as a forest', () => {
-  const { woods } = planFarm(demoFarm)
+test('woods stand round the map and its land as deep as the camera may look past them, thick enough to read as a forest', () => {
+  const { woods, world } = planFarm(demoFarm)
+  const { right, bottom } = world
   const band = (inside: (x: number, z: number) => boolean) => woods.filter(({ x, z }) => inside(x, z)).length
 
   expect(Math.min(...woods.map(({ x }) => x))).toBeLessThan(1 - RIM)
-  expect(Math.max(...woods.map(({ x }) => x))).toBeGreaterThan(width + RIM - 1)
+  expect([right, bottom]).toEqual([52, 40])
+  expect(Math.max(...woods.map(({ x }) => x))).toBeGreaterThan(right + RIM - 1)
   expect(Math.min(...woods.map(({ z }) => z))).toBeLessThan(1 - RIM)
-  expect(Math.max(...woods.map(({ z }) => z))).toBeGreaterThan(height + RIM - 1)
-  expect(woods.every(({ x, z }) => x > -RIM && x < width + RIM && z > -RIM && z < height + RIM)).toBe(true)
+  expect(Math.max(...woods.map(({ z }) => z))).toBeGreaterThan(bottom + RIM - 1)
+  expect(woods.every(({ x, z }) => x > -RIM && x < right + RIM && z > -RIM && z < bottom + RIM)).toBe(true)
   expect(woods.some(({ x, z }) => x >= 0 && x < width && z >= 0 && z < height)).toBe(false)
   expect(band((x) => x < 0 && x > -2) / (2 * height)).toBeGreaterThan(0.5)
   expect(planFarm(demoFarm).woods).toEqual(woods)
@@ -187,4 +194,26 @@ test('one plant stands in the middle, several share the pot side by side', () =>
   expect(right[0]).toBeCloseTo(0.5)
   expect(left[1]).toBeCloseTo(0)
   for (const [x, z] of plantSpots(3)) expect(Math.hypot(x, z)).toBeCloseTo(0.5)
+})
+
+test('land for sale grows wild in its own ring of trees beyond the map, with its scenery', () => {
+  const { wilds, woods, scenery } = planFarm(demoFarm)
+  const wooded = new Set(woods.map(({ x, z }) => key({ x: Math.floor(x), y: Math.floor(z) })))
+  const meadow = wilds.find(({ land }) => land.key === 'east_meadow')
+
+  expect(wilds.map(({ land }) => land.key)).toEqual(['east_meadow', 'south_orchard', 'brook_clearing'])
+  expect(meadow?.tiles).toHaveLength(10 * 24 + 6)
+  expect(wilds.flatMap(({ tiles }) => tiles).some((tile) => wooded.has(key(tile)))).toBe(false)
+  expect(['45,26', '45,27', '50,10', '51,10', '31,33', '30,33'].every((tile) => wooded.has(tile))).toBe(true)
+  expect([scenery.o.length, scenery.b.length, scenery.k.length]).toEqual([3, 14, 1])
+  expect(wilds.flatMap(({ tiles }) => tiles).some((tile) => key(tile) === '43,35')).toBe(false)
+})
+
+test('bought land is open grass on the map with nothing wild left', () => {
+  const plan = planFarm(demoLandFarm)
+
+  expect([plan.width, plan.depth]).toEqual([52, 40])
+  expect(plan.wilds).toEqual([])
+  expect(plan.ground.grass.some(({ x, y }) => x === 45 && y === 10)).toBe(true)
+  expect(plan.trees.some(({ x, z }) => Math.floor(x) === 38 && Math.floor(z) === 10)).toBe(false)
 })

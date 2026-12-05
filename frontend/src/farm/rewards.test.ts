@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { demoWrapUp } from '../test/handlers'
+import { demoLand, demoWrapUp } from '../test/handlers'
 import { type Moment, type RewardAction, rewardsReducer, showing } from './rewards'
 
 const toast = (id: number): Moment => ({ kind: 'toast', id, message: 'Nice work. +10 coins.', coins: 10 })
@@ -66,6 +66,14 @@ test('nothing on screen to end, or no visit to finish, changes nothing', () => {
 
   expect(rewardsReducer(walking, next)).toBe(walking)
   expect(rewardsReducer(shown, visited)).toBe(shown)
+})
+
+test('a new land card takes its turn with the level-up, before the wrap-up', () => {
+  const land: Moment = { kind: 'land', land: demoLand[0] }
+
+  expect(run([add(wrap), add(land)])).toEqual([wrap, land])
+  expect(run([add(visit), add(wrap), add(land)])).toEqual([visit, land, wrap])
+  expect(run([add(level), add(land), add(toast(1))])).toEqual([level, toast(1), land])
 })
 
 test('a new visitor waits for a growth moment, and plays before a level-up', () => {

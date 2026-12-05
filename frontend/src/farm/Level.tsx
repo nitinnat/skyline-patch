@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CatalogueItem, Progress } from '../api/types'
 import { useEased } from '../components/CoinCounter'
@@ -248,18 +248,21 @@ function Confetti() {
   )
 }
 
-export function LevelUpCard({
-  level,
-  unlocked,
-  onShop,
+// A celebration over the farm that leaves by itself after a few seconds, or at a tap or Escape.
+export function CelebrationCard({
+  eyebrow,
+  title,
+  badge,
   onDone,
+  children,
 }: {
-  level: number
-  unlocked: CatalogueItem[]
-  onShop: () => void
+  eyebrow: string
+  title: string
+  badge: ReactNode
   onDone: () => void
+  children: ReactNode
 }) {
-  const title = useId()
+  const heading = useId()
   const dialog = useRef<HTMLDivElement>(null)
   const [leaving, setLeaving] = useState(false)
   useEffect(() => {
@@ -283,7 +286,7 @@ export function LevelUpCard({
       role="dialog"
       aria-modal
       tabIndex={-1}
-      aria-labelledby={title}
+      aria-labelledby={heading}
       className={
         'fixed inset-0 z-50 grid place-items-center bg-[radial-gradient(ellipse_at_50%_50%,rgb(29_21_17/0.16),rgb(29_21_17/0.42))] ' +
         'p-4 outline-none transition-opacity duration-300 ease-(--ease-out) starting:opacity-0 ' +
@@ -300,48 +303,64 @@ export function LevelUpCard({
         }
       >
         <span className="relative">
-          <span className="block animate-pop [animation-delay:120ms] motion-reduce:animate-none">
-            <Medallion level={level} size="xl" />
-          </span>
+          <span className="block animate-pop [animation-delay:120ms] motion-reduce:animate-none">{badge}</span>
           <Confetti />
         </span>
         <span className="grid gap-0.5">
-          <span className="text-[0.6875rem] font-extrabold tracking-wide text-leaf-deep uppercase">Level up</span>
-          <span id={title} className="font-display text-[1.75rem] leading-tight font-semibold">
-            Level {level}
+          <span className="text-[0.6875rem] font-extrabold tracking-wide text-leaf-deep uppercase">{eyebrow}</span>
+          <span id={heading} className="font-display text-[1.75rem] leading-tight font-semibold">
+            {title}
           </span>
         </span>
-        {unlocked.length > 0 ? (
-          <>
-            <span className="grid w-full gap-2 rounded-card bg-leaf-soft p-3">
-              <span className="text-[0.6875rem] font-extrabold tracking-wide text-leaf-deep uppercase">New in the shop</span>
-              <ul className="flex flex-wrap justify-center gap-2">
-                {unlocked.map((item) => (
-                  <li
-                    key={item.key}
-                    className="flex items-center gap-2 rounded-full bg-cream py-1 pr-3.5 pl-1 shadow-chip ring-1 ring-leaf/15"
-                  >
-                    <ItemFace item={item} />
-                  </li>
-                ))}
-              </ul>
-            </span>
-            <Button
-              look="primary"
-              size="lg"
-              className="w-full"
-              onClick={onShop}
-            >
-              See it in the shop
-            </Button>
-          </>
-        ) : (
-          <span className="text-sm font-bold text-ink-soft">Every quest still counts toward the next one.</span>
-        )}
+        {children}
         <CloseHint />
       </div>
     </div>,
     document.body,
+  )
+}
+
+export function LevelUpCard({
+  level,
+  unlocked,
+  onShop,
+  onDone,
+}: {
+  level: number
+  unlocked: CatalogueItem[]
+  onShop: () => void
+  onDone: () => void
+}) {
+  return (
+    <CelebrationCard eyebrow="Level up" title={`Level ${level}`} badge={<Medallion level={level} size="xl" />} onDone={onDone}>
+      {unlocked.length > 0 ? (
+        <>
+          <span className="grid w-full gap-2 rounded-card bg-leaf-soft p-3">
+            <span className="text-[0.6875rem] font-extrabold tracking-wide text-leaf-deep uppercase">New in the shop</span>
+            <ul className="flex flex-wrap justify-center gap-2">
+              {unlocked.map((item) => (
+                <li
+                  key={item.key}
+                  className="flex items-center gap-2 rounded-full bg-cream py-1 pr-3.5 pl-1 shadow-chip ring-1 ring-leaf/15"
+                >
+                  <ItemFace item={item} />
+                </li>
+              ))}
+            </ul>
+          </span>
+          <Button
+            look="primary"
+            size="lg"
+            className="w-full"
+            onClick={onShop}
+          >
+            See it in the shop
+          </Button>
+        </>
+      ) : (
+        <span className="text-sm font-bold text-ink-soft">Every quest still counts toward the next one.</span>
+      )}
+    </CelebrationCard>
   )
 }
 

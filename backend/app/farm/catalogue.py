@@ -49,5 +49,22 @@ CATALOGUE = (
 ITEMS = {item.key: item for item in CATALOGUE}
 
 
+@dataclass(frozen=True)
+class Plot:
+    key: str
+    name: str
+    blurb: str
+    price: int
+    level: int
+
+
+LAND = (
+    Plot("east_meadow", "East Meadow", "Open grass past the trees, east of the shop.", 800, 5),
+    Plot("south_orchard", "South Orchard Corner", "Grass below the yards, with three old fruit trees.", 2000, 10),
+    Plot("brook_clearing", "Brook Clearing", "The far corner, where a shallow brook runs under a footbridge.", 3800, 16),
+)
+PLOTS = {plot.key: plot for plot in LAND}
+
+
 def unlocked_between(before: int, after: int) -> list[str]:
     return [item.name for item in CATALOGUE if before < item.level <= after]

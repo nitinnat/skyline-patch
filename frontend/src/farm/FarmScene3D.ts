@@ -41,6 +41,7 @@ import {
   throwOf,
   yardAt,
 } from './edit'
+import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
 import { around, type Box, FarmCamera } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
@@ -56,6 +57,7 @@ import {
   type Direction,
   findPath,
   freeForDecoration,
+  within,
   owned,
   panelAt,
   placeable,
@@ -69,8 +71,9 @@ import {
 import { HeroWalker } from './heroWalker'
 import { buildHomestead, doorOf } from './homestead'
 import { archTurn, isAnimated, LivingDecorations, RIM } from './living'
-import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
+import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
+import { frontOf } from './wildLand'
 import {
   act,
   actionFor,
@@ -168,6 +171,12 @@ export class FarmScene3D implements Surface {
   private meadow: ReturnType<typeof buildMeadow>
   private meadowDetails: Detail[] = []
   private meadowKey = ''
+  private overgrowth: ReturnType<typeof buildMeadow>
+  private wild: ReturnType<typeof buildLand>['wild'] = new Map()
+  private forest: THREE.InstancedMesh[] = []
+  // Land clearing after it was bought, and the farm with it bought, drawn once it has cleared.
+  private clearing: string | null = null
+  private cleared: FarmOut | null = null
   private drift: Drift | null = null
   private time = 0
   private buildings: THREE.Object3D[] = []
@@ -204,6 +213,7 @@ export class FarmScene3D implements Surface {
   ) {
     this.look = worldLook(season.mix)
     this.meadow = buildMeadow([], this.look)
+    this.overgrowth = buildMeadow([], this.look)
     this.farm = farm
     this.plan = planFarm(farm)
     this.view = canvas.getBoundingClientRect()
@@ -243,6 +253,10 @@ export class FarmScene3D implements Surface {
     if (this.ghost?.phase.kind === 'land') {
       this.landing = farm
       this.frameGhost()
+      return
+    }
+    if (this.clearing) {
+      this.cleared = farm
       return
     }
     this.farm = farm
@@ -573,6 +587,39 @@ export class FarmScene3D implements Surface {
     if (opened) bridge.emit('interact', opened)
     this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), opened)
     this.overlay.walkTo(this.walker.destination)
+  }
+
+  // Bought land clears in the world while the camera glides to it, then the farm it was bought in is drawn and the
+  // page is told, for the new land card.
+  clearLand(key: string) {
+    const wild = this.plan.wilds.find(({ land }) => land.key === key)
+    const parts = this.wild.get(key)
+    if (!wild || !parts || this.clearing) return bridge.emit('land-cleared', key)
+    this.clearing = key
+    this.cancelVisits()
+    this.camera.lookAt([wild.land.rect], reducedMotion())
+    sfx.play('grow')
+    const { from, along, out } = frontOf(wild)
+    playClearing(
+      {
+        scene: this.stage.scene,
+        rect: wild.land.rect,
+        from: from.addScaledVector(along, 0.5),
+        out,
+        marker: parts.group,
+        decal: parts.decal,
+        trees: this.forest,
+        overgrowth: this.overgrowth.meshes,
+      },
+      reducedMotion(),
+      () => {
+        this.clearing = null
+        const cleared = this.cleared
+        this.cleared = null
+        if (cleared) this.setFarm(cleared)
+        bridge.emit('land-cleared', key)
+      },
+    )
   }
 
   // A tap on a visitor not yet in the guide meets it, the way walking up to it does.
@@ -1084,7 +1131,7 @@ export class FarmScene3D implements Surface {
     this.things.add(...pots, ...decorations)
     this.stage.scene.add(this.things)
     this.regrow()
-    this.targets = [...pots, ...decorations, ...proxies, ...this.buildings]
+    this.targets = [...pots, ...decorations, ...proxies, ...this.buildings, ...[...this.wild.values()].map(({ stake }) => stake)]
     this.blocked = blockedTiles(this.farm)
     this.walker.setFarm(this.farm, this.blocked)
     this.overlay.walkTo(this.walker.destination)
@@ -1101,8 +1148,10 @@ export class FarmScene3D implements Surface {
   // front of every lamp, the rims of bird baths, the air over ponds, and up and over trellis arches.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
+    const land = this.farm.land.filter(({ owned }) => owned)
     const near = (x: number, z: number, reach: number) =>
-      yards.some((yard) => x > yard.x - reach && x < yard.x + yard.w + reach && z > yard.y - reach && z < yard.y + yard.h + reach)
+      yards.some((yard) => x > yard.x - reach && x < yard.x + yard.w + reach && z > yard.y - reach && z < yard.y + yard.h + reach) ||
+      land.some(({ rect }) => within(rect, { x, y: z }))
     const open = [...this.plan.ground.grass.filter((at) => freeForDecoration(this.farm, at)), ...this.plan.ground.path]
     const trees = new Set(this.plan.trees.map(({ x, z }) => `${Math.floor(x)},${Math.floor(z)}`))
     const besideTree = ({ x, y }: Point) => [-1, 1].some((d) => trees.has(`${x + d},${y}`) || trees.has(`${x},${y + d}`))
@@ -1157,7 +1206,8 @@ export class FarmScene3D implements Surface {
     this.stage.scene.remove(this.meadow.group)
     this.meadow.dispose()
     this.meadowDetails = meadowPlan(this.farm)
-    this.meadow = buildMeadow(this.meadowDetails, this.look)
+    const bought = this.farm.land.filter(({ owned }) => owned).map(({ rect }) => rect)
+    this.meadow = buildMeadow(this.meadowDetails, this.look, undefined, bought)
     this.stage.scene.add(this.meadow.group)
   }
 
@@ -1205,9 +1255,21 @@ export class FarmScene3D implements Surface {
     scene.remove(this.land)
     disposeOwned(this.land)
     this.glow.forgetLights()
-    const { land, buildings, boards, trees } = buildLand(this.plan, this.farm, this.glow, this.look)
+    const { land, buildings, boards, trees, wild, forest } = buildLand(this.plan, this.farm, this.glow, this.look)
     this.land = land
     this.buildings = buildings
+    this.wild = wild
+    this.forest = forest
+    scene.remove(this.overgrowth.group)
+    this.overgrowth.dispose()
+    const wilds = this.plan.wilds
+    this.overgrowth = buildMeadow(
+      overgrowthPlan(wilds.flatMap(({ tiles }) => tiles)),
+      this.look,
+      1.05,
+      wilds.map(({ land }) => land.rect),
+    )
+    scene.add(this.overgrowth.group)
     this.boards = boards
     this.setGlow(this.glow.level)
     scene.add(land)
@@ -1216,7 +1278,7 @@ export class FarmScene3D implements Surface {
       'yards',
       yards.map(({ area_id, name }) => ({ areaId: area_id, name })),
     )
-    this.camera.setMap(width, height, yards)
+    this.camera.setMap(this.plan.world.right, this.plan.world.bottom, yards)
     this.overlay.setLayout(this.farm)
     this.drift?.dispose()
     this.drift = this.shed(trees)
@@ -1335,6 +1397,7 @@ export class FarmScene3D implements Surface {
     setFrost(0, 0)
     this.overlay.dispose()
     this.meadow.dispose()
+    this.overgrowth.dispose()
     disposeOwned(this.land)
     this.glow.dispose()
   }
@@ -1422,6 +1485,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
+    bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
