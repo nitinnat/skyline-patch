@@ -308,10 +308,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </Splash>
       )}
 
-      <ErrorBoundary
-        label="The farm's header"
-        className={`absolute top-[calc(var(--spacing-safe-t)+1rem)] inset-x-5 z-20 transition-opacity duration-500 ${hud}`}
-      >
+      <ErrorBoundary label="The farm's header" className="absolute top-[calc(var(--spacing-safe-t)+1rem)] inset-x-5 z-20">
         <FarmHeader
           ref={header}
           garden={garden}
@@ -328,6 +325,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             play('open')
             dispatch({ type: 'open', overlay: { kind: 'level' } })
           }}
+          hidden={current?.kind === 'season'}
           onYard={(areaId) => {
             play('toggle')
             setYard(areaId)

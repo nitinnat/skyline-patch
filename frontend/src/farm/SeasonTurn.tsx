@@ -11,7 +11,7 @@ import { seasonKey, turnFor } from './seasonTurn'
 
 const TITLE_MS = 1600
 const HINT_MS = 900
-const LINGER_MS = 1400
+const LINGER_MS = 1800
 const LEAVE_MS = 450
 
 // Once the farm is showing, decides whether this visit turns the season: the first visit only records it, a new one
@@ -73,6 +73,7 @@ export function SeasonTurnMoment({
     window.addEventListener('pointerdown', skip, { capture: true })
     const off = bridge.on('tour-ended', (shot) => {
       ended.current = true
+      setTitled(true)
       latest.current.onPostcard(shot)
       setPhase('ending')
     })
@@ -112,13 +113,13 @@ export function SeasonTurnMoment({
       )}
       <div
         aria-hidden
-        className="absolute inset-x-0 top-0 h-[16dvh] bg-linear-to-b from-[#1d1511]/35 to-transparent transition-opacity duration-700"
+        className="absolute inset-x-0 top-0 h-[14dvh] bg-linear-to-b from-[#1d1511]/30 to-transparent"
       />
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[22dvh] bg-linear-to-t from-[#1d1511]/40 to-transparent transition-opacity duration-700"
+        className="absolute inset-x-0 bottom-0 h-[42dvh] bg-linear-to-t from-[#1d1511]/55 via-[#1d1511]/22 to-transparent"
       />
-      <div className="absolute inset-x-6 top-[calc(var(--spacing-safe-t)+14dvh)] grid justify-items-center text-center text-cream">
+      <div className="absolute inset-x-6 bottom-[calc(var(--spacing-safe-b)+5.5rem)] grid justify-items-center text-center text-cream">
         {titled && (
           <>
             <p className="text-[0.75rem] font-extrabold tracking-[0.22em] uppercase opacity-90 [text-shadow:0_1px_8px_rgb(29_21_17/0.5)] transition-[opacity,transform] duration-700 ease-(--ease-out) starting:translate-y-1 starting:opacity-0">

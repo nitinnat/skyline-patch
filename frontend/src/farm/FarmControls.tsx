@@ -25,6 +25,7 @@ export function FarmHeader({
   onWeather,
   onYard,
   onLevel,
+  hidden = false,
 }: {
   ref: Ref<HTMLElement>
   garden: Garden
@@ -39,11 +40,12 @@ export function FarmHeader({
   onWeather: () => void
   onYard: (areaId: number) => void
   onLevel: () => void
+  hidden?: boolean
 }) {
   return (
     <header
       ref={ref}
-      className="pointer-events-none absolute top-0 right-safe-r left-safe-l z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] lg:px-5"
+      className={`pointer-events-none absolute top-0 right-safe-r left-safe-l z-20 flex items-start justify-between gap-2 px-3 pt-[calc(var(--spacing-safe-t)+0.75rem)] transition-opacity duration-500 lg:px-5 ${hidden ? 'opacity-0' : ''}`}
     >
       <div className="pointer-events-auto grid min-w-0 gap-1.5">
         <GardenChip
