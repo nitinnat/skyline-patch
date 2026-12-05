@@ -781,6 +781,20 @@ test('a paid answer in a pot sheet dips that sheet so the coins can be seen, the
   await waitFor(() => expect(bottoms.at(-1)).toBeCloseTo(covering(0.34)))
 })
 
+test('on a laptop the farm is told the pot sheet covers the right of the view, and nothing once it closes', async () => {
+  laptop(1280)
+  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(1000)
+  const rights: number[] = []
+  offs.push(bridge.on('set-view-inset', ({ right }) => rights.push(right)))
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  await waitFor(() => expect(rights.at(-1)).toBe(280))
+
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+
+  await waitFor(() => expect(rights.at(-1)).toBe(0))
+})
+
 test('a reward that lands after Today gave way to a pot sheet still toasts but never dips the pot sheet', async () => {
   const bottoms = measureSheets()
   let release = () => {}
