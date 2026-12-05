@@ -16,6 +16,8 @@ const offs: (() => void)[] = []
 
 afterEach(() => {
   offs.splice(0).forEach((off) => off())
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 const estimated: ProfileSummary = {
@@ -354,6 +356,32 @@ test('a pot tapped in edit mode opens its pot panel: stages, size and removal th
     ['patch', '2', { size: 'S' }],
     ['delete', '2'],
   ])
+})
+
+test('a pot sheet in Arrange tells the farm its pot and the part of the view it covers', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('min-width'),
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  vi.stubGlobal('innerWidth', 1280)
+  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(1000)
+  const pots: (number | null)[] = []
+  const rights: number[] = []
+  offs.push(bridge.on('sheet-pot', (potId) => pots.push(potId)))
+  offs.push(bridge.on('set-view-inset', ({ right }) => rights.push(right)))
+  serveGarden()
+  const { user } = await editFarm()
+
+  await openPot(6)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Empty pot' }))
+  await waitFor(() => expect(rights.at(-1)).toBe(280))
+  expect(pots.at(-1)).toBe(6)
+
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+
+  await waitFor(() => expect(rights.at(-1)).toBe(0))
+  expect(pots.at(-1)).toBeNull()
 })
 
 test('an empty pot is removed without a word about plants', async () => {
