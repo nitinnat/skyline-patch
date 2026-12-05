@@ -1,0 +1,30 @@
+import { useState } from 'react'
+import { api } from '../api/client'
+import type { Garden, Place } from '../api/types'
+import { Sheet } from '../components/Sheet'
+import { Button, ErrorText } from '../components/ui'
+import { LocationEditor, placeFields } from '../setup/GardenDetails'
+import { useGardenMutation } from '../setup/useGardenMutation'
+
+export function LocationSheet({ garden, onSaved, onClose }: { garden: Garden; onSaved: () => void; onClose: () => void }) {
+  const [place, setPlace] = useState<Place>()
+  const save = useGardenMutation(api.updateGarden)
+  return (
+    <Sheet title="Set your location" onClose={onClose}>
+      <form
+        aria-label="Garden location"
+        className="grid gap-5"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (place) save.mutate(placeFields(place), { onSuccess: onSaved })
+        }}
+      >
+        <LocationEditor garden={garden} place={place} onPick={setPlace} />
+        <Button type="submit" look="primary" disabled={!place || save.isPending}>
+          {save.isPending ? 'Saving...' : 'Save'}
+        </Button>
+        <ErrorText error={save.error} />
+      </form>
+    </Sheet>
+  )
+}
