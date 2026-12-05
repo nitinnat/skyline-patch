@@ -150,7 +150,11 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
           </Button>
         </div>
       )}
+      {/* The card sits on the bottom edge, so a notice above its content grows it upward and moves no button. */}
       <div className={`${card} grid gap-2 p-3`}>
+        <p aria-live="polite" className="truncate px-1 text-sm font-bold text-berry empty:-mb-2">
+          {notice}
+        </p>
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
             <LayoutIcon size={22} />
@@ -190,9 +194,6 @@ export function FarmEditor({ areas, onDone }: { areas: Area[]; onDone: () => voi
             />
           </div>
         )}
-        <p aria-live="polite" className="h-5 truncate px-1 text-sm font-bold text-berry">
-          {notice}
-        </p>
       </div>
       {chosen && (
         <PotPanel

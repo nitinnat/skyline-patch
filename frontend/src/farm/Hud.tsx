@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Condition, TodayOut, WeatherNow } from '../api/types'
-import { CheckIcon, ChevronIcon, ConditionIcon, WindIcon } from '../components/icons'
+import { ChevronIcon, ConditionIcon, WindIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { keysOf } from '../labels'
 import { type SeasonNow, seasonLabel } from '../world/season'
@@ -48,6 +48,9 @@ const TILE_CONDITIONS: Record<Exclude<Choice, 'live'>, string> = {
   storm: 'storm',
   windy: 'windy',
 }
+
+// Tall enough for the header and the row of skies, so the farm stays in view while the sky changes.
+const WEATHER_COMPACT = '15.5rem'
 
 const skyTile = (night: boolean) =>
   'grid shrink-0 place-items-center bg-linear-to-b ' +
@@ -133,8 +136,8 @@ export function WeatherSheet({
     <Sheet
       title={temperature != null ? `${Math.round(temperature)}°F` : 'Weather'}
       media={
-        <span className={`size-[5.5rem] rounded-[1.25rem] ${skyTile(night)}`}>
-          <Sky choice={choice} condition={condition} night={night} size={60} />
+        <span className={`size-14 rounded-[1rem] ${skyTile(night)}`}>
+          <Sky choice={choice} condition={condition} night={night} size={40} />
         </span>
       }
       subtitle={
@@ -145,48 +148,45 @@ export function WeatherSheet({
           {choice !== 'live' && ' (not live)'}
         </p>
       }
+      snap
+      compact={WEATHER_COMPACT}
       onClose={onClose}
     >
-      <fieldset className="grid gap-2.5">
-        <legend className="mb-2.5 text-[0.8125rem] font-bold text-ink-soft">Weather on the farm</legend>
-        <button
-          type="button"
-          aria-pressed={choice === 'live'}
-          className={
-            'pressable flex min-h-14 items-center gap-3 rounded-card p-2 pr-4 text-left ring-1 ' +
-            (choice === 'live' ? 'bg-leaf-soft ring-leaf/60' : 'bg-cream ring-line shadow-chip')
-          }
-          onClick={() => onChoose('live')}
-        >
-          <span className={`size-10 rounded-[0.8rem] ${skyTile(night)}`}>
-            <ConditionIcon condition={live(now, choice)} night={night} size={28} />
-          </span>
-          <span className="grid flex-1 leading-tight">
-            <span className="font-extrabold">Live weather</span>
-            <span className="text-xs font-semibold text-ink-soft">What the sky is doing at your garden now</span>
-          </span>
-          {choice === 'live' && <CheckIcon size={20} className="text-leaf-deep" />}
-        </button>
-        <div className="grid grid-cols-3 gap-2">
-          {keysOf(TILE_CONDITIONS).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === choice}
-              className={
-                'pressable grid min-h-22 place-items-center content-center gap-1.5 rounded-card p-2 ring-1 ' +
-                (option === choice ? 'bg-leaf-soft ring-2 ring-leaf/70' : 'bg-cream ring-line shadow-chip')
-              }
-              onClick={() => onChoose(option)}
-            >
-              <span className={`size-11 rounded-[0.8rem] ${skyTile(false)}`}>
+      <div
+        role="group"
+        aria-label="Weather on the farm"
+        className={
+          '-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pt-0.5 pb-1 [scrollbar-width:none] ' +
+          'lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0'
+        }
+      >
+        {keysOf(CHOICE_LABELS).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={option === choice}
+            aria-label={option === 'live' ? 'Live weather' : undefined}
+            className={
+              'pressable grid w-21 shrink-0 snap-start place-items-center content-center gap-1.5 rounded-card py-2.5 ' +
+              'ring-1 lg:w-auto ' +
+              (option === 'live' ? 'lg:col-span-3 lg:flex lg:px-2.5 ' : '') +
+              (option === choice ? 'bg-leaf-soft ring-2 ring-leaf/70' : 'bg-cream shadow-chip ring-line')
+            }
+            onClick={() => onChoose(option)}
+          >
+            <span className={`size-11 rounded-[0.8rem] ${skyTile(option === 'live' && night)}`}>
+              {option === 'live' ? (
+                <ConditionIcon condition={now?.condition ?? 'clear'} night={night} size={32} />
+              ) : (
                 <Sky choice={option} condition={TILE_CONDITIONS[option]} night={false} size={32} />
-              </span>
-              <span className="text-[0.8125rem] leading-tight font-extrabold">{CHOICE_LABELS[option]}</span>
-            </button>
-          ))}
-        </div>
-      </fieldset>
+              )}
+            </span>
+            <span className="text-[0.8125rem] leading-tight font-extrabold whitespace-nowrap">
+              {CHOICE_LABELS[option]}
+            </span>
+          </button>
+        ))}
+      </div>
       <dl className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
         {now?.wind_mph != null && <Row label="Wind" value={`${Math.round(now.wind_mph)} mph`} />}
         {isLive &&
@@ -208,9 +208,6 @@ export function WeatherSheet({
     </Sheet>
   )
 }
-
-const live = (now: WeatherNow | undefined, choice: Choice) =>
-  choice === 'live' ? (now?.condition ?? 'clear') : 'partly_cloudy'
 
 export function Headline({ text }: { text: string }) {
   return (
@@ -285,7 +282,7 @@ export function YardSwitch({
           role="radio"
           aria-checked={areaId === current}
           className={
-            'pressable min-h-9 shrink-0 rounded-full px-3.5 text-[0.8125rem] font-extrabold whitespace-nowrap ' +
+            'pressable min-h-11 shrink-0 rounded-full px-3.5 text-[0.8125rem] font-extrabold whitespace-nowrap ' +
             (areaId === current ? 'bg-leaf text-white shadow-chip' : 'text-ink-soft hover:bg-white/60')
           }
           onClick={() => onFocus(areaId)}
