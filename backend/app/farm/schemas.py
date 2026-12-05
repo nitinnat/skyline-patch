@@ -65,7 +65,6 @@ class ItemOut(Out):
     key: str
     name: str
     price: int
-    sprite: str
     walkable: bool
 
 

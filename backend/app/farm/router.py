@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
 from app.farm.schemas import BuyIn, BuyOut, DecorationOut, FarmOut, PlaceIn
-from app.farm.service import buy_item, farm_view, place_decoration, reconcile_decorations, store_decoration
+from app.farm.service import buy_item, farm_view, place_decoration, store_decoration
 from app.models import Garden, OwnedDecoration
 
 router = APIRouter(prefix="/farm")
@@ -18,10 +18,6 @@ async def read_farm(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> dict[str, Any]:
-    # Decorations are stored as tiles of a map that is drawn afresh from the areas, so a change to how it is drawn
-    # can strand one where the hero walks.
-    await reconcile_decorations(session, garden)
-    await session.commit()
     return await farm_view(session, garden, now)
 
 

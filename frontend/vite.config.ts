@@ -1,21 +1,29 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { ingress } from './server/ingress'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), ingress({ laptopPort: 5173, networkPort: 5174, dir: '/secrets' })],
   build: {
     // three.js is one large chunk that only the 3D views load, and the app shell is over the default limit too.
     chunkSizeWarningLimit: 750,
   },
   server: {
+    allowedHosts: ['.local'],
+    // The object form keeps the browser's Host header, which the backend checks against its allowlist and Origin.
     proxy: {
-      '/api': 'http://backend:8000',
-      '/media': 'http://backend:8000',
+      '/api': { target: 'http://backend:8000' },
+      '/media': { target: 'http://backend:8000' },
     },
   },
   test: {
-    environment: 'jsdom',
-    setupFiles: './src/test/setup.ts',
+    projects: [
+      {
+        extends: true,
+        test: { name: 'app', include: ['src/**/*.test.{ts,tsx}'], environment: 'jsdom', setupFiles: './src/test/setup.ts' },
+      },
+      { extends: true, test: { name: 'server', include: ['server/**/*.test.ts'], environment: 'node' } },
+    ],
   },
 })

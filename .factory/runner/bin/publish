@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# The publish phase, with GH_TOKEN: applies the agent's outbox (/work/io/out/actions.json and out/files/, both untrusted data)
+# within what the role may do, for the job described by CONTEXT_JSON (from prepare, passed in by bin/factory). It never runs
+# repository code: a patch (sealed/patch.diff) is applied to a fresh clone and pushed to the job's own branch, never main,
+# never forced. Prints {"published": ...} with the question comments it made, for the orchestrator to anchor answers on.
+set -euo pipefail
+repo=${FACTORY_REPO:?} ctx=${CONTEXT_JSON:?}
+role=$(jq -r .role <<<"$ctx") item=$(jq -r .item <<<"$ctx")
+out=/work/io/out work=$(mktemp -d)
+questions='{}' notes=()
+say() { echo "[publish] $*" >&2; }
+refuse() { say "refused: $*"; notes+=("$*"); }
+field() { jq -r "$1 // empty" "$actions"; }
+
+gh auth setup-git
+actions=$out/actions.json
+[[ -f $actions && $(stat -c %s "$actions") -le 1048576 ]] && jq -e 'type == "object"' "$actions" >/dev/null ||
+  { say "no valid actions.json (missing, over 1 MB or not a JSON object)"; echo '{"published": false}'; exit 1; }
+
+targets=$(jq -c .targets <<<"$ctx")
+target() { jq -e --argjson n "$1" 'index($n) != null' <<<"$targets" >/dev/null; }
+pr=$(jq -r '.pr // empty' <<<"$ctx")
+
+# Text from the outbox becomes a body file with the factory marker, plus its attachments copied beside it.
+body_dir() {
+  local text=$1 files=$2 marker=$3 dir name size
+  dir=$(mktemp -d -p "$work")
+  printf '<!-- factory -->\n%s%s\n' "$marker" "$(head -c 60000 <<<"$text")" >"$dir/body.md"
+  for name in $(jq -r '.[]?' <<<"$files" | head -n 6); do
+    [[ $name =~ ^[A-Za-z0-9._-]+\.(png|jpg|jpeg|gif|mp4|webm)$ && -f $out/files/$name && ! -L $out/files/$name ]] || { refuse "attachment $name"; continue; }
+    size=$(stat -c %s "$out/files/$name")
+    ((size <= 10 * 1024 * 1024)) || { refuse "attachment $name is over 10 MB"; continue; }
+    [[ $(file -b --mime-type "$out/files/$name") =~ ^(image|video)/ ]] || { refuse "attachment $name is not an image or video"; continue; }
+    cp "$out/files/$name" "$dir/$name"
+    echo "$dir/$name" >>"$dir/attach"
+  done
+  echo "$dir"
+}
+attach_args() { [[ ! -f $1/attach ]] || while read -r f; do printf -- '--attach\n%s\n' "$f"; done <"$1/attach"; }
+run_with_body() {
+  local dir=$1; shift
+  local args=()
+  while read -r a; do args+=("$a"); done < <(attach_args "$dir")
+  (cd "$dir" && "$@" --body-file body.md ${args[@]+"${args[@]}"})
+}
+
+comment() {
+  local n=$1 text=$2 files=$3 question=$4 dir url marker=""
+  [[ $question != true ]] || marker=$'<!-- factory:question -->\n'
+  dir=$(body_dir "$text" "$files" "$marker")
+  url=$(run_with_body "$dir" gh "$([[ $n == "$pr" ]] && echo pr || echo issue)" comment "$n" --repo "$repo")
+  [[ $question != true ]] || questions=$(jq -c --arg n "$n" --argjson id "${url##*issuecomment-}" '.[$n] = $id' <<<"$questions")
+  say "commented on #$n"
+}
+
+patch_paths_ok() {
+  local allow=$1 path
+  while read -r path; do
+    [[ -n $path ]] || continue
+    [[ ! $path =~ ^(\.github/|\.factory/|bin/factory$|\.git/) ]] || { refuse "the patch touches $path"; return 1; }
+    [[ -z $allow || $path =~ $allow ]] || { refuse "the patch touches $path, outside $allow"; return 1; }
+  done < <(grep -E '^diff --git ' "$1" | sed -E 's#^diff --git "?a/(.*)"? "?b/(.*)"?$#\1\n\2#')
+}
+
+# Pushes the patch as one commit on the job's branch, from a clone made here; returns the branch.
+push_patch() {
+  local branch=$1 from=$2 allow=$3 patch=/work/io/sealed/patch.diff message clone
+  [[ -s $patch ]] || { refuse "the agent changed no files"; return 1; }
+  (($(stat -c %s "$patch") <= 20 * 1024 * 1024)) || { refuse "the patch is over 20 MB"; return 1; }
+  patch_paths_ok "$patch" "$allow" || return 1
+  clone=$work/clone
+  git clone -q "https://github.com/$repo.git" "$clone"
+  git -C "$clone" checkout -q -B "$branch" "$from"
+  if git -C "$clone" rev-parse -q --verify "refs/remotes/origin/$branch" >/dev/null; then
+    [[ $(git -C "$clone" rev-parse "origin/$branch") == "$from" ]] || { refuse "$branch moved on GitHub during the job"; return 1; }
+  fi
+  git -C "$clone" apply --index --binary --whitespace=nowarn "$patch" || { refuse "the patch did not apply"; return 1; }
+  message=$(field .pull_request.commit | grep -viE '^(co-authored-by|generated with)' | head -c 2000)
+  git -C "$clone" commit -q -m "${message:-$(field .pull_request.title)}"
+  git -C "$clone" push -q origin "HEAD:refs/heads/$branch"
+  say "pushed $(git -C "$clone" rev-parse --short HEAD) to $branch"
+}
+
+open_or_update_pr() {
+  local branch=$1 title body dir existing
+  title=$(field .pull_request.title | head -c 120) body=$(field .pull_request.body)
+  existing=$(gh pr list --repo "$repo" --state open --head "$branch" --json number --jq 'first.number // empty')
+  dir=$(body_dir "$body" "$(jq -c '.pull_request.files // []' "$actions")" "")
+  if [[ -z $existing ]]; then
+    [[ -n $title && -n $body ]] || { refuse "a new pull request needs a title and a body"; return 1; }
+    pr=$(run_with_body "$dir" gh pr create --repo "$repo" --base "$(jq -r .base <<<"$ctx")" --head "$branch" --title "$title" | grep -oE '[0-9]+$')
+    say "opened pull request #$pr"
+  else
+    pr=$existing
+    [[ -z $body ]] || run_with_body "$dir" gh pr edit "$pr" --repo "$repo" ${title:+--title "$title"} >/dev/null
+  fi
+}
+
+move() {
+  local n=$1 status=$2
+  board set "$n" status "$status" || { refuse "#$n could not move to $status"; return 1; }
+  [[ $status != "Needs owner" ]] || gh issue edit "$n" --repo "$repo" --add-label needs-owner >/dev/null
+  say "#$n is now $status"
+}
+
+has_question() { jq -e --argjson n "$1" '[.comments[]? | select(.issue == $n and .question == true)] | length > 0' "$actions" >/dev/null; }
+
+case $role in
+  pm)
+    while read -r issue; do
+      title=$(jq -r '.title // empty' <<<"$issue" | head -c 120) type=$(jq -r '.type // empty' <<<"$issue")
+      [[ -n $title && $type =~ ^(feature|bug|polish|chore)$ ]] || { refuse "a new issue needs a title and a type"; continue; }
+      dir=$(body_dir "$(jq -r '.body // ""' <<<"$issue")" "$(jq -c '.files // []' <<<"$issue")" "")
+      n=$(run_with_body "$dir" gh issue create --repo "$repo" --title "$title" --label from-pm --label "$type" | grep -oE '[0-9]+$')
+      board set "$n" status Ideas
+      for f in priority size; do v=$(jq -r ".$f // empty" <<<"$issue"); [[ -z $v ]] || board set "$n" "$f" "$v" || true; done
+      say "filed #$n"
+    done < <(jq -c '.new_issues[]?' "$actions" | head -n 3)
+    if jq -e '.pull_request' "$actions" >/dev/null; then
+      branch=$(jq -r '.branch // empty' <<<"$ctx")
+      [[ -n $branch ]] || branch=factory/roadmap-$(date -u +%Y%m%d)
+      if push_patch "$branch" "$(jq -r .start_sha <<<"$ctx")" '^(docs/factory/ROADMAP\.md|IMPLEMENTATION_LOG\.md)$'; then open_or_update_pr "$branch"; fi
+    fi ;;
+  review)
+    while read -r issue; do
+      title=$(jq -r '.title // empty' <<<"$issue" | head -c 120) type=$(jq -r '.type // empty' <<<"$issue") status=$(jq -r '.status // "Ideas"' <<<"$issue")
+      [[ -n $title && $type =~ ^(feature|bug|polish|chore)$ && $status =~ ^(Ideas|Ready)$ ]] || { refuse "a split issue needs a title, a type and Ideas or Ready"; continue; }
+      dir=$(body_dir "$(jq -r '.body // ""' <<<"$issue")" '[]' "")
+      n=$(run_with_body "$dir" gh issue create --repo "$repo" --title "$title" --label from-pm --label "$type" | grep -oE '[0-9]+$')
+      board set "$n" status "$status"
+      for f in priority size; do v=$(jq -r ".$f // empty" <<<"$issue"); [[ -z $v ]] || board set "$n" "$f" "$v" || true; done
+      say "filed #$n (split)"
+    done < <(jq -c '.new_issues[]?' "$actions" | head -n 4)
+    while read -r edit; do
+      n=$(jq -r .issue <<<"$edit")
+      target "$n" || { refuse "editing #$n, which is not in this job"; continue; }
+      dir=$(body_dir "$(jq -r '.body // ""' <<<"$edit")" '[]' "")
+      (cd "$dir" && gh issue edit "$n" --repo "$repo" --body-file body.md >/dev/null) && say "edited #$n"
+    done < <(jq -c '.issue_edits[]?' "$actions") ;;
+esac
+
+if [[ $role == implement ]]; then
+  if jq -e '.pull_request' "$actions" >/dev/null; then
+    branch=$(jq -r '.branch // empty' <<<"$ctx")
+    if [[ -z $branch ]]; then
+      slug=$(field .pull_request.slug | tr -c 'a-z0-9-' - | sed -E 's/-+/-/g; s/^-|-$//g' | head -c 40)
+      branch=factory/$item-${slug:-change}
+    fi
+    if push_patch "$branch" "$(jq -r .start_sha <<<"$ctx")" ''; then open_or_update_pr "$branch"; fi
+  fi
+fi
+
+if [[ $role == test ]] && jq -e '.review' "$actions" >/dev/null; then
+  verdict=$(field .review.verdict)
+  [[ $verdict =~ ^(pass|fail)$ ]] || refuse "the review verdict must be pass or fail"
+  if [[ -n $pr && $verdict =~ ^(pass|fail)$ ]]; then
+    dir=$(body_dir "$(field .review.body)" "$(jq -c '.review.files // []' "$actions")" "<!-- factory:review $verdict -->"$'\n')
+    run_with_body "$dir" gh pr comment "$pr" --repo "$repo" >/dev/null && say "posted the $verdict review on #$pr"
+  fi
+fi
+
+while read -r c; do
+  n=$(jq -r .issue <<<"$c")
+  [[ $n =~ ^[0-9]+$ ]] || { refuse "a comment without an issue number"; continue; }
+  if [[ $role == pm ]]; then jq -e '.question != true' <<<"$c" >/dev/null || { refuse "the PM does not ask the owner"; continue; }
+  elif ! target "$n" && [[ $n != "$pr" ]]; then refuse "commenting on #$n, which is not in this job"; continue; fi
+  comment "$n" "$(jq -r '.body // ""' <<<"$c")" "$(jq -c '.files // []' <<<"$c")" "$(jq -r '.question // false' <<<"$c")"
+done < <(jq -c '.comments[]?' "$actions" | head -n 6)
+
+while read -r b; do
+  n=$(jq -r .issue <<<"$b") status=$(jq -r '.status // empty' <<<"$b")
+  target "$n" || { refuse "moving #$n, which is not in this job"; continue; }
+  for f in priority size; do v=$(jq -r ".$f // empty" <<<"$b"); [[ -z $v || $role != review ]] || board set "$n" "$f" "$v" || refuse "#$n $f $v"; done
+  [[ -n $status ]] || continue
+  case $role:$status in
+    review:Ready | review:Rejected | implement:Testing | test:Building) ;;
+    *:"Needs owner") has_question "$n" || { refuse "#$n to Needs owner without a question"; continue; } ;;
+    "test:Ready to merge")
+      [[ $(field .review.verdict) == pass ]] || { refuse "Ready to merge without a passing review"; continue; }
+      now=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid)
+      if [[ $now != "$(jq -r .head_sha <<<"$ctx")" ]]; then refuse "#$pr changed after it was tested; it stays in Testing"; continue; fi ;;
+    *) refuse "$role may not move #$n to $status"; continue ;;
+  esac
+  [[ $role:$status != implement:Testing || -n $pr ]] || { refuse "#$n to Testing without a pull request"; continue; }
+  move "$n" "$status" || continue
+  [[ $status != "Ready to merge" ]] || gh pr edit "$pr" --repo "$repo" --add-label needs-sol-review >/dev/null
+done < <(jq -c '.board[]?' "$actions")
+
+jq -cn --argjson questions "$questions" --arg pr "${pr:-}" --arg summary "$(field .summary | head -c 600)" \
+  --args '{published: true, pr: $pr, questions: $questions, summary: $summary, refused: $ARGS.positional}' ${notes[@]+"${notes[@]}"} |
+  tee /tmp/published.json

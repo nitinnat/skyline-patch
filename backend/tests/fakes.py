@@ -4,13 +4,12 @@ from pathlib import Path
 
 import httpx
 
+from app.catalogue.schemas import Entry
+from app.catalogue.service import ENTRIES, unique
 from app.clock import garden_today
 from app.deps import get_now
 from app.main import app
 from app.weather.client import PAST_DAYS
-
-VALID = {"display_name": "Basil", "category": "leafy_herb", "water_interval_days": 2,
-         "min_temp_f": 50, "max_temp_f": 95, "max_wind_mph": 25, "details": {"light": "full sun"}}
 
 # How a leafy herb profile with no catalogue link is drawn: the category default.
 HERB_LOOK = {
@@ -46,17 +45,8 @@ def forecast_body(today: date, past_days: int = PAST_DAYS, **overrides: dict[int
     return {"daily": daily}
 
 
-class FakeClient:
-    def __init__(self, result=None, error=None):
-        self.result = result
-        self.error = error
-        self.calls = 0
-
-    async def complete(self, name: str) -> dict:
-        self.calls += 1
-        if self.error:
-            raise self.error
-        return self.result
+def validate_entries(raw: list[dict]) -> list[Entry]:
+    return unique(ENTRIES.validate_python(raw))
 
 
 def geocoding(request: httpx.Request) -> httpx.Response:

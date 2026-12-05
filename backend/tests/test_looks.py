@@ -1,11 +1,12 @@
 import pytest
 from sqlalchemy import update
 
-from app.catalogue import look_for, service
+from app.catalogue import service
 from app.catalogue.schemas import default_look
-from app.catalogue.service import Catalogue, validate_entries
-from app.models import Area, AreaKind, CareProfile, Category, Garden, Outfit
-from tests.fakes import HERB_LOOK
+from app.catalogue.service import Catalogue
+from app.garden.schemas import PlantLook
+from app.models import Area, AreaKind, CareProfile, Category, Garden, Outfit, Plant
+from tests.fakes import HERB_LOOK, validate_entries
 
 TULSI_LOOK = {"leaf": "oval", "leaf_color": "#4a7f3a", "leaf_size": 0.8, "height_in": 24, "spread_in": 18,
               "density": 0.8, "flower_shape": "spike", "flower_color": "#b48ac9", "fruit_shape": "none"}
@@ -47,7 +48,6 @@ async def everywhere(client) -> list[dict]:
         (await client.get("/api/garden")).json()["areas"][0]["pots"][0]["plants"][0]["profile"],
         (await client.get("/api/today")).json()["areas"][0]["pots"][0]["plants"][0],
         (await client.get("/api/farm")).json()["pots"][0]["plants"][0],
-        (await client.get("/api/care-profiles/1")).json(),
     ]
 
 
@@ -62,7 +62,7 @@ async def test_a_linked_profile_shows_the_catalogue_not_its_stored_copy(client, 
 
     shown_everywhere = await everywhere(client)
 
-    assert [picked(view) for view in shown_everywhere] == [shown(TULSI)] * 4
+    assert [picked(view) for view in shown_everywhere] == [shown(TULSI)] * 3
     assert all(view["catalogue_key"] == "tulsi" and view["estimated"] is True for view in shown_everywhere)
 
 
@@ -76,13 +76,13 @@ async def test_changing_a_catalogue_entry_changes_what_a_linked_profile_shows(cl
     use_catalogue(changed)
 
     assert before == shown(TULSI)
-    assert [picked(view) for view in await everywhere(client)] == [shown(changed)] * 4
+    assert [picked(view) for view in await everywhere(client)] == [shown(changed)] * 3
 
 
 async def test_an_unlinked_profile_shows_its_stored_estimate(client, session, plant):
     await store(session, **STORED)
 
-    assert [picked(view) for view in await everywhere(client)] == [shown(STORED)] * 4
+    assert [picked(view) for view in await everywhere(client)] == [shown(STORED)] * 3
 
 
 async def test_a_link_to_an_entry_that_is_gone_falls_back_to_the_stored_look(client, session, plant, use_catalogue):
@@ -122,12 +122,12 @@ async def test_farm_carries_the_hero_outfit_and_beard(client, session, garden):
     assert (payload["outfit"], payload["beard"]) == ("gardening", False)
 
 
-def test_look_for_a_profile_is_its_catalogue_look_then_its_stored_look_then_its_category_default(use_catalogue):
-    use_catalogue(TULSI)
-    linked = CareProfile(category=Category.leafy_herb, catalogue_key="tulsi", look=FERN_LOOK)
-    estimated = CareProfile(category=Category.leafy_herb, catalogue_key=None, look=FERN_LOOK)
-    bare = CareProfile(category=Category.succulent, catalogue_key=None, look=None)
+def test_a_plants_look_is_its_catalogue_look_then_its_stored_look_then_its_category_default(use_catalogue):
+    def look_of(**profile) -> object:
+        return PlantLook.model_validate(Plant(care_profile=CareProfile(needs_review=False, **profile))).look
 
-    assert look_for(linked).model_dump(exclude_none=True) == TULSI_LOOK
-    assert look_for(estimated).model_dump(exclude_none=True) == FERN_LOOK
-    assert look_for(bare) == default_look(Category.succulent)[1]
+    use_catalogue(TULSI)
+
+    assert look_of(category=Category.leafy_herb, catalogue_key="tulsi", look=FERN_LOOK).model_dump(exclude_none=True) == TULSI_LOOK
+    assert look_of(category=Category.leafy_herb, catalogue_key=None, look=FERN_LOOK).model_dump(exclude_none=True) == FERN_LOOK
+    assert look_of(category=Category.succulent, catalogue_key=None, look=None) == default_look(Category.succulent)[1]

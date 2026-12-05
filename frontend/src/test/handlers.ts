@@ -10,8 +10,10 @@ import type {
   HistoryEntry,
   LastCare,
   OnlinePlant,
-  PhotoOut,
+  PairedDevice,
+  PairingCode,
   Place,
+  PotPhotoOut,
   ProfileSummary,
   TodayOut,
   WeatherNow,
@@ -28,7 +30,6 @@ const basil: ProfileSummary = {
   min_temp_f: 50,
   max_temp_f: 95,
   max_wind_mph: 35,
-  needs_review: false,
   catalogue_key: 'basil',
   model: 'basil',
   form: 'bushy_herb',
@@ -150,7 +151,6 @@ const cutting: ProfileSummary = {
   min_temp_f: 40,
   max_temp_f: 95,
   max_wind_mph: 30,
-  needs_review: true,
   catalogue_key: null,
   model: null,
   form: 'bushy_herb',
@@ -362,9 +362,17 @@ export const demoToday: TodayOut = {
   ],
 }
 
+export const demoCode: PairingCode = { id: 1, code: '482913', expires_in: 300 }
+
+export const demoPhoneSetup = { url: 'https://garden-laptop.local:5181', fingerprint: 'AB:CD' }
+
+export const demoDevices: PairedDevice[] = [
+  { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' },
+]
+
 export const demoAction: ActionOut = { log_id: 7, coins_earned: 10, coins: 130, message: 'Nice work. +10 coins.' }
 
-export const demoPhoto: PhotoOut = { photo_url: '/media/demo.jpg' }
+export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
 
 export const demoHistory: HistoryEntry[] = [
   { id: 6, action: 'watered', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z' },
@@ -469,14 +477,14 @@ export const demoFarm: FarmOut = {
     })),
   ),
   catalogue: [
-    { key: 'fence', name: 'Fence', price: 30, sprite: 'deco_fence', walkable: false },
-    { key: 'stepping_stone', name: 'Stepping stone', price: 30, sprite: 'deco_stepping_stone', walkable: true },
-    { key: 'flower_bed', name: 'Flower bed', price: 40, sprite: 'deco_flower_bed', walkable: false },
-    { key: 'signpost', name: 'Signpost', price: 40, sprite: 'deco_signpost', walkable: false },
-    { key: 'barrel', name: 'Barrel', price: 50, sprite: 'deco_barrel', walkable: false },
-    { key: 'lantern', name: 'Lantern', price: 60, sprite: 'deco_lantern', walkable: false },
-    { key: 'bench', name: 'Bench', price: 80, sprite: 'deco_bench', walkable: false },
-    { key: 'well', name: 'Well', price: 120, sprite: 'deco_well', walkable: false },
+    { key: 'fence', name: 'Fence', price: 30, walkable: false },
+    { key: 'stepping_stone', name: 'Stepping stone', price: 30, walkable: true },
+    { key: 'flower_bed', name: 'Flower bed', price: 40, walkable: false },
+    { key: 'signpost', name: 'Signpost', price: 40, walkable: false },
+    { key: 'barrel', name: 'Barrel', price: 50, walkable: false },
+    { key: 'lantern', name: 'Lantern', price: 60, walkable: false },
+    { key: 'bench', name: 'Bench', price: 80, walkable: false },
+    { key: 'well', name: 'Well', price: 120, walkable: false },
   ],
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16 },
@@ -560,6 +568,13 @@ export const handlers = [
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
+  http.get('/api/pairing', () => HttpResponse.json({ access: 'local' })),
+  http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' }, { status: 201 })),
+  http.post('/api/pairing/codes', () => HttpResponse.json(demoCode, { status: 201 })),
+  http.get('/api/pairing/codes/:id', () => HttpResponse.json({ expires_in: 300, code_works: true })),
+  http.get('/api/pairing/phone', () => HttpResponse.json(demoPhoneSetup)),
+  http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
+  http.delete('/api/pairing/devices/:id', noContent),
   http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),
 ]
 

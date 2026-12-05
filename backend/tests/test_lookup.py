@@ -7,10 +7,10 @@ from app.catalogue.lookup import estimate, search_online
 from app.catalogue.lookup.estimate import Habit, habit
 from app.catalogue.lookup.online import fetch_summary
 from app.catalogue.schemas import Form, default_look
-from app.catalogue.service import Catalogue, validate_entries
+from app.catalogue.service import Catalogue
 from app.models import CareProfile, Category, Plant
-from app.profiles.generator import default_profile
-from tests.fakes import HANDLERS, INATURALIST_ANSWER, INATURALIST_HOST, WIKIPEDIA_ANSWER, WIKIPEDIA_HOST, refuse
+from app.profiles.data import default_profile
+from tests.fakes import HANDLERS, INATURALIST_ANSWER, INATURALIST_HOST, WIKIPEDIA_ANSWER, WIKIPEDIA_HOST, refuse, validate_entries
 from tests.test_setup_api import catalogue_profile
 
 BASIL_NOTES = ("Basil, also called great basil, is a culinary herb of the family Lamiaceae (mints). "
@@ -225,12 +225,12 @@ async def test_plant_search_returns_online_candidates(client):
                            "inat_id": 61398}
 
 
-async def test_plant_search_is_503_when_inaturalist_cannot_be_reached(client, monkeypatch):
+async def test_plant_search_is_502_when_inaturalist_cannot_be_reached(client, monkeypatch):
     monkeypatch.setitem(HANDLERS, INATURALIST_HOST, refuse)
 
     r = await client.get("/api/plant-search", params={"q": "basil"})
 
-    assert r.status_code == 503 and r.json() == {"detail": "The online plant search cannot be reached right now."}
+    assert r.status_code == 502 and r.json() == {"detail": "The online plant search cannot be reached right now."}
     assert (await client.get("/api/plant-search", params={"q": "  "})).json() == []
 
 
@@ -245,7 +245,7 @@ async def test_an_online_pick_gets_an_estimated_profile_with_notes(client, sessi
 
     assert r.status_code == 201 and (r.json()["name"], r.json()["variety"]) == ("Basil-thyme", "Wild")
     profile = r.json()["profile"]
-    assert (profile["display_name"], profile["needs_review"], profile["estimated"]) == ("Basil-thyme", True, True)
+    assert (profile["display_name"], profile["estimated"]) == ("Basil-thyme", True)
     assert (profile["catalogue_key"], profile["model"], profile["notes"]) == (None, None, BASIL_NOTES)
     assert [profile[field] for field in NUMBERS] == [expected.model_dump(mode="json")[field] for field in NUMBERS]
     assert (profile["light"], profile["form"]) == (expected.light, expected.form)

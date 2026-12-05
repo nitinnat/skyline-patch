@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# The factory's board: its work items are the repository's open issues, and their Status, Priority and Size are the labels
+# "status: <Status>", "priority: <Pn>" and "size: <S|M|L>". This is the only writer of those labels.
+#   board list                          open items as JSON: number, title, url, labels, status, priority, size, conflict
+#   board get <issue>                   one item as JSON
+#   board set <issue> <field> <value>   field is status, priority or size; a status move must follow the workflow below
+#   board labels                        creates the factory's labels that are missing
+# Workflow: (new) -> Ideas or Ready; Ideas -> Ready, Rejected, Needs owner; Needs owner -> Ideas; Ready -> Building;
+# Building -> Testing, Needs owner; Testing -> Ready to merge, Building, Needs owner; Ready to merge -> Building, Done.
+set -euo pipefail
+repo=${FACTORY_REPO:?}
+statuses=(Ideas "Needs owner" Ready Building Testing "Ready to merge" Done Rejected)
+priorities=(P0 P1 P2 P3)
+sizes=(S M L)
+
+usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+
+# The statuses each status may be reached from; "" is an issue with no status yet.
+allowed_from() {
+  case $1 in
+    Ideas) printf '%s\n' "" "Needs owner" ;;
+    Ready) printf '%s\n' "" Ideas ;;
+    Rejected) printf '%s\n' Ideas ;;
+    "Needs owner") printf '%s\n' Ideas Ready Building Testing ;;
+    Building) printf '%s\n' Ready Testing "Ready to merge" ;;
+    Testing) printf '%s\n' Building ;;
+    "Ready to merge") printf '%s\n' Testing ;;
+    Done) printf '%s\n' "Ready to merge" ;;
+  esac
+}
+
+list() {
+  local issues
+  issues=$(gh issue list --repo "$repo" --state open --limit 1000 --json number,title,url,labels)
+  jq '[.[] | (.labels | map(.name)) as $l
+    | def pick($p): $l | map(select(startswith($p)) | ltrimstr($p));
+    {number, title, url, labels: $l, status: (pick("status: ") | first), priority: (pick("priority: ") | first),
+     size: (pick("size: ") | first), conflict: ((pick("status: ") | length) > 1)}
+    | select(.status != null)]' <<<"$issues"
+}
+
+set_field() {
+  local issue=$1 field=$2 value=$3 allowed labels current args=()
+  case $field in
+    status) allowed=("${statuses[@]}") ;;
+    priority) allowed=("${priorities[@]}") ;;
+    size) allowed=("${sizes[@]}") ;;
+    *) usage ;;
+  esac
+  printf '%s\n' "${allowed[@]}" | grep -qxF "$value" || { echo "board: $field must be one of: ${allowed[*]}" >&2; exit 1; }
+  labels=$(gh issue view "$issue" --repo "$repo" --json labels --jq '.labels[].name')
+  current=$(grep "^$field: " <<<"$labels" | sed "s/^$field: //" || true)
+  if [[ $field == status ]]; then
+    (($(grep -c . <<<"$current" || true) <= 1)) || { echo "board: #$issue has more than one status ($(tr '\n' ',' <<<"$current")); fix it by hand" >&2; exit 1; }
+    [[ $current == "$value" ]] && return
+    allowed_from "$value" | grep -qxF "$current" || { echo "board: #$issue cannot move from '${current:-none}' to '$value'" >&2; exit 1; }
+  fi
+  while read -r old; do [[ -z $old || $old == "$value" ]] || args+=(--remove-label "$field: $old"); done <<<"$current"
+  gh issue edit "$issue" --repo "$repo" --add-label "$field: $value" ${args[@]+"${args[@]}"} >/dev/null
+}
+
+labels() {
+  local existing
+  existing=$(gh label list --repo "$repo" --limit 200 --json name --jq '.[].name')
+  while IFS='|' read -r name color description; do
+    grep -qxF "$name" <<<"$existing" || gh label create "$name" --repo "$repo" --color "$color" --description "$description" >/dev/null
+  done <<LABELS
+feature|1d76db|A new thing to do in the game
+bug|d73a4a|Something is broken
+polish|c5def5|Makes something that exists look or feel better
+chore|ededed|Upkeep that players do not see
+needs-owner|e99695|Waiting for the owner's answer
+from-pm|bfd4f2|Filed by the factory's product manager
+blocked|b60205|Cannot move until something else lands
+needs-sol-review|0052cc|Ready to merge; waiting for the controller's GPT-6.2 Sol review
+$(for s in "${statuses[@]}"; do echo "status: $s|fbca04|Factory board status"; done)
+$(for p in "${priorities[@]}"; do echo "priority: $p|0e8a16|Factory board priority"; done)
+$(for s in "${sizes[@]}"; do echo "size: $s|5319e7|Factory board size"; done)
+LABELS
+}
+
+case ${1:-} in
+  list) list ;;
+  get) list | jq --argjson n "${2:?issue}" '.[] | select(.number == $n)' ;;
+  set) (($# == 4)) || usage; set_field "$2" "$3" "$4" ;;
+  labels) labels ;;
+  *) usage ;;
+esac

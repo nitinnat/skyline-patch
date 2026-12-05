@@ -1,3 +1,5 @@
+import time
+
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -99,6 +101,7 @@ async def test_plantings_are_one_transaction(client, session, small_area, monkey
         {"items": [{**BASIL, "size": "XL"}]},
         {"items": [{**BASIL, "stage": "huge"}]},
         {"items": [{key: value for key, value in BASIL.items() if key != "catalogue_key"}]},
+        {"items": [{**BASIL, "count": 1}] * 51},
     ],
 )
 async def test_plantings_are_checked_before_anything_is_placed(client, session, small_area, body):
@@ -110,3 +113,23 @@ async def test_plantings_need_a_live_area(client, session, small_area):
     assert (await client.post("/api/areas/99/plantings", json={"items": [MINT]})).status_code == 404
     await client.delete(f"/api/areas/{small_area.id}")
     assert (await client.post(f"/api/areas/{small_area.id}/plantings", json={"items": [MINT]})).status_code == 404
+
+
+async def test_a_large_planting_is_placed_quickly(client, session, garden):
+    session.add(Area(garden_id=garden.id, name="Field", width_ft=60, depth_ft=60, sun=Sun.S, rain_reaches=True,
+                     sort_order=0))
+    await session.commit()
+    items = [{**BASIL, "count": 100}] * 36
+
+    started = time.perf_counter()
+    r = await client.post("/api/areas/1/plantings", json={"items": items})
+
+    assert r.status_code == 201 and len(r.json()) == 3600
+    assert time.perf_counter() - started < 30
+    assert {(pot["x"], pot["y"]) for pot in r.json()} == {(x, y) for x in range(60) for y in range(60)}
+
+
+async def test_a_planting_too_big_for_the_area_is_refused_without_placing_anything(client, session, small_area):
+    r = await client.post(f"/api/areas/{small_area.id}/plantings", json={"items": [{**BASIL, "count": 100}] * 50})
+
+    assert r.status_code == 409 and await counts(session) == (0, 0, 0)

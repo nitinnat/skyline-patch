@@ -8,6 +8,7 @@ import {
   demoGarden,
   demoHistory,
   demoOnline,
+  demoPhoto,
   demoPlaces,
   demoProfile,
   demoToday,
@@ -20,6 +21,7 @@ const [area] = demoGarden.areas
 const [pot] = area.pots
 const [plant] = pot.plants
 const [placed, stored] = demoFarm.decorations
+const photo = new File(['pixels'], 'leaf.jpg', { type: 'image/jpeg' })
 const newGarden: GardenCreate = {
   name: 'Demo garden',
   latitude: 40.0,
@@ -130,6 +132,24 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
   expect([init?.method ?? 'GET', sentUrl]).toEqual([method, url])
   expect(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body).toEqual(body)
   expect(new Headers(init?.headers).get('Content-Type')).toBe(body === undefined ? null : 'application/json')
+  expect(new Headers(init?.headers).get('X-Garden-Request')).toBe('1')
+})
+
+test('addPotPhoto posts the file as multipart form data under the name file', async () => {
+  let contentType: string | null = null
+  let sent: FormDataEntryValue | null = null
+  server.use(
+    http.post('/api/pots/7/photo', async ({ request }) => {
+      contentType = request.headers.get('Content-Type')
+      sent = (await request.formData()).get('file')
+      return HttpResponse.json({ log_id: 3, ...demoPhoto }, { status: 201 })
+    }),
+  )
+
+  await expect(api.addPotPhoto(7, photo)).resolves.toEqual({ log_id: 3, ...demoPhoto })
+
+  expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
+  expect(sent).toMatchObject({ type: 'image/jpeg', size: photo.size })
 })
 
 test('a string detail becomes the error detail', async () => {

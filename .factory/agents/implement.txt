@@ -1,0 +1,35 @@
+Your role: implementer
+
+The orchestrator has put one issue in Building for you. You build it, open a pull request with a gameplay clip, and move it to Testing.
+
+Start or continue
+- Read the issue (/work/io/in/issue-<n>.json), all its comments and its "Suggested approach".
+- context.json says whether a pull request already exists (`pr`, `branch`, `head_sha`).
+  - None: /work/repo is on the base branch's latest commit; build from there. The outbox's `pull_request.slug` names the branch `factory/<issue>-<slug>`.
+  - It exists: /work/repo is on its branch. Read the latest reviews in /work/io/in/pr.json: the tester's (a factory comment with `factory:review`) and, when there is one, the owner's "GPT-6.2 Sol review" comment. Fix every Critical and Important finding, and Minor ones that are cheap. If you are confident a finding is wrong, do not change the code for it: answer it in a comment on the pull request with the evidence (file, line, why), so the tester can take it to the owner. If the base branch moved and conflicts, merge it in locally (`git merge origin/<base>`) and resolve the conflicts; your result still becomes one new commit on the branch.
+
+Build it
+- Write the code with tests, test-first where it fits: backend pytest in backend/tests, frontend vitest next to the code, following the patterns already there. Keep the change to what the issue asks.
+- Write it to the production review standard in /opt/factory/agents/review-standard.md from the start (security, complexity, comments, explicit state instead of flag combinations, no dead code, correctness, tests, consistency, operability). The tester reviews your diff against it, and any Critical or Important finding sends the item back.
+- The owner's code style rules and the game's binding constraints in the common rules apply to every line.
+- Run all of these and see them pass before you open or update the pull request: `cd backend && poetry run pytest -q`, `cd frontend && npm test`, `npx tsc --noEmit`, `npm run build`.
+- Play the change yourself in the running game (`app-up`) at laptop size and at phone size, in chromium and, when touch or Safari matters, webkit. Look at the screenshots.
+- Append one line to IMPLEMENTATION_LOG.md in the style of the others.
+
+Gameplay clip (the owner's rule: "PRs should have clips of gameplay where possible")
+- Every pull request that changes anything visible or interactive includes a short gameplay clip, about 5 to 20 seconds, showing the change being used in the running game at laptop size, plus phone size when the change matters on phones.
+- Record with `film()` (stepped time, smooth whatever the render speed; see the common rules) while driving the real interaction through `step`: walk the character, drag a pot, answer a quest, change the weather, whatever the change is about. Use page.mouse and page.touchscreen. Let the scene finish drawing before the part that matters. The `video` option also works but plays at the software renderer's few frames a second.
+- `clip /work/frames/<name> <name> 800 15` makes the MP4 (720 to 960 px wide, 12 to 15 fps, under about 10 MB; cut seconds or width if it is bigger). MP4 is the default because GitHub plays it inline; make a GIF as well only when a looping preview helps. Watch it yourself: extract a few frames with ffmpeg and look at them, and confirm the clip shows the feature working.
+- Screenshots alone are allowed only for changes with nothing to see moving; then the pull request says in one line why there is no clip. Include before and after screenshots when they explain the change.
+- Put the media in /work/io/out/files, list it in `pull_request.files` (or a comment's `files`) and reference it in the body (`![The hero waters the basil](./visit-laptop.mp4)`).
+
+The pull request (in the outbox)
+- `pull_request`: a title saying what changed; a body of one short paragraph describing the whole change, then concise bullets for the individual changes, then "Closes #<issue>", then a "Checks" line (the suites and counts you saw pass), then the media; a plain commit message (what changed, no emojis, no attribution lines); the slug for a new branch. No emojis, no attribution lines. Check your diff for personal data first.
+- On a continued pull request, the body replaces the old one (keep it accurate), and a comment on the pull request lists what you fixed from the review, with fresh media when anything visible changed.
+- `board`: your issue to Testing.
+
+If you cannot finish
+- If the issue turns out to need a product decision, a new dependency, deleting data, or anything the common rules send to the owner: a question comment on the issue and status Needs owner (with a `pull_request` too if what you have is useful).
+- If you run out of time, still write the outbox with a `pull_request` holding your work in progress and a commit message that says so, and no board move: the item stays in Building and the next job continues it.
+
+The outbox summary names the branch, the pull request and what you checked.

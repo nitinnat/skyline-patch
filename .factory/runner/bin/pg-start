@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Starts this container's PostgreSQL once, with the garden role and the garden and garden_test databases the backend expects.
+set -euo pipefail
+data=/tmp/pg
+if ! pg_ctl -D "$data" status >/dev/null 2>&1; then
+  [[ -d $data ]] || initdb -D "$data" -U postgres --auth=trust >/dev/null
+  pg_ctl -D "$data" -o "-k /tmp -c listen_addresses=localhost -c fsync=off" -l /tmp/pg.log -w start >/dev/null
+  psql -q -h localhost -U postgres -c "create role garden login superuser password 'garden'" 2>/dev/null || true
+  for db in garden garden_test; do createdb -h localhost -U postgres -O garden "$db" 2>/dev/null || true; done
+fi
