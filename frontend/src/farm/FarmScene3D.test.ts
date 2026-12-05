@@ -53,7 +53,7 @@ function mount(farm: FarmOut = structuredClone(demoFarm), season: Season = 'summ
   scene.frameHome()
   scene.tick(1 / 60)
   stage.camera.updateMatrixWorld()
-  return { scene, stage }
+  return { scene, stage, canvas }
 }
 
 const everything = (root: THREE.Object3D) => {
@@ -61,6 +61,17 @@ const everything = (root: THREE.Object3D) => {
   root.traverse((object) => found.push(object))
   return found
 }
+
+const staged = (growth: Growth) => {
+  const farm = structuredClone(demoFarm)
+  farm.pots[0].plants[0].stage = growth
+  return farm
+}
+
+const glows = (root: THREE.Object3D) =>
+  everything(root).filter(
+    (object) => object instanceof THREE.Mesh && [object.material].flat().some(({ blending }) => blending === THREE.AdditiveBlending),
+  ).length
 
 const geometries = (root: THREE.Object3D) =>
   new Set(
@@ -289,39 +300,51 @@ test('choosing a yard during a pan leaves the camera with the pointer and keeps 
   expect(focused).not.toHaveBeenCalledWith(far.area_id)
 })
 
-test('a plant moving on to a later stage plays a growth moment on its pot that cleans up after itself', () => {
-  const staged = (growth: Growth) => {
-    const farm = structuredClone(demoFarm)
-    farm.pots[0].plants[0].stage = growth
-    return farm
-  }
-  const glows = () =>
-    everything(stage.scene).filter(
-      (object) =>
-        object instanceof THREE.Mesh &&
-        [object.material].flat().some(({ blending }) => blending === THREE.AdditiveBlending),
-    ).length
+test('a plant moving on to a later stage offers one growth moment, which plays on its pot and cleans up after itself', () => {
   const grew = vi.fn()
   offs.push(bridge.on('plant-grew', grew))
-  const { scene, stage } = mount(staged('seedling'))
-  const before = glows()
+  const { scene, stage, canvas } = mount(staged('seedling'))
+  document.elementFromPoint = () => canvas
+  const before = glows(stage.scene)
 
   scene.setFarm(staged('growing'))
+  scene.tick(1 / 60)
 
-  expect(grew).toHaveBeenCalledExactlyOnceWith({ potId: first.id, plantId: first.plants[0].id })
-  expect(glows()).toBe(before + 1)
-  runMotion(now() + 2)
-  expect(glows()).toBe(before)
+  const [{ id: plantId, name }] = first.plants
+  expect(grew).toHaveBeenCalledExactlyOnceWith({ potId: first.id, plantId, name, stage: 'growing' })
+  expect(glows(stage.scene)).toBe(before)
+  const at = vi.fn()
+  offs.push(bridge.on('growth-at', at))
+  scene.showGrowth(first.id, plantId)
+  scene.tick(1 / 60)
+  expect(glows(stage.scene)).toBe(before + 3)
+  expect(at).toHaveBeenCalledTimes(1)
+  runMotion(now() + 3)
+  expect(glows(stage.scene)).toBe(before)
 
-  scene.setFarm(staged('dormant'))
-  scene.setFarm(staged('dormant'))
+  for (const growth of ['dormant', 'dormant', 'blooming', 'growing'] as const) {
+    scene.setFarm(staged(growth))
+    scene.tick(1 / 60)
+  }
+  expect(grew.mock.calls.map(([{ stage }]) => stage)).toEqual(['growing', 'blooming'])
+})
+
+test('a growth moment waits while a sheet covers its pot and is offered once the pot shows', () => {
+  const grew = vi.fn()
+  offs.push(bridge.on('plant-grew', grew))
+  const { scene, canvas } = mount(staged('seedling'))
+  const sheet = document.createElement('div')
+  document.elementFromPoint = () => sheet
+
   scene.setFarm(staged('blooming'))
-  scene.setFarm(staged('growing'))
+  for (let i = 0; i < 30; i++) scene.tick(1 / 60)
+  expect(grew).not.toHaveBeenCalled()
 
-  expect(grew.mock.calls).toEqual([
-    [{ potId: first.id, plantId: first.plants[0].id }],
-    [{ potId: first.id, plantId: first.plants[0].id }],
-  ])
+  document.elementFromPoint = () => canvas
+  scene.tick(1 / 60)
+  scene.tick(1 / 60)
+  expect(grew).toHaveBeenCalledOnce()
+  expect(grew.mock.calls[0][0]).toMatchObject({ potId: first.id, stage: 'blooming' })
 })
 
 const run = (scene: FarmScene3D, seconds: number) => {

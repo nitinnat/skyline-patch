@@ -1,4 +1,4 @@
-import type { FarmOut, QuestKind, WeatherNow } from '../api/types'
+import type { FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 
@@ -46,7 +46,9 @@ type Events = {
   'resolve-visits': null
   'level-up': { level: number; unlocked: string[] }
   celebrate: null
-  'plant-grew': { potId: number; plantId: number }
+  'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }
+  'show-growth': { potId: number; plantId: number }
+  'growth-at': { x: number; y: number }
   'set-view-inset': ViewInset
   'pot-long-press': number
   'sheet-pot': number | null
@@ -82,6 +84,8 @@ const listeners: Listeners = {
   'level-up': new Set(),
   celebrate: new Set(),
   'plant-grew': new Set(),
+  'show-growth': new Set(),
+  'growth-at': new Set(),
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),

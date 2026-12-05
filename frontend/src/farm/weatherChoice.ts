@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Condition, WeatherNow } from '../api/types'
+import { PREVIEW_TEMPERATURE, type Season } from '../world/season'
 
 export const CHOICE_LABELS = {
   live: 'Live',
@@ -42,6 +43,10 @@ export function weatherFor(choice: Choice, live: WeatherNow | undefined): Weathe
     observed_at: live?.observed_at ?? null,
   }
 }
+
+// A previewed season brings its own temperature, so the live reading never says December in a summer preview.
+export const previewed = (weather: WeatherNow | undefined, season: Season | null) =>
+  weather && season ? { ...weather, temperature_f: PREVIEW_TEMPERATURE[season] } : weather
 
 const KEY = 'garden.weather-choice'
 

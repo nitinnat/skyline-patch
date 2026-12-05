@@ -74,13 +74,15 @@ const WOOD = 0x9b6b43
 const DARK_WOOD = 0x6b4a2f
 const METAL = 0x3c434d
 
+export const LAMP = [0xf3e6c4, 0xffb347, 1.6] as const
+
 // Everything that lights up in the evening: window glass, lamp glass and the few lamps that cast light.
 export class Glow {
   private materials: { material: THREE.MeshStandardMaterial; peak: number }[] = []
   private lights: { light: THREE.PointLight; peak: number }[] = []
   level = 0
   readonly window = this.material(0x4a5a66, 0xff8a1e, 0.7)
-  readonly lamp = this.material(0xf3e6c4, 0xffb347, 1.6)
+  readonly lamp = this.material(...LAMP)
   readonly bulb = this.material(0xfff3d6, 0xffb04a, 2.2)
   readonly halo = Object.assign(this.material(0x000000, 0xff9a3c, 0.28), {
     transparent: true,
