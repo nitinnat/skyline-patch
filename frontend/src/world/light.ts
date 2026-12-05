@@ -1,19 +1,6 @@
 import * as THREE from 'three'
+import { type LightTone, type SkyTone, SUMMER_LIGHT } from './palette'
 import type { SunPhase } from './sun'
-
-interface Palette {
-  sky: number
-  ground: number
-  sun: number
-  fog: number
-  hemi: number
-  power: number
-  env: number
-}
-
-const DAY: Palette = { sky: 0xe4f1ff, ground: 0xa08f6c, sun: 0xfff0d8, fog: 0xd7efff, hemi: 1, power: 2.5, env: 0.3 }
-const DUSK: Palette = { sky: 0x7f7dd0, ground: 0x4a3640, sun: 0xff8f4f, fog: 0x5a4780, hemi: 0.75, power: 1.7, env: 0.12 }
-const NIGHT: Palette = { sky: 0x5650a0, ground: 0x3a2a26, sun: 0xb4c4ff, fog: 0x231b38, hemi: 0.6, power: 0.85, env: 0.07 }
 
 export interface Light {
   sky: number
@@ -35,17 +22,17 @@ const toward = (azimuth: number, elevation: number): [number, number, number] =>
   -Math.cos(azimuth * RAD) * Math.cos(elevation * RAD),
 ]
 
-const mix = (sun: SunPhase, pick: (p: Palette) => number) =>
-  pick(DAY) * sun.day + pick(DUSK) * sun.dusk + pick(NIGHT) * sun.night
+const mix = (sun: SunPhase, tone: LightTone, pick: (p: SkyTone) => number) =>
+  pick(tone.day) * sun.day + pick(tone.dusk) * sun.dusk + pick(tone.night) * sun.night
 
 const color = new THREE.Color()
 const part = new THREE.Color()
-const mixColor = (sun: SunPhase, pick: (p: Palette) => number) =>
+const mixColor = (sun: SunPhase, tone: LightTone, pick: (p: SkyTone) => number) =>
   color
     .setRGB(0, 0, 0)
-    .add(part.setHex(pick(DAY)).multiplyScalar(sun.day))
-    .add(part.setHex(pick(DUSK)).multiplyScalar(sun.dusk))
-    .add(part.setHex(pick(NIGHT)).multiplyScalar(sun.night))
+    .add(part.setHex(pick(tone.day)).multiplyScalar(sun.day))
+    .add(part.setHex(pick(tone.dusk)).multiplyScalar(sun.dusk))
+    .add(part.setHex(pick(tone.night)).multiplyScalar(sun.night))
     .getHex()
 
 export interface Sky {
@@ -65,20 +52,24 @@ const overcast = (hex: number, cloud: number, flash = 0, gloom = 0) => {
     .getHex()
 }
 
-export function lightFor(sun: SunPhase, { cloud, flash, gloom = 0 }: Sky = { cloud: 0, flash: 0 }): Light {
-  const solar = toward(sun.azimuth, Math.min(50, Math.max(sun.elevation, 14)))
+export function lightFor(
+  sun: SunPhase,
+  { cloud, flash, gloom = 0 }: Sky = { cloud: 0, flash: 0 },
+  tone: LightTone = SUMMER_LIGHT,
+): Light {
+  const solar = toward(sun.azimuth, Math.min(tone.noon, Math.max(sun.elevation, 14)))
   const moon = toward((sun.azimuth + 180) % 360, 50)
   const direction = solar.map((v, i) => v * (1 - sun.night) + moon[i] * sun.night)
   const length = Math.hypot(...direction)
   return {
-    sky: overcast(mixColor(sun, (p) => p.sky), cloud, flash, gloom),
-    ground: overcast(mixColor(sun, (p) => p.ground), cloud),
-    sun: overcast(mixColor(sun, (p) => p.sun), cloud),
-    fog: overcast(mixColor(sun, (p) => p.fog), Math.min(1, cloud * 1.3), flash, gloom),
-    hemi: mix(sun, (p) => p.hemi) * (1 - 0.15 * cloud) * (1 - 0.35 * gloom) + flash * 2.5,
-    power: mix(sun, (p) => p.power) * (1 - 0.75 * cloud * (1 - 0.5 * sun.night)) * (1 - 0.3 * gloom) + flash * 1.5,
-    env: mix(sun, (p) => p.env) * (1 - 0.35 * cloud),
-    glow: Math.min(1, sun.dusk * 0.7 + sun.night + cloud * cloud * 0.2),
+    sky: overcast(mixColor(sun, tone, (p) => p.sky), cloud, flash, gloom),
+    ground: overcast(mixColor(sun, tone, (p) => p.ground), cloud),
+    sun: overcast(mixColor(sun, tone, (p) => p.sun), cloud),
+    fog: overcast(mixColor(sun, tone, (p) => p.fog), Math.min(1, cloud * 1.3), flash, gloom),
+    hemi: mix(sun, tone, (p) => p.hemi) * (1 - 0.15 * cloud) * (1 - 0.35 * gloom) + flash * 2.5,
+    power: mix(sun, tone, (p) => p.power) * (1 - 0.75 * cloud * (1 - 0.5 * sun.night)) * (1 - 0.3 * gloom) + flash * 1.5,
+    env: mix(sun, tone, (p) => p.env) * (1 - 0.35 * cloud),
+    glow: Math.min(1, sun.dusk * tone.dusky + sun.night + cloud * cloud * 0.2),
     direction: [direction[0] / length, direction[1] / length, direction[2] / length],
   }
 }
