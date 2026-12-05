@@ -4,6 +4,10 @@ import { demoFarm } from '../test/handlers'
 import {
   cellIn,
   fitsYard,
+  freeCells,
+  insetMatters,
+  refusal,
+  ringTiles,
   gateInset,
   homeOf,
   isTap,
@@ -136,5 +140,35 @@ test('a view inset that arrives while a pot or selection is held waits for relea
   expect(state).toEqual({ apply: null, waiting: b })
   expect(gateInset(false, state.waiting, null)).toEqual({ apply: b, waiting: null })
   expect(gateInset(false, null, null)).toEqual({ apply: null, waiting: null })
+})
+
+test('a refused drop says whether the pot went off the yard or onto another pot', () => {
+  expect(refusal(farm, east, { x: 5, y: 3, w: 2, h: 1 }, 1)).toBe('outside')
+  expect(refusal(farm, east, { x: -1, y: 0, w: 1, h: 1 }, 1)).toBe('outside')
+  expect(refusal(farm, east, { x: 2, y: 1, w: 1, h: 1 }, 1)).toBe('occupied')
+  expect(refusal(farm, east, { x: 4, y: 0, w: 1, h: 1 }, 1)).toBeNull()
+})
+
+test('only a big change of the HUD cover, or one that hides a yard, moves the view', () => {
+  const none = { left: 0, right: 0, top: 0, bottom: 0 }
+  const dock = { ...none, bottom: 80 }
+  const banner = { ...none, bottom: 140 }
+  const panel = { ...none, left: 420 }
+  const yard = { left: 500, top: 200, right: 900, bottom: 500 }
+  expect(insetMatters(dock, banner, 1280, 800, [yard])).toBe(false)
+  expect(insetMatters(none, panel, 1280, 800, [])).toBe(true)
+  expect(insetMatters(none, { ...none, left: 150 }, 1280, 800, [{ left: 60, top: 200, right: 460, bottom: 500 }])).toBe(true)
+  expect(insetMatters(none, { ...none, left: 150 }, 1280, 800, [yard])).toBe(false)
+})
+
+test('arranging shows every free yard cell as plantable and the paved ring around each yard apart', () => {
+  const cells = freeCells(farm)
+  expect(cells).toHaveLength(6 * 4 - 1 - 4 + 4 * 3 - 1)
+  expect(cells).not.toContainEqual({ x: 5, y: 9 })
+  expect(cells).not.toContainEqual({ x: 8, y: 11 })
+  expect(cells).toContainEqual({ x: 6, y: 9 })
+  const ring = ringTiles(farm)
+  for (const tile of ring) expect(yardAt(farm, tile)).toBeUndefined()
+  for (const { x, y } of ring) expect(farm.layout.rows[y][x]).toBe('y')
 })
 

@@ -24,10 +24,15 @@ import { lightFor } from '../world/light'
 import { sunPhase } from '../world/sun'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
+  type Box2,
   cellIn,
   fitsYard,
+  freeCells,
   gateInset,
   homeOf,
+  insetMatters,
+  refusal,
+  ringTiles,
   HOLD_MS,
   isTap,
   potRect,
@@ -49,10 +54,12 @@ import {
   clampDistance,
   coast,
   eyeFor,
-  fitDistance,
   FOV,
+  frameGround,
   type Ground,
-  keepInside,
+  groundAt,
+  MEDIUM,
+  panLimits,
   reach,
   rubberBand,
   shortestTurn,
@@ -78,6 +85,8 @@ const HERO_SCALE = 1.45
 const MARKER_SCALE = 1.25
 const LIFT = 0.35
 const LONG_PRESS_MS = 400
+const SETTLE_HOLD_MS = 300
+const RIM = 0.6
 const LEGAL = 0x8fdc5a
 const ILLEGAL = 0xe0402a
 const KEYS: Record<string, Direction> = {
@@ -105,22 +114,24 @@ interface Place {
   longitude: number
 }
 
-function signMaker(textures: THREE.Texture[]) {
+// Painted boards for names: a pale board with dark, bold lettering, and the face lit from within as the evening
+// glow rises, so it reads by day and by night.
+function signMaker(textures: THREE.Texture[], boards: THREE.MeshStandardMaterial[]) {
   return (text: string, w: number, h: number) => {
     const canvas = document.createElement('canvas')
     canvas.width = 512
     canvas.height = Math.round((512 * h) / w)
     const context = canvas.getContext('2d')
     if (context) {
-      context.fillStyle = '#f3e3c3'
+      context.fillStyle = '#fbf3e1'
       context.fillRect(0, 0, canvas.width, canvas.height)
-      let size = Math.round(canvas.height * 0.6)
-      context.font = `600 ${size}px system-ui, sans-serif`
-      while (context.measureText(text).width > canvas.width * 0.88 && size > 12) {
+      let size = Math.round(canvas.height * 0.68)
+      context.font = `800 ${size}px system-ui, sans-serif`
+      while (context.measureText(text).width > canvas.width * 0.9 && size > 12) {
         size -= 2
-        context.font = `600 ${size}px system-ui, sans-serif`
+        context.font = `800 ${size}px system-ui, sans-serif`
       }
-      context.fillStyle = '#5b4636'
+      context.fillStyle = '#2b1d14'
       context.textAlign = 'center'
       context.textBaseline = 'middle'
       context.fillText(text, canvas.width / 2, canvas.height * 0.54)
@@ -129,7 +140,15 @@ function signMaker(textures: THREE.Texture[]) {
     texture.colorSpace = THREE.SRGBColorSpace
     texture.anisotropy = 4
     textures.push(texture)
-    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 }))
+    const board = new THREE.MeshStandardMaterial({
+      map: texture,
+      roughness: 0.9,
+      emissive: 0xffffff,
+      emissiveMap: texture,
+      emissiveIntensity: 0.12,
+    })
+    boards.push(board)
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), board)
   }
 }
 
@@ -302,13 +321,33 @@ interface Settling {
 function yardGrid(yards: Yard[]) {
   const points: number[] = []
   for (const { x, y, w, h } of yards) {
-    for (let i = 0; i <= w; i++) points.push(x + i, 0.04, y, x + i, 0.04, y + h)
-    for (let j = 0; j <= h; j++) points.push(x, 0.04, y + j, x + w, 0.04, y + j)
+    for (let i = 0; i <= w; i++) points.push(x + i, 0.07, y, x + i, 0.07, y + h)
+    for (let j = 0; j <= h; j++) points.push(x, 0.07, y + j, x + w, 0.07, y + j)
   }
   return new THREE.LineSegments(
     new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)),
     new THREE.LineBasicMaterial({ color: 0x3b2a1a, transparent: true, opacity: 0.5 }),
   )
+}
+
+// A square outline one unit across, flat on the ground: stretched over a footprint it reads as a frame, not a fill.
+function frameGeometry(border = 0.07) {
+  const outer = new THREE.Shape([
+    new THREE.Vector2(-0.5, -0.5),
+    new THREE.Vector2(0.5, -0.5),
+    new THREE.Vector2(0.5, 0.5),
+    new THREE.Vector2(-0.5, 0.5),
+  ])
+  const inner = 0.5 - border
+  outer.holes.push(
+    new THREE.Path([
+      new THREE.Vector2(-inner, -inner),
+      new THREE.Vector2(-inner, inner),
+      new THREE.Vector2(inner, inner),
+      new THREE.Vector2(inner, -inner),
+    ]),
+  )
+  return new THREE.ShapeGeometry(outer).rotateX(-Math.PI / 2)
 }
 
 export class FarmScene3D {
@@ -333,14 +372,27 @@ export class FarmScene3D {
   )
   private readonly marquee = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false }),
   )
+  private readonly rim = new THREE.Mesh(
+    frameGeometry(0.06),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }),
+  )
+  private readonly destination = new THREE.Mesh(
+    new THREE.RingGeometry(0.16, 0.24, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfff6dc, transparent: true, opacity: 0.85, depthWrite: false }),
+  )
+  private plantable: THREE.InstancedMesh | null = null
+  private paved: THREE.InstancedMesh | null = null
+  private frozenUntil = 0
+  private zoomTarget: number | null = null
   private held: Direction[] = []
   private hero: Hero | null = null
   private readonly body = new THREE.Group()
   private gone = false
   private readonly glow = new Glow()
   private readonly textures: THREE.Texture[] = []
+  private readonly boards: THREE.MeshStandardMaterial[] = []
   private readonly life: ReturnType<typeof addAmbientLife>
   private stages = new Map<number, string>()
   private readonly tint: THREE.InstancedMesh
@@ -391,8 +443,8 @@ export class FarmScene3D {
       { size: 1.6 },
     )
     this.tint = instanced(
-      new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.6, depthWrite: false }),
+      frameGeometry(0.08),
+      new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0.45, depthWrite: false }),
       farm.layout.width * farm.layout.height,
       false,
     )
@@ -400,7 +452,11 @@ export class FarmScene3D {
     this.outline.visible = false
     this.marquee.visible = false
     this.marquee.renderOrder = 3
+    this.rim.visible = false
+    this.rim.renderOrder = 6
+    this.destination.visible = false
     scene.add(this.land, this.things, this.body, this.life.object, this.tint, this.outline, this.marquee)
+    scene.add(this.rim, this.destination)
     this.draw()
     this.stand(this.tile)
   }
@@ -420,6 +476,7 @@ export class FarmScene3D {
   setGlow(level: number) {
     this.glowLevel = level
     this.glow.set(level)
+    for (const board of this.boards) board.emissiveIntensity = 0.12 + 0.6 * level
   }
 
   // The page's answer to a move: a refused move springs the pot back to the cell the farm has for it at once; an
@@ -438,18 +495,14 @@ export class FarmScene3D {
     })
   }
 
-  private get holding() {
-    return Boolean(this.lifted || this.selecting)
-  }
-
-  private afterHold() {
-    const { apply, waiting } = gateInset(false, this.waitingInset, null)
-    this.waitingInset = waiting
-    if (apply) this.setInset(apply)
+  // From the moment a pot is lifted or a selection starts until a dropped pot has settled, plus a breath, the camera
+  // does not move at all.
+  private get frozen() {
+    return Boolean(this.lifted || this.selecting || this.settling.size || performance.now() < this.frozenUntil)
   }
 
   setInset(inset: ViewInset) {
-    const { apply, waiting } = gateInset(this.holding, this.waitingInset, inset)
+    const { apply, waiting } = gateInset(this.frozen, this.waitingInset, inset)
     this.waitingInset = waiting
     if (apply) this.placeInset(apply)
   }
@@ -468,9 +521,35 @@ export class FarmScene3D {
       )
     const before = middle(this.inset)
     const after = middle(inset)
+    const matters = insetMatters(this.inset, inset, rect.width, rect.height, this.yardBoxes())
     this.inset = inset
     if (first && !this.following && !this.panning) return this.frameHome()
-    if (before && after) this.glide = { x: this.glide.x + before.x - after.x, z: this.glide.z + before.z - after.z }
+    if (matters && before && after)
+      this.glide = { x: this.glide.x + before.x - after.x, z: this.glide.z + before.z - after.z }
+  }
+
+  // Where each yard lies on screen now, for deciding whether a new HUD inset would cover one.
+  private yardBoxes(): Box2[] {
+    const rect = this.canvas.getBoundingClientRect()
+    const corner = new THREE.Vector3()
+    return this.farm.layout.yards.map(({ x, y, w, h }) => {
+      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+      for (const [cx, cz] of [
+        [x, y],
+        [x + w, y],
+        [x, y + h],
+        [x + w, y + h],
+      ]) {
+        corner.set(cx, 0, cz).project(this.stage.camera)
+        const sx = ((corner.x + 1) / 2) * rect.width
+        const sy = ((1 - corner.y) / 2) * rect.height
+        box.left = Math.min(box.left, sx)
+        box.right = Math.max(box.right, sx)
+        box.top = Math.min(box.top, sy)
+        box.bottom = Math.max(box.bottom, sy)
+      }
+      return box
+    })
   }
 
   // How far the view's centre must sit from a point for that point to show in the middle of the uncovered area.
@@ -496,20 +575,25 @@ export class FarmScene3D {
     const height = Math.max(this.canvas.clientHeight - coverTop - coverBottom, 1)
     const aspect = width / height
     const full = Math.max(this.canvas.clientHeight, 1) / height
-    const spawn = pointOf(layout.spawn)
-    const nearest = [...layout.yards].sort(
-      (a, b) => Math.hypot(a.x - spawn.x, a.y - spawn.y) - Math.hypot(b.x - spawn.x, b.y - spawn.y),
-    )[0]
-    const boxes =
-      aspect >= 1 || !nearest
-        ? [...BUILDINGS.map((name) => layout[name]), ...layout.yards]
-        : [nearest, { x: spawn.x, y: spawn.y, w: 1, h: 1 }]
-    const left = Math.min(...boxes.map(({ x }) => x)) - 1
-    const right = Math.max(...boxes.map(({ x, w }) => x + w)) + 1
-    const top = Math.min(...boxes.map(({ y }) => y)) - 1
-    const bottom = Math.max(...boxes.map(({ y, h }) => y + h)) + 1
-    this.distance = clampDistance(fitDistance(right - left, bottom - top, FOV, aspect) * full)
-    this.focus = { x: (left + right) / 2, z: (top + bottom) / 2 }
+    const span = (boxes: { x: number; y: number; w: number; h: number }[]) => {
+      const { focus, distance } = frameGround(
+        {
+          left: Math.min(...boxes.map(({ x }) => x)) - 1,
+          right: Math.max(...boxes.map(({ x, w }) => x + w)) + 1,
+          top: Math.min(...boxes.map(({ y }) => y)) - 1,
+          bottom: Math.max(...boxes.map(({ y, h }) => y + h)) + 1,
+        },
+        aspect,
+      )
+      return { centre: focus, distance: distance * full }
+    }
+    const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1 }]
+    const plain = span(yards)
+    const wide = span([...yards, ...BUILDINGS.map((name) => layout[name])])
+    const chosen = wide.distance <= plain.distance * 1.25 ? wide : plain
+    const canvasAspect = Math.max(this.canvas.clientWidth, 1) / Math.max(this.canvas.clientHeight, 1)
+    this.distance = clampDistance(chosen.distance, canvasAspect)
+    this.focus = chosen.centre
     const shift = this.shift()
     this.focus = { x: this.focus.x + shift.x, z: this.focus.z + shift.z }
     this.raw = { ...this.focus }
@@ -520,23 +604,19 @@ export class FarmScene3D {
   findHero() {
     this.following = true
     this.panning = null
+    this.zoomTarget = clampDistance(MEDIUM, this.aspect())
+  }
+
+  private aspect() {
+    return Math.max(this.canvas.clientWidth, 1) / Math.max(this.canvas.clientHeight, 1)
   }
 
   private groundUnder(clientX: number, clientY: number, rect: DOMRect, focus: Ground) {
-    const camera = this.scratch
-    camera.fov = FOV
-    camera.aspect = rect.width / Math.max(rect.height, 1)
-    const eye = eyeFor(focus, this.distance)
-    camera.position.set(eye.x, eye.y, eye.z)
-    camera.lookAt(focus.x, 0, focus.z)
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-    this.raycaster.setFromCamera(
-      new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1),
-      camera,
-    )
-    const hit = this.raycaster.ray.intersectPlane(this.floor, new THREE.Vector3())
-    return hit && { x: hit.x, z: hit.z }
+    const ndc: [number, number] = [
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    ]
+    return groundAt(focus, this.distance, rect.width / Math.max(rect.height, 1), ndc)
   }
 
   panStart(clientX: number, clientY: number, rect: DOMRect) {
@@ -572,7 +652,8 @@ export class FarmScene3D {
 
   zoomAt(clientX: number, clientY: number, rect: DOMRect, ratio: number) {
     const point = this.groundUnder(clientX, clientY, rect, this.focus)
-    const next = clampDistance(this.distance * ratio)
+    const next = clampDistance(this.distance * ratio, rect.width / Math.max(rect.height, 1))
+    this.zoomTarget = null
     if (point) this.focus = zoomToward(this.focus, point, next / this.distance)
     this.raw = { ...this.focus }
     this.distance = next
@@ -594,12 +675,12 @@ export class FarmScene3D {
     const action = tapAction(this.farm, this.blocked, this.tile, tile, this.placing)
     if ('place' in action) return bridge.emit('tile-tap', action.place)
     this.following = true
-    this.asked = 'open' in action ? action.open : null
+    this.asked = null
+    if ('open' in action) bridge.emit('open-pot', action.open)
     this.route = action.route ?? ('open' in action ? [] : this.route)
-    if (this.asked !== null && !this.route.length && !this.walking) {
-      bridge.emit('open-pot', this.asked)
-      this.asked = null
-    }
+    const end = this.route.at(-1)
+    this.destination.visible = Boolean(end)
+    if (end) this.destination.position.set(end.x + 0.5, 0.05, end.y + 0.5)
   }
 
   splash(potId: number) {
@@ -622,11 +703,34 @@ export class FarmScene3D {
       this.grid.geometry.dispose()
       this.grid = null
     }
+    for (const mesh of [this.plantable, this.paved]) if (mesh) this.stage.scene.remove(mesh)
+    this.plantable = this.paved = null
     if (on) {
       this.grid = yardGrid(this.farm.layout.yards)
       this.stage.scene.add(this.grid)
-    }
+      this.plantable = this.cellTint(freeCells(this.farm), 0x9fd77a, 0.3, 0.062)
+      this.paved = this.cellTint(ringTiles(this.farm), 0x2a2018, 0.3, 0.062)
+      this.stage.scene.add(this.plantable, this.paved)
+    } else this.clearSelection()
+    this.destination.visible = false
     this.stage.invalidate()
+  }
+
+  clearSelection() {
+    this.selecting = null
+    this.marquee.visible = false
+    this.rim.visible = false
+  }
+
+  private cellTint(tiles: Point[], color: number, opacity: number, y: number) {
+    const mesh = instanced(
+      new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }),
+      tiles.length,
+      false,
+    )
+    tiles.forEach(({ x, y: z }, i) => mesh.setMatrixAt(i, place(x + 0.5, y, z + 0.5)))
+    return mesh
   }
 
   potUnder(clientX: number, clientY: number, rect: DOMRect) {
@@ -691,12 +795,12 @@ export class FarmScene3D {
     this.mark(lifted.yard, lifted.rect, lifted.legal)
   }
 
-  drop(commit: boolean): ({ potId: number } & Point) | null {
+  drop(commit: boolean): { moved: ({ potId: number } & Point) | null; refused: 'outside' | 'occupied' | null } {
     const lifted = this.lifted
-    if (!lifted) return null
+    if (!lifted) return { moved: null, refused: null }
     this.lifted = null
-    this.afterHold()
     this.marquee.visible = false
+    this.rim.visible = false
     const model = this.models.get(lifted.potId)
     model?.scale.setScalar(1)
     const { rect, start, yard, potId } = lifted
@@ -712,8 +816,9 @@ export class FarmScene3D {
         z: { value: model.position.z, velocity: lifted.velocity[1] },
         to,
       })
-    if (!moved) return null
-    return { potId, x: rect.x, y: rect.y }
+    const shifted = rect.x !== start.x || rect.y !== start.y
+    const refused = commit && shifted && !lifted.legal ? refusal(this.farm, yard, rect, potId) : null
+    return { moved: moved ? { potId, x: rect.x, y: rect.y } : null, refused }
   }
 
   beginSelect(tile: Point) {
@@ -738,7 +843,7 @@ export class FarmScene3D {
   endSelect(commit: boolean): ({ areaId: number } & CellRect) | null {
     const selecting = this.selecting
     this.selecting = null
-    this.afterHold()
+    this.rim.visible = false
     if (!selecting || !commit || !selecting.legal) {
       this.marquee.visible = false
       return null
@@ -748,14 +853,20 @@ export class FarmScene3D {
 
   clearMark() {
     this.marquee.visible = false
+    this.rim.visible = false
   }
 
   private mark(yard: Yard, rect: Rect, legal: boolean) {
     const material = this.marquee.material
     if (material instanceof THREE.MeshBasicMaterial) material.color.setHex(legal ? LEGAL : ILLEGAL)
     this.marquee.scale.set(rect.w - 0.06, 1, rect.h - 0.06)
-    this.marquee.position.set(yard.x + rect.x + rect.w / 2, 0.06, yard.y + rect.y + rect.h / 2)
+    this.marquee.position.set(yard.x + rect.x + rect.w / 2, 0.066, yard.y + rect.y + rect.h / 2)
     this.marquee.visible = true
+    const frame = this.rim.material
+    if (frame instanceof THREE.MeshBasicMaterial) frame.color.setHex(legal ? LEGAL : ILLEGAL)
+    this.rim.scale.set(rect.w, 1, rect.h)
+    this.rim.position.set(this.marquee.position.x, RIM, this.marquee.position.z)
+    this.rim.visible = Boolean(this.lifted)
   }
 
   private settle(dt: number) {
@@ -769,6 +880,7 @@ export class FarmScene3D {
       if (still && Math.abs(motion.x.value - motion.to[0]) < 0.002 && Math.abs(motion.z.value - motion.to[1]) < 0.002) {
         motion.model.position.set(motion.to[0], rest, motion.to[1])
         this.settling.delete(potId)
+        this.frozenUntil = performance.now() + SETTLE_HOLD_MS
       }
     }
   }
@@ -781,6 +893,11 @@ export class FarmScene3D {
       this.asked = null
     }
     this.settle(dt)
+    if (!this.frozen && this.waitingInset) {
+      const inset = this.waitingInset
+      this.waitingInset = null
+      this.placeInset(inset)
+    }
     if (this.walking) this.advance(dt)
     else {
       if (held) this.facing = FACING[held]
@@ -801,8 +918,13 @@ export class FarmScene3D {
 
   private aim(dt: number) {
     const { camera, scene } = this.stage
+    const frozen = this.frozen
+    if (!frozen && this.zoomTarget !== null) {
+      this.distance = approach(this.distance, this.zoomTarget, dt, 4)
+      if (Math.abs(this.distance - this.zoomTarget) < 0.05) this.zoomTarget = null
+    }
     const half = reach(this.distance, camera.fov, camera.aspect)
-    if (!this.holding && Math.abs(this.glide.x) + Math.abs(this.glide.z) > 0.001) {
+    if (!frozen && Math.abs(this.glide.x) + Math.abs(this.glide.z) > 0.001) {
       const part = 1 - Math.exp(-8 * dt)
       const step = { x: this.glide.x * part, z: this.glide.z * part }
       this.glide = { x: this.glide.x - step.x, z: this.glide.z - step.z }
@@ -811,16 +933,15 @@ export class FarmScene3D {
     }
     // The limits apply to the middle of the uncovered area, so the map may run under a HUD panel.
     const shift = this.shift()
-    const bounds = (size: number, extent: number, by: number) =>
-      (size <= extent * 2 ? [size / 2, size / 2] : [extent, size - extent]).map((edge) => edge + by)
-    const [left, right] = bounds(this.plan.width, half.x, shift.x)
-    const [top, bottom] = bounds(this.plan.depth, half.z * 0.75, shift.z)
+    const [left, right] = panLimits(this.plan.width).map((edge) => edge + shift.x)
+    const [top, bottom] = panLimits(this.plan.depth).map((edge) => edge + shift.z)
+    const clamp = (at: number, low: number, high: number) => Math.min(high, Math.max(low, at))
     if (this.panning)
       this.focus = {
         x: rubberBand(this.raw.x, left, right, half.x * 0.15),
         z: rubberBand(this.raw.z, top, bottom, half.z * 0.15),
       }
-    else {
+    else if (!frozen) {
       if (this.following && !this.editing) {
         const hero = this.body.position
         this.focus = {
@@ -829,17 +950,14 @@ export class FarmScene3D {
         }
         this.velocity = { x: 0, z: 0 }
       } else ({ focus: this.focus, velocity: this.velocity } = coast(this.focus, this.velocity, dt))
-      const held = {
-        x: keepInside(this.focus.x - shift.x, this.plan.width, half.x) + shift.x,
-        z: keepInside(this.focus.z - shift.z, this.plan.depth, half.z * 0.75) + shift.z,
-      }
+      const held = { x: clamp(this.focus.x, left, right), z: clamp(this.focus.z, top, bottom) }
       if (held.x !== this.focus.x) this.velocity.x = 0
       if (held.z !== this.focus.z) this.velocity.z = 0
       this.focus = { x: approach(this.focus.x, held.x, dt, 12), z: approach(this.focus.z, held.z, dt, 12) }
     }
     const eye = eyeFor(this.focus, this.distance)
     camera.position.set(eye.x, eye.y, eye.z)
-    camera.lookAt(this.focus.x, 0.4, this.focus.z)
+    camera.lookAt(this.focus.x, 0, this.focus.z)
     camera.near = 0.3
     camera.far = this.distance * 6
     camera.updateProjectionMatrix()
@@ -865,7 +983,7 @@ export class FarmScene3D {
       this.landKey = key
       this.stage.scene.remove(this.land)
       this.textures.splice(0).forEach((texture) => texture.dispose())
-      const { land, targets } = buildLand(this.plan, this.farm, this.glow, signMaker(this.textures))
+      const { land, targets } = buildLand(this.plan, this.farm, this.glow, signMaker(this.textures, this.boards))
       this.land = land
       this.landTargets = targets
       this.stage.scene.add(land)
@@ -982,6 +1100,7 @@ export class FarmScene3D {
     if (this.placing !== null) this.retint()
     const { next, interaction, open } = this.onward()
     if (next) return this.walk(next)
+    this.destination.visible = false
     bridge.emit('interact', interaction)
     this.asked = null
     if (open !== null) bridge.emit('open-pot', open)
@@ -1069,7 +1188,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
         tile: Point | null
         timer: number
       }
-    | { kind: 'lift'; id: number }
+    | { kind: 'lift'; id: number; potId: number }
     | { kind: 'select'; id: number }
   let editing = false
   let edit: Edit | null = null
@@ -1082,7 +1201,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
   const startLift = (id: number, potId: number, x: number, y: number) => {
     edit = null
     if (!scene.lift(potId, x, y, box())) return
-    edit = { kind: 'lift', id }
+    edit = { kind: 'lift', id, potId }
     canvas.setPointerCapture(id)
   }
   const editDown = (event: PointerEvent) => {
@@ -1105,7 +1224,6 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     window.clearTimeout(current.timer)
     edit = null
     if (current.potId !== null) {
-      if (event.pointerType === 'touch') return
       startLift(current.id, current.potId, current.x, current.y)
       scene.dragLift(x, y, box())
     } else if (current.tile && scene.beginSelect(current.tile)) {
@@ -1119,8 +1237,9 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     if (!current || current.id !== event.pointerId) return
     edit = null
     if (current.kind === 'lift') {
-      const moved = scene.drop(report)
+      const { moved, refused } = scene.drop(report)
       if (moved) bridge.emit('move-pot', moved)
+      if (refused) bridge.emit('move-pot-refused', { potId: current.potId, reason: refused })
       return
     }
     if (current.kind === 'select') {
@@ -1277,6 +1396,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, place: Place) {
     bridge.on('set-weather', (now) => weather.set(now)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
+    bridge.on('clear-selection', () => scene.clearSelection()),
     bridge.on('quest-answered', ({ potId, kind }) => {
       if (kind === 'water') scene.splash(potId)
     }),

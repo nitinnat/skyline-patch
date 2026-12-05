@@ -6,6 +6,12 @@ import {
   eyeFor,
   FARTHEST,
   fitDistance,
+  frameGround,
+  screenOf,
+  groundAt,
+  MEDIUM,
+  nearestFor,
+  panLimits,
   keepInside,
   NEAREST,
   reach,
@@ -45,7 +51,7 @@ test('the opening distance fits a box of ground, by its width on a wide screen a
 })
 
 test('zoom stays between the nearest and farthest distances', () => {
-  expect(clampDistance(1)).toBe(NEAREST)
+  expect(clampDistance(1)).toBeGreaterThanOrEqual(NEAREST)
   expect(clampDistance(500)).toBe(FARTHEST)
   expect(clampDistance(20)).toBe(20)
 })
@@ -102,3 +108,68 @@ test('turns take the short way round', () => {
   expect(shortestTurn(0, Math.PI / 2)).toBeCloseTo(Math.PI / 2)
   expect(shortestTurn(0.1, Math.PI * 2 - 0.1)).toBeCloseTo(-0.2)
 })
+
+test('a pan is 1:1: after moving the focus by grab minus under, the grabbed ground is back under the pointer', () => {
+  const focus = { x: 20, z: 12 }
+  for (const [aspect, from, to] of [
+    [1.6, [0.2, -0.3], [-0.55, 0.35]],
+    [0.46, [0, 0.6], [0.3, -0.6]],
+  ] as [number, [number, number], [number, number]][]) {
+    const grab = groundAt(focus, 18, aspect, from)!
+    const under = groundAt(focus, 18, aspect, to)!
+    const moved = { x: focus.x + grab.x - under.x, z: focus.z + grab.z - under.z }
+    const now = groundAt(moved, 18, aspect, to)!
+    expect(now.x).toBeCloseTo(grab.x, 6)
+    expect(now.z).toBeCloseTo(grab.z, 6)
+  }
+})
+
+test('the ground under the middle of the screen is the focus, and above the horizon there is none', () => {
+  const middle = groundAt({ x: 7, z: 3 }, 20, 1.5, [0, 0])!
+  expect(middle.x).toBeCloseTo(7)
+  expect(middle.z).toBeCloseTo(3)
+  expect(groundAt({ x: 7, z: 3 }, 20, 1.5, [0, 40])).toBeNull()
+})
+
+test('the view centre may travel over the whole map, so a pan is never damped while it stays on the map', () => {
+  expect(panLimits(40)).toEqual([0, 40])
+  expect(rubberBand(30, ...panLimits(40), 2)).toBe(30)
+})
+
+test('the closest zoom still shows a whole 2 by 2 pot with a margin, on a phone too', () => {
+  for (const aspect of [0.46, 1, 1.6]) {
+    const near = nearestFor(aspect)
+    const { x, z } = reach(near, 35, aspect)
+    expect(Math.min(x, z) * 2).toBeGreaterThanOrEqual(3.2 - 1e-6)
+    expect(clampDistance(1, aspect)).toBeCloseTo(near)
+  }
+  expect(nearestFor(0.46)).toBeGreaterThan(nearestFor(1.6))
+  expect(clampDistance(MEDIUM, 1.6)).toBe(MEDIUM)
+})
+
+test('the opening frame shows a rectangle of ground whole, near rows included, on a laptop and on a phone', () => {
+  const box = { left: 3, right: 37, top: 8, bottom: 23 }
+  for (const aspect of [1.6, 430 / 740]) {
+    const { focus, distance } = frameGround(box, aspect)
+    const shown = [
+      { x: box.left, z: box.top },
+      { x: box.right, z: box.top },
+      { x: box.left, z: box.bottom },
+      { x: box.right, z: box.bottom },
+    ].map((corner) => screenOf(corner, focus, distance, aspect))
+    for (const [x, y] of shown) {
+      expect(Math.abs(x)).toBeLessThanOrEqual(0.95)
+      expect(Math.abs(y)).toBeLessThanOrEqual(0.95)
+    }
+    expect(Math.max(...shown.flat().map(Math.abs))).toBeGreaterThan(0.9)
+  }
+})
+
+test('screenOf and groundAt agree', () => {
+  const focus = { x: 10, z: 10 }
+  const ground = groundAt(focus, 25, 1.4, [0.4, -0.3])!
+  const [x, y] = screenOf(ground, focus, 25, 1.4)
+  expect(x).toBeCloseTo(0.4)
+  expect(y).toBeCloseTo(-0.3)
+})
+
