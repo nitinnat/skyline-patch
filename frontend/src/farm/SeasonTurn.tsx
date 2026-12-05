@@ -7,7 +7,7 @@ import type { Garden } from '../api/types'
 import { gardenDay, type Season } from '../world/season'
 import { bridge } from './bridge'
 import { seasonName } from './postcard'
-import { seasonKey, turnFor } from './seasonTurn'
+import { seasonKey, turnFor } from './seasonChange'
 
 const TITLE_MS = 1600
 const HINT_MS = 900
