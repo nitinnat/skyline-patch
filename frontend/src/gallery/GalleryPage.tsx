@@ -52,6 +52,7 @@ function Card({ entry, when, tall, weather, onFail }: { entry: Entry; when: Date
     return () => {
       gone = true
       stop?.()
+      actions.current = {}
       canvas.remove()
     }
   }, [near, entry, when, weather, onFail])

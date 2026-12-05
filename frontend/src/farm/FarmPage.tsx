@@ -50,7 +50,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [arrange] = useState(() => askedToArrange(location.state))
   const [{ mode, overlay }, dispatch] = useReducer(farmReducer, arrange, startState)
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1440)
-  const [dip, setDip] = useState(0)
   const [yards, setYards] = useState<{ areaId: number; name: string }[]>([])
   const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
@@ -146,10 +145,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
   const events = {
     onToast: show,
-    onPaid: (from: Element | null) => {
-      setFlight(flightFromElement(from))
-      setDip((n) => n + 1)
-    },
+    onPaid: (from: Element | null) => setFlight(flightFromElement(from)),
   }
   const openToday = () => {
     if (!today.data) return
@@ -161,7 +157,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     dispatch({ type: 'open', overlay: { kind: 'weather' } })
   }
   const panel = () => {
-    if (placing) return <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'play' })} />
+    if (placing) return <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'placed', chosen: placing })} />
     if (overlay.kind === 'shop')
       return (
         <ShopPanel
@@ -335,7 +331,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       </div>
 
       {!wide && overlay.kind === 'today' && today.data && (
-        <Sheet title="Today" snap dip={dip} onClose={() => dispatch({ type: 'close', kind: 'today' })}>
+        <Sheet title="Today" snap onClose={() => dispatch({ type: 'close', kind: 'today' })}>
           {quests(true)}
         </Sheet>
       )}
@@ -346,7 +342,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           quests={today.data.quests}
           day={today.data.day}
           timezone={garden.timezone}
-          dip={dip}
           onCover={setCover}
           {...events}
           onClose={() => dispatch({ type: 'close', kind: 'pot' })}

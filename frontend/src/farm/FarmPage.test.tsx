@@ -625,3 +625,26 @@ test('the zoom and Find me buttons drive the scene', async () => {
   expect(farther).toBeGreaterThan(1)
   expect(find).toHaveBeenCalledOnce()
 })
+
+test('a placement that succeeds after Arrange was pressed does not end Arrange', async () => {
+  const { gate, release } = held()
+  server.use(
+    http.post('/api/farm/decorations/:id/place', async () => {
+      await gate
+      return HttpResponse.json({ ...lantern, ...SPOT })
+    }),
+  )
+  const { user } = await renderFarm()
+  await stand(SHED)
+  await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
+  await tap()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled())
+
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+  expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
+  release()
+
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
+})

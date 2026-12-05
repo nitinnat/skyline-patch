@@ -193,7 +193,7 @@ test('leaving Arrange in the middle of a drag puts the pot back', () => {
   expect(input).toMatchObject({ editing: false, gesture: { kind: 'idle' } })
 })
 
-test('arrow keys and WASD walk, whatever the caps lock, but not with a modifier or inside a sheet', () => {
+test('arrow keys and WASD walk, whatever the caps lock, but not with a modifier, inside a sheet or on the yard switch', () => {
   const surface = fakeSurface()
   const input = createInput(surface)
   const sheet = document.createElement('div')
@@ -213,6 +213,14 @@ test('arrow keys and WASD walk, whatever the caps lock, but not with a modifier 
   expect(key({ key: 'a', ctrlKey: true })).toBe(false)
   expect(key({ key: 's', metaKey: true })).toBe(false)
   expect(key({ key: 'ArrowDown' }, inside)).toBe(false)
+  const yards = document.createElement('div')
+  yards.setAttribute('role', 'radiogroup')
+  const yard = document.createElement('button')
+  yard.setAttribute('role', 'radio')
+  yards.append(yard)
+  document.body.append(yards)
+  expect(key({ key: 'ArrowRight' }, yard)).toBe(false)
+  yards.remove()
 
   expect(surface.press.mock.calls).toEqual([['up'], ['up']])
   window.removeEventListener('keydown', input.keyDown)

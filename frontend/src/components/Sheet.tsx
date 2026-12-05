@@ -1,5 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer'
-import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react'
 import { CloseIcon } from './icons'
 import { play } from './sound'
 import { useWide } from './ui'
@@ -51,6 +51,11 @@ export function snapReducer(state: Snap, action: SnapAction): Snap {
   return state.kind === 'dipped' ? { kind: 'resting', at: state.back } : state
 }
 
+// Lets what a sheet shows dip that same sheet after a reward. A dip asked for after the sheet began closing, or by
+// something outside any sheet, does nothing, so a late reward never moves a sheet that opened since.
+const SheetDip = createContext(() => {})
+export const useSheetDip = () => useContext(SheetDip)
+
 const pointOf = (snap: Snap) => (snap.kind === 'resting' ? snap.at : SNAPS[0])
 
 export function Sheet({
@@ -59,7 +64,6 @@ export function Sheet({
   media,
   subtitle,
   snap = false,
-  dip = 0,
   onCover,
   onClose,
   children,
@@ -69,14 +73,13 @@ export function Sheet({
   media?: ReactNode
   subtitle?: ReactNode
   snap?: boolean
-  dip?: number
   onCover?: (height: number) => void
   onClose: () => void
   children: ReactNode
 }) {
   const [open, setOpen] = useState(true)
   const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: SNAPS[1] })
-  const seen = useRef(dip)
+  const live = useRef(false)
   const [height, setHeight] = useState(0)
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return
@@ -90,10 +93,14 @@ export function Sheet({
   const point = pointOf(state)
 
   useEffect(() => {
-    if (dip === seen.current) return
-    seen.current = dip
-    if (snapping) dispatch({ type: 'dip' })
-  }, [dip, snapping])
+    live.current = open && snapping
+    return () => {
+      live.current = false
+    }
+  }, [open, snapping])
+  const dip = useCallback(() => {
+    if (live.current) dispatch({ type: 'dip' })
+  }, [])
   useEffect(() => {
     if (state.kind !== 'dipped') return
     const timer = setTimeout(() => dispatch({ type: 'rise' }), DIP_MS)
@@ -157,7 +164,7 @@ export function Sheet({
                 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]'
               }
             >
-              {children}
+              <SheetDip.Provider value={dip}>{children}</SheetDip.Provider>
             </Drawer.Content>
           </Drawer.Popup>
         </Drawer.Viewport>

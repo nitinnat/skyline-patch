@@ -26,6 +26,9 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
 
   const resume = (context: AudioContext) =>
     context.resume().catch((error: unknown) => console.warn('[audio] could not resume', error))
+  const suspend = (context: AudioContext | null) =>
+    context?.suspend().catch((error: unknown) => console.warn('[audio] could not suspend', error))
+  let wasMuted = settings.get().muted
 
   function wake() {
     if (missing || settings.get().muted) return
@@ -62,16 +65,19 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
 
   GESTURES.forEach((type) => window.addEventListener(type, wake, { capture: true, passive: true }))
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void ctx?.suspend()
+    if (document.hidden) void suspend(ctx)
     else if (ctx && !settings.get().muted) void resume(ctx)
   })
   settings.subscribe(() => {
     const { muted } = settings.get()
+    const unmuted = wasMuted && !muted
+    wasMuted = muted
     if (ctx && bus) bus.master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03)
-    if (!muted) wake()
-    else
+    if (unmuted) wake()
+    else if (!muted && ctx) void resume(ctx)
+    else if (muted)
       window.setTimeout(() => {
-        if (settings.get().muted) void ctx?.suspend()
+        if (settings.get().muted) void suspend(ctx)
       }, 200)
   })
 

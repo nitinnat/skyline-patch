@@ -24,6 +24,7 @@ export type FarmAction =
   | { type: 'edit' }
   | { type: 'play' }
   | { type: 'place'; chosen: Owned }
+  | { type: 'placed'; chosen: Owned }
 
 const NONE: Overlay = { kind: 'none' }
 const PLAY: Mode = { kind: 'play' }
@@ -51,5 +52,7 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       return { mode: PLAY, overlay: mode.kind === 'edit' ? NONE : overlay }
     case 'place':
       return { mode: { kind: 'place', chosen: action.chosen }, overlay }
+    case 'placed':
+      return mode.kind === 'place' && mode.chosen === action.chosen ? { mode: PLAY, overlay } : state
   }
 }

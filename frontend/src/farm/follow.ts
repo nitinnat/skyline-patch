@@ -1,4 +1,4 @@
-// The farm camera: north up, no turn, looking down at a fixed angle. Pure maths only; FarmScene3D owns the state.
+// The farm camera: north up, no turn, looking down at a fixed angle. Pure maths only; FarmCamera owns the state.
 
 export const TILT = 0.66
 export const FOV = 35

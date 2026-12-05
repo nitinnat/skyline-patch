@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
-    // three.js is one chunk of about 700 kB that only the 3D views load; the app shell is about 600 kB.
+    // three.js is one large chunk that only the 3D views load, and the app shell is over the default limit too.
     chunkSizeWarningLimit: 750,
   },
   server: {
