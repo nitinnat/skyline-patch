@@ -330,7 +330,7 @@ export const demoToday: TodayOut = {
       pot_id: 2,
       plant_id: 2,
       title: 'Shelter the Tomato',
-      reason: 'Shelter the Tomato: gusts of 34 mph today, it suffers above 30 mph.',
+      reason: 'Gusts of 34 mph today, it suffers above 30 mph.',
       reward_coins: 15,
       status: 'open',
     },
