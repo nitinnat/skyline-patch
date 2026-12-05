@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 import type { Sighting } from '../api/types'
-import { GuideIcon } from '../components/icons'
-import { Sheet, SheetIcon } from '../components/Sheet'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 
 // After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
@@ -50,7 +48,7 @@ function Plate({ visitor, met, plate, day }: { visitor: Visitor; met: boolean; p
 
 // Every visitor the farm can draw, as a page of plates: those met with their picture, the day of the first meeting and
 // what drew them; the rest as a silhouette and a hint of when and where they come.
-export function FieldGuide({ sightings, timezone, onClose }: { sightings: Sighting[]; timezone: string; onClose: () => void }) {
+export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[]; timezone: string }) {
   const [plates, setPlates] = useState<Map<string, string>>()
   useEffect(() => {
     let gone = false
@@ -67,32 +65,22 @@ export function FieldGuide({ sightings, timezone, onClose }: { sightings: Sighti
   const met = new Map(sightings.map(({ kind, first_seen_at }) => [kind, date.format(new Date(first_seen_at))]))
   const count = VISITORS.filter(({ key }) => met.has(key)).length
   return (
-    <Sheet
-      title="Field guide"
-      media={
-        <SheetIcon>
-          <GuideIcon size={26} />
-        </SheetIcon>
-      }
-      subtitle={
-        <div className="grid gap-1.5">
-          <p className="tabular text-sm font-bold text-ink-soft">
+    <>
+      <div className="grid gap-2">
+        <p className="flex items-baseline justify-between text-sm font-extrabold">
+          Visitors met
+          <span className="tabular text-ink-soft">
             {count} of {VISITORS.length}
-          </p>
-          <div className="h-1.5 w-40 overflow-hidden rounded-full bg-ink/[0.08]">
-            <div
-              className="h-full origin-left rounded-full bg-leaf"
-              style={{ transform: `scaleX(${count / VISITORS.length})` }}
-            />
-          </div>
+          </span>
+        </p>
+        <div className="h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
+          <div className="h-full origin-left rounded-full bg-leaf" style={{ transform: `scaleX(${count / VISITORS.length})` }} />
         </div>
-      }
-      onClose={onClose}
-    >
-      <p className="text-sm text-pretty text-ink-soft">
-        Visitors come with the seasons, the weather and the hour, and more come as the garden fills out. Walk up to one, or
-        tap it, to add it here.
-      </p>
+        <p className="text-sm text-pretty text-ink-soft">
+          Visitors come with the seasons, the weather and the hour, and more come as the garden fills out. Walk up to one,
+          or tap it, to add it here.
+        </p>
+      </div>
       {SHELVES.map(({ label, bodies }) => {
         const shelf = VISITORS.filter(({ body }) => bodies.includes(body))
         return (
@@ -117,6 +105,6 @@ export function FieldGuide({ sightings, timezone, onClose }: { sightings: Sighti
           </section>
         )
       })}
-    </Sheet>
+    </>
   )
 }

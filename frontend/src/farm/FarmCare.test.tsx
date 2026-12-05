@@ -147,7 +147,7 @@ test('coins wait for the visit to land, arc from the pot, then the counter ticks
 
   expect(coins()).toHaveLength(0)
   expect(screen.getByText('120 coins')).toBeInTheDocument()
-  expect(level()).toHaveAttribute('aria-label', 'Level 2, 106 experience to level 3')
+  expect(level()).toHaveAttribute('aria-label', 'Album: level 2, 106 experience to level 3')
 
   act(() => bridge.emit('visit-landed', { potId: BASIL, at: { x: 120, y: 340 } }))
   expect(coins()).toHaveLength(5)
@@ -155,8 +155,8 @@ test('coins wait for the visit to land, arc from the pot, then the counter ticks
   expect(screen.getByText('120 coins')).toBeInTheDocument()
 
   expect(await screen.findByText('130 coins')).toBeInTheDocument()
-  expect(level()).toHaveAttribute('aria-label', 'Level 2, 106 experience to level 3')
-  await waitFor(() => expect(level()).toHaveAttribute('aria-label', 'Level 2, 96 experience to level 3'))
+  expect(level()).toHaveAttribute('aria-label', 'Album: level 2, 106 experience to level 3')
+  await waitFor(() => expect(level()).toHaveAttribute('aria-label', 'Album: level 2, 96 experience to level 3'))
   await waitFor(() => expect(coins()).toHaveLength(0))
 })
 
@@ -586,6 +586,16 @@ test('Today lists open quests with rewards, then resting pots, then done quests,
     'Water the TomatoDone',
   ])
   expect(today.getByText('1 of 5 done')).toBeInTheDocument()
+})
+
+test('with every quest done the dock shows a soft check, never a 0', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  renderFarm()
+
+  const button = await screen.findByRole('button', { name: /^Today/ })
+  await waitFor(() => expect(button).toHaveTextContent('Today, all done'))
+  expect(button).not.toHaveTextContent('0')
 })
 
 function frostNight(headline = 'Frost tonight') {
@@ -1100,7 +1110,10 @@ test('an answer that reaches a level shows its toast, lets the visit finish, the
   expect(celebrations).not.toHaveBeenCalled()
 
   act(() => bridge.emit('visits-pending', false))
-  const shown = within(await screen.findByRole('dialog', { name: 'Level 3' }))
+  expect(coins().length).toBeGreaterThan(0)
+  expect(card()).not.toBeInTheDocument()
+  const shown = within(await screen.findByRole('dialog', { name: 'Level 3' }, { timeout: 3000 }))
+  expect(coins()).toHaveLength(0)
   expect(celebrations).toHaveBeenCalledOnce()
   expect(shown.getByRole('list')).toHaveTextContent('LanternBench')
   expect(shown.getByText(/anywhere to close/)).toBeInTheDocument()
@@ -1114,11 +1127,11 @@ test('an answer that reaches a level shows its toast, lets the visit finish, the
   offs.forEach((off) => off())
 }, 15_000)
 
-test('the level beside the coins opens the level sheet', async () => {
+test('the album beside the coins opens on the level', async () => {
   const user = renderFarm()
 
-  await user.click(await screen.findByRole('button', { name: 'Level 2, 106 experience to level 3' }))
+  await user.click(await screen.findByRole('button', { name: 'Album: level 2, 106 experience to level 3' }))
 
-  const sheet = await screen.findByRole('dialog', { name: 'Level 2' })
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
   expect(within(sheet).getByRole('region', { name: 'New in the shop at level 3' })).toHaveTextContent('LanternBench')
 })

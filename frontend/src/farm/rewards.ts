@@ -21,7 +21,8 @@ export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | 
 
 const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, season: 2, grow: 3, visitor: 4, level: 5, land: 5, wrap: 6 }
 
-export const showing = (queue: Moment[]) => (queue[0]?.kind === 'visit' ? undefined : queue[0])
+export const showing = (queue: Moment[], busy = false) =>
+  queue[0]?.kind === 'visit' || (busy && queue[0]?.kind === 'level') ? undefined : queue[0]
 
 export function rewardsReducer(queue: Moment[], action: RewardAction): Moment[] {
   if (action.type === 'next') return showing(queue) ? queue.slice(1) : queue
@@ -67,9 +68,9 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
   },
 }
 
-export function useRewards() {
+export function useRewards(busy: boolean) {
   const [queue, dispatch] = useReducer(rewardsReducer, [])
-  const current = showing(queue)
+  const current = showing(queue, busy)
   useEffect(() => {
     if (current) CUES[current.kind]?.(current)
   }, [current])
