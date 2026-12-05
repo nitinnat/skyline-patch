@@ -54,8 +54,9 @@ export class FarmCamera {
   focus: Ground = { x: 0, z: 0 }
   distance = 20
   inset: ViewInset = NO_INSET
-  // A box that following keeps in view beside the hero, such as the pot a quest visit walks him to.
-  alongside: Box | null = null
+  // A box that following keeps in view beside the hero, such as the pot a quest visit walks him to, and the distance
+  // the view had when the first was set: following zooms out as far as both need, and back in no closer than that.
+  alongside: { box: Box; distance: number } | null = null
   private zoomTarget: number | null = null
   private waiting: ViewInset | null = null
   private sheetPot: Box | null = null
@@ -142,6 +143,10 @@ export class FarmCamera {
     if (this.mode.kind === 'pan') return
     this.follow()
     this.zoomTarget = clampDistance(MEDIUM, this.aspect())
+  }
+
+  setAlongside(box: Box | null) {
+    this.alongside = box && { box, distance: this.alongside?.distance ?? this.distance }
   }
 
   stopFollowing() {
@@ -290,8 +295,12 @@ export class FarmCamera {
       mode.left = { x: mode.left.x - step.x, z: mode.left.z - step.z }
       if (Math.abs(mode.left.x) + Math.abs(mode.left.z) <= 0.001) this.mode = { kind: 'free', velocity: STILL }
     } else if (mode.kind === 'follow') {
-      const { centre, distance } = this.alongside ? this.frame([around(hero), this.alongside]) : { centre: hero, distance: 0 }
-      if (distance > this.distance) this.distance = approach(this.distance, clampDistance(distance, aspect), dt, 4)
+      let centre = hero
+      if (this.alongside) {
+        const goal = this.frame([around(hero), this.alongside.box])
+        centre = goal.centre
+        this.distance = approach(this.distance, clampDistance(Math.max(goal.distance, this.alongside.distance), aspect), dt, 4)
+      }
       const shift = this.shiftFrom(this.focus)
       this.focus = { x: approach(this.focus.x, centre.x + shift.x, dt, 5), z: approach(this.focus.z, centre.z + shift.z, dt, 5) }
     } else {

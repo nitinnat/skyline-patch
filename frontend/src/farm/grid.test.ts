@@ -472,6 +472,11 @@ test('a visit walks round to the front of a pot rather than stopping behind it, 
   expect(visitRoute(map, blockedTiles(map), at(3, 1), map.pots[0])?.at(-1)).toEqual(at(3, 4))
 })
 
+test('a visit walks round a large pot to its front too', () => {
+  const map = meadow([pot(1, 2, 2, 2, 2)])
+  expect(visitRoute(map, blockedTiles(map), at(4, 0), map.pots[0])?.at(-1)?.y).toBe(4)
+})
+
 test('a visit takes a side of the pot when its front is blocked', () => {
   const map = meadow([pot(1, 3, 3), pot(2, 3, 4)])
   expect(visitRoute(map, blockedTiles(map), at(3, 1), map.pots[0])?.at(-1)?.y).toBe(3)

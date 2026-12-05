@@ -130,7 +130,7 @@ test('lowering a pot sheet during a visit keeps the camera with the hero and the
   cam.noteSheet(YARD)
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 520 }, false)
   run(cam, 1)
-  cam.alongside = YARD
+  cam.setAlongside(YARD)
   cam.follow()
 
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 290 }, false)
@@ -140,6 +140,18 @@ test('lowering a pot sheet during a visit keeps the camera with the hero and the
   const centre = cam.centre()
   const between = { x: (HERO.x + YARD.x + YARD.w / 2) / 2, z: (HERO.z + YARD.y + YARD.h / 2) / 2 }
   expect(Math.hypot(centre.x - between.x, centre.z - between.z)).toBeLessThan(2)
+})
+
+test('a visit zooms out to show a far hero with his pot, and back in to where it was as he arrives', () => {
+  const { cam } = camera()
+  cam.distance = 12
+  cam.setAlongside({ x: 12, y: 12, w: 1, h: 1 })
+  cam.follow()
+
+  run(cam, 3, { frozen: false, hero: { x: 36, z: 36 } })
+  expect(cam.distance).toBeGreaterThan(20)
+  run(cam, 4, { frozen: false, hero: { x: 12.5, z: 13.5 } })
+  expect(cam.distance).toBeCloseTo(12, 0)
 })
 
 test('a sheet that has closed leaves no pot behind for a later tall inset to fly to', () => {
