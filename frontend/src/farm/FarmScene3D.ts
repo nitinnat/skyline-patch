@@ -390,7 +390,7 @@ export class FarmScene3D implements Surface {
     this.floating = { event: 'home-at', anchor, until: this.time + BUILD_S + HOME_LABEL }
     const { x, y, w, h } = this.farm.layout.cottage
     this.shot = null
-    this.camera.lookAt([{ x, y: y - 1, w, h: h + 2 }], reducedMotion())
+    this.camera.lookAt([{ x, y: y - 2, w, h: h + 3 }], reducedMotion())
     if (reducedMotion()) return this.sendHome({ type: 'built' })
     const part = standBuilding(upgradeModel(building, this.glow, { ...this.homeLook(), level }), building, this.farm)
     this.stage.scene.add(part)
