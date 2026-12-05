@@ -9,7 +9,7 @@ import { type SoundName, type SoundOptions, voice } from './voices'
 const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const
 const REPEAT_MS = 35
 const HIDE_MS = 1000
-const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'water', 'look', 'shelter', 'buy']
+const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'grow', 'wrapup', 'water', 'look', 'shelter', 'buy']
 // Sounds of the farm itself (the chime, the frog): they never duck the music, and they duck with it under a reward.
 const AMBIENT: SoundName[] = ['chime', 'croak']
 

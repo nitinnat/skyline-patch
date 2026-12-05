@@ -6,6 +6,7 @@ import type { Condition, TodayOut, WeatherNow } from '../api/types'
 import { CheckIcon, ChevronIcon, ConditionIcon, WindIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { keysOf } from '../labels'
+import { type SeasonNow, seasonLabel } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { type Choice, CHOICE_LABELS } from './weatherChoice'
 
@@ -117,10 +118,11 @@ export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => voi
 }
 
 export function WeatherSheet({
+  season,
   onChoose,
   onClose,
   ...props
-}: ChipProps & { onChoose: (choice: Choice) => void; onClose: () => void }) {
+}: ChipProps & { season: SeasonNow; onChoose: (choice: Choice) => void; onClose: () => void }) {
   const { today, now, choice } = props
   const isLive = choice === 'live'
   const night = isNight(props)
@@ -200,6 +202,7 @@ export function WeatherSheet({
           ) : (
             <Row label="Today" value="Forecast unavailable" />
           ))}
+        <Row label="Season" value={seasonLabel(season)} />
       </dl>
       {isLive && today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
     </Sheet>

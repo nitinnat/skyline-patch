@@ -17,6 +17,7 @@ import type {
   ProfileSummary,
   TodayOut,
   WeatherNow,
+  WrapUp,
   Yard,
 } from '../api/types'
 
@@ -561,6 +562,16 @@ export const demoWeatherNow: WeatherNow = {
   observed_at: '2026-06-15T18:00:00Z',
 }
 
+export const demoWrapUp: WrapUp = {
+  day: '2026-06-15',
+  show: false,
+  answered: 3,
+  coins_earned: 25,
+  xp_earned: 25,
+  grew: [{ plant_id: 1, name: 'Basil', stage: 'blooming' }],
+  tomorrow: 'Tomorrow: dry, 75°F high and 50°F low.',
+}
+
 const [demoArea] = demoGarden.areas
 const [demoPot] = demoArea.pots
 const [demoPlant] = demoPot.plants
@@ -590,6 +601,8 @@ export const handlers = [
   http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
+  http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
+  http.post('/api/wrap-up/seen', noContent),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
