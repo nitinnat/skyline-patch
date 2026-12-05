@@ -1,7 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/queries'
-import type { ActionOut, AnswerAllOut, CompleteIn, Paid, Quest, QuestKind } from '../api/types'
+import type { ActionOut, AnswerAllOut, CareAction, CompleteIn, Paid, Quest, QuestKind } from '../api/types'
 import { CoinIcon, MARK_TINTS, MarkIcon } from '../components/icons'
 import { useSheetDip } from '../components/Sheet'
 import { buzz, play } from '../components/sound'
@@ -14,6 +14,7 @@ export type Send = (note: string | null) => Promise<ActionOut>
 export interface Answer {
   label: string
   send: Send
+  care: CareAction
   primary?: boolean
 }
 
@@ -29,26 +30,27 @@ const SOUNDS: Partial<Record<QuestKind, 'water' | 'look' | 'shelter'>> = {
   bring_out: 'shelter',
 }
 
-const QUEST_ANSWERS: Record<QuestKind, [CompleteIn['answer'], string][]> = {
+const QUEST_ANSWERS: Record<QuestKind, [CompleteIn['answer'], string, CareAction][]> = {
   water: [],
-  protect: [['done', 'Sheltered it']],
-  bring_out: [['done', 'Brought it out']],
+  protect: [['done', 'Sheltered it', 'sheltered']],
+  bring_out: [['done', 'Brought it out', 'unsheltered']],
   look_in: [
-    ['looks_good', 'Looks good'],
-    ['something_off', "Something's off"],
+    ['looks_good', 'Looks good', 'looked_ok'],
+    ['something_off', "Something's off", 'looked_off'],
   ],
 }
 
 export const waterAnswers = (potId: number): Answer[] => [
-  { label: 'Watered', primary: true, send: (note) => api.waterPot(potId, { answer: 'watered', note }) },
-  { label: 'Soil still wet', send: (note) => api.waterPot(potId, { answer: 'soil_wet', note }) },
+  { label: 'Watered', primary: true, care: 'watered', send: (note) => api.waterPot(potId, { answer: 'watered', note }) },
+  { label: 'Soil still wet', care: 'soil_wet', send: (note) => api.waterPot(potId, { answer: 'soil_wet', note }) },
 ]
 
 export const questAnswers = (quest: Quest): Answer[] =>
   quest.kind === 'water'
     ? waterAnswers(quest.pot_id)
-    : QUEST_ANSWERS[quest.kind].map(([answer, label], index) => ({
+    : QUEST_ANSWERS[quest.kind].map(([answer, label, care], index) => ({
         label,
+        care,
         primary: index === 0,
         send: (note) => api.completeQuest(quest.id, { answer, note }),
       }))
@@ -57,16 +59,16 @@ export const questAnswers = (quest: Quest): Answer[] =>
 function rewarded(
   { message, coins_earned, leveled_up, level, unlocked }: Paid,
   potIds: number[],
-  kind: QuestKind,
   from: Element | null,
   { onToast, onPaid }: CareEvents,
   dip: () => void,
+  visit: () => void,
 ) {
   if (coins_earned) {
     onPaid(potIds, from)
     dip()
   }
-  bridge.emit('quest-answered', { potIds, kind })
+  visit()
   onToast(message, coins_earned)
   if (leveled_up) bridge.emit('level-up', { level, unlocked })
 }
@@ -80,14 +82,16 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
   const client = useQueryClient()
   const dip = useSheetDip()
   return useMutation({
-    mutationFn: ({ send, note }: { send: Send; note: string | null; from: Element | null; kind: QuestKind }) =>
-      send(note),
+    mutationFn: ({ answer, note }: { answer: Answer; note: string | null; from: Element | null; kind: QuestKind }) =>
+      answer.send(note),
     onMutate: ({ kind }) => {
       play(SOUNDS[kind] ?? 'tap')
       buzz(10)
     },
-    onSuccess: (result, { from, kind }) => {
-      rewarded(result, [potId], kind, from, events, dip)
+    onSuccess: (result, { answer, from, kind }) => {
+      rewarded(result, [potId], from, events, dip, () =>
+        bridge.emit('quest-answered', { potId, kind, care: answer.care }),
+      )
       onLogged?.(result.log_id)
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },
@@ -107,7 +111,9 @@ export function useShelterAll(events: CareEvents) {
     },
     onSuccess: (result, from) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
-      rewarded(result, potIds, 'protect', from, events, dip)
+      rewarded(result, potIds, from, events, dip, () =>
+        bridge.emit('quests-answered', { potIds, kind: 'protect', care: 'sheltered' }),
+      )
       return Promise.all([
         invalidateCoinsAndQuests(client),
         ...potIds.map((potId) => invalidateHistory(client, potId)),
