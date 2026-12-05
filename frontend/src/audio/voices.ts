@@ -24,6 +24,8 @@ export const SOUNDS = [
   'step',
   'door',
   'levelup',
+  'flutter',
+  'hum',
   'grow',
   'wrapup',
 ] as const
@@ -231,6 +233,33 @@ const recipes: Record<SoundName, Recipe> = {
       vibrato: { rate: 5.5, depth: 6 },
     })
     bell(v, 2093, 0.27, 0.05, 0.5)
+  },
+  flutter: (v) => {
+    for (let i = 0; i < 6; i++)
+      noise(v, {
+        delay: i * 0.045 + range(0, 0.012),
+        filter: 'bandpass',
+        freq: range(900, 1500) - i * 60,
+        q: 0.8,
+        peak: 0.07 * (1 - i * 0.12),
+        attack: 0.006,
+        decay: 0.035,
+        pan: range(-0.3, 0.3),
+      })
+  },
+  hum: (v) => {
+    tone(v, {
+      type: 'sawtooth',
+      freq: 218,
+      to: 232,
+      glide: 0.9,
+      peak: 0.022,
+      attack: 0.25,
+      hold: 0.5,
+      decay: 0.45,
+      vibrato: { rate: 11, depth: 7 },
+      filter: { type: 'lowpass', freq: 900, q: 0.7 },
+    })
   },
   grow: (v) => {
     noise(v, { filter: 'bandpass', freq: 900, to: 3600, glide: 0.5, q: 1.1, peak: 0.12, attack: 0.12, decay: 0.4, wet: 0.25 })
