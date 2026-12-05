@@ -1,10 +1,20 @@
 from typing import Annotated, Any, Self
 
-from pydantic import AfterValidator, AliasPath, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    AliasPath,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    model_validator,
+)
 
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
 from app.models import AreaKind, Category, Outfit, PotSize, Stage, Sun
 from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
+from app.quests.economy import level_progress
 from app.weather.client import KnownTimezone as Timezone
 
 
@@ -24,6 +34,22 @@ Cells = Annotated[int, Field(ge=1, le=60)]
 
 class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+class Progress(Out):
+    xp: int
+
+    @computed_field
+    def level(self) -> int:
+        return level_progress(self.xp)[0]
+
+    @computed_field
+    def level_xp(self) -> int:
+        return level_progress(self.xp)[1]
+
+    @computed_field
+    def next_level_xp(self) -> int:
+        return level_progress(self.xp)[2]
 
 
 class ProfileSummary(Out):
@@ -95,7 +121,7 @@ class AreaOut(Out):
     pots: list[PotOut]
 
 
-class GardenOut(Out):
+class GardenOut(Progress):
     id: int
     name: str
     latitude: float

@@ -27,6 +27,14 @@ async def open_quest(client, kind: str) -> dict:
     return next(quest for quest in payload["quests"] if quest["kind"] == kind and quest["status"] == "open")
 
 
+PROGRESS = ("coins", "xp_earned", "xp", "level", "level_xp", "next_level_xp", "leveled_up")
+
+
+def action(log_id: int, earned: int, total: int, message: str) -> dict:
+    return {"log_id": log_id, "coins_earned": earned, "coins": total, "xp_earned": earned, "xp": total, "level": 1,
+            "level_xp": total, "next_level_xp": 90, "leveled_up": False, "message": message}
+
+
 async def coins(session) -> int:
     return await session.scalar(select(Garden.coins))
 
@@ -71,7 +79,7 @@ async def test_watered_on_quest_pays_once(client, session, plant):
 async def test_water_route_makes_todays_quests_itself(client, session, plant):
     r = (await water(client)).json()
 
-    assert r == {"log_id": 1, "coins_earned": 10, "coins": 10, "message": "Nice work. +10 coins."}
+    assert r == action(1, 10, 10, "Nice work. +10 coins.")
     assert await session.scalar(select(func.count()).select_from(Quest)) == 2
 
 
@@ -81,7 +89,7 @@ async def test_water_after_midnight_answers_todays_quest(client, session, plant,
 
     r = (await water(client)).json()
 
-    assert r == {"log_id": 1, "coins_earned": 10, "coins": 10, "message": "Nice work. +10 coins."}
+    assert r == action(1, 10, 10, "Nice work. +10 coins.")
     assert (await session.execute(select(Quest.day, Quest.status).order_by(Quest.id))).all() == [
         (date(2026, 1, 15), QuestStatus.expired),
         (date(2026, 1, 15), QuestStatus.expired),
@@ -130,7 +138,7 @@ async def test_unprompted_watering_pays_nothing(client, session, plant, watered_
     r = await water(client, note="looked dry")
 
     assert r.status_code == 200
-    assert r.json() == {"log_id": 2, "coins_earned": 0, "coins": 0, "message": UNASKED}
+    assert r.json() == action(2, 0, 0, UNASKED)
     assert await coins(session) == 0 and await factor(session) == 1.0
     assert (await logs(session))[1] == (LogAction.watered, 1, None, None, "looked dry")
 
@@ -168,7 +176,7 @@ async def test_second_watering_same_day_does_not_nudge(client, session, pot, pla
 
     r = (await water(client)).json()
 
-    assert r == {"log_id": 2, "coins_earned": 0, "coins": 10, "message": UNASKED}
+    assert r == action(2, 0, 10, UNASKED)
     await session.refresh(pot)
     assert pot.interval_factor == 1.0
     assert await coins(session) == 10
@@ -177,7 +185,7 @@ async def test_second_watering_same_day_does_not_nudge(client, session, pot, pla
 async def test_soil_wet_without_a_quest_only_starts_the_rest(client, session, plant, watered_yesterday):
     r = (await water(client, "soil_wet")).json()
 
-    assert r == {"log_id": 2, "coins_earned": 0, "coins": 0, "message": "Logged."}
+    assert r == action(2, 0, 0, "Logged.")
     assert await factor(session) == 1.0
     assert (await logs(session))[1] == (LogAction.soil_wet, 1, None, None, None)
     assert (await client.get("/api/today")).json()["areas"][0]["pots"][0]["rest_reason"] == SOIL_WET
@@ -190,7 +198,7 @@ async def test_double_water_tap_logs_once(client, session, plant, set_now):
     second = await water(client)
 
     assert second.status_code == 200
-    assert second.json() == {"log_id": first["log_id"], "coins_earned": 0, "coins": 10, "message": "Logged."}
+    assert second.json() == action(first["log_id"], 0, 10, "Logged.")
     assert await session.scalar(select(func.count()).select_from(CareLog)) == 1
     assert await coins(session) == 10
 
@@ -201,7 +209,7 @@ async def test_a_different_answer_within_the_window_is_still_a_duplicate(client,
 
     second = (await water(client, "watered")).json()
 
-    assert second == {"log_id": first["log_id"], "coins_earned": 0, "coins": 10, "message": "Logged."}
+    assert second == action(first["log_id"], 0, 10, "Logged.")
     assert await logs(session) == [(LogAction.soil_wet, 1, None, 1, None)]
     assert await factor(session) == pytest.approx(1.15)
 
@@ -212,7 +220,7 @@ async def test_a_tap_after_the_window_is_a_new_watering(client, session, plant, 
 
     second = (await water(client)).json()
 
-    assert second == {"log_id": 2, "coins_earned": 0, "coins": 10, "message": UNASKED}
+    assert second == action(2, 0, 10, UNASKED)
 
 
 async def test_another_pots_watering_is_not_a_duplicate(client, session, plant, other_pot):
@@ -221,7 +229,7 @@ async def test_another_pots_watering_is_not_a_duplicate(client, session, plant, 
 
     r = (await water(client, pot_id=other_pot.id)).json()
 
-    assert r == {"log_id": 2, "coins_earned": 10, "coins": 20, "message": "Nice work. +10 coins."}
+    assert r == action(2, 10, 20, "Nice work. +10 coins.")
 
 
 async def test_two_taps_at_once_pay_and_log_once(client, session, plant, monkeypatch):
@@ -310,7 +318,36 @@ async def test_two_quests_at_once_both_pay(client, session, plant, monkeypatch):
 
     assert (watered.json()["coins_earned"], looked.json()["coins_earned"]) == (10, 5)
     assert sorted([watered.json()["coins"], looked.json()["coins"]])[1] == 15
-    assert await coins(session) == 15
+    assert sorted([watered.json()["xp"], looked.json()["xp"]])[1] == 15
+    assert (await session.execute(select(Garden.coins, Garden.xp))).one() == (15, 15)
+
+
+async def test_an_answer_that_crosses_a_level_says_so(client, session, plant):
+    await session.execute(update(Garden).values(xp=85))
+    await session.commit()
+    look = await open_quest(client, "look_in")
+
+    looked = (await complete(client, look["id"], "looks_good")).json()
+    watered = (await water(client)).json()
+
+    assert {key: looked[key] for key in PROGRESS} == {
+        "coins": 5, "xp_earned": 5, "xp": 90, "level": 2, "level_xp": 0, "next_level_xp": 136, "leveled_up": True
+    }
+    assert {key: watered[key] for key in PROGRESS} == {
+        "coins": 15, "xp_earned": 10, "xp": 100, "level": 2, "level_xp": 10, "next_level_xp": 136, "leveled_up": False
+    }
+    assert (await session.execute(select(Garden.coins, Garden.xp))).one() == (15, 100)
+
+
+async def test_an_answer_without_a_quest_keeps_the_level(client, session, plant, watered_yesterday):
+    await session.execute(update(Garden).values(xp=90))
+    await session.commit()
+
+    r = (await water(client)).json()
+
+    assert {key: r[key] for key in PROGRESS} == {
+        "coins": 0, "xp_earned": 0, "xp": 90, "level": 2, "level_xp": 0, "next_level_xp": 136, "leveled_up": False
+    }
 
 
 async def test_protect_sets_sheltered(client, session, pot, plant, frosty_http):
@@ -319,7 +356,7 @@ async def test_protect_sets_sheltered(client, session, pot, plant, frosty_http):
     r = await complete(client, protect["id"], "done")
 
     assert r.status_code == 200
-    assert r.json() == {"log_id": 1, "coins_earned": 15, "coins": 15, "message": "Nice work. +15 coins."}
+    assert r.json() == action(1, 15, 15, "Nice work. +15 coins.")
     await session.refresh(pot)
     assert pot.sheltered is True
     assert await logs(session) == [(LogAction.sheltered, 1, None, protect["id"], None)]
@@ -357,7 +394,7 @@ async def test_bring_out_clears_sheltered(client, session, sheltered_pot, plant)
 
     r = (await complete(client, bring_out["id"], "done")).json()
 
-    assert r == {"log_id": 2, "coins_earned": 10, "coins": 10, "message": "Nice work. +10 coins."}
+    assert r == action(2, 10, 10, "Nice work. +10 coins.")
     await session.refresh(sheltered_pot)
     assert sheltered_pot.sheltered is False
     assert (await logs(session))[1] == (LogAction.unsheltered, 1, None, bring_out["id"], None)
@@ -368,12 +405,7 @@ async def test_look_in_something_off(client, session, plant):
 
     r = (await complete(client, look["id"], "something_off", note="yellow leaves")).json()
 
-    assert r == {
-        "log_id": 1,
-        "coins_earned": 5,
-        "coins": 5,
-        "message": "Thanks for looking. +5 coins. Your note is saved.",
-    }
+    assert r == action(1, 5, 5, "Thanks for looking. +5 coins. Your note is saved.")
     assert await logs(session) == [(LogAction.looked_off, 1, 1, look["id"], "yellow leaves")]
     await session.refresh(plant)
     assert plant.last_looked_on == date(2026, 1, 15)
@@ -402,7 +434,7 @@ async def test_look_in_looks_good(client, session, plant):
 
     r = (await complete(client, look["id"], "looks_good")).json()
 
-    assert r == {"log_id": 1, "coins_earned": 5, "coins": 5, "message": "Nice work. +5 coins."}
+    assert r == action(1, 5, 5, "Nice work. +5 coins.")
     assert await logs(session) == [(LogAction.looked_ok, 1, 1, look["id"], None)]
 
 
@@ -588,11 +620,11 @@ async def test_each_action_logs_one_line(client, session, pot, plant, set_now, c
     await client.patch("/api/plants/1", json={"stage": "blooming"})
 
     assert action_lines(caplog) == [
-        "[water] pot=1 answer=soil_wet quest=1 coins=10 factor=1.15",
+        "[water] pot=1 answer=soil_wet quest=1 coins=10 xp=10 level=1 factor=1.15",
         "[water] pot=1 answer=watered duplicate_of=1",
-        "[water] pot=1 answer=watered quest=None coins=0 factor=1.15",
-        "[complete] quest=3 kind=look_in answer=looks_good pot=1 plant=1 coins=5",
-        "[complete] quest=2 kind=protect answer=done pot=1 plant=1 coins=15",
+        "[water] pot=1 answer=watered quest=None coins=0 xp=0 level=1 factor=1.15",
+        "[complete] quest=3 kind=look_in answer=looks_good pot=1 plant=1 coins=5 xp=5 level=1",
+        "[complete] quest=2 kind=protect answer=done pot=1 plant=1 coins=15 xp=15 level=1",
         "[shelter] pot=1 action=unsheltered",
         "[stage] plant=1 stage=blooming",
     ]
