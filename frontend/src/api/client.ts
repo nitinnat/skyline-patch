@@ -32,6 +32,7 @@ import type {
   TodayOut,
   WaterIn,
   WeatherNow,
+  WrapUp,
 } from './types'
 
 export class ApiError extends Error {
@@ -106,6 +107,8 @@ export const api = {
   },
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),
+  getWrapUp: () => json<WrapUp>('/wrap-up'),
+  markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
   getFarm: () => json<FarmOut>('/farm'),
   buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
   placeDecoration: (id: number, x: number, y: number) =>

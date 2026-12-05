@@ -13,6 +13,7 @@ from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.service import reconcile_decorations
 from app.garden.deps import get_area, get_plant, get_pot
 from app.garden.footprints import Footprint, place_all
+from app.garden.growth import grows
 from app.garden.schemas import (
     AreaCreate,
     AreaOut,
@@ -261,17 +262,18 @@ async def update_plant(
 ) -> Plant:
     changes = body.changes()
     if changes.get("stage", plant.stage) != plant.stage:
+        grew = grows(plant.stage, changes["stage"])
         session.add(
             CareLog(
                 garden_id=garden.id,
                 pot_id=plant.pot_id,
                 plant_id=plant.id,
-                action=LogAction.stage_changed,
+                action=LogAction.grew if grew else LogAction.stage_changed,
                 note=changes["stage"].value,
                 created_at=now,
             )
         )
-        logger.info("[stage] plant=%s stage=%s", plant.id, changes["stage"])
+        logger.info("[stage] plant=%s stage=%s grew=%s", plant.id, changes["stage"], grew)
     for field, value in changes.items():
         setattr(plant, field, value)
     await session.commit()

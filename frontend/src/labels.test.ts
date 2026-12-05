@@ -33,6 +33,9 @@ test.each<[LogAction, string | null, string]>([
   ['looked_off', 'Yellow leaves.', 'Something was off'],
   ['stage_changed', 'growing', 'Stage changed to Growing'],
   ['stage_changed', 'blooming', 'Stage changed to Flowering or fruiting'],
+  ['grew', 'blooming', 'Started flowering'],
+  ['grew', 'growing', 'Started growing'],
+  ['grew', null, 'Grew'],
 ])('a %s entry with the note %s reads "%s"', (action, note, words) => {
   expect(careWords({ action, note })).toBe(words)
 })
