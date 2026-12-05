@@ -1,0 +1,315 @@
+import * as THREE from 'three'
+import type { FarmOut } from '../api/types'
+import { at, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
+import { freeForDecoration, type Point } from './grid'
+
+export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell'
+
+export interface Detail {
+  kind: DetailKind
+  x: number
+  z: number
+  turn: number
+  scale: number
+}
+
+const KINDS: DetailKind[] = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell']
+const FLOWERS: DetailKind[] = ['daisy', 'buttercup', 'bluebell']
+const OPEN = 'gt'
+const DENSITY = [0, 0.15, 0.55, 0.85, 1]
+
+const lattice = (x: number, y: number) => {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263)
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+const smooth = (t: number) => t * t * (3 - 2 * t)
+
+function valueNoise(x: number, y: number) {
+  const ix = Math.floor(x)
+  const iy = Math.floor(y)
+  const u = smooth(x - ix)
+  const v = smooth(y - iy)
+  const top = lattice(ix, iy) + (lattice(ix + 1, iy) - lattice(ix, iy)) * u
+  const bottom = lattice(ix, iy + 1) + (lattice(ix + 1, iy + 1) - lattice(ix, iy + 1)) * u
+  return top + (bottom - top) * v
+}
+
+const drift = (x: number, y: number) => 0.78 * valueNoise(x / 6, y / 6) + 0.22 * valueNoise(x / 3 + 31, y / 3 + 17)
+
+const DEEP = new THREE.Color(0x5e9a48)
+const MID = new THREE.Color(0x76b257)
+const SUN = new THREE.Color(0x98c463)
+
+// The meadow's colour at a point on the map, in tiles: deep and sunlit greens drifting over several tiles.
+export function grassAt(x: number, y: number, target: THREE.Color) {
+  const k = THREE.MathUtils.clamp((drift(x, y) - 0.25) / 0.5, 0, 1)
+  return k < 0.5 ? target.lerpColors(DEEP, MID, k * 2) : target.lerpColors(MID, SUN, k * 2 - 1)
+}
+
+const WORN = new THREE.Color(0xb7b77a)
+const TEXELS = 4
+
+// One mesh for every grass tile, coloured by a small texture of the drifting greens, lightly worn where it meets a path.
+export function meadowGround(width: number, depth: number, grass: Point[], rows: string[]) {
+  const w = width * TEXELS
+  const h = depth * TEXELS
+  const data = new Uint8Array(w * h * 4)
+  const colour = new THREE.Color()
+  const rgb = { r: 0, g: 0, b: 0 }
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const px = (i + 0.5) / TEXELS
+      const py = (j + 0.5) / TEXELS
+      let wear = 0
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const tx = Math.floor(px) + dx
+          const ty = Math.floor(py) + dy
+          if (rows[ty]?.[tx] !== 'p') continue
+          const gap = Math.hypot(Math.max(tx - px, 0, px - tx - 1), Math.max(ty - py, 0, py - ty - 1))
+          wear = Math.max(wear, 1 - gap / 0.7)
+        }
+      grassAt(px, py, colour).lerp(WORN, wear * 0.45).getRGB(rgb, THREE.SRGBColorSpace)
+      data.set([rgb.r * 255, rgb.g * 255, rgb.b * 255, 255], (j * w + i) * 4)
+    }
+  const texture = new THREE.DataTexture(data, w, h)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+
+  const positions: number[] = []
+  const uvs: number[] = []
+  const index: number[] = []
+  grass.forEach(({ x, y }, n) => {
+    for (const [cx, cy] of [
+      [x, y],
+      [x + 1, y],
+      [x, y + 1],
+      [x + 1, y + 1],
+    ]) {
+      positions.push(cx, 0, cy)
+      uvs.push(cx / width, cy / depth)
+    }
+    const a = n * 4
+    index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3)
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(index)
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map: texture, roughness: 1 }))
+  mesh.receiveShadow = true
+  return mesh
+}
+
+// How many tiles of open grass lie between a tile and the nearest path, yard, fence or building, up to four.
+function roomAt(rows: string[], x: number, y: number) {
+  for (let r = 1; r < 4; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !OPEN.includes(rows[y + dy]?.[x + dx] ?? 't')) return r
+  return 4
+}
+
+// The meadow's scattered detail on every free grass tile, seeded by the tile so it is the same after a reload and a
+// tile that is cleared and freed again grows back as it was.
+export function meadowPlan(farm: FarmOut): Detail[] {
+  const { rows } = farm.layout
+  const details: Detail[] = []
+  rows.forEach((row, y) =>
+    [...row].forEach((_, x) => {
+      if (!freeForDecoration(farm, { x, y })) return
+      const density = DENSITY[roomAt(rows, x, y)]
+      const random = rng(hash(`meadow:${x},${y}`))
+      const add = (kind: DetailKind, cx: number, cz: number, spread: number, scale: number, turn = random() * Math.PI * 2) =>
+        details.push({
+          kind,
+          x: THREE.MathUtils.clamp(cx + (random() - 0.5) * spread, x + 0.08, x + 0.92),
+          z: THREE.MathUtils.clamp(cz + (random() - 0.5) * spread, y + 0.08, y + 0.92),
+          turn,
+          scale,
+        })
+      const tufts = Math.floor(density * (1.5 + 4 * valueNoise(x / 4 + 9, y / 4 + 23)) + random())
+      for (let i = 0; i < tufts; i++) add('tuft', x + 0.5, y + 0.5, 0.9, 0.8 + random() * 0.5, (random() - 0.5) * 1.2)
+      if (valueNoise(x / 3 + 40, y / 3 + 40) > 0.6 && random() < density) {
+        const kind = FLOWERS[Math.min(2, Math.floor(valueNoise(x / 7 + 90, y / 7 + 3) * 3))]
+        const cx = x + 0.3 + random() * 0.4
+        const cz = y + 0.3 + random() * 0.4
+        const count = 3 + Math.floor(random() * 3)
+        for (let i = 0; i < count; i++) add(kind, cx, cz, 0.45, 0.8 + random() * 0.4, (random() - 0.5) * 0.8)
+      }
+      if (valueNoise(x / 2.5 + 70, y / 2.5 + 11) > 0.7 && random() < 0.4 + density)
+        add('clover', x + 0.5, y + 0.5, 0.5, 0.8 + random() * 0.4)
+      if (random() < 0.06) add('pebble', x + 0.5, y + 0.5, 0.6, 0.7 + random() * 0.6)
+    }),
+  )
+  return details
+}
+
+const UP = new THREE.Vector3(0, 1, 0)
+const VIEW = new THREE.Vector3(0, 0.58, 0.81)
+
+// The camera always looks from the south, so every face of the soft detail is wound toward it and lit as if it were
+// part of a dome rising from the ground: tufts shade like the meadow under them and take snow on top.
+function domed(geometry: THREE.BufferGeometry, lift: number) {
+  const position = geometry.attributes.position
+  const normal = geometry.attributes.normal
+  const color = geometry.attributes.color
+  const index = geometry.index
+  const a = new THREE.Vector3()
+  const b = new THREE.Vector3()
+  const c = new THREE.Vector3()
+  if (index)
+    for (let i = 0; i < index.count; i += 3) {
+      a.fromBufferAttribute(position, index.getX(i))
+      b.fromBufferAttribute(position, index.getX(i + 1))
+      c.fromBufferAttribute(position, index.getX(i + 2))
+      if (b.sub(a).cross(c.sub(a)).dot(VIEW) >= 0) continue
+      const first = index.getX(i + 1)
+      index.setX(i + 1, index.getX(i + 2))
+      index.setX(i + 2, first)
+    }
+  const n = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    a.fromBufferAttribute(position, i)
+    n.set(a.x, 0, a.z).multiplyScalar(0.6).add(UP).normalize()
+    normal.setXYZ(i, n.x, n.y, n.z)
+    const shade = 0.7 + 0.3 * Math.min(1, a.y / lift)
+    color.setXYZ(i, color.getX(i) * shade, color.getY(i) * shade, color.getZ(i) * shade)
+  }
+  return geometry
+}
+
+function bake(draw: (b: Builder, random: () => number) => void, seed: string, lift: number) {
+  const b = new Builder()
+  draw(b, rng(hash(seed)))
+  const [[, geometry]] = b.geometries()
+  return lift ? domed(geometry, lift) : geometry
+}
+
+const BLADE: LeafSpec = { color: 0xd8e6c2, profile: 'linear', aspect: 0.22, curl: 0.15, fold: 0, vein: 0, tip: 0.12, segs: [3, 1] }
+
+function blades(b: Builder, random: () => number, count: number, height: number, lean: number) {
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + random() * 0.6
+    const out = v3(Math.cos(a), 0, Math.sin(a))
+    const base = out.clone().multiplyScalar(0.05 + random() * 0.08)
+    const dir = out.clone().multiplyScalar(lean * (0.6 + random() * 0.7)).add(UP)
+    b.add(leaf(BLADE), orient(base, dir, 0, height * (0.65 + random() * 0.45), out), 'matte')
+  }
+}
+
+const PETALS: Record<'daisy' | 'buttercup' | 'bluebell', [number, number, number]> = {
+  daisy: [0xf6f2e4, 0xe9b43a, 6],
+  buttercup: [0xf3c94a, 0xd9902a, 5],
+  bluebell: [0xa996dc, 0xf2e4a6, 5],
+}
+
+function flower(kind: keyof typeof PETALS) {
+  const [petal, heart, count] = PETALS[kind]
+  return bake(
+    (b, random) => {
+      blades(b, random, 3, 0.9, 0.7)
+      const top = v3(0.06, 1.55, 0.04)
+      stem(b, [v3(0, 0, 0), v3(0.02, 0.8, 0), top], 0.035, 0.025, 0x5d8f42, 3)
+      for (let i = 0; i < count; i++)
+        b.add(
+          leaf({ color: petal, profile: 'petal', aspect: 0.55, curl: -0.05, fold: 0.05, vein: 0.04, tip: 0.04, segs: [3, 2] }),
+          at(top, 0.42, (i / count) * Math.PI * 2, -0.35),
+          'matte',
+        )
+      b.add(sphereGeo(5), at(top.clone().setY(top.y + 0.03), v3(0.14, 0.08, 0.14)), 'matte', heart)
+    },
+    kind,
+    1.4,
+  )
+}
+
+const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
+  tuft: () =>
+    bake(
+      (b, random) => {
+        blades(b, random, 10, 1.5, 0.5)
+      },
+      'tuft',
+      1.4,
+    ),
+  clover: () =>
+    bake(
+      (b, random) => {
+        for (let k = 0; k < 4; k++) {
+          const root = v3((random() - 0.5) * 0.9, 0, (random() - 0.5) * 0.9)
+          const top = root.clone().setY(0.28 + random() * 0.15)
+          stem(b, [root, top], 0.02, 0.015, 0x5d8f42, 3)
+          for (let i = 0; i < 3; i++)
+            b.add(
+              palmLeaf({ color: 0xe4f0cc, outline: 'heart', cup: 0.05, curl: 0.05, vein: 0.1, segs: [3, 8] }),
+              at(top, 0.22, (i / 3) * Math.PI * 2 + k, -0.15),
+              'matte',
+            )
+        }
+      },
+      'clover',
+      0.5,
+    ),
+  pebble: () =>
+    bake(
+      (b, random) => {
+        for (let k = 0; k < 3; k++) {
+          const size = 0.12 + random() * 0.1
+          const spot = v3((random() - 0.5) * 0.5, size * 0.15, (random() - 0.5) * 0.5)
+          b.add(sphereGeo(7), at(spot, v3(size * 1.3, size * 0.55, size), random() * 3), 'matte', [0xb3ac9e, 0x9c968a, 0xc2b8a3][k])
+        }
+      },
+      'pebble',
+      0,
+    ),
+  daisy: () => flower('daisy'),
+  buttercup: () => flower('buttercup'),
+  bluebell: () => flower('bluebell'),
+}
+
+const SIZES: Record<DetailKind, number> = { tuft: 0.2, clover: 0.42, pebble: 0.4, daisy: 0.24, buttercup: 0.24, bluebell: 0.24 }
+const made = new Map<DetailKind, THREE.BufferGeometry>()
+const geometryOf = (kind: DetailKind) => {
+  let found = made.get(kind)
+  if (!found) made.set(kind, (found = GEOMETRIES[kind]()))
+  return found
+}
+
+// The detail's own swaying material, so rain can darken it with the ground it stands in without darkening the plants.
+const MATERIAL = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))
+
+export function wetMeadow(wet: number) {
+  MATERIAL.color.setScalar(1 - 0.38 * wet)
+}
+
+const matrix = new THREE.Matrix4()
+const spin = new THREE.Quaternion()
+const where = new THREE.Vector3()
+const size = new THREE.Vector3()
+const tint = new THREE.Color()
+
+// One instanced mesh per kind, swaying with the plants, so the wind and reduced motion drive it the same way. Tufts
+// and clover take the colour of the grass they stand in. The geometry is shared for the page; dispose frees only the
+// instances.
+export function buildMeadow(details: Detail[]) {
+  const group = new THREE.Group()
+  const meshes = KINDS.map((kind) => {
+    const mine = details.filter((detail) => detail.kind === kind)
+    const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, Math.max(mine.length, 1))
+    mesh.count = mine.length
+    mesh.receiveShadow = true
+    mine.forEach(({ x, z, turn, scale }, i) => {
+      mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(scale * SIZES[kind])))
+      if (kind === 'tuft' || kind === 'clover') mesh.setColorAt(i, grassAt(x, z, tint).multiplyScalar(1.35))
+    })
+    mesh.computeBoundingSphere()
+    group.add(mesh)
+    return mesh
+  })
+  return { group, dispose: () => meshes.forEach((mesh) => mesh.dispose()) }
+}

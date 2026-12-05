@@ -39,6 +39,10 @@ export const DIP_MS = 1700
 
 type Point = number | string | null
 
+// How much of the screen an open sheet covers: from the bottom on a phone, from the right on a wide screen.
+export type Cover = { bottom: number; right: number }
+const UNCOVERED: Cover = { bottom: 0, right: 0 }
+
 // A phone sheet rests at a snap point the owner chose, or dips to the lowest one while something plays out above it:
 // the coin flight for a moment after a reward, and every quest visit until the queue drains. It rises back once both
 // are over. A snap by the owner during a dip wins and ends it.
@@ -83,7 +87,7 @@ export function Sheet({
   subtitle?: ReactNode
   snap?: boolean
   hold?: boolean
-  onCover?: (height: number) => void
+  onCover?: (cover: Cover) => void
   onLift?: () => void
   onClose: () => void
   children: ReactNode
@@ -92,11 +96,16 @@ export function Sheet({
   const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: SNAPS[1] })
   const live = useRef(false)
   const [height, setHeight] = useState(0)
+  const [left, setLeft] = useState(0)
   const measure = useCallback((node: HTMLDivElement | null) => {
     if (!node) return
-    const observer = new ResizeObserver(() => setHeight(node.offsetHeight))
+    const update = () => {
+      setHeight(node.offsetHeight)
+      setLeft(node.offsetLeft)
+    }
+    const observer = new ResizeObserver(update)
     observer.observe(node)
-    setHeight(node.offsetHeight)
+    update()
     return () => observer.disconnect()
   }, [])
   const wide = useWide()
@@ -123,9 +132,11 @@ export function Sheet({
   }, [snapping, hold])
   useEffect(() => {
     if (!onCover) return
-    onCover(!open || wide ? 0 : snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height)
-  }, [onCover, open, wide, snapping, point, height])
-  useEffect(() => () => onCover?.(0), [onCover])
+    if (!open) return onCover(UNCOVERED)
+    if (wide) return onCover({ bottom: 0, right: window.innerWidth - left })
+    onCover({ bottom: snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height, right: 0 })
+  }, [onCover, open, wide, snapping, point, height, left])
+  useEffect(() => () => onCover?.(UNCOVERED), [onCover])
 
   return (
     <Drawer.Root

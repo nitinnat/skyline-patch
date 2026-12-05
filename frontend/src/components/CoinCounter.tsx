@@ -4,7 +4,7 @@ import { CoinIcon } from './icons'
 
 const TICK_MS = 650
 
-export function useTicker(value: number) {
+export function useEased(value: number, ms: number) {
   const [shown, setShown] = useState(value)
   const from = useRef(value)
   useEffect(() => {
@@ -16,17 +16,17 @@ export function useTicker(value: number) {
     }
     const began = performance.now()
     let frame = requestAnimationFrame(function step(now) {
-      const t = Math.min(1, (now - began) / TICK_MS)
-      setShown(Math.round(start + (value - start) * (1 - (1 - t) ** 3)))
+      const t = Math.min(1, (now - began) / ms)
+      setShown(start + (value - start) * (1 - (1 - t) ** 3))
       if (t < 1) frame = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(frame)
-  }, [value])
+  }, [value, ms])
   return shown
 }
 
 export function CoinCounter({ coins }: { coins: number }) {
-  const shown = useTicker(coins)
+  const shown = Math.round(useEased(coins, TICK_MS))
   const [gain, setGain] = useState(0)
   const last = useRef(coins)
   useEffect(() => {

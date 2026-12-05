@@ -66,15 +66,18 @@ export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: P
   return null
 }
 
-// The camera looks north, so a tall plant hides a hero standing behind it. A visit walks him to a side of the pot or
-// in front of it unless going round is more than BEHIND_STEPS longer.
+// The camera looks north, so a tall plant hides a hero standing behind it and its leaves can reach over him at its
+// side. A visit walks him in front of the pot unless that is more than SIDE_STEPS longer than a side, or BEHIND_STEPS
+// longer than behind it.
+const SIDE_STEPS = 3
 const BEHIND_STEPS = 6
 
 export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot: FarmPot): Point[] | null {
   const scored = pot.tiles.flatMap((tile) =>
     neighbours(pointOf(tile)).flatMap((beside) => {
       const path = findPath(farm, blocked, from, beside)
-      return path ? [{ path, cost: path.length + (beside.y < pot.tile_y ? BEHIND_STEPS : 0) }] : []
+      const extra = beside.y < pot.tile_y ? BEHIND_STEPS : beside.y < pot.tile_y + pot.h ? SIDE_STEPS : 0
+      return path ? [{ path, cost: path.length + extra }] : []
     }),
   )
   return scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null

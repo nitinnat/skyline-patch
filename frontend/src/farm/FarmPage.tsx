@@ -4,7 +4,7 @@ import { ambience } from '../audio'
 import { useFarm, useGarden, useToday } from '../api/queries'
 import type { FarmOut, Garden } from '../api/types'
 import { QuestsIcon } from '../components/icons'
-import { Sheet } from '../components/Sheet'
+import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { useToast } from '../components/Toast'
@@ -15,6 +15,7 @@ import { sunPhase } from '../world/sun'
 import { bridge } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { LevelSheet, LevelUpCard } from './Level'
 import { farmReducer, startState } from './farmState'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
@@ -54,8 +55,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
+  const [reached, setReached] = useState<number>()
+  const [celebrated] = useState(() => () => setReached(undefined))
   const [heroFailed, setHeroFailed] = useState(false)
-  const [cover, setCover] = useState(0)
+  const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
   const [visiting, setVisiting] = useState(false)
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
@@ -99,6 +102,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
       bridge.on('visits-pending', setVisiting),
+      bridge.on('level-up', ({ level }) => setReached(level)),
     ]
     return () => offs.forEach((off) => off())
   }, [show])
@@ -116,9 +120,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     const report = () =>
       bridge.emit('set-view-inset', {
         left: aside.current?.getBoundingClientRect().right ?? 0,
-        right: 0,
+        right: cover.right,
         top: header.current?.getBoundingClientRect().bottom ?? 0,
-        bottom: Math.max(cover, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
+        bottom: Math.max(cover.bottom, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
       })
     report()
     const observer = new ResizeObserver(report)
@@ -238,12 +242,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         ref={header}
         garden={garden}
         coins={farm.coins}
+        progress={farm}
         today={today.data}
         now={weather}
         choice={choice}
         yards={yards}
         yard={yard}
         onWeather={openWeather}
+        onLevel={() => {
+          play('open')
+          dispatch({ type: 'open', overlay: { kind: 'level' } })
+        }}
         onYard={(areaId) => {
           play('toggle')
           setYard(areaId)
@@ -365,7 +374,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onClose={() => dispatch({ type: 'close', kind: 'weather' })}
         />
       )}
+      {overlay.kind === 'level' && <LevelSheet progress={farm} onClose={() => dispatch({ type: 'close', kind: 'level' })} />}
       {toast}
+      {reached !== undefined && <LevelUpCard key={reached} level={reached} onDone={celebrated} />}
       {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
     </div>
   )

@@ -63,7 +63,7 @@ const covers = () => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HIGH)
   return vi.fn()
 }
-const at = (point: number) => Math.min(HIGH, point * window.innerHeight)
+const at = (point: number) => ({ bottom: Math.min(HIGH, point * window.innerHeight), right: 0 })
 
 test('a reward inside a sheet dips that sheet for a moment, then it rises back', () => {
   vi.useFakeTimers()
