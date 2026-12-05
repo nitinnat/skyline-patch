@@ -57,6 +57,7 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   looked_ok: 'Looked good',
   looked_off: 'Something was off',
   stage_changed: 'Stage changed',
+  grew: 'Grew',
   photo: 'Photo',
 }
 
@@ -82,9 +83,17 @@ export const careSummary = ({ water_interval_days, min_temp_f, max_temp_f, max_w
 
 export const plantNames = (plants: { name: string }[]) => plants.map(({ name }) => name).join(', ')
 
+export const GREW_WORDS: Record<Stage, string> = {
+  seedling: 'Sprouted again',
+  growing: 'Started growing',
+  blooming: 'Started flowering',
+  dormant: 'Went dormant',
+}
+
 export function careWords({ action, note }: Pick<HistoryEntry, 'action' | 'note'>) {
-  const stage = action === 'stage_changed' && keysOf(STAGE_LABELS).find((key) => key === note)
-  return stage ? `${ACTION_LABELS[action]} to ${STAGE_LABELS[stage]}` : ACTION_LABELS[action]
+  const stage = (action === 'stage_changed' || action === 'grew') && keysOf(STAGE_LABELS).find((key) => key === note)
+  if (!stage) return ACTION_LABELS[action]
+  return action === 'grew' ? GREW_WORDS[stage] : `${ACTION_LABELS[action]} to ${STAGE_LABELS[stage]}`
 }
 
 const DAY_MS = 86_400_000

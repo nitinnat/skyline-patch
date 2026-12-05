@@ -28,6 +28,7 @@ const matrix = new THREE.Matrix4()
 const at = new THREE.Vector3()
 const spin = new THREE.Quaternion()
 const size = new THREE.Vector3()
+const euler = new THREE.Euler()
 
 // Drops thrown from the soil up to `rise` above it, so they clear the leaves of the plant they water.
 export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1, rise = 0.6) {
@@ -156,6 +157,86 @@ export function playLevelBurst(parent: THREE.Object3D, height = 1.7) {
     const swell = 1 - (1 - Math.min(1, t / (life * 0.6))) ** 3
     glow.scale.setScalar(height * (0.15 + swell * 0.55))
     glowMaterial.opacity = 0.65 * (1 - t / life)
+    return true
+  })
+}
+
+const MOTES = [0x8fd14f, 0x5fae3e, 0xf6c945, 0xb6e36a]
+
+function softDisc() {
+  const geometry = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2)
+  const { count } = geometry.attributes.position
+  const colors = new Float32Array(count * 4)
+  for (let i = 0; i < count; i++) colors.set([1, 1, 1, i === 0 ? 1 : 0], i * 4)
+  return geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4))
+}
+
+const discGeo = softDisc()
+
+export function playGrowth(plant: THREE.Object3D) {
+  const parent = plant.parent
+  if (!parent) return
+  const reduced = reducedMotion()
+  const life = reduced ? 0.6 : 1.8
+  const height = Math.max(0.3, new THREE.Box3().setFromObject(plant).getSize(size).y)
+  const reach = Math.max(0.25, height * 0.5)
+  const base = plant.scale.clone()
+  const turn = plant.rotation.y
+  const count = reduced ? 0 : 26
+  const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
+  const motes = new THREE.InstancedMesh(sparkGeo, material, count)
+  motes.frustumCulled = false
+  for (let i = 0; i < count; i++) motes.setColorAt(i, new THREE.Color(MOTES[i % MOTES.length]))
+  const glowMaterial = new THREE.MeshBasicMaterial({
+    color: 0xfff1b8,
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  })
+  const glow = new THREE.Mesh(discGeo, glowMaterial)
+  glow.position.y = 0.03
+  const moment = new THREE.Group().add(motes, glow)
+  moment.position.copy(plant.position)
+  parent.add(moment)
+  const seeds = Array.from({ length: count }, (_, i) => ({
+    angle: (i / count) * Math.PI * 2 + rand(i + 21),
+    out: reach * (0.45 + rand(i + 23) * 0.55),
+    rise: height * (0.6 + rand(i + 25) * 0.8),
+    delay: 0.12 + rand(i + 27) * 0.4,
+    whirl: 1.2 + rand(i + 29) * 1.6,
+    tilt: rand(i + 31) * Math.PI,
+  }))
+  play((t) => {
+    if (t >= life) {
+      plant.scale.copy(base)
+      plant.rotation.y = turn
+      parent.remove(moment)
+      motes.dispose()
+      material.dispose()
+      glowMaterial.dispose()
+      return false
+    }
+    if (!reduced) {
+      const k = 0.3 + 0.7 * spring(t, 11, 4.5)
+      plant.scale.set(base.x * k, base.y * (0.3 + 0.7 * spring(t * 1.08, 11, 4.5)), base.z * k)
+      plant.rotation.y = turn - 0.45 * Math.exp(-4 * t) * Math.cos(7 * t)
+    }
+    seeds.forEach(({ angle, out, rise, delay, whirl, tilt }, i) => {
+      const k = Math.max(0, Math.min(1, (t - delay) / (life - delay)))
+      const eased = 1 - (1 - k) ** 2
+      const a = angle + eased * whirl
+      const r = out * (0.3 + eased * 0.7)
+      at.set(Math.cos(a) * r, height * 0.15 + rise * eased + Math.sin(k * Math.PI * 3 + i) * 0.04, Math.sin(a) * r)
+      const s = 0.14 * Math.max(height, 0.7) * Math.min(1, Math.sin(k * Math.PI) * 1.6)
+      spin.setFromEuler(euler.set(tilt + t * 2, a + t * 3, 0))
+      motes.setMatrixAt(i, matrix.compose(at, spin, size.set(s * 0.55, s, s * 0.18)))
+    })
+    motes.instanceMatrix.needsUpdate = true
+    material.opacity = Math.min(1, (life - t) / (life * 0.3))
+    const swell = 1 - (1 - Math.min(1, t / (life * 0.5))) ** 3
+    glow.scale.setScalar(reach * (0.5 + swell * 1.3))
+    glowMaterial.opacity = 0.7 * Math.min(1, t / 0.15) * (1 - t / life) ** 1.6
     return true
   })
 }

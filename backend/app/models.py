@@ -74,6 +74,7 @@ class LogAction(StrEnum):
     looked_ok = "looked_ok"
     looked_off = "looked_off"
     stage_changed = "stage_changed"
+    grew = "grew"
     photo = "photo"
 
 
@@ -95,6 +96,7 @@ class Garden(Base):
     xp: Mapped[int] = mapped_column(default=0, server_default="0")
     outfit: Mapped[Outfit] = mapped_column(str_enum(Outfit), default=Outfit.everyday, server_default=Outfit.everyday)
     beard: Mapped[bool] = mapped_column(default=True, server_default=true())
+    wrap_up_on: Mapped[date | None]
 
     areas: Mapped[list["Area"]] = relationship(order_by="Area.sort_order, Area.id")
 
