@@ -394,7 +394,9 @@ test('a refresh that takes away the visited pot moves on to the next visit', () 
 test('placing a decoration regrows the meadow and frees the old detail, and disposing frees the rest', () => {
   const { scene, stage } = mount()
   const detail = () =>
-    everything(stage.scene).filter((object) => object instanceof THREE.InstancedMesh && object.material.vertexColors)
+    everything(stage.scene).filter(
+      (object) => object instanceof THREE.InstancedMesh && object.material.customProgramCacheKey() === 'plant-sway',
+    )
   const freed = new Set<THREE.Object3D>()
   const old = detail()
   for (const mesh of old) mesh.addEventListener('dispose', () => freed.add(mesh))

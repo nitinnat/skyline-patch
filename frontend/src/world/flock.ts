@@ -1,0 +1,344 @@
+import type { Rand } from './plants/kit'
+
+export interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+// Where creatures go: flower heads, open ground, ground under trees, perches up high and lit lamps.
+export interface Habitat {
+  flowers: Spot[]
+  ground: Spot[]
+  shelter: Spot[]
+  perches: Spot[]
+  lamps: Spot[]
+}
+
+export interface Sky {
+  dark: number
+  wet: number
+  gust: number
+}
+
+export interface Heard {
+  flutter: boolean
+  hum: boolean
+}
+
+export type Kind = 'butterfly' | 'bee' | 'bird' | 'moth'
+export type Mode = 'away' | 'flying' | 'settled' | 'hover' | 'ground' | 'perched' | 'leaving'
+
+export interface Creature {
+  kind: Kind
+  index: number
+  mode: Mode
+  seed: number
+  x: number
+  y: number
+  z: number
+  from: Spot
+  to: Spot
+  t: number
+  span: number
+  lift: number
+  wait: number
+  hop: number
+  clock: number
+  shown: number
+  heading: number
+  tilt: number
+  flap: number
+  spread: number
+}
+
+export const FLEE = { butterfly: 2, bird: 2.5 }
+export const REST = { min: 6, max: 12 }
+export const MOST = { butterfly: 4, bee: 3, bird: 3, moth: 6 }
+const HUM = 1.6
+const HOP = 0.22
+const FADE = 0.8
+const FOLDED = 0.32
+
+export function census({ flowers, ground, lamps }: Habitat, { dark, wet }: Sky): Record<Kind, number> {
+  const dry = wet < 0.05
+  return {
+    butterfly: dark < 0.3 && dry && flowers.length ? MOST.butterfly : 0,
+    bee: dark < 0.15 && dry && flowers.length ? MOST.bee : 0,
+    bird: dark >= 0.5 || !ground.length ? 0 : dry ? MOST.bird : 1,
+    moth: dark > 0.4 && wet < 0.5 ? Math.min(MOST.moth, lamps.length * 2) : 0,
+  }
+}
+
+const KINDS: Kind[] = ['butterfly', 'bee', 'bird', 'moth']
+
+const creature = (kind: Kind, index: number, seed: number): Creature => ({
+  kind,
+  index,
+  mode: 'away',
+  seed,
+  x: 0,
+  y: 0,
+  z: 0,
+  from: { x: 0, y: 0, z: 0 },
+  to: { x: 0, y: 0, z: 0 },
+  t: 0,
+  span: 1,
+  lift: 0,
+  wait: 0,
+  hop: HOP,
+  clock: seed * 10,
+  shown: 0,
+  heading: seed * Math.PI * 2,
+  tilt: 0,
+  flap: 0,
+  spread: 1,
+})
+
+const westToEast = (spots: Spot[]) => [...spots].sort((a, b) => a.x - b.x)
+const sorted = (habitat: Habitat): Habitat => ({ ...habitat, flowers: westToEast(habitat.flowers), ground: westToEast(habitat.ground) })
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
+const smooth = (p: number) => p * p * (3 - 2 * p)
+const copy = (into: Spot, x: number, y: number, z: number) => {
+  into.x = x
+  into.y = y
+  into.z = z
+}
+
+// The small lives of the farm, pure and stepped by the caller: which creatures are out for the light and weather,
+// where each is and what it is doing. Every creature is one explicit mode. Each one arrives in its own share of the
+// habitat from west to east, so they spread over the farm rather than bunch, and nothing is allocated per step.
+export function createFlock(habitat: Habitat, rand: Rand) {
+  let home = sorted(habitat)
+  const all = KINDS.flatMap((kind) => Array.from({ length: MOST[kind] }, (_, index) => creature(kind, index, rand())))
+
+  const pick = (spots: Spot[], hero: Spot, clear: number, near?: Spot, reach = Infinity) => {
+    let best: Spot | null = null
+    let room = -1
+    for (let tries = 0; tries < 10 && spots.length; tries++) {
+      const spot = spots[Math.floor(rand() * spots.length)]
+      if (near && apart(spot, near) > reach) continue
+      const gap = apart(spot, hero)
+      if (gap >= clear) return spot
+      if (gap > room) {
+        room = gap
+        best = spot
+      }
+    }
+    return best
+  }
+
+  const fly = (c: Creature, to: Spot, speed: number, lift: number) => {
+    copy(c.from, c.x, c.y, c.z)
+    copy(c.to, to.x, to.y, to.z)
+    const far = Math.hypot(to.x - c.x, to.y - c.y, to.z - c.z)
+    c.span = Math.max(0.6, far / speed)
+    c.lift = lift + far * 0.15
+    c.t = 0
+    c.heading = Math.atan2(to.x - c.x, to.z - c.z)
+    c.mode = 'flying'
+  }
+
+  const off = { x: 0, y: 0, z: 0 }
+  const leave = (c: Creature) => {
+    const a = rand() * Math.PI * 2
+    copy(off, c.x + Math.sin(a) * 3, c.y + 2.5, c.z + Math.cos(a) * 3)
+    fly(c, off, 3, 0.3)
+    c.mode = 'leaving'
+  }
+
+  const landing = { x: 0, y: 0, z: 0 }
+  const scatter = (to: Spot) => {
+    copy(landing, to.x + (rand() - 0.5) * 0.6, to.y, to.z + (rand() - 0.5) * 0.6)
+    return landing
+  }
+
+  const groundFor = (sky: Sky) => (sky.wet >= 0.05 && home.shelter.length ? home.shelter : home.ground)
+
+  const arrive = (c: Creature, i: number, sky: Sky, hero: Spot) => {
+    if (c.kind === 'moth') {
+      const lamp = home.lamps[i % home.lamps.length]
+      copy(c, lamp.x, lamp.y, lamp.z)
+      c.mode = 'hover'
+      return
+    }
+    const spots = c.kind === 'bird' ? groundFor(sky) : home.flowers
+    const share = spots.slice(Math.floor((i / MOST[c.kind]) * spots.length), Math.ceil(((i + 1) / MOST[c.kind]) * spots.length))
+    const target = pick(share, hero, c.kind === 'bird' ? FLEE.bird * 1.4 : FLEE.butterfly) ?? pick(spots, hero, 0)
+    if (!target) return
+    const perch = c.kind === 'bird' ? pick(home.perches, hero, 0) : null
+    const a = rand() * Math.PI * 2
+    if (perch) copy(c, perch.x, perch.y, perch.z)
+    else copy(c, target.x + Math.sin(a) * 2.5, target.y + 1.8, target.z + Math.cos(a) * 2.5)
+    if (c.kind === 'bird') fly(c, scatter(target), 3.5, 0.4)
+    else fly(c, target, c.kind === 'bee' ? 2.5 : 0.9, 0.4)
+  }
+
+  const flight = (c: Creature, sky: Sky) => {
+    const p = Math.min(1, c.t / c.span)
+    const e = c.kind === 'bird' ? p : smooth(p)
+    const arc = Math.sin(Math.PI * p)
+    const sway = c.kind === 'butterfly' ? 0.3 * (0.7 + 0.3 * sky.gust) : c.kind === 'bee' ? 0.08 : 0
+    const meander = sway * Math.sin(p * Math.PI * 3 + c.seed * 6) * arc
+    const dx = c.to.x - c.from.x
+    const dz = c.to.z - c.from.z
+    const length = Math.hypot(dx, dz) || 1
+    c.x = c.from.x + dx * e + (dz / length) * meander
+    c.z = c.from.z + dz * e - (dx / length) * meander
+    c.y = c.from.y + (c.to.y - c.from.y) * e + c.lift * arc
+    return p >= 1
+  }
+
+  const butterfly = (c: Creature, sky: Sky, hero: Spot) => {
+    if (c.mode === 'flying' || c.mode === 'leaving') {
+      c.flap = 0.2 + 1.1 * Math.abs(Math.sin(c.clock * 13))
+      c.y += Math.sin(c.clock * 6) * 0.03
+      if (!flight(c, sky)) return
+      if (c.mode === 'leaving') c.mode = 'away'
+      else {
+        c.mode = 'settled'
+        c.wait = 4 + rand() * 5
+      }
+      return
+    }
+    if (c.mode !== 'settled') return
+    c.flap = 0.25 + 1.15 * (0.5 - 0.5 * Math.cos(c.clock * 1.7))
+    if (apart(c, hero) < FLEE.butterfly) {
+      const away = pick(home.flowers, hero, FLEE.butterfly * 1.5)
+      if (away) fly(c, away, 2, 0.9)
+    } else if (c.wait <= 0) {
+      const next = pick(home.flowers, hero, FLEE.butterfly, c, 4) ?? pick(home.flowers, hero, FLEE.butterfly)
+      if (next) fly(c, next, 0.9, 0.4)
+    }
+  }
+
+  const bee = (c: Creature, sky: Sky, hero: Spot, heard: Heard) => {
+    c.flap = 0.35 + 0.45 * Math.sin(c.clock * 70)
+    if (c.mode === 'flying' || c.mode === 'leaving') {
+      if (!flight(c, sky)) return
+      if (c.mode === 'leaving') return void (c.mode = 'away')
+      c.mode = 'hover'
+      c.wait = 1.5 + rand() * 2.5
+      return
+    }
+    const s = c.seed * 6
+    c.x = c.to.x + 0.14 * Math.cos(c.clock * 2.3 + s)
+    c.y = c.to.y + 0.14 + 0.05 * Math.sin(c.clock * 3.1 + s)
+    c.z = c.to.z + 0.14 * Math.sin(c.clock * 1.9 + s)
+    c.heading = c.clock * 2.3 + s + Math.PI
+    if (apart(c, hero) < HUM) heard.hum = true
+    if (c.wait > 0) return
+    const next = pick(home.flowers, hero, 0, c, 3)
+    if (next) fly(c, next, 2.5, 0.15)
+  }
+
+  const bird = (c: Creature, sky: Sky, hero: Spot, heard: Heard) => {
+    if (c.mode === 'flying' || c.mode === 'leaving') {
+      const p = c.t / c.span
+      c.spread = 1
+      c.flap = p < 0.3 || p > 0.8 ? 0.9 * Math.sin(c.clock * 16) : 0.2 + 0.35 * Math.sin(c.clock * 8)
+      c.tilt = 0
+      if (!flight(c, sky)) return
+      if (c.mode === 'leaving') return void (c.mode = 'away')
+      const perched = c.to.y > 0.3
+      c.mode = perched ? 'perched' : 'ground'
+      c.wait = perched ? REST.min + rand() * (REST.max - REST.min) : 0.6 + rand()
+      c.hop = HOP
+      return
+    }
+    c.spread = FOLDED
+    c.flap = -0.25
+    if (c.mode === 'perched') {
+      c.tilt = 0
+      if (c.wait > 0) return
+      const ground = groundFor(sky)
+      const back = pick(ground, hero, FLEE.bird * 1.4, c, 6) ?? pick(ground, hero, FLEE.bird * 1.4)
+      if (back && apart(back, hero) >= FLEE.bird * 1.4) fly(c, scatter(back), 3.5, 0.4)
+      else c.wait = 2
+      return
+    }
+    if (apart(c, hero) < FLEE.bird) {
+      const perch = pick(home.perches, hero, FLEE.bird * 1.5, c, 8) ?? pick(home.perches, hero, FLEE.bird * 1.5)
+      if (perch) {
+        fly(c, perch, 3.5, 0.5)
+        heard.flutter = true
+        return
+      }
+    }
+    if (c.hop < HOP) {
+      const p = Math.min(1, c.hop / HOP)
+      c.x = c.from.x + (c.to.x - c.from.x) * p
+      c.z = c.from.z + (c.to.z - c.from.z) * p
+      c.y = c.to.y + 0.07 * Math.sin(Math.PI * p)
+      c.tilt = 0
+      return
+    }
+    c.tilt = 0.55 * Math.max(0, Math.sin(c.clock * 6 + c.seed * 9)) ** 4
+    if (c.wait > 0) return
+    const ground = groundFor(sky)
+    if (ground === home.shelter && !home.shelter.some((spot) => apart(spot, c) < 1.2)) {
+      const cover = pick(home.shelter, hero, FLEE.bird * 1.4)
+      if (cover) return fly(c, scatter(cover), 3.5, 0.4)
+    }
+    const a = rand() * Math.PI * 2
+    const step = 0.2 + rand() * 0.25
+    copy(c.from, c.x, c.to.y, c.z)
+    copy(c.to, c.x + Math.sin(a) * step, c.to.y, c.z + Math.cos(a) * step)
+    c.heading = a
+    c.hop = 0
+    c.wait = 0.8 + rand() * 1.8
+  }
+
+  const moth = (c: Creature, i: number) => {
+    const lamp = home.lamps[i % home.lamps.length]
+    if (!lamp) return void (c.mode = 'away')
+    const s = c.seed * 6
+    const r = 0.32 + 0.08 * Math.sin(c.clock * 1.7 + s)
+    const a = c.clock * (2.2 + c.seed) * (i % 2 ? 1 : -1) + s
+    c.x = lamp.x + Math.cos(a) * r
+    c.z = lamp.z + Math.sin(a) * r
+    c.y = lamp.y - 0.05 + 0.12 * Math.sin(c.clock * 2.3 + s)
+    c.heading = a + (i % 2 ? 0 : Math.PI)
+    c.flap = 0.1 + 0.9 * Math.abs(Math.sin(c.clock * 22 + s))
+  }
+
+  return {
+    all,
+    inhabit(next: Habitat) {
+      home = sorted(next)
+    },
+    step(dt: number, sky: Sky, hero: Spot, heard: Heard) {
+      heard.flutter = false
+      heard.hum = false
+      const wanted = census(home, sky)
+      for (const c of all) {
+        const i = c.index
+        const want = i < wanted[c.kind]
+        c.clock += dt
+        if (c.mode === 'away') {
+          c.shown = 0
+          if (want) arrive(c, i, sky, hero)
+          continue
+        }
+        if (!want && c.mode !== 'leaving') {
+          if (c.kind === 'moth') c.mode = 'leaving'
+          else leave(c)
+        }
+        c.t += dt
+        c.wait -= dt
+        c.hop += dt
+        if (c.mode === 'leaving') c.shown = c.kind === 'moth' ? Math.max(0, c.shown - dt / FADE) : 1 - Math.min(1, c.t / c.span)
+        else c.shown = Math.min(1, c.shown + dt / FADE)
+        if (c.kind === 'butterfly') butterfly(c, sky, hero)
+        else if (c.kind === 'bee') bee(c, sky, hero, heard)
+        else if (c.kind === 'bird') bird(c, sky, hero, heard)
+        else {
+          moth(c, i)
+          if (c.mode === 'leaving' && c.shown === 0) c.mode = 'away'
+        }
+      }
+    },
+  }
+}
+
+export type Flock = ReturnType<typeof createFlock>
