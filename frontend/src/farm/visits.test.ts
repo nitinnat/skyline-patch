@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { ACTION_SECONDS } from '../world/heroAnim'
 import { demoFarm } from '../test/handlers'
-import { act, actionFor, effectAt, heldShelter, touching, type VisitState } from './visits'
+import { act, actionFor, effectAt, heldShelter, stance, touching, type VisitState } from './visits'
 
 const acting = (kind: VisitState['visit']['kind']): VisitState & { phase: 'acting' } => ({
   visit: { potId: 1, kind },
@@ -58,4 +58,45 @@ test('he acts only from a tile touching the pot', () => {
   expect(touching({ x: 3, y: 2 }, pot)).toEqual({ x: 3, y: 3 })
   expect(touching({ x: 6, y: 3 }, pot)).toBeUndefined()
   expect(touching({ x: 5, y: 4 }, pot)).toBeUndefined()
+})
+
+const potAt = (x: number, y: number, w = 1, h = 1) => ({
+  ...demoFarm.pots[0],
+  tile_x: x,
+  tile_y: y,
+  w,
+  h,
+  tiles: Array.from({ length: w * h }, (_, i): [number, number] => [x + (i % w), y + Math.floor(i / w)]),
+})
+const everywhere = () => true
+
+test('in front of a pot he steps to one side, so the camera sees the pot beside him, and turns to it', () => {
+  const pot = potAt(5, 5)
+  const { at, face } = stance({ x: 5, y: 6 }, pot, everywhere)
+
+  expect(Math.abs(at.x - 5.5)).toBeGreaterThan(0.6)
+  expect(at.z).toBeCloseTo(6.5)
+  expect(Math.sign(Math.sin(face))).toBe(Math.sign(5.5 - at.x))
+  expect(Math.cos(face)).toBeLessThan(0)
+})
+
+test('he steps aside to whichever side is free, and only a little when neither is', () => {
+  const pot = potAt(5, 5)
+  expect(stance({ x: 5, y: 6 }, pot, ({ x }) => x !== 6).at.x).toBeLessThan(5)
+  expect(stance({ x: 5, y: 6 }, pot, ({ x }) => x !== 4).at.x).toBeGreaterThan(6)
+  expect(Math.abs(stance({ x: 5, y: 6 }, pot, ({ x }) => x === 5).at.x - 5.5)).toBeLessThanOrEqual(0.25)
+})
+
+test('in front of a big pot he stands past its nearer edge, not in front of its middle', () => {
+  const pot = potAt(9, 9, 2, 2)
+  expect(stance({ x: 10, y: 11 }, pot, everywhere).at.x).toBeGreaterThan(11)
+  expect(stance({ x: 9, y: 11 }, pot, everywhere).at.x).toBeLessThan(9)
+})
+
+test('beside a pot he stands a little towards the camera; behind it he stays where he is', () => {
+  const pot = potAt(5, 5)
+  const side = stance({ x: 6, y: 5 }, pot, everywhere).at
+  expect(side.x).toBeCloseTo(6.5)
+  expect(side.z).toBeGreaterThan(5.7)
+  expect(stance({ x: 5, y: 4 }, pot, everywhere).at).toEqual({ x: 5.5, z: 4.5 })
 })

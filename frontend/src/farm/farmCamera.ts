@@ -168,11 +168,11 @@ export class FarmCamera {
     this.mode = { kind: 'follow' }
   }
 
-  // Find me stands back to twice the nearest zoom: his whole figure, with the ground he stands on round him.
+  // Find me stands well back from the nearest zoom: his whole figure, with the ground he stands on round him.
   findHero() {
     if (this.mode.kind === 'pan') return
     this.follow()
-    this.wanted = this.clamp(2 * nearestFor(this.aspect()))
+    this.wanted = this.clamp(2.5 * nearestFor(this.aspect()))
   }
 
   atLimit() {

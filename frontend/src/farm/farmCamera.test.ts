@@ -440,7 +440,7 @@ test('Find me by the cottage door frames him beside the Today panel at a comfort
   const shown = pixel(cam, LAPTOP, hero)
   expect(Math.abs(shown.x - (380 + 1280) / 2)).toBeLessThan(40)
   expect(Math.abs(shown.y - (150 + 800 - 120) / 2)).toBeLessThan(40)
-  expect(cam.distance).toBeGreaterThan(1.6 * nearestFor(1280 / 800))
+  expect(cam.distance).toBeGreaterThan(2.2 * nearestFor(1280 / 800))
   const comfortable = cam.distance
   cam.zoomAt(640, 400, 1.25, false)
   run(cam, 2, { frozen: false, hero })
@@ -459,7 +459,7 @@ test('Find me on a phone stands well back from him, not in his face', () => {
   cam.findHero()
   run(cam, 4, { frozen: false, hero })
 
-  expect(cam.distance).toBeGreaterThan(1.8 * nearestFor(430 / 932))
+  expect(cam.distance).toBeGreaterThan(2.2 * nearestFor(430 / 932))
   expect(inOpen(cam, TALL_PHONE, hero)).toBe(true)
 })
 
