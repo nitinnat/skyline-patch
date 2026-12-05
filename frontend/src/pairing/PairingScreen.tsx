@@ -34,8 +34,8 @@ export function PairingScreen() {
       <div className="grid gap-1.5">
         <h1 className="text-[1.75rem] leading-tight font-semibold">Pair this device</h1>
         <p className="text-ink-soft">
-          On the laptop, open Setup and tap <strong className="text-ink">Pair a phone</strong>. Scan its QR code, or
-          enter the code it shows. You only do this once.
+          On the laptop, open Setup and tap <strong className="text-ink">Set up a new phone</strong>. Scan its QR
+          code, or enter the code it shows. You only do this once.
         </p>
       </div>
       <label className="grid gap-1.5 text-[0.8125rem] font-bold text-ink-soft">
