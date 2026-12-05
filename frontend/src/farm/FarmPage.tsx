@@ -323,7 +323,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         )}
         <div ref={base} className="grid w-full justify-items-center gap-3">
           {editing ? (
-            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} />
+            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
           ) : (
             <FarmDock
               wide={wide}
