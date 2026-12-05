@@ -30,13 +30,22 @@ const spin = new THREE.Quaternion()
 const size = new THREE.Vector3()
 const euler = new THREE.Euler()
 
-export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1) {
+// Drops thrown from the soil up to `rise` above it, so they clear the leaves of the plant they water.
+export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, scale = 1, rise = 0.6) {
   const reduced = reducedMotion()
-  const count = reduced ? 8 : 48
-  const material = new THREE.MeshStandardMaterial({ color: 0x8fd0ff, roughness: 0.15, transparent: true, opacity: 0.85, depthWrite: false })
+  const count = reduced ? 12 : 56
+  const material = new THREE.MeshStandardMaterial({
+    color: 0x6ec6ff,
+    emissive: 0x1f6fb5,
+    emissiveIntensity: 0.35,
+    roughness: 0.15,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+  })
   const drops = new THREE.InstancedMesh(dropGeo, material, count)
   drops.frustumCulled = false
-  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.6, depthWrite: false })
+  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.85, depthWrite: false })
   const ring = new THREE.Mesh(ringGeo, ringMaterial)
   ring.position.copy(position).setY(position.y + 0.01 * scale)
   const outer = new THREE.Mesh(ringGeo, ringMaterial)
@@ -45,9 +54,9 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
   const velocities = Array.from({ length: count }, (_, i) => {
     const a = rand(i + 1) * Math.PI * 2
     const out = (0.4 + rand(i + 7) * 1.3) * scale
-    return new THREE.Vector3(Math.cos(a) * out, (1.3 + rand(i + 13) * 1.6) * scale, Math.sin(a) * out)
+    return new THREE.Vector3(Math.cos(a) * out, Math.sqrt(19.6 * scale * rise * (0.55 + rand(i + 13) * 0.5)), Math.sin(a) * out)
   })
-  const life = reduced ? 0.45 : 1.1
+  const life = reduced ? 0.45 : 1.3
   play((t) => {
     if (t >= life) {
       scene.remove(drops, ring, outer)
@@ -60,15 +69,51 @@ export function playWaterSplash(scene: THREE.Object3D, position: THREE.Vector3, 
     velocities.forEach((v, i) => {
       at.copy(position).addScaledVector(v, t)
       at.y = Math.max(position.y, at.y - 4.9 * scale * t * t)
-      const r = 0.036 * scale * (0.45 + fade * 0.55)
+      const r = 0.055 * scale * (0.45 + fade * 0.55)
       drops.setMatrixAt(i, matrix.compose(at, spin.identity(), size.set(r, r * 1.3, r)))
     })
     drops.instanceMatrix.needsUpdate = true
-    material.opacity = 0.85 * fade
+    material.opacity = 0.95 * fade
     ring.scale.setScalar(scale * (0.08 + t * 0.6))
     outer.scale.setScalar(scale * (0.05 + Math.max(0, t - 0.15) * 0.95))
     outer.visible = t > 0.15
-    ringMaterial.opacity = 0.7 * fade
+    ringMaterial.opacity = 0.85 * fade
+    return true
+  })
+}
+
+// A cloche set over a pot drops into place with a small bounce.
+export function settleCloche(cloche: THREE.Object3D) {
+  if (reducedMotion()) return
+  const { y } = cloche.position
+  const base = cloche.scale.clone()
+  play((t) => {
+    if (t >= 0.7) {
+      cloche.position.y = y
+      cloche.scale.copy(base)
+      return false
+    }
+    const k = spring(t, 16, 7)
+    cloche.position.y = y + 0.6 * (1 - k)
+    cloche.scale.copy(base).multiplyScalar(1.15 - 0.15 * k)
+    return true
+  })
+}
+
+// A cloche taken off rises and shrinks away from where it stood.
+export function liftCloche(scene: THREE.Object3D, cloche: THREE.Object3D) {
+  if (reducedMotion()) return
+  scene.attach(cloche)
+  const { y } = cloche.position
+  const base = cloche.scale.clone()
+  play((t) => {
+    if (t >= 0.6) {
+      scene.remove(cloche)
+      return false
+    }
+    const k = t / 0.6
+    cloche.position.y = y + 0.9 * (1 - (1 - k) ** 2)
+    cloche.scale.copy(base).multiplyScalar(1 - 0.7 * k)
     return true
   })
 }

@@ -5,15 +5,19 @@ import {
   animatePlantIn,
   createStage,
   createWeather,
+  liftCloche,
   playGrowth,
   playLevelBurst,
   playWaterSplash,
   popMarker,
+  settleCloche,
   type Stage,
   type Weather,
 } from '../world'
 import { reducedMotion } from '../world/motion'
 import { grows } from '../world/plants/stage'
+import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
+import type { SeasonNow } from '../world/season'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
@@ -30,17 +34,18 @@ import {
   throwOf,
   yardAt,
 } from './edit'
-import { FarmCamera } from './farmCamera'
+import { around, FarmCamera } from './farmCamera'
+import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface } from './farmInput'
 import { buildLand, potModel } from './farmLand'
 import { decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor } from './follow'
-import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, tapRoute, trapped } from './grid'
+import { blockedTiles, BUILDINGS, type Direction, panelAt, placeable, type Point, pointOf, tapAction, trapped, visitRoute } from './grid'
 import { HeroWalker } from './heroWalker'
 import { buildMeadow, meadowPlan, wetMeadow } from './meadow'
-import { act, actionFor, heldShelter, touching, type Visit, type VisitState } from './visits'
+import { act, actionFor, effectAt, heldShelter, touching, type Visit, type VisitState } from './visits'
 
 const LIFT = 0.35
 const SETTLE_HOLD_MS = 300
@@ -99,8 +104,11 @@ export class FarmScene3D implements Surface {
   private weatherNow: WeatherNow | null = null
   private land = new THREE.Group()
   private things = new THREE.Group()
-  private meadow = buildMeadow([])
+  private readonly look: WorldLook
+  private meadow: ReturnType<typeof buildMeadow>
   private meadowKey = ''
+  private drift: Drift | null = null
+  private time = 0
   private buildings: THREE.Object3D[] = []
   private targets: THREE.Object3D[] = []
   private landKey = ''
@@ -112,6 +120,7 @@ export class FarmScene3D implements Surface {
   private readonly walker: HeroWalker
   private visits: Visit[] = []
   private visiting: VisitState | null = null
+  private pending = false
   private readonly cloches = new Map<number, boolean>()
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
@@ -122,7 +131,10 @@ export class FarmScene3D implements Surface {
     private readonly stage: Stage,
     private readonly canvas: HTMLCanvasElement,
     farm: FarmOut,
+    private readonly season: SeasonNow,
   ) {
+    this.look = worldLook(season.mix)
+    this.meadow = buildMeadow([], this.look)
     this.farm = farm
     this.plan = planFarm(farm)
     this.view = canvas.getBoundingClientRect()
@@ -349,15 +361,14 @@ export class FarmScene3D implements Surface {
     if (!model || !pot) return
     const soil = pot.plants.length ? model.children.find((child) => child.userData.plantId !== undefined) : null
     const at = new THREE.Vector3(model.position.x, (soil?.position.y ?? 0.3) + model.position.y, model.position.z)
-    playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h))
+    const top = soil ? new THREE.Box3().setFromObject(soil).max.y : 0
+    playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h), Math.max(0.6, top - at.y))
   }
 
   celebrate() {
     playLevelBurst(this.walker.body)
   }
 
-  // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
-  // action. A pot he cannot see or reach, a key held down, or reduced motion, gets its effect at once.
   visit(potId: number, kind: QuestKind) {
     const held = heldShelter(kind)
     if (held !== null && !this.cloches.has(potId)) this.cloches.set(potId, held)
@@ -368,9 +379,39 @@ export class FarmScene3D implements Surface {
   private nextVisit() {
     const visit = this.visits.shift()
     this.visiting = visit ? { visit, phase: 'walking' } : null
-    if (!visit) return
-    const seen = !this.editing && !this.walker.steering && !reducedMotion() && this.onScreen(visit.potId)
-    this.head(visit, seen ? this.routeTo(visit.potId) : null)
+    if (visit) {
+      this.frameVisit(visit.potId)
+      const walks = !this.editing && !this.walker.steering && !reducedMotion()
+      this.head(visit, walks ? this.routeTo(visit.potId) : null)
+    } else this.settleOnYard()
+    this.announce()
+  }
+
+  // After the last visit a camera still following him eases back to frame the yard he ended in.
+  private settleOnYard() {
+    const box = this.camera.alongside?.box
+    this.camera.setAlongside(null)
+    const yard = box && yardAt(this.farm, box)
+    if (!yard || this.camera.mode.kind !== 'follow') return
+    this.camera.lookAt(this.camera.frame([yard]), false)
+    this.reportYard(yard.area_id)
+  }
+
+  private frameVisit(potId: number) {
+    const pot = this.farm.pots.find(({ id }) => id === potId)
+    const box = pot && !this.editing ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
+    this.camera.setAlongside(box)
+    const yard = box && yardAt(this.farm, box)
+    if (yard) this.reportYard(yard.area_id)
+    if (box && reducedMotion()) this.camera.lookAt(this.camera.frame([around(this.walker.body.position), box]), true)
+    else if (box) this.camera.follow()
+  }
+
+  private announce() {
+    const pending = this.visiting !== null
+    if (pending === this.pending) return
+    this.pending = pending
+    bridge.emit('visits-pending', pending)
   }
 
   private head(visit: Visit, route: Point[] | null) {
@@ -378,7 +419,6 @@ export class FarmScene3D implements Surface {
       this.finish(visit)
       return this.nextVisit()
     }
-    this.camera.follow()
     this.walker.walkTo(route, null)
     this.overlay.walkTo(this.walker.destination)
     if (!route.length && !this.walker.moving) this.reach()
@@ -396,27 +436,7 @@ export class FarmScene3D implements Surface {
 
   private routeTo(potId: number) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
-    if (!pot) return null
-    return (
-      pot.tiles
-        .flatMap(([x, y]) => {
-          const route = tapRoute(this.farm, this.blocked, this.walker.tile, { x, y })
-          return route ? [route] : []
-        })
-        .sort((a, b) => a.length - b.length)
-        .at(0) ?? null
-    )
-  }
-
-  private onScreen(potId: number) {
-    const model = this.models.get(potId)
-    if (!model) return false
-    const { x, y } = model.position.clone().project(this.stage.camera)
-    const { width, height } = this.view
-    const { left, right, top, bottom } = this.camera.inset
-    const px = ((x + 1) / 2) * width
-    const py = ((1 - y) / 2) * height
-    return px >= left && px <= width - right && py >= top && py <= height - bottom
+    return pot ? visitRoute(this.farm, this.blocked, this.walker.tile, pot) : null
   }
 
   private reach() {
@@ -432,9 +452,14 @@ export class FarmScene3D implements Surface {
     this.visiting = { visit, phase: 'acting', elapsed: 0 }
   }
 
-  private finish(visit: Visit) {
-    if (visit.kind === 'water') this.splash(visit.potId)
-    if (this.showCloche(visit)) this.draw()
+  private finish({ potId, kind }: Visit) {
+    if (kind === 'water') this.splash(potId)
+    if (!this.showCloche({ potId, kind })) return
+    const off = kind === 'bring_out' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    this.draw()
+    const on = kind === 'protect' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    if (off) liftCloche(this.stage.scene, off)
+    if (on) settleCloche(on)
   }
 
   // Shows the cloche a confirmed answer leaves, until a refreshed farm agrees with it.
@@ -457,9 +482,20 @@ export class FarmScene3D implements Surface {
     const landed = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
     this.visits = []
     this.visiting = null
+    this.camera.setAlongside(null)
     this.walker.stop()
     this.overlay.walkTo(undefined)
     if (landed.length) this.draw()
+    this.announce()
+  }
+
+  // The owner raised the sheet over a visit: every answered effect lands now instead of playing out hidden.
+  resolveVisits() {
+    if (!this.visiting) return
+    const { visiting } = this
+    const splashed = visiting.phase === 'acting' && visiting.elapsed >= effectAt(visiting.visit.kind)
+    for (const { potId, kind } of splashed ? this.visits : [visiting.visit, ...this.visits]) if (kind === 'water') this.splash(potId)
+    this.cancelVisits()
   }
 
   setEditMode(on: boolean) {
@@ -607,6 +643,8 @@ export class FarmScene3D implements Surface {
     if (level !== this.glow.level) this.setGlow(level)
     this.settle(dt)
     wetMeadow(this.weather?.look.wet ?? 0)
+    this.time += dt
+    this.drift?.tick(this.time)
     this.walker.tick(dt)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
@@ -701,7 +739,7 @@ export class FarmScene3D implements Surface {
     this.meadowKey = key
     this.stage.scene.remove(this.meadow.group)
     this.meadow.dispose()
-    this.meadow = buildMeadow(meadowPlan(this.farm))
+    this.meadow = buildMeadow(meadowPlan(this.farm), this.look)
     this.stage.scene.add(this.meadow.group)
   }
 
@@ -749,7 +787,7 @@ export class FarmScene3D implements Surface {
     scene.remove(this.land)
     disposeOwned(this.land)
     this.glow.forgetLights()
-    const { land, buildings, boards } = buildLand(this.plan, this.farm, this.glow)
+    const { land, buildings, boards, trees } = buildLand(this.plan, this.farm, this.glow, this.look)
     this.land = land
     this.buildings = buildings
     this.boards = boards
@@ -762,16 +800,47 @@ export class FarmScene3D implements Surface {
     )
     this.camera.setMap(width, height, yards)
     this.overlay.setLayout(this.farm)
+    this.drift?.dispose()
+    this.drift = this.shed(trees)
+    if (this.drift) scene.add(this.drift.mesh)
     this.life?.dispose()
-    this.life = addAmbientLife(
-      scene,
-      new THREE.Box3(new THREE.Vector3(2, 0.3, 2), new THREE.Vector3(width - 2, 3, height - 2)),
-      { size: 1.6 },
-    )
+    this.life =
+      this.season.mix.winter > 0.5
+        ? null
+        : addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(2, 0.3, 2), new THREE.Vector3(width - 2, 3, height - 2)), {
+            size: 1.6,
+          })
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
     this.stage.frame(boundsOf(this.farm, 0, 3))
+  }
+
+  // Autumn's leaves fall from every leafy broadleaf; spring's petals from the trees in blossom. They lie on grass only.
+  private shed(trees: ReturnType<typeof buildLand>['trees']) {
+    const { rows } = this.farm.layout
+    const onGround = (x: number, z: number) => 'gt'.includes(rows[Math.floor(z)]?.[Math.floor(x)] ?? 'p')
+    const { season } = this.season
+    const spots = this.plan.ground.grass.filter(({ x, y }) => rows[y][x] === 'g')
+    if (season === 'autumn') {
+      const sources = trees.filter(({ pine, bare }) => !pine && !bare)
+      return sources.length
+        ? buildDrift(sources, {
+            shape: 'leaf',
+            colors: LITTER,
+            falling: 120,
+            resting: 500,
+            size: 0.26,
+            spots,
+            scattered: Math.round(spots.length / 3),
+            onGround,
+          })
+        : null
+    }
+    const sources = trees.filter(({ blossom }) => blossom)
+    return season === 'spring' && sources.length
+      ? buildDrift(sources, { shape: 'petal', colors: PETALS, falling: 50, resting: 200, size: 0.17, spots: [], scattered: 0, onGround })
+      : null
   }
 
   private retint() {
@@ -791,9 +860,11 @@ export class FarmScene3D implements Surface {
   }
 
   dispose() {
+    if (this.pending) bridge.emit('visits-pending', false)
     this.resize.disconnect()
     this.walker.dispose()
     this.life?.dispose()
+    this.drift?.dispose()
     this.weather?.dispose()
     this.overlay.dispose()
     this.meadow.dispose()
@@ -834,15 +905,16 @@ export interface Where {
 export interface StartState {
   editing: boolean
   placing: number | null
+  season: SeasonNow
 }
 
-export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing }: StartState) {
+export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season }: StartState) {
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
   canvas.style.cursor = 'grab'
-  const stage = createStage(canvas, where)
+  const stage = createStage(canvas, where, { tone: lightTone(season.mix) })
   parent.append(canvas)
-  const scene = new FarmScene3D(stage, canvas, farm)
+  const scene = new FarmScene3D(stage, canvas, farm, season)
   const input = createInput(scene, editing)
   scene.onLost = input.lost
   if (editing) scene.setEditMode(true)
@@ -879,6 +951,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('quest-answered', ({ potId, kind }) => {
       scene.visit(potId, kind)
     }),
+    bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('level-up', () => scene.celebrate()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
