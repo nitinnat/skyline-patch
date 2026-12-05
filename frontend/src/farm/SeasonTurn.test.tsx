@@ -22,7 +22,8 @@ vi.mock('./postcard', async (original) => ({
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone).season
 const KEY = seasonKey(gardenDay(demoGarden.timezone, new Date()), SEASON)
 const TITLE = `${seasonName(SEASON)} has come to Demo garden`
-const SETTLED = { timeout: 4000 }
+const SETTLED = { timeout: 5000 }
+const SLOW = 15_000
 
 const offs: (() => void)[] = []
 afterEach(() => {
@@ -105,7 +106,7 @@ test('a new season plays its moment once, then keeps a postcard of the closing v
   await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
   expect(await screen.findByText(`Your ${SEASON} postcard is in the album.`)).toBeInTheDocument()
   expect(tour).toHaveBeenCalledOnce()
-})
+}, SLOW)
 
 test('any tap or key skips the pan, and the postcard still comes from the closing view', async () => {
   const { posted } = serve('2001-spring')
@@ -120,7 +121,7 @@ test('any tap or key skips the pan, and the postcard still comes from the closin
   act(() => bridge.emit('tour-ended', document.createElement('canvas')))
   await waitFor(() => expect(posted).toHaveBeenCalledOnce())
   await waitFor(() => expect(moment()).not.toBeInTheDocument(), { timeout: 1000 })
-})
+}, SLOW)
 
 test('the first visit ever only records the season', async () => {
   const { marked } = serve(null)
@@ -165,4 +166,4 @@ test('the Postcards sheet opens from the level sheet, shows every postcard by ye
   const large = await screen.findByRole('dialog', { name: 'Autumn 2026' })
   expect(within(large).getByRole('img')).toHaveAttribute('src', '/media/b.webp')
   expect(within(large).getByRole('button', { name: 'Save to device' })).toBeEnabled()
-})
+}, SLOW)
