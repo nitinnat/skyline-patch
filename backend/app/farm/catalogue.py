@@ -8,6 +8,11 @@ class Item:
     price: int
     level: int
     walkable: bool
+    w: int = 1
+    h: int = 1
+
+    def tiles(self, x: int, y: int) -> list[tuple[int, int]]:
+        return [(x + dx, y + dy) for dy in range(self.h) for dx in range(self.w)]
 
 
 CATALOGUE = (
@@ -19,6 +24,12 @@ CATALOGUE = (
     Item("lantern", "Lantern", 240, 3, False),
     Item("bench", "Bench", 380, 3, False),
     Item("well", "Well", 520, 4, False),
+    Item("wind_chime", "Wind chime", 300, 6, False),
+    Item("bird_bath", "Bird bath", 450, 9, False),
+    Item("trellis_arch", "Trellis arch", 400, 12, True),
+    Item("sundial", "Sundial", 600, 16, False),
+    Item("lamp_post", "Lamp post", 500, 20, False),
+    Item("pond", "Pond", 700, 24, False, 2, 2),
 )
 ITEMS = {item.key: item for item in CATALOGUE}
 
