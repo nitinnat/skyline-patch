@@ -1,0 +1,70 @@
+# The factory
+
+A continuously running set of four headless Claude Code agents that plan, triage, build and test Skyline Patch, aimed at the goal in `docs/factory/ROADMAP.md`: a fun, beautiful game for the owner to play daily. Nothing merges by itself. The owner merges every pull request.
+
+## How work flows
+
+| Status | Who moves it on | To |
+|---|---|---|
+| Ideas | the feasibility reviewer | Ready, Rejected or Needs owner |
+| Needs owner | the owner, by commenting on the issue | Ideas (the orchestrator sees the comment) |
+| Ready | the orchestrator, highest priority first | Building |
+| Building | the implementer, with a PR and a gameplay clip | Testing |
+| Testing | the tester | Ready to merge, or back to Building with findings |
+| Ready to merge | the owner, after the GPT-6.2 Sol review, by clicking Merge | Done |
+
+- **Product manager:** plays the game at phone and laptop size, reads the roadmap, issues and recent merges, and files 1 to 3 issues when Ideas runs low. It keeps the roadmap's ticks current through its own PR.
+- **Feasibility reviewer:** checks each idea against the code, the design doc and the constraints. It refines the acceptance criteria and suggests an approach, or rejects the idea with a reason, or asks the owner one question with options and a recommendation.
+- **Implementer:** works on `factory/<issue>-<slug>` from the latest base branch, test-first where it fits. It writes to `.factory/agents/review-standard.md` and opens a PR with a 5 to 20 second gameplay GIF (plus an MP4) stored on the `pr-media` branch.
+- **Tester:** runs both suites, the type check and the build, and plays the change at both sizes. It watches the clip and reviews the diff against the review standard. A PR passes only with no open Critical or Important finding. After three failing reviews the item goes to the owner.
+- **GPT-6.2 Sol review:** this runs outside the factory. When an item reaches Ready to merge, the orchestrator adds the label `needs-sol-review` to its PR and sends a notification. The controller session then runs the Sol review, posts it as a PR comment headed "GPT-6.2 Sol review", and removes the label once it is clean. If Sol finds a Critical or Important problem, move the issue back to Building; the implementer then fixes what Sol found too.
+- **The owner is told** with a macOS notification, carrying the link, when an item enters Needs owner or Ready to merge. Every notification is also kept in `.factory/logs/notifications.log`.
+
+Every comment an agent writes starts with `<!-- factory -->`, because the agents post as the owner's account. A question starts with `<!-- factory:question -->`. An answer from the owner is any later comment without that marker.
+
+## Operating it
+
+```
+bin/factory status            what runs, the board by status, today's jobs and cost, the caps
+bin/factory pause | resume    stop or restart the 5-minute ticks; running jobs finish
+bin/factory run-once [stage]  one tick now, even while paused; with answers, test, implement, review or pm, only that
+                              stage, waiting for its job
+bin/factory logs [job]        recent jobs with cost, or one job's log (by container name, role or issue); --raw for JSON
+bin/factory build             rebuild the images (also done by itself when main's lockfiles change)
+bin/factory board-setup       create the labels, and the GitHub Project once the token may
+bin/factory install           the launchd agent com.skyline-patch.factory, every 5 minutes
+bin/factory uninstall         remove it
+```
+
+`FACTORY_HOME` (set in the launchd agent) is the folder holding `secrets/`, `logs/` and `state/`; it defaults to this `.factory/`. Settings live in `config.env`, and a host-only override goes in `$FACTORY_HOME/local.env`.
+
+## Each tick
+
+1. Takes a lock, so ticks never overlap.
+2. Collects finished jobs: it writes each log to `logs/<job>.log` and appends the cost to `state/costs.tsv`.
+3. Stops any job running past 45 minutes, including one frozen by sleep. The next tick picks its item up again.
+4. Checks main: if it moved without a merged PR, the factory pauses itself and notifies the owner.
+5. Stops here when paused.
+6. Polls for owner answers, then dispatches in priority order: testing, implementing (continuing items in Building first), reviewing, then the PM.
+
+Caps (`config.env`):
+- 2 containers at once and 2 items in Building;
+- 10 jobs an hour, 40 a day, and $200 of logged cost a day;
+- 40 minutes per job;
+- the PM at most once an hour, and only while Ideas holds fewer than 8 items and Ideas plus Ready fewer than 15;
+- 4 implementer starts per item, after which the item goes to the owner.
+
+launchd does not fire while the laptop sleeps, and a tick that finds Docker asleep does nothing.
+
+## Isolation
+
+- Each job runs in a fresh container from the `skyline-factory` image (`runner/Dockerfile`) and fetches the repository from GitHub. Nothing mounts the host's repository, its `.env`, the development database, the Docker socket or any other container.
+- Secrets reach jobs only as environment variables from `secrets/claude.env` (`CLAUDE_CODE_OAUTH_TOKEN`) and `secrets/github.env` (`GH_TOKEN`).
+- Containers sit on the internal Docker network `factory-sealed`, which has no route out. Their only exit is `factory-proxy`, a tinyproxy that allows only the hosts in `runner/proxy/filter`: GitHub, the Anthropic API, Open-Meteo, iNaturalist and Wikipedia. Package registries are blocked, so dependencies are baked into the image from the base branch's lockfiles.
+- A git pre-push hook in the image refuses three things: pushes to main, branch deletes and rewrites. GitHub branch protection is not available on a private repository without GitHub Pro.
+
+## The board
+
+- Status, Priority and Size live on the GitHub Project "Skyline Patch factory" once the token may manage Projects.
+- Until then they live on labels: `status: ...`, `priority: ...` and `size: ...`.
+- Within an hour of the token gaining "Projects: read and write", the next tick creates the Project with its fields and links it to the repository. It then moves every labelled item onto the Project and removes the old labels. `bin/factory board-setup` does the same at once.

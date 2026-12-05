@@ -12,6 +12,7 @@ Check it, do not take it on trust
 
 Verdict
 - Pass only when every check passed, every acceptance criterion works in the browser, the clip shows it, and there is no open Critical or Important finding.
+- After the owner's own reviewer (a "GPT-6.2 Sol review" comment posted from outside the factory) has looked at a pull request, its Critical and Important findings count as open findings too: check each against the code, and fail the review for any you confirm.
 - Post the review with `gh pr review <pr> --comment --body-file <file>` (you post as the owner's account, so GitHub does not let you approve or request changes; the body carries the verdict). The body starts with `<!-- factory -->`, then `<!-- factory:review pass -->` or `<!-- factory:review fail -->`, then:
   - Verdict: Pass or Changes needed, in one line;
   - Checked: the suites with their counts, the type check, the build, and the browser steps with size and browser;
