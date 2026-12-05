@@ -5,21 +5,26 @@ import { play } from '../components/sound'
 
 export type Spot = { x: number; y: number }
 
-// The answer beat: paid coins wait for the hero's visit to land at their pot, fly from it to the counter, and the
-// counter and the level ring hold the old values until they arrive.
+// The answer beat: paid coins wait for the hero's visits to land at their pots, fly from the last one to the counter,
+// and the counter and the level ring hold the old values until they arrive.
 export type Beat =
-  | { id: number; potId: number; phase: 'waiting'; from: Spot | null }
-  | { id: number; potId: number; phase: 'flying' | 'settling'; from: Spot }
+  | { id: number; pots: number[]; phase: 'waiting'; from: Spot | null }
+  | { id: number; phase: 'flying' | 'settling'; from: Spot }
 
 export type BeatAction =
-  | { type: 'paid'; id: number; potId: number; from: Spot | null }
+  | { type: 'paid'; id: number; pots: number[]; from: Spot | null }
   | { type: 'landed'; potId: number; at: Spot | null }
   | { type: 'released' }
   | { type: 'arrived' | 'done'; id: number }
 
-const fly = (beat: Beat, at: Spot | null): Beat[] => {
-  const from = at ?? beat.from
-  return from ? [{ ...beat, phase: 'flying', from }] : []
+const fly = ({ id, from }: Beat, at: Spot | null): Beat[] => {
+  const start = at ?? from
+  return start ? [{ id, phase: 'flying', from: start }] : []
+}
+
+const land = (beat: Beat & { phase: 'waiting' }, potId: number, at: Spot | null): Beat[] => {
+  const pots = beat.pots.filter((id) => id !== potId)
+  return pots.length ? [{ ...beat, pots }] : fly(beat, at)
 }
 
 export const holding = (beats: Beat[]) => beats.some(({ phase }) => phase !== 'settling')
@@ -27,10 +32,12 @@ export const holding = (beats: Beat[]) => beats.some(({ phase }) => phase !== 's
 export function beatReducer(beats: Beat[], action: BeatAction): Beat[] {
   switch (action.type) {
     case 'paid':
-      return [...beats, { id: action.id, potId: action.potId, phase: 'waiting', from: action.from }]
+      return [...beats, { id: action.id, pots: action.pots, phase: 'waiting', from: action.from }]
     case 'landed': {
-      const at = beats.findIndex(({ potId, phase }) => potId === action.potId && phase === 'waiting')
-      return at < 0 ? beats : beats.flatMap((beat, index) => (index === at ? fly(beat, action.at) : [beat]))
+      const at = beats.findIndex((beat) => beat.phase === 'waiting' && beat.pots.includes(action.potId))
+      return beats.flatMap((beat, index) =>
+        index === at && beat.phase === 'waiting' ? land(beat, action.potId, action.at) : [beat],
+      )
     }
     case 'released':
       return beats.flatMap((beat) => (beat.phase === 'waiting' ? fly(beat, null) : [beat]))
@@ -59,7 +66,7 @@ export function useAnswerBeat(farm: FarmOut) {
     beats,
     coins: holds && held ? held.coins : farm.coins,
     progress: held ?? farm,
-    paid: useCallback((beat: { id: number; potId: number; from: Spot | null }) => {
+    paid: useCallback((beat: { id: number; pots: number[]; from: Spot | null }) => {
       setHeld((current) => (current && latest.current.holds ? current : latest.current.farm))
       dispatch({ type: 'paid', ...beat })
     }, []),

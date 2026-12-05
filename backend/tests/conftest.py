@@ -185,6 +185,20 @@ async def plant(session, pot):
     return plant
 
 
+@pytest.fixture
+async def tender_pots(session, area, pot, plant, frosty_http) -> list[int]:
+    """Three pots of basil on a frosty night, so each one opens a Protect quest."""
+    ids = [pot.id]
+    for x in (1, 2):
+        other = Pot(area_id=area.id, x=x, y=0, size=PotSize.M, created_at=DEFAULT_NOW)
+        session.add(other)
+        await session.flush()
+        session.add(Plant(pot_id=other.id, care_profile_id=plant.care_profile_id, name="basil", stage=Stage.growing))
+        ids.append(other.id)
+    await session.commit()
+    return ids
+
+
 async def add_log(session, pot: Pot, action: LogAction, before: timedelta) -> None:
     session.add(CareLog(garden_id=1, pot_id=pot.id, action=action, created_at=DEFAULT_NOW - before))
     await session.commit()

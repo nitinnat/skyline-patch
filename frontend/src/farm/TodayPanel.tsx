@@ -1,8 +1,8 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { Quest, TodayOut, TodayPot } from '../api/types'
 import { CheckIcon, ChevronIcon, LeafIcon, SunIcon } from '../components/icons'
-import { IconButton } from '../components/ui'
-import { type CareEvents, CoinPill, MarkBadge, QuestCard, questAnswers, useCare } from '../garden/care'
+import { Button, IconButton } from '../components/ui'
+import { type CareEvents, CoinPill, MarkBadge, QuestCard, questAnswers, useCare, useShelterAll } from '../garden/care'
 import { count, plantNames } from '../labels'
 
 const enter = (index: number) => ({
@@ -41,6 +41,59 @@ function OpenQuest({
         compact
       />
     </li>
+  )
+}
+
+// The one answer for a night with several pots to shelter: the same pay as answering each, and skipping it is fine.
+function ShelterAll({
+  quests,
+  headline,
+  events,
+  onFold,
+}: {
+  quests: Quest[]
+  headline: string | null
+  events: CareEvents
+  onFold: () => void
+}) {
+  const shelter = useShelterAll(events)
+  const plants = `all ${quests.length} tender plants`
+  const title = headline?.startsWith('Frost') ? `${headline}: shelter ${plants}` : `Shelter ${plants}`
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      className="grid gap-3 rounded-card bg-cream p-3.5 shadow-card ring-1 ring-line animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none"
+    >
+      <div className="flex items-start gap-3">
+        <MarkBadge mark="protect" />
+        <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
+          <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
+            {title}
+            <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} />
+          </p>
+          <p className="text-sm leading-snug text-ink-soft">Tap once when they are all covered.</p>
+          {shelter.error && (
+            <p role="alert" className="text-sm leading-tight font-bold text-berry">
+              {shelter.error.message}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="grid gap-1.5">
+        <Button
+          look="primary"
+          size="lg"
+          disabled={shelter.isPending}
+          onClick={(event) => shelter.mutate(event.currentTarget)}
+        >
+          Sheltered them all
+        </Button>
+        <Button look="ghost" size="sm" disabled={shelter.isPending} onClick={onFold}>
+          I'll do them one by one
+        </Button>
+      </div>
+    </div>
   )
 }
 
@@ -118,10 +171,12 @@ export function TodayPanel({
   ...events
 }: CareEvents & { today: TodayOut; inSheet?: boolean; onOpen: (potId: number) => void; onCollapse?: () => void }) {
   const heading = useId()
+  const [folded, setFolded] = useState(false)
   const pots = today.areas.flatMap(({ pots }) => pots)
   const potOf = (id: number) => pots.find((pot) => pot.id === id)
   const open = today.quests.filter(({ status }) => status === 'open')
   const done = today.quests.filter(({ status }) => status === 'done')
+  const protects = open.filter(({ kind }) => kind === 'protect')
   const resting = pots.filter(({ rest_reason }) => rest_reason)
   const earned = done.reduce((sum, quest) => sum + quest.reward_coins, 0)
   const total = today.quests.length
@@ -163,6 +218,9 @@ export function TodayPanel({
         )}
       </div>
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
+      {protects.length > 1 && !folded && (
+        <ShelterAll quests={protects} headline={today.headline} events={events} onFold={() => setFolded(true)} />
+      )}
       {total + resting.length ? (
         <ul aria-label="Today's quests" className="grid gap-2">
           {open.map((quest, index) => (

@@ -40,7 +40,7 @@ type Events = {
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'set-frost': boolean
-  'quest-answered': { potId: number; kind: QuestKind }
+  'quest-answered': { potIds: number[]; kind: QuestKind }
   'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
