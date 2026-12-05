@@ -3,7 +3,7 @@
 export const TILT = 0.66
 export const FOV = 35
 export const NEAREST = 7
-export const FARTHEST = 70
+export const FARTHEST = 140
 
 export interface Ground {
   x: number
@@ -31,7 +31,70 @@ export function fitDistance(width: number, depth: number, fov: number, aspect: n
   return Math.max(width / 2 / (tan * aspect), (depth / 2) * Math.cos(tilt) / tan)
 }
 
-export const clampDistance = (distance: number) => Math.min(FARTHEST, Math.max(NEAREST, distance))
+// Where a point of the ground shows on screen (ndc), for a camera looking at `focus` from `distance` away.
+export function screenOf(point: Ground, focus: Ground, distance: number, aspect: number, fov = FOV, tilt = TILT) {
+  const tanV = Math.tan(halfAngle(fov))
+  const eye = eyeFor(focus, distance, tilt)
+  const rel = [point.x - eye.x, -eye.y, point.z - eye.z]
+  const depth = rel[1] * -Math.cos(tilt) + rel[2] * -Math.sin(tilt)
+  const up = rel[1] * Math.sin(tilt) + rel[2] * -Math.cos(tilt)
+  return [rel[0] / (depth * tanV * aspect), up / (depth * tanV)]
+}
+
+// The camera that shows a rectangle of ground whole, with perspective counted: near rows look wider than far ones,
+// so the rectangle is centred on screen and the distance grown until every corner is inside `margin`.
+export function frameGround(
+  box: { left: number; right: number; top: number; bottom: number },
+  aspect: number,
+  margin = 0.94,
+  fov = FOV,
+) {
+  const corners = [
+    { x: box.left, z: box.top },
+    { x: box.right, z: box.top },
+    { x: box.left, z: box.bottom },
+    { x: box.right, z: box.bottom },
+  ]
+  let focus = { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }
+  let distance = fitDistance(box.right - box.left, box.bottom - box.top, fov, aspect)
+  for (let pass = 0; pass < 40; pass++) {
+    const shown = corners.map((corner) => screenOf(corner, focus, distance, aspect, fov))
+    const worst = Math.max(...shown.flat().map(Math.abs))
+    const ys = shown.map(([, y]) => y)
+    const middle = (Math.max(...ys) + Math.min(...ys)) / 2
+    const tanV = Math.tan(halfAngle(fov))
+    focus = { x: focus.x, z: focus.z - (middle * distance * tanV) / Math.cos(TILT) / 2 }
+    distance *= Math.max(0.97, Math.min(1.5, worst / margin))
+    if (Math.abs(worst - margin) < 0.002 && Math.abs(middle) < 0.002) break
+  }
+  return { focus, distance }
+}
+
+export const MEDIUM = 15
+
+// The closest the camera may come: a whole 2 by 2 pot and a margin still fit across the narrower side of the view.
+export const nearestFor = (aspect: number, fov = FOV) => Math.max(NEAREST, fitDistance(3.2, 3.2, fov, aspect))
+
+export const clampDistance = (distance: number, aspect = 1) =>
+  Math.min(FARTHEST, Math.max(nearestFor(aspect), distance))
+
+// The point of the ground under a spot on screen (ndc, -1 to 1 each way) for a camera looking at `focus` from
+// `distance` away. Moving the focus moves every such point by the same amount, which is what makes a pan 1:1.
+export function groundAt(focus: Ground, distance: number, aspect: number, ndc: [number, number], fov = FOV, tilt = TILT) {
+  const tanV = Math.tan(halfAngle(fov))
+  const eye = eyeFor(focus, distance, tilt)
+  const forward = [0, -Math.cos(tilt), -Math.sin(tilt)]
+  const up = [0, Math.sin(tilt), -Math.cos(tilt)]
+  const direction = [0, 1, 2].map(
+    (axis) => forward[axis] + ndc[1] * tanV * up[axis] + (axis === 0 ? ndc[0] * tanV * aspect : 0),
+  )
+  if (direction[1] >= 0) return null
+  const t = -eye.y / direction[1]
+  return { x: eye.x + t * direction[0], z: eye.z + t * direction[2] }
+}
+
+// How far the view's centre may travel: anywhere over the map, so the owner can bring any edge to the middle.
+export const panLimits = (size: number): [number, number] => [0, size]
 
 // The view's centre moved in from the edge so the view stays on the map, or a map smaller than the view centred.
 export const keepInside = (at: number, size: number, half: number) =>

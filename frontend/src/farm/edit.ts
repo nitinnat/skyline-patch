@@ -84,3 +84,64 @@ export function gateInset<T>(holding: boolean, waiting: T | null, incoming: T | 
   return holding ? { apply: null, waiting: latest } : { apply: latest, waiting: null }
 }
 
+// Why a dropped pot cannot stay: part of it is off the yard, or it lands on another pot.
+export function refusal(farm: FarmOut, yard: Yard, rect: Rect, potId: number): 'outside' | 'occupied' | null {
+  const inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= yard.w && rect.y + rect.h <= yard.h
+  if (!inside) return 'outside'
+  return fitsYard(farm, yard, rect, potId) ? null : 'occupied'
+}
+
+export interface Box2 {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+const overlapArea = (a: Box2, b: Box2) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+
+const open = (width: number, height: number, inset: { left: number; right: number; top: number; bottom: number }) => ({
+  left: inset.left,
+  top: inset.top,
+  right: width - inset.right,
+  bottom: height - inset.bottom,
+})
+
+// Whether a new HUD inset is worth moving the view for: the uncovered area changes by more than 15% of the canvas,
+// or a yard on screen loses more than a tenth of itself under the new cover.
+export function insetMatters(
+  before: { left: number; right: number; top: number; bottom: number },
+  after: { left: number; right: number; top: number; bottom: number },
+  width: number,
+  height: number,
+  yards: Box2[],
+) {
+  const area = (box: Box2) => Math.max(0, box.right - box.left) * Math.max(0, box.bottom - box.top)
+  const was = open(width, height, before)
+  const now = open(width, height, after)
+  if (Math.abs(area(was) - area(now)) > 0.15 * width * height) return true
+  return yards.some((yard) => overlapArea(yard, was) - overlapArea(yard, now) > 0.1 * Math.max(area(yard), 1))
+}
+
+// The paved ring round a yard: yard-floor tiles that are not inside any yard's own cells.
+export function ringTiles(farm: FarmOut): Point[] {
+  const tiles: Point[] = []
+  farm.layout.rows.forEach((row, y) =>
+    [...row].forEach((kind, x) => {
+      if (kind === 'y' && !yardAt(farm, { x, y })) tiles.push({ x, y })
+    }),
+  )
+  return tiles
+}
+
+// The cells of every yard that a new plant could take.
+const taken = (farm: FarmOut, tile: Point) =>
+  farm.pots.some(({ tiles }) => tiles.some(([x, y]) => x === tile.x && y === tile.y))
+
+export const freeCells = (farm: FarmOut): Point[] =>
+  farm.layout.yards.flatMap((yard) =>
+    Array.from({ length: yard.w * yard.h }, (_, i) => ({ x: yard.x + (i % yard.w), y: yard.y + Math.floor(i / yard.w) })),
+  ).filter((tile) => !taken(farm, tile))
+

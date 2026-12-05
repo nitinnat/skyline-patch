@@ -253,15 +253,19 @@ export function gate(name: string, sign: Sign, side: 1 | -1 = -1) {
   const group = new THREE.Group()
   for (const post of [-1, 1]) part(group, rounded(0.16, 1.5, 0.16, 0.04), paint(WOOD), post * 0.6, 0.75, 0)
   part(group, rounded(1.62, 0.14, 0.2, 0.04), paint(WOOD), 0, 1.45, 0)
-  const x = side * 1.75
-  part(group, rounded(0.12, 0.9, 0.12, 0.03), paint(WOOD), x, 0.45, 0)
-  part(group, rounded(1.9, 0.5, 0.1, 0.04), paint(DARK_WOOD), x, 0.95, 0)
+  const x = side * 2.05
+  for (const leg of [-0.9, 0.9]) part(group, rounded(0.12, 0.85, 0.12, 0.03), paint(WOOD), x + leg, 0.42, 0)
+  const board = new THREE.Group()
+  board.position.set(x, 1.05, 0)
+  board.rotation.x = -0.45
+  part(board, rounded(2.5, 0.66, 0.1, 0.04), paint(DARK_WOOD), 0, 0, 0)
   for (const face of [-1, 1]) {
-    const plate = sign(name, 1.76, 0.38)
-    plate.position.set(x, 0.95, face * 0.055)
+    const plate = sign(name, 2.34, 0.52)
+    plate.position.set(0, 0, face * 0.055)
     plate.rotation.y = face > 0 ? 0 : Math.PI
-    group.add(plate)
+    board.add(plate)
   }
+  group.add(board)
   return merged(group)
 }
 
