@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import RowMapping, literal, select, update
+from sqlalchemy import Row, RowMapping, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
@@ -32,19 +32,23 @@ ANSWERS = {
 }
 
 
-async def close_and_pay(session: AsyncSession, garden: Garden, quest: Quest, answer: str, now: datetime) -> int:
-    """The only place coins are added. The caller holds the row lock on an open quest, so it is paid once, and the
-    balance returned is the one the database computed."""
+async def close_and_pay(
+    session: AsyncSession, garden: Garden, quest: Quest, answer: str, now: datetime
+) -> Row[tuple[int, int]]:
+    """The only place coins and experience are added. The caller holds the row lock on an open quest, so it is paid
+    once, and the balance and experience returned are the ones the database computed."""
     quest.status = QuestStatus.done
     quest.answer = answer
     quest.completed_at = now
-    return await session.scalar(
-        update(Garden)
-        .where(Garden.id == garden.id)
-        .values(coins=Garden.coins + quest.reward_coins)
-        .returning(Garden.coins)
-        .execution_options(synchronize_session=False)
-    )
+    return (
+        await session.execute(
+            update(Garden)
+            .where(Garden.id == garden.id)
+            .values(coins=Garden.coins + quest.reward_coins, xp=Garden.xp + quest.reward_coins)
+            .returning(Garden.coins, Garden.xp)
+            .execution_options(synchronize_session=False)
+        )
+    ).one()
 
 
 async def add_log(session: AsyncSession, garden: Garden, now: datetime, **fields) -> int:
@@ -80,10 +84,11 @@ async def water_pot(
         .order_by(CareLog.created_at.desc(), CareLog.id.desc())
         .limit(1)
     )
-    balance = select(Garden.coins).where(Garden.id == garden.id)
+    balance = select(Garden.coins, Garden.xp).where(Garden.id == garden.id)
     if duplicate is not None:
         logger.info("[water] pot=%s answer=%s duplicate_of=%s", pot_id, body.answer, duplicate)
-        return ActionOut(log_id=duplicate, coins_earned=0, coins=await session.scalar(balance), message=LOGGED)
+        coins, xp = (await session.execute(balance)).one()
+        return ActionOut(log_id=duplicate, coins_earned=0, coins=coins, xp_earned=0, xp=xp, message=LOGGED)
     # An open Water quest pays even after a Rest marker appeared later the same day; see `sync_quests`.
     quest = await session.scalar(
         select(Quest)
@@ -93,13 +98,13 @@ async def water_pot(
     )
     nudged, earned, message = factor, 0, LOGGED
     if quest is not None:
-        coins = await close_and_pay(session, garden, quest, body.answer, now)
+        coins, xp = await close_and_pay(session, garden, quest, body.answer, now)
         earned = quest.reward_coins
         message = PAID_FOR_ANSWER.get(body.answer, PAID).format(earned)
         if body.answer == "soil_wet":
             nudged = min(MAX_FACTOR, factor * SOIL_WET_NUDGE)
     else:
-        coins = await session.scalar(balance)
+        coins, xp = (await session.execute(balance)).one()
         if body.answer == "watered" and rest_reason(facts, synced.weather, synced.today) is not None:
             message = MOIST
         elif body.answer == "watered":
@@ -111,11 +116,12 @@ async def water_pot(
     log_id = await add_log(
         session, garden, now, pot_id=pot_id, quest_id=quest and quest.id, action=LogAction(body.answer), note=body.note
     )
+    result = ActionOut(log_id=log_id, coins_earned=earned, coins=coins, xp_earned=earned, xp=xp, message=message)
     logger.info(
-        "[water] pot=%s answer=%s quest=%s coins=%s factor=%.2f",
-        pot_id, body.answer, quest and quest.id, earned, nudged,
+        "[water] pot=%s answer=%s quest=%s coins=%s xp=%s level=%s factor=%.2f",
+        pot_id, body.answer, quest and quest.id, earned, earned, result.level, nudged,
     )
-    return ActionOut(log_id=log_id, coins_earned=earned, coins=coins, message=message)
+    return result
 
 
 async def complete_quest(
@@ -144,18 +150,25 @@ async def complete_quest(
         await session.execute(
             update(Pot).where(Pot.id == quest.pot_id).values(sheltered=action is LogAction.sheltered)
         )
-    coins = await close_and_pay(session, garden, quest, body.answer, now)
+    coins, xp = await close_and_pay(session, garden, quest, body.answer, now)
     log_id = await add_log(
         session, garden, now, pot_id=quest.pot_id, plant_id=plant_id, quest_id=quest.id, action=action, note=body.note
     )
-    logger.info(
-        "[complete] quest=%s kind=%s answer=%s pot=%s plant=%s coins=%s",
-        quest.id, quest.kind, body.answer, quest.pot_id, quest.plant_id, quest.reward_coins,
-    )
     message = NOTE_SAVED if body.answer == "something_off" and body.note else PAID_FOR_ANSWER.get(body.answer, PAID)
-    return ActionOut(
-        log_id=log_id, coins_earned=quest.reward_coins, coins=coins, message=message.format(quest.reward_coins)
+    result = ActionOut(
+        log_id=log_id,
+        coins_earned=quest.reward_coins,
+        coins=coins,
+        xp_earned=quest.reward_coins,
+        xp=xp,
+        message=message.format(quest.reward_coins),
     )
+    logger.info(
+        "[complete] quest=%s kind=%s answer=%s pot=%s plant=%s coins=%s xp=%s level=%s",
+        quest.id, quest.kind, body.answer, quest.pot_id, quest.plant_id, quest.reward_coins, quest.reward_coins,
+        result.level,
+    )
+    return result
 
 
 async def add_pot_photo(

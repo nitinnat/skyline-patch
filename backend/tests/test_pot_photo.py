@@ -54,7 +54,7 @@ async def test_a_photo_pays_nothing_and_leaves_quests_alone(client, session, gar
 
     await snap(client, pot.id)
 
-    assert await session.scalar(select(Garden.coins)) == 0
+    assert (await session.execute(select(Garden.coins, Garden.xp))).one() == (0, 0)
     assert await session.scalar(select(Quest.status)) is QuestStatus.open
     today = (await client.get("/api/today")).json()
     assert [quest["kind"] for quest in today["quests"] if quest["status"] == "open"] == ["water", "look_in"]
