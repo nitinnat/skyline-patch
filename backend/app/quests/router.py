@@ -23,9 +23,9 @@ from app.weather.client import DayWeather
 router = APIRouter()
 
 def headline(weather: Mapping[date, DayWeather], today: date) -> str | None:
-    lows = [weather[day].temp_min_f for day in (today, today + DAY) if day in weather]
-    if lows and min(lows) <= FROST_F:
-        return "Frost tonight"
+    for day, frost in ((today, "Frost tonight"), (today + DAY, "Frost tomorrow night")):
+        if day in weather and weather[day].temp_min_f <= FROST_F:
+            return frost
     if today not in weather:
         return None
     now = weather[today]
