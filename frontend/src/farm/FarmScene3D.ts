@@ -15,6 +15,8 @@ import {
   type Stage,
   type Weather,
 } from '../world'
+import type { CatHome } from '../world/cat'
+import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
 import { setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
@@ -50,6 +52,7 @@ import {
   blockedTiles,
   BUILDINGS,
   type Direction,
+  findPath,
   freeForDecoration,
   owned,
   panelAt,
@@ -62,6 +65,7 @@ import {
   visitRoute,
 } from './grid'
 import { HeroWalker } from './heroWalker'
+import { buildHomestead, doorOf } from './homestead'
 import { archTurn, LivingDecorations } from './living'
 import { isLiving } from './livingModels'
 import { buildMeadow, type Detail, meadowPlan, wetMeadow } from './meadow'
@@ -126,6 +130,8 @@ export class FarmScene3D implements Surface {
   private readonly living = new LivingDecorations(this.glow)
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
+  private cat: ReturnType<typeof addCat> | null = null
+  private homestead: ReturnType<typeof buildHomestead> | null = null
   private weather: Weather | null = null
   private weatherNow: WeatherNow | null = null
   private frostForecast = false
@@ -1021,10 +1027,39 @@ export class FarmScene3D implements Surface {
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
     })
+    this.homestead?.dispose()
+    this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
+    scene.add(this.homestead.group)
+    this.cat?.dispose()
+    this.cat = addCat(scene, this.catHome(), { hero: this.walker.body.position, sound: () => sfx.play('mew') })
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
     this.stage.frame(boundsOf(this.farm, 0, 3))
+  }
+
+  // The cat's sunny spots are open grass away from the trees' shade and clear of fences and buildings; its porch is
+  // under the eave beside the cottage door. It walks the same tiles the gardener does.
+  private catHome(): CatHome {
+    const { rows } = this.farm.layout
+    const near = (x: number, y: number, reach: number, kinds: string) => {
+      for (let dy = -reach; dy <= reach; dy++)
+        for (let dx = -reach; dx <= reach; dx++) if (kinds.includes(rows[y + dy]?.[x + dx] ?? '')) return true
+      return false
+    }
+    const sunny = this.plan.ground.grass
+      .filter((at) => freeForDecoration(this.farm, at) && !near(at.x, at.y, 2, 't') && !near(at.x, at.y, 1, 'fCSH'))
+      .map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 }))
+    const door = doorOf(this.plan)
+    const porch = door ? { x: door.x + 0.78, y: 0, z: door.front + 0.24 } : sunny[0]
+    const tile = ({ x, z }: { x: number; z: number }) => ({ x: Math.floor(x), y: Math.floor(z) })
+    const route: CatHome['route'] = (from, to) => {
+      const end = tile(to)
+      const goal = this.blocked.has(`${end.x},${end.y}`) ? { x: end.x, y: end.y + 1 } : end
+      const path = findPath(this.farm, this.blocked, tile(from), goal)
+      return path && [...path.map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })), to]
+    }
+    return { sunny, porch, route }
   }
 
   // Autumn's leaves fall from every leafy broadleaf; spring's petals from the trees in blossom. They lie on grass only.
@@ -1087,6 +1122,8 @@ export class FarmScene3D implements Surface {
     this.walker.dispose()
     this.living.dispose()
     this.life?.dispose()
+    this.cat?.dispose()
+    this.homestead?.dispose()
     this.drift?.dispose()
     this.weather?.dispose()
     this.dropGhost()
