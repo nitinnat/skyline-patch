@@ -74,6 +74,13 @@ class ItemOut(Out):
     season: Season | None
 
 
+class UpgradeOut(Out):
+    key: str
+    name: str
+    level: int
+    price: int
+
+
 class DecorationOut(Out):
     id: int
     item_key: str
@@ -89,6 +96,8 @@ class FarmOut(Progress):
     pots: list[FarmPot]
     catalogue: list[ItemOut]
     decorations: list[DecorationOut]
+    home_level: int
+    home: list[UpgradeOut]
 
 
 class BuyIn(BaseModel):
@@ -98,6 +107,15 @@ class BuyIn(BaseModel):
 class BuyOut(BaseModel):
     coins: int
     decoration: DecorationOut
+
+
+class UpgradeIn(BaseModel):
+    key: str
+
+
+class UpgradeHomeOut(BaseModel):
+    coins: int
+    home_level: int
 
 
 class PlaceIn(BaseModel):

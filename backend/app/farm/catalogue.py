@@ -49,5 +49,22 @@ CATALOGUE = (
 ITEMS = {item.key: item for item in CATALOGUE}
 
 
+@dataclass(frozen=True)
+class Upgrade:
+    key: str
+    name: str
+    level: int
+    price: int
+
+
+# Bought in this order; the garden's home_level is how many are built.
+HOME = (
+    Upgrade("window_boxes", "Window boxes and shutters", 4, 400),
+    Upgrade("porch", "Covered porch", 8, 900),
+    Upgrade("chimney", "Stone chimney and hearth", 13, 1500),
+    Upgrade("loft", "Loft with a dormer window", 19, 2400),
+)
+
+
 def unlocked_between(before: int, after: int) -> list[str]:
     return [item.name for item in CATALOGUE if before < item.level <= after]
