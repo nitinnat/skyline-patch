@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
+import { sfx } from '../audio'
 import { demoFarm } from '../test/handlers'
 import type { Stage } from '../world'
 import { bridge } from './bridge'
@@ -299,6 +300,27 @@ test('an answered water quest splashes only once the hero has walked over and ti
 
   expect(splash).toHaveBeenCalledOnce()
   expect(splash).toHaveBeenCalledWith(first.id)
+})
+
+test('each tile he walks plays a footstep for the ground under him, by keys and on a quest visit', () => {
+  const play = vi.spyOn(sfx, 'play').mockImplementation(() => {})
+  const { scene } = mount()
+  const steps = () => play.mock.calls.filter(([name]) => name === 'step').map(([, options]) => options?.surface)
+  const tread = (key: 'up' | 'left') => {
+    scene.press(key)
+    run(scene, 0.1)
+    scene.release()
+    run(scene, 0.5)
+  }
+
+  tread('up')
+  tread('left')
+  expect(steps()).toEqual(['path', 'grass'])
+
+  scene.visit(first.id, 'water')
+  run(scene, 12)
+  expect(steps().length).toBeGreaterThan(4)
+  play.mockRestore()
 })
 
 test('answered quests are visited in the order answered', () => {

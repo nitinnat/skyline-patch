@@ -7,7 +7,16 @@ import type { Outfit } from '../world/types'
 import { bridge } from './bridge'
 import { centre } from './farmPlan'
 import { shortestTurn } from './follow'
-import { arrival, type Direction, directionTo, findPath, type Interaction, interactionAt, type Point } from './grid'
+import {
+  arrival,
+  type Direction,
+  directionTo,
+  findPath,
+  type Interaction,
+  interactionAt,
+  type Point,
+  surfaceAt,
+} from './grid'
 
 const STEP_S = 0.2
 const HERO_SCALE = 1.45
@@ -144,6 +153,7 @@ export class HeroWalker {
     this.step.to.set(x, 0.02, z)
     this.step.t = 0
     this.tile = next
+    sfx.play('step', { surface: surfaceAt(this.farm, next) })
   }
 
   private advance(dt: number) {
