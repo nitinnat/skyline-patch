@@ -389,3 +389,26 @@ test('a refresh that takes away the visited pot moves on to the next visit', () 
 
   expect(splash).toHaveBeenLastCalledWith(second.id)
 })
+
+test('placing a decoration regrows the meadow and frees the old detail, and disposing frees the rest', () => {
+  const { scene, stage } = mount()
+  const detail = () =>
+    everything(stage.scene).filter((object) => object instanceof THREE.InstancedMesh && object.material.vertexColors)
+  const freed = new Set<THREE.Object3D>()
+  const old = detail()
+  for (const mesh of old) mesh.addEventListener('dispose', () => freed.add(mesh))
+  const moved = structuredClone(demoFarm)
+  moved.decorations[0] = { ...moved.decorations[0], x: 20, y: 22 }
+
+  scene.setFarm(structuredClone(demoFarm))
+  expect(freed.size).toBe(0)
+  scene.setFarm(moved)
+  const now = detail()
+  for (const mesh of now) mesh.addEventListener('dispose', () => freed.add(mesh))
+  scene.dispose()
+  scenes.splice(scenes.indexOf(scene), 1)
+
+  expect(old).toHaveLength(6)
+  expect(now.every((mesh) => !old.includes(mesh))).toBe(true)
+  expect(freed.size).toBe(12)
+})
