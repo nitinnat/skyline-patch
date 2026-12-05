@@ -2,7 +2,7 @@ import { api } from '../api/client'
 import type { Area, Pot, PotPatch, PotSize } from '../api/types'
 import { MoveIcon, PlusIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
-import { Sheet } from '../components/Sheet'
+import { type Cover, Sheet } from '../components/Sheet'
 import { Button, Confirm, ErrorText } from '../components/ui'
 import { plantNames, SIZE_LABELS } from '../labels'
 import { Chips, Stepper } from './controls'
@@ -23,12 +23,14 @@ export function PotPanel({
   onClose,
   onMove,
   onAddPlant,
+  onCover,
 }: {
   pot: Pot
   area: Pick<Area, 'width_ft' | 'depth_ft' | 'name'>
   onClose: () => void
   onMove: () => void
   onAddPlant: () => void
+  onCover?: (cover: Cover) => void
 }) {
   const change = useGardenMutation((body: PotPatch) => api.updatePot(pot.id, body))
   const { x, y, w, h } = footprint(pot)
@@ -52,6 +54,7 @@ export function PotPanel({
         </p>
       }
       onClose={onClose}
+      onCover={onCover}
     >
       <h4 className="text-lg font-semibold">Plants</h4>
       {pot.plants.length ? (
