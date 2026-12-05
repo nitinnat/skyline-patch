@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/queries'
-import type { ActionOut, CareAction, CompleteIn, Quest, QuestKind } from '../api/types'
+import type { ActionOut, AnswerAllOut, CareAction, CompleteIn, Paid, Quest, QuestKind } from '../api/types'
 import { CoinIcon, MARK_TINTS, MarkIcon } from '../components/icons'
 import { useSheetDip } from '../components/Sheet'
 import { buzz, play } from '../components/sound'
@@ -20,7 +20,7 @@ export interface Answer {
 
 export interface CareEvents {
   onToast: (message: string, coins?: number) => void
-  onPaid: (potId: number, from: Element | null) => void
+  onPaid: (potIds: number[], from: Element | null) => void
 }
 
 const SOUNDS: Partial<Record<QuestKind, 'water' | 'look' | 'shelter'>> = {
@@ -55,7 +55,30 @@ export const questAnswers = (quest: Quest): Answer[] =>
         send: (note) => api.completeQuest(quest.id, { answer, note }),
       }))
 
-export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged?: (logId: number) => void) {
+// The coins are owed before the farm hears of the answer, so a visit that lands at once still sends them.
+function rewarded(
+  { message, coins_earned, leveled_up, level, unlocked }: Paid,
+  potIds: number[],
+  from: Element | null,
+  { onToast, onPaid }: CareEvents,
+  dip: () => void,
+  visit: () => void,
+) {
+  if (coins_earned) {
+    onPaid(potIds, from)
+    dip()
+  }
+  visit()
+  onToast(message, coins_earned)
+  if (leveled_up) bridge.emit('level-up', { level, unlocked })
+}
+
+function refused(client: QueryClient) {
+  play('deny')
+  client.invalidateQueries({ queryKey: keys.today })
+}
+
+export function useCare(potId: number, events: CareEvents, onLogged?: (logId: number) => void) {
   const client = useQueryClient()
   const dip = useSheetDip()
   return useMutation({
@@ -65,22 +88,38 @@ export function useCare(potId: number, { onToast, onPaid }: CareEvents, onLogged
       play(SOUNDS[kind] ?? 'tap')
       buzz(10)
     },
-    // The coins are owed before the farm hears of the answer, so a visit that lands at once still sends them.
-    onSuccess: ({ log_id, message, coins_earned, leveled_up, level, unlocked }, { answer, from, kind }) => {
-      if (coins_earned) {
-        onPaid(potId, from)
-        dip()
-      }
-      bridge.emit('quest-answered', { potId, kind, care: answer.care })
-      onLogged?.(log_id)
-      onToast(message, coins_earned)
-      if (leveled_up) bridge.emit('level-up', { level, unlocked })
+    onSuccess: (result, { answer, from, kind }) => {
+      rewarded(result, [potId], from, events, dip, () =>
+        bridge.emit('quest-answered', { potId, kind, care: answer.care }),
+      )
+      onLogged?.(result.log_id)
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },
-    onError: () => {
-      play('deny')
-      client.invalidateQueries({ queryKey: keys.today })
+    onError: () => refused(client),
+  })
+}
+
+// Every open Protect quest in one answer; each pot is still paid as its own quest.
+export function useShelterAll(events: CareEvents) {
+  const client = useQueryClient()
+  const dip = useSheetDip()
+  return useMutation<AnswerAllOut, Error, Element>({
+    mutationFn: api.shelterAll,
+    onMutate: () => {
+      play('shelter')
+      buzz(10)
     },
+    onSuccess: (result, from) => {
+      const potIds = result.answered.map(({ pot_id }) => pot_id)
+      rewarded(result, potIds, from, events, dip, () =>
+        bridge.emit('quests-answered', { potIds, kind: 'protect', care: 'sheltered' }),
+      )
+      return Promise.all([
+        invalidateCoinsAndQuests(client),
+        ...potIds.map((potId) => invalidateHistory(client, potId)),
+      ])
+    },
+    onError: () => refused(client),
   })
 }
 

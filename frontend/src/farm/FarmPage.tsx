@@ -1,16 +1,18 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
-import { useFarm, useGarden, useToday } from '../api/queries'
-import type { FarmOut, Garden, WrapUp } from '../api/types'
+import { api } from '../api/client'
+import { keys, useFarm, useGarden, useSightings, useToday } from '../api/queries'
+import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
-import { QuestsIcon } from '../components/icons'
+import { QuestsIcon, StageIcon, WingIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
-import { withArticle } from '../labels'
+import { grewLine, withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
@@ -20,13 +22,13 @@ import { useAnswerBeat } from './beat'
 import { bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { FieldGuide } from './FieldGuide'
 import { LandCard, LandSheet } from './LandSheet'
 import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
 import type { Point } from './grid'
-import { GrowthLabel } from './GrowthLabel'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
@@ -35,6 +37,7 @@ import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
+import { WorldLabel } from './WorldLabel'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
 const sheetFallback = 'absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 z-30'
@@ -59,6 +62,16 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [choice, choose] = useWeatherChoice()
   const weather = useMemo(() => previewed(weatherFor(choice, live), previewSeason()), [choice, live])
   const areas = useGarden().data?.areas ?? garden.areas
+  const sightings = useSightings().data
+  const met = useMemo(() => sightings?.map(({ kind }) => kind), [sightings])
+  const client = useQueryClient()
+  const { mutate: record } = useMutation({
+    mutationFn: api.recordSighting,
+    onSuccess: (saved) =>
+      client.setQueryData<Sighting[]>(keys.sightings, (list = []) =>
+        list.some(({ kind }) => kind === saved.kind) ? list : [...list, saved],
+      ),
+  })
   const wide = useWide()
   const navigate = useNavigate()
   const location = useLocation()
@@ -103,6 +116,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     frost: frostForecast(today.data?.weather ?? null),
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
     season,
+    sightings: met,
   })
   useWrapUpCard(
     !!today.data,
@@ -155,10 +169,14 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         if (cleared) add({ kind: 'land', land: cleared })
       }),
       bridge.on('plant-grew', (grew) => add({ kind: 'grow', ...grew })),
+      bridge.on('visitor-met', ({ key, name, slot }) => {
+        record(key)
+        add({ kind: 'visitor', slot, name })
+      }),
       bridge.on('place-aim', setAim),
     ]
     return () => offs.forEach((off) => off())
-  }, [show, add, visited, landed, released])
+  }, [show, add, visited, landed, released, record])
   useEffect(() => {
     if (editing) return
     return bridge.on('open-pot', (id) => {
@@ -229,8 +247,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
   const events = {
     onToast: show,
-    onPaid: (potId: number, from: Element | null) => {
-      beat.paid({ id: performance.now(), potId, from: centreOf(from) })
+    onPaid: (pots: number[], from: Element | null) => {
+      beat.paid({ id: performance.now(), pots, from: centreOf(from) })
       if (scene.game !== 'ready') released()
     },
   }
@@ -316,6 +334,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onLevel={() => {
             play('open')
             dispatch({ type: 'open', overlay: { kind: 'level' } })
+          }}
+          onGuide={() => {
+            play('open')
+            dispatch({ type: 'open', overlay: { kind: 'guide' } })
           }}
           onYard={(areaId) => {
             play('toggle')
@@ -516,6 +538,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           />
         </ErrorBoundary>
       )}
+      {overlay.kind === 'guide' && (
+        <ErrorBoundary label="The field guide" className={sheetFallback}>
+          <FieldGuide
+            sightings={sightings ?? []}
+            timezone={garden.timezone}
+            onClose={() => dispatch({ type: 'close', kind: 'guide' })}
+          />
+        </ErrorBoundary>
+      )}
       {overlay.kind === 'location' && (
         <LocationSheet
           garden={garden}
@@ -537,7 +568,14 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       )}
       {current?.kind === 'grow' && (
-        <GrowthLabel key={current.plantId} name={current.name} stage={current.stage} onDone={next} />
+        <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
+          {grewLine(current.name, current.stage)}
+        </WorldLabel>
+      )}
+      {current?.kind === 'visitor' && (
+        <WorldLabel key={current.name} follow="visitor-at" icon={<WingIcon size={16} />} onDone={next}>
+          {`New visitor: ${current.name}`}
+        </WorldLabel>
       )}
       {current?.kind === 'land' && <LandCard key={current.land.key} land={current.land} onDone={next} />}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}

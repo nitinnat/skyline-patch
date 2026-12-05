@@ -199,7 +199,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     assert payload["pots"] == [
         {"id": 1, "tile_x": 5, "tile_y": 9, "w": 1, "h": 1, "tiles": [[5, 9]], "size": "M", "sheltered": False,
          "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb", **HERB_LOOK}],
-         "last_care": None, "open_quests": [], "open_quest_kinds": []}
+         "last_care": None, "open_quests": [], "open_quest_kinds": [], "new_milestone": False}
     ]
     assert payload["coins"] == 0 and payload["decorations"] == []
 

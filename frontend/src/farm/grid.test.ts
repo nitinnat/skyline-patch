@@ -49,6 +49,7 @@ const pot = (id: number, tile_x: number, tile_y: number, w = 1, h = 1): FarmPot 
   last_care: null,
   open_quests: [],
   open_quest_kinds: [],
+  new_milestone: false,
 })
 
 const BENCH: Decoration = { id: 1, item_key: 'bench', x: 4, y: 8 }

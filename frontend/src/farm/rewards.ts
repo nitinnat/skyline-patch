@@ -9,13 +9,14 @@ export type Moment =
   | { kind: 'toast'; id: number; message: string; coins: number }
   | { kind: 'visit' }
   | { kind: 'grow'; potId: number; plantId: number; name: string; stage: Stage }
+  | { kind: 'visitor'; slot: number; name: string }
   | { kind: 'level'; level: number; unlocked: string[] }
   | { kind: 'land'; land: Land }
   | { kind: 'wrap'; wrap: WrapUp }
 
 export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }
 
-const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, grow: 2, level: 3, land: 3, wrap: 4 }
+const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, grow: 2, visitor: 3, level: 4, land: 4, wrap: 5 }
 
 export const showing = (queue: Moment[]) => (queue[0]?.kind === 'visit' ? undefined : queue[0])
 
@@ -40,6 +41,11 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
     if (moment.kind !== 'grow') return
     play('grow')
     bridge.emit('show-growth', { potId: moment.potId, plantId: moment.plantId })
+  },
+  visitor: (moment) => {
+    if (moment.kind !== 'visitor') return
+    play('meet')
+    bridge.emit('show-visitor', moment.slot)
   },
   level: () => {
     play('levelup')

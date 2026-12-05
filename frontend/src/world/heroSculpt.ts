@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { clamp, cone, ellipsoid, roundBox, type SDF, sculpt, smax, smin, smooth, sphere, torusY } from './sculpt'
-import { CENTRE, type Shell, shellRings } from './heroParts'
 import type { Outfit } from './types'
+
+const CENTRE = [0, 0.035, -0.012] as const
 
 function headSDF(x: number, y: number, z: number) {
   let d = ellipsoid(x, y, z, 0, 0.035, -0.012, 0.236, 0.25, 0.24)
@@ -44,19 +45,20 @@ const table = (points: [number, number][], v: number) => {
   return points[points.length - 1][1]
 }
 
-function shell(thickness: (theta: number, phi: number) => number, segments = 220): Shell {
-  const sphere = new THREE.SphereGeometry(1, segments, shellRings(segments))
-  const pos = sphere.attributes.position
-  const radii = new Float32Array(pos.count)
+function shell(thickness: (theta: number, phi: number) => number, segments = 220) {
+  const geometry = new THREE.SphereGeometry(1, segments, Math.round(segments * 0.78))
+  geometry.deleteAttribute('uv')
+  const pos = geometry.attributes.position
   const u = new THREE.Vector3()
   for (let i = 0; i < pos.count; i++) {
     u.fromBufferAttribute(pos, i).normalize()
     const theta = Math.acos(clamp(u.y, -1, 1))
     const phi = Math.atan2(u.x, u.z)
-    radii[i] = surfaceAlong(CENTRE[0], CENTRE[1], CENTRE[2], u.x, u.y, u.z) + thickness(theta, phi) - 0.003
+    const r = surfaceAlong(CENTRE[0], CENTRE[1], CENTRE[2], u.x, u.y, u.z) + thickness(theta, phi) - 0.003
+    pos.setXYZ(i, CENTRE[0] + u.x * r, CENTRE[1] + u.y * r, CENTRE[2] + u.z * r)
   }
-  sphere.dispose()
-  return { segments, radii }
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 const HAIRLINE: [number, number][] = [
@@ -230,5 +232,7 @@ export function sculptHero() {
   parts.foot = sculpt(footSDF, [0, -0.36, 0.02], 0.14, 46)
   parts.sandal = sculpt(sandalSDF, [0, -0.38, 0.02], 0.14, 52)
   parts.boot = sculpt(bootSDF, [0, -0.34, 0.02], 0.14, 46)
-  return { parts, shells: { hair: shell(hair), beard: shell(beard, 200) }, anchors: { eyeZ: faceZ(0.083, 0.012), mouthZ: faceZ(0, -0.106) } }
+  parts.hair = shell(hair)
+  parts.beard = shell(beard, 200)
+  return { parts, anchors: { eyeZ: faceZ(0.083, 0.012), mouthZ: faceZ(0, -0.106) } }
 }

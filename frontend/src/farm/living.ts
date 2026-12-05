@@ -12,7 +12,7 @@ import { birdGeometry, CHIME, DIAL, FROG, isLiving, type LivingKey, livingModel 
 import { BRAZIER_FIRE, isSeasonal, seasonalModel } from './seasonalModels'
 
 const HEARING = 14
-const RIM = { radius: 0.34, height: 0.776 }
+export const RIM = { radius: 0.34, height: 0.776 }
 export const FLIGHT = 1.8
 
 // The living and seasonal decorations, which this layer draws; everything else is a model of its own.

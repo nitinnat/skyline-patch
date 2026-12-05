@@ -5,9 +5,17 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
-from app.farm.schemas import BuyIn, BuyOut, DecorationOut, FarmOut, LandBought, PlaceIn
-from app.farm.service import buy_item, buy_land, farm_view, place_decoration, store_decoration
-from app.models import Garden, OwnedDecoration
+from app.farm.schemas import BuyIn, BuyOut, DecorationOut, FarmOut, LandBought, PlaceIn, SightingOut
+from app.farm.service import (
+    buy_item,
+    buy_land,
+    farm_view,
+    list_sightings,
+    place_decoration,
+    record_sighting,
+    store_decoration,
+)
+from app.models import Garden, OwnedDecoration, Sighting
 
 router = APIRouter(prefix="/farm")
 
@@ -64,3 +72,22 @@ async def store(
     decoration = await store_decoration(session, garden, decoration_id)
     await session.commit()
     return decoration
+
+
+@router.get("/sightings", response_model=list[SightingOut])
+async def sightings(
+    garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+) -> list[Sighting]:
+    return await list_sightings(session, garden)
+
+
+@router.post("/sightings/{kind}", response_model=SightingOut)
+async def sighted(
+    kind: str,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> Sighting:
+    sighting = await record_sighting(session, garden, kind, now)
+    await session.commit()
+    return sighting

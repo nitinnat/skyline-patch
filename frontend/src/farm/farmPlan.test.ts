@@ -158,6 +158,19 @@ test('each pot shows the marker of its most pressing open quest, and none withou
   expect(planFarm(ordered).pots.every(({ mark }) => mark === 'water')).toBe(true)
 })
 
+test('a new milestone shows a leaf on a pot that has no open quest, and a quest marker wins over it', () => {
+  const farm: FarmOut = { ...demoFarm, pots: demoFarm.pots.map((pot) => ({ ...pot, new_milestone: true })) }
+
+  expect(planFarm(farm).pots.map(({ pot, mark }) => [pot.id, mark])).toEqual([
+    [1, 'water'],
+    [2, 'protect'],
+    [3, 'milestone'],
+    [4, 'bring_out'],
+    [5, 'milestone'],
+    [6, 'milestone'],
+  ])
+})
+
 test('a pot covering several cells stands at the middle of its footprint, stretched over it', () => {
   const [first, ...rest] = demoFarm.pots
   const wide: FarmOut = {

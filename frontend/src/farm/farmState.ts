@@ -14,6 +14,7 @@ export type Overlay =
   | { kind: 'pot'; id: number }
   | { kind: 'weather' }
   | { kind: 'level' }
+  | { kind: 'guide' }
   | { kind: 'shop'; focus?: string[] }
   | { kind: 'shed' }
   | { kind: 'land'; key: string }
@@ -46,7 +47,7 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
   const { mode, overlay } = state
   switch (action.type) {
     case 'open':
-      if (mode.kind === 'edit' && action.overlay.kind !== 'weather' && action.overlay.kind !== 'level') return state
+      if (mode.kind === 'edit' && !['weather', 'level', 'guide'].includes(action.overlay.kind)) return state
       return { mode: action.overlay.kind === 'shop' && mode.kind === 'place' ? PLAY : mode, overlay: action.overlay }
     case 'close':
       if (mode.kind === 'place' && mode.step === 'lift' && action.kind === 'shop' && overlay.kind === 'shop')

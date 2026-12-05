@@ -41,6 +41,7 @@ type Events = {
   'set-weather': WeatherNow
   'set-frost': boolean
   'quest-answered': { potId: number; kind: QuestKind; care: CareAction }
+  'quests-answered': { potIds: number[]; kind: QuestKind; care: CareAction }
   'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
@@ -51,6 +52,10 @@ type Events = {
   'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }
   'show-growth': { potId: number; plantId: number }
   'growth-at': { x: number; y: number }
+  'set-sightings': string[]
+  'visitor-met': { key: string; name: string; slot: number }
+  'show-visitor': number
+  'visitor-at': { x: number; y: number }
   'set-view-inset': ViewInset
   'pot-long-press': number
   'sheet-pot': number | null
@@ -82,6 +87,7 @@ const listeners: Listeners = {
   'set-weather': new Set(),
   'set-frost': new Set(),
   'quest-answered': new Set(),
+  'quests-answered': new Set(),
   'visit-landed': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
@@ -92,6 +98,10 @@ const listeners: Listeners = {
   'plant-grew': new Set(),
   'show-growth': new Set(),
   'growth-at': new Set(),
+  'set-sightings': new Set(),
+  'visitor-met': new Set(),
+  'show-visitor': new Set(),
+  'visitor-at': new Set(),
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),

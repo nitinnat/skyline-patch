@@ -171,6 +171,8 @@ class Plant(Base):
     variety: Mapped[str | None]
     stage: Mapped[Stage] = mapped_column(str_enum(Stage))
     last_looked_on: Mapped[date | None]
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    journal_seen_on: Mapped[date | None]
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     removed_reason: Mapped[str | None]
 
@@ -253,6 +255,14 @@ class LandPlot(Base):
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
     plot_key: Mapped[str]
     bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Sighting(Base):
+    __tablename__ = "sightings"
+
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PairedDevice(Base):
