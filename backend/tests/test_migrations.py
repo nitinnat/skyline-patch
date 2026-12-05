@@ -121,3 +121,12 @@ def test_0003_downgrade_refuses_while_a_pot_covers_more_than_one_cell(scratch_da
     sql("UPDATE pots SET w = 1")
     assert alembic("downgrade", "0002").returncode == 0
     assert sql("SELECT version_num FROM alembic_version") == [("0002",)]
+
+
+def test_a_photo_entry_fits_the_care_log_after_the_upgrade(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+
+    sql("INSERT INTO care_logs (garden_id, pot_id, action, photo_path, created_at) VALUES (1, 1, 'photo', 'a.png', now())")
+
+    assert sql("SELECT action, photo_path FROM care_logs") == [("photo", "a.png")]

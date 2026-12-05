@@ -23,6 +23,7 @@ import type {
   Pot,
   PotCreate,
   PotPatch,
+  PotPhotoOut,
   ProfilePatch,
   TodayOut,
   WaterIn,
@@ -95,6 +96,11 @@ export const api = {
     const body = new FormData()
     body.append('file', file)
     return json<PhotoOut>(`/care-log/${logId}/photo`, { method: 'POST', body })
+  },
+  addPotPhoto: (potId: number, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return json<PotPhotoOut>(`/pots/${potId}/photo`, { method: 'POST', body })
   },
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),

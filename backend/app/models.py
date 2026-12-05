@@ -74,6 +74,7 @@ class LogAction(StrEnum):
     looked_ok = "looked_ok"
     looked_off = "looked_off"
     stage_changed = "stage_changed"
+    photo = "photo"
 
 
 def str_enum(enum: type[StrEnum]) -> Enum:

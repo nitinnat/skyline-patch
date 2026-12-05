@@ -92,6 +92,10 @@ class PhotoOut(BaseModel):
     photo_url: str
 
 
+class PotPhotoOut(PhotoOut):
+    log_id: int
+
+
 class HistoryEntry(Out):
     id: int
     action: LogAction
