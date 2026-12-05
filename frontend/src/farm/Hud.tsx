@@ -152,40 +152,41 @@ export function WeatherSheet({
       compact={WEATHER_COMPACT}
       onClose={onClose}
     >
-      <div
-        role="group"
-        aria-label="Weather on the farm"
-        className={
-          '-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pt-0.5 pb-1 [scrollbar-width:none] ' +
-          'lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0'
-        }
-      >
-        {keysOf(CHOICE_LABELS).map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={option === choice}
-            aria-label={option === 'live' ? 'Live weather' : undefined}
-            className={
-              'pressable grid w-21 shrink-0 snap-start place-items-center content-center gap-1.5 rounded-card py-2.5 ' +
-              'ring-1 lg:w-auto ' +
-              (option === 'live' ? 'lg:col-span-3 lg:flex lg:px-2.5 ' : '') +
-              (option === choice ? 'bg-leaf-soft ring-2 ring-leaf/70' : 'bg-cream shadow-chip ring-line')
-            }
-            onClick={() => onChoose(option)}
-          >
-            <span className={`size-11 rounded-[0.8rem] ${skyTile(option === 'live' && night)}`}>
-              {option === 'live' ? (
-                <ConditionIcon condition={now?.condition ?? 'clear'} night={night} size={32} />
-              ) : (
-                <Sky choice={option} condition={TILE_CONDITIONS[option]} night={false} size={32} />
-              )}
-            </span>
-            <span className="text-[0.8125rem] leading-tight font-extrabold whitespace-nowrap">
-              {CHOICE_LABELS[option]}
-            </span>
-          </button>
-        ))}
+      {/* A scrolling row as a grid item of its own collapses while the compact sheet clips the content. */}
+      <div role="group" aria-label="Weather on the farm" className="min-w-0">
+        <div
+          className={
+            '-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pt-0.5 pb-1 [scrollbar-width:none] ' +
+            'lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0'
+          }
+        >
+          {keysOf(CHOICE_LABELS).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === choice}
+              aria-label={option === 'live' ? 'Live weather' : undefined}
+              className={
+                'pressable grid min-h-22 w-21 shrink-0 snap-start place-items-center content-center gap-1.5 ' +
+                'rounded-card py-2.5 ring-1 lg:w-auto ' +
+                (option === 'live' ? 'lg:col-span-3 lg:flex lg:px-2.5 ' : '') +
+                (option === choice ? 'bg-leaf-soft ring-2 ring-leaf/70' : 'bg-cream shadow-chip ring-line')
+              }
+              onClick={() => onChoose(option)}
+            >
+              <span className={`size-11 rounded-[0.8rem] ${skyTile(option === 'live' && night)}`}>
+                {option === 'live' ? (
+                  <ConditionIcon condition={now?.condition ?? 'clear'} night={night} size={32} />
+                ) : (
+                  <Sky choice={option} condition={TILE_CONDITIONS[option]} night={false} size={32} />
+                )}
+              </span>
+              <span className="text-[0.8125rem] leading-tight font-extrabold whitespace-nowrap">
+                {CHOICE_LABELS[option]}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
       <dl className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
         {now?.wind_mph != null && <Row label="Wind" value={`${Math.round(now.wind_mph)} mph`} />}

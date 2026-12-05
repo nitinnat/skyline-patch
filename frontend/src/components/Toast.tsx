@@ -28,8 +28,8 @@ export function useToast() {
           key={toast.id}
           role="status"
           className={
-            'glass pointer-events-none fixed inset-x-4 top-[calc(var(--hud-bottom,calc(var(--spacing-safe-t)+4.25rem))+0.5rem)] z-50 mx-auto flex w-fit ' +
-            'max-w-md items-center gap-2.5 rounded-full py-2 pr-5 pl-2 font-bold text-ink ' +
+            'glass pointer-events-none fixed inset-x-4 z-50 mx-auto flex w-fit ' +
+            'top-[calc(var(--hud-bottom,calc(var(--spacing-safe-t)+4.25rem))+0.5rem)] max-w-md items-center gap-2.5 rounded-full py-2 pr-5 pl-2 font-bold text-ink ' +
             'transition-[opacity,transform] duration-[400ms] ease-[ease] starting:-translate-y-3 starting:scale-95 ' +
             'starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100 ' +
             (leaving ? '-translate-y-2 opacity-0 duration-200' : '')

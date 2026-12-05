@@ -75,7 +75,6 @@ export function snapReducer(state: Snap, action: SnapAction): Snap {
 const SheetDip = createContext(() => {})
 export const useSheetDip = () => useContext(SheetDip)
 
-
 export function Sheet({
   title,
   close = 'Close',
@@ -102,6 +101,7 @@ export function Sheet({
   children: ReactNode
 }) {
   const [open, setOpen] = useState(true)
+  // A compact sheet opens just tall enough to keep the farm in view, and snaps between there and full height.
   const snaps = compact ? [compact, 1] : SNAPS
   const [state, dispatch] = useReducer(snapReducer, { kind: 'resting', at: compact ?? SNAPS[1] })
   const live = useRef(false)
