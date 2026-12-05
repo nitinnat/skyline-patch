@@ -377,8 +377,8 @@ export class FarmScene3D implements Surface {
 
   // After the last visit a camera still following him eases back to frame the yard he ended in.
   private settleOnYard() {
-    const box = this.camera.alongside
-    this.camera.alongside = null
+    const box = this.camera.alongside?.box
+    this.camera.setAlongside(null)
     const yard = box && yardAt(this.farm, box)
     if (!yard || this.camera.mode.kind !== 'follow') return
     this.camera.lookAt(this.camera.frame([yard]), false)
@@ -388,7 +388,7 @@ export class FarmScene3D implements Surface {
   private frameVisit(potId: number) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
     const box = pot && !this.editing ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
-    this.camera.alongside = box
+    this.camera.setAlongside(box)
     const yard = box && yardAt(this.farm, box)
     if (yard) this.reportYard(yard.area_id)
     if (box && reducedMotion()) this.camera.lookAt(this.camera.frame([around(this.walker.body.position), box]), true)
@@ -470,7 +470,7 @@ export class FarmScene3D implements Surface {
     const landed = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
     this.visits = []
     this.visiting = null
-    this.camera.alongside = null
+    this.camera.setAlongside(null)
     this.walker.stop()
     this.overlay.walkTo(undefined)
     if (landed.length) this.draw()
