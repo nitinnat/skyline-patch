@@ -669,7 +669,7 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
 
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
   const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
-  expect(popover.getByRole('button', { name: 'Live' })).toHaveAttribute('aria-pressed', 'true')
+  expect(popover.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
   await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
 
   expect(screen.getByText('Not live')).toBeInTheDocument()
@@ -681,7 +681,7 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   await waitFor(() =>
     expect(sent).toHaveBeenLastCalledWith(expect.objectContaining({ condition: 'clear', wind_mph: 25 })),
   )
-  await user.click(popover.getByRole('button', { name: 'Live' }))
+  await user.click(popover.getByRole('button', { name: /^Live weather/ }))
   await waitFor(() => expect(sent).toHaveBeenLastCalledWith(demoWeatherNow))
   expect(screen.queryByText('Not live')).not.toBeInTheDocument()
   off()
@@ -709,4 +709,18 @@ test('the yard switch lists the yards the farm reports, focuses the one chosen a
   act(() => bridge.emit('yard-focused', 1))
   expect(yards.getByRole('radio', { name: 'Front yard' })).toBeChecked()
   off()
+})
+
+test('the dock has a Weather button that opens the weather sheet with a tile for every sky', async () => {
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Weather' }))
+
+  const sheet = within(await screen.findByRole('dialog', { name: '72°F' }))
+  expect(
+    ['Clear', 'Cloudy', 'Fog', 'Drizzle', 'Rain', 'Heavy rain', 'Snow', 'Storm', 'Windy'].map((name) =>
+      sheet.getByRole('button', { name }).getAttribute('aria-pressed'),
+    ),
+  ).toEqual(Array(9).fill('false'))
+  expect(sheet.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
 })
