@@ -55,7 +55,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [yard, setYard] = useState<number>()
   const [flight, setFlight] = useState<Flight>()
   const [landed] = useState(() => () => setFlight(undefined))
-  const [reached, setReached] = useState<number>()
+  const [reached, setReached] = useState<{ level: number; unlocked: string[] }>()
   const [celebrated] = useState(() => () => setReached(undefined))
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState(0)
@@ -100,7 +100,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         show('Arranging is on. Drag the pot to a free square.')
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
-      bridge.on('level-up', ({ level }) => setReached(level)),
+      bridge.on('level-up', setReached),
     ]
     return () => offs.forEach((off) => off())
   }, [show])
@@ -371,9 +371,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onClose={() => dispatch({ type: 'close', kind: 'weather' })}
         />
       )}
-      {overlay.kind === 'level' && <LevelSheet progress={farm} onClose={() => dispatch({ type: 'close', kind: 'level' })} />}
+      {overlay.kind === 'level' && (
+        <LevelSheet
+          progress={farm}
+          unlocks={farm.catalogue.filter((item) => item.level === farm.level + 1)}
+          onClose={() => dispatch({ type: 'close', kind: 'level' })}
+        />
+      )}
       {toast}
-      {reached !== undefined && <LevelUpCard key={reached} level={reached} onDone={celebrated} />}
+      {reached && <LevelUpCard key={reached.level} {...reached} onDone={celebrated} />}
       {flight && <CoinFlight key={flight.id} {...flight} onDone={landed} />}
     </div>
   )
