@@ -19,6 +19,7 @@ import { FarmDock, FarmHeader, ViewControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LevelSheet, LevelUpCard } from './Level'
 import { LocationPrompt } from './LocationPrompt'
+import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
@@ -179,6 +180,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     if (weather) ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0 })
   }, [weather])
 
+  // Any sheet covers the bottom of the screen, so the location card steps aside while one is open.
+  const sheeted = overlay.kind !== 'none' && !placing
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
   const open = today.data?.quests.filter(({ status }) => status === 'open').length ?? 0
@@ -318,7 +321,16 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             </Link>
           </div>
         )}
-        {!editing && areas.length > 0 && <LocationPrompt latitude={latitude} longitude={longitude} />}
+        {!editing && !sheeted && areas.length > 0 && (
+          <LocationPrompt
+            latitude={latitude}
+            longitude={longitude}
+            onSet={() => {
+              play('open')
+              dispatch({ type: 'open', overlay: { kind: 'location' } })
+            }}
+          />
+        )}
         {placing && (
           <div className="pointer-events-auto flex w-full max-w-xl justify-center">
             <PlaceBanner chosen={placing} onDone={() => dispatch({ type: 'placed', chosen: placing })} />
@@ -406,6 +418,16 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           progress={farm}
           unlocks={farm.catalogue.filter((item) => item.level === farm.level + 1)}
           onClose={() => dispatch({ type: 'close', kind: 'level' })}
+        />
+      )}
+      {overlay.kind === 'location' && (
+        <LocationSheet
+          garden={garden}
+          onSaved={() => {
+            dispatch({ type: 'close', kind: 'location' })
+            show('Location saved.')
+          }}
+          onClose={() => dispatch({ type: 'close', kind: 'location' })}
         />
       )}
       {toast}
