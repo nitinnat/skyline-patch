@@ -15,7 +15,7 @@ const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI
 
 // The player on the farm: where he stands, the route he walks and the keys held, one tile per step.
 export class HeroWalker {
-  readonly body = new THREE.Group()
+  readonly body = Object.assign(new THREE.Group(), { name: 'hero' })
   tile: Point
   private route: Point[] = []
   private walking = false
@@ -66,6 +66,10 @@ export class HeroWalker {
 
   get moving() {
     return this.walking
+  }
+
+  get steering() {
+    return this.held.length > 0
   }
 
   get destination() {

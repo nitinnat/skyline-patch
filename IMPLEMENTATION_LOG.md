@@ -167,3 +167,4 @@
   - Batches make profiles in key order. Water and plant removal recheck plants under the pot lock.
   - Losing access clears the frontend cache.
   - The README documents CA replacement and two-garden recovery.
+- Issue #12, stuck quest visits: a visit that starts while a movement key is held gets its effect at once instead of a route the held key would clear (that left the queue waiting on an arrival that never came until the next farm refresh). A refresh that leaves the visited pot unreachable now drops the route and marker the visit gave him, so with no visit after it he stops once the step under way ends instead of walking on to the old spot. Regression tests: key down before the answer, one blocked tick, key up, a second answer; sole target removed before the first step and mid-step. Played at laptop (held key, then a second answer walks and waters) and phone sizes on a throwaway database.
