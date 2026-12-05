@@ -8,6 +8,12 @@ export interface ViewInset {
   bottom: number
 }
 
+// The decoration being placed, and the spot it is held over while that saves.
+export interface PlaceMode {
+  id: number
+  at: Point | null
+}
+
 export interface CellRect {
   x: number
   y: number
@@ -28,7 +34,8 @@ type Events = {
   'focus-yard': number
   'yard-focused': number
   'set-farm': FarmOut
-  'set-place-mode': number | null
+  'set-place-mode': PlaceMode | null
+  'place-aim': Point | null
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'quest-answered': { potId: number; kind: QuestKind }
@@ -51,6 +58,7 @@ const listeners: Listeners = {
   'tile-tap': new Set(),
   'set-farm': new Set(),
   'set-place-mode': new Set(),
+  'place-aim': new Set(),
   'open-pot': new Set(),
   'select-cells': new Set(),
   'move-pot': new Set(),

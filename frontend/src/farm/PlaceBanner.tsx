@@ -1,43 +1,84 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import { DecorationIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { bridge } from './bridge'
-import type { Owned, Point } from './grid'
+import type { FarmAction, Placement } from './farmState'
+import type { Point } from './grid'
 import { Panel } from './Panel'
 
-export function PlaceBanner({ chosen: { decoration, item }, onDone }: { chosen: Owned; onDone: () => void }) {
+// Place puts the decoration where it hovers (`aim`, from the farm); a tap on any free spot puts it there.
+export function PlaceBanner({
+  placement,
+  aim,
+  dispatch,
+  onKeep,
+}: {
+  placement: Placement
+  aim: Point | null
+  dispatch: (action: FarmAction) => void
+  onKeep: () => void
+}) {
+  const { chosen, step } = placement
+  const { decoration, item } = chosen
   const client = useQueryClient()
   const moving = decoration.x !== null
-  const { mutate, isPending, error } = useMutation({
+  const saving = step === 'save'
+  const { mutate, error } = useMutation({
     mutationFn: ({ x, y }: Point) => api.placeDecoration(decoration.id, x, y),
     onSuccess: async () => {
-      play('place')
       await client.invalidateQueries({ queryKey: keys.farm })
-      onDone()
+      dispatch({ type: 'placed', chosen })
     },
     onError: () => {
       play('deny')
+      dispatch({ type: 'refused' })
       client.invalidateQueries({ queryKey: keys.farm })
     },
   })
+  const save = useCallback(
+    (at: Point) => {
+      dispatch({ type: 'save', at })
+      mutate(at)
+    },
+    [dispatch, mutate],
+  )
   useEffect(() => {
-    if (!isPending) return bridge.on('tile-tap', mutate)
-  }, [isPending, mutate])
+    if (!saving) return bridge.on('tile-tap', save)
+  }, [saving, save])
   return (
     <Panel label={moving ? 'Move a decoration' : 'Place a decoration'}>
       <div className="flex items-center gap-3">
         <span className="grid size-12 shrink-0 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
           <DecorationIcon item={item.key} size={34} />
         </span>
-        <p className="flex-1 font-bold">
-          {moving ? `Tap a new spot for the ${item.name}.` : `Tap a free spot for the ${item.name}.`}
-        </p>
-        <Button disabled={isPending} onClick={onDone}>
-          Cancel
+        <div className="grid flex-1 gap-0.5 leading-tight">
+          <p className="font-extrabold">{moving ? `Move the ${item.name}` : `Place the ${item.name}`}</p>
+          <p className="text-sm font-bold text-ink-soft">
+            {aim ? 'Tap a free spot on the grass.' : 'No free spot on the grass right now.'}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          look="ghost"
+          disabled={saving}
+          onClick={() => {
+            dispatch({ type: 'cancel', chosen })
+            onKeep()
+          }}
+        >
+          {moving ? 'Cancel' : 'Keep in shed for later'}
+        </Button>
+        <Button
+          look="primary"
+          disabled={saving || !aim}
+          onClick={() => aim && save(aim)}
+        >
+          Place
         </Button>
       </div>
       <ErrorText error={error} />

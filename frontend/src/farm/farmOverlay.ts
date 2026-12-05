@@ -68,14 +68,15 @@ export class FarmOverlay {
     basic({ color: 0xfff6dc, opacity: 0.85 }),
   )
   private readonly moving = new THREE.Mesh(this.frame, basic({ color: 0xfff1b8, opacity: 0.85 }))
+  private readonly aim = new THREE.Mesh(frameGeometry(0.05), basic({ color: 0xffffff, opacity: 0.95 }))
 
   constructor() {
     this.marquee.renderOrder = 3
     this.rim.renderOrder = 6
-    for (const mesh of [this.grid, this.plantable, this.paved, this.outline, this.marquee, this.rim, this.destination, this.moving])
+    for (const mesh of [this.grid, this.plantable, this.paved, this.outline, this.marquee, this.rim, this.destination, this.moving, this.aim])
       mesh.visible = false
     this.group.add(this.grid, this.plantable, this.paved, this.free, this.outline, this.marquee, this.rim)
-    this.group.add(this.destination, this.moving)
+    this.group.add(this.destination, this.moving, this.aim)
   }
 
   // A new layout: the grid lines redrawn and every tint given room for each tile of it.
@@ -120,6 +121,14 @@ export class FarmOverlay {
     if (at) this.moving.position.set(at.x + 0.5, 0.08, at.y + 0.5)
   }
 
+  // The footprint the decoration being placed would take, under where it hovers.
+  setAim(rect: Rect | null) {
+    this.aim.visible = rect !== null
+    if (!rect) return
+    this.aim.scale.set(rect.w, 1, rect.h)
+    this.aim.position.set(rect.x + rect.w / 2, 0.04, rect.y + rect.h / 2)
+  }
+
   hover(pot: FarmPot | undefined) {
     this.outline.visible = Boolean(pot)
     if (!pot) return
@@ -157,9 +166,10 @@ export class FarmOverlay {
   dispose() {
     this.group.removeFromParent()
     for (const mesh of [this.plantable, this.paved, this.free]) mesh.dispose()
-    for (const mesh of [this.grid, this.outline, this.marquee, this.rim, this.destination]) mesh.geometry.dispose()
+    for (const mesh of [this.grid, this.outline, this.marquee, this.rim, this.destination, this.aim]) mesh.geometry.dispose()
     for (const geometry of [this.cell, this.frame]) geometry.dispose()
-    for (const mesh of [this.grid, this.outline, this.marquee, this.rim, this.destination, this.moving]) mesh.material.dispose()
+    for (const mesh of [this.grid, this.outline, this.marquee, this.rim, this.destination, this.moving, this.aim])
+      mesh.material.dispose()
     for (const material of Object.values(this.tints)) material.dispose()
   }
 }
