@@ -178,6 +178,10 @@ export const demoGarden: Garden = {
   timezone: 'America/Chicago',
   place_name: 'Demo Town, Nebraska',
   coins: 120,
+  xp: 120,
+  level: 2,
+  level_xp: 30,
+  next_level_xp: 136,
   outfit: 'everyday',
   beard: true,
   areas: [
@@ -370,7 +374,18 @@ export const demoDevices: PairedDevice[] = [
   { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' },
 ]
 
-export const demoAction: ActionOut = { log_id: 7, coins_earned: 10, coins: 130, message: 'Nice work. +10 coins.' }
+export const demoAction: ActionOut = {
+  log_id: 7,
+  coins_earned: 10,
+  coins: 130,
+  xp_earned: 10,
+  xp: 130,
+  level: 2,
+  level_xp: 40,
+  next_level_xp: 136,
+  leveled_up: false,
+  message: 'Nice work. +10 coins.',
+}
 
 export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
 
@@ -415,6 +430,10 @@ const openQuests = (potId: number) => {
 // The map the backend's build_layout draws for the demo garden's two areas.
 export const demoFarm: FarmOut = {
   coins: demoGarden.coins,
+  xp: demoGarden.xp,
+  level: demoGarden.level,
+  level_xp: demoGarden.level_xp,
+  next_level_xp: demoGarden.next_level_xp,
   outfit: demoGarden.outfit,
   beard: demoGarden.beard,
   layout: {

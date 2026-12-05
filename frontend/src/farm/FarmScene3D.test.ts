@@ -412,3 +412,40 @@ test('placing a decoration regrows the meadow and frees the old detail, and disp
   expect(now.every((mesh) => !old.includes(mesh))).toBe(true)
   expect(freed.size).toBe(12)
 })
+
+test('a key held against a fence while an answer saves does not hold up the answers after it', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.press('down')
+  scene.visit(first.id, 'water')
+  run(scene, 1 / 30)
+  scene.release('down')
+  scene.visit(second.id, 'water')
+  run(scene, 30)
+
+  expect(splash.mock.calls).toEqual([[first.id], [second.id]])
+})
+
+test.each([
+  ['before his first step', 0],
+  ['during a step', 0.3],
+])('a refresh that takes away the only visited pot %s stops him once the step under way ends', (_case, walked) => {
+  const { scene, stage } = mount()
+  const hero = stage.scene.getObjectByName('hero')
+  if (!hero) throw new Error('the hero is not in the scene')
+  const without = structuredClone(demoFarm)
+  without.pots = without.pots.filter(({ id }) => id !== first.id)
+
+  scene.visit(first.id, 'water')
+  run(scene, walked)
+  const removedAt = hero.position.clone()
+  scene.setFarm(without)
+  run(scene, 0.25)
+  const rested = hero.position.clone()
+  run(scene, 3)
+
+  expect(rested.distanceTo(removedAt)).toBeLessThanOrEqual(1)
+  expect(hero.position).toEqual(rested)
+})
