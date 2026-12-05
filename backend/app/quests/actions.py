@@ -10,7 +10,7 @@ from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind,
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
 from app.quests.photos import MEDIA_URL, photo_url
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import ActionOut, CompleteIn, PotPhotoOut, WaterIn
+from app.quests.schemas import ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, PotPhotoOut, WaterIn
 from app.quests.sync import WETTINGS, Synced
 
 logger = logging.getLogger(__name__)
@@ -25,6 +25,7 @@ NOTE_SAVED = "Thanks for looking. +{} coins. Your note is saved."
 LOGGED = "Logged."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."
+NOTHING_TO_SHELTER = "Nothing left to shelter."
 ANSWERS = {
     QuestKind.protect: {"done": LogAction.sheltered},
     QuestKind.bring_out: {"done": LogAction.unsheltered},
@@ -124,6 +125,13 @@ async def water_pot(
     return result
 
 
+async def lock_pots(session: AsyncSession, pot_ids: Sequence[int]) -> None:
+    """In id order, so two requests that each lock several pots never hold one the other waits for."""
+    await session.execute(
+        select(Pot.id).where(Pot.id.in_(pot_ids)).order_by(Pot.id).with_for_update(key_share=True)
+    )
+
+
 async def complete_quest(
     session: AsyncSession, garden: Garden, synced: Synced, quest_id: int, body: CompleteIn, now: datetime
 ) -> ActionOut:
@@ -131,7 +139,7 @@ async def complete_quest(
     if pot_id is None:
         raise HTTPException(404, "Quest not found.")
     # The pot first, as removing a pot and watering it lock it: see `app.garden.service`.
-    await session.execute(select(Pot.id).where(Pot.id == pot_id).with_for_update(key_share=True))
+    await lock_pots(session, [pot_id])
     quest = await session.scalar(
         select(Quest).where(Quest.id == quest_id).with_for_update().execution_options(populate_existing=True)
     )
@@ -139,9 +147,52 @@ async def complete_quest(
         raise HTTPException(409, "This quest is already closed.")
     if quest.kind is QuestKind.water:
         raise HTTPException(409, "Answer water quests from the pot.")
-    action = ANSWERS[quest.kind].get(body.answer)
-    if action is None:
+    if body.answer not in ANSWERS[quest.kind]:
         raise HTTPException(422, "That answer does not fit this quest.")
+    return await answer_quest(session, garden, synced, quest, body, now)
+
+
+async def answer_all_protect(session: AsyncSession, garden: Garden, synced: Synced, now: datetime) -> AnswerAllOut:
+    """Every open Protect quest of the day, each answered and paid as `complete_quest` would. The pots are locked
+    before any quest, so a single answer that got its pot first has committed by the time its quest is read."""
+    todays = (
+        select(Quest)
+        .where(Quest.garden_id == garden.id, Quest.day == synced.today)
+        .where(Quest.kind == QuestKind.protect, Quest.status == QuestStatus.open)
+    )
+    await lock_pots(session, list(await session.scalars(todays.with_only_columns(Quest.pot_id))))
+    quests = await session.scalars(
+        todays.order_by(Quest.pot_id).with_for_update().execution_options(populate_existing=True)
+    )
+    answered = [
+        AnsweredOut(
+            quest_id=quest.id,
+            pot_id=quest.pot_id,
+            result=await answer_quest(session, garden, synced, quest, CompleteIn(answer="done"), now),
+        )
+        for quest in quests.all()
+    ]
+    earned = sum(row.result.coins_earned for row in answered)
+    coins, xp = (await session.execute(select(Garden.coins, Garden.xp).where(Garden.id == garden.id))).one()
+    result = AnswerAllOut(
+        answered=answered,
+        coins_earned=earned,
+        coins=coins,
+        xp_earned=earned,
+        xp=xp,
+        message=PAID.format(earned) if answered else NOTHING_TO_SHELTER,
+    )
+    logger.info(
+        "[answer_all] kind=protect quests=%s coins=%s xp=%s level=%s",
+        [row.quest_id for row in answered], earned, earned, result.level,
+    )
+    return result
+
+
+async def answer_quest(
+    session: AsyncSession, garden: Garden, synced: Synced, quest: Quest, body: CompleteIn, now: datetime
+) -> ActionOut:
+    action = ANSWERS[quest.kind][body.answer]
     plant_id = None
     if quest.kind is QuestKind.look_in:
         plant_id = quest.plant_id
@@ -172,10 +223,13 @@ async def complete_quest(
 
 
 async def add_pot_photo(
-    session: AsyncSession, garden: Garden, pot: Pot, photo_path: str, size: int, now: datetime
+    session: AsyncSession, garden: Garden, pot_id: int, photo_path: str, size: int, now: datetime,
+    plant_id: int | None = None,
 ) -> PotPhotoOut:
-    log_id = await add_log(session, garden, now, pot_id=pot.id, action=LogAction.photo, photo_path=photo_path)
-    logger.info("[pot_photo] pot=%s log=%s file=%s bytes=%s", pot.id, log_id, photo_path, size)
+    log_id = await add_log(
+        session, garden, now, pot_id=pot_id, plant_id=plant_id, action=LogAction.photo, photo_path=photo_path
+    )
+    logger.info("[pot_photo] pot=%s plant=%s log=%s file=%s bytes=%s", pot_id, plant_id, log_id, photo_path, size)
     return PotPhotoOut(log_id=log_id, photo_url=photo_url(photo_path))
 
 
