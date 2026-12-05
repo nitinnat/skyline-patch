@@ -92,6 +92,7 @@ class Garden(Base):
     timezone: Mapped[str]
     place_name: Mapped[str | None]
     coins: Mapped[int] = mapped_column(default=0)
+    xp: Mapped[int] = mapped_column(default=0, server_default="0")
     outfit: Mapped[Outfit] = mapped_column(str_enum(Outfit), default=Outfit.everyday, server_default=Outfit.everyday)
     beard: Mapped[bool] = mapped_column(default=True, server_default=true())
 
