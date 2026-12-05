@@ -79,14 +79,14 @@ def test_soil_wet_rests_today_and_tomorrow():
 
 def test_frost_tonight_protects():
     w = {**MILD, D + timedelta(days=1): wx(1, lo=30)}
-    assert protect_reason(pot(), w, D) == (1, "Shelter the basil: low of 30F coming, it suffers below 40F.")
+    assert protect_reason(pot(), w, D) == (1, "Low of 30F coming, it suffers below 40F.")
 
 def test_heat_and_wind_reasons():
-    assert protect_reason(pot(), {**MILD, D: wx(0, hi=99)}, D)[1] == "Shelter the basil: high of 99F today, it suffers above 95F."
-    assert protect_reason(pot(), {**MILD, D: wx(0, gust=40)}, D)[1] == "Shelter the basil: gusts of 40 mph today, it suffers above 30 mph."
+    assert protect_reason(pot(), {**MILD, D: wx(0, hi=99)}, D)[1] == "High of 99F today, it suffers above 95F."
+    assert protect_reason(pot(), {**MILD, D: wx(0, gust=40)}, D)[1] == "Gusts of 40 mph today, it suffers above 30 mph."
 
 def test_cold_outranks_wind():
-    assert "low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30, gust=40)}, D)[1]
+    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30, gust=40)}, D)[1]
 
 def test_sheltered_pot_gets_no_protect():
     assert protect_reason(pot(sheltered=True), {**MILD, D: wx(0, lo=20)}, D) is None
@@ -573,15 +573,15 @@ def test_empty_pot_gets_nothing_from_any_function():
 
 
 def test_cold_uses_the_lower_of_today_and_tomorrow():
-    assert "low of 28F" in protect_reason(pot(), {**MILD, D: wx(0, lo=28), TOMORROW: wx(1, lo=33)}, D)[1]
-    assert "low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=35), TOMORROW: wx(1, lo=30)}, D)[1]
-    assert "low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30)}, D)[1]
+    assert "Low of 28F" in protect_reason(pot(), {**MILD, D: wx(0, lo=28), TOMORROW: wx(1, lo=33)}, D)[1]
+    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=35), TOMORROW: wx(1, lo=30)}, D)[1]
+    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30)}, D)[1]
 
 
 def test_protect_skips_a_missing_day():
-    assert "low of 30F" in protect_reason(pot(), {D: wx(0, lo=30)}, D)[1]
-    assert "low of 30F" in protect_reason(pot(), {TOMORROW: wx(1, lo=30, hi=120, gust=90)}, D)[1]
-    assert "high of 99F" in protect_reason(pot(), {D: wx(0, hi=99)}, D)[1]
+    assert "Low of 30F" in protect_reason(pot(), {D: wx(0, lo=30)}, D)[1]
+    assert "Low of 30F" in protect_reason(pot(), {TOMORROW: wx(1, lo=30, hi=120, gust=90)}, D)[1]
+    assert "High of 99F" in protect_reason(pot(), {D: wx(0, hi=99)}, D)[1]
     assert protect_reason(pot(), {TOMORROW: wx(1, hi=120, gust=90)}, D) is None
 
 
@@ -603,7 +603,7 @@ def test_a_reading_exactly_at_a_limit_is_not_a_breach():
 def test_a_fraction_past_a_limit_is_a_breach():
     assert protect_reason(pot(), {**MILD, D: wx(0, lo=39.6)}, D) == (
         1,
-        "Shelter the basil: low of 40F coming, it suffers below 40F.",
+        "Low of 40F coming, it suffers below 40F.",
     )
     assert protect_reason(pot(), {**MILD, D: wx(0, hi=95.4)}, D) is not None
     assert protect_reason(pot(), {**MILD, D: wx(0, gust=30.4)}, D) is not None
@@ -611,30 +611,30 @@ def test_a_fraction_past_a_limit_is_a_breach():
 
 def test_reason_numbers_are_rounded_to_whole_numbers():
     assert protect_reason(pot(), {**MILD, D: wx(0, lo=29.6)}, D)[1] == (
-        "Shelter the basil: low of 30F coming, it suffers below 40F."
+        "Low of 30F coming, it suffers below 40F."
     )
     assert protect_reason(pot(), {**MILD, D: wx(0, lo=-0.4)}, D)[1] == (
-        "Shelter the basil: low of 0F coming, it suffers below 40F."
+        "Low of 0F coming, it suffers below 40F."
     )
     assert protect_reason(pot(), {**MILD, D: wx(0, hi=98.7)}, D)[1] == (
-        "Shelter the basil: high of 99F today, it suffers above 95F."
+        "High of 99F today, it suffers above 95F."
     )
     assert protect_reason(pot(), {**MILD, D: wx(0, gust=40.4)}, D)[1] == (
-        "Shelter the basil: gusts of 40 mph today, it suffers above 30 mph."
+        "Gusts of 40 mph today, it suffers above 30 mph."
     )
 
 
 def test_heat_outranks_wind_and_cold_outranks_heat():
-    assert "high of 99F" in protect_reason(pot(), {**MILD, D: wx(0, hi=99, gust=40)}, D)[1]
-    assert "low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30, hi=99)}, D)[1]
+    assert "High of 99F" in protect_reason(pot(), {**MILD, D: wx(0, hi=99, gust=40)}, D)[1]
+    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30, hi=99)}, D)[1]
 
 
 @pytest.mark.parametrize(
     ("today", "tender", "reason"),
     [
-        (wx(0, lo=45), plant(2, "fern", lo=50), "Shelter the fern: low of 45F coming, it suffers below 50F."),
-        (wx(0, hi=90), plant(2, "fern", hi=80), "Shelter the fern: high of 90F today, it suffers above 80F."),
-        (wx(0, gust=25), plant(2, "fern", wind=15), "Shelter the fern: gusts of 25 mph today, it suffers above 15 mph."),
+        (wx(0, lo=45), plant(2, "fern", lo=50), "Low of 45F coming, it suffers below 50F."),
+        (wx(0, hi=90), plant(2, "fern", hi=80), "High of 90F today, it suffers above 80F."),
+        (wx(0, gust=25), plant(2, "fern", wind=15), "Gusts of 25 mph today, it suffers above 15 mph."),
     ],
 )
 def test_one_plant_in_breach_protects_a_pot_whose_other_plant_is_fine(today, tender, reason):
@@ -651,7 +651,7 @@ def test_largest_breach_names_the_quest():
 
     assert protect_reason(pot(plants=(mild_breach, large_breach)), w, D) == (
         2,
-        "Shelter the fern: low of 40F coming, it suffers below 55F.",
+        "Low of 40F coming, it suffers below 55F.",
     )
     assert protect_reason(pot(plants=(large_breach, mild_breach)), w, D)[0] == 2
     assert protect_reason(pot(plants=(plant(1, lo=55), plant(2, "fern", lo=45))), w, D)[0] == 1
@@ -662,7 +662,7 @@ def test_largest_breach_is_compared_across_kinds():
 
     assert protect_reason(pot(plants=(plant(1, wind=60), plant(2, "fern", lo=30, wind=10))), w, D) == (
         2,
-        "Shelter the fern: gusts of 40 mph today, it suffers above 10 mph.",
+        "Gusts of 40 mph today, it suffers above 10 mph.",
     )
 
 
@@ -671,7 +671,7 @@ def test_a_plants_breach_is_its_first_match():
 
     assert protect_reason(pot(plants=(plant(1), plant(2, "fern", lo=44, wind=90))), w, D) == (
         2,
-        "Shelter the fern: low of 39F coming, it suffers below 44F.",
+        "Low of 39F coming, it suffers below 44F.",
     )
 
 
@@ -680,7 +680,7 @@ def test_equal_breaches_go_to_the_lowest_plant_id():
 
     assert protect_reason(pot(plants=(plant(3, "fern"), plant(2, "mint"))), w, D) == (
         2,
-        "Shelter the mint: low of 30F coming, it suffers below 40F.",
+        "Low of 30F coming, it suffers below 40F.",
     )
     assert protect_reason(pot(plants=(plant(2, "mint"), plant(3, "fern"))), w, D)[0] == 2
 
@@ -690,7 +690,7 @@ def test_equal_breaches_of_different_kinds_go_to_the_lowest_plant_id():
 
     assert protect_reason(pot(plants=(plant(2, "fern", lo=50, hi=120), plant(1))), w, D) == (
         1,
-        "Shelter the basil: high of 100F today, it suffers above 95F.",
+        "High of 100F today, it suffers above 95F.",
     )
 
 
@@ -770,7 +770,7 @@ def test_exposed_pot_gets_water_and_protect():
 
     assert QuestDraft(QuestKind.water, 1, 1, "The basil is due for water. Check the soil first.", 10) in q
     assert QuestDraft(
-        QuestKind.protect, 1, 1, "Shelter the basil: low of 30F coming, it suffers below 40F.", 15
+        QuestKind.protect, 1, 1, "Low of 30F coming, it suffers below 40F.", 15
     ) in q
     assert QuestDraft(QuestKind.look_in, 1, 1, "How does the basil look today?", 5) in q
     assert len(q) == 3
@@ -798,7 +798,7 @@ def test_drafts_name_the_right_plant():
 
     assert sorted(q, key=lambda draft: draft.kind) == [
         QuestDraft(QuestKind.look_in, 3, 6, "How does the sage look today?", 5),
-        QuestDraft(QuestKind.protect, 3, 5, "Shelter the mint: low of 50F coming, it suffers below 55F.", 15),
+        QuestDraft(QuestKind.protect, 3, 5, "Low of 50F coming, it suffers below 55F.", 15),
         QuestDraft(QuestKind.water, 3, 4, "The fern is due for water. Check the soil first.", 10),
     ]
 

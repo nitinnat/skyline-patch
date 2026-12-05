@@ -1,6 +1,7 @@
 import type {
   AccessOut,
   ActionOut,
+  AnswerAllOut,
   Area,
   AreaCreate,
   AreaPatch,
@@ -15,6 +16,7 @@ import type {
   GardenCreate,
   GardenPatch,
   HistoryEntry,
+  Journal,
   LandBought,
   OnlinePlant,
   PairedDevice,
@@ -30,6 +32,7 @@ import type {
   PotPatch,
   PotPhotoOut,
   ProfilePatch,
+  Sighting,
   TodayOut,
   WaterIn,
   WeatherNow,
@@ -77,6 +80,12 @@ const remove = async (path: string) => {
   await request(path, { method: 'DELETE' })
 }
 
+const upload = (path: string, file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return json<PotPhotoOut>(path, { method: 'POST', body })
+}
+
 export const api = {
   getGarden: () => json<Garden>('/garden'),
   createGarden: (body: GardenCreate) => send<Garden>('POST', '/garden', body),
@@ -101,11 +110,11 @@ export const api = {
   getToday: () => json<TodayOut>('/today'),
   waterPot: (potId: number, body: WaterIn) => send<ActionOut>('POST', `/pots/${potId}/water`, body),
   completeQuest: (questId: number, body: CompleteIn) => send<ActionOut>('POST', `/quests/${questId}/complete`, body),
-  addPotPhoto: (potId: number, file: File) => {
-    const body = new FormData()
-    body.append('file', file)
-    return json<PotPhotoOut>(`/pots/${potId}/photo`, { method: 'POST', body })
-  },
+  shelterAll: () => json<AnswerAllOut>('/quests/protect/answer-all', { method: 'POST' }),
+  addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
+  addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
+  getJournal: (plantId: number) => json<Journal>(`/plants/${plantId}/journal`),
+  markJournalSeen: (plantId: number) => request(`/plants/${plantId}/journal/seen`, { method: 'POST' }),
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),
   getWrapUp: () => json<WrapUp>('/wrap-up'),
@@ -116,6 +125,8 @@ export const api = {
   placeDecoration: (id: number, x: number, y: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+  getSightings: () => json<Sighting[]>('/farm/sightings'),
+  recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
   getAccess: () => json<AccessOut>('/pairing'),
   pair: (secret: { code: string } | { token: string }) => send<AccessOut>('POST', '/pairing', secret),
   newPairingCode: () => json<PairingCode>('/pairing/codes', { method: 'POST' }),

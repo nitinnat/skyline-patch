@@ -2,6 +2,7 @@ import asyncio
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -11,10 +12,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from app.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
-# One scratch database per test database, so suites run side by side do not share it.
-TEST = make_url(settings.test_database_url)
-SCRATCH = TEST.set(database=TEST.database.replace("garden_test", "garden_migration_test", 1))
-assert SCRATCH.database.startswith("garden_migration_test")
+URL = make_url(settings.test_database_url)
+SCRATCH = URL.set(database=f"{URL.database}_migration")
 VERSION = "SELECT version_num FROM alembic_version"
 
 
@@ -149,6 +148,25 @@ def test_0007_adds_an_empty_wrap_up_day_and_a_grew_entry_fits_the_care_log(scrat
     assert sql("SELECT name, coins FROM gardens") == [("Home", 0)]
 
 
+def test_0008_dates_each_plant_from_its_pot_or_the_plant_removed_before_it(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0007").returncode == 0
+    sql(
+        "UPDATE pots SET created_at = '2026-01-01T00:00:00Z'",
+        "INSERT INTO plants (pot_id, care_profile_id, name, stage, removed_at, removed_reason) VALUES "
+        "(1, 1, 'Pudina', 'growing', '2026-03-01T00:00:00Z', 'died'), (1, 1, 'Basil', 'seedling', NULL, NULL)",
+    )
+
+    assert alembic("upgrade", "head").returncode == 0
+
+    assert sql("SELECT name, created_at, journal_seen_on FROM plants ORDER BY id") == [
+        ("Pudina", datetime(2026, 1, 1, tzinfo=UTC), None),
+        ("Basil", datetime(2026, 3, 1, tzinfo=UTC), None),
+    ]
+    assert alembic("downgrade", "0007").returncode == 0
+    assert sql("SELECT name FROM plants ORDER BY id") == [("Pudina",), ("Basil",)]
+
+
 def test_0004_adds_an_empty_place_name(scratch_database):
     stage_one_garden()
 
@@ -216,6 +234,20 @@ def test_0005_downgrade_refuses_while_devices_are_paired(scratch_database):
     assert refused.returncode != 0 and "1 paired devices" in refused.stderr
     sql("DELETE FROM paired_devices")
     assert alembic("downgrade", "0004").returncode == 0
+
+
+def test_0009_adds_an_empty_field_guide_and_its_downgrade_refuses_while_it_holds_sightings(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    assert sql("SELECT count(*) FROM sightings") == [(0,)]
+    sql("INSERT INTO sightings (garden_id, kind, first_seen_at) VALUES (1, 'american_robin', now())")
+
+    refused = alembic("downgrade", "0008")
+
+    assert refused.returncode != 0 and "1 sightings" in refused.stderr
+    sql("DELETE FROM sightings")
+    assert alembic("downgrade", "0008").returncode == 0
+    assert sql("SELECT name FROM gardens") == [("Home",)]
 
 
 QUESTS = [("done", 10), ("done", 5), ("done", 15), ("open", 10), ("expired", 10)]
@@ -318,16 +350,16 @@ def test_after_the_owner_keeps_one_garden_the_schema_matches_the_models(scratch_
     assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
-def test_0008_adds_land_and_its_downgrade_refuses_while_any_is_owned(scratch_database):
+def test_0010_adds_land_and_its_downgrade_refuses_while_any_is_owned(scratch_database):
     stage_one_garden()
     assert alembic("upgrade", "head").returncode == 0
     sql("INSERT INTO land_plots (garden_id, plot_key, bought_at) VALUES (1, 'east_meadow', now())")
 
-    refused = alembic("downgrade", "0007")
+    refused = alembic("downgrade", "0009")
 
     assert refused.returncode != 0 and "1 plots of land were bought" in refused.stderr
     assert sql("SELECT plot_key FROM land_plots") == [("east_meadow",)]
 
     sql("DELETE FROM land_plots")
-    assert alembic("downgrade", "0007").returncode == 0
-    assert sql(VERSION) == [("0007",)]
+    assert alembic("downgrade", "0009").returncode == 0
+    assert sql(VERSION) == [("0009",)]

@@ -366,6 +366,64 @@ async def test_protect_sets_sheltered(client, session, pot, plant, frosty_http):
     assert (await client.get("/api/today")).json()["areas"][0]["pots"][0]["sheltered"] is True
 
 
+async def open_protects(client) -> list[dict]:
+    quests = (await client.get("/api/today")).json()["quests"]
+    return [quest for quest in quests if quest["kind"] == "protect" and quest["status"] == "open"]
+
+
+async def test_sheltering_them_all_answers_each_protect_quest_for_its_usual_pay(client, session, tender_pots):
+    protects = await open_protects(client)
+    owed = sum(quest["reward_coins"] for quest in protects)
+
+    r = (await client.post("/api/quests/protect/answer-all")).json()
+
+    assert len(protects) == 3
+    assert [(row["quest_id"], row["pot_id"]) for row in r["answered"]] == [(q["id"], q["pot_id"]) for q in protects]
+    assert [row["result"]["coins_earned"] for row in r["answered"]] == [q["reward_coins"] for q in protects]
+    assert {key: r[key] for key in PROGRESS} == {
+        "coins": owed, "xp_earned": owed, "xp": owed, "level": 1, "level_xp": owed, "next_level_xp": 160,
+        "leveled_up": False, "unlocked": [],
+    }
+    assert r["coins_earned"] == owed and r["message"] == f"Nice work. +{owed} coins."
+    assert await coins(session) == owed
+    assert sorted(await logs(session)) == sorted(
+        (LogAction.sheltered, q["pot_id"], None, q["id"], None) for q in protects
+    )
+    assert list(await session.scalars(select(Pot.sheltered).order_by(Pot.id))) == [True, True, True]
+    assert await open_protects(client) == []
+
+
+async def test_sheltering_them_all_pays_what_answering_one_by_one_would(client, session, tender_pots):
+    protects = await open_protects(client)
+    await complete(client, protects[0]["id"], "done")
+    one = await coins(session)
+
+    r = (await client.post("/api/quests/protect/answer-all")).json()
+
+    assert [row["quest_id"] for row in r["answered"]] == [q["id"] for q in protects[1:]]
+    assert one + r["coins_earned"] == sum(q["reward_coins"] for q in protects) == await coins(session)
+
+
+async def test_sheltering_them_all_again_answers_nothing_and_pays_nothing(client, session, tender_pots):
+    first = (await client.post("/api/quests/protect/answer-all")).json()
+
+    r = await client.post("/api/quests/protect/answer-all")
+
+    assert r.status_code == 200
+    assert r.json()["answered"] == [] and r.json()["coins_earned"] == 0 and r.json()["xp_earned"] == 0
+    assert r.json()["coins"] == first["coins"] == await coins(session)
+    assert r.json()["message"] == "Nothing left to shelter."
+    assert len(await logs(session)) == 3
+
+
+async def test_sheltering_them_all_leaves_other_quests_open(client, session, tender_pots):
+    await client.post("/api/quests/protect/answer-all")
+
+    quests = (await client.get("/api/today")).json()["quests"]
+
+    assert {q["kind"] for q in quests if q["status"] == "open"} == {"water", "look_in"}
+
+
 async def test_protect_on_a_pot_already_sheltered_by_hand_is_closed(client, session, pot, plant, frosty_http):
     protect = await open_quest(client, "protect")
     await client.patch(f"/api/pots/{pot.id}", json={"sheltered": True})

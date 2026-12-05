@@ -60,6 +60,7 @@ class FarmPot(BaseModel):
     last_care: LastCare | None
     open_quests: list[str]
     open_quest_kinds: list[QuestKind]
+    new_milestone: bool
 
 
 class ItemOut(Out):
@@ -129,3 +130,8 @@ class PlaceIn(BaseModel):
 class LandBought(BaseModel):
     coins: int
     key: str
+
+
+class SightingOut(Out):
+    kind: str
+    first_seen_at: datetime

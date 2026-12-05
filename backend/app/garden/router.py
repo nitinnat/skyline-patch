@@ -160,7 +160,7 @@ async def create_pot(
     pot = Pot(area_id=area.id, created_at=now, plants=[], **body.model_dump(exclude={"plant"}))
     require_free(Footprint(pot.x, pot.y, pot.w, pot.h), area, taken.values())
     if body.plant:
-        pot.plants.append(await new_plant(session, body.plant, source))
+        pot.plants.append(await new_plant(session, body.plant, source, now))
     session.add(pot)
     await commit_pot(session)
     logger.info("[create_pot] area=%s pot=%s plants=%s", area.id, pot.id, [plant.id for plant in pot.plants])
@@ -215,7 +215,7 @@ async def create_plantings(
     for entry, item in zip(entries, body.items):
         profile = profiles[entry.key]
         for spot in islice(free, item.count):
-            plant = Plant(care_profile=profile, name=entry.name, stage=item.stage)
+            plant = Plant(care_profile=profile, name=entry.name, stage=item.stage, created_at=now)
             pots.append(
                 Pot(area_id=area.id, x=spot.x, y=spot.y, w=spot.w, h=spot.h, size=item.size, created_at=now,
                     plants=[plant])
@@ -240,11 +240,12 @@ async def create_plant(
     body: PlantCreate,
     pot: Pot = Depends(get_pot),
     session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
     http: httpx.AsyncClient = Depends(get_http),
 ) -> Plant:
     source = await plant_source(body, http)
     await lock_pot(session, pot.id)
-    plant = await new_plant(session, body, source)
+    plant = await new_plant(session, body, source, now)
     plant.pot_id = pot.id
     session.add(plant)
     await session.commit()
