@@ -1,11 +1,12 @@
 import type { ReactNode, Ref } from 'react'
 import { SoundControl } from '../audio/SoundControl'
-import type { Garden, TodayOut, WeatherNow } from '../api/types'
+import type { Garden, Progress, TodayOut, WeatherNow } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
 import { BuildIcon, FindIcon, LayoutIcon, MinusIcon, PlusIcon, QuestsIcon, ShopIcon, SkyIcon } from '../components/icons'
 import { IconButton } from '../components/ui'
 import { bridge } from './bridge'
 import { Dock, DockButton, DockLink, GardenChip, Headline, YardSwitch } from './Hud'
+import { LevelBadge } from './Level'
 import type { Choice } from './weatherChoice'
 
 const ZOOM = 1.35
@@ -14,6 +15,7 @@ export function FarmHeader({
   ref,
   garden,
   coins,
+  progress,
   today,
   now,
   choice,
@@ -22,10 +24,12 @@ export function FarmHeader({
   todayButton,
   onWeather,
   onYard,
+  onLevel,
 }: {
   ref: Ref<HTMLElement>
   garden: Garden
   coins: number
+  progress: Progress
   today: TodayOut | undefined
   now: WeatherNow | undefined
   choice: Choice
@@ -34,6 +38,7 @@ export function FarmHeader({
   todayButton: ReactNode
   onWeather: () => void
   onYard: (areaId: number) => void
+  onLevel: () => void
 }) {
   return (
     <header
@@ -54,9 +59,10 @@ export function FarmHeader({
         {yards.length > 1 && <YardSwitch yards={yards} current={yard} onFocus={onYard} />}
         {todayButton}
       </div>
-      <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+      <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center gap-2 sm:grid-cols-[auto_auto_auto]">
+        <LevelBadge progress={progress} onOpen={onLevel} />
         <CoinCounter coins={coins} />
-        <SoundControl className="glass text-ink" />
+        <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>
     </header>
   )
