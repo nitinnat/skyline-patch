@@ -32,6 +32,8 @@ type Events = {
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'quest-answered': { potId: number; kind: QuestKind }
+  'visits-pending': boolean
+  'resolve-visits': null
   'level-up': { level: number; unlocked: string[] }
   'set-view-inset': ViewInset
   'pot-long-press': number
@@ -60,6 +62,8 @@ const listeners: Listeners = {
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
   'quest-answered': new Set(),
+  'visits-pending': new Set(),
+  'resolve-visits': new Set(),
   'level-up': new Set(),
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
