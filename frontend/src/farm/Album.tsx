@@ -1,0 +1,134 @@
+import { Tabs } from '@base-ui/react/tabs'
+import { useState } from 'react'
+import type { FarmOut, Progress, Sighting } from '../api/types'
+import { useEased } from '../components/CoinCounter'
+import { GuideIcon } from '../components/icons'
+import { Sheet, SheetIcon } from '../components/Sheet'
+import { play } from '../components/sound'
+import { keysOf } from '../labels'
+import { Collection } from './Collection'
+import { FieldGuidePage } from './FieldGuide'
+import { LevelPage, levelRing, progressValue, Ring, toGo } from './Level'
+import { PostcardAlbum } from './Postcards'
+
+const FILL_MS = 900
+
+export const ALBUM_TABS = { level: 'Level', guide: 'Field guide', postcards: 'Postcards', collection: 'Collection' }
+export type AlbumTab = keyof typeof ALBUM_TABS
+
+// The one way into everything collected: the level ring rides around the book, and the level sits on its corner.
+export function AlbumButton({
+  progress,
+  celebrating = false,
+  onOpen,
+}: {
+  progress: Progress
+  celebrating?: boolean
+  onOpen: () => void
+}) {
+  const { level, fraction } = levelRing(useEased(progressValue(progress), FILL_MS))
+  const [first] = useState(level)
+  return (
+    <button
+      type="button"
+      data-level
+      aria-label={`Album: level ${progress.level}, ${toGo(progress)} experience to level ${progress.level + 1}`}
+      className="glass pressable relative grid size-11 shrink-0 place-items-center rounded-full text-ink"
+      onClick={onOpen}
+    >
+      {celebrating && (
+        <span
+          aria-hidden
+          data-pulse
+          className="absolute inset-0 animate-[ring-pulse_1400ms_var(--ease-out)_3] rounded-full ring-3 ring-coin motion-reduce:hidden"
+        />
+      )}
+      <Ring fraction={fraction} size={44} stroke={3.5} />
+      <GuideIcon size={20} />
+      <span
+        key={level}
+        aria-hidden
+        className={
+          'tabular absolute -right-1 -bottom-1 grid h-5 min-w-5 place-items-center rounded-full bg-leaf px-1 ' +
+          'font-display text-[0.75rem] leading-none font-bold text-cream ring-2 ring-cream ' +
+          (level > first ? 'animate-pop motion-reduce:animate-none' : '')
+        }
+      >
+        {level}
+      </span>
+    </button>
+  )
+}
+
+const tab =
+  'pressable relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-[0.8rem] px-1 text-[0.8125rem] ' +
+  'font-extrabold whitespace-nowrap text-ink-soft transition-colors duration-200 ease-out data-active:text-ink'
+
+export function AlbumSheet({
+  open,
+  farm,
+  sightings,
+  timezone,
+  postcards,
+  onItem,
+  onClose,
+}: {
+  open: AlbumTab
+  farm: FarmOut
+  sightings: Sighting[]
+  timezone: string
+  postcards: { canSnap: boolean; snapping: boolean; onSnap: () => void }
+  onItem: (key: string) => void
+  onClose: () => void
+}) {
+  const [shown, setShown] = useState(open)
+  return (
+    <Tabs.Root
+      value={shown}
+      onValueChange={(next) => {
+        play('toggle')
+        setShown(next)
+      }}
+    >
+      <Sheet
+        title="Album"
+        media={
+          <SheetIcon>
+            <GuideIcon size={26} />
+          </SheetIcon>
+        }
+        bar={
+          <Tabs.List className="relative flex rounded-[1rem] bg-ink/[0.06] p-1" data-base-ui-swipe-ignore="x">
+            <Tabs.Indicator
+              className={
+                'absolute top-1 bottom-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-[0.8rem] ' +
+                'bg-cream shadow-chip ring-1 ring-line transition-[translate,width] duration-300 ease-(--ease-out) ' +
+                'motion-reduce:transition-none'
+              }
+            />
+            {keysOf(ALBUM_TABS).map((key) => (
+              <Tabs.Tab key={key} value={key} className={tab}>
+                {ALBUM_TABS[key]}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        }
+        full
+        onClose={onClose}
+      >
+        <Tabs.Panel value="level" className="grid gap-4">
+          <LevelPage progress={farm} catalogue={farm.catalogue} onItem={onItem} />
+        </Tabs.Panel>
+        <Tabs.Panel value="guide" className="grid gap-4">
+          <FieldGuidePage sightings={sightings} timezone={timezone} />
+        </Tabs.Panel>
+        <Tabs.Panel value="postcards" className="grid gap-4">
+          <PostcardAlbum {...postcards} />
+        </Tabs.Panel>
+        <Tabs.Panel value="collection">
+          <Collection farm={farm} />
+        </Tabs.Panel>
+      </Sheet>
+    </Tabs.Root>
+  )
+}

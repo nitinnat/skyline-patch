@@ -5,7 +5,6 @@ import { api } from '../api/client'
 import { keys, usePostcards } from '../api/queries'
 import type { Postcard, PostcardKind } from '../api/types'
 import { CameraIcon, ChevronIcon, CloseIcon, PostcardIcon, SaveIcon } from '../components/icons'
-import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import type { Season } from '../world/season'
@@ -125,38 +124,17 @@ export function PostcardsLink({ onOpen }: { onOpen: () => void }) {
 }
 
 // Every postcard so far, oldest first, pinned up year by year like a wall of keepsakes.
-export function PostcardsSheet({
-  canSnap,
-  snapping,
-  onSnap,
-  onClose,
-}: {
-  canSnap: boolean
-  snapping: boolean
-  onSnap: () => void
-  onClose: () => void
-}) {
+export function PostcardAlbum({ canSnap, snapping, onSnap }: { canSnap: boolean; snapping: boolean; onSnap: () => void }) {
   const postcards = usePostcards()
   const [enlarged, setEnlarged] = useState<{ card: Postcard | null; open: boolean }>({ card: null, open: false })
   const [first] = useState(() => new Set(postcards.data?.map(({ id }) => id)))
   const cards = postcards.data ?? []
   const years = [...new Set(cards.map(({ year }) => year))]
   return (
-    <Sheet
-      title="Postcards"
-      media={
-        <SheetIcon>
-          <PostcardIcon size={24} />
-        </SheetIcon>
-      }
-      subtitle={
-        <p className="text-sm font-bold text-ink-soft">
-          {cards.length ? `${cards.length} ${cards.length === 1 ? 'picture' : 'pictures'} of your farm` : 'A picture of your farm each season'}
-        </p>
-      }
-      snap
-      onClose={onClose}
-    >
+    <>
+      <p className="text-sm font-bold text-ink-soft">
+        {cards.length ? `${cards.length} ${cards.length === 1 ? 'picture' : 'pictures'} of your farm` : 'A picture of your farm each season'}
+      </p>
       <Button look="primary" className="w-full" disabled={!canSnap || snapping} onClick={onSnap}>
         <CameraIcon size={20} />
         {snapping ? 'Developing...' : 'Take a postcard'}
@@ -205,6 +183,6 @@ export function PostcardsSheet({
         </section>
       ))}
       <Enlarged {...enlarged} onClose={() => setEnlarged(({ card }) => ({ card, open: false }))} />
-    </Sheet>
+    </>
   )
 }
