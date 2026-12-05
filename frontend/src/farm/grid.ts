@@ -6,6 +6,7 @@ export type Interaction =
   | { kind: 'plant'; potId: number }
   | { kind: 'shop' }
   | { kind: 'shed' }
+  | { kind: 'home' }
   | { kind: 'land'; key: string }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
@@ -106,12 +107,12 @@ const forSale = (farm: FarmOut, at: Point, plot = false) =>
       (same(at, pointOf(land.stake)) || (plot && (within(land.wild, at) || (land.gap !== null && within(land.gap, at))))),
   )
 
-// The shop, shed or land a tap lands on, by the building's whole footprint or door, or any tile of the land: the
-// panel it opens straight away.
+// The building or land a tap lands on, by the building's whole footprint or door, or any tile of the land: the panel
+// it opens straight away. The cottage opens the shop's Home tab.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
-  for (const kind of ['shop', 'shed'] as const) {
-    const { door, ...body } = farm.layout[kind]
-    if (within(body, tap) || same(tap, pointOf(door))) return { kind }
+  for (const name of BUILDINGS) {
+    const { door, ...body } = farm.layout[name]
+    if (within(body, tap) || same(tap, pointOf(door))) return { kind: name === 'cottage' ? 'home' : name }
   }
   const land = forSale(farm, tap, true)
   return land ? { kind: 'land', key: land.key } : null
@@ -148,6 +149,7 @@ export const trapped = (farm: FarmOut, blocked: Set<string>, at: Point) =>
 export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
   if (same(at, pointOf(farm.layout.shop.door))) return { kind: 'shop' }
   if (same(at, pointOf(farm.layout.shed.door))) return { kind: 'shed' }
+  if (same(at, pointOf(farm.layout.cottage.door))) return { kind: 'home' }
   const land = forSale(farm, at)
   return land ? { kind: 'land', key: land.key } : null
 }

@@ -91,3 +91,14 @@ test('it turns its head to the gardener and greets him once as he comes close', 
   run(farm, 1, DAY, spot(3, 2), count)
   expect(greetings).toBe(2)
 })
+
+test('once there is a porch it naps there by day too, between its sunny spots', () => {
+  const nook = spot(5, -1)
+  const farm = createCat({ ...home(), nook }, rng(4))
+  const naps = new Set<string>()
+  run(farm, 900, DAY, FAR, () => {
+    if (farm.cat.mode === 'nap') naps.add(Math.hypot(farm.cat.x - nook.x, farm.cat.z - nook.z) < 0.1 ? 'porch' : 'sunny')
+  })
+
+  expect([...naps].sort()).toEqual(['porch', 'sunny'])
+})

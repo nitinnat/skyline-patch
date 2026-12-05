@@ -56,9 +56,12 @@ type Events = {
   'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }
   'show-growth': { potId: number; plantId: number }
   'growth-at': { x: number; y: number }
+  'home-at': { x: number; y: number }
   'set-sightings': string[]
   'visitor-met': { key: string; name: string; slot: number }
   'show-visitor': number
+  'hold-home': null
+  'show-upgrade': number
   'visitor-at': { x: number; y: number }
   'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
@@ -107,9 +110,12 @@ const listeners: Listeners = {
   'plant-grew': new Set(),
   'show-growth': new Set(),
   'growth-at': new Set(),
+  'home-at': new Set(),
   'set-sightings': new Set(),
   'visitor-met': new Set(),
   'show-visitor': new Set(),
+  'hold-home': new Set(),
+  'show-upgrade': new Set(),
   'visitor-at': new Set(),
   'land-at': new Set(),
   'set-view-inset': new Set(),
