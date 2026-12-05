@@ -1,6 +1,16 @@
 import * as THREE from 'three'
 import type { FarmOut, QuestKind, WeatherNow, Yard } from '../api/types'
-import { addAmbientLife, animatePlantIn, createStage, createWeather, playWaterSplash, popMarker, type Stage, type Weather } from '../world'
+import {
+  addAmbientLife,
+  animatePlantIn,
+  createStage,
+  createWeather,
+  playLevelBurst,
+  playWaterSplash,
+  popMarker,
+  type Stage,
+  type Weather,
+} from '../world'
 import { reducedMotion } from '../world/motion'
 import { bridge, type CellRect, type ViewInset } from './bridge'
 import {
@@ -334,6 +344,10 @@ export class FarmScene3D implements Surface {
     const soil = pot.plants.length ? model.children.find((child) => child.userData.plantId !== undefined) : null
     const at = new THREE.Vector3(model.position.x, (soil?.position.y ?? 0.3) + model.position.y, model.position.z)
     playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h))
+  }
+
+  celebrate() {
+    playLevelBurst(this.walker.body)
   }
 
   // The hero walks beside the pot of an answered quest and acts it out; the splash or cloche change lands with the
@@ -825,6 +839,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('quest-answered', ({ potId, kind }) => {
       scene.visit(potId, kind)
     }),
+    bridge.on('level-up', () => scene.celebrate()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

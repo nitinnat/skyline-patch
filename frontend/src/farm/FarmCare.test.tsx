@@ -784,3 +784,34 @@ test('a reward that lands after Today gave way to a pot sheet still toasts but n
   expect(bottoms.slice(since).filter((bottom) => Math.abs(bottom - covering(0.34)) < 1)).toEqual([])
   expect(bottoms.at(-1)).toBeCloseTo(covering(0.62))
 })
+
+test('an answer that reaches a level shows the level card, and one that does not shows none', async () => {
+  const levels = vi.fn()
+  const off = bridge.on('level-up', levels)
+  server.use(
+    http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction), { once: true }),
+    http.post('/api/pots/:id/water', () =>
+      HttpResponse.json({ ...demoAction, leveled_up: true, level: 3, level_xp: 4, next_level_xp: 150 }),
+    ),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  expect(screen.queryByRole('button', { name: /reached/ })).not.toBeInTheDocument()
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+  await screen.findByText(demoAction.message)
+  expect(screen.queryByRole('button', { name: /reached/ })).not.toBeInTheDocument()
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+  expect(await screen.findByRole('button', { name: 'Level 3 reached. Dismiss' })).toBeInTheDocument()
+  expect(levels).toHaveBeenCalledExactlyOnceWith({ level: 3 })
+  off()
+})
+
+test('the level beside the coins opens the level sheet', async () => {
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Level 2, 106 experience to level 3' }))
+
+  expect(await screen.findByRole('dialog', { name: 'Level 2' })).toHaveTextContent('More coming')
+})
