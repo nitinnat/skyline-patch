@@ -14,7 +14,7 @@ import { withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
 import { frostForecast } from '../world/frost'
-import { seasonNow } from '../world/season'
+import { previewSeason, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { useAnswerBeat } from './beat'
 import { bridge, type PlaceMode } from './bridge'
@@ -25,6 +25,7 @@ import { LocationPrompt } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
 import type { Point } from './grid'
+import { GrowthLabel } from './GrowthLabel'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { ShedPanel } from './ShedPanel'
@@ -32,7 +33,7 @@ import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
-import { useWeatherChoice, weatherFor } from './weatherChoice'
+import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
 const sheetFallback = 'absolute inset-x-4 top-1/2 mx-auto max-w-sm -translate-y-1/2 z-30'
@@ -55,7 +56,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const today = useToday()
   const live = useWeatherNow().data
   const [choice, choose] = useWeatherChoice()
-  const weather = useMemo(() => weatherFor(choice, live), [choice, live])
+  const weather = useMemo(() => previewed(weatherFor(choice, live), previewSeason()), [choice, live])
   const areas = useGarden().data?.areas ?? garden.areas
   const wide = useWide()
   const navigate = useNavigate()
@@ -143,7 +144,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         released()
       }),
       bridge.on('level-up', ({ level, unlocked }) => add({ kind: 'level', level, unlocked })),
-      bridge.on('plant-grew', () => play('grow')),
+      bridge.on('plant-grew', (grew) => add({ kind: 'grow', ...grew })),
       bridge.on('place-aim', setAim),
     ]
     return () => offs.forEach((off) => off())
@@ -506,6 +507,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onShop={() => openShop(unlocked.map(({ key }) => key))}
           onDone={next}
         />
+      )}
+      {current?.kind === 'grow' && (
+        <GrowthLabel key={current.plantId} name={current.name} stage={current.stage} onDone={next} />
       )}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
       {beat.beats.map(

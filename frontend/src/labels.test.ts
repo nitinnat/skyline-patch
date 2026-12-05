@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { LogAction } from './api/types'
 import { demoGarden } from './test/handlers'
-import { careSummary, careWords, dayLabel, keysOf, plantNames, STAGE_LABELS, withArticle } from './labels'
+import { careSummary, careWords, dayLabel, grewLine, keysOf, plantNames, STAGE_LABELS, withArticle } from './labels'
 
 const [{ profile }] = demoGarden.areas[0].pots[0].plants
 
@@ -67,4 +67,9 @@ test.each([
   ['iron gate', 'an iron gate'],
 ])('%s takes the article in "%s"', (name, phrase) => {
   expect(withArticle(name)).toBe(phrase)
+})
+
+test('a growth moment names the plant and what it started doing', () => {
+  expect(grewLine('Basil', 'blooming')).toBe('Basil started flowering')
+  expect(grewLine('Sweet cherry', 'dormant')).toBe('Sweet cherry went dormant')
 })

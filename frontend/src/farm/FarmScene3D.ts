@@ -105,6 +105,11 @@ interface Selecting {
 
 const sameBox = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
+const GROWTH_LABEL = 2.6
+const growthBox = new THREE.Box3()
+const growthAt = new THREE.Vector3()
+const growthNdc = new THREE.Vector3()
+
 const boundsOf = (farm: FarmOut, low: number, high: number) =>
   new THREE.Box3(new THREE.Vector3(0, low, 0), new THREE.Vector3(farm.layout.width, high, farm.layout.height))
 
@@ -155,6 +160,8 @@ export class FarmScene3D implements Surface {
   private visits: Visit[] = []
   private visiting: VisitState | null = null
   private pending = false
+  private grown: { potId: number; plantId: number }[] = []
+  private growing: { anchor: THREE.Vector3; until: number } | null = null
   private readonly cloches = new Map<number, boolean>()
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
@@ -295,6 +302,7 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
+    this.life?.feel(now.temperature_f)
   }
 
   setFrostForecast(forecast: boolean) {
@@ -837,6 +845,61 @@ export class FarmScene3D implements Surface {
       scene.fog.near = distance * 1.5
       scene.fog.far = distance * 4
     }
+    camera.updateMatrixWorld()
+    this.offerGrowth()
+    this.placeGrowth()
+  }
+
+  // A growth moment waits until its plant shows on the farm with nothing over it, then joins the page's reward queue,
+  // which calls `showGrowth` when its turn comes.
+  private offerGrowth() {
+    if (!this.grown.length) return
+    this.grown = this.grown.filter(({ potId, plantId }) => {
+      const plant = this.plantOf(potId, plantId)
+      const grew = this.farm.pots.find(({ id }) => id === potId)?.plants.find(({ id }) => id === plantId)
+      if (!plant || !grew) return false
+      const foot = plant.getWorldPosition(growthAt)
+      const top = growthBox.setFromObject(plant).max.y
+      if (!this.uncovered(foot) || !this.uncovered(foot.setY(top))) return true
+      bridge.emit('plant-grew', { potId, plantId, name: grew.name, stage: grew.stage })
+      return false
+    })
+  }
+
+  showGrowth(potId: number, plantId: number) {
+    const plant = this.plantOf(potId, plantId)
+    if (!plant) return
+    const top = growthBox.setFromObject(plant).max.y
+    this.growing = { anchor: plant.getWorldPosition(new THREE.Vector3()).setY(top), until: this.time + GROWTH_LABEL }
+    playGrowth(plant)
+  }
+
+  // Where the growth label sits on screen, just above the growing plant, told to the page every frame it shows.
+  private placeGrowth() {
+    if (!this.growing) return
+    if (this.time > this.growing.until) {
+      this.growing = null
+      return
+    }
+    const { x, y } = this.toClient(this.growing.anchor)
+    bridge.emit('growth-at', { x, y })
+  }
+
+  private plantOf(potId: number, plantId: number) {
+    return this.models.get(potId)?.children.find(({ userData }) => userData.plantId === plantId)
+  }
+
+  private toClient(point: THREE.Vector3) {
+    const ndc = growthNdc.copy(point).project(this.stage.camera)
+    const { left, top, width, height } = this.view
+    return { x: left + ((ndc.x + 1) / 2) * width, y: top + ((1 - ndc.y) / 2) * height }
+  }
+
+  // On the canvas and not under any sheet, card or HUD control.
+  private uncovered(point: THREE.Vector3) {
+    const { x, y } = this.toClient(point)
+    const { left, top, right, bottom } = this.view
+    return x > left && x < right && y > top && y < bottom && document.elementFromPoint(x, y) === this.canvas
   }
 
   private draw() {
@@ -875,10 +938,8 @@ export class FarmScene3D implements Surface {
         stages.set(plantId, stage)
         const before = this.stages.get(plantId)
         if (first || before === stage) continue
-        if (before && grows(before, stage)) {
-          playGrowth(plant)
-          bridge.emit('plant-grew', { potId, plantId })
-        } else animatePlantIn(plant)
+        if (!before || !grows(before, stage)) animatePlantIn(plant)
+        else if (!this.grown.some((grown) => grown.plantId === plantId)) this.grown.push({ potId, plantId })
       }
     this.stages = stages
     const proxies = this.living.set(
@@ -1027,6 +1088,7 @@ export class FarmScene3D implements Surface {
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
     })
+    this.life.feel(this.weatherNow?.temperature_f ?? null)
     this.homestead?.dispose()
     this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
     scene.add(this.homestead.group)
@@ -1216,6 +1278,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     }),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('celebrate', () => scene.celebrate()),
+    bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

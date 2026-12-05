@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
-import { useWeatherChoice, weatherFor } from './weatherChoice'
+import { previewSeason } from '../world/season'
+import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 
 afterEach(() => window.localStorage.clear())
 
@@ -19,4 +20,14 @@ test('a stored sky comes back on the next visit', () => {
   const { result } = renderHook(() => useWeatherChoice())
 
   expect(result.current[0]).toBe('snow')
+})
+
+test('a previewed season brings a temperature that fits it, whatever the live reading or chosen sky', () => {
+  const windy = weatherFor('windy', undefined)
+  const december = windy && { ...windy, temperature_f: 41 }
+
+  expect(previewed(december, previewSeason('?season=summer'))).toEqual({ ...december, temperature_f: 84 })
+  expect(previewed(december, previewSeason('?season=winter'))?.temperature_f).toBe(30)
+  expect(previewed(december, previewSeason(''))).toBe(december)
+  expect(previewed(undefined, 'summer')).toBeUndefined()
 })
