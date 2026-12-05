@@ -31,7 +31,8 @@ async def test_edit_garden_details_and_the_hero(client, session, garden):
 
     assert r.status_code == 200
     assert r.json() == {"id": garden.id, "name": "Terrace", "latitude": 40.0, "longitude": -100.0,
-                        "timezone": "America/Chicago", "coins": 0, "outfit": "gardening", "beard": False, "areas": []}
+                        "timezone": "America/Chicago", "place_name": None, "coins": 0, "outfit": "gardening",
+                        "beard": False, "areas": []}
     await session.refresh(garden)
     assert (garden.name, garden.outfit, garden.beard) == ("Terrace", Outfit.gardening, False)
 
@@ -124,3 +125,39 @@ async def test_garden_responses_carry_the_hero(client, session, garden):
 
     assert (await client.get("/api/garden")).json()["beard"] is False
     assert await session.scalar(select(Garden.beard)) is False
+
+
+async def test_a_garden_keeps_the_name_of_its_place(client, session, garden):
+    named = await client.patch("/api/garden", json={"place_name": " Plainview, Nebraska "})
+    renamed = await client.patch("/api/garden", json={"name": "Terrace", "timezone": "America/Denver"})
+
+    assert named.json()["place_name"] == "Plainview, Nebraska"
+    assert renamed.json()["place_name"] == "Plainview, Nebraska"
+    assert await session.scalar(select(Garden.place_name)) == "Plainview, Nebraska"
+
+
+@pytest.mark.parametrize("move", [{"latitude": 41.0}, {"longitude": -101.0}])
+async def test_moving_without_a_place_name_forgets_the_old_one(client, session, garden, move):
+    await client.patch("/api/garden", json={"place_name": "Plainview, Nebraska"})
+
+    r = await client.patch("/api/garden", json=move)
+
+    assert r.json()["place_name"] is None
+    assert await session.scalar(select(Garden.place_name)) is None
+
+
+async def test_moving_with_a_place_name_takes_the_new_one(client, garden):
+    await client.patch("/api/garden", json={"place_name": "Plainview, Nebraska"})
+
+    r = await client.patch("/api/garden", json={"latitude": 39.74, "longitude": -104.99, "place_name": "Denver"})
+    same_spot = await client.patch("/api/garden", json={"latitude": 39.74})
+    cleared = await client.patch("/api/garden", json={"place_name": None})
+
+    assert r.json()["place_name"] == "Denver" and same_spot.json()["place_name"] == "Denver"
+    assert cleared.json()["place_name"] is None
+
+
+@pytest.mark.parametrize("place_name", ["", "   ", "x" * 201])
+async def test_a_place_name_has_words_and_an_end(client, session, garden, place_name):
+    assert (await client.patch("/api/garden", json={"place_name": place_name})).status_code == 422
+    assert await session.scalar(select(Garden.place_name)) is None

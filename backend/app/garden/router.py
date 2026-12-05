@@ -156,8 +156,11 @@ async def update_garden(
     now: datetime = Depends(get_now),
 ) -> Garden:
     place = (garden.latitude, garden.longitude, garden.timezone)
-    for field, value in body.changes().items():
+    changes = body.changes()
+    for field, value in changes.items():
         setattr(garden, field, value)
+    if (garden.latitude, garden.longitude) != place[:2] and "place_name" not in changes:
+        garden.place_name = None
     if (garden.latitude, garden.longitude, garden.timezone) != place:
         await forget_forecast(session, garden, now, place[2])
     await session.commit()
