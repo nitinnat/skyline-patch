@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer } from 'react'
-import type { Stage, WrapUp } from '../api/types'
+import type { Land, Stage, WrapUp } from '../api/types'
 import { buzz, play } from '../components/sound'
 import { bridge } from './bridge'
 
@@ -10,11 +10,12 @@ export type Moment =
   | { kind: 'visit' }
   | { kind: 'grow'; potId: number; plantId: number; name: string; stage: Stage }
   | { kind: 'level'; level: number; unlocked: string[] }
+  | { kind: 'land'; land: Land }
   | { kind: 'wrap'; wrap: WrapUp }
 
 export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }
 
-const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, grow: 2, level: 3, wrap: 4 }
+const RANK: Record<Moment['kind'], number> = { toast: 0, visit: 1, grow: 2, level: 3, land: 3, wrap: 4 }
 
 export const showing = (queue: Moment[]) => (queue[0]?.kind === 'visit' ? undefined : queue[0])
 
@@ -44,6 +45,10 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
     play('levelup')
     buzz([14, 70, 22])
     bridge.emit('celebrate', null)
+  },
+  land: () => {
+    play('levelup')
+    buzz([14, 70, 22])
   },
   wrap: () => play('wrapup'),
 }

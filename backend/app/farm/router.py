@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
-from app.farm.schemas import BuyIn, BuyOut, DecorationOut, FarmOut, PlaceIn
-from app.farm.service import buy_item, farm_view, place_decoration, store_decoration
+from app.farm.schemas import BuyIn, BuyOut, DecorationOut, FarmOut, LandBought, PlaceIn
+from app.farm.service import buy_item, buy_land, farm_view, place_decoration, store_decoration
 from app.models import Garden, OwnedDecoration
 
 router = APIRouter(prefix="/farm")
@@ -26,6 +26,18 @@ async def buy(
     body: BuyIn, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> dict[str, Any]:
     bought = await buy_item(session, garden, body.item_key)
+    await session.commit()
+    return bought
+
+
+@router.post("/land/{plot_key}", response_model=LandBought)
+async def buy_plot(
+    plot_key: str,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> dict[str, Any]:
+    bought = await buy_land(session, garden, plot_key, now)
     await session.commit()
     return bought
 

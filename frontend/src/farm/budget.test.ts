@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { countDraws } from '../test/drawCount'
-import { demoFarm, demoWeatherNow, server } from '../test/handlers'
+import { demoFarm, demoLandFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
@@ -16,8 +16,8 @@ import { freeForDecoration } from './grid'
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
 
-function fullFarm(): FarmOut {
-  const farm = structuredClone(demoFarm)
+function fullFarm(base: FarmOut): FarmOut {
+  const farm = structuredClone(base)
   const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
   const [plant] = farm.pots[0].plants
   farm.pots[0].plants = [{ ...plant, catalogue_key: 'sweet-cherry', model: null, form: 'small_tree', stage: 'blooming' }]
@@ -63,7 +63,7 @@ afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
-async function measure(width: number, height: number, season: Season) {
+async function measure(width: number, height: number, season: Season, base = demoFarm) {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
@@ -72,7 +72,7 @@ async function measure(width: number, height: number, season: Season) {
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const { stage, run } = stageAt(width, height)
-  const scene = new FarmScene3D(stage, canvas, fullFarm(), { season, progress: 0.5, mix: only(season) })
+  const scene = new FarmScene3D(stage, canvas, fullFarm(base), { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
   stage.onTick((dt) => scene.tick(dt))
   scene.setWeather({ ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, is_day: false })
@@ -95,6 +95,21 @@ test.each(
     `The farm draws ${calls} calls and ${triangles} triangles a frame, over the budget of ${FARM_BUDGET.calls} calls and ` +
       `${FARM_BUDGET.triangles} triangles in farm/budget.ts. Optimise it (instance, merge, share materials) or raise the ` +
       'budget on purpose in the PR.',
+  ).toBe(true)
+})
+
+test.each(
+  SEASONS.flatMap((season) => [
+    ['laptop', season, 1440, 900],
+    ['phone', season, 390, 844],
+  ] as const),
+)('with all its land bought and decorated the farm stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
+  const { calls, triangles } = await measure(width, height, season, demoLandFarm)
+
+  expect(
+    calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles,
+    `With all its land the farm draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
+      `${FARM_BUDGET.calls} calls and ${FARM_BUDGET.triangles} triangles in farm/budget.ts.`,
   ).toBe(true)
 })
 
