@@ -1,0 +1,91 @@
+import type { FarmOut, WeatherNow } from '../api/types'
+import { startInterior } from '../interior/InteriorScene'
+import { INTERIORS } from '../interior/registry'
+import { type SceneEvent, type SceneState, sceneStep } from '../interior/scenes'
+import { bridge, type PlaceMode, type ViewInset } from './bridge'
+import { type StartState, startFarm, type Where } from './FarmScene3D'
+import { pointOf } from './grid'
+
+export const FADE_MS = 420
+
+// The game's one running scene, the farm or a building's inside, and the fade between them. It keeps what the page last
+// sent, so the scene it starts after a fade begins in step with the page. Arranging or placing from inside walks the
+// gardener back out, since both happen on the farm.
+export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
+  const kept: {
+    farm: FarmOut
+    editing: boolean
+    placing: PlaceMode | null
+    weather?: WeatherNow
+    frost?: boolean
+    sightings?: string[]
+    sheetPot?: number | null
+    inset?: ViewInset
+  } = { farm, editing: start.editing, placing: start.placing }
+  let state: SceneState = { kind: 'farm' }
+  let stop = startFarm(parent, farm, where, start)
+  let timer = 0
+  const veil = document.createElement('div')
+  veil.className = 'absolute inset-0 bg-[#1b1512] transition-opacity duration-[420ms] ease-(--ease-in-out)'
+  const fade = (dark: boolean) => {
+    veil.style.opacity = dark ? '1' : '0'
+    veil.style.pointerEvents = dark ? 'auto' : 'none'
+  }
+  fade(false)
+  parent.append(veil)
+  const replay = () => {
+    if (kept.weather) bridge.emit('set-weather', kept.weather)
+    if (kept.frost !== undefined) bridge.emit('set-frost', kept.frost)
+    if (kept.sightings) bridge.emit('set-sightings', kept.sightings)
+    if (kept.sheetPot !== undefined) bridge.emit('sheet-pot', kept.sheetPot)
+    if (kept.inset) bridge.emit('set-view-inset', kept.inset)
+  }
+  const send = (event: SceneEvent) => {
+    const before = state
+    state = sceneStep(state, event)
+    if (state === before) return
+    console.info(`[world] ${before.kind} -> ${state.kind}`)
+    if (state.kind === 'entering' || state.kind === 'leaving') {
+      fade(true)
+      timer = window.setTimeout(() => send({ type: 'faded' }), FADE_MS)
+      return
+    }
+    stop()
+    if (state.kind === 'inside') {
+      stop = startInterior(parent, state.at, kept.farm, where)
+      bridge.emit('place-changed', { kind: 'inside', key: state.at, name: INTERIORS[state.at].plan.name })
+    } else if (before.kind === 'leaving') {
+      const at = pointOf(kept.farm.layout[before.from].door)
+      stop = startFarm(parent, kept.farm, where, { ...start, editing: kept.editing, placing: kept.placing, at })
+      bridge.emit('place-changed', { kind: 'farm' })
+    }
+    parent.append(veil)
+    replay()
+    timer = window.setTimeout(() => fade(false), 30)
+  }
+
+  const offs = [
+    bridge.on('set-farm', (next) => (kept.farm = next)),
+    bridge.on('set-edit-mode', (on) => {
+      kept.editing = on
+      if (on) send({ type: 'leave' })
+    }),
+    bridge.on('set-place-mode', (mode) => {
+      kept.placing = mode
+      if (mode) send({ type: 'leave' })
+    }),
+    bridge.on('set-weather', (now) => (kept.weather = now)),
+    bridge.on('set-frost', (frost) => (kept.frost = frost)),
+    bridge.on('set-sightings', (keys) => (kept.sightings = keys)),
+    bridge.on('sheet-pot', (potId) => (kept.sheetPot = potId)),
+    bridge.on('set-view-inset', (inset) => (kept.inset = inset)),
+    bridge.on('enter-building', (to) => send({ type: 'enter', to })),
+    bridge.on('leave-building', () => send({ type: 'leave' })),
+  ]
+  return () => {
+    offs.forEach((off) => off())
+    window.clearTimeout(timer)
+    stop()
+    veil.remove()
+  }
+}

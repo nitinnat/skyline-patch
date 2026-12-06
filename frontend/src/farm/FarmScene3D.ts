@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { CareAction, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
 import { sfx } from '../audio'
+import { interiorFor } from '../interior/scenes'
 import {
   addAmbientLife,
   animatePlantIn,
@@ -61,6 +62,7 @@ import {
   type Direction,
   findPath,
   freeForDecoration,
+  type Interaction,
   within,
   owned,
   panelAt,
@@ -72,7 +74,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
-import { HeroWalker } from './heroWalker'
+import { FACING, farmGround, HeroWalker } from './heroWalker'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
@@ -265,18 +267,40 @@ export class FarmScene3D implements Surface {
         if (!this.shot) this.frameHome()
       },
     )
-    this.walker = new HeroWalker(farm, this.blocked, (rested) => {
-      if (this.placing !== null) this.retint()
-      if (!rested) return
-      this.overlay.walkTo(undefined)
-      this.reach()
-    })
+    this.walker = new HeroWalker(
+      farmGround(farm, this.blocked),
+      pointOf(farm.layout.spawn),
+      (rested) => {
+        if (this.placing !== null) this.retint()
+        if (!rested) return
+        this.overlay.walkTo(undefined)
+        this.reach()
+      },
+      (interaction) => this.interact(interaction),
+    )
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
     scene.add(this.land, this.things, this.decorations, this.living.group, this.walker.body, this.overlay.group)
     this.draw()
     this.walker.stand(this.walker.tile)
+  }
+
+  // What he comes to rest at: a building with an inside takes him in, anything else is the page's to open.
+  private interact(interaction: Interaction | null) {
+    const inside = interiorFor(interaction)
+    if (!inside) return bridge.emit('interact', interaction)
+    if (this.placing !== null || this.editing) return
+    this.cancelVisits()
+    this.walker.stop()
+    bridge.emit('enter-building', inside)
+  }
+
+  // Back out of a building: he stands on its doorstep facing out, and the view follows him at the home view's zoom.
+  arriveAt(tile: Point) {
+    this.walker.stand(tile, FACING.down)
+    this.frameHome()
+    this.camera.follow()
   }
 
   retryHero() {
@@ -793,9 +817,11 @@ export class FarmScene3D implements Surface {
     this.camera.follow()
     if ('open' in action) bridge.emit('open-pot', action.open)
     const opened = panelAt(this.farm, tile)
-    if (opened) bridge.emit('interact', opened)
-    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), opened)
+    const inside = interiorFor(opened)
+    if (opened && !inside) bridge.emit('interact', opened)
+    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened)
     this.overlay.walkTo(this.walker.destination)
+    if (inside && action.route?.length === 0 && !this.walker.moving) this.interact(opened)
   }
 
   // Bought land clears in the world while the camera glides to it, then the farm it was bought in is drawn and the
@@ -1436,7 +1462,7 @@ export class FarmScene3D implements Surface {
     this.drawDecorations()
     this.regrow()
     this.blocked = blockedTiles(this.farm)
-    this.walker.setFarm(this.farm, this.blocked)
+    this.walker.setGround(farmGround(this.farm, this.blocked))
     this.overlay.walkTo(this.walker.destination)
     if (this.editing) this.overlay.setEditing(true, this.farm)
     this.keepHeld(held)
@@ -1780,9 +1806,10 @@ export interface StartState {
   editing: boolean
   placing: PlaceMode | null
   season: SeasonNow
+  at?: Point
 }
 
-export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season }: StartState) {
+export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season, at }: StartState) {
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
   canvas.style.cursor = 'grab'
@@ -1794,7 +1821,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
   if (editing) scene.setEditMode(true)
   scene.setPlaceMode(placing)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
-  scene.open(where.timezone)
+  if (at) scene.arriveAt(at)
+  else scene.open(where.timezone)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(parent, stage) : () => {}
 
   const blur = () => scene.release()

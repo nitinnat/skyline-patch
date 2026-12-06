@@ -1,29 +1,41 @@
 import * as THREE from 'three'
 import { sfx } from '../audio'
-import type { FarmOut } from '../api/types'
 import { buildHero, type Hero } from '../world'
 import { ACTION_SECONDS, type Action, type Pose } from '../world/heroAnim'
 import type { Outfit } from '../world/types'
+import type { FarmOut } from '../api/types'
 import { bridge } from './bridge'
 import { centre } from './farmPlan'
 import { shortestTurn } from './follow'
-import {
-  arrival,
-  type Direction,
-  directionTo,
-  findPath,
-  type Interaction,
-  interactionAt,
-  type Point,
-  surfaceAt,
-} from './grid'
+import { arrival, type Direction, directionTo, findPath, type Interaction, interactionAt, type Point, surfaceAt } from './grid'
 
 const STEP_S = 0.2
 const HERO_SCALE = 1.45
-const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
+export const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
 
-// The player on the farm: where he stands, the route he walks and the keys held, one tile per step.
-export class HeroWalker {
+// The tiles he walks: the farm's, or a building's floor inside.
+export interface Ground<I> {
+  path(from: Point, to: Point): Point[] | null
+  arrival(at: Point, held: Direction | undefined, route: Point[]): { next: Point | null; interaction: I | null }
+  surface(at: Point): 'grass' | 'path'
+  door(at: Point): { bell: boolean } | null
+}
+
+export function farmGround(farm: FarmOut, blocked: Set<string>): Ground<Interaction> {
+  return {
+    path: (from, to) => findPath(farm, blocked, from, to),
+    arrival: (at, held, route) => arrival(farm, blocked, at, held, route),
+    surface: (at) => surfaceAt(farm, at),
+    door(at) {
+      const door = interactionAt(farm, at)
+      return door && door.kind !== 'land' && door.kind !== 'plant' ? { bell: door.kind === 'shop' } : null
+    },
+  }
+}
+
+// The player: where he stands, the route he walks and the keys held, one tile per step. `announce` hears what he comes
+// to rest at, or null as he walks off.
+export class HeroWalker<I extends { kind: string } = Interaction> {
   readonly body = Object.assign(new THREE.Group(), { name: 'hero' })
   tile: Point
   private route: Point[] = []
@@ -36,15 +48,16 @@ export class HeroWalker {
   // Where he steps to within his tile to tend a pot, until he walks on.
   private standing: THREE.Vector3 | null = null
   private hero: Hero | null = null
-  private opened: Interaction | null = null
+  private opened: I | null = null
   private gone = false
 
   constructor(
-    private farm: FarmOut,
-    private blocked: Set<string>,
+    private ground: Ground<I>,
+    start: Point,
     private readonly onTile: (rested: boolean) => void,
+    private readonly announce: (interaction: I | null) => void,
   ) {
-    this.tile = { x: farm.layout.spawn[0], y: farm.layout.spawn[1] }
+    this.tile = start
   }
 
   load(look: { outfit: Outfit; beard: boolean }) {
@@ -67,12 +80,11 @@ export class HeroWalker {
     return this.hero !== null
   }
 
-  // A new farm: the route still heads for the same tile, around whatever now stands in the way.
-  setFarm(farm: FarmOut, blocked: Set<string>) {
-    this.farm = farm
-    this.blocked = blocked
+  // New ground: the route still heads for the same tile, around whatever now stands in the way.
+  setGround(ground: Ground<I>) {
+    this.ground = ground
     const end = this.route.at(-1)
-    this.route = end ? (findPath(farm, blocked, this.tile, end) ?? []) : []
+    this.route = end ? (ground.path(this.tile, end) ?? []) : []
   }
 
   get moving() {
@@ -108,18 +120,23 @@ export class HeroWalker {
   }
 
   // A tap's route, or `undefined` to keep walking where he was going. `opened` is a panel the tap opened at once.
-  walkTo(route: Point[] | undefined, opened: Interaction | null) {
+  walkTo(route: Point[] | undefined, opened: I | null) {
     this.opened = opened
     if (route) this.route = route
   }
 
-  stand(tile: Point) {
+  // Puts him on a tile at once, facing `face`, without announcing what is there.
+  stand(tile: Point, face = this.facing) {
     this.tile = tile
     const { x, z } = centre(tile)
     this.body.position.set(x, 0.02, z)
+    this.body.rotation.y = face
+    this.facing = face
     this.standing = null
     this.step.t = 1
-    this.arrive()
+    this.walking = false
+    this.route = []
+    this.onTile(true)
   }
 
   tick(dt: number) {
@@ -131,7 +148,7 @@ export class HeroWalker {
       if (held) this.facing = FACING[held]
       const next = this.onward().next
       if (next) {
-        if (!this.opened) bridge.emit('interact', null)
+        if (!this.opened) this.announce(null)
         this.walk(next)
       }
     }
@@ -144,7 +161,7 @@ export class HeroWalker {
   }
 
   private onward() {
-    const step = arrival(this.farm, this.blocked, this.tile, this.held.at(-1), this.route)
+    const step = this.ground.arrival(this.tile, this.held.at(-1), this.route)
     this.route.shift()
     return step
   }
@@ -159,7 +176,7 @@ export class HeroWalker {
     this.step.to.set(x, 0.02, z)
     this.step.t = 0
     this.tile = next
-    sfx.play('step', { surface: surfaceAt(this.farm, next) })
+    sfx.play('step', { surface: this.ground.surface(next) })
   }
 
   private advance(dt: number) {
@@ -167,8 +184,8 @@ export class HeroWalker {
     this.body.position.lerpVectors(this.step.from, this.step.to, this.step.t)
     if (this.step.t < 1) return
     this.arrive()
-    const door = !this.walking && interactionAt(this.farm, this.tile)
-    if (door && (door.kind === 'shop' || door.kind === 'shed')) sfx.play('door', { bell: door.kind === 'shop' })
+    const door = !this.walking && this.ground.door(this.tile)
+    if (door) sfx.play('door', door)
   }
 
   private arrive() {
@@ -179,7 +196,7 @@ export class HeroWalker {
       return this.walk(next)
     }
     this.onTile(true)
-    if (interaction?.kind !== this.opened?.kind || !interaction) bridge.emit('interact', interaction)
+    if (interaction?.kind !== this.opened?.kind || !interaction) this.announce(interaction)
     this.opened = null
   }
 

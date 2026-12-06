@@ -1217,3 +1217,50 @@ test('bought land clears in the world before the farm it was bought in is drawn,
   expect(cleared).toHaveBeenCalledExactlyOnceWith('east_meadow')
   expect(stakes()).toEqual([])
 })
+
+test('walking onto the cottage door takes him inside instead of opening a panel', () => {
+  const { scene } = mount()
+  const enter = vi.fn()
+  const interact = vi.fn()
+  offs.push(bridge.on('enter-building', enter), bridge.on('interact', interact))
+
+  scene.press('up')
+  run(scene, 0.1)
+  scene.release()
+  run(scene, 0.5)
+
+  expect(enter).toHaveBeenCalledExactlyOnceWith('cottage')
+  expect(interact).not.toHaveBeenCalledWith({ kind: 'home' })
+})
+
+test('a tap on the cottage walks him to its door and in', () => {
+  const { scene } = mount()
+  const enter = vi.fn()
+  offs.push(bridge.on('enter-building', enter))
+  scene.press('right')
+  run(scene, 0.25)
+  scene.release()
+  run(scene, 0.5)
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 4, y: 3 })
+
+  scene.tap(400, 300)
+  expect(enter).not.toHaveBeenCalled()
+  run(scene, 2)
+
+  expect(enter).toHaveBeenCalledExactlyOnceWith('cottage')
+})
+
+test('coming back out, he stands on the cottage doorstep facing out, and nothing opens', () => {
+  const { scene, stage } = mount()
+  const enter = vi.fn()
+  offs.push(bridge.on('enter-building', enter))
+
+  scene.arriveAt({ x: 5, y: 5 })
+  run(scene, 1)
+
+  const hero = stage.scene.getObjectByName('hero')
+  expect(hero?.position.x).toBeCloseTo(5.5)
+  expect(hero?.position.z).toBeCloseTo(5.5)
+  expect(hero?.rotation.y).toBeCloseTo(0)
+  expect(enter).not.toHaveBeenCalled()
+})

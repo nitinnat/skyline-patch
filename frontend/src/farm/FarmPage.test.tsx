@@ -58,9 +58,10 @@ function heard(
   return listener
 }
 
-function loadGame(factory: () => object | Promise<object>) {
-  vi.doMock('./FarmScene3D', factory)
-  cleanups.push(() => vi.doMock('./FarmScene3D', () => ({ startFarm })))
+// The game module loads lazily; these tests stand in for it, and the real one (over the mocked farm scene) comes back.
+function loadGame(factory: () => { startFarm: unknown } | Promise<{ startFarm: unknown }>) {
+  vi.doMock('./world', async () => ({ startWorld: (await factory()).startFarm }))
+  cleanups.push(() => vi.doUnmock('./world'))
 }
 
 function serveFarm(change: (farm: FarmOut) => void = () => {}) {
@@ -177,7 +178,7 @@ test('a game that fails to load says so, and Try again loads it', async () => {
   expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
   expect(startFarm).not.toHaveBeenCalled()
 
-  vi.doMock('./FarmScene3D', () => ({ startFarm }))
+  vi.doUnmock('./world')
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
   await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, PLAYING))
@@ -876,7 +877,7 @@ test('a scene started again by Try again picks up the placement in progress', as
   await stand(SHED)
   await userEvent.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
 
-  vi.doMock('./FarmScene3D', () => ({ startFarm }))
+  vi.doUnmock('./world')
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
   await waitFor(() =>
@@ -1114,17 +1115,20 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })
 
-const HOME: Interaction = { kind: 'home' }
+const openHome = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: 'Shop' }))
+  await user.click(panel('Shop').getByRole('radio', { name: 'Home' }))
+}
 
-test('the cottage door opens the Home tab: what is built, the next upgrade and the ones after it', async () => {
+test("the shop's Home tab shows what is built, the next upgrade and the ones after it", async () => {
   serveFarm((farm) => {
     farm.level = 9
     farm.coins = 500
     farm.home_level = 1
   })
-  await renderFarm()
+  const { user } = await renderFarm()
 
-  await stand(HOME)
+  await openHome(user)
 
   expect(panel('Shop').getByRole('radio', { name: 'Home' })).toBeChecked()
   await waitFor(() =>
@@ -1166,7 +1170,7 @@ test('buying the next upgrade closes the shop, holds the cottage back, then buil
   const { user } = await renderFarm()
   const hold = heard('hold-home')
   const build = heard('show-upgrade')
-  await stand(HOME)
+  await openHome(user)
 
   await user.click(await panel('Shop').findByRole('button', { name: 'Buy Covered porch' }))
   expect(posted).not.toHaveBeenCalled()
@@ -1188,7 +1192,7 @@ test('a refused upgrade shows the reason on its card', async () => {
   })
   server.use(http.post('/api/farm/home/upgrade', conflict('Window boxes and shutters is already built.')))
   const { user } = await renderFarm()
-  await stand(HOME)
+  await openHome(user)
 
   await user.click(await panel('Shop').findByRole('button', { name: 'Buy Covered porch' }))
   await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Covered porch' }))
