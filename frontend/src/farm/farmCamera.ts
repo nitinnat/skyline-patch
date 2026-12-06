@@ -55,6 +55,9 @@ export interface CameraView extends Placed {
 
 export const around = ({ x, z }: Ground): Box => ({ x: x - 0.5, y: z - 0.5, w: 1, h: 1 })
 
+// This ground and a tile round it: a yard with its fence, as the home view and the yard switch frame it.
+export const widened = ({ x, y, w, h }: Box): Box => ({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 })
+
 const STILL: Ground = { x: 0, z: 0 }
 // How fast a flicked view slows: it coasts on a third as far as a scroll's friction of 4 would carry it.
 const COAST = 12
@@ -101,7 +104,9 @@ export class FarmCamera {
   }
 
   private limits(distance = this.distance) {
-    return viewLimits(distance, this.aspect(), this.map.width, this.map.depth)
+    const { height } = this.view()
+    const top = 1 - (2 * this.inset.top) / Math.max(height, 1)
+    return viewLimits(distance, this.aspect(), this.map.width, this.map.depth, top)
   }
 
   // Where the view goes to show `centre` in the middle of the uncovered area, stopping short of the world's edge. A
@@ -209,9 +214,11 @@ export class FarmCamera {
     return { focus: { ...this.focus }, distance: this.distance, inset: this.inset }
   }
 
-  // Shows a view an earlier scene had, as it was: the first inset after it is an ordinary one, not the opening.
+  // Shows a view an earlier scene had, as it was and at rest: a glide the new scene began before it, such as to a piece
+  // waiting to be placed, ends here. The first inset after it is an ordinary one, not the opening.
   resume({ focus, distance, inset }: CameraView) {
     this.moveTo({ focus, distance })
+    this.mode = { kind: 'free', velocity: STILL }
     this.inset = inset
   }
 
@@ -329,12 +336,23 @@ export class FarmCamera {
     this.reveal(pot)
   }
 
-  // Slides this ground into the uncovered area when it is hidden, at the same zoom unless it would not fit there.
+  // Slides this ground into the uncovered area when it is hidden, at the same zoom unless it would not fit there, or
+  // closer where the world's edge would keep it under the HUD.
   reveal(box: Box) {
     if (this.shows(box)) return
-    const { centre, distance } = this.frame([box])
-    const zoom = Math.max(distance, this.distance)
-    this.aim(() => this.place(centre, zoom), false)
+    const zoom = this.distance
+    this.aim(() => this.showing(box, zoom), false)
+  }
+
+  // Where the view goes to show this ground, and anything up to `tall` on it, in the middle of the uncovered area: at
+  // this zoom, farther if it would not fit, and where the world's edge keeps it under the HUD, just close enough to
+  // show it and a tile round it, no closer than it fits.
+  private showing(box: Box, zoom: number, tall = 0): Placed {
+    const { centre, distance } = this.frame([box], tall)
+    for (let at = this.clamp(Math.max(distance, zoom)); ; at = Math.max(this.clamp(distance), at * 0.95)) {
+      const { placed } = this.placeAt(centre, at)
+      if (at <= this.clamp(distance) || this.shows(widened(box), placed)) return placed
+    }
   }
 
   // A pan, a pinch or Find me under a sheet or during a visit makes the view the player's: nothing restores an
@@ -345,8 +363,8 @@ export class FarmCamera {
     this.beforeVisit = null
   }
 
-  // Whether this ground shows whole in the uncovered area.
-  private shows({ x, y, w, h }: Box) {
+  // Whether this ground shows whole in the uncovered area, now or from another view.
+  private shows({ x, y, w, h }: Box, { focus, distance }: Placed = this) {
     const { width, height } = this.view()
     const { left, right, top, bottom } = this.inset
     return [
@@ -355,7 +373,7 @@ export class FarmCamera {
       { x, z: y + h },
       { x: x + w, z: y + h },
     ].every((corner) => {
-      const [across, up] = screenOf(corner, this.focus, this.distance, this.aspect())
+      const [across, up] = screenOf(corner, focus, distance, this.aspect())
       const [px, py] = [((across + 1) / 2) * width, ((1 - up) / 2) * height]
       return px >= left && px <= width - right && py >= top && py <= height - bottom
     })
@@ -439,10 +457,7 @@ export class FarmCamera {
         this.mode = { kind: 'free', velocity: STILL }
       }
     } else {
-      const goal = this.alongside
-        ? this.frame([around(hero), this.alongside.box], this.alongside.tall)
-        : { centre: hero, distance: this.wanted }
-      const placed = this.place(goal.centre, Math.max(goal.distance, this.alongside?.distance ?? 0))
+      const placed = this.following(hero)
       this.distance = approach(this.distance, placed.distance, dt, 4)
       const { focus } = placed
       this.focus = { x: approach(this.focus.x, focus.x, dt, 5), z: approach(this.focus.z, focus.z, dt, 5) }
@@ -454,6 +469,16 @@ export class FarmCamera {
     }
     this.focus = { x: bound(this.focus.x, rest.x), z: bound(this.focus.z, rest.z) }
     return this.mode.kind === 'free' || this.mode.kind === 'follow'
+  }
+
+  // Where following goes: to the hero, or on a visit to him and his pot together, or to the pot alone where the world's
+  // edge would keep the two of them from showing it in the uncovered area.
+  private following(hero: Ground): Placed {
+    if (!this.alongside) return this.place(hero, this.wanted)
+    const { box, tall, distance } = this.alongside
+    const both = this.frame([around(hero), box], tall)
+    const placed = this.place(both.centre, Math.max(both.distance, distance))
+    return this.shows(box, placed) ? placed : this.showing(box, placed.distance, tall)
   }
 
   // The ground at the middle of the uncovered area.

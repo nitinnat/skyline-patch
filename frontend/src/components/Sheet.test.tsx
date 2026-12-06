@@ -123,3 +123,20 @@ test('a reward that lands after its sheet has gone never dips the sheet opened s
 
   expect(cover).not.toHaveBeenCalledWith(at(SNAPS[0]))
 })
+
+test('a wide sheet tells the farm what it covers only once it knows where it stands, never the whole screen first', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => Object.assign(original(query), { matches: query === '(min-width: 1024px)' })
+  vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(window.innerWidth - 444)
+  const cover = vi.fn()
+
+  render(
+    <Sheet title="Lemon" onCover={cover} onClose={() => {}}>
+      <p>Inside</p>
+    </Sheet>,
+  )
+
+  expect(cover).not.toHaveBeenCalledWith({ bottom: 0, right: window.innerWidth })
+  expect(cover).toHaveBeenLastCalledWith({ bottom: 0, right: 444 })
+  window.matchMedia = original
+})

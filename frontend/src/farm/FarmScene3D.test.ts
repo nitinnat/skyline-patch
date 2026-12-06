@@ -12,6 +12,7 @@ import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, pointOf } from './grid'
 import { fadesIn } from './heroWalker'
+import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
@@ -1565,4 +1566,64 @@ test('coming back out of a building keeps the farm zoom he went in with', () => 
 
   expect(back.scene.camera.distance).toBeCloseTo(saved.distance, 2)
   expect(back.scene.camera.mode.kind).toBe('follow')
+})
+
+test('coming back out of the shed with a piece to place keeps the farm zoom, not the new scene\'s first framing', () => {
+  const { scene } = mount(withPond())
+  scene.zoomBy(1.4)
+  run(scene, 1)
+  const saved = scene.camera.snapshot()
+
+  const back = mount(withPond())
+  back.scene.camera.focus = { x: 0, z: 0 }
+  back.scene.camera.distance = 20
+  back.scene.setPlaceMode({ id: 50, at: null, turns: 0 })
+  back.scene.tick(1 / 60)
+  back.scene.arriveAt({ x: 5, y: 5 }, saved)
+  run(back.scene, 3)
+
+  expect(back.scene.camera.distance).toBeCloseTo(saved.distance, 2)
+})
+
+test('on a phone, the yard switch and the home view frame each yard with its fence and a tile of ground round it', () => {
+  const { scene } = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  const hud = { left: 0, right: 0, top: 168, bottom: 84 }
+  scene.setInset(hud)
+  const shown = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
+    [
+      [x - 1, y - 1],
+      [x + w + 1, y - 1],
+      [x - 1, y + h + 1],
+      [x + w + 1, y + h + 1],
+    ].every(([cx, cz]) => {
+      const [across, up] = screenOf({ x: cx, z: cz }, scene.camera.focus, scene.camera.distance, 390 / 844)
+      const [px, py] = [((across + 1) / 2) * 390, ((1 - up) / 2) * 844]
+      return px >= 0 && px <= 390 && py >= hud.top && py <= 844 - hud.bottom
+    })
+
+  for (const yard of demoFarm.layout.yards) {
+    scene.focusYard(yard.area_id)
+    run(scene, 3)
+    expect(shown(yard)).toBe(true)
+  }
+  scene.frameHome()
+  expect(demoFarm.layout.yards.some(shown)).toBe(true)
+})
+
+test('a finger flick keeps the view coasting after the finger lifts', () => {
+  vi.useFakeTimers()
+  const { scene } = mount()
+  const input = createInput(scene)
+  input.down(gesture('pointerdown', 600, 'touch'))
+  for (const x of [570, 530, 480, 420, 350]) {
+    vi.advanceTimersByTime(16)
+    input.move(gesture('pointermove', x, 'touch'))
+    scene.tick(1 / 60)
+  }
+  input.up(gesture('pointerup', 350, 'touch'))
+  const released = { ...scene.camera.focus }
+  run(scene, 1)
+
+  expect(scene.camera.focus.x - released.x).toBeGreaterThan(0.5)
+  vi.useRealTimers()
 })

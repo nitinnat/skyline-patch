@@ -153,7 +153,7 @@ export function Sheet({
   useEffect(() => {
     if (!onCover) return
     if (!open) return onCover(UNCOVERED)
-    if (wide) return onCover({ bottom: 0, right: window.innerWidth - left })
+    if (wide) return onCover({ bottom: 0, right: left && window.innerWidth - left })
     onCover({ bottom: snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height, right: 0 })
   }, [onCover, open, wide, snapping, point, height, left])
   useEffect(() => () => onCover?.(UNCOVERED), [onCover])
