@@ -697,3 +697,46 @@ test('Cancel while a plant is saving never removes its pot, and the plant is kep
   expect(removed).not.toHaveBeenCalled()
   expect(garden.areas[0].pots.find(({ id }) => id === 20)?.plants.map(({ name }) => name)).toEqual(['Tulsi'])
 })
+
+test('Landscape puts a swatch in hand, buys each stroke as it is let go and hands the swatch back on Done', async () => {
+  const { user } = await editFarm()
+  const tools = vi.fn()
+  offs.push(bridge.on('set-landscape-tool', tools))
+  const bought: unknown[] = []
+  server.use(
+    http.post('/api/farm/landscape', async ({ request }) => {
+      bought.push(await request.json())
+      return HttpResponse.json({ coins: 80, spent: 8 })
+    }),
+  )
+
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+  expect(tools).toHaveBeenLastCalledWith({ kind: 'gravel', group: 'ground' })
+  await user.click(screen.getByRole('tab', { name: 'Edges' }))
+  expect(tools).toHaveBeenLastCalledWith({ kind: 'edging', group: 'edge' })
+  await user.click(screen.getByRole('button', { name: /Hedge/ }))
+  expect(tools).toHaveBeenLastCalledWith({ kind: 'hedge', group: 'edge' })
+
+  await act(() => bridge.emit('stroke-preview', { count: 3, cost: 24 }))
+  expect(screen.getByRole('status')).toHaveTextContent('3 spots · 24 coins')
+  const spots = [{ x: 10, y: 20, layer: 'edge_n' as const }]
+  await act(() => bridge.emit('landscape-stroke', { kind: 'hedge', spots }))
+  await waitFor(() => expect(bought).toEqual([{ kind: 'hedge', spots }]))
+
+  await user.click(screen.getByRole('button', { name: 'Done' }))
+  expect(tools).toHaveBeenLastCalledWith(null)
+  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+})
+
+test('a stroke the farm refuses is wiped from the ground and the tray says why', async () => {
+  const { user } = await editFarm()
+  const wiped = vi.fn()
+  offs.push(bridge.on('clear-stroke', wiped))
+  server.use(http.post('/api/farm/landscape', () => HttpResponse.json({ detail: 'Not enough coins.' }, { status: 409 })))
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+
+  await act(() => bridge.emit('landscape-stroke', { kind: 'gravel', spots: [{ x: 10, y: 20, layer: 'ground' }] }))
+
+  expect(await screen.findByText('Not enough coins.')).toBeInTheDocument()
+  expect(wiped).toHaveBeenCalledOnce()
+})

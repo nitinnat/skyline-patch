@@ -77,6 +77,36 @@ ITEMS = {item.key: item for item in CATALOGUE}
 
 
 @dataclass(frozen=True)
+class Material:
+    key: str
+    name: str
+    layer: str
+    price: int
+
+
+# Bought by the tile in Arrange, apart from the shop's catalogue and the year simulation. Ground and paths share a
+# tile's floor, hedges and edging stand on its edges, and scenery plants are decorations: no quests, never a real plant.
+LANDSCAPING = (
+    Material("gravel", "Gravel", "ground", 2),
+    Material("mulch", "Bark mulch", "ground", 2),
+    Material("flagstone", "Flagstone", "ground", 4),
+    Material("brick", "Brick", "ground", 4),
+    Material("flower_border", "Flower border", "ground", 6),
+    Material("gravel_path", "Gravel path", "path", 3),
+    Material("stone_path", "Stone path", "path", 5),
+    Material("edging", "Stone edging", "edge", 2),
+    Material("hedge", "Hedge", "edge", 8),
+    Material("box_shrub", "Box ball", "plant", 15),
+    Material("flowering_shrub", "Flowering shrub", "plant", 20),
+    Material("conifer", "Slim conifer", "plant", 25),
+    Material("ornamental_tree", "Ornamental tree", "plant", 40),
+)
+MATERIALS = {material.key: material for material in LANDSCAPING}
+# Where each kind of material is stored on a tile.
+LAYERS = {"ground": ("ground",), "path": ("ground",), "edge": ("edge_n", "edge_w"), "plant": ("plant",)}
+
+
+@dataclass(frozen=True)
 class Plot:
     key: str
     name: str

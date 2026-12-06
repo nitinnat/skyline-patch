@@ -69,12 +69,15 @@ import {
   placeable,
   type Point,
   pointOf,
+  spotKey,
   spotNear,
   tapAction,
   trapped,
   visitRoute,
 } from './grid'
 import { FACING, farmGround, HeroWalker } from './heroWalker'
+import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
+import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
@@ -183,6 +186,11 @@ export class FarmScene3D implements Surface {
   private sheeted: number | null = null
   private lifted: Lifted | null = null
   private selecting: Selecting | null = null
+  private tool: Tool | null = null
+  // The spots a landscaping stroke has painted so far, and the tile or grid corner it last reached.
+  private stroke: { spots: Map<string, Spot>; last: Point } | null = null
+  private landscape: Landscape
+  private landscapeKey = ''
   private readonly settling = new Map<number, Settling>()
   private frozenUntil = 0
   private readonly glow = new Glow()
@@ -255,6 +263,7 @@ export class FarmScene3D implements Surface {
     this.look = worldLook(season.mix)
     this.meadow = buildMeadow([], this.look)
     this.overgrowth = buildMeadow([], this.look)
+    this.landscape = new Landscape(this.look)
     this.farm = farm
     this.plan = planFarm(farm)
     this.home = { kind: 'shown', level: farm.home_level }
@@ -281,7 +290,7 @@ export class FarmScene3D implements Surface {
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
-    scene.add(this.land, this.things, this.decorations, this.living.group, this.walker.body, this.overlay.group)
+    scene.add(this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.walker.body, this.overlay.group)
     this.draw()
     this.walker.stand(this.walker.tile)
   }
@@ -398,8 +407,15 @@ export class FarmScene3D implements Surface {
     return this.placing !== null && placeable(this.farm, this.walker.tile, tile, this.placing, this.placeTurns)
   }
 
-  // A mouse over a free spot moves the hovering ghost there.
+  // A mouse over a free spot moves the hovering ghost there; with a landscaping swatch in hand, it shows the spot a
+  // press would paint.
   aim(clientX: number, clientY: number) {
+    if (this.brushing() && !this.stroke) {
+      const at = this.brushPoint(clientX, clientY)
+      const spots = at && this.tool ? this.spotsTo(this.tool, at, at) : []
+      if (this.tool) this.overlay.setStroke(spots, swatchOf(this.tool), 0.35)
+      return
+    }
     const tile = this.tileUnder(clientX, clientY)
     if (this.ghost?.aiming && tile && this.placeableHere(tile)) this.aimAt(tile)
   }
@@ -688,6 +704,10 @@ export class FarmScene3D implements Surface {
   // Overview glides out to the whole farm; a second press brings the gardener back, as Find me does.
   overview() {
     if (this.overviewing) return this.findHero()
+    this.wholeFarm()
+  }
+
+  private wholeFarm() {
     this.shot = null
     this.overviewing = true
     this.camera.overview(this.overviewBoxes(), reducedMotion())
@@ -1081,6 +1101,74 @@ export class FarmScene3D implements Surface {
     this.cancelVisits()
   }
 
+  // Landscaping looks over the whole farm rather than the yard Arrange keeps in view, and gives the yard back after.
+  setLandscapeTool(tool: Tool | null) {
+    this.endStroke(false)
+    if (tool && !this.tool) {
+      this.camera.keep(null)
+      this.wholeFarm()
+    } else if (!tool && this.tool && this.editing) this.camera.keep(this.arrangedYard() || null)
+    this.tool = tool
+    this.setCursor(tool ? 'crosshair' : 'grab')
+  }
+
+  brushing() {
+    return this.editing && this.tool !== null
+  }
+
+  // The tile under the pointer for a swatch laid on tiles, or the nearest grid corner for one laid along edges.
+  private brushPoint(clientX: number, clientY: number): Point | null {
+    const hit = this.floorPoint(clientX, clientY)
+    if (!hit || !this.tool) return null
+    const snap = tilesOnly(this.tool.group) ? Math.floor : Math.round
+    return { x: snap(hit.x), y: snap(hit.z) }
+  }
+
+  private spotsTo(tool: Tool, from: Point, to: Point): Spot[] {
+    const spots = tilesOnly(tool.group)
+      ? tilesBetween(from, to).map((at) => ({ ...at, layer: layerOf(tool.group) }))
+      : edgesBetween(from, to)
+    return changes(this.farm, tool, spots)
+  }
+
+  beginStroke(clientX: number, clientY: number) {
+    const at = this.brushPoint(clientX, clientY)
+    if (!at) return
+    this.stroke = { spots: new Map(), last: at }
+    this.strokeTo(at)
+  }
+
+  dragStroke(clientX: number, clientY: number) {
+    const at = this.brushPoint(clientX, clientY)
+    if (at) this.strokeTo(at)
+  }
+
+  private strokeTo(at: Point) {
+    const { stroke, tool } = this
+    if (!stroke || !tool) return
+    for (const spot of this.spotsTo(tool, stroke.last, at)) stroke.spots.set(spotKey(spot), spot)
+    stroke.last = at
+    const spots = [...stroke.spots.values()]
+    this.overlay.setStroke(spots, swatchOf(tool))
+    bridge.emit('stroke-preview', { count: spots.length, cost: spots.length * priceOf(this.farm, tool.kind) })
+  }
+
+  // A stroke let go keeps its spots painted until the farm that has them is drawn, or `clearStroke` says it failed.
+  endStroke(commit: boolean): Stroke | null {
+    const { stroke, tool } = this
+    this.stroke = null
+    bridge.emit('stroke-preview', null)
+    if (!stroke || !tool || !commit || !stroke.spots.size) {
+      this.clearStroke()
+      return null
+    }
+    return { kind: tool.kind, spots: [...stroke.spots.values()] }
+  }
+
+  clearStroke() {
+    this.overlay.setStroke([])
+  }
+
   setEditMode(on: boolean) {
     this.editing = on
     this.cancelVisits()
@@ -1419,6 +1507,12 @@ export class FarmScene3D implements Surface {
       this.landKey = key
       this.rebuildLand()
     }
+    const laid = JSON.stringify([this.farm.landscape, this.farm.layout.rows])
+    if (laid !== this.landscapeKey) {
+      this.landscapeKey = laid
+      this.landscape.set(this.farm)
+      this.clearStroke()
+    }
     const before = new Map([...this.models].map(([id, model]) => [id, model.userData.marker as THREE.Object3D | undefined]))
     const held = this.lifted && this.models.get(this.lifted.potId)?.position.clone()
     const first = !this.stages.size && !this.models.size
@@ -1555,8 +1649,13 @@ export class FarmScene3D implements Surface {
   }
 
   private regrow() {
-    const { layout, pots, decorations } = this.farm
-    const key = JSON.stringify([layout.rows, pots.map(({ tiles }) => tiles), decorations.map(({ x, y, turns }) => [x, y, turns])])
+    const { layout, pots, decorations, landscape } = this.farm
+    const key = JSON.stringify([
+      layout.rows,
+      pots.map(({ tiles }) => tiles),
+      decorations.map(({ x, y, turns }) => [x, y, turns]),
+      landscape,
+    ])
     if (key === this.meadowKey) return
     this.meadowKey = key
     this.stage.scene.remove(this.meadow.group)
@@ -1767,6 +1866,7 @@ export class FarmScene3D implements Surface {
     this.shadows.dispose()
     this.meadow.dispose()
     this.overgrowth.dispose()
+    this.landscape.dispose()
     disposeOwned(this.land)
     this.glow.dispose()
   }
@@ -1847,6 +1947,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('move-decoration-result', ({ id, ok }) => scene.decorationResult(id, ok)),
     bridge.on('clear-selection', () => scene.clearSelection()),
+    bridge.on('set-landscape-tool', (tool) => scene.setLandscapeTool(tool)),
+    bridge.on('clear-stroke', () => scene.clearStroke()),
     bridge.on('focus-yard', (areaId) => scene.focusYard(areaId)),
     bridge.on('sheet-pot', (potId) => scene.noteSheet(potId)),
     bridge.on('sheet-decoration', (id) => scene.noteDecorationSheet(id)),

@@ -81,6 +81,8 @@ const farm: FarmOut = {
   home_level: 0,
   home: demoFarm.home,
   land: [],
+  landscape: [],
+  landscaping: demoFarm.landscaping,
 }
 const walled: FarmOut = { ...farm, layout: { ...farm.layout, rows: NO_GATE } }
 const crowded: FarmOut = { ...farm, pots: [pot(1, 4, 6), pot(2, 3, 6), pot(3, 5, 6), pot(4, 4, 5)] }

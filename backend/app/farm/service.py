@@ -10,13 +10,25 @@ from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
-from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND, PLOTS, Item
-from app.farm.layout import Building, FarmLayout, build_layout, can_place
+from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND, LANDSCAPING, LAYERS, MATERIALS, PLOTS, Item
+from app.farm.layout import Building, FarmLayout, build_layout, can_landscape, can_place
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
 from app.journal.service import fresh_milestones
-from app.models import Area, CareLog, Garden, LandPlot, OwnedDecoration, Plant, Pot, Quest, QuestStatus, Sighting
+from app.models import (
+    Area,
+    CareLog,
+    Garden,
+    LandPlot,
+    LandscapeTile,
+    OwnedDecoration,
+    Plant,
+    Pot,
+    Quest,
+    QuestStatus,
+    Sighting,
+)
 from app.quests.economy import level_progress
 from app.quests.titles import quest_title
 from app.season import season_on
@@ -141,6 +153,12 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "land": [
             {**asdict(plot), **asdict(layout.land[plot.key]), "owned": plot.key in layout.owned} for plot in LAND
         ],
+        "landscape": (
+            await session.scalars(
+                select(LandscapeTile).where(LandscapeTile.garden_id == garden.id).order_by(LandscapeTile.id)
+            )
+        ).all(),
+        "landscaping": LANDSCAPING,
     }
 
 
@@ -240,16 +258,71 @@ async def get_decoration(session: AsyncSession, garden: Garden, decoration_id: i
     return decoration
 
 
+async def decoration_tiles(session: AsyncSession, garden: Garden, skip: int | None = None) -> set[tuple[int, int]]:
+    placed = await session.execute(
+        select(OwnedDecoration.item_key, OwnedDecoration.x, OwnedDecoration.y, OwnedDecoration.turns).where(
+            OwnedDecoration.garden_id == garden.id,
+            OwnedDecoration.id.is_distinct_from(skip),
+            OwnedDecoration.x.is_not(None),
+        )
+    )
+    return {tile for other in placed for tile in ITEMS[other.item_key].tiles(other.x, other.y, other.turns)}
+
+
+async def landscape(
+    session: AsyncSession, garden: Garden, kind: str | None, spots: list[tuple[int, int, str]]
+) -> dict[str, Any]:
+    """One stroke of one material, or of grass (`kind` None) clearing what was laid. Only the spots it changes are
+    paid for, and strokes queue on the garden row so two at once never pay twice for a tile."""
+    material = MATERIALS.get(kind) if kind else None
+    if kind and material is None:
+        raise HTTPException(404, "Material not found.")
+    await lock_farm(session, garden)
+    if material:
+        layout = await load_layout(session, garden)
+        taken = await decoration_tiles(session, garden)
+        if not all(
+            layer in LAYERS[material.layer] and can_landscape(layout, x, y, layer, taken) for x, y, layer in spots
+        ):
+            raise HTTPException(409, "That can't go there.")
+    laid = {
+        (tile.x, tile.y, tile.layer): tile
+        for tile in await session.scalars(select(LandscapeTile).where(LandscapeTile.garden_id == garden.id))
+    }
+    changed = [spot for spot in dict.fromkeys(spots) if (laid[spot].kind if spot in laid else None) != kind]
+    spent = material.price * len(changed) if material else 0
+    coins = await session.scalar(
+        update(Garden)
+        .where(Garden.id == garden.id, Garden.coins >= spent)
+        .values(coins=Garden.coins - spent)
+        .returning(Garden.coins)
+        .execution_options(synchronize_session=False)
+    )
+    if coins is None:
+        raise HTTPException(409, "Not enough coins.")
+    for x, y, layer in changed:
+        tile = laid.get((x, y, layer))
+        if tile and kind:
+            tile.kind = kind
+        elif tile:
+            await session.delete(tile)
+        else:
+            session.add(LandscapeTile(garden_id=garden.id, x=x, y=y, layer=layer, kind=kind))
+    logger.info(
+        "[landscape] garden=%s kind=%s spots=%s changed=%s spent=%s coins=%s",
+        garden.id, kind, len(spots), len(changed), spent, coins,
+    )
+    return {"coins": coins, "spent": spent}
+
+
 async def place_decoration(
     session: AsyncSession, garden: Garden, decoration_id: int, x: int, y: int, turns: int
 ) -> OwnedDecoration:
     decoration = await get_decoration(session, garden, decoration_id)
-    others = await session.execute(
-        select(OwnedDecoration.item_key, OwnedDecoration.x, OwnedDecoration.y, OwnedDecoration.turns).where(
-            OwnedDecoration.garden_id == garden.id, OwnedDecoration.id != decoration.id, OwnedDecoration.x.is_not(None)
-        )
+    plants = await session.execute(
+        select(LandscapeTile.x, LandscapeTile.y).where(LandscapeTile.garden_id == garden.id, LandscapeTile.layer == "plant")
     )
-    taken = {tile for other in others for tile in ITEMS[other.item_key].tiles(other.x, other.y, other.turns)}
+    taken = await decoration_tiles(session, garden, decoration.id) | {(plant.x, plant.y) for plant in plants}
     if not fits(await load_layout(session, garden), ITEMS[decoration.item_key], x, y, turns, taken):
         raise HTTPException(409, "That spot is taken.")
     decoration.x, decoration.y, decoration.turns = x, y, turns

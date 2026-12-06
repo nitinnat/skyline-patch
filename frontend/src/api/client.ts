@@ -18,6 +18,8 @@ import type {
   HistoryEntry,
   Journal,
   LandBought,
+  Landscaped,
+  LandscapeTile,
   OnlinePlant,
   PairedDevice,
   PairingCode,
@@ -140,6 +142,8 @@ export const api = {
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
   placeDecoration: (id: number, x: number, y: number, turns: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
+  landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>
+    send<Landscaped>('POST', '/farm/landscape', { kind, spots }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),

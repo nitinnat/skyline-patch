@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, keys } from '../api/queries'
 import type { Area, Decoration, FarmOut } from '../api/types'
-import { CheckIcon, LayoutIcon, PlusIcon } from '../components/icons'
+import { CheckIcon, LayoutIcon, LeafIcon, PlusIcon } from '../components/icons'
 import type { Cover } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
@@ -15,6 +15,7 @@ import { PotPanel } from '../setup/PotPanel'
 import { bridge } from './bridge'
 import { DecorationSheet } from './DecorationSheet'
 import { owned } from './grid'
+import { LandscapeTray } from './LandscapeTray'
 import { shedNames } from './shedLabels'
 
 type Mode =
@@ -23,6 +24,7 @@ type Mode =
   | { kind: 'decoration'; id: number }
   | { kind: 'pick'; areaId: number; target: PickerTarget; back?: number }
   | { kind: 'move'; potId: number }
+  | { kind: 'landscape' }
 
 const REFUSED = {
   occupied: 'That spot is taken.',
@@ -75,11 +77,13 @@ export function FarmEditor({
   farm,
   onDone,
   onCover,
+  scene,
 }: {
   areas: Area[]
   farm: FarmOut
   onDone: () => void
   onCover: (cover: Cover) => void
+  scene: number
 }) {
   const client = useQueryClient()
   const [mode, setMode] = useState<Mode>({ kind: 'idle' })
@@ -185,6 +189,7 @@ export function FarmEditor({
   })
 
   const area = selection && areas.find(({ id }) => id === selection.areaId)
+  if (mode.kind === 'landscape') return <LandscapeTray scene={scene} onDone={idle} />
   // On a laptop the cards step left of the open sheet (27rem wide) so it never covers the button that opened it.
   const card =
     'glass pointer-events-auto w-full max-w-xl rounded-[1.25rem] transition-[margin] duration-[450ms] ease-(--ease-drawer) ' +
@@ -246,12 +251,25 @@ export function FarmEditor({
             </Button>
           )}
         </div>
-        {!moving && areas.length > 0 && (
-          <div className="flex justify-start">
-            <AddSeveral
-              areas={areas}
-              onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
-            />
+        {!moving && (
+          <div className="flex justify-start gap-2">
+            {areas.length > 0 && (
+              <AddSeveral
+                areas={areas}
+                onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
+              />
+            )}
+            <Button
+              look="quiet"
+              size="sm"
+              onClick={() => {
+                play('open')
+                if (selection) clearSelection()
+                setMode({ kind: 'landscape' })
+              }}
+            >
+              <LeafIcon size={16} /> Landscape
+            </Button>
           </div>
         )}
       </div>

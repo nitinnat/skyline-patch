@@ -11,6 +11,8 @@ from app.farm.schemas import (
     DecorationOut,
     FarmOut,
     LandBought,
+    Landscaped,
+    LandscapeIn,
     PlaceIn,
     SightingOut,
     UpgradeHomeOut,
@@ -20,6 +22,7 @@ from app.farm.service import (
     buy_item,
     buy_land,
     farm_view,
+    landscape,
     list_sightings,
     place_decoration,
     record_sighting,
@@ -69,6 +72,15 @@ async def buy_plot(
     bought = await buy_land(session, garden, plot_key, now)
     await session.commit()
     return bought
+
+
+@router.post("/landscape", response_model=Landscaped)
+async def lay(
+    body: LandscapeIn, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    laid = await landscape(session, garden, body.kind, [(spot.x, spot.y, spot.layer) for spot in body.spots])
+    await session.commit()
+    return laid
 
 
 @router.post("/decorations/{decoration_id}/place", response_model=DecorationOut)
