@@ -1,9 +1,10 @@
+from collections import Counter
 from datetime import timedelta
 
 import pytest
 
 from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND
-from app.quests.simulate import DAYS, LATITUDE, START, simulate, weekly_table
+from app.quests.simulate import DAYS, LATITUDE, START, WANTED, saved_for, simulate, weekly_table
 from app.season import season_on
 
 FIRST_MONTHS = 90
@@ -16,6 +17,11 @@ UPGRADE_WAIT = 28
 @pytest.fixture(scope="module", params=["watered", "soil_wet"])
 def year(request):
     return simulate(request.param)
+
+
+@pytest.fixture(scope="module", params=["watered", "soil_wet"])
+def two_years(request):
+    return simulate(request.param, days=2 * DAYS)
 
 
 def test_the_simulation_is_deterministic():
@@ -86,3 +92,11 @@ def test_the_table_has_a_row_a_week(year):
 
     assert table[0].split() == ["week", "level", "coins", "earned", "owned", "collected", "land", "home"]
     assert len(table) == 1 + DAYS // 7
+
+
+def test_the_big_pieces_are_goals_for_the_second_year_and_every_piece_is_bought_within_two(two_years):
+    bought = Counter(key for day in two_years for key in day.bought if key in ITEMS)
+    first = {key: next(day.day for day in two_years if key in day.bought) for key in bought}
+
+    assert bought == WANTED, weekly_table(two_years)
+    assert all(first[item.key] > DAYS for item in filter(saved_for, CATALOGUE)), first
