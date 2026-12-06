@@ -76,6 +76,7 @@ export function playSeasonFlourish(parent: THREE.Object3D, season: Season, area:
     ? new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
     : new THREE.MeshLambertMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false })
   const mesh = new THREE.InstancedMesh(geometry, material, count)
+  mesh.name = 'season-flourish'
   mesh.frustumCulled = false
   const seeds = Array.from({ length: count }, (_, i) => ({
     x: rand(i + 1) * (area.w + 4) - 2,

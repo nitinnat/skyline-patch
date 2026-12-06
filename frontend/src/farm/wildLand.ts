@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import type { WorldLook } from '../world/palette'
 import { type Season, type SeasonMix, SEASONS } from '../world/season'
 import { Builder, IDENTITY } from '../world/plants/kit'
-import { cylinder, geo, paint, part, rounded, TREE } from './farmModels'
+import { cylinder, geo, outlineOf, paint, part, rounded, TREE } from './farmModels'
 import type { FarmPlan, Wild } from './farmPlan'
 import type { Point } from './grid'
+import { shadowTwin } from './slim'
 
 type Sign = (text: string, w: number, h: number) => THREE.Mesh
 
@@ -134,7 +135,7 @@ function instances(geometry: THREE.BufferGeometry, material: THREE.Material, cou
 // Old fruit trees: a short leaning trunk under a broad low crown, white with blossom in spring, hung with red fruit
 // from midsummer into autumn, and bare in winter.
 function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
-  const group = new THREE.Group()
+  const group = Object.assign(new THREE.Group(), { name: 'fruit-trees' })
   if (!spots.length) return group
   const matrix = new THREE.Matrix4()
   const turn = new THREE.Quaternion()
@@ -157,11 +158,12 @@ function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
   const tint = new THREE.Color()
   TREE.round().forEach((layer, k) => {
     const mesh = instances(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), spots.length)
+    mesh.name = `fruit-crown-${k}`
     spots.forEach((spot, i) => {
       mesh.setMatrixAt(i, place(i, spot, 0.78, 1.45 - k * 0.08, 0.06))
       mesh.setColorAt(i, tint.copy(crown).multiplyScalar(0.86 + k * 0.1 + (i % 3) * 0.03))
     })
-    group.add(mesh)
+    group.add(mesh, shadowTwin(mesh, outlineOf(layer)))
   })
   const ripe = mix.summer * 0.6 + mix.autumn
   if (ripe < 0.3) return group
@@ -215,7 +217,7 @@ function ribbon(curve: THREE.Curve<THREE.Vector3>, width: number, steps: number)
 // The shallow brook: clear slate water between muddy banks set with stones, running on to the edge of the map, and
 // iced over in deep winter.
 function brook(water: Point[], bridges: Point[], mix: SeasonMix) {
-  const group = new THREE.Group()
+  const group = Object.assign(new THREE.Group(), { name: 'brook' })
   const tiles = course([...water, ...bridges])
   if (tiles.length < 2) return group
   const centres = tiles.map(({ x, y }) => new THREE.Vector3(x + 0.5, 0, y + 0.5))
@@ -254,7 +256,7 @@ function brook(water: Point[], bridges: Point[], mix: SeasonMix) {
 
 // A small arched footbridge of planks across the brook, with a rail on each side.
 function footbridge({ x, y }: Point, across: boolean) {
-  const bridge = new THREE.Group()
+  const bridge = Object.assign(new THREE.Group(), { name: 'footbridge' })
   for (let k = -3; k <= 3; k++) {
     const along = k * 0.2
     part(bridge, rounded(0.18, 0.05, 0.78, 0.015), paint(k % 2 ? WOOD : 0xa77852), along, 0.07 + 0.07 * Math.cos(along * 1.6), 0)

@@ -4,6 +4,7 @@ import { frosted } from '../world/frost'
 import { MEADOW, type WorldLook } from '../world/palette'
 import { at, blob, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
 import { freeForDecoration, laid, type Point, spotKey, within } from './grid'
+import { slim, VIEW_ERROR } from './slim'
 
 export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell' | 'tall' | 'shrub'
 
@@ -105,6 +106,7 @@ export function meadowGround(width: number, depth: number, grass: Point[], rows:
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(index)
   const mesh = new THREE.Mesh(geometry, frosted(new THREE.MeshStandardMaterial({ map: texture, roughness: 1 })))
+  mesh.name = 'meadow-ground'
   mesh.receiveShadow = true
   return mesh
 }
@@ -342,7 +344,7 @@ const SIZES: Record<DetailKind, number> = {
 const made = new Map<DetailKind, THREE.BufferGeometry>()
 const geometryOf = (kind: DetailKind) => {
   let found = made.get(kind)
-  if (!found) made.set(kind, (found = GEOMETRIES[kind]()))
+  if (!found) made.set(kind, (found = slim(GEOMETRIES[kind](), VIEW_ERROR / SIZES[kind])))
   return found
 }
 
@@ -386,6 +388,7 @@ export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, part
       const mine = details.filter((detail) => detail.kind === kind && partOf(detail) === part && blooming(detail))
       if (!mine.length) return []
       const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, mine.length)
+      mesh.name = `meadow-${kind}`
       mesh.receiveShadow = true
       mine.forEach(({ x, z, turn, scale }, i) => {
         const height = scale * SIZES[kind] * (buried[kind] ?? 1)

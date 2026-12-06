@@ -7,6 +7,7 @@ import { hash, rng } from '../world/plants/kit'
 import { instanced, placed } from './farmLand'
 import { paint, TREE } from './farmModels'
 import { type Links, pathLinks } from './landscape'
+import { outline, shadowTwin, slim } from './slim'
 
 // Surfaces repeat every two tiles, so a pattern never lines up with the grid.
 const PERIOD = 2
@@ -228,13 +229,14 @@ class Flats {
     if (links.right) this.rect(cx + half, cz - half, x + 1, cz + half, y)
   }
 
-  mesh(material: THREE.Material) {
+  mesh(name: string, material: THREE.Material) {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
     geometry.setIndex(this.index)
     const mesh = new THREE.Mesh(geometry, material)
+    mesh.name = `landscape-${name}`
     mesh.receiveShadow = true
     return mesh
   }
@@ -307,6 +309,8 @@ function coniferGeometry() {
 
 const shade = new THREE.Color()
 const SNOW = new THREE.Color(LANDSCAPE.snow)
+// The landscaping that casts a shadow, each through a simplified outline of itself.
+const CASTERS = ['hedge', 'box', 'shrub', 'conifer', 'crown', 'tuft']
 const turnOf = (tile: LandscapeTile, salt: string) => rng(hash(`${salt}:${tile.x},${tile.y}`))
 
 // Everything laid on the farm in Arrange's landscaping, built once per landscape: each painted surface and each path is
@@ -319,10 +323,11 @@ export class Landscape {
   private readonly leaves = new THREE.MeshStandardMaterial({ roughness: 0.9 })
   private readonly matte = new THREE.MeshStandardMaterial({ roughness: 0.85 })
   private readonly geometries: Record<string, THREE.BufferGeometry>
+  private readonly outlines: Map<string, THREE.BufferGeometry>
 
   constructor(private readonly look: WorldLook) {
     this.kerb = new THREE.MeshStandardMaterial({ color: LANDSCAPE.kerb, roughness: 1 })
-    this.geometries = {
+    const built: Record<string, THREE.BufferGeometry> = {
       hedge: hedgeGeometry(),
       cap: new RoundedBoxGeometry(1 + HEDGE.thick * 0.7, 0.1, HEDGE.thick + 0.1, 2, 0.05).translate(0, HEDGE.high + 0.09, 0),
       stone: new RoundedBoxGeometry(0.3, 0.09, 0.11, 1, 0.03).translate(0, 0.04, 0),
@@ -335,6 +340,8 @@ export class Landscape {
       crown: mound(0.95, 0.85, 1, 4).translate(0, 1.65, 0),
       tuft: mound(0.72, 0.85, 1, 5).translate(0.18, 2.25, -0.1),
     }
+    this.geometries = Object.fromEntries(Object.entries(built).map(([key, geometry]) => [key, slim(geometry)]))
+    this.outlines = new Map(CASTERS.map((key) => [key, outline(this.geometries[key])]))
   }
 
   private surface(kind: string) {
@@ -363,26 +370,30 @@ export class Landscape {
           kerb.path(x, y, links, PATH_HALF + KERB, PATH_Y - 0.003)
           flats.path(x, y, links, PATH_HALF, PATH_Y)
         }
-        this.group.add(kerb.mesh(this.kerb))
+        this.group.add(kerb.mesh(`${kind}-kerb`, this.kerb))
       } else for (const { x, y } of tiles) flats.rect(x, y, x + 1, y + 1, PAINT_Y)
-      this.group.add(flats.mesh(this.surface(kind)))
+      this.group.add(flats.mesh(kind, this.surface(kind)))
     }
     this.border(of('flower_border'))
     this.edges(of('hedge'), of('edging'))
     this.plants(of('box_shrub'), of('flowering_shrub'), of('conifer'), of('ornamental_tree'))
   }
 
-  private add(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, shadow: boolean) {
+  // A caster with an outline hands its shadow to a twin drawn from it.
+  private add(name: string, material: THREE.Material, count: number, shadow = false, geometry = this.geometries[name]) {
     const mesh = instanced(geometry, material, count, shadow)
+    mesh.name = `landscape-${name}`
     this.group.add(mesh)
+    const shape = this.outlines.get(name)
+    if (shadow && shape) this.group.add(shadowTwin(mesh, shape))
     return mesh
   }
 
   private border(tiles: LandscapeTile[]) {
     if (!tiles.length) return
     const { border, hedge } = this.look
-    const clumps = this.add(this.geometries.clump, this.leaves, tiles.length * 4, false)
-    const flowers = this.add(this.geometries.flower, this.matte, border.length ? tiles.length * 7 : 0, false)
+    const clumps = this.add('clump', this.leaves, tiles.length * 4)
+    const flowers = this.add('flower', this.matte, border.length ? tiles.length * 7 : 0)
     tiles.forEach((tile, n) => {
       const random = turnOf(tile, 'border')
       for (let i = 0; i < 4; i++) {
@@ -405,8 +416,8 @@ export class Landscape {
       layer === 'edge_n' ? { x: x + 0.5, z: y, turn: 0 } : { x, z: y + 0.5, turn: Math.PI / 2 }
     const { hedge, mix } = this.look
     if (hedges.length) {
-      const mesh = this.add(this.geometries.hedge, this.leaves, hedges.length, true)
-      const caps = mix.winter > 0.3 ? this.add(this.geometries.cap, this.matte, hedges.length, false) : null
+      const mesh = this.add('hedge', this.leaves, hedges.length, true)
+      const caps = mix.winter > 0.3 ? this.add('cap', this.matte, hedges.length) : null
       hedges.forEach((tile, i) => {
         const { x, z, turn } = along(tile)
         const random = turnOf(tile, 'hedge')
@@ -417,7 +428,7 @@ export class Landscape {
       })
     }
     if (edging.length) {
-      const stones = this.add(this.geometries.stone, this.matte, edging.length * 3, false)
+      const stones = this.add('stone', this.matte, edging.length * 3)
       edging.forEach((tile, i) => {
         const { x, z, turn } = along(tile)
         const random = turnOf(tile, 'edging')
@@ -439,32 +450,32 @@ export class Landscape {
         mesh.setMatrixAt(i, placed(tile.x + 0.5, 0, tile.y + 0.5, size(random), random() * Math.PI * 2))
       })
     if (boxes.length) {
-      const mesh = this.add(this.geometries.box, this.leaves, boxes.length, true)
+      const mesh = this.add('box', this.leaves, boxes.length, true)
       stand(mesh, boxes, (random) => 0.9 + random() * 0.2, 'box')
       boxes.forEach((tile, i) => mesh.setColorAt(i, shade.copy(hedge[0]).lerp(hedge[1], turnOf(tile, 'tone')()).offsetHSL(0, 0, -0.03)))
     }
     if (shrubs.length) {
-      const mesh = this.add(this.geometries.shrub, this.leaves, shrubs.length, true)
+      const mesh = this.add('shrub', this.leaves, shrubs.length, true)
       stand(mesh, shrubs, (random) => 0.9 + random() * 0.25, 'shrub')
       shrubs.forEach((tile, i) => mesh.setColorAt(i, shade.copy(shrub).offsetHSL(0, 0, (turnOf(tile, 'tone')() - 0.5) * 0.08)))
       if (bloomShrub.length) {
-        const blooms = this.add(this.geometries.bloom, this.matte, shrubs.length, false)
+        const blooms = this.add('bloom', this.matte, shrubs.length)
         stand(blooms, shrubs, (random) => 0.9 + random() * 0.25, 'shrub')
         shrubs.forEach((tile, i) => blooms.setColorAt(i, shade.setHex(pick(bloomShrub, turnOf(tile, 'tone')()))))
       }
     }
     if (conifers.length) {
-      const mesh = this.add(this.geometries.conifer, this.leaves, conifers.length, true)
+      const mesh = this.add('conifer', this.leaves, conifers.length, true)
       stand(mesh, conifers, (random) => 0.85 + random() * 0.35, 'conifer')
       conifers.forEach((tile, i) => mesh.setColorAt(i, shade.copy(pine[0]).lerp(pine[2], turnOf(tile, 'tone')() * 0.6)))
     }
     if (!trees.length) return
     const size = (random: () => number) => 0.62 + random() * 0.12
     const bark = paint(this.look.bark)
-    stand(this.add(TREE.trunk(), bark, trees.length, true), trees, size, 'tree')
-    if (!ornamental) return stand(this.add(TREE.bare(), bark, trees.length, true), trees, size, 'tree')
+    stand(this.add('trunk', bark, trees.length, true, TREE.trunk()), trees, size, 'tree')
+    if (!ornamental) return stand(this.add('bare', bark, trees.length, true, TREE.bare()), trees, size, 'tree')
     // A small garden tree: a low-poly crown and a tuft on the trunk the forest uses.
-    for (const [k, layer] of [this.geometries.crown, this.geometries.tuft].entries()) {
+    for (const [k, layer] of ['crown', 'tuft'].entries()) {
       const crown = this.add(layer, this.leaves, trees.length, true)
       stand(crown, trees, size, 'tree')
       trees.forEach((tile, i) => crown.setColorAt(i, shade.setHex(ornamental[k]).offsetHSL(0, 0, (turnOf(tile, 'tone')() - 0.5) * 0.06)))
@@ -487,6 +498,6 @@ export class Landscape {
       material.dispose()
     }
     for (const material of [this.kerb, this.leaves, this.matte]) material.dispose()
-    for (const geometry of Object.values(this.geometries)) geometry.dispose()
+    for (const geometry of [...Object.values(this.geometries), ...this.outlines.values()]) geometry.dispose()
   }
 }

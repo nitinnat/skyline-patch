@@ -1575,6 +1575,7 @@ export class FarmScene3D implements Surface {
     )
     const models = shown.filter(({ key }) => !isAnimated(key)).map((planned) => {
       const model = decoration(planned.key, this.glow)
+      model.name = planned.key
       model.position.set(planned.x, 0, planned.z)
       model.rotation.y = yawOf(planned.turns)
       model.traverse((child) => {

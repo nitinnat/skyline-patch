@@ -14,6 +14,7 @@ import { BUILDINGS, placeable, pointOf } from './grid'
 import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
+import { SHADOW_ONLY } from '../world/light'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -889,7 +890,7 @@ test('tree colours are the same after a reload', () => {
   expect(crowns()[0].length).toBeGreaterThan(0)
 })
 
-test('the woods off the map are drawn with light trees that cast no shadow, and the map keeps its full trees', () => {
+test('the woods off the map are drawn with light trees that cast no shadow, and the map keeps its full trees, casting from coarser outlines', () => {
   const triangles = (geometries: THREE.BufferGeometry[]) =>
     geometries.reduce((sum, geometry) => sum + (geometry.index?.count ?? geometry.attributes.position.count) / 3, 0)
   const meshes = instanced(mount().stage.scene)
@@ -898,7 +899,10 @@ test('the woods off the map are drawn with light trees that cast no shadow, and 
 
   expect(light.length).toBeGreaterThan(0)
   expect(light.every((mesh) => !mesh.castShadow)).toBe(true)
-  expect(full.every((mesh) => mesh.castShadow)).toBe(true)
+  expect(full.every((mesh) => !mesh.castShadow)).toBe(true)
+  const twins = full.map((mesh) => meshes.find((twin) => twin !== mesh && twin.instanceMatrix === mesh.instanceMatrix))
+  expect(twins.every((twin) => twin?.castShadow && twin.layers.mask === 1 << SHADOW_ONLY)).toBe(true)
+  expect(triangles(twins.flatMap((twin) => (twin ? [twin.geometry] : [])))).toBeLessThan(triangles(full.map(({ geometry }) => geometry)))
   expect(triangles(TREE.round(true))).toBeLessThan(triangles(TREE.round()) * 0.4)
   expect(triangles(TREE.pine(true))).toBeLessThan(triangles(TREE.pine()) * 0.6)
 })

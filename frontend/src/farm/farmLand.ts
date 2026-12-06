@@ -5,7 +5,7 @@ import { hash, rng } from '../world/plants/kit'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
 import type { SeasonNow } from '../world/season'
 import { cottage, type HomeLook } from './cottage'
-import { buildingModel, FENCE, gate, type Glow, paint, part, RAILING, TREE } from './farmModels'
+import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING, TREE } from './farmModels'
 import {
   type FarmPlan,
   footprintScale,
@@ -17,6 +17,7 @@ import {
 } from './farmPlan'
 import { RIM } from './follow'
 import { meadowGround } from './meadow'
+import { shadowTwin } from './slim'
 import { buildDecal, buildScenery, saleMarker } from './wildLand'
 
 const MARKER_SCALE = 1.25
@@ -125,6 +126,7 @@ function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: bool
   const shadow = !light
   const bark = paint(look.bark)
   const trunks = instanced(TREE.trunk(light), bark, planned.length, shadow)
+  trunks.name = `${light ? 'woods' : 'tree'}-trunk`
   planned.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
   land.add(trunks)
   const meshes = [trunks]
@@ -132,6 +134,7 @@ function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: bool
   const bare = trees.filter((tree) => tree.bare)
   if (bare.length) {
     const limbs = instanced(TREE.bare(), bark, bare.length, shadow)
+    limbs.name = `${light ? 'woods' : 'tree'}-limbs`
     bare.forEach(({ x, z, scale: size, turn }, i) => limbs.setMatrixAt(i, placed(x, 0, z, size, turn)))
     land.add(limbs)
     meshes.push(limbs)
@@ -141,11 +144,13 @@ function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: bool
     const layers = pine ? TREE.pine(light) : TREE.round(light)
     layers.forEach((layer, k) => {
       const mesh = instanced(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), leafy.length, shadow)
+      mesh.name = `${light ? 'woods' : 'tree'}-${pine ? 'pine' : 'crown'}-${k}`
       leafy.forEach(({ x, z, scale: size, turn, crown }, i) => {
         mesh.setMatrixAt(i, placed(x, 0, z, size, turn))
         mesh.setColorAt(i, crown(k, shade))
       })
       land.add(mesh)
+      if (shadow) land.add(shadowTwin(mesh, outlineOf(layer)))
       meshes.push(mesh)
     })
   }
@@ -155,6 +160,7 @@ function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: bool
 // The ground, trees, fences, gates and buildings, coloured for the season. Everything built here belongs to this land
 // alone, except the shared geometries and paints from farmModels, so disposeOwned(land) frees it whole.
 export function standBuilding(model: THREE.Object3D, building: PlannedBuilding, farm: FarmOut) {
+  model.name = building.name
   model.position.set(building.x, 0, building.z)
   const { x, y } = farm.layout[building.name]
   model.userData.tile = { x, y }
@@ -162,7 +168,7 @@ export function standBuilding(model: THREE.Object3D, building: PlannedBuilding, 
 }
 
 export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: WorldLook, home: HomeLook) {
-  const land = new THREE.Group()
+  const land = Object.assign(new THREE.Group(), { name: 'land' })
   const boards: THREE.MeshStandardMaterial[] = []
   const sign = signMaker(boards)
   const { width, depth } = plan
@@ -186,6 +192,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     const tiles = kind === 'path' ? [...plan.ground.path, ...plan.ground.yard] : plan.ground.soil
     const material = new THREE.MeshStandardMaterial({ roughness: 1 })
     const mesh = instanced(tile, material, tiles.length, false)
+    mesh.name = `ground-${kind}`
     const [from, to] = look.ground[kind]
     tiles.forEach(({ x, y }, i) => {
       mesh.setMatrixAt(i, placed(x + 0.5, heights[kind], y + 0.5))
@@ -226,6 +233,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     rails: plan.rails.filter((rail) => !railing.rails.includes(rail)),
   }
   const posts = instanced(FENCE.post(), FENCE.material(), fence.posts.length)
+  posts.name = 'fence-post'
   fence.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, 0.39, y + 0.5)))
   const rails = instanced(FENCE.rail(), FENCE.material(), fence.rails.length * 2)
   rails.name = 'fence'
@@ -233,11 +241,13 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     [0.3, 0.58].forEach((y, k) => rails.setMatrixAt(i * 2 + k, placed(x, y, z, 1, turned(along)))),
   )
   const newels = instanced(RAILING.post(), FENCE.material(), railing.posts.length)
+  newels.name = 'railing-post'
   railing.posts.forEach(({ x, y }, i) => newels.setMatrixAt(i, placed(x + 0.5, 0.4, y + 0.5)))
   const spans = instanced(RAILING.span(), RAILING.material, railing.rails.length)
   spans.name = 'railing'
   railing.rails.forEach(({ x, z, along }, i) => spans.setMatrixAt(i, placed(x, 0, z, 1, turned(along))))
-  land.add(...[posts, rails, newels, spans].filter(({ count }) => count))
+  const fences = [posts, rails, newels, spans].filter(({ count }) => count)
+  land.add(...fences, ...fences.map((mesh) => shadowTwin(mesh, outlineOf(mesh.geometry))))
 
   for (const { x, z, name, side } of plan.gates) {
     const arch = gate(name, sign, side)
@@ -261,7 +271,7 @@ export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D
 }
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
-  const group = new THREE.Group()
+  const group = Object.assign(new THREE.Group(), { name: `pot-${pot.id}` })
   const { radius } = POT_DIMS[pot.size]
   const fill = Math.min(POT_FILL, 0.46 / (radius * 1.1))
   const { pot: footprint, plant: grown } = footprintScale(pot)
@@ -281,6 +291,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const leaves = new THREE.Box3()
   pot.plants.forEach((plant, i) => {
     const model = buildPlant(plant, plant.stage, foliageFor(plant, season))
+    model.name = `plant-${plant.catalogue_key}`
     model.scale.setScalar(grown)
     const [dx, dz] = spots[i]
     model.position.set(dx * spread * (bed ? pot.w : sx), base, dz * spread * (bed ? pot.h : sz))

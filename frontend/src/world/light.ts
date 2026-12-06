@@ -74,6 +74,9 @@ export function lightFor(
   }
 }
 
+// A layer only the sun's shadow camera draws: cheap stand-ins that cast a model's shadow in its place.
+export const SHADOW_ONLY = 1
+
 export function createLightRig(scene: THREE.Scene) {
   const hemi = new THREE.HemisphereLight()
   const sun = new THREE.DirectionalLight()
@@ -81,6 +84,7 @@ export function createLightRig(scene: THREE.Scene) {
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.0004
   sun.shadow.normalBias = 0.03
+  sun.shadow.camera.layers.enable(SHADOW_ONLY)
   scene.add(hemi, sun, sun.target)
   let reach = 10
   return {

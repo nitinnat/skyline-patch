@@ -137,10 +137,16 @@ async function measure(
     stage.camera.updateProjectionMatrix()
   }
   let visitors = 0
+  const unnamed = new Set<string>()
   stage.scene.traverse((part) => {
     if (part instanceof THREE.InstancedMesh && part.visible && part.material.customProgramCacheKey() === 'creature-paint') visitors += part.count
   })
-  return { ...countDraws(stage.scene, stage.camera), visitors }
+  stage.scene.traverseVisible((part) => {
+    let named: THREE.Object3D | null = part
+    while (named && named !== stage.scene && !named.name) named = named.parent
+    if (part instanceof THREE.Mesh && named === stage.scene) unnamed.add(`${part.geometry.type} ${part.geometry.index?.count ?? 0}`)
+  })
+  return { ...countDraws(stage.scene, stage.camera), visitors, unnamed: [...unnamed].sort() }
 }
 
 test.each(
@@ -215,6 +221,8 @@ test.each(
   expect(farm.landscape.length).toBeGreaterThan(900)
   expect(after.calls - before.calls).toBeLessThanOrEqual(40)
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
+  expect(after.triangles, 'the worst case keeps a tenth of the triangle budget spare').toBeLessThanOrEqual(FARM_BUDGET.triangles * 0.9)
+  expect(after.unnamed, 'every mesh is named, or sits in something named, so a budget report can say what it is').toEqual([])
 })
 
 test('the count is the same on every run', async () => {
