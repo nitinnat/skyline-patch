@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { FarmOut } from '../api/types'
 import { DecorationIcon, ShedIcon } from '../components/icons'
-import { Sheet, SheetIcon } from '../components/Sheet'
+import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText, Segmented } from '../components/ui'
 import { PieceThumb } from '../interior/PieceThumb'
@@ -18,11 +18,13 @@ export function ShedPanel({
   onPlace,
   onPostcards,
   onClose,
+  onCover,
 }: {
   farm: FarmOut
   onPlace: (chosen: Owned) => void
   onPostcards: () => void
   onClose: () => void
+  onCover?: (cover: Cover) => void
 }) {
   const client = useQueryClient()
   const store = useMutation({
@@ -47,6 +49,7 @@ export function ShedPanel({
       }
       snap
       onClose={onClose}
+      onCover={onCover}
     >
       <Segmented
         label="Shed view"

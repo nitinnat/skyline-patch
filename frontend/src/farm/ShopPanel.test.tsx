@@ -97,3 +97,28 @@ test('a first tap on Buy shows a bar for the confirm window, which goes with it'
   expect(page.getByRole('button', { name: 'Buy Fence' })).toBeInTheDocument()
   vi.useRealTimers()
 })
+
+test('the shop reports the cover it takes to the farm, and clears it once it closes', () => {
+  const onCover = vi.fn()
+  const { unmount } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ShopPanel
+        farm={demoFarm}
+        season="spring"
+        dismissed={false}
+        onBought={() => {}}
+        onBuilt={() => {}}
+        onShed={() => {}}
+        onToday={() => {}}
+        onClose={() => {}}
+        openQuests={0}
+        onCover={onCover}
+      />
+    </QueryClientProvider>,
+  )
+  expect(onCover).toHaveBeenCalled()
+
+  unmount()
+
+  expect(onCover).toHaveBeenLastCalledWith({ bottom: 0, right: 0 })
+})

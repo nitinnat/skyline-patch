@@ -43,3 +43,27 @@ test('a price tag shows the price with a coin', () => {
 
   expect(tag?.querySelector('svg')).not.toBeNull()
 })
+
+test("a price tag is kept off the HUD, the dock and the sheets, the cover the page reports", () => {
+  render(<LandTags land={demoLand} />)
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
+
+  act(() => bridge.emit('set-view-inset', { left: 0, right: 0, top: 100, bottom: 200 }))
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 120, y: 90 } }))
+  expect(tag.style.visibility).toBe('hidden')
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 120, y: 300 } }))
+  expect(tag.style.visibility).toBe('visible')
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 120, y: window.innerHeight - 150 } }))
+  expect(tag.style.visibility).toBe('hidden')
+})
+
+test("a price tag is kept off a building's door", () => {
+  render(<LandTags land={demoLand} />)
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
+
+  act(() => bridge.emit('doors-at', [{ x: 400, y: 300 }]))
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 430, y: 320 } }))
+  expect(tag.style.visibility).toBe('hidden')
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 700, y: 320 } }))
+  expect(tag.style.visibility).toBe('visible')
+})
