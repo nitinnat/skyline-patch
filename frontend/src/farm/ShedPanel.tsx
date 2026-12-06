@@ -7,6 +7,7 @@ import { DecorationIcon, ShedIcon } from '../components/icons'
 import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText, Segmented } from '../components/ui'
+import { PieceThumb } from '../interior/PieceThumb'
 import { Collection } from './Collection'
 import { type Owned, owned } from './grid'
 import { PostcardsLink } from './Postcards'
@@ -34,6 +35,8 @@ export function ShedPanel({
   const [view, setView] = useState<'stored' | 'collection'>('stored')
   const items = owned(farm)
   const names = shedNames(items)
+  const stored = farm.furniture.filter(({ interior }) => interior === null)
+  const pieceNames = new Map(farm.pieces.map(({ key, name }) => [key, name]))
   return (
     <Sheet
       title="Shed"
@@ -53,7 +56,7 @@ export function ShedPanel({
       />
       {view === 'collection' ? (
         <Collection farm={farm} />
-      ) : items.length ? (
+      ) : items.length || stored.length ? (
         <ul className="grid gap-2">
           {items.map((entry, index) => (
             <li
@@ -102,6 +105,18 @@ export function ShedPanel({
                   </Button>
                 </div>
               )}
+            </li>
+          ))}
+          {stored.map((piece) => (
+            <li
+              key={`piece-${piece.id}`}
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-cream/90 p-2 pr-2.5 shadow-chip ring-1 ring-line"
+            >
+              <PieceThumb item={piece.item_key} className="size-12 rounded-[0.8rem]" />
+              <span className="grid flex-1 leading-tight">
+                <span className="font-extrabold">{pieceNames.get(piece.item_key)}</span>
+                <span className="text-xs font-bold text-ink-soft">In the shed</span>
+              </span>
             </li>
           ))}
         </ul>

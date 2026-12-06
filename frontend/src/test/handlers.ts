@@ -700,7 +700,7 @@ export const demoFarm: FarmOut = {
     { key: 'writing_desk', name: 'Writing desk', price: 200, level: 18, spot: 'floor', w: 2, h: 1 },
     { key: 'velvet_curtains', name: 'Velvet curtains', price: 180, level: 20, spot: 'window', w: 1, h: 1 },
     { key: 'wool_rug', name: 'Wool rug', price: 220, level: 22, spot: 'rug', w: 3, h: 2 },
-    { key: 'wood_stove', name: 'Wood stove', price: 340, level: 24, spot: 'floor', w: 1, h: 1 },
+    { key: 'wood_stove', name: 'Enamel stove', price: 340, level: 24, spot: 'floor', w: 1, h: 1 },
     { key: 'botanical_prints', name: 'Botanical prints', price: 140, level: 26, spot: 'wall', w: 1, h: 1 },
     { key: 'tall_clock', name: 'Tall clock', price: 280, level: 28, spot: 'floor', w: 1, h: 1 },
     { key: 'daybed', name: 'Daybed', price: 300, level: 30, spot: 'floor', w: 2, h: 1 },
