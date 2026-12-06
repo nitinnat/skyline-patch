@@ -1,6 +1,10 @@
+import { MeshoptSimplifier } from 'meshoptimizer'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cylinder, geo, lathe, paint, part, rounded } from './farmModels'
+
+// The simplifier is a WebAssembly module; awaiting it here lets every bake below run synchronously.
+await MeshoptSimplifier.ready
 
 export const LIVING = ['bird_bath', 'wind_chime', 'trellis_arch', 'sundial', 'lamp_post', 'pond'] as const
 export type LivingKey = (typeof LIVING)[number]
@@ -28,6 +32,7 @@ export function ember(color: number) {
 export interface Baked {
   solid: THREE.BufferGeometry
   detail: THREE.BufferGeometry | null
+  shadow: THREE.BufferGeometry
   water: THREE.BufferGeometry | null
   glass: THREE.BufferGeometry | null
   ember: THREE.BufferGeometry | null
@@ -46,6 +51,69 @@ export function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = 
   return mesh
 }
 
+// How far, in model units, simplifying may move a part's surface: under a pixel in the closest shop close-up.
+export const SLIM_ERROR = 0.0015
+
+// A part's shape in model space with the triangles it does not need collapsed away: edges fold only while the surface
+// moves less than SLIM_ERROR and the normals barely turn, so silhouettes, creases and shading stay as built.
+function slimmed(source: THREE.BufferGeometry, matrix: THREE.Matrix4) {
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position', source.getAttribute('position').clone())
+  shape.setAttribute('normal', source.getAttribute('normal').clone())
+  if (source.index) shape.setIndex(source.index.clone())
+  shape.applyMatrix4(matrix)
+  const merged = mergeVertices(shape, 1e-5)
+  const positions = Float32Array.from(merged.getAttribute('position').array)
+  const normals = Float32Array.from(merged.getAttribute('normal').array)
+  const [kept] = MeshoptSimplifier.simplifyWithAttributes(
+    Uint32Array.from(merged.index?.array ?? []),
+    positions,
+    3,
+    normals,
+    3,
+    [0.5, 0.5, 0.5],
+    null,
+    0,
+    SLIM_ERROR,
+    ['ErrorAbsolute'],
+  )
+  const [remap, count] = MeshoptSimplifier.compactMesh(kept)
+  const outPositions = new Float32Array(count * 3)
+  const outNormals = new Float32Array(count * 3)
+  remap.forEach((to, from) => {
+    if (to >= count) return
+    outPositions.set(positions.subarray(from * 3, from * 3 + 3), to * 3)
+    outNormals.set(normals.subarray(from * 3, from * 3 + 3), to * 3)
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(outPositions, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(outNormals, 3))
+  geometry.setIndex(new THREE.BufferAttribute(kept, 1))
+  return geometry
+}
+
+// How far the shape that casts a decoration's shadow may stray from it: well under a texel of the farm's shadow map.
+export const SHADOW_ERROR = 0.01
+
+// The solid layer welded into one surface and simplified much further, positions only: it draws into the shadow map
+// in the solid layer's place. Like the solid layer's own shadow before it, it ignores the shader's motion.
+function silhouette(solid: THREE.BufferGeometry) {
+  const shape = new THREE.BufferGeometry().setAttribute('position', solid.getAttribute('position'))
+  shape.setIndex(solid.index)
+  const merged = mergeVertices(shape, 1e-4)
+  const positions = Float32Array.from(merged.getAttribute('position').array)
+  const [kept] = MeshoptSimplifier.simplify(Uint32Array.from(merged.index?.array ?? []), positions, 3, 0, SHADOW_ERROR, ['ErrorAbsolute'])
+  const [remap, count] = MeshoptSimplifier.compactMesh(kept)
+  const outPositions = new Float32Array(count * 3)
+  remap.forEach((to, from) => {
+    if (to < count) outPositions.set(positions.subarray(from * 3, from * 3 + 3), to * 3)
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(outPositions, 3))
+  geometry.setIndex(new THREE.BufferAttribute(kept, 1))
+  return geometry
+}
+
 // One geometry per layer: positions and normals in model space, plus each part's colour and roughness, how it moves
 // (its pivot in model space and a MOVE code) and the decoration's foot, so a whole decoration draws with one material
 // per layer. Parts made not to cast a shadow, the small leaves, petals and seeds, go in a layer of their own that the
@@ -62,11 +130,7 @@ export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = nul
   const pivot = new THREE.Vector3()
   model.traverse((child) => {
     if (!(child instanceof THREE.Mesh) || !(child.material instanceof THREE.MeshStandardMaterial)) return
-    const source = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', source.getAttribute('position').clone())
-    geometry.setAttribute('normal', source.getAttribute('normal').clone())
-    geometry.applyMatrix4(child.matrixWorld)
+    const geometry = slimmed(child.geometry, child.matrixWorld)
     const { count } = geometry.getAttribute('position')
     const { color, roughness } = child.material
     const move = child.userData.move ?? { code: MOVE.still, pivot: new THREE.Vector3(), inModel: false }
@@ -108,6 +172,7 @@ export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = nul
   return {
     solid,
     detail,
+    shadow: silhouette(solid),
     water: join(layers.water),
     glass: join(layers.glass),
     ember: join(layers.ember),

@@ -31,6 +31,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const triangles = (geometry: THREE.BufferGeometry) => (geometry.index?.count ?? 0) / 3
+
 const seeded = (seed = 3) => () => {
   seed = (seed * 16807) % 2147483647
   return (seed - 1) / 2147483646
@@ -73,7 +75,7 @@ test.each(LIVING)('the %s model builds once and is shared by every placement', (
   const model = livingModel(key)
 
   expect(livingModel(key)).toBe(model)
-  expect(model.solid.getAttribute('position').count).toBeGreaterThan(100)
+  expect(triangles(model.solid)).toBeGreaterThan(100)
   expect(['color', 'aRough', 'aMove', 'aFoot'].every((name) => model.solid.getAttribute(name))).toBe(true)
   expect(Boolean(model.water)).toBe(key === 'pond' || key === 'bird_bath')
   expect(Boolean(model.glass) && Boolean(model.pool)).toBe(key === 'lamp_post')
@@ -86,7 +88,7 @@ test('every placement of all six kinds draws as at most one mesh per layer, with
   const { made, proxies } = layer([...LIVING, ...LIVING])
   const drawn = made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh)
 
-  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
+  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-glass', 'living-pool', 'living-shadow', 'living-solid', 'living-water'])
   expect(proxies).toHaveLength(12)
   expect(proxies.every((proxy) => !proxy.visible && proxy.userData.tile)).toBe(true)
 })
@@ -274,8 +276,8 @@ test.each(SEASONAL)('the seasonal %s model builds once, shared, and stays on its
   const box = model.solid.boundingBox ?? new THREE.Box3()
 
   expect(seasonalModel(key)).toBe(model)
-  expect(model.solid.getAttribute('position').count).toBeGreaterThan(300)
-  expect(model.solid.getAttribute('position').count).toBeLessThan(80_000)
+  expect(triangles(model.solid)).toBeGreaterThan(100)
+  expect(triangles(model.solid)).toBeLessThan(25_000)
   expect(Boolean(model.ember) && Boolean(model.pool)).toBe(key === 'brazier')
   expect(Boolean(model.glass)).toBe(key === 'frosted_evergreen')
   expect(model.water).toBeNull()
@@ -294,8 +296,8 @@ test.each(FURNITURE)('the %s builds once, shared, and stands on its own tiles, o
   const low = Array.from({ length: position.count }, (_, i) => i).filter((i) => position.getY(i) < 1.5 && move.getW(i) !== MOVE.shadow)
 
   expect(furnitureModel(key)).toBe(model)
-  expect(position.count).toBeGreaterThan(300)
-  expect(position.count).toBeLessThan(80_000)
+  expect(triangles(model.solid)).toBeGreaterThan(300)
+  expect(triangles(model.solid)).toBeLessThan(25_000)
   expect(Math.max(...low.map((i) => Math.abs(position.getX(i))))).toBeLessThanOrEqual(w / 2)
   expect(Math.max(...low.map((i) => Math.abs(position.getZ(i))))).toBeLessThanOrEqual(h / 2)
   expect(Math.min(...low.map((i) => position.getY(i)))).toBeGreaterThanOrEqual(-0.02)
@@ -309,8 +311,8 @@ test('every piece of furniture, placed twice, joins the living meshes with a pic
   const drawn = made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh)
   const gazebo = proxies[FURNITURE.indexOf('gazebo')]
 
-  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-ember', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
-  expect(drawn.filter(({ castShadow }) => castShadow).map(({ name }) => name)).toEqual(['living-solid'])
+  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-ember', 'living-glass', 'living-pool', 'living-shadow', 'living-solid', 'living-water'])
+  expect(drawn.filter(({ castShadow }) => castShadow).map(({ name }) => name)).toEqual(['living-shadow'])
   expect(proxies).toHaveLength(FURNITURE.length * 2)
   expect([gazebo.scale.x, gazebo.scale.z]).toEqual([2.9, 2.9])
 })
@@ -319,7 +321,7 @@ test('a full year of seasonal pieces joins the living meshes, adding only the fi
   const { made, proxies } = layer([...LIVING, ...SEASONAL])
   const drawn = made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh)
 
-  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-ember', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
+  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-ember', 'living-glass', 'living-pool', 'living-shadow', 'living-solid', 'living-water'])
   expect(proxies).toHaveLength(LIVING.length + SEASONAL.length)
   expect(proxies.find(({ userData }) => userData.tile.x === 4 + (LIVING.length + 4) * 3)?.scale.x).toBe(1.9)
 })

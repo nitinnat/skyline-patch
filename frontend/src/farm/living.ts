@@ -302,12 +302,12 @@ function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
   return copy
 }
 
-const LAYERS = ['solid', 'detail', 'water', 'glass', 'ember', 'pool'] as const
+const LAYERS = ['solid', 'detail', 'shadow', 'water', 'glass', 'ember', 'pool'] as const
 
 // The six living decorations, the twelve seasonal ones and the garden furniture. Every placement of every kind is merged
-// into one mesh per layer (stone and wood, the small details that cast no shadow, water, lamp glass, a fire, the pools of
-// light), so they cost a handful of draw calls however many are placed. Their motion runs in the shaders off a few
-// shared uniforms; only the visiting bird is moved here.
+// into one mesh per layer (stone and wood, the small details, a simplified silhouette that alone casts their shadow,
+// water, lamp glass, a fire, the pools of light), so they cost a handful of draw calls however many are placed. Their
+// motion runs in the shaders off a few shared uniforms; only the visiting bird is moved here.
 export class LivingDecorations {
   readonly group = new THREE.Group()
   // Bath rims a bird can stand on, for anything else that wants to land birds there.
@@ -338,6 +338,8 @@ export class LivingDecorations {
     depthWrite: false,
   })
   private readonly hidden = new THREE.MeshBasicMaterial()
+  // Draws the simplified silhouette into the shadow map only; on screen it leaves no colour and no depth.
+  private readonly shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   private readonly box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
   private readonly bird = new THREE.Mesh(birdGeometry(), this.solid)
   private meshes: THREE.Mesh[] = []
@@ -372,7 +374,7 @@ export class LivingDecorations {
     if (key === this.key) return this.proxies
     this.key = key
     this.clear()
-    const lists = { solid: [], detail: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
+    const lists = { solid: [], detail: [], shadow: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
     const matrix = new THREE.Matrix4()
     decorations.forEach(({ id, key: item, x, z, tile }, i) => {
       const model = animatedModel(item)
@@ -401,8 +403,8 @@ export class LivingDecorations {
       if (!lists[layer].length) continue
       const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), this.materials[layer])
       lists[layer].forEach((geometry) => geometry.dispose())
-      mesh.castShadow = layer === 'solid'
-      mesh.receiveShadow = layer !== 'pool'
+      mesh.castShadow = layer === 'shadow'
+      mesh.receiveShadow = layer !== 'pool' && layer !== 'shadow'
       mesh.name = `living-${layer}`
       this.meshes.push(mesh)
     }
@@ -413,7 +415,7 @@ export class LivingDecorations {
   }
 
   private get materials() {
-    return { solid: this.solid, detail: this.solid, water: this.water, glass: this.glass, ember: this.ember, pool: this.pool }
+    return { solid: this.solid, detail: this.solid, shadow: this.shadowOnly, water: this.water, glass: this.glass, ember: this.ember, pool: this.pool }
   }
 
   // One living decoration on its own, to show before it is placed. It shares the built model and these materials, so
@@ -425,7 +427,7 @@ export class LivingDecorations {
       const geometry = model[layer]
       if (!geometry || layer === 'pool') continue
       const mesh = new THREE.Mesh(geometry, this.materials[layer])
-      mesh.castShadow = layer === 'solid'
+      mesh.castShadow = layer === 'shadow'
       group.add(mesh)
     }
     return group
@@ -548,6 +550,6 @@ export class LivingDecorations {
   dispose() {
     this.clear()
     this.group.removeFromParent()
-    for (const resource of [this.solid, this.ember, this.water, this.pool, this.hidden, this.box]) resource.dispose()
+    for (const resource of [this.solid, this.ember, this.water, this.pool, this.shadowOnly, this.hidden, this.box]) resource.dispose()
   }
 }
