@@ -1,0 +1,176 @@
+import * as THREE from 'three'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { FarmOut } from '../api/types'
+import { bridge } from '../farm/bridge'
+import { demoFarm, demoWeatherNow } from '../test/handlers'
+import type { Stage } from '../world'
+import { InteriorScene } from './InteriorScene'
+import { INTERIORS } from './registry'
+import { SHADOW_ONLY } from './shell'
+
+vi.mock('../world/hero', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../world/hero')>()),
+  buildHero: () => new Promise(() => {}),
+}))
+
+function fakeStage(): Stage {
+  const scene = new THREE.Scene()
+  const sun = new THREE.DirectionalLight()
+  scene.add(sun)
+  return {
+    scene,
+    camera: new THREE.PerspectiveCamera(35, 800 / 600, 0.05, 400),
+    frame() {},
+    pick: () => null,
+    onTick: () => () => {},
+    invalidate() {},
+    setSky: vi.fn(),
+    pause() {},
+    drawn: () => ({ calls: 0, triangles: 0 }),
+    snapshot: () => document.createElement('canvas'),
+    dispose() {},
+  }
+}
+
+const scenes: InteriorScene[] = []
+const offs: (() => void)[] = []
+afterEach(() => {
+  scenes.splice(0).forEach((scene) => scene.dispose())
+  offs.splice(0).forEach((off) => off())
+  vi.unstubAllGlobals()
+})
+
+function mount(farm: FarmOut = structuredClone(demoFarm), reduced = false, [width, height] = [800, 600]) {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
+  const stage = fakeStage()
+  const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, farm)
+  scenes.push(scene)
+  return { scene, stage }
+}
+
+const run = (scene: InteriorScene, seconds: number) => {
+  for (let t = 0; t < seconds; t += 1 / 30) scene.tick(1 / 30)
+}
+
+const hero = (stage: Stage) => stage.scene.getObjectByName('hero')?.position
+
+test('he steps in through the front door and stops just inside it, facing in', () => {
+  const { scene, stage } = mount()
+
+  expect(hero(stage)?.z).toBeCloseTo(6.5)
+  run(scene, 1)
+
+  expect(hero(stage)?.x).toBeCloseTo(3.5)
+  expect(hero(stage)?.z).toBeCloseTo(5.5)
+})
+
+test('with reduced motion he is just inside the door at once', () => {
+  const { stage } = mount(structuredClone(demoFarm), true)
+
+  expect(hero(stage)?.z).toBeCloseTo(5.5)
+})
+
+test('walking down through the front door asks to leave, and nothing else inside does', () => {
+  const { scene } = mount()
+  const leave = vi.fn()
+  offs.push(bridge.on('leave-building', leave))
+  run(scene, 1)
+
+  scene.press('right')
+  run(scene, 0.25)
+  scene.release()
+  run(scene, 1)
+  scene.press('down')
+  run(scene, 1)
+  scene.release()
+  expect(leave).not.toHaveBeenCalled()
+
+  scene.press('left')
+  run(scene, 0.25)
+  scene.release()
+  run(scene, 1)
+  scene.press('down')
+  run(scene, 0.25)
+  scene.release()
+  run(scene, 1)
+
+  expect(leave).toHaveBeenCalledOnce()
+})
+
+test('a tap on the doorway walks him out', () => {
+  const { scene, stage } = mount()
+  const leave = vi.fn()
+  offs.push(bridge.on('leave-building', leave))
+  run(scene, 1)
+  stage.camera.updateMatrixWorld()
+  const doorstep = new THREE.Vector3(3.5, 0, 6.5).project(stage.camera)
+
+  scene.tap(((doorstep.x + 1) / 2) * 800, ((1 - doorstep.y) / 2) * 600)
+  run(scene, 1)
+
+  expect(leave).toHaveBeenCalledOnce()
+})
+
+test('the hearth and the loft ladder are built in as the home level reaches them', () => {
+  const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: 0 })
+  const triangles = () => {
+    let count = 0
+    stage.scene.traverse((part) => {
+      if (part instanceof THREE.Mesh && part.layers.test(stage.camera.layers)) count += (part.geometry.index?.count ?? part.geometry.attributes.position.count) / 3
+    })
+    return count
+  }
+  const before = triangles()
+
+  scene.setFarm({ ...structuredClone(demoFarm), home_level: 4 })
+
+  expect(triangles()).toBeGreaterThan(before)
+})
+
+test('the front walls and the ceiling only cast shadows, and the sun sees them', () => {
+  const { stage } = mount()
+  const sun = stage.scene.children.find((part) => part instanceof THREE.DirectionalLight)
+  const hidden: THREE.Object3D[] = []
+  stage.scene.traverse((part) => {
+    if (part instanceof THREE.Mesh && !part.layers.test(stage.camera.layers)) hidden.push(part)
+  })
+
+  expect(hidden.length).toBeGreaterThan(0)
+  expect(hidden.every((part) => part.layers.isEnabled(SHADOW_ONLY) && part.castShadow)).toBe(true)
+  expect(sun instanceof THREE.DirectionalLight && sun.shadow.camera.layers.isEnabled(SHADOW_ONLY)).toBe(true)
+})
+
+test('the room dims and its lamps come on under heavy cloud, through the stage sky', () => {
+  const { scene, stage } = mount()
+
+  scene.setWeather({ ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4 })
+  run(scene, 4)
+
+  expect(stage.setSky).toHaveBeenLastCalledWith(expect.objectContaining({ cloud: expect.closeTo(0.95, 1) }))
+})
+
+test('the camera frames the whole floor on a wide screen and follows him across it on a narrow one', () => {
+  const { scene } = mount(structuredClone(demoFarm), false, [1440, 900])
+
+  expect(scene.framing(1).focus.x).toBeCloseTo(scene.framing(12).focus.x)
+
+  scene.setInset({ left: 0, right: 1000, top: 0, bottom: 0 })
+  expect(scene.framing(12).focus.x).toBeGreaterThan(scene.framing(1).focus.x + 3)
+})
+
+test('disposing frees everything it built and leaves only the stage light behind', () => {
+  const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: 2 })
+  const geometries = new Set<THREE.BufferGeometry>()
+  stage.scene.traverse((part) => {
+    if (part instanceof THREE.Mesh && part.name !== 'hero') geometries.add(part.geometry)
+  })
+  const freed = [...geometries].map((geometry) => vi.spyOn(geometry, 'dispose'))
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(stage.scene.children.map((part) => part.type)).toEqual(['DirectionalLight'])
+  expect(freed.every((spy) => spy.mock.calls.length === 1)).toBe(true)
+})

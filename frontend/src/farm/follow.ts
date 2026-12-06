@@ -55,6 +55,7 @@ export function frameGround(
   tall = 0,
   margin = 0.94,
   fov = FOV,
+  tilt = TILT,
 ) {
   const corners = [
     { x: box.left, z: box.top },
@@ -63,14 +64,14 @@ export function frameGround(
     { x: box.right, z: box.bottom },
   ].flatMap((corner) => [corner, { ...corner, y: tall }])
   let focus = { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }
-  let distance = fitDistance(box.right - box.left, box.bottom - box.top, fov, aspect)
+  let distance = fitDistance(box.right - box.left, box.bottom - box.top, fov, aspect, tilt)
   for (let pass = 0; pass < 40; pass++) {
-    const shown = corners.map((corner) => screenOf(corner, focus, distance, aspect, fov))
+    const shown = corners.map((corner) => screenOf(corner, focus, distance, aspect, fov, tilt))
     const worst = Math.max(...shown.flat().map(Math.abs))
     const ys = shown.map(([, y]) => y)
     const middle = (Math.max(...ys) + Math.min(...ys)) / 2
     const tanV = Math.tan(halfAngle(fov))
-    focus = { x: focus.x, z: focus.z - (middle * distance * tanV) / Math.cos(TILT) / 2 }
+    focus = { x: focus.x, z: focus.z - (middle * distance * tanV) / Math.cos(tilt) / 2 }
     distance *= Math.max(0.97, Math.min(1.5, worst / margin))
     if (Math.abs(worst - margin) < 0.002 && Math.abs(middle) < 0.002) break
   }

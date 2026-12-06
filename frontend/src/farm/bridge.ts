@@ -1,4 +1,6 @@
 import type { CareAction, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Place } from '../interior/scenes'
+import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 
@@ -73,6 +75,9 @@ type Events = {
   'zoom-limits': { nearest: boolean; farthest: boolean }
   'hero-failed': null
   'retry-hero': null
+  'enter-building': InteriorKey
+  'leave-building': null
+  'place-changed': Place
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -127,6 +132,9 @@ const listeners: Listeners = {
   'zoom-limits': new Set(),
   'hero-failed': new Set(),
   'retry-hero': new Set(),
+  'enter-building': new Set(),
+  'leave-building': new Set(),
+  'place-changed': new Set(),
 }
 
 export const bridge = {
