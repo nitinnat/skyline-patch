@@ -19,12 +19,14 @@ LATITUDE = 40.0
 DAYS = 365
 ANSWER_RATE = 0.8
 FORECAST_DAYS = 3
-# The share of each day's coins he puts by while a plot of land or a home upgrade he has the level for is for sale.
+# The share of each day's coins he puts by while a plot of land, a home upgrade or a piece he saves for is for sale.
 SAVE_SHARE = 0.8
-WANTED = Counter(
-    fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=4, lantern=6, bench=3, well=2,
-    wind_chime=2, bird_bath=1, trellis_arch=3, sundial=1, lamp_post=4, pond=1,
-    **{item.key: 1 for item in CATALOGUE if item.season},
+# Pieces dearer than this are saved for like land, one at a time, once the home and the land are bought.
+SAVED_FOR = 800
+# One of every piece, and more of some.
+WANTED = Counter({item.key: 1 for item in CATALOGUE}) | Counter(
+    fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=4, lantern=6, bench=3, well=2, wind_chime=2,
+    trellis_arch=3, lamp_post=4, garden_chair=2,
 )
 # name: water interval in days, coldest and hottest temperature in F, strongest gust in mph
 PROFILES = {
@@ -133,35 +135,46 @@ def in_stock(item: Item, level: int, season: Season) -> bool:
     return item.level <= level and item.season in (None, season)
 
 
+def saved_for(item: Item) -> bool:
+    return not item.season and item.price > SAVED_FOR
+
+
+def on_shelf(level: int, season: Season, wanted: Counter[str]) -> list[Item]:
+    return [item for item in CATALOGUE if wanted[item.key] and in_stock(item, level, season) and not saved_for(item)]
+
+
 def shop(coins: int, put_by: int, level: int, season: Season, wanted: Counter[str]) -> list[Item]:
-    """The cheapest wanted piece in stock, again and again, from the coins not put by for land or the home. A
-    seasonal piece may take from those too, since it leaves the shelf with its season."""
+    """The cheapest wanted piece on the shelf, again and again, from the coins not put by for a goal. Seasonal pieces
+    come first and may take from those too, since they leave the shelf with their season."""
     bought = []
     while True:
-        unlocked = [item for item in CATALOGUE if wanted[item.key] and in_stock(item, level, season)]
-        affordable = [item for item in unlocked if item.price <= coins - (0 if item.season else put_by)]
-        cheapest = min(affordable, key=lambda item: item.price, default=None)
-        if cheapest is None:
+        first = min(on_shelf(level, season, wanted), key=lambda item: (not item.season, item.price), default=None)
+        if first is None or first.price > coins - (0 if first.season else put_by):
             return bought
-        coins -= cheapest.price
+        coins -= first.price
         put_by = min(put_by, coins)
-        wanted[cheapest.key] -= 1
-        bought.append(cheapest)
+        wanted[first.key] -= 1
+        bought.append(first)
 
 
-def for_sale(level: int, goals: list[Plot | Upgrade]) -> Plot | Upgrade | None:
-    """The next home upgrade he has the level for, else the next plot: the home is the view he sees every day."""
-    return next((goal for kind in (Upgrade, Plot) for goal in goals if isinstance(goal, kind) and goal.level <= level), None)
+Goal = Plot | Upgrade | Item
+
+
+def for_sale(level: int, goals: list[Goal], shelf: list[Item]) -> Goal | None:
+    """The next home upgrade he has the level for, else the next plot: the home is the view he sees every day. Once
+    the shelf is empty too, the next piece he saves for."""
+    kinds = (Upgrade, Plot) if shelf else (Upgrade, Plot, Item)
+    return next((goal for kind in kinds for goal in goals if isinstance(goal, kind) and goal.level <= level), None)
 
 
 def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = DAYS) -> list[Day]:
-    """Land and home upgrades are bought one at a time in level order, which keeps the upgrades in theirs. While one
-    is unlocked he puts a share of his coins by for it, and once nothing else is left to buy, all of them."""
+    """Goals are bought one at a time in level order, which keeps the upgrades in theirs. While one is unlocked he puts
+    a share of his coins by for it, and once nothing else is left to buy, all of them."""
     rng = random.Random(seed)
     weather = year_of_weather(rng, start, days)
     pots = garden()
     wanted = WANTED.copy()
-    goals = sorted([*LAND, *HOME], key=lambda goal: goal.level)
+    goals: list[Goal] = sorted([*LAND, *HOME, *filter(saved_for, CATALOGUE)], key=lambda goal: goal.level)
     coins = xp = put_by = 0
     played = []
     for n in range(days):
@@ -176,14 +189,15 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
         xp += earned
         level = level_progress(xp)[0]
         season = season_on(today, LATITUDE)
-        waiting = any(wanted[item.key] and in_stock(item, level, season) for item in CATALOGUE)
-        goal = for_sale(level, goals)
+        shelf = on_shelf(level, season, wanted)
+        goal = for_sale(level, goals, shelf)
         put_by = min(coins, put_by + round(earned * SAVE_SHARE)) if goal else 0
-        reached = goal and coins >= goal.price and (put_by >= goal.price or not waiting)
+        reached = goal and coins >= goal.price and (put_by >= goal.price or not shelf)
         if reached:
             coins -= goal.price
             put_by = max(0, put_by - goal.price)
             goals.remove(goal)
+            wanted[goal.key] -= isinstance(goal, Item)
         bought = shop(coins, put_by, level, season, wanted)
         coins -= sum(item.price for item in bought)
         put_by = min(put_by, coins)
@@ -199,8 +213,7 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
                 home=sum(upgrade not in goals for upgrade in HOME),
                 put_by=put_by,
                 bought=(*((goal.key,) if reached else ()), *(item.key for item in bought)),
-                waiting=any(wanted[item.key] and in_stock(item, level, season) for item in CATALOGUE)
-                or for_sale(level, goals) is not None,
+                waiting=bool(shelf := on_shelf(level, season, wanted)) or for_sale(level, goals, shelf) is not None,
             )
         )
     return played
