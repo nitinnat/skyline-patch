@@ -4,10 +4,11 @@ from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.farm.catalogue import PIECES, Piece
-from app.farm.interiors import GRIDS, Grid
 from app.farm.service import lock_farm
-from app.models import Garden, OwnedFurniture
+from app.interior.catalogue import PIECES, Piece
+from app.interior.grids import GRIDS, Grid
+from app.interior.models import OwnedFurniture
+from app.models import Garden
 from app.quests.economy import level_progress
 
 logger = logging.getLogger(__name__)

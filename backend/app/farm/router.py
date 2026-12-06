@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
-from app.farm.furniture import buy_piece, place_piece, store_piece
 from app.farm.schemas import (
     BuyIn,
     BuyOut,
@@ -30,7 +29,9 @@ from app.farm.service import (
     store_decoration,
     upgrade_home,
 )
-from app.models import Garden, OwnedDecoration, OwnedFurniture, Sighting
+from app.interior.models import OwnedFurniture
+from app.interior.service import buy_piece, place_piece, store_piece
+from app.models import Garden, OwnedDecoration, Sighting
 
 router = APIRouter(prefix="/farm")
 

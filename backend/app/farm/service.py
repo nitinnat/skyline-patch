@@ -10,15 +10,15 @@ from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
-from app.farm.catalogue import CATALOGUE, FURNITURE, HOME, ITEMS, LAND, PLOTS, Item
+from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND, PLOTS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
+from app.interior.catalogue import FURNITURE
+from app.interior.models import OwnedFurniture
 from app.journal.service import fresh_milestones
-from app.models import (
-    Area, CareLog, Garden, LandPlot, OwnedDecoration, OwnedFurniture, Plant, Pot, Quest, QuestStatus, Sighting,
-)
+from app.models import Area, CareLog, Garden, LandPlot, OwnedDecoration, Plant, Pot, Quest, QuestStatus, Sighting
 from app.quests.economy import level_progress
 from app.quests.titles import quest_title
 from app.season import season_on

@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND, PIECES
+from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND
 from app.quests.simulate import DAYS, LATITUDE, START, simulate, weekly_table
 from app.season import season_on
 
@@ -11,7 +11,6 @@ LONGEST_WAIT = 10
 SAVINGS_DAYS = 14
 LONGEST_IDLE = 21
 UPGRADE_WAIT = 28
-INDOOR_WAIT = 28
 
 
 @pytest.fixture(scope="module", params=["watered", "soil_wet"])
@@ -82,15 +81,8 @@ def test_each_home_upgrade_is_bought_in_order_within_four_weeks_of_unlocking(yea
     assert max(waits.values()) <= UPGRADE_WAIT, f"Days from unlocking to buying: {waits}.\n{weekly_table(year)}"
 
 
-def test_the_cottage_gets_a_piece_in_the_first_week_and_another_at_least_every_four_weeks(year):
-    days = [0, *(day.day for day in year if any(key in PIECES for key in day.bought))]
-    waits = [(start, end) for start, end in zip(days, days[1:]) if end - start > INDOOR_WAIT]
-
-    assert days[1] <= 7 and waits == [], f"No furniture bought between days {waits}.\n{weekly_table(year)}"
-
-
 def test_the_table_has_a_row_a_week(year):
     table = weekly_table(year).splitlines()
 
-    assert table[0].split() == ["week", "level", "coins", "earned", "owned", "collected", "furnished", "land", "home"]
+    assert table[0].split() == ["week", "level", "coins", "earned", "owned", "collected", "land", "home"]
     assert len(table) == 1 + DAYS // 7

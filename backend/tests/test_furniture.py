@@ -3,9 +3,10 @@ import asyncio
 import pytest
 from sqlalchemy import select, update
 
-from app.farm.catalogue import FURNITURE, PIECES
-from app.farm.interiors import GRIDS
-from app.models import Garden, OwnedFurniture
+from app.interior.catalogue import FURNITURE, PIECES
+from app.interior.grids import GRIDS
+from app.interior.models import OwnedFurniture
+from app.models import Garden
 from app.quests.economy import level_need
 
 TAKEN = {"detail": "That spot is taken."}
@@ -49,6 +50,17 @@ def test_the_catalogue_furnishes_a_home_with_every_kind_of_piece():
             "kitchen_dresser", "landscape", "wood_stove", "linen_curtains", "quilted_bed", "plant_stand"} <= keys
     assert {piece.spot for piece in FURNITURE} == {"floor", "rug", "wall", "window"}
     assert all(piece.w == piece.h == 1 for piece in FURNITURE if piece.spot in ("wall", "window"))
+
+
+def test_prices_start_small_and_rise_with_the_level_and_something_unlocks_every_few_levels():
+    levels = sorted({piece.level for piece in FURNITURE})
+    first = [piece.price for piece in FURNITURE if piece.level == 1]
+
+    assert levels[0] == 1 and max(first) <= 50
+    assert max(later - earlier for earlier, later in zip(levels, levels[1:])) <= 4
+    assert all(30 <= piece.price <= 600 for piece in FURNITURE)
+    assert all(piece.price <= 120 for piece in FURNITURE if piece.level <= 4)
+    assert all(piece.price >= 120 for piece in FURNITURE if piece.level >= 16)
 
 
 def test_a_turned_piece_swaps_its_width_and_depth():

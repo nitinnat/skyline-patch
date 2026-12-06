@@ -2,8 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.farm.catalogue import Spot
-from app.farm.interiors import InteriorKey
+from app.interior.catalogue import Spot
+from app.interior.grids import InteriorKey
 
 from app.garden.schemas import Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage

@@ -26,7 +26,7 @@ def grid_of(plan: dict) -> Grid:
 
 # The floor furniture may stand on, the walls art may hang on and the windows curtains may hang at, inside each
 # building. The frontend derives the same grid from the building's plan and fixtures and checks it against its copy
-# of this file.
+# of this file, `frontend/src/interior/interiors.json`.
 GRIDS: dict[str, Grid] = {
-    key: grid_of(plan) for key, plan in json.loads(Path(__file__).with_name("interiors.json").read_text()).items()
+    key: grid_of(plan) for key, plan in json.loads(Path(__file__).with_name("grids.json").read_text()).items()
 }
