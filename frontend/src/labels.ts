@@ -9,6 +9,7 @@ import type {
   QuestKind,
   Stage,
   Sun,
+  Symptom,
 } from './api/types'
 import type { Outfit } from './world/types'
 
@@ -59,6 +60,19 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   stage_changed: 'Stage changed',
   grew: 'Grew',
   photo: 'Photo',
+  noticed: 'Looked closer',
+  looked_better: 'Perking up',
+  looked_same: 'About the same',
+  looked_worse: 'Not better yet',
+}
+
+export const SYMPTOM_LABELS: Record<Symptom, string> = {
+  yellow_leaves: 'Yellow leaves',
+  drooping: 'Drooping',
+  spots: 'Spots',
+  pests: 'Pests',
+  crispy_edges: 'Crispy edges',
+  not_growing: 'Not growing',
 }
 
 export function keysOf<K extends string>(labels: Record<K, string>) {
@@ -93,6 +107,8 @@ export const GREW_WORDS: Record<Stage, string> = {
 export const grewLine = (name: string, stage: Stage) => `${name} ${GREW_WORDS[stage].toLowerCase()}`
 
 export function careWords({ action, note }: Pick<HistoryEntry, 'action' | 'note'>) {
+  const symptom = action === 'noticed' && keysOf(SYMPTOM_LABELS).find((key) => key === note)
+  if (symptom) return `${ACTION_LABELS[action]}: ${SYMPTOM_LABELS[symptom].toLowerCase()}`
   const stage = (action === 'stage_changed' || action === 'grew') && keysOf(STAGE_LABELS).find((key) => key === note)
   if (!stage) return ACTION_LABELS[action]
   return action === 'grew' ? GREW_WORDS[stage] : `${ACTION_LABELS[action]} to ${STAGE_LABELS[stage]}`

@@ -27,6 +27,7 @@ const journal: Journal = {
     { kind: 'frost', day: '2025-12-21', stage: null },
   ],
   totals: { watered: 23, sheltered: 2, photos: 4 },
+  threads: [],
 }
 
 function serveJournal(first: Journal) {
@@ -140,4 +141,30 @@ test('opening the journal marks it seen once, even when React runs the effect tw
 
   await waitFor(() => expect(seen).toHaveBeenCalled())
   expect(seen).toHaveBeenCalledTimes(1)
+})
+
+test('each look closer reads as a gentle thread: noticed, tip, and how it went', async () => {
+  serveJournal({
+    ...journal,
+    threads: [
+      { noticed_on: '2026-01-02', symptom: 'pests', tip: 'A firm spray of water.', check_back_on: '2026-01-05', outcome: 'better', outcome_on: '2026-01-05' },
+      { noticed_on: '2026-01-14', symptom: 'crispy_edges', tip: 'Water deeply.', check_back_on: '2026-01-17', outcome: null, outcome_on: null },
+    ],
+  })
+  renderJournal()
+
+  const section = (await sheet()).getByRole('region', { name: 'Looking closer' })
+
+  expect(within(section).getAllByRole('listitem').map((thread) => thread.textContent)).toEqual([
+    'Noticed crispy edgesJan 14, 2026Water deeply.Checking back on Saturday, Jan 17',
+    'Noticed pestsJan 2, 2026A firm spray of water.Perking upJan 5, 2026',
+  ])
+})
+
+test('a journal with no look closer shows no thread section', async () => {
+  serveJournal(journal)
+  renderJournal()
+
+  expect(await (await sheet()).findByText('Milestones')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Looking closer' })).not.toBeInTheDocument()
 })

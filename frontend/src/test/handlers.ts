@@ -18,6 +18,7 @@ import type {
   PairingCode,
   Place,
   PotPhotoOut,
+  SymptomOut,
   ProfileSummary,
   TodayOut,
   Town,
@@ -339,6 +340,7 @@ export const demoToday: TodayOut = {
       reason: 'The Basil is due for water. Check the soil first.',
       reward_coins: 10,
       status: 'open',
+      check_back: false,
     },
     {
       id: 3,
@@ -349,6 +351,7 @@ export const demoToday: TodayOut = {
       reason: 'Gusts of 34 mph today, it suffers above 30 mph.',
       reward_coins: 15,
       status: 'open',
+      check_back: false,
     },
     {
       id: 4,
@@ -359,6 +362,7 @@ export const demoToday: TodayOut = {
       reason: 'The forecast is clear for the next three days.',
       reward_coins: 10,
       status: 'open',
+      check_back: false,
     },
     {
       id: 5,
@@ -369,6 +373,7 @@ export const demoToday: TodayOut = {
       reason: 'How does the Marigold look today?',
       reward_coins: 5,
       status: 'open',
+      check_back: false,
     },
     {
       id: 2,
@@ -379,6 +384,7 @@ export const demoToday: TodayOut = {
       reason: 'The Tomato is due for water. Check the soil first.',
       reward_coins: 10,
       status: 'done',
+      check_back: false,
     },
   ],
 }
@@ -403,6 +409,16 @@ export const demoAction: ActionOut = {
   leveled_up: false,
   unlocked: [],
   message: 'Nice work. +10 coins.',
+}
+
+export const demoThread: SymptomOut = {
+  log_id: 9,
+  noticed_on: '2026-06-15',
+  symptom: 'yellow_leaves',
+  tip: 'Yellowing, especially on lower leaves, can come from soggy soil or a plant that is getting hungry.',
+  check_back_on: '2026-06-18',
+  outcome: null,
+  outcome_on: null,
 }
 
 export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
@@ -854,6 +870,7 @@ export const handlers = [
   http.get('/api/today', () => HttpResponse.json(demoToday)),
   http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction)),
   http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)),
+  http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),

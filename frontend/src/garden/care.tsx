@@ -11,11 +11,28 @@ import type { Mark } from '../labels'
 
 export type Send = (note: string | null) => Promise<ActionOut>
 
+export type LookCloserAsk = { plantId: number; again: boolean }
+
 export interface Answer {
   label: string
   send: Send
   care: CareAction
   primary?: boolean
+  closer?: LookCloserAsk
+}
+
+// The answers that say something is off ask what the plant shows next. The one dialog that asks is LookCloser, which
+// takes the ask while it is mounted, so nothing outlives the page that showed it.
+let showAsk: ((ask: LookCloserAsk) => void) | null = null
+
+export const lookCloser = {
+  open: (ask: LookCloserAsk) => showAsk?.(ask),
+  host: (show: (ask: LookCloserAsk) => void) => {
+    showAsk = show
+    return () => {
+      showAsk = null
+    }
+  },
 }
 
 export interface CareEvents {
@@ -40,6 +57,13 @@ const QUEST_ANSWERS: Record<QuestKind, [CompleteIn['answer'], string, CareAction
   ],
 }
 
+const CHECK_BACK_ANSWERS: [CompleteIn['answer'], string, CareAction][] = [
+  ['better', 'Better', 'looked_better'],
+  ['same', 'Same', 'looked_same'],
+  ['worse', 'Worse', 'looked_worse'],
+]
+const LOOKS_CLOSER: CompleteIn['answer'][] = ['something_off', 'same', 'worse']
+
 export const waterAnswers = (potId: number): Answer[] => [
   { label: 'Watered', primary: true, care: 'watered', send: (note) => api.waterPot(potId, { answer: 'watered', note }) },
   { label: 'Soil still wet', care: 'soil_wet', send: (note) => api.waterPot(potId, { answer: 'soil_wet', note }) },
@@ -48,11 +72,12 @@ export const waterAnswers = (potId: number): Answer[] => [
 export const questAnswers = (quest: Quest): Answer[] =>
   quest.kind === 'water'
     ? waterAnswers(quest.pot_id)
-    : QUEST_ANSWERS[quest.kind].map(([answer, label, care], index) => ({
+    : (quest.check_back ? CHECK_BACK_ANSWERS : QUEST_ANSWERS[quest.kind]).map(([answer, label, care], index) => ({
         label,
         care,
         primary: index === 0,
         send: (note) => api.completeQuest(quest.id, { answer, note }),
+        closer: LOOKS_CLOSER.includes(answer) ? { plantId: quest.plant_id, again: quest.check_back } : undefined,
       }))
 
 // The coins are owed before the farm hears of the answer, so a visit that lands at once still sends them.
@@ -93,6 +118,7 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
         bridge.emit('quest-answered', { potId, kind, care: answer.care }),
       )
       onLogged?.(result.log_id)
+      if (answer.closer) lookCloser.open(answer.closer)
       return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
     },
     onError: () => refused(client),

@@ -17,7 +17,13 @@ export type LogAction =
   | 'stage_changed'
   | 'grew'
   | 'photo'
-export type CareAction = Exclude<LogAction, 'stage_changed' | 'grew' | 'photo'>
+  | 'noticed'
+  | 'looked_better'
+  | 'looked_same'
+  | 'looked_worse'
+export type CareAction = Exclude<LogAction, 'stage_changed' | 'grew' | 'photo' | 'noticed'>
+export type Symptom = 'yellow_leaves' | 'drooping' | 'spots' | 'pests' | 'crispy_edges' | 'not_growing'
+export type Outcome = 'better' | 'same' | 'worse'
 
 export interface ProfileSummary extends PlantLooks {
   id: number
@@ -178,6 +184,7 @@ export interface Quest {
   reason: string
   reward_coins: number
   status: QuestStatus
+  check_back: boolean
 }
 
 export interface TodayOut {
@@ -195,7 +202,7 @@ export interface WaterIn {
 }
 
 export interface CompleteIn {
-  answer: 'done' | 'looks_good' | 'something_off'
+  answer: 'done' | 'looks_good' | 'something_off' | Outcome
   note?: string | null
 }
 
@@ -273,6 +280,20 @@ export interface Journal {
   photos: JournalPhoto[]
   milestones: Milestone[]
   totals: { watered: number; sheltered: number; photos: number }
+  threads: CareThread[]
+}
+
+export interface CareThread {
+  noticed_on: string
+  symptom: Symptom
+  tip: string
+  check_back_on: string
+  outcome: Outcome | null
+  outcome_on: string | null
+}
+
+export interface SymptomOut extends CareThread {
+  log_id: number
 }
 
 export interface HistoryEntry {
