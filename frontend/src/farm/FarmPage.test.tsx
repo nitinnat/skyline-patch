@@ -1126,7 +1126,7 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
   expect(posted).not.toHaveBeenCalled()
 
   await user.click(screen.getByRole('button', { name: 'Shop' }))
-  await user.click(panel('Shop').getByRole('button', { name: 'Shed, 2 to place' }))
+  await user.click(panel('Shop').getByRole('button', { name: 'Shed, 3 to place' }))
 
   expect(rows('Shed')).toContain('FenceIn the shedPlace')
 })

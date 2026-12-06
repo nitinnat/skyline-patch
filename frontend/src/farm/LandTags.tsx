@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import type { Land } from '../api/types'
 import { bridge } from './bridge'
 
+const EDGE = 8
+
 // A price tag over each plot for sale, floating above its stake. The scene places it every frame (`land-at`), so it
 // stays over the plot as the camera moves and is hidden while the plot is off the canvas or under a sheet.
 export function LandTags({ land }: { land: Land[] }) {
@@ -23,7 +25,9 @@ function LandTag({ plot }: { plot: Land }) {
           tag.style.visibility = 'hidden'
           return
         }
-        tag.style.transform = `translate3d(${at.x}px, ${at.y}px, 0) translate(-50%, -100%)`
+        const half = tag.offsetWidth / 2
+        const x = Math.min(Math.max(at.x, half + EDGE), window.innerWidth - half - EDGE)
+        tag.style.transform = `translate3d(${x}px, ${at.y}px, 0) translate(-50%, -100%)`
         tag.style.visibility = 'visible'
       }),
     [plot.key],
