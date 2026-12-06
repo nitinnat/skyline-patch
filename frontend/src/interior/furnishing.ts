@@ -14,6 +14,8 @@ const SIDES: Side[] = ['north', 'east', 'south', 'west']
 // The least a piece's tap box spans across the floor, so a slim plant stand is as easy to pick as a chair.
 const REACH = 0.9
 const grown = new THREE.Vector3()
+// Just above the floorboards and any rug, where marks on the floor show.
+export const MARK_Y = 0.08
 
 // Where a piece's model stands in the room: the middle of its tiles, or for a picture or curtains the face of the wall
 // behind it, along the middle of its tile or its window, turned to face into the room.
@@ -56,7 +58,7 @@ export class Furnishing {
   private drawn = ''
   private shown: number | null = null
   private readonly picked = new THREE.Mesh(
-    frameGeometry(0.07),
+    frameGeometry(0.08),
     new THREE.MeshBasicMaterial({ color: 0xeba92b, transparent: true, opacity: 0.95, depthWrite: false }),
   )
   private readonly off: () => void
@@ -113,7 +115,7 @@ export class Furnishing {
     const { piece, at } = picked
     const { w, h } = isHung(piece) ? { w: 1, h: 1 } : turned(piece, at.turns)
     this.picked.scale.set(w, 1, h)
-    this.picked.position.set(at.x + w / 2, 0.03, at.y + h / 2)
+    this.picked.position.set(at.x + w / 2, MARK_Y + 0.002, at.y + h / 2)
   }
 
   private clear() {

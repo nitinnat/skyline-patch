@@ -174,6 +174,7 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
                 items={stored}
                 onPick={({ id, turns }) => {
                   play('pick')
+                  setStoredOpen(false)
                   send({ type: 'start', id, turns })
                 }}
               />

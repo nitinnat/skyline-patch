@@ -251,8 +251,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       root.removeProperty('--hud-bottom')
     }
   }, [])
-  const panelShown = wide && panelOpen && !!today.data && !editing
-  const pillShown = wide && !!today.data && !panelOpen && !editing
+  const arranging = editing || furnish.busy || ((mode.kind === 'aim' || mode.kind === 'save') && mode.back)
+  const panelShown = wide && panelOpen && !!today.data && !arranging
+  const pillShown = wide && !!today.data && !panelOpen && !arranging
   // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
   // panel or sheet. The camera leaves a view at rest where it is as a panel opens; it frames the gardener, his visits
   // and a pot sheet's pot in what is left open.

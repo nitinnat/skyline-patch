@@ -601,7 +601,7 @@ export class FarmScene3D implements Surface {
   }
 
   private decorationBox() {
-    const placed = owned(this.farm).find(({ decoration }) => decoration.id === this.sheetedDecoration)
+    const placed = owned(this.landing ?? this.farm).find(({ decoration }) => decoration.id === this.sheetedDecoration)
     const { x, y, turns } = placed?.decoration ?? { x: null, y: null, turns: 0 }
     return placed && x !== null && y !== null ? { x, y, ...turned(placed.item, turns) } : null
   }
@@ -1223,7 +1223,7 @@ export class FarmScene3D implements Surface {
     this.hover(null)
     if (on) this.camera.stopFollowing()
     else this.clearSelection()
-    this.camera.keep((on && this.arrangedYard()) || null)
+    this.camera.keep((on && (this.decorationBox() ?? this.arrangedYard())) || null)
     this.overlay.setEditing(on, this.farm)
     this.stage.invalidate()
   }

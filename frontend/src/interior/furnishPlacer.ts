@@ -7,7 +7,7 @@ import type { Point } from '../farm/grid'
 import { PlaceGhost } from '../farm/placeGhost'
 import { turned } from '../farm/turns'
 import { fits, furnitureBlocks, type Grid, isHung, nearestSpot, type Placed, type Spot, spotsFor, tilesUnder } from './furniture'
-import { poseOf } from './furnishing'
+import { MARK_Y, poseOf } from './furnishing'
 import { pieceModel } from './furnitureModels'
 import { type InteriorPlan, key } from './plan'
 import type { Glows } from './registry'
@@ -69,10 +69,10 @@ export class FurnishPlacer {
   private spots: Spot[] = []
   private reach: Spot[] = []
   private readonly frame = frameGeometry(0.06)
-  private readonly freeMaterial = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0.4, depthWrite: false })
+  private readonly freeMaterial = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0.35, depthWrite: false })
   private free: THREE.InstancedMesh
   private readonly outline = new THREE.Mesh(
-    frameGeometry(0.05),
+    frameGeometry(0.08),
     new THREE.MeshBasicMaterial({ color: LEGAL, transparent: true, opacity: 0.95, depthWrite: false }),
   )
 
@@ -256,7 +256,7 @@ export class FurnishPlacer {
       this.group.add(this.free)
     }
     const matrix = new THREE.Matrix4()
-    tiles.forEach(({ x, y }, i) => this.free.setMatrixAt(i, matrix.makeTranslation(x + 0.5, 0.02, y + 0.5)))
+    tiles.forEach(({ x, y }, i) => this.free.setMatrixAt(i, matrix.makeTranslation(x + 0.5, MARK_Y, y + 0.5)))
     this.free.count = tiles.length
     this.free.instanceMatrix.needsUpdate = true
     this.free.computeBoundingSphere()
@@ -264,7 +264,7 @@ export class FurnishPlacer {
     if (!aiming || !ghosting) return
     const { x, y, w, h } = boxOf(ghosting.piece, ghosting.spot)
     this.outline.scale.set(w, 1, h)
-    this.outline.position.set(x + w / 2, 0.025, y + h / 2)
+    this.outline.position.set(x + w / 2, MARK_Y + 0.004, y + h / 2)
     this.outline.material.color.setHex(this.spots.some((free) => sameSpot(free, ghosting.spot)) ? LEGAL : ILLEGAL)
   }
 
