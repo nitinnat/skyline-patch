@@ -9,7 +9,12 @@ import { centre } from './farmPlan'
 import { shortestTurn } from './follow'
 import { arrival, type Direction, directionTo, findPath, type Interaction, interactionAt, type Point, surfaceAt } from './grid'
 
-const STEP_S = 0.2
+// Seconds a step takes: a stroll by keys and on quest visits, a hurry to whatever a tap opened.
+const STEP_S = { stroll: 0.2, hurry: 0.12 }
+type Gait = keyof typeof STEP_S
+// A door he can reach in this long he hurries to; a farther one he sets off for while the fade takes him in.
+const DOOR_WALK_S = 2
+export const fadesIn = (route: Point[]) => route.length * STEP_S.hurry > DOOR_WALK_S
 const HERO_SCALE = 1.45
 export const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
 
@@ -42,6 +47,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
   tile: Point
   private route: Point[] = []
   private walking = false
+  private gait: Gait = 'stroll'
   private held: Direction[] = []
   private readonly step = { from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1 }
   private facing = 0
@@ -122,9 +128,11 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
   }
 
   // A tap's route, or `undefined` to keep walking where he was going. `opened` is a panel the tap opened at once.
-  walkTo(route: Point[] | undefined, opened: I | null) {
+  walkTo(route: Point[] | undefined, opened: I | null, gait: Gait = 'stroll') {
     this.opened = opened
-    if (route) this.route = route
+    if (!route) return
+    this.route = route
+    this.gait = gait
   }
 
   // Turns him where he stands, to face what is beside him.
@@ -148,7 +156,10 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
 
   tick(dt: number) {
     const held = this.held.at(-1)
-    if (held) this.route = []
+    if (held) {
+      this.route = []
+      this.gait = 'stroll'
+    }
     if (this.walking) this.advance(dt)
     else {
       if (this.standing) this.body.position.lerp(this.standing, Math.min(1, dt * 8))
@@ -164,7 +175,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     if (pose !== this.pose) this.hero?.play(pose)
     this.pose = pose
     this.body.rotation.y += shortestTurn(this.body.rotation.y, this.facing) * Math.min(1, dt * 14)
-    this.hero?.update(dt)
+    this.hero?.update(this.walking ? (dt * STEP_S.stroll) / STEP_S[this.gait] : dt)
   }
 
   private onward() {
@@ -187,7 +198,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
   }
 
   private advance(dt: number) {
-    this.step.t = Math.min(1, this.step.t + dt / STEP_S)
+    this.step.t = Math.min(1, this.step.t + dt / STEP_S[this.gait])
     this.body.position.lerpVectors(this.step.from, this.step.to, this.step.t)
     if (this.step.t < 1) return
     this.arrive()
