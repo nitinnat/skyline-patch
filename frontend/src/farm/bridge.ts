@@ -37,7 +37,6 @@ export interface CellRect {
 
 type Events = {
   interact: Interaction | null
-  'tile-tap': Point
   'open-pot': number
   'select-cells': { areaId: number } & CellRect
   'move-pot': { potId: number; x: number; y: number }
@@ -53,7 +52,7 @@ type Events = {
   'yard-focused': number
   'set-farm': FarmOut
   'set-place-mode': PlaceMode | null
-  'place-aim': Point | null
+  'place-aim': { at: Point; fits: boolean } | null
   'set-edit-mode': boolean
   'set-weather': WeatherNow
   'set-ground': Ground
@@ -99,17 +98,17 @@ type Events = {
   'leave-building': null
   'place-changed': Place
   'set-furnish-mode': FurnishMode | null
-  'furnish-aim': FurnishSpot | null
-  'furnish-tap': FurnishSpot
+  'furnish-aim': { at: FurnishSpot; fits: boolean } | null
+  'furnish-drop': { id: number; at: FurnishSpot }
   'furnish-piece': { id: number; turns: number }
   'set-arranging': boolean
   'piece-picked': number | null
+  'piece-shown': number | null
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
 const listeners: Listeners = {
   interact: new Set(),
-  'tile-tap': new Set(),
   'set-farm': new Set(),
   'set-place-mode': new Set(),
   'place-aim': new Set(),
@@ -172,10 +171,11 @@ const listeners: Listeners = {
   'place-changed': new Set(),
   'set-furnish-mode': new Set(),
   'furnish-aim': new Set(),
-  'furnish-tap': new Set(),
+  'furnish-drop': new Set(),
   'furnish-piece': new Set(),
   'set-arranging': new Set(),
   'piece-picked': new Set(),
+  'piece-shown': new Set(),
 }
 
 export const bridge = {

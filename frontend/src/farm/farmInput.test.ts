@@ -10,13 +10,15 @@ const AT_GROUND = { x: 300, y: 300 }
 
 const STROKE = { kind: 'gravel', spots: [{ x: 3, y: 4, layer: 'ground' as const }] }
 
-function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }, brushing = false) {
+function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }, brushing = false, preview = false) {
   return {
     thingUnder: vi.fn((x: number) => (x < 200 ? POT : x < 250 ? BENCH : null)),
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
     buildingUnder: vi.fn(() => false),
     hover: vi.fn(),
     aim: vi.fn(),
+    grabPreview: vi.fn(() => preview),
+    steer: vi.fn(),
     setCursor: vi.fn(),
     capture: vi.fn(),
     lift: vi.fn(() => true),
@@ -89,6 +91,32 @@ test('a resting mouse aims a placement, a finger never does', () => {
   input.move(pointer('pointermove', { x: 302, y: 300 }))
 
   expect(surface.aim).toHaveBeenCalledExactlyOnceWith(AT_GROUND.x, AT_GROUND.y)
+})
+
+test('a finger pressed on the placement preview drags it instead of the view, and letting go only lets go', () => {
+  const surface = fakeSurface(undefined, false, true)
+  const input = createInput(surface)
+
+  input.down(pointer('pointerdown', AT_GROUND))
+  input.move(pointer('pointermove', { x: 340, y: 320 }))
+  input.move(pointer('pointermove', { x: 380, y: 330 }))
+  input.up(pointer('pointerup', { x: 380, y: 330 }))
+
+  expect(surface.grabPreview).toHaveBeenCalledWith(AT_GROUND.x, AT_GROUND.y)
+  expect(surface.steer.mock.calls).toEqual([
+    [340, 320],
+    [380, 330],
+  ])
+  expect(surface.panStart).not.toHaveBeenCalled()
+  expect(surface.tap).not.toHaveBeenCalled()
+  expect(input.gesture.kind).toBe('idle')
+})
+
+test('the preview is never grabbed while arranging', () => {
+  const surface = fakeSurface(undefined, false, true)
+  createInput(surface, true).down(pointer('pointerdown', AT_GROUND))
+
+  expect(surface.grabPreview).not.toHaveBeenCalled()
 })
 
 test('a drag on the ground pans and a quick release flings', () => {

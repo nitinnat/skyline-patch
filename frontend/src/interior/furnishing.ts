@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import type { Piece } from '../api/types'
+import { bridge } from '../farm/bridge'
 import { merged } from '../farm/farmModels'
-import { yawOf } from '../farm/turns'
+import { frameGeometry } from '../farm/farmOverlay'
+import { turned, yawOf } from '../farm/turns'
 import { centreOf, isHung, type Placed, type Spot, windowOf } from './furniture'
 import { pieceModel } from './furnitureModels'
 import { type InteriorPlan, roomAt, type Side } from './plan'
@@ -9,6 +11,11 @@ import type { Glows } from './registry'
 import { type Finishes, INNER } from './shell'
 
 const SIDES: Side[] = ['north', 'east', 'south', 'west']
+// The least a piece's tap box spans across the floor, so a slim plant stand is as easy to pick as a chair.
+const REACH = 0.9
+const grown = new THREE.Vector3()
+// Just above the floorboards and any rug, where marks on the floor show.
+export const MARK_Y = 0.08
 
 // Where a piece's model stands in the room: the middle of its tiles, or for a picture or curtains the face of the wall
 // behind it, along the middle of its tile or its window, turned to face into the room.
@@ -41,21 +48,38 @@ export function posedPiece(plan: InteriorPlan, piece: Piece, at: Spot, finishes:
   return model
 }
 
-// Every piece placed in a room, drawn as one mesh per finish however many there are, with a box per piece to tap.
-// The merged geometry is its own; the finishes belong to the room.
+// Every piece placed in a room, drawn as one mesh per finish however many there are, with a box per piece to tap and
+// a frame on the floor under the one picked in Arrange. The merged geometry and the frame are its own; the finishes
+// belong to the room.
 export class Furnishing {
   readonly group = new THREE.Group()
   private boxes: { id: number; box: THREE.Box3 }[] = []
+  private placed: Placed[] = []
   private drawn = ''
+  private shown: number | null = null
+  private readonly picked = new THREE.Mesh(
+    frameGeometry(0.08),
+    new THREE.MeshBasicMaterial({ color: 0xeba92b, transparent: true, opacity: 0.95, depthWrite: false }),
+  )
+  private readonly off: () => void
 
   constructor(
     private readonly plan: InteriorPlan,
     private readonly finishes: Finishes,
     private readonly glows: Glows,
-  ) {}
+  ) {
+    this.picked.visible = false
+    this.group.add(this.picked)
+    this.off = bridge.on('piece-shown', (id) => {
+      this.shown = id
+      this.frame()
+    })
+  }
 
   // Rebuilds only when what is placed has changed; says whether it did.
   set(placed: Placed[]) {
+    this.placed = placed
+    this.frame()
     const drawn = JSON.stringify(placed.map(({ id, piece, at }) => [id, piece.key, at]))
     if (drawn === this.drawn) return false
     this.drawn = drawn
@@ -65,7 +89,9 @@ export class Furnishing {
       const model = posedPiece(this.plan, piece, at, this.finishes, this.glows)
       holder.add(model)
       model.updateMatrixWorld(true)
-      return { id, box: new THREE.Box3().setFromObject(model) }
+      const box = new THREE.Box3().setFromObject(model)
+      const size = box.getSize(grown)
+      return { id, box: box.expandByVector(grown.set(Math.max(0, REACH - size.x) / 2, 0, Math.max(0, REACH - size.z) / 2)) }
     })
     if (placed.length) this.group.add(merged(holder))
     console.info(`[furnishing] ${this.plan.key}: ${placed.length} pieces drawn`)
@@ -81,15 +107,29 @@ export class Furnishing {
     return hits[0]?.id ?? null
   }
 
+  // The frame under the picked piece: round its tiles, or for a picture or curtains the floor in front of them.
+  private frame() {
+    const picked = this.placed.find(({ id }) => id === this.shown)
+    this.picked.visible = picked !== undefined
+    if (!picked) return
+    const { piece, at } = picked
+    const { w, h } = isHung(piece) ? { w: 1, h: 1 } : turned(piece, at.turns)
+    this.picked.scale.set(w, 1, h)
+    this.picked.position.set(at.x + w / 2, MARK_Y + 0.002, at.y + h / 2)
+  }
+
   private clear() {
-    for (const child of [...this.group.children]) {
+    for (const child of this.group.children.filter((child) => child !== this.picked)) {
       child.removeFromParent()
       child.traverse((part) => part instanceof THREE.Mesh && part.geometry.dispose())
     }
   }
 
   dispose() {
+    this.off()
     this.clear()
+    this.picked.geometry.dispose()
+    this.picked.material.dispose()
     this.group.removeFromParent()
   }
 }

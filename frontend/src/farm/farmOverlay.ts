@@ -10,7 +10,7 @@ const LEGAL = 0x8fdc5a
 const ILLEGAL = 0xe0402a
 
 // A square outline one unit across, flat on the ground: stretched over a footprint it reads as a frame, not a fill.
-function frameGeometry(border: number) {
+export function frameGeometry(border: number) {
   const outer = new THREE.Shape([
     new THREE.Vector2(-0.5, -0.5),
     new THREE.Vector2(0.5, -0.5),
@@ -151,7 +151,7 @@ export class FarmOverlay {
   setAim(rect: Rect | null, legal = true) {
     this.aim.visible = rect !== null
     if (!rect) return
-    this.aim.material.color.setHex(legal ? 0xffffff : ILLEGAL)
+    this.aim.material.color.setHex(legal ? LEGAL : ILLEGAL)
     this.aim.scale.set(rect.w, 1, rect.h)
     this.aim.position.set(rect.x + rect.w / 2, 0.04, rect.y + rect.h / 2)
   }
@@ -163,11 +163,12 @@ export class FarmOverlay {
     this.outline.position.set(pot.tile_x + pot.w / 2, 0.05, pot.tile_y + pot.h / 2)
   }
 
-  select(pot: FarmPot | undefined) {
-    this.selected.visible = Boolean(pot)
-    if (!pot) return
-    this.selected.scale.set(pot.w, 1, pot.h)
-    this.selected.position.set(pot.tile_x + pot.w / 2, 0.055, pot.tile_y + pot.h / 2)
+  // The pot or decoration whose sheet or action bar is open.
+  select(box: Rect | null) {
+    this.selected.visible = box !== null
+    if (!box) return
+    this.selected.scale.set(box.w, 1, box.h)
+    this.selected.position.set(box.x + box.w / 2, 0.055, box.y + box.h / 2)
   }
 
   walkTo(end: Point | undefined) {

@@ -20,6 +20,8 @@ export interface Surface {
   buildingUnder(x: number, y: number): boolean
   hover(potId: number | null): void
   aim(x: number, y: number): void
+  grabPreview(x: number, y: number): boolean
+  steer(x: number, y: number): void
   setCursor(cursor: string): void
   capture(pointerId: number): void
   lift(thing: Thing, x: number, y: number): boolean
@@ -51,6 +53,7 @@ export type Gesture =
   | { kind: 'lift'; id: number; thing: Thing }
   | { kind: 'select'; id: number }
   | { kind: 'stroke'; id: number }
+  | { kind: 'steer'; id: number }
 
 const IDLE: Gesture = { kind: 'idle' }
 
@@ -157,6 +160,10 @@ export function createInput(surface: Surface, editing = false) {
       return
     }
     if (event.button !== 0 || (editing && gesture.kind !== 'idle')) return
+    if (!editing && surface.grabPreview(x, y)) {
+      gesture = { kind: 'steer', id }
+      return
+    }
     // With a landscaping swatch in hand one finger paints, from the moment it touches; two still move the view.
     if (editing && surface.brushing()) {
       gesture = { kind: 'stroke', id }
@@ -187,6 +194,7 @@ export function createInput(surface: Surface, editing = false) {
     if (gesture.kind === 'lift' && gesture.id === id) return surface.dragLift(x, y)
     if (gesture.kind === 'select' && gesture.id === id) return surface.dragSelect(x, y)
     if (gesture.kind === 'stroke' && gesture.id === id) return surface.dragStroke(x, y)
+    if (gesture.kind === 'steer' && gesture.id === id) return surface.steer(x, y)
     if (gesture.kind === 'press' && gesture.id === id) {
       const press = gesture
       if (Math.hypot(x - press.x, y - press.y) < TAP_SLOP) return
@@ -240,6 +248,7 @@ export function createInput(surface: Surface, editing = false) {
     if (current.kind === 'lift') return report(surface.drop(commit))
     if (current.kind === 'select') return select(commit)
     if (current.kind === 'stroke') return lay(commit)
+    if (current.kind === 'steer') return
     window.clearTimeout(current.timer)
     if (!commit || !isTap(x - current.x, y - current.y, event.timeStamp - current.at)) return
     if (!editing) return surface.tap(x, y)
