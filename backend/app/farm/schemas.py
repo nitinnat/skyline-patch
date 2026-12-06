@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.garden.schemas import Out, PlantLook, Progress
-from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
+from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
 from app.season import Season
 
 
@@ -63,6 +63,12 @@ class FarmPot(BaseModel):
     new_milestone: bool
 
 
+class IndoorPot(FarmPot):
+    """Its tiles count from the corner of its cottage room."""
+
+    room: Room
+
+
 class ItemOut(Out):
     key: str
     name: str
@@ -115,6 +121,7 @@ class FarmOut(Progress):
     beard: bool
     layout: LayoutOut
     pots: list[FarmPot]
+    indoor_pots: list[IndoorPot]
     catalogue: list[ItemOut]
     decorations: list[DecorationOut]
     home_level: int
