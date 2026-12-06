@@ -1,6 +1,6 @@
 import pytest
 
-from app.garden.footprints import Footprint, place_all
+from app.garden.footprints import Footprint, place_all, turned
 
 
 @pytest.mark.parametrize(
@@ -48,3 +48,8 @@ def test_place_all_needs_room_for_every_one():
     assert place_all(3, 2, [], [(2, 2), (2, 2)]) is None
     assert place_all(3, 2, [Footprint(0, 0, 1, 1)], [(3, 1)]) == [Footprint(0, 1, 3, 1)]
     assert place_all(3, 2, [], [(4, 1)]) is None
+
+
+@pytest.mark.parametrize(("turns", "size"), [(0, (2, 1)), (1, (1, 2)), (2, (2, 1)), (3, (1, 2))])
+def test_a_quarter_turn_swaps_width_and_depth(turns, size):
+    assert turned(2, 1, turns) == size

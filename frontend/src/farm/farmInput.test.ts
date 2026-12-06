@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { bridge } from './bridge'
-import { createInput, type Drop, LONG_PRESS_MS, type Surface } from './farmInput'
+import { createInput, type Drop, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
 
-const POT = 7
+const POT: Thing = { kind: 'pot', id: 7 }
+const BENCH: Thing = { kind: 'decoration', id: 4 }
 const AT_POT = { x: 100, y: 100 }
+const AT_BENCH = { x: 220, y: 100 }
 const AT_GROUND = { x: 300, y: 300 }
 
-function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }) {
+function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }) {
   return {
-    potUnder: vi.fn((x: number) => (x < 200 ? POT : null)),
+    thingUnder: vi.fn((x: number) => (x < 200 ? POT : x < 250 ? BENCH : null)),
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
     buildingUnder: vi.fn(() => false),
     hover: vi.fn(),
@@ -36,7 +38,17 @@ function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }) {
 const pointer = (type: string, { x, y }: { x: number; y: number }, init: PointerEventInit = {}) =>
   new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, button: 0, pointerType: 'touch', ...init })
 
-const heard = (event: 'move-pot' | 'move-pot-refused' | 'select-cells' | 'open-pot' | 'pot-long-press') => {
+const heard = (
+  event:
+    | 'move-pot'
+    | 'move-pot-refused'
+    | 'move-decoration'
+    | 'move-decoration-refused'
+    | 'select-cells'
+    | 'open-pot'
+    | 'open-decoration'
+    | 'pot-long-press',
+) => {
   const listener = vi.fn()
   offs.push(bridge.on(event, listener))
   return listener
@@ -96,16 +108,16 @@ test('holding a finger on a pot turns on Arrange and lifts it, and the drop move
   vi.advanceTimersByTime(LONG_PRESS_MS)
 
   expect(surface.enterEdit).toHaveBeenCalledOnce()
-  expect(longPress).toHaveBeenCalledExactlyOnceWith(POT)
+  expect(longPress).toHaveBeenCalledExactlyOnceWith(POT.id)
   expect(surface.lift).toHaveBeenCalledExactlyOnceWith(POT, AT_POT.x, AT_POT.y)
-  expect(input).toMatchObject({ editing: true, gesture: { kind: 'lift', potId: POT } })
+  expect(input).toMatchObject({ editing: true, gesture: { kind: 'lift', thing: POT } })
 
   input.move(pointer('pointermove', { x: 140, y: 100 }))
   input.up(pointer('pointerup', { x: 140, y: 100 }))
 
   expect(surface.dragLift).toHaveBeenCalledWith(140, 100)
   expect(surface.drop).toHaveBeenCalledExactlyOnceWith(true)
-  expect(moved).toHaveBeenCalledExactlyOnceWith({ potId: POT, x: 2, y: 1 })
+  expect(moved).toHaveBeenCalledExactlyOnceWith({ potId: POT.id, x: 2, y: 1 })
 })
 
 test('a mouse drag that starts on a pot lifts it at once', () => {
@@ -121,7 +133,7 @@ test('a mouse drag that starts on a pot lifts it at once', () => {
 })
 
 test('in Arrange a refused drop says why', () => {
-  const surface = fakeSurface({ kind: 'refused', potId: POT, reason: 'occupied' })
+  const surface = fakeSurface({ kind: 'refused', thing: POT, reason: 'occupied' })
   const input = createInput(surface, true)
   const refused = heard('move-pot-refused')
 
@@ -129,7 +141,7 @@ test('in Arrange a refused drop says why', () => {
   input.move(pointer('pointermove', { x: 130, y: 100 }, { pointerType: 'mouse' }))
   input.up(pointer('pointerup', { x: 130, y: 100 }, { pointerType: 'mouse' }))
 
-  expect(refused).toHaveBeenCalledExactlyOnceWith({ potId: POT, reason: 'occupied' })
+  expect(refused).toHaveBeenCalledExactlyOnceWith({ potId: POT.id, reason: 'occupied' })
 })
 
 test('in Arrange a drag across free ground selects cells, and a tap on a pot opens it', () => {
@@ -147,7 +159,51 @@ test('in Arrange a drag across free ground selects cells, and a tap on a pot ope
   expect(surface.beginSelect).toHaveBeenCalledWith({ x: 3, y: 4 })
   expect(surface.dragSelect).toHaveBeenCalledWith(340, 330)
   expect(selected).toHaveBeenCalledExactlyOnceWith({ areaId: 1, x: 0, y: 0, w: 2, h: 1 })
-  expect(opened).toHaveBeenCalledExactlyOnceWith(POT)
+  expect(opened).toHaveBeenCalledExactlyOnceWith(POT.id)
+})
+
+test('in Arrange a decoration is dragged like a pot and its drop moves it', () => {
+  const surface = fakeSurface({ kind: 'moved', thing: BENCH, x: 9, y: 12 })
+  const input = createInput(surface, true)
+  const moved = heard('move-decoration')
+  const pots = heard('move-pot')
+
+  input.down(pointer('pointerdown', AT_BENCH))
+  input.move(pointer('pointermove', { x: 240, y: 110 }))
+
+  expect(surface.lift).toHaveBeenCalledExactlyOnceWith(BENCH, AT_BENCH.x, AT_BENCH.y)
+  expect(input.gesture).toMatchObject({ kind: 'lift', thing: BENCH })
+  input.up(pointer('pointerup', { x: 240, y: 110 }))
+
+  expect(moved).toHaveBeenCalledExactlyOnceWith({ id: BENCH.id, x: 9, y: 12 })
+  expect(pots).not.toHaveBeenCalled()
+})
+
+test('a decoration dropped on blocked tiles says so, and a tap on one opens it', () => {
+  const surface = fakeSurface({ kind: 'refused', thing: BENCH, reason: 'occupied' })
+  const input = createInput(surface, true)
+  const refused = heard('move-decoration-refused')
+  const opened = heard('open-decoration')
+
+  input.down(pointer('pointerdown', AT_BENCH, { pointerType: 'mouse' }))
+  input.move(pointer('pointermove', { x: 245, y: 100 }, { pointerType: 'mouse' }))
+  input.up(pointer('pointerup', { x: 245, y: 100 }, { pointerType: 'mouse' }))
+  input.down(pointer('pointerdown', AT_BENCH))
+  input.up(pointer('pointerup', AT_BENCH))
+
+  expect(refused).toHaveBeenCalledExactlyOnceWith(BENCH.id)
+  expect(opened).toHaveBeenCalledExactlyOnceWith(BENCH.id)
+})
+
+test('outside Arrange a long press on a decoration lifts nothing', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+
+  input.down(pointer('pointerdown', AT_BENCH))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+
+  expect(surface.lift).not.toHaveBeenCalled()
+  expect(input.editing).toBe(false)
 })
 
 test('a second finger puts a held pot back and starts a pinch', () => {

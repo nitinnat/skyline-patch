@@ -7,6 +7,7 @@ import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
+import { FarmCamera } from './farmCamera'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { BUILDINGS, placeable, pointOf } from './grid'
@@ -85,7 +86,7 @@ test('a pot held through a refresh that leaves it where it was stays in the hand
   const lost = vi.fn()
   scene.onLost = lost
 
-  expect(scene.lift(first.id, 400, 300)).toBe(true)
+  expect(scene.lift({ kind: 'pot', id: first.id }, 400, 300)).toBe(true)
   scene.setFarm(structuredClone(demoFarm))
   scene.dragLift(780, 590)
 
@@ -104,7 +105,7 @@ test('a pot that moved during a refresh is let go, the controller is told and th
   pot.tile_x += 1
   pot.tiles = [[pot.tile_x, pot.tile_y]]
 
-  scene.lift(first.id, 400, 300)
+  scene.lift({ kind: 'pot', id: first.id }, 400, 300)
   scene.setFarm(moved)
 
   expect(lost).toHaveBeenCalledOnce()
@@ -139,7 +140,7 @@ test.each([
   const changed = structuredClone(demoFarm)
   change(changed)
 
-  scene.lift(first.id, 400, 300)
+  scene.lift({ kind: 'pot', id: first.id }, 400, 300)
   scene.setFarm(changed)
 
   expect(lost).toHaveBeenCalledOnce()
@@ -919,7 +920,7 @@ test('a new layout in autumn frees the old leaves and sheds new ones', () => {
 
 const withPond = () => {
   const farm = structuredClone(demoFarm)
-  farm.decorations.push({ id: 50, item_key: 'pond', x: null, y: null })
+  farm.decorations.push({ id: 50, item_key: 'pond', x: null, y: null, turns: 0 })
   return farm
 }
 
@@ -939,7 +940,7 @@ test('a bought pond hovers over a free two by two near the view, lands where it 
   const before = [...stage.scene.children]
   const water = () => everything(stage.scene).filter(({ name }) => name === 'living-water')
 
-  scene.setPlaceMode({ id: 50, at: null })
+  scene.setPlaceMode({ id: 50, at: null, turns: 0 })
 
   const [ghost] = added(stage, before)
   const [[spot]] = aim.mock.calls
@@ -948,7 +949,7 @@ test('a bought pond hovers over a free two by two near the view, lands where it 
   expect(ghost.position.x).toBeCloseTo(spot.x + 1, 1)
   expect(ghost.position.z).toBeCloseTo(spot.y + 1, 1)
 
-  scene.setPlaceMode({ id: 50, at: spot })
+  scene.setPlaceMode({ id: 50, at: spot, turns: 0 })
   scene.setPlaceMode(null)
   const saved = structuredClone(farm)
   saved.decorations[2] = { ...saved.decorations[2], ...spot }
@@ -968,7 +969,7 @@ test('a tap on a free spot moves the ghost there and asks the page to save it', 
   const { scene } = mount()
   const aim = listen('place-aim')
   const tap = listen('tile-tap')
-  scene.setPlaceMode({ id: 2, at: null })
+  scene.setPlaceMode({ id: 2, at: null, turns: 0 })
   const free = { x: 12, y: 15 }
   vi.spyOn(scene, 'tileUnder').mockReturnValue(free)
 
@@ -1008,7 +1009,7 @@ test('each plot for sale tells the page where its price tag sits while the plot 
 test('a placement ended before saving sends the ghost away', () => {
   const { scene, stage } = mount()
   const before = [...stage.scene.children]
-  scene.setPlaceMode({ id: 2, at: null })
+  scene.setPlaceMode({ id: 2, at: null, turns: 0 })
   const [ghost] = added(stage, before)
 
   scene.setPlaceMode(null)
@@ -1022,12 +1023,12 @@ test('a placement ended before saving sends the ghost away', () => {
 test('a held ghost whose save was refused aims again, and one whose placement ends unsaved leaves', () => {
   const { scene, stage } = mount()
   const before = [...stage.scene.children]
-  scene.setPlaceMode({ id: 2, at: null })
+  scene.setPlaceMode({ id: 2, at: null, turns: 0 })
   const [ghost] = added(stage, before)
-  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 } })
+  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 }, turns: 0 })
 
-  scene.setPlaceMode({ id: 2, at: null })
-  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 } })
+  scene.setPlaceMode({ id: 2, at: null, turns: 0 })
+  scene.setPlaceMode({ id: 2, at: { x: 12, y: 15 }, turns: 0 })
   scene.setPlaceMode(null)
   run(scene, 0.5)
   expect(ghost.parent).toBe(stage.scene)
@@ -1035,6 +1036,79 @@ test('a held ghost whose save was refused aims again, and one whose placement en
   scene.setFarm(structuredClone(demoFarm))
   run(scene, 0.5)
   expect(ghost.parent).toBeNull()
+})
+
+const BENCH = { kind: 'decoration', id: 1 } as const
+const benches = (stage: Stage) => everything(stage.scene).filter(({ userData }) => userData.decorationId === BENCH.id)
+
+const carryBench = (to: { x: number; y: number }) => {
+  const mounted = mount()
+  const { scene, stage } = mounted
+  scene.setEditMode(true)
+  const tile = vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 8, y: 16 })
+  const before = [...stage.scene.children]
+  expect(scene.thingUnder(400, 300)).toEqual(BENCH)
+  expect(scene.lift(BENCH, 400, 300)).toBe(true)
+  const [ghost] = added(stage, before)
+  tile.mockReturnValue(to)
+  scene.dragLift(420, 310)
+  return { ...mounted, ghost }
+}
+
+test('a decoration whose sheet is open is kept in view by its turned footprint', () => {
+  const farm = structuredClone(demoFarm)
+  farm.decorations.push({ id: 60, item_key: 'hammock', x: 12, y: 15, turns: 1 })
+  const { scene } = mount(farm)
+  const framed = vi.spyOn(FarmCamera.prototype, 'noteSheet')
+
+  scene.noteDecorationSheet(60)
+  scene.noteDecorationSheet(null)
+
+  expect(framed.mock.calls).toEqual([[{ x: 12, y: 15, w: 1, h: 2 }], [null]])
+})
+
+test('outside Arrange a decoration is never picked up', () => {
+  const { scene } = mount()
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 8, y: 16 })
+
+  expect(scene.thingUnder(400, 300)).toBeNull()
+})
+
+test('a decoration lifted in Arrange leaves its spot, and dropped on blocked tiles is refused and settles back', () => {
+  const { scene, stage, ghost } = carryBench({ x: first.tile_x, y: first.tile_y })
+
+  expect(benches(stage)).toHaveLength(0)
+  expect(scene.drop(true)).toEqual({ kind: 'refused', thing: BENCH, reason: 'occupied' })
+  run(scene, 2)
+
+  expect(ghost.parent).toBeNull()
+  expect(benches(stage)).toHaveLength(1)
+})
+
+test('a decoration dropped on free grass is held there until the farm saves it, then drawn there', () => {
+  const { scene, stage, ghost } = carryBench({ x: 12, y: 15 })
+
+  expect(scene.drop(true)).toEqual({ kind: 'moved', thing: BENCH, x: 12, y: 15 })
+  run(scene, 1)
+  expect(ghost.parent).toBe(stage.scene)
+  const saved = structuredClone(demoFarm)
+  saved.decorations[0] = { ...saved.decorations[0], x: 12, y: 15 }
+  scene.setFarm(saved)
+  run(scene, 1)
+
+  expect(ghost.parent).toBeNull()
+  expect(benches(stage).map(({ userData }) => userData.tile)).toEqual([{ x: 12, y: 15 }])
+})
+
+test('a decoration move the server refuses glides back to where it stood', () => {
+  const { scene, stage, ghost } = carryBench({ x: 12, y: 15 })
+  scene.drop(true)
+
+  scene.decorationResult(BENCH.id, false)
+  run(scene, 2)
+
+  expect(ghost.parent).toBeNull()
+  expect(benches(stage).map(({ userData }) => userData.tile)).toEqual([{ x: 8, y: 16 }])
 })
 
 const touring = () => {

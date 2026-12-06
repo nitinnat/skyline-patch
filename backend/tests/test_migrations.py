@@ -382,7 +382,7 @@ def test_0010_adds_land_and_its_downgrade_refuses_while_any_is_owned(scratch_dat
 
 def test_0012_starts_every_cottage_plain_and_refuses_to_downgrade_once_one_is_built(scratch_database):
     stage_one_garden()
-    assert alembic("upgrade", "head").returncode == 0
+    assert alembic("upgrade", "0012").returncode == 0
     assert sql("SELECT name, home_level FROM gardens") == [("Home", 0)]
     sql("UPDATE gardens SET home_level = 2")
 
@@ -393,3 +393,19 @@ def test_0012_starts_every_cottage_plain_and_refuses_to_downgrade_once_one_is_bu
     sql("UPDATE gardens SET home_level = 0")
     assert alembic("downgrade", "0011").returncode == 0
     assert sql(VERSION) == [("0011",)]
+
+
+def test_0013_starts_every_decoration_unturned_and_refuses_to_downgrade_once_one_is_turned(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    sql("INSERT INTO owned_decorations (garden_id, item_key, x, y) VALUES (1, 'hammock', 10, 20)")
+    assert sql("SELECT item_key, turns FROM owned_decorations") == [("hammock", 0)]
+    sql("UPDATE owned_decorations SET turns = 1")
+
+    refused = alembic("downgrade", "0012")
+
+    assert refused.returncode != 0 and "1 decorations are turned" in refused.stderr
+    assert sql(VERSION) == [("0013",)]
+    sql("UPDATE owned_decorations SET turns = 0")
+    assert alembic("downgrade", "0012").returncode == 0
+    assert sql(VERSION) == [("0012",)]

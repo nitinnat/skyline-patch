@@ -1,4 +1,5 @@
 import type { CatalogueItem, Decoration, FarmOut, FarmPot, Land, Tiles } from '../api/types'
+import { footprint } from './turns'
 
 export type Point = { x: number; y: number }
 export type Direction = 'up' | 'left' | 'right' | 'down'
@@ -41,13 +42,13 @@ export const owned = (farm: FarmOut): Owned[] =>
     return item ? [{ decoration, item }] : []
   })
 
-export const footprint = ({ w, h }: { w: number; h: number }, { x, y }: Point): Point[] =>
-  Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
-
 const placed = (farm: FarmOut, moving: number | null = null) =>
-  owned(farm).flatMap(({ decoration: { id, x, y }, item }) =>
-    id === moving || x === null || y === null ? [] : [{ item, tiles: footprint(item, { x, y }) }],
+  owned(farm).flatMap(({ decoration: { id, x, y, turns }, item }) =>
+    id === moving || x === null || y === null ? [] : [{ id, item, tiles: footprint(item, { x, y }, turns) }],
   )
+
+export const decorationAt = (farm: FarmOut, at: Point) =>
+  placed(farm).find(({ tiles }) => tiles.some((tile) => same(tile, at)))?.id ?? null
 
 export function blockedTiles(farm: FarmOut): Set<string> {
   const blocked = new Set(farm.pots.flatMap(({ tiles }) => tiles.map((tile) => key(pointOf(tile)))))
@@ -174,18 +175,31 @@ export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | nul
   !forSale(farm, at) &&
   !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))
 
-// The decoration being placed covers its footprint from `at` down and to the right.
-export function placeable(farm: FarmOut, hero: Point, at: Point, moving: number | null = null) {
+// The decoration being placed, turned `turns` quarters, covers its footprint from `at` down and to the right.
+export function placeable(farm: FarmOut, hero: Point, at: Point, moving: number | null = null, turns = 0) {
   const size = owned(farm).find(({ decoration }) => decoration.id === moving)?.item ?? { w: 1, h: 1 }
-  return footprint(size, at).every((tile) => freeForDecoration(farm, tile, moving) && !same(tile, hero))
+  return footprint(size, at, turns).every((tile) => freeForDecoration(farm, tile, moving) && !same(tile, hero))
 }
 
 // Of the `grass` tiles, the one nearest `around` that can take the decoration being placed; null when none can.
-export function spotNear(farm: FarmOut, hero: Point, grass: Point[], around: { x: number; z: number }, moving: number) {
+export function spotNear(
+  farm: FarmOut,
+  hero: Point,
+  grass: Point[],
+  around: { x: number; z: number },
+  moving: number,
+  turns = 0,
+) {
   const distance = ({ x, y }: Point) => Math.hypot(x + 0.5 - around.x, y + 0.5 - around.z)
   return grass
-    .filter((at) => placeable(farm, hero, at, moving))
+    .filter((at) => placeable(farm, hero, at, moving, turns))
     .reduce<Point | null>((best, at) => (best && distance(best) <= distance(at) ? best : at), null)
+}
+
+// A placed decoration dragged in Arrange and let go with its corner over `at`, keeping its turn.
+export function decorationDrop(farm: FarmOut, hero: Point, { id, x, y, turns }: Decoration, at: Point) {
+  if (x === at.x && y === at.y) return 'stayed'
+  return placeable(farm, hero, at, id, turns) ? 'moved' : 'refused'
 }
 
 // `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
@@ -197,8 +211,9 @@ export function tapAction(
   hero: Point,
   at: Point,
   placing: number | null,
+  turns = 0,
 ): { place: Point } | { open: number; route: Point[] | null } | { route: Point[] | null } {
-  if (placing !== null && placeable(farm, hero, at, placing)) return { place: at }
+  if (placing !== null && placeable(farm, hero, at, placing, turns)) return { place: at }
   const route = tapRoute(farm, blocked, hero, at)
   const pot = potAt(farm, at)
   return pot ? { open: pot.id, route } : { route }
