@@ -939,3 +939,115 @@ test('a view resumed in a new scene stays exactly where it was through the first
   expect(first).not.toHaveBeenCalled()
   expect(at(next)).toEqual({ focus: saved.focus, distance: saved.distance })
 })
+
+// The owner's garden in round 7: the same yards on a 54 by 40 world, the land for sale round them included.
+const CHERRY = { x: 5, y: 10, w: 2, h: 2 }
+const SHED = { x: 10, y: 2, w: 3, h: 3 }
+const LAPTOP_HUD = { left: 0, right: 0, top: 64, bottom: 84 }
+const TODAY_PANEL = { ...LAPTOP_HUD, left: 388 }
+const R7_PHONE_HUD = { left: 0, right: 0, top: 168, bottom: 84 }
+
+function roundSeven(view: Viewport) {
+  const cam = new FarmCamera(() => view, vi.fn())
+  cam.setMap(54, 40, [EAST, WEST])
+  return cam
+}
+
+test('a visit answered from the Today panel frames the pot beside the panel, not under it, all the way there', () => {
+  const cam = roundSeven(LAPTOP)
+  cam.setInset(LAPTOP_HUD, false)
+  cam.lookAt([EAST, WEST, COTTAGE, SHED, SHOP], true)
+  cam.setInset(TODAY_PANEL, false)
+  const from = { x: 24.5, z: 8.5 }
+  const to = { x: 7.5, z: 12.5 }
+
+  cam.visit(CHERRY, HERO_TALL, from, false)
+  run(cam, 1.5, { frozen: false, hero: from })
+  for (let t = 0; t < 6; t += 1 / 60) {
+    const k = Math.min(1, t / 5)
+    cam.step(1 / 60, { frozen: false, hero: { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k } })
+    for (const corner of cornersOf(CHERRY)) expect(inOpen(cam, LAPTOP, corner)).toBe(true)
+  }
+  expect(inOpen(cam, LAPTOP, { ...to, y: HERO_TALL })).toBe(true)
+})
+
+test.each([
+  ['cottage', COTTAGE],
+  ['shed', SHED],
+])('zoomed right out on a phone, a drag brings the %s out from under the HUD', (_, building) => {
+  const cam = roundSeven(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST], true)
+  cam.zoomAt(215, 466, 100, false)
+
+  cam.panStart(215, 300)
+  cam.panMove(215, 900)
+  cam.panEnd(false)
+  run(cam, 2)
+
+  for (const corner of cornersOf(building)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+})
+
+test.each([
+  ['east', EAST, PHONE, R7_PHONE_HUD],
+  ['west', WEST, PHONE, R7_PHONE_HUD],
+  ['east', EAST, TALL_PHONE, PHONE_HUD],
+  ['west', WEST, TALL_PHONE, PHONE_HUD],
+] as const)('the %s yard is framed whole on a phone, the pot at its edge and the plant in it included', (_, yard, view, hud) => {
+  const cam = roundSeven(view)
+  cam.setInset(hud, false)
+
+  cam.lookAt([yard], true)
+
+  for (const corner of cornersOf(yard)) expect(inOpen(cam, view, corner)).toBe(true)
+  if (yard === EAST) for (const corner of cornersOf(CHERRY)) expect(inOpen(cam, view, { ...corner, y: 1.5 })).toBe(true)
+})
+
+test('a view resumed during a glide the new scene began stays at its own zoom once following', () => {
+  const cam = roundSeven(LAPTOP)
+  cam.setInset(LAPTOP_HUD, false)
+  cam.lookAt([WEST], true)
+  cam.zoomAt(640, 400, 1.5, false)
+  const saved = cam.snapshot()
+
+  const next = roundSeven(LAPTOP)
+  next.reveal({ x: 9, y: 2, w: 3, h: 3 })
+  next.resume(saved)
+  next.follow()
+  run(next, 3, { frozen: false, hero: { x: 11.5, z: 5.5 } })
+
+  expect(next.distance).toBeCloseTo(saved.distance, 2)
+})
+
+test('a sheet that first reports covering the whole screen still lands its pot beside it, at the zoom it had', () => {
+  const cam = roundSeven(LAPTOP)
+  cam.setInset(LAPTOP_HUD, false)
+  cam.lookAt([EAST, WEST, COTTAGE, SHED, SHOP], true)
+  const zoom = cam.distance
+  const lemon = { x: 21, y: 10, w: 2, h: 2 }
+
+  cam.noteSheet(lemon)
+  cam.setInset({ ...LAPTOP_HUD, right: 1280 }, false)
+  cam.step(1 / 60, still)
+  cam.setInset({ ...LAPTOP_HUD, right: 444 }, false)
+  run(cam, 3)
+
+  expect(cam.distance).toBeCloseTo(zoom, 1)
+  for (const corner of cornersOf(lemon)) expect(inOpen(cam, LAPTOP, corner)).toBe(true)
+})
+
+test.each([
+  ['phone', TALL_PHONE, { ...PHONE_HUD, bottom: 0.62 * 932 }, { x: 25, y: 38, w: 1, h: 1 }],
+  ['laptop', LAPTOP, { ...LAPTOP_HUD, right: 444 }, { x: 52, y: 20, w: 1, h: 1 }],
+] as const)('a sheet\'s pot by the world\'s edge comes out from under the sheet at %s size', (_, view, hud, pot) => {
+  const cam = roundSeven(view)
+  cam.setInset({ ...hud, right: 0, bottom: LAPTOP_HUD.bottom }, false)
+  cam.lookAt([pot], true)
+  cam.zoomAt(view.width / 2, view.height / 2, 2, false)
+
+  cam.noteSheet(pot)
+  cam.setInset(hud, false)
+  run(cam, 3)
+
+  for (const corner of cornersOf(pot)) expect(inOpen(cam, view, corner)).toBe(true)
+})

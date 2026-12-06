@@ -104,16 +104,16 @@ export function groundAt(focus: Ground, distance: number, aspect: number, ndc: [
   return { x: eye.x + t * direction[0], z: eye.z + t * direction[2] }
 }
 
-// The ground the whole screen shows, as offsets from the view's centre: the half width of its far (widest) edge, and
-// how far its far and near edges lie into the ground.
-export function footprint(distance: number, aspect: number, fov = FOV, tilt = TILT) {
+// The ground the screen shows from its row `top` (ndc) down, as offsets from the view's centre: the half width of that
+// far (widest) row, and how far it and the near edge lie into the ground.
+export function footprint(distance: number, aspect: number, top = 1, fov = FOV, tilt = TILT) {
   const tan = Math.tan(halfAngle(fov))
   const edge = (y: number) => {
     const along = (distance * Math.cos(tilt)) / (Math.cos(tilt) - y * tan * Math.sin(tilt))
     return { x: along * tan * aspect, z: distance * Math.sin(tilt) - along * (Math.sin(tilt) + y * tan * Math.cos(tilt)) }
   }
-  const [top, bottom] = [edge(1), edge(-1)]
-  return { half: top.x, far: top.z, near: bottom.z }
+  const [far, near] = [edge(top), edge(-1)]
+  return { half: far.x, far: far.z, near: near.z }
 }
 
 // The world the screen may show: the map, the woods `RIM` tiles deep all round it, and past their far edge the trees'
@@ -123,10 +123,12 @@ export const RIM = 13
 export const SLACK = 1.5
 export const GIVE = 1
 
-// Where the view's centre may rest at this distance, so the whole screen shows the world. A screen deeper than the
-// world keeps its near edge on it, so what lies past shows beyond the far woods, under the haze.
-export function viewLimits(distance: number, aspect: number, width: number, depth: number, fov = FOV) {
-  const { half, far, near } = footprint(distance, aspect, fov)
+// Where the view's centre may rest at this distance, so the whole screen shows the world. What lies past the far woods
+// shows under the haze, so the HUD across the top of the screen, down to the row `top` (ndc), may cover it: every part
+// of the world can be brought out from under the HUD. A screen deeper than the world keeps its near edge on it.
+export function viewLimits(distance: number, aspect: number, width: number, depth: number, top = 1) {
+  const { half, near } = footprint(distance, aspect)
+  const { far } = footprint(distance, aspect, top)
   const south = depth + RIM - GIVE - near
   return {
     x: [GIVE - RIM + half, width + RIM - GIVE - half] as [number, number],
@@ -135,8 +137,8 @@ export function viewLimits(distance: number, aspect: number, width: number, dept
 }
 
 // The farthest the camera may go: the whole screen still shows the world, however the screen is shaped.
-export function farthestFor(aspect: number, width: number, depth: number, fov = FOV) {
-  const { half, far, near } = footprint(1, aspect, fov)
+export function farthestFor(aspect: number, width: number, depth: number) {
+  const { half, far, near } = footprint(1, aspect)
   return Math.min((width + 2 * (RIM - GIVE)) / (2 * half), (depth + SLACK + 2 * (RIM - GIVE)) / (near - far))
 }
 

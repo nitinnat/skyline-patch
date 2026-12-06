@@ -46,7 +46,7 @@ import {
 import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
 import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
-import { type Box, type CameraView, FarmCamera, groundBox } from './farmCamera'
+import { type Box, type CameraView, FarmCamera, groundBox, widened } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
@@ -637,7 +637,7 @@ export class FarmScene3D implements Surface {
         const [qb, pb] = score(b)
         return qb - qa || pb - pa
       })
-      if (first) return [first]
+      if (first) return [widened(first)]
     }
     const plain = [...yards, { ...this.walker.tile, w: 1, h: 1 }]
     const wide = [...plain, ...BUILDINGS.map((name) => layout[name])]
@@ -672,7 +672,7 @@ export class FarmScene3D implements Surface {
     this.overviewing = false
     const end = this.camera.framing(this.homeView())
     const yards = [...this.farm.layout.yards].sort((a, b) => a.x + a.y - (b.x + b.y)).slice(0, TOUR_YARDS)
-    const sights = yards.map(({ x, y, w, h }) => this.camera.framing([{ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }]))
+    const sights = yards.map((yard) => this.camera.framing([widened(yard)]))
     const box = groundBox(this.farm.layout.yards.length ? this.farm.layout.yards : this.farmBoxes())
     const opening = { focus: { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }, distance: end.distance * 1.45 }
     this.flourish?.dispose()
@@ -732,7 +732,7 @@ export class FarmScene3D implements Surface {
     const yard = this.farm.layout.yards.find(({ area_id }) => area_id === areaId)
     if (this.camera.panning && this.shownYard !== null) return bridge.emit('yard-focused', this.shownYard)
     if (!yard || this.camera.panning) return
-    this.camera.lookAt([yard], false)
+    this.camera.lookAt([widened(yard)], false)
     this.reportYard(areaId)
   }
 
