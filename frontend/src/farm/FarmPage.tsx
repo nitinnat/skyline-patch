@@ -160,7 +160,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   })
   const inside = scene.place.kind === 'inside'
   const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'
-  const furnish = useFurnish(farm, home, show)
+  const furnish = useFurnish(farm, scene.place, {
+    onToast: show,
+    onShop: () => dispatch({ type: 'open', overlay: { kind: 'shop', tab: 'cottage' } }),
+    onGarden: () => dispatch({ type: 'edit' }),
+  })
   useSeasonTurn(
     garden,
     season.season,
@@ -252,7 +256,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       root.removeProperty('--hud-bottom')
     }
   }, [])
-  const arranging = editing || furnish.busy || ((mode.kind === 'aim' || mode.kind === 'save') && mode.back)
+  const arranging = mode.kind !== 'idle' || furnish.busy
   const panelShown = wide && panelOpen && !!today.data && !arranging
   const pillShown = wide && !!today.data && !panelOpen && !arranging
   // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
@@ -496,21 +500,23 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               onCover={setCover}
             />
           ) : (
-            <FarmDock
-              wide={wide}
-              open={open}
-              todayOpen={overlay.kind === 'today'}
-              weatherOpen={overlay.kind === 'weather'}
-              shopOpen={overlay.kind === 'shop'}
-              onToday={openToday}
-              onWeather={openWeather}
-              onShop={() => openShop()}
-              onArrange={() => {
-                if (home) return furnish.arrange()
-                play('tap')
-                dispatch({ type: 'edit' })
-              }}
-            />
+            !arranging && (
+              <FarmDock
+                wide={wide}
+                open={open}
+                todayOpen={overlay.kind === 'today'}
+                weatherOpen={overlay.kind === 'weather'}
+                shopOpen={overlay.kind === 'shop'}
+                onToday={openToday}
+                onWeather={openWeather}
+                onShop={() => openShop()}
+                onArrange={() => {
+                  if (inside) return furnish.arrange()
+                  play('tap')
+                  dispatch({ type: 'edit' })
+                }}
+              />
+            )
           )}
         </div>
       </div>
@@ -652,7 +658,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       )}
       {!inside && !editing && <LandTags land={farm.land} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
-      {inside && <OutsideTag />}
+      {inside && !arranging && <OutsideTag />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}

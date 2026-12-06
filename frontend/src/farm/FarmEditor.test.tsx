@@ -105,7 +105,7 @@ async function editFarm() {
   )
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   await user.click(await screen.findByRole('button', { name: 'Arrange' }))
-  await screen.findByText('Arrange your garden')
+  await screen.findByText('Arranging the garden')
   return { user, modes }
 }
 
@@ -592,7 +592,7 @@ test('a decoration tapped in Arrange gets the one action bar: Move, Turn, Put aw
 
   await waitFor(() => expect(stored).toHaveBeenCalledExactlyOnceWith('1'))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Bench' })).not.toBeInTheDocument())
-  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+  expect(screen.getByText('Arranging the garden')).toBeInTheDocument()
 })
 
 test('the picked decoration is told to the farm, which rings it, until a tap elsewhere picks nothing', async () => {
@@ -647,9 +647,9 @@ test('stored decorations are a tap away inside Arrange, and one brought out come
 
   expect(await screen.findByRole('region', { name: 'Place a decoration' })).toHaveTextContent('Place the Lantern')
   expect(mode).toHaveBeenLastCalledWith({ id: 2, at: null, turns: 0 })
-  await user.click(screen.getByRole('button', { name: 'Keep in shed for later' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-  expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
+  expect(await screen.findByText('Arranging the garden')).toBeInTheDocument()
 })
 
 test('a decoration dragged on the farm is saved where it was dropped, keeping its turn', async () => {
@@ -761,7 +761,7 @@ test('Landscape puts a swatch in hand, buys each stroke as it is let go and hand
 
   await user.click(screen.getByRole('button', { name: 'Done' }))
   expect(tools).toHaveBeenLastCalledWith(null)
-  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+  expect(screen.getByText('Arranging the garden')).toBeInTheDocument()
 })
 
 test('a stroke the farm refuses is wiped from the ground and the tray says why', async () => {

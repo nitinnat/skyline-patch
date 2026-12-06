@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, keys } from '../api/queries'
 import type { Area, Decoration, FarmOut } from '../api/types'
-import { CheckIcon, LayoutIcon, LeafIcon, PlusIcon, ShedIcon } from '../components/icons'
+import { CheckIcon, CloseIcon, LeafIcon, PlusIcon, ShedIcon } from '../components/icons'
 import type { Cover } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
@@ -13,10 +13,12 @@ import type { Rect } from '../setup/footprint'
 import { type PickerTarget, PlantPicker } from '../setup/PlantPicker'
 import { PotPanel } from '../setup/PotPanel'
 import { bridge } from './bridge'
-import { DecorationBar, decorationThumb } from './DecorationBar'
+import { PieceThumb } from '../interior/PieceThumb'
+import { DecorationBar } from './DecorationBar'
 import type { FarmAction } from './farmState'
 import { owned } from './grid'
 import { LandscapeTray } from './LandscapeTray'
+import { PieceBar, Tool } from './PieceBar'
 import { shedNames } from './shedLabels'
 import { StoredPieces } from './StoredPieces'
 
@@ -37,21 +39,11 @@ const menuItem =
   'flex min-h-11 cursor-default items-center rounded-[0.75rem] px-3 font-bold outline-none data-highlighted:bg-leaf-soft'
 
 function AddSeveral({ areas, onPick }: { areas: Area[]; onPick: (areaId: number) => void }) {
-  if (areas.length === 1)
-    return (
-      <Button look="quiet" size="sm" onClick={() => onPick(areas[0].id)}>
-        <PlusIcon size={16} /> Add several
-      </Button>
-    )
+  const icon = <PlusIcon size={20} />
+  if (areas.length === 1) return <Tool icon={icon} label="Add several" onClick={() => onPick(areas[0].id)} />
   return (
     <Menu.Root>
-      <Menu.Trigger
-        render={
-          <Button look="quiet" size="sm">
-            <PlusIcon size={16} /> Add several
-          </Button>
-        }
-      />
+      <Menu.Trigger render={<Tool icon={icon} label="Add several" />} />
       <Menu.Portal>
         <Menu.Positioner sideOffset={8} align="start" className="z-50">
           <Menu.Popup
@@ -201,9 +193,9 @@ export function FarmEditor({
   const area = selection && areas.find(({ id }) => id === selection.areaId)
   if (mode.kind === 'landscape') return <LandscapeTray scene={scene} onDone={idle} />
   // On a laptop the cards step left of the open sheet (27rem wide) so it never covers the button that opened it.
-  const card =
-    'glass pointer-events-auto w-full max-w-xl rounded-[1.25rem] transition-[margin] duration-[450ms] ease-(--ease-drawer) ' +
-    (mode.kind === 'pick' || chosen ? 'lg:mr-[27.75rem]' : '')
+  const shift = mode.kind === 'pick' || chosen ? 'lg:mr-[27.75rem]' : ''
+  const shifted = `pointer-events-auto flex w-full max-w-xl justify-center transition-[margin] duration-[450ms] ease-(--ease-drawer) ${shift}`
+  const card = `glass pointer-events-auto w-full max-w-xl rounded-[1.25rem] transition-[margin] duration-[450ms] ease-(--ease-drawer) ${shift}`
   return (
     <>
       {selection && area && (
@@ -240,76 +232,76 @@ export function FarmEditor({
           onDone={onDone}
         />
       ) : (
-        <div className={`${card} grid gap-2 p-3`}>
-          <p aria-live="polite" className="truncate px-1 text-sm font-bold text-berry empty:-mb-2">
-            {notice}
-          </p>
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
-              <LayoutIcon size={22} />
-            </span>
-            <div className="grid min-w-0 flex-1 leading-tight">
-              <p className="font-display text-[1.0625rem] font-semibold">
-                {moving ? 'Move the pot' : 'Arrange your garden'}
-              </p>
-              <p role="status" className="text-[0.8125rem] font-semibold text-ink-soft">
-                {moving
-                  ? 'Tap a free spot in the same yard.'
-                  : 'Drag across free squares to plant. Drag a pot or decoration to move it, or tap it to change it.'}
-              </p>
-            </div>
+        <div className={shifted}>
+          <PieceBar
+            label={moving ? 'Move the pot' : 'Arrange the garden'}
+            title={moving ? 'Move the pot' : 'Arranging the garden'}
+            hint={
+              moving
+                ? 'Tap a free spot in the same yard.'
+                : 'Drag across free squares to plant. Drag a pot or decoration to move it, or tap it to change it.'
+            }
+            note={
+              <>
+                <p aria-live="polite" className="truncate px-1 text-sm font-bold text-berry empty:hidden">
+                  {notice}
+                </p>
+                {!moving && storedOpen && stored.length > 0 && (
+                  <StoredPieces
+                    items={stored.map(({ decoration: { id, turns }, item }) => ({
+                      id,
+                      turns,
+                      name: item.name,
+                      thumb: <PieceThumb item={item.key} kind="decoration" className="size-11" />,
+                    }))}
+                    onPick={({ id, turns }) => {
+                      play('pick')
+                      dispatch({ type: 'start', id, turns })
+                    }}
+                  />
+                )}
+              </>
+            }
+          >
             {moving ? (
-              <Button size="sm" onClick={idle}>
-                Cancel
-              </Button>
+              <Tool icon={<CloseIcon size={20} />} label="Cancel" onClick={idle} />
             ) : (
-              <Button
-                look="primary"
-                size="sm"
-                onClick={() => {
-                  if (selection) clearSelection()
-                  onDone()
-                }}
-              >
-                <CheckIcon size={16} /> Done
-              </Button>
-            )}
-          </div>
-          {!moving && (
-            <div className="flex flex-wrap justify-start gap-2">
-              {areas.length > 0 && (
-                <AddSeveral
-                  areas={areas}
-                  onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
+              <>
+                {areas.length > 0 && (
+                  <AddSeveral
+                    areas={areas}
+                    onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
+                  />
+                )}
+                <Tool
+                  icon={<LeafIcon size={20} />}
+                  label="Landscape"
+                  onClick={() => {
+                    play('open')
+                    if (selection) clearSelection()
+                    setMode({ kind: 'landscape' })
+                  }}
                 />
-              )}
-              <Button
-                look="quiet"
-                size="sm"
-                onClick={() => {
-                  play('open')
-                  if (selection) clearSelection()
-                  setMode({ kind: 'landscape' })
-                }}
-              >
-                <LeafIcon size={16} /> Landscape
-              </Button>
-              {stored.length > 0 && (
-                <Button look="quiet" size="sm" aria-expanded={storedOpen} onClick={() => setStoredOpen((open) => !open)}>
-                  <ShedIcon size={16} /> Stored · {stored.length}
-                </Button>
-              )}
-            </div>
-          )}
-          {!moving && storedOpen && stored.length > 0 && (
-            <StoredPieces
-              items={stored.map(({ decoration: { id, turns }, item }) => ({ id, turns, name: item.name, thumb: decorationThumb(item.key) }))}
-              onPick={({ id, turns }) => {
-                play('pick')
-                dispatch({ type: 'start', id, turns })
-              }}
-            />
-          )}
+                {stored.length > 0 && (
+                  <Tool
+                    icon={<ShedIcon size={20} />}
+                    label={`Stored · ${stored.length}`}
+                    aria-expanded={storedOpen}
+                    onClick={() => setStoredOpen((open) => !open)}
+                  />
+                )}
+                <Tool
+                  look="primary"
+                  icon={<CheckIcon size={20} />}
+                  label="Done"
+                  onClick={() => {
+                    if (selection) clearSelection()
+                    onDone()
+                  }}
+                />
+              </>
+            )}
+          </PieceBar>
         </div>
       )}
       {chosen && (

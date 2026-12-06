@@ -806,7 +806,7 @@ test('holding a pot outside arranging switches arranging on and says how to move
 
   expect(await screen.findByText('Arranging is on. Drag the pot to a free square.')).toBeInTheDocument()
   expect(modes).toHaveBeenLastCalledWith(true)
-  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+  expect(screen.getByText('Arranging the garden')).toBeInTheDocument()
   off()
 })
 

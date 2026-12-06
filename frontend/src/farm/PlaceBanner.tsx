@@ -3,9 +3,10 @@ import { useCallback, useEffect } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { FarmOut } from '../api/types'
-import { CheckIcon, CloseIcon, DecorationIcon, TurnIcon } from '../components/icons'
+import { CheckIcon, CloseIcon, TurnIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { ErrorText } from '../components/ui'
+import { PieceThumb } from '../interior/PieceThumb'
 import type { FarmAction } from './farmState'
 import { type Owned, owned, type Point } from './grid'
 import { PieceBar, Tool } from './PieceBar'
@@ -13,10 +14,11 @@ import type { Placement } from './placement'
 
 export type Placing<S> = Extract<Placement<S>, { kind: 'aim' | 'save' }>
 
-// The hint for a preview that follows the finger: where it is now, and what Place will do.
+// The hint for a preview: where it stands now, and what Place will do. That there is nowhere for it is said only once
+// the scene has looked.
 export function placeHint<S>(placement: Placing<S>, none: string) {
   if (placement.kind === 'save') return 'Setting it down...'
-  if (!placement.at) return none
+  if (!placement.at) return placement.none ? none : 'Finding it a spot...'
   return placement.fits ? 'Drag it or tap where it should go, then Place.' : "It doesn't fit there. Try a highlighted spot."
 }
 
@@ -68,11 +70,7 @@ export function PlaceBanner({
   return (
     <PieceBar
       label={moving ? 'Move a decoration' : 'Place a decoration'}
-      thumb={
-        <span className="grid size-11 shrink-0 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
-          <DecorationIcon item={item.key} size={30} />
-        </span>
-      }
+      thumb={<PieceThumb item={item.key} kind="decoration" className="size-11" />}
       title={moving ? `Move the ${item.name}` : `Place the ${item.name}`}
       hint={placeHint(placement, 'No free spot on the grass right now.')}
       note={<ErrorText error={error} />}
@@ -80,8 +78,7 @@ export function PlaceBanner({
       <Tool icon={<TurnIcon size={20} />} label="Turn" disabled={saving} onClick={() => dispatch({ type: 'turn' })} />
       <Tool
         icon={<CloseIcon size={20} />}
-        label={moving ? 'Cancel' : 'Later'}
-        aria-label={moving ? 'Cancel' : 'Keep in shed for later'}
+        label="Cancel"
         disabled={saving}
         onClick={() => {
           dispatch({ type: 'cancel' })

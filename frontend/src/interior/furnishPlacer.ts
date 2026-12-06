@@ -2,19 +2,20 @@ import * as THREE from 'three'
 import { sfx } from '../audio'
 import type { Piece } from '../api/types'
 import { bridge, type FurnishMode } from '../farm/bridge'
-import { frameGeometry } from '../farm/farmOverlay'
+import { AimMark, frameGeometry } from '../farm/farmOverlay'
 import type { Point } from '../farm/grid'
 import { PlaceGhost } from '../farm/placeGhost'
+import { startSpot } from '../farm/placement'
 import { turned } from '../farm/turns'
 import { fits, furnitureBlocks, type Grid, isHung, nearestSpot, type Placed, type Spot, spotsFor, tilesUnder } from './furniture'
 import { MARK_Y, poseOf } from './furnishing'
 import { pieceModel } from './furnitureModels'
-import { type InteriorPlan, key } from './plan'
+import { type InteriorPlan, key, roomAt } from './plan'
 import type { Glows } from './registry'
 import type { Finishes } from './shell'
 
-// What a placement needs to know about the room as it is now, and the floor at the middle of the view, where a new
-// piece's preview first appears.
+// What a placement needs to know about the room as it is now, the floor at the middle of the view, near which a new
+// piece's preview first appears, and whether a point on the floor is in the part of the view nothing covers.
 export interface Room {
   pieceOf: (id: number) => Piece | undefined
   placed: Placed[]
@@ -22,10 +23,8 @@ export interface Room {
   fixed: Point[]
   hero: Point
   middle: { x: number; y: number }
+  inView: (at: { x: number; y: number }) => boolean
 }
-
-const LEGAL = 0x8fdc5a
-const ILLEGAL = 0xe0402a
 
 const sameSpot = (a: Spot, b: Spot) => a.x === b.x && a.y === b.y && a.turns === b.turns
 
@@ -56,11 +55,11 @@ interface Ghosting {
   span: number
 }
 
-// The piece being placed or dragged inside, shown as the farm's ghost over the spot it would take. It follows the
-// pointer to the nearest spot it could stand at, outlined green where it fits and red where it does not, with every
-// free spot softly marked; it is held lower while its spot saves, and lands once the room shows it saved there. A
-// piece dragged in Arrange is `carried` from where it stood, and goes back there if it is let go where it cannot
-// stay. Its parts are the shared piece geometry on the room's own finishes; only the marks are its own to free.
+// The piece being placed or dragged inside, shown as the farm's ghost on the spot it would take. A tap, or a drag that
+// starts on it, moves it to the nearest spot it could stand at, outlined green where it fits and red where it does not,
+// with every free spot softly marked; it holds still while its spot saves, and lands once the room shows it saved
+// there. A piece dragged in Arrange is `carried` from where it stood, and goes back there if it is let go where it
+// cannot stay. Its parts are the shared piece geometry on the room's own finishes; only the marks are its own to free.
 export class FurnishPlacer {
   readonly group = new THREE.Group()
   private mode: FurnishMode | null = null
@@ -71,10 +70,7 @@ export class FurnishPlacer {
   private readonly frame = frameGeometry(0.06)
   private readonly freeMaterial = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0.35, depthWrite: false })
   private free: THREE.InstancedMesh
-  private readonly outline = new THREE.Mesh(
-    frameGeometry(0.08),
-    new THREE.MeshBasicMaterial({ color: LEGAL, transparent: true, opacity: 0.95, depthWrite: false }),
-  )
+  private readonly outline = new AimMark(MARK_Y + 0.004)
 
   constructor(
     private readonly plan: InteriorPlan,
@@ -83,8 +79,7 @@ export class FurnishPlacer {
     private readonly calm: () => boolean,
   ) {
     this.free = new THREE.InstancedMesh(this.frame, this.freeMaterial, 0)
-    this.outline.visible = false
-    this.group.add(this.free, this.outline)
+    this.group.add(this.free, this.outline.group)
   }
 
   // The piece whose ghost stands in for it, so the room leaves it out.
@@ -133,7 +128,17 @@ export class FurnishPlacer {
     if (ghosting.ghost.aiming) this.respot(room)
   }
 
-  // A tap, a resting mouse or a dragging finger moves the preview to the spot nearest it.
+  // Whether a press at this floor point is on the preview, or for a small piece a tile round it, so a drag from it
+  // carries it.
+  under(at: { x: number; y: number }) {
+    const ghosting = this.ghost
+    if (!ghosting?.ghost.aiming) return false
+    const { x, y, w, h } = boxOf(ghosting.piece, ghosting.spot)
+    const reach = w * h === 1 ? 1 : 0
+    return at.x >= x - reach && at.x < x + w + reach && at.y >= y - reach && at.y < y + h + reach
+  }
+
+  // A tap or a finger dragging the preview moves it to the spot nearest it.
   follow(at: { x: number; y: number }) {
     const ghosting = this.ghost
     if (!ghosting?.ghost.aiming) return
@@ -203,8 +208,17 @@ export class FurnishPlacer {
     const others = room.placed.filter((placed) => placed.id !== id)
     const blocked = new Set([...room.fixed, ...furnitureBlocks(others)].map(key))
     const free = spotsFor(this.plan, room.grid, piece, turns, others, blocked, room.hero)
+    const middle = roomAt(this.plan, { x: Math.floor(room.middle.x), y: Math.floor(room.middle.y) })
+    const seen = (at: Spot) => {
+      const { x, y, w, h } = boxOf(piece, at)
+      return [x, x + w].every((u) => [y, y + h].every((v) => room.inView({ x: u, y: v })))
+    }
+    const near = (at: Spot) => seen(at) && roomAt(this.plan, tilesOf(piece, at)[0]) === middle
+    const choice = [free.filter(near), free.filter(seen), free].find((spots) => spots.length) ?? []
     const start =
-      furniture?.at ?? nearestSpot(piece, free, room.middle) ?? nearestSpot(piece, candidates(room.grid, piece, turns), room.middle)
+      furniture?.at ??
+      startSpot(choice, (at) => tilesOf(piece, at), room.middle, room.hero) ??
+      nearestSpot(piece, candidates(room.grid, piece, turns), room.middle)
     if (!start) return void bridge.emit('furnish-aim', null)
     const inner = pieceModel(piece.key, this.finishes, this.glows)
     const holder = new THREE.Group()
@@ -260,12 +274,10 @@ export class FurnishPlacer {
     this.free.count = tiles.length
     this.free.instanceMatrix.needsUpdate = true
     this.free.computeBoundingSphere()
-    this.outline.visible = aiming
-    if (!aiming || !ghosting) return
-    const { x, y, w, h } = boxOf(ghosting.piece, ghosting.spot)
-    this.outline.scale.set(w, 1, h)
-    this.outline.position.set(x + w / 2, MARK_Y + 0.004, y + h / 2)
-    this.outline.material.color.setHex(this.spots.some((free) => sameSpot(free, ghosting.spot)) ? LEGAL : ILLEGAL)
+    this.outline.set(
+      aiming && ghosting ? boxOf(ghosting.piece, ghosting.spot) : null,
+      ghosting !== null && this.spots.some((free) => sameSpot(free, ghosting.spot)),
+    )
   }
 
   private dismiss() {
@@ -283,7 +295,6 @@ export class FurnishPlacer {
     this.free.dispose()
     this.frame.dispose()
     this.freeMaterial.dispose()
-    this.outline.geometry.dispose()
-    this.outline.material.dispose()
+    this.outline.dispose()
   }
 }

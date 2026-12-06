@@ -2,20 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { Layout } from '../api/types'
-import { CheckIcon, DecorationIcon } from '../components/icons'
+import { CheckIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { ErrorText } from '../components/ui'
+import { PieceThumb } from '../interior/PieceThumb'
 import { unless409 } from '../setup/footprint'
 import type { Owned, Point } from './grid'
 import { PieceBar, PieceTools, Tool } from './PieceBar'
 import { whereIs } from './shedLabels'
 import { nextTurn } from './turns'
-
-export const decorationThumb = (key: string) => (
-  <span className="grid size-11 shrink-0 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
-    <DecorationIcon item={key} size={30} />
-  </span>
-)
 
 // A placed decoration picked in Arrange: Move it by hand or by dragging, turn it a quarter where it stands, or put it
 // back in the shed.
@@ -56,7 +51,7 @@ export function DecorationBar({
   return (
     <PieceBar
       label={name}
-      thumb={decorationThumb(item.key)}
+      thumb={<PieceThumb item={item.key} kind="decoration" className="size-11" />}
       title={name}
       hint={whereIs(layout, x, y)}
       note={

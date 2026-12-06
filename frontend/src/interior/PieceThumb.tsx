@@ -1,19 +1,27 @@
 import { useEffect, useState } from 'react'
-import { ArmchairIcon } from '../components/icons'
+import { ArmchairIcon, DecorationIcon } from '../components/icons'
 
-// The piece itself, drawn from its model, on a warm card.
-export function PieceThumb({ item, className = 'h-20 w-full' }: { item: string; className?: string }) {
+// The piece itself, a piece of furniture or a garden decoration, drawn from its model on a warm card.
+export function PieceThumb({
+  item,
+  kind = 'furniture',
+  className = 'h-20 w-full',
+}: {
+  item: string
+  kind?: 'furniture' | 'decoration'
+  className?: string
+}) {
   const [url, setUrl] = useState<string | null>()
   useEffect(() => {
     let gone = false
     import('./pieceThumbs').then(
-      ({ pieceThumb }) => gone || setUrl(pieceThumb(item)),
+      ({ pieceThumb, decorationThumb }) => gone || setUrl((kind === 'decoration' ? decorationThumb : pieceThumb)(item)),
       () => gone || setUrl(null),
     )
     return () => {
       gone = true
     }
-  }, [item])
+  }, [item, kind])
   return (
     <div
       aria-hidden
@@ -23,7 +31,7 @@ export function PieceThumb({ item, className = 'h-20 w-full' }: { item: string; 
         <img src={url} alt="" className="absolute inset-0 size-full object-contain transition-opacity duration-300 starting:opacity-0" />
       ) : (
         <span className={`absolute inset-0 grid place-items-center text-ink-soft ${url === undefined ? 'opacity-40' : ''}`}>
-          <ArmchairIcon size={30} />
+          {kind === 'decoration' ? <DecorationIcon item={item} size={30} /> : <ArmchairIcon size={30} />}
         </span>
       )}
     </div>
