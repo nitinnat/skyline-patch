@@ -352,6 +352,28 @@ test('Setup says that plants are arranged on the farm, and links back to it', as
   expect(screen.getByRole('link', { name: 'Garden' })).toHaveAttribute('href', '/')
 })
 
+test('the areas banner shows the moon at night where the garden is', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-21T06:00:00Z'))
+  serveGarden()
+  renderSetup()
+
+  const areas = await screen.findByRole('region', { name: 'Areas' })
+  expect(areas.querySelector('circle[fill="#f3eee0"]')).toBeInTheDocument()
+  vi.useRealTimers()
+})
+
+test('the areas banner shows the sun by day', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-21T18:00:00Z'))
+  serveGarden()
+  renderSetup()
+
+  const areas = await screen.findByRole('region', { name: 'Areas' })
+  expect(areas.querySelector('circle[fill="#f7c84a"]')).toBeInTheDocument()
+  vi.useRealTimers()
+})
+
 test('the character keeps its own stage in view while the look is changed, with the menu beside it', async () => {
   serveGarden()
   const user = renderSetup()

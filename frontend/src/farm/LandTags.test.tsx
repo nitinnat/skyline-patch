@@ -24,3 +24,15 @@ test('a tag ignores the scene talking about another plot', () => {
 
   expect(tag.style.visibility).toBe('')
 })
+
+test('a tag that would run off the left or right edge is held inside the screen', () => {
+  render(<LandTags land={demoLand} />)
+  const tag = screen.getByText('East Meadow · Level 5 · 800')
+  Object.defineProperty(tag, 'offsetWidth', { value: 200 })
+
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 10, y: 80 } }))
+  expect(tag.style.transform).toBe('translate3d(108px, 80px, 0px) translate(-50%, -100%)')
+
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 5000, y: 80 } }))
+  expect(tag.style.transform).toBe(`translate3d(${window.innerWidth - 108}px, 80px, 0px) translate(-50%, -100%)`)
+})
