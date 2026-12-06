@@ -72,10 +72,12 @@ export function FarmEditor({
   areas,
   onDone,
   onCover,
+  scene,
 }: {
   areas: Area[]
   onDone: () => void
   onCover: (cover: Cover) => void
+  scene: number
 }) {
   const client = useQueryClient()
   const [mode, setMode] = useState<Mode>({ kind: 'idle' })
@@ -142,7 +144,7 @@ export function FarmEditor({
   })
 
   const area = selection && areas.find(({ id }) => id === selection.areaId)
-  if (mode.kind === 'landscape') return <LandscapeTray onDone={idle} />
+  if (mode.kind === 'landscape') return <LandscapeTray scene={scene} onDone={idle} />
   // On a laptop the cards step left of the open sheet (27rem wide) so it never covers the button that opened it.
   const card =
     'glass pointer-events-auto w-full max-w-xl rounded-[1.25rem] transition-[margin] duration-[450ms] ease-(--ease-drawer) ' +

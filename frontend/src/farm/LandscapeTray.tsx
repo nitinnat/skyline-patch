@@ -9,9 +9,9 @@ import { bridge } from './bridge'
 import { type Group, type Stroke, SWATCH, type Tool } from './landscape'
 
 const TABS: { group: Group; label: string; clear: string; hint: string }[] = [
-  { group: 'ground', label: 'Ground', clear: 'Grass', hint: 'Tap or drag across the grass to paint it.' },
-  { group: 'path', label: 'Paths', clear: 'Grass', hint: 'Drag a path; it joins up at corners and junctions.' },
-  { group: 'edge', label: 'Edges', clear: 'Clear', hint: 'Drag along the grid lines to plant a hedge or edging.' },
+  { group: 'ground', label: 'Ground', clear: 'Grass', hint: 'Tap or drag to paint the grass.' },
+  { group: 'path', label: 'Paths', clear: 'Grass', hint: 'Drag a path. Corners join up.' },
+  { group: 'edge', label: 'Edges', clear: 'Clear', hint: 'Drag along the lines between squares.' },
   { group: 'plant', label: 'Plants', clear: 'Dig up', hint: 'Tap a free square to plant it.' },
 ]
 
@@ -66,7 +66,7 @@ function Swatch({
       aria-pressed={chosen}
       onClick={onPick}
       className={
-        'pressable group grid w-[4.5rem] shrink-0 snap-start justify-items-center gap-1 rounded-[1rem] p-1.5 pb-1 outline-none ' +
+        'pressable group grid w-[5.25rem] shrink-0 snap-start justify-items-center gap-1 rounded-[1rem] p-1.5 pb-1 outline-none ' +
         'transition-[background-color,transform] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-coin ' +
         (chosen ? 'bg-cream shadow-chip ring-2 ring-leaf' : 'hover:bg-cream/60')
       }
@@ -95,7 +95,8 @@ function Swatch({
 
 // Landscaping in Arrange: a box of material samples in tabs. Picking one puts it in hand and the farm paints with it
 // under a finger or the mouse; each stroke is bought the moment it is let go.
-export function LandscapeTray({ onDone }: { onDone: () => void }) {
+// `scene` counts the farm scene's starts, so a scene that starts or restarts while the tray is open is handed the swatch.
+export function LandscapeTray({ scene, onDone }: { scene: number; onDone: () => void }) {
   const client = useQueryClient()
   const farm = useFarm().data
   const [tab, setTab] = useState(0)
@@ -115,7 +116,7 @@ export function LandscapeTray({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     bridge.emit('set-landscape-tool', tool)
-  }, [tool])
+  }, [tool, scene])
   useEffect(() => () => bridge.emit('set-landscape-tool', null), [])
   useEffect(() => {
     const offs = [

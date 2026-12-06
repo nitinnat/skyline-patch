@@ -10,7 +10,7 @@ import { type Links, pathLinks } from './landscape'
 
 // Surfaces repeat every two tiles, so a pattern never lines up with the grid.
 const PERIOD = 2
-const SIZE = 128
+const SIZE = 256
 const PAINT_Y = 0.012
 const PATH_Y = 0.018
 const PATH_HALF = 0.31
@@ -115,15 +115,31 @@ const bricks: Painter = (u, v) => {
   return { colour: scaled(rgb(pick(LANDSCAPE.brick, tone)), 0.86 + 0.14 * edge + grain), crevice: 0 }
 }
 
-// Shredded bark: chips lying every which way over dark crumbs.
+// Shredded bark: long chips, each lying its own way, over dark crumbs. Chips overlap, the nearest on top.
+const CHIPS = 18
 const mulch: Painter = (u, v) => {
-  const turn = noise(u, v, 4, 31) * Math.PI
-  const su = u * Math.cos(turn) - v * Math.sin(turn) * 0.35
-  const sv = (u * Math.sin(turn) + v * Math.cos(turn)) * 2.6
-  const { first, cell } = stones(wrap(su, 1), wrap(sv, 1), 14, 17, 0.9)
-  const grain = noise(u, v, 64, 8) * 0.18 - 0.09
-  if (first > 0.38) return { colour: scaled(rgb(LANDSCAPE.mulch[0]), 0.7 + grain), crevice: 1 }
-  return { colour: scaled(rgb(pick(LANDSCAPE.mulch, cell)), 1.02 - first * 0.4 + grain), crevice: 0.2 }
+  const x = u * CHIPS
+  const y = v * CHIPS
+  let best = 9
+  let cell = 0
+  for (let j = -2; j <= 2; j++)
+    for (let i = -2; i <= 2; i++) {
+      const cx = wrap(Math.floor(x) + i, CHIPS)
+      const cy = wrap(Math.floor(y) + j, CHIPS)
+      const dx = x - (Math.floor(x) + i + lattice(cx, cy, 17))
+      const dy = y - (Math.floor(y) + j + lattice(cx, cy, 18))
+      const turn = lattice(cx, cy, 19) * Math.PI
+      const along = dx * Math.cos(turn) + dy * Math.sin(turn)
+      const across = (dy * Math.cos(turn) - dx * Math.sin(turn)) * 3.2
+      const d = Math.hypot(along, across)
+      if (d < best) {
+        best = d
+        cell = lattice(cx, cy, 20)
+      }
+    }
+  const grain = noise(u, v, 96, 8) * 0.2 - 0.1
+  if (best > 0.75) return { colour: scaled(rgb(LANDSCAPE.mulch[3]), 0.8 + grain), crevice: 1 }
+  return { colour: scaled(rgb(pick(LANDSCAPE.mulch, cell)), 1.08 - best * 0.35 + grain), crevice: 0.2 }
 }
 
 const soil: Painter = (u, v) => {
@@ -260,21 +276,21 @@ function blossoms(radius: number, squash: number, count: number, size: number) {
   }))
 }
 
+// A clipped hedge one tile long, a little longer so neighbours meet at corners, with leafy bumps along its top and
+// both faces so it never reads as a box.
 function hedgeGeometry() {
   const random = rng(hash('hedge'))
   const { thick, high } = HEDGE
   const parts: THREE.BufferGeometry[] = [new RoundedBoxGeometry(1 + thick * 0.7, high, thick, 1, 0.12).translate(0, high / 2, 0)]
   for (let i = 0; i < 9; i++) {
-    const top = i < 5
-    const along = (i % 5) / 4 - 0.5
-    const bump = new THREE.IcosahedronGeometry(0.13 + random() * 0.05, 0)
-    parts.push(
-      bump.translate(
-        along * 0.95 + (random() - 0.5) * 0.12,
-        top ? high - 0.04 : 0.2 + random() * (high - 0.35),
-        top ? (random() - 0.5) * 0.12 : (i % 2 ? 1 : -1) * thick * 0.42,
-      ),
-    )
+    const row = Math.floor(i / 3)
+    const along = (i % 3) / 2 - 0.5 + (row - 1) * 0.12
+    const bump = new THREE.IcosahedronGeometry(0.12 + random() * 0.06, 0).rotateY(random() * 6)
+    const at: [number, number, number] =
+      row === 0
+        ? [along * 0.95, high - 0.05, (random() - 0.5) * 0.14]
+        : [along * 0.95, 0.22 + random() * (high - 0.38), (row === 1 ? 1 : -1) * thick * 0.4]
+    parts.push(bump.translate(at[0] + (random() - 0.5) * 0.1, at[1], at[2]))
   }
   return merged(parts)
 }
@@ -308,14 +324,16 @@ export class Landscape {
     this.kerb = new THREE.MeshStandardMaterial({ color: LANDSCAPE.kerb, roughness: 1 })
     this.geometries = {
       hedge: hedgeGeometry(),
-      cap: new RoundedBoxGeometry(1 + HEDGE.thick * 0.7, 0.08, HEDGE.thick + 0.04, 2, 0.04).translate(0, HEDGE.high + 0.02, 0),
+      cap: new RoundedBoxGeometry(1 + HEDGE.thick * 0.7, 0.1, HEDGE.thick + 0.1, 2, 0.05).translate(0, HEDGE.high + 0.09, 0),
       stone: new RoundedBoxGeometry(0.3, 0.09, 0.11, 1, 0.03).translate(0, 0.04, 0),
       clump: mound(0.14, 0.7, 1, 1),
-      flower: new THREE.IcosahedronGeometry(0.045, 0),
+      flower: new THREE.IcosahedronGeometry(0.065, 1).scale(1, 0.6, 1),
       box: mound(0.36, 0.92, 1, 2).translate(0, 0.32, 0),
       shrub: mound(0.42, 0.78, 1, 3).translate(0, 0.3, 0),
       bloom: blossoms(0.42, 0.78, 16, 0.05).translate(0, 0.3, 0),
       conifer: coniferGeometry(),
+      crown: mound(0.95, 0.85, 1, 4).translate(0, 1.65, 0),
+      tuft: mound(0.72, 0.85, 1, 5).translate(0.18, 2.25, -0.1),
     }
   }
 
@@ -332,7 +350,7 @@ export class Landscape {
     this.clear()
     const paths = new Set(farm.landscaping.filter(({ layer }) => layer === 'path').map(({ key }) => key))
     const byKind = new Map<string, LandscapeTile[]>()
-    for (const tile of farm.landscape) byKind.set(tile.kind, [...(byKind.get(tile.kind) ?? []), tile])
+    for (const tile of farm.landscape) byKind.set(tile.kind, byKind.get(tile.kind)?.concat(tile) ?? [tile])
     const of = (kind: string) => byKind.get(kind) ?? []
 
     for (const [kind, tiles] of byKind) {
@@ -368,12 +386,15 @@ export class Landscape {
     tiles.forEach((tile, n) => {
       const random = turnOf(tile, 'border')
       for (let i = 0; i < 4; i++) {
-        clumps.setMatrixAt(n * 4 + i, placed(tile.x + 0.25 + (i % 2) * 0.5 + (random() - 0.5) * 0.2, 0.02, tile.y + 0.25 + Math.floor(i / 2) * 0.5 + (random() - 0.5) * 0.2, 0.9 + random() * 0.5, random() * 6))
+        const x = tile.x + 0.25 + (i % 2) * 0.5 + (random() - 0.5) * 0.2
+        const z = tile.y + 0.25 + Math.floor(i / 2) * 0.5 + (random() - 0.5) * 0.2
+        clumps.setMatrixAt(n * 4 + i, placed(x, 0.02, z, 0.9 + random() * 0.5, random() * 6))
         clumps.setColorAt(n * 4 + i, shade.copy(hedge[0]).lerp(hedge[1], random()).offsetHSL(0.02, 0.05, 0.04))
       }
       if (!border.length) return
       for (let i = 0; i < 7; i++) {
-        flowers.setMatrixAt(n * 7 + i, placed(tile.x + 0.12 + random() * 0.76, 0.12 + random() * 0.08, tile.y + 0.12 + random() * 0.76, 0.8 + random() * 0.5))
+        const [x, y, z] = [tile.x + 0.12 + random() * 0.76, 0.15 + random() * 0.07, tile.y + 0.12 + random() * 0.76]
+        flowers.setMatrixAt(n * 7 + i, placed(x, y, z, 0.8 + random() * 0.5))
         flowers.setColorAt(n * 7 + i, shade.setHex(border[Math.floor(random() * border.length)]))
       }
     })
@@ -442,11 +463,12 @@ export class Landscape {
     const bark = paint(this.look.bark)
     stand(this.add(TREE.trunk(), bark, trees.length, true), trees, size, 'tree')
     if (!ornamental) return stand(this.add(TREE.bare(), bark, trees.length, true), trees, size, 'tree')
-    TREE.round(true).forEach((layer, k) => {
+    // A small garden tree: a low-poly crown and a tuft on the trunk the forest uses.
+    for (const [k, layer] of [this.geometries.crown, this.geometries.tuft].entries()) {
       const crown = this.add(layer, this.leaves, trees.length, true)
       stand(crown, trees, size, 'tree')
       trees.forEach((tile, i) => crown.setColorAt(i, shade.setHex(ornamental[k]).offsetHSL(0, 0, (turnOf(tile, 'tone')() - 0.5) * 0.06)))
-    })
+    }
   }
 
   private clear() {

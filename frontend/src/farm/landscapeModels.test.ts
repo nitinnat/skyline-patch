@@ -75,8 +75,7 @@ test('hedges, edging stones, border flowers and scenery plants are instanced, on
       2, // conifers
       3, // tree trunks
       3,
-      3,
-      3, // three crown layers
+      3, // their crowns and tufts
     ].sort((a, b) => a - b),
   )
 })

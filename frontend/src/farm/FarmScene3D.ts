@@ -629,6 +629,10 @@ export class FarmScene3D implements Surface {
   // Overview glides out to the whole farm; a second press brings the gardener back, as Find me does.
   overview() {
     if (this.overviewing) return this.findHero()
+    this.wholeFarm()
+  }
+
+  private wholeFarm() {
     this.shot = null
     this.overviewing = true
     this.camera.overview(this.overviewBoxes(), reducedMotion())
@@ -1010,8 +1014,13 @@ export class FarmScene3D implements Surface {
     this.cancelVisits()
   }
 
+  // Landscaping looks over the whole farm rather than the yard Arrange keeps in view, and gives the yard back after.
   setLandscapeTool(tool: Tool | null) {
     this.endStroke(false)
+    if (tool && !this.tool) {
+      this.camera.keep(null)
+      this.wholeFarm()
+    } else if (!tool && this.tool && this.editing) this.camera.keep(this.arrangedYard() || null)
     this.tool = tool
     this.setCursor(tool ? 'crosshair' : 'grab')
   }

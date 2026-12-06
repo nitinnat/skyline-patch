@@ -458,7 +458,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         {banner}
         <div className="grid w-full justify-items-center gap-3">
           {editing ? (
-            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
+            <FarmEditor areas={areas} scene={scene.generation} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
           ) : (
             <FarmDock
               wide={wide}
@@ -613,7 +613,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
-      <LandTags land={farm.land} />
+      {!editing && <LandTags land={farm.land} />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}

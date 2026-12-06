@@ -49,7 +49,7 @@ function landscaped(base: FarmOut): FarmOut {
       if (!canLandscape(farm, { x, y, layer: 'ground' })) return
       laid.push({ x, y, layer: 'ground', kind: GROUNDS[Math.floor(x / 3) % GROUNDS.length] })
       if ((x + y) % 4 === 0 && canLandscape(farm, { x, y, layer: 'plant' }))
-        laid.push({ x, y, layer: 'plant', kind: SCENERY[(x + y) % SCENERY.length] })
+        laid.push({ x, y, layer: 'plant', kind: SCENERY[Math.floor(x / 4) % SCENERY.length] })
       if (y % 2 === 0 && canLandscape(farm, { x, y, layer: 'edge_n' }))
         laid.push({ x, y, layer: 'edge_n', kind: y % 4 === 0 ? 'hedge' : 'edging' })
     }),
