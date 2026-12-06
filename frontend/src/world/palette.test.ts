@@ -35,13 +35,16 @@ test('summer trees keep their old colours, shaded toward the old deep green', ()
   expect(round.bare || round.blossom).toBe(false)
 })
 
-test('winter lies under clean snow, never a grey-green wash, with pale straw standing in the wild meadow', () => {
+test('winter grass is warm dormant colour, muted green through golden olive to russet straw, never a white field', () => {
   const winter = worldLook(only('winter'))
   for (const color of winter.grass) {
-    const channels = [16, 8, 0].map((shift) => (color.getHex() >> shift) & 255)
-    expect(Math.min(...channels)).toBeGreaterThan(0xd0)
-    expect(Math.max(...channels) - Math.min(...channels)).toBeLessThan(0x20)
+    const [r, g, b] = [16, 8, 0].map((shift) => (color.getHex() >> shift) & 255)
+    expect(Math.max(r, g, b)).toBeLessThan(0xd0)
+    expect(Math.max(r, g, b) - b).toBeGreaterThan(0x30)
   }
+  const [deep, , sun] = winter.grass
+  expect(deep.g).toBeGreaterThan(deep.r)
+  expect(sun.r).toBeGreaterThan(sun.g)
   const [straw] = winter.wild
   expect(straw.r).toBeGreaterThan(straw.b)
 })

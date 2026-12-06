@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
+import type { Ground } from '../world/frost'
 import type { SeasonNow } from '../world/season'
 import { bridge, type PlaceMode } from './bridge'
 
@@ -11,7 +12,7 @@ interface SceneState {
   editing: boolean
   placing: PlaceMode | null
   weather: WeatherNow | undefined
-  frost: boolean
+  ground: Ground
   sheetPot: number | null
   season: SeasonNow
   sightings: string[] | undefined
@@ -28,7 +29,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   const [attempt, setAttempt] = useState(0)
   const [place, setPlace] = useState<Place>({ kind: 'farm' })
   const { latitude, longitude, timezone } = where
-  const { farm, editing, placing, weather, frost, sheetPot, sightings } = state
+  const { farm, editing, placing, weather, ground, sheetPot, sightings } = state
 
   useEffect(() => {
     latest.current = state
@@ -63,8 +64,8 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     if (generation && weather) bridge.emit('set-weather', weather)
   }, [generation, weather])
   useEffect(() => {
-    if (generation) bridge.emit('set-frost', frost)
-  }, [generation, frost])
+    if (generation) bridge.emit('set-ground', ground)
+  }, [generation, ground])
   useEffect(() => {
     if (generation) bridge.emit('sheet-pot', sheetPot)
   }, [generation, sheetPot])

@@ -89,3 +89,22 @@ test('ground that leaves the scene is let go dry, and only what is still there g
   expect(fresh.material.roughness).toBeLessThan(0.8)
   weather.dispose()
 })
+
+test('snow that has not thawed lies from the first frame and stays until it thaws', () => {
+  const { stage, tickers, run } = fakeStage()
+  const floor = ground()
+  stage.scene.add(floor)
+  const weather = createWeather(stage, BOUNDS)
+  weather.set({ condition: 'clear', cloud_cover: 0 })
+
+  weather.lie(true)
+  run(0.1)
+  expect(floor.material.customProgramCacheKey()).toMatch(/-snow$/)
+  run(240)
+  expect(tickers.size).toBe(1)
+
+  weather.lie(false)
+  run(60)
+  expect(tickers.size).toBe(0)
+  weather.dispose()
+})
