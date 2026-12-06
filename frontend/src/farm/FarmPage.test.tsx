@@ -806,10 +806,16 @@ test('the weather chip and sheet say which town the weather is read for', async 
   Object.assign(garden, { latitude: 12.5, longitude: 45.5, place_name: 'Fernhollow, Lowmarsh' })
   const { user } = await renderFarm()
 
-  expect(await screen.findByText('72°F, partly cloudy · Fernhollow')).toBeInTheDocument()
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Weather details' }).parentElement).toHaveTextContent(
+      '30°F, partly cloudy · Fernhollow',
+    ),
+  )
   await user.click(screen.getByRole('button', { name: 'Weather details' }))
 
-  expect(panel('72°F').getByText('Weather for Fernhollow, Lowmarsh')).toBeInTheDocument()
+  expect(
+    panel('30°F').getByText((_, node) => node?.tagName === 'SPAN' && node.textContent === 'Weather for Fernhollow, Lowmarsh'),
+  ).toBeInTheDocument()
 })
 
 test('a placement hides the location card, so the place banner and the dock never stack into three bars', async () => {

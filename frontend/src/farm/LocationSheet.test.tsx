@@ -153,3 +153,16 @@ test('search results show the region and country, and a picked town is saved as 
     place_name: 'Demo Town, Nebraska',
   })
 })
+
+test('a picked town can still be swapped for where you are', async () => {
+  stubLocation(here)
+  server.use(http.get('/api/town', () => HttpResponse.json(fictionalTown)))
+  const { user } = renderSheet()
+
+  await user.type(screen.getByLabelText('Nearest town or city'), 'Demo')
+  await user.click(await screen.findByRole('button', { name: 'Demo Town, Nebraska, United States' }))
+  await user.click(screen.getByRole('button', { name: 'Use my location' }))
+
+  expect(await screen.findByText('Fernhollow')).toBeInTheDocument()
+  expect(screen.queryByText('Demo Town')).not.toBeInTheDocument()
+})

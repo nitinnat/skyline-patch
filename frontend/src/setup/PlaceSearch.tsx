@@ -2,8 +2,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Place } from '../api/types'
-import { PinIcon } from '../components/icons'
-import { Button, ErrorText, Field } from '../components/ui'
+import { FindIcon, PinIcon } from '../components/icons'
+import { Button, ErrorText, Field, IconButton } from '../components/ui'
 import { PlaceMap } from './PlaceMap'
 
 export const YOUR_LOCATION = 'Your location'
@@ -93,12 +93,12 @@ function Card({ tone = 'plain', children, ...props }: { tone?: 'plain' | 'warn';
   )
 }
 
-function Found({ place }: { place: Place }) {
+function Found({ place, onLocate }: { place: Place; onLocate: () => void }) {
   const town = place.name !== YOUR_LOCATION
   return (
     <Card role="status">
       <PlaceMap latitude={place.latitude} longitude={place.longitude} finding={false} />
-      <div className="grid min-w-0 gap-0.5 leading-tight">
+      <div className="grid min-w-0 flex-1 gap-0.5 leading-tight">
         <p className="text-xs font-extrabold tracking-wide text-leaf-deep uppercase">
           {town ? 'Weather from' : 'No town nearby'}
         </p>
@@ -110,6 +110,9 @@ function Found({ place }: { place: Place }) {
         )}
         <p className="tabular text-xs font-bold text-ink-soft/80">{coordinates(place.latitude, place.longitude)}</p>
       </div>
+      <IconButton label="Use my location" look="ghost" className="self-start" onClick={onLocate}>
+        <FindIcon size={20} />
+      </IconButton>
     </Card>
   )
 }
@@ -153,7 +156,7 @@ function UseMyLocation({ onFind }: { onFind: () => void }) {
         <PinIcon size={20} className="text-berry" />
         Use my location
       </Button>
-      <p className="text-center text-xs text-ink-soft">
+      <p className="text-center text-xs text-balance text-ink-soft">
         Used only to read the weather for your garden. Your browser will ask first.
       </p>
     </div>
@@ -184,11 +187,15 @@ export function PlaceSearch({
     },
   })
   const failure = !place && find.error ? find.error.failure : null
+  const locateAgain = () => {
+    onPick(undefined)
+    find.mutate()
+  }
   return (
     <div className="grid gap-3">
       {current}
       {place ? (
-        <Found key={`${place.latitude},${place.longitude}`} place={place} />
+        <Found key={`${place.latitude},${place.longitude}`} place={place} onLocate={locateAgain} />
       ) : find.isPending ? (
         <Finding />
       ) : failure ? (

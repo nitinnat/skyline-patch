@@ -86,14 +86,24 @@ export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => voi
   const condition = now?.condition ?? 'unknown'
   const forecast = today?.weather
   const temperature = now?.temperature_f
+  const town = place?.split(',')[0]
+  const sky = conditionLabel(choice, condition).toLowerCase()
   const summary =
-    temperature != null
-      ? `${Math.round(temperature)}°F, ${conditionLabel(choice, condition).toLowerCase()}`
-      : forecast
-        ? `High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`
-        : today
-          ? 'Weather unavailable'
-          : null
+    temperature != null ? (
+      town ? (
+        <>
+          {Math.round(temperature)}°F
+          {/* The sky tile already shows the condition, so a narrow chip gives its room to the town. */}
+          <span className="max-sm:hidden">, {sky}</span>
+        </>
+      ) : (
+        `${Math.round(temperature)}°F, ${sky}`
+      )
+    ) : forecast ? (
+      `High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`
+    ) : today ? (
+      'Weather unavailable'
+    ) : null
   return (
     <div className="glass relative flex min-w-0 items-center gap-2.5 rounded-[1.25rem] py-1.5 pr-3 pl-1.5">
       <span className={`size-10 rounded-[0.9rem] ${skyTile(night)}`}>
@@ -104,7 +114,10 @@ export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => voi
         <p className="tabular flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-bold text-ink-soft">
           <span className="truncate">
             {summary ? (
-              [summary, place?.split(',')[0]].filter(Boolean).join(' · ')
+              <>
+                {summary}
+                {town && ` · ${town}`}
+              </>
             ) : (
               <span className="skeleton block h-3 w-28 rounded-full" />
             )}
@@ -165,7 +178,10 @@ export function WeatherSheet({
           {place && (
             <p className="flex min-w-0 items-center gap-1">
               <PinIcon size={14} className="shrink-0" />
-              <span className="truncate">Weather for {place}</span>
+              <span className="truncate">
+                <span className="max-sm:hidden">Weather for </span>
+                {place}
+              </span>
             </p>
           )}
         </div>
