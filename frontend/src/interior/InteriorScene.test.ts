@@ -395,19 +395,78 @@ test('placed furniture stands in the room, and the gardener walks round it', () 
   expect(hero(stage)?.x).toBeCloseTo(3.5)
 })
 
-test('a piece being placed hovers over free floor, and a tap on free floor asks to set it down there', () => {
+test('a piece being placed appears mid-view off the gardener, and a tap only moves it, saying whether it fits', () => {
   const { scene, stage } = mount()
   const aims = vi.fn()
-  const taps = vi.fn()
-  offs.push(bridge.on('furnish-aim', aims), bridge.on('furnish-tap', taps))
+  const drops = vi.fn()
+  offs.push(bridge.on('furnish-aim', aims), bridge.on('furnish-drop', drops))
   run(scene, 1)
 
   scene.setFurnishMode({ id: 4, turns: 1, at: null })
+  const [[first]] = aims.mock.calls
+  const at = hero(stage)
+  expect(first.fits).toBe(true)
+  expect(first.at.turns).toBe(1)
+  expect([first.at.x, first.at.y + 1].some((y) => y === Math.floor(at?.z ?? -1)) && first.at.x === Math.floor(at?.x ?? -1)).toBe(false)
+
   run(scene, 1)
   scene.tap(...screenOf(stage, 5.5, 0, 3))
+  expect(aims).toHaveBeenLastCalledWith({ at: { x: 5, y: 2, turns: 1 }, fits: true })
 
-  expect(aims).toHaveBeenCalledWith(expect.objectContaining({ turns: 1 }))
-  expect(taps).toHaveBeenCalledExactlyOnceWith({ x: 5, y: 2, turns: 1 })
+  scene.tap(...screenOf(stage, 2.5, 0, 3.5))
+  expect(aims).toHaveBeenLastCalledWith({ at: expect.objectContaining({ x: 2 }), fits: false })
+  expect(drops).not.toHaveBeenCalled()
+})
+
+test('while placing, a press-and-drag moves the preview with the finger', () => {
+  const { scene, stage } = mount()
+  const aims = vi.fn()
+  offs.push(bridge.on('furnish-aim', aims))
+  run(scene, 1)
+  scene.setFurnishMode({ id: 4, turns: 1, at: null })
+
+  expect(scene.grab(...screenOf(stage, 4.5, 0, 3))).toBe(true)
+  scene.drag(...screenOf(stage, 5.5, 0, 3))
+  scene.drop()
+
+  expect(aims).toHaveBeenLastCalledWith({ at: { x: 5, y: 2, turns: 1 }, fits: true })
+})
+
+test('arranging, a piece dragged to free floor asks to be saved there, and one let go where it stood goes back', () => {
+  const { scene, stage } = mount()
+  const drops = vi.fn()
+  offs.push(bridge.on('furnish-drop', drops))
+  run(scene, 1)
+  scene.setArranging(true)
+
+  expect(scene.grab(...screenOf(stage, 2.5, 0.4, 3.5))).toBe(true)
+  scene.drag(...screenOf(stage, 5.5, 0, 2.5))
+  scene.drop()
+  expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
+
+  scene.setFarm({ ...structuredClone(demoFarm), furniture: demoFarm.furniture.map((f) => (f.id === 1 ? { ...f, x: 5, y: 2 } : f)) })
+  run(scene, 1)
+  expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(true)
+  scene.drag(...screenOf(stage, 6.5, 0, 2.5))
+  scene.drag(...screenOf(stage, 5.5, 0, 2.5))
+  scene.drop()
+  run(scene, 2)
+  expect(drops).toHaveBeenCalledOnce()
+  expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(true)
+})
+
+test('arranging, a slim plant stand is picked by a tap a little beside it, as a chair would be', () => {
+  const farm = structuredClone(demoFarm)
+  farm.furniture.push({ id: 8, item_key: 'plant_stand', interior: 'cottage', x: 5, y: 3, turns: 0 })
+  const { scene, stage } = mount(farm)
+  const picked = vi.fn()
+  offs.push(bridge.on('piece-picked', picked))
+  run(scene, 1)
+
+  scene.setArranging(true)
+  scene.tap(...screenOf(stage, 5.88, 0.3, 3.5))
+
+  expect(picked).toHaveBeenCalledExactlyOnceWith(8)
 })
 
 test('arranging, a tap on a piece picks it instead of walking there', () => {

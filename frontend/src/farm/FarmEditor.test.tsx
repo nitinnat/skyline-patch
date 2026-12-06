@@ -578,42 +578,78 @@ function serveDecorations(fail = () => false) {
 
 const openDecoration = (id: number) => act(() => bridge.emit('open-decoration', id))
 
-test('a decoration tapped in Arrange opens its own sheet, which turns it where it stands and puts it away', async () => {
+test('a decoration tapped in Arrange gets the one action bar: Move, Turn, Put away and Done on one row', async () => {
   const { placed, stored } = serveDecorations()
   const { user } = await editFarm()
 
   await openDecoration(1)
-  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
-  await user.click(sheet.getByRole('button', { name: 'Turn' }))
+  const bar = within(await screen.findByRole('region', { name: 'Bench' }))
+  expect(bar.getAllByRole('button').map((button) => button.textContent)).toEqual(['Move', 'Turn', 'Put away', 'Done'])
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await user.click(bar.getByRole('button', { name: 'Turn the Bench' }))
   await waitFor(() => expect(placed.mock.calls).toEqual([['1', { x: 8, y: 16, turns: 1 }]]))
-  await user.click(sheet.getByRole('button', { name: 'Put away' }))
+  await user.click(bar.getByRole('button', { name: 'Put away the Bench' }))
 
   await waitFor(() => expect(stored).toHaveBeenCalledExactlyOnceWith('1'))
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bench' })).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Bench' })).not.toBeInTheDocument())
+  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
 })
 
-test('a decoration sheet tells the farm its decoration until it closes, so the camera keeps it in view', async () => {
+test('the picked decoration is told to the farm, which rings it, until a tap elsewhere picks nothing', async () => {
   const shown: (number | null)[] = []
   offs.push(bridge.on('sheet-decoration', (id) => shown.push(id)))
-  const { user } = await editFarm()
+  await editFarm()
 
   await openDecoration(1)
-  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
+  await screen.findByRole('region', { name: 'Bench' })
   expect(shown.at(-1)).toBe(1)
-  await user.click(sheet.getByRole('button', { name: 'Close' }))
+  await select({ x: 5, y: 3, w: 1, h: 1 })
 
   await waitFor(() => expect(shown.at(-1)).toBeNull())
+  expect(screen.queryByRole('region', { name: 'Bench' })).not.toBeInTheDocument()
 })
 
-test('a turn with no room for it says so on the sheet', async () => {
+test('a turn with no room for it says so on the bar', async () => {
   serveDecorations(() => true)
   const { user } = await editFarm()
 
   await openDecoration(1)
-  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
-  await user.click(sheet.getByRole('button', { name: 'Turn' }))
+  const bar = within(await screen.findByRole('region', { name: 'Bench' }))
+  await user.click(bar.getByRole('button', { name: 'Turn the Bench' }))
 
-  expect(await sheet.findByText("There isn't room to turn it here. Drag it somewhere roomier first.")).toBeInTheDocument()
+  expect(await bar.findByText("There isn't room to turn it here. Move it somewhere roomier first.")).toBeInTheDocument()
+})
+
+test('Move on the bar lifts the decoration to follow the finger, and Place brings Arrange back with it still picked', async () => {
+  const { placed } = serveDecorations()
+  const mode = vi.fn()
+  offs.push(bridge.on('set-place-mode', mode))
+  const { user } = await editFarm()
+
+  await openDecoration(1)
+  await user.click(within(await screen.findByRole('region', { name: 'Bench' })).getByRole('button', { name: 'Move the Bench' }))
+  expect(await screen.findByRole('region', { name: 'Move a decoration' })).toBeInTheDocument()
+  expect(mode).toHaveBeenLastCalledWith({ id: 1, at: null, turns: 0 })
+  act(() => bridge.emit('place-aim', { at: { x: 10, y: 17 }, fits: true }))
+  await user.click(screen.getByRole('button', { name: 'Place' }))
+
+  await waitFor(() => expect(placed.mock.calls).toEqual([['1', { x: 10, y: 17, turns: 0 }]]))
+  expect(await screen.findByRole('region', { name: 'Bench' })).toBeInTheDocument()
+})
+
+test('stored decorations are a tap away inside Arrange, and one brought out comes back to Arrange if cancelled', async () => {
+  const mode = vi.fn()
+  offs.push(bridge.on('set-place-mode', mode))
+  const { user } = await editFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Stored · 1' }))
+  await user.click(within(screen.getByRole('list', { name: 'Stored pieces' })).getByRole('button', { name: 'Bring out the Lantern' }))
+
+  expect(await screen.findByRole('region', { name: 'Place a decoration' })).toHaveTextContent('Place the Lantern')
+  expect(mode).toHaveBeenLastCalledWith({ id: 2, at: null, turns: 0 })
+  await user.click(screen.getByRole('button', { name: 'Keep in shed for later' }))
+
+  expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
 })
 
 test('a decoration dragged on the farm is saved where it was dropped, keeping its turn', async () => {

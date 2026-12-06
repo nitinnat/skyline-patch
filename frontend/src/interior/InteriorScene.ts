@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { FarmOut, WeatherNow } from '../api/types'
 import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
-import { isTap } from '../farm/edit'
+import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { forHero, keyOf } from '../farm/farmInput'
 import { approach, eyeFor, FOV, frameGround, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
@@ -304,7 +304,15 @@ export class InteriorScene {
       grid: this.grid,
       fixed: this.fixtures.blocked,
       hero: this.walker.tile,
+      middle: this.middle(),
     }
+  }
+
+  // The floor at the middle of the uncovered view.
+  private middle() {
+    const { x, y, w, h } = this.uncovered()
+    const hit = this.floorPoint(this.view.left + x + w / 2, this.view.top + y + h / 2)
+    return hit ? { x: hit.x, y: hit.z } : { x: this.walker.tile.x + 0.5, y: this.walker.tile.y + 0.5 }
   }
 
   private placeLights() {
@@ -361,7 +369,26 @@ export class InteriorScene {
 
   hover(clientX: number, clientY: number) {
     const hit = this.placer.placing && this.floorPoint(clientX, clientY)
-    if (hit) this.placer.hover({ x: hit.x, y: hit.z })
+    if (hit) this.placer.follow({ x: hit.x, y: hit.z })
+  }
+
+  // A press that drags: the preview while placing, or a placed piece picked up while arranging.
+  grab(clientX: number, clientY: number) {
+    if (this.placer.placing) return true
+    if (!this.arranging || !this.floorPoint(clientX, clientY)) return false
+    const id = this.furnishing.pick(this.raycaster.ray)
+    if (id === null || !this.placer.grab(id, this.roomNow())) return false
+    this.furnishing.set(this.shown())
+    return true
+  }
+
+  drag(clientX: number, clientY: number) {
+    const hit = this.floorPoint(clientX, clientY)
+    if (hit) this.placer.follow({ x: hit.x, y: hit.z })
+  }
+
+  drop() {
+    this.placer.drop()
   }
 
   setWeather(now: WeatherNow) {
@@ -400,11 +427,7 @@ export class InteriorScene {
   tap(clientX: number, clientY: number) {
     const { plan } = this.interior
     const hit = this.floorPoint(clientX, clientY)
-    if (this.placer.placing) {
-      const spot = hit && this.placer.tap({ x: hit.x, y: hit.z })
-      if (spot) bridge.emit('furnish-tap', spot)
-      return
-    }
+    if (this.placer.placing) return hit && this.placer.follow({ x: hit.x, y: hit.z })
     if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
     const at = hit && this.meant(hit)
     const goal = at && tapTarget(plan, this.plants.blocked, at, this.stations())
@@ -586,12 +609,13 @@ export function startInterior(
   scene.setArranging(start.arranging)
   let latest = farm
   const stopTick = stage.onTick((dt) => scene.tick(dt))
-  let press: { id: number; x: number; y: number; at: number } | null = null
+  let press: { id: number; x: number; y: number; at: number; dragging: boolean } | null = null
   const down = (event: PointerEvent) => {
-    if (event.button === 0) press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp }
+    if (event.button === 0) press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, dragging: false }
   }
   const up = (event: PointerEvent) => {
-    if (press?.id === event.pointerId && isTap(event.clientX - press.x, event.clientY - press.y, event.timeStamp - press.at))
+    if (press?.dragging) scene.drop()
+    else if (press?.id === event.pointerId && isTap(event.clientX - press.x, event.clientY - press.y, event.timeStamp - press.at))
       scene.tap(event.clientX, event.clientY)
     press = null
   }
@@ -606,7 +630,12 @@ export function startInterior(
     if (direction) scene.release(direction)
   }
   const move = (event: PointerEvent) => {
-    if (event.pointerType === 'mouse') scene.hover(event.clientX, event.clientY)
+    if (press?.id === event.pointerId && !press.dragging && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= TAP_SLOP) {
+      press.dragging = scene.grab(press.x, press.y)
+      if (press.dragging) canvas.setPointerCapture(event.pointerId)
+    }
+    if (press?.dragging) scene.drag(event.clientX, event.clientY)
+    else if (event.pointerType === 'mouse') scene.hover(event.clientX, event.clientY)
   }
   const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()

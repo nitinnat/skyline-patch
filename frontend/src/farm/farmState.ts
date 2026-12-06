@@ -1,14 +1,10 @@
 import type { AlbumTab } from './Album'
 import type { Interaction, Owned, Point } from './grid'
-import { nextTurn } from './turns'
-
-// A placement: `lift` while a just-bought item rises off the closing shop, `aim` while the owner picks a spot and
-// turns it, and `save` while the chosen spot is saved.
-export type Placement = { chosen: Owned; turns: number } & ({ step: 'lift' | 'aim' } | { step: 'save'; at: Point })
+import { IDLE, type Placement, placementStep, type PlacementEvent } from './placement'
 
 // What the farm page is doing (playing, arranging or placing a decoration) and the one panel or sheet it shows.
 // Arranging clears the panel and any placement by construction; the desktop Today panel is separate and persistent.
-export type Mode = { kind: 'play' } | { kind: 'edit' } | ({ kind: 'place' } & Placement)
+export type Mode = Placement<Point>
 
 export type Overlay =
   | { kind: 'none' }
@@ -33,61 +29,42 @@ export type FarmAction =
   | { type: 'edit' }
   | { type: 'play' }
   | { type: 'bought'; chosen: Owned }
-  | { type: 'place'; chosen: Owned }
-  | { type: 'turn' }
-  | { type: 'save'; at: Point }
-  | { type: 'refused' }
-  | { type: 'placed'; chosen: Owned }
-  | { type: 'cancel'; chosen: Owned }
+  | PlacementEvent<Point>
 
 const NONE: Overlay = { kind: 'none' }
-const PLAY: Mode = { kind: 'play' }
+const ARRANGING: Mode = { kind: 'arranging', picked: null }
 
-export const startState = (editing: boolean): FarmState => ({ mode: editing ? { kind: 'edit' } : PLAY, overlay: NONE })
+export const startState = (editing: boolean): FarmState => ({ mode: editing ? ARRANGING : IDLE, overlay: NONE })
 
 export function farmReducer(state: FarmState, action: FarmAction): FarmState {
   const { mode, overlay } = state
   switch (action.type) {
     case 'open':
-      if (mode.kind === 'edit' && !['weather', 'album'].includes(action.overlay.kind)) return state
-      return { mode: action.overlay.kind === 'shop' && mode.kind === 'place' ? PLAY : mode, overlay: action.overlay }
+      if (mode.kind === 'arranging' && !['weather', 'album'].includes(action.overlay.kind)) return state
+      return { mode: action.overlay.kind === 'shop' ? IDLE : mode, overlay: action.overlay }
     case 'close':
-      if (mode.kind === 'place' && mode.step === 'lift' && action.kind === 'shop' && overlay.kind === 'shop')
-        return { mode: { ...mode, step: 'aim' }, overlay: NONE }
+      if (mode.kind === 'lift' && action.kind === 'shop' && overlay.kind === 'shop')
+        return { mode: placementStep(mode, { type: 'lifted' }), overlay: NONE }
       return overlay.kind === action.kind ? { mode, overlay: NONE } : state
     case 'interact': {
       const next = action.interaction
-      if (mode.kind === 'edit' || (mode.kind === 'place' && mode.step === 'lift')) return state
+      if (mode.kind === 'arranging' || mode.kind === 'lift') return state
       if (next?.kind === 'plant') return { mode, overlay: { kind: 'pot', id: next.potId } }
       if (next?.kind === 'home') return { mode, overlay: { kind: 'shop', tab: 'home' } }
       if (next) return { mode, overlay: next }
       return ['shop', 'shed', 'land'].includes(overlay.kind) ? { mode, overlay: NONE } : state
     }
     case 'edit':
-      return { mode: { kind: 'edit' }, overlay: NONE }
+      return { mode: ARRANGING, overlay: NONE }
     case 'play':
-      return { mode: PLAY, overlay: mode.kind === 'edit' ? NONE : overlay }
-    case 'bought':
-      return mode.kind === 'play' && overlay.kind === 'shop'
-        ? { mode: { kind: 'place', chosen: action.chosen, turns: action.chosen.decoration.turns, step: 'lift' }, overlay }
-        : state
-    case 'place':
-      return { mode: { kind: 'place', chosen: action.chosen, turns: action.chosen.decoration.turns, step: 'aim' }, overlay }
-    case 'turn':
-      return mode.kind === 'place' && mode.step === 'aim'
-        ? { mode: { ...mode, turns: nextTurn(mode.turns) }, overlay }
-        : state
-    case 'save':
-      return mode.kind === 'place' && mode.step === 'aim'
-        ? { mode: { kind: 'place', chosen: mode.chosen, turns: mode.turns, step: 'save', at: action.at }, overlay }
-        : state
-    case 'refused':
-      return mode.kind === 'place' && mode.step === 'save'
-        ? { mode: { kind: 'place', chosen: mode.chosen, turns: mode.turns, step: 'aim' }, overlay }
-        : state
-    case 'placed':
-      return mode.kind === 'place' && mode.step === 'save' && mode.chosen === action.chosen ? { mode: PLAY, overlay } : state
-    case 'cancel':
-      return mode.kind === 'place' && mode.step === 'aim' && mode.chosen === action.chosen ? { mode: PLAY, overlay } : state
+      return { mode: IDLE, overlay: mode.kind === 'arranging' ? NONE : overlay }
+    case 'bought': {
+      const { id, turns } = action.chosen.decoration
+      return mode.kind === 'idle' && overlay.kind === 'shop' ? { mode: { kind: 'lift', id, turns }, overlay } : state
+    }
+    default: {
+      const next = placementStep(mode, action)
+      return next === mode ? state : { mode: next, overlay }
+    }
   }
 }

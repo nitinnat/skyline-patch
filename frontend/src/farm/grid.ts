@@ -224,7 +224,6 @@ export function decorationDrop(farm: FarmOut, hero: Point, { id, x, y, turns }: 
   return placeable(farm, hero, at, id, turns) ? 'moved' : 'refused'
 }
 
-// `placing` is the id of the decoration being placed. A tap chooses a tile that can take it; any other tap walks.
 // A tap on a tile under a pot opens it at once and walks beside it; a pot the hero cannot get next to, such as one
 // with pots on every side, has no route. A tap on any other tile only walks.
 export function tapAction(
@@ -232,10 +231,7 @@ export function tapAction(
   blocked: Set<string>,
   hero: Point,
   at: Point,
-  placing: number | null,
-  turns = 0,
-): { place: Point } | { open: number; route: Point[] | null } | { route: Point[] | null } {
-  if (placing !== null && placeable(farm, hero, at, placing, turns)) return { place: at }
+): { open: number; route: Point[] | null } | { route: Point[] | null } {
   const route = tapRoute(farm, blocked, hero, at)
   const pot = potAt(farm, at)
   return pot ? { open: pot.id, route } : { route }

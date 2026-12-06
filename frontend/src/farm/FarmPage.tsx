@@ -29,8 +29,8 @@ import { LevelUpCard } from './Level'
 import { gardenPlace, LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
+import { placingOf } from './placement'
 import { BUILD_S } from './home'
-import type { Point } from './grid'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { useSavePostcard } from './Postcards'
@@ -122,7 +122,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
   const [visiting, setVisiting] = useState(false)
-  const [aim, setAim] = useState<Point | null>(null)
   const locationAsk = useLocationAsk()
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
@@ -140,10 +139,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   )
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
-  const editing = mode.kind === 'edit'
-  const placing = mode.kind === 'place' ? mode : undefined
-  const placeId = placing?.chosen.decoration.id
-  const placeAt = placing?.step === 'save' ? placing.at : null
+  const editing = mode.kind === 'arranging'
+  const placing = placingOf(mode)
+  const placeId = placing?.id
+  const placeAt = placing?.at ?? null
   const placeTurns = placing?.turns ?? 0
   const placeMode = useMemo<PlaceMode | null>(
     () => (placeId === undefined ? null : { id: placeId, at: placeAt, turns: placeTurns }),
@@ -176,7 +175,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     !!today.data,
     rewards.queue.length > 0 ||
       beat.beats.length > 0 ||
-      mode.kind !== 'play' ||
+      mode.kind !== 'idle' ||
       overlay.kind !== 'none' ||
       scene.game !== 'ready',
     useCallback((wrap: WrapUp) => add({ kind: 'wrap', wrap }), [add]),
@@ -227,7 +226,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         record(key)
         add({ kind: 'visitor', slot, name })
       }),
-      bridge.on('place-aim', setAim),
+      bridge.on('place-aim', (aim) => dispatch({ type: 'aim', at: aim?.at ?? null, fits: aim?.fits ?? false })),
     ]
     return () => offs.forEach((off) => off())
   }, [show, add, visited, landed, released, record])
@@ -253,8 +252,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       root.removeProperty('--hud-bottom')
     }
   }, [])
-  const panelShown = wide && panelOpen && !!today.data && !editing
-  const pillShown = wide && !!today.data && !panelOpen && !editing
+  const arranging = editing || furnish.busy || ((mode.kind === 'aim' || mode.kind === 'save') && mode.back)
+  const panelShown = wide && panelOpen && !!today.data && !arranging
+  const pillShown = wide && !!today.data && !panelOpen && !arranging
   // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
   // panel or sheet. The camera leaves a view at rest where it is as a panel opens; it frames the gardener, his visits
   // and a pot sheet's pot in what is left open.
@@ -334,15 +334,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   }
   // One banner at most sits above the dock, a placement's first, so the bottom never stacks three bars.
   const banner = placing ? (
-    placing.step !== 'lift' && (
+    (mode.kind === 'aim' || mode.kind === 'save') && (
       <div className="pointer-events-auto flex w-full max-w-xl justify-center">
         <PlaceBanner
-          placement={placing}
-          aim={aim}
+          farm={farm}
+          placement={mode}
           dispatch={dispatch}
-          onKeep={() => {
-            if (overlay.kind !== 'shed' && placing.chosen.decoration.x === null)
-              show(`Kept ${withArticle(placing.chosen.item.name)} in your shed. Find it from the Shop.`)
+          onKeep={({ decoration, item }) => {
+            if (overlay.kind !== 'shed' && decoration.x === null && !mode.back)
+              show(`Kept ${withArticle(item.name)} in your shed. Find it from the Shop.`)
           }}
         />
       </div>
@@ -486,7 +486,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         {banner}
         <div className="grid w-full justify-items-center gap-3">
           {editing ? (
-            <FarmEditor areas={areas} farm={farm} scene={scene.generation} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
+            <FarmEditor
+              areas={areas}
+              farm={farm}
+              picked={mode.picked}
+              dispatch={dispatch}
+              scene={scene.generation}
+              onDone={() => dispatch({ type: 'play' })}
+              onCover={setCover}
+            />
           ) : (
             <FarmDock
               wide={wide}
@@ -554,7 +562,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             season={season.season}
             focus={overlay.focus}
             tab={overlay.tab ?? (home ? 'cottage' : undefined)}
-            dismissed={mode.kind === 'place'}
+            dismissed={placing !== null}
             openQuests={open ?? 0}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}
             onBuilt={(level, { name }) => {
@@ -596,7 +604,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         <ErrorBoundary label="The shed" className={sheetFallback}>
           <ShedPanel
             farm={farm}
-            onPlace={(chosen) => dispatch({ type: 'place', chosen })}
+            onPlace={({ decoration: { id, turns } }) => dispatch({ type: 'start', id, turns })}
             onPostcards={() => openAlbum('postcards')}
             onClose={() => dispatch({ type: 'close', kind: 'shed' })}
           />

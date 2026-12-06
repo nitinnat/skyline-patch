@@ -14,7 +14,7 @@ import type { Owned } from './grid'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
 
 // A first tap on Buy asks for a second within this long, so a stray tap on a phone never spends coins.
-export const CONFIRM_MS = 3000
+export const CONFIRM_MS = 5000
 
 export type ShopTab = 'shop' | 'home' | 'cottage'
 
@@ -66,6 +66,7 @@ export function BuyButton({
   onBuy: () => void
 }) {
   const short = coins < price
+  const [touch, setTouch] = useState(() => !canHover())
   return (
     <Button
       look={short ? 'quiet' : confirming ? 'primary' : 'coin'}
@@ -73,13 +74,14 @@ export function BuyButton({
       aria-label={confirming ? `Confirm buying ${name}` : `Buy ${name}`}
       disabled={pending || short}
       className={confirming ? 'relative overflow-hidden animate-breathe motion-reduce:animate-none' : ''}
+      onPointerDown={(event) => setTouch(event.pointerType !== 'mouse')}
       onClick={() => {
         if (confirming) return onBuy()
         play('tap')
         onArm()
       }}
     >
-      {short ? `Need ${price - coins} more` : confirming ? `${canHover() ? 'Click' : 'Tap'} again to buy` : 'Buy'}
+      {short ? `Need ${price - coins} more` : confirming ? `${touch ? 'Tap' : 'Click'} again to buy` : 'Buy'}
       {confirming && (
         <span
           data-countdown
