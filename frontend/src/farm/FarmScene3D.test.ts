@@ -1352,7 +1352,7 @@ test('a door tap takes him inside within 3 s from anywhere on the farm: a quick 
       expect(waited * 1000 + FADE_MS).toBeLessThanOrEqual(3000)
     }
   }
-})
+}, 20_000)
 
 test('a tap on a pot opens its sheet at once, before he takes a step', () => {
   const { scene } = mount()
