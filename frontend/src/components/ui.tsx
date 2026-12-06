@@ -6,7 +6,7 @@ import { play } from './sound'
 
 export const NOT_BLANK = '.*\\S.*'
 
-const looks = {
+export const looks = {
   quiet: 'bg-cream text-ink shadow-chip ring-1 ring-line hover:bg-white',
   primary:
     'bg-linear-to-b from-[#4f9562] to-leaf-deep text-white ring-1 ring-leaf-deep/60 ' +

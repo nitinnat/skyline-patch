@@ -5,30 +5,34 @@ import { owned } from './grid'
 
 const [chosen] = owned(demoFarm)
 const SPOT = { x: 12, y: 15 }
+const { id } = chosen.decoration
+const place = { type: 'start', id, turns: 0 } as const
+const aim = { type: 'aim', at: SPOT, fits: true } as const
+const PLAY = { kind: 'idle' }
 const run = (actions: FarmAction[], from: FarmState = startState(false)) => actions.reduce(farmReducer, from)
 
 test('Arrange during a placement drops it, and Done does not bring it back', () => {
   const state = run([
     { type: 'open', overlay: { kind: 'shed' } },
-    { type: 'place', chosen },
+    place,
     { type: 'edit' },
     { type: 'play' },
   ])
 
-  expect(state).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'none' } })
+  expect(state).toEqual({ mode: PLAY, overlay: { kind: 'none' } })
 })
 
 test('a placement hides the shed until it ends, then the shed is back', () => {
-  const placing = run([{ type: 'open', overlay: { kind: 'shed' } }, { type: 'place', chosen }])
+  const placing = run([{ type: 'open', overlay: { kind: 'shed' } }, place])
 
-  expect(placing).toEqual({ mode: { kind: 'place', chosen, turns: 0, step: 'aim' }, overlay: { kind: 'shed' } })
-  expect(farmReducer(placing, { type: 'play' })).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'shed' } })
+  expect(placing).toEqual({ mode: { kind: 'aim', id, turns: 0, at: null, fits: false, back: false }, overlay: { kind: 'shed' } })
+  expect(farmReducer(placing, { type: 'play' })).toEqual({ mode: PLAY, overlay: { kind: 'shed' } })
 })
 
 test('opening the shop from the dock cancels a placement', () => {
-  const state = run([{ type: 'place', chosen }, { type: 'open', overlay: { kind: 'shop' } }])
+  const state = run([place, { type: 'open', overlay: { kind: 'shop' } }])
 
-  expect(state).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'shop' } })
+  expect(state).toEqual({ mode: PLAY, overlay: { kind: 'shop' } })
 })
 
 test('only one panel or sheet is open at a time', () => {
@@ -73,33 +77,25 @@ test('a sheet that finishes closing after another has opened leaves the new one 
 })
 
 test('a placement that finishes after Arrange began leaves Arrange alone', () => {
-  const arranging = run([{ type: 'place', chosen }, { type: 'edit' }])
+  const arranging = run([place, { type: 'edit' }])
 
-  expect(farmReducer(arranging, { type: 'placed', chosen })).toBe(arranging)
-})
-
-test('only the placement in progress can end place mode', () => {
-  const [, other] = owned(demoFarm)
-  const saving = run([{ type: 'place', chosen }, { type: 'save', at: SPOT }])
-
-  expect(farmReducer(saving, { type: 'placed', chosen: other })).toBe(saving)
-  expect(farmReducer(saving, { type: 'placed', chosen }).mode).toEqual({ kind: 'play' })
+  expect(farmReducer(arranging, { type: 'placed' })).toBe(arranging)
 })
 
 test('a purchase lifts the item off the shop, and it is aimed once the shop has gone', () => {
   const lifting = run([{ type: 'open', overlay: { kind: 'shop' } }, { type: 'bought', chosen }])
 
-  expect(lifting).toEqual({ mode: { kind: 'place', chosen, turns: 0, step: 'lift' }, overlay: { kind: 'shop' } })
+  expect(lifting).toEqual({ mode: { kind: 'lift', id, turns: 0 }, overlay: { kind: 'shop' } })
   expect(run([{ type: 'interact', interaction: { kind: 'shed' } }], lifting)).toBe(lifting)
   expect(run([{ type: 'close', kind: 'shop' }], lifting)).toEqual({
-    mode: { kind: 'place', chosen, turns: 0, step: 'aim' },
+    mode: { kind: 'aim', id, turns: 0, at: null, fits: false, back: false },
     overlay: { kind: 'none' },
   })
 })
 
 test('a purchase outside the shop, or while arranging, starts no placement', () => {
-  expect(run([{ type: 'bought', chosen }]).mode).toEqual({ kind: 'play' })
-  expect(run([{ type: 'bought', chosen }], startState(true)).mode).toEqual({ kind: 'edit' })
+  expect(run([{ type: 'bought', chosen }]).mode).toEqual(PLAY)
+  expect(run([{ type: 'bought', chosen }], startState(true)).mode).toEqual({ kind: 'arranging', picked: null })
 })
 
 test('buy, aim, save and place: the spot is held while it saves and the farm plays on after', () => {
@@ -107,37 +103,41 @@ test('buy, aim, save and place: the spot is held while it saves and the farm pla
     { type: 'open', overlay: { kind: 'shop' } },
     { type: 'bought', chosen },
     { type: 'close', kind: 'shop' },
-    { type: 'save', at: SPOT },
+    aim,
+    { type: 'place' },
   ])
 
-  expect(saving.mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'save', at: SPOT })
-  expect(run([{ type: 'save', at: { x: 1, y: 1 } }], saving)).toBe(saving)
-  expect(run([{ type: 'cancel', chosen }], saving)).toBe(saving)
-  expect(run([{ type: 'placed', chosen }], saving)).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'none' } })
+  expect(saving.mode).toEqual({ kind: 'save', id, turns: 0, at: SPOT, back: false })
+  expect(run([{ type: 'aim', at: { x: 1, y: 1 }, fits: true }], saving)).toBe(saving)
+  expect(run([{ type: 'cancel' }], saving)).toBe(saving)
+  expect(run([{ type: 'placed' }], saving)).toEqual({ mode: PLAY, overlay: { kind: 'none' } })
 })
 
 test('a refused spot goes back to aiming', () => {
-  const state = run([{ type: 'place', chosen }, { type: 'save', at: SPOT }, { type: 'refused' }])
+  const state = run([place, aim, { type: 'place' }, { type: 'refused' }])
 
-  expect(state.mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'aim' })
-  expect(run([{ type: 'placed', chosen }], state)).toBe(state)
+  expect(state.mode).toEqual({ kind: 'aim', id, turns: 0, at: SPOT, fits: true, back: false })
+  expect(run([{ type: 'placed' }], state)).toBe(state)
 })
 
 test('a placement turns a quarter at a time while it is aimed, never while its spot saves', () => {
-  const aiming = run([{ type: 'place', chosen }, { type: 'turn' }, { type: 'turn' }])
+  const aiming = run([place, { type: 'turn' }, { type: 'turn' }])
 
-  expect(aiming.mode).toEqual({ kind: 'place', chosen, turns: 2, step: 'aim' })
-  const saving = run([{ type: 'turn' }, { type: 'turn' }, { type: 'save', at: SPOT }], aiming)
-  expect(saving.mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'save', at: SPOT })
+  expect(aiming.mode).toMatchObject({ kind: 'aim', turns: 2 })
+  const saving = run([{ type: 'turn' }, { type: 'turn' }, aim, { type: 'place' }], aiming)
+  expect(saving.mode).toEqual({ kind: 'save', id, turns: 0, at: SPOT, back: false })
   expect(run([{ type: 'turn' }], saving)).toBe(saving)
-  expect(run([{ type: 'refused' }], saving).mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'aim' })
-  expect(run([{ type: 'turn' }]).mode).toEqual({ kind: 'play' })
+  expect(run([{ type: 'refused' }], saving).mode).toMatchObject({ kind: 'aim', turns: 0 })
+  expect(run([{ type: 'turn' }]).mode).toEqual(PLAY)
 })
 
-test('moving a placed decoration starts from the turn it stands at', () => {
-  const standing = { ...chosen, decoration: { ...chosen.decoration, turns: 3 } }
+test('a move picked in Arrange or a stored piece brought out there comes back to Arrange with it picked', () => {
+  const arranging = run([{ type: 'pick', id }], startState(true))
+  const moving = run([{ type: 'start', id, turns: 3 }], arranging)
 
-  expect(run([{ type: 'place', chosen: standing }]).mode).toMatchObject({ turns: 3, step: 'aim' })
+  expect(moving.mode).toMatchObject({ kind: 'aim', turns: 3, back: true })
+  expect(run([aim, { type: 'place' }, { type: 'placed' }], moving).mode).toEqual({ kind: 'arranging', picked: id })
+  expect(run([{ type: 'cancel' }], moving).mode).toEqual({ kind: 'arranging', picked: id })
 })
 
 test('keeping a bought item for later ends the placement and leaves it in the shed', () => {
@@ -145,10 +145,10 @@ test('keeping a bought item for later ends the placement and leaves it in the sh
     { type: 'open', overlay: { kind: 'shop' } },
     { type: 'bought', chosen },
     { type: 'close', kind: 'shop' },
-    { type: 'cancel', chosen },
+    { type: 'cancel' },
   ])
 
-  expect(state).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'none' } })
+  expect(state).toEqual({ mode: PLAY, overlay: { kind: 'none' } })
 })
 
 test('standing at a stake opens its land, and walking off closes it', () => {

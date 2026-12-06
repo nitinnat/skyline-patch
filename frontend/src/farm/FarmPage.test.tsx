@@ -119,8 +119,12 @@ async function renderFarm(wrap = (page: ReactNode) => page) {
 }
 
 const stand = (interaction: Interaction | null) => act(() => bridge.emit('interact', interaction))
-const tap = (tile = SPOT) => act(() => bridge.emit('tile-tap', tile))
-const aimAt = (tile: { x: number; y: number } | null = SPOT) => act(() => bridge.emit('place-aim', tile))
+const aimAt = (tile: { x: number; y: number } | null = SPOT, fits = true) =>
+  act(() => bridge.emit('place-aim', tile && { at: tile, fits }))
+const placeAt = async (tile = SPOT) => {
+  await aimAt(tile)
+  await userEvent.click(screen.getByRole('button', { name: 'Place' }))
+}
 const aiming = (id: number, turns = 0) => [{ id, at: null, turns }]
 const holding = (id: number, at = SPOT, turns = 0) => [{ id, at, turns }]
 const panel = (name: string) => within(screen.getByRole('dialog', { name }))
@@ -516,7 +520,7 @@ test('a first tap on Buy only asks for a second, which lapses after a moment or 
   const { user } = await renderFarm()
   await stand(SHOP)
 
-  await user.click(panel('Shop').getByRole('button', { name: 'Buy Fence' }))
+  await user.pointer({ keys: '[TouchA]', target: panel('Shop').getByRole('button', { name: 'Buy Fence' }) })
   expect(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Tap again to buy')
   await user.click(panel('Shop').getByRole('button', { name: 'Buy Barrel' }))
   expect(panel('Shop').getByRole('button', { name: 'Buy Fence' })).toHaveTextContent('Buy')
@@ -602,7 +606,7 @@ test('an empty shed points to the shop', async () => {
   expect(panel('Shed').queryByRole('listitem')).not.toBeInTheDocument()
 })
 
-test('placing sends the tapped tile', async () => {
+test('the preview follows taps and drags, and only Place saves where it stands', async () => {
   const { reads } = serveFarm()
   const posted = servePlace()
   const { user } = await renderFarm()
@@ -616,7 +620,10 @@ test('placing sends the tapped tile', async () => {
   expect(mode.mock.calls).toEqual([aiming(lantern.id)])
   expect(posted).not.toHaveBeenCalled()
 
-  await tap()
+  await aimAt({ x: 3, y: 3 })
+  await aimAt()
+  expect(posted).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Place' }))
 
   await waitFor(() => expect(screen.queryByText(BANNER)).not.toBeInTheDocument())
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), { ...SPOT, turns: 0 })
@@ -632,20 +639,20 @@ test('a rejected placement shows That spot is taken.', async () => {
   await stand(SHED)
   await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
 
-  await tap()
+  await placeAt()
 
   expect(await screen.findByRole('alert')).toHaveTextContent('That spot is taken.')
   expect(screen.getByText(BANNER)).toBeInTheDocument()
   expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), aiming(lantern.id)])
 
-  await tap({ x: 13, y: 15 })
+  await placeAt({ x: 13, y: 15 })
 
   await waitFor(() => expect(posted).toHaveBeenCalledTimes(2))
   expect(posted).toHaveBeenLastCalledWith(String(lantern.id), { x: 13, y: 15, turns: 0 })
   expect(screen.getByText(BANNER)).toBeInTheDocument()
 })
 
-test('a tap while a placement is pending sends nothing more, and Keep in shed waits', async () => {
+test('the preview cannot move or save again while a placement is pending, and Keep in shed waits', async () => {
   const { gate, release } = held()
   const posted = vi.fn()
   server.use(
@@ -659,10 +666,11 @@ test('a tap while a placement is pending sends nothing more, and Keep in shed wa
   await stand(SHED)
   await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
 
-  await tap()
+  await placeAt()
 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Keep in shed for later' })).toBeDisabled())
-  await tap({ x: 13, y: 15 })
+  await aimAt({ x: 13, y: 15 })
+  expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled()
 
   release()
 
@@ -682,7 +690,7 @@ test('Move places a decoration that is already out, and tells the farm which one
   expect(screen.getByRole('region', { name: 'Move a decoration' })).toHaveTextContent('Cancel')
   expect(mode.mock.calls).toEqual([aiming(bench.id)])
 
-  await tap()
+  await placeAt()
 
   await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id), { ...SPOT, turns: 0 }))
   await waitFor(() => expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument())
@@ -699,7 +707,7 @@ test('a placement turns a quarter at a time from Turn or the R key, and saves th
   await user.keyboard('r')
 
   expect(mode.mock.calls).toEqual([aiming(lantern.id), aiming(lantern.id, 1), aiming(lantern.id, 2)])
-  await tap()
+  await placeAt()
 
   await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), { ...SPOT, turns: 2 }))
 })
@@ -719,18 +727,18 @@ test('Keep in shed for later sends nothing and brings the shed back', async () =
   expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
-  await tap()
+  await aimAt()
 
   expect(posted).not.toHaveBeenCalled()
   expect(reads).toHaveBeenCalledOnce()
 })
 
-test('a tap outside place mode sends nothing', async () => {
+test('an aim outside place mode sends nothing', async () => {
   const posted = servePlace()
   await renderFarm()
   await stand(SHED)
 
-  await tap()
+  await aimAt()
 
   expect(posted).not.toHaveBeenCalled()
 })
@@ -1061,7 +1069,7 @@ test('a placement that succeeds after Arrange was pressed does not end Arrange',
   const { user } = await renderFarm()
   await stand(SHED)
   await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
-  await tap()
+  await placeAt()
   await waitFor(() => expect(screen.getByRole('button', { name: 'Keep in shed for later' })).toBeDisabled())
 
   await user.click(screen.getByRole('button', { name: 'Arrange' }))
@@ -1103,6 +1111,9 @@ test('a bought item is placed where it hovers with Place, and the farm plays on'
   expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled()
   expect(screen.getByText('No free spot on the grass right now.')).toBeInTheDocument()
 
+  await aimAt(SPOT, false)
+  expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled()
+  expect(screen.getByText("It doesn't fit there. Try a highlighted spot.")).toBeInTheDocument()
   await aimAt()
   await user.click(screen.getByRole('button', { name: 'Place' }))
 

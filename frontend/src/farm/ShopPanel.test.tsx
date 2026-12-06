@@ -67,6 +67,18 @@ test('the shed chip is a touch-sized target', () => {
   expect(page.getByRole('button', { name: /^Shed/ })).toHaveClass('min-h-11')
 })
 
+test('a finger asks for a tap to confirm, even on a device that also hovers', async () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => Object.assign(original(query), { matches: query === '(hover: hover)' })
+  const user = userEvent.setup()
+  const page = shop(170)
+
+  await user.pointer({ keys: '[TouchA]', target: page.getByRole('button', { name: 'Buy Fence' }) })
+
+  expect(page.getByRole('button', { name: 'Confirm buying Fence' })).toHaveTextContent('Tap again to buy')
+  window.matchMedia = original
+})
+
 test('a first tap on Buy shows a bar for the confirm window, which goes with it', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const user = userEvent.setup()

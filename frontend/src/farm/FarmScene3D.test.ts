@@ -928,7 +928,7 @@ const withPond = () => {
   return farm
 }
 
-const listen = (event: 'place-aim' | 'tile-tap') => {
+const listen = (event: 'place-aim' | 'interact') => {
   const listener = vi.fn()
   offs.push(bridge.on(event, listener))
   return listener
@@ -947,7 +947,8 @@ test('a bought pond hovers over a free two by two near the view, lands where it 
   scene.setPlaceMode({ id: 50, at: null, turns: 0 })
 
   const [ghost] = added(stage, before)
-  const [[spot]] = aim.mock.calls
+  const [[{ at: spot, fits }]] = aim.mock.calls
+  expect(fits).toBe(true)
   expect(placeable(farm, pointOf(farm.layout.spawn), spot, 50)).toBe(true)
   run(scene, 1)
   expect(ghost.position.x).toBeCloseTo(spot.x + 1, 1)
@@ -969,18 +970,68 @@ test('a bought pond hovers over a free two by two near the view, lands where it 
   expect(water()).toHaveLength(1)
 })
 
-test('a tap on a free spot moves the ghost there and asks the page to save it', () => {
+test('a tap moves the ghost to that spot and says whether it fits there; it never walks and never saves', () => {
   const { scene } = mount()
   const aim = listen('place-aim')
-  const tap = listen('tile-tap')
+  const interact = listen('interact')
   scene.setPlaceMode({ id: 2, at: null, turns: 0 })
-  const free = { x: 12, y: 15 }
-  vi.spyOn(scene, 'tileUnder').mockReturnValue(free)
+  const tile = vi.spyOn(scene, 'tileUnder')
 
+  tile.mockReturnValue({ x: 12, y: 15 })
+  scene.tap(400, 300)
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
+
+  tile.mockReturnValue({ x: 8, y: 16 })
+  scene.tap(400, 300)
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 8, y: 16 }, fits: false })
+  expect(interact).not.toHaveBeenCalled()
+})
+
+test('a gazebo follows the finger centred on it, for every size, and its footprint stays on the farm', () => {
+  const farm = structuredClone(demoFarm)
+  farm.decorations.push({ id: 60, item_key: 'gazebo', x: null, y: null, turns: 0 })
+  const { scene } = mount(farm)
+  const aim = listen('place-aim')
+  scene.setPlaceMode({ id: 60, at: null, turns: 0 })
+  const tile = vi.spyOn(scene, 'tileUnder')
+
+  tile.mockReturnValue({ x: 20, y: 18 })
+  scene.tap(400, 300)
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 19, y: 17 }, fits: expect.any(Boolean) })
+
+  tile.mockReturnValue({ x: 0, y: 0 })
+  scene.tap(400, 300)
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 0, y: 0 }, fits: false })
+})
+
+test('a finger that grabs the ghost drags it from where it took hold, and a press beside it does not grab', () => {
+  const { scene } = mount()
+  const aim = listen('place-aim')
+  scene.setPlaceMode({ id: 2, at: null, turns: 0 })
+  const tile = vi.spyOn(scene, 'tileUnder')
+  tile.mockReturnValue({ x: 12, y: 15 })
   scene.tap(400, 300)
 
-  expect(aim).toHaveBeenLastCalledWith(free)
-  expect(tap).toHaveBeenCalledExactlyOnceWith(free)
+  tile.mockReturnValue({ x: 20, y: 20 })
+  expect(scene.grabPreview(400, 300)).toBe(false)
+  tile.mockReturnValue({ x: 13, y: 15 })
+  expect(scene.grabPreview(400, 300)).toBe(true)
+  tile.mockReturnValue({ x: 16, y: 18 })
+  scene.steer(420, 320)
+
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 15, y: 18 }, fits: expect.any(Boolean) })
+})
+
+test('a turn keeps the ghost where it is and says again whether it fits', () => {
+  const farm = withPond()
+  const { scene } = mount(farm)
+  const aim = listen('place-aim')
+  scene.setPlaceMode({ id: 50, at: null, turns: 0 })
+  const [[{ at }]] = aim.mock.calls
+
+  scene.setPlaceMode({ id: 50, at: null, turns: 1 })
+
+  expect(aim).toHaveBeenLastCalledWith({ at, fits: expect.any(Boolean) })
 })
 
 test('a tap on any tile of a plot for sale opens its sheet', () => {

@@ -152,7 +152,7 @@ test('a tap on any tile of a wide pot walks beside it and asks to open it; stand
   const blocked = blockedTiles(wide)
 
   for (const tile of [at(3, 5), at(4, 5)])
-    expect(tapAction(wide, blocked, SPAWN, tile, null)).toEqual({
+    expect(tapAction(wide, blocked, SPAWN, tile)).toEqual({
       open: 7,
       route: findPath(wide, blocked, SPAWN, tile.x === 4 ? at(4, 4) : at(3, 4)),
     })
@@ -310,11 +310,11 @@ test('taps on empty tiles beside a pot or between pots open nothing; taps on pot
   const row: FarmOut = { ...farm, pots: [pot(1, 3, 5), pot(2, 5, 5), pot(3, 4, 6, 2, 1)] }
   const blocked = blockedTiles(row)
   for (const empty of [at(4, 5), at(3, 6), at(4, 4), at(2, 6), at(6, 6)]) {
-    const action = tapAction(row, blocked, SPAWN, empty, null)
+    const action = tapAction(row, blocked, SPAWN, empty)
     expect(action).not.toHaveProperty('open')
   }
-  expect(tapAction(row, blocked, SPAWN, at(3, 5), null)).toMatchObject({ open: 1 })
-  expect(tapAction(row, blocked, SPAWN, at(5, 6), null)).toMatchObject({ open: 3 })
+  expect(tapAction(row, blocked, SPAWN, at(3, 5))).toMatchObject({ open: 1 })
+  expect(tapAction(row, blocked, SPAWN, at(5, 6))).toMatchObject({ open: 3 })
 })
 
 test('freeForDecoration rejects path, yard, door and occupied tiles', () => {
@@ -414,24 +414,8 @@ test('a tap on any tile of a building walks to its door', () => {
   expect(tap(at(4, 2), at(5, 1))).toEqual([])
 })
 
-test('in place mode a tap on a tile that can take the decoration chooses it', () => {
-  const blocked = blockedTiles(farm)
-
-  expect(tapAction(farm, blocked, SPAWN, at(1, 6), STORED.id)).toEqual({ place: at(1, 6) })
-  expect(tapAction(farm, blocked, SPAWN, at(4, 8), BENCH.id)).toEqual({ place: at(4, 8) })
-})
-
-test('in place mode a tap on any other tile walks there as it does outside place mode', () => {
-  const blocked = blockedTiles(farm)
-
-  for (const tile of [at(4, 5), at(3, 3), at(4, 8), at(7, 1), at(0, 0)])
-    expect(tapAction(farm, blocked, SPAWN, tile, STORED.id)).toEqual({ route: tap(SPAWN, tile) })
-  expect(tapAction(farm, blocked, SPAWN, at(3, 5), STORED.id)).toEqual({ open: 1, route: tap(SPAWN, at(3, 5)) })
-  expect(tapAction(farm, blocked, at(1, 5), at(1, 5), STORED.id)).toEqual({ route: [] })
-})
-
-test('outside place mode a tap on free grass walks there', () => {
-  expect(tapAction(farm, blockedTiles(farm), SPAWN, at(1, 6), null)).toEqual({ route: tap(SPAWN, at(1, 6)) })
+test('a tap on free grass walks there', () => {
+  expect(tapAction(farm, blockedTiles(farm), SPAWN, at(1, 6))).toEqual({ route: tap(SPAWN, at(1, 6)) })
 })
 
 test('a tap on a pot with pots on every side shows its card instead of walking', () => {
@@ -439,30 +423,29 @@ test('a tap on a pot with pots on every side shows its card instead of walking',
   const card = { open: 1, route: null }
 
   expect(tap(SPAWN, at(4, 6), crowded)).toBeNull()
-  expect(tapAction(crowded, blocked, SPAWN, at(4, 6), null)).toEqual(card)
-  expect(tapAction(crowded, blocked, at(4, 4), at(4, 6), null)).toEqual(card)
-  expect(tapAction(crowded, blocked, SPAWN, at(4, 6), STORED.id)).toEqual(card)
+  expect(tapAction(crowded, blocked, SPAWN, at(4, 6))).toEqual(card)
+  expect(tapAction(crowded, blocked, at(4, 4), at(4, 6))).toEqual(card)
 })
 
 test('a tap on a pot whose free sides the hero cannot reach shows its card too', () => {
-  expect(tapAction(crowded, blockedTiles(crowded), SPAWN, at(3, 6), null)).toEqual({ open: 2, route: null })
-  expect(tapAction(walled, blockedTiles(walled), SPAWN, at(3, 5), null)).toEqual({ open: 1, route: null })
+  expect(tapAction(crowded, blockedTiles(crowded), SPAWN, at(3, 6))).toEqual({ open: 2, route: null })
+  expect(tapAction(walled, blockedTiles(walled), SPAWN, at(3, 5))).toEqual({ open: 1, route: null })
 })
 
 test('a tap on a pot the hero can stand beside still walks to it', () => {
   const blocked = blockedTiles(crowded)
 
-  expect(tapAction(crowded, blocked, SPAWN, at(4, 5), null)).toEqual({ open: 4, route: route(SPAWN, at(4, 4), crowded) })
+  expect(tapAction(crowded, blocked, SPAWN, at(4, 5))).toEqual({ open: 4, route: route(SPAWN, at(4, 4), crowded) })
   expect(route(SPAWN, at(4, 4), crowded)).toHaveLength(4)
-  expect(tapAction(crowded, blocked, at(4, 4), at(4, 5), null)).toEqual({ open: 4, route: [] })
-  expect(tapAction(walled, blockedTiles(walled), at(4, 5), at(3, 5), null)).toEqual({ open: 1, route: [] })
+  expect(tapAction(crowded, blocked, at(4, 4), at(4, 5))).toEqual({ open: 4, route: [] })
+  expect(tapAction(walled, blockedTiles(walled), at(4, 5), at(3, 5))).toEqual({ open: 1, route: [] })
 })
 
 test('on the demo farm a pot with a pot on each of its four sides shows its card, and those four are walked to', () => {
   const tiles = [at(7, 10), at(7, 9), at(6, 10), at(8, 10), at(7, 11)]
   const full: FarmOut = { ...demoFarm, pots: tiles.map(({ x, y }, index) => pot(index + 1, x, y)) }
   const [middle, ...around] = tiles.map((tile) =>
-    tapAction(full, blockedTiles(full), pointOf(full.layout.spawn), tile, null),
+    tapAction(full, blockedTiles(full), pointOf(full.layout.spawn), tile),
   )
 
   expect(middle).toEqual({ open: 1, route: null })
@@ -471,7 +454,7 @@ test('on the demo farm a pot with a pot on each of its four sides shows its card
 
 test('a tap with no route on anything but a pot goes nowhere', () => {
   for (const tile of [at(0, 0), at(40, 40), at(4, 5)])
-    expect(tapAction(walled, blockedTiles(walled), SPAWN, tile, null)).toEqual({ route: null })
+    expect(tapAction(walled, blockedTiles(walled), SPAWN, tile)).toEqual({ route: null })
 })
 
 test('a step that ends on a door or beside a pot announces nothing while the route goes on', () => {

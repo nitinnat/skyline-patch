@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, keys } from '../api/queries'
 import type { Area, Decoration, FarmOut } from '../api/types'
-import { CheckIcon, LayoutIcon, LeafIcon, PlusIcon } from '../components/icons'
+import { CheckIcon, LayoutIcon, LeafIcon, PlusIcon, ShedIcon } from '../components/icons'
 import type { Cover } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
@@ -13,15 +13,16 @@ import type { Rect } from '../setup/footprint'
 import { type PickerTarget, PlantPicker } from '../setup/PlantPicker'
 import { PotPanel } from '../setup/PotPanel'
 import { bridge } from './bridge'
-import { DecorationSheet } from './DecorationSheet'
+import { DecorationBar, decorationThumb } from './DecorationBar'
+import type { FarmAction } from './farmState'
 import { owned } from './grid'
 import { LandscapeTray } from './LandscapeTray'
 import { shedNames } from './shedLabels'
+import { StoredPieces } from './StoredPieces'
 
 type Mode =
   | { kind: 'idle' }
   | { kind: 'pot'; potId: number }
-  | { kind: 'decoration'; id: number }
   | { kind: 'pick'; areaId: number; target: PickerTarget; back?: number }
   | { kind: 'move'; potId: number }
   | { kind: 'landscape' }
@@ -75,12 +76,16 @@ function AddSeveral({ areas, onPick }: { areas: Area[]; onPick: (areaId: number)
 export function FarmEditor({
   areas,
   farm,
+  picked,
+  dispatch,
   onDone,
   onCover,
   scene,
 }: {
   areas: Area[]
   farm: FarmOut
+  picked: number | null
+  dispatch: (action: FarmAction) => void
   onDone: () => void
   onCover: (cover: Cover) => void
   scene: number
@@ -89,6 +94,7 @@ export function FarmEditor({
   const [mode, setMode] = useState<Mode>({ kind: 'idle' })
   const [selection, setSelection] = useState<{ areaId: number } & Rect>()
   const [notice, setNotice] = useState<string | null>(null)
+  const [storedOpen, setStoredOpen] = useState(false)
   const idle = () => setMode({ kind: 'idle' })
   const clearSelection = () => {
     setSelection(undefined)
@@ -130,7 +136,8 @@ export function FarmEditor({
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
   const chosen = mode.kind === 'pot' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
   const moving = mode.kind === 'move' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
-  const opened = mode.kind === 'decoration' ? decorations.findIndex(({ decoration }) => decoration.id === mode.id) : -1
+  const opened = decorations.findIndex(({ decoration }) => decoration.id === picked && decoration.x !== null)
+  const stored = decorations.filter(({ decoration }) => decoration.x === null)
   const sheetPot = chosen?.pot.id ?? null
 
   useEffect(() => {
@@ -153,6 +160,7 @@ export function FarmEditor({
           return
         }
         play('pick')
+        dispatch({ type: 'pick', id: null })
         setSelection({ areaId, ...rect })
       }),
       bridge.on('move-pot', ({ potId, x, y }) => moveTo(potId, x, y)),
@@ -173,15 +181,17 @@ export function FarmEditor({
       bridge.on('open-decoration', (id) => {
         setNotice(null)
         if (moving) return
-        play('open')
+        play('pick')
         if (selection) clearSelection()
-        setMode({ kind: 'decoration', id })
+        idle()
+        dispatch({ type: 'pick', id })
       }),
       bridge.on('open-pot', (potId) => {
         setNotice(null)
         if (moving) return
         play('open')
         if (selection) clearSelection()
+        dispatch({ type: 'pick', id: null })
         setMode({ kind: 'pot', potId })
       }),
     ]
@@ -193,7 +203,7 @@ export function FarmEditor({
   // On a laptop the cards step left of the open sheet (27rem wide) so it never covers the button that opened it.
   const card =
     'glass pointer-events-auto w-full max-w-xl rounded-[1.25rem] transition-[margin] duration-[450ms] ease-(--ease-drawer) ' +
-    (mode.kind === 'pick' || chosen || opened >= 0 ? 'lg:mr-[27.75rem]' : '')
+    (mode.kind === 'pick' || chosen ? 'lg:mr-[27.75rem]' : '')
   return (
     <>
       {selection && area && (
@@ -216,63 +226,92 @@ export function FarmEditor({
         </div>
       )}
       {/* The card sits on the bottom edge, so a notice above its content grows it upward and moves no button. */}
-      <div className={`${card} grid gap-2 p-3`}>
-        <p aria-live="polite" className="truncate px-1 text-sm font-bold text-berry empty:-mb-2">
-          {notice}
-        </p>
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
-            <LayoutIcon size={22} />
-          </span>
-          <div className="grid min-w-0 flex-1 leading-tight">
-            <p className="font-display text-[1.0625rem] font-semibold">
-              {moving ? 'Move the pot' : 'Arrange your garden'}
-            </p>
-            <p role="status" className="text-[0.8125rem] font-semibold text-ink-soft">
-              {moving
-                ? 'Tap a free spot in the same yard.'
-                : 'Drag across free squares to plant. Drag a pot or decoration to move it, or tap it to change it.'}
-            </p>
+      {opened >= 0 ? (
+        <DecorationBar
+          key={decorations[opened].decoration.id}
+          entry={decorations[opened]}
+          name={names[opened]}
+          layout={farm.layout}
+          onMove={() => {
+            const { id, turns } = decorations[opened].decoration
+            dispatch({ type: 'start', id, turns })
+          }}
+          onStored={() => dispatch({ type: 'pick', id: null })}
+          onDone={onDone}
+        />
+      ) : (
+        <div className={`${card} grid gap-2 p-3`}>
+          <p aria-live="polite" className="truncate px-1 text-sm font-bold text-berry empty:-mb-2">
+            {notice}
+          </p>
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-leaf-soft text-leaf-deep">
+              <LayoutIcon size={22} />
+            </span>
+            <div className="grid min-w-0 flex-1 leading-tight">
+              <p className="font-display text-[1.0625rem] font-semibold">
+                {moving ? 'Move the pot' : 'Arrange your garden'}
+              </p>
+              <p role="status" className="text-[0.8125rem] font-semibold text-ink-soft">
+                {moving
+                  ? 'Tap a free spot in the same yard.'
+                  : 'Drag across free squares to plant. Drag a pot or decoration to move it, or tap it to change it.'}
+              </p>
+            </div>
+            {moving ? (
+              <Button size="sm" onClick={idle}>
+                Cancel
+              </Button>
+            ) : (
+              <Button
+                look="primary"
+                size="sm"
+                onClick={() => {
+                  if (selection) clearSelection()
+                  onDone()
+                }}
+              >
+                <CheckIcon size={16} /> Done
+              </Button>
+            )}
           </div>
-          {moving ? (
-            <Button size="sm" onClick={idle}>
-              Cancel
-            </Button>
-          ) : (
-            <Button
-              look="primary"
-              size="sm"
-              onClick={() => {
-                if (selection) clearSelection()
-                onDone()
+          {!moving && (
+            <div className="flex flex-wrap justify-start gap-2">
+              {areas.length > 0 && (
+                <AddSeveral
+                  areas={areas}
+                  onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
+                />
+              )}
+              <Button
+                look="quiet"
+                size="sm"
+                onClick={() => {
+                  play('open')
+                  if (selection) clearSelection()
+                  setMode({ kind: 'landscape' })
+                }}
+              >
+                <LeafIcon size={16} /> Landscape
+              </Button>
+              {stored.length > 0 && (
+                <Button look="quiet" size="sm" aria-expanded={storedOpen} onClick={() => setStoredOpen((open) => !open)}>
+                  <ShedIcon size={16} /> Stored · {stored.length}
+                </Button>
+              )}
+            </div>
+          )}
+          {!moving && storedOpen && stored.length > 0 && (
+            <StoredPieces
+              items={stored.map(({ decoration: { id, turns }, item }) => ({ id, turns, name: item.name, thumb: decorationThumb(item.key) }))}
+              onPick={({ id, turns }) => {
+                play('pick')
+                dispatch({ type: 'start', id, turns })
               }}
-            >
-              <CheckIcon size={16} /> Done
-            </Button>
+            />
           )}
         </div>
-        {!moving && (
-          <div className="flex justify-start gap-2">
-            {areas.length > 0 && (
-              <AddSeveral
-                areas={areas}
-                onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
-              />
-            )}
-            <Button
-              look="quiet"
-              size="sm"
-              onClick={() => {
-                play('open')
-                if (selection) clearSelection()
-                setMode({ kind: 'landscape' })
-              }}
-            >
-              <LeafIcon size={16} /> Landscape
-            </Button>
-          </div>
-        )}
-      </div>
+      )}
       {chosen && (
         <PotPanel
           key={chosen.pot.id}
@@ -292,16 +331,6 @@ export function FarmEditor({
               back: chosen.pot.id,
             })
           }
-        />
-      )}
-      {opened >= 0 && (
-        <DecorationSheet
-          key={decorations[opened].decoration.id}
-          entry={decorations[opened]}
-          name={names[opened]}
-          layout={farm.layout}
-          onCover={onCover}
-          onClose={idle}
         />
       )}
       {mode.kind === 'pick' && (

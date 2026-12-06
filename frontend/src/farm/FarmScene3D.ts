@@ -176,6 +176,8 @@ export class FarmScene3D implements Surface {
   private placing: number | null = null
   private placeTurns = 0
   private ghost: PlaceGhost | null = null
+  // Where a finger holds the ghost, from its corner tile, while it drags it.
+  private grip: Point | null = null
   private carried: Carried | null = null
   // The farm that arrived with a ghost's spot saved, drawn once the ghost has landed there.
   private landing: FarmOut | null = null
@@ -184,6 +186,7 @@ export class FarmScene3D implements Surface {
   private stages = new Map<number, Growth>()
   private hovered: number | null = null
   private sheeted: number | null = null
+  private sheetedDecoration: number | null = null
   private lifted: Lifted | null = null
   private selecting: Selecting | null = null
   private tool: Tool | null = null
@@ -416,23 +419,52 @@ export class FarmScene3D implements Surface {
       if (this.tool) this.overlay.setStroke(spots, swatchOf(this.tool), 0.35)
       return
     }
+    this.grip = null
+    this.steer(clientX, clientY)
+  }
+
+  // A press on the ghost, or a tile or two round a small one, takes hold of it to drag.
+  grabPreview(clientX: number, clientY: number) {
+    const ghost = this.ghost
     const tile = this.tileUnder(clientX, clientY)
-    if (this.ghost?.aiming && tile && this.placeableHere(tile)) this.aimAt(tile)
+    if (!ghost?.aiming || !tile) return false
+    const { x, y } = ghost.target
+    const { w, h } = ghost.size
+    const reach = w * h === 1 ? 1 : 0
+    if (!within({ x: x - reach, y: y - reach, w: w + 2 * reach, h: h + 2 * reach }, tile)) return false
+    this.grip = { x: x - tile.x, y: y - tile.y }
+    return true
+  }
+
+  // The ghost follows the pointer: held where it was grabbed, or centred under a tap or a resting mouse.
+  steer(clientX: number, clientY: number) {
+    const ghost = this.ghost
+    const tile = this.tileUnder(clientX, clientY)
+    if (!ghost?.aiming || !tile) return
+    const { w, h } = ghost.size
+    const grip = this.grip ?? { x: -Math.floor((w - 1) / 2), y: -Math.floor((h - 1) / 2) }
+    const { width, height } = this.farm.layout
+    const at = {
+      x: THREE.MathUtils.clamp(tile.x + grip.x, 0, width - w),
+      y: THREE.MathUtils.clamp(tile.y + grip.y, 0, height - h),
+    }
+    if (at.x !== ghost.target.x || at.y !== ghost.target.y) this.aimAt(at)
   }
 
   private aimAt(tile: Point | null) {
     if (!this.ghost?.aiming) return
     if (tile) this.ghost.aim(tile)
     this.frameGhost(tile !== null)
-    bridge.emit('place-aim', tile)
+    bridge.emit('place-aim', tile && { at: tile, fits: this.placeableHere(tile) })
   }
 
-  // The frame under the ghost's spot, and an arch turned the way it would stand there.
+  // The frame under the ghost's spot, green where it fits and red where it does not, and an arch turned the way it
+  // would stand there.
   private frameGhost(shown = true) {
     const ghost = this.ghost
     if (!ghost || ghost.phase.kind !== 'hover' || !shown) return this.overlay.setAim(null)
     this.face(ghost)
-    this.overlay.setAim({ ...ghost.target, ...ghost.size })
+    this.overlay.setAim({ ...ghost.target, ...ghost.size }, Boolean(ghost.held) || this.placeableHere(ghost.target))
   }
 
   private face({ model, item, target, turns }: PlaceGhost) {
@@ -553,15 +585,30 @@ export class FarmScene3D implements Surface {
 
   noteSheet(potId: number | null) {
     this.sheeted = potId
-    const pot = this.farm.pots.find(({ id }) => id === potId)
-    this.camera.noteSheet(pot ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null)
-    this.overlay.select(pot)
+    this.camera.noteSheet(this.potBox())
+    this.overlay.select(this.selectedBox())
   }
 
   noteDecorationSheet(id: number | null) {
-    const placed = owned(this.farm).find(({ decoration }) => decoration.id === id)
+    this.sheetedDecoration = id
+    this.camera.noteSheet(this.decorationBox())
+    this.overlay.select(this.selectedBox())
+  }
+
+  private potBox() {
+    const pot = this.farm.pots.find(({ id }) => id === this.sheeted)
+    return pot ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
+  }
+
+  private decorationBox() {
+    const placed = owned(this.farm).find(({ decoration }) => decoration.id === this.sheetedDecoration)
     const { x, y, turns } = placed?.decoration ?? { x: null, y: null, turns: 0 }
-    this.camera.noteSheet(placed && x !== null && y !== null ? { x, y, ...turned(placed.item, turns) } : null)
+    return placed && x !== null && y !== null ? { x, y, ...turned(placed.item, turns) } : null
+  }
+
+  // The pot or decoration whose sheet or action bar is open, ringed on the ground.
+  private selectedBox() {
+    return this.potBox() ?? this.decorationBox()
   }
 
   frameHome() {
@@ -824,16 +871,16 @@ export class FarmScene3D implements Surface {
   }
 
   tap(clientX: number, clientY: number) {
+    if (this.ghost?.aiming) {
+      this.grip = null
+      return this.steer(clientX, clientY)
+    }
     if (this.meetAt(clientX, clientY)) return
     const picked = this.stage.pick(clientX, clientY, this.targets)
     const tile: Point | null = picked ? picked.userData.tile : this.tileUnder(clientX, clientY)
     if (!tile) return
     this.cancelVisits()
-    const action = tapAction(this.farm, this.blocked, this.walker.tile, tile, this.placing, this.placeTurns)
-    if ('place' in action) {
-      this.aimAt(action.place)
-      return bridge.emit('tile-tap', action.place)
-    }
+    const action = tapAction(this.farm, this.blocked, this.walker.tile, tile)
     this.camera.follow()
     if ('open' in action) bridge.emit('open-pot', action.open)
     const opened = panelAt(this.farm, tile)
@@ -1204,6 +1251,7 @@ export class FarmScene3D implements Surface {
     this.hover(null)
     this.drawDecorations()
     this.overlay.setAim({ ...start, ...ghost.size })
+    this.overlay.setFree(this.plan.ground.grass.filter((at) => placeable(this.farm, this.walker.tile, at, id, turns)))
     return true
   }
 
@@ -1221,6 +1269,7 @@ export class FarmScene3D implements Surface {
 
   private putDown(carried: Carried, commit: boolean): Drop {
     this.overlay.setAim(null)
+    this.overlay.setFree([])
     const thing: Thing = { kind: 'decoration', id: carried.ghost.id }
     const decoration = this.farm.decorations.find(({ id }) => id === thing.id)
     const outcome = commit && decoration ? decorationDrop(this.farm, this.walker.tile, decoration, carried.at) : 'stayed'
@@ -1249,6 +1298,7 @@ export class FarmScene3D implements Surface {
     if (carried.step === 'saving' && saved?.x === at.x && saved.y === at.y) carried.ghost.send({ type: 'land' })
     if (carried.step === 'held' && (saved?.x !== start.x || saved.y !== start.y)) {
       this.overlay.setAim(null)
+      this.overlay.setFree([])
       this.onLost()
       this.carryBack(carried)
     }
@@ -1561,7 +1611,7 @@ export class FarmScene3D implements Surface {
     if (this.editing) this.overlay.setEditing(true, this.farm)
     this.keepHeld(held)
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
-    this.overlay.select(this.farm.pots.find(({ id }) => id === this.sheeted))
+    this.overlay.select(this.selectedBox())
     this.retint()
     this.life?.inhabit(this.habitat())
   }
@@ -1834,7 +1884,7 @@ export class FarmScene3D implements Surface {
         : this.plan.ground.grass.filter((at) => this.placeableHere(at))
     this.overlay.setFree(free)
     const ghost = this.ghost
-    if (ghost?.aiming && ghost.id === this.placing) this.aimAt(this.placeableHere(ghost.target) ? ghost.target : this.spot())
+    if (ghost?.aiming && ghost.id === this.placing) this.aimAt(ghost.target)
     else this.frameGhost(Boolean(ghost?.held))
     this.stage.invalidate()
   }

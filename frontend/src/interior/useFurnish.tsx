@@ -1,23 +1,25 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useReducer, useState } from 'react'
+import { useCallback, useEffect, useReducer, useState } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { FarmOut, Piece } from '../api/types'
-import { MoveIcon, TurnIcon } from '../components/icons'
+import { CheckIcon, CloseIcon, ShedIcon, TurnIcon } from '../components/icons'
 import { play } from '../components/sound'
-import { Button, ErrorText } from '../components/ui'
+import { ErrorText } from '../components/ui'
 import { bridge } from '../farm/bridge'
-import { Panel } from '../farm/Panel'
+import { PieceBar, PieceTools, Tool } from '../farm/PieceBar'
+import { placeHint, useTurnKey } from '../farm/PlaceBanner'
+import { IDLE, placementStep, placingOf } from '../farm/placement'
+import { StoredPieces } from '../farm/StoredPieces'
 import { nextTurn } from '../farm/turns'
-import { furnishStep, IDLE } from './furnishState'
 import { isHung, type Spot } from './furniture'
 import { PieceThumb } from './PieceThumb'
 
-const HINTS: Record<Piece['spot'], [string, string]> = {
-  floor: ['Tap free floor to set it down.', 'No free floor for it right now.'],
-  rug: ['Tap the floor to lay it.', 'No free floor for it right now.'],
-  wall: ['Tap an open wall to hang it.', 'No open wall left right now.'],
-  window: ['Tap a window to hang them.', 'Every window has curtains already.'],
+const NONE: Record<Piece['spot'], string> = {
+  floor: 'No free floor for it right now.',
+  rug: 'No free floor for it right now.',
+  wall: 'No open wall left right now.',
+  window: 'Every window has curtains already.',
 }
 
 const pieceOf = (farm: FarmOut, id: number) => {
@@ -26,12 +28,14 @@ const pieceOf = (farm: FarmOut, id: number) => {
   return furniture && piece ? { furniture, piece } : null
 }
 
+const thumb = (key: string) => <PieceThumb item={key} className="size-11" />
+
 // The furniture's side of the page: placing a bought or stored piece inside the cottage, and arranging what is there.
-// It talks to the cottage over the bridge and hands the page one banner for the space above the dock.
+// It talks to the cottage over the bridge and hands the page one bar for the space above the dock.
 export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: string) => void) {
   const client = useQueryClient()
-  const [state, send] = useReducer(furnishStep, IDLE)
-  const [aim, setAim] = useState<Spot | null>(null)
+  const [state, send] = useReducer(placementStep<Spot>, IDLE)
+  const [storedOpen, setStoredOpen] = useState(false)
   const settled = () => client.invalidateQueries({ queryKey: keys.farm })
   const place = useMutation({
     mutationFn: ({ id, at }: { id: number; at: Spot }) => api.placePiece(id, { interior: 'cottage', ...at }),
@@ -61,145 +65,162 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
       send({ type: 'pick', id: null })
     },
   })
-  const placing = state.kind === 'aim' || state.kind === 'save' ? state : null
+  const placing = placingOf(state)
   const placeId = placing?.id
   const placeTurns = placing?.turns
-  const placeAt = state.kind === 'save' ? state.at : null
+  const placeAt = placing?.at ?? null
+  const picked = state.kind === 'arranging' ? state.picked : null
+  const { mutate: save } = place
 
   useEffect(() => {
     const offs = [
       bridge.on('furnish-piece', ({ id, turns }) => send({ type: 'start', id, turns })),
-      bridge.on('furnish-aim', setAim),
+      bridge.on('furnish-aim', (aim) => send({ type: 'aim', at: aim?.at ?? null, fits: aim?.fits ?? false })),
       bridge.on('piece-picked', (id) => {
         turn.reset()
         if (id !== null) play('pick')
         send({ type: 'pick', id })
       }),
+      bridge.on('furnish-drop', ({ id, at }) => {
+        send({ type: 'start', id, turns: at.turns })
+        send({ type: 'aim', at, fits: true })
+        send({ type: 'place' })
+        save({ id, at })
+      }),
     ]
     return () => offs.forEach((off) => off())
-  }, [turn.reset])
+  }, [turn.reset, save])
   useEffect(() => {
     if (placeId === undefined || placeTurns === undefined) return void bridge.emit('set-furnish-mode', null)
     bridge.emit('set-furnish-mode', { id: placeId, turns: placeTurns, at: placeAt })
   }, [placeId, placeTurns, placeAt])
   useEffect(() => bridge.emit('set-arranging', state.kind === 'arranging'), [state.kind])
+  useEffect(() => bridge.emit('piece-shown', picked), [picked])
   useEffect(() => {
     if (!inside) send({ type: 'done' })
   }, [inside])
-  const { mutate: save } = place
-  const aimingId = state.kind === 'aim' ? state.id : null
-  useEffect(() => {
-    if (aimingId === null) return
-    return bridge.on('furnish-tap', (at) => {
-      send({ type: 'save', at })
-      save({ id: aimingId, at })
-    })
-  }, [aimingId, save])
+  useTurnKey(useCallback(() => send({ type: 'turn' }), []))
 
-  const placingBanner = () => {
-    if (!placing) return null
-    const found = pieceOf(farm, placing.id)
+  const done = <Tool look="primary" icon={<CheckIcon size={20} />} label="Done" onClick={() => send({ type: 'done' })} />
+
+  const placingBar = () => {
+    if (state.kind !== 'aim' && state.kind !== 'save') return null
+    const found = pieceOf(farm, state.id)
     if (!found) return null
     const { furniture, piece } = found
     const moving = furniture.interior !== null
     const saving = state.kind === 'save'
-    const [hint, none] = HINTS[piece.spot]
+    const { at } = state
     return (
-      <Panel label={moving ? 'Move a piece' : 'Place a piece'}>
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2.5">
-          <PieceThumb item={piece.key} className="size-12" />
-          <div className="grid min-w-[12rem] flex-1 gap-0.5 leading-tight">
-            <p className="font-extrabold">{moving ? `Move the ${piece.name}` : `Place the ${piece.name}`}</p>
-            <p className="text-sm font-bold text-ink-soft">{inside ? (aim ? hint : none) : 'Into the cottage...'}</p>
-          </div>
-          <div className="flex gap-2">
-            {!isHung(piece) && (
-              <Button look="ghost" aria-label={`Turn the ${piece.name}`} disabled={saving} onClick={() => send({ type: 'turn' })}>
-                <TurnIcon size={18} />
-                Turn
-              </Button>
-            )}
-            <Button
-              look="ghost"
-              disabled={saving}
-              onClick={() => {
-                send({ type: 'cancel' })
-                if (!moving) onToast(`Kept the ${piece.name} for later. Find it in the shop's Cottage tab.`)
-              }}
-            >
-              {moving ? 'Cancel' : 'Keep for later'}
-            </Button>
-            <Button
-              look="primary"
-              disabled={saving || !aim || !inside}
-              onClick={() => {
-                if (!aim) return
-                send({ type: 'save', at: aim })
-                place.mutate({ id: placing.id, at: aim })
-              }}
-            >
-              Place
-            </Button>
-          </div>
-        </div>
-        <ErrorText error={place.error} />
-      </Panel>
+      <PieceBar
+        label={moving ? 'Move a piece' : 'Place a piece'}
+        thumb={thumb(piece.key)}
+        title={moving ? `Move the ${piece.name}` : `Place the ${piece.name}`}
+        hint={inside ? placeHint(state, NONE[piece.spot]) : 'Into the cottage...'}
+        note={<ErrorText error={place.error} />}
+      >
+        {!isHung(piece) && (
+          <Tool
+            icon={<TurnIcon size={20} />}
+            label="Turn"
+            aria-label={`Turn the ${piece.name}`}
+            disabled={saving}
+            onClick={() => send({ type: 'turn' })}
+          />
+        )}
+        <Tool
+          icon={<CloseIcon size={20} />}
+          label={moving || state.back ? 'Cancel' : 'Later'}
+          aria-label={moving || state.back ? 'Cancel' : 'Keep for later'}
+          disabled={saving}
+          onClick={() => {
+            send({ type: 'cancel' })
+            if (!moving && !state.back) onToast(`Kept the ${piece.name} for later. Find it in Arrange or the shop's Cottage tab.`)
+          }}
+        />
+        <Tool
+          look="primary"
+          icon={<CheckIcon size={20} />}
+          label="Place"
+          disabled={saving || !at || !state.fits || !inside}
+          onClick={() => {
+            if (!at) return
+            send({ type: 'place' })
+            save({ id: state.id, at })
+          }}
+        />
+      </PieceBar>
     )
   }
 
-  const arrangingBanner = () => {
+  const arrangingBar = () => {
     if (state.kind !== 'arranging') return null
-    const found = state.picked === null ? null : pieceOf(farm, state.picked)
+    const found = picked === null ? null : pieceOf(farm, picked)
     const { x = null, y = null } = found?.furniture ?? {}
-    if (!found || x === null || y === null)
+    if (!found || x === null || y === null) {
+      const stored = farm.furniture.flatMap((furniture) => {
+        const piece = furniture.interior === null && farm.pieces.find(({ key }) => key === furniture.item_key)
+        return piece ? [{ id: furniture.id, name: piece.name, thumb: thumb(piece.key), turns: furniture.turns }] : []
+      })
       return (
-        <Panel label="Arrange the cottage">
-          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2.5">
-            <div className="grid min-w-[12rem] flex-1 gap-0.5 leading-tight">
-              <p className="font-extrabold">Arranging the cottage</p>
-              <p className="text-sm font-bold text-ink-soft">Tap a piece to move it, turn it or put it away.</p>
-            </div>
-            <Button look="primary" onClick={() => send({ type: 'done' })}>
-              Done
-            </Button>
-          </div>
-        </Panel>
+        <PieceBar
+          label="Arrange the cottage"
+          title="Arranging the cottage"
+          hint="Tap a piece to pick it, or drag it somewhere new."
+          note={
+            storedOpen &&
+            stored.length > 0 && (
+              <StoredPieces
+                items={stored}
+                onPick={({ id, turns }) => {
+                  play('pick')
+                  send({ type: 'start', id, turns })
+                }}
+              />
+            )
+          }
+        >
+          {stored.length > 0 && (
+            <Tool
+              icon={<ShedIcon size={20} />}
+              label={`Stored · ${stored.length}`}
+              aria-expanded={storedOpen}
+              onClick={() => setStoredOpen((open) => !open)}
+            />
+          )}
+          {done}
+        </PieceBar>
       )
+    }
     const { furniture, piece } = found
     const at = { x, y, turns: furniture.turns }
-    const busy = turn.isPending || store.isPending
     return (
-      <Panel label={piece.name}>
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2.5">
-          <PieceThumb item={piece.key} className="size-12" />
-          <p className="min-w-[8rem] flex-1 font-extrabold leading-tight">{piece.name}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button look="ghost" disabled={busy} onClick={() => send({ type: 'start', id: furniture.id, turns: furniture.turns })}>
-              <MoveIcon size={18} />
-              Move
-            </Button>
-            {!isHung(piece) && (
-              <Button look="ghost" disabled={busy} onClick={() => turn.mutate({ id: furniture.id, at: { ...at, turns: nextTurn(at.turns) } })}>
-                <TurnIcon size={18} />
-                Turn
-              </Button>
-            )}
-            <Button look="ghost" disabled={busy} onClick={() => store.mutate(furniture.id)}>
-              Put away
-            </Button>
-            <Button look="primary" onClick={() => send({ type: 'done' })}>
-              Done
-            </Button>
-          </div>
-        </div>
-        {turn.error && <p className="text-sm font-bold text-berry">No room to turn it there. Move it instead.</p>}
-        <ErrorText error={store.error} />
-      </Panel>
+      <PieceBar
+        label={piece.name}
+        thumb={thumb(piece.key)}
+        title={piece.name}
+        hint="Drag it, or Move, Turn or Put it away."
+        note={
+          <>
+            {turn.error && <p className="px-1 text-sm font-bold text-berry">No room to turn it there. Move it instead.</p>}
+            <ErrorText error={store.error} />
+          </>
+        }
+      >
+        <PieceTools
+          name={piece.name}
+          busy={turn.isPending || store.isPending}
+          onMove={() => send({ type: 'start', id: furniture.id, turns: furniture.turns })}
+          onTurn={isHung(piece) ? undefined : () => turn.mutate({ id: furniture.id, at: { ...at, turns: nextTurn(at.turns) } })}
+          onStore={() => store.mutate(furniture.id)}
+        />
+        {done}
+      </PieceBar>
     )
   }
 
   return {
-    banner: placingBanner() ?? arrangingBanner(),
+    banner: placingBar() ?? arrangingBar(),
     busy: state.kind !== 'idle',
     arrange: () => {
       play('tap')
