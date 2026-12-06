@@ -16,7 +16,7 @@ export type Overlay =
   | { kind: 'pot'; id: number }
   | { kind: 'weather' }
   | { kind: 'album'; tab: AlbumTab }
-  | { kind: 'shop'; focus?: string[]; tab?: 'home' }
+  | { kind: 'shop'; focus?: string[]; tab?: 'home' | 'cottage' }
   | { kind: 'shed' }
   | { kind: 'land'; key: string }
   | { kind: 'location' }

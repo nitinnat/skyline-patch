@@ -4,12 +4,14 @@ from datetime import timedelta
 import pytest
 
 from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND
-from app.quests.simulate import DAYS, LATITUDE, START, WANTED, saved_for, simulate, weekly_table
+from app.interior.catalogue import FURNITURE
+from app.quests.simulate import DAYS, LATITUDE, START, WANTED, WARES, saved_for, simulate, weekly_table
 from app.season import season_on
 
 FIRST_MONTHS = 90
 LONGEST_WAIT = 10
 SAVINGS_DAYS = 14
+FORTNIGHT = 14
 LONGEST_IDLE = 21
 UPGRADE_WAIT = 28
 
@@ -42,15 +44,33 @@ def test_something_new_to_buy_every_ten_days_through_the_first_three_months(year
     assert waits == [], f"Nothing bought between days {waits}.\n{weekly_table(year)}"
 
 
-def test_coins_never_pile_up_beyond_two_weeks_of_income_while_something_is_left_to_buy(year):
+def assert_no_pile_up(played):
     piled = [
         (day.day, day.coins - day.put_by)
-        for day in year
+        for day in played
         if day.waiting
-        and day.coins - day.put_by > sum(earlier.earned for earlier in year[max(0, day.day - SAVINGS_DAYS) : day.day])
+        and day.coins - day.put_by > sum(earlier.earned for earlier in played[max(0, day.day - SAVINGS_DAYS) : day.day])
     ]
 
-    assert piled == [], f"Coins piled up on (day, coins) {piled[:5]}.\n{weekly_table(year)}"
+    assert piled == [], f"Coins piled up on (day, coins) {piled[:5]}.\n{weekly_table(played)}"
+
+
+def test_coins_never_pile_up_beyond_two_weeks_of_income_while_something_is_left_to_buy(year):
+    assert_no_pile_up(year)
+
+
+def test_coins_never_pile_up_in_the_second_year_either(two_years):
+    assert_no_pile_up(two_years)
+
+
+def test_the_cottage_gets_its_first_piece_in_the_first_fortnight(year):
+    assert year[FORTNIGHT - 1].furnished > 0, weekly_table(year)
+
+
+def test_the_cottage_is_furnished_by_the_middle_of_the_second_year(two_years):
+    furnished = sum(WANTED[piece.key] for piece in FURNITURE)
+
+    assert two_years[DAYS * 3 // 2].furnished == furnished, weekly_table(two_years)
 
 
 def test_every_seasonal_piece_is_bought_in_its_own_season_within_the_year(year):
@@ -90,13 +110,19 @@ def test_each_home_upgrade_is_bought_in_order_within_four_weeks_of_unlocking(yea
 def test_the_table_has_a_row_a_week(year):
     table = weekly_table(year).splitlines()
 
-    assert table[0].split() == ["week", "level", "coins", "earned", "owned", "collected", "land", "home"]
+    assert table[0].split() == ["week", "level", "coins", "earned", "owned", "collected", "land", "home", "cottage"]
     assert len(table) == 1 + DAYS // 7
 
 
 def test_the_big_pieces_are_goals_for_the_second_year_and_every_piece_is_bought_within_two(two_years):
-    bought = Counter(key for day in two_years for key in day.bought if key in ITEMS)
+    bought = Counter(key for day in two_years for key in day.bought if key in WANTED)
     first = {key: next(day.day for day in two_years if key in day.bought) for key in bought}
 
     assert bought == WANTED, weekly_table(two_years)
-    assert all(first[item.key] > DAYS for item in filter(saved_for, CATALOGUE)), first
+    assert all(first[ware.key] > DAYS for ware in filter(saved_for, WARES)), first
+
+
+def test_there_is_something_to_save_for_until_the_last_half_of_the_second_year(two_years):
+    last = max(day.day for day in two_years if day.bought)
+
+    assert DAYS * 3 // 2 < last, f"Everything bought by day {last}.\n{weekly_table(two_years)}"

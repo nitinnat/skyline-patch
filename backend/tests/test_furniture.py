@@ -91,7 +91,7 @@ async def test_the_farm_lists_the_furniture_catalogue_and_what_is_owned(client, 
 
 
 async def test_buying_a_piece_spends_coins_and_keeps_it_to_place(client, session, garden):
-    await give(session, 370)
+    await give(session, 290)
 
     response = await client.post("/api/farm/furniture/buy", json={"item_key": "sofa"})
 
@@ -104,7 +104,7 @@ async def test_buying_a_piece_spends_coins_and_keeps_it_to_place(client, session
 
 @pytest.mark.parametrize(
     ("coins", "level", "detail"),
-    [(5000, 8, "Unlocks at level 9."), (319, 40, "Not enough coins.")],
+    [(5000, 8, "Unlocks at level 9."), (239, 40, "Not enough coins.")],
 )
 async def test_a_piece_above_the_level_or_the_coins_is_refused_calmly(client, session, garden, coins, level, detail):
     await give(session, coins, level)

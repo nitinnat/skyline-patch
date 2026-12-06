@@ -20,7 +20,7 @@ import { seasonLabel, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
-vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null }))
+vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
 
 const BASIL = 1
 const TOMATO = 2
@@ -1087,7 +1087,7 @@ test('an answer that reaches a level shows its toast, lets the visit finish, the
       HttpResponse.json({
         ...demoAction,
         leveled_up: true,
-        unlocked: ['lantern', 'bench'],
+        unlocked: ['lantern', 'bench', 'floor lamp'],
         level: 3,
         level_xp: 4,
         next_level_xp: 150,
@@ -1115,7 +1115,7 @@ test('an answer that reaches a level shows its toast, lets the visit finish, the
   const shown = within(await screen.findByRole('dialog', { name: 'Level 3' }, { timeout: 3000 }))
   expect(coins()).toHaveLength(0)
   expect(celebrations).toHaveBeenCalledOnce()
-  expect(shown.getByRole('list')).toHaveTextContent('LanternBench')
+  expect(shown.getByRole('list')).toHaveTextContent('LanternBenchFloor lamp')
   expect(shown.getByText(/anywhere to close/)).toBeInTheDocument()
   await user.click(shown.getByRole('button', { name: 'See it in the shop' }))
 
@@ -1134,4 +1134,14 @@ test('the album beside the coins opens on the level', async () => {
 
   const sheet = await screen.findByRole('dialog', { name: 'Album' })
   expect(within(sheet).getByRole('region', { name: 'New in the shop at level 3' })).toHaveTextContent('LanternBench')
+})
+
+test('an indoor piece on the level page opens the shop on the cottage', async () => {
+  const user = renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: 'Album: level 2, 106 experience to level 3' }))
+  await user.click(await screen.findByRole('button', { name: 'See Floor lamp in the shop' }))
+
+  const shop = await screen.findByRole('dialog', { name: 'Shop' })
+  expect(within(shop).getByRole('radio', { name: 'Cottage' })).toBeChecked()
 })

@@ -23,7 +23,7 @@ test('a fill that crosses a level runs to the top, then restarts the ring at the
 })
 
 test('the level page shows the level, experience to go, what the next level brings and the levels after', () => {
-  const { container: sheet } = render(<LevelPage progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={() => {}} />)
+  const { container: sheet } = render(<LevelPage progress={PROGRESS} catalogue={demoFarm.catalogue} pieces={demoFarm.pieces} onItem={() => {}} />)
   const chips = (name: string) =>
     within(within(sheet).getByRole('region', { name }))
       .getAllByRole('button')
@@ -32,28 +32,41 @@ test('the level page shows the level, experience to go, what the next level brin
   expect(sheet).toHaveTextContent('102 experience to level 3')
   expect(sheet).toHaveTextContent('34 / 136')
   expect(sheet).toHaveTextContent('Level 3 brings')
-  expect(chips('New in the shop at level 3')).toEqual(['Lantern', 'Bench', 'Garden table', 'Picnic blanket'])
-  expect(chips('Further along')).toEqual(['Well', 'Raised bed', 'Watering-can stand', 'Adirondack chair', 'Wind chime', 'Large planter'])
+  expect(chips('New in the shop at level 3')).toEqual(['Lantern', 'Bench', 'Garden table', 'Picnic blanket', 'Floor lamp'])
+  expect(chips('Further along')).toEqual([
+    'Well',
+    'Raised bed',
+    'Watering-can stand',
+    'Dining chair',
+    'Linen curtains',
+    'Adirondack chair',
+    'Bookshelf',
+    'Wind chime',
+    'Large planter',
+    'Coffee table',
+  ])
   expect(sheet).not.toHaveTextContent(/streak|lose|more coming/i)
 })
 
 test('an item chip on the level page opens the shop on that item', async () => {
   const onItem = vi.fn()
-  render(<LevelPage progress={PROGRESS} catalogue={demoFarm.catalogue} onItem={onItem} />)
+  render(<LevelPage progress={PROGRESS} catalogue={demoFarm.catalogue} pieces={demoFarm.pieces} onItem={onItem} />)
 
   await userEvent.click(screen.getByRole('button', { name: 'See Bench in the shop' }))
+  await userEvent.click(screen.getByRole('button', { name: 'See Floor lamp in the shop' }))
 
-  expect(onItem).toHaveBeenCalledExactlyOnceWith('bench')
+  expect(onItem.mock.calls).toEqual([['bench'], ['floor_lamp']])
 })
 
 test('with nothing new at the next level the page says more is coming', () => {
   const catalogue = demoFarm.catalogue.filter((item) => item.level !== 3)
-  render(<LevelPage progress={PROGRESS} catalogue={catalogue} onItem={() => {}} />)
+  const pieces = demoFarm.pieces.filter((piece) => piece.level !== 3)
+  render(<LevelPage progress={PROGRESS} catalogue={catalogue} pieces={pieces} onItem={() => {}} />)
 
   expect(screen.getByRole('region', { name: 'New in the shop at level 3' })).toHaveTextContent('Level 3 bringsMore coming')
 })
 
-const unlocks = demoFarm.catalogue.filter((item) => item.level === 3)
+const unlocks = [...demoFarm.catalogue, ...demoFarm.pieces].filter((item) => item.level === 3)
 
 test('the level-up card names what is new in the shop and opens the shop on it', async () => {
   const onShop = vi.fn()
@@ -62,6 +75,7 @@ test('the level-up card names what is new in the shop and opens the shop on it',
   const card = screen.getByRole('dialog', { name: 'Level 3' })
 
   expect(card).toHaveTextContent('Level upLevel 3New in the shopLanternBench')
+  expect(within(card).getByRole('list')).toHaveTextContent(/Picnic blanketFloor lamp$/)
   await userEvent.click(within(card).getByRole('button', { name: 'See it in the shop' }))
 
   expect(onShop).toHaveBeenCalledOnce()

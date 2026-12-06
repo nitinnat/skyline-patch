@@ -117,7 +117,7 @@ export function AlbumSheet({
         onClose={onClose}
       >
         <Tabs.Panel value="level" className="grid gap-4">
-          <LevelPage progress={farm} catalogue={farm.catalogue} onItem={onItem} />
+          <LevelPage progress={farm} catalogue={farm.catalogue} pieces={farm.pieces} onItem={onItem} />
         </Tabs.Panel>
         <Tabs.Panel value="guide" className="grid gap-4">
           <FieldGuidePage sightings={sightings} timezone={timezone} />

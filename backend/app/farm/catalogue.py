@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from app.garden.footprints import Footprint, turned
+from app.interior.catalogue import FURNITURE
 from app.season import Season
 
 
@@ -58,8 +59,8 @@ CATALOGUE = (
     Item("hammock_stand", "Hammock stand", 900, 35, False, 2, 1),
     Item("armillary", "Armillary sphere", 900, 38, False),
     Item("pergola", "Pergola", 1200, 40, True, 2, 2),
-    Item("fountain", "Fountain", 1600, 45, False, 2, 2),
-    Item("gazebo", "Gazebo", 2200, 50, False, 3, 3),
+    Item("fountain", "Fountain", 1400, 45, False, 2, 2),
+    Item("gazebo", "Gazebo", 1900, 50, False, 3, 3),
     Item("blossom_planter", "Blossom planter", 200, 1, False, season=Season.spring),
     Item("birdhouse", "Birdhouse", 240, 1, False, season=Season.spring),
     Item("bulb_basket", "Basket of bulbs", 160, 1, False, season=Season.spring),
@@ -118,7 +119,7 @@ class Plot:
 LAND = (
     Plot("east_meadow", "East Meadow", "Open grass past the trees, east of the shop.", 800, 5),
     Plot("south_orchard", "South Orchard Corner", "Grass below the yards, with three old fruit trees.", 2000, 10),
-    Plot("brook_clearing", "Brook Clearing", "The far corner, where a shallow brook runs under a footbridge.", 3800, 16),
+    Plot("brook_clearing", "Brook Clearing", "The far corner, where a shallow brook runs under a footbridge.", 3400, 16),
 )
 PLOTS = {plot.key: plot for plot in LAND}
 
@@ -141,4 +142,4 @@ HOME = (
 
 
 def unlocked_between(before: int, after: int) -> list[str]:
-    return [item.name for item in CATALOGUE if before < item.level <= after]
+    return [item.name for item in (*CATALOGUE, *FURNITURE) if before < item.level <= after]
