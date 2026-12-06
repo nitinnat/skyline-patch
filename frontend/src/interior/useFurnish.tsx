@@ -68,10 +68,7 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
 
   useEffect(() => {
     const offs = [
-      bridge.on('furnish-piece', (id) => {
-        const found = pieceOf(farm, id)
-        if (found) send({ type: 'start', id, turns: found.furniture.turns })
-      }),
+      bridge.on('furnish-piece', ({ id, turns }) => send({ type: 'start', id, turns })),
       bridge.on('furnish-aim', setAim),
       bridge.on('piece-picked', (id) => {
         turn.reset()
@@ -80,7 +77,7 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
       }),
     ]
     return () => offs.forEach((off) => off())
-  }, [farm, turn.reset])
+  }, [turn.reset])
   useEffect(() => {
     if (placeId === undefined || placeTurns === undefined) return void bridge.emit('set-furnish-mode', null)
     bridge.emit('set-furnish-mode', { id: placeId, turns: placeTurns, at: placeAt })

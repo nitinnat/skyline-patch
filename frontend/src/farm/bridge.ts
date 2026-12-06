@@ -100,7 +100,7 @@ type Events = {
   'set-furnish-mode': FurnishMode | null
   'furnish-aim': FurnishSpot | null
   'furnish-tap': FurnishSpot
-  'furnish-piece': number
+  'furnish-piece': { id: number; turns: number }
   'set-arranging': boolean
   'piece-picked': number | null
 }

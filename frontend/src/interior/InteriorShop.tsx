@@ -27,7 +27,7 @@ export function InteriorShop({ farm, onPlace }: { farm: FarmOut; onPlace: () => 
       play('buy')
       await invalidateCoinsAndQuests(client)
       onPlace()
-      bridge.emit('furnish-piece', furniture.id)
+      bridge.emit('furnish-piece', { id: furniture.id, turns: 0 })
     },
     onError: () => play('deny'),
   })
@@ -109,7 +109,7 @@ export function InteriorShop({ farm, onPlace }: { farm: FarmOut; onPlace: () => 
                       onClick={() => {
                         play('tap')
                         onPlace()
-                        bridge.emit('furnish-piece', furniture.id)
+                        bridge.emit('furnish-piece', { id: furniture.id, turns: furniture.turns })
                       }}
                     >
                       Place

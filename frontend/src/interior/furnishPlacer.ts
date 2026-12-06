@@ -20,8 +20,8 @@ export interface Room {
   hero: Point
 }
 
-// How far from a tap the nearest free spot may be and still take it.
-const REACH = 1.5
+// How far from a tap the nearest free spot may be and still take it: a tap on a wall meets the floor beyond it.
+const REACH = { floor: 1.5, rug: 1.5, wall: 3, window: 3 }
 
 const sameSpot = (a: Spot, b: Spot) => a.x === b.x && a.y === b.y && a.turns === b.turns
 
@@ -71,8 +71,10 @@ export class FurnishPlacer {
     if (before?.turns !== mode.turns) this.respot(room)
   }
 
-  // The room changed: a held spot lands once it shows the piece saved there, or the ghost leaves if it was refused.
+  // The room changed: a piece bought a moment ago can now be summoned, a held spot lands once the room shows the piece
+// saved there, and the ghost leaves if it was refused.
   refresh(room: Room) {
+    if (this.mode && !this.ghost) this.summon(this.mode, room)
     const ghosting = this.ghost
     if (!ghosting) return
     const held = ghosting.ghost.held
@@ -99,7 +101,7 @@ export class FurnishPlacer {
     const spot = nearestSpot(ghosting.piece, this.spots, at)
     if (!spot) return null
     const { x, z } = poseOf(this.plan, ghosting.piece, spot)
-    if (Math.hypot(x - at.x, z - at.y) > REACH) return null
+    if (Math.hypot(x - at.x, z - at.y) > REACH[ghosting.piece.spot]) return null
     this.aim(spot)
     return spot
   }
