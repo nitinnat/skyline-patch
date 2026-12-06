@@ -173,8 +173,9 @@ export class InteriorScene {
     })
     this.view = canvas.getBoundingClientRect()
     this.resize = new ResizeObserver(() => {
+      const { width, height } = this.view
       this.view = canvas.getBoundingClientRect()
-      this.rest = null
+      if (this.rest && (this.view.width !== width || this.view.height !== height)) this.rest = this.inset
     })
     this.resize.observe(canvas)
     const { plan } = interior
@@ -368,12 +369,11 @@ export class InteriorScene {
     this.temperature = now.temperature_f
   }
 
-  // The camera fits the room to the view at its most open since the canvas last changed size, so a card or sheet
-  // rising over it only pans the view, and only when it would cover the gardener.
+  // The camera fits the room to the view as it was first covered after the canvas took its size, and keeps that frame
+  // through every later change in what covers it (sheets, cards, Arrange), panning only when he would be hidden.
   setInset(inset: ViewInset) {
     this.inset = inset
-    const rest = this.rest ?? inset
-    this.rest = { left: Math.min(rest.left, inset.left), right: Math.min(rest.right, inset.right), top: Math.min(rest.top, inset.top), bottom: Math.min(rest.bottom, inset.bottom) }
+    this.rest ??= inset
   }
 
   retryHero(farm: FarmOut) {
@@ -446,7 +446,7 @@ export class InteriorScene {
     return { x: left, y: top, w: Math.max(1, width - left - right), h: Math.max(1, height - top - bottom) }
   }
 
-  // The whole floor where it fits the open view at the angle the camera keeps; on a narrow screen the floor's whole
+  // The whole floor where it fits the resting view at the angle the camera keeps; on a narrow screen the floor's whole
   // depth fills the view, which pans from side to side with the gardener and stops at the walls. The back wall's top
   // shows where the ground beyond it would, and only the gardener stands tall at the front, where the walls are cut
   // low. Whatever covers the view now pans it just enough to keep him clear of it.

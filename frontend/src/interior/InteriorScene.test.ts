@@ -268,6 +268,22 @@ test('a card rising over the phone keeps the frame still, and pans it only to ke
   expect(scene.framing(front).focus.z).toBeLessThan(panned.focus.z)
 })
 
+test('the frame stays put as covers come and go, Arrange included, so the next tap lands where it was aimed', () => {
+  const { scene } = mount(structuredClone(demoFarm), false, [1440, 900])
+  scene.setInset({ left: 400, right: 0, top: 90, bottom: 110 })
+  const spot = { x: 10.5, z: 3.5 }
+  const before = scene.framing(spot)
+
+  for (const inset of [
+    { left: 0, right: 0, top: 90, bottom: 110 },
+    { left: 0, right: 0, top: 0, bottom: 200 },
+    { left: 400, right: 0, top: 90, bottom: 110 },
+  ]) {
+    scene.setInset(inset)
+    expect(scene.framing(spot)).toEqual(before)
+  }
+})
+
 const potAt = (stage: Stage, potId: number) => {
   let found: THREE.Object3D | undefined
   stage.scene.traverse((part) => {
