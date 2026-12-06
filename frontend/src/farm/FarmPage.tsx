@@ -292,7 +292,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const hud = current?.kind === 'season' ? 'pointer-events-none opacity-0' : ''
   const unlocked =
     current?.kind === 'level'
-      ? farm.catalogue.filter(({ name }) => current.unlocked.some((named) => named.toLowerCase() === name.toLowerCase()))
+      ? [...farm.catalogue, ...farm.pieces].filter(({ name }) =>
+          current.unlocked.some((named) => named.toLowerCase() === name.toLowerCase()),
+        )
       : []
   const opened = overlay.kind === 'land' ? farm.land.find(({ key }) => key === overlay.key) : undefined
   const pot =
@@ -313,7 +315,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   }
   const openShop = (focus?: string[]) => {
     play('open')
-    dispatch({ type: 'open', overlay: { kind: 'shop', focus } })
+    const indoor = focus?.every((key) => farm.pieces.some((piece) => piece.key === key))
+    dispatch({ type: 'open', overlay: { kind: 'shop', focus, tab: indoor ? 'cottage' : undefined } })
   }
   const openAlbum = (tab: AlbumTab) => {
     play('open')

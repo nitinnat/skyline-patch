@@ -260,8 +260,8 @@ test('a shop interaction opens the shop', async () => {
     'Hammock stand900Unlocks at Level 35',
     'Armillary sphere900Unlocks at Level 38',
     'Pergola1200Unlocks at Level 40',
-    'Fountain1600Unlocks at Level 45',
-    'Gazebo2200Unlocks at Level 50',
+    'Fountain1400Unlocks at Level 45',
+    'Gazebo1900Unlocks at Level 50',
   ])
   expect(panel('Shop').queryByRole('button', { name: 'Buy Lantern' })).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Shed' })).not.toBeInTheDocument()

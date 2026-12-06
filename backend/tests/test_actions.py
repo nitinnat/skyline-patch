@@ -332,7 +332,9 @@ async def test_an_answer_that_crosses_a_level_names_what_it_unlocks_once(client,
 
     assert {key: looked[key] for key in PROGRESS} == {
         "coins": 5, "xp_earned": 5, "xp": 160, "level": 2, "level_xp": 0, "next_level_xp": 243, "leveled_up": True,
-        "unlocked": ["Signpost", "Barrel", "Mailbox", "Garden chair"],
+        "unlocked": [
+            "Signpost", "Barrel", "Mailbox", "Garden chair", "Framed landscape", "Braided rug", "Reading armchair",
+        ],
     }
     assert {key: watered[key] for key in PROGRESS} == {
         "coins": 15, "xp_earned": 10, "xp": 170, "level": 2, "level_xp": 10, "next_level_xp": 243, "leveled_up": False,

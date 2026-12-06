@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { CatalogueItem, Progress } from '../api/types'
+import type { CatalogueItem, Piece, Progress } from '../api/types'
 import { DecorationIcon } from '../components/icons'
 import { Button, CloseHint } from '../components/ui'
+import { PieceThumb } from '../interior/PieceThumb'
 import { PETALS } from '../world/palette'
 
 const SHOWN_MS = 5000
@@ -55,18 +56,24 @@ function Medallion({ level, size }: { level: number; size: keyof typeof MEDALLIO
   )
 }
 
-function ItemFace({ item }: { item: CatalogueItem }) {
+type Unlock = CatalogueItem | Piece
+
+function ItemFace({ item }: { item: Unlock }) {
   return (
     <>
-      <span className="grid size-8 place-items-center rounded-full bg-radial-[at_50%_40%] from-white to-floor">
-        <DecorationIcon item={item.key} size={24} />
-      </span>
+      {'spot' in item ? (
+        <PieceThumb item={item.key} className="size-8 rounded-full!" />
+      ) : (
+        <span className="grid size-8 place-items-center rounded-full bg-radial-[at_50%_40%] from-white to-floor">
+          <DecorationIcon item={item.key} size={24} />
+        </span>
+      )}
       <span className="font-display text-base font-semibold">{item.name}</span>
     </>
   )
 }
 
-function ItemChips({ items, onItem }: { items: CatalogueItem[]; onItem: (key: string) => void }) {
+function ItemChips({ items, onItem }: { items: Unlock[]; onItem: (key: string) => void }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {items.map((item) => (
@@ -90,15 +97,17 @@ const LATER_LEVELS = 3
 export function LevelPage({
   progress,
   catalogue,
+  pieces,
   onItem,
 }: {
   progress: Progress
   catalogue: CatalogueItem[]
+  pieces: Piece[]
   onItem: (key: string) => void
 }) {
   const { level, level_xp, next_level_xp } = progress
-  const ahead = new Map<number, CatalogueItem[]>()
-  for (const item of [...catalogue].sort((a, b) => a.level - b.level))
+  const ahead = new Map<number, Unlock[]>()
+  for (const item of [...catalogue, ...pieces].sort((a, b) => a.level - b.level))
     if (item.level > level) ahead.set(item.level, [...(ahead.get(item.level) ?? []), item])
   const next = ahead.get(level + 1) ?? []
   const later = [...ahead].filter(([at]) => at > level + 1).slice(0, LATER_LEVELS)
@@ -285,7 +294,7 @@ export function LevelUpCard({
   onDone,
 }: {
   level: number
-  unlocked: CatalogueItem[]
+  unlocked: Unlock[]
   onShop: () => void
   onDone: () => void
 }) {
