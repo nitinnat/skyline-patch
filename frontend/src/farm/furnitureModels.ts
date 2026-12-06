@@ -1064,7 +1064,7 @@ function gazebo() {
   part(group, geo('gazebo-lantern-cap', () => new THREE.ConeGeometry(0.1, 0.07, 6)), paint(IRON, 0.5), 0, lantern + 0.12, 0)
   part(group, geo('gazebo-lantern-glass', () => new THREE.CylinderGeometry(0.075, 0.06, 0.16, 6).toNonIndexed()), GLASS, 0, lantern, 0, false)
   part(group, cylinder(0.065, 0.065, 0.02, 6), paint(IRON, 0.5), 0, lantern - 0.09, 0)
-  return bake(group, lightPool())
+  return bake(group)
 }
 
 function stringLights() {

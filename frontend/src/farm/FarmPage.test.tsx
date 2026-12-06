@@ -908,6 +908,14 @@ test('a Buy the coins do not cover says how many more are needed, points to Toda
   expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
 })
 
+test('a press on a dock button takes no focus, so the focus ring only shows for keyboard focus', async () => {
+  const { user } = await renderFarm()
+  const arrange = screen.getByRole('button', { name: 'Arrange' })
+
+  await user.click(arrange)
+  expect(arrange).not.toHaveFocus()
+})
+
 test('the Arrange link from Setup starts the scene in Arrange and is forgotten, so a reload plays', async () => {
   render(app({ pathname: '/', state: { arrange: true } }))
 
