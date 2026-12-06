@@ -75,6 +75,7 @@ type Events = {
   'home-at': { x: number; y: number }
   'set-sightings': string[]
   'visitor-met': { key: string; name: string; slot: number }
+  'visitors-about': string[]
   'show-visitor': number
   'hold-home': null
   'show-upgrade': number
@@ -150,6 +151,7 @@ const listeners: Listeners = {
   'home-at': new Set(),
   'set-sightings': new Set(),
   'visitor-met': new Set(),
+  'visitors-about': new Set(),
   'show-visitor': new Set(),
   'hold-home': new Set(),
   'show-upgrade': new Set(),

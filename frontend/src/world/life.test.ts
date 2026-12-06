@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
 
@@ -96,5 +96,26 @@ test('on a day too cold for insects only the birds come out', () => {
   for (let t = 0.1; t < 3; t += 0.1) after(t)
   const drawn = life.object.children.flatMap((child) => (child instanceof THREE.InstancedMesh && child.visible ? [child.count] : []))
   expect(drawn).toEqual([2])
+  life.dispose()
+})
+
+test('wildlife tells who is about that the guide does not hold yet, only when that changes', () => {
+  const scene = new THREE.Scene()
+  const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
+  const about = vi.fn()
+  const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
+    about,
+  })
+  for (let t = 0.1; t < 3; t += 0.1) after(t)
+  expect(about.mock.calls).toEqual([[[]]])
+  life.know([])
+  for (let t = 3.1; t < 4; t += 0.1) after(t)
+  expect(about).toHaveBeenCalledTimes(2)
+  const keys: string[] = about.mock.calls[1][0]
+  expect(keys.length).toBeGreaterThan(0)
+  life.know(keys)
+  for (let t = 4.1; t < 5; t += 0.1) after(t)
+  expect(about).toHaveBeenLastCalledWith([])
   life.dispose()
 })

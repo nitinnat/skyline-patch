@@ -309,6 +309,7 @@ const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bi
 const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43 }
 const turn = new THREE.Euler(0, 0, 0, 'YXZ')
 const FIREFLIES = 36
+const ABOUT_EVERY = 0.5
 
 export interface LifeOptions {
   scale?: number
@@ -319,17 +320,26 @@ export interface LifeOptions {
   sound?: (name: 'flutter' | 'hum') => void
   // The gardener met a visitor not yet in the guide, by walking up to it; `slot` is its place in `creatures`.
   meet?: (visitor: Visitor, slot: number) => void
+  // The visitors not yet in the guide that are out now changed; told at most twice a second.
+  about?: (keys: string[]) => void
 }
 
 // The farm's small lives: the flock's visitors, each drawn as its own colours and size on one of three bodies
 // (butterflies and moths, bees and dragonflies, birds), and fireflies over the bounds at night, drawn as four instanced
-// meshes and stepped on the shared motion runner. Winter, or air too cold for insects (`feel`), keeps only the birds,
-// and reduced motion shows none of them.
+// meshes and stepped on the shared motion runner. Winter, or air too cold for insects (`feel`), keeps only the birds
+// and the moths that fly in the cold, and reduced motion shows none of them.
 export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
   if (reducedMotion()) return { object, creatures: [], inhabit() {}, feel() {}, know() {}, meet: () => false, dispose() {} }
-  const { scale = 1, winter = false, season = 'summer', hero = { x: Infinity, y: 0, z: Infinity }, sound = () => {}, meet = () => {} } =
-    options
+  const {
+    scale = 1,
+    winter = false,
+    season = 'summer',
+    hero = { x: Infinity, y: 0, z: Infinity },
+    sound = () => {},
+    meet = () => {},
+    about = () => {},
+  } = options
   const span = bounds.getSize(new THREE.Vector3())
   const middle = bounds.getCenter(new THREE.Vector3())
   const habitat = options.habitat ?? {
@@ -406,6 +416,8 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
   const heard: Heard = { flutter: false, hum: false, met: null }
   let last = 0
   let hummed = -Infinity
+  let looked = -Infinity
+  let told: string | null = null
   const stop = play((t) => {
     sky.dark = Number(scene.userData.glow ?? 0)
     sky.wet = Number(scene.userData.precip ?? 0)
@@ -417,6 +429,14 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     if (heard.hum && t - hummed > 3.5) {
       hummed = t
       sound('hum')
+    }
+    if (t - looked > ABOUT_EVERY) {
+      looked = t
+      const keys = flock.strangers()
+      if (keys.join() !== told) {
+        told = keys.join()
+        about(keys)
+      }
     }
     for (const one of herds) draw(one)
     flies.count = sky.dark > 0.05 && !winter ? Math.round(FIREFLIES * (1 - Math.min(1, sky.wet * 2.5))) : 0

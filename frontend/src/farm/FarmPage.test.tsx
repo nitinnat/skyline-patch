@@ -1177,8 +1177,19 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   await user.click(panel('Album').getByRole('tab', { name: 'Field guide' }))
   const guide = panel('Album')
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
-  expect(guide.getByText('1 of 24')).toBeInTheDocument()
+  expect(guide.getByText('1 of 27')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
+})
+
+test('a visitor not yet in the guide being about shows where to look above the dock, until it is gone', async () => {
+  const { user } = await renderFarm()
+  await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+  act(() => bridge.emit('visitors-about', ['northern_cardinal']))
+  expect(await screen.findByText("Something's at a bird bath")).toBeInTheDocument()
+
+  act(() => bridge.emit('visitors-about', []))
+  expect(screen.queryByText(/^Something's/)).not.toBeInTheDocument()
 })
 
 const openHome = async (user: ReturnType<typeof userEvent.setup>) => {

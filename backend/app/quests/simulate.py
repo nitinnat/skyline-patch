@@ -154,15 +154,16 @@ def on_shelf(level: int, season: Season, wanted: Counter[str]) -> list[Ware]:
 
 def shop(coins: int, put_by: int, level: int, season: Season, wanted: Counter[str]) -> list[Ware]:
     """The cheapest wanted piece he can afford from the coins not put by for a goal, again and again, one of each before
-    a second of any. Seasonal pieces come first, are saved for, and may take from the coins put by too, since they leave
-    the shelf with their season."""
+    a second of any: while a piece he has none of is on the shelf he waits for it. Seasonal pieces come first, are saved
+    for, and may take from the coins put by too, since they leave the shelf with their season."""
     bought = []
+
+    def owned(ware: Ware) -> int:
+        return WANTED[ware.key] - wanted[ware.key]
+
     while True:
-        shelf = sorted(
-            on_shelf(level, season, wanted),
-            key=lambda ware: (not season_of(ware), WANTED[ware.key] - wanted[ware.key], ware.price),
-        )
-        first = next((ware for ware in shelf if season_of(ware) or ware.price <= coins - put_by), None)
+        shelf = sorted(on_shelf(level, season, wanted), key=lambda ware: (not season_of(ware), owned(ware), ware.price))
+        first = next((ware for ware in shelf if season_of(ware) or not owned(ware) or ware.price <= coins - put_by), None)
         if first is None or first.price > coins - (0 if season_of(first) else put_by):
             return bought
         coins -= first.price

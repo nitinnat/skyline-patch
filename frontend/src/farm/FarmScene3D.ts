@@ -1775,6 +1775,7 @@ export class FarmScene3D implements Surface {
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
+      about: (keys) => bridge.emit('visitors-about', keys),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
     if (this.known) this.life.know(this.known)

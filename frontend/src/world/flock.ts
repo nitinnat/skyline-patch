@@ -1,5 +1,5 @@
 import type { Rand } from './plants/kit'
-import { type Body, type Habitat, type Sky, type Spot, SPOTS, VISITORS, type Visitor, weight, welcome } from './visitors'
+import { type Body, type Habitat, NIGHT, type Sky, type Spot, SPOTS, VISITORS, type Visitor, weight, welcome } from './visitors'
 
 export type { Habitat, Sky, Spot }
 
@@ -70,15 +70,15 @@ const open = (body: Body, home: Habitat, sky: Sky) => {
 const some = (body: Body, home: Habitat, sky: Sky, many: number) => (open(body, home, sky) ? Math.min(MOST[body], Math.floor(many)) : 0)
 
 // Who is out for the light, the weather and the season, and how many: a garden with more in bloom, a bird bath, a
-// pond or an arch draws more of the creatures they bring, never more than MOST of each.
+// pond or an arch draws more of the creatures they bring, never more than MOST of each. At night one owl hunts.
 export function census(home: Habitat, sky: Sky, into: Record<Kind, number> = { butterfly: 0, bee: 0, bird: 0, moth: 0 }) {
-  const { dark, wet, cold } = sky
+  const { dark, wet } = sky
   const dry = wet < 0.05
-  const warm = dry && !cold
-  into.butterfly = dark < 0.3 && warm ? some('butterfly', home, sky, 2 + home.blooms.length + home.arches.length / SPOTS.arch) : 0
-  into.bee = dark < 0.15 && warm ? some('bee', home, sky, 1 + home.blooms.length + home.ponds.length / SPOTS.pond) : 0
-  into.bird = dark >= 0.5 || !home.ground.length ? 0 : some('bird', home, sky, dry ? 2 + home.baths.length / SPOTS.bath : 1)
-  into.moth = dark > 0.4 && wet < 0.5 && !cold ? some('moth', home, sky, home.lamps.length * 2) : 0
+  const birds = dark >= NIGHT ? 1 : dry ? 2 + home.baths.length / SPOTS.bath : 1
+  into.butterfly = dark < 0.3 && dry ? some('butterfly', home, sky, 2 + home.blooms.length + home.arches.length / SPOTS.arch) : 0
+  into.bee = dark < 0.15 && dry ? some('bee', home, sky, 1 + home.blooms.length + home.ponds.length / SPOTS.pond) : 0
+  into.bird = home.ground.length ? some('bird', home, sky, birds) : 0
+  into.moth = dark > 0.4 && wet < 0.5 ? some('moth', home, sky, home.lamps.length * 2) : 0
   return into
 }
 
@@ -390,6 +390,12 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       seen = new Set([...(seen ?? []), ...keys])
     },
     meet,
+    // The keys of the visitors out now that are not yet in the guide, each once.
+    strangers() {
+      const keys = new Set<string>()
+      for (const c of all) if (c.mode !== 'away' && c.mode !== 'leaving' && seen && !seen.has(visitor(c).key)) keys.add(visitor(c).key)
+      return [...keys]
+    },
     step(dt: number, sky: Sky, hero: Spot, heard: Heard) {
       heard.flutter = false
       heard.hum = false
@@ -406,7 +412,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
           continue
         }
         c.stay -= dt
-        if ((!want || c.stay <= 0) && c.mode !== 'leaving') {
+        if ((!want || c.stay <= 0 || !welcome(visitor(c), home, sky)) && c.mode !== 'leaving') {
           if (want) c.wait = GAP.min + rand() * (GAP.max - GAP.min)
           if (c.kind === 'moth') c.mode = 'leaving'
           else leave(c)

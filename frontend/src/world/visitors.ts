@@ -25,6 +25,10 @@ interface Rules {
   size: number
   // Birds that stay out in the rain.
   rain?: boolean
+  // Birds that come after dark rather than by day.
+  night?: boolean
+  // Moths that fly on cold nights.
+  hardy?: boolean
   speed?: number
 }
 
@@ -127,6 +131,28 @@ export const VISITORS: Visitor[] = [
     rarity: 0.35,
     size: 1.3,
     paint: { back: 0x5a86c0, belly: 0xe6e8ea, crown: 0x5f8dc8, mask: 0x23262b, cheek: 0xdde2e6, wing: 0x3f74c0, tail: 0x3a6db5, beak: 0x24272b, crest: 0x6390c9 },
+  },
+  {
+    key: 'eastern_screech_owl',
+    name: 'Eastern screech-owl',
+    body: 'bird',
+    seasons: ALL,
+    lure: null,
+    rarity: 1,
+    size: 1.25,
+    night: true,
+    paint: { back: 0x7f7c76, belly: 0xc9c3b6, crown: 0x716e69, mask: 0xb9b2a4, cheek: 0xa8a194, wing: 0x6c6964, tail: 0x63615c, beak: 0x9c9466 },
+  },
+  {
+    key: 'great_horned_owl',
+    name: 'Great horned owl',
+    body: 'bird',
+    seasons: ALL,
+    lure: null,
+    rarity: 0.6,
+    size: 1.6,
+    night: true,
+    paint: { back: 0x6e5641, belly: 0xc4a982, crown: 0x5f4a37, mask: 0xb98a57, cheek: 0xe2d7c2, wing: 0x5d4836, tail: 0x574333, beak: 0x2e2a26 },
   },
   {
     key: 'monarch',
@@ -240,6 +266,17 @@ export const VISITORS: Visitor[] = [
     paint: { body: 0x8c7d68, base: 0xa89880, band: 0xb6a68c, tip: 0x8d7f6a, hind: 0xc2b49a, edge: 0xa29379 },
   },
   {
+    key: 'winter_moth',
+    name: 'Winter moth',
+    body: 'moth',
+    seasons: ['autumn', 'winter'],
+    lure: 'lamp',
+    rarity: 1,
+    size: 0.7,
+    hardy: true,
+    paint: { body: 0x8a7f6c, base: 0xa59a84, band: 0x968b75, tip: 0x8d826d, hind: 0xbdb4a2, edge: 0x9b907b },
+  },
+  {
     key: 'honeybee',
     name: 'Honeybee',
     body: 'bee',
@@ -320,10 +357,19 @@ export const SPOTS: Record<Lure, number> = { blooms: 1, bath: 3, pond: 4, lamp: 
 // How many of what draws a visitor are on the farm, counting at most four.
 export const lured = (habitat: Habitat, lure: Lure) => Math.min(4, habitat[LURED[lure]].length / SPOTS[lure])
 
-// A visitor may come in its seasons, in weather it accepts, once what draws it is on the farm. Whether it is the hour
-// for its kind of body (day, or night for moths) and warm enough to fly is the census's to say.
+// From this much dark on, the day birds have gone to roost and the night birds are out.
+export const NIGHT = 0.5
+
+export const nocturnal = ({ body, night }: Visitor) => body === 'moth' || !!night
+
+// A visitor may come in its seasons, in weather it accepts and cold it can fly in, once what draws it is on the farm. A
+// bird comes in its own half of the day; whether it is the hour for insects is the census's to say.
 export const welcome = (visitor: Visitor, habitat: Habitat, sky: Sky) =>
-  visitor.seasons.includes(sky.season) && (sky.wet < 0.05 || !!visitor.rain) && (!visitor.lure || lured(habitat, visitor.lure) > 0)
+  visitor.seasons.includes(sky.season) &&
+  (sky.wet < 0.05 || !!visitor.rain) &&
+  (!sky.cold || visitor.body === 'bird' || !!visitor.hardy) &&
+  (visitor.body !== 'bird' || !!visitor.night === sky.dark >= NIGHT) &&
+  (!visitor.lure || lured(habitat, visitor.lure) > 0)
 
 export const weight = (visitor: Visitor, habitat: Habitat) => visitor.rarity * (1 + (visitor.lure ? lured(habitat, visitor.lure) : 0))
 
@@ -353,11 +399,15 @@ const WHERE: Record<Lure, string> = {
 }
 const ANYWHERE: Record<Body, string> = { bird: 'on open grass', butterfly: 'over meadow flowers', bee: 'over meadow flowers', moth: 'near a light' }
 
+// "Near a light": where a visitor is to be found.
+export const whereOf = ({ lure, body }: Visitor) => (lure ? WHERE[lure] : ANYWHERE[body])
+
 // "Summer nights, near a light": when and where to look for a visitor not yet in the guide.
-export function hint({ seasons, body, lure, rain }: Visitor) {
-  const time = body === 'moth' ? 'nights' : 'days'
+export function hint(visitor: Visitor) {
+  const { seasons, rain } = visitor
+  const time = nocturnal(visitor) ? 'nights' : 'days'
   const when = seasons.length === 4 ? `Any ${time.slice(0, -1)} of the year` : `${RUN[seasons.join()] ?? capital(seasons[0])} ${time}`
-  return `${when}, ${lure ? WHERE[lure] : ANYWHERE[body]}${rain ? ', rain or shine' : ''}`
+  return `${when}, ${whereOf(visitor)}${rain ? ', rain or shine' : ''}`
 }
 
 const DREW: Record<Lure, string> = {
@@ -375,4 +425,4 @@ const WANDERED: Record<Body, string> = {
 }
 
 // One line on what drew a visitor in, for its page in the guide.
-export const drewIt = ({ lure, body }: Visitor) => (lure ? DREW[lure] : WANDERED[body])
+export const drewIt = ({ lure, body, night }: Visitor) => (lure ? DREW[lure] : night ? 'Hunts over your open grass after dark.' : WANDERED[body])
