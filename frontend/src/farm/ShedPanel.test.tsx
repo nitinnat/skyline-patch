@@ -8,7 +8,7 @@ test('the shed reports the cover it takes to the farm, and clears it once it clo
   const onCover = vi.fn()
   const { unmount } = render(
     <QueryClientProvider client={new QueryClient()}>
-      <ShedPanel farm={demoFarm} onPlace={() => {}} onPostcards={() => {}} onClose={() => {}} onCover={onCover} />
+      <ShedPanel farm={demoFarm} season="spring" onPlace={() => {}} onPostcards={() => {}} onClose={() => {}} onCover={onCover} />
     </QueryClientProvider>,
   )
   expect(onCover).toHaveBeenCalled()

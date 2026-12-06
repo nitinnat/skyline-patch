@@ -612,6 +612,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         <ErrorBoundary label="The shed" className={sheetFallback}>
           <ShedPanel
             farm={farm}
+            season={season.season}
             onPlace={({ decoration: { id, turns } }) => dispatch({ type: 'start', id, turns })}
             onPostcards={() => openAlbum('postcards')}
             onClose={() => dispatch({ type: 'close', kind: 'shed' })}
@@ -626,6 +627,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             farm={farm}
             sightings={sightings ?? []}
             timezone={garden.timezone}
+            season={season.season}
             postcards={{
               canSnap: scene.game === 'ready' && !inside,
               snapping: savePostcard.isPending,
