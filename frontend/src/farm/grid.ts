@@ -5,7 +5,7 @@ export type Point = { x: number; y: number }
 export type Direction = 'up' | 'left' | 'right' | 'down'
 export type Interaction =
   | { kind: 'plant'; potId: number }
-  | { kind: 'shop' }
+  | { kind: 'shop'; focus?: string[] }
   | { kind: 'shed' }
   | { kind: 'home' }
   | { kind: 'land'; key: string }

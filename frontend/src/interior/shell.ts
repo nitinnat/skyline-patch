@@ -19,6 +19,11 @@ const FRAME = 0xf3ece0
 const VOID = 0x3a2c22
 const BOARDS = [0xb07f50, 0xc29463, 0xa97a4c, 0xbd8f5e, 0xb48555, 0xc69a69]
 const TILES = [0xdccbb0, 0xd3c09f, 0xcfba96, 0xd8c6a6]
+const BRICKS = [0xa86a4f, 0xb5775a, 0x9d6148, 0xb87f62, 0xa3684e, 0xc08a6c]
+const MORTAR = 0xb9ab95
+// How wide the boards of a board-lined wall are, and how much each one's tone strays from the room's.
+const BOARD = 0.42
+const GRAIN = [1, 0.94, 1.04, 0.97, 0.91, 1.02]
 
 // The surfaces of a building's inside: matte for wood, plaster and cloth, glossy for glaze and tile. Each piece's
 // colour rides on its geometry, so a whole room is a handful of draws.
@@ -158,6 +163,18 @@ function wallBody(group: THREE.Group, finishes: Finishes, run: Run, tall: number
     for (const [low, high, color] of bands)
       if (high - low > 0.001)
         block(group, finishes.matte, color, sizeOn(face, b - a, high - low, thick), onFace(face, (a + b) / 2, (low + high) / 2, middle), 0.004)
+    if (painted && room.lining === 'boards' && y1 > PANEL) boards(group, finishes, face, room.plaster, a, b, Math.max(y0, PANEL), y1)
+  }
+}
+
+// Upright boards over the plaster band of a board-lined wall, each its own tone, the seams between them dark.
+function boards(group: THREE.Group, finishes: Finishes, face: Face, color: number, a: number, b: number, low: number, high: number) {
+  for (let u = Math.floor(a / BOARD) * BOARD; u < b; u += BOARD) {
+    const from = Math.max(u, a)
+    const to = Math.min(u + BOARD, b)
+    if (to - from < 0.02) continue
+    const tone = new THREE.Color(color).multiplyScalar(GRAIN[Math.abs(Math.round(u / BOARD)) % GRAIN.length]).getHex()
+    block(group, finishes.matte, tone, sizeOn(face, to - from - 0.014, high - low, 0.02), onFace(face, (from + to) / 2, (low + high) / 2, 0.01), 0.004)
   }
 }
 
@@ -237,9 +254,20 @@ function mullions(group: THREE.Group, finishes: Finishes, pane: Pane) {
 }
 
 // Planks running east to west in staggered lengths, or square tiles, each its own tone, over a dark underlay that
-// shows in the seams.
+// shows in the seams; or bricks laid in a running bond over pale mortar.
 function floor(group: THREE.Group, finishes: Finishes, room: Room, seed: number) {
   const pick = (k: number, of: number[]) => of[Math.abs(Math.floor(Math.sin((k + seed) * 91.7) * 1000)) % of.length]
+  if (room.floor === 'bricks') {
+    const [long, wide] = [0.5, 0.25]
+    block(group, finishes.matte, MORTAR, [room.w, 0.03, room.h], [room.x + room.w / 2, 0.015, room.y + room.h / 2], 0)
+    for (let r = 0; r < room.h / wide; r++)
+      for (let x = room.x - (r % 2 ? long / 2 : 0), k = 0; x < room.x + room.w; x += long, k++) {
+        const a = Math.max(x, room.x)
+        const b = Math.min(x + long, room.x + room.w)
+        if (b - a > 0.08) block(group, finishes.matte, pick(r * 11 + k, BRICKS), [b - a - 0.03, 0.05, wide - 0.03], [(a + b) / 2, 0.025, room.y + (r + 0.5) * wide], 0.012)
+      }
+    return
+  }
   if (room.floor === 'boards') {
     const row = 0.25
     for (let r = 0; r < room.h / row; r++) {

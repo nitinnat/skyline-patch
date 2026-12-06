@@ -11,7 +11,9 @@ import { createLightRig, lightFor } from '../world/light'
 import type { SunPhase } from '../world/sun'
 import { INTERIOR_BUDGET } from './budget'
 import { INDOOR_LIGHT, InteriorScene } from './InteriorScene'
+import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
+import { SHELF_SLOTS } from './shed'
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
@@ -28,6 +30,9 @@ const FURNISHED: [string, number, number, number][] = [
   ['bookshelf', 4, 5, 0], ['upright_piano', 9, 5, 0],
 ]
 const furnished = FURNISHED.map(([item_key, x, y, turns], k) => ({ id: 100 + k, item_key, interior: 'cottage' as const, x, y, turns }))
+// A shed with every shelf full, the heaviest decorations first.
+const HEAVIEST = ['gazebo', 'fountain', 'pergola', 'hammock_stand', 'porch_swing', 'pond', 'armillary', 'heron_statue', 'string_lights', 'bistro_set']
+const crammed = Array.from({ length: SHELF_SLOTS }, (_, k) => ({ id: 200 + k, item_key: HEAVIEST[k % HEAVIEST.length], x: null, y: null, turns: 0 }))
 
 const scenes: InteriorScene[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
@@ -35,7 +40,7 @@ vi.setConfig({ testTimeout: 30_000 })
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
-async function measure(width: number, height: number, level: number, sun: SunPhase, weather: WeatherNow, full = false) {
+async function measure(width: number, height: number, level: number, sun: SunPhase, weather: WeatherNow, full = false, building: InteriorKey = 'cottage') {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
@@ -62,7 +67,8 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   }
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
-  const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, { ...structuredClone(demoFarm), home_level: level, furniture: full ? furnished : demoFarm.furniture })
+  const farm = { ...structuredClone(demoFarm), home_level: level, furniture: full ? furnished : demoFarm.furniture }
+  const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, 'summer')
   scenes.push(scene)
   scene.setWeather(weather)
   await expect.poll(() => scene3.getObjectByName('hero')?.children.length).toBe(1)
@@ -97,6 +103,22 @@ test.each([
   expect(
     calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,
     `The furnished cottage draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
+      `${INTERIOR_BUDGET.calls} calls and ${INTERIOR_BUDGET.triangles} triangles in interior/budget.ts.`,
+  ).toBe(true)
+})
+
+test.each([
+  ['shed', 'laptop', 1440, 900, NIGHT, STORM],
+  ['shed', 'phone', 390, 844, NOON, CLEAR],
+  ['shop', 'laptop', 1440, 900, NIGHT, STORM],
+  ['shop', 'phone', 390, 844, NOON, CLEAR],
+] as const)('the %s inside, every shelf and display full, stays inside its draw budget on a %s', async (building, _size, width, height, sun, weather) => {
+  const { calls, triangles } = await measure(width, height, 4, sun, weather, true, building)
+  console.info(`[budget] ${building} full, ${width}x${height}: ${calls} calls and ${triangles} triangles`)
+
+  expect(
+    calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,
+    `The full ${building} draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
       `${INTERIOR_BUDGET.calls} calls and ${INTERIOR_BUDGET.triangles} triangles in interior/budget.ts.`,
   ).toBe(true)
 })

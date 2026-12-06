@@ -5,12 +5,13 @@ import { isTap } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { forHero, keyOf } from '../farm/farmInput'
 import { approach, eyeFor, FOV, frameGround, HERO_TALL } from '../farm/follow'
-import type { Direction } from '../farm/grid'
+import { type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
 import { createStage, playLevelBurst, type Stage } from '../world'
 import { reducedMotion } from '../world/motion'
 import type { LightTone } from '../world/palette'
+import type { Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import { approach as ease, CLEAR, lookFor, type WeatherLook } from '../world/weatherModel'
 import { IndoorPlants } from './indoorPots'
@@ -25,6 +26,7 @@ import {
   interiorGround,
   interiorPath,
   type Opening,
+  type Station,
   tapTarget,
 } from './plan'
 import { type Fixtures, type Glows, type Interior, INTERIORS } from './registry'
@@ -96,6 +98,10 @@ export class InteriorScene {
   private readonly room = new THREE.Group()
   private fixtures: Fixtures
   private furnished = new THREE.Group()
+  private goods = new THREE.Group()
+  private goodsKeys = ''
+  private goodsStations: Station[] = []
+  private opened = false
   private level: number
   private farm: FarmOut
   private placed: Placed[] = []
@@ -127,6 +133,7 @@ export class InteriorScene {
     canvas: HTMLCanvasElement,
     private readonly interior: Interior,
     farm: FarmOut,
+    private readonly season: Season,
   ) {
     const { scene } = stage
     scene.fog = null
@@ -152,6 +159,7 @@ export class InteriorScene {
     this.placed = placedIn(farm, plan.key)
     this.dressed = this.dressing()
     this.fixtures = this.furnish()
+    this.restock()
     this.grid = gridOf(plan, this.fixtures.blocked, interior.hung)
     this.furnishing = new Furnishing(plan, this.finishes, this.glows)
     this.furnishing.set(this.placed)
@@ -171,13 +179,18 @@ export class InteriorScene {
     stage.frame(new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(width, WALL_TALL, depth)))
     const door = entrance(plan)
     this.walker = new HeroWalker(
-      interiorGround(plan, this.plants.blocked),
+      interiorGround(plan, this.plants.blocked, this.stations()),
       door.inside,
       (rested) => {
         if (rested) this.plants.reach()
       },
       (interaction) => {
-        if (interaction?.kind === 'leave') bridge.emit('leave-building', null)
+        if (interaction?.kind === 'leave') return bridge.emit('leave-building', null)
+        const station = interaction && this.stationAt(this.walker.tile)
+        if (station) return this.use(station)
+        if (!this.opened) return
+        this.opened = false
+        bridge.emit('interact', null)
       },
     )
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
@@ -195,6 +208,38 @@ export class InteriorScene {
     if (fixtures.flames) this.furnished.add(fixtures.flames)
     this.room.add(this.furnished)
     return fixtures
+  }
+
+  // What the building shows of the farm's things, redrawn when they change: the shed's stored decorations on its
+  // shelves, the season's pieces on the shop's displays.
+  private restock() {
+    const { goods } = this.interior
+    if (!goods) return
+    const keys = goods.keys(this.farm, this.season)
+    if (keys.join() === this.goodsKeys) return
+    this.goodsKeys = keys.join()
+    this.goods.removeFromParent()
+    disposeOwned(this.goods)
+    const shown = goods.display(keys, this.finishes)
+    this.goods = merged(shown.group)
+    this.goodsStations = shown.stations
+    this.room.add(this.goods)
+  }
+
+  private stations() {
+    return [...this.fixtures.stations, ...this.goodsStations]
+  }
+
+  private stationAt({ x, y }: Point) {
+    return this.stations().find(({ at }) => at.x === x && at.y === y)
+  }
+
+  // He turns to what the station is for, and the page opens its panel.
+  private use({ at, by, opens }: Station) {
+    const distance = ({ x, y }: Point) => Math.abs(x - at.x) + Math.abs(y - at.y)
+    this.walker.turn(directionTo(at, by.reduce((near, tile) => (distance(tile) < distance(near) ? tile : near))))
+    this.opened = true
+    bridge.emit('interact', opens)
   }
 
   // The windows bought curtains hang at, whose plain ones come down.
@@ -227,7 +272,7 @@ export class InteriorScene {
 
   private placeLights() {
     this.lamps.forEach((lamp, k) => lamp.position.copy(this.fixtures.lamps[k]))
-    this.fire.position.copy(this.fixtures.fire)
+    if (this.fixtures.fire) this.fire.position.copy(this.fixtures.fire)
   }
 
   // A home upgrade bought while inside is built into the room straight away (the hearth, the loft ladder), and so is
@@ -245,10 +290,11 @@ export class InteriorScene {
       this.fixtures = this.furnish()
       this.placeLights()
     }
+    this.restock()
     this.placer.refresh(this.roomNow())
     this.furnishing.set(this.shown())
     this.plants.set(farm.indoor_pots, this.taken())
-    this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked))
+    this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked, this.stations()))
   }
 
   private screenAt(at: THREE.Vector3) {
@@ -311,8 +357,12 @@ export class InteriorScene {
     }
     if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
     const { blocked } = this.plants
-    const goal = hit && tapTarget(plan, blocked, { x: Math.floor(hit.x), y: Math.floor(hit.z) })
-    if (goal) this.walker.walkTo(interiorPath(plan, blocked, this.walker.tile, goal) ?? undefined, null)
+    const goal = hit && tapTarget(plan, blocked, { x: Math.floor(hit.x), y: Math.floor(hit.z) }, this.stations())
+    if (!goal) return
+    const { tile } = this.walker
+    const station = goal.x === tile.x && goal.y === tile.y && !this.walker.moving && this.stationAt(tile)
+    if (station) return this.use(station)
+    this.walker.walkTo(interiorPath(plan, blocked, tile, goal) ?? undefined, null)
   }
 
   private floorPoint(clientX: number, clientY: number) {
@@ -371,7 +421,8 @@ export class InteriorScene {
     const lamps = THREE.MathUtils.clamp(glow + this.look.cloud * 0.45, 0, 1)
     this.glows.shade.emissiveIntensity = 0.1 + 0.9 * lamps
     for (const lamp of this.lamps) lamp.intensity = lamps * 5
-    this.fireOn = THREE.MathUtils.clamp(this.fireOn + (fireLit(sun, this.temperature) ? dt : -dt) / 2, 0, 1)
+    const lit = this.fixtures.fire !== null && fireLit(sun, this.temperature)
+    this.fireOn = THREE.MathUtils.clamp(this.fireOn + (lit ? dt : -dt) / 2, 0, 1)
     const flicker = still ? 1 : 0.86 + 0.08 * Math.sin(this.time * 11.3) + 0.06 * Math.sin(this.time * 23.7 + 1.3)
     this.fire.intensity = this.fireOn * 4.5 * flicker
     this.glows.ember.emissiveIntensity = this.fireOn * 1.8 * flicker
@@ -437,13 +488,13 @@ export function startInterior(
   building: InteriorKey,
   farm: FarmOut,
   where: { latitude: number; longitude: number },
-  start: { furnishing: FurnishMode | null; arranging: boolean },
+  start: { furnishing: FurnishMode | null; arranging: boolean; season: Season },
 ) {
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
   const stage = createStage(canvas, where, { tone: INDOOR_LIGHT })
   parent.append(canvas)
-  const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm)
+  const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm, start.season)
   scene.setFurnishMode(start.furnishing)
   scene.setArranging(start.arranging)
   let latest = farm

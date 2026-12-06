@@ -1,7 +1,7 @@
-import type { Direction, Point } from '../farm/grid'
+import type { Direction, Interaction, Point } from '../farm/grid'
 import type { Ground } from '../farm/heroWalker'
 
-export type InteriorKey = 'cottage'
+export type InteriorKey = 'cottage' | 'shed' | 'shop'
 export type Side = 'north' | 'south' | 'east' | 'west'
 
 // A rectangle of floor tiles with its own walls. Tiles are the farm's: one unit square, the gardener's step.
@@ -12,7 +12,8 @@ export interface Room {
   y: number
   w: number
   h: number
-  floor: 'boards' | 'tiles'
+  floor: 'boards' | 'tiles' | 'bricks'
+  lining?: 'boards'
   plaster: number
   panel: number
 }
@@ -46,7 +47,18 @@ export interface InteriorPlan {
   reserved: Reserved[]
 }
 
-export type InteriorInteraction = { kind: 'leave' }
+// A panel the gardener opens by walking up to something inside: the shed's workbench, the shop's counter or one of
+// its displays.
+export type Opens = Extract<Interaction, { kind: 'shed' | 'shop' }>
+export type InteriorInteraction = { kind: 'leave' } | Opens
+
+// Where to stand to use something, the floor tiles that thing stands on (a tap on them walks to the station), and the
+// panel it opens.
+export interface Station {
+  at: Point
+  by: Point[]
+  opens: Opens
+}
 
 export const key = ({ x, y }: Point) => `${x},${y}`
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
@@ -146,24 +158,29 @@ export function interiorPath(plan: InteriorPlan, blocked: Set<string>, from: Poi
   return null
 }
 
-// A tap's destination: the floor tile tapped, or the open floor nearest it, or the doorstep for a tap on the doorway.
-export function tapTarget(plan: InteriorPlan, blocked: Set<string>, tap: Point): Point | null {
+// A tap's destination: the station for a tap on what it is for, the floor tile tapped, or the open floor nearest it,
+// or the doorstep for a tap on the doorway.
+export function tapTarget(plan: InteriorPlan, blocked: Set<string>, tap: Point, stations: Station[] = []): Point | null {
   const { outside } = entrance(plan)
   if (same(tap, outside)) return outside
+  const station = stations.find(({ by }) => by.some((at) => same(at, tap)))
+  if (station) return station.at
   const open = floorTiles(plan).filter((at) => !blocked.has(key(at)))
   const distance = (at: Point) => Math.hypot(at.x - tap.x, at.y - tap.y)
   const nearest = open.reduce<Point | null>((best, at) => (best && distance(best) <= distance(at) ? best : at), null)
   return nearest && distance(nearest) <= 1.5 ? nearest : null
 }
 
-export function interiorGround(plan: InteriorPlan, blocked: Set<string>): Ground<InteriorInteraction> {
+export function interiorGround(plan: InteriorPlan, blocked: Set<string>, stations: Station[] = []): Ground<InteriorInteraction> {
   const { outside } = entrance(plan)
+  const opens = (at: Point): InteriorInteraction | null =>
+    same(at, outside) ? { kind: 'leave' } : (stations.find((station) => same(station.at, at))?.opens ?? null)
   return {
     path: (from, to) => interiorPath(plan, blocked, from, to),
     arrival(at, held, route) {
       const ahead = held && moved(at, held)
       const next = ahead ? (step(plan, blocked, at, ahead) ? ahead : null) : (route.at(0) ?? null)
-      return { next, interaction: !next && same(at, outside) ? { kind: 'leave' } : null }
+      return { next, interaction: next ? null : opens(at) }
     },
     surface: () => 'path',
     door: (at) => (same(at, outside) ? { bell: false } : null),

@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest'
+import * as THREE from 'three'
 import { COTTAGE } from './cottage'
-import { entrance, extent, floorTiles, freeFloor, interiorGround, interiorPath, roomAt, tapTarget } from './plan'
+import { entrance, extent, floorTiles, freeFloor, interiorGround, interiorPath, key, reachable, roomAt, tapTarget } from './plan'
+import { INTERIORS } from './registry'
+import { createFinishes } from './shell'
 
 const none = new Set<string>()
 const at = (x: number, y: number) => ({ x, y })
@@ -69,4 +72,37 @@ test('a tap walks to the floor tapped, the open floor next to a blocked tap, or 
   expect(tapTarget(COTTAGE, blocked, at(3, 6))).toEqual(at(3, 6))
   expect(tapTarget(COTTAGE, blocked, at(5, -1))).toEqual(at(5, 0))
   expect(tapTarget(COTTAGE, blocked, at(30, 30))).toBeNull()
+})
+
+const glows = {
+  shade: new THREE.MeshStandardMaterial(),
+  ember: new THREE.MeshStandardMaterial(),
+  flame: new THREE.MeshBasicMaterial(),
+}
+
+test.each(['shed', 'shop'] as const)('every station in the %s stands on open floor he can walk to, before what it is for', (building) => {
+  const { plan, furnish } = INTERIORS[building]
+  const { blocked, stations } = furnish(0, createFinishes(), glows, [])
+  const taken = new Set(blocked.map(key))
+  const open = reachable(plan, taken, entrance(plan).inside)
+
+  expect(stations.length).toBeGreaterThan(0)
+  for (const { at, by } of stations) {
+    expect(open.has(key(at))).toBe(true)
+    expect(by.every((tile) => taken.has(key(tile)))).toBe(true)
+  }
+})
+
+test('in the shed, coming to rest before the workbench opens the shed, and a tap on the bench walks to it', () => {
+  const { plan, furnish } = INTERIORS.shed
+  const { blocked, stations } = furnish(0, createFinishes(), glows, [])
+  const taken = new Set(blocked.map(key))
+  const ground = interiorGround(plan, taken, stations)
+
+  expect(entrance(plan)).toEqual({ inside: at(4, 4), outside: at(4, 5), facing: 'up' })
+  expect(ground.arrival(at(4, 1), 'up', [])).toEqual({ next: null, interaction: { kind: 'shed' } })
+  expect(ground.arrival(at(4, 2), undefined, [])).toEqual({ next: null, interaction: null })
+  expect(ground.arrival(at(4, 5), undefined, [])).toEqual({ next: null, interaction: { kind: 'leave' } })
+  expect(tapTarget(plan, taken, at(2, 0), stations)).toEqual(at(4, 1))
+  expect(tapTarget(plan, taken, at(3, 2), stations)).toEqual(at(3, 2))
 })

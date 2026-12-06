@@ -10,7 +10,8 @@ export const FADE_MS = 420
 
 // The game's one running scene, the farm or a building's inside, and the fade between them. It keeps what the page last
 // sent, so the scene it starts after a fade begins in step with the page. Arranging the farm or placing a decoration
-// from inside walks the gardener back out, and placing furniture from the farm walks him into the cottage.
+// from inside walks the gardener back out, and placing furniture walks him into the cottage, out of the shed or the
+// shop first.
 export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
   const kept: {
     farm: FarmOut
@@ -27,6 +28,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   let state: SceneState = { kind: 'farm' }
   let stop = startFarm(parent, farm, where, start)
   let timer = 0
+  let then: SceneEvent | null = null
   const veil = document.createElement('div')
   veil.className = 'absolute inset-0 bg-[#1b1512] transition-opacity duration-[420ms] ease-(--ease-in-out)'
   const fade = (dark: boolean) => {
@@ -54,7 +56,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }
     stop()
     if (state.kind === 'inside') {
-      stop = startInterior(parent, state.at, kept.farm, where, kept)
+      stop = startInterior(parent, state.at, kept.farm, where, { ...kept, season: start.season.season })
       bridge.emit('place-changed', { kind: 'inside', key: state.at, name: INTERIORS[state.at].plan.name })
     } else if (before.kind === 'leaving') {
       const at = pointOf(kept.farm.layout[before.from].door)
@@ -63,7 +65,9 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }
     parent.append(veil)
     replay()
-    timer = window.setTimeout(() => fade(false), 30)
+    const queued = then
+    then = null
+    timer = window.setTimeout(() => (queued ? send(queued) : fade(false)), 30)
   }
 
   const offs = [
@@ -78,7 +82,10 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }),
     bridge.on('set-furnish-mode', (mode) => {
       kept.furnishing = mode
-      if (mode) send({ type: 'enter', to: 'cottage' })
+      if (!mode) return
+      const elsewhere = state.kind === 'inside' && state.at !== 'cottage'
+      then = elsewhere ? { type: 'enter', to: 'cottage' } : null
+      send(elsewhere ? { type: 'leave' } : { type: 'enter', to: 'cottage' })
     }),
     bridge.on('set-arranging', (on) => (kept.arranging = on)),
     bridge.on('set-weather', (now) => (kept.weather = now)),

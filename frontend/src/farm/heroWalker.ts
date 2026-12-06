@@ -125,6 +125,11 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     if (route) this.route = route
   }
 
+  // Turns him where he stands, to face what is beside him.
+  turn(direction: Direction) {
+    this.facing = FACING[direction]
+  }
+
   // Puts him on a tile at once, facing `face`, without announcing what is there.
   stand(tile: Point, face = this.facing) {
     this.tile = tile
