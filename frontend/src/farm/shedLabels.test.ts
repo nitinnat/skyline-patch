@@ -3,11 +3,11 @@ import { demoFarm } from '../test/handlers'
 import { owned } from './grid'
 import { shedNames, whereIs } from './shedLabels'
 
-test('identical decorations are numbered in order, single ones keep their name', () => {
+test('identical decorations keep the plain name, told apart by where they stand', () => {
   const [bench, lantern] = owned(demoFarm)
   const fence = { ...bench, item: { ...bench.item, key: 'fence', name: 'Fence' } }
 
-  expect(shedNames([fence, lantern, fence, bench])).toEqual(['Fence 1', 'Lantern', 'Fence 2', 'Bench'])
+  expect(shedNames([fence, lantern, fence, bench])).toEqual(['Fence', 'Lantern', 'Fence', 'Bench'])
 })
 
 test('a placed decoration is described by the nearest building or yard', () => {

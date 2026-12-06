@@ -49,7 +49,7 @@ FURNITURE = (
     Piece("writing_desk", "Writing desk", 200, 18, "floor", 2, 1),
     Piece("velvet_curtains", "Velvet curtains", 180, 20, "window"),
     Piece("wool_rug", "Wool rug", 220, 22, "rug", 3, 2),
-    Piece("wood_stove", "Wood stove", 340, 24, "floor"),
+    Piece("wood_stove", "Enamel stove", 340, 24, "floor"),
     Piece("botanical_prints", "Botanical prints", 140, 26, "wall"),
     Piece("tall_clock", "Tall clock", 280, 28, "floor"),
     Piece("daybed", "Daybed", 300, 30, "floor", 2, 1),

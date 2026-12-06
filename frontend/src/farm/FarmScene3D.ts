@@ -20,7 +20,7 @@ import {
 import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
-import { frostFor, type Ground, setFrost } from '../world/frost'
+import { frostFor, type Ground, lies, setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
@@ -537,7 +537,7 @@ export class FarmScene3D implements Surface {
 
   setGround(ground: Ground) {
     this.ground = ground
-    this.weather?.lie(ground === 'snowed')
+    this.weather?.lie(lies(ground))
   }
 
   private setGlow(level: number) {
