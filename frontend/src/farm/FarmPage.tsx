@@ -14,6 +14,7 @@ import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { grewLine, withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
+import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
 import { groundOf } from '../world/frost'
 import { gardenDay, previewSeason, type Season, seasonNow } from '../world/season'
@@ -650,6 +651,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onClose={() => dispatch({ type: 'close', kind: 'location' })}
         />
       )}
+      <LookCloser />
       {current?.kind === 'toast' && <Toast key={current.id} message={current.message} coins={current.coins} onDone={next} />}
       {current?.kind === 'level' && (
         <LevelUpCard

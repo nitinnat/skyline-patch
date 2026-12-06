@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 import httpx
 from sqlalchemy import and_, func, literal_column, or_, select, text, tuple_, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
@@ -21,11 +21,12 @@ logger = logging.getLogger(__name__)
 Span = tuple[date, date | None]
 WETTINGS = (LogAction.watered, LogAction.soil_wet)
 MOVES = (LogAction.sheltered, LogAction.unsheltered)
+CHECKED_BACK = (LogAction.looked_better, LogAction.looked_same, LogAction.looked_worse)
 MOVE_QUESTS = (QuestKind.protect, QuestKind.bring_out)
 LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
 SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
-RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins")
+RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back")
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,17 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
         .order_by(CareLog.created_at, CareLog.id)
     ):
         moves[row.pot_id].append((row.action, day_of(row.created_at)))
+    # A plant's thread is open while its latest look closer has no check back after it.
+    noticed = {
+        row.plant_id: (day_of(row.created_at), row.note)
+        for row in await session.execute(
+            select(CareLog.plant_id, CareLog.action, CareLog.note, CareLog.created_at)
+            .where(logged, CareLog.plant_id.is_not(None), CareLog.action.in_((LogAction.noticed, *CHECKED_BACK)))
+            .order_by(CareLog.plant_id, CareLog.created_at.desc(), CareLog.id.desc())
+            .ext(distinct_on(CareLog.plant_id))
+        )
+        if row.action is LogAction.noticed
+    }
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
@@ -104,6 +116,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
                     max_wind_mph=plant.care_profile.max_wind_mph,
                     last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
                     light=plant.care_profile.light,
+                    noticed=noticed.get(plant.id),
                 )
                 for plant in pot.plants
             ),

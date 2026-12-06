@@ -17,6 +17,9 @@ export const REACTIONS: Record<CareAction, Reaction> = {
   unsheltered: { motion: 'stretch', glint: 'motes' },
   looked_ok: { glint: 'sparkle' },
   looked_off: QUIET,
+  looked_better: { glint: 'sparkle' },
+  looked_same: QUIET,
+  looked_worse: QUIET,
 }
 
 export const reactionFor = (care: CareAction, reduced = reducedMotion()) =>

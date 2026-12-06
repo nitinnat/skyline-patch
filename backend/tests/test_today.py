@@ -18,12 +18,14 @@ TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
          **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
-         "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open"}
+         "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
+         "check_back": False}
 LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Look in on the basil",
-           "reason": "How does the basil look today?", "reward_coins": 5, "status": "open"}
+           "reason": "How does the basil look today?", "reward_coins": 5, "status": "open",
+           "check_back": False}
 PROTECT = {"id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
            "reason": "Low of 28F coming, it suffers below 40F.", "reward_coins": 15,
-           "status": "open"}
+           "status": "open", "check_back": False}
 FROST = {"temp_min_f": {1: 28.0}}
 NOON, FOUR, EIGHT = DEFAULT_NOW, DEFAULT_NOW + timedelta(hours=4), DEFAULT_NOW + timedelta(hours=8)
 
@@ -122,7 +124,8 @@ async def test_new_pot_gets_quest_same_day(client, plant, area):
     [*kept, new] = after["quests"]
     assert before["quests"] == kept == [WATER, LOOK_IN]
     assert new == {"id": new["id"], "kind": "water", "pot_id": 2, "plant_id": 2, "title": "Water the mint",
-                   "reason": "The mint is due for water. Check the soil first.", "reward_coins": 10, "status": "open"}
+                   "reason": "The mint is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
+                   "check_back": False}
     assert new["id"] > LOOK_IN["id"]
 
 
@@ -193,6 +196,7 @@ async def test_headline_frost(client, plant, frosty_http):
     assert payload["quests"][1] == {
         "id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
         "reason": "Low of 28F coming, it suffers below 40F.", "reward_coins": 15, "status": "open",
+        "check_back": False,
     }
     assert kinds(payload) == {"water", "protect", "look_in"}
 

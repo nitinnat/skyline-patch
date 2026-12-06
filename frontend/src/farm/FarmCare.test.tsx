@@ -8,6 +8,7 @@ import type { ActionOut, HistoryEntry } from '../api/types'
 import App from '../App'
 import {
   demoAction,
+  demoThread,
   demoFarm,
   demoGarden,
   demoHistory,
@@ -272,6 +273,32 @@ test("the note opens from Add a note, goes with Something's off and clears after
   expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
 })
 
+test("something's off asks what the plant shows over the pot sheet, which stays open", async () => {
+  const symptoms = vi.fn()
+  server.use(
+    http.post('/api/plants/:id/symptoms', async ({ params, request }) => {
+      symptoms(params.id, await request.json())
+      return HttpResponse.json(demoThread)
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(
+    within(sheet.getByRole('group', { name: 'Look in on the Marigold' })).getByRole('button', {
+      name: "Something's off",
+    }),
+  )
+  const step = within(await screen.findByRole('dialog', { name: 'Look closer at the Marigold' }))
+  await user.click(step.getByRole('button', { name: 'Drooping' }))
+
+  expect(await step.findByText(demoThread.tip)).toBeInTheDocument()
+  expect(symptoms).toHaveBeenCalledExactlyOnceWith('3', { symptom: 'drooping' })
+  await user.click(step.getByRole('button', { name: 'Got it' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Look closer at the Marigold' })).not.toBeInTheDocument())
+  expect(screen.getByRole('dialog', { name: 'Tomato, Marigold' })).toBeInTheDocument()
+})
+
 test('a 409 shows its message, refreshes today and keeps the note', async () => {
   const { today, reads } = serveToday()
   server.use(
@@ -413,6 +440,7 @@ test('Journal in the pot sheet opens that plant’s journal, which clears its mi
         photos: [],
         milestones: [],
         totals: { watered: 0, sheltered: 0, photos: 0 },
+        threads: [],
       }),
     ),
     http.post('/api/plants/:id/journal/seen', ({ params }) => {
