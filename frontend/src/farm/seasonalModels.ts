@@ -24,11 +24,11 @@ export const BRAZIER_FIRE = 0xff6a1a
 const DARK_WOOD = 0x6b4a2f
 const SOIL = 0x4a3426
 const SNOW = 0xf2f6f8
-const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
-const smooth = (key: string, r: number) => geo(`seasonal-smooth-${key}`, () => new THREE.SphereGeometry(r, 16, 11))
+export const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+export const smooth = (key: string, r: number) => geo(`seasonal-smooth-${key}`, () => new THREE.SphereGeometry(r, 16, 11))
 
 // A square-section rod from one point to another.
-function beam(parent: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, size: number, material: THREE.Material) {
+export function beam(parent: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, size: number, material: THREE.Material) {
   const along = to.clone().sub(from)
   const mesh = part(parent, rounded(size, along.length(), size, size / 3), material)
   mesh.position.copy(from).addScaledVector(along, 0.5)
@@ -36,7 +36,7 @@ function beam(parent: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, si
   return mesh
 }
 
-function tube(parent: THREE.Object3D, key: string, points: THREE.Vector3[], radius: number, material: THREE.Material) {
+export function tube(parent: THREE.Object3D, key: string, points: THREE.Vector3[], radius: number, material: THREE.Material) {
   const curve = new THREE.CatmullRomCurve3(points)
   return part(parent, geo(`seasonal-tube-${key}`, () => new THREE.TubeGeometry(curve, 24, radius, 6)), material, 0, 0, 0, false)
 }
@@ -61,7 +61,7 @@ function strip(key: string, curve: THREE.Curve<THREE.Vector3>, x0: number, x1: n
   })
 }
 
-function stripes(parent: THREE.Object3D, key: string, curve: THREE.Curve<THREE.Vector3>, half: number, colors: number[], cup = 0) {
+export function stripes(parent: THREE.Object3D, key: string, curve: THREE.Curve<THREE.Vector3>, half: number, colors: number[], cup = 0) {
   const width = (half * 2) / colors.length
   colors.forEach((color, k) => {
     const x0 = -half + k * width
@@ -87,7 +87,7 @@ function planterBox(parent: THREE.Object3D, size: number, height: number) {
   part(parent, rounded(size - 0.06, 0.03, size - 0.06, 0.01), paint(SOIL, 1), 0, height - 0.03, 0, false)
 }
 
-const lumpy = () =>
+export const lumpy = () =>
   geo('seasonal-lumpy', () => {
     const sphere = new THREE.SphereGeometry(1, 14, 10)
     const position = sphere.attributes.position
@@ -361,7 +361,7 @@ function pumpkinShape(lobes: number) {
   })
 }
 
-function pumpkin(parent: THREE.Object3D, x: number, y: number, z: number, r: number, color: number, lobes = 10) {
+export function pumpkin(parent: THREE.Object3D, x: number, y: number, z: number, r: number, color: number, lobes = 10) {
   const body = part(parent, pumpkinShape(lobes), paint(color, 0.6), x, y + r * 0.7, z)
   body.scale.setScalar(r)
   const stem = part(parent, cylinder(r * 0.07, r * 0.12, r * 0.35, 6), paint(0x6a7a3a, 0.8), x, y + r * 1.5, z)
@@ -528,7 +528,7 @@ function frostedEvergreen() {
   return bake(group)
 }
 
-function flame(parent: THREE.Object3D, x: number, y: number, z: number, h: number, color: number, lean: number) {
+export function flame(parent: THREE.Object3D, x: number, y: number, z: number, h: number, color: number, lean: number) {
   const shape = lathe('flame', [[0.001, 0], [0.045, 0.03], [0.05, 0.08], [0.032, 0.15], [0.012, 0.21], [0.001, 0.24]], 10)
   const mesh = part(parent, shape, ember(color), x, y, z, false)
   mesh.scale.set(h * 0.55, h, h * 0.55)

@@ -32,8 +32,8 @@ test('the level page shows the level, experience to go, what the next level brin
   expect(sheet).toHaveTextContent('102 experience to level 3')
   expect(sheet).toHaveTextContent('34 / 136')
   expect(sheet).toHaveTextContent('Level 3 brings')
-  expect(chips('New in the shop at level 3')).toEqual(['Lantern', 'Bench'])
-  expect(chips('Further along')).toEqual(['Well', 'Wind chime', 'Bird bath'])
+  expect(chips('New in the shop at level 3')).toEqual(['Lantern', 'Bench', 'Garden table', 'Picnic blanket'])
+  expect(chips('Further along')).toEqual(['Well', 'Raised bed', 'Watering-can stand', 'Adirondack chair', 'Wind chime', 'Large planter'])
   expect(sheet).not.toHaveTextContent(/streak|lose|more coming/i)
 })
 
