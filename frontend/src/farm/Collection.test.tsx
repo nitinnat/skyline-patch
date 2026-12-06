@@ -20,7 +20,7 @@ const owning = (...keys: string[]): FarmOut => ({
 const row = (name: string) => within(screen.getByRole('listitem', { name }))
 
 test('twelve slots by season show owned pieces by name and missing ones as their season', () => {
-  render(<Collection farm={owning('birdhouse', 'leaf_pile', 'leaf_pile')} />)
+  render(<Collection farm={owning('birdhouse', 'leaf_pile', 'leaf_pile')} now="winter" />)
 
   expect(screen.getAllByRole('listitem', { name: /of 3$/ }).map((item) => item.getAttribute('aria-label'))).toEqual([
     'Spring, 1 of 3',
@@ -39,7 +39,7 @@ test('twelve slots by season show owned pieces by name and missing ones as their
 
 test("completing a season's three gives its row a gold border and one chime, once", () => {
   const farm = owning('pumpkin_stack', 'leaf_pile', 'wheelbarrow', 'brazier')
-  const { unmount } = render(<Collection farm={farm} />)
+  const { unmount } = render(<Collection farm={farm} now="autumn" />)
 
   const autumn = screen.getByRole('listitem', { name: 'Autumn, 3 of 3, complete' })
   expect(autumn).toHaveClass('ring-coin')
@@ -48,14 +48,25 @@ test("completing a season's three gives its row a gold border and one chime, onc
   expect(played).toHaveBeenCalledExactlyOnceWith('collected')
 
   unmount()
-  render(<Collection farm={farm} />)
+  render(<Collection farm={farm} now="autumn" />)
 
   expect(screen.getByRole('listitem', { name: 'Autumn, 3 of 3, complete' })).toHaveClass('ring-coin')
   expect(played).toHaveBeenCalledOnce()
 })
 
+test('a season on the shelf names its pieces, and the other seasons keep their names hidden', () => {
+  render(<Collection farm={owning()} now="winter" />)
+
+  expect(row('Winter, 0 of 3').getByText('Frosted evergreen')).toBeInTheDocument()
+  expect(row('Spring, 0 of 3').getAllByRole('listitem').map((slot) => slot.querySelector('span')?.textContent)).toEqual([
+    'Spring',
+    'Spring',
+    'Spring',
+  ])
+})
+
 test('no copy hurries the player', () => {
-  render(<Collection farm={owning()} />)
+  render(<Collection farm={owning()} now="autumn" />)
 
   expect(document.body.textContent).not.toMatch(/left|hurry|last chance|only|before it|ends|gone|miss/i)
 })

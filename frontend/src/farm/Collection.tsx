@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import type { FarmOut } from '../api/types'
 import { CheckIcon, DecorationIcon } from '../components/icons'
 import { play } from '../components/sound'
+import type { Season } from '../world/season'
 import { celebrate, collection, SEASON_NAMES, uncelebrated } from './seasonal'
 
-export function Collection({ farm }: { farm: FarmOut }) {
+export function Collection({ farm, now }: { farm: FarmOut; now: Season }) {
   const rows = collection(farm)
   const [fresh] = useState(() => uncelebrated(rows.filter((row) => row.complete).map((row) => row.season)))
   useEffect(() => {
@@ -68,7 +69,7 @@ export function Collection({ farm }: { farm: FarmOut }) {
                   >
                     <DecorationIcon item={item.key} size={48} className={owned ? '' : 'opacity-[0.16] brightness-0'} />
                     <span className={`text-xs leading-tight font-extrabold ${owned ? '' : 'text-ink-soft'}`}>
-                      {owned ? item.name : name}
+                      {owned || season === now ? item.name : name}
                     </span>
                     {!owned && <span className="sr-only">Not collected yet, on the shop's shelf each {season}</span>}
                   </li>

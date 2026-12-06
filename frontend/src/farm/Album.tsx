@@ -6,6 +6,7 @@ import { GuideIcon } from '../components/icons'
 import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { keysOf } from '../labels'
+import type { Season } from '../world/season'
 import { Collection } from './Collection'
 import { FieldGuidePage } from './FieldGuide'
 import { LevelPage, levelRing, progressValue, Ring, toGo } from './Level'
@@ -69,6 +70,7 @@ export function AlbumSheet({
   farm,
   sightings,
   timezone,
+  season,
   postcards,
   onItem,
   onClose,
@@ -77,6 +79,7 @@ export function AlbumSheet({
   farm: FarmOut
   sightings: Sighting[]
   timezone: string
+  season: Season
   postcards: { canSnap: boolean; snapping: boolean; onSnap: () => void }
   onItem: (key: string) => void
   onClose: () => void
@@ -126,7 +129,7 @@ export function AlbumSheet({
           <PostcardAlbum {...postcards} />
         </Tabs.Panel>
         <Tabs.Panel value="collection">
-          <Collection farm={farm} />
+          <Collection farm={farm} now={season} />
         </Tabs.Panel>
       </Sheet>
     </Tabs.Root>

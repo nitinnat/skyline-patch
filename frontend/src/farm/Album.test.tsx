@@ -15,6 +15,7 @@ const album = (open: AlbumTab) =>
         farm={demoFarm}
         sightings={[]}
         timezone="America/Chicago"
+        season="spring"
         postcards={{ canSnap: true, snapping: false, onSnap: () => {} }}
         onItem={() => {}}
         onClose={() => {}}
