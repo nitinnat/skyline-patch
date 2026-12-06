@@ -614,8 +614,8 @@ export const demoFarm: FarmOut = {
     { key: 'woodpile', name: 'Woodpile', price: 260, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
   ],
   decorations: [
-    { id: 1, item_key: 'bench', x: 8, y: 16 },
-    { id: 2, item_key: 'lantern', x: null, y: null },
+    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
+    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0 },
   ],
   home_level: 0,
   home: [
@@ -625,6 +625,22 @@ export const demoFarm: FarmOut = {
     { key: 'loft', name: 'Loft with a dormer window', level: 19, price: 1200 },
   ],
   land: demoLand,
+  landscape: [],
+  landscaping: [
+    { key: 'gravel', name: 'Gravel', layer: 'ground', price: 2 },
+    { key: 'mulch', name: 'Bark mulch', layer: 'ground', price: 2 },
+    { key: 'flagstone', name: 'Flagstone', layer: 'ground', price: 4 },
+    { key: 'brick', name: 'Brick', layer: 'ground', price: 4 },
+    { key: 'flower_border', name: 'Flower border', layer: 'ground', price: 6 },
+    { key: 'gravel_path', name: 'Gravel path', layer: 'path', price: 3 },
+    { key: 'stone_path', name: 'Stone path', layer: 'path', price: 5 },
+    { key: 'edging', name: 'Stone edging', layer: 'edge', price: 2 },
+    { key: 'hedge', name: 'Hedge', layer: 'edge', price: 8 },
+    { key: 'box_shrub', name: 'Box ball', layer: 'plant', price: 15 },
+    { key: 'flowering_shrub', name: 'Flowering shrub', layer: 'plant', price: 20 },
+    { key: 'conifer', name: 'Slim conifer', layer: 'plant', price: 25 },
+    { key: 'ornamental_tree', name: 'Ornamental tree', layer: 'plant', price: 40 },
+  ],
 }
 
 // The demo garden with all its land bought, as build_layout draws it.
@@ -710,7 +726,7 @@ export const demoOnline: OnlinePlant[] = [
   { common_name: null, scientific_name: 'Clausena excavata', rank: 'species', inat_id: 345598 },
 ]
 
-export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null } }
+export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0 } }
 
 export const demoWeatherNow: WeatherNow = {
   condition: 'partly_cloudy',
@@ -775,6 +791,7 @@ export const handlers = [
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 })),
   http.post('/api/farm/land/:key', ({ params }) => HttpResponse.json({ coins: 100, key: params.key })),
+  http.post('/api/farm/landscape', () => HttpResponse.json({ coins: 90, spent: 10 })),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
   http.get('/api/farm/sightings', () => HttpResponse.json([])),

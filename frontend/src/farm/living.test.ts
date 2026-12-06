@@ -5,7 +5,18 @@ import { demoFarm } from '../test/handlers'
 import { CLEAR } from '../world/weatherModel'
 import { Glow } from './farmModels'
 import { planFarm } from './farmPlan'
-import { archTurn, birdPose, chimeGap, chimeLevel, dialShadow, FLIGHT, LivingDecorations, visitTo, type World } from './living'
+import {
+  archTurn,
+  birdPose,
+  chimeGap,
+  chimeLevel,
+  dialShadow,
+  FLIGHT,
+  LivingDecorations,
+  visitTo,
+  type World,
+  yawFor,
+} from './living'
 import { LIVING, livingModel } from './livingModels'
 import { SEASONAL, seasonalModel } from './seasonalModels'
 
@@ -27,7 +38,7 @@ const seeded = (seed = 3) => () => {
 function layer(keys: string[]) {
   const farm: FarmOut = {
     ...demoFarm,
-    decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: 4 + i * 3, y: 20 })),
+    decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: 4 + i * 3, y: 20, turns: 0 })),
   }
   const made = new LivingDecorations(new Glow(), seeded())
   living.push(made)
@@ -242,6 +253,16 @@ test('an arch opens across a path that runs east to west through it, and north t
   expect(archTurn(map('ttttt', 'tpgpt', 'ttttt'), { x: 2, y: 1 })).toBe(Math.PI / 2)
   expect(archTurn(map('ttptt', 'tggpt', 'ttptt'), { x: 2, y: 1 })).toBe(0)
   expect(archTurn(map('ttttt', 'tgggt', 'ttttt'), { x: 2, y: 1 })).toBe(0)
+})
+
+test('a decoration faces its quarter turns, an arch on top of the way through it, and a sundial always north', () => {
+  const across = { ...demoFarm, layout: { ...demoFarm.layout, rows: ['ttttt', 'tpgpt', 'ttttt'] } }
+  const tile = { x: 2, y: 1 }
+
+  expect(yawFor(across, { key: 'hammock', tile, turns: 1 })).toBeCloseTo(-Math.PI / 2)
+  expect(yawFor(across, { key: 'trellis_arch', tile, turns: 1 })).toBeCloseTo(0)
+  expect(yawFor(across, { key: 'trellis_arch', tile, turns: 2 })).toBeCloseTo(-Math.PI / 2)
+  expect(yawFor(across, { key: 'sundial', tile, turns: 3 })).toBe(0)
 })
 
 test.each(SEASONAL)('the seasonal %s model builds once, shared, and stays on its own tiles', (key) => {

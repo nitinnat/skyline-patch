@@ -1,6 +1,7 @@
 import type { FarmOut, FarmPot, Land, QuestKind, Tiles, Yard } from '../api/types'
 import { RIM } from './follow'
 import { BUILDINGS, owned, type Point } from './grid'
+import { middleOf } from './turns'
 
 export type Ground = 'grass' | 'path' | 'yard' | 'soil'
 export type Building = (typeof BUILDINGS)[number]
@@ -47,6 +48,7 @@ export interface PlannedDecoration {
   id: number
   key: string
   tile: Point
+  turns: number
   x: number
   z: number
 }
@@ -192,8 +194,8 @@ export function planFarm(farm: FarmOut): FarmPlan {
       const middle = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
       return { pot, ...middle, bed: beds.some((yard) => inside(yard, at)), mark: markOf(pot) }
     }),
-    decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y }, item: { w, h } }) =>
-      x === null || y === null ? [] : [{ id, key: item_key, tile: { x, y }, x: x + w / 2, z: y + h / 2 }],
+    decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y, turns }, item }) =>
+      x === null || y === null ? [] : [{ id, key: item_key, tile: { x, y }, turns, ...middleOf(item, { x, y }, turns) }],
     ),
   }
   rows.forEach((row, y) =>

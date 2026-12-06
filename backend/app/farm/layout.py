@@ -180,6 +180,23 @@ def build_layout(areas: Sequence[tuple[int, int, int]], owned: Set[str] = frozen
     )
 
 
+def tile_at(layout: FarmLayout, x: int, y: int) -> str:
+    return layout.rows[y][x] if 0 <= y < layout.height and 0 <= x < layout.width else "t"
+
+
+def can_landscape(layout: FarmLayout, x: int, y: int, layer: str, taken: set[tuple[int, int]]) -> bool:
+    """Ground goes on grass and a plant where a decoration could stand. An edge needs grass on one side and no building
+    or stake on either, so a hedge can line the path but never cut a door, a gate or the path itself off."""
+    if layer == "ground":
+        return tile_at(layout, x, y) == "g"
+    if layer == "plant":
+        return can_place(layout, x, y, taken)
+    sides = ((x, y - 1), (x, y)) if layer == "edge_n" else ((x - 1, y), (x, y))
+    kinds = [tile_at(layout, *side) for side in sides]
+    stakes = {plot.stake for plot in layout.land.values()}
+    return "g" in kinds and not any(kind in "CSH" for kind in kinds) and not any(side in stakes for side in sides)
+
+
 def can_place(layout: FarmLayout, x: int, y: int, taken: set[tuple[int, int]]) -> bool:
     spot = (x, y)
     return (

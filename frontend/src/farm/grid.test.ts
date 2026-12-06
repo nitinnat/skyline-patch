@@ -4,6 +4,7 @@ import { demoFarm, demoLandFarm } from '../test/handlers'
 import {
   arrival,
   blockedTiles,
+  decorationDrop,
   type Direction,
   directionTo,
   findPath,
@@ -52,9 +53,9 @@ const pot = (id: number, tile_x: number, tile_y: number, w = 1, h = 1): FarmPot 
   new_milestone: false,
 })
 
-const BENCH: Decoration = { id: 1, item_key: 'bench', x: 4, y: 8 }
-const STONE: Decoration = { id: 2, item_key: 'stepping_stone', x: 2, y: 8 }
-const STORED: Decoration = { id: 3, item_key: 'lantern', x: null, y: null }
+const BENCH: Decoration = { id: 1, item_key: 'bench', x: 4, y: 8, turns: 0 }
+const STONE: Decoration = { id: 2, item_key: 'stepping_stone', x: 2, y: 8, turns: 0 }
+const STORED: Decoration = { id: 3, item_key: 'lantern', x: null, y: null, turns: 0 }
 
 const farm: FarmOut = {
   coins: 0,
@@ -81,6 +82,8 @@ const farm: FarmOut = {
   home_level: 0,
   home: demoFarm.home,
   land: [],
+  landscape: [],
+  landscaping: demoFarm.landscaping,
 }
 const walled: FarmOut = { ...farm, layout: { ...farm.layout, rows: NO_GATE } }
 const crowded: FarmOut = { ...farm, pots: [pot(1, 4, 6), pot(2, 3, 6), pot(3, 5, 6), pot(4, 4, 5)] }
@@ -164,12 +167,12 @@ test('no decoration goes on a tile under a pot', () => {
   expect(placeable(onGrass, SPAWN, at(1, 6))).toBe(false)
 })
 
-const POND: Decoration = { id: 9, item_key: 'pond', x: null, y: null }
+const POND: Decoration = { id: 9, item_key: 'pond', x: null, y: null, turns: 0 }
 const lawn: FarmOut = {
   ...farm,
   layout: { ...farm.layout, width: 6, height: 5, rows: ['tttttt', 'tggggt', 'tggggt', 'tgggft', 'tttttt'] },
   pots: [],
-  decorations: [POND, { id: 10, item_key: 'bench', x: 4, y: 1 }],
+  decorations: [POND, { id: 10, item_key: 'bench', x: 4, y: 1, turns: 0 }],
 }
 const pond = (x: number, y: number): FarmOut => ({ ...lawn, decorations: [{ ...POND, x, y }] })
 
@@ -201,8 +204,48 @@ test('a placed pond blocks walking and holds every tile of its footprint', () =>
   expect(placeable(placed, at(4, 3), at(2, 2), POND.id)).toBe(true)
 })
 
+const HAMMOCK: Decoration = { id: 13, item_key: 'hammock', x: null, y: null, turns: 0 }
+const hung = (x: number, y: number, turns: number): FarmOut => ({
+  ...lawn,
+  decorations: [lawn.decorations[1], { ...HAMMOCK, x, y, turns }],
+})
+
+test('a turned hammock goes where one tile across and two deep is free', () => {
+  const stored = { ...lawn, decorations: [...lawn.decorations, HAMMOCK] }
+
+  expect(placeable(stored, at(1, 3), at(3, 1), HAMMOCK.id)).toBe(false)
+  expect(placeable(stored, at(1, 3), at(3, 1), HAMMOCK.id, 1)).toBe(true)
+  expect(placeable(stored, at(1, 3), at(4, 2), HAMMOCK.id, 1)).toBe(false)
+  expect(placeable(stored, at(1, 3), at(1, 2), HAMMOCK.id, 3)).toBe(false)
+  expect(spotNear(stored, at(1, 3), cells({ x: 1, y: 1, w: 4, h: 3 }), { x: 3.5, z: 1.5 }, HAMMOCK.id, 1)).toEqual(at(3, 1))
+})
+
+test('a placed turned hammock holds and blocks its turned tiles, not the ones it had unturned', () => {
+  const farm = hung(1, 1, 1)
+  const blocked = blockedTiles(farm)
+
+  expect(blocked.has('1,1') && blocked.has('1,2')).toBe(true)
+  expect(blocked.has('2,1')).toBe(false)
+  expect(freeForDecoration(farm, at(1, 2))).toBe(false)
+  expect(freeForDecoration(farm, at(2, 1))).toBe(true)
+})
+
+test('a decoration dragged in Arrange moves onto free grass, is refused on blocked tiles and stays on its own spot', () => {
+  const farm = hung(1, 1, 1)
+  const hammock = farm.decorations[1]
+  const hero = at(3, 3)
+
+  expect(decorationDrop(farm, hero, hammock, at(2, 1))).toBe('moved')
+  expect(decorationDrop(farm, hero, hammock, at(1, 2))).toBe('moved')
+  expect(decorationDrop(farm, hero, hammock, at(4, 1))).toBe('refused')
+  expect(decorationDrop(farm, hero, hammock, at(4, 2))).toBe('refused')
+  expect(decorationDrop(farm, hero, hammock, at(3, 2))).toBe('refused')
+  expect(decorationDrop(farm, hero, hammock, at(1, 1))).toBe('stayed')
+  expect(decorationDrop(hung(1, 1, 0), hero, { ...hammock, turns: 0 }, at(3, 1))).toBe('refused')
+})
+
 test('a trellis arch is walked through', () => {
-  const arch = { ...lawn, decorations: [{ id: 11, item_key: 'trellis_arch', x: 2, y: 2 }] }
+  const arch = { ...lawn, decorations: [{ id: 11, item_key: 'trellis_arch', x: 2, y: 2, turns: 0 }] }
 
   expect(blockedTiles(arch).has('2,2')).toBe(false)
   expect(freeForDecoration(arch, at(2, 2))).toBe(false)
@@ -501,7 +544,7 @@ test.each<[Point, Direction]>([
 })
 
 test('a hero fenced in by decorations is trapped, and one with a way to the spawn is not', () => {
-  const fenced: FarmOut = { ...farm, decorations: [...farm.decorations, { id: 4, item_key: 'fence', x: 1, y: 7 }] }
+  const fenced: FarmOut = { ...farm, decorations: [...farm.decorations, { id: 4, item_key: 'fence', x: 1, y: 7, turns: 0 }] }
 
   expect(trapped(farm, blockedTiles(farm), at(1, 8))).toBe(false)
   expect(trapped(fenced, blockedTiles(fenced), at(1, 8))).toBe(true)

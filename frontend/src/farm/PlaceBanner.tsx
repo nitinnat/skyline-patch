@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
-import { DecorationIcon } from '../components/icons'
+import { DecorationIcon, TurnIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { bridge } from './bridge'
@@ -10,7 +10,8 @@ import type { FarmAction, Placement } from './farmState'
 import type { Point } from './grid'
 import { Panel } from './Panel'
 
-// Place puts the decoration where it hovers (`aim`, from the farm); a tap on any free spot puts it there.
+// Place puts the decoration where it hovers (`aim`, from the farm); a tap on any free spot puts it there. Turn, or the
+// R key, turns it a quarter while it is aimed.
 export function PlaceBanner({
   placement,
   aim,
@@ -22,13 +23,13 @@ export function PlaceBanner({
   dispatch: (action: FarmAction) => void
   onKeep: () => void
 }) {
-  const { chosen, step } = placement
+  const { chosen, step, turns } = placement
   const { decoration, item } = chosen
   const client = useQueryClient()
   const moving = decoration.x !== null
   const saving = step === 'save'
   const { mutate, error } = useMutation({
-    mutationFn: ({ x, y }: Point) => api.placeDecoration(decoration.id, x, y),
+    mutationFn: ({ x, y }: Point) => api.placeDecoration(decoration.id, x, y, turns),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: keys.farm })
       dispatch({ type: 'placed', chosen })
@@ -49,6 +50,15 @@ export function PlaceBanner({
   useEffect(() => {
     if (!saving) return bridge.on('tile-tap', save)
   }, [saving, save])
+  useEffect(() => {
+    const turn = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]')) return
+      dispatch({ type: 'turn' })
+    }
+    window.addEventListener('keydown', turn)
+    return () => window.removeEventListener('keydown', turn)
+  }, [dispatch])
   return (
     <Panel label={moving ? 'Move a decoration' : 'Place a decoration'}>
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2.5">
@@ -62,6 +72,9 @@ export function PlaceBanner({
           </p>
         </div>
         <div className="flex gap-2">
+          <Button disabled={saving} onClick={() => dispatch({ type: 'turn' })}>
+            <TurnIcon size={18} /> Turn
+          </Button>
           <Button
             look="ghost"
             disabled={saving}
