@@ -8,14 +8,17 @@ import { useToast } from '../components/Toast'
 import { Button, Confirm } from '../components/ui'
 import { count, KIND_LABELS, SUN_LABELS } from '../labels'
 import { PairingPanel } from '../pairing/PairingPanel'
-import { AreaForm, type Draft, draftOf, NEW_AREA } from './AreaForm'
+import { AreaForm, type Draft, draftOf, NEW_AREA, ROOM_LABELS } from './AreaForm'
 import { FirstGarden, GardenDetails } from './GardenDetails'
+import { PlantPicker } from './PlantPicker'
 import { useGardenMutation } from './useGardenMutation'
 import { YardPreview } from './YardPreview'
 
-const describe = (area: Pick<Area, 'width_ft' | 'depth_ft' | 'kind' | 'sun' | 'rain_reaches'>) =>
-  `${area.width_ft} by ${area.depth_ft} feet, ${KIND_LABELS[area.kind].toLowerCase()}, ` +
-  `faces ${SUN_LABELS[area.sun].toLowerCase()}, ${area.rain_reaches ? 'rain reaches it' : 'rain does not reach it'}`
+const describe = (area: Pick<Area, 'width_ft' | 'depth_ft' | 'kind' | 'room' | 'sun' | 'rain_reaches'>) =>
+  area.room
+    ? `${ROOM_LABELS[area.room]} in the cottage, its window faces ${SUN_LABELS[area.sun].toLowerCase()}`
+    : `${area.width_ft} by ${area.depth_ft} feet, ${KIND_LABELS[area.kind].toLowerCase()}, ` +
+      `faces ${SUN_LABELS[area.sun].toLowerCase()}, ${area.rain_reaches ? 'rain reaches it' : 'rain does not reach it'}`
 
 const panel = 'rounded-panel bg-cream p-4 shadow-card ring-1 ring-line sm:p-5'
 
@@ -73,6 +76,7 @@ function NewArea({ onAdded, onCancel }: { onAdded: (area: Area) => void; onCance
 
 function AreaCard({ area, onSaved }: { area: Area; onSaved: (message: string) => void }) {
   const [draft, setDraft] = useState<Draft>()
+  const [planting, setPlanting] = useState(false)
   const save = useGardenMutation((body: Draft) => api.updateArea(area.id, body))
   const close = () => {
     save.reset()
@@ -108,7 +112,7 @@ function AreaCard({ area, onSaved }: { area: Area; onSaved: (message: string) =>
       </li>
     )
   return (
-    <li>
+    <li className="grid gap-2">
       <button
         type="button"
         aria-label={`Edit ${area.name}`}
@@ -132,6 +136,23 @@ function AreaCard({ area, onSaved }: { area: Area; onSaved: (message: string) =>
         </span>
         <ChevronIcon size={20} className="shrink-0 text-ink-soft" />
       </button>
+      {area.room && (
+        <Button size="sm" className="justify-self-start" onClick={() => setPlanting(true)}>
+          <PlusIcon size={16} /> Add plants to {area.name}
+        </Button>
+      )}
+      {planting && (
+        <PlantPicker
+          areaId={area.id}
+          target={{ kind: 'several' }}
+          onClose={() => setPlanting(false)}
+          onAdded={() => {
+            play('plant')
+            setPlanting(false)
+            onSaved(`Plants added to ${area.name}.`)
+          }}
+        />
+      )}
     </li>
   )
 }
@@ -163,7 +184,7 @@ function Areas({ garden, onSaved }: { garden: Garden; onSaved: (message: string)
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Areas</h2>
-          <p className="text-sm text-ink-soft">Each area is a yard on the farm.</p>
+          <p className="text-sm text-ink-soft">Each area is a yard on the farm, or a room in the cottage.</p>
         </div>
         {!adding && (
           <Button size="sm" onClick={() => setAdding(true)}>

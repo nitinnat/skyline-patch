@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Area, AreaCreate, Garden, GardenPatch } from '../api/types'
+import type { Area, AreaCreate, Garden, GardenPatch, PlantingItem } from '../api/types'
 import App from '../App'
 import { demoGarden, demoPlaces, server } from '../test/handlers'
 
@@ -69,7 +69,7 @@ test('first run is three steps on one page: the place, the first area, its plant
     http.post<never, AreaCreate>('/api/areas', async ({ request }) => {
       const body = await request.json()
       posted.push(body)
-      const area: Area = { kind: 'balcony', ...body, id: 5, pots: [] }
+      const area: Area = { kind: 'balcony', room: null, ...body, id: 5, pots: [] }
       garden?.areas.push(area)
       return HttpResponse.json(area, { status: 201 })
     }),
@@ -107,7 +107,7 @@ test('first run is three steps on one page: the place, the first area, its plant
       timezone: 'America/Chicago',
       place_name: 'Demo Town, Nebraska, United States',
     },
-    { name: 'Terrace', width_ft: 5, depth_ft: 2, sun: 'W', rain_reaches: false, kind: 'bed' },
+    { name: 'Terrace', width_ft: 5, depth_ft: 2, sun: 'W', rain_reaches: false, kind: 'bed', room: null },
   ])
 })
 
@@ -206,6 +206,7 @@ test('the area editor redraws the area as the numbers change and saves every fie
     sun: 'NE',
     rain_reaches: false,
     kind: 'bed',
+    room: null,
   })
 })
 
@@ -229,7 +230,7 @@ test('a new area is drawn while it is filled in and added with its kind', async 
     http.post<never, AreaCreate>('/api/areas', async ({ request }) => {
       const body = await request.json()
       posted(body)
-      const area: Area = { kind: 'balcony', ...body, id: 3, pots: [] }
+      const area: Area = { kind: 'balcony', room: null, ...body, id: 3, pots: [] }
       garden.areas.push(area)
       return HttpResponse.json(area, { status: 201 })
     }),
@@ -252,8 +253,72 @@ test('a new area is drawn while it is filled in and added with its kind', async 
     sun: 'S',
     rain_reaches: false,
     kind: 'balcony',
+    room: null,
   })
   expect(screen.queryByRole('form', { name: 'New area' })).not.toBeInTheDocument()
+})
+
+test('an indoor area is a cottage room: its size is the room, its window sets the light, and rain never reaches it', async () => {
+  const garden = serveGarden()
+  const posted = vi.fn()
+  server.use(
+    http.post<never, AreaCreate>('/api/areas', async ({ request }) => {
+      const body = await request.json()
+      posted(body)
+      const area: Area = { kind: 'balcony', room: null, ...body, id: 3, pots: [] }
+      garden.areas.push(area)
+      return HttpResponse.json(area, { status: 201 })
+    }),
+  )
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Add area' }))
+  const form = within(screen.getByRole('form', { name: 'New area' }))
+  await user.type(form.getByLabelText('Name'), 'Kitchen plants')
+  await user.click(form.getByLabelText('Rain reaches it'))
+  await user.click(form.getByRole('button', { name: 'Indoors' }))
+  expect(form.getByRole('button', { name: 'Living room' })).toHaveAttribute('aria-pressed', 'true')
+  expect(drawn()).toBe('Indoors, 8 by 6 feet, facing S')
+  expect(form.queryByRole('button', { name: 'Wider' })).not.toBeInTheDocument()
+  expect(form.queryByLabelText('Rain reaches it')).not.toBeInTheDocument()
+  expect(form.getByRole('group', { name: 'Window faces' })).toBeInTheDocument()
+  await user.click(form.getByRole('button', { name: 'Kitchen' }))
+  await user.click(form.getByRole('button', { name: 'East' }))
+  expect(drawn()).toBe('Indoors, 6 by 6 feet, facing E')
+  await user.click(form.getByRole('button', { name: 'Add area' }))
+
+  expect(await screen.findByText('Kitchen in the cottage, its window faces east')).toBeInTheDocument()
+  expect(posted).toHaveBeenCalledWith({
+    name: 'Kitchen plants',
+    width_ft: 6,
+    depth_ft: 6,
+    sun: 'E',
+    rain_reaches: false,
+    kind: 'indoor',
+    room: 'kitchen',
+  })
+})
+
+test('a room takes its plants from the catalogue in Setup, since it is not a yard on the farm', async () => {
+  const garden = serveGarden()
+  garden.areas.push({ id: 3, name: 'Living room', width_ft: 8, depth_ft: 6, sun: 'W', rain_reaches: false, kind: 'indoor', room: 'living', pots: [] })
+  const planted = vi.fn()
+  server.use(
+    http.post<{ id: string }, { items: PlantingItem[] }>('/api/areas/:id/plantings', async ({ params, request }) => {
+      planted(params.id, await request.json())
+      return HttpResponse.json([], { status: 201 })
+    }),
+  )
+  const user = renderSetup()
+
+  expect(screen.queryByRole('button', { name: 'Add plants to Front yard' })).not.toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Add plants to Living room' }))
+  await user.type(screen.getByRole('searchbox', { name: 'Search plants' }), 'tulsi')
+  await user.click(await screen.findByRole('button', { name: /Tulsi/ }))
+  await user.click(screen.getByRole('button', { name: 'Place 1 plant' }))
+
+  expect(await screen.findByText('Plants added to Living room.')).toBeInTheDocument()
+  expect(planted).toHaveBeenCalledWith('3', { items: [{ catalogue_key: 'tulsi', stage: 'growing', size: 'M', count: 1 }] })
 })
 
 test('removing an area says its history stays', async () => {
