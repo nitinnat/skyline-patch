@@ -1,4 +1,6 @@
 import type { CareAction, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Place } from '../interior/scenes'
+import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 import type { Stroke, Tool } from './landscape'
@@ -78,6 +80,9 @@ type Events = {
   'landscape-stroke': Stroke
   'stroke-preview': { count: number; cost: number } | null
   'clear-stroke': null
+  'enter-building': InteriorKey
+  'leave-building': null
+  'place-changed': Place
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -136,6 +141,9 @@ const listeners: Listeners = {
   'landscape-stroke': new Set(),
   'stroke-preview': new Set(),
   'clear-stroke': new Set(),
+  'enter-building': new Set(),
+  'leave-building': new Set(),
+  'place-changed': new Set(),
 }
 
 export const bridge = {

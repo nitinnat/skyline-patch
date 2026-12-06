@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, WeatherNow } from '../api/types'
+import type { Place } from '../interior/scenes'
 import type { SeasonNow } from '../world/season'
 import { bridge, type PlaceMode } from './bridge'
 
@@ -25,6 +26,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   const [game, setGame] = useState<Game>('loading')
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
+  const [place, setPlace] = useState<Place>({ kind: 'farm' })
   const { latitude, longitude, timezone } = where
   const { farm, editing, placing, weather, frost, sheetPot, sightings } = state
 
@@ -34,11 +36,13 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     let stop: (() => void) | undefined
     let gone = false
-    import('./FarmScene3D')
-      .then(({ startFarm }) => {
+    const off = bridge.on('place-changed', setPlace)
+    import('./world')
+      .then(({ startWorld }) => {
         if (gone || !holder.current) return
         const { farm: current, editing: arranging, placing: chosen, season } = latest.current
-        stop = startFarm(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season })
+        setPlace({ kind: 'farm' })
+        stop = startWorld(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season })
         setGame('ready')
         setGeneration((count) => count + 1)
       })
@@ -48,6 +52,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
       })
     return () => {
       gone = true
+      off()
       stop?.()
     }
   }, [attempt, latitude, longitude, timezone])
@@ -71,6 +76,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     holder,
     game,
     generation,
+    place,
     retry() {
       setGame('loading')
       setAttempt((count) => count + 1)

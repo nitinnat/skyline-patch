@@ -76,6 +76,23 @@ function BuiltLabel({ name, onDone }: { name: string; onDone: () => void }) {
   )
 }
 
+// The name of the building just walked into, shown for a moment under the header.
+function PlaceTitle({ name }: { name: string }) {
+  const [shown, setShown] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(false), 2400)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <p
+      role="status"
+      className={`glass pointer-events-none absolute top-[calc(var(--hud-bottom)+0.75rem)] left-1/2 z-10 -translate-x-1/2 rounded-full px-5 py-1.5 font-display text-lg font-semibold transition-opacity duration-500 ease-(--ease-out) starting:opacity-0 ${shown ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {name}
+    </p>
+  )
+}
+
 function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const today = useToday()
   const live = useWeatherNow().data
@@ -139,10 +156,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     season,
     sightings: met,
   })
+  const inside = scene.place.kind === 'inside'
   useSeasonTurn(
     garden,
     season.season,
-    scene.game === 'ready',
+    scene.game === 'ready' && !inside,
     useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
   )
   const savePostcard = useSavePostcard()
@@ -403,7 +421,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           today={today.data}
           now={weather}
           choice={choice}
-          yards={yards}
+          yards={inside ? [] : yards}
           yard={yard}
           onWeather={openWeather}
           onAlbum={() => openAlbum('level')}
@@ -454,7 +472,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         ref={base}
         className={`pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
       >
-        {scene.game === 'ready' && current?.kind !== 'season' && <MapControls className="absolute right-3 bottom-full mb-3" />}
+        {scene.game === 'ready' && current?.kind !== 'season' && !inside && <MapControls className="absolute right-3 bottom-full mb-3" />}
         {banner}
         <div className="grid w-full justify-items-center gap-3">
           {editing ? (
@@ -581,7 +599,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             sightings={sightings ?? []}
             timezone={garden.timezone}
             postcards={{
-              canSnap: scene.game === 'ready',
+              canSnap: scene.game === 'ready' && !inside,
               snapping: savePostcard.isPending,
               onSnap: () => {
                 play('tap')
@@ -613,7 +631,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
-      {!editing && <LandTags land={farm.land} />}
+      {!inside && !editing && <LandTags land={farm.land} />}
+      {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}
