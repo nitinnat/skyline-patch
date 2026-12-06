@@ -16,6 +16,7 @@ export type Moment =
   | { kind: 'visitor'; slot: number; name: string }
   | { kind: 'level'; level: number; unlocked: string[] }
   | { kind: 'land'; land: Land }
+  | { kind: 'round'; looked: number; of: number; coins: number }
   | { kind: 'wrap'; wrap: WrapUp }
 
 export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }
@@ -29,11 +30,17 @@ const RANK: Record<Moment['kind'], number> = {
   visitor: 5,
   level: 6,
   land: 6,
-  wrap: 7,
+  round: 7,
+  wrap: 8,
 }
 
-export const showing = (queue: Moment[], busy = false) =>
-  queue[0]?.kind === 'visit' || (busy && queue[0]?.kind === 'level') ? undefined : queue[0]
+// A level-up and a round's finish wait for the coins in flight to reach the counter.
+const AFTER_COINS: Moment['kind'][] = ['level', 'round']
+
+export function showing(queue: Moment[], busy = false) {
+  const [head] = queue
+  return head?.kind === 'visit' || (busy && head && AFTER_COINS.includes(head.kind)) ? undefined : head
+}
 
 export function rewardsReducer(queue: Moment[], action: RewardAction): Moment[] {
   if (action.type === 'next') return showing(queue) ? queue.slice(1) : queue
@@ -75,6 +82,11 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
   land: () => {
     play('levelup')
     buzz([14, 70, 22])
+  },
+  round: () => {
+    play('wrapup')
+    buzz([10, 60, 16])
+    bridge.emit('celebrate', null)
   },
   wrap: () => play('wrapup'),
   season: (moment) => {

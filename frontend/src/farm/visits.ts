@@ -2,25 +2,35 @@ import type { CareAction, FarmPot, QuestKind } from '../api/types'
 import type { Point } from './grid'
 import { ACTION_SECONDS, type Action } from '../world/heroAnim'
 
-export type Visit = { potId: number; kind: QuestKind; care: CareAction }
-export type VisitState = { visit: Visit; phase: 'walking' } | { visit: Visit; phase: 'acting'; elapsed: number }
+// A morning round's stop walks him to a pot and stands him beside it, facing it, to be asked its quests there.
+export type QuestVisit = { potId: number; kind: QuestKind; care: CareAction }
+export type Visit = QuestVisit | { potId: number; kind: 'stop' }
+export type VisitState<V extends Visit = Visit> = { visit: V; phase: 'walking' } | { visit: V; phase: 'acting'; elapsed: number }
 
-export const actionFor = (kind: QuestKind): Action => (kind === 'water' ? 'water' : 'wave')
+const STOP_SECONDS = 0.3
 
-// The splash lands while the can is tipped; a cloche goes on or comes off as the hero finishes.
-export const effectAt = (kind: QuestKind) => ACTION_SECONDS[actionFor(kind)] * (kind === 'water' ? 0.4 : 1)
+export const actionFor = (kind: Visit['kind']): Action | null =>
+  kind === 'stop' ? null : kind === 'water' ? 'water' : 'wave'
 
-export const heldShelter = (kind: QuestKind): boolean | null =>
+const lasts = (kind: Visit['kind']) => {
+  const action = actionFor(kind)
+  return action ? ACTION_SECONDS[action] : STOP_SECONDS
+}
+
+// The splash lands while the can is tipped; a cloche goes on or comes off, or a stop arrives, as the hero finishes.
+export const effectAt = (kind: Visit['kind']) => lasts(kind) * (kind === 'water' ? 0.4 : 1)
+
+export const heldShelter = (kind: Visit['kind']): boolean | null =>
   kind === 'protect' ? false : kind === 'bring_out' ? true : null
 
-export function act(
-  state: VisitState & { phase: 'acting' },
+export function act<V extends Visit>(
+  state: VisitState<V> & { phase: 'acting' },
   dt: number,
-): { state: VisitState | null; land: boolean } {
+): { state: VisitState<V> | null; land: boolean } {
   const at = effectAt(state.visit.kind)
   const elapsed = state.elapsed + dt
   const land = state.elapsed < at && elapsed >= at
-  return { state: elapsed >= ACTION_SECONDS[actionFor(state.visit.kind)] ? null : { ...state, elapsed }, land }
+  return { state: elapsed >= lasts(state.visit.kind) ? null : { ...state, elapsed }, land }
 }
 
 // The pot tile next to him, if any: he acts only from beside the pot, not wherever a route lost to a refetch left him.

@@ -119,6 +119,16 @@
   }
 }
 
+@keyframes brighten {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+}
+
 @keyframes ring-pulse {
   from {
     opacity: 0.9;

@@ -121,10 +121,10 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     this.acting = null
   }
 
-  act(action: Action, { at, face }: { at: { x: number; z: number }; face: number }) {
+  act(action: Action | null, { at, face }: { at: { x: number; z: number }; face: number }) {
     this.facing = face
     this.standing = new THREE.Vector3(at.x, 0.02, at.z)
-    this.acting = { action, left: ACTION_SECONDS[action] }
+    this.acting = action && { action, left: ACTION_SECONDS[action] }
   }
 
   // A tap's route, or `undefined` to keep walking where he was going. `opened` is a panel the tap opened at once.

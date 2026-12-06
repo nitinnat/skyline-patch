@@ -1,0 +1,116 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import App from '../App'
+import { demoAction, demoToday, server } from '../test/handlers'
+import { bridge } from './bridge'
+
+vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
+
+const offs: (() => void)[] = []
+afterEach(() => offs.splice(0).forEach((off) => off()))
+
+// Today as the server keeps it: each answer marks its quest done, and is counted once.
+function serveGarden(paid = demoAction) {
+  const today = structuredClone(demoToday)
+  const answers = vi.fn()
+  const answer = (id: number) => {
+    answers(id)
+    const quest = today.quests.find((q) => q.id === id)
+    if (quest) quest.status = 'done'
+    return HttpResponse.json(paid)
+  }
+  server.use(
+    http.get('/api/today', () => HttpResponse.json(today)),
+    http.post('/api/quests/:id/complete', ({ params }) => answer(Number(params.id))),
+    http.post('/api/pots/:id/water', ({ params }) => answer(today.quests.find((q) => q.pot_id === Number(params.id))!.id)),
+  )
+  return answers
+}
+
+function listen() {
+  const walks: number[][] = []
+  const ends = vi.fn()
+  offs.push(bridge.on('round-to', (potIds) => walks.push(potIds)), bridge.on('round-end', ends))
+  return { walks, ends }
+}
+
+async function startRound() {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  await screen.findByRole('button', { name: 'Zoom in' })
+  await user.click(await screen.findByRole('button', { name: /^Today/ }))
+  const today = within(await screen.findByRole('dialog', { name: 'Today' }))
+  await user.click(await today.findByRole('button', { name: /Start my round/ }))
+  return { user, round: within(await screen.findByRole('region', { name: 'Morning round' })) }
+}
+
+const arrive = (potId: number) => act(() => bridge.emit('round-at', potId))
+
+test('Start my round closes Today and walks him to the nearest pot with a quest, asking its quests at its side', async () => {
+  const answers = serveGarden()
+  const { walks } = listen()
+  const { user, round } = await startRound()
+
+  expect(screen.queryByRole('dialog', { name: 'Today' })).not.toBeInTheDocument()
+  expect(round.getByText('1 of 4')).toBeInTheDocument()
+  expect(round.getByText('On to the next plant')).toBeInTheDocument()
+  expect(walks).toEqual([[1, 2, 4]])
+
+  arrive(2)
+  await user.click(await round.findByRole('button', { name: 'Sheltered it' }))
+  await user.click(await round.findByRole('button', { name: 'Looks good' }))
+
+  expect(await round.findByText('On to the next plant')).toBeInTheDocument()
+  expect(round.getByText('3 of 4')).toBeInTheDocument()
+  expect(walks).toEqual([[1, 2, 4], [1, 4]])
+  expect(answers.mock.calls).toEqual([[3], [5]])
+})
+
+test('every answer of the round pays once, then a finish counts them and the view comes back', async () => {
+  const answers = serveGarden({ ...demoAction, coins_earned: 0, message: 'Thanks.' })
+  const { ends } = listen()
+  const { user, round } = await startRound()
+
+  arrive(1)
+  await user.click(await round.findByRole('button', { name: 'Watered' }))
+  await round.findByText('On to the next plant')
+  arrive(2)
+  await user.click(await round.findByRole('button', { name: 'Sheltered it' }))
+  await user.click(await round.findByRole('button', { name: 'Looks good' }))
+  await round.findByText('On to the next plant')
+  arrive(4)
+  await user.click(await round.findByRole('button', { name: 'Brought it out' }))
+
+  expect(await screen.findByText('All 4 looked after', {}, { timeout: 6000 })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
+  expect(ends).toHaveBeenCalledOnce()
+  expect(answers.mock.calls).toEqual([[1], [3], [5], [4]])
+}, 10_000)
+
+test('a pot can be passed by, and ending the round is free: the rest wait in Today', async () => {
+  const answers = serveGarden()
+  const { walks, ends } = listen()
+  const { user, round } = await startRound()
+
+  arrive(4)
+  await user.click(await round.findByRole('button', { name: 'Not now, next plant' }))
+  expect(walks).toEqual([[1, 2, 4], [1, 2]])
+  await user.click(round.getByRole('button', { name: 'End round' }))
+
+  expect(await screen.findByText('Round ended. The rest wait in Today.')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Today/ })).toBeInTheDocument()
+  expect(ends).toHaveBeenCalledOnce()
+  expect(answers).not.toHaveBeenCalled()
+})

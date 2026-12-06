@@ -4,7 +4,7 @@ import { demoFarm } from '../test/handlers'
 import { act, actionFor, effectAt, heldShelter, nearestFirst, stance, touching, type VisitState } from './visits'
 
 const acting = (kind: VisitState['visit']['kind']): VisitState & { phase: 'acting' } => ({
-  visit: { potId: 1, kind, care: kind === 'water' ? 'watered' : 'sheltered' },
+  visit: kind === 'stop' ? { potId: 1, kind } : { potId: 1, kind, care: kind === 'water' ? 'watered' : 'sheltered' },
   phase: 'acting',
   elapsed: 0,
 })
@@ -42,6 +42,15 @@ test('a cloche change lands once, as the action ends', () => {
   expect(landed).toHaveLength(1)
   expect(landed[0]).toBeCloseTo(ended)
   expect(effectAt('bring_out')).toBe(ACTION_SECONDS.wave)
+})
+
+test("a round's stop arrives once, as he settles beside the pot, with no action of his own", () => {
+  const { landed, ended } = run(acting('stop'))
+  expect(actionFor('stop')).toBeNull()
+  expect(heldShelter('stop')).toBeNull()
+  expect(landed).toHaveLength(1)
+  expect(landed[0]).toBeCloseTo(ended)
+  expect(ended).toBeLessThan(0.5)
 })
 
 test('a pot keeps the cloche it had before the answer until the action lands', () => {

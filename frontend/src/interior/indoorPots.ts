@@ -7,7 +7,7 @@ import { disposeOwned, merged } from '../farm/farmModels'
 import { markOf } from '../farm/farmPlan'
 import type { Point } from '../farm/grid'
 import type { HeroWalker } from '../farm/heroWalker'
-import { act, actionFor, effectAt, stance, type Visit, type VisitState } from '../farm/visits'
+import { act, actionFor, effectAt, type QuestVisit, stance, type VisitState } from '../farm/visits'
 import { playReaction, playWaterSplash } from '../world'
 import { reducedMotion } from '../world/motion'
 import { only, type SeasonNow } from '../world/season'
@@ -146,8 +146,8 @@ export class IndoorPlants {
   private placed: PlacedPot[] = []
   private drawn = ''
   private readonly models = new Map<number, THREE.Object3D>()
-  private visits: Visit[] = []
-  private visiting: VisitState | null = null
+  private visits: QuestVisit[] = []
+  private visiting: VisitState<QuestVisit> | null = null
   private pending = false
 
   constructor(private readonly host: IndoorHost) {}
@@ -242,7 +242,7 @@ export class IndoorPlants {
   }
 
   // The answer lands: water splashes into the pot, the plant reacts, and the coins fly from where it shows.
-  private land({ potId, kind, care }: Visit) {
+  private land({ potId, kind, care }: QuestVisit) {
     const model = this.models.get(potId)
     bridge.emit('visit-landed', { potId, at: model ? this.host.screenAt(model.position) : null })
     if (!model) return
