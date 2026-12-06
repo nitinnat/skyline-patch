@@ -20,7 +20,7 @@ import {
 import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
-import { frostFor, type Ground, setFrost } from '../world/frost'
+import { frostFor, type Ground, lies, setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
@@ -75,7 +75,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
-import { FACING, farmGround, HeroWalker } from './heroWalker'
+import { FACING, fadesIn, farmGround, HeroWalker } from './heroWalker'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
@@ -298,13 +298,14 @@ export class FarmScene3D implements Surface {
     this.walker.stand(this.walker.tile)
   }
 
-  // What he comes to rest at: a building with an inside takes him in, anything else is the page's to open.
-  private interact(interaction: Interaction | null) {
+  // What he comes to rest at: a building with an inside takes him in, anything else is the page's to open. On the way
+  // to a far door the fade takes him in while he walks on.
+  private interact(interaction: Interaction | null, walking = false) {
     const inside = interiorFor(interaction)
     if (!inside) return bridge.emit('interact', interaction)
     if (this.placing !== null || this.editing) return
     this.cancelVisits()
-    this.walker.stop()
+    if (!walking) this.walker.stop()
     bridge.emit('enter-building', inside)
   }
 
@@ -539,7 +540,7 @@ export class FarmScene3D implements Surface {
 
   setGround(ground: Ground) {
     this.ground = ground
-    this.weather?.lie(ground === 'snowed')
+    this.weather?.lie(lies(ground))
   }
 
   private setGlow(level: number) {
@@ -881,9 +882,11 @@ export class FarmScene3D implements Surface {
     const opened = panelAt(this.farm, tile)
     const inside = interiorFor(opened)
     if (opened && !inside) bridge.emit('interact', opened)
-    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened)
+    const gait = opened || 'open' in action ? 'hurry' : 'stroll'
+    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, gait)
     this.overlay.walkTo(this.walker.destination)
-    if (inside && action.route?.length === 0 && !this.walker.moving) this.interact(opened)
+    if (inside && action.route && fadesIn(action.route)) this.interact(opened, true)
+    else if (inside && action.route?.length === 0 && !this.walker.moving) this.interact(opened)
   }
 
   // Bought land clears in the world while the camera glides to it, then the farm it was bought in is drawn and the

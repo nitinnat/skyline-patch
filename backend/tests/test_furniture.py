@@ -52,6 +52,13 @@ def test_the_catalogue_furnishes_a_home_with_every_kind_of_piece():
     assert all(piece.w == piece.h == 1 for piece in FURNITURE if piece.spot in ("wall", "window"))
 
 
+def test_no_shop_piece_is_named_after_the_cottage_stove_built_into_the_home():
+    names = {piece.name for piece in FURNITURE}
+
+    assert "Wood stove" not in names
+    assert {"Enamel stove"} <= names
+
+
 def test_prices_start_small_and_rise_with_the_level_and_something_unlocks_every_few_levels():
     levels = sorted({piece.level for piece in FURNITURE})
     first = [piece.price for piece in FURNITURE if piece.level == 1]

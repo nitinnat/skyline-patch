@@ -27,8 +27,10 @@ export function groundOf(now: WeatherNow | undefined, day: Weather | null): Grou
 
 // The rime and the glints for the ground at an evening glow from 0 by day to 1 at night: frozen ground keeps a thin
 // rime that glints in the sun, and a frost forecast only shows as the evening comes on.
+export const lies = (ground: Ground) => ground === 'snowed' || ground === 'snowing'
+
 export function frostFor(ground: Ground, glow: number): [number, number] {
-  if (ground === 'snowed' || ground === 'freezing') {
+  if (lies(ground) || ground === 'freezing') {
     const cover = 0.25 + 0.75 * glow
     return [cover, cover]
   }

@@ -10,7 +10,9 @@ import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
-import { BUILDINGS, placeable, pointOf } from './grid'
+import { BUILDINGS, blockedTiles, findPath, placeable, pointOf } from './grid'
+import { fadesIn } from './heroWalker'
+import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
@@ -1318,6 +1320,49 @@ test('coming back out, he stands on the cottage doorstep facing out, and nothing
   expect(hero?.position.z).toBeCloseTo(5.5)
   expect(hero?.rotation.y).toBeCloseTo(0)
   expect(enter).not.toHaveBeenCalled()
+})
+
+test('a door tap takes him inside within 3 s from anywhere on the farm: a quick hurry when near, a fade on the way when far', () => {
+  const farm = structuredClone(demoLandFarm)
+  const { scene } = mount(farm)
+  const enter = vi.fn()
+  offs.push(bridge.on('enter-building', enter))
+  const blocked = blockedTiles(farm)
+  const tiles = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
+  for (const name of BUILDINGS) {
+    const { door, ...body } = farm.layout[name]
+    const trips = tiles.flatMap((at) => {
+      const route = findPath(farm, blocked, at, pointOf(door))
+      return route?.length ? [{ at, route }] : []
+    })
+    const near = trips.filter(({ route }) => !fadesIn(route))
+    const far = trips.filter(({ route }) => fadesIn(route))
+    const farthest = (list: typeof trips) => list.reduce((best, trip) => (trip.route.length > best.route.length ? trip : best))
+    for (const { at: start } of [near[0], farthest(near), far[0], farthest(far)]) {
+      scene.arriveAt(start)
+      enter.mockClear()
+      vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: body.x, y: body.y })
+      scene.tap(400, 300)
+      let waited = 0
+      while (!enter.mock.calls.length && waited < 3) {
+        scene.tick(1 / 30)
+        waited += 1 / 30
+      }
+      expect(enter, `${name} from ${start.x},${start.y}`).toHaveBeenCalledWith(name)
+      expect(waited * 1000 + FADE_MS).toBeLessThanOrEqual(3000)
+    }
+  }
+})
+
+test('a tap on a pot opens its sheet at once, before he takes a step', () => {
+  const { scene } = mount()
+  const open = vi.fn()
+  offs.push(bridge.on('open-pot', open))
+  vi.spyOn(scene, 'tileUnder').mockReturnValue(pointOf(first.tiles[0]))
+
+  scene.tap(400, 300)
+
+  expect(open).toHaveBeenCalledExactlyOnceWith(first.id)
 })
 
 const PHONE: [number, number] = [390, 844]
