@@ -348,12 +348,13 @@ export class InteriorScene {
     this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked, this.stations()))
   }
 
-  // Where the way out shows, on the doorstep below the gardener's feet, while it is in the part of the view nothing
-  // covers. Otherwise it is an arrow pinned to the edge of that part, turned toward the door.
+  // Where the way out shows, on the doorstep below the gardener's feet, while it is far enough inside the part of the
+  // view nothing covers that no cover clips it. Otherwise it is an arrow pinned to the edge of that part, turned toward
+  // the door.
   private doorAt() {
     const { outside } = entrance(this.interior.plan)
     const door = this.pixel(new THREE.Vector3(outside.x + 0.5, 0, outside.y + 0.3).project(this.stage.camera))
-    if (this.uncovered(door)) return { ...door, angle: null }
+    if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null }
     const { x, y, w, h } = this.within(this.inset)
     const cx = x + w / 2
     const cy = y + h / 2
@@ -363,11 +364,13 @@ export class InteriorScene {
     return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI) }
   }
 
-  // A point on screen, if it is in the part of the view nothing covers.
-  private uncovered(spot: { x: number; y: number } | null) {
+  // A point on screen, if it is in the part of the view nothing covers, at least `margin` pixels inside it.
+  private uncovered(spot: { x: number; y: number } | null, margin = 0) {
     const { left, right, top, bottom } = this.inset
     const { width, height } = this.view
-    return spot && spot.x > left && spot.x < width - right && spot.y > top && spot.y < height - bottom ? spot : null
+    return spot && spot.x > left + margin && spot.x < width - right - margin && spot.y > top + margin && spot.y < height - bottom - margin
+      ? spot
+      : null
   }
 
   private pixel(seen: THREE.Vector3) {
@@ -494,19 +497,24 @@ export class InteriorScene {
     return this.within({ ...(this.rest ?? this.inset), right: this.inset.right })
   }
 
-  // The whole floor where it fits the resting view at the angle the camera keeps; on a narrow screen the floor's whole
-  // depth fills the view, which pans from side to side with the gardener and stops at the walls. The back wall's top
-  // shows where the ground beyond it would, and only the gardener stands tall at the front, where the walls are cut
-  // low. Whatever covers the view now pans it just enough to keep him clear of it.
+  // The whole floor where it fits the resting view at the angle the camera keeps, and still, smaller, beside a sheet;
+  // on a narrow screen the floor's whole depth fills the view, which pans from side to side with the gardener and stops
+  // at the walls. The back wall's top shows where the ground beyond it would, and only the gardener stands tall at the
+  // front, where the walls are cut low. Whatever covers the view now pans it just enough to keep him clear of it.
   framing(hero: Ground) {
     const { width, depth } = extent(this.interior.plan)
     const open = this.framed()
     const aspect = open.w / open.h
     const floor = { left: -0.3, right: width + 0.3, top: -0.3 - WALL_TALL * Math.tan(TILT), bottom: depth + 0.6 }
-    const whole = frameGround(floor, aspect, HERO_TALL, 0.94, FOV, TILT)
     const middle = (floor.left + floor.right) / 2
-    const deep = frameGround({ ...floor, left: middle, right: middle }, aspect, HERO_TALL, 0.94, FOV, TILT)
-    const fitted = whole.distance <= deep.distance * WHOLE_REACH
+    const shots = (shape: number) => ({
+      whole: frameGround(floor, shape, HERO_TALL, 0.94, FOV, TILT),
+      deep: frameGround({ ...floor, left: middle, right: middle }, shape, HERO_TALL, 0.94, FOV, TILT),
+    })
+    const { whole, deep } = shots(aspect)
+    const resting = this.within(this.rest ?? this.inset)
+    const atRest = shots(resting.w / resting.h)
+    const fitted = atRest.whole.distance <= atRest.deep.distance * WHOLE_REACH
     const { distance } = fitted ? whole : deep
     const z = (fitted ? whole : deep).focus.z
     const [unit] = screenOf({ x: 1, z: depth }, { x: 0, z }, distance, aspect, FOV, TILT)
