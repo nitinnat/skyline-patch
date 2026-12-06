@@ -8,6 +8,8 @@ import { InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
 import { SHADOW_ONLY } from './shell'
+import { extent } from './plan'
+import { FOV, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
 
 vi.mock('../world/hero', async (importOriginal) => ({
@@ -50,6 +52,12 @@ function mount(farm: FarmOut = structuredClone(demoFarm), reduced = false, [widt
   const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm, 'summer')
   scenes.push(scene)
   return { scene, stage }
+}
+
+const screenAt = (stage: Stage, x: number, y: number, z: number): [number, number] => {
+  stage.camera.updateMatrixWorld()
+  const at = new THREE.Vector3(x, y, z).project(stage.camera)
+  return [((at.x + 1) / 2) * 800, ((1 - at.y) / 2) * 600]
 }
 
 const run = (scene: InteriorScene, seconds: number) => {
@@ -115,6 +123,50 @@ test('a tap on the doorway walks him out', () => {
   expect(leave).toHaveBeenCalledOnce()
 })
 
+test('a tap on a wall walks him to the floor in front of it, on the side the camera sees', () => {
+  const { scene, stage } = mount()
+  run(scene, 1)
+  const tile = () => {
+    const { x, z } = hero(stage) ?? new THREE.Vector3()
+    return [Math.floor(x), Math.floor(z)]
+  }
+
+  scene.tap(...screenAt(stage, 7.5, 1.6, 0))
+  run(scene, 4)
+  expect(tile()).toEqual([7, 0])
+
+  scene.tap(...screenAt(stage, 7.88, 2, 4.3))
+  run(scene, 4)
+  expect(tile()).toEqual([7, 4])
+})
+
+test('tapping the way out walks him out through the front door, and the door glows', () => {
+  const { scene, stage } = mount()
+  const leave = vi.fn()
+  offs.push(bridge.on('leave-building', leave))
+  run(scene, 1)
+  scene.tap(...screenAt(stage, 12.5, 0, 4.5))
+  run(scene, 4)
+
+  scene.walkOut()
+  run(scene, 6)
+
+  expect(leave).toHaveBeenCalledOnce()
+  expect(stage.scene.getObjectByName('door-glow')).toBeDefined()
+})
+
+test('the way out is placed over the front door, and hidden while arranging', () => {
+  const { scene } = mount()
+  const door = vi.fn()
+  offs.push(bridge.on('door-at', door))
+  run(scene, 1)
+  expect(door).toHaveBeenLastCalledWith({ x: expect.any(Number), y: expect.any(Number) })
+
+  scene.setArranging(true)
+  run(scene, 0.1)
+  expect(door).toHaveBeenLastCalledWith(null)
+})
+
 test('the hearth and the loft ladder are built in as the home level reaches them', () => {
   const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: 0 })
   const triangles = () => {
@@ -153,13 +205,83 @@ test('the room dims and its lamps come on under heavy cloud, through the stage s
   expect(stage.setSky).toHaveBeenLastCalledWith(expect.objectContaining({ cloud: expect.closeTo(0.95, 1) }))
 })
 
-test('the camera frames the whole floor on a wide screen and follows him across it on a narrow one', () => {
+// Where a point shows in the open view, in pixels, for a framing of a view `width` by `height` under the HUD and dock.
+const pixelOf = (framing: { focus: { x: number; z: number }; distance: number }, [width, height]: number[], point: { x: number; y?: number; z: number }) => {
+  const open = { w: width, h: height - PHONE_INSET.top - PHONE_INSET.bottom }
+  const [x, y] = shownAt(point, framing.focus, framing.distance, open.w / open.h, FOV, 0.84)
+  return { x: ((x + 1) / 2) * open.w, y: PHONE_INSET.top + ((1 - y) / 2) * open.h }
+}
+const PHONE = [390, 844]
+const PHONE_INSET = { left: 0, right: 0, top: 110, bottom: 160 }
+
+test('on a laptop the camera frames the whole floor, wherever he stands', () => {
   const { scene } = mount(structuredClone(demoFarm), false, [1440, 900])
+  const framing = scene.framing({ x: 1.5, z: 3.5 })
 
-  expect(scene.framing(1).focus.x).toBeCloseTo(scene.framing(12).focus.x)
+  expect(scene.framing({ x: 12.5, z: 1.5 })).toEqual(framing)
+  for (const [x, z] of [[-0.3, -0.3], [14.3, -0.3], [-0.3, 6.3], [14.3, 6.3]]) {
+    const [nx, ny] = shownAt({ x, z }, framing.focus, framing.distance, 1440 / 900, FOV, 0.84)
+    expect(Math.abs(nx)).toBeLessThan(1)
+    expect(Math.abs(ny)).toBeLessThan(1)
+  }
+})
 
-  scene.setInset({ left: 0, right: 1000, top: 0, bottom: 0 })
-  expect(scene.framing(12).focus.x).toBeGreaterThan(scene.framing(1).focus.x + 3)
+test.each(['cottage', 'shed', 'shop'] as const)('on a phone held upright the %s fills the open view top to bottom', (building) => {
+  const { scene } = mount(structuredClone(demoFarm), false, [390, 844], building)
+  scene.setInset(PHONE_INSET)
+  const { width, depth } = extent(INTERIORS[building].plan)
+  const framing = scene.framing({ x: width / 2, z: depth / 2 })
+
+  const top = pixelOf(framing, PHONE, { x: width / 2, y: 3, z: 0 }).y
+  const bottom = pixelOf(framing, PHONE, { x: width / 2, z: depth + 0.3 }).y
+
+  expect(top).toBeGreaterThan(PHONE_INSET.top)
+  expect(bottom).toBeLessThan(844 - PHONE_INSET.bottom)
+  expect((bottom - top) / (844 - PHONE_INSET.top - PHONE_INSET.bottom)).toBeGreaterThan(0.75)
+})
+
+test('on a phone the view pans with him from wall to wall, and shows each end wall as he reaches it', () => {
+  const { scene } = mount(structuredClone(demoFarm), false, [390, 844])
+  scene.setInset(PHONE_INSET)
+  const west = scene.framing({ x: 0.5, z: 3.5 })
+  const east = scene.framing({ x: 13.5, z: 3.5 })
+
+  expect(east.focus.x).toBeGreaterThan(west.focus.x + 4)
+  expect(pixelOf(west, PHONE, { x: -0.3, z: 3 }).x).toBeGreaterThanOrEqual(-1)
+  expect(pixelOf(east, PHONE, { x: 14.3, z: 3 }).x).toBeLessThanOrEqual(391)
+})
+
+test('a card rising over the phone keeps the frame still, and pans it only to keep him clear of the card', () => {
+  const { scene } = mount(structuredClone(demoFarm), false, [390, 844])
+  scene.setInset(PHONE_INSET)
+  const back = { x: 3.5, z: 1.5 }
+  const front = { x: 3.5, z: 5.5 }
+  const before = scene.framing(back)
+
+  scene.setInset({ ...PHONE_INSET, bottom: 400 })
+
+  expect(scene.framing(back)).toEqual(before)
+  const panned = scene.framing(front)
+  expect(panned.distance).toBe(before.distance)
+  expect(pixelOf(panned, PHONE, front).y).toBeLessThan(844 - 400)
+  scene.setInset(PHONE_INSET)
+  expect(scene.framing(front).focus.z).toBeLessThan(panned.focus.z)
+})
+
+test('the frame stays put as covers come and go, Arrange included, so the next tap lands where it was aimed', () => {
+  const { scene } = mount(structuredClone(demoFarm), false, [1440, 900])
+  scene.setInset({ left: 400, right: 0, top: 90, bottom: 110 })
+  const spot = { x: 10.5, z: 3.5 }
+  const before = scene.framing(spot)
+
+  for (const inset of [
+    { left: 0, right: 0, top: 90, bottom: 110 },
+    { left: 0, right: 0, top: 0, bottom: 200 },
+    { left: 400, right: 0, top: 90, bottom: 110 },
+  ]) {
+    scene.setInset(inset)
+    expect(scene.framing(spot)).toEqual(before)
+  }
 })
 
 const potAt = (stage: Stage, potId: number) => {
@@ -174,7 +296,7 @@ test('the cottage rooms show their indoor pots on the sill, on a stand or on the
   const { stage } = mount()
 
   expect(potAt(stage, 101)).toEqual(new THREE.Vector3(0.24, 1.1, 2.5))
-  expect(potAt(stage, 102)).toEqual(new THREE.Vector3(0.5, 0.05, 3.5))
+  expect(potAt(stage, 102)).toEqual(new THREE.Vector3(1.5, 0.05, 5.5))
   expect(potAt(stage, 103)).toEqual(new THREE.Vector3(14 - 0.24, 1.1, 2.5))
 })
 

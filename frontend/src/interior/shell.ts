@@ -107,10 +107,23 @@ interface Run {
   holes: Hole[]
 }
 
+// An arch is cut to the top of its wall, so the way through reads from above as a break in the wall.
 const holeOf = (room: Room, opening: Opening): Hole => {
   const start = (opening.side === 'north' || opening.side === 'south' ? room.x : room.y) + opening.at
-  const door = opening.kind !== 'window'
-  return { from: start, to: start + opening.width, bottom: door ? 0 : SILL, top: door ? DOOR_TOP : LINTEL, opening }
+  const top = { door: DOOR_TOP, arch: WALL_TALL, window: LINTEL }[opening.kind]
+  return { from: start, to: start + opening.width, bottom: opening.kind === 'window' ? SILL : 0, top, opening }
+}
+
+// The stretches of a run between the given holes.
+function between(from: number, to: number, holes: Hole[]) {
+  const spans: [number, number][] = []
+  let at = from
+  for (const hole of holes) {
+    spans.push([at, hole.from])
+    at = hole.to
+  }
+  spans.push([at, to])
+  return spans.filter(([a, b]) => b - a > 0.05)
 }
 
 // Every wall once: an outer wall for each room side on the edge of the plan, and one wall between two rooms, drawn from
@@ -178,28 +191,23 @@ function boards(group: THREE.Group, finishes: Finishes, face: Face, color: numbe
   }
 }
 
-// Baseboard, chair rail and the timber plate along the top on each face of a wall, broken by its doorways.
+// Baseboard, chair rail and the timber plate along the top on each face of a wall, broken by its doorways, and the
+// plate also by whatever is cut to its top.
 function wallTrim(group: THREE.Group, finishes: Finishes, run: Run, tall: number) {
   const { face, inner, from, to } = run
   const faces = inner ? [face, { ...face, normal: face.normal.clone().negate() }] : [face]
   const depth = inner ? INNER / 2 : 0
-  const doors = run.holes.filter(({ bottom }) => bottom === 0)
-  const spans: [number, number][] = []
-  let at = from
-  for (const door of doors) {
-    spans.push([at, door.from])
-    at = door.to
-  }
-  spans.push([at, to])
   for (const side of faces)
-    for (const [a, b] of spans.filter(([a, b]) => b - a > 0.05)) {
+    for (const [a, b] of between(from, to, run.holes.filter(({ bottom }) => bottom === 0))) {
       const u = (a + b) / 2
       block(group, finishes.matte, TRIM, sizeOn(side, b - a, 0.16, 0.035), onFace(side, u, 0.08, depth + 0.017), 0.008)
       if (tall > PANEL) block(group, finishes.matte, TRIM, sizeOn(side, b - a, 0.05, 0.05), onFace(side, u, PANEL, depth + 0.025), 0.01)
     }
   const capW = (inner ? INNER : THICK) + 0.04
   const capAt = inner ? 0 : -THICK / 2
-  block(group, finishes.matte, run.low ? 0x8a6a4c : TRIM, sizeOn(face, to - from + (inner ? 0 : 0.04), 0.1, capW), onFace(face, (from + to) / 2, tall + 0.05, capAt), 0.02)
+  const ends = inner ? 0 : 0.02
+  for (const [a, b] of between(from - ends, to + ends, run.holes.filter(({ bottom, top }) => bottom < tall && top >= tall)))
+    block(group, finishes.matte, run.low ? 0x8a6a4c : TRIM, sizeOn(face, b - a, 0.1, capW), onFace(face, (a + b) / 2, tall + 0.05, capAt), 0.02)
 }
 
 function openingTrim(group: THREE.Group, finishes: Finishes, run: Run, hole: Hole, tall: number) {

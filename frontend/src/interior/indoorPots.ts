@@ -29,9 +29,16 @@ export interface PlacedPot {
 // sill pot sits out from its wall.
 export const RESTS: Record<Mount, number> = { sill: 1.1, stand: 0.5, floor: 0.05 }
 export const SILL_REACH = 0.24
+// The widest a pot may be and the tallest its plant may stand on each mount: a sill's shelf and the window over it, a
+// stand's top, and a floor tile the gardener walks round.
+export const FITS: Record<Mount, { across: number; tall: number }> = {
+  sill: { across: 0.42, tall: 1.1 },
+  stand: { across: 0.5, tall: 1.3 },
+  floor: { across: 0.8, tall: 1.9 },
+}
 const STAND = 0x8d6643
 // Houseplants keep their leaves whatever the season outside.
-const INDOORS: SeasonNow = { season: 'summer', progress: 0.5, mix: only('summer') }
+export const INDOORS: SeasonNow = { season: 'summer', progress: 0.5, mix: only('summer') }
 const STEPS = [{ x: 0, y: -1 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }]
 const key = ({ x, y }: Point) => `${x},${y}`
 
@@ -66,9 +73,19 @@ function position(room: Room, at: Point, mount: Mount, wall: Side | null) {
   return spot
 }
 
+// A pot and its plant shrunk to what its mount holds; a balcony's big pot comes indoors at a houseplant's size.
+export function fitIndoors(model: THREE.Object3D, mount: Mount) {
+  const vessel = model.getObjectByName('vessel')
+  const pot = new THREE.Box3().setFromObject(vessel ?? model).getSize(new THREE.Vector3())
+  const whole = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
+  const { across, tall } = FITS[mount]
+  model.scale.multiplyScalar(Math.min(1, across / Math.max(pot.x, pot.z), tall / whole.y))
+  return model
+}
+
 // Indoor pots take the floor left once the fixtures and furniture in `taken` have theirs. In each room, in pot id order,
-// they fill its windowsills, then the floor along its walls nearest a window, then the rest of the room; a large pot
-// under a window stands on the floor below it. Pots past the room's free floor are not placed.
+// they fill its windowsills, then the floor along its walls nearest a window, then the rest of the room. A large pot
+// stands on the floor, never under a window. Pots past the room's free floor are not placed.
 export function placeIndoorPots(plan: InteriorPlan, taken: Set<string>, pots: IndoorPot[]): PlacedPot[] {
   const free = freeFloor(plan, taken)
   const spots = new Map(
@@ -86,9 +103,11 @@ export function placeIndoorPots(plan: InteriorPlan, taken: Set<string>, pots: In
   return [...pots]
     .sort((a, b) => a.id - b.id)
     .flatMap((pot) => {
-      const at = spots.get(pot.room)?.shift()
-      if (!at) return []
       const room = roomOf(plan, pot.room)
+      const open = spots.get(pot.room) ?? []
+      const k = open.findIndex((at) => pot.size !== 'L' || !sillOver(plan, room, at))
+      const [at] = k < 0 ? [] : open.splice(k, 1)
+      if (!at) return []
       const sill = sillOver(plan, room, at)
       const mount: Mount = pot.size === 'L' ? 'floor' : sill ? 'sill' : 'stand'
       const wall = mount === 'sill' && sill ? sill.side : null
@@ -150,7 +169,7 @@ export class IndoorPlants {
     const mounts = new THREE.Group()
     for (const placed of this.placed) {
       const { pot, position } = placed
-      const model = potModel({ pot, x: position.x, z: position.z, bed: false, mark: markOf(pot) }, INDOORS)
+      const model = fitIndoors(potModel({ pot, x: position.x, z: position.z, bed: false, mark: markOf(pot) }, INDOORS), placed.mount)
       model.position.set(position.x, position.y, position.z)
       this.models.set(pot.id, model)
       this.group.add(model)
