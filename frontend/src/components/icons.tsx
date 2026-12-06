@@ -193,6 +193,14 @@ export const HomeIcon = (p: IconProps) => (
   </Line>
 )
 
+export const ArmchairIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M6.5 11V7.5A2.5 2.5 0 0 1 9 5h6a2.5 2.5 0 0 1 2.5 2.5V11" />
+    <path d="M4 11.5a2 2 0 0 1 4 0V14h8v-2.5a2 2 0 0 1 4 0V17H4z" />
+    <path d="M6 17v2M18 17v2" />
+  </Line>
+)
+
 export const BuildIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M14.5 4.2l5.3 5.3-2.2 2.2-5.3-5.3z" />

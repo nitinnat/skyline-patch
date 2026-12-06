@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
 import type { CatalogueItem, FarmOut, HomeUpgrade } from '../api/types'
-import { CheckIcon, CoinIcon, DecorationIcon, HomeIcon, LockIcon, ShedIcon, ShopIcon } from '../components/icons'
+import { ArmchairIcon, CheckIcon, CoinIcon, DecorationIcon, HomeIcon, LockIcon, ShedIcon, ShopIcon } from '../components/icons'
 import { Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, canHover, Segmented } from '../components/ui'
 import type { Season } from '../world/season'
+import { InteriorShop } from '../interior/InteriorShop'
 import { bridge } from './bridge'
 import type { Owned } from './grid'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
@@ -15,7 +16,7 @@ import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
 // A first tap on Buy asks for a second within this long, so a stray tap on a phone never spends coins.
 export const CONFIRM_MS = 3000
 
-export type ShopTab = 'shop' | 'home'
+export type ShopTab = 'shop' | 'home' | 'cottage'
 
 // What each home upgrade adds, under its name in the Home tab.
 const UPGRADE_LINES: Record<string, string> = {
@@ -37,7 +38,7 @@ function QuestsHint({ onToday }: { onToday: () => void }) {
   )
 }
 
-function useArmed() {
+export function useArmed() {
   const [armed, setArmed] = useState<string>()
   useEffect(() => {
     if (!armed) return
@@ -47,7 +48,7 @@ function useArmed() {
   return [armed, setArmed] as const
 }
 
-function BuyButton({
+export function BuyButton({
   name,
   price,
   coins,
@@ -224,11 +225,13 @@ export function ShopPanel({
       <Segmented
         label="Shop view"
         value={view}
-        options={{ shop: 'Shop', home: 'Home' }}
-        icon={(option) => (option === 'shop' ? <ShopIcon size={18} /> : <HomeIcon size={18} />)}
+        options={{ shop: 'Shop', home: 'Home', cottage: 'Cottage' }}
+        icon={(option) => ({ shop: <ShopIcon size={18} />, home: <HomeIcon size={18} />, cottage: <ArmchairIcon size={18} /> })[option]}
         onChange={setView}
       />
-      {view === 'home' ? (
+      {view === 'cottage' ? (
+        <InteriorShop farm={farm} onPlace={onClose} />
+      ) : view === 'home' ? (
         <HomeTab farm={farm} openQuests={openQuests} onBuilt={onBuilt} onToday={onToday} />
       ) : (
         <>

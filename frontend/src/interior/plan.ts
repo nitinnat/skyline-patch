@@ -48,7 +48,7 @@ export interface InteriorPlan {
 
 export type InteriorInteraction = { kind: 'leave' }
 
-const key = ({ x, y }: Point) => `${x},${y}`
+export const key = ({ x, y }: Point) => `${x},${y}`
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const STEPS: Record<Direction, Point> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
 const moved = (at: Point, direction: Direction) => ({ x: at.x + STEPS[direction].x, y: at.y + STEPS[direction].y })
@@ -70,7 +70,7 @@ export function extent(plan: InteriorPlan) {
   }
 }
 
-const tilesOf = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Point[] =>
+export const tilesOf = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Point[] =>
   Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
 
 export const floorTiles = (plan: InteriorPlan) => plan.rooms.flatMap(tilesOf)
@@ -95,7 +95,7 @@ export function entrance(plan: InteriorPlan) {
   return { inside: within, outside: out, facing: 'up' as Direction }
 }
 
-const passages = (plan: InteriorPlan) =>
+export const passages = (plan: InteriorPlan) =>
   plan.openings.filter(({ kind }) => kind !== 'window').flatMap((opening) => gaps(plan, opening))
 
 const joined = (plan: InteriorPlan, a: Point, b: Point) => {
@@ -112,6 +112,20 @@ export function freeFloor(plan: InteriorPlan, taken: Set<string> = new Set()) {
 
 const step = (plan: InteriorPlan, blocked: Set<string>, from: Point, to: Point) =>
   (roomAt(plan, to) !== undefined || same(to, entrance(plan).outside)) && !blocked.has(key(to)) && joined(plan, from, to)
+
+// Every floor tile the gardener can walk to from `from`.
+export function reachable(plan: InteriorPlan, blocked: Set<string>, from: Point) {
+  const seen = new Set([key(from)])
+  const queue = [from]
+  for (const at of queue)
+    for (const direction of ['up', 'left', 'right', 'down'] as const) {
+      const next = moved(at, direction)
+      if (seen.has(key(next)) || roomAt(plan, next) === undefined || !step(plan, blocked, at, next)) continue
+      seen.add(key(next))
+      queue.push(next)
+    }
+  return seen
+}
 
 export function interiorPath(plan: InteriorPlan, blocked: Set<string>, from: Point, to: Point): Point[] | null {
   const cameFrom = new Map<string, Point>()

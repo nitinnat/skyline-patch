@@ -1,5 +1,6 @@
 import type { CareAction, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
+import type { Spot as FurnishSpot } from '../interior/furniture'
 import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
@@ -17,6 +18,13 @@ export interface PlaceMode {
   id: number
   at: Point | null
   turns: number
+}
+
+// The indoor piece being placed, turned `turns`, and the spot it is held over while that saves.
+export interface FurnishMode {
+  id: number
+  turns: number
+  at: FurnishSpot | null
 }
 
 export interface CellRect {
@@ -89,6 +97,12 @@ type Events = {
   'enter-building': InteriorKey
   'leave-building': null
   'place-changed': Place
+  'set-furnish-mode': FurnishMode | null
+  'furnish-aim': FurnishSpot | null
+  'furnish-tap': FurnishSpot
+  'furnish-piece': { id: number; turns: number }
+  'set-arranging': boolean
+  'piece-picked': number | null
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -155,6 +169,12 @@ const listeners: Listeners = {
   'enter-building': new Set(),
   'leave-building': new Set(),
   'place-changed': new Set(),
+  'set-furnish-mode': new Set(),
+  'furnish-aim': new Set(),
+  'furnish-tap': new Set(),
+  'furnish-piece': new Set(),
+  'set-arranging': new Set(),
+  'piece-picked': new Set(),
 }
 
 export const bridge = {

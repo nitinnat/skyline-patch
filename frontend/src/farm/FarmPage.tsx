@@ -40,6 +40,7 @@ import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
+import { useFurnish } from '../interior/useFurnish'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { WorldLabel } from './WorldLabel'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
@@ -158,6 +159,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     sightings: met,
   })
   const inside = scene.place.kind === 'inside'
+  const furnish = useFurnish(farm, inside, show)
   useSeasonTurn(
     garden,
     season.season,
@@ -340,6 +342,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       </div>
     )
+  ) : furnish.banner ? (
+    <div className="pointer-events-auto flex w-full max-w-xl justify-center">{furnish.banner}</div>
   ) : today.isError && !editing ? (
     <Notice onRetry={() => today.refetch()}>{`Today's quests could not load. ${today.error.message}`}</Notice>
   ) : heroFailed ? (
@@ -489,6 +493,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               onWeather={openWeather}
               onShop={() => openShop()}
               onArrange={() => {
+                if (inside) return furnish.arrange()
                 play('tap')
                 dispatch({ type: 'edit' })
               }}
@@ -539,11 +544,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'shop' && (
         <ErrorBoundary label="The shop" className={sheetFallback}>
           <ShopPanel
-            key={overlay.tab ?? 'shop'}
+            key={overlay.tab ?? (inside ? 'cottage' : 'shop')}
             farm={farm}
             season={season.season}
             focus={overlay.focus}
-            tab={overlay.tab}
+            tab={overlay.tab ?? (inside ? 'cottage' : undefined)}
             dismissed={mode.kind === 'place'}
             openQuests={open ?? 0}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}

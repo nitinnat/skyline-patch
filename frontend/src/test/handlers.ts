@@ -676,6 +676,43 @@ export const demoFarm: FarmOut = {
     { key: 'conifer', name: 'Slim conifer', layer: 'plant', price: 25 },
     { key: 'ornamental_tree', name: 'Ornamental tree', layer: 'plant', price: 40 },
   ],
+  pieces: [
+    { key: 'plant_stand', name: 'Plant stand', price: 35, level: 1, spot: 'floor', w: 1, h: 1 },
+    { key: 'side_table', name: 'Side table', price: 45, level: 1, spot: 'floor', w: 1, h: 1 },
+    { key: 'landscape', name: 'Framed landscape', price: 55, level: 2, spot: 'wall', w: 1, h: 1 },
+    { key: 'braided_rug', name: 'Braided rug', price: 70, level: 2, spot: 'rug', w: 2, h: 2 },
+    { key: 'armchair', name: 'Reading armchair', price: 90, level: 2, spot: 'floor', w: 1, h: 1 },
+    { key: 'floor_lamp', name: 'Floor lamp', price: 110, level: 3, spot: 'floor', w: 1, h: 1 },
+    { key: 'dining_chair', name: 'Dining chair', price: 80, level: 4, spot: 'floor', w: 1, h: 1 },
+    { key: 'linen_curtains', name: 'Linen curtains', price: 100, level: 4, spot: 'window', w: 1, h: 1 },
+    { key: 'bookshelf', name: 'Bookshelf', price: 200, level: 5, spot: 'floor', w: 2, h: 1 },
+    { key: 'coffee_table', name: 'Coffee table', price: 140, level: 6, spot: 'floor', w: 2, h: 1 },
+    { key: 'dining_table', name: 'Dining table', price: 240, level: 7, spot: 'floor', w: 2, h: 1 },
+    { key: 'round_mirror', name: 'Round mirror', price: 160, level: 8, spot: 'wall', w: 1, h: 1 },
+    { key: 'sofa', name: 'Sofa', price: 320, level: 9, spot: 'floor', w: 2, h: 1 },
+    { key: 'kitchen_dresser', name: 'Kitchen dresser', price: 300, level: 11, spot: 'floor', w: 2, h: 1 },
+    { key: 'striped_runner', name: 'Striped runner', price: 120, level: 12, spot: 'rug', w: 2, h: 1 },
+    { key: 'wall_clock', name: 'Wall clock', price: 150, level: 13, spot: 'wall', w: 1, h: 1 },
+    { key: 'blanket_chest', name: 'Blanket chest', price: 180, level: 14, spot: 'floor', w: 1, h: 1 },
+    { key: 'butcher_block', name: 'Butcher block', price: 220, level: 15, spot: 'floor', w: 1, h: 1 },
+    { key: 'kitchen_stool', name: 'Kitchen stool', price: 75, level: 15, spot: 'floor', w: 1, h: 1 },
+    { key: 'wall_shelf', name: 'Wall shelf', price: 130, level: 17, spot: 'wall', w: 1, h: 1 },
+    { key: 'writing_desk', name: 'Writing desk', price: 280, level: 18, spot: 'floor', w: 2, h: 1 },
+    { key: 'velvet_curtains', name: 'Velvet curtains', price: 240, level: 20, spot: 'window', w: 1, h: 1 },
+    { key: 'wool_rug', name: 'Wool rug', price: 300, level: 22, spot: 'rug', w: 3, h: 2 },
+    { key: 'wood_stove', name: 'Wood stove', price: 460, level: 24, spot: 'floor', w: 1, h: 1 },
+    { key: 'botanical_prints', name: 'Botanical prints', price: 180, level: 26, spot: 'wall', w: 1, h: 1 },
+    { key: 'tall_clock', name: 'Tall clock', price: 380, level: 28, spot: 'floor', w: 1, h: 1 },
+    { key: 'daybed', name: 'Daybed', price: 400, level: 30, spot: 'floor', w: 2, h: 1 },
+    { key: 'upright_piano', name: 'Upright piano', price: 520, level: 34, spot: 'floor', w: 2, h: 1 },
+    { key: 'quilted_bed', name: 'Quilted bed', price: 560, level: 38, spot: 'floor', w: 2, h: 2 },
+  ],
+  furniture: [
+    { id: 1, item_key: 'armchair', interior: 'cottage', x: 2, y: 3, turns: 1 },
+    { id: 2, item_key: 'braided_rug', interior: 'cottage', x: 2, y: 2, turns: 0 },
+    { id: 3, item_key: 'landscape', interior: 'cottage', x: 0, y: 4, turns: 3 },
+    { id: 4, item_key: 'sofa', interior: null, x: null, y: null, turns: 0 },
+  ],
 }
 
 // The demo garden with all its land bought, as build_layout draws it.
@@ -793,6 +830,7 @@ const [demoArea] = demoGarden.areas
 const [demoPot] = demoArea.pots
 const [demoPlant] = demoPot.plants
 const [placed, stored] = demoFarm.decorations
+const [placedPiece, , , storedPiece] = demoFarm.furniture
 const noContent = () => new HttpResponse(null, { status: 204 })
 
 export const handlers = [
@@ -829,6 +867,9 @@ export const handlers = [
   http.post('/api/farm/landscape', () => HttpResponse.json({ coins: 90, spent: 10 })),
   http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
   http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
+  http.post('/api/farm/furniture/buy', () => HttpResponse.json({ coins: 20, furniture: storedPiece })),
+  http.post('/api/farm/furniture/:id/place', () => HttpResponse.json(placedPiece)),
+  http.post('/api/farm/furniture/:id/store', () => HttpResponse.json(storedPiece)),
   http.get('/api/farm/sightings', () => HttpResponse.json([])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
     HttpResponse.json({ kind: params.kind, first_seen_at: '2026-01-15T18:00:00Z' }),

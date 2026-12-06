@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.garden.schemas import Out, PlantLook, Progress
+from app.interior.catalogue import Spot as PieceSpot
+from app.interior.grids import InteriorKey
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
 from app.season import Season
 
@@ -129,6 +131,25 @@ class Landscaped(BaseModel):
     spent: int
 
 
+class PieceOut(Out):
+    key: str
+    name: str
+    price: int
+    level: int
+    spot: PieceSpot
+    w: int
+    h: int
+
+
+class FurnitureOut(Out):
+    id: int
+    item_key: str
+    interior: InteriorKey | None
+    x: int | None
+    y: int | None
+    turns: int
+
+
 class Tiles(BaseModel):
     x: int
     y: int
@@ -164,6 +185,8 @@ class FarmOut(Progress):
     land: list[LandOut]
     landscape: list[LandscapeTileOut]
     landscaping: list[MaterialOut]
+    pieces: list[PieceOut]
+    furniture: list[FurnitureOut]
 
 
 class BuyIn(BaseModel):
@@ -173,6 +196,18 @@ class BuyIn(BaseModel):
 class BuyOut(BaseModel):
     coins: int
     decoration: DecorationOut
+
+
+class BuyPieceOut(BaseModel):
+    coins: int
+    furniture: FurnitureOut
+
+
+class PlacePieceIn(BaseModel):
+    interior: InteriorKey
+    x: int
+    y: int
+    turns: int = Field(ge=0, le=3)
 
 
 class UpgradeIn(BaseModel):

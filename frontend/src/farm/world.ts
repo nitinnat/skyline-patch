@@ -2,26 +2,28 @@ import type { FarmOut, WeatherNow } from '../api/types'
 import { startInterior } from '../interior/InteriorScene'
 import { INTERIORS } from '../interior/registry'
 import { type SceneEvent, type SceneState, sceneStep } from '../interior/scenes'
-import { bridge, type PlaceMode, type ViewInset } from './bridge'
+import { bridge, type FurnishMode, type PlaceMode, type ViewInset } from './bridge'
 import { type StartState, startFarm, type Where } from './FarmScene3D'
 import { pointOf } from './grid'
 
 export const FADE_MS = 420
 
 // The game's one running scene, the farm or a building's inside, and the fade between them. It keeps what the page last
-// sent, so the scene it starts after a fade begins in step with the page. Arranging or placing from inside walks the
-// gardener back out, since both happen on the farm.
+// sent, so the scene it starts after a fade begins in step with the page. Arranging the farm or placing a decoration
+// from inside walks the gardener back out, and placing furniture from the farm walks him into the cottage.
 export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
   const kept: {
     farm: FarmOut
     editing: boolean
     placing: PlaceMode | null
+    furnishing: FurnishMode | null
+    arranging: boolean
     weather?: WeatherNow
     frost?: boolean
     sightings?: string[]
     sheetPot?: number | null
     inset?: ViewInset
-  } = { farm, editing: start.editing, placing: start.placing }
+  } = { farm, editing: start.editing, placing: start.placing, furnishing: null, arranging: false }
   let state: SceneState = { kind: 'farm' }
   let stop = startFarm(parent, farm, where, start)
   let timer = 0
@@ -52,7 +54,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }
     stop()
     if (state.kind === 'inside') {
-      stop = startInterior(parent, state.at, kept.farm, where)
+      stop = startInterior(parent, state.at, kept.farm, where, kept)
       bridge.emit('place-changed', { kind: 'inside', key: state.at, name: INTERIORS[state.at].plan.name })
     } else if (before.kind === 'leaving') {
       const at = pointOf(kept.farm.layout[before.from].door)
@@ -74,6 +76,11 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
       kept.placing = mode
       if (mode) send({ type: 'leave' })
     }),
+    bridge.on('set-furnish-mode', (mode) => {
+      kept.furnishing = mode
+      if (mode) send({ type: 'enter', to: 'cottage' })
+    }),
+    bridge.on('set-arranging', (on) => (kept.arranging = on)),
     bridge.on('set-weather', (now) => (kept.weather = now)),
     bridge.on('set-frost', (frost) => (kept.frost = frost)),
     bridge.on('set-sightings', (keys) => (kept.sightings = keys)),
