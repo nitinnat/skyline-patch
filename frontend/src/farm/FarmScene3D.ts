@@ -995,19 +995,8 @@ export class FarmScene3D implements Surface {
       this.frameVisit(visit.potId)
       const walks = !this.editing && !this.walker.steering && !reducedMotion()
       this.head(visit, walks ? this.routeTo(visit.potId) : null)
-    } else this.settleOnYard()
+    } else this.camera.endVisits(reducedMotion())
     this.announce()
-  }
-
-  // After the last visit a camera still following him eases back to frame the yard he ended in, in whatever the sheet
-  // leaves open once it rises back.
-  private settleOnYard() {
-    const box = this.camera.alongside?.box
-    this.camera.setAlongside(null)
-    const yard = box && yardAt(this.farm, box)
-    if (!yard || this.camera.mode.kind !== 'follow') return
-    this.camera.lookAt([yard], false)
-    this.reportYard(yard.area_id)
   }
 
   // The yard switch stays on the yard in view, and moves to the visited pot's yard once he gets there.
@@ -1123,7 +1112,7 @@ export class FarmScene3D implements Surface {
     const cloched = [this.visiting.visit, ...this.visits].filter((visit) => this.showCloche(visit))
     this.visits = []
     this.visiting = null
-    this.camera.setAlongside(null)
+    this.camera.cancelVisits()
     this.walker.stop()
     this.overlay.walkTo(undefined)
     if (cloched.length) this.draw()

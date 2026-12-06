@@ -79,6 +79,7 @@ export class FarmCamera {
   private waiting: ViewInset | null = null
   private sheetPot: Box | null = null
   private beforeSheet: Placed | null = null
+  private beforeVisit: Placed | null = null
   private map = { width: 1, depth: 1, yards: [] as Box[] }
 
   constructor(
@@ -195,7 +196,7 @@ export class FarmCamera {
   // Find me stands well back from the nearest zoom: his whole figure, with the ground he stands on round him.
   findHero() {
     if (this.panning) return
-    this.takeFromSheet()
+    this.giveToPlayer()
     this.follow()
     this.wanted = this.clamp(2.5 * nearestFor(this.aspect()))
   }
@@ -236,11 +237,24 @@ export class FarmCamera {
   }
 
   // A visit keeps the hero and his pot in view, by following or at once with reduced motion, unless a sheet is open.
+  // The view from before the first of a run of visits comes back after the last, unless the player moves it meanwhile.
   visit(box: Box | null, tall: number, hero: Ground, now: boolean) {
     this.setAlongside(box, tall)
     if (!box || this.sheetPot) return
+    this.beforeVisit ??= { focus: { ...this.focus }, distance: this.distance }
     if (now) this.lookAt([around(hero), box], true, tall)
     else this.follow()
+  }
+
+  endVisits(now: boolean) {
+    const before = this.beforeVisit
+    this.cancelVisits()
+    if (before) this.aim(() => before, now)
+  }
+
+  cancelVisits() {
+    this.setAlongside(null)
+    this.beforeVisit = null
   }
 
   stopFollowing() {
@@ -251,7 +265,7 @@ export class FarmCamera {
     const grab = this.groundUnder(clientX, clientY)
     if (!grab) return
     this.mode = { kind: 'pan', grab, raw: { ...this.focus }, last: [this.focus.x, this.focus.z, performance.now()], velocity: STILL }
-    this.takeFromSheet()
+    this.giveToPlayer()
   }
 
   panMove(clientX: number, clientY: number) {
@@ -291,7 +305,7 @@ export class FarmCamera {
     else this.focus = to
     this.distance = next
     this.wanted = next
-    this.takeFromSheet()
+    this.giveToPlayer()
   }
 
   // The pot or piece a sheet is open for, or null once it closes. Opening one stops following. While it is hidden behind
@@ -323,10 +337,12 @@ export class FarmCamera {
     this.aim(() => this.place(centre, zoom), false)
   }
 
-  // A pan or a pinch under a sheet makes the view the player's: closing the sheet leaves it there.
-  private takeFromSheet() {
+  // A pan, a pinch or Find me under a sheet or during a visit makes the view the player's: nothing restores an
+  // earlier one.
+  private giveToPlayer() {
     this.sheetPot = null
     this.beforeSheet = null
+    this.beforeVisit = null
   }
 
   // Whether this ground shows whole in the uncovered area.
@@ -418,7 +434,10 @@ export class FarmCamera {
       this.focus = { x: approach(this.focus.x, focus.x, dt, 8), z: approach(this.focus.z, focus.z, dt, 8) }
       this.distance = approach(this.distance, distance, dt, 4)
       const left = Math.abs(focus.x - this.focus.x) + Math.abs(focus.z - this.focus.z)
-      if (left <= 0.001 && Math.abs(distance - this.distance) < 0.01) this.mode = { kind: 'free', velocity: STILL }
+      if (left <= 0.001 && Math.abs(distance - this.distance) < 0.01) {
+        this.moveTo({ focus, distance })
+        this.mode = { kind: 'free', velocity: STILL }
+      }
     } else {
       const goal = this.alongside
         ? this.frame([around(hero), this.alongside.box], this.alongside.tall)
