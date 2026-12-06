@@ -3,6 +3,7 @@ import type { FarmOut, FarmPot, Yard } from '../api/types'
 import { freeCells, type Rect, ringTiles } from './edit'
 import { instanced, placed } from './farmLand'
 import type { Point } from './grid'
+import type { Spot } from './landscape'
 
 const RIM = 0.6
 const LEGAL = 0x8fdc5a
@@ -73,6 +74,10 @@ export class FarmOverlay {
   )
   private readonly moving = new THREE.Mesh(this.frame, basic({ color: 0xfff1b8, opacity: 0.85 }))
   private readonly aim = new THREE.Mesh(frameGeometry(0.05), basic({ color: 0xffffff, opacity: 0.95 }))
+  private readonly bar = new THREE.PlaneGeometry(1.04, 0.16).rotateX(-Math.PI / 2)
+  private readonly brush = basic({ opacity: 0.6 })
+  private strokeCells = instanced(this.cell, this.brush, 0, false)
+  private strokeEdges = instanced(this.bar, this.brush, 0, false)
 
   constructor() {
     this.marquee.renderOrder = 3
@@ -80,7 +85,7 @@ export class FarmOverlay {
     for (const mesh of [this.grid, this.plantable, this.paved, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving, this.aim])
       mesh.visible = false
     this.group.add(this.grid, this.plantable, this.paved, this.free, this.outline, this.selected, this.marquee, this.rim)
-    this.group.add(this.destination, this.moving, this.aim)
+    this.group.add(this.destination, this.moving, this.aim, this.strokeCells, this.strokeEdges)
   }
 
   // A new layout: the grid lines redrawn and every tint given room for each tile of it.
@@ -105,6 +110,23 @@ export class FarmOverlay {
     this.plantable = replace(this.plantable, this.cell, this.tints.plantable)
     this.paved = replace(this.paved, this.cell, this.tints.paved)
     this.free = replace(this.free, this.frame, this.tints.free)
+    this.strokeCells = replace(this.strokeCells, this.cell, this.brush)
+    this.strokeEdges = replace(this.strokeEdges, this.bar, this.brush)
+  }
+
+  // The spots a landscaping stroke covers, or the one under the pointer, in the colour of the swatch in hand.
+  setStroke(spots: Spot[], color = 0xffffff, opacity = 0.6) {
+    this.brush.color.setHex(color)
+    this.brush.opacity = opacity
+    const cells = spots.filter(({ layer }) => layer === 'ground' || layer === 'plant')
+    setTiles(this.strokeCells, cells, 0.07)
+    const edges = spots.filter(({ layer }) => layer === 'edge_n' || layer === 'edge_w')
+    edges.forEach(({ x, y, layer }, i) =>
+      this.strokeEdges.setMatrixAt(i, layer === 'edge_n' ? placed(x + 0.5, 0.075, y) : placed(x, 0.075, y + 0.5, 1, Math.PI / 2)),
+    )
+    this.strokeEdges.count = edges.length
+    this.strokeEdges.instanceMatrix.needsUpdate = true
+    this.strokeEdges.computeBoundingSphere()
   }
 
   setEditing(on: boolean, farm: FarmOut) {
@@ -125,10 +147,11 @@ export class FarmOverlay {
     if (at) this.moving.position.set(at.x + 0.5, 0.08, at.y + 0.5)
   }
 
-  // The footprint the decoration being placed would take, under where it hovers.
-  setAim(rect: Rect | null) {
+  // The footprint the decoration being placed or carried would take, under where it hovers.
+  setAim(rect: Rect | null, legal = true) {
     this.aim.visible = rect !== null
     if (!rect) return
+    this.aim.material.color.setHex(legal ? 0xffffff : ILLEGAL)
     this.aim.scale.set(rect.w, 1, rect.h)
     this.aim.position.set(rect.x + rect.w / 2, 0.04, rect.y + rect.h / 2)
   }
@@ -176,9 +199,10 @@ export class FarmOverlay {
 
   dispose() {
     this.group.removeFromParent()
-    for (const mesh of [this.plantable, this.paved, this.free]) mesh.dispose()
+    for (const mesh of [this.plantable, this.paved, this.free, this.strokeCells, this.strokeEdges]) mesh.dispose()
     for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.aim]) mesh.geometry.dispose()
-    for (const geometry of [this.cell, this.frame]) geometry.dispose()
+    for (const geometry of [this.cell, this.frame, this.bar]) geometry.dispose()
+    this.brush.dispose()
     for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving, this.aim])
       mesh.material.dispose()
     for (const material of Object.values(this.tints)) material.dispose()

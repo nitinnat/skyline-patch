@@ -555,6 +555,92 @@ test('the pot panel changes the footprint, and says when it does not fit', async
   ])
 })
 
+function serveDecorations(fail = () => false) {
+  const placed = vi.fn()
+  const stored = vi.fn()
+  server.use(
+    http.post<{ id: string }, { x: number; y: number; turns: number }>(
+      '/api/farm/decorations/:id/place',
+      async ({ request, params }) => {
+        const body = await request.json()
+        placed(params.id, body)
+        if (fail()) return HttpResponse.json({ detail: 'That spot is taken.' }, { status: 409 })
+        return HttpResponse.json({ id: Number(params.id), item_key: 'bench', ...body })
+      },
+    ),
+    http.post<{ id: string }>('/api/farm/decorations/:id/store', ({ params }) => {
+      stored(params.id)
+      return HttpResponse.json({ id: Number(params.id), item_key: 'bench', x: null, y: null, turns: 0 })
+    }),
+  )
+  return { placed, stored }
+}
+
+const openDecoration = (id: number) => act(() => bridge.emit('open-decoration', id))
+
+test('a decoration tapped in Arrange opens its own sheet, which turns it where it stands and puts it away', async () => {
+  const { placed, stored } = serveDecorations()
+  const { user } = await editFarm()
+
+  await openDecoration(1)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
+  await user.click(sheet.getByRole('button', { name: 'Turn' }))
+  await waitFor(() => expect(placed.mock.calls).toEqual([['1', { x: 8, y: 16, turns: 1 }]]))
+  await user.click(sheet.getByRole('button', { name: 'Put away' }))
+
+  await waitFor(() => expect(stored).toHaveBeenCalledExactlyOnceWith('1'))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bench' })).not.toBeInTheDocument())
+})
+
+test('a decoration sheet tells the farm its decoration until it closes, so the camera keeps it in view', async () => {
+  const shown: (number | null)[] = []
+  offs.push(bridge.on('sheet-decoration', (id) => shown.push(id)))
+  const { user } = await editFarm()
+
+  await openDecoration(1)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
+  expect(shown.at(-1)).toBe(1)
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+
+  await waitFor(() => expect(shown.at(-1)).toBeNull())
+})
+
+test('a turn with no room for it says so on the sheet', async () => {
+  serveDecorations(() => true)
+  const { user } = await editFarm()
+
+  await openDecoration(1)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
+  await user.click(sheet.getByRole('button', { name: 'Turn' }))
+
+  expect(await sheet.findByText("There isn't room to turn it here. Drag it somewhere roomier first.")).toBeInTheDocument()
+})
+
+test('a decoration dragged on the farm is saved where it was dropped, keeping its turn', async () => {
+  const { placed } = serveDecorations()
+  await editFarm()
+
+  const results = vi.fn()
+  offs.push(bridge.on('move-decoration-result', results))
+  act(() => bridge.emit('move-decoration', { id: 1, x: 9, y: 17 }))
+
+  await waitFor(() => expect(placed.mock.calls).toEqual([['1', { x: 9, y: 17, turns: 0 }]]))
+  await waitFor(() => expect(results).toHaveBeenCalledExactlyOnceWith({ id: 1, ok: true }))
+})
+
+test('a decoration dropped where it cannot go says so, and the farm hears it failed', async () => {
+  serveDecorations(() => true)
+  await editFarm()
+
+  const results = vi.fn()
+  offs.push(bridge.on('move-decoration-result', results))
+  act(() => bridge.emit('move-decoration-refused', 1))
+  expect(screen.getByText('That spot is taken.')).toBeInTheDocument()
+  act(() => bridge.emit('move-decoration', { id: 1, x: 9, y: 17 }))
+
+  await waitFor(() => expect(results).toHaveBeenCalledExactlyOnceWith({ id: 1, ok: false }))
+})
+
 test('a move the farm refuses says why in the fixed slot, and the next action clears it', async () => {
   serveGarden()
   await editFarm()
@@ -610,4 +696,47 @@ test('Cancel while a plant is saving never removes its pot, and the plant is kep
   await settle()
   expect(removed).not.toHaveBeenCalled()
   expect(garden.areas[0].pots.find(({ id }) => id === 20)?.plants.map(({ name }) => name)).toEqual(['Tulsi'])
+})
+
+test('Landscape puts a swatch in hand, buys each stroke as it is let go and hands the swatch back on Done', async () => {
+  const { user } = await editFarm()
+  const tools = vi.fn()
+  offs.push(bridge.on('set-landscape-tool', tools))
+  const bought: unknown[] = []
+  server.use(
+    http.post('/api/farm/landscape', async ({ request }) => {
+      bought.push(await request.json())
+      return HttpResponse.json({ coins: 80, spent: 8 })
+    }),
+  )
+
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+  expect(tools).toHaveBeenLastCalledWith({ kind: 'gravel', group: 'ground' })
+  await user.click(screen.getByRole('tab', { name: 'Edges' }))
+  expect(tools).toHaveBeenLastCalledWith({ kind: 'edging', group: 'edge' })
+  await user.click(screen.getByRole('button', { name: /Hedge/ }))
+  expect(tools).toHaveBeenLastCalledWith({ kind: 'hedge', group: 'edge' })
+
+  await act(() => bridge.emit('stroke-preview', { count: 3, cost: 24 }))
+  expect(screen.getByRole('status')).toHaveTextContent('3 spots · 24 coins')
+  const spots = [{ x: 10, y: 20, layer: 'edge_n' as const }]
+  await act(() => bridge.emit('landscape-stroke', { kind: 'hedge', spots }))
+  await waitFor(() => expect(bought).toEqual([{ kind: 'hedge', spots }]))
+
+  await user.click(screen.getByRole('button', { name: 'Done' }))
+  expect(tools).toHaveBeenLastCalledWith(null)
+  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
+})
+
+test('a stroke the farm refuses is wiped from the ground and the tray says why', async () => {
+  const { user } = await editFarm()
+  const wiped = vi.fn()
+  offs.push(bridge.on('clear-stroke', wiped))
+  server.use(http.post('/api/farm/landscape', () => HttpResponse.json({ detail: 'Not enough coins.' }, { status: 409 })))
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+
+  await act(() => bridge.emit('landscape-stroke', { kind: 'gravel', spots: [{ x: 10, y: 20, layer: 'ground' }] }))
+
+  expect(await screen.findByText('Not enough coins.')).toBeInTheDocument()
+  expect(wiped).toHaveBeenCalledOnce()
 })

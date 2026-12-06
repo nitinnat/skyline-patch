@@ -1,30 +1,38 @@
 import { bridge, type CellRect } from './bridge'
 import { HOLD_MS, isTap, TAP_SLOP } from './edit'
 import type { Direction, Point } from './grid'
+import type { Stroke } from './landscape'
 
 export const LONG_PRESS_MS = 400
 
+// What a press can pick up: a pot anywhere, and a placed decoration in Arrange.
+export type Thing = { kind: 'pot' | 'decoration'; id: number }
+
 export type Drop =
-  | { kind: 'moved'; potId: number; x: number; y: number }
-  | { kind: 'refused'; potId: number; reason: 'outside' | 'occupied' }
+  | { kind: 'moved'; thing: Thing; x: number; y: number }
+  | { kind: 'refused'; thing: Thing; reason: 'outside' | 'occupied' }
   | { kind: 'cancelled' }
 
 // What the scene does for the controller. The controller decides what a pointer means; the scene draws it.
 export interface Surface {
-  potUnder(x: number, y: number): number | null
+  thingUnder(x: number, y: number): Thing | null
   tileUnder(x: number, y: number): Point | null
   buildingUnder(x: number, y: number): boolean
   hover(potId: number | null): void
   aim(x: number, y: number): void
   setCursor(cursor: string): void
   capture(pointerId: number): void
-  lift(potId: number, x: number, y: number): boolean
+  lift(thing: Thing, x: number, y: number): boolean
   dragLift(x: number, y: number): void
   drop(commit: boolean): Drop
   beginSelect(tile: Point): boolean
   dragSelect(x: number, y: number): void
   endSelect(commit: boolean): ({ areaId: number } & CellRect) | null
   clearMark(): void
+  brushing(): boolean
+  beginStroke(x: number, y: number): void
+  dragStroke(x: number, y: number): void
+  endStroke(commit: boolean): Stroke | null
   panStart(x: number, y: number): void
   panMove(x: number, y: number): void
   panEnd(fling: boolean): void
@@ -37,11 +45,12 @@ export interface Surface {
 
 export type Gesture =
   | { kind: 'idle' }
-  | { kind: 'press'; id: number; x: number; y: number; at: number; potId: number | null; tile: Point | null; timer: number }
+  | { kind: 'press'; id: number; x: number; y: number; at: number; thing: Thing | null; tile: Point | null; timer: number }
   | { kind: 'pan'; id: number }
   | { kind: 'pinch'; spread: number }
-  | { kind: 'lift'; id: number; potId: number }
+  | { kind: 'lift'; id: number; thing: Thing }
   | { kind: 'select'; id: number }
+  | { kind: 'stroke'; id: number }
 
 const IDLE: Gesture = { kind: 'idle' }
 
@@ -81,41 +90,52 @@ export function createInput(surface: Surface, editing = false) {
     surface.setCursor('')
   }
 
-  // Lets go of a press, a held pot or a selection without acting on it. A pan or a pinch is left alone.
+  // Lets go of a press, a held pot, a selection or a stroke without acting on it. A pan or a pinch is left alone.
   const cancelHeld = () => {
     if (gesture.kind === 'press') window.clearTimeout(gesture.timer)
     if (gesture.kind === 'lift') surface.drop(false)
     if (gesture.kind === 'select') surface.endSelect(false)
-    if (gesture.kind === 'press' || gesture.kind === 'lift' || gesture.kind === 'select') gesture = IDLE
+    if (gesture.kind === 'stroke') surface.endStroke(false)
+    if (['press', 'lift', 'select', 'stroke'].includes(gesture.kind)) gesture = IDLE
   }
 
-  const startLift = (id: number, potId: number, x: number, y: number) => {
+  const startLift = (id: number, thing: Thing, x: number, y: number) => {
     gesture = IDLE
-    if (!surface.lift(potId, x, y)) return false
-    gesture = { kind: 'lift', id, potId }
+    if (!surface.lift(thing, x, y)) return false
+    gesture = { kind: 'lift', id, thing }
     surface.capture(id)
     return true
   }
 
   // Held still on a pot outside Arrange, the press becomes a lift: the scene goes into Arrange itself, tells the page,
   // and the same finger or button keeps dragging the pot.
-  const longPress = (id: number, potId: number, x: number, y: number) => {
-    if (gesture.kind !== 'press' || gesture.id !== id || editing) return false
+  const longPress = (id: number, thing: Thing, x: number, y: number) => {
+    if (gesture.kind !== 'press' || gesture.id !== id || editing || thing.kind !== 'pot') return false
     gesture = IDLE
     editing = true
     leave()
     surface.enterEdit()
-    bridge.emit('pot-long-press', potId)
-    return startLift(id, potId, x, y)
+    bridge.emit('pot-long-press', thing.id)
+    return startLift(id, thing, x, y)
   }
 
   const report = (drop: Drop) => {
-    if (drop.kind === 'moved') bridge.emit('move-pot', { potId: drop.potId, x: drop.x, y: drop.y })
-    if (drop.kind === 'refused') bridge.emit('move-pot-refused', { potId: drop.potId, reason: drop.reason })
+    if (drop.kind === 'cancelled') return
+    const { thing } = drop
+    if (drop.kind === 'moved' && thing.kind === 'pot') bridge.emit('move-pot', { potId: thing.id, x: drop.x, y: drop.y })
+    if (drop.kind === 'moved' && thing.kind === 'decoration')
+      bridge.emit('move-decoration', { id: thing.id, x: drop.x, y: drop.y })
+    if (drop.kind === 'refused' && thing.kind === 'pot')
+      bridge.emit('move-pot-refused', { potId: thing.id, reason: drop.reason })
+    if (drop.kind === 'refused' && thing.kind === 'decoration') bridge.emit('move-decoration-refused', thing.id)
   }
   const select = (commit: boolean) => {
     const picked = surface.endSelect(commit)
     if (picked) bridge.emit('select-cells', picked)
+  }
+  const lay = (commit: boolean) => {
+    const stroke = surface.endStroke(commit)
+    if (stroke) bridge.emit('landscape-stroke', stroke)
   }
 
   function down(event: PointerEvent) {
@@ -137,14 +157,19 @@ export function createInput(surface: Surface, editing = false) {
       return
     }
     if (event.button !== 0 || (editing && gesture.kind !== 'idle')) return
-    const potId = surface.potUnder(x, y)
+    // With a landscaping swatch in hand one finger paints, from the moment it touches; two still move the view.
+    if (editing && surface.brushing()) {
+      gesture = { kind: 'stroke', id }
+      return surface.beginStroke(x, y)
+    }
+    const thing = surface.thingUnder(x, y)
     if (editing) surface.clearMark()
     const hold = !editing ? LONG_PRESS_MS : event.pointerType === 'touch' ? HOLD_MS : null
     const timer =
-      potId === null || hold === null
+      thing === null || hold === null
         ? 0
-        : window.setTimeout(() => (editing ? startLift(id, potId, x, y) : longPress(id, potId, x, y)), hold)
-    gesture = { kind: 'press', id, x, y, at: event.timeStamp, potId, tile: editing ? surface.tileUnder(x, y) : null, timer }
+        : window.setTimeout(() => (editing ? startLift(id, thing, x, y) : longPress(id, thing, x, y)), hold)
+    gesture = { kind: 'press', id, x, y, at: event.timeStamp, thing, tile: editing ? surface.tileUnder(x, y) : null, timer }
   }
 
   function move(event: PointerEvent) {
@@ -161,12 +186,13 @@ export function createInput(surface: Surface, editing = false) {
     if (gesture.kind === 'pan' && gesture.id === id) return surface.panMove(x, y)
     if (gesture.kind === 'lift' && gesture.id === id) return surface.dragLift(x, y)
     if (gesture.kind === 'select' && gesture.id === id) return surface.dragSelect(x, y)
+    if (gesture.kind === 'stroke' && gesture.id === id) return surface.dragStroke(x, y)
     if (gesture.kind === 'press' && gesture.id === id) {
       const press = gesture
       if (Math.hypot(x - press.x, y - press.y) < TAP_SLOP) return
       window.clearTimeout(press.timer)
-      if (!editing && press.potId !== null && event.pointerType === 'mouse') {
-        if (longPress(id, press.potId, press.x, press.y)) surface.dragLift(x, y)
+      if (!editing && press.thing?.kind === 'pot' && event.pointerType === 'mouse') {
+        if (longPress(id, press.thing, press.x, press.y)) surface.dragLift(x, y)
         return
       }
       gesture = IDLE
@@ -175,8 +201,8 @@ export function createInput(surface: Surface, editing = false) {
         surface.panMove(x, y)
         gesture = { kind: 'pan', id }
         surface.setCursor('grabbing')
-      } else if (press.potId !== null) {
-        if (startLift(id, press.potId, press.x, press.y)) surface.dragLift(x, y)
+      } else if (press.thing) {
+        if (startLift(id, press.thing, press.x, press.y)) surface.dragLift(x, y)
       } else if (press.tile && surface.beginSelect(press.tile)) {
         gesture = { kind: 'select', id }
         surface.capture(id)
@@ -185,10 +211,11 @@ export function createInput(surface: Surface, editing = false) {
       return
     }
     if (gesture.kind === 'idle' && event.pointerType === 'mouse' && !touches.size) {
-      const potId = surface.potUnder(x, y)
-      surface.hover(potId)
+      const thing = surface.thingUnder(x, y)
+      surface.hover(thing?.kind === 'pot' ? thing.id : null)
       surface.aim(x, y)
-      if (potId !== null) surface.setCursor(editing ? 'grab' : 'pointer')
+      if (editing && surface.brushing()) surface.setCursor('crosshair')
+      else if (thing) surface.setCursor(editing ? 'grab' : 'pointer')
       else surface.setCursor(surface.buildingUnder(x, y) ? 'pointer' : 'grab')
     }
   }
@@ -212,10 +239,12 @@ export function createInput(surface: Surface, editing = false) {
     }
     if (current.kind === 'lift') return report(surface.drop(commit))
     if (current.kind === 'select') return select(commit)
+    if (current.kind === 'stroke') return lay(commit)
     window.clearTimeout(current.timer)
     if (!commit || !isTap(x - current.x, y - current.y, event.timeStamp - current.at)) return
     if (!editing) return surface.tap(x, y)
-    if (current.potId !== null) return bridge.emit('open-pot', current.potId)
+    if (current.thing?.kind === 'pot') return bridge.emit('open-pot', current.thing.id)
+    if (current.thing) return bridge.emit('open-decoration', current.thing.id)
     if (current.tile && surface.beginSelect(current.tile)) select(true)
   }
 

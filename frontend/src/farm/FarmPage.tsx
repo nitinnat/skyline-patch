@@ -142,9 +142,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const placing = mode.kind === 'place' ? mode : undefined
   const placeId = placing?.chosen.decoration.id
   const placeAt = placing?.step === 'save' ? placing.at : null
+  const placeTurns = placing?.turns ?? 0
   const placeMode = useMemo<PlaceMode | null>(
-    () => (placeId === undefined ? null : { id: placeId, at: placeAt }),
-    [placeId, placeAt],
+    () => (placeId === undefined ? null : { id: placeId, at: placeAt, turns: placeTurns }),
+    [placeId, placeAt, placeTurns],
   )
   const scene = useFarmScene(garden, {
     farm,
@@ -476,7 +477,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         {banner}
         <div className="grid w-full justify-items-center gap-3">
           {editing ? (
-            <FarmEditor areas={areas} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
+            <FarmEditor areas={areas} farm={farm} scene={scene.generation} onDone={() => dispatch({ type: 'play' })} onCover={setCover} />
           ) : (
             <FarmDock
               wide={wide}
@@ -631,7 +632,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
-      {!inside && <LandTags land={farm.land} />}
+      {!inside && !editing && <LandTags land={farm.land} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>

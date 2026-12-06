@@ -108,8 +108,10 @@ async def buy(client, item_key: str):
     return await client.post("/api/farm/buy", json={"item_key": item_key})
 
 
-async def place(client, decoration: OwnedDecoration, spot: tuple[int, int]):
-    return await client.post(f"/api/farm/decorations/{decoration.id}/place", json={"x": spot[0], "y": spot[1]})
+async def place(client, decoration: OwnedDecoration, spot: tuple[int, int], turns: int = 0):
+    return await client.post(
+        f"/api/farm/decorations/{decoration.id}/place", json={"x": spot[0], "y": spot[1], "turns": turns}
+    )
 
 
 async def store(client, decoration: OwnedDecoration):
@@ -140,8 +142,12 @@ async def spots(session) -> list[tuple]:
     return [tuple(row) for row in rows]
 
 
-async def own(session, garden: Garden, item_key: str, spot: tuple = (None, None)) -> OwnedDecoration:
-    decoration = OwnedDecoration(garden_id=garden.id, item_key=item_key, x=spot[0], y=spot[1])
+async def turns(session) -> list[int]:
+    return list(await session.scalars(select(OwnedDecoration.turns).order_by(OwnedDecoration.id)))
+
+
+async def own(session, garden: Garden, item_key: str, spot: tuple = (None, None), turns: int = 0) -> OwnedDecoration:
+    decoration = OwnedDecoration(garden_id=garden.id, item_key=item_key, x=spot[0], y=spot[1], turns=turns)
     session.add(decoration)
     await session.commit()
     return decoration
@@ -192,7 +198,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     yard = payload["layout"]["yards"][0]
 
     assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "catalogue", "decorations",
-                            "home_level", "home", "land"}
+                            "home_level", "home", "land", "landscape", "landscaping"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"
@@ -360,8 +366,8 @@ async def test_farm_lists_the_catalogue(client, garden):
 
 async def test_farm_lists_owned_decorations(client, placed_bench, owned_lantern):
     assert (await farm(client))["decorations"] == [
-        {"id": 1, "item_key": "bench", "x": 10, "y": 20},
-        {"id": 2, "item_key": "lantern", "x": None, "y": None},
+        {"id": 1, "item_key": "bench", "x": 10, "y": 20, "turns": 0},
+        {"id": 2, "item_key": "lantern", "x": None, "y": None, "turns": 0},
     ]
 
 
@@ -375,8 +381,8 @@ async def test_starting_the_app_returns_a_decoration_on_an_unusable_tile_to_the_
     payload = await farm(client)
 
     assert payload["decorations"] == [
-        {"id": placed_bench.id, "item_key": "bench", "x": 10, "y": 20},
-        {"id": stranded.id, "item_key": "lantern", "x": None, "y": None},
+        {"id": placed_bench.id, "item_key": "bench", "x": 10, "y": 20, "turns": 0},
+        {"id": stranded.id, "item_key": "lantern", "x": None, "y": None, "turns": 0},
     ]
     assert await spots(session) == [("bench", 10, 20), ("lantern", None, None)]
     assert (await farm(client))["decorations"] == payload["decorations"]
@@ -387,7 +393,7 @@ async def test_reading_the_farm_writes_nothing(client, session, garden, area, pl
 
     payload = await farm(client)
 
-    assert {"id": stranded.id, "item_key": "lantern", "x": UNUSABLE["fence"][0], "y": UNUSABLE["fence"][1]} in payload["decorations"]
+    assert {"id": stranded.id, "item_key": "lantern", "x": UNUSABLE["fence"][0], "y": UNUSABLE["fence"][1], "turns": 0} in payload["decorations"]
     assert await spots(session) == [("bench", 10, 20), ("lantern", *UNUSABLE["fence"])]
 
 
@@ -407,7 +413,7 @@ async def test_buy_deducts_coins(client, session, garden):
     response = await buy(client, "lantern")
 
     assert response.status_code == 200
-    assert response.json() == {"coins": 60, "decoration": {"id": 1, "item_key": "lantern", "x": None, "y": None}}
+    assert response.json() == {"coins": 60, "decoration": {"id": 1, "item_key": "lantern", "x": None, "y": None, "turns": 0}}
     assert await coins(session) == 60 and await spots(session) == [("lantern", None, None)]
     assert (await farm(client))["coins"] == 60
 
@@ -547,7 +553,7 @@ async def test_place_on_free_grass(client, session, owned_lantern):
     response = await place(client, owned_lantern, FREE)
 
     assert response.status_code == 200
-    assert response.json() == {"id": 1, "item_key": "lantern", "x": 10, "y": 20}
+    assert response.json() == {"id": 1, "item_key": "lantern", "x": 10, "y": 20, "turns": 0}
     assert await spots(session) == [("lantern", 10, 20)]
     assert (await farm(client))["decorations"] == [response.json()]
 
@@ -637,6 +643,62 @@ async def test_a_pond_moves_onto_its_own_tiles(client, session, garden):
     assert response.status_code == 200 and await spots(session) == [("pond", 11, 21)]
 
 
+async def test_a_turned_hammock_stands_one_tile_wide_and_two_deep(client, session, garden):
+    hammock = await own(session, garden, "hammock")
+    lantern = await own(session, garden, "lantern")
+
+    response = await place(client, hammock, FREE, turns=1)
+
+    assert response.status_code == 200 and response.json()["turns"] == 1
+    assert (await place(client, lantern, (10, 21))).status_code == 409
+    assert (await place(client, lantern, (11, 20))).status_code == 200
+    assert (await farm(client))["decorations"][0] == {"id": hammock.id, "item_key": "hammock", "x": 10, "y": 20, "turns": 1}
+
+
+async def test_a_placed_decoration_turns_where_it_stands(client, session, garden):
+    hammock = await own(session, garden, "hammock", FREE)
+
+    response = await place(client, hammock, FREE, turns=2)
+
+    assert response.status_code == 200 and await turns(session) == [2]
+
+
+async def test_a_turn_onto_a_taken_tile_is_refused_and_keeps_the_old_turn(client, session, garden):
+    hammock = await own(session, garden, "hammock", FREE)
+    await own(session, garden, "lantern", (10, 21))
+
+    response = await place(client, hammock, FREE, turns=3)
+
+    assert response.status_code == 409 and response.json() == TAKEN
+    assert await turns(session) == [0, 0] and await spots(session) == [("hammock", 10, 20), ("lantern", 10, 21)]
+
+
+@pytest.mark.parametrize("bad", [-1, 4])
+async def test_a_turn_is_a_quarter_turn_from_zero_to_three(client, session, garden, bad):
+    hammock = await own(session, garden, "hammock")
+
+    response = await place(client, hammock, FREE, turns=bad)
+
+    assert response.status_code == 422 and await spots(session) == [("hammock", None, None)]
+
+
+async def test_a_turn_is_kept_in_the_shed(client, session, garden):
+    hammock = await own(session, garden, "hammock", FREE, turns=1)
+
+    await store(client, hammock)
+
+    assert await turns(session) == [1]
+
+
+async def test_starting_the_app_checks_the_turned_footprint(client, session, garden, area):
+    await own(session, garden, "hammock", (10, ONE_AREA.height - 3), turns=1)
+    await own(session, garden, "hammock", (12, ONE_AREA.height - 3))
+
+    await reconcile_every_garden(session)
+
+    assert await spots(session) == [("hammock", None, None), ("hammock", 12, ONE_AREA.height - 3)]
+
+
 async def test_starting_the_app_returns_a_pond_that_no_longer_fits(client, session, garden, area):
     yard = ONE_AREA.yards[1]
     await own(session, garden, "pond", (yard.x - 3, yard.y))
@@ -669,7 +731,7 @@ async def test_store_returns_to_shed(client, session, placed_bench):
     response = await store(client, placed_bench)
 
     assert response.status_code == 200
-    assert response.json() == {"id": 1, "item_key": "bench", "x": None, "y": None}
+    assert response.json() == {"id": 1, "item_key": "bench", "x": None, "y": None, "turns": 0}
     assert await spots(session) == [("bench", None, None)]
 
 

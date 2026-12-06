@@ -247,6 +247,7 @@ class OwnedDecoration(Base):
     item_key: Mapped[str]
     x: Mapped[int | None]
     y: Mapped[int | None]
+    turns: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class LandPlot(Base):
@@ -257,6 +258,18 @@ class LandPlot(Base):
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
     plot_key: Mapped[str]
     bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LandscapeTile(Base):
+    __tablename__ = "landscape_tiles"
+    __table_args__ = (UniqueConstraint("garden_id", "x", "y", "layer"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    x: Mapped[int]
+    y: Mapped[int]
+    layer: Mapped[str]
+    kind: Mapped[str]
 
 
 class Sighting(Base):

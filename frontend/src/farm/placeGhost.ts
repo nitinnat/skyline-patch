@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { CatalogueItem } from '../api/types'
 import { type Spring, springFor } from './edit'
 import type { Point } from './grid'
+import { middleOf, turned } from './turns'
 
 export const HOVER = 0.55
 const HELD = 0.3
@@ -36,32 +37,50 @@ export function landPose(t: number, from: number) {
 }
 
 const still = (value: number): Spring => ({ value, velocity: 0 })
+const OVER = 0.02
 
 export class PlaceGhost {
   phase: GhostPhase = { kind: 'hover', held: null }
   target: Point
+  turns: number
   private x: Spring
   private z: Spring
-  private y = still(HOVER + ARRIVE)
+  private y: Spring
   private grow = still(0.7)
   private time = 0
   private dropFrom = HOVER
 
+  // `from` is the height it comes in at: high above for a purchase, the ground for a decoration picked up.
   constructor(
     readonly id: number,
     readonly item: CatalogueItem,
     readonly model: THREE.Object3D,
     at: Point,
     private readonly calm: boolean,
+    { turns = 0, from = HOVER + ARRIVE }: { turns?: number; from?: number } = {},
   ) {
     this.target = at
-    this.x = still(at.x + item.w / 2)
-    this.z = still(at.y + item.h / 2)
-    if (calm) {
-      this.y = still(HOVER)
-      this.grow = still(1)
-    }
+    this.turns = turns
+    const { x, z } = middleOf(item, at, turns)
+    this.x = still(x)
+    this.z = still(z)
+    this.y = still(calm ? HOVER : from)
+    if (calm || from < HOVER) this.grow = still(1)
     this.place(1)
+  }
+
+  get size() {
+    return turned(this.item, this.turns)
+  }
+
+  // Hovering right over its target.
+  get over() {
+    const { x, z } = middleOf(this.item, this.target, this.turns)
+    return Math.abs(this.x.value - x) < OVER && Math.abs(this.z.value - z) < OVER
+  }
+
+  turn(turns: number) {
+    this.turns = turns
   }
 
   get held() {
@@ -85,8 +104,7 @@ export class PlaceGhost {
   // Moves the ghost on; says when a landing touches down and when the ghost is finished.
   tick(dt: number): 'impact' | 'done' | null {
     this.time += dt
-    const tx = this.target.x + this.item.w / 2
-    const tz = this.target.y + this.item.h / 2
+    const { x: tx, z: tz } = middleOf(this.item, this.target, this.turns)
     const { phase } = this
     if (phase.kind === 'hover') {
       const rest = phase.held ? HELD : HOVER
