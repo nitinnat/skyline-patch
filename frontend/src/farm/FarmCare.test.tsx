@@ -902,7 +902,9 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
 
   expect(screen.getByText('Not live')).toBeInTheDocument()
-  expect(await screen.findByText('72°F, heavy rain')).toBeInTheDocument()
+  const chip = screen.getByRole('button', { name: 'Weather details', hidden: true }).parentElement
+  expect(chip).toHaveTextContent('Heavy rain')
+  expect(chip).not.toHaveTextContent('72°F')
   await waitFor(() => expect(sent).toHaveBeenLastCalledWith(expect.objectContaining({ condition: 'heavy_rain' })))
   expect(window.localStorage.getItem('garden.weather-choice')).toBe('heavy_rain')
 

@@ -8,6 +8,7 @@ import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText, Segmented } from '../components/ui'
 import { PieceThumb } from '../interior/PieceThumb'
+import type { Season } from '../world/season'
 import { Collection } from './Collection'
 import { type Owned, owned } from './grid'
 import { PostcardsLink } from './Postcards'
@@ -15,12 +16,14 @@ import { shedNames, whereIs } from './shedLabels'
 
 export function ShedPanel({
   farm,
+  season,
   onPlace,
   onPostcards,
   onClose,
   onCover,
 }: {
   farm: FarmOut
+  season: Season
   onPlace: (chosen: Owned) => void
   onPostcards: () => void
   onClose: () => void
@@ -58,7 +61,7 @@ export function ShedPanel({
         onChange={setView}
       />
       {view === 'collection' ? (
-        <Collection farm={farm} />
+        <Collection farm={farm} now={season} />
       ) : items.length || stored.length ? (
         <ul className="grid gap-2">
           {items.map((entry, index) => (
