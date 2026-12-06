@@ -3,7 +3,7 @@ import { useCallback, useEffect, useReducer, useState } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { FarmOut, Piece } from '../api/types'
-import { CheckIcon, CloseIcon, ShedIcon, TurnIcon } from '../components/icons'
+import { CheckIcon, CloseIcon, HomeIcon, LeafIcon, ShedIcon, ShopIcon, TurnIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { ErrorText } from '../components/ui'
 import { bridge } from '../farm/bridge'
@@ -14,6 +14,7 @@ import { StoredPieces } from '../farm/StoredPieces'
 import { nextTurn } from '../farm/turns'
 import { isHung, type Spot } from './furniture'
 import { PieceThumb } from './PieceThumb'
+import type { Place } from './scenes'
 
 const NONE: Record<Piece['spot'], string> = {
   floor: 'No free floor for it right now.',
@@ -30,12 +31,25 @@ const pieceOf = (farm: FarmOut, id: number) => {
 
 const thumb = (key: string) => <PieceThumb item={key} className="size-11" />
 
+// Arrange asked for in the shed or the shop: `asking` while the bar offers the garden or the cottage instead, `going`
+// while the gardener walks out and into the cottage to arrange it.
+type Trip = 'idle' | 'asking' | 'going'
+
+interface Ways {
+  onToast: (message: string) => void
+  onShop: () => void
+  onGarden: () => void
+}
+
 // The furniture's side of the page: placing a bought or stored piece inside the cottage, and arranging what is there.
 // It talks to the cottage over the bridge and hands the page one bar for the space above the dock.
-export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: string) => void) {
+export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGarden }: Ways) {
   const client = useQueryClient()
   const [state, send] = useReducer(placementStep<Spot>, IDLE)
   const [storedOpen, setStoredOpen] = useState(false)
+  const [trip, setTrip] = useState<Trip>('idle')
+  const inside = here.kind === 'inside' && here.key === 'cottage'
+  const where = here.kind === 'inside' ? here.key : 'farm'
   const settled = () => client.invalidateQueries({ queryKey: keys.farm })
   const place = useMutation({
     mutationFn: ({ id, at }: { id: number; at: Spot }) => api.placePiece(id, { interior: 'cottage', ...at }),
@@ -99,6 +113,14 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
   useEffect(() => {
     if (!inside) send({ type: 'done' })
   }, [inside])
+  useEffect(() => setTrip((now) => (now === 'asking' ? 'idle' : now)), [where])
+  useEffect(() => {
+    if (trip !== 'going') return
+    if (where === 'cottage') {
+      setTrip('idle')
+      send({ type: 'arrange' })
+    } else if (where === 'farm') bridge.emit('enter-building', 'cottage')
+  }, [trip, where])
   useTurnKey(useCallback(() => send({ type: 'turn' }), []))
 
   const done = <Tool look="primary" icon={<CheckIcon size={20} />} label="Done" onClick={() => send({ type: 'done' })} />
@@ -130,8 +152,7 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
         )}
         <Tool
           icon={<CloseIcon size={20} />}
-          label={moving || state.back ? 'Cancel' : 'Later'}
-          aria-label={moving || state.back ? 'Cancel' : 'Keep for later'}
+          label="Cancel"
           disabled={saving}
           onClick={() => {
             send({ type: 'cancel' })
@@ -153,6 +174,35 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
     )
   }
 
+  const elsewhereBar = () =>
+    trip === 'asking' ? (
+      <PieceBar
+        label="Nothing to arrange here"
+        title="Nothing to arrange here"
+        hint="Everything here stays where it is. Arrange the garden or the cottage instead."
+      >
+        <Tool
+          icon={<LeafIcon size={20} />}
+          label="Garden"
+          aria-label="Arrange the garden"
+          onClick={() => {
+            setTrip('idle')
+            onGarden()
+          }}
+        />
+        <Tool
+          icon={<HomeIcon size={20} />}
+          label="Cottage"
+          aria-label="Arrange the cottage"
+          onClick={() => {
+            setTrip('going')
+            bridge.emit('leave-building', null)
+          }}
+        />
+        <Tool icon={<CloseIcon size={20} />} label="Cancel" onClick={() => setTrip('idle')} />
+      </PieceBar>
+    ) : null
+
   const arrangingBar = () => {
     if (state.kind !== 'arranging') return null
     const found = picked === null ? null : pieceOf(farm, picked)
@@ -162,11 +212,12 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
         const piece = furniture.interior === null && farm.pieces.find(({ key }) => key === furniture.item_key)
         return piece ? [{ id: furniture.id, name: piece.name, thumb: thumb(piece.key), turns: furniture.turns }] : []
       })
+      const empty = !stored.length && !farm.furniture.some((furniture) => furniture.interior === 'cottage')
       return (
         <PieceBar
           label="Arrange the cottage"
           title="Arranging the cottage"
-          hint="Tap a piece to pick it, or drag it somewhere new."
+          hint={empty ? 'Nothing in the cottage yet. Furniture from the Shop is placed here.' : 'Tap a piece to pick it, or drag it somewhere new.'}
           note={
             storedOpen &&
             stored.length > 0 && (
@@ -187,6 +238,16 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
               label={`Stored · ${stored.length}`}
               aria-expanded={storedOpen}
               onClick={() => setStoredOpen((open) => !open)}
+            />
+          )}
+          {empty && (
+            <Tool
+              icon={<ShopIcon size={20} />}
+              label="Visit the Shop"
+              onClick={() => {
+                send({ type: 'done' })
+                onShop()
+              }}
             />
           )}
           {done}
@@ -221,11 +282,13 @@ export function useFurnish(farm: FarmOut, inside: boolean, onToast: (message: st
   }
 
   return {
-    banner: placingBar() ?? arrangingBar(),
-    busy: state.kind !== 'idle',
+    banner: placingBar() ?? arrangingBar() ?? elsewhereBar(),
+    busy: state.kind !== 'idle' || trip !== 'idle',
+    // Arrange in the cottage arranges it; in the shed or the shop it asks which to arrange instead.
     arrange: () => {
       play('tap')
-      send({ type: 'arrange' })
+      if (inside) send({ type: 'arrange' })
+      else setTrip('asking')
     },
   }
 }

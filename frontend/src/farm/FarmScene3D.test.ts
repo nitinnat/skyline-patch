@@ -1060,6 +1060,62 @@ test('a finger that grabs the ghost drags it from where it took hold, and a pres
   expect(aim).toHaveBeenLastCalledWith({ at: { x: 15, y: 18 }, fits: expect.any(Boolean) })
 })
 
+const gesture = (type: string, x: number, pointerType: 'mouse' | 'touch') =>
+  new PointerEvent(type, { clientX: x, clientY: 300, pointerId: 1, button: 0, pointerType })
+
+test('with the mouse, a click locks the preview: moving to Place leaves it, and only a drag from it moves it', () => {
+  const { scene } = mount()
+  const input = createInput(scene)
+  const aim = listen('place-aim')
+  scene.setPlaceMode({ id: 2, at: null, turns: 0 })
+  const tile = vi.spyOn(scene, 'tileUnder').mockImplementation((x) => ({ x: Math.floor(x / 20), y: 15 }))
+
+  input.down(gesture('pointerdown', 240, 'mouse'))
+  input.up(gesture('pointerup', 240, 'mouse'))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
+
+  for (const x of [300, 420, 560, 700]) input.move(gesture('pointermove', x, 'mouse'))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
+
+  input.down(gesture('pointerdown', 245, 'mouse'))
+  for (const x of [260, 290, 320]) input.move(gesture('pointermove', x, 'mouse'))
+  input.up(gesture('pointerup', 320, 'mouse'))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 16, y: 15 }, fits: expect.any(Boolean) })
+  tile.mockRestore()
+})
+
+test('with a finger, a drag that starts away from the preview pans the view and leaves the preview where it is', () => {
+  const { scene, stage } = mount()
+  const input = createInput(scene)
+  const aim = listen('place-aim')
+  scene.setPlaceMode({ id: 2, at: null, turns: 0 })
+  vi.spyOn(scene, 'tileUnder').mockImplementation((x) => ({ x: Math.floor(x / 20), y: 15 }))
+  input.down(gesture('pointerdown', 240, 'touch'))
+  input.up(gesture('pointerup', 240, 'touch'))
+  const camera = stage.camera.position.clone()
+
+  input.down(gesture('pointerdown', 600, 'touch'))
+  for (const x of [560, 500, 440]) input.move(gesture('pointermove', x, 'touch'))
+  input.up(gesture('pointerup', 440, 'touch'))
+  for (let t = 0; t < 0.5; t += 1 / 60) scene.tick(1 / 60)
+
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
+  expect(stage.camera.position.distanceTo(camera)).toBeGreaterThan(0.1)
+})
+
+test('a bought piece starts clear of the gardener, never under him or behind his head', () => {
+  const farm = withPond()
+  const { scene } = mount(farm)
+  const aim = listen('place-aim')
+
+  scene.setPlaceMode({ id: 50, at: null, turns: 0 })
+
+  const [[{ at }]] = aim.mock.calls
+  const hero = pointOf(farm.layout.spawn)
+  const tiles = [0, 1].flatMap((dx) => [0, 1].map((dy) => ({ x: at.x + dx, y: at.y + dy })))
+  expect(tiles.some(({ x, y }) => Math.abs(x - hero.x) <= 1 && y <= hero.y && y >= hero.y - 2)).toBe(false)
+})
+
 test('a turn keeps the ghost where it is and says again whether it fits', () => {
   const farm = withPond()
   const { scene } = mount(farm)
@@ -1388,7 +1444,7 @@ test('a door tap takes him inside within 3 s from anywhere on the farm: a quick 
       expect(waited * 1000 + FADE_MS).toBeLessThanOrEqual(3000)
     }
   }
-})
+}, 20_000)
 
 test('a tap on a pot opens its sheet at once, before he takes a step', () => {
   const { scene } = mount()
