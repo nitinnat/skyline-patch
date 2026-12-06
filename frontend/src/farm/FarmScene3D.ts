@@ -46,7 +46,7 @@ import {
 import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
 import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
-import { around, type Box, type CameraView, FarmCamera, groundBox } from './farmCamera'
+import { type Box, type CameraView, FarmCamera, groundBox } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
@@ -308,10 +308,12 @@ export class FarmScene3D implements Surface {
     bridge.emit('enter-building', inside)
   }
 
-  // Back out of a building: he stands on its doorstep facing out, and the view follows him at the home view's zoom.
-  arriveAt(tile: Point) {
+  // Back out of a building: he stands on its doorstep facing out, and the view follows him at the zoom the farm had
+  // when he went in, or else the home view's.
+  arriveAt(tile: Point, view?: CameraView) {
     this.walker.stand(tile, FACING.down)
-    this.frameHome()
+    if (view) this.camera.resume(view)
+    else this.frameHome()
     this.camera.follow()
   }
 
@@ -380,7 +382,7 @@ export class FarmScene3D implements Surface {
     const model = this.ghostModel(chosen.item.key)
     this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion(), { turns: this.placeTurns })
     const { w, h } = this.ghost.size
-    this.camera.lookAt([{ x: spot.x - 3, y: spot.y - 3, w: w + 6, h: h + 6 }], false)
+    this.camera.reveal({ x: spot.x - 1, y: spot.y - 1, w: w + 2, h: h + 2 })
   }
 
   private disposeGhost(ghost: PlaceGhost) {
@@ -874,8 +876,8 @@ export class FarmScene3D implements Surface {
     if (!tile) return
     this.cancelVisits()
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile)
-    this.camera.follow()
     if ('open' in action) bridge.emit('open-pot', action.open)
+    else this.camera.follow()
     const opened = panelAt(this.farm, tile)
     const inside = interiorFor(opened)
     if (opened && !inside) bridge.emit('interact', opened)
@@ -1015,9 +1017,7 @@ export class FarmScene3D implements Surface {
     const box = pot && !this.editing ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
     const model = this.models.get(potId)
     const tall = Math.max(HERO_TALL, model ? new THREE.Box3().setFromObject(model).max.y : 0)
-    this.camera.setAlongside(box, tall)
-    if (box && reducedMotion()) this.camera.lookAt([around(this.walker.body.position), box], true, tall)
-    else if (box) this.camera.follow()
+    this.camera.visit(box, tall, this.walker.body.position, reducedMotion())
   }
 
   private announce() {
@@ -1962,7 +1962,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
   if (editing) scene.setEditMode(true)
   scene.setPlaceMode(placing)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
-  if (at) scene.arriveAt(at)
+  if (at) scene.arriveAt(at, view?.current)
   else if (view?.current) scene.camera.resume(view.current)
   else scene.open(where.timezone)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(parent, stage) : () => {}
