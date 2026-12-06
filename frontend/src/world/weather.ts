@@ -222,7 +222,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
   const snow = snowPoints(reduced ? 250 : 900)
   const rings = ripples(reduced ? 12 : 40)
   const pools = puddles(Math.max(8, Math.round((bounds.getSize(new THREE.Vector3()).x * bounds.getSize(new THREE.Vector3()).z) / (40 * scale * scale))), bounds, scale)
-  const group = new THREE.Group()
+  const group = Object.assign(new THREE.Group(), { name: 'weather' })
   group.add(rain.mesh, snow.points, rings.mesh, pools.mesh)
   group.renderOrder = 3
   stage.scene.add(group)

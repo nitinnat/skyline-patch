@@ -1,5 +1,6 @@
+import * as THREE from 'three'
 import { expect, test } from 'vitest'
-import { lightFor } from './light'
+import { createLightRig, lightFor, SHADOW_ONLY } from './light'
 import { sunPhase } from './sun'
 
 const at = (iso: string) => lightFor(sunPhase(40, -100, new Date(iso)))
@@ -56,4 +57,14 @@ test('clouds dim the sun and grey the sky, a flash lights it, and no clouds chan
   const saturation = (hex: number) => Math.max(hex >> 16, (hex >> 8) & 255, hex & 255) - Math.min(hex >> 16, (hex >> 8) & 255, hex & 255)
   expect(saturation(grey.sky)).toBeLessThan(saturation(clear.sky))
   expect(lightFor(sun, { cloud: 1, flash: 1 }).hemi).toBeGreaterThan(grey.hemi + 1)
+})
+
+test("the sun's shadow sees the shadow-only layer and everything the view sees, and the view sees no shadow-only stand-in", () => {
+  const { sun } = createLightRig(new THREE.Scene())
+  const standIn = new THREE.Object3D()
+  standIn.layers.set(SHADOW_ONLY)
+
+  expect(sun.shadow.camera.layers.test(standIn.layers)).toBe(true)
+  expect(sun.shadow.camera.layers.test(new THREE.Object3D().layers)).toBe(true)
+  expect(new THREE.PerspectiveCamera().layers.test(standIn.layers)).toBe(false)
 })

@@ -137,7 +137,7 @@ function mesh(builder: Builder, sway: boolean) {
 // The lived-in touches about the home: fairy lights on the yard fences, and at the cottage door a seasonal wreath, a
 // doormat and a planter. Everything here is owned by this group except the shared paints, plant finishes and glow.
 export function buildHomestead(plan: FarmPlan, farm: FarmOut, glow: Glow, season: Season) {
-  const group = new THREE.Group()
+  const group = Object.assign(new THREE.Group(), { name: 'homestead' })
   group.add(stringLights(plan, farm, glow))
   const door = doorOf(plan)
   if (door) {

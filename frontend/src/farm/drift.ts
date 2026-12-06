@@ -56,6 +56,7 @@ export function buildDrift(
   const airborne = reducedMotion() ? 0 : falling
   const material = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide })
   const mesh = new THREE.InstancedMesh(flake(shape), material, airborne + resting + scattered)
+  mesh.name = `drift-${shape}`
   mesh.frustumCulled = false
   mesh.receiveShadow = true
   const colour = (i: number) =>
