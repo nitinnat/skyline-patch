@@ -56,6 +56,8 @@ export interface CameraView extends Placed {
 export const around = ({ x, z }: Ground): Box => ({ x: x - 0.5, y: z - 0.5, w: 1, h: 1 })
 
 const STILL: Ground = { x: 0, z: 0 }
+// How fast a flicked view slows: it coasts on a third as far as a scroll's friction of 4 would carry it.
+const COAST = 12
 const NO_INSET: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
 
 export interface StepInput {
@@ -182,9 +184,10 @@ export class FarmCamera {
     this.mode = { kind: 'free', velocity: STILL }
   }
 
-  // A pan or pinch owns the camera until the pointer lets go: walking or Find me meanwhile does not take it over.
+  // A pan or pinch owns the camera until the pointer lets go: walking or Find me meanwhile does not take it over. While a
+  // sheet is open the view stays on its piece instead of chasing the hero.
   follow() {
-    if (this.panning || this.mode.kind === 'follow') return
+    if (this.panning || this.sheetPot || this.mode.kind === 'follow') return
     this.wanted = this.mode.kind === 'glide' ? this.mode.goal().distance : this.distance
     this.mode = { kind: 'follow' }
   }
@@ -192,6 +195,7 @@ export class FarmCamera {
   // Find me stands well back from the nearest zoom: his whole figure, with the ground he stands on round him.
   findHero() {
     if (this.panning) return
+    this.takeFromSheet()
     this.follow()
     this.wanted = this.clamp(2.5 * nearestFor(this.aspect()))
   }
@@ -229,6 +233,14 @@ export class FarmCamera {
 
   setAlongside(box: Box | null, tall = 0) {
     this.alongside = box && { box, tall, distance: this.alongside?.distance ?? this.distance }
+  }
+
+  // A visit keeps the hero and his pot in view, by following or at once with reduced motion, unless a sheet is open.
+  visit(box: Box | null, tall: number, hero: Ground, now: boolean) {
+    this.setAlongside(box, tall)
+    if (!box || this.sheetPot) return
+    if (now) this.lookAt([around(hero), box], true, tall)
+    else this.follow()
   }
 
   stopFollowing() {
@@ -282,21 +294,31 @@ export class FarmCamera {
     this.takeFromSheet()
   }
 
-  // The pot or piece a sheet is open for, or null once it closes. While it is hidden behind the sheet or the HUD, the
-  // view slides at its own zoom to show it in the uncovered area; closing the sheet slides back to the earlier view.
+  // The pot or piece a sheet is open for, or null once it closes. Opening one stops following. While it is hidden behind
+  // the sheet or the HUD, the view slides at its own zoom to show it in the uncovered area; closing the sheet slides
+  // back to the earlier view, zoom included.
   noteSheet(pot: Box | null) {
     const before = this.beforeSheet
     this.sheetPot = pot
-    if (pot) return this.showSheetPot()
+    if (pot) {
+      this.stopFollowing()
+      return this.showSheetPot()
+    }
     this.beforeSheet = null
-    if (before && this.mode.kind !== 'follow') this.aim(() => before, false)
+    if (before) this.aim(() => before, false)
   }
 
   private showSheetPot() {
     const pot = this.sheetPot
-    if (!pot || this.mode.kind === 'follow' || this.panning || this.shows(pot)) return
+    if (!pot || this.panning || this.shows(pot)) return
     this.beforeSheet ??= { focus: { ...this.focus }, distance: this.distance }
-    const { centre, distance } = this.frame([pot])
+    this.reveal(pot)
+  }
+
+  // Slides this ground into the uncovered area when it is hidden, at the same zoom unless it would not fit there.
+  reveal(box: Box) {
+    if (this.shows(box)) return
+    const { centre, distance } = this.frame([box])
     const zoom = Math.max(distance, this.distance)
     this.aim(() => this.place(centre, zoom), false)
   }
@@ -387,8 +409,8 @@ export class FarmCamera {
       return false
     }
     if (mode.kind === 'free') {
-      const x = settle(this.focus.x, mode.velocity.x, limits.x, dt)
-      const z = settle(this.focus.z, mode.velocity.z, limits.z, dt)
+      const x = settle(this.focus.x, mode.velocity.x, limits.x, dt, COAST)
+      const z = settle(this.focus.z, mode.velocity.z, limits.z, dt, COAST)
       this.focus = { x: x.at, z: z.at }
       mode.velocity = { x: x.velocity, z: z.velocity }
     } else if (mode.kind === 'glide') {

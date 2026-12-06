@@ -186,26 +186,118 @@ test('lowering a sheet leaves the view on its piece, and a pan under it makes th
   expect(at(cam)).toEqual(panned)
 })
 
-test('lowering a pot sheet during a visit keeps the camera with the hero and the pot', () => {
+test('a visit under an open pot sheet keeps the view on the pot and never chases the hero', () => {
   const { cam } = camera()
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
   cam.noteSheet(YARD)
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 520 }, false)
-  run(cam, 1)
-  cam.setAlongside(YARD)
-  cam.follow()
+  run(cam, 3)
+  const shown = at(cam)
 
+  cam.visit(YARD, 0, { x: 2, z: 36 }, false)
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 290 }, false)
+  run(cam, 3, { frozen: false, hero: { x: 2, z: 36 } })
+
+  expect(cam.mode.kind).not.toBe('follow')
+  expect(at(cam)).toEqual(shown)
+})
+
+test('with reduced motion a visit under an open sheet leaves the view on the sheet\'s piece', () => {
+  const { cam } = camera()
+  cam.noteSheet(YARD)
+  run(cam, 3)
+  const shown = at(cam)
+
+  cam.visit(YARD, 0, { x: 2, z: 36 }, true)
+
+  expect(at(cam)).toEqual(shown)
+})
+
+test('tapping a pot while following stops the chase, frames the pot above its sheet, and closing restores the view and zoom', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([WEST], true)
+  cam.follow()
+  run(cam, 1, { frozen: false, hero: { x: 24, z: 10 } })
+  const earlier = at(cam)
+  const lemon = { x: 22, y: 15, w: 2, h: 2 }
+
+  cam.noteSheet(lemon)
+  cam.setInset({ ...PHONE_HUD, bottom: 0.62 * 932 }, false)
+  for (let t = 0; t < 3; t += 1 / 60) cam.step(1 / 60, { frozen: false, hero: { x: 24 - t, z: 10 + t } })
+
+  expect(cam.mode.kind).not.toBe('follow')
+  for (const corner of cornersOf(lemon)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  expect(cam.distance).toBeCloseTo(earlier.distance, 1)
+
+  cam.noteSheet(null)
+  cam.setInset(PHONE_HUD, false)
+  run(cam, 4, { frozen: false, hero: { x: 22, z: 14 } })
+  expect(cam.focus.x).toBeCloseTo(earlier.focus.x, 2)
+  expect(cam.focus.z).toBeCloseTo(earlier.focus.z, 2)
+  expect(cam.distance).toBeCloseTo(earlier.distance, 2)
+})
+
+test('walking while a sheet is open leaves the camera still; Find me takes it back', () => {
+  const { cam } = camera()
+  cam.noteSheet({ x: 20, y: 24, w: 1, h: 1 })
+  const rest = at(cam)
+
+  cam.follow()
+  run(cam, 1, { frozen: false, hero: { x: 2, z: 30 } })
+  expect(at(cam)).toEqual(rest)
+
+  cam.findHero()
+  expect(cam.mode.kind).toBe('follow')
+})
+
+test('a piece brought out where it already shows leaves the view and zoom alone', () => {
+  const cam = garden(LAPTOP)
+  cam.setInset({ left: 0, right: 0, top: 150, bottom: 120 }, false)
+  run(cam, 1)
+  const rest = at(cam)
+
+  cam.reveal({ x: 20, y: 15, w: 3, h: 3 })
+  run(cam, 2)
+
+  expect(at(cam)).toEqual(rest)
+})
+
+test('a piece brought out out of sight slides into the uncovered area at the same zoom', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST], true)
+  const zoom = cam.distance
+  const piece = { x: 26, y: 20, w: 2, h: 2 }
+
+  cam.reveal(piece)
   run(cam, 3)
 
-  expect(cam.mode.kind).toBe('follow')
-  const [topLeft, bottomRight] = [cam.groundUnder(0, 60), cam.groundUnder(390, 844 - 290)]
-  for (const { x, z } of [HERO, { x: YARD.x, z: YARD.y }, { x: YARD.x + YARD.w, z: YARD.y + YARD.h }]) {
-    expect(x).toBeGreaterThan(topLeft?.x ?? NaN)
-    expect(x).toBeLessThan(bottomRight?.x ?? NaN)
-    expect(z).toBeGreaterThan(topLeft?.z ?? NaN)
-    expect(z).toBeLessThan(bottomRight?.z ?? NaN)
+  for (const corner of cornersOf(piece)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  expect(cam.distance).toBeCloseTo(zoom, 1)
+})
+
+test('a quick flick coasts on for well under half of the drag', () => {
+  vi.useFakeTimers()
+  const { cam } = camera()
+  cam.distance = 14
+  cam.focus = { x: 20, z: 20 }
+  run(cam, 1)
+  const start = { ...cam.focus }
+  cam.panStart(195, 300)
+  for (let k = 1; k <= 18; k++) {
+    vi.advanceTimersByTime(16)
+    cam.panMove(195, 300 + (120 * k) / 18)
+    cam.step(1 / 60, still)
   }
+  const dragged = Math.hypot(cam.focus.x - start.x, cam.focus.z - start.z)
+  const released = { ...cam.focus }
+  cam.panEnd(true)
+  run(cam, 3)
+
+  const coasted = Math.hypot(cam.focus.x - released.x, cam.focus.z - released.z)
+  expect(coasted).toBeGreaterThan(0.05 * dragged)
+  expect(coasted).toBeLessThan(0.35 * dragged)
 })
 
 test('a visit zooms out to show a far hero with his pot, and back in to where it was as he arrives', () => {

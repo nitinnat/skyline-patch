@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Weather, WeatherNow } from '../api/types'
 import { demoWeatherNow } from '../test/handlers'
-import { frostFor, groundOf } from './frost'
+import { frostFor, groundOf, lies } from './frost'
 
 const now = (condition: WeatherNow['condition'], temperature_f: number | null): WeatherNow => ({ ...demoWeatherNow, condition, temperature_f })
 const day = (temp_min_f: number, temp_max_f: number, precip_in = 0): Weather => ({ temp_min_f, temp_max_f, precip_in, wind_gust_mph: 10 })
@@ -31,7 +31,7 @@ test('falling snow is snowing, and a wet day that never thaws leaves snow lying'
 
 test('frost lies thin and glinting on frozen ground by day and thick at night, and a forecast shows only as evening comes', () => {
   expect(frostFor('mild', 1)).toEqual([0, 0])
-  expect(frostFor('snowing', 1)).toEqual([0, 0])
+  expect(frostFor('snowing', 1)).toEqual([1, 1])
   expect(frostFor('frost-tonight', 0)).toEqual([0, 0])
   expect(frostFor('frost-tonight', 0.5)).toEqual([0.5, 0.25])
   const [day, glintDay] = frostFor('freezing', 0)
@@ -40,4 +40,11 @@ test('frost lies thin and glinting on frozen ground by day and thick at night, a
   expect(day).toBeLessThan(night)
   expect(glintDay).toBeGreaterThan(0)
   expect(glintNight).toBe(1)
+})
+
+test('snow that is falling or lying covers the ground, and only the other grounds stay bare', () => {
+  expect(lies('snowing')).toBe(true)
+  expect(lies('snowed')).toBe(true)
+  expect(lies('freezing')).toBe(false)
+  expect(lies('mild')).toBe(false)
 })

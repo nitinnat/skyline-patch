@@ -432,8 +432,10 @@ test('standing at a stake opens its land, which reads its level while it is lock
 test('each plot for sale carries its price tag', async () => {
   await renderFarm()
 
-  expect(screen.getByText('East Meadow · Level 5 · 800')).toBeInTheDocument()
-  expect(screen.getByText('South Orchard Corner · Level 10 · 2000')).toBeInTheDocument()
+  expect(screen.getByText('East Meadow · Level 5')).toBeInTheDocument()
+  expect(screen.getByText('South Orchard Corner · Level 10')).toBeInTheDocument()
+  expect(screen.getByText('800')).toBeInTheDocument()
+  expect(screen.getByText('2000')).toBeInTheDocument()
 })
 
 test('land he cannot afford yet says how many more coins it needs', async () => {
@@ -591,12 +593,17 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
   await stand(SHED)
 
   expect(screen.getByRole('heading', { name: 'Shed' })).toBeInTheDocument()
-  expect(rows('Shed')).toEqual([expect.stringMatching(/^BenchBy the .+MovePut away$/), 'LanternIn the shedPlace'])
+  expect(rows('Shed')).toEqual([
+    expect.stringMatching(/^BenchBy the .+MovePut away$/),
+    'LanternIn the shedPlace',
+    'SofaIn the shed',
+  ])
 })
 
 test('an empty shed points to the shop', async () => {
   serveFarm((farm) => {
     farm.decorations = []
+    farm.furniture = farm.furniture.filter(({ interior }) => interior !== null)
   })
   await renderFarm()
 
@@ -758,7 +765,7 @@ test('Put away stores the decoration and reads the farm again', async () => {
 
   await user.click(panel('Shed').getByRole('button', { name: 'Put away Bench' }))
 
-  await waitFor(() => expect(rows('Shed')).toEqual(['BenchIn the shedPlace', 'LanternIn the shedPlace']))
+  await waitFor(() => expect(rows('Shed')).toEqual(['BenchIn the shedPlace', 'LanternIn the shedPlace', 'SofaIn the shed']))
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id))
   expect(reads).toHaveBeenCalledTimes(2)
 })

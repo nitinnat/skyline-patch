@@ -6,7 +6,7 @@ import { LandTags } from './LandTags'
 
 test('a price tag names its plot and sits where the scene puts it, hidden while it is off the canvas', () => {
   render(<LandTags land={demoLand} />)
-  const tag = screen.getByText('East Meadow · Level 5 · 800')
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
 
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 120, y: 80 } }))
 
@@ -18,7 +18,7 @@ test('a price tag names its plot and sits where the scene puts it, hidden while 
 
 test('a tag ignores the scene talking about another plot', () => {
   render(<LandTags land={demoLand} />)
-  const tag = screen.getByText('East Meadow · Level 5 · 800')
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
 
   act(() => bridge.emit('land-at', { key: 'south_orchard', at: { x: 10, y: 10 } }))
 
@@ -27,7 +27,7 @@ test('a tag ignores the scene talking about another plot', () => {
 
 test('a tag that would run off the left or right edge is held inside the screen', () => {
   render(<LandTags land={demoLand} />)
-  const tag = screen.getByText('East Meadow · Level 5 · 800')
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
 
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 10, y: 80 } }))
@@ -35,4 +35,11 @@ test('a tag that would run off the left or right edge is held inside the screen'
 
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 5000, y: 80 } }))
   expect(tag.style.transform).toBe(`translate3d(${window.innerWidth - 108}px, 80px, 0px) translate(-50%, -100%)`)
+})
+
+test('a price tag shows the price with a coin', () => {
+  render(<LandTags land={demoLand} />)
+  const tag = screen.getByText('East Meadow · Level 5').parentElement
+
+  expect(tag?.querySelector('svg')).not.toBeNull()
 })

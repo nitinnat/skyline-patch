@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { Land } from '../api/types'
+import { CoinIcon } from '../components/icons'
 import { bridge } from './bridge'
 
 const EDGE = 8
@@ -37,7 +38,11 @@ function LandTag({ plot }: { plot: Land }) {
       ref={node}
       className="glass pointer-events-none invisible fixed top-0 left-0 z-20 mb-3 rounded-full px-3 py-1 text-sm font-extrabold whitespace-nowrap text-ink"
     >
-      {`${plot.name} · Level ${plot.level} · ${plot.price}`}
+      <span>{`${plot.name} · Level ${plot.level}`}</span>
+      <span className="ml-2 flex items-center gap-1">
+        <CoinIcon size={14} />
+        {plot.price}
+      </span>
     </div>
   )
 }
