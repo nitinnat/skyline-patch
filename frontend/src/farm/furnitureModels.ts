@@ -769,19 +769,8 @@ function sundialPlanter() {
     const x = Math.cos(a) * r
     const z = Math.sin(a) * r
     const thyme = k % 2 === 0
-    mound(group, x, 0.35, z, thyme ? 0.1 : 0.08, thyme ? 0x5f7f45 : 0x7a8f62, 0.55)
+    mound(group, x, 0.35, z, thyme ? 0.095 : 0.08, thyme ? 0x55753c : 0x6a8450, 0.6)
     dots(group, x, 0.35, z, thyme ? 0.1 : 0.08, 9, thyme ? [0xc9b3e0, 0xe2d4ef] : [0xf4f0e6, 0xf6d36a], random)
-  }
-  for (const a of [0.9, 3.6]) {
-    const curve = [v(Math.cos(a) * 0.36, 0.36, Math.sin(a) * 0.36), v(Math.cos(a) * 0.44, 0.3, Math.sin(a) * 0.44), v(Math.cos(a) * 0.46, 0.18, Math.sin(a) * 0.46)]
-    tube(group, `sundial-trail-${a}`, curve, 0.005, paint(0x55542f, 0.9))
-    for (let k = 0; k < 6; k++) {
-      const at = new THREE.CatmullRomCurve3(curve).getPoint(k / 6)
-      const sprig = part(group, vineLeaf(), paint(LEAVES[k % 4], 0.75), at.x, at.y, at.z, false)
-      sprig.rotation.set(random(), random() * 6, random())
-      sprig.scale.setScalar(0.6)
-      moving(sprig, MOVE.flutter)
-    }
   }
   moss(group, 0.3, 0.03, 0.12, 0.04)
   return bake(group)
@@ -817,9 +806,9 @@ function largePlanter() {
   mound(group, 0, ball, 0, 0.29, 0x3f6b35, 0.95)
   for (let i = 0; i < 90; i++) {
     const dir = v(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1).normalize()
-    const at = v(0, ball, 0).addScaledVector(dir, 0.29 * (0.98 + random() * 0.06))
+    const at = v(0, ball, 0).addScaledVector(dir, 0.29 * (0.93 + random() * 0.05))
     const tuft = part(group, leaf(), paint([0x3f6b35, 0x4a7a3a, 0x37602f, 0x55853f][i % 4], 0.8), at.x, at.y, at.z, false)
-    tuft.scale.set(0.035, 0.012, 0.025)
+    tuft.scale.set(0.03, 0.014, 0.022)
     tuft.quaternion.setFromUnitVectors(Y, dir)
   }
   for (const turn of [0.4, 2.6]) {
@@ -974,7 +963,7 @@ function climber(parent: THREE.Object3D, key: string, points: THREE.Vector3[], l
     const at = curve.getPoint((i + random() * 0.6) / leaves)
     const foliage = part(parent, vineLeaf(), paint(LEAVES[Math.floor(random() * LEAVES.length)], 0.75), at.x, at.y, at.z, false)
     foliage.rotation.set(random() * 1.2 - 0.3, random() * Math.PI * 2, random() * 0.6 - 0.3)
-    foliage.scale.setScalar(0.85 + random() * 0.4)
+    foliage.scale.setScalar(1.1 + random() * 0.6)
     moving(foliage, MOVE.flutter)
   }
   for (let i = 0; i < roses; i++) {
@@ -988,7 +977,7 @@ function pergola() {
   const wood = paint(0xa2734a, 0.8)
   const light = paint(0xb08356, 0.8)
   const random = rng(59)
-  const corner = 0.76
+  const corner = 0.72
   const height = 2.42
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     part(group, plank(0.24, 0.06, 0.24, 0.02), paint(STONE, 0.95), x * corner, 0.03, z * corner)
@@ -1001,7 +990,7 @@ function pergola() {
   const spiral = (x: number, z: number, turns: number) =>
     Array.from({ length: 12 }, (_, k) => {
       const a = (k / 11) * turns * Math.PI * 2
-      return v(x + Math.cos(a) * 0.065, 0.05 + (k / 11) * (height - 0.05), z + Math.sin(a) * 0.065)
+      return v(x + Math.cos(a) * 0.06, 0.05 + (k / 11) * (height - 0.05), z + Math.sin(a) * 0.06)
     })
   climber(group, 'pergola-a', [...spiral(-corner, corner, 1.6), v(-0.55, height + 0.33, corner), v(-0.2, height + 0.36, 0.5), v(0.1, height + 0.36, 0.1), v(0.3, height + 0.37, -0.3)], 120, random, 14)
   climber(group, 'pergola-b', [...spiral(corner, -corner, 1.4), v(0.55, height + 0.33, -corner), v(0.2, height + 0.36, -0.5), v(-0.2, height + 0.37, -0.2), v(-0.6, height + 0.36, 0.3)], 100, random, 11)
