@@ -3,6 +3,7 @@ import { assert, expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { worldLook } from '../world/palette'
+import { SHADOW_ONLY } from '../world/light'
 import { only } from '../world/season'
 import { buildLand, groundShadows, potModel } from './farmLand'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
@@ -73,6 +74,20 @@ test('a balcony has a railing round it and a bed keeps its garden fence', () => 
   expect(railing + fence).toBe(mixed.plan.rails.length)
   disposeOwned(balconies.built)
   disposeOwned(mixed.built)
+})
+
+test('trees and fences cast from coarser outlines the page keeps, so freeing one build leaves them for the next', () => {
+  const { built } = land(demoFarm)
+  const twins: THREE.Mesh[] = []
+  built.traverse((part) => {
+    if (part instanceof THREE.Mesh && part.layers.mask === 1 << SHADOW_ONLY) twins.push(part)
+  })
+  const freed: string[] = []
+  for (const { geometry, name } of twins) geometry.addEventListener('dispose', () => freed.push(name))
+
+  expect(twins.map(({ name }) => name)).toEqual(expect.arrayContaining(['tree-crown-0-shadow', 'tree-pine-0-shadow', 'railing-shadow']))
+  disposeOwned(built)
+  expect(freed).toEqual([])
 })
 
 test('a pot fills more of its cell and stays inside it, and every pot shares one mesh of soft contact shadows', () => {

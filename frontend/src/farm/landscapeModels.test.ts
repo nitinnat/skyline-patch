@@ -4,6 +4,7 @@ import type { FarmOut, LandscapeTile } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { worldLook } from '../world/palette'
 import { only, SEASONS } from '../world/season'
+import { SHADOW_ONLY } from '../world/light'
 import { Landscape } from './landscapeModels'
 
 const tile = (x: number, y: number, kind: string, layer: LandscapeTile['layer'] = 'ground'): LandscapeTile => ({ x, y, layer, kind })
@@ -36,7 +37,8 @@ const build = (farm: FarmOut, season: (typeof SEASONS)[number] = 'summer') => {
   return landscape
 }
 
-const meshes = (group: THREE.Group) => group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh)
+const drawn = (group: THREE.Group) => group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh)
+const meshes = (group: THREE.Group) => drawn(group).filter((mesh) => mesh.layers.isEnabled(0))
 const flat = (group: THREE.Group) => meshes(group).filter((mesh) => !(mesh instanceof THREE.InstancedMesh))
 const instancedCounts = (group: THREE.Group) =>
   meshes(group).flatMap((mesh) => (mesh instanceof THREE.InstancedMesh ? [mesh.count] : []))
@@ -78,6 +80,24 @@ test('hedges, edging stones, border flowers and scenery plants are instanced, on
       3, // their crowns and tufts
     ].sort((a, b) => a - b),
   )
+})
+
+test('hedges and scenery plants cast their shadows from coarser outlines on the shadow-only layer, sharing their placements', () => {
+  const { group } = build(landscaped)
+  const twins = drawn(group).filter((mesh) => mesh.layers.mask === 1 << SHADOW_ONLY)
+  const triangles = ({ geometry }: THREE.Mesh) => (geometry.index?.count ?? 0) / 3
+  const casters = meshes(group).filter((mesh) => mesh.castShadow)
+
+  expect(twins.map(({ name }) => name).sort()).toEqual(
+    ['hedge', 'box', 'shrub', 'conifer', 'crown', 'tuft'].map((name) => `landscape-${name}-shadow`).sort(),
+  )
+  for (const twin of twins) {
+    const seen = meshes(group).find((mesh) => mesh instanceof THREE.InstancedMesh && twin instanceof THREE.InstancedMesh && mesh.instanceMatrix === twin.instanceMatrix)
+    expect(twin.castShadow).toBe(true)
+    expect(seen?.castShadow).toBe(false)
+    expect(triangles(twin)).toBeLessThanOrEqual(seen ? triangles(seen) : 0)
+  }
+  expect(casters.map(({ name }) => name)).toEqual(['landscape-trunk'])
 })
 
 test('every season dresses it: snow caps the hedges in winter, the border and the ornamental tree go bare', () => {

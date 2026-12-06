@@ -45,6 +45,7 @@ const size = new THREE.Vector3()
 export function chimneySmoke(top: THREE.Vector3) {
   const material = new THREE.MeshStandardMaterial({ color: 0xe9e6e1, roughness: 1, transparent: true, opacity: 0, depthWrite: false })
   const mesh = new THREE.InstancedMesh(puff, material, PUFFS)
+  mesh.name = 'chimney-smoke'
   mesh.position.copy(top)
   mesh.frustumCulled = false
   mesh.castShadow = false
@@ -85,6 +86,7 @@ const DUST_S = 1.1
 export function playDust(parent: THREE.Object3D, box: THREE.Box3) {
   const material = new THREE.MeshStandardMaterial({ color: 0xd9ccb4, roughness: 1, transparent: true, depthWrite: false })
   const mesh = new THREE.InstancedMesh(puff, material, DUST)
+  mesh.name = 'dust'
   mesh.frustumCulled = false
   parent.add(mesh)
   const middle = box.getCenter(new THREE.Vector3())

@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Builder, finishMaterial } from '../world/plants/kit'
 import type { PlannedBuilding } from './farmPlan'
+import { outline, slim } from './slim'
 
 // Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
 const shared = new WeakSet<object>()
@@ -13,6 +14,18 @@ export function geo(key: string, make: () => THREE.BufferGeometry) {
   if (!found) {
     found = make()
     geometries.set(key, found)
+    shared.add(found)
+  }
+  return found
+}
+
+const outlines = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
+// The shape a shared geometry casts into the shadow map, kept for the page like it.
+export function outlineOf(geometry: THREE.BufferGeometry) {
+  let found = outlines.get(geometry)
+  if (!found) {
+    found = outline(geometry)
+    outlines.set(geometry, found)
     shared.add(found)
   }
   return found
@@ -49,7 +62,7 @@ export function disposeOwned(root: THREE.Object3D) {
 }
 
 export const rounded = (w: number, h: number, d: number, r = 0.04) =>
-  geo(`box-${w}-${h}-${d}-${r}`, () => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)))
+  geo(`box-${w}-${h}-${d}-${r}`, () => slim(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2))))
 export const cylinder = (top: number, bottom: number, h: number, segments = 20) =>
   geo(`cyl-${top}-${bottom}-${h}-${segments}`, () => new THREE.CylinderGeometry(top, bottom, h, segments))
 export const ball = (r: number) => geo(`ball-${r}`, () => new THREE.SphereGeometry(r, 18, 12))

@@ -43,7 +43,7 @@ function setTiles(mesh: THREE.InstancedMesh, tiles: Point[], y: number) {
 // marquee and its raised rim, the hover ring, the walk target and the place-mode tints. Built once per layout;
 // changes only move instances and toggle visibility.
 export class FarmOverlay {
-  readonly group = new THREE.Group()
+  readonly group = Object.assign(new THREE.Group(), { name: 'overlay' })
   private readonly grid = new THREE.LineSegments(
     new THREE.BufferGeometry(),
     new THREE.LineBasicMaterial({ color: 0x3b2a1a, transparent: true, opacity: 0.5 }),
