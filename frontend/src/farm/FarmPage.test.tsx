@@ -22,7 +22,7 @@ window.history.replaceState(null, '', '/?season=winter')
 
 const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude, timezone: demoGarden.timezone }
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
-const PLAYING = { editing: false, placing: null, season: SEASON }
+const PLAYING = { editing: false, placing: null, season: SEASON, view: { current: undefined } }
 const SHOP: Interaction = { kind: 'shop' }
 const SHED: Interaction = { kind: 'shed' }
 const MEADOW: Interaction = { kind: 'land', key: 'east_meadow' }
@@ -833,6 +833,24 @@ test('Set location opens a sheet with only the location controls, and saving it 
   expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
 })
 
+test('saving a new location starts the scene again from the view the player left, not the home view', async () => {
+  serveGarden()
+  const left = { focus: { x: 9, z: 12 }, distance: 14, inset: { left: 0, right: 0, top: 160, bottom: 120 } }
+  vi.mocked(startFarm).mockImplementationOnce((_parent, _farm, _where, { view }) => () => {
+    if (view) view.current = left
+  })
+  const { user } = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Set location' }))
+  const sheet = within(screen.getByRole('dialog', { name: 'Set your location' }))
+  await user.type(sheet.getByLabelText('Nearest town or city'), 'Test')
+  await user.click(await sheet.findByRole('button', { name: 'Test Town' }))
+  await user.click(sheet.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledTimes(2))
+  expect(vi.mocked(startFarm).mock.calls[1][3].view?.current).toEqual(left)
+})
+
 test('the location card asks once per session; after that the weather sheet holds the location', async () => {
   serveGarden()
   const first = await renderFarm()
@@ -912,7 +930,7 @@ test('the Arrange link from Setup starts the scene in Arrange and is forgotten, 
   render(app({ pathname: '/', state: { arrange: true } }))
 
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
-  expect(vi.mocked(startFarm).mock.calls[0][3]).toEqual({ editing: true, placing: null, season: SEASON })
+  expect(vi.mocked(startFarm).mock.calls[0][3]).toEqual({ ...PLAYING, editing: true })
   expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
   await waitFor(() => expect(screen.getByTestId('remembered')).toHaveTextContent('null'))
 })
@@ -931,9 +949,8 @@ test('a scene started again by Try again picks up the placement in progress', as
 
   await waitFor(() =>
     expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, {
-      editing: false,
+      ...PLAYING,
       placing: { id: lantern.id, at: null, turns: 0 },
-      season: SEASON,
     }),
   )
 })

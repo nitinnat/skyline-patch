@@ -17,10 +17,10 @@ function camera(view = PHONE) {
 }
 
 const run = (cam: FarmCamera, seconds: number, input = still) => {
-  let rested = 0
-  for (let t = 0; t < seconds; t += 1 / 60) if (cam.step(1 / 60, input)) rested += 1
-  return rested
+  for (let t = 0; t < seconds; t += 1 / 60) cam.step(1 / 60, input)
 }
+
+const at = (cam: FarmCamera) => ({ focus: { ...cam.focus }, distance: cam.distance })
 
 afterEach(() => vi.useRealTimers())
 
@@ -107,22 +107,83 @@ test('the first inset frames the opening view, later ones do not', () => {
   expect(first).toHaveBeenCalledOnce()
 })
 
-test('a tall pot sheet frames its pot, and lowering it glides back to the earlier view', () => {
+test('a tall pot sheet slides its hidden pot into view at the same zoom, and closing it glides back to the earlier view', () => {
   const { cam } = camera()
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
-  const earlier = { focus: { ...cam.focus }, distance: cam.distance }
-  cam.noteSheet(YARD)
+  const earlier = at(cam)
+  const pot = { x: 12, y: 11, w: 1, h: 1 }
+  cam.noteSheet(pot)
 
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 520 }, false)
   run(cam, 3)
   const centre = cam.centre()
-  expect(Math.hypot(centre.x - (YARD.x + YARD.w / 2), centre.z - (YARD.y + YARD.h / 2))).toBeLessThan(1)
+  expect(Math.hypot(centre.x - 12.5, centre.z - 11.5)).toBeLessThan(1)
+  expect(cam.distance).toBeCloseTo(earlier.distance, 1)
 
+  cam.noteSheet(null)
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
   run(cam, 3)
   expect(cam.focus.x).toBeCloseTo(earlier.focus.x, 1)
   expect(cam.focus.z).toBeCloseTo(earlier.focus.z, 1)
   expect(cam.distance).toBeCloseTo(earlier.distance, 1)
+})
+
+test("a short sheet over a decoration slides the piece above it, changing nothing else", () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  const gazebo = { x: 17, y: 19, w: 2, h: 2 }
+  cam.focus = { x: 18, z: 14 }
+  run(cam, 1)
+  const zoom = cam.distance
+  cam.noteSheet(gazebo)
+
+  cam.setInset({ ...PHONE_HUD, bottom: 0.24 * 932 }, false)
+  run(cam, 3)
+
+  for (const corner of cornersOf(gazebo)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  expect(cam.distance).toBeCloseTo(zoom, 1)
+})
+
+test('a sheet over a piece already in view leaves the camera where it is, however tall it rises', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  run(cam, 1)
+  const rest = at(cam)
+  const piece = { x: 21, y: 9, w: 1, h: 1 }
+  expect(inOpen(cam, TALL_PHONE, { x: 21, z: 9 })).toBe(true)
+  cam.noteSheet(piece)
+
+  cam.setInset({ ...PHONE_HUD, bottom: 0.45 * 932 }, false)
+  run(cam, 3)
+  cam.noteSheet(null)
+  cam.setInset(PHONE_HUD, false)
+  run(cam, 3)
+
+  expect(at(cam)).toEqual(rest)
+})
+
+test('lowering a sheet leaves the view on its piece, and a pan under it makes the view the player\'s when it closes', () => {
+  const { cam } = camera()
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
+  cam.noteSheet(YARD)
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 520 }, false)
+  run(cam, 3)
+  const shown = at(cam)
+
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 300 }, false)
+  run(cam, 3)
+  expect(at(cam)).toEqual(shown)
+
+  cam.panStart(195, 200)
+  cam.panMove(195, 260)
+  cam.panEnd(false)
+  run(cam, 1)
+  const panned = at(cam)
+  cam.noteSheet(null)
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
+  run(cam, 3)
+
+  expect(at(cam)).toEqual(panned)
 })
 
 test('lowering a pot sheet during a visit keeps the camera with the hero and the pot', () => {
@@ -172,21 +233,25 @@ test('a sheet that has closed leaves no pot behind for a later tall inset to fly
   expect(cam.distance).toBeCloseTo(distance)
 })
 
-test('a fling comes to rest once, after it has coasted, and a zoom rests at once', () => {
+test('the view is steady at rest, coasting or following, and not under a finger or in a glide', () => {
   vi.useFakeTimers()
   const { cam } = camera()
+  expect(cam.step(1 / 60, still)).toBe(true)
+
   cam.panStart(195, 422)
   vi.advanceTimersByTime(16)
   cam.panMove(195, 380)
+  expect(cam.step(1 / 60, still)).toBe(false)
   cam.panEnd(true)
-
-  expect(cam.mode).toMatchObject({ kind: 'free' })
-  expect(cam.step(1 / 60, still)).toBe(false)
-  expect(run(cam, 4)).toBe(1)
-
-  cam.zoomAt(195, 422, 0.8, false)
   expect(cam.step(1 / 60, still)).toBe(true)
+
+  cam.lookAt([YARD], false)
   expect(cam.step(1 / 60, still)).toBe(false)
+  run(cam, 4)
+  expect(cam.step(1 / 60, still)).toBe(true)
+
+  cam.follow()
+  expect(cam.step(1 / 60, still)).toBe(true)
 })
 
 test('following keeps the hero in the middle of the uncovered area', () => {
@@ -328,18 +393,16 @@ test('a visit near the world edge beside an open panel keeps its zoom and shows 
   expect(inOpen(cam, LAPTOP, { x: 6.5, z: 12.5 })).toBe(true)
 })
 
-test('a kept yard is reframed in the uncovered area as the HUD around it changes', () => {
+test('a yard chosen while arranging stays where it landed as a panel rises over it', () => {
   const { cam } = camera()
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
-  cam.keep(YARD, true)
-  const before = cam.distance
+  cam.lookAt([YARD], true)
+  const rest = at(cam)
 
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 360 }, false)
   run(cam, 3)
 
-  const centre = cam.centre()
-  expect(Math.hypot(centre.x - (YARD.x + YARD.w / 2), centre.z - (YARD.y + YARD.h / 2))).toBeLessThan(0.6)
-  expect(cam.distance).toBeGreaterThan(before)
+  expect(at(cam)).toEqual(rest)
 })
 
 test('a sheet beside the view frames its pot when the camera is not following, and closing it goes back', () => {
@@ -618,4 +681,57 @@ test('ending a tour early lands on its last stop at once', () => {
   run(cam, 1)
   expect(cam.focus.x).toBeCloseTo(end.focus.x)
   expect(cam.focus.z).toBeCloseTo(end.focus.z)
+})
+
+test.each([
+  ['phone', TALL_PHONE, { ...PHONE_HUD, bottom: 0.42 * 932 }, WEST],
+  ['laptop', LAPTOP, { left: 0, right: 0, top: 100, bottom: 150 }, EAST],
+] as const)('Landscape at %s size eases from far out to a yard zoom about the middle of the view', (_, view, hud, yard) => {
+  const cam = garden(view)
+  cam.setInset(hud, false)
+  cam.lookAt([yard], true)
+  cam.zoomAt(view.width / 2, view.height / 2, 3, false)
+  run(cam, 1)
+  const middle = cam.centre()
+  const far = cam.distance
+  const nearest = cam.nearest([EAST, WEST]) ?? yard
+
+  cam.yardZoom()
+  cam.step(1 / 60, still)
+  expect(cam.distance).toBeGreaterThan(far * 0.9)
+  run(cam, 4)
+
+  expect(cam.distance).toBeLessThan(far * 0.8)
+  const after = cam.centre()
+  expect(Math.hypot(after.x - middle.x, after.z - middle.z)).toBeLessThan(2.5)
+  expect(nearest).toBe(yard)
+  const side = Math.max(yard.w, yard.h) - 1
+  const square = { x: after.x - side / 2, y: after.z - side / 2, w: side, h: side }
+  for (const corner of cornersOf(square)) expect(inOpen(cam, view, corner)).toBe(true)
+})
+
+test('the nearest yard is the one closest to the middle of the uncovered area', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST], true)
+  expect(cam.nearest([EAST, WEST])).toBe(EAST)
+  cam.lookAt([WEST], true)
+  expect(cam.nearest([EAST, WEST])).toBe(WEST)
+})
+
+test('a view resumed in a new scene stays exactly where it was through the first inset', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST], true)
+  const saved = cam.snapshot()
+
+  const first = vi.fn()
+  const next = new FarmCamera(() => TALL_PHONE, first)
+  next.setMap(42, 30, [EAST, WEST])
+  next.resume(saved)
+  next.setInset(PHONE_HUD, false)
+  run(next, 1)
+
+  expect(first).not.toHaveBeenCalled()
+  expect(at(next)).toEqual({ focus: saved.focus, distance: saved.distance })
 })
