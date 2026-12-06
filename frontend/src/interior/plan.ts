@@ -171,6 +171,15 @@ export function tapTarget(plan: InteriorPlan, blocked: Set<string>, tap: Point, 
   return nearest && distance(nearest) <= 1.5 ? nearest : null
 }
 
+// How far he keeps from a wall beside his tile, so his head clears the plaster.
+export const WALL_CLEAR = 0.3
+
+// Where he stands on a floor tile: its centre, moved off every wall beside it.
+export function standOn(plan: InteriorPlan, at: Point) {
+  const off = (direction: Direction) => (roomAt(plan, at) && !joined(plan, at, moved(at, direction)) ? WALL_CLEAR : 0)
+  return { x: at.x + 0.5 + off('left') - off('right'), z: at.y + 0.5 + off('up') - off('down') }
+}
+
 export function interiorGround(plan: InteriorPlan, blocked: Set<string>, stations: Station[] = []): Ground<InteriorInteraction> {
   const { outside } = entrance(plan)
   const opens = (at: Point): InteriorInteraction | null =>
@@ -183,6 +192,7 @@ export function interiorGround(plan: InteriorPlan, blocked: Set<string>, station
       return { next, interaction: next ? null : opens(at) }
     },
     surface: () => 'path',
+    spot: (at) => standOn(plan, at),
     door: (at) => (same(at, outside) ? { bell: false } : null),
   }
 }

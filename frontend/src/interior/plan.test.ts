@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import * as THREE from 'three'
 import { COTTAGE } from './cottage'
-import { entrance, extent, floorTiles, freeFloor, interiorGround, interiorPath, key, reachable, roomAt, tapTarget } from './plan'
+import { entrance, extent, floorTiles, freeFloor, interiorGround, interiorPath, key, reachable, roomAt, standOn, tapTarget, WALL_CLEAR } from './plan'
 import { INTERIORS } from './registry'
 import { createFinishes } from './shell'
 
@@ -22,6 +22,33 @@ test('the wall between the rooms is crossed only through the arch', () => {
   expect(path?.length).toBeGreaterThan(1)
   expect(path?.some(({ x, y }) => x === 8 && (y === 2 || y === 3))).toBe(true)
   expect(interiorPath(COTTAGE, none, at(7, 2), at(8, 2))).toEqual([at(8, 2)])
+})
+
+test('a path from one room to the other goes round the dividing wall through the arch, never through it', () => {
+  for (const [from, to] of [
+    [at(7, 0), at(8, 5)],
+    [at(6, 5), at(9, 0)],
+    [at(3, 5), at(13, 1)],
+  ]) {
+    const path = interiorPath(COTTAGE, none, from, to) ?? []
+    const steps = [from, ...path]
+
+    expect(path.at(-1)).toEqual(to)
+    steps.slice(1).forEach((step, k) => {
+      const crosses = (steps[k].x < 8) !== (step.x < 8)
+      if (crosses) expect([2, 3]).toContain(step.y)
+    })
+  }
+})
+
+test('he stands off every wall beside his tile, and in the middle of open floor and doorways', () => {
+  expect(standOn(COTTAGE, at(4, 3))).toEqual({ x: 4.5, z: 3.5 })
+  expect(standOn(COTTAGE, at(7, 1))).toEqual({ x: 7.5 - WALL_CLEAR, z: 1.5 })
+  expect(standOn(COTTAGE, at(8, 0))).toEqual({ x: 8.5 + WALL_CLEAR, z: 0.5 + WALL_CLEAR })
+  expect(standOn(COTTAGE, at(7, 2))).toEqual({ x: 7.5, z: 2.5 })
+  expect(standOn(COTTAGE, at(3, 5))).toEqual({ x: 3.5, z: 5.5 })
+  expect(standOn(COTTAGE, at(4, 5))).toEqual({ x: 4.5, z: 5.5 - WALL_CLEAR })
+  expect(standOn(COTTAGE, entrance(COTTAGE).outside)).toEqual({ x: 3.5, z: 6.5 })
 })
 
 test('the doorstep outside is reached only through the front door, never through a wall', () => {

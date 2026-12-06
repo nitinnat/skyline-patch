@@ -18,6 +18,7 @@ export interface Ground<I> {
   path(from: Point, to: Point): Point[] | null
   arrival(at: Point, held: Direction | undefined, route: Point[]): { next: Point | null; interaction: I | null }
   surface(at: Point): 'grass' | 'path'
+  spot(at: Point): { x: number; z: number }
   door(at: Point): { bell: boolean } | null
 }
 
@@ -26,6 +27,7 @@ export function farmGround(farm: FarmOut, blocked: Set<string>): Ground<Interact
     path: (from, to) => findPath(farm, blocked, from, to),
     arrival: (at, held, route) => arrival(farm, blocked, at, held, route),
     surface: (at) => surfaceAt(farm, at),
+    spot: centre,
     door(at) {
       const door = interactionAt(farm, at)
       return door && door.kind !== 'land' && door.kind !== 'plant' ? { bell: door.kind === 'shop' } : null
@@ -133,7 +135,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
   // Puts him on a tile at once, facing `face`, without announcing what is there.
   stand(tile: Point, face = this.facing) {
     this.tile = tile
-    const { x, z } = centre(tile)
+    const { x, z } = this.ground.spot(tile)
     this.body.position.set(x, 0.02, z)
     this.body.rotation.y = face
     this.facing = face
@@ -177,7 +179,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     this.standing = null
     this.facing = FACING[directionTo(this.tile, next)]
     this.step.from.copy(this.body.position)
-    const { x, z } = centre(next)
+    const { x, z } = this.ground.spot(next)
     this.step.to.set(x, 0.02, z)
     this.step.t = 0
     this.tile = next

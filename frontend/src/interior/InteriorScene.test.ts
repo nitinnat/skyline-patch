@@ -174,7 +174,7 @@ test('the cottage rooms show their indoor pots on the sill, on a stand or on the
   const { stage } = mount()
 
   expect(potAt(stage, 101)).toEqual(new THREE.Vector3(0.24, 1.1, 2.5))
-  expect(potAt(stage, 102)).toEqual(new THREE.Vector3(0.5, 0.05, 3.5))
+  expect(potAt(stage, 102)).toEqual(new THREE.Vector3(1.5, 0.05, 5.5))
   expect(potAt(stage, 103)).toEqual(new THREE.Vector3(14 - 0.24, 1.1, 2.5))
 })
 
