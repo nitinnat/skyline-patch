@@ -1,6 +1,11 @@
 from dataclasses import dataclass
 
 
+def turned(w: int, h: int, turns: int) -> tuple[int, int]:
+    """A footprint turned by quarter turns about its corner: an odd turn swaps its width and depth."""
+    return (h, w) if turns % 2 else (w, h)
+
+
 @dataclass(frozen=True)
 class Footprint:
     x: int

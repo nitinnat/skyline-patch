@@ -5,8 +5,8 @@ from typing import Literal
 
 InteriorKey = Literal["cottage"]
 
-# Which way a piece faces for each wall it can hang on: turned a quarter from facing south, its back is to the west.
-TURN_OF_WALL = {"north": 0, "west": 1, "south": 2, "east": 3}
+# How far a piece hung on each wall is turned, clockwise from facing south: on the east wall it faces west.
+TURN_OF_WALL = {"north": 0, "east": 1, "south": 2, "west": 3}
 
 
 @dataclass(frozen=True)

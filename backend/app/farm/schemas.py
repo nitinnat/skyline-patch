@@ -1,11 +1,11 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.interior.catalogue import Spot
-from app.interior.grids import InteriorKey
-
 from app.garden.schemas import Out, PlantLook, Progress
+from app.interior.catalogue import Spot as PieceSpot
+from app.interior.grids import InteriorKey
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
 from app.season import Season
 
@@ -89,6 +89,40 @@ class DecorationOut(Out):
     item_key: str
     x: int | None
     y: int | None
+    turns: int
+
+
+Layer = Literal["ground", "plant", "edge_n", "edge_w"]
+
+
+class MaterialOut(Out):
+    key: str
+    name: str
+    layer: str
+    price: int
+
+
+class LandscapeTileOut(Out):
+    x: int
+    y: int
+    layer: Layer
+    kind: str
+
+
+class Spot(BaseModel):
+    x: int
+    y: int
+    layer: Layer
+
+
+class LandscapeIn(BaseModel):
+    kind: str | None
+    spots: list[Spot]
+
+
+class Landscaped(BaseModel):
+    coins: int
+    spent: int
 
 
 class PieceOut(Out):
@@ -96,7 +130,7 @@ class PieceOut(Out):
     name: str
     price: int
     level: int
-    spot: Spot
+    spot: PieceSpot
     w: int
     h: int
 
@@ -107,7 +141,7 @@ class FurnitureOut(Out):
     interior: InteriorKey | None
     x: int | None
     y: int | None
-    turn: int
+    turns: int
 
 
 class Tiles(BaseModel):
@@ -142,6 +176,8 @@ class FarmOut(Progress):
     home_level: int
     home: list[UpgradeOut]
     land: list[LandOut]
+    landscape: list[LandscapeTileOut]
+    landscaping: list[MaterialOut]
     pieces: list[PieceOut]
     furniture: list[FurnitureOut]
 
@@ -164,7 +200,7 @@ class PlacePieceIn(BaseModel):
     interior: InteriorKey
     x: int
     y: int
-    turn: int = Field(ge=0, le=3)
+    turns: int = Field(ge=0, le=3)
 
 
 class UpgradeIn(BaseModel):
@@ -179,6 +215,7 @@ class UpgradeHomeOut(BaseModel):
 class PlaceIn(BaseModel):
     x: int
     y: int
+    turns: int = Field(default=0, ge=0, le=3)
 
 
 class LandBought(BaseModel):

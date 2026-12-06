@@ -8,6 +8,7 @@ import { type WeatherLook, windVector } from '../world/weatherModel'
 import { type Glow, LAMP } from './farmModels'
 import type { PlannedDecoration } from './farmPlan'
 import { owned, type Point } from './grid'
+import { yawOf } from './turns'
 import { birdGeometry, CHIME, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
 import { BRAZIER_FIRE, isSeasonal, seasonalModel } from './seasonalModels'
 
@@ -50,6 +51,13 @@ export function archTurn(farm: FarmOut, { x, y }: Point) {
   const across = [-1, 1].filter((dx) => trodden(farm, { x: x + dx, y })).length
   const along = [-1, 1].filter((dy) => trodden(farm, { x, y: y + dy })).length
   return across > along ? Math.PI / 2 : 0
+}
+
+// How a placed decoration faces: its own quarter turns, on top of the way an arch opens. A sundial's gnomon points
+// north whatever its turn, as a real one must, so its shadow tells the time.
+export function yawFor(farm: FarmOut, { key, tile, turns }: Pick<PlannedDecoration, 'key' | 'tile' | 'turns'>) {
+  if (key === 'sundial') return 0
+  return (key === 'trellis_arch' ? archTurn(farm, tile) : 0) + yawOf(turns)
 }
 
 export interface Visit {
@@ -356,16 +364,16 @@ export class LivingDecorations {
 
   // Draws the living decorations among `decorations` and returns a hidden box over each, for taps to pick.
   set(decorations: PlannedDecoration[], farm: FarmOut) {
-    const turns = decorations.map(({ key, tile }) => (key === 'trellis_arch' ? archTurn(farm, tile) : 0))
-    const key = JSON.stringify([decorations.map(({ key, x, z }) => [key, x, z]), turns])
+    const yaws = decorations.map((planned) => yawFor(farm, planned))
+    const key = JSON.stringify([decorations.map(({ id, key, x, z }) => [id, key, x, z]), yaws])
     if (key === this.key) return this.proxies
     this.key = key
     this.clear()
     const lists = { solid: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
     const matrix = new THREE.Matrix4()
-    decorations.forEach(({ key: item, x, z, tile }, i) => {
+    decorations.forEach(({ id, key: item, x, z, tile }, i) => {
       const model = animatedModel(item)
-      matrix.makeRotationY(turns[i]).setPosition(x, 0, z)
+      matrix.makeRotationY(yaws[i]).setPosition(x, 0, z)
       for (const layer of LAYERS) {
         const geometry = model[layer]
         if (geometry) lists[layer].push(placed(geometry, matrix))
@@ -373,9 +381,11 @@ export class LivingDecorations {
       const proxy = new THREE.Mesh(this.box, this.hidden)
       proxy.visible = false
       proxy.position.set(x, 0, z)
+      proxy.rotation.y = yaws[i]
       const [w, d] = FOOTPRINTS[item] ?? [0.7, 0.7]
       proxy.scale.set(w, model.height, d)
       proxy.userData.tile = tile
+      proxy.userData.decorationId = id
       this.proxies.push(proxy)
       const at = new THREE.Vector3(x, 0, z)
       if (item === 'bird_bath') this.baths.push(at)

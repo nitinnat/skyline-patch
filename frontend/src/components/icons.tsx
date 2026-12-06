@@ -115,6 +115,12 @@ export const MoveIcon = (p: IconProps) => (
   </Line>
 )
 
+export const TurnIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4" />
+  </Line>
+)
+
 export const LayoutIcon = (p: IconProps) => (
   <Line {...p}>
     <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
@@ -184,6 +190,14 @@ export const HomeIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M3.5 11L12 4l8.5 7M5.5 9.5V20h13V9.5" />
     <path d="M10 20v-5h4v5M15.5 6.5V4.5h2v3.6" />
+  </Line>
+)
+
+export const ArmchairIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M6.5 11V7.5A2.5 2.5 0 0 1 9 5h6a2.5 2.5 0 0 1 2.5 2.5V11" />
+    <path d="M4 11.5a2 2 0 0 1 4 0V14h8v-2.5a2 2 0 0 1 4 0V17H4z" />
+    <path d="M6 17v2M18 17v2" />
   </Line>
 )
 

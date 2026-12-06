@@ -41,6 +41,23 @@ function setUp() {
 
 export function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0): string | null {
   const key = JSON.stringify([plants.map(({ model, form, look, stage }) => [model, form, look, stage]), size, glazeOf(glaze)])
+  return modelThumb(key, () => {
+    const group = new THREE.Group()
+    const base = size ? soilHeight(size) : 0
+    if (size) group.add(buildPot(size, glaze))
+    plants.forEach((plant, index) => {
+      const model = buildPlant(plant, plant.stage)
+      const spread = plants.length > 1 ? (index / (plants.length - 1) - 0.5) * 0.36 : 0
+      model.position.set(spread, base, 0)
+      model.scale.setScalar(plants.length > 1 ? 0.8 : 1)
+      group.add(model)
+    })
+    return group
+  })
+}
+
+// A model drawn once, turned a little and lit from the front, as a picture kept by `key`.
+export function modelThumb(key: string, build: () => THREE.Object3D): string | null {
   const known = cache.get(key)
   if (known) {
     cache.delete(key)
@@ -49,16 +66,7 @@ export function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0
   }
   const r = setUp()
   if (!r) return null
-  const group = new THREE.Group()
-  const base = size ? soilHeight(size) : 0
-  if (size) group.add(buildPot(size, glaze))
-  plants.forEach((plant, index) => {
-    const model = buildPlant(plant, plant.stage)
-    const spread = plants.length > 1 ? (index / (plants.length - 1) - 0.5) * 0.36 : 0
-    model.position.set(spread, base, 0)
-    model.scale.setScalar(plants.length > 1 ? 0.8 : 1)
-    group.add(model)
-  })
+  const group = build()
   group.rotation.y = -0.5
   r.scene.add(group)
   const box = new THREE.Box3().setFromObject(group)

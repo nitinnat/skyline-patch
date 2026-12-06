@@ -28,15 +28,15 @@ async def owned(session, *keys: str) -> list[int]:
     return [piece.id for piece in pieces]
 
 
-async def place(client, furniture_id: int, x: int, y: int, turn: int = 0):
+async def place(client, furniture_id: int, x: int, y: int, turns: int = 0):
     return await client.post(
-        f"/api/farm/furniture/{furniture_id}/place", json={"interior": "cottage", "x": x, "y": y, "turn": turn}
+        f"/api/farm/furniture/{furniture_id}/place", json={"interior": "cottage", "x": x, "y": y, "turns": turns}
     )
 
 
 async def where(session) -> list[tuple]:
     rows = await session.execute(
-        select(OwnedFurniture.item_key, OwnedFurniture.interior, OwnedFurniture.x, OwnedFurniture.y, OwnedFurniture.turn)
+        select(OwnedFurniture.item_key, OwnedFurniture.interior, OwnedFurniture.x, OwnedFurniture.y, OwnedFurniture.turns)
         .order_by(OwnedFurniture.id)
     )
     return [tuple(row) for row in rows]
@@ -74,7 +74,7 @@ def test_the_cottage_grid_keeps_the_doorways_clear_and_offers_open_wall_and_wind
     cottage = GRIDS["cottage"]
     assert (3, 5) not in cottage.floor and (7, 2) not in cottage.floor and (0, 0) not in cottage.floor
     assert (5, 3) in cottage.floor and (7, 0) in cottage.floor
-    assert (7, 0, 0) in cottage.walls and (0, 4, 1) in cottage.walls and (13, 4, 3) in cottage.walls
+    assert (7, 0, 0) in cottage.walls and (0, 4, 3) in cottage.walls and (13, 4, 1) in cottage.walls
     assert (6, 0, 0) in cottage.windows
 
 
@@ -87,7 +87,7 @@ async def test_the_farm_lists_the_furniture_catalogue_and_what_is_owned(client, 
         "key": "plant_stand", "name": "Plant stand", "price": 35, "level": 1, "spot": "floor", "w": 1, "h": 1
     }
     assert len(payload["pieces"]) == len(FURNITURE)
-    assert payload["furniture"] == [{"id": chair, "item_key": "armchair", "interior": None, "x": None, "y": None, "turn": 0}]
+    assert payload["furniture"] == [{"id": chair, "item_key": "armchair", "interior": None, "x": None, "y": None, "turns": 0}]
 
 
 async def test_buying_a_piece_spends_coins_and_keeps_it_to_place(client, session, garden):
@@ -97,7 +97,7 @@ async def test_buying_a_piece_spends_coins_and_keeps_it_to_place(client, session
 
     assert response.status_code == 200
     assert response.json() == {
-        "coins": 50, "furniture": {"id": 1, "item_key": "sofa", "interior": None, "x": None, "y": None, "turn": 0}
+        "coins": 50, "furniture": {"id": 1, "item_key": "sofa", "interior": None, "x": None, "y": None, "turns": 0}
     }
     assert await where(session) == [("sofa", None, None, None, 0)]
 
@@ -129,20 +129,20 @@ async def test_a_piece_is_placed_on_free_floor_and_turned(client, session, garde
     response = await place(client, sofa, 4, 2, 1)
 
     assert response.status_code == 200
-    assert response.json() == {"id": sofa, "item_key": "sofa", "interior": "cottage", "x": 4, "y": 2, "turn": 1}
+    assert response.json() == {"id": sofa, "item_key": "sofa", "interior": "cottage", "x": 4, "y": 2, "turns": 1}
     assert await where(session) == [("sofa", "cottage", 4, 2, 1)]
 
 
 @pytest.mark.parametrize(
-    ("x", "y", "turn"),
+    ("x", "y", "turns"),
     [(3, 5, 0), (2, 5, 0), (6, 2, 0), (7, 1, 1), (0, 0, 0), (13, 4, 0), (13, 5, 1), (-1, 3, 0)],
     ids=["doorway", "into the doorway", "into the arch", "turned into the arch", "stairs corner", "past the east wall",
          "turned past the south wall", "outside"],
 )
-async def test_a_piece_never_blocks_a_doorway_the_arch_or_the_stairs_or_leaves_the_floor(client, session, garden, x, y, turn):
+async def test_a_piece_never_blocks_a_doorway_the_arch_or_the_stairs_or_leaves_the_floor(client, session, garden, x, y, turns):
     [sofa] = await owned(session, "sofa")
 
-    response = await place(client, sofa, x, y, turn)
+    response = await place(client, sofa, x, y, turns)
 
     assert response.status_code == 409 and response.json() == TAKEN
     assert await where(session) == [("sofa", None, None, None, 0)]
@@ -174,26 +174,26 @@ async def test_wall_pieces_snap_to_open_wall_facing_into_the_room(client, sessio
     art, mirror = await owned(session, "landscape", "round_mirror")
 
     floor = await place(client, art, 5, 3)
-    wrong_way = await place(client, art, 7, 0, 1)
+    wrong_way = await place(client, art, 7, 0, 3)
     on_the_window = await place(client, art, 6, 0)
     north = await place(client, art, 7, 0)
     same_slot = await place(client, mirror, 7, 0)
-    round_the_corner = await place(client, mirror, 7, 0, 3)
+    round_the_corner = await place(client, mirror, 7, 0, 1)
 
     assert [floor.json(), wrong_way.json(), on_the_window.json()] == [TAKEN] * 3
     assert north.status_code == 200 and same_slot.json() == TAKEN
     assert round_the_corner.status_code == 200
-    assert await where(session) == [("landscape", "cottage", 7, 0, 0), ("round_mirror", "cottage", 7, 0, 3)]
+    assert await where(session) == [("landscape", "cottage", 7, 0, 0), ("round_mirror", "cottage", 7, 0, 1)]
 
 
 async def test_wall_art_hangs_over_furniture_and_curtains_hang_only_at_windows(client, session, garden):
     chair, art, curtains, more = await owned(session, "armchair", "landscape", "linen_curtains", "velvet_curtains")
     await place(client, chair, 0, 4)
 
-    over_chair = await place(client, art, 0, 4, 1)
-    on_wall = await place(client, curtains, 0, 5, 1)
-    at_window = await place(client, curtains, 0, 3, 1)
-    second_pair = await place(client, more, 0, 3, 1)
+    over_chair = await place(client, art, 0, 4, 3)
+    on_wall = await place(client, curtains, 0, 5, 3)
+    at_window = await place(client, curtains, 0, 3, 3)
+    second_pair = await place(client, more, 0, 3, 3)
 
     assert over_chair.status_code == 200 and at_window.status_code == 200
     assert on_wall.json() == TAKEN and second_pair.json() == TAKEN
@@ -203,7 +203,7 @@ async def test_a_turn_is_a_quarter_from_zero_to_three(client, session, garden):
     [sofa] = await owned(session, "sofa")
 
     assert (await place(client, sofa, 4, 2, 4)).status_code == 422
-    assert (await client.post(f"/api/farm/furniture/{sofa}/place", json={"interior": "attic", "x": 4, "y": 2, "turn": 0})).status_code == 422
+    assert (await client.post(f"/api/farm/furniture/{sofa}/place", json={"interior": "attic", "x": 4, "y": 2, "turns": 0})).status_code == 422
 
 
 async def test_storing_a_piece_takes_it_out_of_the_room(client, session, garden):
@@ -213,7 +213,7 @@ async def test_storing_a_piece_takes_it_out_of_the_room(client, session, garden)
     response = await client.post(f"/api/farm/furniture/{sofa}/store")
 
     assert response.status_code == 200
-    assert response.json() == {"id": sofa, "item_key": "sofa", "interior": None, "x": None, "y": None, "turn": 1}
+    assert response.json() == {"id": sofa, "item_key": "sofa", "interior": None, "x": None, "y": None, "turns": 1}
     assert (await place(client, table, 4, 2, 1)).status_code == 200
 
 

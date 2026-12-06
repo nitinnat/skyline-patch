@@ -49,7 +49,7 @@ test('the farm runs alone until he walks in; the fade covers the swap, then the 
 
   vi.advanceTimersByTime(FADE_MS)
   expect(stopFarm).toHaveBeenCalledOnce()
-  expect(startInterior).toHaveBeenCalledExactlyOnceWith(parent, 'cottage', demoFarm, WHERE)
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(parent, 'cottage', demoFarm, WHERE, expect.objectContaining({ furnishing: null, arranging: false }))
   expect(places).toHaveBeenCalledExactlyOnceWith({ kind: 'inside', key: 'cottage', name: 'Cottage' })
 
   vi.advanceTimersByTime(100)
@@ -91,7 +91,7 @@ test('the scene started after a fade hears the latest weather and view inset, an
 
   enter()
 
-  expect(startInterior).toHaveBeenCalledWith(expect.anything(), 'cottage', farm, WHERE)
+  expect(startInterior).toHaveBeenCalledWith(expect.anything(), 'cottage', farm, WHERE, expect.anything())
   expect(weather).toHaveBeenCalledExactlyOnceWith(demoWeatherNow)
   expect(inset).toHaveBeenCalledExactlyOnceWith({ left: 10, right: 0, top: 20, bottom: 30 })
 })
@@ -104,6 +104,16 @@ test('arranging from inside walks him out to the farm in Arrange', () => {
   vi.advanceTimersByTime(FADE_MS)
 
   expect(startFarm).toHaveBeenLastCalledWith(expect.anything(), demoFarm, WHERE, expect.objectContaining({ editing: true, at: { x: 5, y: 5 } }))
+})
+
+test('placing a piece of furniture from the farm walks him into the cottage with the piece in hand', () => {
+  world()
+  const mode = { id: 4, turns: 1, at: null }
+
+  bridge.emit('set-furnish-mode', mode)
+  vi.advanceTimersByTime(FADE_MS)
+
+  expect(startInterior).toHaveBeenCalledWith(expect.anything(), 'cottage', demoFarm, WHERE, expect.objectContaining({ furnishing: mode }))
 })
 
 test('stopping the world stops the running scene and removes the veil', () => {

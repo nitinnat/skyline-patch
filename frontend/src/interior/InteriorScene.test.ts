@@ -174,3 +174,48 @@ test('disposing frees everything it built and leaves only the stage light behind
   expect(stage.scene.children.map((part) => part.type)).toEqual(['DirectionalLight'])
   expect(freed.every((spy) => spy.mock.calls.length === 1)).toBe(true)
 })
+
+const screenOf = (stage: Stage, x: number, y: number, z: number) => {
+  const at = new THREE.Vector3(x, y, z).project(stage.camera)
+  return [((at.x + 1) / 2) * 800, ((1 - at.y) / 2) * 600] as const
+}
+
+test('placed furniture stands in the room, and the gardener walks round it', () => {
+  const farm = { ...structuredClone(demoFarm), furniture: [{ id: 9, item_key: 'sofa', interior: 'cottage' as const, x: 3, y: 3, turns: 0 }] }
+  const { scene, stage } = mount(farm)
+  run(scene, 1)
+
+  scene.press('up')
+  run(scene, 2)
+
+  expect(hero(stage)?.z).toBeCloseTo(4.5)
+  expect(hero(stage)?.x).toBeCloseTo(3.5)
+})
+
+test('a piece being placed hovers over free floor, and a tap on free floor asks to set it down there', () => {
+  const { scene, stage } = mount()
+  const aims = vi.fn()
+  const taps = vi.fn()
+  offs.push(bridge.on('furnish-aim', aims), bridge.on('furnish-tap', taps))
+  run(scene, 1)
+
+  scene.setFurnishMode({ id: 4, turns: 1, at: null })
+  run(scene, 1)
+  scene.tap(...screenOf(stage, 5.5, 0, 3))
+
+  expect(aims).toHaveBeenCalledWith(expect.objectContaining({ turns: 1 }))
+  expect(taps).toHaveBeenCalledExactlyOnceWith({ x: 5, y: 2, turns: 1 })
+})
+
+test('arranging, a tap on a piece picks it instead of walking there', () => {
+  const { scene, stage } = mount()
+  const picked = vi.fn()
+  offs.push(bridge.on('piece-picked', picked))
+  run(scene, 1)
+
+  scene.setArranging(true)
+  scene.tap(...screenOf(stage, 2.5, 0.4, 3.5))
+  scene.tap(...screenOf(stage, 6.5, 0, 4.5))
+
+  expect(picked.mock.calls).toEqual([[1], [null]])
+})

@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from app.garden.footprints import turned
+
 # Where an indoor piece goes: furniture stands on the floor, a rug lies under it, art hangs on a wall and curtains
 # over a window.
 Spot = Literal["floor", "rug", "wall", "window"]
@@ -16,9 +18,8 @@ class Piece:
     w: int = 1
     h: int = 1
 
-    def tiles(self, x: int, y: int, turn: int) -> list[tuple[int, int]]:
-        """Turned a quarter, a piece swaps its width and depth about its north-west tile."""
-        w, h = (self.h, self.w) if turn % 2 else (self.w, self.h)
+    def tiles(self, x: int, y: int, turns: int) -> list[tuple[int, int]]:
+        w, h = turned(self.w, self.h, turns)
         return [(x + dx, y + dy) for dy in range(h) for dx in range(w)]
 
 

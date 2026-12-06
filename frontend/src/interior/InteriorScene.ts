@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { FarmOut, WeatherNow } from '../api/types'
-import { bridge, type ViewInset } from '../farm/bridge'
+import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
 import { isTap } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { forHero, keyOf } from '../farm/farmInput'
@@ -13,7 +13,20 @@ import { reducedMotion } from '../world/motion'
 import type { LightTone } from '../world/palette'
 import type { SunPhase } from '../world/sun'
 import { approach as ease, CLEAR, lookFor, type WeatherLook } from '../world/weatherModel'
-import { entrance, extent, type InteriorInteraction, type InteriorKey, interiorGround, interiorPath, tapTarget } from './plan'
+import { FurnishPlacer, type Room } from './furnishPlacer'
+import { Furnishing } from './furnishing'
+import { furnitureBlocks, type Grid, gridOf, type Placed, placedIn, windowOf } from './furniture'
+import {
+  entrance,
+  extent,
+  type InteriorInteraction,
+  type InteriorKey,
+  interiorGround,
+  interiorPath,
+  key,
+  type Opening,
+  tapTarget,
+} from './plan'
 import { type Fixtures, type Glows, type Interior, INTERIORS } from './registry'
 import { buildShell, createFinishes, paneQuads, type Pane, SHADOW_ONLY, WALL_TALL } from './shell'
 import { rainOnGlass, snowPast } from './windowWeather'
@@ -84,6 +97,13 @@ export class InteriorScene {
   private fixtures: Fixtures
   private furnished = new THREE.Group()
   private level: number
+  private farm: FarmOut
+  private placed: Placed[] = []
+  private dressed: Opening[] = []
+  private readonly grid: Grid
+  private readonly furnishing: Furnishing
+  private readonly placer: FurnishPlacer
+  private arranging = false
   private blocked = new Set<string>()
   private readonly walker: HeroWalker<InteriorInteraction>
   private readonly lamps: THREE.PointLight[]
@@ -128,7 +148,16 @@ export class InteriorScene {
       paneQuads(shell.panes, -0.04, this.rainMaterial),
     )
     this.level = farm.home_level
+    this.farm = farm
+    this.placed = placedIn(farm, plan.key)
+    this.dressed = this.dressing()
     this.fixtures = this.furnish()
+    this.grid = gridOf(plan, this.fixtures.blocked, interior.hung)
+    this.furnishing = new Furnishing(plan, this.finishes, this.glows)
+    this.furnishing.set(this.placed)
+    this.placer = new FurnishPlacer(plan, this.finishes, this.glows, reducedMotion)
+    this.room.add(this.furnishing.group, this.placer.group)
+    this.blocked = this.blocking()
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
@@ -152,12 +181,38 @@ export class InteriorScene {
   }
 
   private furnish() {
-    const fixtures = this.interior.furnish(this.level, this.finishes, this.glows)
+    const fixtures = this.interior.furnish(this.level, this.finishes, this.glows, this.dressed)
     this.furnished = merged(fixtures.group)
     if (fixtures.flames) this.furnished.add(fixtures.flames)
     this.room.add(this.furnished)
-    this.blocked = new Set(fixtures.blocked.map(({ x, y }) => `${x},${y}`))
     return fixtures
+  }
+
+  // The windows bought curtains hang at, whose plain ones come down.
+  private dressing() {
+    return this.placed.flatMap(({ piece, at }) => (piece.spot === 'window' ? (windowOf(this.interior.plan, at) ?? []) : []))
+  }
+
+  private blocking() {
+    return new Set([...this.fixtures.blocked, ...furnitureBlocks(this.placed)].map(key))
+  }
+
+  private shown() {
+    return this.placed.filter(({ id }) => id !== this.placer.hidden)
+  }
+
+  private roomNow(): Room {
+    const { farm } = this
+    return {
+      pieceOf: (id) => {
+        const owned = farm.furniture.find((furniture) => furniture.id === id)
+        return farm.pieces.find((piece) => piece.key === owned?.item_key)
+      },
+      placed: this.placed,
+      grid: this.grid,
+      fixed: this.fixtures.blocked,
+      hero: this.walker.tile,
+    }
   }
 
   private placeLights() {
@@ -165,15 +220,39 @@ export class InteriorScene {
     this.fire.position.copy(this.fixtures.fire)
   }
 
-  // A home upgrade bought while inside is built into the room straight away: the hearth, the loft ladder.
+  // A home upgrade bought while inside is built into the room straight away (the hearth, the loft ladder), and so is
+  // every piece of furniture placed, moved or stored.
   setFarm(farm: FarmOut) {
-    if (farm.home_level === this.level) return
-    this.level = farm.home_level
-    this.furnished.removeFromParent()
-    disposeOwned(this.furnished)
-    this.fixtures = this.furnish()
-    this.placeLights()
+    this.farm = farm
+    this.placed = placedIn(farm, this.interior.plan.key)
+    const dressed = this.dressing()
+    const refit = farm.home_level !== this.level || dressed.length !== this.dressed.length || dressed.some((opening, k) => opening !== this.dressed[k])
+    if (refit) {
+      this.level = farm.home_level
+      this.dressed = dressed
+      this.furnished.removeFromParent()
+      disposeOwned(this.furnished)
+      this.fixtures = this.furnish()
+      this.placeLights()
+    }
+    this.placer.refresh(this.roomNow())
+    this.furnishing.set(this.shown())
+    this.blocked = this.blocking()
     this.walker.setGround(interiorGround(this.interior.plan, this.blocked))
+  }
+
+  setFurnishMode(mode: FurnishMode | null) {
+    this.placer.set(mode, this.roomNow())
+    this.furnishing.set(this.shown())
+  }
+
+  setArranging(on: boolean) {
+    this.arranging = on
+  }
+
+  hover(clientX: number, clientY: number) {
+    const hit = this.placer.placing && this.floorPoint(clientX, clientY)
+    if (hit) this.placer.hover({ x: hit.x, y: hit.z })
   }
 
   setWeather(now: WeatherNow) {
@@ -209,6 +288,12 @@ export class InteriorScene {
   tap(clientX: number, clientY: number) {
     const { plan } = this.interior
     const hit = this.floorPoint(clientX, clientY)
+    if (this.placer.placing) {
+      const spot = hit && this.placer.tap({ x: hit.x, y: hit.z })
+      if (spot) bridge.emit('furnish-tap', spot)
+      return
+    }
+    if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
     const goal = hit && tapTarget(plan, this.blocked, { x: Math.floor(hit.x), y: Math.floor(hit.z) })
     if (goal) this.walker.walkTo(interiorPath(plan, this.blocked, this.walker.tile, goal) ?? undefined, null)
   }
@@ -247,6 +332,7 @@ export class InteriorScene {
   tick(dt: number) {
     this.time += dt
     this.walker.tick(dt)
+    if (this.placer.tick(dt)) this.furnishing.set(this.shown())
     const before = this.look
     this.look = ease(before, this.target, dt)
     if (this.look.cloud !== before.cloud || this.look.storm !== before.storm)
@@ -311,6 +397,8 @@ export class InteriorScene {
     this.resize.disconnect()
     this.walker.dispose()
     this.walker.body.removeFromParent()
+    this.placer.dispose()
+    this.furnishing.dispose()
     this.room.removeFromParent()
     disposeOwned(this.room)
     for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.skyMaterial, this.hedgeMaterial]) material.dispose()
@@ -325,12 +413,20 @@ export class InteriorScene {
   }
 }
 
-export function startInterior(parent: HTMLElement, key: InteriorKey, farm: FarmOut, where: { latitude: number; longitude: number }) {
+export function startInterior(
+  parent: HTMLElement,
+  building: InteriorKey,
+  farm: FarmOut,
+  where: { latitude: number; longitude: number },
+  start: { furnishing: FurnishMode | null; arranging: boolean },
+) {
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
   const stage = createStage(canvas, where, { tone: INDOOR_LIGHT })
   parent.append(canvas)
-  const scene = new InteriorScene(stage, canvas, INTERIORS[key], farm)
+  const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm)
+  scene.setFurnishMode(start.furnishing)
+  scene.setArranging(start.arranging)
   let latest = farm
   const stopTick = stage.onTick((dt) => scene.tick(dt))
   let press: { id: number; x: number; y: number; at: number } | null = null
@@ -352,10 +448,14 @@ export function startInterior(parent: HTMLElement, key: InteriorKey, farm: FarmO
     const direction = keyOf(event)
     if (direction) scene.release(direction)
   }
+  const move = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') scene.hover(event.clientX, event.clientY)
+  }
   const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()
   canvas.addEventListener('pointerdown', down)
   canvas.addEventListener('pointerup', up)
+  canvas.addEventListener('pointermove', move)
   canvas.addEventListener('contextmenu', menu)
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
@@ -372,6 +472,8 @@ export function startInterior(parent: HTMLElement, key: InteriorKey, farm: FarmO
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('show-upgrade', () => scene.showUpgrade()),
     bridge.on('retry-hero', () => scene.retryHero(latest)),
+    bridge.on('set-furnish-mode', (mode) => scene.setFurnishMode(mode)),
+    bridge.on('set-arranging', (on) => scene.setArranging(on)),
   ]
   return () => {
     offs.forEach((off) => off())

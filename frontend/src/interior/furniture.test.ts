@@ -20,8 +20,8 @@ const glows = {
 }
 const fixtures = (level: number) => INTERIORS.cottage.furnish(level, createFinishes(), glows, [])
 const grid = gridOf(COTTAGE, fixtures(0).blocked, INTERIORS.cottage.hung)
-const at = (x: number, y: number, turn = 0) => ({ x, y, turn })
-const placed = (id: number, item: Piece, spot: { x: number; y: number; turn: number }): Placed => ({ id, piece: item, at: spot })
+const at = (x: number, y: number, turns = 0) => ({ x, y, turns })
+const placed = (id: number, item: Piece, spot: { x: number; y: number; turns: number }): Placed => ({ id, piece: item, at: spot })
 const sofa = piece('sofa')
 const hero = { x: 3, y: 5 }
 
@@ -51,8 +51,8 @@ test('a picture snaps to the nearest open wall, facing into the room, and curtai
   const landscape = piece('landscape')
   const walls = spotsFor(COTTAGE, grid, landscape, 0, [], new Set(), hero)
 
-  expect(nearestSpot(landscape, walls, { x: 0.3, y: 4.6 })).toEqual(at(0, 4, 1))
-  expect(nearestSpot(landscape, walls, { x: 7.8, y: 1.2 })).toEqual(at(7, 1, 3))
+  expect(nearestSpot(landscape, walls, { x: 0.3, y: 4.6 })).toEqual(at(0, 4, 3))
+  expect(nearestSpot(landscape, walls, { x: 7.8, y: 1.2 })).toEqual(at(7, 1, 1))
   expect(nearestSpot(landscape, walls, { x: 7.5, y: 0.2 })).toEqual(at(7, 0, 0))
   expect(walls.some((spot) => spot.x === 6 && spot.y === 0)).toBe(false)
   const windows = spotsFor(COTTAGE, grid, piece('linen_curtains'), 0, [], new Set(), hero)
@@ -61,16 +61,16 @@ test('a picture snaps to the nearest open wall, facing into the room, and curtai
 })
 
 test('a wall spot holds one picture, and a window one pair of curtains', () => {
-  const others = [placed(1, piece('landscape'), at(0, 4, 1)), placed(2, piece('linen_curtains'), at(0, 3, 1))]
+  const others = [placed(1, piece('landscape'), at(0, 4, 3)), placed(2, piece('linen_curtains'), at(0, 3, 3))]
 
-  expect(fits(grid, piece('round_mirror'), at(0, 4, 1), others)).toBe(false)
-  expect(fits(grid, piece('round_mirror'), at(0, 5, 1), others)).toBe(true)
-  expect(fits(grid, piece('velvet_curtains'), at(0, 3, 1), others)).toBe(false)
+  expect(fits(grid, piece('round_mirror'), at(0, 4, 3), others)).toBe(false)
+  expect(fits(grid, piece('round_mirror'), at(0, 5, 3), others)).toBe(true)
+  expect(fits(grid, piece('velvet_curtains'), at(0, 3, 3), others)).toBe(false)
   expect(fits(grid, piece('round_mirror'), at(0, 4, 0), others)).toBe(false)
 })
 
 test('a piece is never offered the gardener\'s tile or a spot that would wall off part of the floor', () => {
-  const blocked = new Set(['4,1', '4,2', '4,3', '4,4'])
+  const blocked = new Set(['4,1', '4,2', '4,3', ...fixtures(0).blocked.map(({ x, y }) => `${x},${y}`)])
   const spots = spotsFor(COTTAGE, grid, sofa, 1, [], blocked, { x: 6, y: 1 })
   const has = (x: number, y: number) => spots.some((spot) => spot.x === x && spot.y === y)
 
@@ -78,6 +78,7 @@ test('a piece is never offered the gardener\'s tile or a spot that would wall of
   expect(has(6, 0)).toBe(false)
   expect(has(4, 4)).toBe(false)
   expect(has(5, 3)).toBe(true)
+  expect(has(5, 4)).toBe(false)
   expect(spotsFor(COTTAGE, grid, piece('braided_rug'), 0, [], blocked, { x: 6, y: 1 }).some((spot) => spot.x === 5 && spot.y === 0)).toBe(false)
 })
 
@@ -85,5 +86,5 @@ test('the farm\'s placed furniture is read per building, and only floor pieces b
   const inside = placedIn(demoFarm, 'cottage')
 
   expect(inside.map(({ id }) => id)).toEqual([1, 2, 3])
-  expect(furnitureBlocks(inside)).toEqual([{ x: 2, y: 3 }, { x: 2, y: 4 }].slice(0, 1))
+  expect(furnitureBlocks(inside)).toEqual([{ x: 2, y: 3 }])
 })

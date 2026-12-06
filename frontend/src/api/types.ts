@@ -397,6 +397,7 @@ export interface Decoration {
   item_key: string
   x: number | null
   y: number | null
+  turns: number
 }
 
 // Where an indoor piece goes: furniture stands on the floor, a rug lies under it, art hangs on a wall and curtains
@@ -421,7 +422,7 @@ export interface Furniture {
   interior: 'cottage' | null
   x: number | null
   y: number | null
-  turn: number
+  turns: number
 }
 
 export interface Tiles {
@@ -448,6 +449,27 @@ export interface Land {
   features: Feature[]
 }
 
+export type LandscapeLayer = 'ground' | 'plant' | 'edge_n' | 'edge_w'
+
+export interface Material {
+  key: string
+  name: string
+  layer: 'ground' | 'path' | 'edge' | 'plant'
+  price: number
+}
+
+export interface LandscapeTile {
+  x: number
+  y: number
+  layer: LandscapeLayer
+  kind: string
+}
+
+export interface Landscaped {
+  coins: number
+  spent: number
+}
+
 export interface Sighting {
   kind: string
   first_seen_at: string
@@ -464,6 +486,8 @@ export interface FarmOut extends Progress {
   home_level: number
   home: HomeUpgrade[]
   land: Land[]
+  landscape: LandscapeTile[]
+  landscaping: Material[]
   pieces: Piece[]
   furniture: Furniture[]
 }

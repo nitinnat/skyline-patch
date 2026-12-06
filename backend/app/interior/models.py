@@ -4,8 +4,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db import Base
 
 
-# An indoor piece: stored while `interior` is null, otherwise at a tile inside that building, turned `turn` quarters
-# from facing south (1 faces east). A wall piece's tile is the floor in front of the wall it hangs on.
+# An indoor piece: stored while `interior` is null, otherwise at a tile inside that building, turned `turns` quarters
+# clockwise from facing south (1 faces west), as decorations turn. A wall piece's tile is the floor in front of the wall it hangs on.
 class OwnedFurniture(Base):
     __tablename__ = "owned_furniture"
 
@@ -15,4 +15,4 @@ class OwnedFurniture(Base):
     interior: Mapped[str | None]
     x: Mapped[int | None]
     y: Mapped[int | None]
-    turn: Mapped[int] = mapped_column(default=0, server_default="0")
+    turns: Mapped[int] = mapped_column(default=0, server_default="0")

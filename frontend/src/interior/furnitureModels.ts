@@ -21,7 +21,6 @@ const TERRACOTTA = 0xb3654a
 const RUST = 0xa65d43
 const MUSTARD = 0xc99f4a
 const SAGE = 0x8fa38a
-const MOSS = 0x6f7f52
 const DUSK = 0x7f93a3
 const PLUM = 0x7a5a64
 const BOOKS = [0x8c5a46, 0x5f7468, 0xc2a36b, 0x6d6f8a, 0xa8806b, 0x4f5f58, 0xd8c7a0, 0x9b6b4f, 0x7d8b6a]
@@ -31,11 +30,10 @@ const shade = (color: number, by: number) => new THREE.Color(color).multiplyScal
 
 type V3 = [number, number, number]
 
-// Small parts the eye reads but whose shadows it never misses: no shadow pass, and the plainest bevel.
-function fine(g: THREE.Object3D, m: THREE.Material, color: number, size: V3, at: V3) {
-  const mesh = block(g, m, color, size, at, 0.004)
-  mesh.castShadow = false
-  return mesh
+// Small parts the eye reads but whose shadows and edges it never misses: plain boxes, out of the shadow pass.
+function fine(g: THREE.Object3D, m: THREE.Material, color: number, [w, h, d]: V3, at: V3) {
+  const key = `fur-box-${w.toFixed(3)}-${h.toFixed(3)}-${d.toFixed(3)}`
+  return mesh(g, tinted(key, color, () => new THREE.BoxGeometry(w, h, d)), m, at, false)
 }
 
 function mesh(g: THREE.Object3D, geometry: THREE.BufferGeometry, m: THREE.Material, [x, y, z]: V3, shadow = true) {
@@ -77,10 +75,11 @@ function painted(g: THREE.Object3D, m: THREE.Material, color: number, name: stri
   return mesh(g, tinted(`fur-paint-${name}`, color, () => new THREE.ShapeGeometry(shape(), 10)), m, at, false)
 }
 
-// A tapered leg leaning out by `lean` toward its corner.
+// A tapered leg leaning out by `lean` toward its corner. Legs leave the shadow to the seat or top above them.
 function leg(g: THREE.Object3D, m: THREE.Material, color: number, x: number, z: number, h: number, r: number, lean = 0) {
   const part = rod(g, m, color, r, h, [x, h / 2, z], 'y', r * 0.75, 10)
   part.rotation.set(-Math.sign(z) * lean, 0, Math.sign(x) * lean)
+  part.castShadow = false
   return part
 }
 
@@ -175,7 +174,7 @@ const braidedRug: Build = (g, f) => {
   const colors = [RUST, CREAM, SAGE, MUSTARD, CREAM, DUSK, RUST, OATMEAL, SAGE, CREAM, MUSTARD, RUST]
   turned(g, f.matte, CREAM, 'rug-heart', [[0.001, 0.058], [0.07, 0.058], [0.07, 0.064], [0.001, 0.066]], [0, 0, 0], 24, false)
   colors.forEach((color, k) => {
-    const part = ring(g, f.matte, color, 0.1 + k * 0.068, 0.036, [0, 0.062, 0], 5, 48, false)
+    const part = ring(g, f.matte, color, 0.1 + k * 0.068, 0.036, [0, 0.062, 0], 4, 40, false)
     part.rotation.x = Math.PI / 2
     part.scale.z = 0.35
   })
@@ -201,11 +200,9 @@ const floorLamp: Build = (g, f, glows) => {
   rod(g, f.glossy, BRASS, 0.016, 1.42, [0, 0.77, 0], 'y', 0.016, 10)
   turned(g, f.glossy, BRASS, 'lamp-knuckle', [[0.001, 0], [0.025, 0], [0.03, 0.03], [0.025, 0.06], [0.001, 0.06]], [0, 0.8, 0], 12)
   turned(g, f.glossy, BRASS, 'lamp-harp', [[0.001, 0], [0.03, 0], [0.034, 0.05], [0.012, 0.09], [0.001, 0.09]], [0, 1.44, 0], 12)
-  const shadeTop = new THREE.Mesh(tinted('fur-lamp-shade', 0xffffff, cylinderOf(0.16, 0.24, 0.32, 28).bind(null)), glows.shade)
-  const lid = tinted('fur-lamp-shade-open', 0xffffff, () => new THREE.CylinderGeometry(0.16, 0.24, 0.32, 28, 1, true))
-  shadeTop.geometry = lid
-  shadeTop.position.set(0, 1.6, 0)
-  g.add(shadeTop)
+  const lampShade = new THREE.Mesh(tinted('fur-lamp-shade', 0xffffff, () => new THREE.CylinderGeometry(0.16, 0.24, 0.32, 28, 1, true)), glows.shade)
+  lampShade.position.set(0, 1.6, 0)
+  g.add(lampShade)
   ring(g, f.glossy, BRASS, 0.24, 0.006, [0, 1.44, 0], 4, 32).rotation.x = Math.PI / 2
   ring(g, f.glossy, BRASS, 0.16, 0.006, [0, 1.76, 0], 4, 28).rotation.x = Math.PI / 2
   turned(g, f.glossy, BRASS, 'lamp-finial', [[0.001, 0], [0.018, 0.01], [0.022, 0.03], [0.001, 0.05]], [0, 1.78, 0], 10)
@@ -222,7 +219,8 @@ const diningChair: Build = (g, f) => {
   for (const x of [-0.1, 0, 0.1]) rod(g, f.matte, HONEY, 0.011, 0.44, [x, 0.75, -0.205], 'y', 0.009, 8).rotation.x = -0.08
 }
 
-// Gathered drapes either side of a window, pulled back to a tie at sill height, on a rod with round finials.
+// Gathered drapes either side of a window, pulled back to a tie at sill height, on a rod with round finials. The folds
+// cast no shadow: the window light falls past them, and there are many.
 function drapes(g: THREE.Group, f: Finishes, span: number, color: number, heavy: boolean) {
   const rodY = 2.66
   rod(g, f.glossy, BRASS, 0.018, span + 0.8, [0, rodY, 0.13], 'x', 0.018, 10)
@@ -237,8 +235,10 @@ function drapes(g: THREE.Group, f: Finishes, span: number, color: number, heavy:
       const lean = side * (0.16 - k * 0.035)
       const upper = block(g, f.matte, tone, [0.11, rodY - tie - 0.04, 0.05], [out + side * 0.06, (rodY + tie) / 2 - 0.02, 0.11 + (k % 2) * 0.03], 0.03)
       upper.rotation.z = lean * 0.35
+      upper.castShadow = false
       const lower = block(g, f.matte, tone, [0.12, tie - foot, 0.05], [out + side * (0.11 + k * 0.012), (tie + foot) / 2, 0.11 + ((k + 1) % 2) * 0.03], 0.03)
       lower.rotation.z = -lean * 0.25
+      lower.castShadow = false
     }
     const knot = edge + side * 0.25
     block(g, f.matte, heavy ? BRASS : shade(color, 0.8), [0.42, 0.06, 0.13], [knot, tie, 0.13], 0.025).rotation.z = side * 0.1
@@ -316,7 +316,7 @@ const diningTable: Build = (g, f) => {
   for (const z of [-0.36, 0.36]) block(g, f.matte, shade(PINE, 0.88), [1.5, 0.11, 0.035], [0, 0.69, z], 0.008)
   for (const x of [-0.76, 0.76]) block(g, f.matte, shade(PINE, 0.88), [0.035, 0.11, 0.66], [x, 0.69, 0], 0.008)
   const profile: [number, number][] = [[0.001, 0], [0.032, 0], [0.026, 0.06], [0.03, 0.12], [0.045, 0.2], [0.026, 0.3], [0.032, 0.42], [0.04, 0.5], [0.036, 0.62], [0.04, 0.75], [0.001, 0.75]]
-  for (const x of [-0.78, 0.78]) for (const z of [-0.36, 0.36]) turned(g, f.matte, shade(PINE, 0.9), 'table-leg', profile, [x, 0, z], 12)
+  for (const x of [-0.78, 0.78]) for (const z of [-0.36, 0.36]) turned(g, f.matte, shade(PINE, 0.9), 'table-leg', profile, [x, 0, z], 12, false)
   fine(g, f.matte, SAGE, [1.4, 0.006, 0.3], [0, 0.806, 0])
   for (const x of [-0.7, 0.7]) for (let k = 0; k < 6; k++) fine(g, f.matte, shade(SAGE, 0.85), [0.008, 0.004, 0.3], [x + (k - 2.5) * 0.012, 0.81, 0])
   jug(g, f, [0, 0.805, 0], 0xe8e1d0, [0xf1d26a, 0xf5f0e4, 0xe6a07a, 0xf1d26a, 0xf5f0e4])
@@ -574,8 +574,7 @@ const tallClock: Build = (g, f) => {
   block(g, f.matte, shade(WALNUT, 0.9), [0.48, 0.05, 0.32], [0, 1.44, z], 0.012)
   block(g, f.matte, WALNUT, [0.5, 0.44, 0.32], [0, 1.68, z], 0.015)
   const arch = mesh(g, tinted('fur-clock-arch', WALNUT, () => new THREE.CylinderGeometry(0.25, 0.25, 0.32, 24, 1, false, -Math.PI / 2, Math.PI)), f.matte, [0, 1.9, z])
-  arch.rotation.x = Math.PI / 2
-  arch.rotation.z = Math.PI / 2
+  arch.rotation.x = -Math.PI / 2
   mesh(g, tinted('fur-tall-face', CREAM, () => new THREE.CircleGeometry(0.15, 28)), f.matte, [0, 1.68, z + 0.162], false)
   ring(g, f.glossy, BRASS, 0.155, 0.008, [0, 1.68, z + 0.163], 4, 28, false)
   for (let k = 0; k < 12; k++) {
@@ -591,10 +590,10 @@ const daybed: Build = (g, f) => {
   for (const x of [-0.94, 0.94]) {
     for (const z of [-0.38, 0.38]) block(g, f.matte, OAK, [0.07, 0.9, 0.07], [x, 0.45, z], 0.015)
     block(g, f.matte, OAK, [0.06, 0.06, 0.8], [x, 0.86, 0], 0.015)
-    for (let k = 0; k < 5; k++) rod(g, f.matte, OAK, 0.014, 0.4, [x, 0.64, -0.26 + k * 0.13], 'y', 0.014, 8)
+    for (let k = 0; k < 5; k++) rod(g, f.matte, OAK, 0.014, 0.4, [x, 0.64, -0.26 + k * 0.13], 'y', 0.014, 8).castShadow = false
   }
   block(g, f.matte, OAK, [1.88, 0.06, 0.06], [0, 0.86, -0.38], 0.015)
-  for (let k = 0; k < 11; k++) rod(g, f.matte, OAK, 0.014, 0.4, [-0.78 + k * 0.156, 0.64, -0.38], 'y', 0.014, 8)
+  for (let k = 0; k < 11; k++) rod(g, f.matte, OAK, 0.014, 0.4, [-0.78 + k * 0.156, 0.64, -0.38], 'y', 0.014, 8).castShadow = false
   block(g, f.matte, OAK, [1.88, 0.1, 0.06], [0, 0.32, 0.38], 0.012)
   block(g, f.matte, OAK, [1.88, 0.1, 0.06], [0, 0.32, -0.38], 0.012)
   cushion(g, f, LINEN, [1.82, 0.16, 0.76], [0, 0.44, 0], 0.06)
