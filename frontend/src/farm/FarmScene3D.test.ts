@@ -1426,3 +1426,51 @@ test('the yard switch shows the yard nearest the middle of the view, also while 
 
   expect(heard.at(-1)).toBe(near.area_id)
 })
+
+test('tapping a pot opens it without the camera setting off after the hero', () => {
+  const { scene } = mount()
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: first.tile_x, y: first.tile_y })
+
+  scene.tap(400, 300)
+
+  expect(scene.camera.mode.kind).not.toBe('follow')
+})
+
+test('bringing a piece out of storage keeps the zoom the player had', () => {
+  const { scene } = mount(withPond())
+  scene.zoomBy(1.4)
+  run(scene, 1)
+  const zoom = scene.camera.distance
+
+  scene.setPlaceMode({ id: 50, at: null, turns: 0 })
+  run(scene, 2)
+
+  expect(scene.camera.distance).toBeCloseTo(zoom, 2)
+})
+
+test('pressing Move on a placed piece keeps the zoom the player had', () => {
+  const { scene } = mount()
+  scene.setEditMode(true)
+  scene.zoomBy(1.4)
+  run(scene, 1)
+  const zoom = scene.camera.distance
+
+  scene.setPlaceMode({ id: BENCH.id, at: null, turns: 0 })
+  run(scene, 2)
+
+  expect(scene.camera.distance).toBeCloseTo(zoom, 2)
+})
+
+test('coming back out of a building keeps the farm zoom he went in with', () => {
+  const { scene } = mount()
+  scene.zoomBy(0.7)
+  run(scene, 1)
+  const saved = scene.camera.snapshot()
+
+  const back = mount()
+  back.scene.arriveAt({ x: 5, y: 5 }, saved)
+  run(back.scene, 2)
+
+  expect(back.scene.camera.distance).toBeCloseTo(saved.distance, 2)
+  expect(back.scene.camera.mode.kind).toBe('follow')
+})
