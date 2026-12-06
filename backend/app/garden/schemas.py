@@ -12,10 +12,17 @@ from pydantic import (
 )
 
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
-from app.models import AreaKind, Category, Outfit, PotSize, Stage, Sun
+from app.models import AreaKind, Category, Outfit, PotSize, Room, Stage, Sun
 from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
 from app.quests.economy import level_progress
 from app.weather.client import KnownTimezone as Timezone
+
+
+ROOM_RULE = "An indoor area names its cottage room, and only an indoor area does."
+
+
+def in_its_room(kind: AreaKind, room: Room | None) -> bool:
+    return (kind is AreaKind.indoor) == (room is not None)
 
 
 def two_decimals(value: float) -> float:
@@ -118,6 +125,7 @@ class AreaOut(Out):
     sun: Sun
     rain_reaches: bool
     kind: AreaKind
+    room: Room | None
     pots: list[PotOut]
 
 
@@ -150,6 +158,13 @@ class AreaCreate(BaseModel):
     sun: Sun
     rain_reaches: bool
     kind: AreaKind = AreaKind.balcony
+    room: Room | None = None
+
+    @model_validator(mode="after")
+    def room_when_indoor(self) -> Self:
+        if not in_its_room(self.kind, self.room):
+            raise ValueError(ROOM_RULE)
+        return self
 
 
 class PlantingItem(BaseModel):
@@ -215,6 +230,7 @@ class AreaPatch(Patch):
     sun: Sun = Field(default=None)
     rain_reaches: bool = Field(default=None)
     kind: AreaKind = Field(default=None)
+    room: Room | None = None
 
 
 class PotPatch(Patch):

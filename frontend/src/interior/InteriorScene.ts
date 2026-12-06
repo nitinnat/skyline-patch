@@ -13,6 +13,7 @@ import { reducedMotion } from '../world/motion'
 import type { LightTone } from '../world/palette'
 import type { SunPhase } from '../world/sun'
 import { approach as ease, CLEAR, lookFor, type WeatherLook } from '../world/weatherModel'
+import { IndoorPlants } from './indoorPots'
 import { entrance, extent, type InteriorInteraction, type InteriorKey, interiorGround, interiorPath, tapTarget } from './plan'
 import { type Fixtures, type Glows, type Interior, INTERIORS } from './registry'
 import { buildShell, createFinishes, paneQuads, type Pane, SHADOW_ONLY, WALL_TALL } from './shell'
@@ -84,8 +85,8 @@ export class InteriorScene {
   private fixtures: Fixtures
   private furnished = new THREE.Group()
   private level: number
-  private blocked = new Set<string>()
   private readonly walker: HeroWalker<InteriorInteraction>
+  readonly plants: IndoorPlants
   private readonly lamps: THREE.PointLight[]
   private readonly fire = new THREE.PointLight(0xff8a3a, 0, 6, 1.6)
   private look: WeatherLook = CLEAR
@@ -129,15 +130,26 @@ export class InteriorScene {
     )
     this.level = farm.home_level
     this.fixtures = this.furnish()
+    this.plants = new IndoorPlants({
+      plan,
+      finishes: this.finishes,
+      scene,
+      walker: () => this.walker,
+      screenAt: (at) => this.screenAt(at),
+    })
+    this.plants.set(farm.indoor_pots, this.fixtures.blocked)
+    this.room.add(this.plants.group)
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
     stage.frame(new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(width, WALL_TALL, depth)))
     const door = entrance(plan)
     this.walker = new HeroWalker(
-      interiorGround(plan, this.blocked),
+      interiorGround(plan, this.plants.blocked),
       door.inside,
-      () => {},
+      (rested) => {
+        if (rested) this.plants.reach()
+      },
       (interaction) => {
         if (interaction?.kind === 'leave') bridge.emit('leave-building', null)
       },
@@ -156,7 +168,6 @@ export class InteriorScene {
     this.furnished = merged(fixtures.group)
     if (fixtures.flames) this.furnished.add(fixtures.flames)
     this.room.add(this.furnished)
-    this.blocked = new Set(fixtures.blocked.map(({ x, y }) => `${x},${y}`))
     return fixtures
   }
 
@@ -167,13 +178,21 @@ export class InteriorScene {
 
   // A home upgrade bought while inside is built into the room straight away: the hearth, the loft ladder.
   setFarm(farm: FarmOut) {
-    if (farm.home_level === this.level) return
-    this.level = farm.home_level
-    this.furnished.removeFromParent()
-    disposeOwned(this.furnished)
-    this.fixtures = this.furnish()
-    this.placeLights()
-    this.walker.setGround(interiorGround(this.interior.plan, this.blocked))
+    if (farm.home_level !== this.level) {
+      this.level = farm.home_level
+      this.furnished.removeFromParent()
+      disposeOwned(this.furnished)
+      this.fixtures = this.furnish()
+      this.placeLights()
+    }
+    if (this.plants.set(farm.indoor_pots, this.fixtures.blocked))
+      this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked))
+  }
+
+  private screenAt(at: THREE.Vector3) {
+    const seen = at.clone().project(this.stage.camera)
+    const { left, top, width, height } = this.view
+    return Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 ? { x: left + ((seen.x + 1) / 2) * width, y: top + ((1 - seen.y) / 2) * height } : null
   }
 
   setWeather(now: WeatherNow) {
@@ -209,8 +228,9 @@ export class InteriorScene {
   tap(clientX: number, clientY: number) {
     const { plan } = this.interior
     const hit = this.floorPoint(clientX, clientY)
-    const goal = hit && tapTarget(plan, this.blocked, { x: Math.floor(hit.x), y: Math.floor(hit.z) })
-    if (goal) this.walker.walkTo(interiorPath(plan, this.blocked, this.walker.tile, goal) ?? undefined, null)
+    const { blocked } = this.plants
+    const goal = hit && tapTarget(plan, blocked, { x: Math.floor(hit.x), y: Math.floor(hit.z) })
+    if (goal) this.walker.walkTo(interiorPath(plan, blocked, this.walker.tile, goal) ?? undefined, null)
   }
 
   private floorPoint(clientX: number, clientY: number) {
@@ -247,6 +267,7 @@ export class InteriorScene {
   tick(dt: number) {
     this.time += dt
     this.walker.tick(dt)
+    this.plants.tick(dt)
     const before = this.look
     this.look = ease(before, this.target, dt)
     if (this.look.cloud !== before.cloud || this.look.storm !== before.storm)
@@ -308,6 +329,7 @@ export class InteriorScene {
   }
 
   dispose() {
+    this.plants.resolve()
     this.resize.disconnect()
     this.walker.dispose()
     this.walker.body.removeFromParent()
@@ -367,8 +389,9 @@ export function startInterior(parent: HTMLElement, key: InteriorKey, farm: FarmO
     }),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
-    bridge.on('quest-answered', ({ potId }) => bridge.emit('visit-landed', { potId, at: null })),
-    bridge.on('quests-answered', ({ potIds }) => potIds.forEach((potId) => bridge.emit('visit-landed', { potId, at: null }))),
+    bridge.on('quest-answered', ({ potId, kind, care }) => scene.plants.visit(potId, kind, care)),
+    bridge.on('quests-answered', ({ potIds, kind, care }) => potIds.forEach((potId) => scene.plants.visit(potId, kind, care))),
+    bridge.on('resolve-visits', () => scene.plants.resolve()),
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('show-upgrade', () => scene.showUpgrade()),
     bridge.on('retry-hero', () => scene.retryHero(latest)),

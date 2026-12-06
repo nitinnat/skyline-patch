@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, computed_field
 
 from app.farm.catalogue import unlocked_between
 from app.garden.schemas import Note, Out, PlantLook, Progress
-from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Stage, Sun
+from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
 
 
@@ -49,6 +49,7 @@ class AreaToday(Out):
     sun: Sun
     rain_reaches: bool
     kind: AreaKind
+    room: Room | None
     pots: list[PotToday]
 
 

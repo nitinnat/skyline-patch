@@ -7,6 +7,7 @@ import type { Stage } from '../world'
 import { InteriorScene } from './InteriorScene'
 import { INTERIORS } from './registry'
 import { SHADOW_ONLY } from './shell'
+import { isShared } from '../farm/farmModels'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -160,11 +161,90 @@ test('the camera frames the whole floor on a wide screen and follows him across 
   expect(scene.framing(12).focus.x).toBeGreaterThan(scene.framing(1).focus.x + 3)
 })
 
+const potAt = (stage: Stage, potId: number) => {
+  let found: THREE.Object3D | undefined
+  stage.scene.traverse((part) => {
+    if (part.children.some((child) => child.userData.plantId === potId)) found = part
+  })
+  return found?.position
+}
+
+test('the cottage rooms show their indoor pots on the sill, on a stand or on the floor', () => {
+  const { stage } = mount()
+
+  expect(potAt(stage, 101)).toEqual(new THREE.Vector3(0.24, 1.1, 2.5))
+  expect(potAt(stage, 102)).toEqual(new THREE.Vector3(0.5, 0.05, 3.5))
+  expect(potAt(stage, 103)).toEqual(new THREE.Vector3(14 - 0.24, 1.1, 2.5))
+})
+
+test('indoor pots added from the farm appear in their room and take their tile of floor', () => {
+  const farm = structuredClone(demoFarm)
+  const { scene, stage } = mount({ ...farm, indoor_pots: [] })
+  expect(potAt(stage, 101)).toBeUndefined()
+
+  scene.setFarm(farm)
+
+  expect(potAt(stage, 101)).toBeDefined()
+  run(scene, 1)
+  scene.tap(...onScreen(stage, 0.5, 2.5))
+  run(scene, 3)
+  const { x, z } = hero(stage) ?? new THREE.Vector3()
+  expect([Math.floor(x), Math.floor(z)]).not.toEqual([0, 2])
+})
+
+const onScreen = (stage: Stage, x: number, z: number): [number, number] => {
+  stage.camera.updateMatrixWorld()
+  const at = new THREE.Vector3(x, 0, z).project(stage.camera)
+  return [((at.x + 1) / 2) * 800, ((1 - at.y) / 2) * 600]
+}
+
+test('an answered indoor pot is visited: he walks beside it, tends it, and its coins fly from it', () => {
+  const { scene, stage } = mount()
+  const landed = vi.fn()
+  const pending = vi.fn()
+  offs.push(bridge.on('visit-landed', landed), bridge.on('visits-pending', pending))
+  run(scene, 1)
+
+  scene.plants.visit(101, 'water', 'watered')
+  expect(pending).toHaveBeenLastCalledWith(true)
+  expect(landed).not.toHaveBeenCalled()
+  run(scene, 6)
+
+  expect(hero(stage)?.x).toBeLessThan(1.6)
+  expect(Math.abs((hero(stage)?.z ?? 0) - 2.5)).toBeLessThan(1.6)
+  expect(landed).toHaveBeenCalledOnce()
+  expect(landed).toHaveBeenCalledWith({ potId: 101, at: { x: expect.any(Number), y: expect.any(Number) } })
+  expect(pending).toHaveBeenLastCalledWith(false)
+})
+
+test('a pot that is not in the cottage lands at once, with no visit', () => {
+  const { scene } = mount()
+  const landed = vi.fn()
+  offs.push(bridge.on('visit-landed', landed))
+
+  scene.plants.visit(1, 'water', 'watered')
+
+  expect(landed).toHaveBeenCalledWith({ potId: 1, at: null })
+})
+
+test('leaving mid-visit lands what was answered', () => {
+  const { scene } = mount()
+  const landed = vi.fn()
+  offs.push(bridge.on('visit-landed', landed))
+  run(scene, 1)
+  scene.plants.visit(103, 'look_in', 'looked_ok')
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(landed).toHaveBeenCalledWith(expect.objectContaining({ potId: 103 }))
+})
+
 test('disposing frees everything it built and leaves only the stage light behind', () => {
   const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: 2 })
   const geometries = new Set<THREE.BufferGeometry>()
   stage.scene.traverse((part) => {
-    if (part instanceof THREE.Mesh && part.name !== 'hero') geometries.add(part.geometry)
+    if (part instanceof THREE.Mesh && part.name !== 'hero' && !isShared(part.geometry)) geometries.add(part.geometry)
   })
   const freed = [...geometries].map((geometry) => vi.spyOn(geometry, 'dispose'))
 

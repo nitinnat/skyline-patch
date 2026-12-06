@@ -1,6 +1,14 @@
 import type { AreaKind, Sun } from '../api/types'
 import { KIND_LABELS } from '../labels'
 
+// The rim, the floor, its grout lines and the pots of each kind of area: a paved balcony, soil in a bed, floorboards
+// indoors.
+const LOOK: Record<AreaKind, { rim: string; floor: string; grout: string; pot: string }> = {
+  balcony: { rim: '#c9b08a', floor: '#e9d6ae', grout: '#d6bf92', pot: '#c4693f' },
+  bed: { rim: '#7fae63', floor: '#8a5f42', grout: '#74503a', pot: '#5e3f2c' },
+  indoor: { rim: '#9c7350', floor: '#c29463', grout: '#a97a4c', pot: '#c4693f' },
+}
+
 const FACING: Record<Sun, [number, number]> = {
   N: [0, -1],
   NE: [0.75, -0.75],
@@ -31,8 +39,7 @@ export function YardPreview({
   const pad = 18
   const w = width * cell
   const h = depth * cell
-  const floor = kind === 'bed' ? '#8a5f42' : '#e9d6ae'
-  const grout = kind === 'bed' ? '#74503a' : '#d6bf92'
+  const { rim, floor, grout, pot: clay } = LOOK[kind]
   return (
     <svg
       viewBox={`0 0 ${w + pad * 2} ${h + pad * 2}`}
@@ -46,7 +53,7 @@ export function YardPreview({
         width={w + 12}
         height={h + 12}
         rx={7}
-        fill={kind === 'bed' ? '#7fae63' : '#c9b08a'}
+        fill={rim}
       />
       <rect x={pad} y={pad} width={w} height={h} rx={3} fill={floor} />
       {Array.from({ length: width - 1 }, (_, i) => (
@@ -68,7 +75,7 @@ export function YardPreview({
             width={pot.w * cell - 3}
             height={pot.h * cell - 3}
             rx={Math.min(pot.w, pot.h) * 3.5}
-            fill={pot.x + pot.w > width || pot.y + pot.h > depth ? '#b0453a' : kind === 'bed' ? '#5e3f2c' : '#c4693f'}
+            fill={pot.x + pot.w > width || pot.y + pot.h > depth ? '#b0453a' : clay}
           />
           <circle
             cx={pad + (pot.x + pot.w / 2) * cell}

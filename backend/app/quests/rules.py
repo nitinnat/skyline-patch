@@ -6,6 +6,7 @@ from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
     BRING_OUT_CLEAR_DAYS,
     FORECAST_REST_MIN_INTERVAL,
+    INDOOR_DRYING,
     MAX_INTERVAL_DAYS,
     MIN_INTERVAL_DAYS,
     RAIN_RESET_IN,
@@ -29,6 +30,7 @@ class PlantFacts:
     max_temp_f: int
     max_wind_mph: int
     last_looked_on: date | None
+    light: str | None = None
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,7 @@ class PotFacts:
     last_soil_wet_on: date | None
     created_on: date | None = None
     sheltered_spans: tuple[tuple[date, date | None], ...] = ()
+    indoor: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,12 @@ class QuestDraft:
 Weather = Mapping[date, DayWeather]
 
 DAY = timedelta(days=1)
+WINDOW = {
+    Sun.N: "north", Sun.NE: "north-east", Sun.E: "east", Sun.SE: "south-east",
+    Sun.S: "south", Sun.SW: "south-west", Sun.W: "west", Sun.NW: "north-west",
+}
+STRONG_WINDOWS = (Sun.S, Sun.SW, Sun.W)
+DIM_WINDOWS = (Sun.N, Sun.NE, Sun.NW)
 
 
 def out_on(pot: PotFacts, day: date) -> bool:
@@ -72,19 +81,23 @@ def out_today(pot: PotFacts, today: date) -> bool:
 
 
 def rained_on(pot: PotFacts, weather: Weather, day: date) -> bool:
-    return pot.rain_reaches and out_on(pot, day) and day in weather and weather[day].precip_in >= RAIN_RESET_IN
+    return not pot.indoor and pot.rain_reaches and out_on(pot, day) and day in weather and weather[day].precip_in >= RAIN_RESET_IN
 
 
 def watering_interval_days(pot: PotFacts, weather: Weather, today: date) -> int:
-    """An empty pot has nothing to water, so it gets the longest interval rather than an error."""
+    """An empty pot has nothing to water, so it gets the longest interval rather than an error. Indoors the soil
+    dries slower and the same every day, whatever the weather outside."""
     if not pot.plants:
         return MAX_INTERVAL_DAYS
-    max_today = None if pot.sheltered or today not in weather else weather[today].temp_max_f
+    if pot.indoor:
+        drying = INDOOR_DRYING
+    else:
+        max_today = None if pot.sheltered or today not in weather else weather[today].temp_max_f
+        drying = temp_factor(max_today) * (SHELTERED_SUN_FACTOR if pot.sheltered else SUN_FACTOR[pot.sun])
     days = (
         min(plant.water_interval_days * STAGE_FACTOR[plant.stage] for plant in pot.plants)
         * SIZE_FACTOR[pot.size]
-        * temp_factor(max_today)
-        * (SHELTERED_SUN_FACTOR if pot.sheltered else SUN_FACTOR[pot.sun])
+        * drying
         * pot.interval_factor
     )
     return round(min(max(days, MIN_INTERVAL_DAYS), MAX_INTERVAL_DAYS))
@@ -148,7 +161,7 @@ def breach(plant: PlantFacts, weather: Weather, today: date) -> tuple[float, str
 
 
 def protect_reason(pot: PotFacts, weather: Weather, today: date) -> tuple[int, str] | None:
-    if pot.sheltered:
+    if pot.sheltered or pot.indoor:
         return None
     found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today)) is not None}
     if not found:
@@ -166,10 +179,36 @@ def within_limits(plant: PlantFacts, day: DayWeather) -> bool:
 
 
 def bring_out_ready(pot: PotFacts, weather: Weather, today: date) -> bool:
-    if not pot.sheltered or not pot.plants or (today, None) in pot.sheltered_spans:
+    if pot.indoor or not pot.sheltered or not pot.plants or (today, None) in pot.sheltered_spans:
         return False
     days = [weather.get(today + n * DAY) for n in range(BRING_OUT_CLEAR_DAYS)]
     return all(day is not None and within_limits(plant, day) for day in days for plant in pot.plants)
+
+
+def light_note(light: str | None, window: Sun) -> str | None:
+    """`light` is the care profile's: full_sun, part_sun or shade. `window` is the way the room's window faces."""
+    facing = WINDOW[window]
+    if light == "full_sun":
+        if window in STRONG_WINDOWS:
+            return f"Its {facing} window gives it the sun it likes."
+        if window in DIM_WINDOWS:
+            return f"The {facing} window is dim for it, so a sunnier window would help."
+        return f"The {facing} window is a little soft for it, so the brightest spot on the sill suits it."
+    if light == "part_sun":
+        if window in STRONG_WINDOWS:
+            return f"Its {facing} window suits it, a step back from the glass on hot afternoons."
+        return f"Its {facing} window light suits it."
+    if light == "shade":
+        if window in STRONG_WINDOWS:
+            return f"Keep it back from the {facing} window's direct sun."
+        return f"Its soft {facing} window light suits it."
+    return None
+
+
+def look_in_reason(pot: PotFacts, plant: PlantFacts) -> str:
+    asked = f"How does the {plant.name} look today?"
+    note = light_note(plant.light, pot.sun) if pot.indoor else None
+    return f"{asked} {note}" if note else asked
 
 
 def least_recently_seen(pots: Sequence[PotFacts]) -> tuple[PotFacts, PlantFacts] | None:
@@ -201,5 +240,5 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
                 draft(QuestKind.bring_out, pot.id, first.id, "The forecast is clear for the next three days.")
             )
     if (look := least_recently_seen(pots)) is not None:
-        drafts.append(draft(QuestKind.look_in, look[0].id, look[1].id, f"How does the {look[1].name} look today?"))
+        drafts.append(draft(QuestKind.look_in, look[0].id, look[1].id, look_in_reason(*look)))
     return drafts

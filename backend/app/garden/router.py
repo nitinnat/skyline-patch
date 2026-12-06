@@ -28,6 +28,8 @@ from app.garden.schemas import (
     PotCreate,
     PotOut,
     PotPatch,
+    ROOM_RULE,
+    in_its_room,
 )
 from app.garden.service import (
     catalogue_entry,
@@ -122,6 +124,8 @@ async def update_area(
     changes = body.changes()
     for field, value in changes.items():
         setattr(area, field, value)
+    if not in_its_room(area.kind, area.room):
+        raise HTTPException(422, ROOM_RULE)
     if not all(footprint.inside(area.width_ft, area.depth_ft) for footprint in footprints.values()):
         raise HTTPException(409, "Move or remove the pots outside the new size first.")
     await reconcile_decorations(session, garden)

@@ -8,6 +8,7 @@ import type {
   CataloguePlant,
   FarmOut,
   Feature,
+  IndoorPot,
   Garden,
   HistoryEntry,
   Land,
@@ -198,6 +199,7 @@ export const demoGarden: Garden = {
       sun: 'S',
       rain_reaches: true,
       kind: 'balcony',
+      room: null,
       pots: [
         {
           id: 1,
@@ -245,6 +247,7 @@ export const demoGarden: Garden = {
       sun: 'E',
       rain_reaches: false,
       kind: 'balcony',
+      room: null,
       pots: [
         {
           id: 4,
@@ -437,6 +440,27 @@ const openQuests = (potId: number) => {
     new_milestone: false,
   }
 }
+// Houseplants in the cottage, their tiles counting from the corner of their room.
+const indoorPot = (id: number, room: IndoorPot['room'], size: IndoorPot['size'], name: string, profile: ProfileSummary, water = false): IndoorPot => {
+  const { category, catalogue_key, model, form, look, light, notes, estimated } = profile
+  return {
+    id,
+    room,
+    tile_x: 0,
+    tile_y: 0,
+    w: 1,
+    h: 1,
+    tiles: [[0, 0]],
+    size,
+    sheltered: false,
+    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated }],
+    last_care: null,
+    open_quests: water ? [`Water the ${name}`] : [],
+    open_quest_kinds: water ? ['water'] : [],
+    new_milestone: false,
+  }
+}
+
 // The land around the demo garden, none of it bought yet.
 export const demoLand: Land[] = [
   {
@@ -556,6 +580,11 @@ export const demoFarm: FarmOut = {
       ...openQuests(pot.id),
     })),
   ),
+  indoor_pots: [
+    indoorPot(101, 'living', 'S', 'Aloe', aloe, true),
+    indoorPot(102, 'living', 'L', 'Mystery cutting', cutting),
+    indoorPot(103, 'kitchen', 'M', 'Basil', basil),
+  ],
   catalogue: [
     { key: 'fence', name: 'Fence', price: 30, level: 1, walkable: false, w: 1, h: 1, season: null },
     { key: 'stepping_stone', name: 'Stepping stone', price: 30, level: 1, walkable: true, w: 1, h: 1, season: null },
