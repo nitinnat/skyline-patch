@@ -107,9 +107,17 @@ export function Stepper({
 
 const ROSE: (Sun | null)[] = ['NW', 'N', 'NE', 'W', null, 'E', 'SW', 'S', 'SE']
 
-export function Compass({ value, onChange }: { value: Sun; onChange: (value: Sun) => void }) {
+export function Compass({
+  label = 'Faces',
+  value,
+  onChange,
+}: {
+  label?: string
+  value: Sun
+  onChange: (value: Sun) => void
+}) {
   return (
-    <Group label="Faces">
+    <Group label={label}>
       <div className="relative grid w-fit grid-cols-3 gap-1 rounded-full bg-radial from-cream to-floor p-2 ring-1 ring-line">
         {ROSE.map((sun) =>
           sun ? (

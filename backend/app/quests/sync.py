@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.garden.deps import LIVE_PLANTS
-from app.models import Area, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.rules import PlantFacts, PotFacts, generate_quests
 from app.weather.client import DayWeather
 from app.weather.service import get_weather
@@ -79,7 +79,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
     ):
         moves[row.pot_id].append((row.action, day_of(row.created_at)))
     pots = await session.execute(
-        select(Pot, Area.sun, Area.rain_reaches)
+        select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
         .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
         .order_by(Pot.id)
@@ -103,6 +103,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
                     max_temp_f=plant.care_profile.max_temp_f,
                     max_wind_mph=plant.care_profile.max_wind_mph,
                     last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
+                    light=plant.care_profile.light,
                 )
                 for plant in pot.plants
             ),
@@ -110,8 +111,9 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
             last_soil_wet_on=latest.get((pot.id, LogAction.soil_wet)),
             created_on=day_of(pot.created_at),
             sheltered_spans=sheltered_spans(moves[pot.id], pot.sheltered, day_of(pot.created_at), today),
+            indoor=kind is AreaKind.indoor,
         )
-        for pot, sun, rain_reaches in pots
+        for pot, sun, rain_reaches, kind in pots
     ]
 
 

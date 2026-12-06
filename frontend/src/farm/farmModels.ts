@@ -43,6 +43,8 @@ export function paint(color: number, roughness = 0.85) {
   return found
 }
 
+export const isShared = (resource: object) => shared.has(resource)
+
 // Frees what one build made for itself: its geometries, materials, textures and instance buffers.
 export function disposeOwned(root: THREE.Object3D) {
   const owned = new Set<{ dispose(): void }>()

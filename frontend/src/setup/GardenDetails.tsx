@@ -9,13 +9,11 @@ import { Button, ErrorText, Field, NOT_BLANK, Toggle } from '../components/ui'
 import { OUTFIT_LABELS } from '../labels'
 import { Chips } from './controls'
 import { HeroPreview } from './HeroPreview'
-import { PlaceSearch, placeName, YOUR_LOCATION } from './PlaceSearch'
+import { placeholderLocation } from '../farm/LocationPrompt'
+import { coordinates, PlaceSearch, placeName, YOUR_LOCATION } from './PlaceSearch'
 import { useGardenMutation } from './useGardenMutation'
 
 type Look = { outfit: Outfit; beard: boolean }
-
-const degrees = (value: number, positive: string, negative: string) =>
-  `${Math.abs(value).toFixed(2)}° ${value < 0 ? negative : positive}`
 
 export const placeFields = (place: Place) => ({
   latitude: place.latitude,
@@ -115,7 +113,24 @@ function GardenForm({
   )
 }
 
-const coordinates = (garden: Garden) => `${degrees(garden.latitude, 'N', 'S')}, ${degrees(garden.longitude, 'E', 'W')}`
+const gardenCoordinates = (garden: Garden) => coordinates(garden.latitude, garden.longitude)
+
+function Now({ garden }: { garden: Garden }) {
+  const placeholder = placeholderLocation(garden.latitude, garden.longitude)
+  const named = !placeholder && garden.place_name
+  return (
+    <p className="flex min-w-0 items-baseline gap-2 rounded-[0.875rem] bg-floor/60 px-3 py-2 text-sm text-ink-soft">
+      <span className="text-xs font-extrabold tracking-wide text-wood uppercase">Now</span>
+      <span className="min-w-0 truncate">
+        {named && <strong className="font-extrabold text-ink">{garden.place_name} </strong>}
+        <span className="tabular font-semibold">
+          {gardenCoordinates(garden)}
+          {placeholder && ' (placeholder)'}
+        </span>
+      </span>
+    </p>
+  )
+}
 
 export function LocationEditor({
   garden,
@@ -126,13 +141,7 @@ export function LocationEditor({
   place?: Place
   onPick: (place?: Place) => void
 }) {
-  return (
-    <PlaceSearch
-      place={place}
-      current={`The weather is read for ${garden.place_name ?? coordinates(garden)}. Search to move the garden.`}
-      onPick={onPick}
-    />
-  )
+  return <PlaceSearch place={place} current={<Now garden={garden} />} onPick={onPick} />
 }
 
 function Where({ garden }: { garden: Garden }) {
@@ -140,7 +149,7 @@ function Where({ garden }: { garden: Garden }) {
     <>{garden.place_name}</>
   ) : (
     <>
-      {YOUR_LOCATION} <span className="text-xs font-semibold">{coordinates(garden)}</span>
+      {YOUR_LOCATION} <span className="text-xs font-semibold">{gardenCoordinates(garden)}</span>
     </>
   )
 }

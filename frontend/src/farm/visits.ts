@@ -24,7 +24,7 @@ export function act(
 }
 
 // The pot tile next to him, if any: he acts only from beside the pot, not wherever a route lost to a refetch left him.
-export function touching(tile: Point, pot: FarmPot): Point | undefined {
+export function touching(tile: Point, pot: Pick<FarmPot, 'tiles'>): Point | undefined {
   const near = pot.tiles.find(([x, y]) => Math.abs(x - tile.x) + Math.abs(y - tile.y) === 1)
   return near && { x: near[0], y: near[1] }
 }
@@ -61,7 +61,7 @@ export function nearestFirst(
 // he steps up beside its nearer edge, clear of it and level with its front, when the next tile is free (a little
 // aside when it is not), and beside it he steps a little towards the camera: the pot shows next to him, never behind
 // him. Facing is the walker's turn: 0 looks south.
-export function stance(tile: Point, pot: FarmPot, free: (at: Point) => boolean) {
+export function stance(tile: Point, pot: Pick<FarmPot, 'tile_x' | 'tile_y' | 'w' | 'h'>, free: (at: Point) => boolean) {
   const centre = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
   const at = { x: tile.x + 0.5, z: tile.y + 0.5 }
   if (tile.y >= pot.tile_y + pot.h) {

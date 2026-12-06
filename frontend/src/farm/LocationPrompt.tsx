@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Garden } from '../api/types'
 import { CloseIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
 
@@ -8,6 +9,9 @@ const KEY = 'garden.location-asked'
 
 export const placeholderLocation = (latitude: number, longitude: number) =>
   latitude === PLACEHOLDER.latitude && longitude === PLACEHOLDER.longitude
+
+export const gardenPlace = (garden: Garden) =>
+  placeholderLocation(garden.latitude, garden.longitude) ? null : garden.place_name
 
 // Storage that is blocked asks on every visit.
 const session = {

@@ -9,6 +9,7 @@ from app.farm.layout import build_layout
 from app.farm.service import reconcile_every_garden
 from app.models import (
     Area,
+    AreaKind,
     Garden,
     LandPlot,
     LogAction,
@@ -19,6 +20,7 @@ from app.models import (
     Quest,
     QuestKind,
     QuestStatus,
+    Room,
     Stage,
     Sun,
     WeatherDay,
@@ -213,6 +215,28 @@ async def placed_bench_below_yard(session, garden, area):
     return await own(session, garden, "bench", (yard.x, yard.y + yard.h + 3))
 
 
+async def test_an_indoor_area_is_a_cottage_room_not_a_yard_and_its_pots_are_indoors(client, session, area, plant):
+    kitchen = Area(garden_id=area.garden_id, name="Kitchen", width_ft=6, depth_ft=6, sun=Sun.E, rain_reaches=False,
+                   sort_order=1, kind=AreaKind.indoor, room=Room.kitchen)
+    session.add(kitchen)
+    await session.flush()
+    session.add(Pot(area_id=kitchen.id, x=2, y=1, size=PotSize.S, created_at=DEFAULT_NOW, plants=[
+        Plant(care_profile_id=plant.care_profile_id, name="fern", stage=Stage.growing)
+    ]))
+    await session.commit()
+    await add_quest(session, (await session.scalars(select(Plant).where(Plant.name == "fern"))).one(), QuestKind.water)
+
+    payload = await farm(client)
+
+    assert [yard["area_id"] for yard in payload["layout"]["yards"]] == [area.id]
+    assert [pot["id"] for pot in payload["pots"]] == [1]
+    [indoor] = payload["indoor_pots"]
+    assert {key: indoor[key] for key in ("id", "room", "tile_x", "tile_y", "tiles", "size", "open_quest_kinds")} == {
+        "id": 2, "room": "kitchen", "tile_x": 2, "tile_y": 1, "tiles": [[2, 1]], "size": "S", "open_quest_kinds": ["water"]
+    }
+    assert [plant["name"] for plant in indoor["plants"]] == ["fern"]
+
+
 async def test_farm_needs_a_garden(client):
     response = await client.get("/api/farm")
 
@@ -223,7 +247,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     payload = await farm(client)
     yard = payload["layout"]["yards"][0]
 
-    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "catalogue", "decorations",
+    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "decorations",
                             "home_level", "home", "land", "landscape", "landscaping"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
