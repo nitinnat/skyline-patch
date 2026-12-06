@@ -10,7 +10,7 @@ export const isLiving = (key: string): key is LivingKey => LIVING.some((living) 
 export const MOVE = { still: 0, flutter: 1, hang: 2, stalk: 3, shadow: 4, throat: 5, wing: 6, scatter: 7, flame: 8, rock: 9 } as const
 
 // Stand-ins that tell `bake` which layer a part belongs to; they are never drawn.
-const WATER = new THREE.MeshStandardMaterial()
+export const WATER = new THREE.MeshStandardMaterial()
 export const GLASS = new THREE.MeshStandardMaterial()
 const embers = new Map<number, THREE.MeshStandardMaterial>()
 const fire = new WeakSet<THREE.Material>()
@@ -27,6 +27,7 @@ export function ember(color: number) {
 
 export interface Baked {
   solid: THREE.BufferGeometry
+  detail: THREE.BufferGeometry | null
   water: THREE.BufferGeometry | null
   glass: THREE.BufferGeometry | null
   ember: THREE.BufferGeometry | null
@@ -47,11 +48,13 @@ export function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = 
 
 // One geometry per layer: positions and normals in model space, plus each part's colour and roughness, how it moves
 // (its pivot in model space and a MOVE code) and the decoration's foot, so a whole decoration draws with one material
-// per layer.
+// per layer. Parts made not to cast a shadow, the small leaves, petals and seeds, go in a layer of their own that the
+// shadow pass skips.
 export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Baked {
   model.updateMatrixWorld(true)
   const layers = {
     solid: [] as THREE.BufferGeometry[],
+    detail: [] as THREE.BufferGeometry[],
     water: [] as THREE.BufferGeometry[],
     glass: [] as THREE.BufferGeometry[],
     ember: [] as THREE.BufferGeometry[],
@@ -85,19 +88,31 @@ export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = nul
     geometry.setAttribute('aRough', new THREE.BufferAttribute(rough, 1))
     geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
     geometry.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
-    const layer = child.material === WATER ? 'water' : child.material === GLASS ? 'glass' : fire.has(child.material) ? 'ember' : 'solid'
+    const layer =
+      child.material === WATER
+        ? 'water'
+        : child.material === GLASS
+          ? 'glass'
+          : fire.has(child.material)
+            ? 'ember'
+            : child.castShadow
+              ? 'solid'
+              : 'detail'
     layers[layer].push(geometry)
   })
   const join = (list: THREE.BufferGeometry[]) => (list.length ? mergeGeometries(list) : null)
   const solid = mergeGeometries(layers.solid)
+  const detail = join(layers.detail)
   solid.computeBoundingBox()
+  detail?.computeBoundingBox()
   return {
     solid,
+    detail,
     water: join(layers.water),
     glass: join(layers.glass),
     ember: join(layers.ember),
     pool,
-    height: solid.boundingBox?.max.y ?? 0,
+    height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
   }
 }
 
@@ -258,7 +273,7 @@ function gnomon() {
 }
 
 // A thin triangle pointing along +z from its pivot, a unit long; the living shader turns and stretches it with the sun.
-const wedge = () =>
+export const wedge = () =>
   geo('dial-shadow', () => {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([0.032, 0, 0, -0.032, 0, 0, 0, 0, 1], 3))
@@ -351,9 +366,9 @@ function outline(scale: number) {
   })
 }
 
-function lilyPad(parent: THREE.Object3D, x: number, z: number, r: number, turn: number, color: number) {
+export function lilyPad(parent: THREE.Object3D, x: number, z: number, r: number, turn: number, color: number, y = 0.04) {
   const shape = geo('lily-pad', () => new THREE.CircleGeometry(1, 24, 0.3, Math.PI * 2 - 0.3).rotateX(-Math.PI / 2))
-  const pad = part(parent, shape, paint(color, 0.6), x, 0.04, z, false)
+  const pad = part(parent, shape, paint(color, 0.6), x, y, z, false)
   pad.scale.setScalar(r)
   pad.rotation.y = turn
 }
@@ -470,10 +485,10 @@ function buildBird() {
   const beak = part(group, cylinder(0, 0.008, 0.022, 6), paint(0x3a2f28, 0.5), 0, 0.08, 0.083)
   beak.rotation.x = Math.PI / 2
   for (const side of [-1, 1]) {
-    part(group, bead(0.006), paint(0x111111, 0.2), side * 0.021, 0.09, 0.064, false)
+    part(group, bead(0.006), paint(0x111111, 0.2), side * 0.021, 0.09, 0.064)
     const wing = lump(0x684a30, 0.8, side * 0.036, 0.06, -0.008, 0.012, 0.022, 0.05)
     moving(wing, MOVE.wing, new THREE.Vector3(-side, 0, 0))
-    part(group, cylinder(0.003, 0.003, 0.03, 4), paint(0x4a3b30, 0.6), side * 0.012, 0.012, 0.005, false)
+    part(group, cylinder(0.003, 0.003, 0.03, 4), paint(0x4a3b30, 0.6), side * 0.012, 0.012, 0.005)
   }
   part(group, rounded(0.032, 0.006, 0.055, 0.003), paint(0x5f4632, 0.8), 0, 0.064, -0.072).rotation.x = -0.35
   return bake(group).solid

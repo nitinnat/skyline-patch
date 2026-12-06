@@ -6,7 +6,8 @@ import { CLEAR } from '../world/weatherModel'
 import { Glow } from './farmModels'
 import { planFarm } from './farmPlan'
 import { archTurn, birdPose, chimeGap, chimeLevel, dialShadow, FLIGHT, LivingDecorations, visitTo, type World } from './living'
-import { LIVING, livingModel } from './livingModels'
+import { FURNITURE, furnitureModel } from './furnitureModels'
+import { LIVING, livingModel, MOVE } from './livingModels'
 import { SEASONAL, seasonalModel } from './seasonalModels'
 
 const played = vi.hoisted(() => vi.fn())
@@ -74,7 +75,7 @@ test('every placement of all six kinds draws as at most one mesh per layer, with
   const { made, proxies } = layer([...LIVING, ...LIVING])
   const drawn = made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh)
 
-  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-glass', 'living-pool', 'living-solid', 'living-water'])
+  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
   expect(proxies).toHaveLength(12)
   expect(proxies.every((proxy) => !proxy.visible && proxy.userData.tile)).toBe(true)
 })
@@ -83,7 +84,7 @@ test('every vertex knows the foot of the decoration it belongs to, so the shader
   const { made, proxies } = layer(['lamp_post', 'wind_chime'])
   const feet = new Set(proxies.map(({ position }) => position.toArray().join()))
 
-  for (const name of ['living-solid', 'living-glass']) {
+  for (const name of ['living-solid', 'living-detail', 'living-glass']) {
     const mesh = made.group.getObjectByName(name)
     if (!(mesh instanceof THREE.Mesh)) throw new Error(`no ${name}`)
     const foot = mesh.geometry.getAttribute('aFoot')
@@ -263,11 +264,40 @@ test.each(SEASONAL)('the seasonal %s model builds once, shared, and stays on its
   expect(layers.flatMap((geometry) => Object.values(geometry.attributes).flatMap(({ array }) => Array.from(array))).every(Number.isFinite)).toBe(true)
 })
 
+test.each(FURNITURE)('the %s builds once, shared, and stands on its own tiles, only a canopy reaching over', (key) => {
+  const model = furnitureModel(key)
+  const { w, h } = demoFarm.catalogue.find((entry) => entry.key === key) ?? { w: 0, h: 0 }
+  const position = model.solid.getAttribute('position')
+  const move = model.solid.getAttribute('aMove')
+  const low = Array.from({ length: position.count }, (_, i) => i).filter((i) => position.getY(i) < 1.5 && move.getW(i) !== MOVE.shadow)
+
+  expect(furnitureModel(key)).toBe(model)
+  expect(position.count).toBeGreaterThan(300)
+  expect(position.count).toBeLessThan(80_000)
+  expect(Math.max(...low.map((i) => Math.abs(position.getX(i))))).toBeLessThanOrEqual(w / 2)
+  expect(Math.max(...low.map((i) => Math.abs(position.getZ(i))))).toBeLessThanOrEqual(h / 2)
+  expect(Math.min(...low.map((i) => position.getY(i)))).toBeGreaterThanOrEqual(-0.02)
+  expect(Boolean(model.pool)).toBe(['fire_pit', 'lantern_trio', 'string_lights', 'gazebo'].includes(key))
+  const layers = [model.solid, model.water, model.glass, model.ember].flatMap((geometry) => (geometry ? [geometry] : []))
+  expect(layers.flatMap((geometry) => Object.values(geometry.attributes).flatMap(({ array }) => Array.from(array))).every(Number.isFinite)).toBe(true)
+})
+
+test('every piece of furniture, placed twice, joins the living meshes with a pick box over its whole footprint', () => {
+  const { made, proxies } = layer([...FURNITURE, ...FURNITURE])
+  const drawn = made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh)
+  const gazebo = proxies[FURNITURE.indexOf('gazebo')]
+
+  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-ember', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
+  expect(drawn.filter(({ castShadow }) => castShadow).map(({ name }) => name)).toEqual(['living-solid'])
+  expect(proxies).toHaveLength(FURNITURE.length * 2)
+  expect([gazebo.scale.x, gazebo.scale.z]).toEqual([2.9, 2.9])
+})
+
 test('a full year of seasonal pieces joins the living meshes, adding only the fire layer', () => {
   const { made, proxies } = layer([...LIVING, ...SEASONAL])
   const drawn = made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh)
 
-  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-ember', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
+  expect(drawn.map(({ name }) => name).sort()).toEqual(['living-detail', 'living-ember', 'living-glass', 'living-pool', 'living-solid', 'living-water'])
   expect(proxies).toHaveLength(LIVING.length + SEASONAL.length)
   expect(proxies.find(({ userData }) => userData.tile.x === 4 + (LIVING.length + 4) * 3)?.scale.x).toBe(1.9)
 })

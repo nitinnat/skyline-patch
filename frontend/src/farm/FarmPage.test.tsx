@@ -226,15 +226,41 @@ test('a shop interaction opens the shop', async () => {
     'Flower bed40Buy',
     'Signpost40Buy',
     'Barrel50Buy',
+    'Mailbox140Need 20 more',
+    'Garden chair160Need 40 more',
     'Lantern60Unlocks at Level 3',
     'Bench80Unlocks at Level 3',
+    'Garden table220Unlocks at Level 3',
+    'Picnic blanket180Unlocks at Level 3',
     'Well120Unlocks at Level 4',
+    'Raised bed260Unlocks at Level 4',
+    'Watering-can stand200Unlocks at Level 4',
+    'Adirondack chair320Unlocks at Level 5',
     'Wind chime300Unlocks at Level 6',
+    'Large planter240Unlocks at Level 6',
+    'Bird feeder210Unlocks at Level 7',
+    'Garden wheelbarrow300Unlocks at Level 8',
     'Bird bath450Unlocks at Level 9',
+    'Bistro set420Unlocks at Level 9',
+    'Trough planter340Unlocks at Level 11',
     'Trellis arch400Unlocks at Level 12',
+    'Lantern trio360Unlocks at Level 13',
+    'Parasol380Unlocks at Level 14',
     'Sundial600Unlocks at Level 16',
+    'Fire pit600Unlocks at Level 17',
+    'Potting bench520Unlocks at Level 19',
     'Lamp post500Unlocks at Level 20',
+    'Bird table380Unlocks at Level 21',
+    'String-light poles600Unlocks at Level 23',
     'Pond700Unlocks at Level 24',
+    'Sundial planter520Unlocks at Level 26',
+    'Porch swing850Unlocks at Level 29',
+    'Heron statue650Unlocks at Level 32',
+    'Hammock stand900Unlocks at Level 35',
+    'Armillary sphere900Unlocks at Level 38',
+    'Pergola1200Unlocks at Level 40',
+    'Fountain1600Unlocks at Level 45',
+    'Gazebo2200Unlocks at Level 50',
   ])
   expect(panel('Shop').queryByRole('button', { name: 'Buy Lantern' })).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Shed' })).not.toBeInTheDocument()
@@ -259,7 +285,7 @@ test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces an
   )
   for (const name of names(demoFarm.catalogue.filter((item) => item.season && item.season !== season)))
     expect(panel('Shop').queryByText(name)).not.toBeInTheDocument()
-  expect(within(panel('Shop').getByRole('region', { name: 'All year' })).getAllByRole('listitem')).toHaveLength(14)
+  expect(within(panel('Shop').getByRole('region', { name: 'All year' })).getAllByRole('listitem')).toHaveLength(40)
 })
 
 test('the shed has a Collection view of the seasonal pieces', async () => {
@@ -329,6 +355,12 @@ test('Buy is disabled when coins are short', async () => {
     ['Buy Lantern', true],
     ['Buy Bench', true],
     ['Buy Well', true],
+    ['Buy Mailbox', true],
+    ['Buy Garden chair', true],
+    ['Buy Garden table', true],
+    ['Buy Picnic blanket', true],
+    ['Buy Raised bed', true],
+    ['Buy Watering-can stand', true],
   ])
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByText(/not enough|more coins|afford/i)).not.toBeInTheDocument()
@@ -342,7 +374,7 @@ test('locked items do not ask for quests when everything unlocked is affordable'
 
   await stand(SHOP)
 
-  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(9)
+  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(33)
   expect(panel('Shop').queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
 })
 

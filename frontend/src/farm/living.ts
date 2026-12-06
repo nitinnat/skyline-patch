@@ -8,6 +8,7 @@ import { type WeatherLook, windVector } from '../world/weatherModel'
 import { type Glow, LAMP } from './farmModels'
 import type { PlannedDecoration } from './farmPlan'
 import { owned, type Point } from './grid'
+import { FURNITURE_FOOTPRINTS, furnitureModel, isFurniture } from './furnitureModels'
 import { birdGeometry, CHIME, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
 import { BRAZIER_FIRE, isSeasonal, seasonalModel } from './seasonalModels'
 
@@ -15,12 +16,14 @@ const HEARING = 14
 export const RIM = { radius: 0.34, height: 0.776 }
 export const FLIGHT = 1.8
 
-// The living and seasonal decorations, which this layer draws; everything else is a model of its own.
-export const isAnimated = (key: string) => isLiving(key) || isSeasonal(key)
-const animatedModel = (key: string) => (isSeasonal(key) ? seasonalModel(key) : livingModel(key as LivingKey))
+// The living and seasonal decorations and the garden furniture, which this layer draws; everything else is a model of
+// its own.
+export const isAnimated = (key: string) => isLiving(key) || isSeasonal(key) || isFurniture(key)
+const animatedModel = (key: string) =>
+  isSeasonal(key) ? seasonalModel(key) : isFurniture(key) ? furnitureModel(key) : livingModel(key as LivingKey)
 
 const STIR_REACH = 0.8
-const FOOTPRINTS: Record<string, [number, number]> = { pond: [1.8, 1.8], hammock: [1.9, 0.7] }
+const FOOTPRINTS: Record<string, [number, number]> = { pond: [1.8, 1.8], hammock: [1.9, 0.7], ...FURNITURE_FOOTPRINTS }
 
 const windiness = (mph: number) => THREE.MathUtils.clamp((mph - 6) / 19, 0, 1)
 const nearby = (distance: number) => Math.max(0, 1 - distance / HEARING) ** 2
@@ -291,12 +294,12 @@ function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
   return copy
 }
 
-const LAYERS = ['solid', 'water', 'glass', 'ember', 'pool'] as const
+const LAYERS = ['solid', 'detail', 'water', 'glass', 'ember', 'pool'] as const
 
-// The six living decorations and the twelve seasonal ones. Every placement of every kind is merged into one mesh per
-// layer (stone and wood, water, lamp glass, a brazier's fire, the pools of light), so they cost a handful of draw calls
-// however many are placed. Their motion
-// runs in the shaders off a few shared uniforms; only the visiting bird is moved here.
+// The six living decorations, the twelve seasonal ones and the garden furniture. Every placement of every kind is merged
+// into one mesh per layer (stone and wood, the small details that cast no shadow, water, lamp glass, a fire, the pools of
+// light), so they cost a handful of draw calls however many are placed. Their motion runs in the shaders off a few
+// shared uniforms; only the visiting bird is moved here.
 export class LivingDecorations {
   readonly group = new THREE.Group()
   // Bath rims a bird can stand on, for anything else that wants to land birds there.
@@ -361,7 +364,7 @@ export class LivingDecorations {
     if (key === this.key) return this.proxies
     this.key = key
     this.clear()
-    const lists = { solid: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
+    const lists = { solid: [], detail: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
     const matrix = new THREE.Matrix4()
     decorations.forEach(({ key: item, x, z, tile }, i) => {
       const model = animatedModel(item)
@@ -400,7 +403,7 @@ export class LivingDecorations {
   }
 
   private get materials() {
-    return { solid: this.solid, water: this.water, glass: this.glass, ember: this.ember, pool: this.pool }
+    return { solid: this.solid, detail: this.solid, water: this.water, glass: this.glass, ember: this.ember, pool: this.pool }
   }
 
   // One living decoration on its own, to show before it is placed. It shares the built model and these materials, so
