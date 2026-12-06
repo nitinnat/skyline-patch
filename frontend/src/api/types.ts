@@ -399,6 +399,31 @@ export interface Decoration {
   y: number | null
 }
 
+// Where an indoor piece goes: furniture stands on the floor, a rug lies under it, art hangs on a wall and curtains
+// over a window.
+export type PieceSpot = 'floor' | 'rug' | 'wall' | 'window'
+
+export interface Piece {
+  key: string
+  name: string
+  price: number
+  level: number
+  spot: PieceSpot
+  w: number
+  h: number
+}
+
+// An indoor piece: stored while `interior` is null, otherwise at a tile inside it, turned `turn` quarters from facing
+// south (1 faces east). A wall piece's tile is the floor in front of the wall it hangs on.
+export interface Furniture {
+  id: number
+  item_key: string
+  interior: 'cottage' | null
+  x: number | null
+  y: number | null
+  turn: number
+}
+
 export interface Tiles {
   x: number
   y: number
@@ -439,6 +464,8 @@ export interface FarmOut extends Progress {
   home_level: number
   home: HomeUpgrade[]
   land: Land[]
+  pieces: Piece[]
+  furniture: Furniture[]
 }
 
 export type Access = 'local' | 'paired' | 'none'
@@ -478,6 +505,11 @@ export interface UpgradeHomeOut {
 export interface BuyOut {
   coins: number
   decoration: Decoration
+}
+
+export interface BuyPieceOut {
+  coins: number
+  furniture: Furniture
 }
 
 export interface LandBought {

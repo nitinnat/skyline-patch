@@ -7,11 +7,13 @@ import type {
   AreaPatch,
   CodeLeft,
   BuyOut,
+  BuyPieceOut,
   CareProfile,
   CataloguePlant,
   CompleteIn,
   Decoration,
   FarmOut,
+  Furniture,
   Garden,
   GardenCreate,
   GardenPatch,
@@ -40,6 +42,7 @@ import type {
   WeatherNow,
   WrapUp,
 } from './types'
+import type { InteriorKey } from '../interior/plan'
 
 export class ApiError extends Error {
   constructor(
@@ -141,6 +144,10 @@ export const api = {
   placeDecoration: (id: number, x: number, y: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+  buyPiece: (item_key: string) => send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key }),
+  placePiece: (id: number, spot: { interior: InteriorKey; x: number; y: number; turn: number }) =>
+    send<Furniture>('POST', `/farm/furniture/${id}/place`, spot),
+  storePiece: (id: number) => json<Furniture>(`/farm/furniture/${id}/store`, { method: 'POST' }),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
   getAccess: () => json<AccessOut>('/pairing'),
