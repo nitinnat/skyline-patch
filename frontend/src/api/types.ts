@@ -95,6 +95,8 @@ export interface Place {
   timezone: string
 }
 
+export type Town = Omit<Place, 'timezone'>
+
 export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone' | 'place_name'>
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
 export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>

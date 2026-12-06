@@ -10,17 +10,17 @@ export function LocationSheet({ garden, onSaved, onClose }: { garden: Garden; on
   const [place, setPlace] = useState<Place>()
   const save = useGardenMutation(api.updateGarden)
   return (
-    <Sheet title="Set your location" onClose={onClose}>
+    <Sheet title="Set your location" fit onClose={onClose}>
       <form
         aria-label="Garden location"
-        className="grid gap-5"
+        className="grid gap-4"
         onSubmit={(event) => {
           event.preventDefault()
           if (place) save.mutate(placeFields(place), { onSuccess: onSaved })
         }}
       >
         <LocationEditor garden={garden} place={place} onPick={setPlace} />
-        <Button type="submit" look="primary" disabled={!place || save.isPending}>
+        <Button type="submit" look="primary" size="lg" disabled={!place || save.isPending}>
           {save.isPending ? 'Saving...' : 'Save'}
         </Button>
         <ErrorText error={save.error} />

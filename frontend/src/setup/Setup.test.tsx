@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Area, AreaCreate, Garden, GardenPatch } from '../api/types'
 import App from '../App'
-import { demoGarden, demoPlaces, server } from '../test/handlers'
+import { demoGarden, demoPlaces, fictionalTown, server } from '../test/handlers'
 
 const world = vi.hoisted(() => ({ heroes: [] as unknown[] }))
 
@@ -105,7 +105,7 @@ test('first run is three steps on one page: the place, the first area, its plant
       latitude: 40,
       longitude: -100,
       timezone: 'America/Chicago',
-      place_name: 'Demo Town, Nebraska, United States',
+      place_name: 'Demo Town, Nebraska',
     },
     { name: 'Terrace', width_ft: 5, depth_ft: 2, sun: 'W', rain_reaches: false, kind: 'bed' },
   ])
@@ -315,7 +315,7 @@ function stubLocation(answer: (ok: PositionCallback, fail: PositionErrorCallback
   return getCurrentPosition
 }
 
-test('Use my location asks only when tapped, looks up the time zone and saves it with the garden', async () => {
+test('Use my location asks only when tapped, finds the town and time zone and saves them with the garden', async () => {
   serveGarden()
   const patched = vi.fn()
   const asked = vi.fn()
@@ -327,6 +327,10 @@ test('Use my location asks only when tapped, looks up the time zone and saves it
     http.get('/api/timezone', ({ request }) => {
       asked(new URL(request.url).search)
       return HttpResponse.json({ timezone: 'America/Denver' })
+    }),
+    http.get('/api/town', ({ request }) => {
+      asked(new URL(request.url).search)
+      return HttpResponse.json(fictionalTown)
     }),
   )
   const locate = stubLocation((ok) =>
@@ -340,7 +344,8 @@ test('Use my location asks only when tapped, looks up the time zone and saves it
     screen.getByText('Used only to read the weather for your garden. Your browser will ask first.'),
   ).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Use my location' }))
-  expect(await screen.findByText('Your location')).toBeInTheDocument()
+  expect(await screen.findByText('Fernhollow')).toBeInTheDocument()
+  expect(screen.getByText('Lowmarsh, Fictionland')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() =>
@@ -351,10 +356,10 @@ test('Use my location asks only when tapped, looks up the time zone and saves it
       latitude: 40.01,
       longitude: -100.05,
       timezone: 'America/Denver',
-      place_name: null,
+      place_name: 'Fernhollow, Lowmarsh',
     }),
   )
-  expect(asked).toHaveBeenCalledWith('?lat=40.01&lon=-100.05')
+  expect(asked.mock.calls).toEqual([['?lat=40.01&lon=-100.05'], ['?lat=40.01&lon=-100.05']])
 })
 
 test('a refused location says so plainly and leaves the search to use', async () => {
@@ -366,7 +371,7 @@ test('a refused location says so plainly and leaves the search to use', async ()
   await user.click(screen.getByRole('button', { name: 'Use my location' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    "Location access is blocked for this site. Allow it in your browser's site settings, or search for your town.",
+    "Location is blocked for this siteAllow it in your browser's site settings, or search for your town below.",
   )
   expect(screen.getByLabelText('Nearest town or city')).toBeInTheDocument()
 })

@@ -14,8 +14,9 @@ from app.local_tls import ensure_local_tls
 from app.main import app
 from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
 from app.pairing.access import INGRESS_HEADER, codes
+from app.towns.lookup import get_towns
 from app.weather.service import current_cache, retry_at
-from tests.fakes import HANDLERS, WEATHER_HOST, forecast, open_meteo, refuse
+from tests.fakes import HANDLERS, TOWNS, WEATHER_HOST, forecast, open_meteo, refuse
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 INGRESS_SECRET = "test-ingress-secret"
@@ -49,6 +50,13 @@ def forget_process_state():
     retry_at.clear()
     current_cache.clear()
     codes.__init__()
+
+
+@pytest.fixture(autouse=True)
+def fictional_towns():
+    app.dependency_overrides[get_towns] = lambda: TOWNS
+    yield
+    del app.dependency_overrides[get_towns]
 
 
 @pytest.fixture

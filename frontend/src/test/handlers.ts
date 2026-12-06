@@ -19,6 +19,7 @@ import type {
   PotPhotoOut,
   ProfileSummary,
   TodayOut,
+  Town,
   WeatherNow,
   WrapUp,
   Yard,
@@ -285,6 +286,14 @@ export const demoPlaces: Place[] = [
   },
   { name: 'Demo Springs', region: null, country: null, latitude: 40.0, longitude: -100.0, timezone: 'America/Chicago' },
 ]
+
+export const fictionalTown: Town = {
+  name: 'Fernhollow',
+  region: 'Lowmarsh',
+  country: 'Fictionland',
+  latitude: 40.02,
+  longitude: -100.04,
+}
 
 export const demoProfile: CareProfile = {
   ...basil,
@@ -761,6 +770,7 @@ export const handlers = [
   http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
   http.delete('/api/pairing/devices/:id', noContent),
   http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),
+  http.get('/api/town', () => HttpResponse.json(null)),
 ]
 
 export const server = setupServer(...handlers)

@@ -56,6 +56,7 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     demoGarden,
   ],
   ['geocode', 'GET', '/api/geocode?q=Demo+Town+%26+co', () => api.geocode('Demo Town & co'), undefined, demoPlaces],
+  ['townAt', 'GET', '/api/town?lat=40.02&lon=-100.04', () => api.townAt(40.02, -100.04), undefined, null],
   ['createArea', 'POST', '/api/areas', () => api.createArea(newArea), newArea, area],
   ['updateArea', 'PATCH', '/api/areas/1', () => api.updateArea(1, { name: 'Porch' }), { name: 'Porch' }, area],
   ['deleteArea', 'DELETE', '/api/areas/1', () => api.deleteArea(1), undefined, undefined],
