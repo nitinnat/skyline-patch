@@ -6,7 +6,9 @@ const POT = 7
 const AT_POT = { x: 100, y: 100 }
 const AT_GROUND = { x: 300, y: 300 }
 
-function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }) {
+const STROKE = { kind: 'gravel', spots: [{ x: 3, y: 4, layer: 'ground' as const }] }
+
+function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }, brushing = false) {
   return {
     potUnder: vi.fn((x: number) => (x < 200 ? POT : null)),
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
@@ -22,6 +24,10 @@ function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }) {
     dragSelect: vi.fn(),
     endSelect: vi.fn((commit: boolean) => (commit ? { areaId: 1, x: 0, y: 0, w: 2, h: 1 } : null)),
     clearMark: vi.fn(),
+    brushing: vi.fn(() => brushing),
+    beginStroke: vi.fn(),
+    dragStroke: vi.fn(),
+    endStroke: vi.fn((commit: boolean) => (commit ? STROKE : null)),
     panStart: vi.fn(),
     panMove: vi.fn(),
     panEnd: vi.fn(),
@@ -36,7 +42,7 @@ function fakeSurface(drop: Drop = { kind: 'moved', potId: POT, x: 2, y: 1 }) {
 const pointer = (type: string, { x, y }: { x: number; y: number }, init: PointerEventInit = {}) =>
   new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, button: 0, pointerType: 'touch', ...init })
 
-const heard = (event: 'move-pot' | 'move-pot-refused' | 'select-cells' | 'open-pot' | 'pot-long-press') => {
+const heard = (event: 'move-pot' | 'move-pot-refused' | 'select-cells' | 'open-pot' | 'pot-long-press' | 'landscape-stroke') => {
   const listener = vi.fn()
   offs.push(bridge.on(event, listener))
   return listener
@@ -148,6 +154,38 @@ test('in Arrange a drag across free ground selects cells, and a tap on a pot ope
   expect(surface.dragSelect).toHaveBeenCalledWith(340, 330)
   expect(selected).toHaveBeenCalledExactlyOnceWith({ areaId: 1, x: 0, y: 0, w: 2, h: 1 })
   expect(opened).toHaveBeenCalledExactlyOnceWith(POT)
+})
+
+test('with a swatch in hand one finger paints from the moment it touches, even on a pot, and the stroke is told on release', () => {
+  const surface = fakeSurface(undefined, true)
+  const input = createInput(surface, true)
+  const laid = heard('landscape-stroke')
+
+  input.down(pointer('pointerdown', AT_POT))
+  input.move(pointer('pointermove', { x: 104, y: 100 }))
+  input.move(pointer('pointermove', { x: 160, y: 130 }))
+  vi.advanceTimersByTime(1000)
+  input.up(pointer('pointerup', { x: 160, y: 130 }))
+
+  expect(surface.beginStroke).toHaveBeenCalledExactlyOnceWith(AT_POT.x, AT_POT.y)
+  expect(surface.dragStroke.mock.calls).toEqual([[104, 100], [160, 130]])
+  expect(surface.lift).not.toHaveBeenCalled()
+  expect(surface.endStroke).toHaveBeenCalledExactlyOnceWith(true)
+  expect(laid).toHaveBeenCalledExactlyOnceWith(STROKE)
+})
+
+test('a second finger lets go of a stroke unsaved and moves the view instead', () => {
+  const surface = fakeSurface(undefined, true)
+  const input = createInput(surface, true)
+  const laid = heard('landscape-stroke')
+  input.down(pointer('pointerdown', AT_GROUND))
+
+  input.down(pointer('pointerdown', { x: 400, y: 300 }, { pointerId: 2 }))
+  input.up(pointer('pointerup', AT_GROUND))
+
+  expect(surface.endStroke).toHaveBeenCalledExactlyOnceWith(false)
+  expect(surface.panStart).toHaveBeenCalledOnce()
+  expect(laid).not.toHaveBeenCalled()
 })
 
 test('a second finger puts a held pot back and starts a pinch', () => {

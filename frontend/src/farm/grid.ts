@@ -1,4 +1,4 @@
-import type { CatalogueItem, Decoration, FarmOut, FarmPot, Land, Tiles } from '../api/types'
+import type { CatalogueItem, Decoration, FarmOut, FarmPot, Land, LandscapeLayer, LandscapeTile, Tiles } from '../api/types'
 
 export type Point = { x: number; y: number }
 export type Direction = 'up' | 'left' | 'right' | 'down'
@@ -22,9 +22,26 @@ export const DIRECTIONS: Direction[] = ['up', 'left', 'right', 'down']
 export const BUILDINGS = ['cottage', 'shop', 'shed'] as const
 
 const key = ({ x, y }: Point) => `${x},${y}`
+export const spotKey = ({ x, y, layer }: Point & { layer: LandscapeLayer }) => `${layer}:${x},${y}`
+const indexes = new WeakMap<LandscapeTile[], Map<string, string>>()
+// What is laid on each spot of the farm, by `spotKey`.
+export function laid({ landscape }: FarmOut) {
+  let index = indexes.get(landscape)
+  if (!index) {
+    index = new Map(landscape.map((tile) => [spotKey(tile), tile.kind]))
+    indexes.set(landscape, index)
+  }
+  return index
+}
+// The tile edge a step from one tile to its neighbour crosses.
+export const crossing = (from: Point, to: Point) =>
+  from.x === to.x
+    ? spotKey({ x: from.x, y: Math.max(from.y, to.y), layer: 'edge_n' })
+    : spotKey({ x: Math.max(from.x, to.x), y: from.y, layer: 'edge_w' })
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const tileAt = ({ layout }: FarmOut, { x, y }: Point): string | undefined => layout.rows[y]?.[x]
-export const surfaceAt = (farm: FarmOut, at: Point) => (tileAt(farm, at) === 'g' ? 'grass' : 'path')
+export const surfaceAt = (farm: FarmOut, at: Point) =>
+  tileAt(farm, at) === 'g' && !laid(farm).has(spotKey({ ...at, layer: 'ground' })) ? 'grass' : 'path'
 const open = (farm: FarmOut, blocked: Set<string>, at: Point) =>
   tileAt(farm, at) !== undefined && !blocked.has(key(at))
 const moved = ({ x, y }: Point, direction: Direction): Point => ({
@@ -57,6 +74,10 @@ export function blockedTiles(farm: FarmOut): Set<string> {
     }),
   )
   for (const { item, tiles } of placed(farm)) if (!item.walkable) tiles.forEach((tile) => blocked.add(key(tile)))
+  for (const tile of farm.landscape) {
+    if (tile.layer === 'plant') blocked.add(key(tile))
+    if (tile.kind === 'hedge') blocked.add(spotKey(tile))
+  }
   return blocked
 }
 
@@ -70,7 +91,7 @@ export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: P
       return path.reverse()
     }
     for (const next of neighbours(at)) {
-      if (same(next, from) || cameFrom.has(key(next)) || !open(farm, blocked, next)) continue
+      if (same(next, from) || cameFrom.has(key(next)) || !open(farm, blocked, next) || blocked.has(crossing(at, next))) continue
       cameFrom.set(key(next), at)
       queue.push(next)
     }
@@ -137,7 +158,7 @@ export function tapRoute(farm: FarmOut, blocked: Set<string>, from: Point, tap: 
 
 export function stepFrom(farm: FarmOut, blocked: Set<string>, from: Point, direction: Direction): Point | null {
   const next = moved(from, direction)
-  return open(farm, blocked, next) ? next : null
+  return open(farm, blocked, next) && !blocked.has(crossing(from, next)) ? next : null
 }
 
 export const directionTo = (from: Point, to: Point): Direction =>
@@ -172,6 +193,7 @@ export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | nul
   tileAt(farm, at) === 'g' &&
   !potAt(farm, at) &&
   !forSale(farm, at) &&
+  !laid(farm).has(spotKey({ ...at, layer: 'plant' })) &&
   !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))
 
 // The decoration being placed covers its footprint from `at` down and to the right.

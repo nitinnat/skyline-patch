@@ -1,6 +1,7 @@
 import { bridge, type CellRect } from './bridge'
 import { HOLD_MS, isTap, TAP_SLOP } from './edit'
 import type { Direction, Point } from './grid'
+import type { Stroke } from './landscape'
 
 export const LONG_PRESS_MS = 400
 
@@ -25,6 +26,10 @@ export interface Surface {
   dragSelect(x: number, y: number): void
   endSelect(commit: boolean): ({ areaId: number } & CellRect) | null
   clearMark(): void
+  brushing(): boolean
+  beginStroke(x: number, y: number): void
+  dragStroke(x: number, y: number): void
+  endStroke(commit: boolean): Stroke | null
   panStart(x: number, y: number): void
   panMove(x: number, y: number): void
   panEnd(fling: boolean): void
@@ -42,6 +47,7 @@ export type Gesture =
   | { kind: 'pinch'; spread: number }
   | { kind: 'lift'; id: number; potId: number }
   | { kind: 'select'; id: number }
+  | { kind: 'stroke'; id: number }
 
 const IDLE: Gesture = { kind: 'idle' }
 
@@ -81,12 +87,13 @@ export function createInput(surface: Surface, editing = false) {
     surface.setCursor('')
   }
 
-  // Lets go of a press, a held pot or a selection without acting on it. A pan or a pinch is left alone.
+  // Lets go of a press, a held pot, a selection or a stroke without acting on it. A pan or a pinch is left alone.
   const cancelHeld = () => {
     if (gesture.kind === 'press') window.clearTimeout(gesture.timer)
     if (gesture.kind === 'lift') surface.drop(false)
     if (gesture.kind === 'select') surface.endSelect(false)
-    if (gesture.kind === 'press' || gesture.kind === 'lift' || gesture.kind === 'select') gesture = IDLE
+    if (gesture.kind === 'stroke') surface.endStroke(false)
+    if (['press', 'lift', 'select', 'stroke'].includes(gesture.kind)) gesture = IDLE
   }
 
   const startLift = (id: number, potId: number, x: number, y: number) => {
@@ -117,6 +124,10 @@ export function createInput(surface: Surface, editing = false) {
     const picked = surface.endSelect(commit)
     if (picked) bridge.emit('select-cells', picked)
   }
+  const lay = (commit: boolean) => {
+    const stroke = surface.endStroke(commit)
+    if (stroke) bridge.emit('landscape-stroke', stroke)
+  }
 
   function down(event: PointerEvent) {
     const { clientX: x, clientY: y, pointerId: id } = event
@@ -137,6 +148,11 @@ export function createInput(surface: Surface, editing = false) {
       return
     }
     if (event.button !== 0 || (editing && gesture.kind !== 'idle')) return
+    // With a landscaping swatch in hand one finger paints, from the moment it touches; two still move the view.
+    if (editing && surface.brushing()) {
+      gesture = { kind: 'stroke', id }
+      return surface.beginStroke(x, y)
+    }
     const potId = surface.potUnder(x, y)
     if (editing) surface.clearMark()
     const hold = !editing ? LONG_PRESS_MS : event.pointerType === 'touch' ? HOLD_MS : null
@@ -161,6 +177,7 @@ export function createInput(surface: Surface, editing = false) {
     if (gesture.kind === 'pan' && gesture.id === id) return surface.panMove(x, y)
     if (gesture.kind === 'lift' && gesture.id === id) return surface.dragLift(x, y)
     if (gesture.kind === 'select' && gesture.id === id) return surface.dragSelect(x, y)
+    if (gesture.kind === 'stroke' && gesture.id === id) return surface.dragStroke(x, y)
     if (gesture.kind === 'press' && gesture.id === id) {
       const press = gesture
       if (Math.hypot(x - press.x, y - press.y) < TAP_SLOP) return
@@ -188,7 +205,8 @@ export function createInput(surface: Surface, editing = false) {
       const potId = surface.potUnder(x, y)
       surface.hover(potId)
       surface.aim(x, y)
-      if (potId !== null) surface.setCursor(editing ? 'grab' : 'pointer')
+      if (editing && surface.brushing()) surface.setCursor('crosshair')
+      else if (potId !== null) surface.setCursor(editing ? 'grab' : 'pointer')
       else surface.setCursor(surface.buildingUnder(x, y) ? 'pointer' : 'grab')
     }
   }
@@ -212,6 +230,7 @@ export function createInput(surface: Surface, editing = false) {
     }
     if (current.kind === 'lift') return report(surface.drop(commit))
     if (current.kind === 'select') return select(commit)
+    if (current.kind === 'stroke') return lay(commit)
     window.clearTimeout(current.timer)
     if (!commit || !isTap(x - current.x, y - current.y, event.timeStamp - current.at)) return
     if (!editing) return surface.tap(x, y)

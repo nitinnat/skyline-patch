@@ -3,7 +3,7 @@ import type { FarmOut, Tiles } from '../api/types'
 import { frosted } from '../world/frost'
 import { MEADOW, type WorldLook } from '../world/palette'
 import { at, blob, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
-import { freeForDecoration, type Point, within } from './grid'
+import { freeForDecoration, laid, type Point, spotKey, within } from './grid'
 
 export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell' | 'tall' | 'shrub'
 
@@ -125,7 +125,7 @@ export function meadowPlan(farm: FarmOut): Detail[] {
   const details: Detail[] = []
   rows.forEach((row, y) =>
     [...row].forEach((_, x) => {
-      if (!freeForDecoration(farm, { x, y })) return
+      if (!freeForDecoration(farm, { x, y }) || laid(farm).has(spotKey({ x, y, layer: 'ground' }))) return
       const density = DENSITY[roomAt(rows, x, y)]
       const random = rng(hash(`meadow:${x},${y}`))
       const add = (kind: DetailKind, cx: number, cz: number, spread: number, scale: number, turn = random() * Math.PI * 2) =>

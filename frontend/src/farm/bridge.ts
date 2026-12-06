@@ -1,6 +1,7 @@
 import type { CareAction, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
+import type { Stroke, Tool } from './landscape'
 
 export interface ViewInset {
   left: number
@@ -73,6 +74,10 @@ type Events = {
   'zoom-limits': { nearest: boolean; farthest: boolean }
   'hero-failed': null
   'retry-hero': null
+  'set-landscape-tool': Tool | null
+  'landscape-stroke': Stroke
+  'stroke-preview': { count: number; cost: number } | null
+  'clear-stroke': null
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -127,6 +132,10 @@ const listeners: Listeners = {
   'zoom-limits': new Set(),
   'hero-failed': new Set(),
   'retry-hero': new Set(),
+  'set-landscape-tool': new Set(),
+  'landscape-stroke': new Set(),
+  'stroke-preview': new Set(),
+  'clear-stroke': new Set(),
 }
 
 export const bridge = {

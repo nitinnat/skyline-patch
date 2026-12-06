@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { CatalogueItem, FarmOut, WeatherNow } from '../api/types'
+import type { CatalogueItem, FarmOut, LandscapeTile, WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, server } from '../test/handlers'
 import type { Stage } from '../world'
@@ -14,6 +14,7 @@ import type { SunPhase } from '../world/sun'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
 import { freeForDecoration } from './grid'
+import { canLandscape } from './landscape'
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
 const NOON = { elevation: 60, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 } as const
@@ -32,6 +33,28 @@ function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = 
   farm.decorations = farm.catalogue
     .map(({ key }, i) => ({ id: i + 1, item_key: key, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
     .filter((_, i) => placed(farm.catalogue[i]))
+  return farm
+}
+
+const GROUNDS = ['gravel', 'mulch', 'flagstone', 'brick', 'flower_border', 'gravel_path', 'stone_path']
+const SCENERY = ['box_shrub', 'flowering_shrub', 'conifer', 'ornamental_tree']
+
+// Every free grass tile landscaped: bands of each surface and path, a scenery plant on every few tiles, and hedges and
+// edging along every other row of edges.
+function landscaped(base: FarmOut): FarmOut {
+  const farm = structuredClone(base)
+  const laid: LandscapeTile[] = []
+  farm.layout.rows.forEach((row, y) =>
+    [...row].forEach((_, x) => {
+      if (!canLandscape(farm, { x, y, layer: 'ground' })) return
+      laid.push({ x, y, layer: 'ground', kind: GROUNDS[Math.floor(x / 3) % GROUNDS.length] })
+      if ((x + y) % 4 === 0 && canLandscape(farm, { x, y, layer: 'plant' }))
+        laid.push({ x, y, layer: 'plant', kind: SCENERY[(x + y) % SCENERY.length] })
+      if (y % 2 === 0 && canLandscape(farm, { x, y, layer: 'edge_n' }))
+        laid.push({ x, y, layer: 'edge_n', kind: y % 4 === 0 ? 'hedge' : 'edging' })
+    }),
+  )
+  farm.landscape = laid
   return farm
 }
 
@@ -172,6 +195,25 @@ test('five plants reacting to their care at once stay inside the draw budget', a
 
   expect(calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
   expect(triangles).toBeLessThanOrEqual(FARM_BUDGET.triangles)
+})
+
+test.each(
+  SEASONS.flatMap((season) => [
+    ['laptop', season, 1440, 900],
+    ['phone', season, 390, 844],
+  ] as const),
+)('a farm landscaped on every free tile, all its land bought, stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
+  const before = await measure(width, height, season, fullFarm(undefined, demoLandFarm))
+  const farm = landscaped(fullFarm(undefined, demoLandFarm))
+  const after = await measure(width, height, season, farm)
+  console.info(
+    `[budget] landscaped ${season} ${width}x${height}: ${farm.landscape.length} spots, ${before.calls} -> ${after.calls} calls, ` +
+      `${before.triangles} -> ${after.triangles} triangles`,
+  )
+
+  expect(farm.landscape.length).toBeGreaterThan(900)
+  expect(after.calls - before.calls).toBeLessThanOrEqual(40)
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
 })
 
 test('the count is the same on every run', async () => {
