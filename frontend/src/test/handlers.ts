@@ -8,6 +8,7 @@ import type {
   CataloguePlant,
   FarmOut,
   Feature,
+  IndoorPot,
   Garden,
   HistoryEntry,
   Land,
@@ -19,6 +20,7 @@ import type {
   PotPhotoOut,
   ProfileSummary,
   TodayOut,
+  Town,
   WeatherNow,
   WrapUp,
   Yard,
@@ -198,6 +200,7 @@ export const demoGarden: Garden = {
       sun: 'S',
       rain_reaches: true,
       kind: 'balcony',
+      room: null,
       pots: [
         {
           id: 1,
@@ -245,6 +248,7 @@ export const demoGarden: Garden = {
       sun: 'E',
       rain_reaches: false,
       kind: 'balcony',
+      room: null,
       pots: [
         {
           id: 4,
@@ -285,6 +289,14 @@ export const demoPlaces: Place[] = [
   },
   { name: 'Demo Springs', region: null, country: null, latitude: 40.0, longitude: -100.0, timezone: 'America/Chicago' },
 ]
+
+export const fictionalTown: Town = {
+  name: 'Fernhollow',
+  region: 'Lowmarsh',
+  country: 'Fictionland',
+  latitude: 40.02,
+  longitude: -100.04,
+}
 
 export const demoProfile: CareProfile = {
   ...basil,
@@ -437,6 +449,27 @@ const openQuests = (potId: number) => {
     new_milestone: false,
   }
 }
+// Houseplants in the cottage, their tiles counting from the corner of their room.
+const indoorPot = (id: number, room: IndoorPot['room'], size: IndoorPot['size'], name: string, profile: ProfileSummary, water = false): IndoorPot => {
+  const { category, catalogue_key, model, form, look, light, notes, estimated } = profile
+  return {
+    id,
+    room,
+    tile_x: 0,
+    tile_y: 0,
+    w: 1,
+    h: 1,
+    tiles: [[0, 0]],
+    size,
+    sheltered: false,
+    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated }],
+    last_care: null,
+    open_quests: water ? [`Water the ${name}`] : [],
+    open_quest_kinds: water ? ['water'] : [],
+    new_milestone: false,
+  }
+}
+
 // The land around the demo garden, none of it bought yet.
 export const demoLand: Land[] = [
   {
@@ -556,6 +589,11 @@ export const demoFarm: FarmOut = {
       ...openQuests(pot.id),
     })),
   ),
+  indoor_pots: [
+    indoorPot(101, 'living', 'S', 'Aloe', aloe, true),
+    indoorPot(102, 'living', 'L', 'Mystery cutting', cutting),
+    indoorPot(103, 'kitchen', 'M', 'Basil', basil),
+  ],
   catalogue: [
     { key: 'fence', name: 'Fence', price: 30, level: 1, walkable: false, w: 1, h: 1, season: null },
     { key: 'stepping_stone', name: 'Stepping stone', price: 30, level: 1, walkable: true, w: 1, h: 1, season: null },
@@ -571,6 +609,32 @@ export const demoFarm: FarmOut = {
     { key: 'sundial', name: 'Sundial', price: 600, level: 16, walkable: false, w: 1, h: 1, season: null },
     { key: 'lamp_post', name: 'Lamp post', price: 500, level: 20, walkable: false, w: 1, h: 1, season: null },
     { key: 'pond', name: 'Pond', price: 700, level: 24, walkable: false, w: 2, h: 2, season: null },
+    { key: 'mailbox', name: 'Mailbox', price: 140, level: 2, walkable: false, w: 1, h: 1, season: null },
+    { key: 'garden_chair', name: 'Garden chair', price: 160, level: 2, walkable: false, w: 1, h: 1, season: null },
+    { key: 'garden_table', name: 'Garden table', price: 220, level: 3, walkable: false, w: 1, h: 1, season: null },
+    { key: 'picnic_blanket', name: 'Picnic blanket', price: 180, level: 3, walkable: false, w: 2, h: 1, season: null },
+    { key: 'raised_bed', name: 'Raised bed', price: 260, level: 4, walkable: false, w: 2, h: 1, season: null },
+    { key: 'watering_can_stand', name: 'Watering-can stand', price: 200, level: 4, walkable: false, w: 1, h: 1, season: null },
+    { key: 'adirondack_chair', name: 'Adirondack chair', price: 320, level: 5, walkable: false, w: 1, h: 1, season: null },
+    { key: 'large_planter', name: 'Large planter', price: 240, level: 6, walkable: false, w: 1, h: 1, season: null },
+    { key: 'bird_feeder', name: 'Bird feeder', price: 210, level: 7, walkable: false, w: 1, h: 1, season: null },
+    { key: 'garden_barrow', name: 'Garden wheelbarrow', price: 300, level: 8, walkable: false, w: 1, h: 1, season: null },
+    { key: 'bistro_set', name: 'Bistro set', price: 420, level: 9, walkable: false, w: 2, h: 1, season: null },
+    { key: 'trough_planter', name: 'Trough planter', price: 340, level: 11, walkable: false, w: 2, h: 1, season: null },
+    { key: 'lantern_trio', name: 'Lantern trio', price: 360, level: 13, walkable: false, w: 1, h: 1, season: null },
+    { key: 'parasol', name: 'Parasol', price: 380, level: 14, walkable: false, w: 1, h: 1, season: null },
+    { key: 'fire_pit', name: 'Fire pit', price: 600, level: 17, walkable: false, w: 1, h: 1, season: null },
+    { key: 'potting_bench', name: 'Potting bench', price: 520, level: 19, walkable: false, w: 2, h: 1, season: null },
+    { key: 'bird_table', name: 'Bird table', price: 380, level: 21, walkable: false, w: 1, h: 1, season: null },
+    { key: 'string_lights', name: 'String-light poles', price: 600, level: 23, walkable: false, w: 2, h: 1, season: null },
+    { key: 'sundial_planter', name: 'Sundial planter', price: 520, level: 26, walkable: false, w: 1, h: 1, season: null },
+    { key: 'porch_swing', name: 'Porch swing', price: 850, level: 29, walkable: false, w: 2, h: 1, season: null },
+    { key: 'heron_statue', name: 'Heron statue', price: 650, level: 32, walkable: false, w: 1, h: 1, season: null },
+    { key: 'hammock_stand', name: 'Hammock stand', price: 900, level: 35, walkable: false, w: 2, h: 1, season: null },
+    { key: 'armillary', name: 'Armillary sphere', price: 900, level: 38, walkable: false, w: 1, h: 1, season: null },
+    { key: 'pergola', name: 'Pergola', price: 1200, level: 40, walkable: true, w: 2, h: 2, season: null },
+    { key: 'fountain', name: 'Fountain', price: 1600, level: 45, walkable: false, w: 2, h: 2, season: null },
+    { key: 'gazebo', name: 'Gazebo', price: 2200, level: 50, walkable: false, w: 3, h: 3, season: null },
     { key: 'blossom_planter', name: 'Blossom planter', price: 200, level: 1, walkable: false, w: 1, h: 1, season: 'spring' },
     { key: 'birdhouse', name: 'Birdhouse', price: 240, level: 1, walkable: false, w: 1, h: 1, season: 'spring' },
     { key: 'bulb_basket', name: 'Basket of bulbs', price: 160, level: 1, walkable: false, w: 1, h: 1, season: 'spring' },
@@ -819,6 +883,7 @@ export const handlers = [
   http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
   http.delete('/api/pairing/devices/:id', noContent),
   http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),
+  http.get('/api/town', () => HttpResponse.json(null)),
 ]
 
 export const server = setupServer(...handlers)

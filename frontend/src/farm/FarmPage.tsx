@@ -26,7 +26,7 @@ import { FarmEditor } from './FarmEditor'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
 import { LevelUpCard } from './Level'
-import { LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
+import { gardenPlace, LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { farmReducer, startState } from './farmState'
 import { BUILD_S } from './home'
@@ -531,7 +531,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             now={weather}
             choice={choice}
             season={season}
-            place={placeholderLocation(latitude, longitude) ? null : (garden.place_name ?? 'Your garden')}
+            place={gardenPlace(garden)}
             onChoose={(next) => {
               play('toggle')
               choose(next)

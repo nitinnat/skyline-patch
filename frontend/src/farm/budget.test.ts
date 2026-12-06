@@ -13,6 +13,7 @@ import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
+import { isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 
@@ -226,6 +227,17 @@ test('the fully upgraded cottage, its chimney smoking at night, adds no more tha
   console.info(`[budget] cottage: ${before.calls} calls and ${before.triangles} triangles plain, ${after.calls} and ${after.triangles} upgraded`)
 
   expect(after.calls - before.calls).toBeLessThanOrEqual(8)
+})
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('every piece of garden furniture placed, seen over the whole farm, adds no draw calls on a %s', async (_size, width, height) => {
+  const before = await measure(width, height, 'summer', fullFarm((item) => !isFurniture(item.key)), true)
+  const after = await measure(width, height, 'summer', fullFarm(), true)
+  console.info(`[budget] furniture: ${before.calls} calls and ${before.triangles} triangles before, ${after.calls} and ${after.triangles} with every piece`)
+
+  expect(after.calls).toBeLessThanOrEqual(before.calls)
 })
 
 test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, adds no more than six draw calls", async (season) => {

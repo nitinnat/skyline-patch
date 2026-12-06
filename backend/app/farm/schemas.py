@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from app.garden.schemas import Out, PlantLook, Progress
 from app.interior.catalogue import Spot as PieceSpot
 from app.interior.grids import InteriorKey
-from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
+from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
 from app.season import Season
 
 
@@ -64,6 +64,12 @@ class FarmPot(BaseModel):
     open_quests: list[str]
     open_quest_kinds: list[QuestKind]
     new_milestone: bool
+
+
+class IndoorPot(FarmPot):
+    """Its tiles count from the corner of its cottage room."""
+
+    room: Room
 
 
 class ItemOut(Out):
@@ -171,6 +177,7 @@ class FarmOut(Progress):
     beard: bool
     layout: LayoutOut
     pots: list[FarmPot]
+    indoor_pots: list[IndoorPot]
     catalogue: list[ItemOut]
     decorations: list[DecorationOut]
     home_level: int

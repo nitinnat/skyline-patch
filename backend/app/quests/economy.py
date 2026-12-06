@@ -5,6 +5,7 @@ STAGE_FACTOR = {Stage.seedling: 0.7, Stage.growing: 1.0, Stage.blooming: 0.8, St
 SIZE_FACTOR = {PotSize.S: 0.7, PotSize.M: 1.0, PotSize.L: 1.4}
 SUN_FACTOR = {Sun.S: 0.85, Sun.SW: 0.85, Sun.W: 0.85, Sun.SE: 1.0, Sun.E: 1.0, Sun.N: 1.2, Sun.NE: 1.2, Sun.NW: 1.2}
 SHELTERED_SUN_FACTOR = 1.2
+INDOOR_DRYING = 1.3
 MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS = 1, 30
 RAIN_RESET_IN = 0.25
 FORECAST_REST_MIN_INTERVAL = 2

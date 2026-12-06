@@ -7,6 +7,7 @@ import type { SunPhase } from '../world/sun'
 import { type WeatherLook, windVector } from '../world/weatherModel'
 import { type Glow, LAMP } from './farmModels'
 import type { PlannedDecoration } from './farmPlan'
+import { FURNITURE_FOOTPRINTS, furnitureModel, isFurniture } from './furnitureModels'
 import { owned, type Point } from './grid'
 import { yawOf } from './turns'
 import { birdGeometry, CHIME, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
@@ -16,12 +17,14 @@ const HEARING = 14
 export const RIM = { radius: 0.34, height: 0.776 }
 export const FLIGHT = 1.8
 
-// The living and seasonal decorations, which this layer draws; everything else is a model of its own.
-export const isAnimated = (key: string) => isLiving(key) || isSeasonal(key)
-const animatedModel = (key: string) => (isSeasonal(key) ? seasonalModel(key) : livingModel(key as LivingKey))
+// The living and seasonal decorations and the garden furniture, which this layer draws; everything else is a model of
+// its own.
+export const isAnimated = (key: string) => isLiving(key) || isSeasonal(key) || isFurniture(key)
+const animatedModel = (key: string) =>
+  isSeasonal(key) ? seasonalModel(key) : isFurniture(key) ? furnitureModel(key) : livingModel(key as LivingKey)
 
 const STIR_REACH = 0.8
-const FOOTPRINTS: Record<string, [number, number]> = { pond: [1.8, 1.8], hammock: [1.9, 0.7] }
+const FOOTPRINTS: Record<string, [number, number]> = { pond: [1.8, 1.8], hammock: [1.9, 0.7], ...FURNITURE_FOOTPRINTS }
 
 const windiness = (mph: number) => THREE.MathUtils.clamp((mph - 6) / 19, 0, 1)
 const nearby = (distance: number) => Math.max(0, 1 - distance / HEARING) ** 2
@@ -53,10 +56,10 @@ export function archTurn(farm: FarmOut, { x, y }: Point) {
   return across > along ? Math.PI / 2 : 0
 }
 
-// How a placed decoration faces: its own quarter turns, on top of the way an arch opens. A sundial's gnomon points
-// north whatever its turn, as a real one must, so its shadow tells the time.
+// How a placed decoration faces: its own quarter turns, on top of the way an arch opens. A sundial's gnomon, and the
+// sundial planter's, points north whatever its turn, as a real one must, so its shadow tells the time.
 export function yawFor(farm: FarmOut, { key, tile, turns }: Pick<PlannedDecoration, 'key' | 'tile' | 'turns'>) {
-  if (key === 'sundial') return 0
+  if (key === 'sundial' || key === 'sundial_planter') return 0
   return (key === 'trellis_arch' ? archTurn(farm, tile) : 0) + yawOf(turns)
 }
 
@@ -299,12 +302,12 @@ function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
   return copy
 }
 
-const LAYERS = ['solid', 'water', 'glass', 'ember', 'pool'] as const
+const LAYERS = ['solid', 'detail', 'shadow', 'water', 'glass', 'ember', 'pool'] as const
 
-// The six living decorations and the twelve seasonal ones. Every placement of every kind is merged into one mesh per
-// layer (stone and wood, water, lamp glass, a brazier's fire, the pools of light), so they cost a handful of draw calls
-// however many are placed. Their motion
-// runs in the shaders off a few shared uniforms; only the visiting bird is moved here.
+// The six living decorations, the twelve seasonal ones and the garden furniture. Every placement of every kind is merged
+// into one mesh per layer (stone and wood, the small details, a simplified silhouette that alone casts their shadow,
+// water, lamp glass, a fire, the pools of light), so they cost a handful of draw calls however many are placed. Their
+// motion runs in the shaders off a few shared uniforms; only the visiting bird is moved here.
 export class LivingDecorations {
   readonly group = new THREE.Group()
   // Bath rims a bird can stand on, for anything else that wants to land birds there.
@@ -335,6 +338,8 @@ export class LivingDecorations {
     depthWrite: false,
   })
   private readonly hidden = new THREE.MeshBasicMaterial()
+  // Draws the simplified silhouette into the shadow map only; on screen it leaves no colour and no depth.
+  private readonly shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   private readonly box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
   private readonly bird = new THREE.Mesh(birdGeometry(), this.solid)
   private meshes: THREE.Mesh[] = []
@@ -369,7 +374,7 @@ export class LivingDecorations {
     if (key === this.key) return this.proxies
     this.key = key
     this.clear()
-    const lists = { solid: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
+    const lists = { solid: [], detail: [], shadow: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
     const matrix = new THREE.Matrix4()
     decorations.forEach(({ id, key: item, x, z, tile }, i) => {
       const model = animatedModel(item)
@@ -398,8 +403,8 @@ export class LivingDecorations {
       if (!lists[layer].length) continue
       const mesh = new THREE.Mesh(mergeGeometries(lists[layer]), this.materials[layer])
       lists[layer].forEach((geometry) => geometry.dispose())
-      mesh.castShadow = layer === 'solid'
-      mesh.receiveShadow = layer !== 'pool'
+      mesh.castShadow = layer === 'shadow'
+      mesh.receiveShadow = layer !== 'pool' && layer !== 'shadow'
       mesh.name = `living-${layer}`
       this.meshes.push(mesh)
     }
@@ -410,7 +415,7 @@ export class LivingDecorations {
   }
 
   private get materials() {
-    return { solid: this.solid, water: this.water, glass: this.glass, ember: this.ember, pool: this.pool }
+    return { solid: this.solid, detail: this.solid, shadow: this.shadowOnly, water: this.water, glass: this.glass, ember: this.ember, pool: this.pool }
   }
 
   // One living decoration on its own, to show before it is placed. It shares the built model and these materials, so
@@ -422,7 +427,7 @@ export class LivingDecorations {
       const geometry = model[layer]
       if (!geometry || layer === 'pool') continue
       const mesh = new THREE.Mesh(geometry, this.materials[layer])
-      mesh.castShadow = layer === 'solid'
+      mesh.castShadow = layer === 'shadow'
       group.add(mesh)
     }
     return group
@@ -545,6 +550,6 @@ export class LivingDecorations {
   dispose() {
     this.clear()
     this.group.removeFromParent()
-    for (const resource of [this.solid, this.ember, this.water, this.pool, this.hidden, this.box]) resource.dispose()
+    for (const resource of [this.solid, this.ember, this.water, this.pool, this.shadowOnly, this.hidden, this.box]) resource.dispose()
   }
 }

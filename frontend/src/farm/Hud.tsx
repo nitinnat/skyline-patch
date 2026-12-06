@@ -50,7 +50,7 @@ const TILE_CONDITIONS: Record<Exclude<Choice, 'live'>, string> = {
 }
 
 // Tall enough for the header and the row of skies, so the farm stays in view while the sky changes.
-const WEATHER_COMPACT = '15.5rem'
+const WEATHER_COMPACT = '17rem'
 
 const skyTile = (night: boolean) =>
   'grid shrink-0 place-items-center bg-linear-to-b ' +
@@ -66,6 +66,7 @@ function Sky({ choice, condition, night, size }: { choice: Choice; condition: st
 
 interface ChipProps {
   name: string
+  place: string | null
   latitude: number
   longitude: number
   today: TodayOut | undefined
@@ -80,19 +81,29 @@ const conditionLabel = (choice: Choice, condition: Condition) =>
   choice === 'windy' ? 'Windy' : CONDITION_LABELS[condition]
 
 export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => void }) {
-  const { name, today, now, choice } = props
+  const { name, place, today, now, choice } = props
   const night = isNight(props)
   const condition = now?.condition ?? 'unknown'
   const forecast = today?.weather
   const temperature = now?.temperature_f
+  const town = place?.split(',')[0]
+  const sky = conditionLabel(choice, condition).toLowerCase()
   const summary =
-    temperature != null
-      ? `${Math.round(temperature)}°F, ${conditionLabel(choice, condition).toLowerCase()}`
-      : forecast
-        ? `High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`
-        : today
-          ? 'Weather unavailable'
-          : null
+    temperature != null ? (
+      town ? (
+        <>
+          {Math.round(temperature)}°F
+          {/* The sky tile already shows the condition, so a narrow chip gives its room to the town. */}
+          <span className="max-sm:hidden">, {sky}</span>
+        </>
+      ) : (
+        `${Math.round(temperature)}°F, ${sky}`
+      )
+    ) : forecast ? (
+      `High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`
+    ) : today ? (
+      'Weather unavailable'
+    ) : null
   return (
     <div className="glass relative flex min-w-0 items-center gap-2.5 rounded-[1.25rem] py-1.5 pr-3 pl-1.5">
       <span className={`size-10 rounded-[0.9rem] ${skyTile(night)}`}>
@@ -101,7 +112,16 @@ export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => voi
       <div className="grid min-w-0 leading-tight">
         <h1 className="truncate text-[1.0625rem] font-semibold">{name}</h1>
         <p className="tabular flex min-w-0 items-center gap-1.5 text-[0.8125rem] font-bold text-ink-soft">
-          <span className="truncate">{summary ?? <span className="skeleton block h-3 w-28 rounded-full" />}</span>
+          <span className="truncate">
+            {summary ? (
+              <>
+                {summary}
+                {town && ` · ${town}`}
+              </>
+            ) : (
+              <span className="skeleton block h-3 w-28 rounded-full" />
+            )}
+          </span>
           {choice !== 'live' && (
             <span className="shrink-0 rounded-full bg-coin px-1.5 py-0.5 text-[0.625rem] leading-none font-extrabold tracking-wide text-ink uppercase">
               Not live
@@ -129,7 +149,6 @@ export function WeatherSheet({
   ...props
 }: ChipProps & {
   season: SeasonNow
-  place: string | null
   onChoose: (choice: Choice) => void
   onLocation: () => void
   onClose: () => void
@@ -149,12 +168,23 @@ export function WeatherSheet({
         </span>
       }
       subtitle={
-        <p className="text-sm font-semibold text-ink-soft">
-          {condition === 'unknown' && choice !== 'windy'
-            ? 'Current conditions unavailable'
-            : conditionLabel(choice, condition)}
-          {choice !== 'live' && ' (not live)'}
-        </p>
+        <div className="grid gap-0.5 text-sm font-semibold text-ink-soft">
+          <p>
+            {condition === 'unknown' && choice !== 'windy'
+              ? 'Current conditions unavailable'
+              : conditionLabel(choice, condition)}
+            {choice !== 'live' && ' (not live)'}
+          </p>
+          {place && (
+            <p className="flex min-w-0 items-center gap-1">
+              <PinIcon size={14} className="shrink-0" />
+              <span className="truncate">
+                <span className="max-sm:hidden">Weather for </span>
+                {place}
+              </span>
+            </p>
+          )}
+        </div>
       }
       snap
       compact={WEATHER_COMPACT}

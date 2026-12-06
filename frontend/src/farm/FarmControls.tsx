@@ -17,6 +17,7 @@ import { IconButton } from '../components/ui'
 import { AlbumButton } from './Album'
 import { bridge } from './bridge'
 import { Dock, DockButton, DockLink, GardenChip, Headline, YardSwitch } from './Hud'
+import { gardenPlace } from './LocationPrompt'
 import type { Choice } from './weatherChoice'
 
 const ZOOM = 1.35
@@ -60,6 +61,7 @@ export function FarmHeader({
       <div className="pointer-events-auto grid min-w-0 justify-self-start gap-1.5">
         <GardenChip
           name={garden.name}
+          place={gardenPlace(garden)}
           latitude={garden.latitude}
           longitude={garden.longitude}
           today={today}

@@ -39,6 +39,7 @@ import type {
   ProfilePatch,
   Sighting,
   TodayOut,
+  Town,
   UpgradeHomeOut,
   WaterIn,
   WeatherNow,
@@ -105,6 +106,8 @@ export const api = {
   geocode: (q: string) => json<Place[]>(`/geocode?${new URLSearchParams({ q })}`),
   timezoneAt: (lat: number, lon: number) =>
     json<{ timezone: string }>(`/timezone?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
+  townAt: (lat: number, lon: number) =>
+    json<Town | null>(`/town?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
   weatherNow: () => json<WeatherNow>('/weather/now'),
   createArea: (body: AreaCreate) => send<Area>('POST', '/areas', body),
   updateArea: (id: number, body: AreaPatch) => send<Area>('PATCH', `/areas/${id}`, body),

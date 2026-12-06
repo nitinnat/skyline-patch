@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.models import Area, CareLog, CareProfile, Category, LogAction, Plant, Pot, PotSize, Stage, Sun
+from app.models import Area, AreaKind, CareLog, CareProfile, Category, LogAction, Plant, Pot, PotSize, Room, Stage, Sun
 from app.quests.rules import PlantFacts, PotFacts
 from app.quests.sync import load_pot_facts, sheltered_spans
 
@@ -91,6 +91,25 @@ async def test_pots_come_in_id_order_with_their_areas_exposure(session, garden, 
     assert [(pot.id, pot.sun, pot.rain_reaches, pot.plants) for pot in facts] == [
         (1, Sun.SE, True, (BASIL,)),
         (2, Sun.N, False, ()),
+    ]
+
+
+async def test_a_pot_in_an_indoor_area_is_indoor_and_its_plants_carry_their_light(session, garden, area, pot, plant):
+    living = Area(garden_id=garden.id, name="Living room", width_ft=8, depth_ft=6, sun=Sun.W, rain_reaches=False,
+                  sort_order=1, kind=AreaKind.indoor, room=Room.living)
+    session.add(living)
+    await session.flush()
+    session.add(Pot(area_id=living.id, x=0, y=0, size=PotSize.S, created_at=noon(D), plants=[
+        Plant(care_profile_id=plant.care_profile_id, name="fern", stage=Stage.growing)
+    ]))
+    (await session.get(CareProfile, plant.care_profile_id)).light = "shade"
+    await session.commit()
+
+    facts = await load_pot_facts(session, garden, D)
+
+    assert [(pot.id, pot.indoor, pot.sun, [p.light for p in pot.plants]) for pot in facts] == [
+        (1, False, Sun.SE, ["shade"]),
+        (2, True, Sun.W, ["shade"]),
     ]
 
 

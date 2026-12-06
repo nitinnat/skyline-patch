@@ -427,17 +427,37 @@ def test_0014_adds_landscaping_and_its_downgrade_refuses_while_any_is_laid(scrat
     assert sql(VERSION) == [("0013",)]
 
 
-def test_0015_adds_furniture_and_its_downgrade_refuses_while_any_is_owned(scratch_database):
+def test_0015_leaves_every_area_outdoors_and_refuses_to_downgrade_while_a_room_exists(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    assert sql("SELECT kind, room FROM areas") == [("balcony", None)]
+    sql(
+        "INSERT INTO areas (garden_id, name, width_ft, depth_ft, sun, rain_reaches, sort_order, kind, room) "
+        "VALUES (1, 'Living room', 8, 6, 'W', false, 1, 'indoor', 'living')"
+    )
+
+    head = sql(VERSION)
+
+    refused = alembic("downgrade", "0014")
+
+    assert refused.returncode != 0 and "1 indoor areas would lose their room" in refused.stderr
+    assert sql(VERSION) == head
+    sql("DELETE FROM areas WHERE kind = 'indoor'")
+    assert alembic("downgrade", "0014").returncode == 0
+    assert sql(VERSION) == [("0014",)]
+
+
+def test_0016_adds_furniture_and_its_downgrade_refuses_while_any_is_owned(scratch_database):
     stage_one_garden()
     assert alembic("upgrade", "head").returncode == 0
     sql("INSERT INTO owned_furniture (garden_id, item_key, interior, x, y) VALUES (1, 'sofa', 'cottage', 4, 2)")
     assert sql("SELECT item_key, turns FROM owned_furniture") == [("sofa", 0)]
     head = sql(VERSION)
 
-    refused = alembic("downgrade", "0014")
+    refused = alembic("downgrade", "0015")
 
     assert refused.returncode != 0 and "1 pieces of furniture were bought" in refused.stderr
     assert sql(VERSION) == head
     sql("DELETE FROM owned_furniture")
-    assert alembic("downgrade", "0014").returncode == 0
-    assert sql(VERSION) == [("0014",)]
+    assert alembic("downgrade", "0015").returncode == 0
+    assert sql(VERSION) == [("0015",)]

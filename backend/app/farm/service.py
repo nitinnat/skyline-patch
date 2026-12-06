@@ -20,6 +20,7 @@ from app.interior.models import OwnedFurniture
 from app.journal.service import fresh_milestones
 from app.models import (
     Area,
+    AreaKind,
     CareLog,
     Garden,
     LandPlot,
@@ -41,7 +42,7 @@ logger = logging.getLogger(__name__)
 async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
     areas = await session.execute(
         select(Area.id, Area.width_ft, Area.depth_ft)
-        .where(Area.garden_id == garden.id, Area.removed_at.is_(None))
+        .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Area.kind != AreaKind.indoor)
         .order_by(Area.sort_order, Area.id)
     )
     owned = await session.scalars(select(LandPlot.plot_key).where(LandPlot.garden_id == garden.id))
@@ -79,15 +80,15 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     ).one()
     layout = await load_layout(session, garden)
     pots = (
-        await session.scalars(
-            select(Pot)
+        await session.execute(
+            select(Pot, Area.room)
             .join(Area)
             .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
             .order_by(Area.sort_order, Area.id, Pot.id)
             .options(LIVE_PLANTS)
         )
     ).all()
-    fresh = await fresh_milestones(session, garden, [plant for pot in pots for plant in pot.plants], now)
+    fresh = await fresh_milestones(session, garden, [plant for pot, _ in pots for plant in pot.plants], now)
     last_care = await session.execute(
         select(CareLog.pot_id, CareLog.action, CareLog.created_at)
         .where(CareLog.garden_id == garden.id, CareLog.pot_id.is_not(None))
@@ -115,6 +116,24 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     )
     areas = await session.execute(select(Area.id, Area.name, Area.kind).where(Area.garden_id == garden.id))
     area_of = {row.id: row for row in areas}
+
+    def pot_out(pot: Pot, at: Footprint) -> dict[str, Any]:
+        return {
+            "id": pot.id,
+            "tile_x": at.x,
+            "tile_y": at.y,
+            "w": pot.w,
+            "h": pot.h,
+            "tiles": at.tiles(),
+            "size": pot.size,
+            "sheltered": pot.sheltered,
+            "plants": pot.plants,
+            "last_care": last_care_of.get(pot.id),
+            "open_quests": open_quests[pot.id],
+            "open_quest_kinds": open_kinds[pot.id],
+            "new_milestone": any(plant.id in fresh for plant in pot.plants),
+        }
+
     return {
         "coins": hero.coins,
         "xp": hero.xp,
@@ -133,23 +152,9 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             "shed": building_out(layout.shed),
             "spawn": layout.spawn,
         },
-        "pots": [
-            {
-                "id": pot.id,
-                "tile_x": layout.yards[pot.area_id].x + pot.x,
-                "tile_y": layout.yards[pot.area_id].y + pot.y,
-                "w": pot.w,
-                "h": pot.h,
-                "tiles": footprint_on_farm(layout, pot).tiles(),
-                "size": pot.size,
-                "sheltered": pot.sheltered,
-                "plants": pot.plants,
-                "last_care": last_care_of.get(pot.id),
-                "open_quests": open_quests[pot.id],
-                "open_quest_kinds": open_kinds[pot.id],
-                "new_milestone": any(plant.id in fresh for plant in pot.plants),
-            }
-            for pot in pots
+        "pots": [pot_out(pot, footprint_on_farm(layout, pot)) for pot, room in pots if room is None],
+        "indoor_pots": [
+            {**pot_out(pot, Footprint(pot.x, pot.y, pot.w, pot.h)), "room": room} for pot, room in pots if room is not None
         ],
         "catalogue": CATALOGUE,
         "decorations": decorations.all(),

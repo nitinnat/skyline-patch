@@ -34,7 +34,7 @@ export const SUN_LABELS: Record<Sun, string> = {
 
 export const LIGHT_LABELS: Record<Light, string> = { full_sun: 'Full sun', part_sun: 'Part sun', shade: 'Shade' }
 
-export const KIND_LABELS: Record<AreaKind, string> = { balcony: 'Balcony', bed: 'Ground bed' }
+export const KIND_LABELS: Record<AreaKind, string> = { balcony: 'Balcony', bed: 'Ground bed', indoor: 'Indoors' }
 
 export const OUTFIT_LABELS: Record<Outfit, string> = { everyday: 'Everyday', weekend: 'Weekend', gardening: 'Gardening' }
 

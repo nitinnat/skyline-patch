@@ -869,6 +869,269 @@ const DECORATIONS: Record<string, ReactNode> = {
       </g>
     </>
   ),
+  mailbox: (
+    <>
+      <path d="M11 21V12.5" stroke="#7a5236" strokeWidth="2.2" />
+      <path d="M4.5 12.5V8a3.5 3.5 0 0 1 3.5-3.5h8A3.5 3.5 0 0 1 19.5 8v4.5z" fill="#5f7a68" stroke="#3f5446" />
+      <path d="M8 4.5A3.5 3.5 0 0 1 11.5 8v4.5" fill="none" stroke="#3f5446" />
+      <path d="M16.5 10V2.8h3v2.6h-3" fill="#b5583c" stroke="#7e3a26" strokeWidth="1" />
+      <path d="M7 21c0-2 1.6-3 4-3s4 1 4 3" fill="#5b8a45" />
+      <circle cx="8" cy="18.5" r="1" fill="#f6f1e4" />
+      <circle cx="14" cy="18.2" r="1" fill="#f6f1e4" />
+    </>
+  ),
+  garden_chair: (
+    <>
+      <path d="M7 21V3.5M17 21V3.5" stroke="#8a5f3a" strokeWidth="1.8" />
+      <path d="M7 4.5h10v3H7zM10 7.5v4.5M14 7.5v4.5" fill="#c08a58" stroke="#8a5f3a" />
+      <path d="M5.5 12.5h13v2.5h-13z" fill="#e2d6bd" stroke="#a89978" />
+      <path d="M7 18h10" stroke="#8a5f3a" />
+    </>
+  ),
+  garden_table: (
+    <>
+      <ellipse cx="12" cy="9.5" rx="9" ry="3.2" fill="#c08a58" stroke="#7a5236" />
+      <path d="M7 10.5L5.5 21M17 10.5l1.5 10.5M10 12.5l-.5 8.5M14 12.5l.5 8.5" stroke="#7a5236" strokeWidth="1.6" />
+      <path d="M10.5 9.2h3l-.4-2.2h-2.2z" fill="#bf6f48" />
+      <circle cx="12" cy="6" r="1.8" fill="#5f7f45" />
+    </>
+  ),
+  picnic_blanket: (
+    <>
+      <path d="M2.5 15.5L8 9.5h13.5L16 15.5z" fill="#f3ecdc" stroke="#7d9a7f" />
+      <path d="M5.2 12.5h13.6M11 9.5l-3.2 6M15.5 9.5L12 15.5M7 9.5l2-2" stroke="#7d9a7f" strokeWidth="1.6" />
+      <path d="M12.5 6.5h6.5v4.5h-6.5z" fill="#cf9f5e" stroke="#7a5236" />
+      <path d="M13.5 6.5c0-2.4 4.5-2.4 4.5 0" fill="none" stroke="#7a5236" />
+    </>
+  ),
+  raised_bed: (
+    <>
+      <path d="M2.5 13.5h19v6h-19z" fill="#c08a58" stroke="#7a5236" />
+      <path d="M2.5 16.5h19" stroke="#7a5236" strokeOpacity=".6" />
+      <path d="M3.5 13.5h17" stroke="#4a3426" strokeWidth="1.6" />
+      <circle cx="6.5" cy="11.2" r="2.4" fill="#8ab356" stroke="#5f8a3a" />
+      <circle cx="12" cy="11" r="2.4" fill="#7b4a5a" stroke="#5a3240" />
+      <path d="M16.5 13V8.5M18.5 13l1-4.2M14.8 13l-.8-4" stroke="#3a6a32" strokeWidth="1.4" />
+    </>
+  ),
+  watering_can_stand: (
+    <>
+      <path d="M4 21l3-14M20 21L17 7M5 16h14M6.2 10.5h11.6" stroke="#8a6a4f" strokeWidth="1.6" />
+      <path d="M8 10.5V5.5h5.5v5" fill="#a9b1b5" stroke="#6f777b" />
+      <path d="M13.5 9L17 5" stroke="#6f777b" strokeWidth="1.3" />
+      <path d="M9 5.5c0-1.8 3.5-1.8 3.5 0" fill="none" stroke="#6f777b" />
+      <path d="M10 16v-3.5h4.5V16" fill="#7d9a86" stroke="#55705d" />
+    </>
+  ),
+  adirondack_chair: (
+    <>
+      <path d="M7 14.5l1.5-11M10 14l.6-11.5M13 14l.3-11.8M16 14.5l-.2-11.3" stroke="#7c957f" strokeWidth="2.6" />
+      <path d="M3 13h18" stroke="#8aa38c" strokeWidth="2.4" />
+      <path d="M5 13v8M19 13v8M6 17.5h12" stroke="#6f8a72" strokeWidth="1.8" />
+    </>
+  ),
+  large_planter: (
+    <>
+      <circle cx="12" cy="8" r="5.5" fill="#3f6b35" stroke="#2f5228" />
+      <path d="M9.5 6.5c.8-.9 2-1.3 3.2-1" stroke="#5b8a45" fill="none" />
+      <path d="M12 13.5v1.5" stroke="#5e4632" strokeWidth="1.6" />
+      <path d="M6 15h12v6H6z" fill="#7d8f84" stroke="#55665b" />
+      <path d="M5.5 14.5h13M9 15v6M12 15v6M15 15v6" stroke="#55665b" strokeOpacity=".7" />
+    </>
+  ),
+  bird_feeder: (
+    <>
+      <path d="M12 21V4M12 5c-2-1.6-4.5-1.6-6 0M12 5c2-1.6 4.5-1.6 6 0" fill="none" stroke="#2e3236" strokeWidth="1.5" />
+      <path d="M6 5.5v2.5M18 5.5v3" stroke="#2e3236" strokeWidth=".8" />
+      <path d="M4.6 8h2.8v7H4.6z" fill="#c9a46a" stroke="#5f7a68" />
+      <path d="M4 15h4" stroke="#5f7a68" strokeWidth="1.4" />
+      <path d="M15.8 11h4.4v3.5h-4.4z" fill="#e2d1aa" stroke="#7a5236" />
+      <path d="M15 11.2l3-2.6 3 2.6" fill="#5f7a68" stroke="#3f5446" />
+    </>
+  ),
+  garden_barrow: (
+    <>
+      <path d="M3.5 10h12l-2 5.5h-8z" fill="#c08a58" stroke="#7a5236" />
+      <path d="M5 10c1-2 4.5-2.5 7-1.5l1.5 1.5" fill="#5a3f2c" />
+      <path d="M15 12.5l6 1.5M12.5 15.5l1.5 5" stroke="#7a5236" strokeWidth="1.6" />
+      <circle cx="6" cy="17.5" r="3" fill="none" stroke="#8a5f3a" strokeWidth="1.6" />
+      <path d="M6 14.5v6M3 17.5h6" stroke="#8a5f3a" strokeWidth=".9" />
+      <circle cx="10" cy="8" r="1.7" fill="#bf6f48" />
+    </>
+  ),
+  bistro_set: (
+    <>
+      <ellipse cx="12" cy="11" rx="4.5" ry="1.6" fill="#5f7a68" stroke="#3f5446" />
+      <path d="M12 12.5V20M9.5 21h5" stroke="#3f5446" strokeWidth="1.4" />
+      <path d="M3 6v15M3 14.5h3.5V21M3 8h2M3 10.5h2" stroke="#5f7a68" strokeWidth="1.4" />
+      <path d="M21 6v15M21 14.5h-3.5V21M21 8h-2M21 10.5h-2" stroke="#5f7a68" strokeWidth="1.4" />
+      <path d="M11 9.4h1.8V8h-1.8z" fill="#efe6d2" />
+    </>
+  ),
+  trough_planter: (
+    <>
+      <path d="M2.5 13h19l-1 5h-17z" fill="#a98762" stroke="#6e5236" />
+      <path d="M4.5 18v3M19.5 18v3" stroke="#6e5236" strokeWidth="1.6" />
+      <path d="M5 13l-.5-5M7 13V6.5M9 13l.6-5.5M13 13l-.4-6M15 13V6M17 13l.6-5.5M19.5 13l.4-4.5" stroke="#7d8f62" />
+      <g fill="#8a72b8">
+        <ellipse cx="4.5" cy="7.5" rx=".8" ry="1.6" />
+        <ellipse cx="7" cy="6" rx=".8" ry="1.6" />
+        <ellipse cx="9.7" cy="7" rx=".8" ry="1.6" />
+        <ellipse cx="12.5" cy="6.5" rx=".8" ry="1.6" />
+        <ellipse cx="15" cy="5.5" rx=".8" ry="1.6" />
+        <ellipse cx="17.7" cy="7" rx=".8" ry="1.6" />
+        <ellipse cx="19.9" cy="8" rx=".8" ry="1.6" />
+      </g>
+    </>
+  ),
+  lantern_trio: (
+    <>
+      <path d="M3 21h18" stroke="#a59d8c" strokeWidth="1.6" />
+      <path d="M5 9h6v11.5H5z" fill="#ffd97a" stroke="#2e3236" />
+      <path d="M4.5 9L8 6l3.5 3z" fill="#2e3236" stroke="#2e3236" />
+      <circle cx="8" cy="4.6" r="1.3" fill="none" stroke="#2e3236" />
+      <path d="M13 13h5v7.5h-5z" fill="#ffd97a" stroke="#8a5f3a" />
+      <path d="M12.5 13l3-2.5 3 2.5z" fill="#8a5f3a" stroke="#8a5f3a" />
+      <path d="M8 9v11.5M15.5 13v7.5" stroke="#2e3236" strokeOpacity=".5" />
+    </>
+  ),
+  parasol: (
+    <>
+      <path d="M2.5 10.5L12 3.5l9.5 7z" fill="#ece3cd" stroke="#a89978" />
+      <path d="M12 3.5l-3 7M12 3.5l3 7" stroke="#a89978" />
+      <path d="M2.5 10.5h19l-.4 1.5H2.9z" fill="#86a08a" stroke="#5f7a68" />
+      <path d="M12 11v9" stroke="#b88a5a" strokeWidth="1.6" />
+      <path d="M8.5 21h7" stroke="#2e3236" strokeWidth="2" />
+    </>
+  ),
+  fire_pit: (
+    <>
+      <path d="M12 4c2.4 2.8 3.2 4.8 2.2 8H9.8c-1-3.2-.2-5.2 2.2-8z" fill="#f4a02c" />
+      <path d="M12 7.5c1 1.4 1.4 2.8.8 4.5h-1.6c-.6-1.7-.2-3.1.8-4.5z" fill="#ffe08a" />
+      <path d="M8 13l8-2.5M8 10.5l8 2.5" stroke="#3a2a1e" strokeWidth="1.6" />
+      <path d="M3 15.5c0-1.8 4-3 9-3s9 1.2 9 3v2c0 1.8-4 3-9 3s-9-1.2-9-3z" fill="#a39a88" stroke="#6f6a5e" />
+      <path d="M3 15.5c0 1.8 4 3 9 3s9-1.2 9-3M7 13.2v6.7M12 12.5v8M17 13.2v6.7" fill="none" stroke="#6f6a5e" />
+    </>
+  ),
+  potting_bench: (
+    <>
+      <path d="M4 3.5v17.5M20 3.5v17.5" stroke="#7a5f42" strokeWidth="1.8" />
+      <path d="M4 4.5h16v6H4z" fill="#a98762" stroke="#7a5f42" />
+      <path d="M2.5 12h19v2h-19zM4 18.5h16" stroke="#7a5f42" strokeWidth="1.4" fill="#b8956d" />
+      <path d="M6 10.2h2.6l-.3-2H6.3zM15.4 10.2H18l-.3-2h-2z" fill="#bf6f48" />
+      <path d="M10 18.3h3l-.4-2.5h-2.2z" fill="#bf6f48" />
+      <circle cx="16.7" cy="7.2" r="1.4" fill="#5b8a45" />
+    </>
+  ),
+  bird_table: (
+    <>
+      <path d="M12 21V13M8.5 21h7" stroke="#8a6a4f" strokeWidth="1.8" />
+      <path d="M5 11.5h14v1.8H5z" fill="#b08a62" stroke="#7a5f42" />
+      <path d="M6.5 11.5V7M17.5 11.5V7" stroke="#7a5f42" strokeWidth="1.3" />
+      <path d="M3.5 7.5L12 2.5l8.5 5z" fill="#6f8a76" stroke="#4d6354" />
+      <circle cx="10" cy="10.6" r="1" fill="#b8402e" />
+      <path d="M12.5 10.8h3" stroke="#c9a46a" strokeWidth="1.4" strokeDasharray=".6 .8" />
+    </>
+  ),
+  string_lights: (
+    <>
+      <path d="M4 21V3.5M20 21V3.5" stroke="#8a6a4f" strokeWidth="1.8" />
+      <path d="M4 5c4 5.5 12 5.5 16 0" fill="none" stroke="#2e3236" strokeWidth="1" />
+      <g fill="#ffd97a" stroke="#b08a2a" strokeWidth=".7">
+        <circle cx="7" cy="8.6" r="1.2" />
+        <circle cx="10.2" cy="10.3" r="1.2" />
+        <circle cx="13.8" cy="10.3" r="1.2" />
+        <circle cx="17" cy="8.6" r="1.2" />
+      </g>
+      <path d="M2 21c0-2 1-3 2-3s2 1 2 3M18 21c0-2 1-3 2-3s2 1 2 3" fill="#8f6440" />
+    </>
+  ),
+  sundial_planter: (
+    <>
+      <path d="M3 12.5h18c-.5 4-3.2 6.5-6 7v1.5H9V19.5c-2.8-.5-5.5-3-6-7z" fill="#cfc7b8" stroke="#7c7468" />
+      <circle cx="6.5" cy="11.5" r="2.2" fill="#5f7f45" />
+      <circle cx="17.5" cy="11.5" r="2.2" fill="#7a8f62" />
+      <ellipse cx="12" cy="9" rx="4" ry="1.4" fill="#b08a55" stroke="#6e4f2c" />
+      <path d="M11.4 9l3-3.5V9z" fill="#8a6a42" stroke="#5c4426" />
+      <path d="M12 10.4v2" stroke="#a39a88" strokeWidth="1.8" />
+      <circle cx="5.5" cy="10.5" r=".6" fill="#c9b3e0" />
+      <circle cx="18.2" cy="10.8" r=".6" fill="#f4f0e6" />
+    </>
+  ),
+  porch_swing: (
+    <>
+      <path d="M2.5 21l3-17.5L8.5 21M15.5 21l3-17.5 3 17.5M3 3.5h18" stroke="#a77a4c" strokeWidth="1.6" fill="none" />
+      <path d="M7.5 3.5v9M16.5 3.5v9" stroke="#c4a364" />
+      <path d="M7 9h10v4.5H7z" fill="#c99a66" stroke="#8a5f3a" />
+      <path d="M6.5 13.5h11v2h-11z" fill="#dccfb4" stroke="#a89978" />
+      <path d="M8 10.5h2.5v2.5H8z" fill="#86a08a" />
+    </>
+  ),
+  heron_statue: (
+    <>
+      <path d="M7.5 17h9v4.5h-9z" fill="#a59d8c" stroke="#6f6a5e" />
+      <path d="M11 17l.6-3.5M13 17l-.4-3.5" stroke="#8a867c" />
+      <path d="M8.5 11c0-2 2-3 4-3 2.2 0 3.5 1.5 3.5 3s-1.5 2.6-3.5 2.6c-2 0-3-.6-4-2.6z" fill="#cfcabd" stroke="#8a867c" />
+      <path d="M10.5 9c-.8-1.8-.2-3.4 1-4.5s1-2.3.3-2.8" fill="none" stroke="#cfcabd" strokeWidth="1.8" />
+      <path d="M11.8 1.8l4.5.9-4.3.6" fill="#8a867c" stroke="#8a867c" strokeWidth=".8" />
+    </>
+  ),
+  hammock_stand: (
+    <>
+      <path d="M2.5 5c1 9 4 14 9.5 14s8.5-5 9.5-14" fill="none" stroke="#b07c4f" strokeWidth="1.8" />
+      <path d="M2.5 5L5.5 11M21.5 5l-3 6" stroke="#c4a364" />
+      <path d="M5.5 11c2.5 4 10.5 4 13 0" fill="#efe6d2" stroke="#c4a364" strokeWidth="1.2" />
+      <path d="M8 13.6v1.4M11 14.6V16M14 14.6V16M17 13.2v1.4" stroke="#c4a364" strokeWidth=".8" />
+      <path d="M6 21h3M15 21h3" stroke="#b07c4f" strokeWidth="1.8" />
+    </>
+  ),
+  armillary: (
+    <>
+      <circle cx="12" cy="8" r="5.5" fill="none" stroke="#8a6a42" strokeWidth="1.3" />
+      <ellipse cx="12" cy="8" rx="5.5" ry="1.8" fill="none" stroke="#8a6a42" />
+      <ellipse cx="12" cy="8" rx="5.4" ry="1.9" fill="none" stroke="#7d8a6a" strokeWidth="1.4" transform="rotate(-25 12 8)" />
+      <path d="M8.4 12.2l7.2-8.4" stroke="#5c4426" />
+      <path d="M15.6 3.8l-1.8.4M15.6 3.8l-.3 1.8" stroke="#5c4426" />
+      <path d="M10 15h4l-.6 3.5h-2.8zM8 21h8l-1-2.5H9z" fill="#cfc7b8" stroke="#7c7468" />
+      <path d="M12 13.5V15" stroke="#8a6a42" strokeWidth="1.4" />
+    </>
+  ),
+  pergola: (
+    <>
+      <path d="M5 21V7M19 21V7" stroke="#a2734a" strokeWidth="2" />
+      <path d="M2.5 7h19" stroke="#a2734a" strokeWidth="2.2" />
+      <path d="M4 4.5v2.5M8 4.5v2.5M12 4.5v2.5M16 4.5v2.5M20 4.5v2.5" stroke="#b08356" strokeWidth="1.6" />
+      <g fill="#4d7d3c">
+        <ellipse cx="6.5" cy="5" rx="1.6" ry="1" />
+        <ellipse cx="10" cy="4.3" rx="1.6" ry="1" />
+        <ellipse cx="14.5" cy="5.2" rx="1.6" ry="1" />
+        <ellipse cx="4" cy="11" rx="1" ry="1.6" />
+        <ellipse cx="6" cy="15" rx="1" ry="1.6" />
+        <ellipse cx="18" cy="12.5" rx="1" ry="1.6" />
+      </g>
+      <circle cx="12" cy="5.8" r=".9" fill="#f6e4dc" />
+      <circle cx="4.6" cy="13" r=".9" fill="#eec2b6" />
+    </>
+  ),
+  fountain: (
+    <>
+      <path d="M2.5 16h19v2.5c0 1.5-4.3 2.5-9.5 2.5s-9.5-1-9.5-2.5z" fill="#cfc7b8" stroke="#7c7468" />
+      <ellipse cx="12" cy="16" rx="9.5" ry="2" fill="#4f7f84" stroke="#7c7468" />
+      <path d="M11 16V9.5h2V16" fill="#cfc7b8" stroke="#7c7468" />
+      <path d="M6.5 9.5h11c-.5 1.5-2.5 2.2-5.5 2.2s-5-.7-5.5-2.2z" fill="#cfc7b8" stroke="#7c7468" />
+      <path d="M7 10.5c-.8 1.5-1.2 3-1.2 5M17 10.5c.8 1.5 1.2 3 1.2 5M12 3.5c-2.4.4-3.6 2.5-3.6 6M12 3.5c2.4.4 3.6 2.5 3.6 6" fill="none" stroke="#7fb0bd" />
+    </>
+  ),
+  gazebo: (
+    <>
+      <path d="M2.5 9.5L12 3l9.5 6.5z" fill="#5b7262" stroke="#3f5446" />
+      <path d="M12 3V1.5" stroke="#8a6a42" strokeWidth="1.4" />
+      <path d="M4.5 9.5V19M9 9.5V19M15 9.5V19M19.5 9.5V19" stroke="#ece5d6" strokeWidth="1.6" />
+      <path d="M4.5 9.5V19M19.5 9.5V19" stroke="#b5ab98" strokeWidth=".6" />
+      <path d="M4.5 14.5H9M15 14.5h4.5M5.8 14.5V19M7.5 14.5V19M16.5 14.5V19M18 14.5V19" stroke="#b5ab98" />
+      <path d="M2.5 19h19v2h-19z" fill="#b88a5a" stroke="#7a5236" />
+    </>
+  ),
 }
 
 export function DecorationIcon({ item, size = 40, ...props }: IconProps & { item: string }) {

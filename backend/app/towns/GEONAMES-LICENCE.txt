@@ -1,0 +1,8 @@
+towns.tsv.gz is a slimmed copy of the GeoNames cities15000 table: every town of 15,000 people or more, with its name,
+region, country, latitude and longitude. It is built by backend/scripts/build_towns.py from cities15000.txt,
+admin1CodesASCII.txt and countryInfo.txt, as downloaded from https://download.geonames.org/export/dump/ on 2026-12-05.
+
+Source: GeoNames, https://www.geonames.org/
+
+Licence: Creative Commons Attribution 4.0 (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+The data has been changed: columns were removed and region and country codes replaced by their names.
