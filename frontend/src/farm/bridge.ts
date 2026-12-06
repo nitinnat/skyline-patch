@@ -82,6 +82,7 @@ type Events = {
   'visitor-at': { x: number; y: number }
   'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
+  veiled: boolean
   'pot-long-press': number
   'sheet-pot': number | null
   'sheet-decoration': number | null
@@ -158,6 +159,7 @@ const listeners: Listeners = {
   'visitor-at': new Set(),
   'land-at': new Set(),
   'set-view-inset': new Set(),
+  veiled: new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
   'sheet-decoration': new Set(),

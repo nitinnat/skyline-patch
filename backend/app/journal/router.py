@@ -8,9 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
 from app.garden.deps import get_plant
-from app.journal.schemas import JournalOut
-from app.journal.service import stories
-from app.models import Area, Garden, Plant, Pot
+from app.journal.schemas import JournalOut, SymptomIn, SymptomOut
+from app.journal.service import noticed, stories
+from app.models import Area, Garden, LogAction, Plant, Pot
+from app.quests.actions import add_log
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -39,7 +40,28 @@ async def read_journal(
         photos=story.photos,
         milestones=story.milestones,
         totals=story.totals,
+        threads=story.threads,
     )
+
+
+@router.post("/plants/{plant_id}/symptoms", response_model=SymptomOut)
+async def look_closer(
+    body: SymptomIn,
+    plant: Plant = Depends(get_plant),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> SymptomOut:
+    log_id = await add_log(
+        session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.noticed, note=body.symptom
+    )
+    result = SymptomOut(log_id=log_id, **noticed(plant, body.symptom, garden_today(garden.timezone, now)).model_dump())
+    await session.commit()
+    logger.info(
+        "[look_closer] plant=%s symptom=%s log=%s check_back_on=%s",
+        plant.id, body.symptom, result.log_id, result.check_back_on,
+    )
+    return result
 
 
 @router.post("/plants/{plant_id}/journal/seen", status_code=204)

@@ -3,12 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
-import type { JournalPhoto, Milestone, Stage, TodayPlant, TodayPot } from '../api/types'
+import type { CareThread, JournalPhoto, Milestone, Outcome, Stage, TodayPlant, TodayPot } from '../api/types'
 import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, LeafIcon, ShieldIcon, StageIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { Sheet } from '../components/Sheet'
 import { ErrorText } from '../components/ui'
-import { count, STAGE_LABELS } from '../labels'
+import { count, STAGE_LABELS, SYMPTOM_LABELS } from '../labels'
+import { checkBackWords } from './LookCloser'
 import { PhotoInput } from './PhotoInput'
 
 const TILTS = [-2, 1.5, -1, 2.5, -1.5, 1]
@@ -197,6 +198,50 @@ function Milestones({ milestones }: { milestones: Milestone[] }) {
   )
 }
 
+const OUTCOMES: Record<Outcome, { words: string; dot: string }> = {
+  better: { words: 'Perking up', dot: 'bg-leaf' },
+  same: { words: 'About the same', dot: 'bg-ink/30' },
+  worse: { words: 'Not better yet', dot: 'bg-sun' },
+}
+
+function Threads({ threads }: { threads: CareThread[] }) {
+  return (
+    <section aria-label="Looking closer" className="grid gap-3">
+      <h4 className="font-display text-lg font-semibold">Looking closer</h4>
+      <ol className="grid gap-3">
+        {[...threads].reverse().map((thread) => (
+          <li
+            key={`${thread.noticed_on}-${thread.symptom}`}
+            className="grid gap-2.5 rounded-card bg-cream p-4 shadow-card ring-1 ring-line"
+          >
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="font-bold">Noticed {SYMPTOM_LABELS[thread.symptom].toLowerCase()}</span>
+              <span className="shrink-0 font-display text-sm text-ink-soft italic">{dayWords(thread.noticed_on)}</span>
+            </p>
+            <p className="border-l-2 border-leaf-soft pl-3 text-sm leading-relaxed text-pretty text-ink-soft">
+              {thread.tip}
+            </p>
+            {thread.outcome ? (
+              <p className="flex items-center gap-2 text-sm font-bold">
+                <span aria-hidden className={`size-2.5 rounded-full ${OUTCOMES[thread.outcome].dot}`} />
+                <span className="flex-1">{OUTCOMES[thread.outcome].words}</span>
+                {thread.outcome_on && (
+                  <span className="font-display font-normal text-ink-soft italic">{dayWords(thread.outcome_on)}</span>
+                )}
+              </p>
+            ) : (
+              <p className="flex items-center gap-2 text-sm font-semibold text-ink-soft">
+                <span aria-hidden className="size-2.5 rounded-full border-2 border-dashed border-gem/60" />
+                Checking back on {checkBackWords(thread.check_back_on)}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: TodayPlant; onClose: () => void }) {
   const client = useQueryClient()
   const journal = useQuery({ queryKey: keys.journal(plant.id), queryFn: () => api.getJournal(plant.id) })
@@ -259,6 +304,7 @@ export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: To
             <PhotoInput potId={pot.id} plantId={plant.id} />
           </div>
           {journal.data.milestones.length > 0 && <Milestones milestones={journal.data.milestones} />}
+          {journal.data.threads.length > 0 && <Threads threads={journal.data.threads} />}
           <p className="pt-1 text-center text-sm font-semibold text-ink-soft">
             {count(journal.data.totals.watered, 'watering')} · Sheltered {count(journal.data.totals.sheltered, 'time')} ·{' '}
             {count(journal.data.totals.photos, 'photo')}

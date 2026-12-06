@@ -18,6 +18,10 @@ const DOTS: Record<LogAction, string> = {
   stage_changed: 'bg-leaf',
   grew: 'bg-leaf ring-leaf-soft!',
   photo: 'bg-coin',
+  noticed: 'bg-berry/60',
+  looked_better: 'bg-gem',
+  looked_same: 'bg-ink/30',
+  looked_worse: 'bg-berry/60',
 }
 
 export const usePotHistory = (potId: number) =>

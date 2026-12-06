@@ -38,6 +38,8 @@ import type {
   PotPhotoOut,
   ProfilePatch,
   Sighting,
+  Symptom,
+  SymptomOut,
   TodayOut,
   Town,
   UpgradeHomeOut,
@@ -129,6 +131,8 @@ export const api = {
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
   getJournal: (plantId: number) => json<Journal>(`/plants/${plantId}/journal`),
+  lookCloser: (plantId: number, symptom: Symptom) =>
+    send<SymptomOut>('POST', `/plants/${plantId}/symptoms`, { symptom }),
   markJournalSeen: (plantId: number) => request(`/plants/${plantId}/journal/seen`, { method: 'POST' }),
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),

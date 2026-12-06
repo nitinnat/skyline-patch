@@ -2,7 +2,7 @@ import logging
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Row, and_, or_, select
@@ -10,15 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.garden.growth import GROWTH
-from app.journal.schemas import CareTotals, JournalPhoto, Milestone
+from app.journal.schemas import CareThread, CareTotals, JournalPhoto, Milestone
+from app.journal.tips import care_tip
 from app.models import CareLog, Garden, LogAction, Plant, Stage, WeatherDay
-from app.quests.economy import FROST_F
+from app.quests.economy import CHECK_BACK_DAYS, FROST_F
 from app.quests.photos import photo_url
 
 logger = logging.getLogger(__name__)
 
 WATERINGS = (50, 100)
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
+OUTCOMES = {LogAction.looked_better: "better", LogAction.looked_same: "same", LogAction.looked_worse: "worse"}
 
 
 @dataclass
@@ -27,6 +29,7 @@ class Story:
     photos: list[JournalPhoto]
     milestones: list[Milestone]
     totals: CareTotals
+    threads: list[CareThread]
 
 
 def stage_before(action: LogAction, stage: Stage) -> Stage:
@@ -49,11 +52,20 @@ def frost_night(shelter: list[tuple[date, bool]], frosts: Iterable[date]) -> dat
     return None
 
 
-def tell(start: Stage, logs: Sequence[Row], frosts: set[date], today: date, zone: ZoneInfo) -> Story:
+def noticed(plant: Plant, symptom: str, day: date) -> CareThread:
+    return CareThread(
+        noticed_on=day,
+        symptom=symptom,
+        tip=care_tip(symptom, plant.name, plant.care_profile),
+        check_back_on=day + timedelta(days=CHECK_BACK_DAYS),
+    )
+
+
+def tell(plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone: ZoneInfo) -> Story:
     stages = [log for log in logs if log.action in STAGE_LOGS]
-    stage = stage_before(stages[0].action, Stage(stages[0].note)) if stages else start
+    stage = stage_before(stages[0].action, Stage(stages[0].note)) if stages else plant.stage
     reached = {stage}
-    photos, milestones, shelter = [], [], []
+    photos, milestones, shelter, threads = [], [], [], []
     watered = 0
     for log in logs:
         day = log.created_at.astimezone(zone).date()
@@ -74,6 +86,12 @@ def tell(start: Stage, logs: Sequence[Row], frosts: set[date], today: date, zone
                 shelter.append((day, log.action is LogAction.sheltered))
             case LogAction.photo:
                 photos.append(JournalPhoto(id=log.id, url=photo_url(log.photo_path), day=day, stage=stage))
+            case LogAction.noticed:
+                threads.append(noticed(plant, log.note, day))
+            case LogAction.looked_better | LogAction.looked_same | LogAction.looked_worse if (
+                threads and threads[-1].outcome is None
+            ):
+                threads[-1].outcome, threads[-1].outcome_on = OUTCOMES[log.action], day
     since = logs[0].created_at.astimezone(zone).date() if logs else None
     if frost := frost_night(shelter, (day for day in frosts if day <= today)):
         milestones.append(Milestone(kind="frost", day=frost))
@@ -81,7 +99,7 @@ def tell(start: Stage, logs: Sequence[Row], frosts: set[date], today: date, zone
         milestones.append(Milestone(kind="year", day=a_year_on(since)))
     milestones.sort(key=lambda milestone: milestone.day)
     totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos))
-    return Story(since, photos, milestones, totals)
+    return Story(since, photos, milestones, totals, threads)
 
 
 # A log is a plant's when it names the plant, or names no plant and was made on its pot since the plant arrived: a
@@ -113,7 +131,7 @@ async def stories(session: AsyncSession, garden: Garden, plants: Sequence[Plant]
         )
     )
     today, zone = garden_today(garden.timezone, now), ZoneInfo(garden.timezone)
-    return {plant.id: tell(plant.stage, logs[plant.id], frosts, today, zone) for plant in plants}
+    return {plant.id: tell(plant, logs[plant.id], frosts, today, zone) for plant in plants}
 
 
 async def fresh_milestones(session: AsyncSession, garden: Garden, plants: Sequence[Plant], now: datetime) -> set[int]:

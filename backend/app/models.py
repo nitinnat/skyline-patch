@@ -2,7 +2,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint, text, true
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint, false, text, true
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -82,6 +82,10 @@ class LogAction(StrEnum):
     stage_changed = "stage_changed"
     grew = "grew"
     photo = "photo"
+    noticed = "noticed"
+    looked_better = "looked_better"
+    looked_same = "looked_same"
+    looked_worse = "looked_worse"
 
 
 def str_enum(enum: type[StrEnum]) -> Enum:
@@ -214,6 +218,7 @@ class Quest(Base):
     status: Mapped[QuestStatus] = mapped_column(str_enum(QuestStatus), default=QuestStatus.open)
     answer: Mapped[str | None]
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    check_back: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class CareLog(Base):

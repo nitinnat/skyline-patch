@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.journal.service import a_year_on, frost_night, stage_before
-from app.models import CareLog, LogAction, Plant, Stage, WeatherDay
+from app.models import CareLog, Garden, LogAction, Plant, Stage, WeatherDay
 from tests.conftest import DEFAULT_NOW
 from tests.test_pot_photo import PNG
 
@@ -231,3 +231,48 @@ def test_the_starting_stage_is_the_step_before_the_first_stage_log(action, stage
 def test_a_year_on_from_a_leap_day_is_the_first_of_march():
     assert a_year_on(date(2024, 2, 29)) == date(2025, 3, 1)
     assert a_year_on(date(2025, 1, 10)) == date(2026, 1, 10)
+
+
+async def test_looking_closer_logs_the_symptom_and_gives_a_tip_without_coins(client, session, garden, pot, plant, caplog):
+    caplog.set_level(logging.INFO)
+
+    r = await client.post(f"/api/plants/{plant.id}/symptoms", json={"symptom": "drooping"})
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "log_id": 1,
+        "noticed_on": "2026-01-15",
+        "symptom": "drooping",
+        "tip": "The basil often droops when its soil dries out. Feel the soil, and if it is dry, give it a good "
+               "drink. It usually perks up within a few hours.",
+        "check_back_on": "2026-01-18",
+        "outcome": None,
+        "outcome_on": None,
+    }
+    row = (await session.execute(select(CareLog.action, CareLog.plant_id, CareLog.pot_id, CareLog.note))).one()
+    assert tuple(row) == (LogAction.noticed, plant.id, pot.id, "drooping")
+    assert await session.scalar(select(Garden.coins)) == 0
+    assert "[look_closer] plant=1 symptom=drooping log=1 check_back_on=2026-01-18" in caplog.messages
+
+
+async def test_looking_closer_needs_a_known_symptom_and_plant(client, session, plant):
+    assert (await client.post(f"/api/plants/{plant.id}/symptoms", json={"symptom": "dying"})).status_code == 422
+    assert (await client.post("/api/plants/999/symptoms", json={"symptom": "spots"})).status_code == 404
+    assert await session.scalar(select(CareLog.id)) is None
+
+
+async def test_the_journal_tells_each_look_closer_as_a_thread(client, session, garden, area, pot, plant):
+    await log(session, pot, LogAction.noticed, at(date(2026, 1, 2)), plant, "pests")
+    await log(session, pot, LogAction.looked_worse, at(date(2026, 1, 5)), plant)
+    await log(session, pot, LogAction.noticed, at(date(2026, 1, 5), hour=13), plant, "spots")
+    await log(session, pot, LogAction.looked_better, at(date(2026, 1, 9)), plant)
+    await log(session, pot, LogAction.noticed, at(date(2026, 1, 14)), plant, "crispy_edges")
+
+    threads = (await journal(client, plant))["threads"]
+
+    assert [(t["noticed_on"], t["symptom"], t["check_back_on"], t["outcome"], t["outcome_on"]) for t in threads] == [
+        ("2026-01-02", "pests", "2026-01-05", "worse", "2026-01-05"),
+        ("2026-01-05", "spots", "2026-01-08", "better", "2026-01-09"),
+        ("2026-01-14", "crispy_edges", "2026-01-17", None, None),
+    ]
+    assert all(t["tip"] for t in threads)

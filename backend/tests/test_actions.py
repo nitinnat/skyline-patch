@@ -476,12 +476,12 @@ async def test_look_in_something_off(client, session, plant):
 
 
 @pytest.mark.parametrize("extra", [{}, {"note": None}, {"note": ""}], ids=["no note", "null note", "empty note"])
-async def test_look_in_something_off_without_a_note_asks_for_a_photo(client, session, plant, extra):
+async def test_look_in_something_off_without_a_note_leads_to_looking_closer(client, session, plant, extra):
     look = await open_quest(client, "look_in")
 
     r = (await complete(client, look["id"], "something_off", **extra)).json()
 
-    assert r["message"] == "Thanks for looking. +5 coins. Add a photo so you remember what you saw."
+    assert r["message"] == "Thanks for looking. +5 coins. Let's look closer."
     assert r["coins_earned"] == 5 and r["coins"] == 5
 
 
@@ -703,3 +703,77 @@ async def test_a_refused_action_changes_nothing(client, session, pot, plant):
     assert (await complete(client, 1, "done")).status_code == 409
     assert (await complete(client, 2, "looks_good")).status_code == 409
     assert await coins(session) == 0 and await logs(session) == []
+
+
+async def notice(client, plant, symptom="drooping"):
+    r = await client.post(f"/api/plants/{plant.id}/symptoms", json={"symptom": symptom})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def todays_look_in(client) -> dict:
+    return next(q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "look_in")
+
+
+async def test_a_look_closer_is_checked_back_on_three_days_later(client, session, plant, set_now):
+    await complete(client, (await open_quest(client, "look_in"))["id"], "something_off")
+    await notice(client, plant, "yellow_leaves")
+    for day in (1, 2):
+        set_now(DEFAULT_NOW + timedelta(days=day))
+        assert (await todays_look_in(client))["check_back"] is False
+
+    set_now(DEFAULT_NOW + timedelta(days=3))
+    look = await todays_look_in(client)
+
+    assert look["check_back"] is True and look["title"] == "Check back on the basil"
+    assert look["reason"] == "Is the basil perking up? A few days ago you noticed yellow leaves."
+    assert look["reward_coins"] == 5
+
+
+@pytest.mark.parametrize(
+    ("answer", "logged", "message"),
+    [
+        ("better", LogAction.looked_better, "Lovely, glad it's perking up. +5 coins."),
+        ("same", LogAction.looked_same, "Thanks for checking. +5 coins. Let's look closer."),
+        ("worse", LogAction.looked_worse, "Thanks for checking. +5 coins. Let's look closer."),
+    ],
+)
+async def test_every_check_back_answer_pays_the_same(client, session, plant, set_now, answer, logged, message):
+    await notice(client, plant)
+    set_now(DEFAULT_NOW + timedelta(days=3))
+    look = await todays_look_in(client)
+
+    r = (await complete(client, look["id"], answer)).json()
+
+    assert r == action(2, 5, 5, message)
+    assert (await logs(session))[-1] == (logged, 1, 1, look["id"], None)
+
+
+async def test_a_check_back_closes_the_thread(client, session, plant, set_now):
+    await notice(client, plant)
+    set_now(DEFAULT_NOW + timedelta(days=3))
+    await complete(client, (await todays_look_in(client))["id"], "same")
+    set_now(DEFAULT_NOW + timedelta(days=4))
+
+    assert (await todays_look_in(client))["check_back"] is False
+
+
+async def test_an_unanswered_check_back_asks_again_the_next_day_without_penalty(client, session, plant, set_now):
+    await notice(client, plant)
+    set_now(DEFAULT_NOW + timedelta(days=3))
+    await todays_look_in(client)
+    set_now(DEFAULT_NOW + timedelta(days=4))
+
+    assert (await todays_look_in(client))["check_back"] is True
+    assert await coins(session) == 0
+
+
+async def test_check_back_and_look_in_answers_do_not_mix(client, session, plant, set_now):
+    assert (await complete(client, (await todays_look_in(client))["id"], "better")).status_code == 422
+    await notice(client, plant)
+    set_now(DEFAULT_NOW + timedelta(days=3))
+    look = await todays_look_in(client)
+
+    assert (await complete(client, look["id"], "looks_good")).status_code == 422
+    assert (await complete(client, look["id"], "something_off")).status_code == 422
+    assert await coins(session) == 0

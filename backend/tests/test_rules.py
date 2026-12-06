@@ -10,6 +10,7 @@ from app.quests.rules import (
     PotFacts,
     QuestDraft,
     bring_out_ready,
+    check_back_due,
     generate_quests,
     last_wet_on,
     least_recently_seen,
@@ -28,8 +29,8 @@ MILD = {wx(i).day: wx(i) for i in range(-2, 4)}
 def pick_look_in(pots):
     found = least_recently_seen(pots)
     return found and (found[0].id, found[1].id)
-def plant(id=1, name="basil", stage=Stage.growing, interval=3, lo=40, hi=95, wind=30, looked=None, light=None):
-    return PlantFacts(id, name, stage, interval, lo, hi, wind, looked, light)
+def plant(id=1, name="basil", stage=Stage.growing, interval=3, lo=40, hi=95, wind=30, looked=None, light=None, noticed=None):
+    return PlantFacts(id, name, stage, interval, lo, hi, wind, looked, light, noticed)
 def pot(id=1, size=PotSize.M, sheltered=False, factor=1.0, sun=Sun.SE, rain=True, plants=None, watered=None, soil_wet=None, created=None, spans=(), indoor=False):
     return PotFacts(id, size, sheltered, factor, sun, rain, (plant(),) if plants is None else plants, watered, soil_wet, created, spans, indoor)
 
@@ -900,3 +901,44 @@ def test_an_outdoor_look_in_has_no_light_note():
 )
 def test_light_note_reads_the_window(light, window, note):
     assert light_note(light, window) == note
+
+
+def look_ins(pots):
+    return [q for q in generate_quests(pots, MILD, D) if q.kind is QuestKind.look_in]
+
+
+def test_check_back_waits_three_days_after_noticing():
+    assert check_back_due([pot(plants=(plant(noticed=(ago(2), "drooping")),))], D) is None
+    assert check_back_due([pot(plants=(plant(noticed=(ago(3), "drooping")),))], D) is not None
+    assert check_back_due([pot(plants=(plant(noticed=(ago(9), "drooping")),))], D) is not None
+
+
+def test_nothing_noticed_means_no_check_back():
+    assert check_back_due([pot()], D) is None
+    assert [q.check_back for q in look_ins([pot()])] == [False]
+
+
+def test_a_due_check_back_takes_the_days_look_in():
+    pots = [pot(1, plants=(plant(1, looked=ago(1), noticed=(ago(3), "yellow_leaves")),)), pot(2, plants=(plant(2, "okra"),))]
+
+    assert look_ins(pots) == [
+        QuestDraft(
+            QuestKind.look_in, 1, 1, "Is the basil perking up? A few days ago you noticed yellow leaves.", 5, True
+        )
+    ]
+
+
+def test_check_back_goes_to_the_longest_waiting_then_lowest_plant():
+    pots = [
+        pot(1, plants=(plant(5, noticed=(ago(3), "spots")), plant(2, noticed=(ago(4), "pests")))),
+        pot(2, plants=(plant(1, noticed=(ago(4), "pests")),)),
+    ]
+
+    assert [(q.pot_id, q.plant_id) for q in look_ins(pots)] == [(2, 1)]
+
+
+def test_a_check_back_pays_the_same_as_any_look_in():
+    pots = [pot(plants=(plant(noticed=(ago(3), "not_growing")),))]
+
+    assert look_ins(pots)[0].reward_coins == look_ins([pot()])[0].reward_coins
+    assert look_ins(pots)[0].reason == "Is the basil perking up? A few days ago you noticed it not growing much."
