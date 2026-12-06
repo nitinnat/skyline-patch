@@ -3,14 +3,15 @@ import type { Season } from './season'
 export type Body = 'butterfly' | 'bee' | 'bird' | 'moth'
 export type Lure = 'blooms' | 'bath' | 'pond' | 'lamp' | 'arch'
 
-// Each part of a body takes its colour from its visitor; a part a visitor lacks (a crest, swallowtails, a dragonfly's
-// long abdomen) is left out. The order is the column order of the shader's paint table.
+// Each part of a body takes its colour from its visitor; a part a visitor lacks (a crest, an owl's round face and ear
+// tufts, swallowtails, a dragonfly's long abdomen) is left out. The order is the column order of the shader's paint
+// table.
 export const PARTS = {
-  bird: ['back', 'belly', 'crown', 'mask', 'cheek', 'wing', 'tail', 'beak', 'legs', 'crest'],
+  bird: ['back', 'belly', 'crown', 'mask', 'cheek', 'wing', 'tail', 'beak', 'legs', 'crest', 'hood', 'disc', 'eyes', 'pupils', 'tufts'],
   butterfly: ['body', 'base', 'band', 'tip', 'hind', 'edge', 'tails'],
   bee: ['dark', 'light', 'head', 'wings', 'thorax', 'abdomen', 'blades'],
 } as const
-export const ZONES = 10
+export const ZONES = 15
 
 type Part<B extends keyof typeof PARTS> = (typeof PARTS)[B][number]
 export type Paint<B extends keyof typeof PARTS = keyof typeof PARTS> = Partial<Record<Part<B>, number>>
@@ -141,7 +142,21 @@ export const VISITORS: Visitor[] = [
     rarity: 1,
     size: 1.25,
     night: true,
-    paint: { back: 0x7f7c76, belly: 0xc9c3b6, crown: 0x716e69, mask: 0xb9b2a4, cheek: 0xa8a194, wing: 0x6c6964, tail: 0x63615c, beak: 0x9c9466 },
+    paint: {
+      back: 0x7f7c76,
+      belly: 0xc9c3b6,
+      crown: 0x716e69,
+      mask: 0xb9b2a4,
+      cheek: 0xa8a194,
+      wing: 0x6c6964,
+      tail: 0x63615c,
+      beak: 0x8a8460,
+      hood: 0x77746e,
+      disc: 0xb5ae9f,
+      eyes: 0xe8c23a,
+      pupils: 0x1a1816,
+      tufts: 0x6f6c66,
+    },
   },
   {
     key: 'great_horned_owl',
@@ -152,7 +167,21 @@ export const VISITORS: Visitor[] = [
     rarity: 0.6,
     size: 1.6,
     night: true,
-    paint: { back: 0x6e5641, belly: 0xc4a982, crown: 0x5f4a37, mask: 0xb98a57, cheek: 0xe2d7c2, wing: 0x5d4836, tail: 0x574333, beak: 0x2e2a26 },
+    paint: {
+      back: 0x6e5641,
+      belly: 0xc4a982,
+      crown: 0x5f4a37,
+      mask: 0xb98a57,
+      cheek: 0xe2d7c2,
+      wing: 0x5d4836,
+      tail: 0x574333,
+      beak: 0x2e2a26,
+      hood: 0x684f3b,
+      disc: 0xbf8a52,
+      eyes: 0xf0b62a,
+      pupils: 0x1a1816,
+      tufts: 0x5a4433,
+    },
   },
   {
     key: 'monarch',
