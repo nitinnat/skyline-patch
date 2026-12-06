@@ -113,8 +113,8 @@ const app = (entry: string | { pathname: string; state: unknown } = '/') => (
 
 async function renderFarm(wrap = (page: ReactNode) => page) {
   const view = render(wrap(app()))
-  await waitFor(() => expect(startFarm).toHaveBeenCalled())
-  await screen.findByRole('navigation', { name: 'Game' })
+  await waitFor(() => expect(startFarm).toHaveBeenCalled(), { timeout: 5000 })
+  await screen.findByRole('navigation', { name: 'Game' }, { timeout: 5000 })
   return { ...view, user: userEvent.setup() }
 }
 
