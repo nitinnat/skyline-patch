@@ -140,8 +140,8 @@ export const api = {
   buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
   upgradeHome: (key: string) => send<UpgradeHomeOut>('POST', '/farm/home/upgrade', { key }),
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
-  placeDecoration: (id: number, x: number, y: number) =>
-    send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y }),
+  placeDecoration: (id: number, x: number, y: number, turns: number) =>
+    send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>
     send<Landscaped>('POST', '/farm/landscape', { kind, spots }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),

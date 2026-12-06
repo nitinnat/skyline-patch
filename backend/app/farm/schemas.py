@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.garden.schemas import Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
@@ -87,6 +87,7 @@ class DecorationOut(Out):
     item_key: str
     x: int | None
     y: int | None
+    turns: int
 
 
 Layer = Literal["ground", "plant", "edge_n", "edge_w"]
@@ -179,6 +180,7 @@ class UpgradeHomeOut(BaseModel):
 class PlaceIn(BaseModel):
     x: int
     y: int
+    turns: int = Field(default=0, ge=0, le=3)
 
 
 class LandBought(BaseModel):

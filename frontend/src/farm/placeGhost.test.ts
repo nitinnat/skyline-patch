@@ -93,3 +93,31 @@ test('a ghost sent away rises and shrinks out within a moment', () => {
   expect(run(subject, 0.3)).toEqual(['done'])
   expect(subject.model.scale.x).toBe(0)
 })
+
+const HAMMOCK = { ...POND, key: 'hammock', w: 2, h: 1 }
+
+test('a turned ghost hovers over the middle of its turned footprint', () => {
+  const subject = new PlaceGhost(3, HAMMOCK, new THREE.Group(), SPOT, true, { turns: 1 })
+
+  expect(subject.size).toEqual({ w: 1, h: 2 })
+  expect(subject.model.position.x).toBeCloseTo(4.5)
+  expect(subject.model.position.z).toBeCloseTo(7)
+
+  subject.turn(2)
+  subject.tick(1 / 60)
+  expect(subject.size).toEqual({ w: 2, h: 1 })
+  expect(subject.model.position.x).toBeCloseTo(5)
+})
+
+test('a ghost picked up off the ground rises from it, and says once it is back over a spot it is held at', () => {
+  const subject = new PlaceGhost(3, POND, new THREE.Group(), SPOT, false, { from: 0 })
+
+  expect(subject.model.position.y).toBe(0)
+  subject.aim({ x: 9, y: 6 })
+  run(subject, 0.05)
+  subject.send({ type: 'hold', at: SPOT })
+  expect(subject.over).toBe(false)
+
+  run(subject, 1.5)
+  expect(subject.over).toBe(true)
+})

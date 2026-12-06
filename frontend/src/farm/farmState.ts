@@ -1,9 +1,10 @@
 import type { AlbumTab } from './Album'
 import type { Interaction, Owned, Point } from './grid'
+import { nextTurn } from './turns'
 
-// A placement: `lift` while a just-bought item rises off the closing shop, `aim` while the owner picks a spot, and
-// `save` while the chosen spot is saved.
-export type Placement = { chosen: Owned; step: 'lift' | 'aim' } | { chosen: Owned; step: 'save'; at: Point }
+// A placement: `lift` while a just-bought item rises off the closing shop, `aim` while the owner picks a spot and
+// turns it, and `save` while the chosen spot is saved.
+export type Placement = { chosen: Owned; turns: number } & ({ step: 'lift' | 'aim' } | { step: 'save'; at: Point })
 
 // What the farm page is doing (playing, arranging or placing a decoration) and the one panel or sheet it shows.
 // Arranging clears the panel and any placement by construction; the desktop Today panel is separate and persistent.
@@ -33,6 +34,7 @@ export type FarmAction =
   | { type: 'play' }
   | { type: 'bought'; chosen: Owned }
   | { type: 'place'; chosen: Owned }
+  | { type: 'turn' }
   | { type: 'save'; at: Point }
   | { type: 'refused' }
   | { type: 'placed'; chosen: Owned }
@@ -67,17 +69,21 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       return { mode: PLAY, overlay: mode.kind === 'edit' ? NONE : overlay }
     case 'bought':
       return mode.kind === 'play' && overlay.kind === 'shop'
-        ? { mode: { kind: 'place', chosen: action.chosen, step: 'lift' }, overlay }
+        ? { mode: { kind: 'place', chosen: action.chosen, turns: action.chosen.decoration.turns, step: 'lift' }, overlay }
         : state
     case 'place':
-      return { mode: { kind: 'place', chosen: action.chosen, step: 'aim' }, overlay }
+      return { mode: { kind: 'place', chosen: action.chosen, turns: action.chosen.decoration.turns, step: 'aim' }, overlay }
+    case 'turn':
+      return mode.kind === 'place' && mode.step === 'aim'
+        ? { mode: { ...mode, turns: nextTurn(mode.turns) }, overlay }
+        : state
     case 'save':
       return mode.kind === 'place' && mode.step === 'aim'
-        ? { mode: { kind: 'place', chosen: mode.chosen, step: 'save', at: action.at }, overlay }
+        ? { mode: { kind: 'place', chosen: mode.chosen, turns: mode.turns, step: 'save', at: action.at }, overlay }
         : state
     case 'refused':
       return mode.kind === 'place' && mode.step === 'save'
-        ? { mode: { kind: 'place', chosen: mode.chosen, step: 'aim' }, overlay }
+        ? { mode: { kind: 'place', chosen: mode.chosen, turns: mode.turns, step: 'aim' }, overlay }
         : state
     case 'placed':
       return mode.kind === 'place' && mode.step === 'save' && mode.chosen === action.chosen ? { mode: PLAY, overlay } : state

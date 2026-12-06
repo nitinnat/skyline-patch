@@ -16,6 +16,7 @@ export interface ViewInset {
 export interface PlaceMode {
   id: number
   at: Point | null
+  turns: number
 }
 
 export interface CellRect {
@@ -33,6 +34,10 @@ type Events = {
   'move-pot': { potId: number; x: number; y: number }
   'move-pot-result': { potId: number; ok: boolean }
   'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' | 'changed' }
+  'open-decoration': number
+  'move-decoration': { id: number; x: number; y: number }
+  'move-decoration-result': { id: number; ok: boolean }
+  'move-decoration-refused': number
   'clear-selection': null
   yards: { areaId: number; name: string }[]
   'focus-yard': number
@@ -70,6 +75,7 @@ type Events = {
   'set-view-inset': ViewInset
   'pot-long-press': number
   'sheet-pot': number | null
+  'sheet-decoration': number | null
   'zoom-by': number
   'find-hero': null
   overview: null
@@ -97,6 +103,10 @@ const listeners: Listeners = {
   'move-pot': new Set(),
   'move-pot-result': new Set(),
   'move-pot-refused': new Set(),
+  'open-decoration': new Set(),
+  'move-decoration': new Set(),
+  'move-decoration-result': new Set(),
+  'move-decoration-refused': new Set(),
   'clear-selection': new Set(),
   yards: new Set(),
   'focus-yard': new Set(),
@@ -131,6 +141,7 @@ const listeners: Listeners = {
   'set-view-inset': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
+  'sheet-decoration': new Set(),
   'zoom-by': new Set(),
   'find-hero': new Set(),
   overview: new Set(),

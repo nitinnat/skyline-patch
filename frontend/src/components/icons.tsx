@@ -115,6 +115,12 @@ export const MoveIcon = (p: IconProps) => (
   </Line>
 )
 
+export const TurnIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4" />
+  </Line>
+)
+
 export const LayoutIcon = (p: IconProps) => (
   <Line {...p}>
     <rect x="3.5" y="3.5" width="17" height="17" rx="3" />

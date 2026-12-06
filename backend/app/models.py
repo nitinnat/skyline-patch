@@ -247,6 +247,7 @@ class OwnedDecoration(Base):
     item_key: Mapped[str]
     x: Mapped[int | None]
     y: Mapped[int | None]
+    turns: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class LandPlot(Base):

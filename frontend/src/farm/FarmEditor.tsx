@@ -2,8 +2,8 @@ import { Menu } from '@base-ui/react/menu'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
-import { invalidateGarden } from '../api/queries'
-import type { Area } from '../api/types'
+import { invalidateGarden, keys } from '../api/queries'
+import type { Area, Decoration, FarmOut } from '../api/types'
 import { CheckIcon, LayoutIcon, LeafIcon, PlusIcon } from '../components/icons'
 import type { Cover } from '../components/Sheet'
 import { play } from '../components/sound'
@@ -13,11 +13,15 @@ import type { Rect } from '../setup/footprint'
 import { type PickerTarget, PlantPicker } from '../setup/PlantPicker'
 import { PotPanel } from '../setup/PotPanel'
 import { bridge } from './bridge'
+import { DecorationSheet } from './DecorationSheet'
+import { owned } from './grid'
 import { LandscapeTray } from './LandscapeTray'
+import { shedNames } from './shedLabels'
 
 type Mode =
   | { kind: 'idle' }
   | { kind: 'pot'; potId: number }
+  | { kind: 'decoration'; id: number }
   | { kind: 'pick'; areaId: number; target: PickerTarget; back?: number }
   | { kind: 'move'; potId: number }
   | { kind: 'landscape' }
@@ -70,11 +74,13 @@ function AddSeveral({ areas, onPick }: { areas: Area[]; onPick: (areaId: number)
 
 export function FarmEditor({
   areas,
+  farm,
   onDone,
   onCover,
   scene,
 }: {
   areas: Area[]
+  farm: FarmOut
   onDone: () => void
   onCover: (cover: Cover) => void
   scene: number
@@ -106,15 +112,37 @@ export function FarmEditor({
     setNotice(null)
     move.mutate({ id, x, y })
   }
+  const decorations = owned(farm)
+  const names = shedNames(decorations)
+  const moveDecoration = useMutation({
+    mutationFn: ({ id, x, y, turns }: Decoration & { x: number; y: number }) => api.placeDecoration(id, x, y, turns),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.farm }),
+    onSuccess: (_, { id }) => {
+      bridge.emit('move-decoration-result', { id, ok: true })
+      play('drop')
+    },
+    onError: (error, { id }) => {
+      bridge.emit('move-decoration-result', { id, ok: false })
+      setNotice(error.message)
+      play('deny')
+    },
+  })
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
   const chosen = mode.kind === 'pot' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
   const moving = mode.kind === 'move' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
+  const opened = mode.kind === 'decoration' ? decorations.findIndex(({ decoration }) => decoration.id === mode.id) : -1
   const sheetPot = chosen?.pot.id ?? null
 
   useEffect(() => {
     bridge.emit('sheet-pot', sheetPot)
     return () => bridge.emit('sheet-pot', null)
   }, [sheetPot])
+
+  const sheetDecoration = opened >= 0 ? decorations[opened].decoration.id : null
+  useEffect(() => {
+    bridge.emit('sheet-decoration', sheetDecoration)
+    return () => bridge.emit('sheet-decoration', null)
+  }, [sheetDecoration])
 
   useEffect(() => {
     const offs = [
@@ -132,6 +160,23 @@ export function FarmEditor({
         play('deny')
         setNotice(REFUSED[reason])
       }),
+      bridge.on('move-decoration', ({ id, x, y }) => {
+        const entry = decorations.find(({ decoration }) => decoration.id === id)
+        if (!entry) return
+        setNotice(null)
+        moveDecoration.mutate({ ...entry.decoration, x, y })
+      }),
+      bridge.on('move-decoration-refused', () => {
+        play('deny')
+        setNotice(REFUSED.occupied)
+      }),
+      bridge.on('open-decoration', (id) => {
+        setNotice(null)
+        if (moving) return
+        play('open')
+        if (selection) clearSelection()
+        setMode({ kind: 'decoration', id })
+      }),
       bridge.on('open-pot', (potId) => {
         setNotice(null)
         if (moving) return
@@ -148,7 +193,7 @@ export function FarmEditor({
   // On a laptop the cards step left of the open sheet (27rem wide) so it never covers the button that opened it.
   const card =
     'glass pointer-events-auto w-full max-w-xl rounded-[1.25rem] transition-[margin] duration-[450ms] ease-(--ease-drawer) ' +
-    (mode.kind === 'pick' || chosen ? 'lg:mr-[27.75rem]' : '')
+    (mode.kind === 'pick' || chosen || opened >= 0 ? 'lg:mr-[27.75rem]' : '')
   return (
     <>
       {selection && area && (
@@ -186,7 +231,7 @@ export function FarmEditor({
             <p role="status" className="text-[0.8125rem] font-semibold text-ink-soft">
               {moving
                 ? 'Tap a free spot in the same yard.'
-                : 'Drag across free squares to plant. Drag a pot to move it, or tap it to change it.'}
+                : 'Drag across free squares to plant. Drag a pot or decoration to move it, or tap it to change it.'}
             </p>
           </div>
           {moving ? (
@@ -247,6 +292,16 @@ export function FarmEditor({
               back: chosen.pot.id,
             })
           }
+        />
+      )}
+      {opened >= 0 && (
+        <DecorationSheet
+          key={decorations[opened].decoration.id}
+          entry={decorations[opened]}
+          name={names[opened]}
+          layout={farm.layout}
+          onCover={onCover}
+          onClose={idle}
         />
       )}
       {mode.kind === 'pick' && (

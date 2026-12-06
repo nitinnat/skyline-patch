@@ -90,7 +90,7 @@ async def place(
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
 ) -> OwnedDecoration:
-    decoration = await place_decoration(session, garden, decoration_id, body.x, body.y)
+    decoration = await place_decoration(session, garden, decoration_id, body.x, body.y, body.turns)
     await session.commit()
     return decoration
 
