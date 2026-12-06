@@ -558,6 +558,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             }}
             onLocation={openLocation}
             onClose={() => dispatch({ type: 'close', kind: 'weather' })}
+            onCover={setCover}
           />
         </ErrorBoundary>
       )}
@@ -605,6 +606,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               else openToday()
             }}
             onClose={() => dispatch({ type: 'close', kind: 'land' })}
+            onCover={setCover}
           />
         </ErrorBoundary>
       )}
@@ -638,6 +640,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             }}
             onItem={(key) => openShop([key])}
             onClose={() => dispatch({ type: 'close', kind: 'album' })}
+            onCover={setCover}
           />
         </ErrorBoundary>
       )}
@@ -649,6 +652,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             show('Location saved.')
           }}
           onClose={() => dispatch({ type: 'close', kind: 'location' })}
+          onCover={setCover}
         />
       )}
       <LookCloser />

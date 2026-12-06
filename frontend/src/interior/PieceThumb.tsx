@@ -25,10 +25,13 @@ export function PieceThumb({
   return (
     <div
       aria-hidden
-      className={`relative shrink-0 overflow-hidden rounded-[0.9rem] bg-radial-[at_50%_40%] from-white to-floor ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-[0.9rem] bg-radial-[at_50%_40%] from-[#fbf0d9] to-[#e6cfa2] ${className}`}
     >
       {url ? (
-        <img src={url} alt="" className="absolute inset-0 size-full object-contain transition-opacity duration-300 starting:opacity-0" />
+        <>
+          <span data-shadow aria-hidden className="absolute inset-x-[28%] bottom-[10%] h-[8%] rounded-full bg-ink/25 blur-[2px]" />
+          <img src={url} alt="" className="absolute inset-0 size-full object-contain transition-opacity duration-300 starting:opacity-0" />
+        </>
       ) : (
         <span className={`absolute inset-0 grid place-items-center text-ink-soft ${url === undefined ? 'opacity-40' : ''}`}>
           {kind === 'decoration' ? <DecorationIcon item={item} size={30} /> : <ArmchairIcon size={30} />}

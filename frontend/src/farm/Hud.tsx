@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Condition, TodayOut, WeatherNow } from '../api/types'
 import { CheckIcon, ChevronIcon, ConditionIcon, PinIcon, WindIcon } from '../components/icons'
-import { Sheet } from '../components/Sheet'
+import { type Cover, Sheet } from '../components/Sheet'
 import { keysOf } from '../labels'
 import { type SeasonNow, seasonLabel } from '../world/season'
 import { sunPhase } from '../world/sun'
@@ -148,12 +148,14 @@ export function WeatherSheet({
   onChoose,
   onLocation,
   onClose,
+  onCover,
   ...props
 }: ChipProps & {
   season: SeasonNow
   onChoose: (choice: Choice) => void
   onLocation: () => void
   onClose: () => void
+  onCover?: (cover: Cover) => void
 }) {
   const { today, now, choice } = props
   const isLive = choice === 'live'
@@ -191,6 +193,7 @@ export function WeatherSheet({
       snap
       compact={WEATHER_COMPACT}
       onClose={onClose}
+      onCover={onCover}
     >
       {/* A scrolling row as a grid item of its own collapses while the compact sheet clips the content. */}
       <div role="group" aria-label="Weather on the farm" className="min-w-0">
