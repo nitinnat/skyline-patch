@@ -4,6 +4,7 @@ import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { SeasonNow } from '../world/season'
 import { bridge, type PlaceMode } from './bridge'
+import type { CameraView } from './farmCamera'
 
 export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
 
@@ -20,10 +21,11 @@ interface SceneState {
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
 // the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
-// counts the starts, for effects that must repeat themselves to every new scene.
+// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view.
 export function useFarmScene(where: { latitude: number; longitude: number; timezone: string }, state: SceneState) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(state)
+  const view = useRef<CameraView>(undefined)
   const [game, setGame] = useState<Game>('loading')
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
@@ -43,7 +45,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
         if (gone || !holder.current) return
         const { farm: current, editing: arranging, placing: chosen, season } = latest.current
         setPlace({ kind: 'farm' })
-        stop = startWorld(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season })
+        stop = startWorld(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season, view })
         setGame('ready')
         setGeneration((count) => count + 1)
       })
