@@ -187,3 +187,17 @@ test('a picked town can still be swapped for where you are', async () => {
   expect(await screen.findByText('Fernhollow')).toBeInTheDocument()
   expect(screen.queryByText('Demo Town')).not.toBeInTheDocument()
 })
+
+test('the location sheet reports the cover it takes to the farm, and clears it once it closes', () => {
+  const onCover = vi.fn()
+  const { unmount } = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LocationSheet garden={demoGarden} onSaved={vi.fn()} onClose={vi.fn()} onCover={onCover} />
+    </QueryClientProvider>,
+  )
+  expect(onCover).toHaveBeenCalled()
+
+  unmount()
+
+  expect(onCover).toHaveBeenLastCalledWith({ bottom: 0, right: 0 })
+})

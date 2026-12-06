@@ -119,6 +119,18 @@ test('a piece bought or brought out says Cancel, like a move, and nowhere to go 
   expect(bar.getByText('No free floor for it right now.')).toBeInTheDocument()
 })
 
+test('a piece missing from the farm cancels its placing and says so, leaving no bar and no placing behind', () => {
+  const { modes } = mount()
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+  act(() => bridge.emit('furnish-piece', { id: 999, turns: 0 }))
+
+  expect(screen.queryByRole('region', { name: 'Place a piece' })).not.toBeInTheDocument()
+  expect(modes).toHaveBeenLastCalledWith(null)
+  expect(ways.onToast).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Arrange'))
+  warn.mockRestore()
+})
+
 test('an empty cottage Arrange offers the Shop, which ends Arrange', async () => {
   const { user } = mount({ ...structuredClone(demoFarm), furniture: [] })
   await user.click(screen.getByRole('button', { name: 'Arrange' }))

@@ -183,6 +183,23 @@ test('with a sheet over the door, the way out is pinned to the edge of the view 
   expect(at?.y).toBeLessThanOrEqual(120)
 })
 
+test('with a sheet just below the door, the way out is an arrow clear of the sheet, not a tag half under it', () => {
+  const { scene } = mount()
+  const door = vi.fn()
+  offs.push(bridge.on('door-at', door))
+  scene.setInset({ left: 0, right: 0, top: 0, bottom: 0 })
+  run(scene, 1)
+  const step = door.mock.lastCall?.[0]
+  const top = (step?.y ?? 0) + 10
+
+  scene.setInset({ left: 0, right: 0, top: 0, bottom: 600 - top })
+  run(scene, 0.1)
+
+  const at = door.mock.lastCall?.[0]
+  expect(at?.angle).toEqual(expect.any(Number))
+  expect(at?.y).toBeLessThanOrEqual(top - 28 + 0.5)
+})
+
 test('the hearth and the loft ladder are built in as the home level reaches them', () => {
   const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: 0 })
   const triangles = () => {
@@ -298,6 +315,40 @@ test('the frame stays put as covers come and go, Arrange included, so the next t
     scene.setInset(inset)
     expect(scene.framing(spot)).toEqual(before)
   }
+})
+
+test.each([
+  ['shop', 0],
+  ['shed', 0],
+  ['shop', 388],
+  ['shed', 388],
+] as const)('on a laptop the whole %s floor slides clear of its sheet as it opens, and back as it closes (Today panel %ipx)', (building, panel) => {
+  const { scene, stage } = mount(structuredClone(demoFarm), false, [1440, 900], building)
+  const rest = { left: panel, right: 0, top: 90, bottom: 110 }
+  const sheet = { ...rest, right: 444 }
+  const { width, depth } = extent(INTERIORS[building].plan)
+  const corners = [[-0.3, 0, 0], [width + 0.3, 0, 0], [width + 0.3, 0, depth], [-0.3, 0, depth]]
+  const across = () => {
+    stage.camera.updateMatrixWorld()
+    const xs = corners.map(([x, y, z]) => ((new THREE.Vector3(x, y, z).project(stage.camera).x + 1) / 2) * 1440)
+    return { left: Math.min(...xs), right: Math.max(...xs) }
+  }
+  scene.setInset(rest)
+  run(scene, 1)
+  const open = across()
+  expect(open.right).toBeGreaterThan(1440 - sheet.right)
+
+  scene.setInset(sheet)
+  run(scene, 1 / 30)
+  expect(across().right).toBeLessThan(open.right)
+  expect(across().right).toBeGreaterThan(1440 - sheet.right)
+  run(scene, 2)
+  expect(across().right).toBeLessThan(1440 - sheet.right)
+  expect(across().left).toBeGreaterThan(panel)
+
+  scene.setInset(rest)
+  run(scene, 2)
+  expect(across().right).toBeCloseTo(open.right, -1)
 })
 
 const potAt = (stage: Stage, potId: number) => {

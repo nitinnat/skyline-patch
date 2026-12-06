@@ -10,6 +10,7 @@ from app.season import season_on
 
 FIRST_MONTHS = 90
 LONGEST_WAIT = 10
+FIRST_WEEKS = 6
 SAVINGS_DAYS = 14
 FORTNIGHT = 14
 LONGEST_IDLE = 21
@@ -42,6 +43,23 @@ def test_something_new_to_buy_every_ten_days_through_the_first_three_months(year
     waits = [(start, end) for start, end in zip(buys, buys[1:]) if end - start > LONGEST_WAIT]
 
     assert waits == [], f"Nothing bought between days {waits}.\n{weekly_table(year)}"
+
+
+def test_every_week_of_the_first_six_weeks_brings_a_piece_he_did_not_have(year):
+    owned: set[str] = set()
+    quiet = []
+    for week in range(FIRST_WEEKS):
+        bought = {key for day in year[week * 7 : week * 7 + 7] for key in day.bought}
+        if not bought - owned:
+            quiet.append(week + 1)
+        owned |= bought
+
+    assert quiet == [], f"Nothing new in weeks {quiet}.\n{weekly_table(year)}"
+
+
+def test_levels_two_and_three_each_add_pieces_to_the_shop():
+    for level in (2, 3):
+        assert len([item for item in CATALOGUE if item.level == level and not item.season]) >= 4, level
 
 
 def assert_no_pile_up(played):

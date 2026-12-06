@@ -46,7 +46,7 @@ test('the album opens on the tab asked for, and its tabs hold the level, field g
   expect(sheet.getByRole('button', { name: 'Take a postcard' })).toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Field guide' }))
-  expect(sheet.getByText('0 of 24')).toBeInTheDocument()
+  expect(sheet.getByText('0 of 27')).toBeInTheDocument()
   expect(sheet.queryByRole('button', { name: 'Take a postcard' })).not.toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Collection' }))
@@ -54,4 +54,28 @@ test('the album opens on the tab asked for, and its tabs hold the level, field g
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Level' }))
   expect(sheet.getByRole('region', { name: 'New in the shop at level 3' })).toBeInTheDocument()
+})
+
+test('the album reports the cover it takes to the farm, and clears it once it closes', () => {
+  const onCover = vi.fn()
+  const { unmount } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AlbumSheet
+        open="level"
+        farm={demoFarm}
+        sightings={[]}
+        timezone="America/Chicago"
+        season="spring"
+        postcards={{ canSnap: true, snapping: false, onSnap: () => {} }}
+        onItem={() => {}}
+        onClose={() => {}}
+        onCover={onCover}
+      />
+    </QueryClientProvider>,
+  )
+  expect(onCover).toHaveBeenCalled()
+
+  unmount()
+
+  expect(onCover).toHaveBeenLastCalledWith({ bottom: 0, right: 0 })
 })

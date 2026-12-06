@@ -78,12 +78,14 @@ type Events = {
   'home-at': { x: number; y: number }
   'set-sightings': string[]
   'visitor-met': { key: string; name: string; slot: number }
+  'visitors-about': string[]
   'show-visitor': number
   'hold-home': null
   'show-upgrade': number
   'visitor-at': { x: number; y: number }
   'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
+  veiled: boolean
   'pot-long-press': number
   'sheet-pot': number | null
   'sheet-decoration': number | null
@@ -156,12 +158,14 @@ const listeners: Listeners = {
   'home-at': new Set(),
   'set-sightings': new Set(),
   'visitor-met': new Set(),
+  'visitors-about': new Set(),
   'show-visitor': new Set(),
   'hold-home': new Set(),
   'show-upgrade': new Set(),
   'visitor-at': new Set(),
   'land-at': new Set(),
   'set-view-inset': new Set(),
+  veiled: new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
   'sheet-decoration': new Set(),

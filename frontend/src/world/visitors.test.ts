@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import { census } from './flock'
+import { census, spotsFor } from './flock'
 import { SEASONS, type Season } from './season'
-import { type Body, drewIt, type Habitat, hint, type Sky, type Spot, VISITORS, visitorsOf, weight, welcome } from './visitors'
+import { type Body, drewIt, type Habitat, hint, nocturnal, type Sky, type Spot, VISITORS, visitorsOf, weight, welcome } from './visitors'
 
 const spots = (n: number, y = 0): Spot[] => Array.from({ length: n }, (_, i) => ({ x: i, y, z: 0 }))
 
@@ -26,9 +26,9 @@ const allowed = (body: Body, habitat: Habitat, sky: Sky) =>
     .filter((visitor) => welcome(visitor, habitat, sky))
     .map(({ key }) => key)
 
-test('the guide holds twenty-four visitors, each with its own key', () => {
-  expect(VISITORS).toHaveLength(24)
-  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(24)
+test('the guide holds twenty-seven visitors, each with its own key', () => {
+  expect(VISITORS).toHaveLength(27)
+  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(27)
   expect(VISITORS.every(({ key }) => /^[a-z_]+$/.test(key))).toBe(true)
 })
 
@@ -75,12 +75,14 @@ test('summer nights bring moths to a light; without one no moth comes', () => {
   expect(census(blooming, night('summer')).moth).toBe(0)
 })
 
-test('winter nights, and winter days, allow no insects', () => {
+test('winter allows no butterflies or bees, and only the winter moth flies on its cold nights', () => {
   for (const sky of [night('winter'), { ...night('winter'), cold: false }, day('winter'), { ...day('winter'), cold: false }]) {
-    const { butterfly, bee, moth } = census(full, sky)
-    expect([butterfly, bee, moth]).toEqual([0, 0, 0])
+    const { butterfly, bee } = census(full, sky)
+    expect([butterfly, bee]).toEqual([0, 0])
   }
-  expect(VISITORS.filter(({ body, seasons }) => body !== 'bird' && seasons.includes('winter'))).toEqual([])
+  expect(allowed('moth', full, night('winter'))).toEqual(['winter_moth'])
+  expect(allowed('moth', full, { ...night('autumn'), cold: true })).toEqual(['winter_moth'])
+  expect(census(full, day('winter')).moth).toBe(0)
   expect(allowed('bird', full, day('winter'))).toEqual([
     'black_capped_chickadee',
     'song_sparrow',
@@ -106,12 +108,34 @@ test('a fuller garden brings more visitors, never more than today at once', () =
   expect(census(crowded, night('summer')).moth).toBe(6)
 })
 
+const kinds = (habitat: Habitat, sky: Sky) =>
+  VISITORS.filter((visitor) => welcome(visitor, habitat, sky) && census(habitat, sky)[visitor.body] > 0 && spotsFor(visitor, habitat).length)
+
+test('two or three kinds of visitor can turn up on a starter farm in every season, by day and by night, warm or cold', () => {
+  for (const season of SEASONS)
+    for (const sky of [day(season), night(season), { ...day(season), cold: true }, { ...night(season), cold: true }])
+      expect(kinds(bare, sky).length, `${season} ${sky.dark ? 'night' : 'day'}${sky.cold ? ', cold' : ''}`).toBeGreaterThanOrEqual(2)
+  expect(kinds(bare, night('winter')).map(({ key }) => key)).toEqual(['eastern_screech_owl', 'great_horned_owl'])
+  expect(kinds({ ...bare, lamps: spots(1, 2.3) }, night('winter')).map(({ key }) => key)).toEqual([
+    'eastern_screech_owl',
+    'great_horned_owl',
+    'winter_moth',
+  ])
+  expect(kinds(bare, day('winter')).map(({ key }) => key)).toEqual(['black_capped_chickadee', 'song_sparrow', 'dark_eyed_junco'])
+})
+
+test('owls come only after dark, and the day birds only by day', () => {
+  expect(allowed('bird', full, night('summer'))).toEqual(['eastern_screech_owl', 'great_horned_owl'])
+  expect(allowed('bird', full, day('summer')).some((key) => key.endsWith('owl'))).toBe(false)
+  expect(hint(VISITORS.find(({ key }) => key === 'great_horned_owl') ?? VISITORS[0])).toBe('Any night of the year, on open grass')
+})
+
 test('every visitor can be met in a year, by its seasons and its weather alone, with no special dates', () => {
-  const rules = ['key', 'name', 'body', 'seasons', 'lure', 'rarity', 'size', 'rain', 'speed', 'paint']
+  const rules = ['key', 'name', 'body', 'seasons', 'lure', 'rarity', 'size', 'rain', 'night', 'hardy', 'speed', 'paint']
   for (const visitor of VISITORS) {
     expect(Object.keys(visitor).every((field) => rules.includes(field))).toBe(true)
     const met = SEASONS.some((season) => {
-      const sky = visitor.body === 'moth' ? night(season) : day(season)
+      const sky = nocturnal(visitor) ? night(season) : day(season)
       return welcome(visitor, full, sky) && census(full, sky)[visitor.body] > 0
     })
     expect(met, visitor.key).toBe(true)

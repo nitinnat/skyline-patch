@@ -158,6 +158,14 @@ export function birdGeometry() {
     piece(new THREE.ConeGeometry(0.055, 0.17, 6).rotateX(Math.PI / 2).translate(0, 0.02, 0.6), 1, z('beak')),
     piece(new THREE.BoxGeometry(0.2, 0.035, 0.36).rotateX(0.35).translate(0, -0.06, -0.5), 1, z('tail')),
     piece(new THREE.ConeGeometry(0.075, 0.24, 6).rotateX(-0.55).translate(0, 0.26, 0.32), 1, z('crest')),
+    piece(new THREE.SphereGeometry(0.27, 14, 10).scale(1, 0.95, 0.9).translate(0, 0.07, 0.33), rounded, z('hood')),
+    piece(new THREE.SphereGeometry(0.2, 12, 8).scale(1, 0.9, 0.3).translate(0, 0.06, 0.56), 1, z('disc')),
+    ...[-0.075, 0.075].map((x) =>
+      piece(new THREE.SphereGeometry(0.05, 10, 8).translate(x, 0.09, 0.6), 1, (p: THREE.Vector3) => (p.z > 0.63 ? z('pupils') : z('eyes'))),
+    ),
+    ...[-1, 1].map((side) =>
+      piece(new THREE.ConeGeometry(0.05, 0.16, 5).rotateZ(-0.35 * side).translate(0.13 * side, 0.32, 0.38), 1, z('tufts')),
+    ),
     ...[-0.08, 0.08].map((x) => piece(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 4).translate(x, -0.31, 0.04), 1, z('legs'))),
     ...wings([[0, -0.16], [0.45, -0.08, 0.66, 0.4], [0.4, 0.3, 0.38, 0.32], [0.2, 0.36, 0, 0.3]], tipped, z('wing'), 0.02),
   ])

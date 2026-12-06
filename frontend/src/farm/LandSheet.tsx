@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
 import type { FarmOut, Land } from '../api/types'
 import { CoinIcon, LandIcon, LockIcon } from '../components/icons'
-import { Sheet, SheetIcon } from '../components/Sheet'
+import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
 import { CelebrationCard } from './Level'
@@ -17,12 +17,14 @@ export function LandSheet({
   onBought,
   onToday,
   onClose,
+  onCover,
 }: {
   farm: FarmOut
   land: Land
   onBought: (land: Land) => void
   onToday: () => void
   onClose: () => void
+  onCover?: (cover: Cover) => void
 }) {
   const client = useQueryClient()
   const [armed, setArmed] = useState(false)
@@ -52,6 +54,7 @@ export function LandSheet({
       }
       subtitle={<span className="text-sm font-bold text-ink-soft">{land.blurb}</span>}
       onClose={onClose}
+      onCover={onCover}
     >
       <div className="grid gap-3">
         <div className="flex items-center gap-3 rounded-card bg-cream/90 p-3 pl-3.5 shadow-chip ring-1 ring-line">

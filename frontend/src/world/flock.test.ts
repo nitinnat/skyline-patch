@@ -53,10 +53,11 @@ test('the census follows the light and the weather', () => {
   expect(census({ ...habitat, baths: bath }, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 3, moth: 0 })
   expect(census(habitat, RAIN)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
   expect(census(habitat, { ...RAIN, wet: 0.7 })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
-  expect(census(habitat, NIGHT)).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 4 })
+  expect(census(habitat, NIGHT)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 4 })
   expect(census(habitat, { ...NIGHT, wet: 1 })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
   expect(census(habitat, { ...DAY, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0 })
-  expect(census(habitat, { ...NIGHT, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
+  expect(census(habitat, { ...NIGHT, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
+  expect(census(habitat, { ...NIGHT, cold: true, season: 'winter' })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 4 })
   expect(census({ ...habitat, flowers: [], blooms: [], lamps: [] }, DAY)).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0 })
   expect(census({ ...habitat, blooms: [] }, DAY)).toEqual({ butterfly: 2, bee: 1, bird: 2, moth: 0 })
 })
@@ -133,13 +134,13 @@ test('rain clears the insects and sends one bird under the trees; clear skies br
   expect(out('bird')).toHaveLength(2)
 })
 
-test('night sends the day creatures home and moths circle the lamps', () => {
+test('night sends the day creatures home, an owl comes out and moths circle the lamps', () => {
   const { flock, run, out } = world()
   run(8, DAY)
   run(8, NIGHT)
   expect(out('butterfly')).toHaveLength(0)
   expect(out('bee')).toHaveLength(0)
-  expect(out('bird')).toHaveLength(0)
+  expect(out('bird').map((c) => VISITORS[c.visitor].night)).toEqual([true])
   const moths = out('moth')
   expect(moths).toHaveLength(4)
   for (const moth of moths)
@@ -222,6 +223,17 @@ test('visitors move on after a while and others take their place', () => {
   expect(seen.size).toBeGreaterThan(8)
   run(STAY.max + 15, DAY)
   expect(flock.all.filter(({ mode }) => mode !== 'away').length).toBeGreaterThan(5)
+})
+
+test('the visitors out that are not yet in the guide are told once each, and none before the guide is read', () => {
+  const { flock, run, out } = world(3)
+  run(8, DAY)
+  expect(flock.strangers()).toEqual([])
+  flock.know([])
+  const keys = [...new Set(flock.all.filter((c) => c.mode !== 'away' && c.mode !== 'leaving').map((c) => VISITORS[c.visitor].key))]
+  expect(flock.strangers().sort()).toEqual(keys.sort())
+  flock.know(out('bird').map((c) => VISITORS[c.visitor].key))
+  expect(flock.strangers().some((key) => VISITORS.find((visitor) => visitor.key === key)?.body === 'bird')).toBe(false)
 })
 
 test('walking up to a visitor not yet in the guide meets it once; known visitors and an unread guide meet no one', () => {

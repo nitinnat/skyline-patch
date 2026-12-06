@@ -56,6 +56,22 @@ test('the farm runs alone until he walks in; the fade covers the swap, then the 
   expect(veil().style.opacity).toBe('0')
 })
 
+test('the page hears the veil is down from the start of a fade until it has lifted', () => {
+  world()
+  const veiled = vi.fn()
+  offs.push(bridge.on('veiled', veiled))
+
+  bridge.emit('enter-building', 'cottage')
+  expect(veiled).toHaveBeenLastCalledWith(true)
+  vi.advanceTimersByTime(FADE_MS + 100)
+  expect(veiled).toHaveBeenLastCalledWith(true)
+
+  vi.advanceTimersByTime(FADE_MS)
+  expect(veiled).toHaveBeenLastCalledWith(false)
+  bridge.emit('leave-building', null)
+  expect(veiled).toHaveBeenLastCalledWith(true)
+})
+
 test('leaving the cottage starts the farm again with him on its doorstep, and the page hears he is back outside', () => {
   const { parent, places } = world()
   enter()
