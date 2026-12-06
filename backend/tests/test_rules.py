@@ -13,6 +13,7 @@ from app.quests.rules import (
     generate_quests,
     last_wet_on,
     least_recently_seen,
+    light_note,
     protect_reason,
     rest_reason,
     water_due,
@@ -27,10 +28,10 @@ MILD = {wx(i).day: wx(i) for i in range(-2, 4)}
 def pick_look_in(pots):
     found = least_recently_seen(pots)
     return found and (found[0].id, found[1].id)
-def plant(id=1, name="basil", stage=Stage.growing, interval=3, lo=40, hi=95, wind=30, looked=None):
-    return PlantFacts(id, name, stage, interval, lo, hi, wind, looked)
-def pot(id=1, size=PotSize.M, sheltered=False, factor=1.0, sun=Sun.SE, rain=True, plants=None, watered=None, soil_wet=None, created=None, spans=()):
-    return PotFacts(id, size, sheltered, factor, sun, rain, (plant(),) if plants is None else plants, watered, soil_wet, created, spans)
+def plant(id=1, name="basil", stage=Stage.growing, interval=3, lo=40, hi=95, wind=30, looked=None, light=None):
+    return PlantFacts(id, name, stage, interval, lo, hi, wind, looked, light)
+def pot(id=1, size=PotSize.M, sheltered=False, factor=1.0, sun=Sun.SE, rain=True, plants=None, watered=None, soil_wet=None, created=None, spans=(), indoor=False):
+    return PotFacts(id, size, sheltered, factor, sun, rain, (plant(),) if plants is None else plants, watered, soil_wet, created, spans, indoor)
 
 def test_new_pot_is_due(): assert water_due(pot(), MILD, D)
 def test_not_due_before_interval(): assert not water_due(pot(watered=ago(2)), MILD, D)
@@ -821,3 +822,81 @@ def test_one_look_in_for_the_whole_garden():
 
 def test_no_pots_no_quests():
     assert generate_quests([], MILD, D) == []
+
+
+def indoor(**fields):
+    return pot(**{"rain": False, "sun": Sun.S, "indoor": True, **fields})
+
+
+def test_indoor_pot_never_counts_rain():
+    w = {**MILD, ago(1): wx(-1, rain=1.0), D: wx(0, rain=1.0)}
+
+    assert last_wet_on(indoor(watered=ago(5)), w, D) == ago(5)
+    assert rest_reason(indoor(watered=ago(5)), w, D) is None
+    assert water_due(indoor(watered=ago(4)), w, D)
+    assert last_wet_on(indoor(rain=True), w, D) is None
+
+
+def test_indoor_watering_follows_the_profile_with_slower_steadier_drying():
+    scorching = {**MILD, D: wx(0, hi=99)}
+    cold = {**MILD, D: wx(0, hi=40)}
+    ten = dict(plants=(plant(interval=10),))
+
+    assert watering_interval_days(indoor(**ten), MILD, D) == 13
+    assert watering_interval_days(indoor(**ten), scorching, D) == 13
+    assert watering_interval_days(indoor(**ten), cold, D) == 13
+    assert watering_interval_days(indoor(**ten), {}, D) == 13
+    assert watering_interval_days(indoor(**ten, sun=Sun.N), MILD, D) == 13
+    assert watering_interval_days(indoor(**ten, sheltered=True), MILD, D) == 13
+    assert watering_interval_days(indoor(size=PotSize.S, **ten), MILD, D) == 9
+    assert not water_due(indoor(**ten, watered=ago(12)), scorching, D)
+    assert water_due(indoor(**ten, watered=ago(13)), cold, D)
+
+
+def test_indoor_soil_found_wet_still_rests():
+    assert rest_reason(indoor(watered=ago(10), soil_wet=ago(1)), MILD, D) == SOIL_WET
+
+
+def test_indoor_pot_gets_no_shelter_bring_out_or_frost_quests_and_ignores_wind():
+    harsh = {**MILD, D: wx(0, lo=10, hi=110, gust=60), TOMORROW: wx(1, lo=5)}
+
+    assert protect_reason(indoor(), harsh, D) is None
+    assert not bring_out_ready(indoor(sheltered=True), MILD, D)
+    pots = [indoor(), indoor(id=2, sheltered=True, plants=(plant(2),))]
+    assert {q.kind for q in generate_quests(pots, harsh, D)} == {QuestKind.water, QuestKind.look_in}
+    assert {q.kind for q in generate_quests(pots, MILD, D)} == {QuestKind.water, QuestKind.look_in}
+
+
+def test_look_in_can_pick_an_indoor_plant_and_adds_a_light_note():
+    pots = [pot(1, plants=(plant(1, looked=ago(1)),)), indoor(id=2, plants=(plant(2, name="pothos", light="shade"),))]
+
+    assert pick_look_in(pots) == (2, 2)
+    assert [q for q in generate_quests(pots, MILD, D) if q.kind is QuestKind.look_in] == [
+        QuestDraft(
+            QuestKind.look_in, 2, 2, "How does the pothos look today? Keep it back from the south window's direct sun.", 5
+        )
+    ]
+
+
+def test_an_outdoor_look_in_has_no_light_note():
+    assert generate_quests([pot(plants=(plant(light="shade"),))], MILD, D)[-1].reason == "How does the basil look today?"
+
+
+@pytest.mark.parametrize(
+    ("light", "window", "note"),
+    [
+        ("full_sun", Sun.S, "Its south window gives it the sun it likes."),
+        ("full_sun", Sun.W, "Its west window gives it the sun it likes."),
+        ("full_sun", Sun.E, "The east window is a little soft for it, so the brightest spot on the sill suits it."),
+        ("full_sun", Sun.SE, "The south-east window is a little soft for it, so the brightest spot on the sill suits it."),
+        ("full_sun", Sun.N, "The north window is dim for it, so a sunnier window would help."),
+        ("part_sun", Sun.SW, "Its south-west window suits it, a step back from the glass on hot afternoons."),
+        ("part_sun", Sun.E, "Its east window light suits it."),
+        ("part_sun", Sun.NW, "Its north-west window light suits it."),
+        ("shade", Sun.S, "Keep it back from the south window's direct sun."),
+        ("shade", Sun.NE, "Its soft north-east window light suits it."),
+        (None, Sun.S, None),
+    ],
+)
+def test_light_note_reads_the_window(light, window, note):
+    assert light_note(light, window) == note

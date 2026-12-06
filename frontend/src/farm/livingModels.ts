@@ -1,6 +1,10 @@
+import { MeshoptSimplifier } from 'meshoptimizer'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cylinder, geo, lathe, paint, part, rounded } from './farmModels'
+
+// The simplifier is a WebAssembly module; awaiting it here lets every bake below run synchronously.
+await MeshoptSimplifier.ready
 
 export const LIVING = ['bird_bath', 'wind_chime', 'trellis_arch', 'sundial', 'lamp_post', 'pond'] as const
 export type LivingKey = (typeof LIVING)[number]
@@ -10,7 +14,7 @@ export const isLiving = (key: string): key is LivingKey => LIVING.some((living) 
 export const MOVE = { still: 0, flutter: 1, hang: 2, stalk: 3, shadow: 4, throat: 5, wing: 6, scatter: 7, flame: 8, rock: 9 } as const
 
 // Stand-ins that tell `bake` which layer a part belongs to; they are never drawn.
-const WATER = new THREE.MeshStandardMaterial()
+export const WATER = new THREE.MeshStandardMaterial()
 export const GLASS = new THREE.MeshStandardMaterial()
 const embers = new Map<number, THREE.MeshStandardMaterial>()
 const fire = new WeakSet<THREE.Material>()
@@ -27,6 +31,8 @@ export function ember(color: number) {
 
 export interface Baked {
   solid: THREE.BufferGeometry
+  detail: THREE.BufferGeometry | null
+  shadow: THREE.BufferGeometry
   water: THREE.BufferGeometry | null
   glass: THREE.BufferGeometry | null
   ember: THREE.BufferGeometry | null
@@ -45,13 +51,78 @@ export function moving<T extends THREE.Object3D>(mesh: T, code: number, pivot = 
   return mesh
 }
 
+// How far, in model units, simplifying may move a part's surface: under a pixel in the closest shop close-up.
+export const SLIM_ERROR = 0.0015
+
+// A part's shape in model space with the triangles it does not need collapsed away: edges fold only while the surface
+// moves less than SLIM_ERROR and the normals barely turn, so silhouettes, creases and shading stay as built.
+function slimmed(source: THREE.BufferGeometry, matrix: THREE.Matrix4) {
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position', source.getAttribute('position').clone())
+  shape.setAttribute('normal', source.getAttribute('normal').clone())
+  if (source.index) shape.setIndex(source.index.clone())
+  shape.applyMatrix4(matrix)
+  const merged = mergeVertices(shape, 1e-5)
+  const positions = Float32Array.from(merged.getAttribute('position').array)
+  const normals = Float32Array.from(merged.getAttribute('normal').array)
+  const [kept] = MeshoptSimplifier.simplifyWithAttributes(
+    Uint32Array.from(merged.index?.array ?? []),
+    positions,
+    3,
+    normals,
+    3,
+    [0.5, 0.5, 0.5],
+    null,
+    0,
+    SLIM_ERROR,
+    ['ErrorAbsolute'],
+  )
+  const [remap, count] = MeshoptSimplifier.compactMesh(kept)
+  const outPositions = new Float32Array(count * 3)
+  const outNormals = new Float32Array(count * 3)
+  remap.forEach((to, from) => {
+    if (to >= count) return
+    outPositions.set(positions.subarray(from * 3, from * 3 + 3), to * 3)
+    outNormals.set(normals.subarray(from * 3, from * 3 + 3), to * 3)
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(outPositions, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(outNormals, 3))
+  geometry.setIndex(new THREE.BufferAttribute(kept, 1))
+  return geometry
+}
+
+// How far the shape that casts a decoration's shadow may stray from it: well under a texel of the farm's shadow map.
+export const SHADOW_ERROR = 0.01
+
+// The solid layer welded into one surface and simplified much further, positions only: it draws into the shadow map
+// in the solid layer's place. Like the solid layer's own shadow before it, it ignores the shader's motion.
+function silhouette(solid: THREE.BufferGeometry) {
+  const shape = new THREE.BufferGeometry().setAttribute('position', solid.getAttribute('position'))
+  shape.setIndex(solid.index)
+  const merged = mergeVertices(shape, 1e-4)
+  const positions = Float32Array.from(merged.getAttribute('position').array)
+  const [kept] = MeshoptSimplifier.simplify(Uint32Array.from(merged.index?.array ?? []), positions, 3, 0, SHADOW_ERROR, ['ErrorAbsolute'])
+  const [remap, count] = MeshoptSimplifier.compactMesh(kept)
+  const outPositions = new Float32Array(count * 3)
+  remap.forEach((to, from) => {
+    if (to < count) outPositions.set(positions.subarray(from * 3, from * 3 + 3), to * 3)
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(outPositions, 3))
+  geometry.setIndex(new THREE.BufferAttribute(kept, 1))
+  return geometry
+}
+
 // One geometry per layer: positions and normals in model space, plus each part's colour and roughness, how it moves
 // (its pivot in model space and a MOVE code) and the decoration's foot, so a whole decoration draws with one material
-// per layer.
+// per layer. Parts made not to cast a shadow, the small leaves, petals and seeds, go in a layer of their own that the
+// shadow pass skips.
 export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = null): Baked {
   model.updateMatrixWorld(true)
   const layers = {
     solid: [] as THREE.BufferGeometry[],
+    detail: [] as THREE.BufferGeometry[],
     water: [] as THREE.BufferGeometry[],
     glass: [] as THREE.BufferGeometry[],
     ember: [] as THREE.BufferGeometry[],
@@ -59,11 +130,7 @@ export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = nul
   const pivot = new THREE.Vector3()
   model.traverse((child) => {
     if (!(child instanceof THREE.Mesh) || !(child.material instanceof THREE.MeshStandardMaterial)) return
-    const source = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', source.getAttribute('position').clone())
-    geometry.setAttribute('normal', source.getAttribute('normal').clone())
-    geometry.applyMatrix4(child.matrixWorld)
+    const geometry = slimmed(child.geometry, child.matrixWorld)
     const { count } = geometry.getAttribute('position')
     const { color, roughness } = child.material
     const move = child.userData.move ?? { code: MOVE.still, pivot: new THREE.Vector3(), inModel: false }
@@ -85,19 +152,32 @@ export function bake(model: THREE.Group, pool: THREE.BufferGeometry | null = nul
     geometry.setAttribute('aRough', new THREE.BufferAttribute(rough, 1))
     geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
     geometry.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
-    const layer = child.material === WATER ? 'water' : child.material === GLASS ? 'glass' : fire.has(child.material) ? 'ember' : 'solid'
+    const layer =
+      child.material === WATER
+        ? 'water'
+        : child.material === GLASS
+          ? 'glass'
+          : fire.has(child.material)
+            ? 'ember'
+            : child.castShadow
+              ? 'solid'
+              : 'detail'
     layers[layer].push(geometry)
   })
   const join = (list: THREE.BufferGeometry[]) => (list.length ? mergeGeometries(list) : null)
   const solid = mergeGeometries(layers.solid)
+  const detail = join(layers.detail)
   solid.computeBoundingBox()
+  detail?.computeBoundingBox()
   return {
     solid,
+    detail,
+    shadow: silhouette(solid),
     water: join(layers.water),
     glass: join(layers.glass),
     ember: join(layers.ember),
     pool,
-    height: solid.boundingBox?.max.y ?? 0,
+    height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
   }
 }
 
@@ -258,7 +338,7 @@ function gnomon() {
 }
 
 // A thin triangle pointing along +z from its pivot, a unit long; the living shader turns and stretches it with the sun.
-const wedge = () =>
+export const wedge = () =>
   geo('dial-shadow', () => {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([0.032, 0, 0, -0.032, 0, 0, 0, 0, 1], 3))
@@ -351,9 +431,9 @@ function outline(scale: number) {
   })
 }
 
-function lilyPad(parent: THREE.Object3D, x: number, z: number, r: number, turn: number, color: number) {
+export function lilyPad(parent: THREE.Object3D, x: number, z: number, r: number, turn: number, color: number, y = 0.04) {
   const shape = geo('lily-pad', () => new THREE.CircleGeometry(1, 24, 0.3, Math.PI * 2 - 0.3).rotateX(-Math.PI / 2))
-  const pad = part(parent, shape, paint(color, 0.6), x, 0.04, z, false)
+  const pad = part(parent, shape, paint(color, 0.6), x, y, z, false)
   pad.scale.setScalar(r)
   pad.rotation.y = turn
 }
@@ -470,10 +550,10 @@ function buildBird() {
   const beak = part(group, cylinder(0, 0.008, 0.022, 6), paint(0x3a2f28, 0.5), 0, 0.08, 0.083)
   beak.rotation.x = Math.PI / 2
   for (const side of [-1, 1]) {
-    part(group, bead(0.006), paint(0x111111, 0.2), side * 0.021, 0.09, 0.064, false)
+    part(group, bead(0.006), paint(0x111111, 0.2), side * 0.021, 0.09, 0.064)
     const wing = lump(0x684a30, 0.8, side * 0.036, 0.06, -0.008, 0.012, 0.022, 0.05)
     moving(wing, MOVE.wing, new THREE.Vector3(-side, 0, 0))
-    part(group, cylinder(0.003, 0.003, 0.03, 4), paint(0x4a3b30, 0.6), side * 0.012, 0.012, 0.005, false)
+    part(group, cylinder(0.003, 0.003, 0.03, 4), paint(0x4a3b30, 0.6), side * 0.012, 0.012, 0.005)
   }
   part(group, rounded(0.032, 0.006, 0.055, 0.003), paint(0x5f4632, 0.8), 0, 0.064, -0.072).rotation.x = -0.35
   return bake(group).solid

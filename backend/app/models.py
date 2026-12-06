@@ -35,6 +35,12 @@ class Outfit(StrEnum):
 class AreaKind(StrEnum):
     balcony = "balcony"
     bed = "bed"
+    indoor = "indoor"
+
+
+class Room(StrEnum):
+    living = "living"
+    kitchen = "kitchen"
 
 
 class Category(StrEnum):
@@ -115,6 +121,7 @@ class Area(Base):
     rain_reaches: Mapped[bool]
     sort_order: Mapped[int]
     kind: Mapped[AreaKind] = mapped_column(str_enum(AreaKind), default=AreaKind.balcony, server_default=AreaKind.balcony)
+    room: Mapped[Room | None] = mapped_column(str_enum(Room))
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     pots: Mapped[list["Pot"]] = relationship(order_by="Pot.id", cascade="all, delete-orphan", passive_deletes=True)

@@ -9,6 +9,7 @@ from app.farm.layout import build_layout
 from app.farm.service import reconcile_every_garden
 from app.models import (
     Area,
+    AreaKind,
     Garden,
     LandPlot,
     LogAction,
@@ -19,6 +20,7 @@ from app.models import (
     Quest,
     QuestKind,
     QuestStatus,
+    Room,
     Stage,
     Sun,
     WeatherDay,
@@ -52,6 +54,32 @@ CATALOGUE = [
     {"key": "sundial", "name": "Sundial", "price": 600, "level": 16, "walkable": False},
     {"key": "lamp_post", "name": "Lamp post", "price": 500, "level": 20, "walkable": False},
     {"key": "pond", "name": "Pond", "price": 700, "level": 24, "walkable": False, "w": 2, "h": 2},
+    {"key": "mailbox", "name": "Mailbox", "price": 140, "level": 2, "walkable": False},
+    {"key": "garden_chair", "name": "Garden chair", "price": 160, "level": 2, "walkable": False},
+    {"key": "garden_table", "name": "Garden table", "price": 220, "level": 3, "walkable": False},
+    {"key": "picnic_blanket", "name": "Picnic blanket", "price": 180, "level": 3, "walkable": False, "w": 2},
+    {"key": "raised_bed", "name": "Raised bed", "price": 260, "level": 4, "walkable": False, "w": 2},
+    {"key": "watering_can_stand", "name": "Watering-can stand", "price": 200, "level": 4, "walkable": False},
+    {"key": "adirondack_chair", "name": "Adirondack chair", "price": 320, "level": 5, "walkable": False},
+    {"key": "large_planter", "name": "Large planter", "price": 240, "level": 6, "walkable": False},
+    {"key": "bird_feeder", "name": "Bird feeder", "price": 210, "level": 7, "walkable": False},
+    {"key": "garden_barrow", "name": "Garden wheelbarrow", "price": 300, "level": 8, "walkable": False},
+    {"key": "bistro_set", "name": "Bistro set", "price": 420, "level": 9, "walkable": False, "w": 2},
+    {"key": "trough_planter", "name": "Trough planter", "price": 340, "level": 11, "walkable": False, "w": 2},
+    {"key": "lantern_trio", "name": "Lantern trio", "price": 360, "level": 13, "walkable": False},
+    {"key": "parasol", "name": "Parasol", "price": 380, "level": 14, "walkable": False},
+    {"key": "fire_pit", "name": "Fire pit", "price": 600, "level": 17, "walkable": False},
+    {"key": "potting_bench", "name": "Potting bench", "price": 520, "level": 19, "walkable": False, "w": 2},
+    {"key": "bird_table", "name": "Bird table", "price": 380, "level": 21, "walkable": False},
+    {"key": "string_lights", "name": "String-light poles", "price": 600, "level": 23, "walkable": False, "w": 2},
+    {"key": "sundial_planter", "name": "Sundial planter", "price": 520, "level": 26, "walkable": False},
+    {"key": "porch_swing", "name": "Porch swing", "price": 850, "level": 29, "walkable": False, "w": 2},
+    {"key": "heron_statue", "name": "Heron statue", "price": 650, "level": 32, "walkable": False},
+    {"key": "hammock_stand", "name": "Hammock stand", "price": 900, "level": 35, "walkable": False, "w": 2},
+    {"key": "armillary", "name": "Armillary sphere", "price": 900, "level": 38, "walkable": False},
+    {"key": "pergola", "name": "Pergola", "price": 1200, "level": 40, "walkable": True, "w": 2, "h": 2},
+    {"key": "fountain", "name": "Fountain", "price": 1600, "level": 45, "walkable": False, "w": 2, "h": 2},
+    {"key": "gazebo", "name": "Gazebo", "price": 2200, "level": 50, "walkable": False, "w": 3, "h": 3},
     {"key": "blossom_planter", "name": "Blossom planter", "price": 200, "level": 1, "walkable": False, "season": "spring"},
     {"key": "birdhouse", "name": "Birdhouse", "price": 240, "level": 1, "walkable": False, "season": "spring"},
     {"key": "bulb_basket", "name": "Basket of bulbs", "price": 160, "level": 1, "walkable": False, "season": "spring"},
@@ -187,6 +215,28 @@ async def placed_bench_below_yard(session, garden, area):
     return await own(session, garden, "bench", (yard.x, yard.y + yard.h + 3))
 
 
+async def test_an_indoor_area_is_a_cottage_room_not_a_yard_and_its_pots_are_indoors(client, session, area, plant):
+    kitchen = Area(garden_id=area.garden_id, name="Kitchen", width_ft=6, depth_ft=6, sun=Sun.E, rain_reaches=False,
+                   sort_order=1, kind=AreaKind.indoor, room=Room.kitchen)
+    session.add(kitchen)
+    await session.flush()
+    session.add(Pot(area_id=kitchen.id, x=2, y=1, size=PotSize.S, created_at=DEFAULT_NOW, plants=[
+        Plant(care_profile_id=plant.care_profile_id, name="fern", stage=Stage.growing)
+    ]))
+    await session.commit()
+    await add_quest(session, (await session.scalars(select(Plant).where(Plant.name == "fern"))).one(), QuestKind.water)
+
+    payload = await farm(client)
+
+    assert [yard["area_id"] for yard in payload["layout"]["yards"]] == [area.id]
+    assert [pot["id"] for pot in payload["pots"]] == [1]
+    [indoor] = payload["indoor_pots"]
+    assert {key: indoor[key] for key in ("id", "room", "tile_x", "tile_y", "tiles", "size", "open_quest_kinds")} == {
+        "id": 2, "room": "kitchen", "tile_x": 2, "tile_y": 1, "tiles": [[2, 1]], "size": "S", "open_quest_kinds": ["water"]
+    }
+    assert [plant["name"] for plant in indoor["plants"]] == ["fern"]
+
+
 async def test_farm_needs_a_garden(client):
     response = await client.get("/api/farm")
 
@@ -197,7 +247,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     payload = await farm(client)
     yard = payload["layout"]["yards"][0]
 
-    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "catalogue", "decorations",
+    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "decorations",
                             "home_level", "home", "land", "landscape", "landscaping"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
@@ -533,7 +583,7 @@ async def test_an_owned_seasonal_piece_is_placed_and_stored_in_any_season(client
 async def test_buy_unknown_item(client, session, garden):
     await give(session, 100)
 
-    response = await buy(client, "fountain")
+    response = await buy(client, "rocket")
 
     assert response.status_code == 404 and response.json() == {"detail": "Item not found."}
     assert await coins(session) == 100 and await spots(session) == []

@@ -90,7 +90,7 @@ async def test_garden_lists_areas_pots_and_live_plants_in_order(client, session,
 
     assert [a["name"] for a in body["areas"]] == ["Porch", "Balcony"]
     assert body["areas"][0] == {"id": first.id, "name": "Porch", "width_ft": 4, "depth_ft": 4, "sun": "N",
-                                "rain_reaches": False, "kind": "balcony", "pots": []}
+                                "rain_reaches": False, "kind": "balcony", "room": None, "pots": []}
     assert [p["id"] for p in body["areas"][1]["pots"]] == [pot.id, other_pot.id]
     assert body["areas"][1]["pots"][0] == {
         "id": pot.id, "area_id": area.id, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False,
@@ -104,8 +104,51 @@ async def test_garden_lists_areas_pots_and_live_plants_in_order(client, session,
 async def test_create_area_takes_the_next_sort_order(client, session, area):
     r = await client.post("/api/areas", json={**AREA, "name": "Porch"})
 
-    assert r.status_code == 201 and r.json() == {"id": 2, **AREA, "name": "Porch", "kind": "balcony", "pots": []}
+    assert r.status_code == 201 and r.json() == {"id": 2, **AREA, "name": "Porch", "kind": "balcony", "room": None, "pots": []}
     assert await session.scalar(select(Area.sort_order).where(Area.id == 2)) == 1
+
+
+LIVING_ROOM = {"name": "Living room", "width_ft": 8, "depth_ft": 6, "sun": "W", "rain_reaches": False,
+               "kind": "indoor", "room": "living"}
+
+
+async def test_an_indoor_area_is_a_cottage_room_with_plants_from_the_catalogue(client, session, area):
+    r = await client.post("/api/areas", json=LIVING_ROOM)
+
+    assert r.status_code == 201 and r.json() == {"id": 2, **LIVING_ROOM, "pots": []}
+    planted = await client.post("/api/areas/2/plantings",
+                                json={"items": [{"catalogue_key": "monstera", "stage": "growing", "size": "M", "count": 2}]})
+    assert planted.status_code == 201 and [pot["plants"][0]["name"] for pot in planted.json()] == ["Monstera", "Monstera"]
+    listed = (await client.get("/api/garden")).json()["areas"]
+    assert [(a["kind"], a["room"], len(a["pots"])) for a in listed] == [("balcony", None, 0), ("indoor", "living", 2)]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {**LIVING_ROOM, "room": None},
+        {**LIVING_ROOM, "room": "attic"},
+        {**AREA, "room": "kitchen"},
+        {**AREA, "kind": "bed", "room": "living"},
+    ],
+    ids=["indoor without a room", "unknown room", "balcony in a room", "bed in a room"],
+)
+async def test_only_an_indoor_area_names_a_room_and_it_must_name_one(client, session, garden, body):
+    assert (await client.post("/api/areas", json=body)).status_code == 422
+    assert await session.scalar(select(func.count()).select_from(Area)) == 0
+
+
+async def test_an_area_moved_indoors_names_its_room(client, session, area):
+    assert (await client.patch(f"/api/areas/{area.id}", json={"kind": "indoor"})).status_code == 422
+    assert (await client.patch(f"/api/areas/{area.id}", json={"room": "kitchen"})).status_code == 422
+
+    moved = await client.patch(f"/api/areas/{area.id}", json={"kind": "indoor", "room": "kitchen"})
+    assert moved.status_code == 200 and (moved.json()["kind"], moved.json()["room"]) == ("indoor", "kitchen")
+    assert (await client.patch(f"/api/areas/{area.id}", json={"kind": "bed"})).status_code == 422
+    back = await client.patch(f"/api/areas/{area.id}", json={"kind": "bed", "room": None})
+    assert back.status_code == 200 and (back.json()["kind"], back.json()["room"]) == ("bed", None)
+    await session.refresh(area)
+    assert (area.kind, area.room) == ("bed", None)
 
 
 @pytest.mark.parametrize("size", [{"width_ft": 0}, {"width_ft": 61}, {"depth_ft": 0}, {"depth_ft": 61}, {"width_ft": 2.5}])
@@ -139,7 +182,7 @@ async def test_update_area(client, session, area, pot):
 
     assert r.status_code == 200
     assert r.json() == {"id": area.id, "name": "Porch", "width_ft": 10, "depth_ft": 1, "sun": "W", "rain_reaches": False,
-                        "kind": "balcony",
+                        "kind": "balcony", "room": None,
                         "pots": [{"id": pot.id, "area_id": area.id, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False,
                                   "plants": []}]}
     await session.refresh(area)

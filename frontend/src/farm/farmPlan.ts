@@ -87,6 +87,8 @@ export interface FarmPlan {
 // The marker a pot shows when it has several open quests, in the order garden mode uses.
 const MARKS: QuestKind[] = ['protect', 'water', 'bring_out', 'look_in']
 
+export const markOf = (pot: FarmPot): PlannedPot['mark'] => MARKS.find((kind) => pot.open_quest_kinds.includes(kind)) ?? (pot.new_milestone ? 'milestone' : null)
+
 const hash = (x: number, y: number, salt: number) => {
   const n = Math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453
   return n - Math.floor(n)
@@ -190,8 +192,7 @@ export function planFarm(farm: FarmOut): FarmPlan {
     pots: farm.pots.map((pot) => {
       const at = { x: pot.tile_x, y: pot.tile_y }
       const middle = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
-      const mark = MARKS.find((kind) => pot.open_quest_kinds.includes(kind)) ?? (pot.new_milestone ? 'milestone' : null)
-      return { pot, ...middle, bed: beds.some((yard) => inside(yard, at)), mark }
+      return { pot, ...middle, bed: beds.some((yard) => inside(yard, at)), mark: markOf(pot) }
     }),
     decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y, turns }, item }) =>
       x === null || y === null ? [] : [{ id, key: item_key, tile: { x, y }, turns, ...middleOf(item, { x, y }, turns) }],

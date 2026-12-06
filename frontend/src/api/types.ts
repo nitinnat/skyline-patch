@@ -62,6 +62,7 @@ export interface Area {
   sun: Sun
   rain_reaches: boolean
   kind: AreaKind
+  room: RoomKey | null
   pots: Pot[]
 }
 
@@ -99,7 +100,7 @@ export type Town = Omit<Place, 'timezone'>
 
 export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone' | 'place_name'>
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
-export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind'> & Partial<Pick<Area, 'kind'>>
+export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind' | 'room'> & Partial<Pick<Area, 'kind' | 'room'>>
 export type AreaPatch = Partial<AreaCreate>
 type PotPlace = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
 export type PotCreate = PotPlace & { plant?: PlantCreate }
@@ -283,7 +284,8 @@ export interface HistoryEntry {
   created_at: string
 }
 
-export type AreaKind = 'balcony' | 'bed'
+export type AreaKind = 'balcony' | 'bed' | 'indoor'
+export type RoomKey = 'living' | 'kitchen'
 export type Light = 'full_sun' | 'part_sun' | 'shade'
 
 export interface PlantLooks {
@@ -376,6 +378,11 @@ export interface FarmPot {
   new_milestone: boolean
 }
 
+// Its tiles count from the corner of its cottage room.
+export interface IndoorPot extends FarmPot {
+  room: RoomKey
+}
+
 export interface CatalogueItem {
   key: string
   name: string
@@ -458,6 +465,7 @@ export interface FarmOut extends Progress {
   beard: boolean
   layout: Layout
   pots: FarmPot[]
+  indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
   decorations: Decoration[]
   home_level: number
