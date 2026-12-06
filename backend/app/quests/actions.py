@@ -19,7 +19,10 @@ DUPLICATE_WINDOW = timedelta(seconds=10)
 PAID = "Nice work. +{} coins."
 PAID_FOR_ANSWER = {
     "soil_wet": "Good check. +{} coins. I'll wait longer next time.",
-    "something_off": "Thanks for looking. +{} coins. Add a photo so you remember what you saw.",
+    "something_off": "Thanks for looking. +{} coins. Let's look closer.",
+    "better": "Lovely, glad it's perking up. +{} coins.",
+    "same": "Thanks for checking. +{} coins. Let's look closer.",
+    "worse": "Thanks for checking. +{} coins. Let's look closer.",
 }
 NOTE_SAVED = "Thanks for looking. +{} coins. Your note is saved."
 LOGGED = "Logged."
@@ -31,6 +34,11 @@ ANSWERS = {
     QuestKind.bring_out: {"done": LogAction.unsheltered},
     QuestKind.look_in: {"looks_good": LogAction.looked_ok, "something_off": LogAction.looked_off},
 }
+CHECK_BACK = {"better": LogAction.looked_better, "same": LogAction.looked_same, "worse": LogAction.looked_worse}
+
+
+def answers_for(quest: Quest) -> dict[str, LogAction]:
+    return CHECK_BACK if quest.check_back else ANSWERS[quest.kind]
 
 
 async def close_and_pay(
@@ -147,7 +155,7 @@ async def complete_quest(
         raise HTTPException(409, "This quest is already closed.")
     if quest.kind is QuestKind.water:
         raise HTTPException(409, "Answer water quests from the pot.")
-    if body.answer not in ANSWERS[quest.kind]:
+    if body.answer not in answers_for(quest):
         raise HTTPException(422, "That answer does not fit this quest.")
     return await answer_quest(session, garden, synced, quest, body, now)
 
@@ -192,7 +200,7 @@ async def answer_all_protect(session: AsyncSession, garden: Garden, synced: Sync
 async def answer_quest(
     session: AsyncSession, garden: Garden, synced: Synced, quest: Quest, body: CompleteIn, now: datetime
 ) -> ActionOut:
-    action = ANSWERS[quest.kind][body.answer]
+    action = answers_for(quest)[body.answer]
     plant_id = None
     if quest.kind is QuestKind.look_in:
         plant_id = quest.plant_id

@@ -58,7 +58,7 @@ async def read_today(
     quests = await session.execute(
         select(
             Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.reward_coins, Quest.status,
-            Plant.name.label("plant_name"),
+            Quest.check_back, Plant.name.label("plant_name"),
         )
         .join(Plant, Plant.id == Quest.plant_id)
         .where(Quest.garden_id == garden.id, Quest.day == synced.today, Quest.status != QuestStatus.expired)
@@ -72,7 +72,7 @@ async def read_today(
             "headline": headline(synced.weather, synced.today),
             "weather": synced.weather.get(synced.today),
             "areas": areas.all(),
-            "quests": [{**row._asdict(), "title": quest_title(row.kind, row.plant_name)} for row in quests],
+            "quests": [{**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back)} for row in quests],
         }
     )
     resting = {pot.id: rest_reason(pot, synced.weather, synced.today) for pot in synced.pots}

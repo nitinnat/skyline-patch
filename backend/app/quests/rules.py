@@ -1,10 +1,11 @@
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
     BRING_OUT_CLEAR_DAYS,
+    CHECK_BACK_DAYS,
     FORECAST_REST_MIN_INTERVAL,
     INDOOR_DRYING,
     MAX_INTERVAL_DAYS,
@@ -17,6 +18,7 @@ from app.quests.economy import (
     SUN_FACTOR,
     temp_factor,
 )
+from app.journal.tips import SEEN, Symptom
 from app.weather.client import DayWeather
 
 
@@ -31,6 +33,7 @@ class PlantFacts:
     max_wind_mph: int
     last_looked_on: date | None
     light: str | None = None
+    noticed: tuple[date, Symptom] | None = None
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,7 @@ class QuestDraft:
     plant_id: int
     reason: str
     reward_coins: int
+    check_back: bool = False
 
 
 Weather = Mapping[date, DayWeather]
@@ -219,6 +223,24 @@ def least_recently_seen(pots: Sequence[PotFacts]) -> tuple[PotFacts, PlantFacts]
     )
 
 
+def check_back_due(pots: Sequence[PotFacts], today: date) -> tuple[PotFacts, PlantFacts] | None:
+    """`noticed` is the day and symptom of a look closer the gardener has not yet checked back on."""
+    return min(
+        (
+            (pot, plant)
+            for pot in pots
+            for plant in pot.plants
+            if plant.noticed is not None and (today - plant.noticed[0]).days >= CHECK_BACK_DAYS
+        ),
+        key=lambda found: (found[1].noticed, found[1].id),
+        default=None,
+    )
+
+
+def check_back_reason(plant: PlantFacts) -> str:
+    return f"Is the {plant.name} perking up? A few days ago you noticed {SEEN[plant.noticed[1]]}."
+
+
 def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraft:
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
@@ -239,6 +261,9 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
             drafts.append(
                 draft(QuestKind.bring_out, pot.id, first.id, "The forecast is clear for the next three days.")
             )
-    if (look := least_recently_seen(pots)) is not None:
+    if (due := check_back_due(pots, today)) is not None:
+        pot, plant = due
+        drafts.append(replace(draft(QuestKind.look_in, pot.id, plant.id, check_back_reason(plant)), check_back=True))
+    elif (look := least_recently_seen(pots)) is not None:
         drafts.append(draft(QuestKind.look_in, look[0].id, look[1].id, look_in_reason(*look)))
     return drafts

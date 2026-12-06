@@ -62,6 +62,7 @@ class QuestOut(Out):
     reason: str
     reward_coins: int
     status: QuestStatus
+    check_back: bool
 
 
 class TodayOut(Out):
@@ -79,7 +80,7 @@ class WaterIn(BaseModel):
 
 
 class CompleteIn(BaseModel):
-    answer: Literal["done", "looks_good", "something_off"]
+    answer: Literal["done", "looks_good", "something_off", "better", "same", "worse"]
     note: Note | None = None
 
 
