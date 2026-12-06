@@ -213,6 +213,118 @@ test('with reduced motion a visit under an open sheet leaves the view on the she
   expect(at(cam)).toEqual(shown)
 })
 
+const POT = { x: 4, y: 34, w: 1, h: 1 }
+const walking = (cam: FarmCamera, seconds: number, from: Ground, to: Ground) => {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    const k = Math.min(1, t / seconds)
+    cam.step(1 / 60, { frozen: false, hero: { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k } })
+  }
+}
+const expectView = (cam: FarmCamera, view: { focus: Ground; distance: number }) => {
+  expect(cam.focus.x).toBeCloseTo(view.focus.x, 2)
+  expect(cam.focus.z).toBeCloseTo(view.focus.z, 2)
+  expect(cam.distance).toBeCloseTo(view.distance, 2)
+}
+
+test('after a visit the view glides back to exactly where the player had it, zoom included', () => {
+  const { cam } = camera()
+  cam.distance = 14
+  const before = at(cam)
+
+  cam.visit(POT, HERO_TALL, HERO, false)
+  walking(cam, 4, HERO, { x: 4.5, z: 33.5 })
+  expect(cam.focus.z).toBeGreaterThan(before.focus.z + 3)
+  cam.endVisits(false)
+  run(cam, 4, { frozen: false, hero: { x: 4.5, z: 33.5 } })
+
+  expectView(cam, before)
+  expect(cam.mode.kind).toBe('free')
+})
+
+test('a queue of visits returns to the view from before the first, not one between them', () => {
+  const { cam } = camera()
+  cam.distance = 14
+  const before = at(cam)
+
+  cam.visit(POT, HERO_TALL, HERO, false)
+  walking(cam, 4, HERO, { x: 4.5, z: 33.5 })
+  cam.visit({ x: 34, y: 6, w: 1, h: 1 }, HERO_TALL, { x: 4.5, z: 33.5 }, false)
+  walking(cam, 4, { x: 4.5, z: 33.5 }, { x: 34.5, z: 7.5 })
+  cam.endVisits(false)
+  run(cam, 4, { frozen: false, hero: { x: 34.5, z: 7.5 } })
+
+  expectView(cam, before)
+})
+
+test('with reduced motion the view jumps back to where it was after the last visit', () => {
+  const { cam } = camera()
+  const before = at(cam)
+
+  cam.visit(POT, HERO_TALL, HERO, true)
+  expect(at(cam)).not.toEqual(before)
+  cam.endVisits(true)
+
+  expect(at(cam)).toEqual(before)
+})
+
+test('a pan, a zoom or Find me during a visit makes the view the player\'s: nothing is restored after it', () => {
+  const interrupts: [string, (cam: FarmCamera) => void][] = [
+    ['pan', (cam) => {
+      cam.panStart(195, 300)
+      cam.panMove(195, 400)
+      cam.panEnd(false)
+    }],
+    ['zoom', (cam) => cam.zoomAt(195, 422, 0.8, false)],
+    ['find me', (cam) => cam.findHero()],
+  ]
+  for (const [, interrupt] of interrupts) {
+    const { cam } = camera()
+    const before = at(cam)
+    cam.visit(POT, HERO_TALL, HERO, false)
+    walking(cam, 2, HERO, { x: 10, z: 28 })
+    interrupt(cam)
+    run(cam, 1, { frozen: false, hero: { x: 10, z: 28 } })
+    const mine = at(cam)
+
+    cam.endVisits(false)
+    run(cam, 4, { frozen: false, hero: { x: 10, z: 28 } })
+
+    expect(cam.mode.kind).not.toBe('glide')
+    expect(Math.hypot(cam.focus.x - before.focus.x, cam.focus.z - before.focus.z)).toBeGreaterThan(1)
+    if (cam.mode.kind === 'free') expect(at(cam)).toEqual(mine)
+  }
+})
+
+test('cancelled visits restore nothing, then or on a later visit', () => {
+  const { cam } = camera()
+  cam.visit(POT, HERO_TALL, HERO, false)
+  walking(cam, 2, HERO, { x: 10, z: 28 })
+  cam.cancelVisits()
+  cam.stopFollowing()
+  run(cam, 1)
+  const later = at(cam)
+
+  cam.visit(POT, HERO_TALL, { x: 10, z: 28 }, false)
+  walking(cam, 3, { x: 10, z: 28 }, { x: 4.5, z: 33.5 })
+  cam.endVisits(false)
+  run(cam, 4, { frozen: false, hero: { x: 4.5, z: 33.5 } })
+
+  expectView(cam, later)
+})
+
+test('a visit under an open sheet leaves the sheet to restore the view, not the visit', () => {
+  const { cam } = camera()
+  cam.noteSheet(YARD)
+  run(cam, 3)
+  const shown = at(cam)
+
+  cam.visit(YARD, 0, { x: 2, z: 36 }, false)
+  cam.endVisits(false)
+  run(cam, 3)
+
+  expect(at(cam)).toEqual(shown)
+})
+
 test('tapping a pot while following stops the chase, frames the pot above its sheet, and closing restores the view and zoom', () => {
   const cam = garden(TALL_PHONE)
   cam.setInset(PHONE_HUD, false)

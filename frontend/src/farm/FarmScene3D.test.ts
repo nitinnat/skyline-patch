@@ -839,7 +839,7 @@ test('on a phone, a long visit keeps the hero and the pot above the sheet as it 
   expect(shown(hero.position)).toBe(true)
 })
 
-test('a visit to another yard moves the yard switch once he gets there, and the view settles on that yard at the end', () => {
+test('a visit to another yard moves the yard switch once he gets there, and the view goes back to the player\'s at the end', () => {
   const { scene, stage } = mount()
   const far = demoFarm.pots.at(-1)
   const yard = demoFarm.layout.yards.find(({ x, y, w, h }) => far && far.tile_x >= x && far.tile_x < x + w && far.tile_y >= y && far.tile_y < y + h)
@@ -847,19 +847,55 @@ test('a visit to another yard moves the yard switch once he gets there, and the 
   const heard: number[] = []
   offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
   scene.focusYard(demoFarm.layout.yards[0].area_id)
+  run(scene, 5)
+  const before = stage.camera.position.clone()
 
   scene.visit(far.id, 'water', 'watered')
   run(scene, 0.5)
   expect(heard).not.toContain(yard.area_id)
-  run(scene, 30)
-  expect(heard.at(-1)).toBe(yard.area_id)
+  let away = 0
+  for (let t = 0; t < 30; t += 1 / 30) {
+    scene.tick(1 / 30)
+    away = Math.max(away, before.distanceTo(stage.camera.position))
+  }
+  expect(heard).toContain(yard.area_id)
+  run(scene, 5)
 
-  const settled = stage.camera.position.clone()
+  expect(away).toBeGreaterThan(2)
+  expect(before.distanceTo(stage.camera.position)).toBeLessThan(0.05)
+})
+
+test('a queue of visits returns to the view from before the first once the last is done', () => {
+  const { scene, stage } = mount()
+  const [, second] = demoFarm.pots
+  const far = demoFarm.pots.at(-1)
+  if (!far) throw new Error('the farm has no far pot')
   scene.focusYard(demoFarm.layout.yards[0].area_id)
   run(scene, 5)
-  scene.focusYard(yard.area_id)
+  const before = stage.camera.position.clone()
+
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
+  scene.visit(far.id, 'water', 'watered')
+  run(scene, 60)
+
+  expect(before.distanceTo(stage.camera.position)).toBeLessThan(0.05)
+})
+
+test('zooming during a visit keeps the player\'s view after it instead of going back', () => {
+  const { scene, stage } = mount()
+  const far = demoFarm.pots.at(-1)
+  if (!far) throw new Error('the farm has no far pot')
+  scene.focusYard(demoFarm.layout.yards[0].area_id)
   run(scene, 5)
-  expect(settled.distanceTo(stage.camera.position)).toBeLessThan(0.05)
+  const before = stage.camera.position.clone()
+
+  scene.visit(far.id, 'water', 'watered')
+  run(scene, 2)
+  scene.zoomAt(400, 300, 0.8)
+  run(scene, 35)
+
+  expect(before.distanceTo(stage.camera.position)).toBeGreaterThan(1)
 })
 
 const instanced = (root: THREE.Object3D) =>
