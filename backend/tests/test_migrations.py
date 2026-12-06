@@ -382,7 +382,7 @@ def test_0010_adds_land_and_its_downgrade_refuses_while_any_is_owned(scratch_dat
 
 def test_0012_starts_every_cottage_plain_and_refuses_to_downgrade_once_one_is_built(scratch_database):
     stage_one_garden()
-    assert alembic("upgrade", "head").returncode == 0
+    assert alembic("upgrade", "0012").returncode == 0
     assert sql("SELECT name, home_level FROM gardens") == [("Home", 0)]
     sql("UPDATE gardens SET home_level = 2")
 
@@ -393,3 +393,18 @@ def test_0012_starts_every_cottage_plain_and_refuses_to_downgrade_once_one_is_bu
     sql("UPDATE gardens SET home_level = 0")
     assert alembic("downgrade", "0011").returncode == 0
     assert sql(VERSION) == [("0011",)]
+
+
+def test_0013_adds_landscaping_and_its_downgrade_refuses_while_any_is_laid(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    sql("INSERT INTO landscape_tiles (garden_id, x, y, layer, kind) VALUES (1, 10, 20, 'ground', 'gravel')")
+
+    refused = alembic("downgrade", "0012")
+
+    assert refused.returncode != 0 and "1 landscaped tiles were bought" in refused.stderr
+    assert sql("SELECT kind FROM landscape_tiles") == [("gravel",)]
+
+    sql("DELETE FROM landscape_tiles")
+    assert alembic("downgrade", "0012").returncode == 0
+    assert sql(VERSION) == [("0012",)]

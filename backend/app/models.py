@@ -259,6 +259,18 @@ class LandPlot(Base):
     bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class LandscapeTile(Base):
+    __tablename__ = "landscape_tiles"
+    __table_args__ = (UniqueConstraint("garden_id", "x", "y", "layer"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    x: Mapped[int]
+    y: Mapped[int]
+    layer: Mapped[str]
+    kind: Mapped[str]
+
+
 class Sighting(Base):
     __tablename__ = "sightings"
 
