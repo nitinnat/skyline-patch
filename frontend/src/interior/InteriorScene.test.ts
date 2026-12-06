@@ -5,6 +5,7 @@ import { bridge } from '../farm/bridge'
 import { demoFarm, demoWeatherNow } from '../test/handlers'
 import type { Stage } from '../world'
 import { InteriorScene } from './InteriorScene'
+import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
 import { SHADOW_ONLY } from './shell'
 import { isShared } from '../farm/farmModels'
@@ -41,12 +42,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function mount(farm: FarmOut = structuredClone(demoFarm), reduced = false, [width, height] = [800, 600]) {
+function mount(farm: FarmOut = structuredClone(demoFarm), reduced = false, [width, height] = [800, 600], building: InteriorKey = 'cottage') {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const stage = fakeStage()
-  const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, farm)
+  const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm, 'summer')
   scenes.push(scene)
   return { scene, stage }
 }
@@ -298,4 +299,94 @@ test('arranging, a tap on a piece picks it instead of walking there', () => {
   scene.tap(...screenOf(stage, 6.5, 0, 4.5))
 
   expect(picked.mock.calls).toEqual([[1], [null]])
+})
+
+const walk = (scene: InteriorScene, direction: 'up' | 'down' | 'left' | 'right', steps: number) => {
+  scene.press(direction)
+  run(scene, steps * 0.2 - 0.05)
+  scene.release()
+  run(scene, 0.5)
+}
+
+test.each([
+  ['shed', 4.5, 4.5],
+  ['shop', 5.5, 5.5],
+] as const)('he steps into the %s through its front door, and walking back out through it asks to leave', (building, x, z) => {
+  const { scene, stage } = mount(structuredClone(demoFarm), false, [800, 600], building)
+  const leave = vi.fn()
+  offs.push(bridge.on('leave-building', leave))
+  run(scene, 1)
+  expect(hero(stage)?.x).toBeCloseTo(x)
+  expect(hero(stage)?.z).toBeCloseTo(z)
+
+  walk(scene, 'down', 1)
+
+  expect(leave).toHaveBeenCalledOnce()
+})
+
+test('in the shed, walking up to the workbench opens the shed, and walking off it closes it again', () => {
+  const { scene } = mount(structuredClone(demoFarm), false, [800, 600], 'shed')
+  const interact = vi.fn()
+  offs.push(bridge.on('interact', interact))
+  run(scene, 1)
+
+  walk(scene, 'up', 4)
+  expect(interact.mock.calls).toEqual([[{ kind: 'shed' }]])
+
+  walk(scene, 'down', 1)
+  expect(interact.mock.calls).toEqual([[{ kind: 'shed' }], [null]])
+})
+
+test('in the shed, a tap on the workbench walks him up to it and opens the shed; a second tap there opens it again', () => {
+  const { scene, stage } = mount(structuredClone(demoFarm), false, [800, 600], 'shed')
+  const interact = vi.fn()
+  offs.push(bridge.on('interact', interact))
+  run(scene, 1)
+
+  scene.tap(...screenOf(stage, 3.5, 0, 0.5))
+  run(scene, 3)
+  expect(hero(stage)?.x).toBeCloseTo(4.5)
+  expect(hero(stage)?.z).toBeCloseTo(1.5)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'shed' })
+
+  scene.tap(...screenOf(stage, 3.5, 0, 0.5))
+  expect(interact).toHaveBeenCalledTimes(2)
+})
+
+test("the shed's shelves show what is stored there and change as it is placed or put away", () => {
+  const farm = structuredClone(demoFarm)
+  const { scene, stage } = mount({ ...farm, decorations: farm.decorations.map((decoration) => ({ ...decoration, x: 3, y: 9 })) }, false, [800, 600], 'shed')
+  const triangles = () => {
+    let count = 0
+    stage.scene.traverse((part) => {
+      if (part instanceof THREE.Mesh && part.name !== 'hero') count += part.geometry.attributes.position.count / 3
+    })
+    return count
+  }
+  const bare = triangles()
+
+  scene.setFarm(farm)
+  const stocked = triangles()
+  scene.setFarm({ ...farm, coins: 1 })
+
+  expect(stocked).toBeGreaterThan(bare)
+  expect(triangles()).toBe(stocked)
+})
+
+test("in the shop, the counter opens the shop and each of the season's displays opens it on its piece, and he turns to it", () => {
+  const { scene, stage } = mount(structuredClone(demoFarm), false, [800, 600], 'shop')
+  const interact = vi.fn()
+  offs.push(bridge.on('interact', interact))
+  run(scene, 1)
+
+  walk(scene, 'up', 2)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'shop', focus: ['deck_chair'] })
+
+  walk(scene, 'left', 3)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'shop' })
+  run(scene, 1)
+  expect(Math.cos(stage.scene.getObjectByName('hero')?.rotation.y ?? 0)).toBeCloseTo(-1)
+
+  walk(scene, 'right', 5)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'shop', focus: ['hammock'] })
 })

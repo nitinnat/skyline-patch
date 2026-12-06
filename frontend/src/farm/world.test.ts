@@ -68,6 +68,38 @@ test('leaving the cottage starts the farm again with him on its doorstep, and th
   expect(places).toHaveBeenLastCalledWith({ kind: 'farm' })
 })
 
+test.each([
+  ['shed', 'Shed', { x: 11, y: 5 }],
+  ['shop', 'Shop', { x: 27, y: 5 }],
+] as const)('the %s is walked into and back out of like the cottage, coming out on its own doorstep', (to, name, door) => {
+  const { parent, places } = world()
+
+  bridge.emit('enter-building', to)
+  vi.advanceTimersByTime(FADE_MS)
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(parent, to, demoFarm, WHERE, expect.objectContaining({ season: 'winter' }))
+  expect(places).toHaveBeenLastCalledWith({ kind: 'inside', key: to, name })
+
+  bridge.emit('leave-building', null)
+  vi.advanceTimersByTime(FADE_MS)
+  expect(stopInterior).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenLastCalledWith(parent, demoFarm, WHERE, { ...START, at: door })
+  expect(places).toHaveBeenLastCalledWith({ kind: 'farm' })
+})
+
+test('placing furniture from the shop walks him out of it and on into the cottage with the piece in hand', () => {
+  world()
+  bridge.emit('enter-building', 'shop')
+  vi.advanceTimersByTime(FADE_MS)
+  const mode = { id: 4, turns: 0, at: null }
+
+  bridge.emit('set-furnish-mode', mode)
+  vi.advanceTimersByTime(FADE_MS)
+  expect(startFarm).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(30 + FADE_MS)
+
+  expect(startInterior).toHaveBeenLastCalledWith(expect.anything(), 'cottage', demoFarm, WHERE, expect.objectContaining({ furnishing: mode }))
+})
+
 test('a second walk in during the fade, or a leave from the farm, does nothing', () => {
   world()
   bridge.emit('leave-building', null)

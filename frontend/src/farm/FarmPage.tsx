@@ -159,7 +159,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     sightings: met,
   })
   const inside = scene.place.kind === 'inside'
-  const furnish = useFurnish(farm, inside, show)
+  const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'
+  const furnish = useFurnish(farm, home, show)
   useSeasonTurn(
     garden,
     season.season,
@@ -493,7 +494,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               onWeather={openWeather}
               onShop={() => openShop()}
               onArrange={() => {
-                if (inside) return furnish.arrange()
+                if (home) return furnish.arrange()
                 play('tap')
                 dispatch({ type: 'edit' })
               }}
@@ -544,11 +545,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'shop' && (
         <ErrorBoundary label="The shop" className={sheetFallback}>
           <ShopPanel
-            key={overlay.tab ?? (inside ? 'cottage' : 'shop')}
+            key={overlay.tab ?? (home ? 'cottage' : 'shop')}
             farm={farm}
             season={season.season}
             focus={overlay.focus}
-            tab={overlay.tab ?? (inside ? 'cottage' : undefined)}
+            tab={overlay.tab ?? (home ? 'cottage' : undefined)}
             dismissed={mode.kind === 'place'}
             openQuests={open ?? 0}
             onBought={(chosen) => dispatch({ type: 'bought', chosen })}

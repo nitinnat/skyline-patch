@@ -232,5 +232,6 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed
       ...[2, 3, 4, 5, 6].map((x) => ({ x, y: 0 })),
       ...(level >= 4 ? [{ x: 0, y: 0 }, { x: 1, y: 0 }] : []),
     ],
+    stations: [],
   }
 }
