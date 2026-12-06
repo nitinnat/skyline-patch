@@ -42,6 +42,7 @@ import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
 import { useFurnish } from '../interior/useFurnish'
+import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { WorldLabel } from './WorldLabel'
@@ -375,6 +376,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     </div>
   ) : locationAsk.asking && placeholderLocation(latitude, longitude) && !editing && !sheeted ? (
     <LocationPrompt onSet={openLocation} onDismiss={locationAsk.dismiss} />
+  ) : !inside && !arranging && !sheeted ? (
+    <VisitorHint />
   ) : null
   const quests = (inSheet: boolean) =>
     today.data && (

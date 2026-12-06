@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Sighting } from '../api/types'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
+import { useVisitorsAbout } from './VisitorHint'
 
 // After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
 // page itself does not need.
@@ -64,6 +65,7 @@ export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[];
   const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: timezone })
   const met = new Map(sightings.map(({ kind, first_seen_at }) => [kind, date.format(new Date(first_seen_at))]))
   const count = VISITORS.filter(({ key }) => met.has(key)).length
+  const nearby = useVisitorsAbout().length
   return (
     <>
       <div className="grid gap-2">
@@ -76,6 +78,11 @@ export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[];
         <div className="h-1.5 overflow-hidden rounded-full bg-ink/[0.08]">
           <div className="h-full origin-left rounded-full bg-leaf" style={{ transform: `scaleX(${count / VISITORS.length})` }} />
         </div>
+        {nearby > 0 && (
+          <p role="status" className="text-sm font-extrabold text-leaf-deep">
+            {nearby === 1 ? '1 visitor nearby' : `${nearby} visitors nearby`}
+          </p>
+        )}
         <p className="text-sm text-pretty text-ink-soft">
           Visitors come with the seasons, the weather and the hour, and more come as the garden fills out. Walk up to one,
           or tap it, to add it here.
