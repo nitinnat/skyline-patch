@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { startInterior } from '../interior/InteriorScene'
+import { demoFarm, demoWeatherNow } from '../test/handlers'
+import { only } from '../world/season'
+import { bridge } from './bridge'
+import { startFarm } from './FarmScene3D'
+import { FADE_MS, startWorld } from './world'
+
+const stopFarm = vi.fn()
+const stopInterior = vi.fn()
+vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stopFarm) }))
+vi.mock('../interior/InteriorScene', () => ({ startInterior: vi.fn(() => stopInterior) }))
+
+const WHERE = { latitude: 40, longitude: -100, timezone: 'America/Chicago' }
+const START = { editing: false, placing: null, season: { season: 'winter' as const, progress: 0.5, mix: only('winter') } }
+let stop = () => {}
+const offs: (() => void)[] = []
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.clearAllMocks()
+})
+afterEach(() => {
+  stop()
+  offs.splice(0).forEach((off) => off())
+  vi.useRealTimers()
+})
+
+function world() {
+  const parent = document.createElement('div')
+  stop = startWorld(parent, demoFarm, WHERE, START)
+  const places = vi.fn()
+  offs.push(bridge.on('place-changed', places))
+  return { parent, places, veil: () => parent.lastElementChild as HTMLElement }
+}
+
+const enter = () => {
+  bridge.emit('enter-building', 'cottage')
+  vi.advanceTimersByTime(FADE_MS)
+}
+
+test('the farm runs alone until he walks in; the fade covers the swap, then the cottage runs alone', () => {
+  const { parent, places, veil } = world()
+  expect(startFarm).toHaveBeenCalledExactlyOnceWith(parent, demoFarm, WHERE, START)
+
+  bridge.emit('enter-building', 'cottage')
+  expect(veil().style.opacity).toBe('1')
+  expect(stopFarm).not.toHaveBeenCalled()
+
+  vi.advanceTimersByTime(FADE_MS)
+  expect(stopFarm).toHaveBeenCalledOnce()
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(parent, 'cottage', demoFarm, WHERE)
+  expect(places).toHaveBeenCalledExactlyOnceWith({ kind: 'inside', key: 'cottage', name: 'Cottage' })
+
+  vi.advanceTimersByTime(100)
+  expect(veil().style.opacity).toBe('0')
+})
+
+test('leaving the cottage starts the farm again with him on its doorstep, and the page hears he is back outside', () => {
+  const { parent, places } = world()
+  enter()
+
+  bridge.emit('leave-building', null)
+  vi.advanceTimersByTime(FADE_MS)
+
+  expect(stopInterior).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenLastCalledWith(parent, demoFarm, WHERE, { ...START, at: { x: 5, y: 5 } })
+  expect(places).toHaveBeenLastCalledWith({ kind: 'farm' })
+})
+
+test('a second walk in during the fade, or a leave from the farm, does nothing', () => {
+  world()
+  bridge.emit('leave-building', null)
+  bridge.emit('enter-building', 'cottage')
+  bridge.emit('enter-building', 'cottage')
+  vi.advanceTimersByTime(FADE_MS * 3)
+
+  expect(startInterior).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenCalledOnce()
+})
+
+test('the scene started after a fade hears the latest weather and view inset, and the latest farm', () => {
+  world()
+  const farm = { ...structuredClone(demoFarm), coins: 999 }
+  bridge.emit('set-farm', farm)
+  bridge.emit('set-weather', demoWeatherNow)
+  bridge.emit('set-view-inset', { left: 10, right: 0, top: 20, bottom: 30 })
+  const weather = vi.fn()
+  const inset = vi.fn()
+  offs.push(bridge.on('set-weather', weather), bridge.on('set-view-inset', inset))
+
+  enter()
+
+  expect(startInterior).toHaveBeenCalledWith(expect.anything(), 'cottage', farm, WHERE)
+  expect(weather).toHaveBeenCalledExactlyOnceWith(demoWeatherNow)
+  expect(inset).toHaveBeenCalledExactlyOnceWith({ left: 10, right: 0, top: 20, bottom: 30 })
+})
+
+test('arranging from inside walks him out to the farm in Arrange', () => {
+  world()
+  enter()
+
+  bridge.emit('set-edit-mode', true)
+  vi.advanceTimersByTime(FADE_MS)
+
+  expect(startFarm).toHaveBeenLastCalledWith(expect.anything(), demoFarm, WHERE, expect.objectContaining({ editing: true, at: { x: 5, y: 5 } }))
+})
+
+test('stopping the world stops the running scene and removes the veil', () => {
+  const { parent } = world()
+  enter()
+
+  stop()
+  stop = () => {}
+
+  expect(stopInterior).toHaveBeenCalledOnce()
+  expect(parent.children).toHaveLength(0)
+})

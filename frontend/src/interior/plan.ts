@@ -1,0 +1,157 @@
+import type { Direction, Point } from '../farm/grid'
+import type { Ground } from '../farm/heroWalker'
+
+export type InteriorKey = 'cottage'
+export type Side = 'north' | 'south' | 'east' | 'west'
+
+// A rectangle of floor tiles with its own walls. Tiles are the farm's: one unit square, the gardener's step.
+export interface Room {
+  key: string
+  name: string
+  x: number
+  y: number
+  w: number
+  h: number
+  floor: 'boards' | 'tiles'
+  plaster: number
+  panel: number
+}
+
+// A hole in one wall of a room, `at` tiles along it from its north or west end. A door leads outside, an arch into
+// the room beside, and a window only lets the light in.
+export interface Opening {
+  kind: 'door' | 'arch' | 'window'
+  room: string
+  side: Side
+  at: number
+  width: number
+}
+
+// Floor kept clear for something still to come, such as the stairs up to the loft.
+export interface Reserved {
+  for: 'stairs'
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+// A building's inside: north is up the screen as on the farm, and the front door is in a south wall.
+export interface InteriorPlan {
+  key: InteriorKey
+  name: string
+  wall: number
+  rooms: Room[]
+  openings: Opening[]
+  reserved: Reserved[]
+}
+
+export type InteriorInteraction = { kind: 'leave' }
+
+const key = ({ x, y }: Point) => `${x},${y}`
+const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
+const STEPS: Record<Direction, Point> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
+const moved = (at: Point, direction: Direction) => ({ x: at.x + STEPS[direction].x, y: at.y + STEPS[direction].y })
+const inside = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }, at: Point) =>
+  at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
+
+export const roomAt = (plan: InteriorPlan, at: Point) => plan.rooms.find((room) => inside(room, at))
+
+export const roomOf = (plan: InteriorPlan, name: string) => {
+  const room = plan.rooms.find(({ key }) => key === name)
+  if (!room) throw new Error(`The plan ${plan.key} has no room ${name}.`)
+  return room
+}
+
+export function extent(plan: InteriorPlan) {
+  return {
+    width: Math.max(...plan.rooms.map(({ x, w }) => x + w)),
+    depth: Math.max(...plan.rooms.map(({ y, h }) => y + h)),
+  }
+}
+
+const tilesOf = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Point[] =>
+  Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }))
+
+export const floorTiles = (plan: InteriorPlan) => plan.rooms.flatMap(tilesOf)
+
+// The pairs of tiles an opening joins: each tile along it inside its room, and the tile through the wall.
+export function gaps(plan: InteriorPlan, { room: name, side, at, width }: Opening): [Point, Point][] {
+  const room = roomOf(plan, name)
+  return Array.from({ length: width }, (_, i) => {
+    if (side === 'north') return [{ x: room.x + at + i, y: room.y }, { x: room.x + at + i, y: room.y - 1 }]
+    if (side === 'south') return [{ x: room.x + at + i, y: room.y + room.h - 1 }, { x: room.x + at + i, y: room.y + room.h }]
+    if (side === 'west') return [{ x: room.x, y: room.y + at + i }, { x: room.x - 1, y: room.y + at + i }]
+    return [{ x: room.x + room.w - 1, y: room.y + at + i }, { x: room.x + room.w, y: room.y + at + i }]
+  })
+}
+
+// Where the gardener comes in: the tile inside the front door, facing in, and the doorstep outside it, which takes
+// him back out.
+export function entrance(plan: InteriorPlan) {
+  const door = plan.openings.find(({ kind }) => kind === 'door')
+  if (!door) throw new Error(`The plan ${plan.key} has no front door.`)
+  const [[within, out]] = gaps(plan, door)
+  return { inside: within, outside: out, facing: 'up' as Direction }
+}
+
+const passages = (plan: InteriorPlan) =>
+  plan.openings.filter(({ kind }) => kind !== 'window').flatMap((opening) => gaps(plan, opening))
+
+const joined = (plan: InteriorPlan, a: Point, b: Point) => {
+  const room = roomAt(plan, a)
+  return (room !== undefined && room === roomAt(plan, b)) || passages(plan).some(([p, q]) => (same(p, a) && same(q, b)) || (same(p, b) && same(q, a)))
+}
+
+// Floor tiles that furniture and indoor pots may stand on: in a room, out of every doorway and arch and their first
+// step in, off the reserved floor and not already `taken`.
+export function freeFloor(plan: InteriorPlan, taken: Set<string> = new Set()) {
+  const kept = new Set([...passages(plan).flat(), ...plan.reserved.flatMap(tilesOf)].map(key))
+  return floorTiles(plan).filter((at) => !kept.has(key(at)) && !taken.has(key(at)))
+}
+
+const step = (plan: InteriorPlan, blocked: Set<string>, from: Point, to: Point) =>
+  (roomAt(plan, to) !== undefined || same(to, entrance(plan).outside)) && !blocked.has(key(to)) && joined(plan, from, to)
+
+export function interiorPath(plan: InteriorPlan, blocked: Set<string>, from: Point, to: Point): Point[] | null {
+  const cameFrom = new Map<string, Point>()
+  const queue = [from]
+  for (const at of queue) {
+    if (same(at, to)) {
+      const path: Point[] = []
+      for (let back = at; !same(back, from); back = cameFrom.get(key(back)) ?? from) path.push(back)
+      return path.reverse()
+    }
+    for (const direction of ['up', 'left', 'right', 'down'] as const) {
+      const next = moved(at, direction)
+      if (same(next, from) || cameFrom.has(key(next)) || !step(plan, blocked, at, next)) continue
+      cameFrom.set(key(next), at)
+      queue.push(next)
+    }
+  }
+  return null
+}
+
+// A tap's destination: the floor tile tapped, or the open floor nearest it, or the doorstep for a tap on the doorway.
+export function tapTarget(plan: InteriorPlan, blocked: Set<string>, tap: Point): Point | null {
+  const { outside } = entrance(plan)
+  if (same(tap, outside)) return outside
+  const open = floorTiles(plan).filter((at) => !blocked.has(key(at)))
+  const distance = (at: Point) => Math.hypot(at.x - tap.x, at.y - tap.y)
+  const nearest = open.reduce<Point | null>((best, at) => (best && distance(best) <= distance(at) ? best : at), null)
+  return nearest && distance(nearest) <= 1.5 ? nearest : null
+}
+
+export function interiorGround(plan: InteriorPlan, blocked: Set<string>): Ground<InteriorInteraction> {
+  const { outside } = entrance(plan)
+  return {
+    path: (from, to) => interiorPath(plan, blocked, from, to),
+    arrival(at, held, route) {
+      const ahead = held && moved(at, held)
+      const next = ahead ? (step(plan, blocked, at, ahead) ? ahead : null) : (route.at(0) ?? null)
+      return { next, interaction: !next && same(at, outside) ? { kind: 'leave' } : null }
+    },
+    surface: () => 'path',
+    door: (at) => (same(at, outside) ? { bell: false } : null),
+  }
+}

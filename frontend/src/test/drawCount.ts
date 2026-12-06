@@ -7,7 +7,8 @@ export interface DrawCount {
 
 // What `renderer.info.render` would report for one frame of `scene` seen from `camera`: the shadow pass of every
 // shadow-casting directional light, then the main pass, following WebGLRenderer's visibility, frustum culling,
-// material groups, draw ranges, instancing and two-pass transparent double-sided materials. Render hooks are not run,
+// material groups, draw ranges, instancing and two-pass transparent double-sided materials. A shadow camera with layers
+// of its own beyond the first draws those, as WebGLShadowMap does. Render hooks are not run,
 // so anything a hook hides at draw time (butterflies at night, fireflies by day) is counted as drawn.
 export function countDraws(scene: THREE.Scene, camera: THREE.Camera): DrawCount {
   const count = { calls: 0, triangles: 0 }
@@ -43,12 +44,12 @@ export function countDraws(scene: THREE.Scene, camera: THREE.Camera): DrawCount 
         ? [[material, null] as const]
         : []
 
-  const pass = (from: THREE.Camera, shadow: boolean) => {
+  const pass = (from: THREE.Camera, shadow: boolean, layers: THREE.Layers) => {
     frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(from.projectionMatrix, from.matrixWorldInverse))
     const visit = (object: THREE.Object3D) => {
       if (!object.visible) return
       const drawable = object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points
-      if (drawable && object.layers.test(camera.layers) && (!shadow || object.castShadow)) {
+      if (drawable && object.layers.test(layers) && (!shadow || object.castShadow)) {
         if (!object.frustumCulled || frustum.intersectsObject(object))
           for (const [material, group] of drawn(object)) draw(object, material, group)
       }
@@ -66,8 +67,9 @@ export function countDraws(scene: THREE.Scene, camera: THREE.Camera): DrawCount 
   gather(scene)
   for (const sun of suns) {
     sun.shadow.updateMatrices(sun)
-    pass(sun.shadow.camera, true)
+    const own = (sun.shadow.camera.layers.mask & ~1) !== 0
+    pass(sun.shadow.camera, true, own ? sun.shadow.camera.layers : camera.layers)
   }
-  pass(camera, false)
+  pass(camera, false, camera.layers)
   return count
 }
