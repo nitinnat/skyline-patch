@@ -105,3 +105,11 @@ test('the season turning plays first on arrival and is never cut short by what c
   expect(showing(playing)).toEqual(season)
   expect(run([next], playing)).toEqual([toast(1), level])
 })
+
+test("a milestone takes a growth moment's turn, ahead of visitors and a level-up", () => {
+  const milestone: Moment = { kind: 'milestone', potId: 2, plantId: 2, name: 'Tomato', milestone: 'first_fruit' }
+  const visitor: Moment = { kind: 'visitor', slot: 2, name: 'Blue jay' }
+  const queue = run([add(toast(1)), add(level), add(visitor), add(milestone)])
+
+  expect(queue).toEqual([toast(1), milestone, visitor, level])
+})

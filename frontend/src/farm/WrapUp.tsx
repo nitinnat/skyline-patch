@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { keys, useWrapUp } from '../api/queries'
 import type { WrapUp } from '../api/types'
 import { useEased } from '../components/CoinCounter'
-import { CoinIcon, LeafIcon, SkyIcon, StageIcon } from '../components/icons'
+import { CoinIcon, FruitIcon, LeafIcon, SkyIcon, StageIcon } from '../components/icons'
 import { CloseHint } from '../components/ui'
 import { play } from '../components/sound'
 import { GREW_WORDS } from '../labels'
@@ -77,7 +77,7 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
     play('close')
     setLeaving(true)
   }
-  const { answered, coins_earned, xp_earned, grew, tomorrow } = wrap
+  const { answered, coins_earned, xp_earned, grew, picked, tomorrow } = wrap
   return createPortal(
     <div
       ref={dialog}
@@ -138,6 +138,22 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
                   </span>
                 </span>
               ))}
+            </span>
+          )}
+
+          {picked.length > 0 && (
+            <span style={after(240)} className={`grid gap-1.5 rounded-card bg-cream/80 p-3 ring-1 ring-line ${RISE}`}>
+              <span className="flex items-center gap-1.5 text-[0.6875rem] font-extrabold tracking-wide text-berry uppercase">
+                <FruitIcon size={14} />
+                Picked this season
+              </span>
+              <span className="flex flex-wrap gap-x-3 gap-y-1 text-[0.9375rem]">
+                {picked.map(({ plant_id, name, count }) => (
+                  <span key={plant_id}>
+                    <span className="font-bold">{name}</span> <span className="tabular text-ink-soft">{count}</span>
+                  </span>
+                ))}
+              </span>
             </span>
           )}
 

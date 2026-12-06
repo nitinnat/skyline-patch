@@ -9,6 +9,7 @@ import type {
   FarmOut,
   Feature,
   IndoorPot,
+  Journal,
   Garden,
   HistoryEntry,
   Land,
@@ -421,6 +422,14 @@ export const demoThread: SymptomOut = {
   outcome_on: null,
 }
 
+export const demoJournal: Journal = {
+  plant: { id: 2, pot_id: 2, name: 'Tomato', variety: 'Cherry', species: 'Tomato', stage: 'blooming', yard: 'Balcony', since: '2026-05-01' },
+  photos: [],
+  milestones: [],
+  totals: { watered: 12, sheltered: 0, photos: 0, picked: 3 },
+  threads: [],
+}
+
 export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
 
 export const demoHistory: HistoryEntry[] = [
@@ -828,8 +837,8 @@ export const demoWeatherNow: WeatherNow = {
 }
 
 export const demoPostcards: Postcard[] = [
-  { id: 1, season: 'summer', year: 2026, kind: 'manual', created_at: '2026-07-04T17:00:00Z', photo_url: '/media/a.webp' },
-  { id: 2, season: 'autumn', year: 2026, kind: 'season', created_at: '2026-09-01T15:00:00Z', photo_url: '/media/b.webp' },
+  { id: 1, season: 'summer', year: 2026, kind: 'manual', caption: null, created_at: '2026-07-04T17:00:00Z', photo_url: '/media/a.webp' },
+  { id: 2, season: 'autumn', year: 2026, kind: 'season', caption: null, created_at: '2026-09-01T15:00:00Z', photo_url: '/media/b.webp' },
 ]
 
 export const demoWrapUp: WrapUp = {
@@ -839,6 +848,7 @@ export const demoWrapUp: WrapUp = {
   coins_earned: 25,
   xp_earned: 25,
   grew: [{ plant_id: 1, name: 'Basil', stage: 'blooming' }],
+  picked: [],
   tomorrow: 'Tomorrow: dry, 75°F high and 50°F low.',
 }
 
@@ -864,12 +874,17 @@ export const handlers = [
   http.post('/api/areas/:id/plantings', () => HttpResponse.json([demoPot], { status: 201 })),
   http.get('/api/catalogue', () => HttpResponse.json(demoCatalogue)),
   http.get('/api/plant-search', () => HttpResponse.json(demoOnline)),
-  http.patch('/api/plants/:id', () => HttpResponse.json(demoPlant)),
+  http.patch('/api/plants/:id', () => HttpResponse.json({ ...demoPlant, milestone: null })),
+  http.post('/api/plants/:id/picked', () =>
+    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, message: 'Basil: 4 picked.' }),
+  ),
   http.delete('/api/plants/:id', noContent),
   http.patch('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),
   http.get('/api/today', () => HttpResponse.json(demoToday)),
   http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction)),
   http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)),
+  http.get('/api/plants/:id/journal', () => HttpResponse.json(demoJournal)),
+  http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),

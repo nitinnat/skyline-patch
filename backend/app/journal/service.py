@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.garden.growth import GROWTH
-from app.journal.schemas import CareThread, CareTotals, JournalPhoto, Milestone
+from app.journal.schemas import Celebrated, CareThread, CareTotals, JournalPhoto, Milestone
 from app.journal.tips import care_tip
 from app.models import CareLog, Garden, LogAction, Plant, Stage, WeatherDay
 from app.quests.economy import CHECK_BACK_DAYS, FROST_F
@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 WATERINGS = (50, 100)
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
+CELEBRATED = ("first_flower", "first_fruit")
 OUTCOMES = {LogAction.looked_better: "better", LogAction.looked_same: "same", LogAction.looked_worse: "worse"}
 
 
@@ -66,7 +67,7 @@ def tell(plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone
     stage = stage_before(stages[0].action, Stage(stages[0].note)) if stages else plant.stage
     reached = {stage}
     photos, milestones, shelter, threads = [], [], [], []
-    watered = 0
+    watered = picked = 0
     for log in logs:
         day = log.created_at.astimezone(zone).date()
         match log.action:
@@ -80,10 +81,14 @@ def tell(plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone
                 stage = Stage(log.note)
                 if stage not in reached and (log.action is LogAction.grew or stage is Stage.dormant):
                     kind = "first_flower" if stage is Stage.blooming else "stage"
-                    milestones.append(Milestone(kind=kind, day=day, stage=stage))
+                    milestones.append(Milestone(kind=kind, day=day, stage=stage, log_id=log.id))
                 reached.add(stage)
             case LogAction.sheltered | LogAction.unsheltered:
                 shelter.append((day, log.action is LogAction.sheltered))
+            case LogAction.picked:
+                picked += 1
+                if picked == 1:
+                    milestones.append(Milestone(kind="first_fruit", day=day, log_id=log.id))
             case LogAction.photo:
                 photos.append(JournalPhoto(id=log.id, url=photo_url(log.photo_path), day=day, stage=stage))
             case LogAction.noticed:
@@ -98,7 +103,8 @@ def tell(plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone
     if since and a_year_on(since) <= today:
         milestones.append(Milestone(kind="year", day=a_year_on(since)))
     milestones.sort(key=lambda milestone: milestone.day)
-    totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos))
+    totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos),
+                        picked=picked)
     return Story(since, photos, milestones, totals, threads)
 
 
@@ -140,3 +146,8 @@ async def fresh_milestones(session: AsyncSession, garden: Garden, plants: Sequen
     fresh = {plant_id for plant_id, story in told.items() if any(m.day == today for m in story.milestones)}
     logger.info("[milestones] garden=%s day=%s plants=%s fresh=%s", garden.id, today, len(told), sorted(fresh))
     return fresh
+
+
+def celebrated_by(story: Story, log_id: int) -> Celebrated | None:
+    """The milestone worth a celebration that this log, just made, gave the plant."""
+    return next((m.kind for m in story.milestones if m.log_id == log_id and m.kind in CELEBRATED), None)

@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
+from app.journal.schemas import Celebrated
 from app.models import AreaKind, Category, Outfit, PotSize, Room, Stage, Sun
 from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
 from app.quests.economy import level_progress
@@ -103,6 +104,10 @@ class PlantOut(Out):
     variety: str | None
     stage: Stage
     profile: ProfileSummary = Field(validation_alias="care_profile")
+
+
+class PlantChanged(PlantOut):
+    milestone: Celebrated | None = None
 
 
 class PotOut(Out):

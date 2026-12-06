@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
 from app.models import Garden, Postcard, PostcardKind, SeasonName
-from app.postcards.schemas import PostcardOut, SeasonSeenIn, Year
+from app.postcards.schemas import Caption, PostcardOut, SeasonSeenIn, Year
 from app.quests.photos import stored_photo
 
 logger = logging.getLogger(__name__)
@@ -33,13 +33,14 @@ async def add_postcard(
     season: Annotated[SeasonName, Form()],
     year: Annotated[Year, Form()],
     kind: Annotated[PostcardKind, Form()],
+    caption: Annotated[Caption | None, Form()] = None,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> Postcard:
     async with stored_photo(file) as photo_path:
         postcard = Postcard(garden_id=garden.id, season=season, year=year, kind=kind, photo_path=photo_path,
-                            created_at=now)
+                            caption=caption, created_at=now)
         session.add(postcard)
         await session.commit()
     logger.info("[postcard] garden=%s id=%s kind=%s season=%s-%s file=%s bytes=%s", garden.id, postcard.id, kind,

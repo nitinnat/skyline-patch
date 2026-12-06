@@ -26,8 +26,10 @@ import type {
   PairedDevice,
   PairingCode,
   PhoneSetup,
+  PickedOut,
   Place,
   Plant,
+  PlantChanged,
   PlantCreate,
   PlantingItem,
   PlantPatch,
@@ -121,7 +123,7 @@ export const api = {
   plantMany: (areaId: number, items: PlantingItem[]) => send<Pot[]>('POST', `/areas/${areaId}/plantings`, { items }),
   searchCatalogue: (q: string) => json<CataloguePlant[]>(`/catalogue?${new URLSearchParams({ q })}`),
   searchOnline: (q: string) => json<OnlinePlant[]>(`/plant-search?${new URLSearchParams({ q })}`),
-  updatePlant: (id: number, body: PlantPatch) => send<Plant>('PATCH', `/plants/${id}`, body),
+  updatePlant: (id: number, body: PlantPatch) => send<PlantChanged>('PATCH', `/plants/${id}`, body),
   removePlant: (id: number, reason: 'died' | 'removed') => remove(`/plants/${id}?reason=${reason}`),
   updateProfile: (id: number, body: ProfilePatch) => send<CareProfile>('PATCH', `/care-profiles/${id}`, body),
   getToday: () => json<TodayOut>('/today'),
@@ -133,6 +135,7 @@ export const api = {
   getJournal: (plantId: number) => json<Journal>(`/plants/${plantId}/journal`),
   lookCloser: (plantId: number, symptom: Symptom) =>
     send<SymptomOut>('POST', `/plants/${plantId}/symptoms`, { symptom }),
+  pickPlant: (plantId: number) => json<PickedOut>(`/plants/${plantId}/picked`, { method: 'POST' }),
   markJournalSeen: (plantId: number) => request(`/plants/${plantId}/journal/seen`, { method: 'POST' }),
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),
@@ -140,10 +143,10 @@ export const api = {
   markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getPostcards: () => json<Postcard[]>('/postcards'),
-  addPostcard: (image: Blob, card: Pick<Postcard, 'season' | 'year' | 'kind'>) => {
+  addPostcard: (image: Blob, card: Pick<Postcard, 'season' | 'year' | 'kind'> & { caption?: string }) => {
     const body = new FormData()
     body.append('file', image, `postcard.${image.type.split('/')[1]}`)
-    for (const [field, value] of Object.entries(card)) body.append(field, String(value))
+    for (const [field, value] of Object.entries(card)) if (value !== undefined) body.append(field, String(value))
     return json<Postcard>('/postcards', { method: 'POST', body })
   },
   getFarm: () => json<FarmOut>('/farm'),

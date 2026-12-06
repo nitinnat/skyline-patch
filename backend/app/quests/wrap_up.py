@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import CareLog, Garden, LogAction, Plant, Quest, QuestStatus, WeatherDay
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.rules import DAY
-from app.quests.schemas import GrewOut, WrapUpOut
+from app.quests.schemas import GrewOut, PickedTally, WrapUpOut
+from app.season import season_start
 from app.weather.client import DayWeather
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,14 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
             .order_by(CareLog.created_at, CareLog.id)
         )
     }
+    picked = await session.execute(
+        select(CareLog.plant_id, Plant.name, func.count().label("count"))
+        .join(Plant, Plant.id == CareLog.plant_id)
+        .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.picked)
+        .where(CareLog.created_at >= datetime.combine(season_start(today), time(), zone))
+        .group_by(CareLog.plant_id, Plant.name)
+        .order_by(func.count().desc(), CareLog.plant_id)
+    )
     tomorrow = (
         await session.execute(
             select(WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in,
@@ -87,6 +96,7 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
         coins_earned=earned,
         xp_earned=earned,
         grew=list(grew.values()),
+        picked=[PickedTally.model_validate(row, from_attributes=True) for row in picked],
         tomorrow=forecast_line(DayWeather(*tomorrow)) if tomorrow else None,
     )
 

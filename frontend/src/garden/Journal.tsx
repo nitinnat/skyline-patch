@@ -1,10 +1,10 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import { keys } from '../api/queries'
+import { keys, useJournal } from '../api/queries'
 import type { CareThread, JournalPhoto, Milestone, Outcome, Stage, TodayPlant, TodayPot } from '../api/types'
-import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, LeafIcon, ShieldIcon, StageIcon } from '../components/icons'
+import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, FruitIcon, LeafIcon, ShieldIcon, StageIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { Sheet } from '../components/Sheet'
 import { ErrorText } from '../components/ui'
@@ -31,6 +31,8 @@ function milestoneLook(milestone: Milestone): { title: string; tint: string; ico
       return { title: 'First watering', tint: 'bg-water-soft', icon: <DropIcon size={22} /> }
     case 'first_flower':
       return { title: 'First flower', tint: 'bg-coin-soft text-berry', icon: <StageIcon stage="blooming" size={22} /> }
+    case 'first_fruit':
+      return { title: 'First fruit', tint: 'bg-berry/10 text-berry', icon: <FruitIcon size={22} /> }
     case 'stage':
       return {
         title: REACHED[milestone.stage],
@@ -244,7 +246,7 @@ function Threads({ threads }: { threads: CareThread[] }) {
 
 export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: TodayPlant; onClose: () => void }) {
   const client = useQueryClient()
-  const journal = useQuery({ queryKey: keys.journal(plant.id), queryFn: () => api.getJournal(plant.id) })
+  const journal = useJournal(plant.id)
   const { mutate: markSeen } = useMutation({
     mutationFn: () => api.markJournalSeen(plant.id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.farm }),
@@ -308,6 +310,7 @@ export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: To
           <p className="pt-1 text-center text-sm font-semibold text-ink-soft">
             {count(journal.data.totals.watered, 'watering')} · Sheltered {count(journal.data.totals.sheltered, 'time')} ·{' '}
             {count(journal.data.totals.photos, 'photo')}
+            {journal.data.totals.picked > 0 && ` · ${journal.data.totals.picked} picked`}
           </p>
           {viewing !== null && (
             <Viewer name={plant.name} photos={journal.data.photos} start={viewing} onClose={() => setViewing(null)} />

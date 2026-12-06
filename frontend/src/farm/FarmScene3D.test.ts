@@ -373,6 +373,47 @@ test('a growth moment waits while a sheet covers its pot and is offered once the
   expect(grew.mock.calls[0][0]).toMatchObject({ potId: first.id, stage: 'blooming' })
 })
 
+test('a first fruit, which changes nothing drawn, waits for its pot to show, then plays and cleans up', () => {
+  const grew = vi.fn()
+  offs.push(bridge.on('plant-grew', grew))
+  const { scene, stage, canvas } = mount(staged('growing'))
+  const sheet = document.createElement('div')
+  document.elementFromPoint = () => sheet
+  const [{ id: plantId }] = first.plants
+
+  scene.offerPlant(first.id, plantId)
+  scene.offerPlant(first.id, plantId)
+  scene.tick(1 / 60)
+  expect(grew).not.toHaveBeenCalled()
+  document.elementFromPoint = () => canvas
+  scene.tick(1 / 60)
+  expect(grew).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ potId: first.id, plantId, stage: 'growing' }))
+
+  const before = glows(stage.scene)
+  const at = vi.fn()
+  offs.push(bridge.on('growth-at', at))
+  scene.showMilestone(first.id, plantId, 'first_fruit')
+  scene.tick(1 / 60)
+  expect(at).toHaveBeenCalled()
+  expect(glows(stage.scene)).toBe(before + 1)
+  runMotion(now() + 3)
+  expect(glows(stage.scene)).toBe(before)
+})
+
+test('a milestone postcard frames its pot close up, without the quest marks', () => {
+  const { scene, stage } = mount(staged('growing'))
+
+  scene.postcard()
+  scene.postcard(first.id)
+
+  const [[farm, , , farmOptions], [close, , , closeOptions]] = vi.mocked(stage.snapshot).mock.calls
+  const pot = new THREE.Vector3(first.tile_x, 0, first.tile_y)
+  expect(close.position.distanceTo(pot)).toBeLessThan(farm.position.distanceTo(pot))
+  expect(close.position.y).toBeLessThan(farm.position.y / 2)
+  expect(farmOptions?.hide).toHaveLength(1)
+  expect(closeOptions?.hide?.length).toBeGreaterThan(1)
+})
+
 const run = (scene: FarmScene3D, seconds: number) => {
   for (let t = 0; t < seconds; t += 1 / 30) scene.tick(1 / 30)
 }

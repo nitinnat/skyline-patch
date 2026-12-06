@@ -64,6 +64,7 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   looked_better: 'Perking up',
   looked_same: 'About the same',
   looked_worse: 'Not better yet',
+  picked: 'Picked',
 }
 
 export const SYMPTOM_LABELS: Record<Symptom, string> = {
