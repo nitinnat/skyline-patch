@@ -10,7 +10,7 @@ import { demoCatalogue, demoGarden, demoOnline, server } from '../test/handlers'
 import { bridge, type CellRect } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
-vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null }))
+vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
 
 const offs: (() => void)[] = []
 
