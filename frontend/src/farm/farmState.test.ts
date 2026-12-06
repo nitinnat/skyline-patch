@@ -21,7 +21,7 @@ test('Arrange during a placement drops it, and Done does not bring it back', () 
 test('a placement hides the shed until it ends, then the shed is back', () => {
   const placing = run([{ type: 'open', overlay: { kind: 'shed' } }, { type: 'place', chosen }])
 
-  expect(placing).toEqual({ mode: { kind: 'place', chosen, step: 'aim' }, overlay: { kind: 'shed' } })
+  expect(placing).toEqual({ mode: { kind: 'place', chosen, turns: 0, step: 'aim' }, overlay: { kind: 'shed' } })
   expect(farmReducer(placing, { type: 'play' })).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'shed' } })
 })
 
@@ -89,10 +89,10 @@ test('only the placement in progress can end place mode', () => {
 test('a purchase lifts the item off the shop, and it is aimed once the shop has gone', () => {
   const lifting = run([{ type: 'open', overlay: { kind: 'shop' } }, { type: 'bought', chosen }])
 
-  expect(lifting).toEqual({ mode: { kind: 'place', chosen, step: 'lift' }, overlay: { kind: 'shop' } })
+  expect(lifting).toEqual({ mode: { kind: 'place', chosen, turns: 0, step: 'lift' }, overlay: { kind: 'shop' } })
   expect(run([{ type: 'interact', interaction: { kind: 'shed' } }], lifting)).toBe(lifting)
   expect(run([{ type: 'close', kind: 'shop' }], lifting)).toEqual({
-    mode: { kind: 'place', chosen, step: 'aim' },
+    mode: { kind: 'place', chosen, turns: 0, step: 'aim' },
     overlay: { kind: 'none' },
   })
 })
@@ -110,7 +110,7 @@ test('buy, aim, save and place: the spot is held while it saves and the farm pla
     { type: 'save', at: SPOT },
   ])
 
-  expect(saving.mode).toEqual({ kind: 'place', chosen, step: 'save', at: SPOT })
+  expect(saving.mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'save', at: SPOT })
   expect(run([{ type: 'save', at: { x: 1, y: 1 } }], saving)).toBe(saving)
   expect(run([{ type: 'cancel', chosen }], saving)).toBe(saving)
   expect(run([{ type: 'placed', chosen }], saving)).toEqual({ mode: { kind: 'play' }, overlay: { kind: 'none' } })
@@ -119,8 +119,25 @@ test('buy, aim, save and place: the spot is held while it saves and the farm pla
 test('a refused spot goes back to aiming', () => {
   const state = run([{ type: 'place', chosen }, { type: 'save', at: SPOT }, { type: 'refused' }])
 
-  expect(state.mode).toEqual({ kind: 'place', chosen, step: 'aim' })
+  expect(state.mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'aim' })
   expect(run([{ type: 'placed', chosen }], state)).toBe(state)
+})
+
+test('a placement turns a quarter at a time while it is aimed, never while its spot saves', () => {
+  const aiming = run([{ type: 'place', chosen }, { type: 'turn' }, { type: 'turn' }])
+
+  expect(aiming.mode).toEqual({ kind: 'place', chosen, turns: 2, step: 'aim' })
+  const saving = run([{ type: 'turn' }, { type: 'turn' }, { type: 'save', at: SPOT }], aiming)
+  expect(saving.mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'save', at: SPOT })
+  expect(run([{ type: 'turn' }], saving)).toBe(saving)
+  expect(run([{ type: 'refused' }], saving).mode).toEqual({ kind: 'place', chosen, turns: 0, step: 'aim' })
+  expect(run([{ type: 'turn' }]).mode).toEqual({ kind: 'play' })
+})
+
+test('moving a placed decoration starts from the turn it stands at', () => {
+  const standing = { ...chosen, decoration: { ...chosen.decoration, turns: 3 } }
+
+  expect(run([{ type: 'place', chosen: standing }]).mode).toMatchObject({ turns: 3, step: 'aim' })
 })
 
 test('keeping a bought item for later ends the placement and leaves it in the shed', () => {

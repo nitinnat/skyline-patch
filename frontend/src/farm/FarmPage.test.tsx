@@ -121,8 +121,8 @@ async function renderFarm(wrap = (page: ReactNode) => page) {
 const stand = (interaction: Interaction | null) => act(() => bridge.emit('interact', interaction))
 const tap = (tile = SPOT) => act(() => bridge.emit('tile-tap', tile))
 const aimAt = (tile: { x: number; y: number } | null = SPOT) => act(() => bridge.emit('place-aim', tile))
-const aiming = (id: number) => [{ id, at: null }]
-const holding = (id: number, at = SPOT) => [{ id, at }]
+const aiming = (id: number, turns = 0) => [{ id, at: null, turns }]
+const holding = (id: number, at = SPOT, turns = 0) => [{ id, at, turns }]
 const panel = (name: string) => within(screen.getByRole('dialog', { name }))
 const rows = (name: string) =>
   panel(name)
@@ -291,7 +291,7 @@ test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces an
 
 test('the shed has a Collection view of the seasonal pieces', async () => {
   serveFarm((farm) => {
-    farm.decorations.push({ id: 7, item_key: 'pumpkin_stack', x: null, y: null })
+    farm.decorations.push({ id: 7, item_key: 'pumpkin_stack', x: null, y: null, turns: 0 })
   })
   const { user } = await renderFarm()
   await stand(SHED)
@@ -619,7 +619,7 @@ test('placing sends the tapped tile', async () => {
   await tap()
 
   await waitFor(() => expect(screen.queryByText(BANNER)).not.toBeInTheDocument())
-  expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), SPOT)
+  expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), { ...SPOT, turns: 0 })
   await waitFor(() => expect(mode.mock.calls).toEqual([aiming(lantern.id), holding(lantern.id), [null]]))
   expect(reads).toHaveBeenCalledTimes(2)
   expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument()
@@ -641,7 +641,7 @@ test('a rejected placement shows That spot is taken.', async () => {
   await tap({ x: 13, y: 15 })
 
   await waitFor(() => expect(posted).toHaveBeenCalledTimes(2))
-  expect(posted).toHaveBeenLastCalledWith(String(lantern.id), { x: 13, y: 15 })
+  expect(posted).toHaveBeenLastCalledWith(String(lantern.id), { x: 13, y: 15, turns: 0 })
   expect(screen.getByText(BANNER)).toBeInTheDocument()
 })
 
@@ -684,8 +684,24 @@ test('Move places a decoration that is already out, and tells the farm which one
 
   await tap()
 
-  await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id), SPOT))
+  await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id), { ...SPOT, turns: 0 }))
   await waitFor(() => expect(screen.getByRole('dialog', { name: 'Shed' })).toBeInTheDocument())
+})
+
+test('a placement turns a quarter at a time from Turn or the R key, and saves the turn with the spot', async () => {
+  const posted = servePlace()
+  const { user } = await renderFarm()
+  const mode = heard('set-place-mode')
+  await stand(SHED)
+  await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
+
+  await user.click(screen.getByRole('button', { name: 'Turn' }))
+  await user.keyboard('r')
+
+  expect(mode.mock.calls).toEqual([aiming(lantern.id), aiming(lantern.id, 1), aiming(lantern.id, 2)])
+  await tap()
+
+  await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), { ...SPOT, turns: 2 }))
 })
 
 test('Keep in shed for later sends nothing and brings the shed back', async () => {
@@ -899,7 +915,7 @@ test('a scene started again by Try again picks up the placement in progress', as
   await waitFor(() =>
     expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, {
       editing: false,
-      placing: { id: lantern.id, at: null },
+      placing: { id: lantern.id, at: null, turns: 0 },
       season: SEASON,
     }),
   )
@@ -1074,7 +1090,7 @@ test('a bought item is placed where it hovers with Place, and the farm plays on'
   await user.click(screen.getByRole('button', { name: 'Place' }))
 
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Place a decoration' })).not.toBeInTheDocument())
-  expect(posted).toHaveBeenCalledExactlyOnceWith(String(demoBuy.decoration.id), SPOT)
+  expect(posted).toHaveBeenCalledExactlyOnceWith(String(demoBuy.decoration.id), { ...SPOT, turns: 0 })
   await waitFor(() =>
     expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), holding(demoBuy.decoration.id), [null]]),
   )

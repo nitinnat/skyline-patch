@@ -31,7 +31,7 @@ function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = 
   const [plant] = farm.pots[0].plants
   farm.pots[0].plants = [{ ...plant, catalogue_key: 'sweet-cherry', model: null, form: 'small_tree', stage: 'blooming' }]
   farm.decorations = farm.catalogue
-    .map(({ key }, i) => ({ id: i + 1, item_key: key, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
+    .map(({ key }, i) => ({ id: i + 1, item_key: key, turns: 0, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
     .filter((_, i) => placed(farm.catalogue[i]))
   return farm
 }

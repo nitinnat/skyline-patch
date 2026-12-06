@@ -45,8 +45,8 @@ def footprint_on_farm(layout: FarmLayout, pot: Pot) -> Footprint:
     return Footprint(yard.x + pot.x, yard.y + pot.y, pot.w, pot.h)
 
 
-def fits(layout: FarmLayout, item: Item, x: int, y: int, taken: set[tuple[int, int]]) -> bool:
-    return all(can_place(layout, tx, ty, taken) for tx, ty in item.tiles(x, y))
+def fits(layout: FarmLayout, item: Item, x: int, y: int, turns: int, taken: set[tuple[int, int]]) -> bool:
+    return all(can_place(layout, tx, ty, taken) for tx, ty in item.tiles(x, y, turns))
 
 
 def building_out(building: Building) -> dict[str, Any]:
@@ -241,20 +241,21 @@ async def get_decoration(session: AsyncSession, garden: Garden, decoration_id: i
 
 
 async def place_decoration(
-    session: AsyncSession, garden: Garden, decoration_id: int, x: int, y: int
+    session: AsyncSession, garden: Garden, decoration_id: int, x: int, y: int, turns: int
 ) -> OwnedDecoration:
     decoration = await get_decoration(session, garden, decoration_id)
     others = await session.execute(
-        select(OwnedDecoration.item_key, OwnedDecoration.x, OwnedDecoration.y).where(
+        select(OwnedDecoration.item_key, OwnedDecoration.x, OwnedDecoration.y, OwnedDecoration.turns).where(
             OwnedDecoration.garden_id == garden.id, OwnedDecoration.id != decoration.id, OwnedDecoration.x.is_not(None)
         )
     )
-    taken = {tile for other in others for tile in ITEMS[other.item_key].tiles(other.x, other.y)}
-    if not fits(await load_layout(session, garden), ITEMS[decoration.item_key], x, y, taken):
+    taken = {tile for other in others for tile in ITEMS[other.item_key].tiles(other.x, other.y, other.turns)}
+    if not fits(await load_layout(session, garden), ITEMS[decoration.item_key], x, y, turns, taken):
         raise HTTPException(409, "That spot is taken.")
-    decoration.x, decoration.y = x, y
+    decoration.x, decoration.y, decoration.turns = x, y, turns
     logger.info(
-        "[place] garden=%s decoration=%s item=%s x=%s y=%s", garden.id, decoration.id, decoration.item_key, x, y
+        "[place] garden=%s decoration=%s item=%s x=%s y=%s turns=%s",
+        garden.id, decoration.id, decoration.item_key, x, y, turns,
     )
     return decoration
 
@@ -275,7 +276,7 @@ async def reconcile_decorations(session: AsyncSession, garden: Garden) -> None:
     returned = [
         decoration
         for decoration in placed
-        if not fits(layout, ITEMS[decoration.item_key], decoration.x, decoration.y, set())
+        if not fits(layout, ITEMS[decoration.item_key], decoration.x, decoration.y, decoration.turns, set())
     ]
     for decoration in returned:
         decoration.x = decoration.y = None

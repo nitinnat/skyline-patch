@@ -611,8 +611,8 @@ export const demoFarm: FarmOut = {
     { key: 'woodpile', name: 'Woodpile', price: 260, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
   ],
   decorations: [
-    { id: 1, item_key: 'bench', x: 8, y: 16 },
-    { id: 2, item_key: 'lantern', x: null, y: null },
+    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
+    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0 },
   ],
   home_level: 0,
   home: [
@@ -707,7 +707,7 @@ export const demoOnline: OnlinePlant[] = [
   { common_name: null, scientific_name: 'Clausena excavata', rank: 'species', inat_id: 345598 },
 ]
 
-export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null } }
+export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0 } }
 
 export const demoWeatherNow: WeatherNow = {
   condition: 'partly_cloudy',

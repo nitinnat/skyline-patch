@@ -397,6 +397,7 @@ export interface Decoration {
   item_key: string
   x: number | null
   y: number | null
+  turns: number
 }
 
 export interface Tiles {
