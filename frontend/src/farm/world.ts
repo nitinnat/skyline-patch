@@ -10,9 +10,9 @@ import { pointOf } from './grid'
 export const FADE_MS = 420
 
 // The game's one running scene, the farm or a building's inside, and the fade between them. It keeps what the page last
-// sent, so the scene it starts after a fade begins in step with the page. Arranging the farm or placing a decoration
-// from inside walks the gardener back out, and placing furniture walks him into the cottage, out of the shed or the
-// shop first.
+// sent, so the scene it starts after a fade begins in step with the page, and says when the veil is down (`veiled`),
+// from the start of a fade until it has lifted. Arranging the farm or placing a decoration from inside walks the
+// gardener back out, and placing furniture walks him into the cottage, out of the shed or the shop first.
 export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
   const kept: {
     farm: FarmOut
@@ -29,12 +29,16 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   let state: SceneState = { kind: 'farm' }
   let stop = startFarm(parent, farm, where, start)
   let timer = 0
+  let lifting = 0
   let then: SceneEvent | null = null
   const veil = document.createElement('div')
   veil.className = 'absolute inset-0 bg-[#1b1512] transition-opacity duration-[420ms] ease-(--ease-in-out)'
   const fade = (dark: boolean) => {
     veil.style.opacity = dark ? '1' : '0'
     veil.style.pointerEvents = dark ? 'auto' : 'none'
+    window.clearTimeout(lifting)
+    if (dark) bridge.emit('veiled', true)
+    else lifting = window.setTimeout(() => bridge.emit('veiled', false), FADE_MS)
   }
   fade(false)
   parent.append(veil)
@@ -100,6 +104,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   return () => {
     offs.forEach((off) => off())
     window.clearTimeout(timer)
+    window.clearTimeout(lifting)
     stop()
     veil.remove()
   }
