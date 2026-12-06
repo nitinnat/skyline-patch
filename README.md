@@ -53,5 +53,6 @@ A save from before one garden was enforced may hold two (a double tap at first r
 
 - Backend: `docker exec backend flock /tmp/pytest.lock poetry run pytest -q`
 - Frontend: `docker exec frontend npx vitest run` and `docker exec frontend npx tsc`
+- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests) and `vite build`. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. Both jobs run in parallel with npm and poetry caches, and need no secrets.
 
 More: `docs/superpowers/specs/2026-11-18-garden-game-design.md` (design) and `IMPLEMENTATION_LOG.md` (what was built, in order).
