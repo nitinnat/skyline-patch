@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { demoFarm } from '../test/handlers'
-import { FALL, ghostStep, HOVER, landPose, PlaceGhost, SQUASH } from './placeGhost'
+import { ARRIVE, FALL, ghostStep, landPose, PlaceGhost, SQUASH } from './placeGhost'
 
 const SPOT = { x: 4, y: 6 }
 const POND = { ...demoFarm.catalogue[0], key: 'pond', w: 2, h: 2 }
@@ -38,14 +38,14 @@ test('a landing falls to the ground, then squashes and springs back to its full 
   expect(landPose(FALL + SQUASH, 0.4).squash).toBeCloseTo(1, 1)
 })
 
-test('a summoned ghost drops in to hover over the middle of its footprint and glides to a new aim', () => {
+test('a summoned ghost drops in to stand on the ground in the middle of its footprint, and glides to a new aim', () => {
   const subject = ghost()
 
-  expect(subject.model.position.y).toBeGreaterThan(HOVER + 1)
+  expect(subject.model.position.y).toBe(ARRIVE)
   run(subject, 1.5)
   expect(subject.model.position.x).toBeCloseTo(5)
   expect(subject.model.position.z).toBeCloseTo(7)
-  expect(Math.abs(subject.model.position.y - HOVER)).toBeLessThan(0.07)
+  expect(subject.model.position.y).toBeLessThan(0.01)
 
   subject.aim({ x: 10, y: 2 })
   run(subject, 1.5)
@@ -71,11 +71,24 @@ test('a held ghost keeps its spot whatever it is aimed at, then lands with one i
   expect(subject.model.scale.y).toBeCloseTo(1, 1)
 })
 
-test('with reduced motion the ghost hovers still, and lands and leaves at once', () => {
+test('a ghost stands on the ground while it is aimed and while its spot saves, so it sits inside its outline', () => {
+  const subject = ghost()
+  for (let t = 0; t < 3; t += 1 / 60) {
+    subject.tick(1 / 60)
+    expect(subject.model.position.y).toBeGreaterThanOrEqual(0)
+  }
+  expect(subject.model.position.y).toBeLessThan(0.001)
+  subject.send({ type: 'hold', at: { x: 7, y: 7 } })
+  run(subject, 1)
+  expect(subject.model.position.y).toBeLessThan(0.001)
+  expect(subject.model.position.x).toBeCloseTo(8)
+})
+
+test('with reduced motion the ghost stands still on the ground, and lands and leaves at once', () => {
   const calm = ghost(true)
-  expect(calm.model.position.y).toBe(HOVER)
+  expect(calm.model.position.y).toBe(0)
   calm.tick(0.5)
-  expect(calm.model.position.y).toBe(HOVER)
+  expect(calm.model.position.y).toBe(0)
   calm.send({ type: 'hold', at: SPOT })
   calm.send({ type: 'land' })
   expect([calm.tick(1 / 60), calm.tick(1 / 60)]).toEqual(['impact', 'done'])
@@ -96,7 +109,7 @@ test('a ghost sent away rises and shrinks out within a moment', () => {
 
 const HAMMOCK = { ...POND, key: 'hammock', w: 2, h: 1 }
 
-test('a turned ghost hovers over the middle of its turned footprint', () => {
+test('a turned ghost stands in the middle of its turned footprint', () => {
   const subject = new PlaceGhost(3, HAMMOCK, new THREE.Group(), SPOT, true, { turns: 1 })
 
   expect(subject.size).toEqual({ w: 1, h: 2 })

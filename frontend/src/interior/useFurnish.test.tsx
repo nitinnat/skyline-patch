@@ -3,15 +3,23 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, expect, test, vi } from 'vitest'
+import type { FarmOut } from '../api/types'
 import { bridge } from '../farm/bridge'
 import { demoFarm, server } from '../test/handlers'
+import type { Place } from './scenes'
 import { useFurnish } from './useFurnish'
 
 const offs: (() => void)[] = []
-afterEach(() => offs.splice(0).forEach((off) => off()))
+afterEach(() => {
+  offs.splice(0).forEach((off) => off())
+  vi.clearAllMocks()
+})
 
-function Harness() {
-  const furnish = useFurnish(demoFarm, true, () => {})
+const COTTAGE: Place = { kind: 'inside', key: 'cottage', name: 'Cottage' }
+const ways = { onToast: vi.fn(), onShop: vi.fn(), onGarden: vi.fn() }
+
+function Harness({ farm, place }: { farm: FarmOut; place: Place }) {
+  const furnish = useFurnish(farm, place, ways)
   return (
     <>
       <button type="button" onClick={furnish.arrange}>
@@ -22,7 +30,7 @@ function Harness() {
   )
 }
 
-function mount() {
+function mount(farm: FarmOut = demoFarm, place: Place = COTTAGE) {
   const placed = vi.fn()
   server.use(
     http.post('/api/farm/furniture/:id/place', async ({ params, request }) => {
@@ -35,7 +43,7 @@ function mount() {
   offs.push(bridge.on('set-furnish-mode', modes), bridge.on('piece-shown', shown))
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Harness />
+      <Harness farm={farm} place={place} />
     </QueryClientProvider>,
   )
   return { placed, modes, shown, user: userEvent.setup() }
@@ -97,5 +105,67 @@ test('stored pieces are listed inside Arrange and come out from there without th
   expect(screen.getByRole('region', { name: 'Place a piece' })).toHaveTextContent('Place the Sofa')
   expect(modes).toHaveBeenLastCalledWith({ id: 4, turns: 0, at: null })
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('region', { name: 'Arrange the cottage' })).toBeInTheDocument()
+})
+
+test('a piece bought or brought out says Cancel, like a move, and nowhere to go only once the room has looked', async () => {
+  mount()
+  act(() => bridge.emit('furnish-piece', { id: 4, turns: 0 }))
+
+  const bar = within(screen.getByRole('region', { name: 'Place a piece' }))
+  expect(bar.getAllByRole('button').map((button) => button.textContent)).toEqual(['Turn', 'Cancel', 'Place'])
+  expect(bar.getByText('Finding it a spot...')).toBeInTheDocument()
+  act(() => bridge.emit('furnish-aim', null))
+  expect(bar.getByText('No free floor for it right now.')).toBeInTheDocument()
+})
+
+test('an empty cottage Arrange offers the Shop, which ends Arrange', async () => {
+  const { user } = mount({ ...structuredClone(demoFarm), furniture: [] })
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+
+  const bar = within(screen.getByRole('region', { name: 'Arrange the cottage' }))
+  expect(bar.getByText(/Nothing in the cottage yet/)).toBeInTheDocument()
+  await user.click(bar.getByRole('button', { name: 'Visit the Shop' }))
+
+  expect(ways.onShop).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('region', { name: 'Arrange the cottage' })).not.toBeInTheDocument()
+})
+
+test('Arrange in the shed walks nowhere: it offers the garden or the cottage instead', async () => {
+  const left = vi.fn()
+  offs.push(bridge.on('leave-building', left))
+  const { user } = mount(demoFarm, { kind: 'inside', key: 'shed', name: 'Shed' })
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+
+  const bar = within(screen.getByRole('region', { name: 'Nothing to arrange here' }))
+  expect(left).not.toHaveBeenCalled()
+  await user.click(bar.getByRole('button', { name: 'Arrange the garden' }))
+  expect(ways.onGarden).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('region', { name: 'Nothing to arrange here' })).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('region', { name: 'Nothing to arrange here' })).not.toBeInTheDocument()
+})
+
+test('choosing the cottage from the shed walks out, then in, and arranges it', async () => {
+  const left = vi.fn()
+  const entered = vi.fn()
+  offs.push(bridge.on('leave-building', left), bridge.on('enter-building', entered))
+  const client = new QueryClient()
+  const view = (place: Place) => (
+    <QueryClientProvider client={client}>
+      <Harness farm={demoFarm} place={place} />
+    </QueryClientProvider>
+  )
+  const { rerender } = render(view({ kind: 'inside', key: 'shed', name: 'Shed' }))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+  await user.click(screen.getByRole('button', { name: 'Arrange the cottage' }))
+  expect(left).toHaveBeenCalledOnce()
+
+  rerender(view({ kind: 'farm' }))
+  expect(entered).toHaveBeenCalledExactlyOnceWith('cottage')
+  rerender(view(COTTAGE))
   expect(screen.getByRole('region', { name: 'Arrange the cottage' })).toBeInTheDocument()
 })

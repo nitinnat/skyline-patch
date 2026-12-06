@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { modelThumb } from '../components/plantThumbs'
+import { decoration, Glow } from '../farm/farmModels'
+import { isAnimated, LivingDecorations } from '../farm/living'
 import { pieceModel } from './furnitureModels'
 import { createFinishes } from './shell'
 
@@ -11,3 +13,9 @@ const glows = {
 }
 
 export const pieceThumb = (key: string) => modelThumb(`piece-${key}`, () => pieceModel(key, finishes, glows, 1.6))
+
+const glow = new Glow()
+const living = new LivingDecorations(glow)
+
+export const decorationThumb = (key: string) =>
+  modelThumb(`decoration-${key}`, () => (isAnimated(key) ? living.preview(key) : decoration(key, glow)))

@@ -237,6 +237,7 @@ export class InteriorScene {
       this.walker.stand(door.outside, FACING[door.facing])
       this.walker.walkTo([door.inside], null)
     }
+    this.aim(0)
   }
 
   private furnish() {
@@ -305,6 +306,7 @@ export class InteriorScene {
       fixed: this.fixtures.blocked,
       hero: this.walker.tile,
       middle: this.middle(),
+      inView: (at) => this.uncovered(this.screenAt(new THREE.Vector3(at.x, 0, at.y))) !== null,
     }
   }
 
@@ -346,7 +348,11 @@ export class InteriorScene {
   // covers.
   private doorOnScreen() {
     const { outside } = entrance(this.interior.plan)
-    const spot = this.screenAt(new THREE.Vector3(outside.x + 0.5, 0, outside.y + 0.3))
+    return this.uncovered(this.screenAt(new THREE.Vector3(outside.x + 0.5, 0, outside.y + 0.3)))
+  }
+
+  // A point on screen, if it is in the part of the view nothing covers.
+  private uncovered(spot: { x: number; y: number } | null) {
     const { left, right, top, bottom } = this.inset
     const { width, height } = this.view
     return spot && spot.x > left && spot.x < width - right && spot.y > top && spot.y < height - bottom ? spot : null
@@ -367,15 +373,12 @@ export class InteriorScene {
     this.arranging = on
   }
 
-  hover(clientX: number, clientY: number) {
-    const hit = this.placer.placing && this.floorPoint(clientX, clientY)
-    if (hit) this.placer.follow({ x: hit.x, y: hit.z })
-  }
-
-  // A press that drags: the preview while placing, or a placed piece picked up while arranging.
+  // A press that drags: one on the preview while placing, or on a placed piece while arranging. A preview stays where a
+  // tap or a drag put it, so the mouse can go to Place without taking it along.
   grab(clientX: number, clientY: number) {
-    if (this.placer.placing) return true
-    if (!this.arranging || !this.floorPoint(clientX, clientY)) return false
+    const hit = this.floorPoint(clientX, clientY)
+    if (this.placer.placing) return hit !== null && this.placer.under({ x: hit.x, y: hit.z })
+    if (!this.arranging || !hit) return false
     const id = this.furnishing.pick(this.raycaster.ray)
     if (id === null || !this.placer.grab(id, this.roomNow())) return false
     this.furnishing.set(this.shown())
@@ -635,7 +638,6 @@ export function startInterior(
       if (press.dragging) canvas.setPointerCapture(event.pointerId)
     }
     if (press?.dragging) scene.drag(event.clientX, event.clientY)
-    else if (event.pointerType === 'mouse') scene.hover(event.clientX, event.clientY)
   }
   const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()

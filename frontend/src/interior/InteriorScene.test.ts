@@ -418,18 +418,36 @@ test('a piece being placed appears mid-view off the gardener, and a tap only mov
   expect(drops).not.toHaveBeenCalled()
 })
 
-test('while placing, a press-and-drag moves the preview with the finger', () => {
+test('while placing, only a press on the preview drags it; a press elsewhere leaves it where it stands', () => {
   const { scene, stage } = mount()
   const aims = vi.fn()
   offs.push(bridge.on('furnish-aim', aims))
   run(scene, 1)
   scene.setFurnishMode({ id: 4, turns: 1, at: null })
+  scene.tap(...screenOf(stage, 4.5, 0, 3))
+  expect(aims).toHaveBeenLastCalledWith({ at: { x: 4, y: 2, turns: 1 }, fits: true })
 
+  expect(scene.grab(...screenOf(stage, 1.5, 0, 5.5))).toBe(false)
   expect(scene.grab(...screenOf(stage, 4.5, 0, 3))).toBe(true)
   scene.drag(...screenOf(stage, 5.5, 0, 3))
   scene.drop()
 
   expect(aims).toHaveBeenLastCalledWith({ at: { x: 5, y: 2, turns: 1 }, fits: true })
+})
+
+test('a new piece starts in the room in view, clear of the gardener, never behind him', () => {
+  const { scene, stage } = mount()
+  const aims = vi.fn()
+  offs.push(bridge.on('furnish-aim', aims))
+
+  scene.setFurnishMode({ id: 4, turns: 0, at: null })
+
+  const [[{ at }]] = aims.mock.calls
+  const feet = hero(stage)
+  const tile = { x: Math.floor(feet?.x ?? 0), y: Math.floor(feet?.z ?? 0) }
+  const tiles = [at.x, at.x + 1].map((x) => ({ x, y: at.y }))
+  expect(tiles.some(({ x, y }) => Math.abs(x - tile.x) <= 1 && y <= tile.y && y >= tile.y - 2)).toBe(false)
+  expect(at.y).toBeLessThan(extent(INTERIORS.cottage.plan).depth - 1)
 })
 
 test('arranging, a piece dragged to free floor asks to be saved there, and one let go where it stood goes back', () => {

@@ -25,7 +25,7 @@ test('Arrange during a placement drops it, and Done does not bring it back', () 
 test('a placement hides the shed until it ends, then the shed is back', () => {
   const placing = run([{ type: 'open', overlay: { kind: 'shed' } }, place])
 
-  expect(placing).toEqual({ mode: { kind: 'aim', id, turns: 0, at: null, fits: false, back: false }, overlay: { kind: 'shed' } })
+  expect(placing).toEqual({ mode: { kind: 'aim', id, turns: 0, at: null, fits: false, none: false, back: false }, overlay: { kind: 'shed' } })
   expect(farmReducer(placing, { type: 'play' })).toEqual({ mode: PLAY, overlay: { kind: 'shed' } })
 })
 
@@ -88,7 +88,7 @@ test('a purchase lifts the item off the shop, and it is aimed once the shop has 
   expect(lifting).toEqual({ mode: { kind: 'lift', id, turns: 0 }, overlay: { kind: 'shop' } })
   expect(run([{ type: 'interact', interaction: { kind: 'shed' } }], lifting)).toBe(lifting)
   expect(run([{ type: 'close', kind: 'shop' }], lifting)).toEqual({
-    mode: { kind: 'aim', id, turns: 0, at: null, fits: false, back: false },
+    mode: { kind: 'aim', id, turns: 0, at: null, fits: false, none: false, back: false },
     overlay: { kind: 'none' },
   })
 })
@@ -116,7 +116,7 @@ test('buy, aim, save and place: the spot is held while it saves and the farm pla
 test('a refused spot goes back to aiming', () => {
   const state = run([place, aim, { type: 'place' }, { type: 'refused' }])
 
-  expect(state.mode).toEqual({ kind: 'aim', id, turns: 0, at: SPOT, fits: true, back: false })
+  expect(state.mode).toEqual({ kind: 'aim', id, turns: 0, at: SPOT, fits: true, none: false, back: false })
   expect(run([{ type: 'placed' }], state)).toBe(state)
 })
 

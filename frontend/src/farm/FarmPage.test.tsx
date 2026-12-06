@@ -675,7 +675,7 @@ test('the preview cannot move or save again while a placement is pending, and Ke
 
   await placeAt()
 
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Keep in shed for later' })).toBeDisabled())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled())
   await aimAt({ x: 13, y: 15 })
   expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled()
 
@@ -719,7 +719,7 @@ test('a placement turns a quarter at a time from Turn or the R key, and saves th
   await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith(String(lantern.id), { ...SPOT, turns: 2 }))
 })
 
-test('Keep in shed for later sends nothing and brings the shed back', async () => {
+test('Cancel on a piece from the shed sends nothing and brings the shed back', async () => {
   const posted = servePlace()
   const { reads } = serveFarm()
   const { user } = await renderFarm()
@@ -727,7 +727,7 @@ test('Keep in shed for later sends nothing and brings the shed back', async () =
   await stand(SHED)
   await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
 
-  await user.click(screen.getByRole('button', { name: 'Keep in shed for later' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
   expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
   expect(mode.mock.calls).toEqual([aiming(lantern.id), [null]])
@@ -899,7 +899,7 @@ test('the weather chip and sheet say which town the weather is read for', async 
   ).toBeInTheDocument()
 })
 
-test('a placement hides the location card, so the place banner and the dock never stack into three bars', async () => {
+test('a placement hides the location card and the dock, so the place banner stands alone until it ends', async () => {
   serveFarm()
   const { user } = await renderFarm()
   expect(screen.getByText(LOCATION_PROMPT)).toBeInTheDocument()
@@ -909,7 +909,9 @@ test('a placement hides the location card, so the place banner and the dock neve
 
   expect(await screen.findByText(BANNER)).toBeInTheDocument()
   expect(screen.queryByText(LOCATION_PROMPT)).not.toBeInTheDocument()
-  expect(screen.getByRole('navigation', { name: 'Game' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(await screen.findByRole('navigation', { name: 'Game', hidden: true })).toBeInTheDocument()
 })
 
 test('the album holds the level, field guide, postcards and collection behind one button', async () => {
@@ -954,7 +956,7 @@ test('the Arrange link from Setup starts the scene in Arrange and is forgotten, 
 
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
   expect(vi.mocked(startFarm).mock.calls[0][3]).toEqual({ ...PLAYING, editing: true })
-  expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
+  expect(await screen.findByText('Arranging the garden')).toBeInTheDocument()
   await waitFor(() => expect(screen.getByTestId('remembered')).toHaveTextContent('null'))
 })
 
@@ -978,18 +980,18 @@ test('a scene started again by Try again picks up the placement in progress', as
   )
 })
 
-test('Arrange during a placement ends it, and Done does not bring it back', async () => {
+test('a Move picked in Arrange keeps the dock hidden until Arrange is done', async () => {
   const { user } = await renderFarm()
-  const mode = heard('set-place-mode')
-  await stand(SHED)
-  await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
-
   await user.click(screen.getByRole('button', { name: 'Arrange' }))
-  await user.click(await screen.findByRole('button', { name: 'Done' }))
+  act(() => bridge.emit('open-decoration', demoFarm.decorations[0].id))
+  await user.click(await screen.findByRole('button', { name: /^Move the / }))
 
+  expect(screen.getByRole('region', { name: /^Move a decoration/ })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Done' }))
   expect(await screen.findByRole('navigation', { name: 'Game' })).toBeInTheDocument()
-  expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
-  expect(mode.mock.calls).toEqual([aiming(lantern.id), [null]])
 })
 
 test('Today does nothing while its quests load, and does not pop open once they arrive', async () => {
@@ -1087,34 +1089,6 @@ test('a zoom button is disabled while the view is at that limit', async () => {
   expect(farther).toBeDisabled()
 })
 
-test('a placement that succeeds after Arrange was pressed does not end Arrange', async () => {
-  const { gate, release } = held()
-  const { reads } = serveFarm()
-  const placed = vi.fn()
-  server.use(
-    http.post('/api/farm/decorations/:id/place', async () => {
-      await gate
-      placed()
-      return HttpResponse.json({ ...lantern, ...SPOT })
-    }),
-  )
-  const { user } = await renderFarm()
-  await stand(SHED)
-  await user.click(panel('Shed').getByRole('button', { name: 'Place Lantern' }))
-  await placeAt()
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Keep in shed for later' })).toBeDisabled())
-
-  await user.click(screen.getByRole('button', { name: 'Arrange' }))
-  expect(await screen.findByText('Arrange your garden')).toBeInTheDocument()
-  release()
-
-  await waitFor(() => expect(placed).toHaveBeenCalledOnce())
-  await waitFor(() => expect(reads).toHaveBeenCalledTimes(2))
-  await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
-  expect(screen.getByText('Arrange your garden')).toBeInTheDocument()
-  expect(screen.queryByRole('navigation', { name: 'Game' })).not.toBeInTheDocument()
-})
-
 async function buyFence() {
   const { farm } = serveFarm((farm) => {
     farm.level = 4
@@ -1141,7 +1115,7 @@ test('a bought item is placed where it hovers with Place, and the farm plays on'
 
   expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id)])
   expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled()
-  expect(screen.getByText('No free spot on the grass right now.')).toBeInTheDocument()
+  expect(screen.getByText('Finding it a spot...')).toBeInTheDocument()
 
   await aimAt(SPOT, false)
   expect(screen.getByRole('button', { name: 'Place' })).toBeDisabled()
@@ -1162,7 +1136,7 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
   const posted = servePlace()
   const { user, mode } = await buyFence()
 
-  await user.click(screen.getByRole('button', { name: 'Keep in shed for later' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
   expect(screen.getByRole('status')).toHaveTextContent('Kept a Fence in your shed. Find it from the Shop.')
   expect(mode.mock.calls).toEqual([aiming(demoBuy.decoration.id), [null]])

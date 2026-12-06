@@ -3,16 +3,15 @@ import { type Spring, springFor } from './edit'
 import type { Point } from './grid'
 import { middleOf, type Size, turned } from './turns'
 
-export const HOVER = 0.55
-const HELD = 0.3
-const ARRIVE = 2.4
-const BOB = 0.05
+export const ARRIVE = 2.9
 export const FALL = 0.16
 export const SQUASH = 0.34
 const LEAVE = 0.2
 
-// The decoration being placed, shown above the farm before it is. It hovers over the spot it would take, held lower
-// over a spot while that saves; it lands once the farm shows it saved there, or rises away when the placement ends.
+// The piece being placed, shown before it is. It stands on the ground exactly inside the outline of the spot it would
+// take: the camera looks down at a tilt, so a preview raised off the ground would read as standing about half a tile
+// behind its outline. It holds still on a spot while that saves, settles with a squash once the farm shows it saved
+// there, or rises away when the placement ends.
 export type GhostPhase =
   | { kind: 'hover'; held: Point | null }
   | { kind: 'land'; t: number }
@@ -46,25 +45,24 @@ export class PlaceGhost {
   private z: Spring
   private y: Spring
   private grow = still(0.7)
-  private time = 0
-  private dropFrom = HOVER
+  private dropFrom = 0
 
-  // `from` is the height it comes in at: high above for a purchase, the ground for a decoration picked up.
+  // `from` is the height it drops in from: high above for a purchase, the ground for a piece picked up.
   constructor(
     readonly id: number,
     readonly item: Size & { key: string },
     readonly model: THREE.Object3D,
     at: Point,
     private readonly calm: boolean,
-    { turns = 0, from = HOVER + ARRIVE }: { turns?: number; from?: number } = {},
+    { turns = 0, from = ARRIVE }: { turns?: number; from?: number } = {},
   ) {
     this.target = at
     this.turns = turns
     const { x, z } = middleOf(item, at, turns)
     this.x = still(x)
     this.z = still(z)
-    this.y = still(calm ? HOVER : from)
-    if (calm || from < HOVER) this.grow = still(1)
+    this.y = still(calm ? 0 : from)
+    if (calm || from === 0) this.grow = still(1)
     this.place(1)
   }
 
@@ -72,7 +70,7 @@ export class PlaceGhost {
     return turned(this.item, this.turns)
   }
 
-  // Hovering right over its target.
+  // Standing right on its target.
   get over() {
     const { x, z } = middleOf(this.item, this.target, this.turns)
     return Math.abs(this.x.value - x) < OVER && Math.abs(this.z.value - z) < OVER
@@ -102,16 +100,14 @@ export class PlaceGhost {
 
   // Moves the ghost on; says when a landing touches down and when the ghost is finished.
   tick(dt: number): 'impact' | 'done' | null {
-    this.time += dt
     const { x: tx, z: tz } = middleOf(this.item, this.target, this.turns)
     const { phase } = this
     if (phase.kind === 'hover') {
-      const rest = phase.held ? HELD : HOVER
       this.x = this.calm ? still(tx) : springFor(this.x, tx, dt)
       this.z = this.calm ? still(tz) : springFor(this.z, tz, dt)
-      this.y = this.calm ? still(rest) : springFor(this.y, rest, dt)
+      this.y = this.calm ? still(0) : springFor(this.y, 0, dt)
       this.grow = this.calm ? still(1) : springFor(this.grow, 1, dt)
-      this.place(1, phase.held || this.calm ? 0 : BOB * Math.sin(this.time * 3.4))
+      this.place(1)
       return null
     }
     const before = phase.t
@@ -132,9 +128,9 @@ export class PlaceGhost {
     return k >= 1 || this.calm ? 'done' : null
   }
 
-  private place(squash: number, bob = 0) {
+  private place(squash: number) {
     const wide = this.grow.value / Math.sqrt(squash)
-    this.model.position.set(this.x.value, this.y.value + bob, this.z.value)
+    this.model.position.set(this.x.value, Math.max(0, this.y.value), this.z.value)
     this.model.scale.set(wide, this.grow.value * squash, wide)
   }
 }

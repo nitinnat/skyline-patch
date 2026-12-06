@@ -8,6 +8,7 @@ import type { Spot } from './landscape'
 const RIM = 0.6
 const LEGAL = 0x8fdc5a
 const ILLEGAL = 0xe0402a
+const REFUSED = 0xff2a14
 
 // A square outline one unit across, flat on the ground: stretched over a footprint it reads as a frame, not a fill.
 export function frameGeometry(border: number) {
@@ -31,6 +32,43 @@ export function frameGeometry(border: number) {
 
 const basic = (parameters: THREE.MeshBasicMaterialParameters) =>
   new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...parameters })
+
+// The footprint a piece being placed or carried would take, outdoors and in: a bold green frame round the piece where it
+// fits, and where it does not a red frame over a red wash, drawn over whatever is in the way, pots and decking
+// included.
+export class AimMark {
+  readonly group = new THREE.Group()
+  private readonly frame = new THREE.Mesh(frameGeometry(0.12), basic({ color: LEGAL }))
+  private readonly wash = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    basic({ color: REFUSED, opacity: 0.3, depthTest: false }),
+  )
+
+  constructor(private readonly y: number) {
+    this.frame.renderOrder = 9
+    this.wash.renderOrder = 8
+    this.group.add(this.wash, this.frame)
+    this.group.visible = false
+  }
+
+  set(rect: Rect | null, legal = true) {
+    this.group.visible = rect !== null
+    if (!rect) return
+    this.frame.material.color.setHex(legal ? LEGAL : REFUSED)
+    this.frame.material.depthTest = legal
+    this.wash.visible = !legal
+    this.group.scale.set(rect.w, 1, rect.h)
+    this.group.position.set(rect.x + rect.w / 2, this.y, rect.y + rect.h / 2)
+  }
+
+  dispose() {
+    this.group.removeFromParent()
+    for (const mesh of [this.frame, this.wash]) {
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
+  }
+}
 
 function setTiles(mesh: THREE.InstancedMesh, tiles: Point[], y: number) {
   tiles.forEach(({ x, y: z }, i) => mesh.setMatrixAt(i, placed(x + 0.5, y, z + 0.5)))
@@ -73,7 +111,7 @@ export class FarmOverlay {
     basic({ color: 0xfff6dc, opacity: 0.85 }),
   )
   private readonly moving = new THREE.Mesh(this.frame, basic({ color: 0xfff1b8, opacity: 0.85 }))
-  private readonly aim = new THREE.Mesh(frameGeometry(0.05), basic({ color: 0xffffff, opacity: 0.95 }))
+  private readonly aim = new AimMark(0.04)
   private readonly bar = new THREE.PlaneGeometry(1.04, 0.16).rotateX(-Math.PI / 2)
   private readonly brush = basic({ opacity: 0.6 })
   private strokeCells = instanced(this.cell, this.brush, 0, false)
@@ -82,10 +120,10 @@ export class FarmOverlay {
   constructor() {
     this.marquee.renderOrder = 3
     this.rim.renderOrder = 6
-    for (const mesh of [this.grid, this.plantable, this.paved, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving, this.aim])
+    for (const mesh of [this.grid, this.plantable, this.paved, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving])
       mesh.visible = false
     this.group.add(this.grid, this.plantable, this.paved, this.free, this.outline, this.selected, this.marquee, this.rim)
-    this.group.add(this.destination, this.moving, this.aim, this.strokeCells, this.strokeEdges)
+    this.group.add(this.destination, this.moving, this.aim.group, this.strokeCells, this.strokeEdges)
   }
 
   // A new layout: the grid lines redrawn and every tint given room for each tile of it.
@@ -149,11 +187,7 @@ export class FarmOverlay {
 
   // The footprint the decoration being placed or carried would take, under where it hovers.
   setAim(rect: Rect | null, legal = true) {
-    this.aim.visible = rect !== null
-    if (!rect) return
-    this.aim.material.color.setHex(legal ? LEGAL : ILLEGAL)
-    this.aim.scale.set(rect.w, 1, rect.h)
-    this.aim.position.set(rect.x + rect.w / 2, 0.04, rect.y + rect.h / 2)
+    this.aim.set(rect, legal)
   }
 
   hover(pot: FarmPot | undefined) {
@@ -201,11 +235,12 @@ export class FarmOverlay {
   dispose() {
     this.group.removeFromParent()
     for (const mesh of [this.plantable, this.paved, this.free, this.strokeCells, this.strokeEdges]) mesh.dispose()
-    for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.aim]) mesh.geometry.dispose()
+    for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination]) mesh.geometry.dispose()
     for (const geometry of [this.cell, this.frame, this.bar]) geometry.dispose()
     this.brush.dispose()
-    for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving, this.aim])
+    for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving])
       mesh.material.dispose()
+    this.aim.dispose()
     for (const material of Object.values(this.tints)) material.dispose()
   }
 }

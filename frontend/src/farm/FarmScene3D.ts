@@ -70,7 +70,6 @@ import {
   type Point,
   pointOf,
   spotKey,
-  spotNear,
   tapAction,
   trapped,
   visitRoute,
@@ -83,7 +82,8 @@ import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
 import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
-import { turned, yawOf } from './turns'
+import { startSpot } from './placement'
+import { footprint, type Size, turned, yawOf } from './turns'
 import { POSTCARD } from './postcard'
 import type { Placed } from './tour'
 import { frontOf } from './wildLand'
@@ -378,7 +378,7 @@ export class FarmScene3D implements Surface {
 
   private summon(id: number) {
     const chosen = owned(this.farm).find(({ decoration }) => decoration.id === id)
-    const spot = this.spot()
+    const spot = chosen && this.spot(chosen.item)
     if (!chosen || !spot) return
     const model = this.ghostModel(chosen.item.key)
     this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion(), { turns: this.placeTurns })
@@ -403,27 +403,23 @@ export class FarmScene3D implements Surface {
     if (landed) this.setFarm(landed)
   }
 
-  private spot() {
-    return this.placing === null
-      ? null
-      : spotNear(this.farm, this.walker.tile, this.plan.ground.grass, this.camera.centre(), this.placing, this.placeTurns)
+  private spot(item: Size) {
+    const { x, z } = this.camera.centre()
+    const free = this.plan.ground.grass.filter((at) => this.placeableHere(at))
+    return startSpot(free, (at) => footprint(item, at, this.placeTurns), { x, y: z }, this.walker.tile)
   }
 
   private placeableHere(tile: Point) {
     return this.placing !== null && placeable(this.farm, this.walker.tile, tile, this.placing, this.placeTurns)
   }
 
-  // A mouse over a free spot moves the hovering ghost there; with a landscaping swatch in hand, it shows the spot a
-  // press would paint.
+  // With a landscaping swatch in hand, a resting mouse shows the spot a press would paint. A piece being placed stays
+  // where a click or a drag put it.
   aim(clientX: number, clientY: number) {
-    if (this.brushing() && !this.stroke) {
-      const at = this.brushPoint(clientX, clientY)
-      const spots = at && this.tool ? this.spotsTo(this.tool, at, at) : []
-      if (this.tool) this.overlay.setStroke(spots, swatchOf(this.tool), 0.35)
-      return
-    }
-    this.grip = null
-    this.steer(clientX, clientY)
+    if (!this.brushing() || this.stroke) return
+    const at = this.brushPoint(clientX, clientY)
+    const spots = at && this.tool ? this.spotsTo(this.tool, at, at) : []
+    if (this.tool) this.overlay.setStroke(spots, swatchOf(this.tool), 0.35)
   }
 
   // A press on the ghost, or a tile or two round a small one, takes hold of it to drag.
