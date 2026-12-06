@@ -59,6 +59,7 @@ function renderFarm() {
 async function openPot(potId: number, title: string) {
   await screen.findByRole('navigation', { name: 'Game' })
   await screen.findByRole('button', { name: /^Today/ })
+  await screen.findByRole('button', { name: 'Zoom in' })
   act(() => bridge.emit('open-pot', potId))
   return within(await screen.findByRole('dialog', { name: title }))
 }
