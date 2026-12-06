@@ -555,6 +555,92 @@ test('the pot panel changes the footprint, and says when it does not fit', async
   ])
 })
 
+function serveDecorations(fail = () => false) {
+  const placed = vi.fn()
+  const stored = vi.fn()
+  server.use(
+    http.post<{ id: string }, { x: number; y: number; turns: number }>(
+      '/api/farm/decorations/:id/place',
+      async ({ request, params }) => {
+        const body = await request.json()
+        placed(params.id, body)
+        if (fail()) return HttpResponse.json({ detail: 'That spot is taken.' }, { status: 409 })
+        return HttpResponse.json({ id: Number(params.id), item_key: 'bench', ...body })
+      },
+    ),
+    http.post<{ id: string }>('/api/farm/decorations/:id/store', ({ params }) => {
+      stored(params.id)
+      return HttpResponse.json({ id: Number(params.id), item_key: 'bench', x: null, y: null, turns: 0 })
+    }),
+  )
+  return { placed, stored }
+}
+
+const openDecoration = (id: number) => act(() => bridge.emit('open-decoration', id))
+
+test('a decoration tapped in Arrange opens its own sheet, which turns it where it stands and puts it away', async () => {
+  const { placed, stored } = serveDecorations()
+  const { user } = await editFarm()
+
+  await openDecoration(1)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
+  await user.click(sheet.getByRole('button', { name: 'Turn' }))
+  await waitFor(() => expect(placed.mock.calls).toEqual([['1', { x: 8, y: 16, turns: 1 }]]))
+  await user.click(sheet.getByRole('button', { name: 'Put away' }))
+
+  await waitFor(() => expect(stored).toHaveBeenCalledExactlyOnceWith('1'))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bench' })).not.toBeInTheDocument())
+})
+
+test('a decoration sheet tells the farm its decoration until it closes, so the camera keeps it in view', async () => {
+  const shown: (number | null)[] = []
+  offs.push(bridge.on('sheet-decoration', (id) => shown.push(id)))
+  const { user } = await editFarm()
+
+  await openDecoration(1)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
+  expect(shown.at(-1)).toBe(1)
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+
+  await waitFor(() => expect(shown.at(-1)).toBeNull())
+})
+
+test('a turn with no room for it says so on the sheet', async () => {
+  serveDecorations(() => true)
+  const { user } = await editFarm()
+
+  await openDecoration(1)
+  const sheet = within(await screen.findByRole('dialog', { name: 'Bench' }))
+  await user.click(sheet.getByRole('button', { name: 'Turn' }))
+
+  expect(await sheet.findByText("There isn't room to turn it here. Drag it somewhere roomier first.")).toBeInTheDocument()
+})
+
+test('a decoration dragged on the farm is saved where it was dropped, keeping its turn', async () => {
+  const { placed } = serveDecorations()
+  await editFarm()
+
+  const results = vi.fn()
+  offs.push(bridge.on('move-decoration-result', results))
+  act(() => bridge.emit('move-decoration', { id: 1, x: 9, y: 17 }))
+
+  await waitFor(() => expect(placed.mock.calls).toEqual([['1', { x: 9, y: 17, turns: 0 }]]))
+  await waitFor(() => expect(results).toHaveBeenCalledExactlyOnceWith({ id: 1, ok: true }))
+})
+
+test('a decoration dropped where it cannot go says so, and the farm hears it failed', async () => {
+  serveDecorations(() => true)
+  await editFarm()
+
+  const results = vi.fn()
+  offs.push(bridge.on('move-decoration-result', results))
+  act(() => bridge.emit('move-decoration-refused', 1))
+  expect(screen.getByText('That spot is taken.')).toBeInTheDocument()
+  act(() => bridge.emit('move-decoration', { id: 1, x: 9, y: 17 }))
+
+  await waitFor(() => expect(results).toHaveBeenCalledExactlyOnceWith({ id: 1, ok: false }))
+})
+
 test('a move the farm refuses says why in the fixed slot, and the next action clears it', async () => {
   serveGarden()
   await editFarm()

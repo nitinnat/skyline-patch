@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from app.garden.footprints import Footprint, turned
 from app.season import Season
 
 
@@ -14,8 +15,8 @@ class Item:
     h: int = 1
     season: Season | None = None
 
-    def tiles(self, x: int, y: int) -> list[tuple[int, int]]:
-        return [(x + dx, y + dy) for dy in range(self.h) for dx in range(self.w)]
+    def tiles(self, x: int, y: int, turns: int = 0) -> list[tuple[int, int]]:
+        return Footprint(x, y, *turned(self.w, self.h, turns)).tiles()
 
 
 CATALOGUE = (

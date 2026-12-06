@@ -125,10 +125,11 @@ export class FarmOverlay {
     if (at) this.moving.position.set(at.x + 0.5, 0.08, at.y + 0.5)
   }
 
-  // The footprint the decoration being placed would take, under where it hovers.
-  setAim(rect: Rect | null) {
+  // The footprint the decoration being placed or carried would take, under where it hovers.
+  setAim(rect: Rect | null, legal = true) {
     this.aim.visible = rect !== null
     if (!rect) return
+    this.aim.material.color.setHex(legal ? 0xffffff : ILLEGAL)
     this.aim.scale.set(rect.w, 1, rect.h)
     this.aim.position.set(rect.x + rect.w / 2, 0.04, rect.y + rect.h / 2)
   }
