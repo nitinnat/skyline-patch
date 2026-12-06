@@ -108,6 +108,12 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGard
     if (placeId === undefined || placeTurns === undefined) return void bridge.emit('set-furnish-mode', null)
     bridge.emit('set-furnish-mode', { id: placeId, turns: placeTurns, at: placeAt })
   }, [placeId, placeTurns, placeAt])
+  useEffect(() => {
+    if (state.kind !== 'aim' || pieceOf(farm, state.id)) return
+    console.warn(`[useFurnish] piece ${state.id} is missing from the farm, so placing it is cancelled`)
+    send({ type: 'cancel' })
+    onToast("Couldn't find that piece just now. Look for it in Arrange or the shop's Cottage tab.")
+  }, [state, farm, onToast])
   useEffect(() => bridge.emit('set-arranging', state.kind === 'arranging'), [state.kind])
   useEffect(() => bridge.emit('piece-shown', picked), [picked])
   useEffect(() => {

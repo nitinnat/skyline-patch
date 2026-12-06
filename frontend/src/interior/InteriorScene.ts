@@ -44,6 +44,8 @@ export const INDOOR_LIGHT: LightTone = {
   dusky: 0.8,
 }
 
+type View = { x: number; y: number; w: number; h: number }
+
 const TILT = 0.84
 // How much farther than the floor's depth needs the camera may stand to show the whole floor at once.
 const WHOLE_REACH = 1.7
@@ -153,7 +155,7 @@ export class InteriorScene {
   private rest: ViewInset | null = null
   private view: DOMRect
   private readonly resize: ResizeObserver
-  private focus: Ground | null = null
+  private shot: { focus: Ground; distance: number; view: View } | null = null
   private time = 0
   private label = 0
   private readonly raycaster = new THREE.Raycaster()
@@ -414,7 +416,8 @@ export class InteriorScene {
   }
 
   // The camera fits the room to the view as it was first covered after the canvas took its size, and keeps that frame
-  // through every later change in what covers it (sheets, cards, Arrange), panning only when he would be hidden.
+  // through later changes in what covers it (cards, the Today panel, a phone's sheets, Arrange), panning only when he
+  // would be hidden. A sheet open at the side, such as the Shop or the Shed on a laptop, slides the room clear of it.
   setInset(inset: ViewInset) {
     this.inset = inset
     this.rest ??= inset
@@ -481,9 +484,14 @@ export class InteriorScene {
   }
 
   // A part of the view, in canvas pixels, inside the given cover.
-  private within({ left, right, top, bottom }: ViewInset) {
+  private within({ left, right, top, bottom }: ViewInset): View {
     const { width, height } = this.view
     return { x: left, y: top, w: Math.max(1, width - left - right), h: Math.max(1, height - top - bottom) }
+  }
+
+  // The part of the view the room is framed in: the resting one, narrowed by whatever sheet is open at the side.
+  private framed() {
+    return this.within({ ...(this.rest ?? this.inset), right: this.inset.right })
   }
 
   // The whole floor where it fits the resting view at the angle the camera keeps; on a narrow screen the floor's whole
@@ -492,7 +500,7 @@ export class InteriorScene {
   // low. Whatever covers the view now pans it just enough to keep him clear of it.
   framing(hero: Ground) {
     const { width, depth } = extent(this.interior.plan)
-    const open = this.within(this.rest ?? this.inset)
+    const open = this.framed()
     const aspect = open.w / open.h
     const floor = { left: -0.3, right: width + 0.3, top: -0.3 - WALL_TALL * Math.tan(TILT), bottom: depth + 0.6 }
     const whole = frameGround(floor, aspect, HERO_TALL, 0.94, FOV, TILT)
@@ -574,17 +582,23 @@ export class InteriorScene {
     const { camera } = this.stage
     const { x: heroX, z: heroZ } = this.walker.body.position
     const goal = this.framing({ x: heroX, z: heroZ })
-    const was = this.focus
-    const focus = was === null || reducedMotion() ? goal.focus : { x: approach(was.x, goal.focus.x, dt, 5), z: approach(was.z, goal.focus.z, dt, 5) }
-    this.focus = focus
-    const eye = eyeFor(focus, goal.distance, TILT)
-    const { x, y, w, h } = this.within(this.rest ?? this.inset)
+    const view = this.framed()
+    const was = this.shot
+    const to = (from: number | undefined, target: number) => (from === undefined || reducedMotion() ? target : approach(from, target, dt, 5))
+    this.shot = {
+      focus: { x: to(was?.focus.x, goal.focus.x), z: to(was?.focus.z, goal.focus.z) },
+      distance: to(was?.distance, goal.distance),
+      view: { x: to(was?.view.x, view.x), y: to(was?.view.y, view.y), w: to(was?.view.w, view.w), h: to(was?.view.h, view.h) },
+    }
+    const { focus, distance } = this.shot
+    const { x, y, w, h } = this.shot.view
+    const eye = eyeFor(focus, distance, TILT)
     camera.position.set(eye.x, eye.y, eye.z)
     camera.lookAt(focus.x, 0, focus.z)
     camera.aspect = w / h
     camera.setViewOffset(w, h, -x, -y, this.view.width, this.view.height)
     camera.near = 0.3
-    camera.far = goal.distance * 4
+    camera.far = distance * 4
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }

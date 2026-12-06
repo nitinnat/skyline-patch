@@ -26,6 +26,19 @@ test('with the door out of view an arrow at the edge of the view points to it', 
   expect(tag.querySelector('span')?.style.rotate).toBe('180deg')
 })
 
+test('the arrow at the edge shows only its icon, and the doorstep tag brings its words back', () => {
+  render(<OutsideTag />)
+  const tag = screen.getByRole('button', { name: 'Outside' })
+
+  act(() => bridge.emit('door-at', { x: 12, y: 300, angle: 180 }))
+  expect(tag).toHaveAttribute('data-away')
+  expect(screen.getByText('Outside')).not.toBeVisible()
+
+  act(() => bridge.emit('door-at', { x: 200, y: 300, angle: null }))
+  expect(tag).not.toHaveAttribute('data-away')
+  expect(screen.getByText('Outside')).toBeVisible()
+})
+
 test('tapping the way out walks the gardener out through the door', async () => {
   const walk = vi.fn()
   const off = bridge.on('walk-out', walk)

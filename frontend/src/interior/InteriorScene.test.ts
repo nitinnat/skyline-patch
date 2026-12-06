@@ -300,6 +300,33 @@ test('the frame stays put as covers come and go, Arrange included, so the next t
   }
 })
 
+test.each(['shop', 'shed'] as const)('on a laptop the %s slides clear of its sheet as it opens, and back as it closes', (building) => {
+  const { scene, stage } = mount(structuredClone(demoFarm), false, [1440, 900], building)
+  const rest = { left: 0, right: 0, top: 90, bottom: 110 }
+  const sheet = { ...rest, right: 444 }
+  const { width, depth } = extent(INTERIORS[building].plan)
+  const corners = [[-0.3, 0, 0], [width + 0.3, 0, 0], [width + 0.3, 0, depth], [-0.3, 0, depth]]
+  const rightmost = () => {
+    stage.camera.updateMatrixWorld()
+    return Math.max(...corners.map(([x, y, z]) => ((new THREE.Vector3(x, y, z).project(stage.camera).x + 1) / 2) * 1440))
+  }
+  scene.setInset(rest)
+  run(scene, 1)
+  const open = rightmost()
+  expect(open).toBeGreaterThan(1440 - sheet.right)
+
+  scene.setInset(sheet)
+  run(scene, 1 / 30)
+  expect(rightmost()).toBeLessThan(open)
+  expect(rightmost()).toBeGreaterThan(1440 - sheet.right)
+  run(scene, 2)
+  expect(rightmost()).toBeLessThan(1440 - sheet.right)
+
+  scene.setInset(rest)
+  run(scene, 2)
+  expect(rightmost()).toBeCloseTo(open, -1)
+})
+
 const potAt = (stage: Stage, potId: number) => {
   let found: THREE.Object3D | undefined
   stage.scene.traverse((part) => {
