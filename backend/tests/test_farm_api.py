@@ -192,7 +192,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     yard = payload["layout"]["yards"][0]
 
     assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "catalogue", "decorations",
-                            "home_level", "home", "land"}
+                            "home_level", "home", "land", "pieces", "furniture"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"

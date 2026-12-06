@@ -10,13 +10,15 @@ from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
-from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND, PLOTS, Item
+from app.farm.catalogue import CATALOGUE, FURNITURE, HOME, ITEMS, LAND, PLOTS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_place
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
 from app.journal.service import fresh_milestones
-from app.models import Area, CareLog, Garden, LandPlot, OwnedDecoration, Plant, Pot, Quest, QuestStatus, Sighting
+from app.models import (
+    Area, CareLog, Garden, LandPlot, OwnedDecoration, OwnedFurniture, Plant, Pot, Quest, QuestStatus, Sighting,
+)
 from app.quests.economy import level_progress
 from app.quests.titles import quest_title
 from app.season import season_on
@@ -96,6 +98,9 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     decorations = await session.scalars(
         select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id).order_by(OwnedDecoration.id)
     )
+    furniture = await session.scalars(
+        select(OwnedFurniture).where(OwnedFurniture.garden_id == garden.id).order_by(OwnedFurniture.id)
+    )
     areas = await session.execute(select(Area.id, Area.name, Area.kind).where(Area.garden_id == garden.id))
     area_of = {row.id: row for row in areas}
     return {
@@ -141,6 +146,8 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "land": [
             {**asdict(plot), **asdict(layout.land[plot.key]), "owned": plot.key in layout.owned} for plot in LAND
         ],
+        "pieces": FURNITURE,
+        "furniture": furniture.all(),
     }
 
 

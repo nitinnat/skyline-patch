@@ -1,6 +1,9 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.farm.catalogue import Spot
+from app.farm.interiors import InteriorKey
 
 from app.garden.schemas import Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Stage
@@ -88,6 +91,25 @@ class DecorationOut(Out):
     y: int | None
 
 
+class PieceOut(Out):
+    key: str
+    name: str
+    price: int
+    level: int
+    spot: Spot
+    w: int
+    h: int
+
+
+class FurnitureOut(Out):
+    id: int
+    item_key: str
+    interior: InteriorKey | None
+    x: int | None
+    y: int | None
+    turn: int
+
+
 class Tiles(BaseModel):
     x: int
     y: int
@@ -120,6 +142,8 @@ class FarmOut(Progress):
     home_level: int
     home: list[UpgradeOut]
     land: list[LandOut]
+    pieces: list[PieceOut]
+    furniture: list[FurnitureOut]
 
 
 class BuyIn(BaseModel):
@@ -129,6 +153,18 @@ class BuyIn(BaseModel):
 class BuyOut(BaseModel):
     coins: int
     decoration: DecorationOut
+
+
+class BuyPieceOut(BaseModel):
+    coins: int
+    furniture: FurnitureOut
+
+
+class PlacePieceIn(BaseModel):
+    interior: InteriorKey
+    x: int
+    y: int
+    turn: int = Field(ge=0, le=3)
 
 
 class UpgradeIn(BaseModel):

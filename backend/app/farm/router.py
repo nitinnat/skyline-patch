@@ -5,13 +5,17 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
+from app.farm.furniture import buy_piece, place_piece, store_piece
 from app.farm.schemas import (
     BuyIn,
     BuyOut,
+    BuyPieceOut,
     DecorationOut,
     FarmOut,
+    FurnitureOut,
     LandBought,
     PlaceIn,
+    PlacePieceIn,
     SightingOut,
     UpgradeHomeOut,
     UpgradeIn,
@@ -26,7 +30,7 @@ from app.farm.service import (
     store_decoration,
     upgrade_home,
 )
-from app.models import Garden, OwnedDecoration, Sighting
+from app.models import Garden, OwnedDecoration, OwnedFurniture, Sighting
 
 router = APIRouter(prefix="/farm")
 
@@ -90,6 +94,36 @@ async def store(
     decoration = await store_decoration(session, garden, decoration_id)
     await session.commit()
     return decoration
+
+
+@router.post("/furniture/buy", response_model=BuyPieceOut)
+async def buy_furniture(
+    body: BuyIn, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+) -> dict[str, Any]:
+    bought = await buy_piece(session, garden, body.item_key)
+    await session.commit()
+    return bought
+
+
+@router.post("/furniture/{furniture_id}/place", response_model=FurnitureOut)
+async def place_furniture(
+    furniture_id: int,
+    body: PlacePieceIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> OwnedFurniture:
+    furniture = await place_piece(session, garden, furniture_id, body.interior, body.x, body.y, body.turn)
+    await session.commit()
+    return furniture
+
+
+@router.post("/furniture/{furniture_id}/store", response_model=FurnitureOut)
+async def store_furniture(
+    furniture_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+) -> OwnedFurniture:
+    furniture = await store_piece(session, garden, furniture_id)
+    await session.commit()
+    return furniture
 
 
 @router.get("/sightings", response_model=list[SightingOut])
