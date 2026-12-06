@@ -285,7 +285,7 @@ export function DockButton({
   ...props
 }: ComponentProps<'button'> & { icon: ReactNode; label: string; badge?: number | 'done' }) {
   return (
-    <button type="button" {...props} className={`${dockItem} ${className}`}>
+    <button type="button" {...props} onMouseDown={(event) => event.preventDefault()} className={`${dockItem} ${className}`}>
       {icon}
       <span>{label}</span>
       {badge === 'done' ? (

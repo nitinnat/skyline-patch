@@ -1,5 +1,6 @@
 import type { CareAction, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
+import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
 import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
@@ -55,7 +56,7 @@ type Events = {
   'place-aim': Point | null
   'set-edit-mode': boolean
   'set-weather': WeatherNow
-  'set-frost': boolean
+  'set-ground': Ground
   'quest-answered': { potId: number; kind: QuestKind; care: CareAction }
   'quests-answered': { potIds: number[]; kind: QuestKind; care: CareAction }
   'visit-landed': { potId: number; at: Spot | null }
@@ -129,7 +130,7 @@ const listeners: Listeners = {
   'yard-focused': new Set(),
   'set-edit-mode': new Set(),
   'set-weather': new Set(),
-  'set-frost': new Set(),
+  'set-ground': new Set(),
   'quest-answered': new Set(),
   'quests-answered': new Set(),
   'visit-landed': new Set(),

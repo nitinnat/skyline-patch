@@ -301,7 +301,7 @@ test.each(FURNITURE)('the %s builds once, shared, and stands on its own tiles, o
   expect(Math.max(...low.map((i) => Math.abs(position.getX(i))))).toBeLessThanOrEqual(w / 2)
   expect(Math.max(...low.map((i) => Math.abs(position.getZ(i))))).toBeLessThanOrEqual(h / 2)
   expect(Math.min(...low.map((i) => position.getY(i)))).toBeGreaterThanOrEqual(-0.02)
-  expect(Boolean(model.pool)).toBe(['fire_pit', 'lantern_trio', 'string_lights', 'gazebo'].includes(key))
+  expect(Boolean(model.pool)).toBe(['fire_pit', 'lantern_trio', 'string_lights'].includes(key))
   const layers = [model.solid, model.water, model.glass, model.ember].flatMap((geometry) => (geometry ? [geometry] : []))
   expect(layers.flatMap((geometry) => Object.values(geometry.attributes).flatMap(({ array }) => Array.from(array))).every(Number.isFinite)).toBe(true)
 })

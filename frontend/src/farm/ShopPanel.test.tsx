@@ -67,6 +67,12 @@ test('the shed chip is a touch-sized target', () => {
   expect(page.getByRole('button', { name: /^Shed/ })).toHaveClass('min-h-11')
 })
 
+test('the shed chip counts waiting cottage furniture with the garden items', () => {
+  const page = shop(50)
+
+  expect(page.getByRole('button', { name: 'Shed, 2 to place' })).toBeInTheDocument()
+})
+
 test('a first tap on Buy shows a bar for the confirm window, which goes with it', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const user = userEvent.setup()

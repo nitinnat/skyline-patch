@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { Weather } from '../api/types'
+import type { Weather, WeatherNow } from '../api/types'
 import { clock } from './motion'
 
 // Frost on the ground as a material tweak rather than meshes: an even pale rime on whatever faces the sky, and tiny
@@ -14,7 +14,27 @@ export function setFrost(cover: number, sparkle: number) {
   glint.value = sparkle
 }
 
-export const frostForecast = (weather: Weather | null) => weather !== null && weather.temp_min_f <= 32
+export type Ground = 'snowed' | 'snowing' | 'freezing' | 'frost-tonight' | 'mild'
+
+// What lies on the ground follows the weather, not the calendar: snow stays from a wet day that never rises above
+// freezing, and frost only comes with freezing air or a frost forecast for tonight.
+export function groundOf(now: WeatherNow | undefined, day: Weather | null): Ground {
+  if (day && day.precip_in > 0 && day.temp_max_f <= 32) return 'snowed'
+  if (now?.condition === 'snow') return 'snowing'
+  if (now?.temperature_f != null && now.temperature_f <= 32) return 'freezing'
+  return day && day.temp_min_f <= 32 ? 'frost-tonight' : 'mild'
+}
+
+// The rime and the glints for the ground at an evening glow from 0 by day to 1 at night: frozen ground keeps a thin
+// rime that glints in the sun, and a frost forecast only shows as the evening comes on.
+export function frostFor(ground: Ground, glow: number): [number, number] {
+  if (ground === 'snowed' || ground === 'freezing') {
+    const cover = 0.25 + 0.75 * glow
+    return [cover, cover]
+  }
+  const cover = ground === 'frost-tonight' ? glow : 0
+  return [cover, cover * glow]
+}
 
 const VERTEX = `#include <project_vertex>
 vec4 frostWorld = vec4(transformed, 1.0);
@@ -40,7 +60,7 @@ float frostNoise(vec2 p) {
 
 const RIME = `#include <normal_fragment_maps>
 float frostLie = smoothstep(0.25, 0.85, inverseTransformDirection(normal, viewMatrix).y);
-float frostPatch = 0.8 + 0.2 * frostNoise(vFrostAt.xz * 0.25);
+float frostPatch = 0.3 + 0.7 * smoothstep(0.25, 0.75, frostNoise(vFrostAt.xz * 0.35));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.91, 0.96), uRime * frostLie * frostPatch * 0.6);`
 
 const GLINT = `#include <emissivemap_fragment>

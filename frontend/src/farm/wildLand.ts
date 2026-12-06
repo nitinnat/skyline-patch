@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { frosted } from '../world/frost'
 import type { WorldLook } from '../world/palette'
 import { type Season, type SeasonMix, SEASONS } from '../world/season'
 import { Builder, IDENTITY } from '../world/plants/kit'
@@ -71,8 +72,8 @@ export function saleMarker(wild: Wild, sign: Sign) {
   return { group, stake }
 }
 
-// The meadow's own ground under overgrown land, fading out at its edges and thinner under winter's snow: each corner
-// of a tile is as covered as the share of the four tiles round it that are wild.
+// The meadow's own ground under overgrown land, fading out at its edges: each corner of a tile is as covered as the
+// share of the four tiles round it that are wild.
 export function buildDecal({ tiles }: Wild, look: WorldLook) {
   const wild = new Set(tiles.map(key))
   const corners = new Map<string, number>()
@@ -80,7 +81,6 @@ export function buildDecal({ tiles }: Wild, look: WorldLook) {
   const colors: number[] = []
   const index: number[] = []
   const deep = look.wild[0].clone().multiplyScalar(0.85)
-  const cover = 0.7 - 0.45 * look.mix.winter
   const corner = (x: number, y: number) => {
     const found = corners.get(`${x},${y}`)
     if (found !== undefined) return found
@@ -89,7 +89,7 @@ export function buildDecal({ tiles }: Wild, look: WorldLook) {
     ).length
     const n = positions.length / 3
     positions.push(x, 0, y)
-    colors.push(deep.r, deep.g, deep.b, (share / 4) ** 1.2 * cover)
+    colors.push(deep.r, deep.g, deep.b, (share / 4) ** 1.2 * 0.7)
     corners.set(`${x},${y}`, n)
     return n
   }
@@ -215,8 +215,8 @@ function ribbon(curve: THREE.Curve<THREE.Vector3>, width: number, steps: number)
 }
 
 // The shallow brook: clear slate water between muddy banks set with stones, running on to the edge of the map, and
-// iced over in deep winter.
-function brook(water: Point[], bridges: Point[], mix: SeasonMix) {
+// rimed over like the ground when it freezes.
+function brook(water: Point[], bridges: Point[]) {
   const group = Object.assign(new THREE.Group(), { name: 'brook' })
   const tiles = course([...water, ...bridges])
   if (tiles.length < 2) return group
@@ -229,14 +229,9 @@ function brook(water: Point[], bridges: Point[], mix: SeasonMix) {
   )
   const steps = tiles.length * 8
   part(group, ribbon(curve, 1.12, steps), paint(0x6e5a3d, 1), 0, 0.006, 0, false)
-  const ice = mix.winter * 0.8
-  const surface = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x4e8ea6).lerp(new THREE.Color(0xbcd6df), ice),
-    roughness: 0.14 + ice * 0.3,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.9,
-  })
+  const surface = frosted(
+    new THREE.MeshStandardMaterial({ color: 0x4e8ea6, roughness: 0.14, metalness: 0.05, transparent: true, opacity: 0.9 }),
+  )
   part(group, ribbon(curve, 0.8, steps), surface, 0, 0.018, 0, false)
   const stones = instances(new THREE.DodecahedronGeometry(0.09, 0), paint(0x9c968a, 0.9), Math.floor(steps / 3))
   const matrix = new THREE.Matrix4()
@@ -276,7 +271,7 @@ function footbridge({ x, y }: Point, across: boolean) {
 export function buildScenery(plan: FarmPlan, look: WorldLook) {
   const { o, b, k } = plan.scenery
   const water = new Set(b.map(key))
-  const group = new THREE.Group().add(fruitTrees(o, look.mix, look.bark), brook(b, k, look.mix))
+  const group = new THREE.Group().add(fruitTrees(o, look.mix, look.bark), brook(b, k))
   for (const at of k) group.add(footbridge(at, [-1, 1].some((d) => water.has(key({ x: at.x, y: at.y + d })))))
   return group
 }

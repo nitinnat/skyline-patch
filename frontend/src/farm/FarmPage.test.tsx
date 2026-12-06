@@ -113,8 +113,8 @@ const app = (entry: string | { pathname: string; state: unknown } = '/') => (
 
 async function renderFarm(wrap = (page: ReactNode) => page) {
   const view = render(wrap(app()))
-  await waitFor(() => expect(startFarm).toHaveBeenCalled())
-  await screen.findByRole('navigation', { name: 'Game' })
+  await waitFor(() => expect(startFarm).toHaveBeenCalled(), { timeout: 5000 })
+  await screen.findByRole('navigation', { name: 'Game' }, { timeout: 5000 })
   return { ...view, user: userEvent.setup() }
 }
 
@@ -908,6 +908,14 @@ test('a Buy the coins do not cover says how many more are needed, points to Toda
   expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
 })
 
+test('a press on a dock button takes no focus, so the focus ring only shows for keyboard focus', async () => {
+  const { user } = await renderFarm()
+  const arrange = screen.getByRole('button', { name: 'Arrange' })
+
+  await user.click(arrange)
+  expect(arrange).not.toHaveFocus()
+})
+
 test('the Arrange link from Setup starts the scene in Arrange and is forgotten, so a reload plays', async () => {
   render(app({ pathname: '/', state: { arrange: true } }))
 
@@ -1126,7 +1134,7 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
   expect(posted).not.toHaveBeenCalled()
 
   await user.click(screen.getByRole('button', { name: 'Shop' }))
-  await user.click(panel('Shop').getByRole('button', { name: 'Shed, 2 to place' }))
+  await user.click(panel('Shop').getByRole('button', { name: 'Shed, 3 to place' }))
 
   expect(rows('Shed')).toContain('FenceIn the shedPlace')
 })

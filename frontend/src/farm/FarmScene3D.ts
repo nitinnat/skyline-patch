@@ -20,7 +20,7 @@ import {
 import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
-import { setFrost } from '../world/frost'
+import { frostFor, type Ground, setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
@@ -206,7 +206,7 @@ export class FarmScene3D implements Surface {
   private homestead: ReturnType<typeof buildHomestead> | null = null
   private weather: Weather | null = null
   private weatherNow: WeatherNow | null = null
-  private frostForecast = false
+  private ground: Ground = 'mild'
   private land = new THREE.Group()
   private things = new THREE.Group()
   private decorations = new THREE.Group()
@@ -503,8 +503,9 @@ export class FarmScene3D implements Surface {
     this.life?.feel(now.temperature_f)
   }
 
-  setFrostForecast(forecast: boolean) {
-    this.frostForecast = forecast
+  setGround(ground: Ground) {
+    this.ground = ground
+    this.weather?.lie(ground === 'snowed')
   }
 
   private setGlow(level: number) {
@@ -1398,8 +1399,7 @@ export class FarmScene3D implements Surface {
     this.lit = THREE.MathUtils.clamp(this.lit + (lanternLit(sun) ? dt : -dt) / 1.5, 0, 1)
     this.glow.setHome(this.lit, fire ? 1 : 0)
     this.smoke?.tick(dt, fire)
-    const frost = level * Math.max(this.season.mix.winter, this.frostForecast ? 1 : 0)
-    setFrost(Math.max(this.season.mix.winter * 0.5, frost), frost)
+    setFrost(...frostFor(this.ground, level))
     const moving = this.lifted || this.settling.size
     this.settle(dt)
     if (moving) groundShadows(this.shadows, this.grounded)
@@ -1759,6 +1759,7 @@ export class FarmScene3D implements Surface {
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
+    this.weather.lie(this.ground === 'snowed')
     this.stage.frame(boundsOf(this.farm, 0, 3))
   }
 
@@ -1943,7 +1944,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('set-farm', (next) => scene.setFarm(next)),
     bridge.on('set-place-mode', (next) => scene.setPlaceMode(next)),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
-    bridge.on('set-frost', (forecast) => scene.setFrostForecast(forecast)),
+    bridge.on('set-ground', (ground) => scene.setGround(ground)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('move-decoration-result', ({ id, ok }) => scene.decorationResult(id, ok)),

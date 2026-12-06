@@ -31,7 +31,7 @@ function stubLocation(answer: (ok: PositionCallback, fail: PositionErrorCallback
 }
 
 const here = (ok: PositionCallback) => ok({ coords: { latitude: 40.0123, longitude: -100.0456 } } as GeolocationPosition)
-const searchBox = () => screen.getByLabelText('Nearest town or city').closest('div')
+const searchBox = () => screen.getByLabelText('Nearest town or city').closest('div')?.parentElement
 
 test('idle: one way to find you, the search, and Save waits for a place', () => {
   renderSheet()
@@ -132,7 +132,7 @@ test('timed out: offers another try, which can then find the town', async () => 
 
   expect(await screen.findByText('Fernhollow')).toBeInTheDocument()
   expect(locate).toHaveBeenCalledTimes(2)
-  expect(searchBox()).not.toHaveAttribute('data-highlighted')
+  expect(screen.queryByLabelText('Nearest town or city')).not.toBeInTheDocument()
 })
 
 test('search results show the region and country, and a picked town is saved as town and region', async () => {
@@ -152,6 +152,27 @@ test('search results show the region and country, and a picked town is saved as 
     timezone: 'America/Chicago',
     place_name: 'Demo Town, Nebraska',
   })
+})
+
+test('a picked town collapses the search until it is opened again', async () => {
+  const { user } = renderSheet()
+
+  await user.type(screen.getByLabelText('Nearest town or city'), 'Demo')
+  await user.click(await screen.findByRole('button', { name: 'Demo Town, Nebraska, United States' }))
+  expect(screen.queryByLabelText('Nearest town or city')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Search for another town' }))
+  expect(screen.getByLabelText('Nearest town or city')).toHaveValue('')
+})
+
+test('the clear button empties the town search in the game style, not the browser one', async () => {
+  const { user } = renderSheet()
+
+  await user.type(screen.getByLabelText('Nearest town or city'), 'Demo')
+  await user.click(screen.getByRole('button', { name: 'Clear town search' }))
+
+  expect(screen.getByLabelText('Nearest town or city')).toHaveValue('')
+  expect(screen.queryByRole('button', { name: 'Clear town search' })).not.toBeInTheDocument()
 })
 
 test('a picked town can still be swapped for where you are', async () => {
