@@ -23,6 +23,10 @@ interface Look {
   worn: number
   wild: Trio
   shrub: number
+  hedge: Pair
+  border: number[]
+  bloomShrub: number[]
+  ornamental: Trio | null
   path: Pair
   deck: Pair
   soil: Pair
@@ -59,6 +63,10 @@ const SUMMER: Look = {
   worn: 0xb7b77a,
   wild: [0x86a548, 0xa8bf5a, 0xcfcf74],
   shrub: 0x5f9a4a,
+  hedge: [0x3d7a3e, 0x4f8c45],
+  border: [0xb48ad8, 0xf2d04a, 0xe8738a, 0xf6f1e4],
+  bloomShrub: [0xa9c4ef, 0xf4f1fb, 0x8fb0e6],
+  ornamental: [0x4f8a3c, 0x62a046, 0x7bb455],
   path: [0xdcbc86, 0xe2c38f],
   deck: [0xc29462, 0xd8ab78],
   soil: [0x6b4a32, 0x725037],
@@ -85,6 +93,10 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     worn: 0xc4c27e,
     wild: [0x6f9f45, 0x8cb752, 0xb3cf6a],
     shrub: 0x6aa84f,
+    hedge: [0x4f9145, 0x66a84f],
+    border: [0xf08fb0, 0xf6d24a, 0xf7f3ea, 0xa996dc],
+    bloomShrub: [0xf2a7c3, 0xf7c6d8, 0xe885a8],
+    ornamental: BLOSSOM[1],
     crowns: [
       [0x55a445, 0x6fbb50, 0x93d26a],
       [0x55a445, 0x6fbb50, 0x93d26a],
@@ -102,6 +114,10 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     worn: 0xc9b47a,
     wild: [0xa98a42, 0xc6a352, 0xdcc174],
     shrub: 0xd98a40,
+    hedge: [0x4d7a3a, 0x6b8a3e],
+    border: [0xc2552c, 0xe0a428, 0x8e2f3c, 0xd8833a],
+    bloomShrub: [],
+    ornamental: AUTUMN[1],
     crowns: [...AUTUMN, AUTUMN[0]],
     pine: [0x2a6e4e, 0x337d5c, 0x3e8e6a],
     shade: 0x6e3c1c,
@@ -115,6 +131,10 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     worn: 0xcdc5b4,
     wild: [0xc4b08a, 0xd6c49e, 0xe6d9b8],
     shrub: 0x5e8068,
+    hedge: [0x2f5a40, 0x3c6a4a],
+    border: [],
+    bloomShrub: [],
+    ornamental: null,
     path: [0xd2c4a6, 0xd9cbae],
     soil: [0x5c4433, 0x634a38],
     bark: 0x6a5444,
@@ -175,6 +195,7 @@ export const SUMMER_LIGHT = lightTone(only('summer'))
 
 export function worldLook(mix: SeasonMix) {
   const color = (pick: (look: Look) => number) => blendColor(mix, pick)
+  const main = LOOKS[SEASONS.reduce((best, season) => (mix[season] > mix[best] ? season : best))]
   const pair = (pick: (look: Look) => Pair): [THREE.Color, THREE.Color] => [
     color((look) => pick(look)[0]),
     color((look) => pick(look)[1]),
@@ -185,6 +206,12 @@ export function worldLook(mix: SeasonMix) {
     worn: color((look) => look.worn),
     wild: [0, 1, 2].map((i) => color((look) => look.wild[i])),
     shrub: color((look) => look.shrub),
+    hedge: pair((look) => look.hedge),
+    pine: [0, 1, 2].map((i) => color((look) => look.pine[i])),
+    // Flowers and a tree in leaf or bare are one season's or another's, never a blend.
+    border: main.border,
+    bloomShrub: main.bloomShrub,
+    ornamental: main.ornamental,
     ground: { path: pair((look) => look.path), soil: pair((look) => look.soil) },
     deck: pair((look) => look.deck),
     seam: color((look) => look.seam).getHex(),
@@ -225,6 +252,23 @@ export function treeLook(mix: SeasonMix, { x, z, pine }: TreeSpot, shading: numb
     },
   }
 }
+
+// Landscaping's own stones, bricks and bark, the same all year; the season lies on top of them.
+export const LANDSCAPE = {
+  gravel: [0xc9bfae, 0xb3a893, 0xd8cfbf, 0x9e9483, 0xbfae95],
+  gravelFill: 0x8f8471,
+  pathGravel: [0xe2d2b0, 0xd2bf98, 0xeadfc6, 0xc4ae88],
+  pathFill: 0xa8916c,
+  flagstone: [0xb9b1a2, 0xa89f8e, 0xc7bfae, 0x9d9a8c, 0xbfae93],
+  cobble: [0xa9a397, 0x958f84, 0xbab3a5, 0x8a877d],
+  grout: 0x7d7364,
+  brick: [0xb5603f, 0xa4513a, 0xc2714d, 0x9a4a35, 0xb86a4a],
+  mortar: 0xcdbfa8,
+  mulch: [0x5a3825, 0x6e4630, 0x825638, 0x4a2e1e],
+  soil: [0x4a3222, 0x6a4a32],
+  kerb: 0x8a7a64,
+  snow: 0xf1f3f5,
+} as const
 
 export const LITTER = [AUTUMN[0][1], AUTUMN[1][1], AUTUMN[2][2], AUTUMN[3][1], 0x9a6434, 0xc77f3a]
 export const PETALS = [BLOSSOM[0][1], BLOSSOM[0][2], BLOSSOM[1][1], BLOSSOM[1][2]]

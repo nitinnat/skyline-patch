@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -89,6 +90,39 @@ class DecorationOut(Out):
     turns: int
 
 
+Layer = Literal["ground", "plant", "edge_n", "edge_w"]
+
+
+class MaterialOut(Out):
+    key: str
+    name: str
+    layer: str
+    price: int
+
+
+class LandscapeTileOut(Out):
+    x: int
+    y: int
+    layer: Layer
+    kind: str
+
+
+class Spot(BaseModel):
+    x: int
+    y: int
+    layer: Layer
+
+
+class LandscapeIn(BaseModel):
+    kind: str | None
+    spots: list[Spot]
+
+
+class Landscaped(BaseModel):
+    coins: int
+    spent: int
+
+
 class Tiles(BaseModel):
     x: int
     y: int
@@ -121,6 +155,8 @@ class FarmOut(Progress):
     home_level: int
     home: list[UpgradeOut]
     land: list[LandOut]
+    landscape: list[LandscapeTileOut]
+    landscaping: list[MaterialOut]
 
 
 class BuyIn(BaseModel):
