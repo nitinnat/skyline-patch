@@ -164,6 +164,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), snowCover);
 roughnessFactor = mix(roughnessFactor, 0.9, snowCover);`
 
 const snowCover = { value: 0 }
+const DEEP = 0.65
 const dusted = new WeakSet<THREE.Material>()
 
 function dust(material: THREE.MeshStandardMaterial) {
@@ -238,6 +239,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
   const rainNight = new THREE.Color(0xdce8ff)
   let time = 0
   let cover = 0
+  let lying = false
   let nextFlash = 3
   let flashAt = -10
   let scanned = -10
@@ -331,9 +333,9 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     rings.mesh.visible = w.rain > 0.05 && w.wet > 0.3
     rings.uniforms.uOpacity.value = 0.5 * Math.min(w.rain * 1.5, 1) * w.wet
     rings.uniforms.uRadius.value = 0.14 * scale
-    scan(look.target.snow > 0.05)
+    scan(look.target.snow > 0.05 || lying)
     wetten(w.wet)
-    cover = Math.min(0.65, Math.max(0, cover + dt * (w.snow > 0.05 ? w.snow / 20 : -1 / 30)))
+    cover = Math.min(DEEP, Math.max(0, cover + dt * (w.snow > 0.05 ? w.snow / 20 : lying ? 0 : -1 / 30)))
     snowCover.value = cover
     stage.scene.userData.precip = Math.max(w.rain, w.snow)
     setWind(w.wind)
@@ -354,6 +356,12 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
   return {
     set(conditions: Conditions) {
       look.target = lookFor(conditions)
+      stopTick ??= stage.onTick(apply)
+    },
+    // Snow that fell earlier and has not thawed is already lying when the farm opens.
+    lie(snow: boolean) {
+      lying = snow
+      if (snow) cover = DEEP
       stopTick ??= stage.onTick(apply)
     },
     get look() {

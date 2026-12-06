@@ -2,6 +2,7 @@ import type { FarmOut, WeatherNow } from '../api/types'
 import { startInterior } from '../interior/InteriorScene'
 import { INTERIORS } from '../interior/registry'
 import { type SceneEvent, type SceneState, sceneStep } from '../interior/scenes'
+import type { Ground } from '../world/frost'
 import { bridge, type FurnishMode, type PlaceMode, type ViewInset } from './bridge'
 import { type StartState, startFarm, type Where } from './FarmScene3D'
 import { pointOf } from './grid'
@@ -20,7 +21,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     furnishing: FurnishMode | null
     arranging: boolean
     weather?: WeatherNow
-    frost?: boolean
+    ground?: Ground
     sightings?: string[]
     sheetPot?: number | null
     inset?: ViewInset
@@ -39,7 +40,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   parent.append(veil)
   const replay = () => {
     if (kept.weather) bridge.emit('set-weather', kept.weather)
-    if (kept.frost !== undefined) bridge.emit('set-frost', kept.frost)
+    if (kept.ground) bridge.emit('set-ground', kept.ground)
     if (kept.sightings) bridge.emit('set-sightings', kept.sightings)
     if (kept.sheetPot !== undefined) bridge.emit('sheet-pot', kept.sheetPot)
     if (kept.inset) bridge.emit('set-view-inset', kept.inset)
@@ -89,7 +90,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }),
     bridge.on('set-arranging', (on) => (kept.arranging = on)),
     bridge.on('set-weather', (now) => (kept.weather = now)),
-    bridge.on('set-frost', (frost) => (kept.frost = frost)),
+    bridge.on('set-ground', (ground) => (kept.ground = ground)),
     bridge.on('set-sightings', (keys) => (kept.sightings = keys)),
     bridge.on('sheet-pot', (potId) => (kept.sheetPot = potId)),
     bridge.on('set-view-inset', (inset) => (kept.inset = inset)),

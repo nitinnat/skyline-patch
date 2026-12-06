@@ -78,16 +78,16 @@ function stones(u: number, v: number, cells: number, salt: number, jitter = 0.8)
 
 const pick = <T>(list: readonly T[], t: number) => list[Math.min(list.length - 1, Math.floor(t * list.length))]
 
-type Painter = (u: number, v: number) => { colour: Rgb; crevice: number }
+type Painter = (u: number, v: number) => Rgb
 
 const pebbles =
   (tones: readonly number[], fill: number, cells: number): Painter =>
   (u, v) => {
     const { first, cell, dx, dy } = stones(u, v, cells, 3, 0.9)
     const grain = noise(u, v, 48, 5) * 0.16 - 0.08
-    if (first > 0.42) return { colour: scaled(rgb(fill), 0.92 + grain), crevice: 1 }
+    if (first > 0.42) return scaled(rgb(fill), 0.92 + grain)
     const lit = 1 + (-dx - dy) * 0.28 - first * 0.18
-    return { colour: scaled(rgb(pick(tones, cell)), lit + grain), crevice: Math.max(0, first - 0.3) * 4 }
+    return scaled(rgb(pick(tones, cell)), lit + grain)
   }
 
 const paving =
@@ -95,10 +95,10 @@ const paving =
   (u, v) => {
     const { gap, cell, dx, dy } = stones(u, v, cells, 11, 0.85)
     const grain = noise(u, v, 32, 9) * 0.14 - 0.07 + noise(u, v, 6, 4) * 0.08
-    if (gap < joint) return { colour: scaled(rgb(grout), 0.95 + grain), crevice: 1 }
+    if (gap < joint) return scaled(rgb(grout), 0.95 + grain)
     const bevel = Math.min(1, (gap - joint) / (joint * 2.2))
     const lit = 0.84 + 0.16 * bevel + (-dx - dy) * 0.05
-    return { colour: scaled(rgb(pick(tones, cell)), lit + grain), crevice: 0 }
+    return scaled(rgb(pick(tones, cell)), lit + grain)
   }
 
 // Running bond, four bricks to a tile along and eight rows down the two-tile texture.
@@ -110,10 +110,10 @@ const bricks: Painter = (u, v) => {
   const fy = v * 8 - row
   const mortar = Math.min(fx, 1 - fx) * 2 < 0.07 || Math.min(fy, 1 - fy) * 2 < 0.13
   const grain = noise(u, v, 40, 6) * 0.12 - 0.06
-  if (mortar) return { colour: scaled(rgb(LANDSCAPE.mortar), 0.96 + grain), crevice: 1 }
+  if (mortar) return scaled(rgb(LANDSCAPE.mortar), 0.96 + grain)
   const edge = Math.min(Math.min(fx, 1 - fx) * 8, Math.min(fy, 1 - fy) * 4, 1)
   const tone = lattice(wrap(column, 4), row, 21)
-  return { colour: scaled(rgb(pick(LANDSCAPE.brick, tone)), 0.86 + 0.14 * edge + grain), crevice: 0 }
+  return scaled(rgb(pick(LANDSCAPE.brick, tone)), 0.86 + 0.14 * edge + grain)
 }
 
 // Shredded bark: long chips, each lying its own way, over dark crumbs. Chips overlap, the nearest on top.
@@ -139,15 +139,15 @@ const mulch: Painter = (u, v) => {
       }
     }
   const grain = noise(u, v, 96, 8) * 0.2 - 0.1
-  if (best > 0.75) return { colour: scaled(rgb(LANDSCAPE.mulch[3]), 0.8 + grain), crevice: 1 }
-  return { colour: scaled(rgb(pick(LANDSCAPE.mulch, cell)), 1.08 - best * 0.35 + grain), crevice: 0.2 }
+  if (best > 0.75) return scaled(rgb(LANDSCAPE.mulch[3]), 0.8 + grain)
+  return scaled(rgb(pick(LANDSCAPE.mulch, cell)), 1.08 - best * 0.35 + grain)
 }
 
 const soil: Painter = (u, v) => {
   const crumbs = noise(u, v, 40, 12)
   const clods = noise(u, v, 10, 13)
   const colour = mixRgb(rgb(LANDSCAPE.soil[0]), rgb(LANDSCAPE.soil[1]), crumbs * 0.7 + clods * 0.3)
-  return { colour: scaled(colour, crumbs > 0.78 ? 1.18 : 1), crevice: 1 - clods }
+  return scaled(colour, crumbs > 0.78 ? 1.18 : 1)
 }
 
 const PAINTERS: Record<string, Painter> = {
@@ -160,17 +160,11 @@ const PAINTERS: Record<string, Painter> = {
   flower_border: soil,
 }
 
-// The season on top of a surface: snow lying in its cracks and over it, fallen leaves, a few spring petals.
+// The season on top of a surface: fallen leaves, a few spring petals. Snow lies only when the weather brings it.
 function seasoned(paint: Painter, look: WorldLook): (u: number, v: number) => Rgb {
-  const { winter, autumn, spring } = look.mix
-  const snow = rgb(LANDSCAPE.snow)
+  const { autumn, spring } = look.mix
   return (u, v) => {
-    const { colour, crevice } = paint(u, v)
-    let out = colour
-    if (winter) {
-      const lying = THREE.MathUtils.clamp(0.2 + 0.5 * noise(u, v, 8, 41) + 0.35 * crevice, 0, 1)
-      out = mixRgb(out, snow, winter * lying * 0.8)
-    }
+    let out = paint(u, v)
     const leaf = stones(u, v, 9, 51, 0.9)
     if (autumn && leaf.cell < 0.16 * autumn && Math.hypot(leaf.dx * 1.6, leaf.dy) < 0.24)
       out = scaled(rgb(pick(LITTER, leaf.cell / (0.16 * autumn))), 0.9 + leaf.dx * 0.3)
@@ -308,7 +302,6 @@ function coniferGeometry() {
 }
 
 const shade = new THREE.Color()
-const SNOW = new THREE.Color(LANDSCAPE.snow)
 // The landscaping that casts a shadow, each through a simplified outline of itself.
 const CASTERS = ['hedge', 'box', 'shrub', 'conifer', 'crown', 'tuft']
 const turnOf = (tile: LandscapeTile, salt: string) => rng(hash(`${salt}:${tile.x},${tile.y}`))
@@ -329,7 +322,6 @@ export class Landscape {
     this.kerb = new THREE.MeshStandardMaterial({ color: LANDSCAPE.kerb, roughness: 1 })
     const built: Record<string, THREE.BufferGeometry> = {
       hedge: hedgeGeometry(),
-      cap: new RoundedBoxGeometry(1 + HEDGE.thick * 0.7, 0.1, HEDGE.thick + 0.1, 2, 0.05).translate(0, HEDGE.high + 0.09, 0),
       stone: new RoundedBoxGeometry(0.3, 0.09, 0.11, 1, 0.03).translate(0, 0.04, 0),
       clump: mound(0.14, 0.7, 1, 1),
       flower: new THREE.IcosahedronGeometry(0.065, 1).scale(1, 0.6, 1),
@@ -414,17 +406,14 @@ export class Landscape {
   private edges(hedges: LandscapeTile[], edging: LandscapeTile[]) {
     const along = ({ x, y, layer }: LandscapeTile) =>
       layer === 'edge_n' ? { x: x + 0.5, z: y, turn: 0 } : { x, z: y + 0.5, turn: Math.PI / 2 }
-    const { hedge, mix } = this.look
+    const { hedge } = this.look
     if (hedges.length) {
       const mesh = this.add('hedge', this.leaves, hedges.length, true)
-      const caps = mix.winter > 0.3 ? this.add('cap', this.matte, hedges.length) : null
       hedges.forEach((tile, i) => {
         const { x, z, turn } = along(tile)
         const random = turnOf(tile, 'hedge')
         mesh.setMatrixAt(i, placed(x, 0, z, 1, turn + (random() < 0.5 ? 0 : Math.PI)))
         mesh.setColorAt(i, shade.copy(hedge[0]).lerp(hedge[1], random()))
-        caps?.setMatrixAt(i, placed(x, 0, z, 1, turn))
-        caps?.setColorAt(i, shade.setHex(LANDSCAPE.snow))
       })
     }
     if (edging.length) {
@@ -436,7 +425,7 @@ export class Landscape {
           const offset = (k - 1) * 0.33
           const at = turn ? [x, z + offset] : [x + offset, z]
           stones.setMatrixAt(i * 3 + k, placed(at[0], (random() - 0.5) * 0.02, at[1], 0.95 + random() * 0.1, turn + (random() - 0.5) * 0.12))
-          stones.setColorAt(i * 3 + k, shade.setHex(pick(LANDSCAPE.flagstone, random())).lerp(SNOW, mix.winter * 0.35))
+          stones.setColorAt(i * 3 + k, shade.setHex(pick(LANDSCAPE.flagstone, random())))
         }
       })
     }

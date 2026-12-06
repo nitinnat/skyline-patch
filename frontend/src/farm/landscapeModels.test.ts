@@ -100,13 +100,13 @@ test('hedges and scenery plants cast their shadows from coarser outlines on the 
   expect(casters.map(({ name }) => name)).toEqual(['landscape-trunk'])
 })
 
-test('every season dresses it: snow caps the hedges in winter, the border and the ornamental tree go bare', () => {
+test('every season dresses it: winter strips the border and the ornamental tree, but lays no snow of its own', () => {
   const winter = build(landscaped, 'winter')
   const summer = build(landscaped, 'summer')
 
-  expect(instancedCounts(winter.group)).toContain(10)
-  expect(instancedCounts(winter.group).filter((count) => count === 10)).toHaveLength(2)
+  expect(instancedCounts(winter.group).filter((count) => count === 10)).toHaveLength(1)
   expect(instancedCounts(winter.group)).not.toContain(70)
+  expect(instancedCounts(summer.group)).toContain(70)
   expect(instancedCounts(summer.group).filter((count) => count === 10)).toHaveLength(1)
 })
 

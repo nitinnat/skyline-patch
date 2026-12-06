@@ -363,7 +363,7 @@ const tint = new THREE.Color()
 
 // One instanced mesh per kind present in each of `parts` and in the rest, swaying with the plants, so the wind and
 // reduced motion drive it the same way; a part the camera cannot see is not drawn. Tufts and clover take the colour of
-// the grass they stand in, half buried in winter's snow, tall grass the drifting colours of the wild meadow and shrubs
+// the grass they stand in, lying low through winter, tall grass the drifting colours of the wild meadow and shrubs
 // the season's leaf, all lit by `sun`, and only the season's share of flower drifts is in bloom, whole drifts at a
 // time. The geometry is shared for the page; dispose frees only the instances.
 export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, parts: Tiles[] = []) {
