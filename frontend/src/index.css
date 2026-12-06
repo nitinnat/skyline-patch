@@ -129,6 +129,26 @@
   }
 }
 
+@keyframes pin-bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes pin-shadow {
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
 @keyframes lift-off {
   to {
     opacity: 0;

@@ -9,6 +9,7 @@ from app.catalogue.service import ENTRIES, unique
 from app.clock import garden_today
 from app.deps import get_now
 from app.main import app
+from app.towns.lookup import Town
 from app.weather.client import PAST_DAYS
 
 # How a leafy herb profile with no catalogue link is drawn: the category default.
@@ -23,6 +24,12 @@ HERB_LOOK = {
     "notes": None,
     "estimated": False,
 }
+
+TOWNS = [
+    Town(name="Bramblecombe", region="Hollowmere", country="Fernland", latitude=12.5, longitude=45.25),
+    Town(name="Thistlewick", region="Hollowmere", country="Fernland", latitude=12.9, longitude=45.6),
+    Town(name="Wrenford", region=None, country="Isle of Quill", latitude=-8.0, longitude=179.9),
+]
 
 PLACE = {"id": 1, "name": "Plainview", "admin1": "Nebraska", "country": "United States", "country_code": "US",
          "latitude": 40.0, "longitude": -100.0, "elevation": 800.0, "timezone": "America/Chicago"}

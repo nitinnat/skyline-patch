@@ -849,6 +849,23 @@ test('the location card asks once per session; after that the weather sheet hold
   expect(await screen.findByRole('dialog', { name: 'Set your location' })).toBeInTheDocument()
 })
 
+test('the weather chip and sheet say which town the weather is read for', async () => {
+  const garden = serveGarden()
+  Object.assign(garden, { latitude: 12.5, longitude: 45.5, place_name: 'Fernhollow, Lowmarsh' })
+  const { user } = await renderFarm()
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Weather details' }).parentElement).toHaveTextContent(
+      '30°F, partly cloudy · Fernhollow',
+    ),
+  )
+  await user.click(screen.getByRole('button', { name: 'Weather details' }))
+
+  expect(
+    panel('30°F').getByText((_, node) => node?.tagName === 'SPAN' && node.textContent === 'Weather for Fernhollow, Lowmarsh'),
+  ).toBeInTheDocument()
+})
+
 test('a placement hides the location card, so the place banner and the dock never stack into three bars', async () => {
   serveFarm()
   const { user } = await renderFarm()

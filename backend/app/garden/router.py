@@ -1,10 +1,10 @@
 import logging
 from datetime import datetime
 from itertools import islice
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,6 +44,7 @@ from app.garden.service import (
 )
 from app.models import Area, CareLog, Garden, LogAction, Plant, Pot
 from app.profiles.service import get_or_create_profile
+from app.towns.lookup import PLACEHOLDER, Town, get_towns, nearest_town
 from app.weather.client import Place, search_places
 from app.weather.service import forget_forecast, lock_weather
 
@@ -52,8 +53,24 @@ router = APIRouter()
 
 
 @router.get("/garden", response_model=GardenOut)
-async def read_garden(garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)) -> Garden:
+async def read_garden(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    towns: list[Town] = Depends(get_towns),
+) -> Garden:
+    if garden.place_name is None:
+        garden.place_name = town_label(garden, towns)
+        if garden.place_name is not None:
+            await session.commit()
+            logger.info("[read_garden] garden=%s named its place from the nearest town", garden.id)
     return await garden_tree(session, garden)
+
+
+def town_label(garden: Garden, towns: list[Town]) -> str | None:
+    if (garden.latitude, garden.longitude) == PLACEHOLDER:
+        return None
+    town = nearest_town(garden.latitude, garden.longitude, towns)
+    return town.label if town else None
 
 
 @router.patch("/garden", response_model=GardenOut)
@@ -62,6 +79,7 @@ async def update_garden(
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
+    towns: list[Town] = Depends(get_towns),
 ) -> Garden:
     place = (garden.latitude, garden.longitude, garden.timezone)
     changes = body.changes()
@@ -70,7 +88,7 @@ async def update_garden(
     for field, value in changes.items():
         setattr(garden, field, value)
     if (garden.latitude, garden.longitude) != place[:2] and "place_name" not in changes:
-        garden.place_name = None
+        garden.place_name = town_label(garden, towns)
     if (garden.latitude, garden.longitude, garden.timezone) != place:
         await forget_forecast(session, garden, now, place[2])
     await session.commit()
@@ -98,6 +116,15 @@ async def geocode(q: str, http: httpx.AsyncClient = Depends(get_http)) -> list[P
     except (httpx.HTTPError, ValueError, TimeoutError) as exc:
         logger.warning("[geocode] place search failed with %s", type(exc).__name__)
         raise HTTPException(502, "Place search is unavailable.") from None
+
+
+@router.get("/town")
+def town(
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lon: Annotated[float, Query(ge=-180, le=180)],
+    towns: list[Town] = Depends(get_towns),
+) -> Town | None:
+    return nearest_town(lat, lon, towns)
 
 
 @router.post("/areas", response_model=AreaOut, status_code=201)
