@@ -28,7 +28,7 @@ export function playMilestone(plant: THREE.Object3D, kind: Celebrated) {
   if (!parent) return
   const reduced = reducedMotion()
   const life = reduced ? 0.7 : 1.8
-  const count = reduced ? 10 : 34
+  const count = reduced ? 10 : 40
   const height = Math.max(0.3, new THREE.Box3().setFromObject(plant).getSize(size).y)
   const base = plant.scale.clone()
   const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
@@ -49,12 +49,13 @@ export function playMilestone(plant: THREE.Object3D, kind: Celebrated) {
   parent.add(moment)
   const seeds = Array.from({ length: count }, (_, i) => ({
     angle: (i / count) * Math.PI * 2 + rand(i + 3),
-    out: height * (0.35 + rand(i + 5) * 0.5),
-    up: height * (1.1 + rand(i + 7) * 0.9),
+    out: Math.max(height, 0.8) * (0.5 + rand(i + 5) * 0.6),
+    up: height * (1.3 + rand(i + 7) * 1.0),
     delay: rand(i + 9) * 0.18,
     tumble: 2 + rand(i + 11) * 4,
   }))
-  const piece = (kind === 'first_flower' ? 0.07 : 0.05) * Math.max(height, 0.8)
+  // Big enough to read from the farm's usual zoom, where a pot is a few dozen pixels across.
+  const piece = (kind === 'first_flower' ? 0.13 : 0.1) * Math.max(height, 0.8)
   play((t) => {
     if (t >= life) {
       plant.scale.copy(base)

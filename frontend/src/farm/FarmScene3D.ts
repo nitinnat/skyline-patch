@@ -732,8 +732,9 @@ export class FarmScene3D implements Surface {
     camera.position.set(eye.x, eye.y, eye.z)
     camera.lookAt(focus.x, 0, focus.z)
     camera.updateMatrixWorld()
+    const marks = pot ? [...this.models.values()].flatMap(({ userData }) => userData.marker ?? []) : []
     return this.stage.snapshot(camera, POSTCARD.width, POSTCARD.height, {
-      hide: [this.overlay.group],
+      hide: [this.overlay.group, ...marks],
       fogFrom: [distance * 1.5, distance * 4],
     })
   }
