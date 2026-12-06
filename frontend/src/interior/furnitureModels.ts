@@ -127,7 +127,7 @@ const plantStand: Build = (g, f) => {
     rod(holder, f.glossy, BRASS, 0.02, 0.03, [0.222, 0.015, 0], 'y', 0.02, 8)
     g.add(holder)
   }
-  pottedPlant(g, f, [0, 0.64, 0], 1.6)
+  pottedPlant(g, f, [0, 0.64, 0], 1.15)
 }
 
 const sideTable: Build = (g, f) => {
@@ -180,6 +180,14 @@ const braidedRug: Build = (g, f) => {
   })
 }
 
+// A knitted throw folded over a rolled arm, its edge hanging down the outside with a fringe.
+function throwOver(g: THREE.Object3D, f: Finishes, color: number, x: number, top: number, deep: number) {
+  const out = Math.sign(x)
+  block(g, f.matte, color, [0.2, 0.03, deep], [x, top, 0.03], 0.014)
+  block(g, f.matte, color, [0.03, 0.3, deep], [x + out * 0.105, top - 0.15, 0.03], 0.014)
+  for (let k = 0; k < 6; k++) fine(g, f.matte, shade(color, 0.82), [0.014, 0.05, 0.012], [x + out * 0.107, top - 0.32, 0.03 - deep / 2 + 0.04 + (k * (deep - 0.08)) / 5])
+}
+
 const armchair: Build = (g, f) => {
   for (const x of [-0.33, 0.33]) for (const z of [-0.28, 0.3]) leg(g, f.matte, WALNUT, x, z, 0.14, 0.028, 0.08)
   cushion(g, f, TERRACOTTA, [0.84, 0.24, 0.8], [0, 0.26, 0], 0.06)
@@ -190,9 +198,7 @@ const armchair: Build = (g, f) => {
     rod(g, f.matte, TERRACOTTA, 0.085, 0.78, [x * 1.03, 0.62, 0.01], 'z', 0.085, 16)
   }
   cushion(g, f, CREAM, [0.36, 0.32, 0.12], [0.06, 0.68, -0.15], 0.06).rotation.set(-0.15, 0, 0.14)
-  block(g, f.matte, MUSTARD, [0.22, 0.025, 0.5], [-0.37, 0.715, 0.04], 0.01)
-  block(g, f.matte, MUSTARD, [0.025, 0.36, 0.5], [-0.485, 0.53, 0.04], 0.01).rotation.z = 0.06
-  for (let k = 0; k < 4; k++) fine(g, f.matte, shade(MUSTARD, 0.85), [0.028, 0.37, 0.012], [-0.5, 0.52, -0.17 + k * 0.14])
+  throwOver(g, f, MUSTARD, -0.355, 0.705, 0.46)
 }
 
 const floorLamp: Build = (g, f, glows) => {
@@ -203,8 +209,6 @@ const floorLamp: Build = (g, f, glows) => {
   const lampShade = new THREE.Mesh(tinted('fur-lamp-shade', 0xffffff, () => new THREE.CylinderGeometry(0.16, 0.24, 0.32, 28, 1, true)), glows.shade)
   lampShade.position.set(0, 1.6, 0)
   g.add(lampShade)
-  ring(g, f.glossy, BRASS, 0.24, 0.006, [0, 1.44, 0], 4, 32).rotation.x = Math.PI / 2
-  ring(g, f.glossy, BRASS, 0.16, 0.006, [0, 1.76, 0], 4, 28).rotation.x = Math.PI / 2
   turned(g, f.glossy, BRASS, 'lamp-finial', [[0.001, 0], [0.018, 0.01], [0.022, 0.03], [0.001, 0.05]], [0, 1.78, 0], 10)
 }
 
@@ -229,19 +233,19 @@ function drapes(g: THREE.Group, f: Finishes, span: number, color: number, heavy:
   const tie = 1.18
   for (const side of [-1, 1]) {
     const edge = side * (span / 2 + 0.02)
-    for (let k = 0; k < (heavy ? 5 : 4); k++) {
-      const out = edge + side * (k * 0.095 - 0.12)
+    for (let k = 0; k < 5; k++) {
+      const out = edge + side * (k * 0.08 - 0.12)
       const tone = k % 2 ? shade(color, 0.9) : color
       const lean = side * (0.16 - k * 0.035)
-      const upper = block(g, f.matte, tone, [0.11, rodY - tie - 0.04, 0.05], [out + side * 0.06, (rodY + tie) / 2 - 0.02, 0.11 + (k % 2) * 0.03], 0.03)
+      const upper = block(g, f.matte, tone, [0.13, rodY - tie - 0.04, 0.05], [out + side * 0.06, (rodY + tie) / 2 - 0.02, 0.11 + (k % 2) * 0.03], 0.03)
       upper.rotation.z = lean * 0.35
       upper.castShadow = false
-      const lower = block(g, f.matte, tone, [0.12, tie - foot, 0.05], [out + side * (0.11 + k * 0.012), (tie + foot) / 2, 0.11 + ((k + 1) % 2) * 0.03], 0.03)
+      const lower = block(g, f.matte, tone, [0.14, tie - foot, 0.05], [out + side * (0.11 + k * 0.012), (tie + foot) / 2, 0.11 + ((k + 1) % 2) * 0.03], 0.03)
       lower.rotation.z = -lean * 0.25
       lower.castShadow = false
     }
-    const knot = edge + side * 0.25
-    block(g, f.matte, heavy ? BRASS : shade(color, 0.8), [0.42, 0.06, 0.13], [knot, tie, 0.13], 0.025).rotation.z = side * 0.1
+    const knot = edge + side * 0.1
+    block(g, f.matte, heavy ? BRASS : shade(color, 0.8), [0.34, 0.06, 0.12], [knot, tie, 0.135], 0.025)
   }
   if (heavy) {
     block(g, f.matte, color, [span + 0.9, 0.3, 0.12], [0, rodY + 0.04, 0.17], 0.04)
@@ -345,9 +349,7 @@ const sofa: Build = (g, f) => {
   }
   cushion(g, f, RUST, [0.38, 0.34, 0.12], [-0.6, 0.76, -0.08], 0.07).rotation.set(-0.2, 0.2, 0.12)
   cushion(g, f, MUSTARD, [0.34, 0.3, 0.11], [0.62, 0.74, -0.08], 0.07).rotation.set(-0.2, -0.25, -0.1)
-  for (let k = 0; k < 3; k++) fine(g, f.matte, CREAM, [0.022, 0.31, 0.115], [0.55 + k * 0.07, 0.74, -0.07]).rotation.set(-0.2, -0.25, -0.1)
-  block(g, f.matte, SAGE, [0.6, 0.03, 0.62], [0.32, 0.92, -0.3], 0.012).rotation.x = -0.4
-  block(g, f.matte, SAGE, [0.6, 0.4, 0.03], [0.32, 0.72, -0.475], 0.012)
+  throwOver(g, f, SAGE, 0.865, 0.732, 0.5)
 }
 
 const kitchenDresser: Build = (g, f) => {
@@ -415,8 +417,9 @@ const blanketChest: Build = (g, f) => {
   block(g, f.matte, OAK, [0.86, 0.42, 0.48], [0, 0.28, 0], 0.015)
   block(g, f.matte, shade(OAK, 0.9), [0.9, 0.06, 0.52], [0, 0.52, 0], 0.02)
   for (const x of [-0.25, 0.25]) fine(g, f.matte, shade(OAK, 0.93), [0.32, 0.26, 0.012], [x, 0.28, 0.245])
-  for (const x of [-0.42, 0.42]) {
-    block(g, f.glossy, IRON, [0.03, 0.48, 0.52], [x, 0.3, 0], 0.006)
+  for (const x of [-0.3, 0.3]) {
+    block(g, f.glossy, IRON, [0.045, 0.02, 0.53], [x, 0.555, 0], 0.006)
+    block(g, f.glossy, IRON, [0.045, 0.2, 0.02], [x, 0.46, 0.262], 0.006)
   }
   block(g, f.glossy, BRASS, [0.07, 0.09, 0.012], [0, 0.44, 0.25], 0.008)
   fine(g, f.matte, IRON, [0.012, 0.03, 0.004], [0, 0.43, 0.258])
@@ -458,7 +461,6 @@ const wallShelf: Build = (g, f) => {
   for (const [x, color, h] of [[-0.3, 0xc9a77a, 0.18], [-0.18, 0x9fb3a3, 0.22], [-0.06, 0xe9e1cf, 0.15]] as const)
     turned(g, f.glossy, color, `shelf-jar-${h}`, [[0.001, 0], [0.045, 0], [0.05, h * 0.8], [0.035, h], [0.038, h + 0.02], [0.001, h + 0.02]], [x, y + 0.02, 0.11], 14, false)
   pottedPlant(g, f, [0.24, y + 0.02, 0.11], 1)
-  for (let k = 0; k < 5; k++) blob(g, f.matte, 0x4d7d3c, 0.03, [0.28 + (k % 2) * 0.03, y - 0.04 - k * 0.07, 0.17], [1, 0.6, 0.6])
   fine(g, f.glossy, BRASS, [0.6, 0.012, 0.012], [-0.05, y - 0.12, 0.05])
   for (let k = 0; k < 3; k++) turned(g, f.glossy, [0xe9e1cf, 0xc9876a, 0x7f93a3][k], 'hung-mug', [[0.001, 0], [0.03, 0], [0.034, 0.08], [0.03, 0.08], [0.026, 0.008], [0.001, 0.008]], [-0.28 + k * 0.17, y - 0.24, 0.07], 12, false)
 }
