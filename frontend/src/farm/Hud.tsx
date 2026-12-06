@@ -89,7 +89,9 @@ export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => voi
   const town = place?.split(',')[0]
   const sky = conditionLabel(choice, condition).toLowerCase()
   const summary =
-    temperature != null ? (
+    choice !== 'live' && now ? (
+      conditionLabel(choice, condition)
+    ) : temperature != null ? (
       town ? (
         <>
           {Math.round(temperature)}°F
@@ -275,7 +277,7 @@ export function Headline({ text }: { text: string }) {
 const dockItem =
   'pressable relative grid min-w-16 place-items-center gap-0.5 rounded-[1.1rem] px-3 pt-2 pb-1.5 text-[0.8125rem] ' +
   'font-extrabold text-ink-soft aria-[current=page]:text-leaf-deep aria-pressed:bg-white/70 ' +
-  'aria-pressed:text-leaf-deep hover:bg-white/50'
+  'aria-pressed:text-leaf-deep [@media(hover:hover)]:hover:bg-white/50'
 
 export function DockButton({
   icon,
