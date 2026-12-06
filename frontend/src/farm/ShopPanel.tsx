@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
 import type { CatalogueItem, FarmOut, HomeUpgrade } from '../api/types'
 import { ArmchairIcon, CheckIcon, CoinIcon, DecorationIcon, HomeIcon, LockIcon, ShedIcon, ShopIcon } from '../components/icons'
-import { Sheet, SheetIcon } from '../components/Sheet'
+import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, canHover, Segmented } from '../components/ui'
 import type { Season } from '../world/season'
@@ -111,6 +111,7 @@ export function ShopPanel({
   onShed,
   onToday,
   onClose,
+  onCover,
 }: {
   farm: FarmOut
   season: Season
@@ -123,6 +124,7 @@ export function ShopPanel({
   onShed: () => void
   onToday: () => void
   onClose: () => void
+  onCover?: (cover: Cover) => void
 }) {
   const client = useQueryClient()
   const [armed, setArmed] = useArmed()
@@ -224,6 +226,7 @@ export function ShopPanel({
       snap
       dismissed={dismissed}
       onClose={onClose}
+      onCover={onCover}
     >
       <Segmented
         label="Shop view"

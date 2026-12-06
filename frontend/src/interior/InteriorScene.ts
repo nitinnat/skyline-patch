@@ -49,6 +49,8 @@ const TILT = 0.84
 const WHOLE_REACH = 1.7
 // How far inside a cover's edge the gardener is kept, in pixels.
 const KEEP_CLEAR = 24
+// How far inside the edge of the uncovered view the way out's arrow sits, in pixels.
+const ARROW_INSET = 28
 const BACKDROP = 0x1b1512
 const SKY = { day: new THREE.Color(0xcfe5f5), dusk: new THREE.Color(0xf2b98a), night: new THREE.Color(0x1d2642) }
 const HEDGE = { day: new THREE.Color(0x6a9550), dusk: new THREE.Color(0x46573a), night: new THREE.Color(0x141e1a) }
@@ -345,10 +347,18 @@ export class InteriorScene {
   }
 
   // Where the way out shows, on the doorstep below the gardener's feet, while it is in the part of the view nothing
-  // covers.
-  private doorOnScreen() {
+  // covers. Otherwise it is an arrow pinned to the edge of that part, turned toward the door.
+  private doorAt() {
     const { outside } = entrance(this.interior.plan)
-    return this.uncovered(this.screenAt(new THREE.Vector3(outside.x + 0.5, 0, outside.y + 0.3)))
+    const door = this.pixel(new THREE.Vector3(outside.x + 0.5, 0, outside.y + 0.3).project(this.stage.camera))
+    if (this.uncovered(door)) return { ...door, angle: null }
+    const { x, y, w, h } = this.within(this.inset)
+    const cx = x + w / 2
+    const cy = y + h / 2
+    const dx = door.x - cx
+    const dy = door.y - cy
+    const reach = Math.min((w / 2 - ARROW_INSET) / Math.abs(dx), (h / 2 - ARROW_INSET) / Math.abs(dy))
+    return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI) }
   }
 
   // A point on screen, if it is in the part of the view nothing covers.
@@ -358,10 +368,14 @@ export class InteriorScene {
     return spot && spot.x > left && spot.x < width - right && spot.y > top && spot.y < height - bottom ? spot : null
   }
 
+  private pixel(seen: THREE.Vector3) {
+    const { left, top, width, height } = this.view
+    return { x: left + ((seen.x + 1) / 2) * width, y: top + ((1 - seen.y) / 2) * height }
+  }
+
   private screenAt(at: THREE.Vector3) {
     const seen = at.clone().project(this.stage.camera)
-    const { left, top, width, height } = this.view
-    return Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 ? { x: left + ((seen.x + 1) / 2) * width, y: top + ((1 - seen.y) / 2) * height } : null
+    return Math.abs(seen.x) <= 1 && Math.abs(seen.y) <= 1 ? this.pixel(seen) : null
   }
 
   setFurnishMode(mode: FurnishMode | null) {
@@ -519,7 +533,7 @@ export class InteriorScene {
     this.light(dt, sun)
     this.aim(dt)
     this.glow.material.opacity = reducedMotion() ? 0.5 : 0.42 + 0.16 * Math.sin(this.time * 2.2)
-    bridge.emit('door-at', this.placer.placing || this.arranging ? null : this.doorOnScreen())
+    bridge.emit('door-at', this.placer.placing || this.arranging ? null : this.doorAt())
     if (this.time < this.label) {
       const top = this.walker.body.position.clone().setY(HERO_TALL + 0.3).project(this.stage.camera)
       const { left, top: y0, width, height } = this.view

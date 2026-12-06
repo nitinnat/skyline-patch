@@ -952,8 +952,10 @@ export class FarmScene3D implements Surface {
   }
 
   // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
-  // while the stake is off the canvas.
+  // while the stake is off the canvas. Where each building's door is goes with it, so the page keeps tags off the doors.
   private placeLandTags() {
+    const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(new THREE.Vector3(x + door, 0, z + d / 2)))
+    bridge.emit('doors-at', doors)
     for (const [key, { stake }] of this.wild) {
       const anchor = stake.getWorldPosition(landAt).setY(1.6)
       const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)

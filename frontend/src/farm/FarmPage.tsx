@@ -585,6 +585,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               else openToday()
             }}
             onClose={() => dispatch({ type: 'close', kind: 'shop' })}
+            onCover={setCover}
           />
         </ErrorBoundary>
       )}
@@ -613,6 +614,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             onPlace={({ decoration: { id, turns } }) => dispatch({ type: 'start', id, turns })}
             onPostcards={() => openAlbum('postcards')}
             onClose={() => dispatch({ type: 'close', kind: 'shed' })}
+            onCover={setCover}
           />
         </ErrorBoundary>
       )}

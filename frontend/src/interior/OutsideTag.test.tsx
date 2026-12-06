@@ -1,0 +1,49 @@
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { bridge } from '../farm/bridge'
+import { OutsideTag } from './OutsideTag'
+
+test('with the door in view the way out is tagged on its doorstep', () => {
+  render(<OutsideTag />)
+  const tag = screen.getByRole('button', { name: 'Outside' })
+
+  act(() => bridge.emit('door-at', { x: 200, y: 300, angle: null }))
+
+  expect(tag.style.visibility).toBe('visible')
+  expect(tag.style.transform).toBe('translate3d(200px, 300px, 0px) translate(-50%, -50%)')
+  expect(tag.querySelector('span')?.style.rotate).toBe('90deg')
+})
+
+test('with the door out of view an arrow at the edge of the view points to it', () => {
+  render(<OutsideTag />)
+  const tag = screen.getByRole('button', { name: 'Outside' })
+
+  act(() => bridge.emit('door-at', { x: 12, y: 300, angle: 180 }))
+
+  expect(tag.style.visibility).toBe('visible')
+  expect(tag.style.transform).toBe('translate3d(12px, 300px, 0px) translate(-50%, -50%)')
+  expect(tag.querySelector('span')?.style.rotate).toBe('180deg')
+})
+
+test('tapping the way out walks the gardener out through the door', async () => {
+  const walk = vi.fn()
+  const off = bridge.on('walk-out', walk)
+  render(<OutsideTag />)
+
+  act(() => bridge.emit('door-at', { x: 12, y: 300, angle: 180 }))
+  await userEvent.click(screen.getByRole('button', { name: 'Outside' }))
+
+  expect(walk).toHaveBeenCalledOnce()
+  off()
+})
+
+test('with no door to show, the way out hides', () => {
+  render(<OutsideTag />)
+  const tag = screen.getByRole('button', { name: 'Outside' })
+  act(() => bridge.emit('door-at', { x: 200, y: 300, angle: null }))
+
+  act(() => bridge.emit('door-at', null))
+
+  expect(tag.style.visibility).toBe('hidden')
+})

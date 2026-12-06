@@ -160,11 +160,27 @@ test('the way out is placed over the front door, and hidden while arranging', ()
   const door = vi.fn()
   offs.push(bridge.on('door-at', door))
   run(scene, 1)
-  expect(door).toHaveBeenLastCalledWith({ x: expect.any(Number), y: expect.any(Number) })
+  expect(door).toHaveBeenLastCalledWith({ x: expect.any(Number), y: expect.any(Number), angle: null })
 
   scene.setArranging(true)
   run(scene, 0.1)
   expect(door).toHaveBeenLastCalledWith(null)
+})
+
+test('with a sheet over the door, the way out is pinned to the edge of the view and turned to the door', () => {
+  const { scene, stage } = mount()
+  const door = vi.fn()
+  offs.push(bridge.on('door-at', door))
+  scene.setInset({ left: 0, right: 0, top: 0, bottom: 0 })
+  run(scene, 1)
+  scene.tap(...screenAt(stage, 12.5, 0, 4.5))
+  run(scene, 4)
+  scene.setInset({ left: 0, right: 0, top: 0, bottom: 480 })
+  run(scene, 1)
+
+  const at = door.mock.lastCall?.[0]
+  expect(at).toEqual({ x: expect.any(Number), y: expect.any(Number), angle: expect.any(Number) })
+  expect(at?.y).toBeLessThanOrEqual(120)
 })
 
 test('the hearth and the loft ladder are built in as the home level reaches them', () => {
