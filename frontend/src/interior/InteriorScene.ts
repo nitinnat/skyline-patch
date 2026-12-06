@@ -310,7 +310,7 @@ export class InteriorScene {
 
   // The floor at the middle of the uncovered view.
   private middle() {
-    const { x, y, w, h } = this.uncovered()
+    const { x, y, w, h } = this.within(this.inset)
     const hit = this.floorPoint(this.view.left + x + w / 2, this.view.top + y + h / 2)
     return hit ? { x: hit.x, y: hit.z } : { x: this.walker.tile.x + 0.5, y: this.walker.tile.y + 0.5 }
   }
