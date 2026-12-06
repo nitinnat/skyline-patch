@@ -41,6 +41,7 @@ import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { useFarmScene } from './useFarmScene'
 import { useFurnish } from '../interior/useFurnish'
+import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { WorldLabel } from './WorldLabel'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
@@ -643,6 +644,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       )}
       {!inside && !editing && <LandTags land={farm.land} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
+      {inside && <OutsideTag />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}

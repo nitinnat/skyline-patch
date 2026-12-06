@@ -96,6 +96,8 @@ type Events = {
   'clear-stroke': null
   'enter-building': InteriorKey
   'leave-building': null
+  'door-at': { x: number; y: number } | null
+  'walk-out': null
   'place-changed': Place
   'set-furnish-mode': FurnishMode | null
   'furnish-aim': FurnishSpot | null
@@ -168,6 +170,8 @@ const listeners: Listeners = {
   'clear-stroke': new Set(),
   'enter-building': new Set(),
   'leave-building': new Set(),
+  'door-at': new Set(),
+  'walk-out': new Set(),
   'place-changed': new Set(),
   'set-furnish-mode': new Set(),
   'furnish-aim': new Set(),

@@ -4,7 +4,7 @@ import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
 import { isTap } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { forHero, keyOf } from '../farm/farmInput'
-import { approach, eyeFor, FOV, frameGround, HERO_TALL } from '../farm/follow'
+import { approach, eyeFor, FOV, frameGround, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
 import { type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
@@ -24,6 +24,7 @@ import {
   type InteriorInteraction,
   type InteriorKey,
   interiorGround,
+  type InteriorPlan,
   interiorPath,
   type Opening,
   type Station,
@@ -44,15 +45,19 @@ export const INDOOR_LIGHT: LightTone = {
 }
 
 const TILT = 0.84
-const NARROWEST = 7.2
-// How much farther than a room's width the camera may stand to show the whole floor at once.
-const WHOLE_REACH = 1.4
+// How much farther than the floor's depth needs the camera may stand to show the whole floor at once.
+const WHOLE_REACH = 1.7
+// How far inside a cover's edge the gardener is kept, in pixels.
+const KEEP_CLEAR = 24
 const BACKDROP = 0x1b1512
 const SKY = { day: new THREE.Color(0xcfe5f5), dusk: new THREE.Color(0xf2b98a), night: new THREE.Color(0x1d2642) }
 const HEDGE = { day: new THREE.Color(0x6a9550), dusk: new THREE.Color(0x46573a), night: new THREE.Color(0x141e1a) }
 const GREY = new THREE.Color(0xc3c8cc)
 const SNOW = new THREE.Color(0xeef2f5)
 const LABEL_S = 3
+// Taps on anything standing above this height mean the floor in front of it, this far back toward the camera.
+const FLOOR_TOP = 0.1
+const IN_FRONT = 0.35
 const tinted = new THREE.Color()
 
 const mixed = (out: THREE.Color, tones: typeof SKY, sun: SunPhase | undefined) =>
@@ -82,6 +87,28 @@ function hedge(panes: Pane[], material: THREE.Material) {
   return merged(group)
 }
 
+// A soft warm pool of light across the front doorway, brightest on the threshold, fading into the room and out onto
+// the doorstep.
+function doorGlow(plan: InteriorPlan) {
+  const size = 64
+  const data = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    const d = Math.hypot((i % size) / (size - 1) - 0.5, Math.floor(i / size) / (size - 1) - 0.5) * 2
+    data.set([255, 214, 150, Math.round(255 * Math.max(0, 1 - d) ** 2)], i * 4)
+  }
+  const map = new THREE.DataTexture(data, size, size)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const { inside, outside } = entrance(plan)
+  const glow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.9).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+  )
+  glow.position.set(inside.x + 0.5, 0.075, (inside.y + outside.y + 1) / 2)
+  glow.name = 'door-glow'
+  return glow
+}
+
 // A building's inside with the gardener in it: its own fixed game camera, which frames the whole floor where it fits
 // and otherwise follows him across it, window light from the real sun and sky, and lamps and a fire for the evening.
 export class InteriorScene {
@@ -96,6 +123,8 @@ export class InteriorScene {
   private readonly rainMaterial = new THREE.MeshBasicMaterial({ map: rainOnGlass(), transparent: true, opacity: 0, depthWrite: false })
   private readonly snowMaterial = new THREE.MeshBasicMaterial({ map: snowPast(), transparent: true, opacity: 0, depthWrite: false })
   private readonly room = new THREE.Group()
+  private readonly walls: THREE.Object3D
+  private readonly glow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private fixtures: Fixtures
   private furnished = new THREE.Group()
   private goods = new THREE.Group()
@@ -119,9 +148,10 @@ export class InteriorScene {
   private temperature: number | null = null
   private fireOn = 0
   private inset: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
+  private rest: ViewInset | null = null
   private view: DOMRect
   private readonly resize: ResizeObserver
-  private focusX: number | null = null
+  private focus: Ground | null = null
   private time = 0
   private label = 0
   private readonly raycaster = new THREE.Raycaster()
@@ -142,11 +172,17 @@ export class InteriorScene {
       if (part instanceof THREE.DirectionalLight) part.shadow.camera.layers.enable(SHADOW_ONLY)
     })
     this.view = canvas.getBoundingClientRect()
-    this.resize = new ResizeObserver(() => (this.view = canvas.getBoundingClientRect()))
+    this.resize = new ResizeObserver(() => {
+      this.view = canvas.getBoundingClientRect()
+      this.rest = null
+    })
     this.resize.observe(canvas)
     const { plan } = interior
     const shell = buildShell(plan, this.finishes)
+    this.walls = shell.seen
+    this.glow = doorGlow(plan)
     this.room.add(
+      this.glow,
       shell.seen,
       shell.shadow,
       paneQuads(shell.panes, -0.09, this.skyMaterial, (t) => new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.78, 0.86, 0.95), t)),
@@ -297,6 +333,16 @@ export class InteriorScene {
     this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked, this.stations()))
   }
 
+  // Where the way out shows, on the doorstep below the gardener's feet, while it is in the part of the view nothing
+  // covers.
+  private doorOnScreen() {
+    const { outside } = entrance(this.interior.plan)
+    const spot = this.screenAt(new THREE.Vector3(outside.x + 0.5, 0, outside.y + 0.3))
+    const { left, right, top, bottom } = this.inset
+    const { width, height } = this.view
+    return spot && spot.x > left && spot.x < width - right && spot.y > top && spot.y < height - bottom ? spot : null
+  }
+
   private screenAt(at: THREE.Vector3) {
     const seen = at.clone().project(this.stage.camera)
     const { left, top, width, height } = this.view
@@ -322,8 +368,12 @@ export class InteriorScene {
     this.temperature = now.temperature_f
   }
 
+  // The camera fits the room to the view at its most open since the canvas last changed size, so a card or sheet
+  // rising over it only pans the view, and only when it would cover the gardener.
   setInset(inset: ViewInset) {
     this.inset = inset
+    const rest = this.rest ?? inset
+    this.rest = { left: Math.min(rest.left, inset.left), right: Math.min(rest.right, inset.right), top: Math.min(rest.top, inset.top), bottom: Math.min(rest.bottom, inset.bottom) }
   }
 
   retryHero(farm: FarmOut) {
@@ -356,13 +406,31 @@ export class InteriorScene {
       return
     }
     if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
-    const { blocked } = this.plants
-    const goal = hit && tapTarget(plan, blocked, { x: Math.floor(hit.x), y: Math.floor(hit.z) }, this.stations())
+    const at = hit && this.meant(hit)
+    const goal = at && tapTarget(plan, this.plants.blocked, at, this.stations())
     if (!goal) return
     const { tile } = this.walker
     const station = goal.x === tile.x && goal.y === tile.y && !this.walker.moving && this.stationAt(tile)
     if (station) return this.use(station)
-    this.walker.walkTo(interiorPath(plan, blocked, tile, goal) ?? undefined, null)
+    this.walkTo(goal)
+  }
+
+  // He walks out through the front door.
+  walkOut() {
+    this.walkTo(entrance(this.interior.plan).outside)
+  }
+
+  private walkTo(goal: Point) {
+    this.walker.walkTo(interiorPath(this.interior.plan, this.plants.blocked, this.walker.tile, goal) ?? undefined, null)
+  }
+
+  // The floor tile a tap means, along the ray `floorPoint` has just cast: the one under it, or for a tap on a wall or
+  // on something standing in the room, the floor just in front of it on the side the camera sees.
+  private meant(floor: THREE.Vector3): Point {
+    const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.plants.group])
+    const back = this.raycaster.ray.direction.clone().setY(0).normalize()
+    const at = first && first.point.y > FLOOR_TOP ? first.point.addScaledVector(back, -IN_FRONT) : floor
+    return { x: Math.floor(at.x), y: Math.floor(at.z) }
   }
 
   private floorPoint(clientX: number, clientY: number) {
@@ -372,28 +440,44 @@ export class InteriorScene {
     return this.raycaster.ray.intersectPlane(this.floor, new THREE.Vector3())
   }
 
-  // The uncovered part of the view, in canvas pixels.
-  private uncovered() {
+  // A part of the view, in canvas pixels, inside the given cover.
+  private within({ left, right, top, bottom }: ViewInset) {
     const { width, height } = this.view
-    const { left, right, top, bottom } = this.inset
     return { x: left, y: top, w: Math.max(1, width - left - right), h: Math.max(1, height - top - bottom) }
   }
 
-  // The whole floor where it fits the uncovered view at the angle the camera keeps; on a narrow screen as much of it
-  // as a room's width, following the gardener from side to side and stopping at the walls. The back wall's top shows
-  // where the ground beyond it would, and only the gardener stands tall at the front, where the walls are cut low.
-  framing(heroX: number) {
+  // The whole floor where it fits the open view at the angle the camera keeps; on a narrow screen the floor's whole
+  // depth fills the view, which pans from side to side with the gardener and stops at the walls. The back wall's top
+  // shows where the ground beyond it would, and only the gardener stands tall at the front, where the walls are cut
+  // low. Whatever covers the view now pans it just enough to keep him clear of it.
+  framing(hero: Ground) {
     const { width, depth } = extent(this.interior.plan)
-    const { w, h } = this.uncovered()
-    const aspect = w / h
+    const open = this.within(this.rest ?? this.inset)
+    const aspect = open.w / open.h
     const floor = { left: -0.3, right: width + 0.3, top: -0.3 - WALL_TALL * Math.tan(TILT), bottom: depth + 0.6 }
     const whole = frameGround(floor, aspect, HERO_TALL, 0.94, FOV, TILT)
-    const span = Math.min(NARROWEST, floor.right - floor.left)
-    const close = frameGround({ ...floor, left: 0, right: span }, aspect, HERO_TALL, 0.94, FOV, TILT)
-    if (whole.distance <= close.distance * WHOLE_REACH) return whole
-    const half = span / 2
-    const x = THREE.MathUtils.clamp(heroX, floor.left + half, floor.right - half)
-    return { focus: { x, z: close.focus.z }, distance: close.distance }
+    const middle = (floor.left + floor.right) / 2
+    const deep = frameGround({ ...floor, left: middle, right: middle }, aspect, HERO_TALL, 0.94, FOV, TILT)
+    const fitted = whole.distance <= deep.distance * WHOLE_REACH
+    const { distance } = fitted ? whole : deep
+    const z = (fitted ? whole : deep).focus.z
+    const [unit] = screenOf({ x: 1, z: depth }, { x: 0, z }, distance, aspect, FOV, TILT)
+    const half = 1 / unit
+    const x = fitted || half * 2 >= floor.right - floor.left ? whole.focus.x : THREE.MathUtils.clamp(hero.x, floor.left + half, floor.right - half)
+    const focus = { x, z }
+    const [nx, feet] = screenOf(hero, focus, distance, aspect, FOV, TILT)
+    const [, head] = screenOf({ ...hero, y: HERO_TALL }, focus, distance, aspect, FOV, TILT)
+    const pixel = (ndcX: number, ndcY: number) => ({ x: open.x + ((ndcX + 1) / 2) * open.w, y: open.y + ((1 - ndcY) / 2) * open.h })
+    const at = pixel(nx, feet)
+    const tall = at.y - pixel(nx, head).y
+    const seen = this.within(this.inset)
+    const kept = {
+      x: Math.min(Math.max(at.x, seen.x + KEEP_CLEAR), seen.x + seen.w - KEEP_CLEAR),
+      y: Math.min(Math.max(at.y, seen.y + KEEP_CLEAR + tall), seen.y + seen.h - KEEP_CLEAR),
+    }
+    if (kept.x === at.x && kept.y === at.y) return { focus, distance }
+    const under = groundAt(focus, distance, aspect, [((kept.x - open.x) / open.w) * 2 - 1, 1 - ((kept.y - open.y) / open.h) * 2], FOV, TILT) ?? hero
+    return { focus: { x: focus.x + hero.x - under.x, z: focus.z + hero.z - under.z }, distance }
   }
 
   tick(dt: number) {
@@ -408,6 +492,8 @@ export class InteriorScene {
     const sun: SunPhase | undefined = this.stage.scene.userData.sun
     this.light(dt, sun)
     this.aim(dt)
+    this.glow.material.opacity = reducedMotion() ? 0.5 : 0.42 + 0.16 * Math.sin(this.time * 2.2)
+    bridge.emit('door-at', this.placer.placing || this.arranging ? null : this.doorOnScreen())
     if (this.time < this.label) {
       const top = this.walker.body.position.clone().setY(HERO_TALL + 0.3).project(this.stage.camera)
       const { left, top: y0, width, height } = this.view
@@ -446,12 +532,13 @@ export class InteriorScene {
 
   private aim(dt: number) {
     const { camera } = this.stage
-    const hero = this.walker.body.position.x
-    const goal = this.framing(hero)
-    this.focusX = this.focusX === null || reducedMotion() ? goal.focus.x : approach(this.focusX, goal.focus.x, dt, 5)
-    const focus = { x: this.focusX, z: goal.focus.z }
+    const { x: heroX, z: heroZ } = this.walker.body.position
+    const goal = this.framing({ x: heroX, z: heroZ })
+    const was = this.focus
+    const focus = was === null || reducedMotion() ? goal.focus : { x: approach(was.x, goal.focus.x, dt, 5), z: approach(was.z, goal.focus.z, dt, 5) }
+    this.focus = focus
     const eye = eyeFor(focus, goal.distance, TILT)
-    const { x, y, w, h } = this.uncovered()
+    const { x, y, w, h } = this.within(this.rest ?? this.inset)
     camera.position.set(eye.x, eye.y, eye.z)
     camera.lookAt(focus.x, 0, focus.z)
     camera.aspect = w / h
@@ -545,6 +632,7 @@ export function startInterior(
     bridge.on('retry-hero', () => scene.retryHero(latest)),
     bridge.on('set-furnish-mode', (mode) => scene.setFurnishMode(mode)),
     bridge.on('set-arranging', (on) => scene.setArranging(on)),
+    bridge.on('walk-out', () => scene.walkOut()),
   ]
   return () => {
     offs.forEach((off) => off())
