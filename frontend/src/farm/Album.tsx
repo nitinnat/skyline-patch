@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { FarmOut, Progress, Sighting } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { GuideIcon } from '../components/icons'
-import { Sheet, SheetIcon } from '../components/Sheet'
+import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { keysOf } from '../labels'
 import type { Season } from '../world/season'
@@ -74,6 +74,7 @@ export function AlbumSheet({
   postcards,
   onItem,
   onClose,
+  onCover,
 }: {
   open: AlbumTab
   farm: FarmOut
@@ -83,6 +84,7 @@ export function AlbumSheet({
   postcards: { canSnap: boolean; snapping: boolean; onSnap: () => void }
   onItem: (key: string) => void
   onClose: () => void
+  onCover?: (cover: Cover) => void
 }) {
   const [shown, setShown] = useState(open)
   return (
@@ -118,6 +120,7 @@ export function AlbumSheet({
         }
         full
         onClose={onClose}
+        onCover={onCover}
       >
         <Tabs.Panel value="level" className="grid gap-4">
           <LevelPage progress={farm} catalogue={farm.catalogue} pieces={farm.pieces} onItem={onItem} />
