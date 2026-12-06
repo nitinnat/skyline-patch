@@ -10,6 +10,7 @@ import {
   hold,
   nearestFor,
   rubberBand,
+  screenOf,
   settle,
   viewLimits,
   zoomToward,
@@ -47,12 +48,15 @@ export const groundBox = (boxes: Box[]) => ({
   bottom: Math.max(...boxes.map(({ y, h }) => y + h)) + 0.6,
 })
 
+// Everything the camera needs to show the same view again in a new scene.
+export interface CameraView extends Placed {
+  inset: ViewInset
+}
+
 export const around = ({ x, z }: Ground): Box => ({ x: x - 0.5, y: z - 0.5, w: 1, h: 1 })
 
 const STILL: Ground = { x: 0, z: 0 }
 const NO_INSET: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
-const REST_SPEED = 0.05
-const TALL_SHEET = 0.4
 
 export interface StepInput {
   frozen: boolean
@@ -71,10 +75,8 @@ export class FarmCamera {
   // The zoom following keeps when no visit asks for more.
   private wanted = 20
   private waiting: ViewInset | null = null
-  private kept: Box | null = null
   private sheetPot: Box | null = null
   private beforeSheet: Placed | null = null
-  private unsettled = false
   private map = { width: 1, depth: 1, yards: [] as Box[] }
 
   constructor(
@@ -198,10 +200,31 @@ export class FarmCamera {
     return { nearest: this.distance <= this.clamp(0) + 0.01, farthest: this.distance >= this.clamp(Infinity) - 0.01 }
   }
 
-  // A box the view keeps framed in the uncovered area as the HUD around it changes, such as the yard being arranged.
-  keep(box: Box | null, now = false) {
-    this.kept = box
-    if (box) this.lookAt([box], now)
+  snapshot(): CameraView {
+    return { focus: { ...this.focus }, distance: this.distance, inset: this.inset }
+  }
+
+  // Shows a view an earlier scene had, as it was: the first inset after it is an ordinary one, not the opening.
+  resume({ focus, distance, inset }: CameraView) {
+    this.moveTo({ focus, distance })
+    this.inset = inset
+  }
+
+  // Landscaping keeps the middle of the view and eases to a yard's zoom: a square as wide as the longest side of the
+  // yard nearest it, so a long, shallow yard on a wide screen does not bring the view down to a few tiles.
+  yardZoom() {
+    const centre = this.centre()
+    const yard = this.nearest(this.map.yards)
+    if (!yard) return
+    const side = Math.max(yard.w, yard.h)
+    const { distance } = this.frame([{ x: centre.x - side / 2, y: centre.z - side / 2, w: side, h: side }])
+    this.aim(() => this.place(centre, distance), false)
+  }
+
+  nearest<T extends Box>(boxes: T[]): T | undefined {
+    const { x, z } = this.centre()
+    const away = (box: Box) => Math.hypot(box.x + box.w / 2 - x, box.y + box.h / 2 - z)
+    return [...boxes].sort((a, b) => away(a) - away(b))[0]
   }
 
   setAlongside(box: Box | null, tall = 0) {
@@ -216,6 +239,7 @@ export class FarmCamera {
     const grab = this.groundUnder(clientX, clientY)
     if (!grab) return
     this.mode = { kind: 'pan', grab, raw: { ...this.focus }, last: [this.focus.x, this.focus.z, performance.now()], velocity: STILL }
+    this.takeFromSheet()
   }
 
   panMove(clientX: number, clientY: number) {
@@ -239,7 +263,6 @@ export class FarmCamera {
     if (pan.kind !== 'pan') return
     const flung = fling && performance.now() - pan.last[2] <= 80
     this.mode = { kind: 'free', velocity: flung ? pan.velocity : STILL }
-    this.unsettled = true
   }
 
   // A pinch zooms about the ground between the fingers. During a pan or pinch it moves the pan's own, unbounded centre,
@@ -256,14 +279,48 @@ export class FarmCamera {
     else this.focus = to
     this.distance = next
     this.wanted = next
-    this.unsettled = true
+    this.takeFromSheet()
   }
 
-  // The pot a sheet is open for, or null once it closes. A sheet that rises over most of a phone screen, or one beside
-  // the view while the camera is not following the gardener, moves the view to that pot in the uncovered area, and
-  // lowering or closing it brings the earlier view back.
+  // The pot or piece a sheet is open for, or null once it closes. While it is hidden behind the sheet or the HUD, the
+  // view slides at its own zoom to show it in the uncovered area; closing the sheet slides back to the earlier view.
   noteSheet(pot: Box | null) {
+    const before = this.beforeSheet
     this.sheetPot = pot
+    if (pot) return this.showSheetPot()
+    this.beforeSheet = null
+    if (before && this.mode.kind !== 'follow') this.aim(() => before, false)
+  }
+
+  private showSheetPot() {
+    const pot = this.sheetPot
+    if (!pot || this.mode.kind === 'follow' || this.panning || this.shows(pot)) return
+    this.beforeSheet ??= { focus: { ...this.focus }, distance: this.distance }
+    const { centre, distance } = this.frame([pot])
+    const zoom = Math.max(distance, this.distance)
+    this.aim(() => this.place(centre, zoom), false)
+  }
+
+  // A pan or a pinch under a sheet makes the view the player's: closing the sheet leaves it there.
+  private takeFromSheet() {
+    this.sheetPot = null
+    this.beforeSheet = null
+  }
+
+  // Whether this ground shows whole in the uncovered area.
+  private shows({ x, y, w, h }: Box) {
+    const { width, height } = this.view()
+    const { left, right, top, bottom } = this.inset
+    return [
+      { x, z: y },
+      { x: x + w, z: y },
+      { x, z: y + h },
+      { x: x + w, z: y + h },
+    ].every((corner) => {
+      const [across, up] = screenOf(corner, this.focus, this.distance, this.aspect())
+      const [px, py] = [((across + 1) / 2) * width, ((1 - up) / 2) * height]
+      return px >= left && px <= width - right && py >= top && py <= height - bottom
+    })
   }
 
   // A pan, a pinch or a tour owns the camera until it ends.
@@ -300,27 +357,16 @@ export class FarmCamera {
   }
 
   // The inset is the whole of what covers the view, panels included. A view at rest stays where it is as a panel opens
-  // or closes; following, a glide, the kept yard and a pot sheet's pot use the new uncovered area.
+  // or closes, unless it would hide a sheet's pot; following and a glide use the new uncovered area.
   private placeInset(inset: ViewInset) {
     const first = Object.values(this.inset).every((side) => !side)
-    const covered = inset.bottom > this.view().height * TALL_SHEET || (inset.right > 0 && this.mode.kind !== 'follow')
     this.inset = inset
-    if (covered && this.sheetPot) {
-      this.beforeSheet ??= { focus: { ...this.focus }, distance: this.distance }
-      const { x, y, w, h } = this.sheetPot
-      return this.lookAt([{ x: x - 1.5, y: y - 1.5, w: w + 3, h: h + 3 }], false)
-    }
-    if (!covered && this.beforeSheet) {
-      const before = this.beforeSheet
-      this.beforeSheet = null
-      if (this.mode.kind !== 'follow') this.mode = { kind: 'glide', goal: () => before }
-      return
-    }
-    if (first && this.mode.kind !== 'follow' && this.mode.kind !== 'pan') return this.onFirstInset()
-    if (this.kept && this.mode.kind !== 'pan') this.lookAt([this.kept], false)
+    if (this.sheetPot) return this.showSheetPot()
+    if (first && this.mode.kind !== 'follow' && this.mode.kind !== 'pan') this.onFirstInset()
   }
 
-  // One frame. Returns true when the view has just come to rest after a pan, a fling or a zoom.
+  // One frame. Returns true while the view is where the player or the gardener holds it: at rest, coasting or
+  // following, not under a finger, in a glide or on a tour.
   step(dt: number, { frozen, hero }: StepInput) {
     if (!frozen && !this.panning && this.waiting) {
       const inset = this.waiting
@@ -366,13 +412,7 @@ export class FarmCamera {
       return Math.min(held + GIVE, Math.max(held - GIVE, at))
     }
     this.focus = { x: bound(this.focus.x, rest.x), z: bound(this.focus.z, rest.z) }
-    if (this.mode.kind !== 'free' || !this.unsettled) return false
-    const { velocity } = this.mode
-    const { x, z } = this.focus
-    const outside = Math.hypot(hold(x, rest.x) - x, hold(z, rest.z) - z)
-    if (Math.hypot(velocity.x, velocity.z) > REST_SPEED || outside > 0.01) return false
-    this.unsettled = false
-    return true
+    return this.mode.kind === 'free' || this.mode.kind === 'follow'
   }
 
   // The ground at the middle of the uncovered area.

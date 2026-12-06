@@ -20,7 +20,7 @@ import {
 import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
-import { setFrost } from '../world/frost'
+import { frostFor, type Ground, setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
@@ -46,7 +46,7 @@ import {
 import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
 import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
-import { around, type Box, FarmCamera, groundBox } from './farmCamera'
+import { around, type Box, type CameraView, FarmCamera, groundBox } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
@@ -209,7 +209,7 @@ export class FarmScene3D implements Surface {
   private homestead: ReturnType<typeof buildHomestead> | null = null
   private weather: Weather | null = null
   private weatherNow: WeatherNow | null = null
-  private frostForecast = false
+  private ground: Ground = 'mild'
   private land = new THREE.Group()
   private things = new THREE.Group()
   private decorations = new THREE.Group()
@@ -237,7 +237,7 @@ export class FarmScene3D implements Surface {
   private zoomLimit = { nearest: false, farthest: false }
   private view: DOMRect
   private readonly resize: ResizeObserver
-  private readonly camera: FarmCamera
+  readonly camera: FarmCamera
   private readonly overlay = new FarmOverlay()
   private readonly walker: HeroWalker
   private visits: Visit[] = []
@@ -535,8 +535,9 @@ export class FarmScene3D implements Surface {
     this.life?.feel(now.temperature_f)
   }
 
-  setFrostForecast(forecast: boolean) {
-    this.frostForecast = forecast
+  setGround(ground: Ground) {
+    this.ground = ground
+    this.weather?.lie(ground === 'snowed')
   }
 
   private setGlow(level: number) {
@@ -613,23 +614,18 @@ export class FarmScene3D implements Surface {
 
   frameHome() {
     const arranged = this.editing && this.arrangedYard()
-    if (arranged) return this.camera.keep(arranged, true)
-    const home = this.homeView()
-    this.camera.lookAt(home.boxes, true)
-    if (home.yard) this.reportYard(home.yard.area_id)
+    this.camera.lookAt(arranged ? [arranged] : this.homeView(), true)
   }
 
   // The first open of a garden day eases from a wide shot of the whole farm down to the home view. Reduced motion, a
   // later open that day and arranging open at the home view straight away.
   open(timezone: string) {
     if (this.editing || reducedMotion() || !claimShot(timezone)) return this.frameHome()
-    const home = this.homeView()
     this.camera.overview(this.overviewBoxes(), true)
-    this.shot = new OpeningShot(this.camera, home.boxes)
-    if (home.yard) this.reportYard(home.yard.area_id)
+    this.shot = new OpeningShot(this.camera, this.homeView())
   }
 
-  private homeView(): { boxes: Box[]; yard?: Yard } {
+  private homeView(): Box[] {
     const { layout } = this.farm
     const yards = layout.yards.length ? layout.yards : [{ x: layout.spawn[0], y: layout.spawn[1], w: 1, h: 1, area_id: 0 }]
     if (this.camera.aspect() < 1) {
@@ -642,12 +638,12 @@ export class FarmScene3D implements Surface {
         const [qb, pb] = score(b)
         return qb - qa || pb - pa
       })
-      if (first) return { boxes: [first], yard: first }
+      if (first) return [first]
     }
     const plain = [...yards, { ...this.walker.tile, w: 1, h: 1 }]
     const wide = [...plain, ...BUILDINGS.map((name) => layout[name])]
     const fits = this.camera.frame(wide).distance <= this.camera.frame(plain).distance * 1.25
-    return { boxes: fits ? wide : plain }
+    return fits ? wide : plain
   }
 
   // Every yard, building and owned decoration on the farm: what the opening shot and Overview frame on a wide screen.
@@ -675,7 +671,7 @@ export class FarmScene3D implements Surface {
   seasonTour() {
     this.shot = null
     this.overviewing = false
-    const end = this.camera.framing(this.homeView().boxes)
+    const end = this.camera.framing(this.homeView())
     const yards = [...this.farm.layout.yards].sort((a, b) => a.x + a.y - (b.x + b.y)).slice(0, TOUR_YARDS)
     const sights = yards.map(({ x, y, w, h }) => this.camera.framing([{ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }]))
     const box = groundBox(this.farm.layout.yards.length ? this.farm.layout.yards : this.farmBoxes())
@@ -737,8 +733,7 @@ export class FarmScene3D implements Surface {
     const yard = this.farm.layout.yards.find(({ area_id }) => area_id === areaId)
     if (this.camera.panning && this.shownYard !== null) return bridge.emit('yard-focused', this.shownYard)
     if (!yard || this.camera.panning) return
-    if (this.editing) this.camera.keep(yard)
-    else this.camera.lookAt([yard], false)
+    this.camera.lookAt([yard], false)
     this.reportYard(areaId)
   }
 
@@ -791,9 +786,7 @@ export class FarmScene3D implements Surface {
   }
 
   private nearestYard() {
-    const middle = this.camera.centre()
-    const distance = ({ x, y, w, h }: Yard) => Math.hypot(x + w / 2 - middle.x, y + h / 2 - middle.z)
-    return [...this.farm.layout.yards].sort((a, b) => distance(a) - distance(b))[0]
+    return this.camera.nearest(this.farm.layout.yards)
   }
 
   private potUnder(clientX: number, clientY: number, tile: Point | null) {
@@ -1148,13 +1141,10 @@ export class FarmScene3D implements Surface {
     this.cancelVisits()
   }
 
-  // Landscaping looks over the whole farm rather than the yard Arrange keeps in view, and gives the yard back after.
+  // Landscaping eases to a yard's zoom about the middle of the view, and leaves the view where it is after.
   setLandscapeTool(tool: Tool | null) {
     this.endStroke(false)
-    if (tool && !this.tool) {
-      this.camera.keep(null)
-      this.wholeFarm()
-    } else if (!tool && this.tool && this.editing) this.camera.keep(this.arrangedYard() || null)
+    if (tool && !this.tool) this.camera.yardZoom()
     this.tool = tool
     this.setCursor(tool ? 'crosshair' : 'grab')
   }
@@ -1223,7 +1213,6 @@ export class FarmScene3D implements Surface {
     this.hover(null)
     if (on) this.camera.stopFollowing()
     else this.clearSelection()
-    this.camera.keep((on && (this.decorationBox() ?? this.arrangedYard())) || null)
     this.overlay.setEditing(on, this.farm)
     this.stage.invalidate()
   }
@@ -1448,8 +1437,7 @@ export class FarmScene3D implements Surface {
     this.lit = THREE.MathUtils.clamp(this.lit + (lanternLit(sun) ? dt : -dt) / 1.5, 0, 1)
     this.glow.setHome(this.lit, fire ? 1 : 0)
     this.smoke?.tick(dt, fire)
-    const frost = level * Math.max(this.season.mix.winter, this.frostForecast ? 1 : 0)
-    setFrost(Math.max(this.season.mix.winter * 0.5, frost), frost)
+    setFrost(...frostFor(this.ground, level))
     const moving = this.lifted || this.settling.size
     this.settle(dt)
     if (moving) groundShadows(this.shadows, this.grounded)
@@ -1809,6 +1797,7 @@ export class FarmScene3D implements Surface {
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
+    this.weather.lie(this.ground === 'snowed')
     this.stage.frame(boundsOf(this.farm, 0, 3))
   }
 
@@ -1958,9 +1947,10 @@ export interface StartState {
   placing: PlaceMode | null
   season: SeasonNow
   at?: Point
+  view?: { current: CameraView | undefined }
 }
 
-export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season, at }: StartState) {
+export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season, at, view }: StartState) {
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
   canvas.style.cursor = 'grab'
@@ -1973,6 +1963,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
   scene.setPlaceMode(placing)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
   if (at) scene.arriveAt(at)
+  else if (view?.current) scene.camera.resume(view.current)
   else scene.open(where.timezone)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(parent, stage) : () => {}
 
@@ -1993,7 +1984,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('set-farm', (next) => scene.setFarm(next)),
     bridge.on('set-place-mode', (next) => scene.setPlaceMode(next)),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
-    bridge.on('set-frost', (forecast) => scene.setFrostForecast(forecast)),
+    bridge.on('set-ground', (ground) => scene.setGround(ground)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('move-decoration-result', ({ id, ok }) => scene.decorationResult(id, ok)),
@@ -2034,6 +2025,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     input.dispose()
     stopTick()
     stopRate()
+    if (view) view.current = scene.camera.snapshot()
     scene.dispose()
     stage.dispose()
     canvas.remove()

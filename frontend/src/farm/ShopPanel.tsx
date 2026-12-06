@@ -201,7 +201,8 @@ export function ShopPanel({
       </li>
     )
   }
-  const stored = farm.decorations.filter(({ x }) => x === null).length
+  const stored =
+    farm.decorations.filter(({ x }) => x === null).length + farm.furniture.filter(({ interior }) => interior === null).length
   return (
     <Sheet
       title="Shop"

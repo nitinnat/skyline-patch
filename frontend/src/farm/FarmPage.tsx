@@ -15,7 +15,7 @@ import { Button, ErrorText, useWide } from '../components/ui'
 import { grewLine, withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { PotSheet } from '../garden/PotSheet'
-import { frostForecast } from '../world/frost'
+import { groundOf } from '../world/frost'
 import { gardenDay, previewSeason, type Season, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
@@ -152,7 +152,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     editing,
     placing: placeMode,
     weather,
-    frost: frostForecast(today.data?.weather ?? null),
+    ground: groundOf(weather, today.data?.weather ?? null),
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
     season,
     sightings: met,

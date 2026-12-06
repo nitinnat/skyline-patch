@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Place } from '../api/types'
-import { FindIcon, PinIcon } from '../components/icons'
+import { CloseIcon, FindIcon, PinIcon, SearchIcon } from '../components/icons'
 import { Button, ErrorText, Field, IconButton } from '../components/ui'
 import { PlaceMap } from './PlaceMap'
 
@@ -93,7 +93,7 @@ function Card({ tone = 'plain', children, ...props }: { tone?: 'plain' | 'warn';
   )
 }
 
-function Found({ place, onLocate }: { place: Place; onLocate: () => void }) {
+function Found({ place, onLocate, onSearch }: { place: Place; onLocate: () => void; onSearch: () => void }) {
   const town = place.name !== YOUR_LOCATION
   return (
     <Card role="status">
@@ -110,9 +110,14 @@ function Found({ place, onLocate }: { place: Place; onLocate: () => void }) {
         )}
         <p className="tabular text-xs font-bold text-ink-soft/80">{coordinates(place.latitude, place.longitude)}</p>
       </div>
-      <IconButton label="Use my location" look="ghost" className="self-start" onClick={onLocate}>
-        <FindIcon size={20} />
-      </IconButton>
+      <div className="grid gap-1 self-start">
+        <IconButton label="Use my location" look="ghost" onClick={onLocate}>
+          <FindIcon size={20} />
+        </IconButton>
+        <IconButton label="Search for another town" look="ghost" onClick={onSearch}>
+          <SearchIcon size={20} />
+        </IconButton>
+      </div>
     </Card>
   )
 }
@@ -195,7 +200,12 @@ export function PlaceSearch({
     <div className="grid gap-3">
       {current}
       {place ? (
-        <Found key={`${place.latitude},${place.longitude}`} place={place} onLocate={locateAgain} />
+        <Found
+          key={`${place.latitude},${place.longitude}`}
+          place={place}
+          onLocate={locateAgain}
+          onSearch={() => onPick(undefined)}
+        />
       ) : find.isPending ? (
         <Finding />
       ) : failure ? (
@@ -203,64 +213,81 @@ export function PlaceSearch({
       ) : (
         <UseMyLocation onFind={() => find.mutate()} />
       )}
-      <div
-        data-highlighted={failure ? '' : undefined}
-        className={
-          '-mx-2.5 grid gap-2 rounded-card p-2.5 ring-0 ring-transparent transition-[background-color,box-shadow] ' +
-          'duration-200 ease-out data-highlighted:bg-coin-soft/70 data-highlighted:ring-2 data-highlighted:ring-coin/60'
-        }
-      >
-        <Field
-          label="Nearest town or city"
-          type="search"
-          placeholder="Town or city"
-          value={term}
-          onChange={(event) => {
-            setTerm(event.target.value)
-            find.reset()
-            onPick(undefined)
-          }}
-        />
-        {search.isFetching && (
-          <p role="status" className="text-sm text-ink-soft">
-            Searching...
-          </p>
-        )}
-        <ErrorText error={search.error} />
-        {term &&
-          !place &&
-          search.data &&
-          (search.data.length ? (
-            <ul className="grid gap-1.5">
-              {search.data.map((result, index) => (
-                <li key={index}>
-                  <button
-                    type="button"
-                    aria-label={placeLabel(result)}
-                    className="pressable flex min-h-12 w-full items-center gap-3 rounded-[0.875rem] bg-cream px-3 py-2 text-left shadow-chip ring-1 ring-line hover:bg-white"
-                    onClick={() => {
-                      find.reset()
-                      setTerm('')
-                      onPick(result)
-                    }}
-                  >
-                    <PinIcon size={18} className="shrink-0 text-ink-soft" />
-                    <span className="grid min-w-0 leading-tight">
-                      <span className="truncate font-extrabold">{result.name}</span>
-                      {(result.region || result.country) && (
-                        <span className="truncate text-xs font-bold text-ink-soft">
-                          {[result.region, result.country].filter(Boolean).join(', ')}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-ink-soft">No place found by that name. Try a town nearby.</p>
-          ))}
-      </div>
+      {!place && (
+        <div
+          data-highlighted={failure ? '' : undefined}
+          className={
+            '-mx-2.5 grid gap-2 rounded-card p-2.5 ring-0 ring-transparent transition-[background-color,box-shadow] ' +
+            'duration-200 ease-out data-highlighted:bg-coin-soft/70 data-highlighted:ring-2 data-highlighted:ring-coin/60'
+          }
+        >
+          <div className="relative [&_input::-webkit-search-cancel-button]:appearance-none">
+            <Field
+              label="Nearest town or city"
+              type="search"
+              placeholder="Town or city"
+              value={term}
+              onChange={(event) => {
+                setTerm(event.target.value)
+                find.reset()
+                onPick(undefined)
+              }}
+            />
+            {term && (
+              <IconButton
+                label="Clear town search"
+                look="ghost"
+                className="absolute right-1.5 bottom-1.5"
+                onClick={() => {
+                  setTerm('')
+                  find.reset()
+                }}
+              >
+                <CloseIcon size={16} />
+              </IconButton>
+            )}
+          </div>
+          {search.isFetching && (
+            <p role="status" className="text-sm text-ink-soft">
+              Searching...
+            </p>
+          )}
+          <ErrorText error={search.error} />
+          {term &&
+            !place &&
+            search.data &&
+            (search.data.length ? (
+              <ul className="grid gap-1.5">
+                {search.data.map((result, index) => (
+                  <li key={index}>
+                    <button
+                      type="button"
+                      aria-label={placeLabel(result)}
+                      className="pressable flex min-h-12 w-full items-center gap-3 rounded-[0.875rem] bg-cream px-3 py-2 text-left shadow-chip ring-1 ring-line hover:bg-white"
+                      onClick={() => {
+                        find.reset()
+                        setTerm('')
+                        onPick(result)
+                      }}
+                    >
+                      <PinIcon size={18} className="shrink-0 text-ink-soft" />
+                      <span className="grid min-w-0 leading-tight">
+                        <span className="truncate font-extrabold">{result.name}</span>
+                        {(result.region || result.country) && (
+                          <span className="truncate text-xs font-bold text-ink-soft">
+                            {[result.region, result.country].filter(Boolean).join(', ')}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-ink-soft">No place found by that name. Try a town nearby.</p>
+            ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -79,6 +79,12 @@ test('a finger asks for a tap to confirm, even on a device that also hovers', as
   window.matchMedia = original
 })
 
+test('the shed chip counts waiting cottage furniture with the garden items', () => {
+  const page = shop(50)
+
+  expect(page.getByRole('button', { name: 'Shed, 2 to place' })).toBeInTheDocument()
+})
+
 test('a first tap on Buy shows a bar for the confirm window, which goes with it', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const user = userEvent.setup()

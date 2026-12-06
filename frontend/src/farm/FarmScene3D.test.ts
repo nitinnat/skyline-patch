@@ -848,7 +848,7 @@ test('a visit to another yard moves the yard switch once he gets there, and the 
 
   scene.visit(far.id, 'water', 'watered')
   run(scene, 0.5)
-  expect(heard.at(-1)).toBe(demoFarm.layout.yards[0].area_id)
+  expect(heard).not.toContain(yard.area_id)
   run(scene, 30)
   expect(heard.at(-1)).toBe(yard.area_id)
 
@@ -1318,4 +1318,66 @@ test('coming back out, he stands on the cottage doorstep facing out, and nothing
   expect(hero?.position.z).toBeCloseTo(5.5)
   expect(hero?.rotation.y).toBeCloseTo(0)
   expect(enter).not.toHaveBeenCalled()
+})
+
+const PHONE: [number, number] = [390, 844]
+const placed = (scene: FarmScene3D) => ({ focus: { ...scene.camera.focus }, distance: scene.camera.distance })
+
+test('Arrange, its panel, a decoration sheet and Done leave the view where the player put it', () => {
+  const { scene } = mount(structuredClone(demoFarm), 'summer', PHONE)
+  scene.setInset({ left: 0, right: 0, top: 160, bottom: 120 })
+  scene.zoomBy(1.3)
+  run(scene, 1)
+  const rest = placed(scene)
+
+  scene.setEditMode(true)
+  scene.setInset({ left: 0, right: 0, top: 160, bottom: 300 })
+  run(scene, 2)
+  expect(placed(scene)).toEqual(rest)
+
+  scene.noteDecorationSheet(BENCH.id)
+  scene.noteDecorationSheet(null)
+  scene.setEditMode(false)
+  scene.setInset({ left: 0, right: 0, top: 160, bottom: 120 })
+  run(scene, 2)
+  expect(placed(scene)).toEqual(rest)
+})
+
+test('Landscape eases to a yard zoom about the middle of the view instead of the whole farm, and its Done keeps the view', () => {
+  const { scene } = mount(structuredClone(demoFarm), 'summer', PHONE)
+  scene.setInset({ left: 0, right: 0, top: 160, bottom: 120 })
+  scene.setEditMode(true)
+  scene.zoomBy(3)
+  run(scene, 1)
+  const far = scene.camera.distance
+  const middle = scene.camera.centre()
+
+  scene.setLandscapeTool({ kind: 'gravel', group: 'ground' })
+  run(scene, 1 / 30)
+  expect(scene.camera.distance).toBeGreaterThan(far * 0.9)
+  run(scene, 4)
+  expect(scene.camera.distance).toBeLessThan(far * 0.8)
+  const after = scene.camera.centre()
+  expect(Math.hypot(after.x - middle.x, after.z - middle.z)).toBeLessThan(3)
+
+  const painted = placed(scene)
+  scene.setLandscapeTool(null)
+  run(scene, 2)
+  expect(placed(scene)).toEqual(painted)
+})
+
+test('the yard switch shows the yard nearest the middle of the view, also while the camera follows him out of the cottage', () => {
+  const farm = structuredClone(demoFarm)
+  const [near, far] = farm.layout.yards
+  for (const pot of farm.pots) pot.open_quest_kinds = pot.tile_x >= far.x ? ['water'] : []
+  const { scene } = mount(farm, 'summer', PHONE)
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+
+  scene.focusYard(far.area_id)
+  run(scene, 3)
+  scene.arriveAt({ x: 5, y: 5 })
+  run(scene, 3)
+
+  expect(heard.at(-1)).toBe(near.area_id)
 })

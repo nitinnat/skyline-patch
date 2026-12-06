@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
+import type { Ground } from '../world/frost'
 import type { SeasonNow } from '../world/season'
 import { bridge, type PlaceMode } from './bridge'
+import type { CameraView } from './farmCamera'
 
 export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
 
@@ -11,7 +13,7 @@ interface SceneState {
   editing: boolean
   placing: PlaceMode | null
   weather: WeatherNow | undefined
-  frost: boolean
+  ground: Ground
   sheetPot: number | null
   season: SeasonNow
   sightings: string[] | undefined
@@ -19,16 +21,17 @@ interface SceneState {
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
 // the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
-// counts the starts, for effects that must repeat themselves to every new scene.
+// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view.
 export function useFarmScene(where: { latitude: number; longitude: number; timezone: string }, state: SceneState) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(state)
+  const view = useRef<CameraView>(undefined)
   const [game, setGame] = useState<Game>('loading')
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
   const [place, setPlace] = useState<Place>({ kind: 'farm' })
   const { latitude, longitude, timezone } = where
-  const { farm, editing, placing, weather, frost, sheetPot, sightings } = state
+  const { farm, editing, placing, weather, ground, sheetPot, sightings } = state
 
   useEffect(() => {
     latest.current = state
@@ -42,7 +45,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
         if (gone || !holder.current) return
         const { farm: current, editing: arranging, placing: chosen, season } = latest.current
         setPlace({ kind: 'farm' })
-        stop = startWorld(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season })
+        stop = startWorld(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season, view })
         setGame('ready')
         setGeneration((count) => count + 1)
       })
@@ -63,8 +66,8 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     if (generation && weather) bridge.emit('set-weather', weather)
   }, [generation, weather])
   useEffect(() => {
-    if (generation) bridge.emit('set-frost', frost)
-  }, [generation, frost])
+    if (generation) bridge.emit('set-ground', ground)
+  }, [generation, ground])
   useEffect(() => {
     if (generation) bridge.emit('sheet-pot', sheetPot)
   }, [generation, sheetPot])

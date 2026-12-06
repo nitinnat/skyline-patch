@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast'
 import { Button, Confirm } from '../components/ui'
 import { count, KIND_LABELS, SUN_LABELS } from '../labels'
 import { PairingPanel } from '../pairing/PairingPanel'
+import { sunPhase } from '../world/sun'
 import { AreaForm, type Draft, draftOf, NEW_AREA, ROOM_LABELS } from './AreaForm'
 import { FirstGarden, GardenDetails } from './GardenDetails'
 import { PlantPicker } from './PlantPicker'
@@ -157,17 +158,17 @@ function AreaCard({ area, onSaved }: { area: Area; onSaved: (message: string) =>
   )
 }
 
-function Hills() {
+function Hills({ night }: { night: boolean }) {
   return (
     <svg aria-hidden viewBox="0 0 400 90" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
       <defs>
         <linearGradient id="setup-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#cfe9f7" />
-          <stop offset="1" stopColor="#eef6e6" />
+          <stop offset="0" stopColor={night ? '#2f2c63' : '#cfe9f7'} />
+          <stop offset="1" stopColor={night ? '#545099' : '#eef6e6'} />
         </linearGradient>
       </defs>
       <rect width="400" height="90" fill="url(#setup-sky)" />
-      <circle cx="338" cy="30" r="16" fill="#f7c84a" />
+      {night ? <circle cx="338" cy="30" r="13" fill="#f3eee0" /> : <circle cx="338" cy="30" r="16" fill="#f7c84a" />}
       <path d="M0 62 C60 40 120 44 180 58 C240 72 300 46 400 52 V90 H0Z" fill="#a9d18c" />
       <path d="M0 74 C80 60 150 66 220 76 C290 86 340 70 400 72 V90 H0Z" fill="#7fb663" />
     </svg>
@@ -179,7 +180,7 @@ function Areas({ garden, onSaved }: { garden: Garden; onSaved: (message: string)
   return (
     <section aria-label="Areas" className={`${panel} grid content-start gap-4 overflow-hidden`}>
       <div className="relative -mx-4 -mt-4 h-20 sm:-mx-5 sm:-mt-5">
-        <Hills />
+        <Hills night={sunPhase(garden.latitude, garden.longitude, new Date()).phase === 'night'} />
       </div>
       <div className="flex items-center justify-between gap-3">
         <div>

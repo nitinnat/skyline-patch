@@ -127,9 +127,9 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
   },
   winter: {
     ...SUMMER,
-    grass: [0xe6e3dc, 0xefede6, 0xf8f6ef],
-    worn: 0xcdc5b4,
-    wild: [0xc4b08a, 0xd6c49e, 0xe6d9b8],
+    grass: [0x6f8a4a, 0xa89a52, 0xc89a5a],
+    worn: 0xb8a272,
+    wild: [0x9a6e3e, 0xb48a4e, 0xcfae6e],
     shrub: 0x5e8068,
     hedge: [0x2f5a40, 0x3c6a4a],
     border: [],
@@ -144,6 +144,7 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     bare: 0.7,
     bloom: 0.05,
     day: { sky: 0xbcd2f0, ground: 0x968c7c, sun: 0xffc285, fog: 0xdce6f0, hemi: 0.9, power: 2.7, env: 0.3 },
+    night: { ...SUMMER.night, sky: 0x6a64b4, hemi: 0.72, power: 1 },
     noon: 26,
     dusky: 1,
   },
@@ -267,7 +268,6 @@ export const LANDSCAPE = {
   mulch: [0x5a3825, 0x6e4630, 0x825638, 0x4a2e1e],
   soil: [0x4a3222, 0x6a4a32],
   kerb: 0x8a7a64,
-  snow: 0xf1f3f5,
 } as const
 
 export const LITTER = [AUTUMN[0][1], AUTUMN[1][1], AUTUMN[2][2], AUTUMN[3][1], 0x9a6434, 0xc77f3a]
