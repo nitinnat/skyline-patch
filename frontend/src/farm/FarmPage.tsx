@@ -29,6 +29,8 @@ import { LandTags } from './LandTags'
 import { LevelUpCard } from './Level'
 import { gardenPlace, LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
+import { MilestoneMoment } from './MilestoneMoment'
+import { milestones } from './milestones'
 import { farmReducer, startState } from './farmState'
 import { placingOf } from './placement'
 import { BUILD_S } from './home'
@@ -176,6 +178,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const year = Number(gardenDay(timezone, new Date()).slice(0, 4))
   const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
     savePostcard.mutate({ shot, season: season.season, year, kind })
+  const { mutate: saveCard } = savePostcard
+  const snapMoment = useCallback(
+    (shot: HTMLCanvasElement, caption: string) => saveCard({ shot, season: season.season, year, kind: 'moment', caption }),
+    [saveCard, season.season, year],
+  )
   useWrapUpCard(
     !!today.data,
     rewards.queue.length > 0 ||
@@ -226,7 +233,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         const cleared = land.current.find((plot) => plot.key === key)
         if (cleared) add({ kind: 'land', land: cleared })
       }),
-      bridge.on('plant-grew', (grew) => add({ kind: 'grow', ...grew })),
+      bridge.on('plant-grew', (grew) => {
+        const due = milestones.take(grew.plantId)
+        add(due ? { kind: 'milestone', ...due } : { kind: 'grow', ...grew })
+      }),
       bridge.on('visitor-met', ({ key, name, slot }) => {
         record(key)
         add({ kind: 'visitor', slot, name })
@@ -669,6 +679,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}
         </WorldLabel>
+      )}
+      {current?.kind === 'milestone' && (
+        <MilestoneMoment key={current.plantId} moment={current} onSnap={snapMoment} onDone={next} />
       )}
       {current?.kind === 'visitor' && (
         <WorldLabel key={current.name} follow="visitor-at" icon={<WingIcon size={16} />} onDone={next}>

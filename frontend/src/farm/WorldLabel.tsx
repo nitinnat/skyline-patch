@@ -13,11 +13,13 @@ export function WorldLabel({
   follow,
   icon,
   children,
+  detail,
   onDone,
 }: {
   follow: 'growth-at' | 'visitor-at' | 'home-at'
   icon: ReactNode
   children: string
+  detail?: string
   onDone: () => void
 }) {
   const holder = useRef<HTMLDivElement>(null)
@@ -54,7 +56,14 @@ export function WorldLabel({
         <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
           {icon}
         </span>
-        {children}
+        {detail ? (
+          <span className="grid leading-tight">
+            {children}
+            <span className="text-xs font-bold text-ink-soft">{detail}</span>
+          </span>
+        ) : (
+          children
+        )}
       </p>
     </div>,
     document.body,

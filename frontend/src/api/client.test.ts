@@ -89,7 +89,15 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     '/api/plants/3',
     () => api.updatePlant(3, { stage: 'dormant' }),
     { stage: 'dormant' },
-    plant,
+    { ...plant, milestone: null },
+  ],
+  [
+    'pickPlant',
+    'POST',
+    '/api/plants/2/picked',
+    () => api.pickPlant(2),
+    undefined,
+    { log_id: 30, picked: 4, milestone: null, message: 'Basil: 4 picked.' },
   ],
   ['removePlant', 'DELETE', '/api/plants/3?reason=died', () => api.removePlant(3, 'died'), undefined, undefined],
   [
