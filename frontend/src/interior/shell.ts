@@ -9,7 +9,7 @@ export const CUT = 0.5
 // The layer of what only casts shadows: the front walls and the ceiling the camera looks in past.
 export const SHADOW_ONLY = 1
 const THICK = 0.3
-const INNER = 0.2
+export const INNER = 0.2
 const PANEL = 1.05
 const SILL = 1.1
 const LINTEL = 2.45
@@ -32,6 +32,8 @@ export const createFinishes = (): Finishes => ({
   glossy: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 }),
 })
 
+// Bevels this small read the same cut once as rounded, from as far as the camera stands.
+const SHARP = 0.02
 const roundedKey = (w: number, h: number, d: number, r: number) => `in-${w.toFixed(3)}-${h.toFixed(3)}-${d.toFixed(3)}-${r}`
 
 // A painted rounded box, centred at x, y, z.
@@ -44,7 +46,7 @@ export function block(
   r = 0.015,
 ) {
   const radius = Math.min(r, w / 2, h / 2, d / 2)
-  const geometry = tinted(roundedKey(w, h, d, radius), color, () => new RoundedBoxGeometry(w, h, d, radius > 0.005 ? 2 : 1, radius))
+  const geometry = tinted(roundedKey(w, h, d, radius), color, () => new RoundedBoxGeometry(w, h, d, radius > SHARP ? 2 : 1, radius))
   const mesh = new THREE.Mesh(geometry, material)
   mesh.position.set(x, y, z)
   mesh.castShadow = true

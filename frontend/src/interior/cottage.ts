@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { geo, tinted } from '../farm/farmModels'
+import type { Hung } from './furniture'
 import { type InteriorPlan, type Opening, roomOf } from './plan'
 import type { Fixtures, Glows } from './registry'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
@@ -27,6 +28,15 @@ export const COTTAGE: InteriorPlan = {
   ],
   reserved: [{ for: 'stairs', x: 0, y: 0, w: 2, h: 1 }],
 }
+
+// The walls the hearth and its chimney breast, the stairs-corner shelf and the kitchen's counters, shelves and range
+// cover, so pictures hang elsewhere.
+export const COTTAGE_HUNG: Hung[] = [
+  { room: 'living', side: 'north', from: 0.9, to: 5 },
+  { room: 'kitchen', side: 'north', from: 8, to: 14 },
+  { room: 'kitchen', side: 'west', from: 0, to: 1 },
+  { room: 'kitchen', side: 'east', from: 0, to: 1 },
+]
 
 const DARK = 0x5c4130
 const OAK = 0xa87b52
@@ -200,7 +210,7 @@ function rugs(group: THREE.Group, f: Finishes) {
 
 // Everything built into the cottage at its home level: the hearth once the chimney is up (a stove before), the kitchen,
 // the window seat, sconces, curtains and rugs, and the ladder up to the loft once there is one.
-export function furnishCottage(level: number, f: Finishes, glows: Glows): Fixtures {
+export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed: Opening[]): Fixtures {
   const group = new THREE.Group()
   if (level >= 3) hearth(group, f, glows, 3.5)
   else stove(group, f, glows, 3.5)
@@ -210,7 +220,8 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows): Fixtur
   rugs(group, f)
   for (const x of [2.15, 4.85]) sconce(group, f, glows, x, 1.95)
   for (const x of [9.62, 12.2]) sconce(group, f, glows, x, 2.05)
-  for (const opening of COTTAGE.openings) if (opening.kind === 'window' && opening.side !== 'south') curtains(group, f, opening)
+  for (const opening of COTTAGE.openings)
+    if (opening.kind === 'window' && opening.side !== 'south' && !dressed.includes(opening)) curtains(group, f, opening)
   return {
     group,
     flames: level >= 3 ? flames(glows, 3.5) : null,

@@ -18,13 +18,24 @@ const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk
 const STORM: WeatherNow = { ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, temperature_f: 38 }
 const CLEAR: WeatherNow = { ...demoWeatherNow, condition: 'clear', cloud_cover: 0, precipitation_in: 0, temperature_f: 70 }
 
+// A cottage furnished about as fully as it fits: furniture, rugs, pictures and curtains in both rooms.
+const FURNISHED: [string, number, number, number][] = [
+  ['braided_rug', 2, 2, 0], ['coffee_table', 2, 2, 0], ['sofa', 2, 4, 2], ['armchair', 5, 2, 1], ['side_table', 5, 1, 0],
+  ['floor_lamp', 1, 4, 0], ['plant_stand', 0, 1, 0], ['tall_clock', 7, 0, 0], ['landscape', 0, 4, 3], ['round_mirror', 7, 4, 1],
+  ['wall_clock', 0, 1, 3], ['linen_curtains', 6, 0, 0], ['velvet_curtains', 0, 3, 3], ['dining_table', 10, 3, 0],
+  ['dining_chair', 10, 2, 0], ['dining_chair', 11, 4, 2], ['kitchen_dresser', 12, 1, 0], ['butcher_block', 9, 1, 0],
+  ['striped_runner', 9, 4, 0], ['wood_stove', 13, 4, 0], ['wall_shelf', 8, 4, 3], ['botanical_prints', 13, 5, 1],
+  ['bookshelf', 4, 5, 0], ['upright_piano', 9, 5, 0],
+]
+const furnished = FURNISHED.map(([item_key, x, y, turns], k) => ({ id: 100 + k, item_key, interior: 'cottage' as const, x, y, turns }))
+
 const scenes: InteriorScene[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 vi.setConfig({ testTimeout: 30_000 })
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 
-async function measure(width: number, height: number, level: number, sun: SunPhase, weather: WeatherNow) {
+async function measure(width: number, height: number, level: number, sun: SunPhase, weather: WeatherNow, full = false) {
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
@@ -51,7 +62,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   }
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
-  const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, { ...structuredClone(demoFarm), home_level: level })
+  const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, { ...structuredClone(demoFarm), home_level: level, furniture: full ? furnished : demoFarm.furniture })
   scenes.push(scene)
   scene.setWeather(weather)
   await expect.poll(() => scene3.getObjectByName('hero')?.children.length).toBe(1)
@@ -72,6 +83,20 @@ test.each([
   expect(
     calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,
     `The cottage inside draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
+      `${INTERIOR_BUDGET.calls} calls and ${INTERIOR_BUDGET.triangles} triangles in interior/budget.ts.`,
+  ).toBe(true)
+})
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('the cottage furnished in every room stays inside its draw budget on a %s, at night in a storm', async (_size, width, height) => {
+  const { calls, triangles } = await measure(width, height, 4, NIGHT, STORM, true)
+  console.info(`[budget] cottage furnished, ${width}x${height}: ${calls} calls and ${triangles} triangles`)
+
+  expect(
+    calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,
+    `The furnished cottage draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
       `${INTERIOR_BUDGET.calls} calls and ${INTERIOR_BUDGET.triangles} triangles in interior/budget.ts.`,
   ).toBe(true)
 })

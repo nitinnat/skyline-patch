@@ -1,8 +1,7 @@
 import type * as THREE from 'three'
-import type { CatalogueItem } from '../api/types'
 import { type Spring, springFor } from './edit'
 import type { Point } from './grid'
-import { middleOf, turned } from './turns'
+import { middleOf, type Size, turned } from './turns'
 
 export const HOVER = 0.55
 const HELD = 0.3
@@ -53,7 +52,7 @@ export class PlaceGhost {
   // `from` is the height it comes in at: high above for a purchase, the ground for a decoration picked up.
   constructor(
     readonly id: number,
-    readonly item: CatalogueItem,
+    readonly item: Size & { key: string },
     readonly model: THREE.Object3D,
     at: Point,
     private readonly calm: boolean,

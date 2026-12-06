@@ -15,6 +15,8 @@ from app.farm.layout import Building, FarmLayout, build_layout, can_landscape, c
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
+from app.interior.catalogue import FURNITURE
+from app.interior.models import OwnedFurniture
 from app.journal.service import fresh_milestones
 from app.models import (
     Area,
@@ -109,6 +111,9 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     decorations = await session.scalars(
         select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id).order_by(OwnedDecoration.id)
     )
+    furniture = await session.scalars(
+        select(OwnedFurniture).where(OwnedFurniture.garden_id == garden.id).order_by(OwnedFurniture.id)
+    )
     areas = await session.execute(select(Area.id, Area.name, Area.kind).where(Area.garden_id == garden.id))
     area_of = {row.id: row for row in areas}
 
@@ -164,6 +169,8 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             )
         ).all(),
         "landscaping": LANDSCAPING,
+        "pieces": FURNITURE,
+        "furniture": furniture.all(),
     }
 
 

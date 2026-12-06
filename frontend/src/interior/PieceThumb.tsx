@@ -1,0 +1,31 @@
+import { useEffect, useState } from 'react'
+import { ArmchairIcon } from '../components/icons'
+
+// The piece itself, drawn from its model, on a warm card.
+export function PieceThumb({ item, className = 'h-20 w-full' }: { item: string; className?: string }) {
+  const [url, setUrl] = useState<string | null>()
+  useEffect(() => {
+    let gone = false
+    import('./pieceThumbs').then(
+      ({ pieceThumb }) => gone || setUrl(pieceThumb(item)),
+      () => gone || setUrl(null),
+    )
+    return () => {
+      gone = true
+    }
+  }, [item])
+  return (
+    <div
+      aria-hidden
+      className={`relative shrink-0 overflow-hidden rounded-[0.9rem] bg-radial-[at_50%_40%] from-white to-floor ${className}`}
+    >
+      {url ? (
+        <img src={url} alt="" className="absolute inset-0 size-full object-contain transition-opacity duration-300 starting:opacity-0" />
+      ) : (
+        <span className={`absolute inset-0 grid place-items-center text-ink-soft ${url === undefined ? 'opacity-40' : ''}`}>
+          <ArmchairIcon size={30} />
+        </span>
+      )}
+    </div>
+  )
+}
