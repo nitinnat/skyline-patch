@@ -14,6 +14,8 @@ from app.farm.service import reconcile_decorations
 from app.garden.deps import get_area, get_plant, get_pot
 from app.garden.footprints import Footprint, place_all
 from app.garden.growth import grows
+from app.journal.service import celebrated_by, stories
+from app.quests.actions import add_log
 from app.garden.schemas import (
     AreaCreate,
     AreaOut,
@@ -21,6 +23,7 @@ from app.garden.schemas import (
     GardenCreate,
     GardenOut,
     GardenPatch,
+    PlantChanged,
     PlantCreate,
     PlantOut,
     PlantPatch,
@@ -284,32 +287,33 @@ async def create_plant(
     return plant
 
 
-@router.patch("/plants/{plant_id}", response_model=PlantOut)
+@router.patch("/plants/{plant_id}", response_model=PlantChanged)
 async def update_plant(
     body: PlantPatch,
     plant: Plant = Depends(get_plant),
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
-) -> Plant:
+) -> PlantChanged:
     changes = body.changes()
+    milestone = None
     if changes.get("stage", plant.stage) != plant.stage:
         grew = grows(plant.stage, changes["stage"])
-        session.add(
-            CareLog(
-                garden_id=garden.id,
-                pot_id=plant.pot_id,
-                plant_id=plant.id,
-                action=LogAction.grew if grew else LogAction.stage_changed,
-                note=changes["stage"].value,
-                created_at=now,
-            )
+        log_id = await add_log(
+            session,
+            garden,
+            now,
+            pot_id=plant.pot_id,
+            plant_id=plant.id,
+            action=LogAction.grew if grew else LogAction.stage_changed,
+            note=changes["stage"].value,
         )
-        logger.info("[stage] plant=%s stage=%s grew=%s", plant.id, changes["stage"], grew)
+        milestone = celebrated_by((await stories(session, garden, [plant], now))[plant.id], log_id)
+        logger.info("[stage] plant=%s stage=%s grew=%s milestone=%s", plant.id, changes["stage"], grew, milestone)
     for field, value in changes.items():
         setattr(plant, field, value)
     await session.commit()
-    return plant
+    return PlantChanged.model_validate(plant).model_copy(update={"milestone": milestone})
 
 
 @router.delete("/plants/{plant_id}", status_code=204)

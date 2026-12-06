@@ -689,7 +689,7 @@ async def test_each_action_logs_one_line(client, session, pot, plant, set_now, c
         "[complete] quest=3 kind=look_in answer=looks_good pot=1 plant=1 coins=5 xp=5 level=1",
         "[complete] quest=2 kind=protect answer=done pot=1 plant=1 coins=15 xp=15 level=1",
         "[shelter] pot=1 action=unsheltered",
-        "[stage] plant=1 stage=blooming grew=True",
+        "[stage] plant=1 stage=blooming grew=True milestone=first_flower",
     ]
     assert all(r.levelno == logging.INFO for r in caplog.records if r.name == "app.quests.actions")
 

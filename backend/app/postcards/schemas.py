@@ -8,6 +8,7 @@ from app.models import PostcardKind, SeasonName
 from app.quests.photos import photo_url
 
 Year = Annotated[int, Field(ge=2000, le=2999)]
+Caption = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
 class SeasonSeenIn(BaseModel):
@@ -19,6 +20,7 @@ class PostcardOut(Out):
     season: SeasonName
     year: int
     kind: PostcardKind
+    caption: str | None
     created_at: datetime
     photo_path: str = Field(exclude=True)
 

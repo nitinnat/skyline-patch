@@ -24,7 +24,7 @@ async def test_a_postcard_is_stored_with_the_photos_and_listed(client, session, 
 
     assert r.status_code == 201
     card = r.json()
-    assert set(card) == {"id", "season", "year", "kind", "created_at", "photo_url"}
+    assert set(card) == {"id", "season", "year", "kind", "caption", "created_at", "photo_url"}
     assert (card["season"], card["year"], card["kind"]) == ("autumn", 2026, "season")
     name = card["photo_url"].removeprefix("/media/")
     assert re.fullmatch(r"[0-9a-f]{32}\.webp", name)

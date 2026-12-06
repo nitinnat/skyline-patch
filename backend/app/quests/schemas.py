@@ -133,6 +133,12 @@ class GrewOut(BaseModel):
     stage: Stage
 
 
+class PickedTally(BaseModel):
+    plant_id: int
+    name: str
+    count: int
+
+
 class WrapUpOut(BaseModel):
     day: date
     show: bool
@@ -140,4 +146,5 @@ class WrapUpOut(BaseModel):
     coins_earned: int
     xp_earned: int
     grew: list[GrewOut]
+    picked: list[PickedTally]
     tomorrow: str | None

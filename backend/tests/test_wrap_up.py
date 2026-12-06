@@ -85,6 +85,7 @@ async def test_the_wrap_up_waits_while_quests_are_open_at_midday(client, plant):
     wrap = (await client.get("/api/wrap-up")).json()
 
     assert wrap == {"day": "2026-01-15", "show": False, "answered": 0, "coins_earned": 0, "xp_earned": 0, "grew": [],
+                    "picked": [],
                     "tomorrow": "Tomorrow: dry, 75°F high and 50°F low."}
 
 
@@ -109,7 +110,7 @@ async def test_the_evening_brings_a_quiet_wrap_up_that_never_counts_what_is_left
     wrap = (await client.get("/api/wrap-up")).json()
 
     assert (wrap["day"], wrap["show"], wrap["answered"], wrap["coins_earned"]) == ("2026-01-15", True, 0, 0)
-    assert set(wrap) == {"day", "show", "answered", "coins_earned", "xp_earned", "grew", "tomorrow"}
+    assert set(wrap) == {"day", "show", "answered", "coins_earned", "xp_earned", "grew", "picked", "tomorrow"}
 
 
 async def test_seen_yesterday_shows_again_the_next_evening(client, plant, set_now):

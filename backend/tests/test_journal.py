@@ -68,7 +68,7 @@ async def test_a_year_of_care_becomes_milestones_in_date_order(client, session, 
         {"kind": "frost", "day": "2025-12-21", "stage": None},
         {"kind": "year", "day": "2026-01-10", "stage": None},
     ]
-    assert body["totals"] == {"watered": 100, "sheltered": 1, "photos": 0}
+    assert body["totals"] == {"watered": 100, "sheltered": 1, "photos": 0, "picked": 0}
     assert body["photos"] == []
 
 
@@ -92,7 +92,7 @@ async def test_photos_group_by_the_stage_the_plant_was_in(client, session, garde
         {"kind": "stage", "day": "2025-06-10", "stage": "growing"},
         {"kind": "first_flower", "day": "2025-08-01", "stage": "blooming"},
     ]
-    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 4}
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 4, "picked": 0}
 
 
 async def test_a_plant_with_no_logs_has_an_empty_journal(client, session, garden, area, pot, plant):
@@ -100,7 +100,7 @@ async def test_a_plant_with_no_logs_has_an_empty_journal(client, session, garden
 
     assert body["plant"]["since"] is None
     assert (body["photos"], body["milestones"]) == ([], [])
-    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0}
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0, "picked": 0}
 
 
 async def test_a_plant_without_photos_still_has_its_milestones(client, session, garden, area, pot, plant):
@@ -130,7 +130,7 @@ async def test_a_moved_plant_keeps_what_names_it_and_takes_up_its_new_pots_histo
     body = await journal(client, plant)
 
     assert [p["url"] for p in body["photos"]] == [f"/media/{photo('a')}", f"/media/{photo('c')}"]
-    assert body["totals"] == {"watered": 1, "sheltered": 0, "photos": 2}
+    assert body["totals"] == {"watered": 1, "sheltered": 0, "photos": 2, "picked": 0}
     assert body["plant"]["since"] == "2025-09-05"
     assert body["milestones"] == [
         {"kind": "first_flower", "day": "2025-09-05", "stage": "blooming"},

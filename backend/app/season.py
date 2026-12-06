@@ -14,3 +14,8 @@ class Season(StrEnum):
 def season_on(day: date, latitude: float) -> Season:
     seasons = list(Season)
     return seasons[((day.month - 3) % 12 // 3 + (2 if latitude < 0 else 0)) % 4]
+
+
+def season_start(day: date) -> date:
+    month = day.month - day.month % 3
+    return date(day.year, month, 1) if month else date(day.year - 1, 12, 1)
