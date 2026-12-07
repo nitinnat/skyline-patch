@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Builder, finishMaterial } from '../world/plants/kit'
 import type { PlannedBuilding } from './farmPlan'
-import { outline, slim } from './slim'
+import { outline, shadowChild, slim } from './slim'
 
 // Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
 const shared = new WeakSet<object>()
@@ -303,6 +303,9 @@ export function merged(model: THREE.Group) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), material)
     mesh.castShadow = shadow
     mesh.receiveShadow = true
+    // A vertex-coloured part casts from its outline. A plain-coloured one keeps casting itself: one that cast no shadow
+    // of its own would read as ground to the rain, which wets it.
+    if (shadow && material.vertexColors) shadowChild(mesh, outline(mesh.geometry))
     out.add(mesh)
   }
   for (const light of lights) {
@@ -608,7 +611,7 @@ function well() {
   return group
 }
 
-export function decoration(key: string, glow: Glow): THREE.Object3D {
+function built(key: string, glow: Glow) {
   if (key === 'fence') return picketFence()
   if (key === 'stepping_stone') return steppingStones()
   if (key === 'flower_bed') return flowerBed()
@@ -617,4 +620,11 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
   if (key === 'lantern') return lantern(glow)
   if (key === 'bench') return bench()
   return well()
+}
+
+// Every part but a stepping stone's casts a shadow, so the decoration draws once a material in each pass.
+export function decoration(key: string, glow: Glow): THREE.Object3D {
+  const model = built(key, glow)
+  model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
+  return merged(model)
 }

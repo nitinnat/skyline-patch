@@ -3,8 +3,9 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FarmBed, FarmOut, FarmPlant } from '../api/types'
-import { geo, TINT } from '../farm/farmModels'
+import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
+import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
@@ -276,7 +277,8 @@ export class BedModels {
     if (kept) this.free(kept.body)
     const body = new THREE.Group()
     const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frameMaterial)
-    frame.castShadow = frame.receiveShadow = true
+    frame.receiveShadow = true
+    shadowChild(frame, outlineOf(frame.geometry))
     frame.name = 'bed-frame'
     frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)

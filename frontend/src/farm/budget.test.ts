@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut, LandscapeTile, WeatherNow } from '../api/types'
-import { countDraws } from '../test/drawCount'
+import { countDraws, type DrawCount } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
@@ -107,7 +107,7 @@ async function measure(
   height: number,
   season: Season,
   farm = fullFarm(),
-  overview = false,
+  view: 'home' | 'above' | 'farthest' | 'whole' = 'home',
   react?: (scene: FarmScene3D) => void,
   sky: keyof typeof SKIES = 'storm',
 ) {
@@ -130,7 +130,15 @@ async function measure(
     react(scene)
     run(0.4)
   }
-  if (overview) {
+  if (view === 'farthest') {
+    scene.zoomBy(1e6)
+    run(0.1)
+  }
+  if (view === 'whole') {
+    scene.overview()
+    run(4)
+  }
+  if (view === 'above') {
     const { width: across, height: deep } = farm.layout
     stage.camera.position.set(across / 2, Math.max(across, deep) * 1.6, deep * 1.3)
     stage.camera.lookAt(across / 2, 0, deep / 2)
@@ -147,7 +155,8 @@ async function measure(
     while (named && named !== stage.scene && !named.name) named = named.parent
     if (part instanceof THREE.Mesh && named === stage.scene) unnamed.add(`${part.geometry.type} ${part.geometry.index?.count ?? 0}`)
   })
-  return { ...countDraws(stage.scene, stage.camera), visitors, unnamed: [...unnamed].sort() }
+  const tally = new Map<string, DrawCount>()
+  return { ...countDraws(stage.scene, stage.camera, tally), visitors, unnamed: [...unnamed].sort(), tally }
 }
 
 test.each(
@@ -185,14 +194,14 @@ test.each([
   ['laptop', 1440, 900],
   ['phone', 390, 844],
 ] as const)('a clear summer noon with every attractor placed and its visitors out stays inside the draw budget on a %s', async (_size, width, height) => {
-  const { calls, triangles, visitors } = await measure(width, height, 'summer', fullFarm(), false, undefined, 'clear')
+  const { calls, triangles, visitors } = await measure(width, height, 'summer', fullFarm(), 'home', undefined, 'clear')
 
   expect(visitors).toBeGreaterThan(4)
   expect(calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles, `${calls} calls and ${triangles} triangles`).toBe(true)
 })
 
 test('five plants reacting to their care at once stay inside the draw budget', async () => {
-  const { calls, triangles } = await measure(1440, 900, 'summer', fullFarm(), false, (scene) => {
+  const { calls, triangles } = await measure(1440, 900, 'summer', fullFarm(), 'home', (scene) => {
     scene.visit(1, 'water', 'watered')
     scene.visit(2, 'look_in', 'looked_ok')
     scene.visit(3, 'water', 'watered')
@@ -255,16 +264,16 @@ test.each([
   ['laptop', 1440, 900],
   ['phone', 390, 844],
 ] as const)('every piece of garden furniture placed, seen over the whole farm, adds no draw calls on a %s', async (_size, width, height) => {
-  const before = await measure(width, height, 'summer', fullFarm((item) => !isFurniture(item.key)), true)
-  const after = await measure(width, height, 'summer', fullFarm(), true)
+  const before = await measure(width, height, 'summer', fullFarm((item) => !isFurniture(item.key)), 'above')
+  const after = await measure(width, height, 'summer', fullFarm(), 'above')
   console.info(`[budget] furniture: ${before.calls} calls and ${before.triangles} triangles before, ${after.calls} and ${after.triangles} with every piece`)
 
   expect(after.calls).toBeLessThanOrEqual(before.calls)
 })
 
 test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, adds no more than six draw calls", async (season) => {
-  const before = await measure(1440, 900, season, fullFarm((item) => !item.season), true)
-  const after = await measure(1440, 900, season, fullFarm((item) => !item.season || item.season === season), true)
+  const before = await measure(1440, 900, season, fullFarm((item) => !item.season), 'above')
+  const after = await measure(1440, 900, season, fullFarm((item) => !item.season || item.season === season), 'above')
   console.info(`[budget] ${season}: ${before.calls} calls before, ${after.calls} with its three pieces`)
 
   expect(after.calls - before.calls).toBeLessThanOrEqual(6)
@@ -284,18 +293,51 @@ test.each([
   expect(after.unnamed).toEqual([])
 })
 
+const worstFarm = () => landscaped(plantedBeds(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays)), 'blooming'))
+
+function underCloth(base: FarmOut): FarmOut {
+  const farm = structuredClone(base)
+  farm.pots = farm.pots.map((pot) => ({ ...pot, sheltered: pot.sheltered || farm.beds.some(({ pot_id }) => pot_id === pot.id) }))
+  return farm
+}
+
 test.each([
   ['laptop', 1440, 900],
   ['phone', 390, 844],
 ] as const)('every vegetable bed under frost cloth on the worst farm stays inside the draw budget on a %s, a call a bed', async (_size, width, height) => {
-  const worst = landscaped(plantedBeds(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays)), 'blooming'))
-  const covered = structuredClone(worst)
-  covered.pots = covered.pots.map((pot) => ({ ...pot, sheltered: pot.sheltered || covered.beds.some(({ pot_id }) => pot_id === pot.id) }))
+  const worst = worstFarm()
+  const covered = underCloth(worst)
   const after = await measure(width, height, 'summer', covered)
-  const [open, under] = [await measure(width, height, 'summer', worst, true), await measure(width, height, 'summer', covered, true)]
+  const [open, under] = [await measure(width, height, 'summer', worst, 'above'), await measure(width, height, 'summer', covered, 'above')]
   console.info(`[budget] covered beds ${width}x${height}: ${after.calls} calls, ${after.triangles} triangles; whole farm ${open.calls} -> ${under.calls} calls`)
 
   expect(under.calls - open.calls).toBe(covered.beds.length)
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
   expect(after.unnamed).toEqual([])
+})
+
+
+const heaviest = (tally: Map<string, DrawCount>) =>
+  [...tally]
+    .sort((a, b) => b[1].calls - a[1].calls)
+    .slice(0, 12)
+    .map(([part, { calls, triangles }]) => `${part} ${calls} (${triangles})`)
+    .join(', ')
+
+test.each(
+  SEASONS.flatMap((season) => [
+    ['laptop', season, 1440, 900],
+    ['phone', season, 390, 844],
+  ] as const),
+)('the worst farm, every bed under cloth, zoomed all the way out and over the whole farm stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
+  for (const view of ['farthest', 'whole'] as const) {
+    const { calls, triangles, tally } = await measure(width, height, season, underCloth(worstFarm()), view)
+    console.info(`[budget] zoomed out (${view}) ${season} ${width}x${height}: ${calls} calls, ${triangles} triangles`)
+
+    expect(
+      calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles * 0.9,
+      `Seen ${view === 'whole' ? 'over the whole farm' : 'from the farthest zoom'} the farm draws ${calls} calls and ${triangles} ` +
+        `triangles, over ${FARM_BUDGET.calls} calls or 90% of ${FARM_BUDGET.triangles} triangles. The most calls: ${heaviest(tally)}`,
+    ).toBe(true)
+  }
 })

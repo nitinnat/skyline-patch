@@ -4,6 +4,7 @@ import type { FarmOut } from '../api/types'
 import { planFarm } from '../farm/farmPlan'
 import { demoFarm } from '../test/handlers'
 import { plantedBeds, plantOf, planting } from '../test/beds'
+import { SHADOW_ONLY } from '../world/light'
 import { only } from '../world/season'
 import { BED_TRIANGLES, BedModels, bedGhost, FRAME_H, MOONLIT, moonlightAt, moonlit } from './bedModel'
 
@@ -118,4 +119,15 @@ test('after dark a bed lifts a little by its own colour, to read against the moo
   expect([moonlightAt(0), moonlightAt(1)]).toEqual([0, MOONLIT])
   models.dispose()
   expect(freed).toBe(true)
+})
+
+test("a bed's frame casts its shadow from a simplified outline of itself, on the layer only the sun's shadow camera draws", () => {
+  const frame = build(plantedBeds(demoFarm)).getObjectByName('bed-frame')
+  if (!(frame instanceof THREE.Mesh)) throw new Error('no bed frame')
+  const [twin] = frame.children
+
+  expect(frame.castShadow).toBe(false)
+  expect(twin).toBeInstanceOf(THREE.Mesh)
+  expect(twin instanceof THREE.Mesh && twin.castShadow && twin.layers.mask).toBe(1 << SHADOW_ONLY)
+  expect(twin instanceof THREE.Mesh && triangles(twin) < triangles(frame) / 4).toBe(true)
 })

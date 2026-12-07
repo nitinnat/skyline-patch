@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
+import { countDraws, type DrawCount } from '../test/drawCount'
+import { createLightRig, lightFor } from '../world/light'
 import { CLEAR } from '../world/weatherModel'
 import { Glow } from './farmModels'
 import { planFarm } from './farmPlan'
@@ -315,6 +317,24 @@ test('every piece of furniture, placed twice, joins the living meshes with a pic
   expect(drawn.filter(({ castShadow }) => castShadow).map(({ name }) => name)).toEqual(['living-shadow'])
   expect(proxies).toHaveLength(FURNITURE.length * 2)
   expect([gazebo.scale.x, gazebo.scale.z]).toEqual([2.9, 2.9])
+})
+
+test("the shadow-only stand-in draws into the sun's shadow map and nowhere on screen", () => {
+  const { made } = layer([...FURNITURE])
+  const scene = new THREE.Scene().add(made.group)
+  const rig = createLightRig(scene)
+  rig.fit(new THREE.Vector3(10, 0, 10), 30)
+  rig.apply(lightFor({ elevation: 60, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }))
+  const camera = new THREE.PerspectiveCamera(35, 1.6, 0.1, 400)
+  camera.position.set(10, 40, 40)
+  camera.lookAt(10, 0, 10)
+  camera.updateProjectionMatrix()
+  const tally = new Map<string, DrawCount>()
+
+  countDraws(scene, camera, tally)
+
+  expect(tally.get('shadow living-shadow')?.calls).toBe(1)
+  expect(tally.has('view living-shadow')).toBe(false)
 })
 
 test('a full year of seasonal pieces joins the living meshes, adding only the fire layer', () => {

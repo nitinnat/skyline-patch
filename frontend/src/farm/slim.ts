@@ -67,3 +67,12 @@ export function shadowTwin(mesh: THREE.InstancedMesh, shape: THREE.BufferGeometr
   mesh.castShadow = false
   return twin
 }
+
+// The same for a single mesh: the twin rides as its child, so it follows every pose the mesh takes.
+export function shadowChild(mesh: THREE.Mesh, shape: THREE.BufferGeometry) {
+  const twin = new THREE.Mesh(shape, mesh.material)
+  twin.layers.set(SHADOW_ONLY)
+  twin.castShadow = true
+  mesh.castShadow = false
+  mesh.add(twin)
+}
