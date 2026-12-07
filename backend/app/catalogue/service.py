@@ -78,10 +78,11 @@ class Catalogue:
         ranked = []
         for position, (entry, texts) in enumerate(zip(self.entries, self.texts)):
             # Each kind of match counts three times: the name ranks above an alias, and an alias above the scientific name.
+            # Of equal matches the shorter name is the closer one.
             kinds = [0, 2, *(1 for _ in entry.aliases)]
             tiers = [3 * t + kind for kind, t in zip(kinds, (tier(query, text) for text in texts)) if t is not None]
             if tiers:
-                ranked.append((self.sowable[position] if seeds else 0, min(tiers), position, entry))
+                ranked.append((self.sowable[position] if seeds else 0, min(tiers), len(entry.name), position, entry))
         return [entry for *_, entry in sorted(ranked)[:limit]]
 
     def match_name(self, name: str) -> Entry | None:

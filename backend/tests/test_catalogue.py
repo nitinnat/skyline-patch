@@ -228,6 +228,12 @@ def test_a_name_match_ranks_above_an_alias_match_of_the_same_kind():
 SEEDED = {"life": "annual", "germinate_days": [5, 12], "sources": ["https://extension.example.edu/tomato"]}
 
 
+def test_of_equal_matches_the_shorter_name_comes_first():
+    plants = Catalogue(validate_entries([entry("tomatillo", "Tomatillo"), entry("tomato", "Tomato")]))
+
+    assert [e.key for e in plants.search("tom")] == ["tomato", "tomatillo"]
+
+
 def sown(key: str, name: str, growth: dict | None, scientific_name: str = "Planta exempla") -> dict:
     return {**entry(key, name, [], scientific_name), "growth": growth}
 
@@ -237,7 +243,7 @@ SOWABLE = Catalogue(
         [
             sown("tomorrow", "Yesterday-today-and-tomorrow", None),
             sown("bears-paw", "Bear's paw", None, "Cotyledon tomentosa"),
-            sown("currant-tomato", "Currant tomato", {"life": "annual", "sources": ["https://extension.example.edu/t"]}),
+            sown("bush-tomato", "Bush tomato", {"life": "annual", "sources": ["https://extension.example.edu/t"]}),
             sown("tomato", "Tomato", SEEDED),
             sown("husk-tomato", "Husk tomato", SEEDED),
         ]
@@ -246,10 +252,10 @@ SOWABLE = Catalogue(
 
 
 def test_searching_for_seeds_puts_what_grows_from_seed_first_then_other_edibles():
-    assert [e.key for e in SOWABLE.search("tom")] == ["tomato", "currant-tomato", "husk-tomato", "tomorrow", "bears-paw"]
+    assert [e.key for e in SOWABLE.search("tom")] == ["tomato", "bush-tomato", "husk-tomato", "tomorrow", "bears-paw"]
     assert [e.key for e in SOWABLE.search("tom", seeds=True)] == [
-        "tomato", "husk-tomato", "currant-tomato", "tomorrow", "bears-paw"]
-    assert [e.key for e in SOWABLE.search("tom", limit=3, seeds=True)] == ["tomato", "husk-tomato", "currant-tomato"]
+        "tomato", "husk-tomato", "bush-tomato", "tomorrow", "bears-paw"]
+    assert [e.key for e in SOWABLE.search("tom", limit=3, seeds=True)] == ["tomato", "husk-tomato", "bush-tomato"]
 
 
 def test_the_real_catalogue_finds_only_tomatoes_for_tom_when_sowing():
