@@ -523,14 +523,7 @@ test('the plants sit above the quests, and a plant with no estimate says what to
   expect(plants.compareDocumentPosition(sheet.getByRole('group', { name: 'Shelter the Tomato' }))).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   )
-  expect(within(plants).getByText('Foliage plant: no harvest to expect')).toBeInTheDocument()
-})
-
-test('an edible with no estimate says there is no typical timing on file', async () => {
-  renderFarm()
-  const sheet = await openPot(BASIL, 'Basil')
-
-  expect(within(sheet.getByRole('region', { name: 'Plants' })).getByText('No typical timing on file')).toBeInTheDocument()
+  expect(within(plants).getByText('No growth estimate for this plant')).toBeInTheDocument()
 })
 
 test('the Sheltered switch sends the patch', async () => {

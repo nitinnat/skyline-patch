@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Category, Quest, TodayPlant, TodayPot } from '../api/types'
+import type { Quest, TodayPlant, TodayPot } from '../api/types'
 import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
@@ -54,13 +54,11 @@ function NoteField({ value, onChange }: { value: string; onChange: (value: strin
   )
 }
 
-const EDIBLE: Category[] = ['fruiting', 'leafy_herb']
-
 function Expected({ plant }: { plant: TodayPlant }) {
   if (!plant.expected)
     return (
       <p className="px-0.5 text-[0.8125rem] text-ink-soft">
-        {EDIBLE.includes(plant.category) ? 'No typical timing on file' : 'Foliage plant: no harvest to expect'}
+        No growth estimate for this plant
       </p>
     )
   return (
