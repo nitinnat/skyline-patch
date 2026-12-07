@@ -45,15 +45,16 @@ const TRAY_SCALE = 1.8
 const BACK = 7 - BENCH_IN
 
 // Where each bench slot holds its tray, by slot: four along the north wall, two down the west and two down the east,
-// those turned to run along their wall. `by` is the bench the slot takes, `at` where he stands to tend it.
+// those turned to run along their wall. `by` is the bench the slot takes, `at` where he stands to tend it: a back tray
+// from a step out in the aisle, so he never stands between the camera and the tray, a side tray from beside it.
 const SLOTS: { x: number; z: number; turn: number; by: Point[]; at: Point }[] = [
-  { x: 0.98, z: BENCH_IN, turn: 0, by: [{ x: 0, y: 0 }, { x: 1, y: 0 }], at: { x: 1, y: 1 } },
-  { x: 2.66, z: BENCH_IN, turn: 0, by: [{ x: 2, y: 0 }, { x: 3, y: 0 }], at: { x: 2, y: 1 } },
-  { x: 4.34, z: BENCH_IN, turn: 0, by: [{ x: 4, y: 0 }], at: { x: 4, y: 1 } },
-  { x: 6.02, z: BENCH_IN, turn: 0, by: [{ x: 5, y: 0 }, { x: 6, y: 0 }], at: { x: 5, y: 1 } },
-  { x: BENCH_IN, z: 1.86, turn: Math.PI / 2, by: [{ x: 0, y: 1 }, { x: 0, y: 2 }], at: { x: 1, y: 2 } },
+  { x: 0.98, z: BENCH_IN, turn: 0, by: [{ x: 0, y: 0 }, { x: 1, y: 0 }], at: { x: 1, y: 2 } },
+  { x: 2.66, z: BENCH_IN, turn: 0, by: [{ x: 2, y: 0 }, { x: 3, y: 0 }], at: { x: 2, y: 2 } },
+  { x: 4.34, z: BENCH_IN, turn: 0, by: [{ x: 4, y: 0 }], at: { x: 4, y: 2 } },
+  { x: 6.02, z: BENCH_IN, turn: 0, by: [{ x: 5, y: 0 }, { x: 6, y: 0 }], at: { x: 5, y: 2 } },
+  { x: BENCH_IN, z: 1.86, turn: Math.PI / 2, by: [{ x: 0, y: 1 }, { x: 0, y: 2 }], at: { x: 1, y: 1 } },
   { x: BENCH_IN, z: 3.54, turn: Math.PI / 2, by: [{ x: 0, y: 3 }], at: { x: 1, y: 3 } },
-  { x: BACK, z: 1.86, turn: Math.PI / 2, by: [{ x: 6, y: 1 }, { x: 6, y: 2 }], at: { x: 5, y: 2 } },
+  { x: BACK, z: 1.86, turn: Math.PI / 2, by: [{ x: 6, y: 1 }, { x: 6, y: 2 }], at: { x: 5, y: 1 } },
   { x: BACK, z: 3.54, turn: Math.PI / 2, by: [{ x: 6, y: 3 }], at: { x: 5, y: 3 } },
 ]
 export const BENCH_SLOTS = SLOTS.length

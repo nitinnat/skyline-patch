@@ -3,7 +3,8 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
-import type { CataloguePlant, Crop, FarmBed, Greenhouse, Sowing, TodayOut, TodayPlant, Tray } from '../api/types'
+import type { CataloguePlant, Crop, FarmBed, Greenhouse, Sowing, SowingPhase, TodayOut, TodayPlant, Tray } from '../api/types'
+import { flashBed } from '../beds/bedFlash'
 import { Squares } from '../beds/BedSheet'
 import { type Block, blockOf, IDLE, type Plan, type PlanEvent, planStep, plantsIn, refusal, spacingLabel } from '../beds/squares'
 import { DropIcon, GreenhouseIcon, MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
@@ -13,10 +14,11 @@ import { Button, ErrorText, Field } from '../components/ui'
 import { count, plantNames, SIZE_LABELS } from '../labels'
 import { FADE_BELOW, useMoreBelow } from './moreBelow'
 import { bedChoices, potChoices } from './potUp'
-import { EMPTY_TINT, freeRun, PHASE_TINTS, sowingLines } from './sowings'
+import { EMPTY_TINT, freeRun, PHASE_TINTS, plantedOutLine, sowingLines, whereTo } from './sowings'
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 type Spacing = Pick<Crop, 'per_square' | 'span'>
+type PlantedOut = { bed: FarmBed; planted: number; left: number }
 // Enough seeds to choose from while the sowing form stays on a phone's screen.
 const SEED_HITS = 8
 const KEY = [
@@ -26,15 +28,34 @@ const KEY = [
   ['Ready', PHASE_TINTS.ready],
 ]
 
-// The tray's cells in rows, each tinted by what is sown in it and how far it has come, with a key to the tints.
-function Cells({ tray, greenhouse }: { tray: Tray; greenhouse: Greenhouse }) {
+// The cells seedlings were just planted out from, and how far they had come.
+type Lifted = { tray: number; first: number; cells: number; phase: SowingPhase }
+
+// The tray's cells in rows, each tinted by what is sown in it and how far it has come, with a key to the tints. Cells
+// just planted out from are brought into view, and their seedlings lift out of them one after another.
+function Cells({ tray, greenhouse, lifted }: { tray: Tray; greenhouse: Greenhouse; lifted: Lifted | null }) {
   const sownIn = (at: number) => tray.sowings.find(({ first_cell, cells }) => at >= first_cell && at < first_cell + cells)
+  const grid = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (lifted) grid.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [lifted])
   return (
     <div className="grid gap-1.5">
-      <div className="grid gap-0.5 rounded-[0.6rem] bg-[#2f3331] p-1" style={{ gridTemplateColumns: `repeat(${greenhouse.columns}, 1fr)` }} aria-hidden>
+      <div ref={grid} className="grid gap-0.5 rounded-[0.6rem] bg-[#2f3331] p-1" style={{ gridTemplateColumns: `repeat(${greenhouse.columns}, 1fr)` }} aria-hidden>
         {Array.from({ length: greenhouse.cells }, (_, at) => {
           const sown = sownIn(at)
-          return <span key={at} className={`aspect-square rounded-[0.2rem] ${sown ? PHASE_TINTS[sown.phase] : EMPTY_TINT}`} />
+          const out = lifted ? at - lifted.first : -1
+          return (
+            <span key={at} className={`relative aspect-square rounded-[0.2rem] ${sown ? PHASE_TINTS[sown.phase] : EMPTY_TINT}`}>
+              {lifted && out >= 0 && out < lifted.cells && (
+                <span
+                  data-lifting
+                  className={`absolute inset-0 rounded-[inherit] ${PHASE_TINTS[lifted.phase]} animate-[lift-off_600ms_var(--ease-out)_both] motion-reduce:hidden`}
+                  style={{ animationDelay: `${200 + out * 70}ms` }}
+                />
+              )}
+            </span>
+          )
         })}
       </div>
       <ul aria-label="What the colours mean" className="flex flex-wrap gap-x-3 gap-y-1 px-0.5 text-xs font-bold text-ink-soft">
@@ -88,7 +109,7 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <ul {...hits} aria-label="Seeds" className={`grid max-h-56 gap-1.5 overflow-y-auto ${FADE_BELOW}`}>
+        <ul {...hits} aria-label="Seeds" className={`grid max-h-56 gap-1.5 overflow-y-auto px-0.5 pt-0.5 pb-1.5 ${FADE_BELOW}`}>
           {found.data?.map((plant) => (
             <li key={plant.key}>
               <button
@@ -153,8 +174,8 @@ function PlantOut({
   bed,
   plants,
   onBack,
-  onDone,
-}: { sowing: Sowing; spacing: Spacing; bed: FarmBed; plants: TodayPlant[]; onBack: () => void; onDone: () => void }) {
+  onOut,
+}: { sowing: Sowing; spacing: Spacing; bed: FarmBed; plants: TodayPlant[]; onBack: () => void; onOut: (out: PlantedOut) => void }) {
   const client = useQueryClient()
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
   const block = plan.kind === 'dragging' ? blockOf(plan.from, plan.to) : plan.kind === 'chosen' ? plan.block : null
@@ -162,9 +183,9 @@ function PlantOut({
   useEffect(raise, [raise])
   const plantOut = useMutation({
     mutationFn: (chosen: Block) => api.plantOut(sowing.plant_id, { decoration_id: bed.decoration_id, ...chosen }),
-    onSuccess: () => {
+    onSuccess: ({ planted, left }) => {
       play('plant')
-      onDone()
+      onOut({ bed, planted, left })
       return invalidateCoinsAndQuests(client)
     },
     onError: () => play('deny'),
@@ -195,7 +216,13 @@ function PlantOut({
 
 // Where a seedling can move on to: the vegetable beds it grows in, then the garden's own pots, those that suit it
 // first, each saying why.
-function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: TodayOut | undefined; beds: FarmBed[]; onDone: () => void }) {
+function PotPicker({
+  sowing,
+  today,
+  beds,
+  onOut,
+  onDone,
+}: { sowing: Sowing; today: TodayOut | undefined; beds: FarmBed[]; onOut: (out: PlantedOut) => void; onDone: () => void }) {
   const client = useQueryClient()
   const [bed, setBed] = useState<FarmBed | null>(null)
   const potUp = useMutation({
@@ -219,25 +246,23 @@ function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: Tod
   if (bed && spacing)
     return (
       <div ref={shown} className="grid gap-2 rounded-card bg-white/70 p-2.5 ring-1 ring-line">
-        <p className="text-sm font-bold">{`Plant out the ${sowing.name} in the ${bed.name}`}</p>
+        <p className="text-sm font-bold">{`Which squares of the ${bed.name}?`}</p>
         <PlantOut
           sowing={sowing}
           spacing={spacing}
           bed={bed}
           plants={areas.find(({ id }) => id === bed.area_id)?.pots[0]?.plants ?? []}
           onBack={() => setBed(null)}
-          onDone={onDone}
+          onOut={onOut}
         />
       </div>
     )
   return (
     <div ref={shown} className="grid gap-2 rounded-card bg-white/70 p-2.5 ring-1 ring-line">
+      <p className="font-extrabold">{whereTo(sowing)}</p>
       {spacing && outs.length > 0 && (
         <>
-          <p className="grid text-sm font-bold">
-            {`Plant out the ${sowing.name} in`}
-            <span className="text-xs font-semibold text-ink-soft">{`A vegetable bed's free squares, ${spacingLabel(spacing)}.`}</span>
-          </p>
+          <p className="text-xs font-semibold text-ink-soft">{`Into a vegetable bed's free squares, ${spacingLabel(spacing)}.`}</p>
           <ul aria-label="Beds to plant it out in" className="grid gap-1.5">
             {outs.map(({ bed: one, room, free }) => (
               <li key={one.decoration_id}>
@@ -258,12 +283,11 @@ function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: Tod
           </ul>
         </>
       )}
-      <p className="grid text-sm font-bold">
-        {`${outs.length ? 'Or pot' : 'Pot'} up the ${sowing.name} into`}
-        <span className="text-xs font-semibold text-ink-soft">Empty pots with the room and light it likes come first.</span>
+      <p className="text-xs font-semibold text-ink-soft">
+        {`${outs.length ? 'Or up into a pot' : 'Up into a pot'}. Empty pots with the room and light it likes come first.`}
       </p>
       {choices.length ? (
-        <ul {...list} aria-label="Pots to move it into" className={`grid max-h-48 gap-1.5 overflow-y-auto ${FADE_BELOW}`}>
+        <ul {...list} aria-label="Pots to move it into" className={`grid max-h-48 gap-1.5 overflow-y-auto px-0.5 pt-0.5 pb-1.5 ${FADE_BELOW}`}>
           {choices.map(({ pot, area, suits, notes }) => (
             <li key={pot.id}>
               <button
@@ -347,6 +371,7 @@ export function GreenhouseSheet({
   today,
   focus,
   onCare,
+  onToast,
   onClose,
   onCover,
 }: {
@@ -354,11 +379,13 @@ export function GreenhouseSheet({
   today: TodayOut | undefined
   focus?: number
   onCare: (trayId: number) => void
+  onToast: (message: string) => void
   onClose: () => void
   onCover?: (cover: Cover) => void
 }) {
   const client = useQueryClient()
   const [doing, setDoing] = useState<Doing>(null)
+  const [lifted, setLifted] = useState<Lifted | null>(null)
   const day = today?.day ?? new Date().toISOString().slice(0, 10)
   const addTray = useMutation({
     mutationFn: api.addTray,
@@ -403,7 +430,7 @@ export function GreenhouseSheet({
               Care
             </Button>
           </div>
-          <Cells tray={tray} greenhouse={greenhouse} />
+          <Cells tray={tray} greenhouse={greenhouse} lifted={lifted?.tray === tray.id ? lifted : null} />
           {tray.sowings.length > 0 && (
             <ul className="grid gap-2">
               {tray.sowings.map((sowing) => (
@@ -415,7 +442,18 @@ export function GreenhouseSheet({
                     onPotUp={() => setDoing({ kind: 'pot', plant: sowing.plant_id })}
                   />
                   {doing?.kind === 'pot' && doing.plant === sowing.plant_id && (
-                    <PotPicker sowing={sowing} today={today} beds={beds} onDone={() => setDoing(null)} />
+                    <PotPicker
+                      sowing={sowing}
+                      today={today}
+                      beds={beds}
+                      onOut={({ bed, planted, left }) => {
+                        setDoing(null)
+                        setLifted({ tray: tray.id, first: sowing.first_cell, cells: planted, phase: sowing.phase })
+                        flashBed(bed.decoration_id)
+                        onToast(plantedOutLine(sowing, planted, left, bed.name))
+                      }}
+                      onDone={() => setDoing(null)}
+                    />
                   )}
                 </li>
               ))}

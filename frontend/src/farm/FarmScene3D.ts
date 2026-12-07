@@ -88,6 +88,7 @@ import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
 import { footprint, type Size, turned, yawOf } from './turns'
+import { BedFlash } from '../beds/bedFlash'
 import { BedModels, bedGhost } from '../beds/bedModel'
 import { bedOfDecoration, bedOfPot } from '../beds/layout'
 import { POSTCARD } from './postcard'
@@ -213,6 +214,7 @@ export class FarmScene3D implements Surface {
   private readonly glow = new Glow()
   private readonly living = new LivingDecorations(this.glow)
   private readonly beds = new BedModels()
+  private readonly bedFlash = new BedFlash()
   private readonly greenhouse = new GreenhouseOnFarm(this.glow)
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
@@ -311,7 +313,7 @@ export class FarmScene3D implements Surface {
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
-    scene.add(this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.greenhouse.group, this.walker.body, this.overlay.group)
+    scene.add(this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.greenhouse.group, this.bedFlash.mesh, this.walker.body, this.overlay.group)
     this.overlay.group.add(this.asking.mesh)
     this.draw()
     this.walker.stand(this.walker.tile)
@@ -1534,6 +1536,7 @@ export class FarmScene3D implements Surface {
       scene.fog.far = distance * 4
     }
     camera.updateMatrixWorld()
+    this.bedFlash.tick(dt, this.farm, this.models, camera)
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()
@@ -1964,6 +1967,7 @@ export class FarmScene3D implements Surface {
     this.walker.dispose()
     this.living.dispose()
     this.beds.dispose()
+    this.bedFlash.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
     this.cat?.dispose()
