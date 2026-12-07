@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
 
-from app.farm.catalogue import BEDS, CATALOGUE, HOME, LAND, Item, Plot, Upgrade
+from app.farm.catalogue import BEDS, CATALOGUE, GREENHOUSE, HOME, LAND, Item, Plot, Upgrade
 from app.interior.catalogue import FURNITURE, Piece
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import MAX_FACTOR, SOIL_WET_NUDGE, level_progress
@@ -215,7 +215,7 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
     pots = garden()
     wanted = WANTED.copy()
     goals: list[Goal] = sorted(
-        [*LAND, *HOME, *filter(bed_goal, BEDS), *filter(saved_for, WARES)], key=lambda goal: goal.level
+        [*LAND, *HOME, GREENHOUSE, *filter(bed_goal, BEDS), *filter(saved_for, WARES)], key=lambda goal: goal.level
     )
     coins = xp = put_by = 0
     played = []

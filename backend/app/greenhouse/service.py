@@ -8,9 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.clock import garden_today
+from app.farm.catalogue import GREENHOUSE
 from app.farm.service import lock_farm, reconcile_decorations
 from app.garden.service import catalogue_entry, lock_area, lock_pot
-from app.greenhouse.catalogue import BENCH_TRAYS, GREENHOUSE, TRAY_CELLS
+from app.greenhouse.catalogue import BENCH_TRAYS, TRAY_CELLS
 from app.greenhouse.models import Sowing
 from app.greenhouse.schemas import SowIn
 from app.greenhouse.view import IN_TRAYS, outlook_of

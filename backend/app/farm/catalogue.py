@@ -148,7 +148,8 @@ HOME = (
     Upgrade("chimney", "Stone chimney and hearth", 13, 1000),
     Upgrade("loft", "Loft with a dormer window", 19, 1200),
 )
+GREENHOUSE = Upgrade("greenhouse", "Glass greenhouse", 5, 200)
 
 
 def unlocked_between(before: int, after: int) -> list[str]:
-    return [item.name for item in (*CATALOGUE, *FURNITURE) if before < item.level <= after]
+    return [item.name for item in (*CATALOGUE, *FURNITURE, GREENHOUSE) if before < item.level <= after]

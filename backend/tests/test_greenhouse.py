@@ -4,8 +4,9 @@ import pytest
 from sqlalchemy import select, update
 
 from app.catalogue import get as catalogue_entry
+from app.farm.catalogue import GREENHOUSE
 from app.farm.layout import GREENHOUSE_W, build_layout
-from app.greenhouse.catalogue import BENCH_TRAYS, GREENHOUSE, TRAY_CELLS
+from app.greenhouse.catalogue import BENCH_TRAYS, TRAY_CELLS
 from app.greenhouse.models import Sowing
 from app.greenhouse.service import free_run
 from app.greenhouse.timing import UNTIMED_GROWTH, sowing_outlook

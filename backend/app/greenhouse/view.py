@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.catalogue import get as catalogue_entry
-from app.greenhouse.catalogue import BENCH_TRAYS, GREENHOUSE, TRAY_CELLS, TRAY_COLUMNS
+from app.farm.catalogue import GREENHOUSE
+from app.greenhouse.catalogue import BENCH_TRAYS, TRAY_CELLS, TRAY_COLUMNS
 from app.greenhouse.models import Sowing
 from app.greenhouse.timing import SowingOutlook, sowing_outlook
 from app.models import Area, AreaKind, Garden, Plant, Pot
