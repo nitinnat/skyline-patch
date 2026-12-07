@@ -162,8 +162,9 @@ export function Segmented<T extends string>({
           aria-label={options[option]}
           disabled={disabled}
           className={
-            'pressable relative grid min-h-14 place-items-center content-center gap-0.5 rounded-[0.8rem] px-1 ' +
-            'text-[0.6875rem] leading-tight font-bold disabled:opacity-60 ' +
+            'pressable relative grid place-items-center content-center gap-0.5 rounded-[0.8rem] px-1 ' +
+            (icon ? 'min-h-14 text-[0.6875rem] ' : 'min-h-11 text-[0.8125rem] ') +
+            'leading-tight font-bold disabled:opacity-60 ' +
             (option === value ? 'text-leaf-deep' : 'text-ink-soft')
           }
           onClick={() => {

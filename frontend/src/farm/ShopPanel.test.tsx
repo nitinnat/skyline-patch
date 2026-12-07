@@ -144,6 +144,27 @@ test('the shed chip counts waiting cottage furniture with the garden items', () 
   expect(page.getByRole('button', { name: 'Shed, 2 to place' })).toBeInTheDocument()
 })
 
+test('on a phone the tabs, a short shed chip and Close share one row, with no icons over the tab names', () => {
+  const page = shop(50)
+
+  const tabs = page.getByRole('radiogroup', { name: 'Shop view' })
+  const shed = page.getByRole('button', { name: 'Shed, 2 to place' })
+  expect(shed).toHaveTextContent(/^2$/)
+  expect(tabs.closest('header')).toContainElement(shed)
+  expect(tabs.querySelector('svg')).toBeNull()
+})
+
+test('on a laptop the shed chip says what waits there and the tabs keep their icons', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => Object.assign(original(query), { matches: query === '(min-width: 1024px)' })
+
+  const page = shop(50)
+
+  expect(page.getByRole('button', { name: 'Shed, 2 to place' })).toHaveTextContent('Shed, 2 to place')
+  expect(page.getByRole('radiogroup', { name: 'Shop view' }).querySelector('svg')).not.toBeNull()
+  window.matchMedia = original
+})
+
 test('a first tap on Buy shows a bar for the confirm window, which goes with it', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const user = userEvent.setup()

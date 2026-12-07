@@ -652,11 +652,15 @@ export class FarmScene3D implements Surface {
   }
 
   // The first open of a garden day eases from a wide shot of the whole farm down to the home view. Reduced motion, a
-  // later open that day and arranging open at the home view straight away.
+  // later open that day and arranging open at the home view straight away. The yard switch names the opening view's
+  // yard from the start.
   open(timezone: string) {
-    if (this.editing || reducedMotion() || !claimShot(timezone)) return this.frameHome()
-    this.camera.overview(() => this.overviewBoxes(), true)
-    this.shot = new OpeningShot(this.camera, () => this.homeView())
+    if (this.editing || reducedMotion() || !claimShot(timezone)) this.frameHome()
+    else {
+      this.camera.overview(() => this.overviewBoxes(), true)
+      this.shot = new OpeningShot(this.camera, () => this.homeView())
+    }
+    this.yardInView()
   }
 
   private homeView(): Box[] {
@@ -818,9 +822,13 @@ export class FarmScene3D implements Surface {
     bridge.emit('yard-focused', areaId)
   }
 
-  // The yard nearest the middle of the uncovered area, told to the page when the view comes to rest.
+  // The yard nearest the middle of the uncovered area, told to the page when the view comes to rest. Through the
+  // opening shot it is the yard the shot comes down to.
   private yardInView() {
-    const nearest = this.nearestYard()
+    const home = this.shot && spanning(this.homeView())
+    const nearest = home
+      ? this.camera.nearest(chipYards(this.farm), { x: home.x + home.w / 2, z: home.y + home.h / 2 })
+      : this.nearestYard()
     if (nearest) this.reportYard(nearest.area_id)
   }
 

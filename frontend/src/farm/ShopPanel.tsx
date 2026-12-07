@@ -6,7 +6,7 @@ import type { CatalogueItem, FarmOut, HomeUpgrade } from '../api/types'
 import { ArmchairIcon, CheckIcon, ChevronIcon, CoinIcon, HomeIcon, ShedIcon, ShopIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
-import { Button, canHover, Segmented } from '../components/ui'
+import { Button, canHover, Segmented, useWide } from '../components/ui'
 import type { Season } from '../world/season'
 import { boughtBed } from '../beds/layout'
 import { GreenhouseBuild } from '../greenhouse/GreenhouseBuild'
@@ -149,6 +149,7 @@ export function ShopPanel({
   const client = useQueryClient()
   const [armed, setArmed] = useArmed()
   const [view, setView] = useState(tab)
+  const wide = useWide()
   const shelves = useRef<HTMLDivElement>(null)
   const buy = useMutation({
     mutationFn: (item: CatalogueItem) => api.buyItem(item.key),
@@ -245,11 +246,15 @@ export function ShopPanel({
       subtitle={
         <button
           type="button"
-          className="pressable flex min-h-11 w-fit items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 pr-3 pl-2 text-sm font-extrabold text-ink-soft"
+          aria-label={stored ? `Shed, ${stored} to place` : 'Shed'}
+          className={
+            'pressable tabular flex min-h-11 w-fit shrink-0 items-center gap-1.5 rounded-full bg-ink/[0.06] py-1 text-sm ' +
+            `font-extrabold text-ink-soft ${wide ? 'pr-3 pl-2' : 'min-w-11 justify-center px-3'}`
+          }
           onClick={onShed}
         >
           <ShedIcon size={16} />
-          {stored ? `Shed, ${stored} to place` : 'Shed'}
+          {wide ? (stored ? `Shed, ${stored} to place` : 'Shed') : stored || null}
         </button>
       }
       bar={
@@ -257,7 +262,11 @@ export function ShopPanel({
           label="Shop view"
           value={view}
           options={{ shop: 'Shop', home: 'Home', cottage: 'Cottage' }}
-          icon={(option) => ({ shop: <ShopIcon size={18} />, home: <HomeIcon size={18} />, cottage: <ArmchairIcon size={18} /> })[option]}
+          icon={
+            wide
+              ? (option) => ({ shop: <ShopIcon size={18} />, home: <HomeIcon size={18} />, cottage: <ArmchairIcon size={18} /> })[option]
+              : undefined
+          }
           onChange={(next) => {
             setView(next)
             shelves.current?.scrollIntoView({ block: 'start' })

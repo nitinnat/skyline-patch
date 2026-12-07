@@ -9,9 +9,9 @@ import { bridge } from './bridge'
 import { type Group, type Stroke, SWATCH, type Tool } from './landscape'
 
 const TABS: { group: Group; label: string; clear: string; hint: string }[] = [
-  { group: 'ground', label: 'Ground', clear: 'Grass', hint: 'Tap or drag to paint the grass.' },
+  { group: 'ground', label: 'Ground', clear: 'Grass', hint: 'Tap or drag to paint.' },
   { group: 'path', label: 'Paths', clear: 'Grass', hint: 'Drag a path. Corners join up.' },
-  { group: 'edge', label: 'Edges', clear: 'Clear', hint: 'Drag along the lines between squares.' },
+  { group: 'edge', label: 'Edges', clear: 'Clear', hint: 'Drag along the grid lines.' },
   { group: 'plant', label: 'Plants', clear: 'Dig up', hint: 'Tap a free square to plant it.' },
 ]
 
@@ -66,7 +66,7 @@ function Swatch({
       aria-pressed={chosen}
       onClick={onPick}
       className={
-        'pressable group grid w-[5.25rem] shrink-0 snap-start justify-items-center gap-1 rounded-[1rem] p-1.5 pb-1 outline-none ' +
+        'pressable group grid justify-items-center gap-1 rounded-[1rem] p-1.5 pb-1 outline-none ' +
         'transition-[background-color,transform] duration-150 ease-(--ease-out) focus-visible:ring-3 focus-visible:ring-coin ' +
         (chosen ? 'bg-cream shadow-chip ring-2 ring-leaf' : 'hover:bg-cream/60')
       }
@@ -152,7 +152,7 @@ export function LandscapeTray({ scene, onDone }: { scene: number; onDone: () => 
           <LeafIcon size={22} />
         </span>
         <div className="grid min-w-0 flex-1 leading-tight">
-          <p className="font-display text-[1.0625rem] font-semibold">
+          <p className="truncate font-display text-[1.0625rem] font-semibold">
             Landscape <span className="text-ink-soft">· {chosenName}</span>
           </p>
           <p
@@ -190,7 +190,8 @@ export function LandscapeTray({ scene, onDone }: { scene: number; onDone: () => 
           </button>
         ))}
       </div>
-      <div className="-mx-1 flex snap-x gap-1.5 overflow-x-auto overscroll-x-contain px-1 pb-0.5 [scrollbar-width:none]">
+      {/* Every sample shows whole, wrapping to a second row on a narrow phone rather than hiding past the tray's edge. */}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5">
         {materials.map(({ key, name, layer, price }) => (
           <Swatch key={key} label={name} price={price} chosen={tool.kind === key} onPick={() => pick({ kind: key, group: layer })}>
             <Chip kind={key} clear={false} />
