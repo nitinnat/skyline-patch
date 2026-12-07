@@ -10,6 +10,7 @@ import { useGardenMutation } from '../setup/useGardenMutation'
 import { type Answer, type CareEvents, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
 import { PotSheet } from '../garden/PotSheet'
 import { count, STAGE_LABELS } from '../labels'
+import { CropMark } from './CropMark'
 import {
   blockOf,
   type Block,
@@ -34,17 +35,6 @@ const SHOWN = 12
 
 const cropsKey = ['bed-crops']
 const dateLabel = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-
-function Dots({ perSquare, colour, size = 'size-full' }: { perSquare: number; colour: string; size?: string }) {
-  const columns = Math.ceil(Math.sqrt(perSquare))
-  return (
-    <span aria-hidden className={`grid place-items-center p-[12%] ${size}`} style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
-      {Array.from({ length: perSquare }, (_, i) => (
-        <span key={i} className="aspect-square w-[70%] rounded-full shadow-[inset_0_-1px_0_rgb(0_0_0/0.25)]" style={{ background: colour }} />
-      ))}
-    </span>
-  )
-}
 
 const squareOf = (target: EventTarget | null): Square | null => {
   const square = target instanceof Element ? target.closest<HTMLElement>('[data-square]') : null
@@ -96,7 +86,7 @@ function Squares({
         const plant = planting && plants.find(({ id }) => id === planting.plant_id)
         const chosen = block !== null && square.x >= block.x && square.x < block.x + block.w && square.y >= block.y && square.y < block.y + block.h
         const looked = planting !== undefined && planting.plant_id === viewing
-        const perSquare = planting && planting.count >= planting.w * planting.h ? planting.count / (planting.w * planting.h) : 1
+        const perSquare = planting ? planting.count / (planting.w * planting.h) : 0
         return (
           <button
             key={i}
@@ -107,17 +97,45 @@ function Squares({
             aria-label={`Square ${square.x + 1}, ${square.y + 1}${plant ? `: ${plant.name}` : ''}`}
             aria-pressed={chosen || looked}
             className={
-              'pressable relative aspect-square rounded-[0.3rem] bg-[#7a5638] bg-[radial-gradient(circle_at_30%_25%,#8d6646,transparent_70%)] ' +
+              'pressable relative aspect-square overflow-hidden rounded-[0.3rem] bg-[#7a5638] bg-[radial-gradient(circle_at_30%_25%,#8d6646,transparent_70%)] ' +
               (chosen ? 'ring-2 ring-sun ring-offset-1 ring-offset-[#b98d5c] brightness-125' : looked ? 'ring-2 ring-leaf' : '')
             }
+            style={{ gridColumn: square.x + 1, gridRow: square.y + 1 }}
             onClick={(event) => {
               if (event.detail !== 0) return
               onEvent({ type: 'press', square })
               onEvent({ type: 'release' })
             }}
           >
-            {plant && <Dots perSquare={Math.min(perSquare, 16)} colour={plant.look.fruit_color ?? plant.look.leaf_color} />}
+            {plant && perSquare >= 1 && <CropMark crop={plant} className="absolute inset-0 size-full scale-[1.3]" />}
+            {perSquare > 1 && (
+              <span className="absolute right-[6%] bottom-0 text-[0.625rem] leading-tight font-extrabold text-cream [text-shadow:0_1px_1px_rgb(0_0_0/0.6)]">
+                {perSquare}
+              </span>
+            )}
           </button>
+        )
+      })}
+      {bed.plantings.map((planting) => {
+        const plant = plants.find(({ id }) => id === planting.plant_id)
+        if (!plant || planting.count >= planting.w * planting.h) return null
+        const span = Math.round(Math.sqrt((planting.w * planting.h) / planting.count))
+        return (
+          <span
+            key={planting.plant_id}
+            data-block
+            aria-hidden
+            className="pointer-events-none grid"
+            style={{
+              gridColumn: `${planting.x + 1} / span ${planting.w}`,
+              gridRow: `${planting.y + 1} / span ${planting.h}`,
+              gridTemplateColumns: `repeat(${planting.w / span}, minmax(0, 1fr))`,
+            }}
+          >
+            {Array.from({ length: planting.count }, (_, k) => (
+              <CropMark key={k} crop={plant} className="size-full scale-110" />
+            ))}
+          </span>
         )
       })}
     </div>
@@ -183,8 +201,8 @@ function PlantForm({
             }
             onClick={() => setCrop(one)}
           >
-            <span className="grid size-6 shrink-0 rounded-[0.3rem] bg-[#7a5638]">
-              <Dots perSquare={one.span > 1 ? 1 : Math.min(one.per_square, 16)} colour={one.look.fruit_color ?? one.look.leaf_color} />
+            <span className="relative size-8 shrink-0 overflow-hidden rounded-[0.4rem] bg-[#7a5638]">
+              <CropMark crop={one} className="absolute inset-0 size-full scale-[1.3]" />
             </span>
             <span className="line-clamp-2 min-w-0 text-[0.8125rem] leading-tight font-bold">{one.name}</span>
           </button>
@@ -247,24 +265,24 @@ function BedSize({ bed, plants }: { bed: FarmBed; plants: TodayPlant[] }) {
     else resize.mutate(size)
   }
   const step = (label: string, value: number, most: number, change: (next: number) => BedFeet) => (
-    <div className="flex items-center justify-between gap-2">
-      <span className="font-bold">
-        {label}: {value} ft
+    <div className="flex items-center gap-1.5">
+      <span className="mr-0.5 text-sm font-bold">
+        {label} {value} ft
       </span>
-      <span className="flex gap-1.5">
-        <Button aria-label={`Less ${label.toLowerCase()}`} disabled={value <= 1 || resize.isPending} onClick={() => set(change(value - 1))}>
-          −
-        </Button>
-        <Button aria-label={`More ${label.toLowerCase()}`} disabled={value >= most || resize.isPending} onClick={() => set(change(value + 1))}>
-          +
-        </Button>
-      </span>
+      <Button size="sm" aria-label={`Less ${label.toLowerCase()}`} disabled={value <= 1 || resize.isPending} onClick={() => set(change(value - 1))}>
+        −
+      </Button>
+      <Button size="sm" aria-label={`More ${label.toLowerCase()}`} disabled={value >= most || resize.isPending} onClick={() => set(change(value + 1))}>
+        +
+      </Button>
     </div>
   )
   return (
-    <section aria-label="Bed size" className="grid gap-2 rounded-card bg-cream p-3.5 ring-1 ring-line">
-      {step('Width', bed.w, bed.max_w, (width_ft) => ({ width_ft, depth_ft: bed.h }))}
-      {step('Depth', bed.h, bed.max_h, (depth_ft) => ({ width_ft: bed.w, depth_ft }))}
+    <section aria-label="Bed size" className="grid gap-2 rounded-card bg-cream p-3 ring-1 ring-line">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        {step('Width', bed.w, bed.max_w, (width_ft) => ({ width_ft, depth_ft: bed.h }))}
+        {step('Depth', bed.h, bed.max_h, (depth_ft) => ({ width_ft: bed.w, depth_ft }))}
+      </div>
       {refused ? (
         <p role="alert" className="text-sm font-bold text-berry">
           {refused}
@@ -336,6 +354,8 @@ export function BedSheet({
   const { pot, day, onToast } = care
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
   const [more, setMore] = useState(false)
+  const [sizing, setSizing] = useState(false)
+  const planted = bed.plantings.length > 0
   const planning = composing(plan)
   const block = plan.kind === 'dragging' ? blockOf(plan.from, plan.to) : plan.kind === 'chosen' ? plan.block : null
   const viewing = plan.kind === 'viewing' ? pot.plants.find(({ id }) => id === plan.plantId) : undefined
@@ -357,9 +377,7 @@ export function BedSheet({
           <Squares bed={bed} plants={pot.plants} block={block} viewing={viewing?.id ?? null} tall={planning ? '9rem' : '22rem'} onEvent={send} />
           {!planning && (
             <p className="text-sm text-ink-soft">
-              {bed.plantings.length
-                ? 'Tap a planted square to see it, or drag across free squares to plant more.'
-                : 'Tap a square, or drag across several, to plant it.'}
+              {planted ? 'Tap a crop to see it, or drag over free squares to plant.' : 'Tap a square, or drag across several, to plant it.'}
             </p>
           )}
         </section>
@@ -367,8 +385,17 @@ export function BedSheet({
           <PlantForm bed={bed} block={block} day={day} onPlanted={() => send({ type: 'clear' })} onCancel={() => send({ type: 'clear' })} onToast={onToast} />
         )}
         {viewing && <PlantingCard bed={bed} plant={viewing} />}
-        {!planning && <BedSize bed={bed} plants={pot.plants} />}
-        {!planning && pot.plants.length > 0 && <Button onClick={() => setMore(true)}>Journals, stages and history</Button>}
+        {!planning && planted && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" aria-expanded={sizing} onClick={() => setSizing(!sizing)}>
+              Resize
+            </Button>
+            <Button size="sm" onClick={() => setMore(true)}>
+              Journals, stages and history
+            </Button>
+          </div>
+        )}
+        {!planning && (sizing || !planted) && <BedSize bed={bed} plants={pot.plants} />}
         {more && <PotSheet {...care} onClose={() => setMore(false)} />}
       </div>
     </Sheet>

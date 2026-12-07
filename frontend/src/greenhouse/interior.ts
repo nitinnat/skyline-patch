@@ -11,7 +11,7 @@ import { greenhouseGlass } from './glass'
 import { glasshouse } from './glasshouse'
 import { farmOutside } from './outside'
 import { type Tag, trayTags } from './tags'
-import { seedTray, TRAY, type TrayLook } from './trays'
+import { box, seedTray, TRAY, type TrayLook } from './trays'
 
 const BRICK = 0xa86a4f
 
@@ -32,26 +32,29 @@ const SLAT = 0xb98d5f
 const DARK = 0x6e4c30
 const IRON = 0x3c3834
 const LEAVES = [0x6f9d4f, 0x86b05e, 0x5d8a44]
-const BENCH_TOP = 0.82
-const BENCH_DEEP = 0.75
+const STAKE = 0xf1ece0
+export const BENCH_TOP = 0.82
+const BENCH_DEEP = 0.95
+const BENCH_IN = 0.045 + BENCH_DEEP / 2
 const EAVE = 2.45
 const RIDGE = 3.45
 // The glass stands on the middle of the knee wall, half its thickness outside the floor.
 const OUT = 0.15
-// Trays are drawn larger inside, where the camera stands close.
-const TRAY_SCALE = 1.25
+// Trays are drawn much larger inside, where they are what the room is for: a tray fills most of a bench's depth.
+const TRAY_SCALE = 1.8
+const BACK = 7 - BENCH_IN
 
 // Where each bench slot holds its tray, by slot: four along the north wall, two down the west and two down the east,
 // those turned to run along their wall. `by` is the bench the slot takes, `at` where he stands to tend it.
 const SLOTS: { x: number; z: number; turn: number; by: Point[]; at: Point }[] = [
-  { x: 1.0, z: 0.42, turn: 0, by: [{ x: 0, y: 0 }, { x: 1, y: 0 }], at: { x: 1, y: 1 } },
-  { x: 2.65, z: 0.42, turn: 0, by: [{ x: 2, y: 0 }, { x: 3, y: 0 }], at: { x: 2, y: 1 } },
-  { x: 4.3, z: 0.42, turn: 0, by: [{ x: 4, y: 0 }], at: { x: 4, y: 1 } },
-  { x: 5.95, z: 0.42, turn: 0, by: [{ x: 5, y: 0 }, { x: 6, y: 0 }], at: { x: 5, y: 1 } },
-  { x: 0.42, z: 1.65, turn: Math.PI / 2, by: [{ x: 0, y: 1 }, { x: 0, y: 2 }], at: { x: 1, y: 2 } },
-  { x: 0.42, z: 3.2, turn: Math.PI / 2, by: [{ x: 0, y: 3 }], at: { x: 1, y: 3 } },
-  { x: 6.58, z: 1.65, turn: Math.PI / 2, by: [{ x: 6, y: 1 }, { x: 6, y: 2 }], at: { x: 5, y: 2 } },
-  { x: 6.58, z: 3.2, turn: Math.PI / 2, by: [{ x: 6, y: 3 }], at: { x: 5, y: 3 } },
+  { x: 0.98, z: BENCH_IN, turn: 0, by: [{ x: 0, y: 0 }, { x: 1, y: 0 }], at: { x: 1, y: 1 } },
+  { x: 2.66, z: BENCH_IN, turn: 0, by: [{ x: 2, y: 0 }, { x: 3, y: 0 }], at: { x: 2, y: 1 } },
+  { x: 4.34, z: BENCH_IN, turn: 0, by: [{ x: 4, y: 0 }], at: { x: 4, y: 1 } },
+  { x: 6.02, z: BENCH_IN, turn: 0, by: [{ x: 5, y: 0 }, { x: 6, y: 0 }], at: { x: 5, y: 1 } },
+  { x: BENCH_IN, z: 1.86, turn: Math.PI / 2, by: [{ x: 0, y: 1 }, { x: 0, y: 2 }], at: { x: 1, y: 2 } },
+  { x: BENCH_IN, z: 3.54, turn: Math.PI / 2, by: [{ x: 0, y: 3 }], at: { x: 1, y: 3 } },
+  { x: BACK, z: 1.86, turn: Math.PI / 2, by: [{ x: 6, y: 1 }, { x: 6, y: 2 }], at: { x: 5, y: 2 } },
+  { x: BACK, z: 3.54, turn: Math.PI / 2, by: [{ x: 6, y: 3 }], at: { x: 5, y: 3 } },
 ]
 export const BENCH_SLOTS = SLOTS.length
 
@@ -86,8 +89,8 @@ function pendant(group: THREE.Group, f: Finishes, glows: Glows, x: number, z: nu
 
 // A grow light over the back bench: a slim bar on two wires, lit in the evening.
 function growLight(group: THREE.Group, f: Finishes, glows: Glows, x: number) {
-  block(group, glows.shade, 0xffffff, [1.3, 0.035, 0.09], [x, 1.85, 0.42], 0.01)
-  for (const end of [-0.55, 0.55]) block(group, f.matte, IRON, [0.008, 0.8, 0.008], [x + end, 2.27, 0.42], 0.003)
+  block(group, glows.shade, 0xffffff, [1.3, 0.035, 0.09], [x, 1.85, BENCH_IN], 0.01)
+  for (const end of [-0.55, 0.55]) block(group, f.matte, IRON, [0.008, 0.8, 0.008], [x + end, 2.27, BENCH_IN], 0.003)
 }
 
 export function furnishGreenhouse(_level: number, f: Finishes, glows: Glows): Fixtures {
@@ -112,13 +115,13 @@ export function furnishGreenhouse(_level: number, f: Finishes, glows: Glows): Fi
   const glazing = merged(frame)
   glazing.add(...merged(panes).children)
   glazing.traverse((part) => (part.raycast = () => {}))
-  bench(group, f, 3.5, 0.42, 6.6, BENCH_DEEP)
-  for (const x of [0.42, 6.58]) bench(group, f, x, 2.4, BENCH_DEEP, 2.7)
-  for (const [x, z] of [[1.6, 0.36], [5.1, 0.34]] as const) pots(group, f, [x, 0.27, z], 1.3, 3)
-  pots(group, f, [0.36, 0.27, 2.9], 1.3, 2)
-  wateringCan(group, f, 0.3, 0.05, 4.45)
-  round(group, f.matte, 0x5b6e64, [0.3, 0.27, 0.8], [6.55, 0.4, 4.45], 20)
-  round(group, f.glossy, 0x2e3a35, [0.29, 0.29, 0.02], [6.55, 0.79, 4.45], 20)
+  bench(group, f, 3.5, BENCH_IN, 6.6, BENCH_DEEP)
+  for (const x of [BENCH_IN, BACK]) bench(group, f, x, 2.7, BENCH_DEEP, 3.3)
+  for (const [x, z] of [[1.6, 0.44], [5.1, 0.42]] as const) pots(group, f, [x, 0.27, z], 1.3, 3)
+  pots(group, f, [0.44, 0.27, 3.1], 1.3, 2)
+  wateringCan(group, f, 0.3, 0.05, 4.65)
+  round(group, f.matte, 0x5b6e64, [0.27, 0.25, 0.8], [6.6, 0.4, 4.68], 20)
+  round(group, f.glossy, 0x2e3a35, [0.26, 0.26, 0.02], [6.6, 0.79, 4.68], 20)
   for (const [x, z] of [[0.55, 0.55], [6.45, 0.55]] as const) basket(group, f, x, z)
   for (const x of [2.3, 4.7]) pendant(group, f, glows, x, 2.5)
   for (const x of [1.85, 5.15]) growLight(group, f, glows, x)
@@ -152,8 +155,9 @@ export const traysIn = ({ greenhouse }: FarmOut, season: Season) => [
   season,
 ]
 
-// The trays on the benches, each with a tag naming what is sown in it at its front, a station at every slot (one with a
-// tray opens the greenhouse at that tray), and the farm outside the glass in its season.
+// The trays on the benches, each with a tag naming what is sown in it, a station at every slot (one with a tray opens
+// the greenhouse at that tray), and the farm outside the glass in its season. Each tag stands on a stake, a back bench
+// one raised behind its tray and a side bench one at its tray's near end.
 export function displayGreenhouse(keys: string[], f: Finishes): { group: THREE.Group; stations: Station[] } {
   const group = new THREE.Group()
   const tags: Tag[] = []
@@ -161,9 +165,13 @@ export function displayGreenhouse(keys: string[], f: Finishes): { group: THREE.G
     const shown: Shown = JSON.parse(keys[slot])
     if (shown) {
       seedTray(group, f.matte, shown, [x, BENCH_TOP + 0.018, z], turn).scale.setScalar(TRAY_SCALE)
-      const front = ((turn ? TRAY.across : TRAY.deep) * TRAY_SCALE) / 2 + 0.08
-      const inward = turn ? Math.sign(3.5 - x) * 0.14 : 0
-      if (shown.names.length) tags.push({ names: shown.names, at: [x + inward, BENCH_TOP + 0.04, z + front] })
+      if (shown.names.length) {
+        const [sx, sz, tall] = turn
+          ? [x + Math.sign(3.5 - x) * 0.12, z + (TRAY.across * TRAY_SCALE) / 2 + 0.02, 0.3]
+          : [x, z - (TRAY.deep * TRAY_SCALE) / 2 + 0.02, 0.55]
+        box(group, f.matte, STAKE, [0.03, tall, 0.02], [sx, BENCH_TOP + tall / 2, sz])
+        tags.push({ names: shown.names, at: [sx, BENCH_TOP + tall, sz] })
+      }
     }
     const opens: Opens = shown ? { kind: 'greenhouse', tray: shown.id } : { kind: 'greenhouse' }
     return { at, by, opens }

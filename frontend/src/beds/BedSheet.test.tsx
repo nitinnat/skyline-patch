@@ -55,6 +55,18 @@ test('an empty bed shows a square for every square foot and asks for a tap or a 
 
   expect(within(screen.getByRole('group', { name: 'Bed squares' })).getAllByRole('button')).toHaveLength(16)
   expect(screen.getByText('Tap a square, or drag across several, to plant it.')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Bed size' })).toBeInTheDocument()
+})
+
+test('planted squares show their crop, one to a square with how many grow in it, and one over a sprawling crop’s block', () => {
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[1])
+  const marks = (name: string) => screen.getByRole('group', { name: 'Bed squares' }).querySelectorAll(`[data-crop="${name}"]`)
+
+  expect([marks('Zucchini').length, marks('Radish').length, marks('Carrot').length]).toEqual([1, 4, 3])
+  expect(marks('Zucchini')[0].closest('[data-block]')).toHaveStyle({ gridColumn: '1 / span 3', gridRow: '1 / span 3' })
+  expect(square(4, 1)).toHaveTextContent('16')
+  expect(square(1, 1)).toHaveTextContent('')
 })
 
 test('tapping a square, picking radish and planting it sows sixteen radishes in that square', async () => {
@@ -140,6 +152,7 @@ test('the bed is set to the owner’s real size, never past the size bought', as
   open(farm, bed)
   const user = userEvent.setup()
 
+  await user.click(screen.getByRole('button', { name: 'Resize' }))
   expect(screen.getByRole('button', { name: 'More width' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Less depth' }))
 
@@ -152,6 +165,7 @@ test('shrinking a bed over a planting is refused, naming the crop, and nothing i
   open(farm, farm.beds[1])
   const user = userEvent.setup()
 
+  await user.click(screen.getByRole('button', { name: 'Resize' }))
   await user.click(screen.getByRole('button', { name: 'Less depth' }))
   await user.click(screen.getByRole('button', { name: 'Less width' }))
 
@@ -176,6 +190,19 @@ test('while squares are being planted, the form and the squares share the sheet 
   expect(screen.queryByRole('region', { name: 'Bed size' })).toBeNull()
   expect(screen.queryByRole('group', { name: /Water the/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Resize' })).toBeInTheDocument()
+})
+
+test('a planted bed keeps its size behind Resize, so its care and squares come first', async () => {
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[0])
+  const user = userEvent.setup()
+  const resize = screen.getByRole('button', { name: 'Resize' })
+
+  expect(screen.queryByRole('region', { name: 'Bed size' })).toBeNull()
+  expect(screen.getByText('Tap a crop to see it, or drag over free squares to plant.')).toBeInTheDocument()
+  await user.click(resize)
+  expect(resize).toHaveAttribute('aria-expanded', 'true')
   expect(screen.getByRole('region', { name: 'Bed size' })).toBeInTheDocument()
 })
 

@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
-import type { CataloguePlant, Greenhouse, Sowing, TodayOut, Tray } from '../api/types'
+import type { CataloguePlant, FarmBed, Greenhouse, Sowing, TodayOut, Tray } from '../api/types'
 import { DropIcon, GreenhouseIcon, MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText, Field } from '../components/ui'
-import { count, plantNames } from '../labels'
+import { count, plantNames, SIZE_LABELS } from '../labels'
+import { FADE_BELOW, useMoreBelow } from './moreBelow'
+import { potChoices } from './potUp'
 import { EMPTY_TINT, freeRun, PHASE_TINTS, sowingLines } from './sowings'
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -58,6 +60,7 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
     enabled: query.trim().length > 1 && !chosen,
     placeholderData: keepPreviousData,
   })
+  const hits = useMoreBelow<HTMLUListElement>(found.data?.length ?? 0)
   const sow = useMutation({
     mutationFn: (plant: CataloguePlant) =>
       api.sow(tray.id, { catalogue_key: plant.key, variety: variety.trim() || null, cells, sown_on: day }),
@@ -82,7 +85,7 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <ul className="grid max-h-56 gap-1.5 overflow-y-auto">
+        <ul {...hits} aria-label="Seeds" className={`grid max-h-56 gap-1.5 overflow-y-auto ${FADE_BELOW}`}>
           {found.data?.map((plant) => (
             <li key={plant.key}>
               <button
@@ -139,8 +142,8 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
   )
 }
 
-// The garden's own pots, any of which a seedling can move up into.
-function PotPicker({ sowing, today, onDone }: { sowing: Sowing; today: TodayOut | undefined; onDone: () => void }) {
+// The garden's own pots a seedling can move up into, those that suit it first, each saying why.
+function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: TodayOut | undefined; beds: number[]; onDone: () => void }) {
   const client = useQueryClient()
   const potUp = useMutation({
     mutationFn: (potId: number) => api.potUp(sowing.plant_id, potId),
@@ -155,14 +158,17 @@ function PotPicker({ sowing, today, onDone }: { sowing: Sowing; today: TodayOut 
   useEffect(() => {
     shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [])
-  const areas = today?.areas.filter(({ kind }) => kind !== 'nursery') ?? []
-  const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
+  const choices = potChoices(sowing, today?.areas ?? [], beds)
+  const list = useMoreBelow<HTMLUListElement>(choices.length)
   return (
     <div ref={shown} className="grid gap-2 rounded-card bg-white/70 p-2.5 ring-1 ring-line">
-      <p className="text-sm font-bold">{`Pot up the ${sowing.name} into`}</p>
-      {pots.length ? (
-        <ul className="grid max-h-56 gap-1.5 overflow-y-auto">
-          {pots.map(({ pot, area }) => (
+      <p className="grid text-sm font-bold">
+        {`Pot up the ${sowing.name} into`}
+        <span className="text-xs font-semibold text-ink-soft">Empty pots with the room and light it likes come first.</span>
+      </p>
+      {choices.length ? (
+        <ul {...list} aria-label="Pots to move it into" className={`grid max-h-48 gap-1.5 overflow-y-auto ${FADE_BELOW}`}>
+          {choices.map(({ pot, area, suits, notes }) => (
             <li key={pot.id}>
               <button
                 type="button"
@@ -170,8 +176,18 @@ function PotPicker({ sowing, today, onDone }: { sowing: Sowing; today: TodayOut 
                 className="pressable grid min-h-11 w-full rounded-card bg-cream px-3 py-1.5 text-left shadow-chip ring-1 ring-line disabled:opacity-50"
                 onClick={() => potUp.mutate(pot.id)}
               >
-                <span className="font-extrabold">{pot.plants.length ? plantNames(pot.plants) : 'An empty pot'}</span>
-                <span className="text-xs font-semibold text-ink-soft">{area.name}</span>
+                <span className="flex items-center gap-2">
+                  <span className="flex-1 font-extrabold">
+                    {pot.plants.length ? `${SIZE_LABELS[pot.size]} pot with ${plantNames(pot.plants)}` : `Empty ${SIZE_LABELS[pot.size].toLowerCase()} pot`}
+                  </span>
+                  {suits && <span className="rounded-full bg-leaf/12 px-2 py-0.5 text-xs font-extrabold text-leaf-deep">Suits it</span>}
+                </span>
+                <span className="text-xs font-semibold text-ink-soft">
+                  {area.name}
+                  {notes.map(({ text, good }) => (
+                    <span key={text} className={good ? '' : 'text-berry'}>{` · ${text}`}</span>
+                  ))}
+                </span>
               </button>
             </li>
           ))}
@@ -231,14 +247,14 @@ type Doing = { kind: 'sow'; tray: number } | { kind: 'pot'; plant: number } | nu
 // The greenhouse's trays: what is sown where, when it should come up and be ready to move on, and the seedlings potted
 // up into the garden's pots. A tray's watering is a pot's, so Care opens its pot sheet.
 export function GreenhouseSheet({
-  farm: { greenhouse },
+  farm: { greenhouse, beds },
   today,
   focus,
   onCare,
   onClose,
   onCover,
 }: {
-  farm: { greenhouse: Greenhouse }
+  farm: { greenhouse: Greenhouse; beds: FarmBed[] }
   today: TodayOut | undefined
   focus?: number
   onCare: (trayId: number) => void
@@ -298,7 +314,7 @@ export function GreenhouseSheet({
                 <li key={sowing.plant_id} className="grid gap-2">
                   <SowingRow sowing={sowing} today={day} onPotUp={() => setDoing({ kind: 'pot', plant: sowing.plant_id })} />
                   {doing?.kind === 'pot' && doing.plant === sowing.plant_id && (
-                    <PotPicker sowing={sowing} today={today} onDone={() => setDoing(null)} />
+                    <PotPicker sowing={sowing} today={today} beds={beds.map(({ area_id }) => area_id)} onDone={() => setDoing(null)} />
                   )}
                 </li>
               ))}

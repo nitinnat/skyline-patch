@@ -41,6 +41,14 @@ const POST_WOOD = new THREE.Color(0xb27a50)
 const SOIL = [0x926a4b, 0xac835f]
 const LATTICE = 0xd8c39a
 const WHITE = new THREE.Color(0xffffff)
+// Warm soil and cedar take little of the blue moonlight, so after dark a bed sank far below the moonlit grass it matches
+// by day. As night falls the frame lifts from within by its own colour, this much at full dark.
+export const MOONLIT = 0.2
+export const moonlightAt = (glow: number) => MOONLIT * glow
+export const moonlit = (fragment: string) =>
+  fragment
+    .replace('#include <common>', '#include <common>\nuniform float uMoonlight;')
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uMoonlight;')
 
 function coloured(geometry: THREE.BufferGeometry, colorAt: (x: number, z: number, y: number) => THREE.Color) {
   geometry.deleteAttribute('uv')
@@ -214,6 +222,14 @@ const shareOf = (plants: number) => 2 ** Math.round(Math.log2(THREE.MathUtils.cl
 // at the stage it was last confirmed. A bed's crops are merged into one mesh per plant finish, so a bed is a handful of
 // draw calls however full. Bodies and crops are kept while the bed and season are unchanged.
 export class BedModels {
+  private readonly moonlight = { value: 0 }
+  private readonly frameMaterial = Object.assign(TINT.clone(), {
+    onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
+      shader.uniforms.uMoonlight = this.moonlight
+      shader.fragmentShader = moonlit(shader.fragmentShader)
+    },
+    customProgramCacheKey: () => 'bed-moonlit',
+  })
   private bodies = new Map<number, { key: string; body: THREE.Group }>()
   private crops = new Map<string, Crop>()
   private usedBodies = new Set<number>()
@@ -255,9 +271,10 @@ export class BedModels {
     if (kept?.key === key) return kept.body
     if (kept) this.free(kept.body)
     const body = new THREE.Group()
-    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), TINT)
+    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frameMaterial)
     frame.castShadow = frame.receiveShadow = true
     frame.name = 'bed-frame'
+    frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)
     const lists = new Map<Finish, THREE.BufferGeometry[]>()
     const matrix = new THREE.Matrix4()
@@ -321,6 +338,7 @@ export class BedModels {
   dispose() {
     this.bodies.forEach(({ body }) => this.free(body))
     this.crops.forEach((crop) => crop.parts.forEach((geometry) => geometry.dispose()))
+    this.frameMaterial.dispose()
     this.bodies.clear()
     this.crops.clear()
   }

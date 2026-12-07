@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.catalogue import get as catalogue_entry
+from app.catalogue.schemas import Entry
 from app.farm.catalogue import GREENHOUSE
 from app.greenhouse.catalogue import BENCH_TRAYS, TRAY_CELLS, TRAY_COLUMNS
 from app.greenhouse.models import Sowing
@@ -30,9 +31,13 @@ async def tray_sowings(session: AsyncSession, garden: Garden) -> list[tuple[Sowi
     return [(sowing, plant) for sowing, plant in rows]
 
 
-def outlook_of(sowing: Sowing, plant: Plant, today: date) -> SowingOutlook:
+def entry_of(plant: Plant) -> Entry | None:
     key = plant.care_profile.catalogue_key
-    entry = catalogue_entry(key) if key else None
+    return catalogue_entry(key) if key else None
+
+
+def outlook_of(sowing: Sowing, plant: Plant, today: date) -> SowingOutlook:
+    entry = entry_of(plant)
     return sowing_outlook(entry.growth if entry else None, sowing.sown_on, sowing.sprouted_on, today)
 
 
@@ -51,6 +56,7 @@ async def greenhouse_view(session: AsyncSession, garden: Garden, today: date) ->
     )
     sown: dict[int, list[dict[str, Any]]] = {}
     for sowing, plant in await tray_sowings(session, garden):
+        entry = entry_of(plant)
         sown.setdefault(plant.pot_id, []).append(
             {
                 "plant_id": plant.id,
@@ -61,6 +67,8 @@ async def greenhouse_view(session: AsyncSession, garden: Garden, today: date) ->
                 "cells": sowing.cells,
                 "sown_on": sowing.sown_on,
                 "sprouted_on": sowing.sprouted_on,
+                "light": entry.light if entry else plant.care_profile.light,
+                "spread_in": entry.look.spread_in if entry else None,
                 **asdict(outlook_of(sowing, plant, today)),
             }
         )
