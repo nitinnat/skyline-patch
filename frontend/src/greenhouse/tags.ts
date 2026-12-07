@@ -7,7 +7,7 @@ export interface Tag {
   at: [number, number, number]
 }
 
-export const TAG = { w: 0.95, h: 0.26, lean: 0.75 }
+export const TAG = { w: 1.2, h: 0.32, lean: 0.75 }
 const ROW = { w: 512, h: 140 }
 const SMALLEST = 44
 // Names share a tag only while they can all be written this large.
@@ -54,7 +54,16 @@ export function trayTags(tags: Tag[]) {
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 4
-  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.18 })
+  // Drawn last and over whatever stands in front, so the gardener tending a tray, or a glazing bar, never hides a name.
+  const material = new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.7,
+    emissive: 0xffffff,
+    emissiveMap: map,
+    emissiveIntensity: 0.18,
+    depthTest: false,
+    transparent: true,
+  })
   const quads = tags.map(({ at }, k) => {
     const quad = new THREE.PlaneGeometry(TAG.w, TAG.h)
     const uv = quad.attributes.uv

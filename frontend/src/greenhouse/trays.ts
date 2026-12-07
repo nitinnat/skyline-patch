@@ -71,7 +71,7 @@ function seedling(parent: THREE.Object3D, material: THREE.Material, sown: TrayLo
 // and fresh, paler compost in a sown one, a white label at the start of each sowing, and a seedling in each cell of
 // seeds that are up.
 export function seedTray(parent: THREE.Object3D, material: THREE.Material, tray: TrayLook, [x, y, z]: [number, number, number], turn = 0) {
-  const holder = new THREE.Group()
+  const holder = Object.assign(new THREE.Group(), { name: 'seed-tray' })
   holder.position.set(x, y, z)
   holder.rotation.y = turn
   const rows = Math.ceil(tray.cells / tray.columns)

@@ -3,7 +3,7 @@ import { buildShell, createFinishes, CUT } from '../interior/shell'
 import { entrance, key, reachable } from '../interior/plan'
 import { demoFarm, demoGreenhouseFarm, fullTrays, withGreenhouse } from '../test/handlers'
 import type { Glows } from '../interior/registry'
-import { BENCH_SLOTS, displayGreenhouse, furnishGreenhouse, GREENHOUSE, traysIn } from './interior'
+import { BENCH_SLOTS, BENCH_TOP, displayGreenhouse, furnishGreenhouse, GREENHOUSE, traysIn } from './interior'
 import * as THREE from 'three'
 
 const glows: Glows = {
@@ -89,12 +89,34 @@ test('its walls stop at the knee wall, and the glass above them and over the roo
   expect(hits).toEqual([])
 })
 
-test('each tray with seeds in it has a tag naming them at its front, all of them one mesh', () => {
+test('each tray with seeds in it has a tag naming them, all of them one mesh drawn over whatever stands in front', () => {
   const tagged = (farm: typeof demoFarm) => meshes(displayGreenhouse(traysIn(farm, 'summer'), createFinishes()).group).filter(({ name }) => name === 'tray-tags')
   const [tags] = tagged(withGreenhouse(demoFarm, fullTrays))
 
   expect(tags.geometry.index?.count).toBe(fullTrays.length * 6)
+  expect(tags.material instanceof THREE.Material && [tags.material.depthTest, tags.material.transparent], 'drawn over the gardener').toEqual([false, true])
   expect(tagged(demoFarm)).toEqual([])
+})
+
+test('trays stand large on the benches, apart and inside the glass, the back bench tags raised behind their trays', () => {
+  const { group } = displayGreenhouse(traysIn(withGreenhouse(demoFarm, fullTrays), 'summer'), createFinishes())
+  group.updateMatrixWorld(true)
+  const trays = group.children.filter(({ name }) => name === 'seed-tray').map((tray) => new THREE.Box3().setFromObject(tray))
+  const [tags] = meshes(group).filter(({ name }) => name === 'tray-tags')
+  const position = tags.geometry.attributes.position
+  const tagBox = (k: number) => new THREE.Box3().setFromBufferAttribute(new THREE.Float32BufferAttribute(Array.from(position.array.slice(k * 12, k * 12 + 12)), 3))
+
+  expect(trays).toHaveLength(BENCH_SLOTS)
+  for (const [k, tray] of trays.entries()) {
+    const size = tray.getSize(new THREE.Vector3())
+    expect(Math.max(size.x, size.z), `tray ${k} is large`).toBeGreaterThanOrEqual(1.45)
+    expect(tray.min.x >= 0 && tray.max.x <= 7 && tray.min.z >= 0 && tray.max.z <= 5, `tray ${k} is inside`).toBe(true)
+    expect(trays.filter((other) => other !== tray && other.intersectsBox(tray)), `tray ${k} stands apart`).toEqual([])
+  }
+  for (const k of [0, 1, 2, 3]) {
+    expect(tagBox(k).max.z, `tag ${k} stands behind its tray`).toBeLessThan(trays[k].getCenter(new THREE.Vector3()).z)
+    expect(tagBox(k).min.y, `tag ${k} is raised`).toBeGreaterThan(BENCH_TOP + 0.15)
+  }
 })
 
 test('the farm outside the glass wears the season', () => {
