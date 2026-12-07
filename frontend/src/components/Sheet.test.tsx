@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { DIP_MS, Sheet, SNAPS, type Snap, type SnapAction, snapReducer, useSheetDip } from './Sheet'
 
@@ -156,4 +156,31 @@ test('a sheet that turns from wide to phone keeps its snap point controlled', ()
   rerender(sheet())
 
   expect(error.mock.calls.flat().join(' ')).not.toMatch(/uncontrolled/)
+})
+
+const barred = () => (
+  <Sheet title="Shop" subtitle={<button type="button">Shed</button>} bar={<div role="radiogroup" aria-label="Shop view" />} onClose={() => {}}>
+    <p>Inside</p>
+  </Sheet>
+)
+
+test('on a phone a sheet with a bar keeps its header to one row, the bar standing in for the title it still names', () => {
+  render(barred())
+
+  const header = screen.getByRole('radiogroup', { name: 'Shop view' }).closest('header')
+  expect(screen.getByRole('dialog', { name: 'Shop' })).toBeInTheDocument()
+  expect(screen.getByText('Shop')).toHaveClass('sr-only')
+  expect(header).toContainElement(screen.getByRole('button', { name: 'Shed' }))
+  expect(header).toContainElement(screen.getByRole('button', { name: 'Close' }))
+})
+
+test('on a wide screen the title shows and the bar sits under it', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => Object.assign(original(query), { matches: query === '(min-width: 1024px)' })
+
+  render(barred())
+
+  expect(screen.getByText('Shop')).not.toHaveClass('sr-only')
+  expect(screen.getByRole('radiogroup', { name: 'Shop view' }).closest('header')).toBeNull()
+  window.matchMedia = original
 })

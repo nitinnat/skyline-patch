@@ -774,6 +774,25 @@ test('a swatch name too long for one line wraps to a second, never cut short', a
   expect(label).toHaveClass('line-clamp-2')
 })
 
+test('the swatches wrap within the tray rather than scroll past its edge, so none is cut off on a phone', async () => {
+  const { user } = await editFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+
+  const row = screen.getByRole('button', { name: /Flower border/ }).parentElement
+  expect(row).not.toHaveClass('overflow-x-auto')
+  expect(row?.className).toMatch(/grid-cols-\[repeat\(auto-fill/)
+})
+
+test('the ground hint does not name the surface, since the brush can be over grass or a deck', async () => {
+  const { user } = await editFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+
+  expect(screen.getByRole('status')).toHaveTextContent('Tap or drag to paint.')
+  expect(screen.getByRole('status')).not.toHaveTextContent(/grass/i)
+})
+
 test('a stroke the farm refuses is wiped from the ground and the tray says why', async () => {
   const { user } = await editFarm()
   const wiped = vi.fn()

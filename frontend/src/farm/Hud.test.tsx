@@ -1,11 +1,12 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { demoToday, demoWeatherNow } from '../test/handlers'
 import { seasonOn } from '../world/season'
-import { Dock, DockLink, WeatherSheet } from './Hud'
+import { Dock, DockLink, GardenChip, WeatherSheet } from './Hud'
 
-test('a dock tab tints on hover only where a pointer can hover, so a tap does not leave it tinted', () => {
+test('a dock tab tints on hover only where a fine pointer can hover, so a tap does not leave it tinted', () => {
   render(
     <MemoryRouter>
       <Dock>
@@ -14,7 +15,46 @@ test('a dock tab tints on hover only where a pointer can hover, so a tap does no
     </MemoryRouter>,
   )
 
-  expect(screen.getByRole('link', { name: 'Setup' })).toHaveClass('[@media(hover:hover)]:hover:bg-white/50')
+  expect(screen.getByRole('link', { name: 'Setup' })).toHaveClass('[@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/50')
+})
+
+test('a press on the Setup tab takes no focus, so no ring stays on it after a tap elsewhere', async () => {
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <Dock>
+        <DockLink icon={null} label="Setup" to="/setup" />
+      </Dock>
+    </MemoryRouter>,
+  )
+  const setup = screen.getByRole('link', { name: 'Setup' })
+
+  await user.pointer({ keys: '[MouseLeft>]', target: setup })
+
+  expect(setup).not.toHaveFocus()
+})
+
+const chip = (choice: 'live' | 'snow') => (
+  <GardenChip
+    name="Garden"
+    place="Prairie Town, Kansas"
+    latitude={40}
+    longitude={-100}
+    today={demoToday}
+    now={demoWeatherNow}
+    choice={choice}
+    onOpen={() => {}}
+  />
+)
+
+test('the weather chip names the town for live weather and drops it for a chosen sky, leaving the room to Not live', () => {
+  const { rerender } = render(chip('live'))
+  expect(screen.getByText(/Prairie Town/)).toBeInTheDocument()
+
+  rerender(chip('snow'))
+
+  expect(screen.queryByText(/Prairie Town/)).not.toBeInTheDocument()
+  expect(screen.getByText('Not live')).toBeInTheDocument()
 })
 
 test('the weather sheet reports the cover it takes to the farm, and clears it once it closes', () => {

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Condition, TodayOut, WeatherNow } from '../api/types'
@@ -86,7 +86,8 @@ export function GardenChip({ onOpen, ...props }: ChipProps & { onOpen: () => voi
   const condition = now?.condition ?? 'unknown'
   const forecast = today?.weather
   const temperature = now?.temperature_f
-  const town = place?.split(',')[0]
+  // A chosen sky is not the town's weather, and the Not live badge needs the room.
+  const town = choice === 'live' ? place?.split(',')[0] : undefined
   const sky = conditionLabel(choice, condition).toLowerCase()
   const summary =
     choice !== 'live' && now ? (
@@ -280,7 +281,10 @@ export function Headline({ text }: { text: string }) {
 const dockItem =
   'pressable relative grid min-w-16 place-items-center gap-0.5 rounded-[1.1rem] px-3 pt-2 pb-1.5 text-[0.8125rem] ' +
   'font-extrabold text-ink-soft aria-[current=page]:text-leaf-deep aria-pressed:bg-white/70 ' +
-  'aria-pressed:text-leaf-deep [@media(hover:hover)]:hover:bg-white/50'
+  'aria-pressed:text-leaf-deep [@media(hover:hover)_and_(pointer:fine)]:hover:bg-white/50'
+
+// A press never leaves the focus ring on a dock item: the farm under it takes no focus, so a ring would stay put.
+const noFocus = (event: MouseEvent) => event.preventDefault()
 
 export function DockButton({
   icon,
@@ -290,7 +294,7 @@ export function DockButton({
   ...props
 }: ComponentProps<'button'> & { icon: ReactNode; label: string; badge?: number | 'done' }) {
   return (
-    <button type="button" {...props} onMouseDown={(event) => event.preventDefault()} className={`${dockItem} ${className}`}>
+    <button type="button" {...props} onMouseDown={noFocus} className={`${dockItem} ${className}`}>
       {icon}
       <span>{label}</span>
       {badge === 'done' ? (
@@ -309,7 +313,7 @@ export function DockButton({
 
 export function DockLink({ icon, label, to }: { icon: ReactNode; label: string; to: string }) {
   return (
-    <Link to={to} className={dockItem}>
+    <Link to={to} onMouseDown={noFocus} className={dockItem}>
       {icon}
       <span>{label}</span>
     </Link>

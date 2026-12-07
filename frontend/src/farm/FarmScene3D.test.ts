@@ -1589,6 +1589,24 @@ test('the yard switch shows the yard nearest the middle of the view, also as he 
   expect(heard.at(-1)).toBe(near.area_id)
 })
 
+test('on a phone the yard switch names the yard the opening shot comes down to, from the start of the shot', () => {
+  localStorage.clear()
+  const farm = structuredClone(demoFarm)
+  const [near, far] = farm.layout.yards
+  for (const pot of farm.pots) pot.open_quest_kinds = pot.tile_x >= far.x ? ['water'] : []
+  const { scene } = mount(farm, 'summer', PHONE)
+  scene.focusYard(near.area_id)
+  run(scene, 3)
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+
+  scene.open(CHICAGO)
+  expect(heard).toEqual([far.area_id])
+  run(scene, 6)
+
+  expect(heard).toEqual([far.area_id])
+})
+
 test('tapping a pot opens it without the camera setting off after the hero', () => {
   const { scene } = mount()
   vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: first.tile_x, y: first.tile_y })
