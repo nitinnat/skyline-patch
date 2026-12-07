@@ -1,0 +1,52 @@
+import type { BedPlanting, FarmBed, FarmOut } from '../api/types'
+import { rng } from '../world/plants/kit'
+
+export interface CropSpot {
+  x: number
+  z: number
+  // The room one plant has, in feet a side: a quarter of a square for sixteen to a square, three for a 3x3 block.
+  room: number
+  yaw: number
+}
+
+export const bedOfPot = (farm: FarmOut, potId: number) => farm.beds.find(({ pot_id }) => pot_id === potId)
+export const bedOfDecoration = (farm: FarmOut, id: number | null) => farm.beds.find(({ decoration_id }) => decoration_id === id)
+
+// Rows of plants in a square foot: two cucumbers side by side, eight peas in two rows along a trellis, otherwise an
+// even grid of 1, 4, 9 or 16.
+function grid(perSquare: number) {
+  const columns = Math.ceil(Math.sqrt(perSquare))
+  return { columns, rows: Math.ceil(perSquare / columns) }
+}
+
+// Where each plant of a planting stands, from the bed's corner in its unturned frame, with a little give so the rows
+// look sown by hand.
+export function cropSpots({ plant_id, x, y, w, h, count }: BedPlanting): CropSpot[] {
+  const random = rng(plant_id)
+  const jitter = (room: number) => (random() - 0.5) * room * 0.16
+  if (count < w * h) {
+    const span = Math.round(Math.sqrt((w * h) / count))
+    return Array.from({ length: count }, (_, i) => {
+      const bx = x + (i % (w / span)) * span
+      const bz = y + Math.floor(i / (w / span)) * span
+      return { x: bx + span / 2, z: bz + span / 2, room: span, yaw: random() * Math.PI * 2 }
+    })
+  }
+  const { columns, rows } = grid(count / (w * h))
+  const room = 1 / Math.max(columns, rows)
+  const spots: CropSpot[] = []
+  for (let sz = 0; sz < h; sz++)
+    for (let sx = 0; sx < w; sx++)
+      for (let row = 0; row < rows; row++)
+        for (let column = 0; column < columns; column++)
+          spots.push({
+            x: x + sx + (column + 0.5) / columns + jitter(room),
+            z: y + sz + (row + 0.5) / rows + jitter(room),
+            room,
+            yaw: random() * Math.PI * 2,
+          })
+  return spots
+}
+
+export const plantedSquares = (bed: FarmBed) =>
+  new Set(bed.plantings.flatMap(({ x, y, w, h }) => Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`)))

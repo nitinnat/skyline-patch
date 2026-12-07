@@ -66,6 +66,7 @@ import {
   type Interaction,
   within,
   owned,
+  type Owned,
   panelAt,
   placeable,
   type Point,
@@ -85,6 +86,8 @@ import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from 
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { footprint, type Size, turned, yawOf } from './turns'
+import { BedModels, bedGhost } from '../beds/bedModel'
+import { bedOfDecoration, bedOfPot } from '../beds/layout'
 import { POSTCARD } from './postcard'
 import type { Placed } from './tour'
 import { frontOf } from './wildLand'
@@ -207,6 +210,7 @@ export class FarmScene3D implements Surface {
   private frozenUntil = 0
   private readonly glow = new Glow()
   private readonly living = new LivingDecorations(this.glow)
+  private readonly beds = new BedModels()
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private cat: ReturnType<typeof addCat> | null = null
@@ -379,8 +383,9 @@ export class FarmScene3D implements Surface {
     if (!this.ghost) bridge.emit('place-aim', null)
   }
 
-  private ghostModel(key: string) {
-    const model = isAnimated(key) ? this.living.preview(key) : decoration(key, this.glow)
+  private ghostModel({ decoration: { id }, item }: Owned) {
+    const { key } = item
+    const model = bedOfDecoration(this.farm, id) ? bedGhost(item) : isAnimated(key) ? this.living.preview(key) : decoration(key, this.glow)
     model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
     this.stage.scene.add(model)
     return model
@@ -390,7 +395,7 @@ export class FarmScene3D implements Surface {
     const chosen = owned(this.farm).find(({ decoration }) => decoration.id === id)
     const spot = chosen && this.spot(chosen.item)
     if (!chosen || !spot) return
-    const model = this.ghostModel(chosen.item.key)
+    const model = this.ghostModel(chosen)
     this.ghost = new PlaceGhost(id, chosen.item, model, spot, reducedMotion(), { turns: this.placeTurns })
     const { w, h } = this.ghost.size
     this.camera.reveal({ x: spot.x - 1, y: spot.y - 1, w: w + 2, h: h + 2 })
@@ -813,6 +818,8 @@ export class FarmScene3D implements Surface {
   thingUnder(clientX: number, clientY: number): Thing | null {
     const tile = this.tileUnder(clientX, clientY)
     const potId = this.potUnder(clientX, clientY, tile)
+    const bed = potId !== null && this.editing ? bedOfPot(this.farm, potId) : undefined
+    if (bed) return { kind: 'decoration', id: bed.decoration_id }
     if (potId !== null) return { kind: 'pot', id: potId }
     if (!this.editing) return null
     const picked = this.stage.pick(clientX, clientY, this.pickable)
@@ -1257,7 +1264,7 @@ export class FarmScene3D implements Surface {
     const { x, y, turns } = chosen.decoration
     if (x === null || y === null) return false
     const start = { x, y }
-    const model = this.ghostModel(chosen.item.key)
+    const model = this.ghostModel(chosen)
     const ghost = new PlaceGhost(id, chosen.item, model, start, reducedMotion(), { turns, from: 0 })
     this.face(ghost)
     this.carried = { ghost, start, grab: { x: x - tile.x, y: y - tile.y }, at: start, step: 'held' }
@@ -1598,7 +1605,7 @@ export class FarmScene3D implements Surface {
     const pots = this.plan.pots.map((planned) => {
       const { pot, x, z, bed } = planned
       const sheltered = this.cloches.get(pot.id) ?? pot.sheltered
-      const model = potModel({ ...planned, pot: { ...pot, sheltered } }, this.season)
+      const model = this.beds.model(planned, this.farm, this.season) ?? potModel({ ...planned, pot: { ...pot, sheltered } }, this.season)
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
       model.userData.rest = model.position.y
@@ -1610,6 +1617,7 @@ export class FarmScene3D implements Surface {
       }
       return model
     })
+    this.beds.sweep()
     const stages = new Map<number, Growth>()
     for (const [potId, model] of this.models)
       for (const plant of model.children) {
@@ -1643,7 +1651,11 @@ export class FarmScene3D implements Surface {
 
   // Every placed decoration but one being carried; the living ones merge into their layer.
   private drawDecorations() {
-    const shown = this.plan.decorations.filter(({ id }) => id !== this.carried?.ghost.id)
+    for (const { decoration_id, pot_id } of this.farm.beds) {
+      const model = this.models.get(pot_id)
+      if (model) model.visible = decoration_id !== this.carried?.ghost.id
+    }
+    const shown = this.plan.decorations.filter(({ id }) => id !== this.carried?.ghost.id && !bedOfDecoration(this.farm, id))
     const proxies = this.living.set(
       shown.filter(({ key }) => isAnimated(key)),
       this.farm,
@@ -1928,6 +1940,7 @@ export class FarmScene3D implements Surface {
     this.resize.disconnect()
     this.walker.dispose()
     this.living.dispose()
+    this.beds.dispose()
     this.life?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()
