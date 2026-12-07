@@ -12,7 +12,7 @@ from app.quests.router import headline
 from app.quests.titles import quest_title
 from app.weather.client import DayWeather
 from tests.conftest import DEFAULT_NOW
-from tests.fakes import HERB_LOOK
+from tests.fakes import HERB_LOOK, OWNERS_PLANTS
 
 D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
@@ -554,16 +554,17 @@ def test_headline(weather, expected):
     assert headline(weather, D) == expected
 
 
-@pytest.mark.parametrize(
-    "key", ["tomato-cherry", "sweet-cherry", "lemon", "banana-pepper", "chilli", "capsicum", "okra", "brinjal"]
-)
+@pytest.mark.parametrize("key", OWNERS_PLANTS)
 async def test_the_owners_real_plants_carry_an_expected_harvest(client, pot, key):
-    response = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": key, "stage": "seedling"})
+    response = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": key, "stage": "growing"})
     assert response.status_code == 201
 
     [plant] = (await today(client))["areas"][0]["pots"][0]["plants"]
 
-    assert re.fullmatch(r"(first )?fruit around [A-Z][a-z]+( \d{1,2})?", plant["expected"])
+    assert re.fullmatch(
+        r"fruit through the year|((first )?fruit|picking time, until) around [A-Z][a-z]+( \d{1,2})?(, \d{4})?",
+        plant["expected"],
+    )
 
 
 async def test_a_plant_with_no_catalogue_timing_expects_nothing(client, plant):

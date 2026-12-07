@@ -127,7 +127,7 @@ def ordered(days: tuple[int, int]) -> tuple[int, int]:
     return days
 
 
-DayCount = Annotated[int, Field(ge=0, le=1100)]
+DayCount = Annotated[int, Field(ge=0, le=7300)]
 Days = Annotated[tuple[DayCount, DayCount], AfterValidator(ordered)]
 Months = Annotated[list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=1, max_length=12)]
 

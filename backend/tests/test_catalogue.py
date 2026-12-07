@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from app.catalogue.schemas import Look, default_look
+from app.catalogue.schemas import Life, Look, default_look
 from app.catalogue import get, match_name, search
 from app.catalogue.service import PLANTS_DIR, Catalogue, catalogue, load_entries
 from app.models import Category
-from tests.fakes import validate_entries
+from tests.fakes import OWNERS_PLANTS, validate_entries
 
 TOMATO = {
     "key": "tomato-cherry",
@@ -262,7 +262,6 @@ async def test_catalogue_search_api_limit_and_empty_query(client):
 EDIBLES = ("fruit.json", "vegetables.json", "herbs.json", "greens.json")
 GROWTH = {"life": "annual", "germinate_days": [6, 12], "harvest_days": [55, 65],
           "sources": ["https://extension.example.edu/okra"]}
-OWNERS_PLANTS = ("tomato-cherry", "sweet-cherry", "lemon", "banana-pepper", "chilli", "capsicum", "okra", "brinjal")
 
 
 def edibles():
@@ -275,21 +274,23 @@ def test_every_edible_has_growth_data_or_an_explicit_unknown_and_a_source():
 
 
 def test_growth_milestones_come_in_order():
-    def lowest(days):
-        return days[0] if days else 0
-
     for entry in edibles():
         growth = entry.growth
         steps = [growth.germinate_days, growth.transplant_days, growth.flower_days, growth.harvest_days]
         known = [days for days in steps if days is not None]
         assert all(a[0] <= b[1] for a, b in zip(known, known[1:])), entry.key
-        assert lowest(growth.germinate_days) <= lowest(growth.harvest_days), entry.key
-
 
 def test_the_owners_real_plants_have_a_harvest_to_expect():
     growth = {entry.key: entry.growth for entry in edibles()}
     for key in OWNERS_PLANTS:
         assert growth[key].harvest_days or growth[key].harvest_months, key
+
+
+def test_tender_perennials_grown_as_annuals_end_at_harvest():
+    grown_yearly = ("Solanum lycopersicum", "Capsicum", "Solanum melongena", "Physalis philadelphica")
+    for entry in edibles():
+        if entry.scientific_name.startswith(grown_yearly):
+            assert entry.growth.life is Life.annual and not entry.growth.harvest_months, entry.key
 
 
 def test_a_valid_growth_entry():

@@ -34,6 +34,18 @@
       "flower_color": "#f4f0e8",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "harvest_days": [50, 90],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/cilantro-coriander/santo-cilantro-coriander-seed-919.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.indianspices.com/sites/default/files/cultivation_practices-Coriander-1.pdf"
+      ],
+      "note": "Leaf: Johnny's 50-55 d, UF/IFAS 90 d. Seed crop 90-110 d (ICAR-IISR varieties)."
     }
   },
   {
@@ -63,6 +75,16 @@
       "flower_color": "#f4f0e8",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "harvest_days": [50, 55],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/cilantro-coriander/calypso-cilantro-coriander-seed-3803.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ],
+      "note": "Calypso: 50-55 d to leaf, 120-150 d to seed; bolts ~3 weeks later than Santo."
     }
   },
   {
@@ -94,6 +116,14 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [80, 90],
+      "sources": [
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ],
+      "note": "UF/IFAS lists it as grown as an annual."
     }
   },
   {
@@ -122,6 +152,13 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=293779"
+      ],
+      "note": "Tender perennial (zones 9-11) grown from cuttings; treated as annual. No timing data found."
     }
   },
   {
@@ -154,6 +191,18 @@
       "flower_color": "#b48ac9",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [8, 12],
+      "transplant_days": [42, 60],
+      "harvest_days": [90, 155],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/holy-basil/holy-basil-seed-898.html",
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://plants.ces.ncsu.edu/plants/ocimum-tenuiflorum/"
+      ],
+      "note": "Johnny's 90-100 d from seed; KAU crop harvest 90-95 d after planting 6-8 wk seedlings. Grown as annual (tender)."
     }
   },
   {
@@ -184,6 +233,18 @@
       "flower_color": "#8a4f9a",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [8, 12],
+      "transplant_days": [42, 60],
+      "harvest_days": [90, 155],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/holy-basil/holy-basil-seed-898.html",
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://plants.ces.ncsu.edu/plants/ocimum-tenuiflorum/"
+      ],
+      "note": "Johnny's 90-100 d from seed; KAU crop harvest 90-95 d after planting 6-8 wk seedlings. Grown as annual (tender)."
     }
   },
   {
@@ -214,6 +275,18 @@
       "flower_color": "#c8b0d8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [8, 12],
+      "transplant_days": [42, 60],
+      "harvest_days": [90, 155],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/holy-basil/holy-basil-seed-898.html",
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://plants.ces.ncsu.edu/plants/ocimum-tenuiflorum/"
+      ],
+      "note": "Johnny's 90-100 d from seed; KAU crop harvest 90-95 d after planting 6-8 wk seedlings. Grown as annual (tender)."
     }
   },
   {
@@ -245,6 +318,13 @@
       "flower_color": "#e0d8c8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/ocimum-tenuiflorum/"
+      ],
+      "note": "Life by tender-tulsi rule; no reputable O. gratissimum timings found."
     }
   },
   {
@@ -274,6 +354,13 @@
       "flower_color": "#e8e0f0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/ocimum-tenuiflorum/"
+      ],
+      "note": "No O. kilimandscharicum timings found; Johnny's 'Kapoor Tulsi' is O. africanum, so not used."
     }
   },
   {
@@ -306,6 +393,19 @@
       "flower_color": "#f2eef2",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [42, 42],
+      "harvest_days": [60, 80],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/genovese-basil/genovese-basil-seed-911.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw5e9077b2/assets/information/basil-varieties-comparison-chart.pdf",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ],
+      "note": "Genovese types 68-74 d (Johnny's); UF/IFAS 60-80 d."
     }
   },
   {
@@ -335,6 +435,17 @@
       "flower_color": "#9a5fb5",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [42, 42],
+      "harvest_days": [64, 70],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/asian-basil/sweet-thai-basil-seed-945.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw5e9077b2/assets/information/basil-varieties-comparison-chart.pdf",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ]
     }
   },
   {
@@ -364,6 +475,17 @@
       "flower_color": "#f2eef2",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [42, 42],
+      "harvest_days": [60, 65],
+      "sources": [
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw5e9077b2/assets/information/basil-varieties-comparison-chart.pdf",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ],
+      "note": "Johnny's lemon types (Mrs. Burns' 60 d, Everleaf Lemon 65 d)."
     }
   },
   {
@@ -393,6 +515,17 @@
       "flower_color": "#e0b0d8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [42, 42],
+      "harvest_days": [70, 74],
+      "sources": [
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw5e9077b2/assets/information/basil-varieties-comparison-chart.pdf",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ],
+      "note": "Dark Opal 70, Red Rubin 72, Amethyst 74 d."
     }
   },
   {
@@ -421,6 +554,17 @@
       "flower_color": "#b08ad0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [42, 42],
+      "harvest_days": [65, 65],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/asian-basil/cinnamon-basil-seed-906.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw5e9077b2/assets/information/basil-varieties-comparison-chart.pdf",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ]
     }
   },
   {
@@ -451,6 +595,16 @@
       "flower_color": "#f2eef2",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "harvest_days": [50, 55],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/fine-leaf-basil/greco-a-palla-basil-seed-5464.html",
+        "https://www.johnnyseeds.com/herbs/basil/fine-leaf-basil/spicy-bush-basil-seed-907.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ]
     }
   },
   {
@@ -479,6 +633,16 @@
       "flower_color": "#f2eef2",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "harvest_days": [75, 75],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/basil/tuscany-basil-seed-3719.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ],
+      "note": "Johnny's Tuscany, a lettuce-leaf type."
     }
   },
   {
@@ -507,6 +671,13 @@
       "flower_color": "#9a6fc0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/ocimum-kilimandscharicum-x-basilicum/"
+      ],
+      "note": "Sterile hybrid, grown from cuttings."
     }
   },
   {
@@ -540,6 +711,20 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [10, 14],
+      "transplant_days": [42, 56],
+      "harvest_days": [60, 80],
+      "flower_months": [7, 8],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/mint/common-mint-herb-seed-831.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=257307"
+      ],
+      "note": "Johnny's common mint 70-80 d from seed; UF/IFAS 60 d."
     }
   },
   {
@@ -568,6 +753,13 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [7, 8],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281400"
+      ]
     }
   },
   {
@@ -597,6 +789,13 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [7, 8],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281542"
+      ]
     }
   },
   {
@@ -625,6 +824,14 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [7, 8],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281542"
+      ],
+      "note": "Flowering from species M. suaveolens."
     }
   },
   {
@@ -653,6 +860,12 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.rhs.org.uk/plants/41864/mentha-%C3%97-villosa/details"
+      ]
     }
   },
   {
@@ -681,6 +894,13 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [6, 8],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281454"
+      ]
     }
   },
   {
@@ -712,6 +932,16 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [100, 120],
+      "harvest_window_days": [60, 75],
+      "sources": [
+        "https://www.nhb.gov.in/pdf/aroma/mint/min001.pdf",
+        "https://www.nhb.gov.in/pdf/aroma/mint/min003.pdf"
+      ],
+      "note": "From stolon planting; second cut 60-75 d after the first (NHB)."
     }
   },
   {
@@ -740,6 +970,12 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.rhs.org.uk/plants/59137/mentha-pulegium/details"
+      ]
     }
   },
   {
@@ -769,6 +1005,12 @@
       "flower_color": "#e0c8e8",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.rhs.org.uk/plants/11049/mentha-longifolia/details"
+      ]
     }
   },
   {
@@ -803,6 +1045,17 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [90, 180],
+      "sources": [
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://www.nhb.gov.in/pdf/aroma/lemongrass/lem001.pdf",
+        "https://www.nhb.gov.in/pdf/aroma/lemongrass/lem003.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=285272"
+      ],
+      "note": "From planting slips/seedlings: KAU 90 d, NHB 4-6 months. Rarely flowers (MoBot)."
     }
   },
   {
@@ -831,6 +1084,15 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [180, 180],
+      "sources": [
+        "https://www.nhb.gov.in/pdf/aroma/citronella/cit001.pdf",
+        "https://www.nhb.gov.in/pdf/aroma/citronella/cit004.pdf"
+      ],
+      "note": "From planting slips; NHB figure is for Java citronella (C. winterianus)."
     }
   },
   {
@@ -859,6 +1121,14 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://www.nhb.gov.in/pdf/aroma/palmarosa/pal003.pdf"
+      ],
+      "note": "KAU: flowers 3.5-4 mo after transplanting; cut 7-10 d after flowering (NHB). Nursery age unsourced."
     }
   },
   {
@@ -890,6 +1160,15 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [540, 540],
+      "sources": [
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://plants.ces.ncsu.edu/plants/chrysopogon-zizanioides/"
+      ],
+      "note": "Roots harvested 18 months after planting slips (KAU)."
     }
   },
   {
@@ -930,6 +1209,13 @@
       "fruit_unripe_color": "#6fa040",
       "fruit_shape": "berry",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=286747"
+      ],
+      "note": "MoBot: seasonal bloomer, no fixed months."
     }
   },
   {
@@ -962,6 +1248,12 @@
       "fruit_unripe_color": "#6fa040",
       "fruit_shape": "berry",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=286747"
+      ]
     }
   },
   {
@@ -992,6 +1284,19 @@
       "flower_color": "#8aa0d8",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 21],
+      "transplant_days": [70, 84],
+      "harvest_days": [80, 100],
+      "flower_months": [6, 7],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/rosemary/rosemary-herb-seed-932.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=444418"
+      ],
+      "note": "80-100 d to stem tips, 120-180 d to bunches."
     }
   },
   {
@@ -1021,6 +1326,12 @@
       "flower_color": "#8aa0d8",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=444900"
+      ]
     }
   },
   {
@@ -1050,6 +1361,19 @@
       "flower_color": "#c8a0d0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 21],
+      "transplant_days": [56, 70],
+      "harvest_days": [90, 95],
+      "flower_months": [5, 7],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/thyme/german-winter-thyme-seed-940.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281450"
+      ]
     }
   },
   {
@@ -1078,6 +1402,13 @@
       "flower_color": "#c8a0d0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [7, 7],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=250328"
+      ]
     }
   },
   {
@@ -1107,6 +1438,18 @@
       "flower_color": "#d890c8",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 21],
+      "transplant_days": [56, 70],
+      "harvest_days": [90, 95],
+      "flower_months": [6, 7],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/thyme/creeping-thyme-seed-938.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281448"
+      ]
     }
   },
   {
@@ -1136,6 +1479,17 @@
       "flower_color": "#e0c0e0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 14],
+      "harvest_days": [80, 90],
+      "flower_months": [7, 10],
+      "sources": [
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281411"
+      ]
     }
   },
   {
@@ -1164,6 +1518,18 @@
       "flower_color": "#f4f0f0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 14],
+      "transplant_days": [56, 70],
+      "harvest_days": [80, 90],
+      "flower_months": [7, 7],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/oregano/greek-oregano-herb-seed-930.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=291752"
+      ]
     }
   },
   {
@@ -1192,6 +1558,12 @@
       "flower_color": "#e0c0e0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281411"
+      ]
     }
   },
   {
@@ -1223,6 +1595,18 @@
       "flower_color": "#f2eef0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "transplant_days": [56, 70],
+      "harvest_days": [80, 95],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/marjoram/sweet-marjoram-herb-seed-928.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ],
+      "note": "Hardy only zones 9-11, so grown as annual."
     }
   },
   {
@@ -1251,6 +1635,12 @@
       "flower_color": "#f4f0e0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://apps.cals.arizona.edu/arboretum/taxon.aspx?id=1292"
+      ]
     }
   },
   {
@@ -1285,6 +1675,13 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/plectranthus-amboinicus/"
+      ],
+      "note": "Tender perennial (zones 9-11) grown from cuttings; treated as annual."
     }
   },
   {
@@ -1318,6 +1715,13 @@
       "flower_color": "#f4f0e8",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IJSS/article/view/154862"
+      ],
+      "note": "No timing figures could be opened."
     }
   },
   {
@@ -1351,6 +1755,19 @@
       "flower_color": "#e8d040",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 14],
+      "harvest_days": [50, 80],
+      "flower_months": [6, 7],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/herbs-for-salad-mix/grosfruchtiger-leaf-fennel-seed-2395.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=275990"
+      ],
+      "note": "Leaf: Johnny's 50-60 d; UF/IFAS 80 d."
     }
   },
   {
@@ -1379,6 +1796,17 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "transplant_days": [28, 42],
+      "harvest_days": [75, 90],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/fennel/orazio-f1-fennel-seed-3273.html",
+        "https://www.johnnyseeds.com/vegetables/fennel/dragon-f1-fennel-seed-4613.html",
+        "https://www.johnnyseeds.com/vegetables/fennel/finale-organic-fennel-seed-5977G.html"
+      ],
+      "note": "Full-size bulb from direct seeding; baby bulbs 45-60 d."
     }
   },
   {
@@ -1412,6 +1840,18 @@
       "flower_color": "#e8d040",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 21],
+      "harvest_days": [40, 65],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/dill/bouquet-dill-seed-920.html",
+        "https://www.johnnyseeds.com/herbs/dill/fernleaf-dill-seed-921.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ],
+      "note": "Johnny's 40-60 d to leaf, 85-115 d to seed; UF/IFAS 40-65 d."
     }
   },
   {
@@ -1439,6 +1879,16 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "biennial",
+      "germinate_days": [14, 30],
+      "harvest_days": [70, 90],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/parsley/leaf-parsley/darki-green-parsley-seed-3513.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ]
     }
   },
   {
@@ -1466,6 +1916,16 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "biennial",
+      "germinate_days": [14, 30],
+      "harvest_days": [70, 90],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/parsley/leaf-parsley/giant-of-italy-parsley-seed-2390.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ]
     }
   },
   {
@@ -1494,6 +1954,19 @@
       "flower_color": "#c890d0",
       "flower_shape": "pom",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 14],
+      "transplant_days": [42, 56],
+      "harvest_days": [75, 85],
+      "flower_months": [4, 5],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/chives/polyvert-chive-seed-3733.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=282062"
+      ]
     }
   },
   {
@@ -1525,6 +1998,19 @@
       "flower_color": "#f4f2ee",
       "flower_shape": "pom",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 14],
+      "transplant_days": [42, 56],
+      "harvest_days": [75, 90],
+      "flower_months": [8, 9],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/chives/chinese-leeks-garlic-chives/chinese-leeks-garlic-chives-herb-seed-3299.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281738"
+      ]
     }
   },
   {
@@ -1555,6 +2041,19 @@
       "flower_color": "#9a8ad0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 21],
+      "transplant_days": [42, 56],
+      "harvest_days": [80, 90],
+      "flower_months": [6, 6],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/sage/common-sage-herb-seed-934.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281464"
+      ]
     }
   },
   {
@@ -1582,6 +2081,13 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [5, 6],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=250500"
+      ]
     }
   },
   {
@@ -1610,6 +2116,13 @@
       "flower_color": "#d8282a",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [8, 10],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=292043"
+      ]
     }
   },
   {
@@ -1638,6 +2151,19 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 14],
+      "transplant_days": [42, 56],
+      "harvest_days": [70, 70],
+      "flower_months": [6, 8],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/lemon-balm/lemon-balm-herb-seed-766.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281399"
+      ]
     }
   },
   {
@@ -1666,6 +2192,13 @@
       "flower_color": "#f4f0f2",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [7, 9],
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=291522"
+      ]
     }
   },
   {
@@ -1697,6 +2230,18 @@
       "flower_color": "#f4f2ee",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 21],
+      "harvest_days": [100, 120],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/stevia/stevia-herb-seed-2305.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://plants.ces.ncsu.edu/plants/stevia-rebaudiana/"
+      ],
+      "note": "Tender perennial (zones 9-11) grown as annual."
     }
   },
   {
@@ -1727,6 +2272,17 @@
       "flower_color": "#f4f2ec",
       "flower_shape": "daisy",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [10, 14],
+      "transplant_days": [28, 42],
+      "harvest_days": [60, 65],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/chamomile/common-chamomile-herb-seed-914.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ]
     }
   },
   {
@@ -1755,6 +2311,17 @@
       "flower_color": "#f4f2ec",
       "flower_shape": "daisy",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [10, 14],
+      "harvest_days": [60, 65],
+      "flower_months": [6, 9],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/chamomile/roman-chamomile-herb-seed-881.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=277709"
+      ]
     }
   },
   {
@@ -1783,6 +2350,14 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=277563",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=256946"
+      ],
+      "note": "French tarragon ('Sativa') rarely flowers; grown from divisions."
     }
   },
   {
@@ -1812,6 +2387,15 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 21],
+      "harvest_days": [80, 85],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/shiso/green-shiso-herb-seed-948.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf"
+      ]
     }
   },
   {
@@ -1840,6 +2424,17 @@
       "flower_color": "#5a7fd8",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [50, 120],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/borage/borage-borage-seed-912.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ],
+      "note": "Johnny's 50-60 d (harvest as it begins to flower); UF/IFAS 120 d."
     }
   },
   {
@@ -1869,6 +2464,19 @@
       "flower_color": "#e8e0f0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 10],
+      "transplant_days": [42, 56],
+      "harvest_days": [75, 85],
+      "flower_months": [5, 9],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/catnip/catnip-herb-seed-916.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281406"
+      ]
     }
   },
   {
@@ -1902,6 +2510,15 @@
       "flower_color": "#b8c8e8",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "flower_days": [85, 90],
+      "harvest_days": [145, 150],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IJSS/article/view/154493"
+      ],
+      "note": "ICAR-NRCSS variety Ajmer Nigella-20; seed maturity."
     }
   },
   {
@@ -1933,6 +2550,18 @@
       "flower_color": "#f4e8ee",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [100, 150],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/herbs-for-salad-mix/cumin-herb-seed-2931.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.indianspices.com/sites/default/files/cultivation_practices-CUMIN-1.pdf"
+      ],
+      "note": "Seed harvest: Johnny's 100-115, ICAR-IISR varieties 100-140, UF/IFAS 150 d."
     }
   },
   {
@@ -1965,6 +2594,15 @@
       "flower_color": "#f4f2f6",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [150, 150],
+      "sources": [
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://plants.ces.ncsu.edu/plants/bacopa-monnieri/"
+      ],
+      "note": "From vine cuttings; KAU: recut every 3 months for up to 2 years."
     }
   },
   {
@@ -1997,6 +2635,13 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/centella-asiatica/"
+      ],
+      "note": "Perennial hardy only in zones 10-11; treated as annual."
     }
   },
   {
@@ -2032,6 +2677,16 @@
       "fruit_unripe_color": "#9cb070",
       "fruit_shape": "berry",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "harvest_days": [150, 200],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IndHort/article/download/119866/46104/473142",
+        "https://plants.ces.ncsu.edu/plants/withania-somnifera/"
+      ],
+      "note": "Root harvest 150-180 DAS (ICAR); var. Rakshita 180-200 d."
     }
   },
   {
@@ -2063,6 +2718,13 @@
       "flower_color": "#f08a2a",
       "flower_shape": "cup",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=292690"
+      ],
+      "note": "Tender perennial (zones 9-10) grown from cuttings; treated as annual."
     }
   },
   {
@@ -2093,6 +2755,17 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [2, 5],
+      "transplant_days": [42, 56],
+      "flower_days": [110, 115],
+      "harvest_days": [120, 125],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT282/pdf/lec13.pdf"
+      ],
+      "note": "TNAU HORT282 lecture notes on davana; harvest at 50% flowering"
     }
   },
   {
@@ -2121,6 +2794,14 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [150, 150],
+      "sources": [
+        "https://www.nhb.gov.in/pdf/aroma/patchouli/pat003.pdf"
+      ],
+      "note": "Tropical perennial treated as annual; first cut ~5 months after planting rooted cuttings, then every 3-4 months (NHB)."
     }
   },
   {
@@ -2151,6 +2832,18 @@
       "flower_color": "#f2d23a",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [10, 14],
+      "transplant_days": [49, 49],
+      "harvest_days": [100, 125],
+      "flower_months": [6, 7],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/rue/rue-herb-seed-974.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=286745"
+      ]
     }
   },
   {
@@ -2183,6 +2876,12 @@
       "flower_color": "#f4f2ec",
       "flower_shape": "daisy",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/eclipta-prostrata/"
+      ]
     }
   },
   {
@@ -2214,6 +2913,13 @@
       "flower_color": "#f2eef4",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IndHort/article/download/144764/52884/472689"
+      ],
+      "note": "No timing figures could be opened from a reputable source."
     }
   },
   {
@@ -2244,6 +2950,14 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=276172",
+        "https://plants.ces.ncsu.edu/plants/acorus-calamus/"
+      ],
+      "note": "MoBot lists it as non-flowering in cultivation."
     }
   },
   {
@@ -2274,6 +2988,13 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://gardeningsg.nparks.gov.sg/gardening-resource-library/pandan/"
+      ],
+      "note": "Tropical perennial grown from suckers; treated as annual."
     }
   },
   {
@@ -2305,6 +3026,14 @@
       "flower_color": "#f4f2ec",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "transplant_days": [75, 75],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IndHort/article/download/144782/52899/472709"
+      ],
+      "note": "ICAR-DMAPR trial: 75-d seedlings; roots harvested 6, 12 or 18 months after transplanting."
     }
   },
   {
@@ -2333,6 +3062,19 @@
       "flower_color": "#e8d870",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [10, 14],
+      "transplant_days": [42, 56],
+      "harvest_days": [90, 90],
+      "flower_months": [5, 6],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/lovage/lovage-herb-seed-927.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=275995"
+      ]
     }
   },
   {
@@ -2361,6 +3103,16 @@
       "flower_color": "#f6f4ee",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [10, 14],
+      "harvest_days": [60, 60],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/herbs-for-salad-mix/vertissimo-chervil-seed-2441.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf"
+      ]
     }
   },
   {
@@ -2389,6 +3141,17 @@
       "flower_color": "#5a6ad0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [5, 21],
+      "harvest_days": [85, 90],
+      "flower_months": [6, 9],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/hyssop/hyssop-herb-seed-896.html",
+        "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
+        "https://www.missouribotanicalgarden.org/PlantFinder/PlantFinderDetails.aspx?taxonid=281391"
+      ]
     }
   }
 ]

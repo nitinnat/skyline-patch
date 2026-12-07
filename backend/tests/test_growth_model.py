@@ -114,6 +114,23 @@ def test_the_expected_line_names_the_next_milestone_gently():
     assert expected_line(found, Stage.blooming, True, date(2026, 8, 21)) is None
 
 
+def test_a_plant_that_fruits_all_year_says_so():
+    year_round = Growth(life="perennial", flower_months=[2, 3], harvest_months=list(range(1, 13)), sources=SOURCE)
+    found = outlook(year_round, Stage.growing, SOWN, date(2026, 5, 10), {}, 40)
+
+    assert (found.stage, found.harvest_on, found.all_year) == (Stage.blooming, None, True)
+    assert expected_line(found, Stage.growing, True, date(2026, 5, 10)) == "fruit through the year"
+
+
+def test_a_date_in_a_later_year_names_the_year():
+    tree = Growth(life="perennial", germinate_days=(20, 40), harvest_days=(730, 1095), sources=SOURCE)
+
+    # 30 days from sowing as a seedling, so about 883 more days to its first fruit.
+    assert expected_line(outlook(tree, Stage.seedling, SOWN, SOWN, {}, 40), Stage.seedling, True, SOWN) == (
+        "first fruit around September 30, 2028"
+    )
+
+
 def test_a_seasonal_line_names_only_the_month():
     found = outlook(LEMON, Stage.growing, SOWN, date(2026, 3, 10), {}, 40)
 

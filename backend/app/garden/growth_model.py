@@ -11,7 +11,7 @@ from app.weather.client import DayWeather
 DAY = timedelta(days=1)
 # A day whose mean sits this far above the plant's cold limit grows a full day; cooler days grow a share of one.
 FULL_DAY_ABOVE_F = 20
-HORIZON = timedelta(days=3 * 365)
+HORIZON = timedelta(days=7300)
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,7 @@ class Outlook:
     harvest_on: date | None
     harvest_until: date | None
     seasonal: bool = False
+    all_year: bool = False
 
 
 def middle(days: Days | None) -> float | None:
@@ -122,15 +123,17 @@ def by_season(growth: Growth, today: date, south: bool) -> Outlook | None:
     flowering, harvesting = shifted(growth.flower_months), shifted(growth.harvest_months)
     flowers = season(flowering, today) if flowering else None
     harvest = season(harvesting, today) if harvesting else None
-    if flowers is None and harvest is None:
+    all_year = harvesting is not None and len(set(harvesting)) == 12
+    if flowers is None and harvest is None and not all_year:
         return None
-    in_season = any(run is not None and run[0] <= today for run in (flowers, harvest))
+    in_season = all_year or any(run is not None and run[0] <= today for run in (flowers, harvest))
     return Outlook(
         Stage.blooming if in_season else Stage.growing,
         flowers and flowers[0],
         harvest and harvest[0],
         harvest and harvest[1],
         seasonal=True,
+        all_year=all_year,
     )
 
 
@@ -152,17 +155,18 @@ def outlook(
     return by_days(growth, stage, since, today, temps, cold_limit_f)
 
 
-def around(day: date, seasonal: bool) -> str:
-    return f"{day:%B}" if seasonal else f"{day:%B} {day.day}"
-
-
 def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
-    first = "" if found.seasonal else "first "
+    def around(day: date) -> str:
+        named = f"{day:%B}" if found.seasonal else f"{day:%B} {day.day}"
+        return named if day.year == today.year or found.seasonal else f"{named}, {day.year}"
+
+    first, crop = "" if found.seasonal else "first ", "fruit" if fruiting else "harvest"
+    if found.all_year:
+        return f"{crop} through the year"
     if found.harvest_on and found.harvest_on > today:
-        return f"{first}{'fruit' if fruiting else 'harvest'} around {around(found.harvest_on, found.seasonal)}"
+        return f"{first}{crop} around {around(found.harvest_on)}"
     if found.flowers_on and found.flowers_on > today and stage is not Stage.blooming:
-        return f"{first}flowers around {around(found.flowers_on, found.seasonal)}"
+        return f"{first}flowers around {around(found.flowers_on)}"
     if found.harvest_until and found.harvest_until >= today:
-        crop = "picking" if fruiting else "harvest"
-        return f"{crop} time, until around {around(found.harvest_until, found.seasonal)}"
+        return f"{'picking' if fruiting else 'harvest'} time, until around {around(found.harvest_until)}"
     return None
