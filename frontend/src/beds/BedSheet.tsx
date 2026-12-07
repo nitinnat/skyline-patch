@@ -86,6 +86,9 @@ function Squares({
       onPointerDown={press}
       onPointerMove={move}
       onPointerUp={() => onEvent({ type: 'release' })}
+      // A tap's click comes after the sheet has made room for the planting form, and would land on whatever moved under
+      // the finger. The squares take the tap from its pointer events, so its click is cancelled.
+      onTouchEnd={(event) => event.preventDefault()}
     >
       {Array.from({ length: bed.w * bed.h }, (_, i) => {
         const square = { x: i % bed.w, y: Math.floor(i / bed.w) }
