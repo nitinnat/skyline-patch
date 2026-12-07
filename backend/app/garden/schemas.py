@@ -1,4 +1,4 @@
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -38,6 +38,8 @@ Longitude = Annotated[float, Field(ge=-180, le=180), AfterValidator(two_decimals
 PlaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 AreaSide = Annotated[int, Field(ge=1, le=60)]
 Cells = Annotated[int, Field(ge=1, le=60)]
+# The kinds Setup makes; the greenhouse makes its own area of seed trays when it is built.
+SetUpKind = Literal[AreaKind.balcony, AreaKind.bed, AreaKind.indoor]
 
 
 class Out(BaseModel):
@@ -162,7 +164,7 @@ class AreaCreate(BaseModel):
     depth_ft: AreaSide
     sun: Sun
     rain_reaches: bool
-    kind: AreaKind = AreaKind.balcony
+    kind: SetUpKind = AreaKind.balcony
     room: Room | None = None
 
     @model_validator(mode="after")
@@ -234,7 +236,7 @@ class AreaPatch(Patch):
     depth_ft: AreaSide = Field(default=None)
     sun: Sun = Field(default=None)
     rain_reaches: bool = Field(default=None)
-    kind: AreaKind = Field(default=None)
+    kind: SetUpKind = Field(default=None)
     room: Room | None = None
 
 

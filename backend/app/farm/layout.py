@@ -1,7 +1,8 @@
 """The farm map, drawn from the garden's areas. Rows from the top, with x growing right and y growing down:
 
     y 0-1    trees (the border is two tiles on every side)
-    y 2-4    cottage and shed from the left; the shop two tiles past the last yard's fence
+    y 2-4    cottage and shed from the left, then the greenhouse once built; the shop two tiles past the last yard's
+             fence, and past the greenhouse
     y 5      grass, with a path tile under each door
     y 6      the path, from the left border to the shop's door column; the hero spawns on it below the cottage door
     y 7      the top fence of every yard, with a path tile as the gate above the middle column of its pot cells
@@ -30,6 +31,7 @@ RING = 1
 YARD_Y = PATH_Y + 2 + RING
 COTTAGE_X, COTTAGE_W = 3, 5
 SHED_X, SHED_W = 10, 3
+GREENHOUSE_X, GREENHOUSE_W = SHED_X + SHED_W + 2, 4
 SHOP_MIN_X, SHOP_W = 15, 5
 FENCE_X = 3
 LANE = 2
@@ -81,6 +83,7 @@ class FarmLayout:
     cottage: Building
     shop: Building
     shed: Building
+    greenhouse: Building | None
     spawn: tuple[int, int]
     land: dict[str, Land]
     owned: frozenset[str]
@@ -129,14 +132,17 @@ def lands(width: int, height: int, owned: Set[str]) -> dict[str, Land]:
     }
 
 
-def build_layout(areas: Sequence[tuple[int, int, int]], owned: Set[str] = frozenset()) -> FarmLayout:
+def build_layout(
+    areas: Sequence[tuple[int, int, int]], owned: Set[str] = frozenset(), greenhouse: bool = False
+) -> FarmLayout:
     yards = {}
     fence_x = FENCE_X
     for area_id, width_ft, depth_ft in areas:
         yards[area_id] = Rect(fence_x + 1 + RING, YARD_Y, width_ft, depth_ft)
         fence_x += width_ft + 2 * RING + 2 + LANE
     cottage, shed = building(COTTAGE_X, COTTAGE_W), building(SHED_X, SHED_W)
-    shop = building(max(SHOP_MIN_X, fence_x), SHOP_W)
+    glass = building(GREENHOUSE_X, GREENHOUSE_W) if greenhouse else None
+    shop = building(max(SHOP_MIN_X, fence_x, GREENHOUSE_X + GREENHOUSE_W + 2 if glass else 0), SHOP_W)
     width = max(MIN_WIDTH, shop.rect.x + SHOP_W + 1 + BORDER)
     deepest = max((yard.h for yard in yards.values()), default=0)
     height = max(MIN_HEIGHT, YARD_Y + deepest + RING + 1 + OPEN_ROWS + BORDER)
@@ -155,7 +161,7 @@ def build_layout(areas: Sequence[tuple[int, int, int]], owned: Set[str] = frozen
     for rect in clearing:
         fill(rect, "g")
     fill(Rect(BORDER, PATH_Y, shop.door[0] + 1 - BORDER, 1), "p")
-    for house, tile in ((cottage, "C"), (shop, "S"), (shed, "H")):
+    for house, tile in [(cottage, "C"), (shop, "S"), (shed, "H")] + ([(glass, "G")] if glass else []):
         fill(house.rect, tile)
         grid[DOOR_Y][house.door[0]] = "p"
     for yard in yards.values():
@@ -174,6 +180,7 @@ def build_layout(areas: Sequence[tuple[int, int, int]], owned: Set[str] = frozen
         cottage,
         shop,
         shed,
+        glass,
         (cottage.door[0], PATH_Y),
         land,
         frozenset(owned),
@@ -194,7 +201,7 @@ def can_landscape(layout: FarmLayout, x: int, y: int, layer: str, taken: set[tup
     sides = ((x, y - 1), (x, y)) if layer == "edge_n" else ((x - 1, y), (x, y))
     kinds = [tile_at(layout, *side) for side in sides]
     stakes = {plot.stake for plot in layout.land.values()}
-    return "g" in kinds and not any(kind in "CSH" for kind in kinds) and not any(side in stakes for side in sides)
+    return "g" in kinds and not any(kind in "CSHG" for kind in kinds) and not any(side in stakes for side in sides)
 
 
 def can_place(layout: FarmLayout, x: int, y: int, taken: set[tuple[int, int]]) -> bool:

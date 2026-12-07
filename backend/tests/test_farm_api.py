@@ -249,7 +249,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
 
     assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "decorations",
                             "home_level", "home", "land", "landscape", "landscaping",
-                            "pieces", "furniture"}
+                            "pieces", "furniture", "greenhouse"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"
@@ -297,6 +297,7 @@ async def test_farm_layout_is_built_from_the_areas(client, area, other_area):
         "cottage": {"x": 3, "y": 2, "w": 5, "h": 3, "door": [5, 5]},
         "shop": {"x": 34, "y": 2, "w": 5, "h": 3, "door": [36, 5]},
         "shed": {"x": 10, "y": 2, "w": 3, "h": 3, "door": [11, 5]},
+        "greenhouse": None,
         "spawn": [5, 6],
     }
 

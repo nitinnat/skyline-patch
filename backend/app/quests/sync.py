@@ -13,6 +13,7 @@ from app.catalogue import get as catalogue_entry
 from app.clock import garden_today
 from app.garden.deps import LIVE_PLANTS
 from app.garden.growth_model import Outlook, outlook
+from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
 from app.weather.client import DayWeather
@@ -30,6 +31,8 @@ LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
 SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
 RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back")
+# Pots out of the weather: in a cottage room, or in a greenhouse seed tray.
+UNDER_GLASS = (AreaKind.indoor, AreaKind.nursery)
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
             garden.latitude < 0,
         )
 
+    sprouts = await expected_sprouts(session, garden, today)
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
@@ -142,7 +146,8 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
                     last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
                     light=plant.care_profile.light,
                     noticed=noticed.get(plant.id),
-                    outlook=growth_outlook(plant, pot, kind is AreaKind.indoor),
+                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS),
+                    sprouts_on=sprouts.get(plant.id),
                 )
                 for plant in pot.plants
             ),
@@ -150,7 +155,8 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
             last_soil_wet_on=latest.get((pot.id, LogAction.soil_wet)),
             created_on=day_of(pot.created_at),
             sheltered_spans=sheltered_spans(moves[pot.id], pot.sheltered, day_of(pot.created_at), today),
-            indoor=kind is AreaKind.indoor,
+            indoor=kind in UNDER_GLASS,
+            tray=kind is AreaKind.nursery,
         )
         for pot, sun, rain_reaches, kind in pots
     ]
