@@ -11,6 +11,8 @@ import type {
   CareProfile,
   CataloguePlant,
   CompleteIn,
+  Crop,
+  FarmBed,
   Decoration,
   FarmOut,
   Furniture,
@@ -31,6 +33,7 @@ import type {
   Plant,
   PlantChanged,
   PlantCreate,
+  PlantingIn,
   PlantingItem,
   PlantPatch,
   Pot,
@@ -159,6 +162,8 @@ export const api = {
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>
     send<Landscaped>('POST', '/farm/landscape', { kind, spots }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+  bedCrops: () => json<Crop[]>('/beds/crops'),
+  plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
   buyPiece: (item_key: string) => send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key }),
   placePiece: (id: number, spot: { interior: InteriorKey; x: number; y: number; turns: number }) =>
     send<Furniture>('POST', `/farm/furniture/${id}/place`, spot),

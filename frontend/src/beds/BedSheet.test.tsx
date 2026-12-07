@@ -1,0 +1,141 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { expect, test, vi } from 'vitest'
+import type { FarmBed, FarmOut, PlantingIn } from '../api/types'
+import { bedQuests, CROPS, plantedBeds, todayPot } from '../test/beds'
+import { demoFarm, server } from '../test/handlers'
+import { BedSheet } from './BedSheet'
+
+const DAY = '2026-01-15'
+
+function open(farm: FarmOut, bed: FarmBed, onToast = vi.fn()) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BedSheet
+        bed={bed}
+        pot={todayPot(farm, bed)}
+        quests={bed.plantings.length ? bedQuests(bed) : []}
+        day={DAY}
+        timezone="America/Chicago"
+        onToast={onToast}
+        onPaid={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </QueryClientProvider>,
+  )
+  return onToast
+}
+
+function emptyBed() {
+  const farm = plantedBeds(demoFarm)
+  const bed = { ...farm.beds[1], plantings: [] }
+  farm.pots = farm.pots.map((pot) => (pot.id === bed.pot_id ? { ...pot, plants: [] } : pot))
+  return { farm, bed }
+}
+
+const square = (x: number, y: number) => screen.getByRole('button', { name: new RegExp(`^Square ${x}, ${y}\\b`) })
+
+function planting() {
+  const sent: PlantingIn[] = []
+  server.use(
+    http.get('/api/beds/crops', () => HttpResponse.json(CROPS)),
+    http.post('/api/beds/:id/plantings', async ({ request }) => {
+      sent.push((await request.json()) as PlantingIn)
+      return HttpResponse.json({}, { status: 201 })
+    }),
+  )
+  return sent
+}
+
+test('an empty bed shows a square for every square foot and asks for a tap or a drag', () => {
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+
+  expect(within(screen.getByRole('group', { name: 'Bed squares' })).getAllByRole('button')).toHaveLength(16)
+  expect(screen.getByText('Tap a square, or drag across several, to plant it.')).toBeInTheDocument()
+})
+
+test('tapping a square, picking radish and planting it sows sixteen radishes in that square', async () => {
+  const sent = planting()
+  const { farm, bed } = emptyBed()
+  const onToast = open(farm, bed)
+  const user = userEvent.setup()
+
+  await user.click(square(2, 3))
+  await user.click(await screen.findByRole('radio', { name: /Radish/ }))
+
+  expect(screen.getByText('16 plants, 16 to a square.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Plant Radish' }))
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toEqual({ catalogue_key: 'radish', x: 1, y: 2, w: 1, h: 1, start: 'sow', on: DAY })
+  await vi.waitFor(() => expect(onToast).toHaveBeenCalledWith('Radish: 16 plants over 1 square.'))
+})
+
+test('a drag across squares chooses the block between them, and seedlings carry their planting-out day', async () => {
+  const sent = planting()
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+  document.elementFromPoint = () => square(2, 1)
+
+  fireEvent.pointerDown(square(1, 1))
+  fireEvent.pointerMove(square(1, 1), { buttons: 1 })
+  fireEvent.pointerUp(square(1, 1))
+  expect(screen.getByText('Plant 2 squares (2 x 1 ft)')).toBeInTheDocument()
+  await user.click(await screen.findByRole('radio', { name: /Lettuce/ }))
+  await user.click(screen.getByRole('radio', { name: 'Seedlings planted out' }))
+  fireEvent.change(screen.getByLabelText('Planted out on'), { target: { value: '2026-01-10' } })
+  await user.click(screen.getByRole('button', { name: 'Plant Lettuce' }))
+
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toEqual({ catalogue_key: 'lettuce', x: 0, y: 0, w: 2, h: 1, start: 'plant_out', on: '2026-01-10' })
+})
+
+test('a sprawling crop on too few squares is refused before it is sent', async () => {
+  planting()
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+
+  await user.click(square(1, 1))
+  await user.click(await screen.findByRole('radio', { name: /Zucchini/ }))
+
+  expect(screen.getByText('Each Zucchini needs a block of 3 x 3 squares.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Plant Zucchini' })).toBeDisabled()
+})
+
+test('a planted bed shows its one water quest for the whole bed and each planting when tapped', async () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  open(farm, bed)
+  const user = userEvent.setup()
+
+  expect(screen.getByRole('group', { name: 'Water the Vegetable bed' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Look in on the Tomato' })).toBeInTheDocument()
+  await user.click(square(7, 1))
+
+  const card = screen.getByRole('region', { name: 'Radish' })
+  expect(card).toHaveTextContent('32 plants over 2 squares')
+  expect(card).toHaveTextContent('Sown Jan 10')
+  expect(square(7, 1)).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the bed is set to the owner’s real size, never past the size bought', async () => {
+  const sizes: unknown[] = []
+  server.use(
+    http.patch('/api/areas/:id', async ({ request }) => {
+      sizes.push(await request.json())
+      return HttpResponse.json({})
+    }),
+  )
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[1])
+  const user = userEvent.setup()
+
+  expect(screen.getByRole('button', { name: 'More width' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Less depth' }))
+
+  await vi.waitFor(() => expect(sizes).toEqual([{ width_ft: 4, depth_ft: 3 }]))
+})

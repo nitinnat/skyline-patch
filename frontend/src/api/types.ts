@@ -537,6 +537,54 @@ export interface Sighting {
   first_seen_at: string
 }
 
+// The squares one planting covers from the bed's corner in its unturned frame, and how many plants grow there.
+export interface BedPlanting {
+  plant_id: number
+  x: number
+  y: number
+  w: number
+  h: number
+  count: number
+  sown_on: string | null
+  planted_out_on: string | null
+}
+
+// A vegetable bed: a decoration on the farm and the pot its plantings share. `w` and `h` are its size unturned,
+// `max_w` and `max_h` the size bought.
+export interface FarmBed {
+  decoration_id: number
+  pot_id: number
+  area_id: number
+  name: string
+  sun: Sun
+  w: number
+  h: number
+  max_w: number
+  max_h: number
+  plantings: BedPlanting[]
+}
+
+export interface Crop {
+  key: string
+  name: string
+  category: Category
+  model: ModelId | null
+  form: PlantForm
+  look: PlantLook
+  per_square: number
+  span: number
+}
+
+export interface PlantingIn {
+  catalogue_key: string
+  x: number
+  y: number
+  w: number
+  h: number
+  start: 'sow' | 'plant_out'
+  on: string
+}
+
 export interface FarmOut extends Progress {
   coins: number
   outfit: Outfit
@@ -546,6 +594,7 @@ export interface FarmOut extends Progress {
   indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
   decorations: Decoration[]
+  beds: FarmBed[]
   home_level: number
   home: HomeUpgrade[]
   land: Land[]

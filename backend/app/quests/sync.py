@@ -9,6 +9,8 @@ from sqlalchemy import and_, func, literal_column, or_, select, text, tuple_, up
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.beds.rules import emerged_on, with_beds
+from app.beds.store import bed_facts, planting_starts
 from app.catalogue import get as catalogue_entry
 from app.clock import garden_today
 from app.garden.deps import LIVE_PLANTS
@@ -106,12 +108,17 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
         )
     }
 
+    started = await planting_starts(session, garden)
+
     def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
         entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
+        growth = entry and entry.growth
+        planting = started.get(plant.id)
+        emerged = planting and min(emerged_on(planting.sown_on, planting.planted_out_on, growth), today)
         return outlook(
-            entry and entry.growth,
+            growth,
             plant.stage,
-            staged.get(plant.id) or day_of(plant.created_at or pot.created_at),
+            staged.get(plant.id) or emerged or day_of(plant.created_at or pot.created_at),
             today,
             {} if indoor else weather,
             plant.care_profile.min_temp_f,
@@ -187,7 +194,7 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         .execution_options(synchronize_session=False)
     )
     pots = await load_pot_facts(session, garden, today, weather)
-    drafts = generate_quests(pots, weather, today)
+    drafts = with_beds(generate_quests(pots, weather, today), pots, await bed_facts(session, garden), weather, today)
     todays_moves = (
         update(Quest)
         .where(Quest.garden_id == garden.id, Quest.day == today, Quest.kind.in_(MOVE_QUESTS))

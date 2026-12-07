@@ -18,6 +18,7 @@ import { now, runMotion } from '../world/motion'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
+import { plantedBeds } from '../test/beds'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -1667,4 +1668,34 @@ test('a finger flick keeps the view coasting after the finger lifts', () => {
 
   expect(scene.camera.focus.x - released.x).toBeGreaterThan(0.5)
   vi.useRealTimers()
+})
+
+test('a vegetable bed is drawn as its pot, frame and crops, and never again as a decoration', () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const { stage } = mount(farm)
+
+  const model = stage.scene.getObjectByName(`bed-${bed.pot_id}`)
+  expect(model?.getObjectByName('bed-frame')).toBeDefined()
+  expect(model?.getObjectByName('bed-crops')?.children.length).toBeGreaterThan(0)
+  expect(everything(stage.scene).filter(({ userData }) => userData.decorationId === bed.decoration_id)).toEqual([])
+})
+
+test('outside Arrange a tap on a bed opens it like a pot; in Arrange it is picked up like a decoration and hidden while carried', () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const decoration = farm.decorations.find(({ id }) => id === bed.decoration_id)
+  const { scene, stage } = mount(farm)
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: decoration?.x ?? 0, y: decoration?.y ?? 0 })
+
+  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: bed.pot_id })
+  scene.setEditMode(true)
+  const thing = scene.thingUnder(400, 300)
+  expect(thing).toEqual({ kind: 'decoration', id: bed.decoration_id })
+  const before = [...stage.scene.children]
+  expect(thing && scene.lift(thing, 400, 300)).toBe(true)
+
+  const [ghost] = added(stage, before)
+  expect(new THREE.Box3().setFromObject(ghost).getSize(new THREE.Vector3()).x).toBeCloseTo(bed.w, 1)
+  expect(stage.scene.getObjectByName(`bed-${bed.pot_id}`)?.visible).toBe(false)
 })

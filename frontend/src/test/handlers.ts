@@ -717,6 +717,7 @@ export const demoFarm: FarmOut = {
     { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
     { id: 2, item_key: 'lantern', x: null, y: null, turns: 0 },
   ],
+  beds: [],
   home_level: 0,
   home: [
     { key: 'window_boxes', name: 'Window boxes and shutters', level: 4, price: 250 },

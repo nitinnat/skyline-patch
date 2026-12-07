@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
 
-from app.farm.catalogue import CATALOGUE, HOME, LAND, Item, Plot, Upgrade
+from app.farm.catalogue import BEDS, CATALOGUE, HOME, LAND, Item, Plot, Upgrade
 from app.interior.catalogue import FURNITURE, Piece
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import MAX_FACTOR, SOIL_WET_NUDGE, level_progress
@@ -108,15 +108,28 @@ def year_of_weather(rng: random.Random, start: date, days: int) -> dict[date, Da
     return weather
 
 
+# A bed is planted the week it is bought: one more pot to water, and plants to look in on.
+BED_PLANTS = (("Tomato", Stage.growing), ("Basil", Stage.seedling))
+BED_KEYS = {bed.key for bed in BEDS}
+
+
+def plant(plant_id: int, name: str, stage: Stage) -> PlantFacts:
+    return PlantFacts(plant_id, name, stage, *PROFILES[name], None)
+
+
 def garden() -> dict[int, PotFacts]:
     pots = {}
     for sun, rain_reaches, planted in AREAS:
         for size, name, stage in planted:
-            interval, coldest, hottest, gust = PROFILES[name]
             pot_id = len(pots) + 1
-            plant = PlantFacts(pot_id, name, stage, interval, coldest, hottest, gust, None)
-            pots[pot_id] = PotFacts(pot_id, size, False, 1.0, sun, rain_reaches, (plant,), None, None)
+            planted = (plant(pot_id, name, stage),)
+            pots[pot_id] = PotFacts(pot_id, size, False, 1.0, sun, rain_reaches, planted, None, None)
     return pots
+
+
+def planted_bed(pot_id: int) -> PotFacts:
+    plants = tuple(plant(pot_id * 10 + i, name, stage) for i, (name, stage) in enumerate(BED_PLANTS))
+    return PotFacts(pot_id, PotSize.L, False, 1.0, Sun.S, True, plants, None, None)
 
 
 def answer(pot: PotFacts, quest: QuestDraft, pattern: Pattern, today: date) -> PotFacts:
@@ -148,8 +161,15 @@ def saved_for(ware: Ware) -> bool:
     return not season_of(ware) and ware.price > SAVED_FOR
 
 
+def bed_goal(ware: Ware) -> bool:
+    return ware in BEDS and not saved_for(ware)
+
+
 def on_shelf(level: int, season: Season, wanted: Counter[str]) -> list[Ware]:
-    return [ware for ware in WARES if wanted[ware.key] and in_stock(ware, level, season) and not saved_for(ware)]
+    return [
+        ware for ware in WARES
+        if wanted[ware.key] and in_stock(ware, level, season) and not saved_for(ware) and not bed_goal(ware)
+    ]
 
 
 def shop(coins: int, put_by: int, level: int, season: Season, wanted: Counter[str]) -> list[Ware]:
@@ -176,10 +196,15 @@ Goal = Plot | Upgrade | Ware
 
 
 def for_sale(level: int, goals: list[Goal], shelf: list[Ware]) -> Goal | None:
-    """The next home upgrade he has the level for, else the next plot: the home is the view he sees every day. Once
-    the shelf is empty too, the next piece he saves for."""
-    kinds = (Upgrade, Plot) if shelf else (Upgrade, Plot, Item, Piece)
-    return next((goal for kind in kinds for goal in goals if isinstance(goal, kind) and goal.level <= level), None)
+    """The next home upgrade he has the level for, else the next plot or vegetable bed: the home is the view he sees
+    every day, and a bed is a real one waiting to be planted. Once the shelf is empty too, the next piece he saves
+    for."""
+
+    def rank(goal: Goal) -> int:
+        return 1 if bed_goal(goal) else {Upgrade: 0, Plot: 1, Item: 2, Piece: 3}[type(goal)]
+
+    ready = [goal for goal in goals if goal.level <= level and (shelf == [] or rank(goal) < 2)]
+    return min(ready, key=rank, default=None)
 
 
 def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = DAYS) -> list[Day]:
@@ -189,7 +214,9 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
     weather = year_of_weather(rng, start, days)
     pots = garden()
     wanted = WANTED.copy()
-    goals: list[Goal] = sorted([*LAND, *HOME, *filter(saved_for, WARES)], key=lambda goal: goal.level)
+    goals: list[Goal] = sorted(
+        [*LAND, *HOME, *filter(bed_goal, BEDS), *filter(saved_for, WARES)], key=lambda goal: goal.level
+    )
     coins = xp = put_by = 0
     played = []
     for n in range(days):
@@ -216,6 +243,9 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
         bought = shop(coins, put_by, level, season, wanted)
         coins -= sum(item.price for item in bought)
         put_by = min(put_by, coins)
+        keys = (*((goal.key,) if reached else ()), *(item.key for item in bought))
+        for _ in range(sum(key in BED_KEYS for key in keys)):
+            pots[len(pots) + 1] = planted_bed(len(pots) + 1)
         played.append(
             Day(
                 day=n + 1,
@@ -228,7 +258,7 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
                 land=sum(plot not in goals for plot in LAND),
                 home=sum(upgrade not in goals for upgrade in HOME),
                 put_by=put_by,
-                bought=(*((goal.key,) if reached else ()), *(item.key for item in bought)),
+                bought=keys,
                 waiting=bool(shelf := on_shelf(level, season, wanted)) or for_sale(level, goals, shelf) is not None,
             )
         )

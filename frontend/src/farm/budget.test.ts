@@ -16,6 +16,7 @@ import { FarmScene3D } from './FarmScene3D'
 import { isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
+import { plantedBeds } from '../test/beds'
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
 const NOON = { elevation: 60, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 } as const
@@ -267,4 +268,18 @@ test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, 
   console.info(`[budget] ${season}: ${before.calls} calls before, ${after.calls} with its three pieces`)
 
   expect(after.calls - before.calls).toBeLessThanOrEqual(6)
+})
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('two vegetable beds planted in every square beside a full greenhouse, on the worst farm, stay inside the draw budget on a %s', async (_size, width, height) => {
+  const worst = fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays))
+  const before = await measure(width, height, 'summer', landscaped(worst))
+  const after = await measure(width, height, 'summer', landscaped(plantedBeds(worst, 'blooming')))
+  console.info(`[budget] beds ${width}x${height}: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  expect(after.calls - before.calls).toBeLessThanOrEqual(12)
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
+  expect(after.unnamed).toEqual([])
 })

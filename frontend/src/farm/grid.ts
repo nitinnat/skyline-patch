@@ -54,10 +54,12 @@ const neighbours = (at: Point) => DIRECTIONS.map((direction) => moved(at, direct
 export const pointOf = ([x, y]: [number, number]): Point => ({ x, y })
 const potAt = (farm: FarmOut, at: Point) => farm.pots.find(({ tiles }) => tiles.some((tile) => same(at, pointOf(tile))))
 
+// Each decoration with its catalogue item, a vegetable bed's at the size it is set to.
 export const owned = (farm: FarmOut): Owned[] =>
   farm.decorations.flatMap((decoration) => {
     const item = farm.catalogue.find(({ key }) => key === decoration.item_key)
-    return item ? [{ decoration, item }] : []
+    const bed = farm.beds.find(({ decoration_id }) => decoration_id === decoration.id)
+    return item ? [{ decoration, item: bed ? { ...item, w: bed.w, h: bed.h } : item }] : []
   })
 
 const placed = (farm: FarmOut, moving: number | null = null) =>
@@ -195,9 +197,15 @@ export function arrival(
   return { next, interaction: next ? null : interactionAt(farm, at) }
 }
 
+// A pot on the tile, other than the one a vegetable bed being moved carries with it.
+function potIn(farm: FarmOut, at: Point, moving: number | null) {
+  const pot = potAt(farm, at)
+  return pot !== undefined && pot.id !== farm.beds.find(({ decoration_id }) => decoration_id === moving)?.pot_id
+}
+
 export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | null = null) =>
   tileAt(farm, at) === 'g' &&
-  !potAt(farm, at) &&
+  !potIn(farm, at, moving) &&
   !forSale(farm, at) &&
   !laid(farm).has(spotKey({ ...at, layer: 'plant' })) &&
   !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))

@@ -16,6 +16,8 @@ import { grewLine, withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
+import { BedSheet } from '../beds/BedSheet'
+import { bedOfPot } from '../beds/layout'
 import { groundOf } from '../world/frost'
 import { gardenDay, previewSeason, type Season, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
@@ -325,6 +327,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const opened = overlay.kind === 'land' ? farm.land.find(({ key }) => key === overlay.key) : undefined
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
+  const bed = pot && bedOfPot(farm, pot.id)
   const open = today.data?.quests.filter(({ status }) => status === 'open').length
   const events = {
     onToast: show,
@@ -560,16 +563,30 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       )}
       {pot && today.data && (
         <ErrorBoundary label="This pot" className={sheetFallback}>
-          <PotSheet
-            key={pot.id}
-            pot={pot}
-            quests={today.data.quests}
-            day={today.data.day}
-            timezone={garden.timezone}
-            {...held}
-            {...events}
-            onClose={() => dispatch({ type: 'close', kind: 'pot' })}
-          />
+          {bed ? (
+            <BedSheet
+              key={pot.id}
+              bed={bed}
+              pot={pot}
+              quests={today.data.quests}
+              day={today.data.day}
+              timezone={garden.timezone}
+              {...held}
+              {...events}
+              onClose={() => dispatch({ type: 'close', kind: 'pot' })}
+            />
+          ) : (
+            <PotSheet
+              key={pot.id}
+              pot={pot}
+              quests={today.data.quests}
+              day={today.data.day}
+              timezone={garden.timezone}
+              {...held}
+              {...events}
+              onClose={() => dispatch({ type: 'close', kind: 'pot' })}
+            />
+          )}
         </ErrorBoundary>
       )}
       {overlay.kind === 'weather' && (

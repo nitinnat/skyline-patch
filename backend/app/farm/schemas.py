@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.beds.schemas import BedOut
 from app.garden.schemas import Out, PlantLook, Progress
 from app.greenhouse.schemas import GreenhouseOut
 from app.interior.catalogue import Spot as PieceSpot
@@ -182,6 +183,7 @@ class FarmOut(Progress):
     indoor_pots: list[IndoorPot]
     catalogue: list[ItemOut]
     decorations: list[DecorationOut]
+    beds: list[BedOut]
     home_level: int
     home: list[UpgradeOut]
     land: list[LandOut]

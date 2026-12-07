@@ -573,7 +573,38 @@ export function MarkIcon({ mark, ...p }: IconProps & { mark: Mark }) {
   return <Icon {...p} />
 }
 
+// A vegetable bed seen from above: cedar frame, dark soil and the square-foot lattice, a crop in some squares.
+function vegetableBed(columns: number, rows: number) {
+  const scale = 18 / Math.max(columns, rows)
+  const [w, h] = [columns * scale, rows * scale]
+  const [x, y] = [12 - w / 2, 12 - h / 2]
+  const crops = ['#8ab356', '#d8322a', '#6fae4a', '#e0892f']
+  return (
+    <>
+      <rect x={x - 1.4} y={y - 1.4} width={w + 2.8} height={h + 2.8} rx="1.2" fill="#b47c4d" stroke="#7a5236" />
+      <rect x={x} y={y} width={w} height={h} fill="#5a3e2b" />
+      {Array.from({ length: columns * rows }, (_, i) =>
+        (i * 7) % 3 === 0 ? null : (
+          <circle key={i} cx={x + (i % columns + 0.5) * scale} cy={y + (Math.floor(i / columns) + 0.5) * scale} r={scale * 0.3} fill={crops[i % crops.length]} />
+        ),
+      )}
+      <path
+        d={[
+          ...Array.from({ length: columns - 1 }, (_, i) => `M${x + (i + 1) * scale} ${y}v${h}`),
+          ...Array.from({ length: rows - 1 }, (_, j) => `M${x} ${y + (j + 1) * scale}h${w}`),
+        ].join('')}
+        stroke="#e2cfa6"
+        strokeWidth={0.6}
+      />
+    </>
+  )
+}
+
 const DECORATIONS: Record<string, ReactNode> = {
+  veg_bed_4x4: vegetableBed(2, 2),
+  veg_bed_4x8: vegetableBed(4, 2),
+  veg_bed_8x8: vegetableBed(4, 4),
+  veg_plot_16x16: vegetableBed(6, 6),
   window_boxes: (
     <>
       <path d="M8 4.5h8v9H8z" fill="#9fb8c8" stroke="#5a4130" />

@@ -9,6 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.beds.service import fit_bed, keep_bed
 from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.service import reconcile_decorations
 from app.garden.deps import get_area, get_plant, get_pot
@@ -156,7 +157,8 @@ async def update_area(
         setattr(area, field, value)
     if not in_its_room(area.kind, area.room):
         raise HTTPException(422, ROOM_RULE)
-    if not all(footprint.inside(area.width_ft, area.depth_ft) for footprint in footprints.values()):
+    inside = all(footprint.inside(area.width_ft, area.depth_ft) for footprint in footprints.values())
+    if not await fit_bed(session, garden, area) and not inside:
         raise HTTPException(409, "Move or remove the pots outside the new size first.")
     await reconcile_decorations(session, garden)
     await session.commit()
@@ -172,6 +174,7 @@ async def delete_area(
     now: datetime = Depends(get_now),
 ) -> None:
     await lock_area(session, area)
+    await keep_bed(session, area)
     area.removed_at = now
     logger.info("[remove_area] area=%s", area.id)
     await remove_pots(session, Pot.area_id == area.id, now)
