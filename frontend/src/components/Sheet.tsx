@@ -4,33 +4,56 @@ import { CloseIcon } from './icons'
 import { play } from './sound'
 import { useWide } from './ui'
 
+function CloseButton({ label }: { label: string }) {
+  return (
+    <Drawer.Close
+      aria-label={label}
+      className="pressable -mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink-soft"
+    >
+      <CloseIcon size={20} />
+    </Drawer.Close>
+  )
+}
+
+// On a phone a sheet with a bar keeps its header to one row: the bar stands in for the title, which only a screen
+// reader hears, so what the sheet shows starts as high as it can.
 export function SheetHeader({
   title,
   media,
   subtitle,
+  bar,
   close,
 }: {
   title: string
   media?: ReactNode
   subtitle?: ReactNode
+  bar?: ReactNode
   close: string
 }) {
-  return (
-    <header className="flex items-start gap-3.5 px-5 pt-2 pb-4 lg:pt-5">
-      {media}
-      <div className="grid min-w-0 flex-1 gap-1.5 pt-1">
-        <Drawer.Title className="font-display text-[1.5rem] leading-[1.1] font-semibold text-balance">
-          {title}
-        </Drawer.Title>
+  const wide = useWide()
+  if (bar && !wide)
+    return (
+      <header className="flex shrink-0 items-center gap-2 px-5 pt-1 pb-3">
+        <Drawer.Title className="sr-only">{title}</Drawer.Title>
+        <div className="min-w-0 flex-1">{bar}</div>
         {subtitle}
-      </div>
-      <Drawer.Close
-        aria-label={close}
-        className="pressable -mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink-soft"
-      >
-        <CloseIcon size={20} />
-      </Drawer.Close>
-    </header>
+        <CloseButton label={close} />
+      </header>
+    )
+  return (
+    <>
+      <header className="flex shrink-0 items-start gap-3.5 px-5 pt-1 pb-3 lg:pt-5 lg:pb-4">
+        {media}
+        <div className="grid min-w-0 flex-1 gap-1.5 pt-1">
+          <Drawer.Title className="font-display text-[1.375rem] leading-[1.1] font-semibold text-balance lg:text-[1.5rem]">
+            {title}
+          </Drawer.Title>
+          {subtitle}
+        </div>
+        <CloseButton label={close} />
+      </header>
+      {bar && <div className="shrink-0 px-5 pb-3">{bar}</div>}
+    </>
   )
 }
 
@@ -237,8 +260,7 @@ export function Sheet({
             }
           >
             <div aria-hidden className="mx-auto mt-2.5 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-ink/15 lg:hidden" />
-            <SheetHeader title={title} media={media} subtitle={subtitle} close={close} />
-            {bar && <div className="shrink-0 px-5 pb-3">{bar}</div>}
+            <SheetHeader title={title} media={media} subtitle={subtitle} bar={bar} close={close} />
             <Drawer.Content
               className={
                 'grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-5 ' +

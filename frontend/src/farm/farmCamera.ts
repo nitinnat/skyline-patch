@@ -266,8 +266,7 @@ export class FarmCamera {
     if (before) this.aim(before, false)
   }
 
-  nearest<T extends Box>(boxes: T[]): T | undefined {
-    const { x, z } = this.centre()
+  nearest<T extends Box>(boxes: T[], { x, z }: Ground = this.centre()): T | undefined {
     const away = (box: Box) => Math.hypot(box.x + box.w / 2 - x, box.y + box.h / 2 - z)
     return [...boxes].sort((a, b) => away(a) - away(b))[0]
   }
