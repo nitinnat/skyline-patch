@@ -13,11 +13,13 @@ import { bedOfPot, cropSpots } from './layout'
 
 await MeshoptSimplifier.ready
 
-// Two courses of inch-and-a-half cedar, six inches high in all, with square posts inside the corners.
-const BOARD = { t: 0.125, h: 0.25 }
-export const FRAME_H = 2 * BOARD.h
+// Two courses of inch-and-a-half cedar under a flat cap rail, six inches high in all, with square posts inside the
+// corners.
+const BOARD = { t: 0.125, h: 0.22 }
+const CAP = { t: 0.05, w: 0.21 }
+export const FRAME_H = 2 * BOARD.h + CAP.t
 const POST = 0.2
-export const SOIL_Y = FRAME_H - 0.08
+export const SOIL_Y = FRAME_H - 0.1
 const LATH = { w: 0.035, h: 0.022 }
 // Each plant fills this share of the room it has, so neighbours just touch, and grows no larger than this.
 const FILL = 1.05
@@ -30,20 +32,21 @@ const MARKER_SCALE = 1.25
 const HIT = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
 
-const CEDAR = [0xb57b4e, 0xa96f44, 0xbd8657, 0xa2683f]
-const GRAIN = new THREE.Color(0x7e4c2c)
-const END_GRAIN = new THREE.Color(0xd1a272)
-const SUN_BLEACHED = new THREE.Color(0xc99b70)
-const POST_WOOD = 0x93603b
-const SOIL = [0x6a4831, 0x846043]
+// Fresh western red cedar and loose, light potting mix: pale enough to read under the moon as well as by day.
+const CEDAR = [0xcf9265, 0xc4875a, 0xd69c6e, 0xbf8054]
+const GRAIN = new THREE.Color(0x96603b)
+const END_GRAIN = new THREE.Color(0xe6bf8f)
+const SUN_BLEACHED = new THREE.Color(0xddb187)
+const POST_WOOD = new THREE.Color(0xb27a50)
+const SOIL = [0x926a4b, 0xac835f]
 const LATTICE = 0xd8c39a
 const WHITE = new THREE.Color(0xffffff)
 
-function coloured(geometry: THREE.BufferGeometry, colorAt: (x: number, z: number) => THREE.Color) {
+function coloured(geometry: THREE.BufferGeometry, colorAt: (x: number, z: number, y: number) => THREE.Color) {
   geometry.deleteAttribute('uv')
   const position = geometry.attributes.position
   const colors = new Float32Array(position.count * 3)
-  for (let i = 0; i < position.count; i++) colorAt(position.getX(i), position.getZ(i)).toArray(colors, i * 3)
+  for (let i = 0; i < position.count; i++) colorAt(position.getX(i), position.getZ(i), position.getY(i)).toArray(colors, i * 3)
   return geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
 }
 
@@ -52,11 +55,11 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, c
   return coloured(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), () => fixed)
 }
 
-// One cedar board `length` long along x, its foot at y 0: grain streaks along its length, a top weathered paler and
-// light end grain where its sawn ends show.
-function cedarBoard(length: number, random: () => number) {
-  const height = BOARD.h - 0.012
-  const geometry = new THREE.BoxGeometry(length, height, BOARD.t, Math.ceil(length * 5), 6, 1).translate(0, height / 2, 0)
+// One cedar board `length` long along x, centred on x and z with its foot at y 0: grain streaks along its length over
+// every long face, its top a little weathered, and light end grain where its sawn ends show.
+function cedarBoard(length: number, height: number, depth: number, random: () => number) {
+  const segments = [Math.ceil(length * 5), Math.ceil(height * 24), depth > BOARD.t ? Math.ceil(depth * 24) : 1] as const
+  const geometry = new THREE.BoxGeometry(length, height, depth, ...segments).translate(0, height / 2, 0)
   geometry.deleteAttribute('uv')
   const base = new THREE.Color(CEDAR[Math.floor(random() * CEDAR.length)])
   const [phase, wave] = [random() * 10, 1 + random() * 2]
@@ -67,34 +70,43 @@ function cedarBoard(length: number, random: () => number) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)]
     if (Math.abs(normal.getX(i)) > 0.5) color.copy(END_GRAIN).lerp(GRAIN, 0.25 + 0.2 * Math.sin(Math.hypot(y - height / 2, z) * 60 + phase))
     else {
-      color.copy(base).lerp(GRAIN, Math.max(0, Math.sin(y * 90 + Math.sin(x * wave + phase) * 3 + phase)) ** 3 * 0.45)
-      if (normal.getY(i) > 0.5) color.lerp(SUN_BLEACHED, 0.45)
+      const across = Math.abs(normal.getY(i)) > 0.5 ? z : y
+      color.copy(base).lerp(GRAIN, Math.max(0, Math.sin(across * 40 + Math.sin(x * wave + phase) * 2.5 + phase)) ** 4 * 0.5)
+      if (normal.getY(i) > 0.5) color.lerp(SUN_BLEACHED, 0.3)
     }
     color.toArray(colors, i * 3)
   }
   return geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
 }
 
-// A cedar bed two courses high round loose, lighter soil, with the light wooden lattice of square-foot gardening over
-// it, one square to a foot: centred on the bed, its foot at y 0. The courses overlap at the corners in turn, so every
-// corner shows the sawn ends of one course.
+// A cedar bed two courses high under a cap rail, round loose, light soil, with the light wooden lattice of square-foot
+// gardening over it, one square to a foot: centred on the bed, its foot at y 0. The courses overlap at the corners in
+// turn, so every corner shows the sawn ends of one course.
 function buildFrame(w: number, h: number) {
   const random = rng(hash(`bed:${w}x${h}`))
   const { t } = BOARD
   const parts: THREE.BufferGeometry[] = []
+  const wall = BOARD.h - 0.012
   for (const course of [0, 1]) {
     const [along, across] = course ? [w - 2 * t, h] : [w, h - 2 * t]
     for (const side of [-1, 1]) {
-      parts.push(cedarBoard(along, random).translate(0, course * BOARD.h, (side * (h - t)) / 2))
-      parts.push(cedarBoard(across, random).rotateY(Math.PI / 2).translate((side * (w - t)) / 2, course * BOARD.h, 0))
+      parts.push(cedarBoard(along, wall, t, random).translate(0, course * BOARD.h, (side * (h - t)) / 2))
+      parts.push(cedarBoard(across, wall, t, random).rotateY(Math.PI / 2).translate((side * (w - t)) / 2, course * BOARD.h, 0))
     }
   }
-  const post = new THREE.Color(POST_WOOD)
+  const capAt = (size: number) => (size - CAP.w) / 2
+  for (const side of [-1, 1]) {
+    parts.push(cedarBoard(w, CAP.t, CAP.w, random).translate(0, 2 * BOARD.h, side * capAt(h)))
+    const between = cedarBoard(h - 2 * CAP.w, CAP.t, CAP.w, random).rotateY(Math.PI / 2)
+    parts.push(between.translate(side * capAt(w), 2 * BOARD.h, 0))
+  }
   const postH = FRAME_H + 0.05
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) {
-      const corner = new RoundedBoxGeometry(POST, postH, POST, 1, 0.03)
-      parts.push(mergeVertices(coloured(corner.translate(sx * (w / 2 - t - POST / 2), postH / 2, sz * (h / 2 - t - POST / 2)), () => post)))
+      const corner = new RoundedBoxGeometry(POST, postH, POST, 1, 0.03).translate(0, postH / 2, 0)
+      const topped = coloured(corner, (_x, _z, y) => (y > postH - 0.01 ? END_GRAIN : POST_WOOD))
+      parts.push(mergeVertices(topped.translate(sx * (w / 2 - t - POST / 2), 0, sz * (h / 2 - t - POST / 2))))
+      topped.dispose()
     }
   const inner = { w: w - 2 * t, h: h - 2 * t }
   const soil = new THREE.PlaneGeometry(inner.w, inner.h, Math.ceil(inner.w * 5), Math.ceil(inner.h * 5)).rotateX(-Math.PI / 2)
@@ -107,11 +119,13 @@ function buildFrame(w: number, h: number) {
   soil.computeVertexNormals()
   const [dark, light] = SOIL.map((color) => new THREE.Color(color))
   const crumb = new THREE.Color()
-  parts.push(coloured(soil, (x, z) => crumb.copy(dark).lerp(light, 0.5 + 0.3 * Math.sin(x * 23.1) * Math.sin(z * 19.7) + (random() - 0.5) * 0.4)))
+  parts.push(coloured(soil, (x, z) => crumb.copy(dark).lerp(light, 0.5 + 0.15 * Math.sin(x * 23.1) * Math.sin(z * 19.7) + (random() - 0.5) * 0.5)))
   const top = SOIL_Y + 0.03
   for (let i = 1; i < w; i++) parts.push(box(LATH.w, LATH.h, inner.h, i - w / 2, top, 0, LATTICE))
   for (let j = 1; j < h; j++) parts.push(box(inner.w, LATH.h, LATH.w, 0, top, j - h / 2, LATTICE))
-  return mergeGeometries(parts)
+  const frame = mergeGeometries(parts)
+  parts.forEach((part) => part.dispose())
+  return frame
 }
 
 export const bedFrame = (w: number, h: number) => geo(`vegetable-bed-${w}x${h}`, () => buildFrame(w, h))

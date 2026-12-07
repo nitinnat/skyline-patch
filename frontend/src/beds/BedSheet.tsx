@@ -104,7 +104,7 @@ function Squares({
             aria-label={`Square ${square.x + 1}, ${square.y + 1}${plant ? `: ${plant.name}` : ''}`}
             aria-pressed={chosen || looked}
             className={
-              'pressable relative aspect-square rounded-[0.3rem] bg-[#5a3e2b] bg-[radial-gradient(circle_at_30%_25%,#6e5038,transparent_70%)] ' +
+              'pressable relative aspect-square rounded-[0.3rem] bg-[#7a5638] bg-[radial-gradient(circle_at_30%_25%,#8d6646,transparent_70%)] ' +
               (chosen ? 'ring-2 ring-sun ring-offset-1 ring-offset-[#b98d5c] brightness-125' : looked ? 'ring-2 ring-leaf' : '')
             }
             onClick={(event) => {
@@ -180,7 +180,7 @@ function PlantForm({
             }
             onClick={() => setCrop(one)}
           >
-            <span className="grid size-6 shrink-0 rounded-[0.3rem] bg-[#5a3e2b]">
+            <span className="grid size-6 shrink-0 rounded-[0.3rem] bg-[#7a5638]">
               <Dots perSquare={one.span > 1 ? 1 : Math.min(one.per_square, 16)} colour={one.look.fruit_color ?? one.look.leaf_color} />
             </span>
             <span className="line-clamp-2 min-w-0 text-[0.8125rem] leading-tight font-bold">{one.name}</span>
