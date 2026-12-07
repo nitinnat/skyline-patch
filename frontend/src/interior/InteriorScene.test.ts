@@ -11,6 +11,7 @@ import { SHADOW_ONLY } from './shell'
 import { extent } from './plan'
 import { FOV, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
+import { BENCH_TOP } from '../greenhouse/interior'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -259,7 +260,7 @@ test('on a laptop the camera frames the whole floor, wherever he stands', () => 
   }
 })
 
-test.each(['cottage', 'shed', 'shop', 'greenhouse'] as const)('on a phone held upright the %s fills the open view top to bottom', (building) => {
+test.each(['cottage', 'shed', 'shop'] as const)('on a phone held upright the %s fills the open view top to bottom', (building) => {
   const { scene } = mount(structuredClone(demoFarm), false, [390, 844], building)
   scene.setInset(PHONE_INSET)
   const { width, depth } = extent(INTERIORS[building].plan)
@@ -271,6 +272,32 @@ test.each(['cottage', 'shed', 'shop', 'greenhouse'] as const)('on a phone held u
   expect(top).toBeGreaterThan(PHONE_INSET.top)
   expect(bottom).toBeLessThan(844 - PHONE_INSET.bottom)
   expect((bottom - top) / (844 - PHONE_INSET.top - PHONE_INSET.bottom)).toBeGreaterThan(0.75)
+})
+
+test.each([
+  [390, 844],
+  [430, 932],
+])('on a %ix%i phone every greenhouse tray and its tag stays in view wherever he stands', (width, height) => {
+  const { scene } = mount(structuredClone(demoGreenhouseFarm), false, [width, height], 'greenhouse')
+  scene.setInset(PHONE_INSET)
+  const benches = [
+    { x: 0.1, y: BENCH_TOP, z: 0.1 },
+    { x: 6.9, y: BENCH_TOP, z: 0.1 },
+    { x: 0.1, y: BENCH_TOP, z: 4.3 },
+    { x: 6.9, y: BENCH_TOP, z: 4.3 },
+    { x: 0.3, y: BENCH_TOP + 0.6, z: 0.1 },
+    { x: 6.7, y: BENCH_TOP + 0.6, z: 0.1 },
+  ]
+
+  for (const hero of [{ x: 0.5, z: 1.5 }, { x: 3.5, z: 3.5 }, { x: 6.5, z: 2.5 }]) {
+    const framing = scene.framing(hero)
+    for (const point of benches) {
+      const { x, y } = pixelOf(framing, [width, height], point)
+      expect(x).toBeGreaterThan(8)
+      expect(x).toBeLessThan(width - 8)
+      expect(y).toBeGreaterThan(PHONE_INSET.top)
+    }
+  }
 })
 
 test('on a phone the view pans with him from wall to wall, and shows each end wall as he reaches it', () => {

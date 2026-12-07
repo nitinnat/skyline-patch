@@ -17,7 +17,7 @@ const BRICK = 0xa86a4f
 
 // The greenhouse inside: a brick floor, and a brick knee wall under glass walls and a glass roof, with the farm outside
 // showing through. Slatted benches run round three walls holding the seed trays, the aisle down the middle from the
-// door.
+// door. A phone frames it whole, so no tray is ever cut off at the edge of the view.
 export const GREENHOUSE: InteriorPlan = {
   key: 'greenhouse',
   name: 'Greenhouse',
@@ -25,6 +25,7 @@ export const GREENHOUSE: InteriorPlan = {
   rooms: [{ key: 'glasshouse', name: 'Greenhouse', x: 0, y: 0, w: 7, h: 5, floor: 'bricks', lining: 'glass', plaster: BRICK, panel: BRICK }],
   openings: [{ kind: 'door', room: 'glasshouse', side: 'south', at: 3, width: 1 }],
   reserved: [],
+  whole: true,
 }
 
 const WOOD = 0xa07a52
@@ -33,6 +34,9 @@ const DARK = 0x6e4c30
 const IRON = 0x3c3834
 const LEAVES = [0x6f9d4f, 0x86b05e, 0x5d8a44]
 const STAKE = 0xf1ece0
+const PACKETS = [0xd9534f, 0xf2c230, 0x6f9d4f, 0x8e6bbf, 0xe8873a]
+const BURLAP = 0xb89a6a
+const TWINE = 0x8a6a45
 export const BENCH_TOP = 0.82
 const BENCH_DEEP = 0.95
 const BENCH_IN = 0.045 + BENCH_DEEP / 2
@@ -87,6 +91,22 @@ function basket(group: THREE.Group, f: Finishes, x: number, z: number) {
   })
 }
 
+// A shallow wooden box of seed packets standing on end, leaning toward `facing` along x.
+function seedBox(group: THREE.Group, f: Finishes, x: number, y: number, z: number, facing: number) {
+  block(group, f.matte, WOOD, [0.3, 0.09, 0.42], [x, y + 0.045, z], 0.01)
+  PACKETS.forEach((color, k) => {
+    const packet = block(group, f.matte, color, [0.018, 0.22, 0.15], [x - facing * (0.08 - k * 0.04), y + 0.16, z + (k % 2 ? 0.05 : -0.05)], 0.004)
+    packet.rotation.z = facing * (0.12 + 0.04 * k)
+  })
+}
+
+// A burlap sack of potting mix, slumped and tied at the neck.
+function sack(group: THREE.Group, f: Finishes, x: number, y: number, z: number) {
+  round(group, f.matte, BURLAP, [0.15, 0.19, 0.3], [x, y + 0.15, z], 12)
+  round(group, f.matte, BURLAP, [0.06, 0.14, 0.1], [x, y + 0.35, z], 10)
+  round(group, f.matte, TWINE, [0.065, 0.065, 0.025], [x, y + 0.33, z], 10)
+}
+
 // A pendant lamp hung from the ridge over the aisle: its cord and a shade that lights up in the evening.
 function pendant(group: THREE.Group, f: Finishes, glows: Glows, x: number, z: number) {
   block(group, f.matte, IRON, [0.012, RIDGE - 2.5, 0.012], [x, (RIDGE + 2.5) / 2, z], 0.005)
@@ -124,8 +144,11 @@ export function furnishGreenhouse(_level: number, f: Finishes, glows: Glows): Fi
   bench(group, f, 3.5, BENCH_IN, 6.6, BENCH_DEEP)
   for (const x of [BENCH_IN, BACK]) bench(group, f, x, 2.7, BENCH_DEEP, 3.3)
   for (const [x, z] of [[1.6, 0.44], [5.1, 0.42]] as const) pots(group, f, [x, 0.27, z], 1.3, 3)
-  pots(group, f, [0.44, 0.27, 3.1], 1.3, 2)
-  wateringCan(group, f, 0.3, 0.05, 4.65)
+  block(group, f.matte, WOOD, [0.62, 0.4, 0.5], [0.42, 0.2, 4.64], 0.015)
+  seedBox(group, f, 0.42, 0.4, 4.64, 1)
+  wateringCan(group, f, 1.12, 0, 4.6)
+  sack(group, f, 6.02, 0, 4.62)
+  for (const [x, z, stack] of [[1.0, 1.45, 3], [1.0, 3.05, 2], [6.0, 2.0, 4], [6.0, 3.45, 2]] as const) pots(group, f, [x, 0, z], 1.3, stack)
   round(group, f.matte, 0x5b6e64, [0.27, 0.25, 0.8], [6.6, 0.4, 4.68], 20)
   round(group, f.glossy, 0x2e3a35, [0.26, 0.26, 0.02], [6.6, 0.79, 4.68], 20)
   for (const [x, z] of [[0.55, 0.55], [6.45, 0.55]] as const) basket(group, f, x, z)

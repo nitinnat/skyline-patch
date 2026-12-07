@@ -38,7 +38,8 @@ export interface Reserved {
   h: number
 }
 
-// A building's inside: north is up the screen as on the farm, and the front door is in a south wall.
+// A building's inside: north is up the screen as on the farm, and the front door is in a south wall. A `whole` one is
+// framed whole on every screen, never panned across, for a room whose every wall holds something to tap.
 export interface InteriorPlan {
   key: InteriorKey
   name: string
@@ -46,6 +47,7 @@ export interface InteriorPlan {
   rooms: Room[]
   openings: Opening[]
   reserved: Reserved[]
+  whole?: boolean
 }
 
 // A panel the gardener opens by walking up to something inside: the shed's workbench, the shop's counter or one of

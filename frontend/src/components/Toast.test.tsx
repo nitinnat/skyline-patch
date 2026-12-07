@@ -1,0 +1,37 @@
+import { render, screen } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { Toast } from './Toast'
+
+const HUD_BOTTOM = 72
+const TALL = 52
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  document.documentElement.style.removeProperty('--hud-bottom')
+})
+
+const toast = (cover?: { bottom: number; right: number }) => {
+  document.documentElement.style.setProperty('--hud-bottom', `${HUD_BOTTOM}px`)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(TALL)
+  render(<Toast message="6 tomato seedlings planted out in the Kitchen bed." coins={0} cover={cover} onDone={() => {}} />)
+  return screen.getByRole('status')
+}
+
+test('a toast drops in below the HUD while nothing reaches up to it', () => {
+  const shown = toast({ bottom: window.innerHeight * 0.62, right: 0 })
+
+  expect(shown).not.toHaveAttribute('data-low')
+})
+
+test('a phone sheet raised up into the toast’s place sends the toast to the foot of the screen, clear of its title and Close', () => {
+  const shown = toast({ bottom: window.innerHeight - 75, right: 0 })
+
+  expect(shown).toHaveAttribute('data-low')
+})
+
+test('beside a sheet open at the side, the toast is centred over the farm left uncovered', () => {
+  const shown = toast({ bottom: 0, right: 444 })
+
+  expect(shown).not.toHaveAttribute('data-low')
+  expect(shown.style.right).toBe('calc(444px + 1rem)')
+})

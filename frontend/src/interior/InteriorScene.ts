@@ -499,8 +499,8 @@ export class InteriorScene {
   }
 
   // The whole floor where it fits the resting view at the angle the camera keeps, and still, smaller, beside a sheet;
-  // on a narrow screen the floor's whole depth fills the view, which pans from side to side with the gardener and stops
-  // at the walls. The back wall's top shows where the ground beyond it would, and only the gardener stands tall at the
+  // on a narrow screen, unless the plan is framed whole, the floor's whole depth fills the view, which pans from side to
+  // side with the gardener and stops at the walls. The back wall's top shows where the ground beyond it would, and only the gardener stands tall at the
   // front, where the walls are cut low. Whatever covers the view now pans it just enough to keep him clear of it.
   framing(hero: Ground) {
     const { width, depth } = extent(this.interior.plan)
@@ -515,7 +515,7 @@ export class InteriorScene {
     const { whole, deep } = shots(aspect)
     const resting = this.within(this.rest ?? this.inset)
     const atRest = shots(resting.w / resting.h)
-    const fitted = atRest.whole.distance <= atRest.deep.distance * WHOLE_REACH
+    const fitted = this.interior.plan.whole || atRest.whole.distance <= atRest.deep.distance * WHOLE_REACH
     const { distance } = fitted ? whole : deep
     const z = (fitted ? whole : deep).focus.z
     const [unit] = screenOf({ x: 1, z: depth }, { x: 0, z }, distance, aspect, FOV, TILT)

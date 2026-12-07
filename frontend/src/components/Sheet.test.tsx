@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
+import { useEffect } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { DIP_MS, Sheet, SNAPS, type Snap, type SnapAction, snapReducer, useSheetDip } from './Sheet'
+import { DIP_MS, Sheet, SNAPS, type Snap, type SnapAction, snapReducer, useSheetDip, useSheetRaise } from './Sheet'
 
 const run = (actions: SnapAction[], from: Snap = { kind: 'resting', at: SNAPS[1] }) => actions.reduce(snapReducer, from)
 
@@ -51,6 +52,15 @@ test('a snap by the owner during a visit wins, and the visits draining after it 
   })
 })
 
+test('a step that raised the sheet lowers it back to where it was once it is done', () => {
+  expect(run([{ type: 'raise' }])).toEqual({ kind: 'raised', back: SNAPS[1] })
+  expect(run([{ type: 'raise' }, { type: 'lower' }])).toEqual({ kind: 'resting', at: SNAPS[1] })
+})
+
+test('a snap by the owner while raised wins, and the step ending after it changes nothing', () => {
+  expect(run([{ type: 'raise' }, { type: 'snap', to: SNAPS[0] }, { type: 'lower' }])).toEqual({ kind: 'resting', at: SNAPS[0] })
+})
+
 afterEach(() => vi.restoreAllMocks())
 
 function Grab({ into }: { into: { dip?: () => void } }) {
@@ -81,6 +91,27 @@ test('a reward inside a sheet dips that sheet for a moment, then it rises back',
   act(() => vi.advanceTimersByTime(DIP_MS))
   expect(cover).toHaveBeenLastCalledWith(at(SNAPS[1]))
   vi.useRealTimers()
+})
+
+function Step() {
+  const raise = useSheetRaise()
+  useEffect(raise, [raise])
+  return <p>Step</p>
+}
+
+test('a phone sheet raised for a step goes back down when the step is done, not left tall over what is left', () => {
+  const cover = covers()
+  const sheet = (step: boolean) => (
+    <Sheet title="Greenhouse" snap onCover={cover} onClose={() => {}}>
+      {step && <Step />}
+    </Sheet>
+  )
+  const { rerender } = render(sheet(false))
+
+  rerender(sheet(true))
+  expect(cover).toHaveBeenLastCalledWith(at(1))
+  rerender(sheet(false))
+  expect(cover).toHaveBeenLastCalledWith(at(SNAPS[1]))
 })
 
 test('a sheet held by quest visits stays low until they drain, however long they take', () => {
