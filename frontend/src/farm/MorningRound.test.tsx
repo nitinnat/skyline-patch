@@ -51,7 +51,9 @@ async function startRound() {
   await screen.findByRole('button', { name: 'Zoom in' })
   await user.click(await screen.findByRole('button', { name: /^Today/ }))
   const today = within(await screen.findByRole('dialog', { name: 'Today' }))
-  await user.click(await today.findByRole('button', { name: /Start my round/ }))
+  const button = await today.findByRole('button', { name: /Start my round/ })
+  expect(button).toHaveTextContent('3 pots')
+  await user.click(button)
   return { user, round: within(await screen.findByRole('region', { name: 'Morning round' })) }
 }
 
