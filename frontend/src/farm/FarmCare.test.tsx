@@ -659,7 +659,7 @@ function frostNight(headline = 'Frost tonight') {
   return served
 }
 
-const allShelter = (headline: string) => `${headline}: shelter all 2 tender plants`
+const allShelter = (headline: string) => `${headline}: shelter both tender plants`
 
 test('a frost night with two pots to shelter offers one card above the list, for their summed pay', async () => {
   frostNight()
@@ -675,6 +675,20 @@ test('a frost night with two pots to shelter offers one card above the list, for
       today.getByRole('list', { name: "Today's quests" }),
     ) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
+})
+
+test('the pots to shelter are listed in the card, not again in the list below', async () => {
+  frostNight()
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const pots = within(await today.findByRole('list', { name: 'Pots to shelter' }))
+  expect(pots.getAllByRole('button').map((button) => button.textContent)).toEqual([
+    expect.stringMatching(/^Tomato, Marigold/),
+    expect.stringMatching(/^Rosemary/),
+  ])
+  expect(today.queryByRole('button', { name: 'Sheltered it' })).not.toBeInTheDocument()
+  expect(within(today.getByRole('list', { name: "Today's quests" })).queryByText(/^Shelter the/)).not.toBeInTheDocument()
 })
 
 test('the card says tomorrow night when the frost is tomorrow', async () => {

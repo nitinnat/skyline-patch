@@ -764,6 +764,16 @@ test('Landscape puts a swatch in hand, buys each stroke as it is let go and hand
   expect(screen.getByText('Arranging the garden')).toBeInTheDocument()
 })
 
+test('a swatch name too long for one line wraps to a second, never cut short', async () => {
+  const { user } = await editFarm()
+
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+
+  const label = screen.getByText('Flower border')
+  expect(label).not.toHaveClass('line-clamp-1')
+  expect(label).toHaveClass('line-clamp-2')
+})
+
 test('a stroke the farm refuses is wiped from the ground and the tray says why', async () => {
   const { user } = await editFarm()
   const wiped = vi.fn()
