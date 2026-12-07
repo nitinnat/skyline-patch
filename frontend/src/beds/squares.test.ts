@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FarmBed } from '../api/types'
 import { planting } from '../test/beds'
-import { blockOf, IDLE, type Plan, planStep, plantsIn, refusal, spacingLabel } from './squares'
+import { blockOf, findCrops, IDLE, type Plan, planStep, plantsIn, refusal, shrinkRefusal, spacingLabel } from './squares'
 
 const bed: FarmBed = {
   decoration_id: 1, pot_id: 2, area_id: 3, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4,
@@ -41,4 +41,24 @@ test('the plants a block holds follow square-foot spacing', () => {
   expect(plantsIn({ per_square: 16, span: 1 }, { x: 0, y: 0, w: 2, h: 1 })).toBe(32)
   expect(plantsIn({ per_square: 1, span: 3 }, { x: 0, y: 0, w: 3, h: 3 })).toBe(1)
   expect([spacingLabel({ per_square: 4, span: 1 }), spacingLabel({ per_square: 1, span: 3 })]).toEqual(['4 to a square', '1 to a 3 x 3 block'])
+})
+
+test('a bed shrinks freely over empty squares, and is refused, naming the crop, where a planting would be cut off', () => {
+  const planted = { ...bed, plantings: [planting(10, 'lettuce', 1, 1), planting(11, 'radish', 3, 0, 1, 2), planting(12, 'radish', 0, 3)] }
+  const nameOf = (id: number) => (id === 10 ? 'Lettuce' : 'Radish')
+
+  expect(shrinkRefusal(bed, 2, 2, nameOf)).toBeNull()
+  expect(shrinkRefusal(planted, 4, 3, nameOf)).toBe('The Radish grows in the squares this would cut off. Clear it first.')
+  expect(shrinkRefusal(planted, 1, 4, nameOf)).toBe('The Lettuce and Radish grow in the squares this would cut off. Clear them first.')
+})
+
+test('finding a crop matches the start of a word, best match first, and never the middle of one', () => {
+  const crops = ['Spearmint', 'Yellow pear tomato', 'Garden pea', 'Chickpea', 'Peanut', 'Cherry tomato', 'Tomatillo', 'Tomato', 'Zucchini', 'Chilli']
+  const names = (query: string) => findCrops(crops.map((name) => ({ name })), query).map(({ name }) => name)
+
+  expect(names('pea')).toEqual(['Peanut', 'Garden pea', 'Yellow pear tomato'])
+  expect(names('tom')).toEqual(['Tomato', 'Tomatillo', 'Cherry tomato', 'Yellow pear tomato'])
+  expect(names('tomato')).toEqual(['Tomato', 'Cherry tomato', 'Yellow pear tomato'])
+  expect(names('chi')).toEqual(['Chilli', 'Chickpea'])
+  expect(names('cherry tom')).toEqual(['Cherry tomato'])
 })

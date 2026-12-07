@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { bedGhost, boughtBed } from '../beds/bedModel'
+import { bedGhost } from '../beds/bedModel'
+import { boughtBed } from '../beds/layout'
 import { modelThumb } from '../components/plantThumbs'
 import { decoration, Glow } from '../farm/farmModels'
 import { isAnimated, LivingDecorations } from '../farm/living'

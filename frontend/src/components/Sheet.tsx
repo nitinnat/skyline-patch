@@ -74,6 +74,9 @@ export function snapReducer(state: Snap, action: SnapAction): Snap {
 // something outside any sheet, does nothing, so a late reward never moves a sheet that opened since.
 const SheetDip = createContext(() => {})
 export const useSheetDip = () => useContext(SheetDip)
+// Lets what a phone sheet shows raise it to full height, for a step that needs the whole sheet.
+const SheetRaise = createContext(() => {})
+export const useSheetRaise = () => useContext(SheetRaise)
 
 export function Sheet({
   title,
@@ -141,6 +144,9 @@ export function Sheet({
   }, [open, snapping])
   const dip = useCallback(() => {
     if (live.current) dispatch({ type: 'dip' })
+  }, [])
+  const raise = useCallback(() => {
+    if (live.current) dispatch({ type: 'snap', to: 1 })
   }, [])
   useEffect(() => {
     if (!flying) return
@@ -223,7 +229,9 @@ export function Sheet({
                 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]'
               }
             >
-              <SheetDip.Provider value={dip}>{children}</SheetDip.Provider>
+              <SheetDip.Provider value={dip}>
+                <SheetRaise.Provider value={raise}>{children}</SheetRaise.Provider>
+              </SheetDip.Provider>
             </Drawer.Content>
           </Drawer.Popup>
         </Drawer.Viewport>

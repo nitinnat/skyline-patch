@@ -85,7 +85,7 @@ test('a drag across squares chooses the block between them, and seedlings carry 
   fireEvent.pointerUp(square(1, 1))
   expect(screen.getByText('Plant 2 squares (2 x 1 ft)')).toBeInTheDocument()
   await user.click(await screen.findByRole('radio', { name: /Lettuce/ }))
-  await user.click(screen.getByRole('radio', { name: 'Seedlings planted out' }))
+  await user.click(screen.getByRole('radio', { name: 'Seedlings' }))
   fireEvent.change(screen.getByLabelText('Planted out on'), { target: { value: '2026-01-10' } })
   await user.click(screen.getByRole('button', { name: 'Plant Lettuce' }))
 
@@ -122,7 +122,7 @@ test('a planted bed shows its one water quest for the whole bed and each plantin
   expect(square(7, 1)).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('the bed is set to the owner’s real size, never past the size bought', async () => {
+function resizing() {
   const sizes: unknown[] = []
   server.use(
     http.patch('/api/areas/:id', async ({ request }) => {
@@ -130,12 +130,63 @@ test('the bed is set to the owner’s real size, never past the size bought', as
       return HttpResponse.json({})
     }),
   )
+  return sizes
+}
+
+test('the bed is set to the owner’s real size, never past the size bought', async () => {
+  const sizes = resizing()
   const farm = plantedBeds(demoFarm)
-  open(farm, farm.beds[1])
+  const bed = { ...farm.beds[1], plantings: farm.beds[1].plantings.filter(({ y, h }) => y + h <= 3) }
+  open(farm, bed)
   const user = userEvent.setup()
 
   expect(screen.getByRole('button', { name: 'More width' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Less depth' }))
 
   await vi.waitFor(() => expect(sizes).toEqual([{ width_ft: 4, depth_ft: 3 }]))
+})
+
+test('shrinking a bed over a planting is refused, naming the crop, and nothing is sent', async () => {
+  const sizes = resizing()
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[1])
+  const user = userEvent.setup()
+
+  await user.click(screen.getByRole('button', { name: 'Less depth' }))
+  await user.click(screen.getByRole('button', { name: 'Less width' }))
+
+  expect(screen.getByRole('alert')).toHaveTextContent('The Radish grows in the squares this would cut off. Clear it first.')
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(sizes).toEqual([])
+})
+
+test('while squares are being planted, the form and the squares share the sheet and the rest steps aside', async () => {
+  planting()
+  const farm = plantedBeds(demoFarm)
+  const bed = { ...farm.beds[1], plantings: farm.beds[1].plantings.filter(({ y, h }) => y + h <= 3) }
+  open(farm, bed)
+  const user = userEvent.setup()
+
+  await user.click(square(1, 4))
+  await user.click(await screen.findByRole('radio', { name: /Carrot/ }))
+  await user.click(square(2, 4))
+
+  expect(screen.getByRole('region', { name: 'Plant these squares' })).toHaveTextContent('Plant 1 square (1 x 1 ft)')
+  expect(screen.getByRole('radio', { name: /Carrot/ })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.queryByRole('region', { name: 'Bed size' })).toBeNull()
+  expect(screen.queryByRole('group', { name: /Water the/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('region', { name: 'Bed size' })).toBeInTheDocument()
+})
+
+test('the search finds bed vegetables by the start of a word, best first', async () => {
+  planting()
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+
+  await user.click(square(1, 1))
+  await user.type(await screen.findByRole('searchbox', { name: 'Find a vegetable' }), 'ca')
+
+  expect(within(screen.getByRole('radiogroup', { name: 'Vegetable' })).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Carrot'])
 })

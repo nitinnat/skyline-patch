@@ -4,11 +4,11 @@ import { plantedSquares } from './layout'
 export type Square = { x: number; y: number }
 export type Block = Square & { w: number; h: number }
 
-// Planning a bed: nothing chosen, a drag across squares under way, a block of free squares chosen to plant, or a
-// planting looked at.
+// Planning a bed: nothing chosen, a drag across squares under way (`again` when it changes a block already chosen,
+// so the planting form stays), a block of free squares chosen to plant, or a planting looked at.
 export type Plan =
   | { kind: 'idle' }
-  | { kind: 'dragging'; from: Square; to: Square }
+  | { kind: 'dragging'; from: Square; to: Square; again: boolean }
   | { kind: 'chosen'; block: Block }
   | { kind: 'viewing'; plantId: number }
 
@@ -19,6 +19,8 @@ export type PlanEvent =
   | { type: 'clear' }
 
 export const IDLE: Plan = { kind: 'idle' }
+
+export const composing = (plan: Plan) => plan.kind === 'chosen' || (plan.kind === 'dragging' && plan.again)
 
 export const blockOf = (from: Square, to: Square): Block => ({
   x: Math.min(from.x, to.x),
@@ -41,7 +43,8 @@ export function planStep(bed: FarmBed, plan: Plan, event: PlanEvent): Plan {
   switch (event.type) {
     case 'press': {
       const planting = plantingAt(bed, event.square)
-      return planting ? { kind: 'viewing', plantId: planting.plant_id } : { kind: 'dragging', from: event.square, to: event.square }
+      if (planting) return plan.kind === 'chosen' ? plan : { kind: 'viewing', plantId: planting.plant_id }
+      return { kind: 'dragging', from: event.square, to: event.square, again: plan.kind === 'chosen' }
     }
     case 'move':
       return plan.kind === 'dragging' ? { ...plan, to: event.square } : plan
@@ -64,3 +67,31 @@ export const plantsIn = (crop: Pick<Crop, 'per_square' | 'span'>, { w, h }: Bloc
 
 export const spacingLabel = ({ per_square, span }: Pick<Crop, 'per_square' | 'span'>) =>
   span > 1 ? `1 to a ${span} x ${span} block` : `${per_square} to a square`
+
+// Why the bed cannot shrink to `w` x `h`, as the garden refuses it: a planting would be left outside. Null when it can.
+export function shrinkRefusal(bed: FarmBed, w: number, h: number, nameOf: (plantId: number) => string) {
+  const lost = bed.plantings.filter((planting) => planting.x + planting.w > w || planting.y + planting.h > h)
+  if (!lost.length) return null
+  const names = [...new Set(lost.map(({ plant_id }) => nameOf(plant_id)))].join(' and ')
+  const many = lost.length > 1
+  return `The ${names} ${many ? 'grow' : 'grows'} in the squares this would cut off. Clear ${many ? 'them' : 'it'} first.`
+}
+
+// The crops with a word starting with each word asked for, best first: the name itself, then names that begin with
+// it, then shorter names. "pea" finds Garden pea but never Spearmint.
+export function findCrops<T extends Pick<Crop, 'name'>>(crops: T[], query: string) {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const rank = (name: string) => {
+    const lower = name.toLowerCase()
+    const parts = lower.split(/[\s-]+/)
+    if (!words.every((word) => parts.some((part) => part.startsWith(word)))) return null
+    return lower === words.join(' ') ? 0 : lower.startsWith(words[0]) ? 1 : 2
+  }
+  return crops
+    .flatMap((crop) => {
+      const at = rank(crop.name)
+      return at === null ? [] : [{ crop, at }]
+    })
+    .sort((a, b) => a.at - b.at || a.crop.name.length - b.crop.name.length)
+    .map(({ crop }) => crop)
+}
