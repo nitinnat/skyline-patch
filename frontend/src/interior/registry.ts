@@ -8,6 +8,7 @@ import type { InteriorKey, InteriorPlan, Opening, Station } from './plan'
 import type { Finishes } from './shell'
 import { displayShed, furnishShed, SHED, storedIn } from './shed'
 import { displayShop, furnishShop, SHOP, stockOf } from './shop'
+import { displayGreenhouse, furnishGreenhouse, GREENHOUSE, traysIn } from '../greenhouse/interior'
 
 // What lights up inside: lamp shades and candle flames, the embers, and the flames over them.
 export interface Glows {
@@ -47,4 +48,5 @@ export const INTERIORS: Record<InteriorKey, Interior> = {
   cottage: { plan: COTTAGE, hung: COTTAGE_HUNG, furnish: furnishCottage },
   shed: { plan: SHED, hung: [], furnish: furnishShed, goods: { keys: storedIn, display: displayShed } },
   shop: { plan: SHOP, hung: [], furnish: furnishShop, goods: { keys: stockOf, display: displayShop } },
+  greenhouse: { plan: GREENHOUSE, hung: [], furnish: furnishGreenhouse, goods: { keys: traysIn, display: displayGreenhouse } },
 }
