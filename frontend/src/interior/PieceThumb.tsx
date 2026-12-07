@@ -1,29 +1,80 @@
-import { useEffect, useState } from 'react'
-import { ArmchairIcon, DecorationIcon } from '../components/icons'
+import { useEffect, useRef, useState } from 'react'
+import { ArmchairIcon, DecorationIcon, HomeIcon } from '../components/icons'
 
-// The piece itself, a piece of furniture or a garden decoration, drawn from its model on a warm card.
+export type ThumbKind = 'furniture' | 'decoration' | 'home'
+
+// Thumbs are drawn one a frame, so a page of them scrolling in never stalls a frame or the sheet sliding up. A thumb
+// that leaves before its turn gives the turn up.
+const waiting = new Set<() => void>()
+let drawing = false
+function drawNext() {
+  const [draw] = waiting
+  drawing = draw !== undefined
+  if (!draw) return
+  waiting.delete(draw)
+  requestAnimationFrame(() => {
+    drawNext()
+    draw()
+  })
+}
+const inTurn = (draw: () => void) => {
+  waiting.add(draw)
+  if (!drawing) drawNext()
+  return () => waiting.delete(draw)
+}
+
+// Only once the card is within a screen of the view, so a long shelf draws what is looked at. The margin is measured
+// on the list that scrolls, since a card clipped by it never meets the window's.
+const NEAR = '100% 0px'
+
+function scrollerOf(node: HTMLElement) {
+  for (let parent = node.parentElement; parent; parent = parent.parentElement)
+    if (/auto|scroll/.test(getComputedStyle(parent).overflowY)) return parent
+  return null
+}
+
+// The piece itself, a piece of furniture, a garden decoration or the cottage with an upgrade, drawn from its model on
+// a warm card.
 export function PieceThumb({
   item,
   kind = 'furniture',
   className = 'h-20 w-full',
 }: {
   item: string
-  kind?: 'furniture' | 'decoration'
+  kind?: ThumbKind
   className?: string
 }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(false)
   const [url, setUrl] = useState<string | null>()
   useEffect(() => {
+    const node = ref.current
+    if (!node || near) return
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), {
+      root: scrollerOf(node),
+      rootMargin: NEAR,
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [near])
+  useEffect(() => {
+    if (!near) return
     let gone = false
+    let leave = () => {}
     import('./pieceThumbs').then(
-      ({ pieceThumb, decorationThumb }) => gone || setUrl((kind === 'decoration' ? decorationThumb : pieceThumb)(item)),
+      (thumbs) => {
+        if (!gone) leave = inTurn(() => gone || setUrl(thumbs.thumbOf(kind, item)))
+      },
       () => gone || setUrl(null),
     )
     return () => {
       gone = true
+      leave()
     }
-  }, [item, kind])
+  }, [near, item, kind])
   return (
     <div
+      ref={ref}
       aria-hidden
       className={`relative shrink-0 overflow-hidden rounded-[0.9rem] bg-radial-[at_50%_40%] from-[#fbf0d9] to-[#e6cfa2] ${className}`}
     >
@@ -34,7 +85,13 @@ export function PieceThumb({
         </>
       ) : (
         <span className={`absolute inset-0 grid place-items-center text-ink-soft ${url === undefined ? 'opacity-40' : ''}`}>
-          {kind === 'decoration' ? <DecorationIcon item={item} size={30} /> : <ArmchairIcon size={30} />}
+          {kind === 'decoration' ? (
+            <DecorationIcon item={item} size={30} />
+          ) : kind === 'home' ? (
+            <HomeIcon size={30} />
+          ) : (
+            <ArmchairIcon size={30} />
+          )}
         </span>
       )}
     </div>

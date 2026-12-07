@@ -79,7 +79,7 @@ function Swatch({
       >
         {children}
       </span>
-      <span className="line-clamp-1 text-[0.75rem] leading-tight font-bold">{label}</span>
+      <span className="line-clamp-2 min-h-[2lh] text-center text-[0.75rem] leading-tight font-bold text-balance">{label}</span>
       <span className="flex items-center gap-0.5 text-[0.6875rem] font-bold text-ink-soft tabular-nums">
         {price ? (
           <>
