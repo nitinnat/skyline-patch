@@ -17,7 +17,7 @@ const BRICK = 0xa86a4f
 
 // The greenhouse inside: a brick floor, and a brick knee wall under glass walls and a glass roof, with the farm outside
 // showing through. Slatted benches run round three walls holding the seed trays, the aisle down the middle from the
-// door.
+// door. A phone frames it whole, so no tray is ever cut off at the edge of the view.
 export const GREENHOUSE: InteriorPlan = {
   key: 'greenhouse',
   name: 'Greenhouse',
@@ -25,6 +25,7 @@ export const GREENHOUSE: InteriorPlan = {
   rooms: [{ key: 'glasshouse', name: 'Greenhouse', x: 0, y: 0, w: 7, h: 5, floor: 'bricks', lining: 'glass', plaster: BRICK, panel: BRICK }],
   openings: [{ kind: 'door', room: 'glasshouse', side: 'south', at: 3, width: 1 }],
   reserved: [],
+  whole: true,
 }
 
 const WOOD = 0xa07a52
