@@ -608,7 +608,7 @@ function well() {
   return group
 }
 
-export function decoration(key: string, glow: Glow): THREE.Object3D {
+function built(key: string, glow: Glow) {
   if (key === 'fence') return picketFence()
   if (key === 'stepping_stone') return steppingStones()
   if (key === 'flower_bed') return flowerBed()
@@ -617,4 +617,11 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
   if (key === 'lantern') return lantern(glow)
   if (key === 'bench') return bench()
   return well()
+}
+
+// Every part but a stepping stone's casts a shadow, so the decoration draws once a material in each pass.
+export function decoration(key: string, glow: Glow): THREE.Object3D {
+  const model = built(key, glow)
+  model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
+  return merged(model)
 }

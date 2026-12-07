@@ -5,6 +5,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import type { FarmBed, FarmOut, FarmPlant } from '../api/types'
 import { geo, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
+import { slim } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
@@ -296,8 +297,10 @@ export class BedModels {
     crops.position.y = SOIL_Y
     crops.name = 'bed-crops'
     for (const [finish, list] of lists) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), finishMaterial(finish))
+      const whole = mergeGeometries(list)
+      const mesh = new THREE.Mesh(slim(whole), finishMaterial(finish))
       list.forEach((geometry) => geometry.dispose())
+      whole.dispose()
       mesh.receiveShadow = true
       crops.add(mesh)
     }

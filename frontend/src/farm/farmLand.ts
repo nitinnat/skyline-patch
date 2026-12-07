@@ -17,7 +17,7 @@ import {
 } from './farmPlan'
 import { RIM } from './follow'
 import { meadowGround } from './meadow'
-import { shadowTwin } from './slim'
+import { shadowChild, shadowTwin } from './slim'
 import { buildDecal, buildScenery, saleMarker } from './wildLand'
 
 const MARKER_SCALE = 1.25
@@ -292,6 +292,9 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   pot.plants.forEach((plant, i) => {
     const model = buildPlant(plant, plant.stage, foliageFor(plant, season))
     model.name = `plant-${plant.catalogue_key}`
+    const casters: THREE.Mesh[] = []
+    model.traverse((part) => part instanceof THREE.Mesh && part.castShadow && casters.push(part))
+    casters.forEach((mesh) => shadowChild(mesh, outlineOf(mesh.geometry)))
     model.scale.setScalar(grown)
     const [dx, dz] = spots[i]
     model.position.set(dx * spread * (bed ? pot.w : sx), base, dz * spread * (bed ? pot.h : sz))
