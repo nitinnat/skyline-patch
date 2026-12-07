@@ -590,6 +590,30 @@ test('answered quests are visited in the order answered', () => {
   expect(splash.mock.calls).toEqual([[second.id], [first.id]])
 })
 
+test("a round's stop names its pot, rings it once he is there, and ending the round stops him and lets the ring go", () => {
+  const { scene, stage } = mount()
+  const [, second] = demoFarm.pots
+  const heading: number[] = []
+  const arrived: number[] = []
+  offs.push(bridge.on('round-next', (potId) => heading.push(potId)), bridge.on('round-at', (potId) => arrived.push(potId)))
+  const ring = () => stage.scene.getObjectByName('round-mark')
+
+  scene.stopAt([second.id])
+  expect(heading).toEqual([second.id])
+  expect(ring()?.visible).toBe(false)
+  run(scene, 30)
+  expect(arrived).toEqual([second.id])
+  expect(ring()?.visible).toBe(true)
+  expect(ring()?.position.x).toBe(second.tile_x + second.w / 2)
+
+  scene.stopAt([first.id])
+  expect(ring()?.visible).toBe(false)
+  scene.endRound()
+  run(scene, 30)
+  expect(arrived).toEqual([second.id])
+  expect(ring()?.visible).toBe(false)
+})
+
 test('tapping the ground cancels the queued visits', () => {
   const { scene } = mount()
   const [, second] = demoFarm.pots

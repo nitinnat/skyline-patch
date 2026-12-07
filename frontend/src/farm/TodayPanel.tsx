@@ -4,6 +4,7 @@ import { CheckIcon, ChevronIcon, LeafIcon, QuestsIcon, SunIcon } from '../compon
 import { Button, IconButton } from '../components/ui'
 import { type CareEvents, CoinPill, MarkBadge, QuestCard, questAnswers, useCare, useShelterAll } from '../garden/care'
 import { count, plantNames } from '../labels'
+import { roundStops } from './round'
 
 const enter = (index: number) => ({
   className: 'animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none',
@@ -232,7 +233,7 @@ export function TodayPanel({
             <QuestsIcon size={20} />
             Start my round
           </span>
-          <span className="text-sm font-semibold text-white/80">{count(new Set(open.map(({ pot_id }) => pot_id)).size, 'pot')}</span>
+          <span className="text-sm font-semibold text-white/80">{count(roundStops(today.quests), 'pot')}</span>
         </Button>
       )}
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
