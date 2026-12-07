@@ -673,8 +673,8 @@ export class FarmScene3D implements Surface {
     return [...layout.yards, ...BUILDINGS.map((name) => layout[name]), ...decorations]
   }
 
-  // A press, a drag, a key or a zoom takes the camera from the opening shot, which lands on the home view at once, and
-  // from Overview.
+  // A press, a drag, a key, a zoom or a visit takes the camera from the opening shot, which lands on the home view at
+  // once, and from Overview.
   private takeOver() {
     if (this.shot) {
       this.shot = null
