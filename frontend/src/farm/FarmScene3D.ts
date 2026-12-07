@@ -632,15 +632,15 @@ export class FarmScene3D implements Surface {
 
   frameHome() {
     const arranged = this.editing && this.arrangedYard()
-    this.camera.lookAt(arranged ? [arranged] : this.homeView(), true)
+    this.camera.lookAt(arranged ? [arranged] : () => this.homeView(), true)
   }
 
   // The first open of a garden day eases from a wide shot of the whole farm down to the home view. Reduced motion, a
   // later open that day and arranging open at the home view straight away.
   open(timezone: string) {
     if (this.editing || reducedMotion() || !claimShot(timezone)) return this.frameHome()
-    this.camera.overview(this.overviewBoxes(), true)
-    this.shot = new OpeningShot(this.camera, this.homeView())
+    this.camera.overview(() => this.overviewBoxes(), true)
+    this.shot = new OpeningShot(this.camera, () => this.homeView())
   }
 
   private homeView(): Box[] {
@@ -673,8 +673,8 @@ export class FarmScene3D implements Surface {
     return [...layout.yards, ...BUILDINGS.map((name) => layout[name]), ...decorations]
   }
 
-  // A press, a drag, a key or a zoom takes the camera from the opening shot, which lands on the home view at once, and
-  // from Overview.
+  // A press, a drag, a key, a zoom or a visit takes the camera from the opening shot, which lands on the home view at
+  // once, and from Overview.
   private takeOver() {
     if (this.shot) {
       this.shot = null
@@ -775,7 +775,7 @@ export class FarmScene3D implements Surface {
   private wholeFarm() {
     this.shot = null
     this.overviewing = true
-    this.camera.overview(this.overviewBoxes(), reducedMotion())
+    this.camera.overview(() => this.overviewBoxes(), reducedMotion())
   }
 
   // The whole farm, or on a portrait screen the yards and the cottage, which leave out the far shop rather than shrink.
@@ -1059,6 +1059,7 @@ export class FarmScene3D implements Surface {
 
   // The yard switch stays on the yard in view, and moves to the visited pot's yard once he gets there.
   private frameVisit(potId: number) {
+    this.takeOver()
     const pot = this.farm.pots.find(({ id }) => id === potId)
     const box = pot && !this.editing ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
     const model = this.models.get(potId)

@@ -169,7 +169,7 @@ export function Sheet({
       open={open}
       modal={wide ? false : 'trap-focus'}
       snapPoints={snapping ? snaps : undefined}
-      snapPoint={snapping ? point : undefined}
+      snapPoint={snapping ? point : null}
       onSnapPointChange={
         snapping
           ? (to) => {

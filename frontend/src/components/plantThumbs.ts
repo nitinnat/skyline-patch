@@ -13,14 +13,16 @@ const KEEP = 96
 const cache = new Map<string, string>()
 let rig: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null | undefined
 
+// The browser may take the context away at any time, for one thing when a page holds too many, and a picture drawn
+// before the renderer hears of it comes out blank. A lost context is dropped and the next picture gets a fresh one.
 function setUp() {
+  if (rig?.renderer.getContext().isContextLost()) {
+    rig.renderer.dispose()
+    rig = undefined
+  }
   if (rig !== undefined) return rig
   try {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
-    renderer.domElement.addEventListener('webglcontextlost', () => {
-      renderer.dispose()
-      rig = undefined
-    })
     renderer.setSize(SIZE, SIZE)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -56,8 +58,9 @@ export function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0
   })
 }
 
-// A model drawn once, turned a little and lit from the front, as a picture kept by `key`.
-export function modelThumb(key: string, build: () => THREE.Object3D): string | null {
+// A model drawn once, turned a little and lit from the front, as a picture kept by `key`. A picture the lost context
+// left blank is drawn once more on a fresh one, and never kept.
+export function modelThumb(key: string, build: () => THREE.Object3D, again = true): string | null {
   const known = cache.get(key)
   if (known) {
     cache.delete(key)
@@ -78,6 +81,7 @@ export function modelThumb(key: string, build: () => THREE.Object3D): string | n
   r.renderer.render(r.scene, r.camera)
   const url = r.renderer.domElement.toDataURL('image/png')
   r.scene.remove(group)
+  if (r.renderer.getContext().isContextLost()) return again ? modelThumb(key, build, false) : null
   cache.set(key, url)
   const [oldest] = cache.keys()
   if (cache.size > KEEP) cache.delete(oldest)

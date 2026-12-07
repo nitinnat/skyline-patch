@@ -53,6 +53,10 @@ export interface CameraView extends Placed {
   inset: ViewInset
 }
 
+// Boxes to frame, or how to find them where the screen's shape decides, as for the home view.
+export type Boxes = Box[] | (() => Box[])
+const boxesOf = (boxes: Boxes) => (typeof boxes === 'function' ? boxes() : boxes)
+
 export const around = ({ x, z }: Ground): Box => ({ x: x - 0.5, y: z - 0.5, w: 1, h: 1 })
 
 // This ground and a tile round it: a yard with its fence, as the home view and the yard switch frame it.
@@ -81,8 +85,11 @@ export class FarmCamera {
   private wanted = 20
   private waiting: ViewInset | null = null
   private sheetPot: Box | null = null
-  private beforeSheet: Placed | null = null
-  private beforeVisit: Placed | null = null
+  private beforeSheet: (() => Placed) | null = null
+  private beforeVisit: (() => Placed) | null = null
+  // The framing the game last aimed the view at, asked again for a new screen shape, until the player moves the view.
+  private resting: (() => Placed) | null = null
+  private size: { width: number; height: number } | null = null
   private map = { width: 1, depth: 1, yards: [] as Box[] }
 
   constructor(
@@ -165,21 +172,22 @@ export class FarmCamera {
   }
 
   // Shows these boxes whole in the uncovered area, at once or by a glide.
-  lookAt(boxes: Box[], now: boolean, tall = 0) {
-    this.aim(() => this.framing(boxes, tall), now)
+  lookAt(boxes: Boxes, now: boolean, tall = 0) {
+    this.aim(() => this.framing(boxesOf(boxes), tall), now)
   }
 
   // Shows these boxes whole however the screen is shaped, never closer than they fit: a tall phone goes past its
   // farthest zoom to fit a wide farm, and then shows past the world only beyond the far woods.
-  overview(boxes: Box[], now: boolean) {
+  overview(boxes: Boxes, now: boolean) {
     this.aim(() => {
-      const { centre, distance } = this.frame(boxes)
+      const { centre, distance } = this.frame(boxesOf(boxes))
       return this.placeAt(centre, Math.max(this.clamp(distance), distance)).placed
     }, now)
   }
 
   private aim(goal: () => Placed, now: boolean) {
     if (this.panning) return
+    this.resting = goal
     if (!now) {
       this.mode = { kind: 'glide', goal }
       return
@@ -196,6 +204,7 @@ export class FarmCamera {
     if (this.panning || this.sheetPot || this.mode.kind === 'follow') return
     this.wanted = this.mode.kind === 'glide' ? this.mode.goal().distance : this.distance
     this.mode = { kind: 'follow' }
+    this.resting = null
   }
 
   // Find me stands well back from the nearest zoom: his whole figure, with the ground he stands on round him.
@@ -219,6 +228,7 @@ export class FarmCamera {
   resume({ focus, distance, inset }: CameraView) {
     this.moveTo({ focus, distance })
     this.mode = { kind: 'free', velocity: STILL }
+    this.resting = null
     this.inset = inset
   }
 
@@ -248,7 +258,7 @@ export class FarmCamera {
   visit(box: Box | null, tall: number, hero: Ground, now: boolean) {
     this.setAlongside(box, tall)
     if (!box || this.sheetPot) return
-    this.beforeVisit ??= { focus: { ...this.focus }, distance: this.distance }
+    this.beforeVisit ??= this.back()
     if (now) this.lookAt([around(hero), box], true, tall)
     else this.follow()
   }
@@ -256,7 +266,7 @@ export class FarmCamera {
   endVisits(now: boolean) {
     const before = this.beforeVisit
     this.cancelVisits()
-    if (before) this.aim(() => before, now)
+    if (before) this.aim(before, now)
   }
 
   cancelVisits() {
@@ -326,13 +336,13 @@ export class FarmCamera {
       return this.showSheetPot()
     }
     this.beforeSheet = null
-    if (before) this.aim(() => before, false)
+    if (before) this.aim(before, false)
   }
 
   private showSheetPot() {
     const pot = this.sheetPot
     if (!pot || this.panning || this.shows(pot)) return
-    this.beforeSheet ??= { focus: { ...this.focus }, distance: this.distance }
+    this.beforeSheet ??= this.back()
     this.reveal(pot)
   }
 
@@ -361,6 +371,14 @@ export class FarmCamera {
     this.sheetPot = null
     this.beforeSheet = null
     this.beforeVisit = null
+    this.resting = null
+  }
+
+  // The view to come back to after a sheet or a run of visits: the framing the view rests on or is easing to, asked
+  // again then, or else the view as it is.
+  private back(): () => Placed {
+    const here = { focus: { ...this.focus }, distance: this.distance }
+    return this.resting ?? (() => here)
   }
 
   // Whether this ground shows whole in the uncovered area, now or from another view.
@@ -387,6 +405,7 @@ export class FarmCamera {
   // An authored move through these framings, which nothing else interrupts. It ends on its last stop.
   tour(tour: Tour) {
     this.mode = { kind: 'tour', tour, elapsed: 0 }
+    this.resting = null
     this.moveTo(tourAt(tour, 0))
   }
 
@@ -424,6 +443,7 @@ export class FarmCamera {
   // One frame. Returns true while the view is where the player or the gardener holds it: at rest, coasting or
   // following, not under a finger, in a glide or on a tour.
   step(dt: number, { frozen, hero }: StepInput) {
+    this.resized()
     if (!frozen && !this.panning && this.waiting) {
       const inset = this.waiting
       this.waiting = null
@@ -469,6 +489,16 @@ export class FarmCamera {
     }
     this.focus = { x: bound(this.focus.x, rest.x), z: bound(this.focus.z, rest.z) }
     return this.mode.kind === 'free' || this.mode.kind === 'follow'
+  }
+
+  // A new screen shape eases a view at rest on a framing to that framing for the new shape. A view the player moved
+  // stays where he left it.
+  private resized() {
+    const { width, height } = this.view()
+    const was = this.size
+    this.size = { width, height }
+    if (!was || (was.width === width && was.height === height)) return
+    if (this.mode.kind === 'free' && this.resting) this.mode = { kind: 'glide', goal: this.resting }
   }
 
   // Where following goes: to the hero, or on a visit to him and his pot together, or to the pot alone where the world's
