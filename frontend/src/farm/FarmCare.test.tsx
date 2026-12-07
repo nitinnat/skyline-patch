@@ -504,6 +504,17 @@ test('each plant has a stage control with the current stage chosen, and a change
   expect(marigold.getByRole('radio', { name: 'Growing' })).toBeChecked()
 })
 
+test('a plant with a growth estimate says when to expect it, gently and as an estimate', async () => {
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const plants = within(sheet.getByRole('region', { name: 'Plants' }))
+
+  expect(plants.getAllByText(/^Expected:/)).toHaveLength(1)
+  expect(plants.getByText('first fruit around July 20').parentElement).toHaveTextContent(
+    'Expected: first fruit around July 20An estimate from typical growing times. Every plant keeps its own pace.',
+  )
+})
+
 test('the Sheltered switch sends the patch', async () => {
   const { today } = serveToday()
   const patched = vi.fn()

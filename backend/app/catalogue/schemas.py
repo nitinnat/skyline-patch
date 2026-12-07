@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models import Category
 from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
@@ -115,6 +115,41 @@ class Look(BaseModel):
         return self
 
 
+class Life(StrEnum):
+    annual = "annual"
+    biennial = "biennial"
+    perennial = "perennial"
+
+
+def ordered(days: tuple[int, int]) -> tuple[int, int]:
+    if days[0] > days[1]:
+        raise ValueError("a day range runs from low to high")
+    return days
+
+
+DayCount = Annotated[int, Field(ge=0, le=1100)]
+Days = Annotated[tuple[DayCount, DayCount], AfterValidator(ordered)]
+Months = Annotated[list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=1, max_length=12)]
+
+
+class Growth(BaseModel):
+    """Day counts run from sowing, or from planting the set, slip or cutting. Months are the northern hemisphere's,
+    in season order, and only for perennials that crop year after year."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    life: Life
+    germinate_days: Days | None = None
+    transplant_days: Days | None = None
+    flower_days: Days | None = None
+    harvest_days: Days | None = None
+    harvest_window_days: Days | None = None
+    flower_months: Months | None = None
+    harvest_months: Months | None = None
+    sources: Annotated[list[Annotated[str, StringConstraints(pattern=r"^https?://\S+$")]], Field(min_length=1)]
+    note: Annotated[str, Field(max_length=160)] | None = None
+
+
 class Entry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -132,6 +167,7 @@ class Entry(BaseModel):
     model: ModelId | None = None
     form: Form
     look: Look
+    growth: Growth | None = None
 
 
 class CatalogueHit(BaseModel):

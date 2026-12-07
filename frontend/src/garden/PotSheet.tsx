@@ -54,6 +54,15 @@ function NoteField({ value, onChange }: { value: string; onChange: (value: strin
   )
 }
 
+function Expected({ text }: { text: string }) {
+  return (
+    <p className="px-0.5 text-[0.8125rem] text-ink-soft">
+      Expected: <span className="font-bold text-ink">{text}</span>
+      <span className="block text-xs">An estimate from typical growing times. Every plant keeps its own pace.</span>
+    </p>
+  )
+}
+
 function PotCare({
   pot,
   quests,
@@ -146,7 +155,10 @@ function PotCare({
           {journal && <JournalSheet pot={pot} plant={journal} onClose={() => setJournalOf(undefined)} />}
           <section aria-label="Plants" className="grid gap-3">
             {pot.plants.map((plant) => (
-              <StageSelect key={plant.id} potId={pot.id} plant={plant} />
+              <div key={plant.id} className="grid gap-2">
+                <StageSelect potId={pot.id} plant={plant} />
+                {plant.expected && <Expected text={plant.expected} />}
+              </div>
             ))}
           </section>
         </>

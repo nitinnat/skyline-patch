@@ -9,10 +9,12 @@ from sqlalchemy import and_, func, literal_column, or_, select, text, tuple_, up
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalogue import get as catalogue_entry
 from app.clock import garden_today
 from app.garden.deps import LIVE_PLANTS
+from app.garden.growth_model import Outlook, outlook
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
-from app.quests.rules import PlantFacts, PotFacts, generate_quests
+from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
 from app.weather.client import DayWeather
 from app.weather.service import get_weather
 
@@ -22,6 +24,7 @@ Span = tuple[date, date | None]
 WETTINGS = (LogAction.watered, LogAction.soil_wet)
 MOVES = (LogAction.sheltered, LogAction.unsheltered)
 CHECKED_BACK = (LogAction.looked_better, LogAction.looked_same, LogAction.looked_worse)
+STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
 MOVE_QUESTS = (QuestKind.protect, QuestKind.bring_out)
 LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
@@ -57,8 +60,9 @@ def sheltered_spans(
     return tuple(spans)
 
 
-async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> list[PotFacts]:
-    """Every date is a garden date and none is after `today`."""
+async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, weather: Weather) -> list[PotFacts]:
+    """Every date is a garden date and none is after `today`. A plant's growth outlook runs from the day its stage
+    was last set, else the day it was planted; indoors the weather outside does not slow it."""
 
     def day_of(at: datetime) -> date:
         return min(garden_today(garden.timezone, at), today)
@@ -90,6 +94,27 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
         )
         if row.action is LogAction.noticed
     }
+    staged = {
+        row.plant_id: day_of(row.at)
+        for row in await session.execute(
+            select(CareLog.plant_id, func.max(CareLog.created_at).label("at"))
+            .where(logged, CareLog.plant_id.is_not(None), CareLog.action.in_(STAGE_LOGS))
+            .group_by(CareLog.plant_id)
+        )
+    }
+
+    def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
+        entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
+        return outlook(
+            entry and entry.growth,
+            plant.stage,
+            staged.get(plant.id) or day_of(plant.created_at or pot.created_at),
+            today,
+            {} if indoor else weather,
+            plant.care_profile.min_temp_f,
+            garden.latitude < 0,
+        )
+
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
@@ -117,6 +142,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date) -> 
                     last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
                     light=plant.care_profile.light,
                     noticed=noticed.get(plant.id),
+                    outlook=growth_outlook(plant, pot, kind is AreaKind.indoor),
                 )
                 for plant in pot.plants
             ),
@@ -154,7 +180,7 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         .values(status=QuestStatus.expired)
         .execution_options(synchronize_session=False)
     )
-    pots = await load_pot_facts(session, garden, today)
+    pots = await load_pot_facts(session, garden, today, weather)
     drafts = generate_quests(pots, weather, today)
     todays_moves = (
         update(Quest)

@@ -257,3 +257,62 @@ async def test_catalogue_search_api_limit_and_empty_query(client):
     assert len((await client.get("/api/catalogue", params={"q": "a", "limit": 3})).json()) == 3
     assert (await client.get("/api/catalogue", params={"q": "a", "limit": 0})).status_code == 422
     assert (await client.get("/api/catalogue", params={"q": "a", "limit": 51})).status_code == 422
+
+
+EDIBLES = ("fruit.json", "vegetables.json", "herbs.json", "greens.json")
+GROWTH = {"life": "annual", "germinate_days": [6, 12], "harvest_days": [55, 65],
+          "sources": ["https://extension.example.edu/okra"]}
+OWNERS_PLANTS = ("tomato-cherry", "sweet-cherry", "lemon", "banana-pepper", "chilli", "capsicum", "okra", "brinjal")
+
+
+def edibles():
+    return [entry for name in EDIBLES for entry in validate_entries(json.loads((PLANTS_DIR / name).read_text()))]
+
+
+def test_every_edible_has_growth_data_or_an_explicit_unknown_and_a_source():
+    missing = [entry.key for entry in edibles() if entry.growth is None or not entry.growth.sources]
+    assert missing == []
+
+
+def test_growth_milestones_come_in_order():
+    def lowest(days):
+        return days[0] if days else 0
+
+    for entry in edibles():
+        growth = entry.growth
+        steps = [growth.germinate_days, growth.transplant_days, growth.flower_days, growth.harvest_days]
+        known = [days for days in steps if days is not None]
+        assert all(a[0] <= b[1] for a, b in zip(known, known[1:])), entry.key
+        assert lowest(growth.germinate_days) <= lowest(growth.harvest_days), entry.key
+
+
+def test_the_owners_real_plants_have_a_harvest_to_expect():
+    growth = {entry.key: entry.growth for entry in edibles()}
+    for key in OWNERS_PLANTS:
+        assert growth[key].harvest_days or growth[key].harvest_months, key
+
+
+def test_a_valid_growth_entry():
+    [plant] = validate_entries([{**TOMATO, "growth": GROWTH}])
+    assert plant.growth.harvest_days == (55, 65) and plant.growth.flower_months is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"life": "tree"},
+        {"germinate_days": [12, 6]},
+        {"harvest_days": [-1, 5]},
+        {"harvest_days": [5]},
+        {"flower_months": [0]},
+        {"harvest_months": [13]},
+        {"flower_months": []},
+        {"sources": []},
+        {"sources": ["the internet"]},
+        {"note": "x" * 161},
+        {"days_to_bloom": [1, 2]},
+    ],
+)
+def test_growth_outside_the_contract_is_rejected(bad):
+    with pytest.raises(ValueError):
+        validate_entries([{**TOMATO, "growth": {**GROWTH, **bad}}])

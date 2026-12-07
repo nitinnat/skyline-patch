@@ -27,6 +27,7 @@ class PlantToday(PlantLook):
     variety: str | None
     stage: Stage
     profile_id: int = Field(validation_alias="care_profile_id")
+    expected: str | None = None
 
 
 class PotToday(Out):

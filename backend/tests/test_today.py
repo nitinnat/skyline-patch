@@ -1,4 +1,5 @@
 import asyncio
+import re
 import logging
 from datetime import UTC, date, datetime, timedelta
 
@@ -16,7 +17,7 @@ from tests.fakes import HERB_LOOK
 D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
-         **HERB_LOOK}
+         "expected": None, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
          "check_back": False}
@@ -551,3 +552,21 @@ def test_quest_title(kind, title):
 )
 def test_headline(weather, expected):
     assert headline(weather, D) == expected
+
+
+@pytest.mark.parametrize(
+    "key", ["tomato-cherry", "sweet-cherry", "lemon", "banana-pepper", "chilli", "capsicum", "okra", "brinjal"]
+)
+async def test_the_owners_real_plants_carry_an_expected_harvest(client, pot, key):
+    response = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": key, "stage": "seedling"})
+    assert response.status_code == 201
+
+    [plant] = (await today(client))["areas"][0]["pots"][0]["plants"]
+
+    assert re.fullmatch(r"(first )?fruit around [A-Z][a-z]+( \d{1,2})?", plant["expected"])
+
+
+async def test_a_plant_with_no_catalogue_timing_expects_nothing(client, plant):
+    [found] = (await today(client))["areas"][0]["pots"][0]["plants"]
+
+    assert found["expected"] is None

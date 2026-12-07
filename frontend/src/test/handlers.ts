@@ -314,6 +314,7 @@ export const demoProfile: CareProfile = {
 }
 
 const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil still wet.' }
+const expectations: Partial<Record<number, string>> = { 2: 'first fruit around July 20' }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -327,7 +328,7 @@ export const demoToday: TodayOut = {
       rest_reason: restReasons[pot.id] ?? null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
-        return { ...plant, ...looks, profile_id: id }
+        return { ...plant, ...looks, profile_id: id, expected: expectations[plant.id] ?? null }
       }),
     })),
   })),
