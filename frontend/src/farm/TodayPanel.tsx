@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { Quest, TodayOut, TodayPot } from '../api/types'
-import { CheckIcon, ChevronIcon, LeafIcon, SunIcon } from '../components/icons'
+import { CheckIcon, ChevronIcon, LeafIcon, QuestsIcon, SunIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
 import { type CareEvents, CoinPill, MarkBadge, QuestCard, questAnswers, useCare, useShelterAll } from '../garden/care'
 import { count, plantNames } from '../labels'
@@ -168,8 +168,15 @@ export function TodayPanel({
   inSheet = false,
   onOpen,
   onCollapse,
+  onRound,
   ...events
-}: CareEvents & { today: TodayOut; inSheet?: boolean; onOpen: (potId: number) => void; onCollapse?: () => void }) {
+}: CareEvents & {
+  today: TodayOut
+  inSheet?: boolean
+  onOpen: (potId: number) => void
+  onCollapse?: () => void
+  onRound?: () => void
+}) {
   const heading = useId()
   const [folded, setFolded] = useState(false)
   const pots = today.areas.flatMap(({ pots }) => pots)
@@ -217,6 +224,20 @@ export function TodayPanel({
           </div>
         )}
       </div>
+      {onRound && open.length > 1 && (
+        <Button
+          look="primary"
+          size="lg"
+          className="w-full justify-between animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none"
+          onClick={onRound}
+        >
+          <span className="flex items-center gap-2.5">
+            <QuestsIcon size={20} />
+            Start my round
+          </span>
+          <span className="text-sm font-semibold text-white/80">{count(new Set(open.map(({ pot_id }) => pot_id)).size, 'pot')}</span>
+        </Button>
+      )}
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
       {protects.length > 1 && !folded && (
         <ShelterAll quests={protects} headline={today.headline} events={events} onFold={() => setFolded(true)} />

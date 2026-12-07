@@ -96,6 +96,7 @@ import {
   nearestFirst,
   stance,
   touching,
+  type QuestVisit,
   type Visit,
   type VisitState,
 } from './visits'
@@ -250,6 +251,7 @@ export class FarmScene3D implements Surface {
   private readonly walker: HeroWalker
   private visits: Visit[] = []
   private visiting: VisitState | null = null
+  private rounding = false
   private pending = false
   private grown: { potId: number; plantId: number }[] = []
   // The label floating over a growing plant or a cottage being built, while it shows.
@@ -1003,6 +1005,20 @@ export class FarmScene3D implements Surface {
     for (const potId of order) this.visit(potId, kind, care)
   }
 
+  // A morning round's next stop is the nearest pot of those left; the view holds on the round between its stops.
+  stopAt(potIds: number[]) {
+    this.rounding = true
+    const [potId] = nearestFirst(potIds, this.walker.tile, (from, id) => this.routeTo(id, from))
+    if (potId === undefined) return
+    this.visits.push({ potId, kind: 'stop' })
+    if (!this.visiting) this.nextVisit()
+  }
+
+  endRound() {
+    this.rounding = false
+    if (!this.visiting) this.camera.endVisits(reducedMotion())
+  }
+
   private nextVisit() {
     const visit = this.visits.shift()
     this.visiting = visit ? { visit, phase: 'walking' } : null
@@ -1010,7 +1026,7 @@ export class FarmScene3D implements Surface {
       this.frameVisit(visit.potId)
       const walks = !this.editing && !this.walker.steering && !reducedMotion()
       this.head(visit, walks ? this.routeTo(visit.potId) : null)
-    } else this.camera.endVisits(reducedMotion())
+    } else if (!this.rounding) this.camera.endVisits(reducedMotion())
     this.announce()
   }
 
@@ -1071,6 +1087,7 @@ export class FarmScene3D implements Surface {
   }
 
   private finish(visit: Visit) {
+    if (visit.kind === 'stop') return bridge.emit('round-at', visit.potId)
     const { potId, kind } = visit
     this.landed(potId)
     if (kind === 'water') this.splash(potId)
@@ -1084,7 +1101,7 @@ export class FarmScene3D implements Surface {
   }
 
   // The plant's happy reaction to its care, following the pot's model through any redraw while it plays.
-  private react({ potId, care }: Visit) {
+  private react({ potId, care }: QuestVisit) {
     playReaction(() => this.models.get(potId), care)
   }
 
@@ -1131,13 +1148,17 @@ export class FarmScene3D implements Surface {
     this.walker.stop()
     this.overlay.walkTo(undefined)
     if (cloched.length) this.draw()
-    for (const { potId } of unlanded) this.landed(potId)
+    for (const visit of unlanded) {
+      if (visit.kind === 'stop') bridge.emit('round-at', visit.potId)
+      else this.landed(visit.potId)
+    }
     this.announce()
   }
 
   // The owner raised the sheet over a visit: every answered effect lands now instead of playing out hidden.
   resolveVisits() {
     for (const visit of this.unlanded()) {
+      if (visit.kind === 'stop') continue
       if (visit.kind === 'water') this.splash(visit.potId)
       this.react(visit)
     }
@@ -2018,6 +2039,8 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.visit(potId, kind, care)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
+    bridge.on('round-to', (potIds) => scene.stopAt(potIds)),
+    bridge.on('round-end', () => scene.endRound()),
     bridge.on('celebrate', () => scene.celebrate()),
     bridge.on('season-tour', () => scene.seasonTour()),
     bridge.on('skip-tour', () => scene.skipTour()),

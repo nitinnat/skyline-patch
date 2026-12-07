@@ -42,6 +42,7 @@ import { ShedPanel } from './ShedPanel'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
+import { RoundCard, RoundFinish, useRound } from './MorningRound'
 import { useFarmScene } from './useFarmScene'
 import { useFurnish } from '../interior/useFurnish'
 import { VisitorHint } from './VisitorHint'
@@ -179,6 +180,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const year = Number(gardenDay(timezone, new Date()).slice(0, 4))
   const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
     savePostcard.mutate({ shot, season: season.season, year, kind })
+  const round = useRound(
+    today.data?.quests,
+    inside || mode.kind !== 'idle' || furnish.busy || scene.game !== 'ready',
+    add,
+  )
   const { mutate: saveCard } = savePostcard
   const snapMoment = useCallback(
     (shot: HTMLCanvasElement, caption: string) => saveCard({ shot, season: season.season, year, kind: 'moment', caption }),
@@ -186,7 +192,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   )
   useWrapUpCard(
     !!today.data,
-    rewards.queue.length > 0 ||
+    round.active ||
+      rewards.queue.length > 0 ||
       beat.beats.length > 0 ||
       mode.kind !== 'idle' ||
       overlay.kind !== 'none' ||
@@ -389,6 +396,13 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   ) : !inside && !arranging && !sheeted ? (
     <VisitorHint />
   ) : null
+  const { start } = round
+  const startRound =
+    start &&
+    (() => {
+      dispatch({ type: 'close', kind: 'today' })
+      start()
+    })
   const quests = (inSheet: boolean) =>
     today.data && (
       <ErrorBoundary label="Today">
@@ -399,6 +413,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             play('open')
             dispatch({ type: 'open', overlay: { kind: 'pot', id } })
           }}
+          onRound={startRound}
           onCollapse={
             inSheet
               ? undefined
@@ -513,6 +528,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               onDone={() => dispatch({ type: 'play' })}
               onCover={setCover}
             />
+          ) : round.round.phase === 'walking' || round.round.phase === 'asking' ? (
+            <RoundCard round={round.round} events={events} onSkip={round.skip} onLeave={round.leave} />
           ) : (
             !arranging && (
               <FarmDock
@@ -697,6 +714,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       )}
       {current?.kind === 'home' && <BuiltLabel key={current.level} name={current.name} onDone={next} />}
       {current?.kind === 'land' && <LandCard key={current.land.key} land={current.land} onDone={next} />}
+      {current?.kind === 'round' && (
+        <RoundFinish looked={current.looked} of={current.of} coins={current.coins} onDone={next} />
+      )}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
       {current?.kind === 'season' && (
         <SeasonTurnMoment
