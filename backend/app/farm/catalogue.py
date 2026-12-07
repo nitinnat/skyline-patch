@@ -74,6 +74,15 @@ CATALOGUE = (
     Item("brazier", "Brazier", 420, 1, False, season=Season.winter),
     Item("woodpile", "Woodpile", 260, 1, False, season=Season.winter),
 )
+# Real growing areas, planted square by square: each bought bed gets its own area and pot (app.beds). The size bought
+# is the largest the bed can be set to.
+BEDS = (
+    Item("veg_bed_4x4", "Vegetable bed, 4 x 4 ft", 300, 4, False, 4, 4),
+    Item("veg_bed_4x8", "Vegetable bed, 4 x 8 ft", 440, 6, False, 8, 4),
+    Item("veg_bed_8x8", "Vegetable plot, 8 x 8 ft", 780, 12, False, 8, 8),
+    Item("veg_plot_16x16", "Vegetable plot, 16 x 16 ft", 3600, 28, False, 16, 16),
+)
+CATALOGUE += BEDS
 ITEMS = {item.key: item for item in CATALOGUE}
 
 

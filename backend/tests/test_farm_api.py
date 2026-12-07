@@ -93,6 +93,11 @@ CATALOGUE = [
      "season": "winter"},
     {"key": "brazier", "name": "Brazier", "price": 420, "level": 1, "walkable": False, "season": "winter"},
     {"key": "woodpile", "name": "Woodpile", "price": 260, "level": 1, "walkable": False, "season": "winter"},
+    {"key": "veg_bed_4x4", "name": "Vegetable bed, 4 x 4 ft", "price": 300, "level": 4, "walkable": False, "w": 4, "h": 4},
+    {"key": "veg_bed_4x8", "name": "Vegetable bed, 4 x 8 ft", "price": 440, "level": 6, "walkable": False, "w": 8, "h": 4},
+    {"key": "veg_bed_8x8", "name": "Vegetable plot, 8 x 8 ft", "price": 780, "level": 12, "walkable": False, "w": 8, "h": 8},
+    {"key": "veg_plot_16x16", "name": "Vegetable plot, 16 x 16 ft", "price": 3600, "level": 28, "walkable": False, "w": 16,
+     "h": 16},
 ]
 CATALOGUE = [{"w": 1, "h": 1, "season": None, **item} for item in CATALOGUE]
 SEASONAL = [item["key"] for item in CATALOGUE if item["season"]]
@@ -247,7 +252,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     payload = await farm(client)
     yard = payload["layout"]["yards"][0]
 
-    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "decorations",
+    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "decorations", "beds",
                             "home_level", "home", "land", "landscape", "landscaping",
                             "pieces", "furniture"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}

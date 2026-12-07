@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND
+from app.farm.catalogue import BEDS, CATALOGUE, HOME, ITEMS, LAND
 from app.interior.catalogue import FURNITURE
 from app.quests.simulate import DAYS, LATITUDE, START, WANTED, WARES, saved_for, simulate, weekly_table
 from app.season import season_on
@@ -15,6 +15,7 @@ SAVINGS_DAYS = 14
 FORTNIGHT = 14
 LONGEST_IDLE = 21
 UPGRADE_WAIT = 28
+BED_WAIT = 112
 
 
 @pytest.fixture(scope="module", params=["watered", "soil_wet"])
@@ -144,3 +145,13 @@ def test_there_is_something_to_save_for_until_the_last_half_of_the_second_year(t
     last = max(day.day for day in two_years if day.bought)
 
     assert DAYS * 3 // 2 < last, f"Everything bought by day {last}.\n{weekly_table(two_years)}"
+
+
+def test_each_vegetable_bed_is_bought_within_sixteen_weeks_of_unlocking_and_the_big_plot_in_the_second_year(two_years):
+    unlocked = {bed.key: next(day.day for day in two_years if day.level >= bed.level) for bed in BEDS}
+    bought = {key: day.day for day in two_years for key in day.bought if key in unlocked}
+    waits = {key: bought[key] - unlocked[key] for key in bought if not saved_for(ITEMS[key])}
+
+    assert set(bought) == set(unlocked), weekly_table(two_years)
+    assert max(waits.values()) <= BED_WAIT, f"Days from unlocking to buying: {waits}.\n{weekly_table(two_years)}"
+    assert bought["veg_plot_16x16"] > DAYS

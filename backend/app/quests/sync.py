@@ -9,6 +9,8 @@ from sqlalchemy import and_, func, literal_column, or_, select, text, tuple_, up
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.beds.rules import with_beds
+from app.beds.store import bed_facts
 from app.clock import garden_today
 from app.garden.deps import LIVE_PLANTS
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
@@ -155,7 +157,7 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         .execution_options(synchronize_session=False)
     )
     pots = await load_pot_facts(session, garden, today)
-    drafts = generate_quests(pots, weather, today)
+    drafts = with_beds(generate_quests(pots, weather, today), pots, await bed_facts(session, garden), weather, today)
     todays_moves = (
         update(Quest)
         .where(Quest.garden_id == garden.id, Quest.day == today, Quest.kind.in_(MOVE_QUESTS))

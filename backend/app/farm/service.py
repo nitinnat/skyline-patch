@@ -9,8 +9,9 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.beds.store import add_bed, bed_areas, bed_items, beds_view, load_beds, require_empty_bed
 from app.clock import garden_today
-from app.farm.catalogue import CATALOGUE, HOME, ITEMS, LAND, LANDSCAPING, LAYERS, MATERIALS, PLOTS, Item
+from app.farm.catalogue import BEDS, CATALOGUE, HOME, ITEMS, LAND, LANDSCAPING, LAYERS, MATERIALS, PLOTS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_landscape, can_place
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
@@ -43,6 +44,7 @@ async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
     areas = await session.execute(
         select(Area.id, Area.width_ft, Area.depth_ft)
         .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Area.kind != AreaKind.indoor)
+        .where(Area.id.not_in(bed_areas()))
         .order_by(Area.sort_order, Area.id)
     )
     owned = await session.scalars(select(LandPlot.plot_key).where(LandPlot.garden_id == garden.id))
@@ -116,6 +118,11 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     )
     areas = await session.execute(select(Area.id, Area.name, Area.kind).where(Area.garden_id == garden.id))
     area_of = {row.id: row for row in areas}
+    beds = await load_beds(session, garden)
+    bed_at = {bed.pot_id: bed.footprint for bed in beds}
+
+    def on_farm(pot: Pot) -> Footprint | None:
+        return bed_at[pot.id] if pot.id in bed_at else footprint_on_farm(layout, pot)
 
     def pot_out(pot: Pot, at: Footprint) -> dict[str, Any]:
         return {
@@ -152,12 +159,13 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             "shed": building_out(layout.shed),
             "spawn": layout.spawn,
         },
-        "pots": [pot_out(pot, footprint_on_farm(layout, pot)) for pot, room in pots if room is None],
+        "pots": [pot_out(pot, at) for pot, room in pots if room is None and (at := on_farm(pot))],
         "indoor_pots": [
             {**pot_out(pot, Footprint(pot.x, pot.y, pot.w, pot.h)), "room": room} for pot, room in pots if room is not None
         ],
         "catalogue": CATALOGUE,
         "decorations": decorations.all(),
+        "beds": await beds_view(session, beds),
         "home_level": hero.home_level,
         "home": HOME,
         "land": [
@@ -195,6 +203,8 @@ async def buy_item(session: AsyncSession, garden: Garden, item_key: str, now: da
     decoration = OwnedDecoration(garden_id=garden.id, item_key=item.key)
     session.add(decoration)
     await session.flush()
+    if item in BEDS:
+        await add_bed(session, garden, decoration, now)
     logger.info(
         "[buy] garden=%s item=%s price=%s coins=%s decoration=%s", garden.id, item.key, item.price, coins, decoration.id
     )
@@ -270,15 +280,33 @@ async def get_decoration(session: AsyncSession, garden: Garden, decoration_id: i
     return decoration
 
 
+async def sized_items(session: AsyncSession, garden: Garden) -> dict[int, Item]:
+    """Each decoration's item by its id, the vegetable beds at the size they are set to."""
+    beds = await bed_items(session, garden)
+    keys = await session.execute(
+        select(OwnedDecoration.id, OwnedDecoration.item_key).where(OwnedDecoration.garden_id == garden.id)
+    )
+    return {decoration_id: beds.get(decoration_id, ITEMS[key]) for decoration_id, key in keys}
+
+
 async def decoration_tiles(session: AsyncSession, garden: Garden, skip: int | None = None) -> set[tuple[int, int]]:
     placed = await session.execute(
-        select(OwnedDecoration.item_key, OwnedDecoration.x, OwnedDecoration.y, OwnedDecoration.turns).where(
+        select(OwnedDecoration.id, OwnedDecoration.x, OwnedDecoration.y, OwnedDecoration.turns).where(
             OwnedDecoration.garden_id == garden.id,
             OwnedDecoration.id.is_distinct_from(skip),
             OwnedDecoration.x.is_not(None),
         )
     )
-    return {tile for other in placed for tile in ITEMS[other.item_key].tiles(other.x, other.y, other.turns)}
+    items = await sized_items(session, garden)
+    return {tile for other in placed for tile in items[other.id].tiles(other.x, other.y, other.turns)}
+
+
+async def landscape_plants(session: AsyncSession, garden: Garden) -> set[tuple[int, int]]:
+    plants = await session.execute(
+        select(LandscapeTile.x, LandscapeTile.y)
+        .where(LandscapeTile.garden_id == garden.id, LandscapeTile.layer == "plant")
+    )
+    return {(plant.x, plant.y) for plant in plants}
 
 
 async def landscape(
@@ -331,11 +359,9 @@ async def place_decoration(
     session: AsyncSession, garden: Garden, decoration_id: int, x: int, y: int, turns: int
 ) -> OwnedDecoration:
     decoration = await get_decoration(session, garden, decoration_id)
-    plants = await session.execute(
-        select(LandscapeTile.x, LandscapeTile.y).where(LandscapeTile.garden_id == garden.id, LandscapeTile.layer == "plant")
-    )
-    taken = await decoration_tiles(session, garden, decoration.id) | {(plant.x, plant.y) for plant in plants}
-    if not fits(await load_layout(session, garden), ITEMS[decoration.item_key], x, y, turns, taken):
+    taken = await decoration_tiles(session, garden, decoration.id) | await landscape_plants(session, garden)
+    item = (await sized_items(session, garden))[decoration.id]
+    if not fits(await load_layout(session, garden), item, x, y, turns, taken):
         raise HTTPException(409, "That spot is taken.")
     decoration.x, decoration.y, decoration.turns = x, y, turns
     logger.info(
@@ -347,6 +373,7 @@ async def place_decoration(
 
 async def store_decoration(session: AsyncSession, garden: Garden, decoration_id: int) -> OwnedDecoration:
     decoration = await get_decoration(session, garden, decoration_id)
+    await require_empty_bed(session, decoration.id)
     decoration.x = decoration.y = None
     logger.info("[store] garden=%s decoration=%s item=%s", garden.id, decoration.id, decoration.item_key)
     return decoration
@@ -358,10 +385,11 @@ async def reconcile_decorations(session: AsyncSession, garden: Garden) -> None:
     placed = await session.scalars(
         select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
     )
+    items = await sized_items(session, garden)
     returned = [
         decoration
         for decoration in placed
-        if not fits(layout, ITEMS[decoration.item_key], decoration.x, decoration.y, decoration.turns, set())
+        if not fits(layout, items[decoration.id], decoration.x, decoration.y, decoration.turns, set())
     ]
     for decoration in returned:
         decoration.x = decoration.y = None
