@@ -1,7 +1,7 @@
 import type { Direction, Interaction, Point } from '../farm/grid'
 import type { Ground } from '../farm/heroWalker'
 
-export type InteriorKey = 'cottage' | 'shed' | 'shop'
+export type InteriorKey = 'cottage' | 'shed' | 'shop' | 'greenhouse'
 export type Side = 'north' | 'south' | 'east' | 'west'
 
 // A rectangle of floor tiles with its own walls. Tiles are the farm's: one unit square, the gardener's step.
@@ -48,8 +48,8 @@ export interface InteriorPlan {
 }
 
 // A panel the gardener opens by walking up to something inside: the shed's workbench, the shop's counter or one of
-// its displays.
-export type Opens = Extract<Interaction, { kind: 'shed' | 'shop' }>
+// its displays, or a greenhouse bench and the tray on it.
+export type Opens = Extract<Interaction, { kind: 'shed' | 'shop' | 'greenhouse' }>
 export type InteriorInteraction = { kind: 'leave' } | Opens
 
 // Where to stand to use something, the floor tiles that thing stands on (a tap on them walks to the station), and the

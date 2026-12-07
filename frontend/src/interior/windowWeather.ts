@@ -43,3 +43,10 @@ export const snowPast = () =>
   marks(23, (dot, random) => {
     for (let k = 0; k < 90; k++) dot(random() * SIZE, random() * SIZE, 0.8 + random() * 1.6, 0.9)
   })
+
+// Warm, damp air misting the inside of the glass, beaded with condensation.
+export const mistOnGlass = () =>
+  marks(37, (dot, random) => {
+    for (let k = 0; k < 240; k++) dot(random() * SIZE, random() * SIZE, 6 + random() * 10, 0.07)
+    for (let k = 0; k < 160; k++) dot(random() * SIZE, random() * SIZE, 0.7 + random() * 1.3, 0.75)
+  })

@@ -16,6 +16,7 @@ from app.quests.economy import (
     SIZE_FACTOR,
     STAGE_FACTOR,
     SUN_FACTOR,
+    TRAY_DRYING,
     temp_factor,
 )
 from app.garden.growth_model import Outlook
@@ -36,6 +37,7 @@ class PlantFacts:
     light: str | None = None
     noticed: tuple[date, Symptom] | None = None
     outlook: Outlook | None = None
+    sprouts_on: date | None = None
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,7 @@ class PotFacts:
     created_on: date | None = None
     sheltered_spans: tuple[tuple[date, date | None], ...] = ()
     indoor: bool = False
+    tray: bool = False
 
 
 @dataclass(frozen=True)
@@ -92,11 +95,12 @@ def rained_on(pot: PotFacts, weather: Weather, day: date) -> bool:
 
 def watering_interval_days(pot: PotFacts, weather: Weather, today: date) -> int:
     """An empty pot has nothing to water, so it gets the longest interval rather than an error. Indoors the soil
-    dries slower and the same every day, whatever the weather outside."""
+    dries slower and the same every day, whatever the weather outside; a greenhouse seed tray's shallow cells dry
+    faster."""
     if not pot.plants:
         return MAX_INTERVAL_DAYS
     if pot.indoor:
-        drying = INDOOR_DRYING
+        drying = TRAY_DRYING if pot.tray else INDOOR_DRYING
     else:
         max_today = None if pot.sheltered or today not in weather else weather[today].temp_max_f
         drying = temp_factor(max_today) * (SHELTERED_SUN_FACTOR if pot.sheltered else SUN_FACTOR[pot.sun])
@@ -213,7 +217,7 @@ def light_note(light: str | None, window: Sun) -> str | None:
 
 def look_in_reason(pot: PotFacts, plant: PlantFacts) -> str:
     asked = f"How does the {plant.name} look today?"
-    note = light_note(plant.light, pot.sun) if pot.indoor else None
+    note = light_note(plant.light, pot.sun) if pot.indoor and not pot.tray else None
     return f"{asked} {note}" if note else asked
 
 
@@ -245,11 +249,14 @@ def check_back_reason(plant: PlantFacts) -> str:
 
 def growth_reason(plant: PlantFacts, today: date) -> tuple[date, str] | None:
     """Asks once when the growth model's date for a milestone arrives, and never once the harvest window has
-    passed: a plant that is slower than the estimate is never chased."""
+    passed: a plant that is slower than the estimate is never chased. Seeds in a tray are asked after once they are
+    expected up, unless the gardener has already said they are."""
+    seen = plant.last_looked_on or date.min
+    if plant.sprouts_on and seen < plant.sprouts_on <= today:
+        return plant.sprouts_on, f"Any sprouts yet? The {plant.name} you sowed should be coming up about now."
     found = plant.outlook
     if found is None or (found.harvest_until is not None and found.harvest_until < today):
         return None
-    seen = plant.last_looked_on or date.min
     if found.harvest_on and seen < found.harvest_on <= today:
         return found.harvest_on, f"Your {plant.name} may be ready to harvest about now; have a look."
     if found.flowers_on and plant.stage is not Stage.blooming and seen < found.flowers_on <= today:

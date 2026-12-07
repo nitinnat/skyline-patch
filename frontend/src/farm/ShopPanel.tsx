@@ -8,6 +8,7 @@ import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, canHover, Segmented } from '../components/ui'
 import type { Season } from '../world/season'
+import { GreenhouseBuild } from '../greenhouse/GreenhouseBuild'
 import { InteriorShop } from '../interior/InteriorShop'
 import { bridge } from './bridge'
 import type { Owned } from './grid'
@@ -372,6 +373,7 @@ function HomeTab({
           )
         })}
       </ol>
+      <GreenhouseBuild farm={farm} />
     </section>
   )
 }

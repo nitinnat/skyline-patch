@@ -39,6 +39,7 @@ import { PlaceBanner } from './PlaceBanner'
 import { useSavePostcard } from './Postcards'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
+import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
@@ -648,6 +649,18 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             onPlace={({ decoration: { id, turns } }) => dispatch({ type: 'start', id, turns })}
             onPostcards={() => openAlbum('postcards')}
             onClose={() => dispatch({ type: 'close', kind: 'shed' })}
+            onCover={setCover}
+          />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'greenhouse' && (
+        <ErrorBoundary label="The greenhouse" className={sheetFallback}>
+          <GreenhouseSheet
+            farm={farm}
+            today={today.data}
+            focus={overlay.tray}
+            onCare={(id) => dispatch({ type: 'open', overlay: { kind: 'pot', id } })}
+            onClose={() => dispatch({ type: 'close', kind: 'greenhouse' })}
             onCover={setCover}
           />
         </ErrorBoundary>

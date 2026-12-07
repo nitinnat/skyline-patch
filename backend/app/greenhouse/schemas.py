@@ -1,0 +1,71 @@
+from datetime import date
+from typing import Annotated
+
+from pydantic import BaseModel, Field
+
+from app.garden.schemas import Variety
+from app.greenhouse.catalogue import TRAY_CELLS
+from app.greenhouse.timing import Phase
+from app.models import Category
+
+
+class SowIn(BaseModel):
+    catalogue_key: str
+    variety: Variety | None = None
+    cells: Annotated[int, Field(ge=1, le=TRAY_CELLS)]
+    sown_on: date | None = None
+
+
+class PotUpIn(BaseModel):
+    pot_id: int
+
+
+class BuiltOut(BaseModel):
+    coins: int
+
+
+class TrayOut(BaseModel):
+    id: int
+    slot: int
+
+
+class SownOut(BaseModel):
+    plant_id: int
+    first_cell: int
+
+
+class PottedUpOut(BaseModel):
+    plant_id: int
+    pot_id: int
+
+
+class SowingOut(BaseModel):
+    plant_id: int
+    name: str
+    variety: str | None
+    category: Category
+    first_cell: int
+    cells: int
+    sown_on: date
+    sprouted_on: date | None
+    sprouts_on: date | None
+    ready_on: date | None
+    phase: Phase
+    growth: float
+
+
+class TrayView(BaseModel):
+    id: int
+    slot: int
+    sowings: list[SowingOut]
+
+
+class GreenhouseOut(BaseModel):
+    key: str
+    name: str
+    level: int
+    price: int
+    cells: int
+    columns: int
+    benches: int
+    trays: list[TrayView]

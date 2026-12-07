@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { CareAction, Celebrated, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
 import { sfx } from '../audio'
+import { GreenhouseOnFarm } from '../greenhouse/exterior'
 import { interiorFor } from '../interior/scenes'
 import {
   addAmbientLife,
@@ -207,6 +208,7 @@ export class FarmScene3D implements Surface {
   private frozenUntil = 0
   private readonly glow = new Glow()
   private readonly living = new LivingDecorations(this.glow)
+  private readonly greenhouse = new GreenhouseOnFarm(this.glow)
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private cat: ReturnType<typeof addCat> | null = null
@@ -303,7 +305,7 @@ export class FarmScene3D implements Surface {
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
-    scene.add(this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.walker.body, this.overlay.group)
+    scene.add(this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.greenhouse.group, this.walker.body, this.overlay.group)
     this.draw()
     this.walker.stand(this.walker.tile)
   }
@@ -1588,6 +1590,7 @@ export class FarmScene3D implements Surface {
       this.landscape.set(this.farm)
       this.clearStroke()
     }
+    this.greenhouse.set(this.farm)
     const before = new Map([...this.models].map(([id, model]) => [id, model.userData.marker as THREE.Object3D | undefined]))
     const held = this.lifted && this.models.get(this.lifted.potId)?.position.clone()
     const first = !this.stages.size && !this.models.size
@@ -1665,7 +1668,7 @@ export class FarmScene3D implements Surface {
     if (models.length) this.decorations.add(...models)
     this.pickable = [...models, ...proxies]
     const stakes = [...this.wild.values()].map(({ stake }) => stake)
-    this.targets = [...this.models.values(), ...this.pickable, ...this.buildings, ...stakes]
+    this.targets = [...this.models.values(), ...this.pickable, ...this.buildings, ...this.greenhouse.targets, ...stakes]
   }
 
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
@@ -1928,6 +1931,7 @@ export class FarmScene3D implements Surface {
     this.resize.disconnect()
     this.walker.dispose()
     this.living.dispose()
+    this.greenhouse.dispose()
     this.life?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { bridge } from '../farm/bridge'
-import { demoFarm, demoWeatherNow } from '../test/handlers'
+import { demoFarm, demoGreenhouseFarm, demoWeatherNow } from '../test/handlers'
 import type { Stage } from '../world'
 import { InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
@@ -259,7 +259,7 @@ test('on a laptop the camera frames the whole floor, wherever he stands', () => 
   }
 })
 
-test.each(['cottage', 'shed', 'shop'] as const)('on a phone held upright the %s fills the open view top to bottom', (building) => {
+test.each(['cottage', 'shed', 'shop', 'greenhouse'] as const)('on a phone held upright the %s fills the open view top to bottom', (building) => {
   const { scene } = mount(structuredClone(demoFarm), false, [390, 844], building)
   scene.setInset(PHONE_INSET)
   const { width, depth } = extent(INTERIORS[building].plan)
@@ -655,4 +655,41 @@ test("in the shop, the counter opens the shop and each of the season's displays 
 
   walk(scene, 'right', 5)
   expect(interact).toHaveBeenLastCalledWith({ kind: 'shop', focus: ['hammock'] })
+})
+
+test('in the greenhouse, a tap on a tray walks him to its bench and opens the greenhouse at that tray; an empty slot opens it plain', () => {
+  const { scene, stage } = mount(structuredClone(demoGreenhouseFarm), false, [800, 600], 'greenhouse')
+  const interact = vi.fn()
+  offs.push(bridge.on('interact', interact))
+  run(scene, 1)
+  expect(hero(stage)?.x).toBeCloseTo(3.5)
+  expect(hero(stage)?.z).toBeCloseTo(4.5)
+
+  scene.tap(...screenOf(stage, 1.0, 0.85, 0.34))
+  run(scene, 3)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'greenhouse', tray: 301 })
+
+  scene.tap(...screenOf(stage, 0.34, 0.85, 3.2))
+  run(scene, 3)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'greenhouse', tray: 302 })
+
+  scene.tap(...screenOf(stage, 4.3, 0.85, 0.34))
+  run(scene, 3)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'greenhouse' })
+})
+
+test('a tray sown from the sheet appears on its bench at once', () => {
+  const { scene, stage } = mount(structuredClone(demoFarm), false, [800, 600], 'greenhouse')
+  const triangles = () => {
+    let count = 0
+    stage.scene.traverse((part) => {
+      if (part instanceof THREE.Mesh && part.name !== 'hero') count += part.geometry.attributes.position.count / 3
+    })
+    return count
+  }
+  const bare = triangles()
+
+  scene.setFarm(structuredClone(demoGreenhouseFarm))
+
+  expect(triangles()).toBeGreaterThan(bare)
 })

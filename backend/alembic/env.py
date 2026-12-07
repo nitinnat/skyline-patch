@@ -8,6 +8,7 @@ from sqlalchemy.pool import NullPool
 
 from app import models  # noqa: F401
 from app.interior import models as interior_models  # noqa: F401
+from app.greenhouse import models as greenhouse_models  # noqa: F401
 from app.config import settings
 from app.db import Base
 

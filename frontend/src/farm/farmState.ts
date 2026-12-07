@@ -16,6 +16,7 @@ export type Overlay =
   | { kind: 'shed' }
   | { kind: 'land'; key: string }
   | { kind: 'location' }
+  | { kind: 'greenhouse'; tray?: number }
 
 export interface FarmState {
   mode: Mode
@@ -52,7 +53,7 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       if (next?.kind === 'plant') return { mode, overlay: { kind: 'pot', id: next.potId } }
       if (next?.kind === 'home') return { mode, overlay: { kind: 'shop', tab: 'home' } }
       if (next) return { mode, overlay: next }
-      return ['shop', 'shed', 'land'].includes(overlay.kind) ? { mode, overlay: NONE } : state
+      return ['shop', 'shed', 'land', 'greenhouse'].includes(overlay.kind) ? { mode, overlay: NONE } : state
     }
     case 'edit':
       return { mode: ARRANGING, overlay: NONE }
