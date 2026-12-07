@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArmchairIcon, DecorationIcon, HomeIcon } from '../components/icons'
+import { ArmchairIcon, DecorationIcon, GreenhouseIcon, HomeIcon } from '../components/icons'
 
-export type ThumbKind = 'furniture' | 'decoration' | 'home'
+export type ThumbKind = 'furniture' | 'decoration' | 'home' | 'greenhouse'
 
 // Thumbs are drawn one a frame, so a page of them scrolling in never stalls a frame or the sheet sliding up. A thumb
 // that leaves before its turn gives the turn up.
@@ -33,8 +33,8 @@ function scrollerOf(node: HTMLElement) {
   return null
 }
 
-// The piece itself, a piece of furniture, a garden decoration or the cottage with an upgrade, drawn from its model on
-// a warm card.
+// The piece itself, a piece of furniture, a garden decoration, the cottage with an upgrade or the greenhouse, drawn from
+// its model on a warm card.
 export function PieceThumb({
   item,
   kind = 'furniture',
@@ -89,6 +89,8 @@ export function PieceThumb({
             <DecorationIcon item={item} size={30} />
           ) : kind === 'home' ? (
             <HomeIcon size={30} />
+          ) : kind === 'greenhouse' ? (
+            <GreenhouseIcon size={30} />
           ) : (
             <ArmchairIcon size={30} />
           )}

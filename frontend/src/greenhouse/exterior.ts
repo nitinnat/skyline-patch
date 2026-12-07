@@ -46,11 +46,23 @@ function poolTexture() {
   return texture
 }
 
+export function greenhouseLamps(glow: Glow): Lamps {
+  const pool = Object.assign(glow.material(0x000000, 0xffe2bd, 0.55), {
+    emissiveMap: poolTexture(),
+    roughness: 1,
+    envMapIntensity: 0,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  return { bulb: glow.bulb, pool }
+}
+
 // A glass greenhouse on its plot: a stone plinth and a brick knee wall under a white-painted frame, glazed all round
 // and over a crested ridge, so the benches and the seed trays on them show through at their real stages. The glass
 // silvers where it is seen edge on and mists near its foot. Pendant lamps light it from dusk, each throwing a warm
 // pool on the gravel.
-export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Greenhouse, lamps: Lamps) {
+export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Pick<Greenhouse, 'trays' | 'cells' | 'columns'>, lamps: Lamps) {
   const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })
   const glass = greenhouseGlass(KNEE, 0.14)
   const W = w - 0.4
@@ -99,15 +111,7 @@ export class GreenhouseOnFarm {
   private readonly lamps: Lamps
 
   constructor(glow: Glow) {
-    const pool = Object.assign(glow.material(0x000000, 0xffe2bd, 0.55), {
-      emissiveMap: poolTexture(),
-      roughness: 1,
-      envMapIntensity: 0,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-    this.lamps = { bulb: glow.bulb, pool }
+    this.lamps = greenhouseLamps(glow)
   }
 
   set(farm: FarmOut) {
