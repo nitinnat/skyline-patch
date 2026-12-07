@@ -1,4 +1,4 @@
-import type { CareAction, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { CareAction, Celebrated, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
@@ -70,10 +70,13 @@ type Events = {
   'skip-tour': null
   'tour-ended': HTMLCanvasElement
   'snap-postcard': (shot: HTMLCanvasElement) => void
+  'snap-moment': { potId: number; take: (shot: HTMLCanvasElement) => void }
   'clear-land': string
   'land-cleared': string
   'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }
   'show-growth': { potId: number; plantId: number }
+  'offer-plant': { potId: number; plantId: number }
+  'show-milestone': { potId: number; plantId: number; milestone: Celebrated }
   'growth-at': { x: number; y: number }
   'home-at': { x: number; y: number }
   'set-sightings': string[]
@@ -150,10 +153,13 @@ const listeners: Listeners = {
   'skip-tour': new Set(),
   'tour-ended': new Set(),
   'snap-postcard': new Set(),
+  'snap-moment': new Set(),
   'clear-land': new Set(),
   'land-cleared': new Set(),
   'plant-grew': new Set(),
   'show-growth': new Set(),
+  'offer-plant': new Set(),
+  'show-milestone': new Set(),
   'growth-at': new Set(),
   'home-at': new Set(),
   'set-sightings': new Set(),

@@ -55,6 +55,7 @@ function serve(seen: string | null) {
         season: SEASON,
         year: Number(form.get('year')),
         kind: form.get('kind') === 'season' ? 'season' : 'manual',
+        caption: null,
         created_at: new Date().toISOString(),
         photo_url: `/media/${cards.length + 1}.webp`,
       }

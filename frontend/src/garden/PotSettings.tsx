@@ -4,18 +4,30 @@ import { invalidateGarden, invalidateHistory } from '../api/queries'
 import type { Stage, TodayPlant, TodayPot } from '../api/types'
 import { ShelterIcon, StageIcon } from '../components/icons'
 import { ErrorText, Segmented, Toggle } from '../components/ui'
+import { milestones } from '../farm/milestones'
 import { STAGE_LABELS } from '../labels'
 
-function usePotChange<Variables>(potId: number, mutationFn: (variables: Variables) => Promise<unknown>) {
+function usePotChange<Variables, Result>(
+  potId: number,
+  mutationFn: (variables: Variables) => Promise<Result>,
+  onChanged?: (result: Result) => void,
+) {
   const client = useQueryClient()
   return useMutation({
     mutationFn,
-    onSuccess: () => Promise.all([invalidateGarden(client), invalidateHistory(client, potId)]),
+    onSuccess: (result) => {
+      onChanged?.(result)
+      return Promise.all([invalidateGarden(client), invalidateHistory(client, potId)])
+    },
   })
 }
 
 export function StageSelect({ potId, plant }: { potId: number; plant: TodayPlant }) {
-  const restage = usePotChange(potId, (stage: Stage) => api.updatePlant(plant.id, { stage }))
+  const restage = usePotChange(
+    potId,
+    (stage: Stage) => api.updatePlant(plant.id, { stage }),
+    ({ milestone }) => milestone && milestones.logged({ potId, plantId: plant.id, name: plant.name, milestone }),
+  )
   const label = `${plant.name} stage`
   return (
     <div className="grid gap-1.5">

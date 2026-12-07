@@ -21,7 +21,8 @@ export type LogAction =
   | 'looked_better'
   | 'looked_same'
   | 'looked_worse'
-export type CareAction = Exclude<LogAction, 'stage_changed' | 'grew' | 'photo' | 'noticed'>
+  | 'picked'
+export type CareAction = Exclude<LogAction, 'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked'>
 export type Symptom = 'yellow_leaves' | 'drooping' | 'spots' | 'pests' | 'crispy_edges' | 'not_growing'
 export type Outcome = 'better' | 'same' | 'worse'
 
@@ -46,6 +47,10 @@ export interface Plant {
   variety: string | null
   stage: Stage
   profile: ProfileSummary
+}
+
+export interface PlantChanged extends Plant {
+  milestone: Celebrated | null
 }
 
 export interface Pot {
@@ -229,6 +234,12 @@ export interface GrewPlant {
   stage: Stage
 }
 
+export interface PickedTally {
+  plant_id: number
+  name: string
+  count: number
+}
+
 export interface WrapUp {
   day: string
   show: boolean
@@ -236,16 +247,18 @@ export interface WrapUp {
   coins_earned: number
   xp_earned: number
   grew: GrewPlant[]
+  picked: PickedTally[]
   tomorrow: string | null
 }
 
-export type PostcardKind = 'season' | 'manual'
+export type PostcardKind = 'season' | 'manual' | 'moment'
 
 export interface Postcard {
   id: number
   season: Season
   year: number
   kind: PostcardKind
+  caption: string | null
   created_at: string
   photo_url: string
 }
@@ -256,8 +269,17 @@ export interface PotPhotoOut {
 }
 
 export type Milestone =
-  | { kind: 'first_watered' | 'frost' | 'waterings_50' | 'waterings_100' | 'year'; day: string; stage: null }
+  | { kind: 'first_watered' | 'first_fruit' | 'frost' | 'waterings_50' | 'waterings_100' | 'year'; day: string; stage: null }
   | { kind: 'first_flower' | 'stage'; day: string; stage: Stage }
+
+export type Celebrated = 'first_flower' | 'first_fruit'
+
+export interface PickedOut {
+  log_id: number
+  picked: number
+  milestone: Celebrated | null
+  message: string
+}
 
 export interface JournalPhoto {
   id: number
@@ -279,7 +301,7 @@ export interface Journal {
   }
   photos: JournalPhoto[]
   milestones: Milestone[]
-  totals: { watered: number; sheltered: number; photos: number }
+  totals: { watered: number; sheltered: number; photos: number; picked: number }
   threads: CareThread[]
 }
 

@@ -15,13 +15,14 @@ export interface Snap {
   season: Season
   year: number
   kind: PostcardKind
+  caption?: string
 }
 
 export function useSavePostcard() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: async ({ shot, season, year, kind }: Snap) =>
-      api.addPostcard(await composePostcard(shot, postcardTitle(season, year)), { season, year, kind }),
+    mutationFn: async ({ shot, season, year, kind, caption }: Snap) =>
+      api.addPostcard(await composePostcard(shot, postcardTitle(season, year), caption), { season, year, kind, caption }),
     onSuccess: (card) => client.setQueryData<Postcard[]>(keys.postcards, (cards) => cards && [...cards, card]),
     onError: (error) => console.error('[postcard] could not save', error),
   })
@@ -81,13 +82,13 @@ function Enlarged({ card, open, onClose }: { card: Postcard | null; open: boolea
             <figure className="grid w-full max-w-5xl justify-items-center gap-4">
               <img
                 src={card.photo_url}
-                alt={`The farm, ${postcardTitle(card.season, card.year)}`}
+                alt={card.caption ?? `The farm, ${postcardTitle(card.season, card.year)}`}
                 className="max-h-[calc(100dvh-12rem)] w-auto max-w-full rounded-[0.35rem] object-contain shadow-[0_2px_4px_rgb(0_0_0/0.18),0_30px_80px_rgb(0_0_0/0.45)]"
               />
               <figcaption className="grid justify-items-center gap-3 text-center text-cream">
                 <span className="grid gap-0.5">
                   <Dialog.Title className="font-display text-2xl font-semibold">
-                    {postcardTitle(card.season, card.year)}
+                    {card.caption ?? postcardTitle(card.season, card.year)}
                   </Dialog.Title>
                   <Dialog.Description className="text-sm font-bold text-cream/75">
                     {`${card.kind === 'season' ? 'The season turned' : 'Taken'} ${taken(card)}`}
@@ -189,7 +190,7 @@ export function PostcardAlbum({ canSnap, snapping, onSnap }: { canSnap: boolean;
                 >
                   <button
                     type="button"
-                    aria-label={`${postcardTitle(card.season, card.year)}, ${taken(card)}`}
+                    aria-label={`${card.caption ?? postcardTitle(card.season, card.year)}, ${taken(card)}`}
                     className="pressable block w-full rounded-[0.25rem] shadow-[0_1px_2px_rgb(47_37_32/0.18),0_8px_18px_rgb(47_37_32/0.16)] transition-[transform,box-shadow] duration-200 ease-(--ease-out) [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[0_2px_4px_rgb(47_37_32/0.18),0_14px_28px_rgb(47_37_32/0.2)]"
                     onClick={() => {
                       play('open')
@@ -199,7 +200,7 @@ export function PostcardAlbum({ canSnap, snapping, onSnap }: { canSnap: boolean;
                     <img src={card.photo_url} alt="" loading="lazy" className="block aspect-[1500/1068] w-full rounded-[0.25rem] bg-cream" />
                   </button>
                   <p className="mt-1.5 px-0.5 text-[0.6875rem] font-extrabold tracking-wide text-ink-soft uppercase">
-                    {card.kind === 'season' ? `${card.season} turned` : taken(card)}
+                    {card.kind === 'season' ? `${card.season} turned` : (card.caption ?? taken(card))}
                   </p>
                 </li>
               ))}

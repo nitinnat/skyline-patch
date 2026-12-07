@@ -86,6 +86,7 @@ class LogAction(StrEnum):
     looked_better = "looked_better"
     looked_same = "looked_same"
     looked_worse = "looked_worse"
+    picked = "picked"
 
 
 def str_enum(enum: type[StrEnum]) -> Enum:
@@ -302,6 +303,7 @@ class SeasonName(StrEnum):
 class PostcardKind(StrEnum):
     season = "season"
     manual = "manual"
+    moment = "moment"
 
 
 class Postcard(Base):
@@ -314,6 +316,7 @@ class Postcard(Base):
     year: Mapped[int]
     kind: Mapped[PostcardKind] = mapped_column(str_enum(PostcardKind))
     photo_path: Mapped[str]
+    caption: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

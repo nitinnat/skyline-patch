@@ -12,6 +12,7 @@ import {
   demoFarm,
   demoGarden,
   demoHistory,
+  demoJournal,
   demoPhoto,
   demoToday,
   demoWeatherNow,
@@ -439,7 +440,7 @@ test('Journal in the pot sheet opens that plant’s journal, which clears its mi
         plant: { id: Number(params.id), pot_id: BASIL, name: 'Basil', variety: null, species: 'Basil', stage: 'growing', yard: 'Balcony', since: null },
         photos: [],
         milestones: [],
-        totals: { watered: 0, sheltered: 0, photos: 0 },
+        totals: { watered: 0, sheltered: 0, photos: 0, picked: 0 },
         threads: [],
       }),
     ),
@@ -1175,4 +1176,87 @@ test('an indoor piece on the level page opens the shop on the cottage', async ()
 
   const shop = await screen.findByRole('dialog', { name: 'Shop' })
   expect(within(shop).getByRole('radio', { name: 'Cottage' })).toBeChecked()
+})
+
+test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and pays no coins', async () => {
+  const journal = structuredClone(demoJournal)
+  const picked = vi.fn()
+  server.use(
+    http.post('/api/plants/:id/picked', ({ params }) => {
+      picked(params.id)
+      journal.totals.picked = 4
+      return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, message: 'Tomato: 4 picked.' })
+    }),
+    http.get('/api/plants/:id/journal', () => HttpResponse.json(journal)),
+  )
+  const offered = vi.fn()
+  const off = bridge.on('offer-plant', offered)
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const harvest = within(sheet.getByRole('region', { name: 'Tomato harvest' }))
+  expect(sheet.queryByRole('region', { name: 'Marigold harvest' })).not.toBeInTheDocument()
+  expect(await harvest.findByText('3 picked')).toBeInTheDocument()
+
+  await user.click(harvest.getByRole('button', { name: 'Picked' }))
+
+  expect(await harvest.findByText('4 picked')).toBeInTheDocument()
+  expect(picked).toHaveBeenCalledExactlyOnceWith('2')
+  expect(await screen.findByText('Tomato: 4 picked.')).toBeInTheDocument()
+  expect(coins()).toHaveLength(0)
+  expect(offered).not.toHaveBeenCalled()
+  off()
+})
+
+test('a plant that is not fruiting has nothing to pick', async () => {
+  renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  expect(sheet.queryByRole('button', { name: 'Picked' })).not.toBeInTheDocument()
+})
+
+test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {
+  server.use(
+    http.post('/api/plants/:id/picked', () =>
+      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
+    ),
+  )
+  const offered = vi.fn()
+  const shown = vi.fn()
+  const snapped = vi.fn()
+  const offs = [bridge.on('offer-plant', offered), bridge.on('show-milestone', shown), bridge.on('snap-moment', snapped)]
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Picked' }))
+  await waitFor(() => expect(offered).toHaveBeenCalledExactlyOnceWith({ potId: TOMATO, plantId: 2 }))
+  act(() => bridge.emit('plant-grew', { potId: TOMATO, plantId: 2, name: 'Tomato', stage: 'blooming' }))
+
+  expect(await screen.findByText("Tomato's first fruit")).toBeInTheDocument()
+  expect(screen.getByText('A postcard for your Album')).toBeInTheDocument()
+  await waitFor(() => expect(shown).toHaveBeenCalledWith({ potId: TOMATO, plantId: 2, milestone: 'first_fruit' }))
+  await waitFor(() => expect(snapped).toHaveBeenCalledWith(expect.objectContaining({ potId: TOMATO })))
+  offs.forEach((off) => off())
+})
+
+test('a stage change that brings the first flower plays it in place of the growth line', async () => {
+  const { today } = serveToday()
+  server.use(
+    http.patch('/api/plants/:id', () => {
+      today.areas[0].pots[1].plants[1].stage = 'blooming'
+      return HttpResponse.json({ ...demoGarden.areas[0].pots[1].plants[1], stage: 'blooming', milestone: 'first_flower' })
+    }),
+  )
+  const offered = vi.fn()
+  const off = bridge.on('offer-plant', offered)
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const marigold = within(sheet.getByRole('radiogroup', { name: 'Marigold stage' }))
+
+  await user.click(marigold.getByRole('radio', { name: 'Flowering or fruiting' }))
+  await waitFor(() => expect(marigold.getByRole('radio', { name: 'Flowering or fruiting' })).toBeChecked())
+  act(() => bridge.emit('plant-grew', { potId: TOMATO, plantId: 3, name: 'Marigold', stage: 'blooming' }))
+
+  expect(await screen.findByText("Marigold's first flower")).toBeInTheDocument()
+  expect(screen.queryByText(/^Marigold (started|is)/)).not.toBeInTheDocument()
+  expect(offered).not.toHaveBeenCalled()
+  off()
 })

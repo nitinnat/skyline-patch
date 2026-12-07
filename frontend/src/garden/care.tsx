@@ -1,12 +1,13 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { invalidateCoinsAndQuests, invalidateHistory, keys } from '../api/queries'
-import type { ActionOut, AnswerAllOut, CareAction, CompleteIn, Paid, Quest, QuestKind } from '../api/types'
-import { CoinIcon, MARK_TINTS, MarkIcon } from '../components/icons'
+import { invalidateCoinsAndQuests, invalidateHistory, keys, useJournal } from '../api/queries'
+import type { ActionOut, AnswerAllOut, CareAction, CompleteIn, Journal, Paid, Quest, QuestKind, TodayPlant } from '../api/types'
+import { CoinIcon, FruitIcon, MARK_TINTS, MarkIcon } from '../components/icons'
 import { useSheetDip } from '../components/Sheet'
 import { buzz, play } from '../components/sound'
-import { Button } from '../components/ui'
+import { Button, ErrorText } from '../components/ui'
 import { bridge } from '../farm/bridge'
+import { milestones } from '../farm/milestones'
 import type { Mark } from '../labels'
 
 export type Send = (note: string | null) => Promise<ActionOut>
@@ -147,6 +148,62 @@ export function useShelterAll(events: CareEvents) {
     },
     onError: () => refused(client),
   })
+}
+
+// A harvest adds to the plant's count and pays nothing. The first is the plant's first fruit, which the farm celebrates
+// in place of the toast.
+export function usePick(potId: number, plant: TodayPlant, onToast: CareEvents['onToast']) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.pickPlant(plant.id),
+    onMutate: () => {
+      play('pick')
+      buzz(10)
+    },
+    onSuccess: ({ picked, milestone, message }) => {
+      client.setQueryData<Journal>(keys.journal(plant.id), (journal) =>
+        journal && { ...journal, totals: { ...journal.totals, picked } },
+      )
+      if (milestone) milestones.logged({ potId, plantId: plant.id, name: plant.name, milestone })
+      else onToast(message)
+      return Promise.all([
+        client.invalidateQueries({ queryKey: keys.journal(plant.id) }),
+        client.invalidateQueries({ queryKey: keys.wrapUp }),
+        invalidateHistory(client, potId),
+      ])
+    },
+    onError: () => play('deny'),
+  })
+}
+
+export function PickedCard({ potId, plant, onToast }: { potId: number; plant: TodayPlant; onToast: CareEvents['onToast'] }) {
+  const picked = useJournal(plant.id).data?.totals.picked
+  const pick = usePick(potId, plant, onToast)
+  return (
+    <section aria-label={`${plant.name} harvest`} className="grid gap-2">
+      <div className="flex items-center gap-3 rounded-card bg-cream p-2.5 pr-3 shadow-chip ring-1 ring-line">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-berry/10 text-berry">
+          <FruitIcon size={22} />
+        </span>
+        <p className="grid flex-1 leading-tight">
+          <span className="font-bold">{plant.name}</span>
+          <span className="tabular text-sm font-semibold text-ink-soft">
+            {picked === undefined ? 'Harvest' : picked ? (
+              <span key={picked} className="inline-block animate-pop motion-reduce:animate-none">
+                {picked} picked
+              </span>
+            ) : (
+              'Nothing picked yet'
+            )}
+          </span>
+        </p>
+        <Button look="primary" size="sm" disabled={pick.isPending} onClick={() => pick.mutate()}>
+          Picked
+        </Button>
+      </div>
+      <ErrorText error={pick.error} />
+    </section>
+  )
 }
 
 export function CoinPill({ coins, done }: { coins: number; done?: boolean }) {

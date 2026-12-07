@@ -1,13 +1,16 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.journal.tips import Symptom
 from app.models import Stage
 
 Outcome = Literal["better", "same", "worse"]
-MilestoneKind = Literal["first_watered", "first_flower", "stage", "frost", "waterings_50", "waterings_100", "year"]
+MilestoneKind = Literal[
+    "first_watered", "first_flower", "first_fruit", "stage", "frost", "waterings_50", "waterings_100", "year"
+]
+Celebrated = Literal["first_flower", "first_fruit"]
 
 
 class JournalPlant(BaseModel):
@@ -32,12 +35,14 @@ class Milestone(BaseModel):
     kind: MilestoneKind
     day: date
     stage: Stage | None = None
+    log_id: int | None = Field(default=None, exclude=True)
 
 
 class CareTotals(BaseModel):
     watered: int
     sheltered: int
     photos: int
+    picked: int
 
 
 class CareThread(BaseModel):
@@ -55,6 +60,13 @@ class SymptomIn(BaseModel):
 
 class SymptomOut(CareThread):
     log_id: int
+
+
+class PickedOut(BaseModel):
+    log_id: int
+    picked: int
+    milestone: Celebrated | None
+    message: str
 
 
 class JournalOut(BaseModel):

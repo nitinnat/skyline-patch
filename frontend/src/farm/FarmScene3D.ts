@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { CareAction, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
+import type { CareAction, Celebrated, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
 import { sfx } from '../audio'
 import { interiorFor } from '../interior/scenes'
 import {
@@ -21,6 +21,7 @@ import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
 import { frostFor, type Ground, lies, setFrost } from '../world/frost'
+import { playMilestone } from '../world/milestone'
 import { reducedMotion } from '../world/motion'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
@@ -148,6 +149,13 @@ interface Selecting {
 const sameBox = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
 const GROWTH_LABEL = 2.6
+const MOMENT_REACH = 1.6
+const nearPot = ({ x, z }: THREE.Vector3) => ({
+  left: x - MOMENT_REACH,
+  right: x + MOMENT_REACH,
+  top: z - MOMENT_REACH,
+  bottom: z + MOMENT_REACH,
+})
 const HOME_LABEL = 3
 const ROOF_TOP = 4.4
 const growthBox = new THREE.Box3()
@@ -713,17 +721,22 @@ export class FarmScene3D implements Surface {
 
   // A picture of the cottage and every yard with nothing of the game's own over it, at the postcard's fixed size, the
   // same whatever the screen shows.
-  postcard() {
+  // The whole farm, or close on one pot for a milestone.
+  postcard(potId?: number) {
     const { cottage, yards } = this.farm.layout
     const aspect = POSTCARD.width / POSTCARD.height
-    const { focus, distance } = frameGround(groundBox([cottage, ...yards]), aspect)
+    const pot = potId === undefined ? undefined : this.models.get(potId)
+    const { focus, distance } = pot
+      ? frameGround(nearPot(pot.position), aspect, new THREE.Box3().setFromObject(pot).max.y)
+      : frameGround(groundBox([cottage, ...yards]), aspect)
     const camera = new THREE.PerspectiveCamera(FOV, aspect, 0.3, distance * 6)
     const eye = eyeFor(focus, distance)
     camera.position.set(eye.x, eye.y, eye.z)
     camera.lookAt(focus.x, 0, focus.z)
     camera.updateMatrixWorld()
+    const marks = pot ? [...this.models.values()].flatMap(({ userData }) => userData.marker ?? []) : []
     return this.stage.snapshot(camera, POSTCARD.width, POSTCARD.height, {
-      hide: [this.overlay.group],
+      hide: [this.overlay.group, ...marks],
       fogFrom: [distance * 1.5, distance * 4],
     })
   }
@@ -1522,6 +1535,19 @@ export class FarmScene3D implements Surface {
     playGrowth(plant)
   }
 
+  // A moment for a plant that did not change stage, such as its first fruit, waits to be in view as growth does.
+  offerPlant(potId: number, plantId: number) {
+    if (!this.grown.some((grown) => grown.plantId === plantId)) this.grown.push({ potId, plantId })
+  }
+
+  showMilestone(potId: number, plantId: number, milestone: Celebrated) {
+    const plant = this.plantOf(potId, plantId)
+    if (!plant) return
+    const top = growthBox.setFromObject(plant).max.y
+    this.floating = { event: 'growth-at', anchor: plant.getWorldPosition(new THREE.Vector3()).setY(top), until: this.time + GROWTH_LABEL }
+    playMilestone(plant, milestone)
+  }
+
   // Where the floating label sits on screen, just above what it names, told to the page every frame it shows.
   private placeLabel() {
     if (!this.floating) return
@@ -2019,6 +2045,9 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('season-tour', () => scene.seasonTour()),
     bridge.on('skip-tour', () => scene.skipTour()),
     bridge.on('snap-postcard', (take) => take(scene.postcard())),
+    bridge.on('snap-moment', ({ potId, take }) => take(scene.postcard(potId))),
+    bridge.on('offer-plant', ({ potId, plantId }) => scene.offerPlant(potId, plantId)),
+    bridge.on('show-milestone', ({ potId, plantId, milestone }) => scene.showMilestone(potId, plantId, milestone)),
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),

@@ -270,6 +270,14 @@ const STAGE_PATHS: Record<Stage, ReactNode> = {
 
 export const StageIcon = ({ stage, ...p }: IconProps & { stage: Stage }) => <Line {...p}>{STAGE_PATHS[stage]}</Line>
 
+export const FruitIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 8.5c-3.8-1.6-7.5.6-7.5 5 0 4 3.2 7 7.5 7s7.5-3 7.5-7c0-4.4-3.7-6.6-7.5-5z" />
+    <path d="M12 8.5c0-2 .6-3.6 2-4.8" />
+    <path d="M13 6c1.4-1.6 3.6-2 5.4-1.4-.6 1.8-2.6 3-5.4 1.4z" />
+  </Line>
+)
+
 function Game({ size = 24, children, ...props }: IconProps & { children: (id: string) => ReactNode }) {
   const id = useId().replace(/:/g, '')
   return (

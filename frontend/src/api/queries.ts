@@ -42,4 +42,6 @@ export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getT
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
 export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
+export const useJournal = (plantId: number) =>
+  useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })
 export const useWrapUp = (enabled: boolean) => useQuery({ queryKey: keys.wrapUp, queryFn: api.getWrapUp, enabled })

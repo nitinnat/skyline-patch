@@ -26,7 +26,7 @@ const journal: Journal = {
     { kind: 'first_flower', day: '2025-05-28', stage: 'blooming' },
     { kind: 'frost', day: '2025-12-21', stage: null },
   ],
-  totals: { watered: 23, sheltered: 2, photos: 4 },
+  totals: { watered: 23, sheltered: 2, photos: 4, picked: 0 },
   threads: [],
 }
 
@@ -87,7 +87,7 @@ test('the photo strip groups photos by the stage they were taken in, in date ord
 })
 
 test('a plant without photos invites the first one, and milestones not reached are left out', async () => {
-  serveJournal({ ...journal, photos: [], milestones: [], totals: { watered: 0, sheltered: 0, photos: 0 } })
+  serveJournal({ ...journal, photos: [], milestones: [], totals: { watered: 0, sheltered: 0, photos: 0, picked: 0 } })
   renderJournal()
   const page = await sheet()
 
@@ -167,4 +167,17 @@ test('a journal with no look closer shows no thread section', async () => {
 
   expect(await (await sheet()).findByText('Milestones')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Looking closer' })).not.toBeInTheDocument()
+})
+
+test('a fruiting plant names its first fruit and counts what was picked', async () => {
+  serveJournal({
+    ...journal,
+    milestones: [{ kind: 'first_fruit', day: '2025-07-02', stage: null }],
+    totals: { watered: 23, sheltered: 2, photos: 4, picked: 7 },
+  })
+  renderJournal()
+  const page = await sheet()
+
+  expect(await page.findByText('First fruit')).toBeInTheDocument()
+  expect(page.getByText('23 waterings · Sheltered 2 times · 4 photos · 7 picked')).toBeInTheDocument()
 })

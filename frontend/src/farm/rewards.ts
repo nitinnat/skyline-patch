@@ -4,6 +4,7 @@ import { sfx } from '../audio'
 import { buzz, play } from '../components/sound'
 import type { Season } from '../world/season'
 import { bridge } from './bridge'
+import type { DueMilestone } from './milestones'
 
 // The farm's reward moments, one at a time. The head of the queue is on screen, except a quest visit, which plays in
 // the world and so runs alongside a toast; everything ranked after a visit waits for the hero to finish.
@@ -13,6 +14,7 @@ export type Moment =
   | { kind: 'home'; level: number; name: string }
   | { kind: 'season'; season: Season }
   | { kind: 'grow'; potId: number; plantId: number; name: string; stage: Stage }
+  | ({ kind: 'milestone' } & DueMilestone)
   | { kind: 'visitor'; slot: number; name: string }
   | { kind: 'level'; level: number; unlocked: string[] }
   | { kind: 'land'; land: Land }
@@ -27,6 +29,7 @@ const RANK: Record<Moment['kind'], number> = {
   season: 2,
   home: 3,
   grow: 4,
+  milestone: 4,
   visitor: 5,
   level: 6,
   land: 6,
@@ -71,6 +74,12 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
     if (moment.kind !== 'grow') return
     play('grow')
     bridge.emit('show-growth', { potId: moment.potId, plantId: moment.plantId })
+  },
+  milestone: (moment) => {
+    if (moment.kind !== 'milestone') return
+    play('levelup')
+    buzz([12, 50, 18])
+    bridge.emit('show-milestone', { potId: moment.potId, plantId: moment.plantId, milestone: moment.milestone })
   },
   visitor: (moment) => {
     if (moment.kind !== 'visitor') return
