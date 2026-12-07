@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Quest, TodayPot } from '../api/types'
+import type { Category, Quest, TodayPlant, TodayPot } from '../api/types'
 import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
@@ -54,10 +54,18 @@ function NoteField({ value, onChange }: { value: string; onChange: (value: strin
   )
 }
 
-function Expected({ text }: { text: string }) {
+const EDIBLE: Category[] = ['fruiting', 'leafy_herb']
+
+function Expected({ plant }: { plant: TodayPlant }) {
+  if (!plant.expected)
+    return (
+      <p className="px-0.5 text-[0.8125rem] text-ink-soft">
+        {EDIBLE.includes(plant.category) ? 'No typical timing on file' : 'Foliage plant: no harvest to expect'}
+      </p>
+    )
   return (
     <p className="px-0.5 text-[0.8125rem] text-ink-soft">
-      Expected: <span className="font-bold text-ink">{text}</span>
+      Expected: <span className="font-bold text-ink">{plant.expected}</span>
       <span className="block text-xs">An estimate from typical growing times. Every plant keeps its own pace.</span>
     </p>
   )
@@ -87,6 +95,14 @@ function PotCare({
     <>
       {pot.plants.length ? (
         <>
+          <section aria-label="Plants" className="grid gap-3">
+            {pot.plants.map((plant) => (
+              <div key={plant.id} className="grid gap-2">
+                <StageSelect potId={pot.id} plant={plant} />
+                <Expected plant={plant} />
+              </div>
+            ))}
+          </section>
           {pot.rest_reason && (
             <div className="flex items-start gap-3 rounded-card bg-rest-soft p-3.5">
               <MarkBadge mark="rest" size="sm" />
@@ -153,14 +169,6 @@ function PotCare({
             ))}
           </section>
           {journal && <JournalSheet pot={pot} plant={journal} onClose={() => setJournalOf(undefined)} />}
-          <section aria-label="Plants" className="grid gap-3">
-            {pot.plants.map((plant) => (
-              <div key={plant.id} className="grid gap-2">
-                <StageSelect potId={pot.id} plant={plant} />
-                {plant.expected && <Expected text={plant.expected} />}
-              </div>
-            ))}
-          </section>
         </>
       ) : (
         <p className="rounded-card bg-cream p-4 text-ink-soft ring-1 ring-line">
