@@ -248,6 +248,7 @@ export class InteriorScene {
     const fixtures = this.interior.furnish(this.level, this.finishes, this.glows, this.dressed)
     this.furnished = merged(fixtures.group)
     if (fixtures.flames) this.furnished.add(fixtures.flames)
+    if (fixtures.glazing) this.furnished.add(fixtures.glazing)
     this.room.add(this.furnished)
     return fixtures
   }
