@@ -37,7 +37,7 @@ function Cells({ tray, greenhouse, lifted }: { tray: Tray; greenhouse: Greenhous
   const sownIn = (at: number) => tray.sowings.find(({ first_cell, cells }) => at >= first_cell && at < first_cell + cells)
   const grid = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (lifted) grid.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    if (lifted) grid.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [lifted])
   return (
     <div className="grid gap-1.5">
