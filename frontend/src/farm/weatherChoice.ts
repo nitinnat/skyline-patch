@@ -29,12 +29,16 @@ const SYNTHETIC: Record<Exclude<Choice, 'live'>, [Condition, number, number, num
   windy: ['clear', 20, 0, 25],
 }
 
+// Snow falls below freezing, so a chosen snowfall brings its own cold when the live reading is warmer.
+const SNOW_F = 30
+
 export function weatherFor(choice: Choice, live: WeatherNow | undefined): WeatherNow | undefined {
   if (choice === 'live') return live
   const [condition, cloud_cover, precipitation_in, wind_mph] = SYNTHETIC[choice]
+  const temperature = live?.temperature_f ?? null
   return {
     condition,
-    temperature_f: live?.temperature_f ?? null,
+    temperature_f: choice === 'snow' ? Math.min(temperature ?? SNOW_F, SNOW_F) : temperature,
     cloud_cover,
     precipitation_in,
     wind_mph,

@@ -2,11 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
 import type { FarmOut, Piece } from '../api/types'
-import { CoinIcon, LockIcon } from '../components/icons'
+import { CoinIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button } from '../components/ui'
 import { bridge } from '../farm/bridge'
-import { BuyButton, useArmed } from '../farm/ShopPanel'
+import { BuyButton, ShelfTitle, UPCOMING_THUMB, UpcomingTag, useArmed } from '../farm/ShopPanel'
 import { PieceThumb } from './PieceThumb'
 
 const SHELVES: { spot: Piece['spot']; title: string; line: string }[] = [
@@ -39,9 +39,9 @@ export function InteriorShop({ farm, onPlace }: { farm: FarmOut; onPlace: () => 
     const locked = piece.level > farm.level
     const count = owned(piece)
     return (
-      <li key={piece.key} className={`grid content-start gap-2 rounded-card p-2.5 ring-1 ring-line ${locked ? 'bg-cream/55' : 'bg-cream/90 shadow-chip'}`}>
+      <li key={piece.key} className={`grid content-start gap-2 rounded-card p-2.5 ring-1 ring-line ${locked ? 'bg-cream/60' : 'bg-cream/90 shadow-chip'}`}>
         <div className="relative">
-          <PieceThumb item={piece.key} className={`h-20 w-full ${locked ? 'opacity-40 grayscale' : ''}`} />
+          <PieceThumb item={piece.key} className={`h-24 w-full ${locked ? UPCOMING_THUMB : ''}`} />
           {count > 0 && (
             <span className="tabular absolute top-1.5 right-1.5 rounded-full bg-cream px-2 py-0.5 text-xs font-extrabold text-ink-soft shadow-chip">
               {count} owned
@@ -54,19 +54,14 @@ export function InteriorShop({ farm, onPlace }: { farm: FarmOut; onPlace: () => 
           )}
         </div>
         <div className="grid gap-0.5 px-0.5">
-          <span className={`line-clamp-2 min-h-[2.5em] text-sm leading-tight font-extrabold ${locked ? 'text-ink-soft' : ''}`}>{piece.name}</span>
-          <span className={`tabular flex items-center gap-0.5 text-sm font-extrabold ${locked ? 'text-ink-soft/80' : 'text-[#7a5408]'}`}>
-            <CoinIcon size={16} className={locked ? 'opacity-50 grayscale' : ''} />
+          <span className="line-clamp-2 min-h-[2.5em] text-sm leading-tight font-extrabold">{piece.name}</span>
+          <span className="tabular flex items-center gap-0.5 text-sm font-extrabold text-[#7a5408]">
+            <CoinIcon size={16} />
             {piece.price}
           </span>
         </div>
         {locked ? (
-          <p className="flex min-h-11 items-center justify-center gap-1.5 text-sm font-extrabold text-ink-soft">
-            <LockIcon size={15} strokeWidth={2.2} />
-            <span>
-              <span className="sr-only">Unlocks at </span>Level {piece.level}
-            </span>
-          </p>
+          <UpcomingTag level={piece.level} />
         ) : (
           <BuyButton
             name={piece.name}
@@ -124,9 +119,9 @@ export function InteriorShop({ farm, onPlace }: { farm: FarmOut; onPlace: () => 
       {SHELVES.map(({ spot, title, line }) => (
         <section key={spot} aria-labelledby={`shop-${spot}`} className="grid gap-2.5">
           <div className="grid gap-0.5 px-1">
-            <h3 id={`shop-${spot}`} className="font-display text-lg leading-tight font-semibold">
+            <ShelfTitle id={`shop-${spot}`} className="-mx-6 bg-paper px-6 pt-2">
               {title}
-            </h3>
+            </ShelfTitle>
             <p className="text-sm font-semibold text-ink-soft">{line}</p>
           </div>
           <ul className="grid grid-cols-2 gap-2.5">{farm.pieces.filter((piece) => piece.spot === spot).sort(order).map(card)}</ul>

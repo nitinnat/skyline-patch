@@ -45,20 +45,25 @@ function OpenQuest({
   )
 }
 
-// The one answer for a night with several pots to shelter: the same pay as answering each, and skipping it is fine.
+// The one answer for a night with several pots to shelter: the same pay as answering each, and skipping it is fine. The
+// pots it covers are listed in it, not again below, so it reads as one job.
 function ShelterAll({
   quests,
   headline,
   events,
+  potOf,
+  onOpen,
   onFold,
 }: {
   quests: Quest[]
   headline: string | null
   events: CareEvents
+  potOf: (id: number) => TodayPot | undefined
+  onOpen: (potId: number) => void
   onFold: () => void
 }) {
   const shelter = useShelterAll(events)
-  const plants = `all ${quests.length} tender plants`
+  const plants = `${quests.length === 2 ? 'both' : `all ${quests.length}`} tender plants`
   const title = headline?.startsWith('Frost') ? `${headline}: shelter ${plants}` : `Shelter ${plants}`
   return (
     <div
@@ -74,6 +79,23 @@ function ShelterAll({
             <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} />
           </p>
           <p className="text-sm leading-snug text-ink-soft">Tap once when they are all covered.</p>
+          <ul aria-label="Pots to shelter" className="flex flex-wrap gap-1.5 pt-1.5">
+            {quests.map((quest) => {
+              const pot = potOf(quest.pot_id)
+              return (
+                <li key={quest.id} className="min-w-0">
+                  <button
+                    type="button"
+                    title={quest.reason}
+                    className="pressable flex min-h-10 max-w-full items-center rounded-full bg-ink/[0.05] px-3 text-sm font-bold [@media(hover:hover)]:hover:bg-ink/[0.09]"
+                    onClick={() => onOpen(quest.pot_id)}
+                  >
+                    <span className="truncate">{pot ? plantNames(pot.plants) || 'Pot' : quest.title}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
           {shelter.error && (
             <p role="alert" className="text-sm leading-tight font-bold text-berry">
               {shelter.error.message}
@@ -184,6 +206,8 @@ export function TodayPanel({
   const open = today.quests.filter(({ status }) => status === 'open')
   const done = today.quests.filter(({ status }) => status === 'done')
   const protects = open.filter(({ kind }) => kind === 'protect')
+  const together = protects.length > 1 && !folded
+  const listed = together ? open.filter(({ kind }) => kind !== 'protect') : open
   const resting = pots.filter(({ rest_reason }) => rest_reason)
   const earned = done.reduce((sum, quest) => sum + quest.reward_coins, 0)
   const total = today.quests.length
@@ -237,12 +261,19 @@ export function TodayPanel({
         </Button>
       )}
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
-      {protects.length > 1 && !folded && (
-        <ShelterAll quests={protects} headline={today.headline} events={events} onFold={() => setFolded(true)} />
+      {together && (
+        <ShelterAll
+          quests={protects}
+          headline={today.headline}
+          events={events}
+          potOf={potOf}
+          onOpen={onOpen}
+          onFold={() => setFolded(true)}
+        />
       )}
       {total + resting.length ? (
         <ul aria-label="Today's quests" className="grid gap-2">
-          {open.map((quest, index) => (
+          {listed.map((quest, index) => (
             <OpenQuest
               key={quest.id}
               quest={quest}
@@ -255,7 +286,7 @@ export function TodayPanel({
           {resting.map((pot, index) => (
             <Row
               key={`rest-${pot.id}`}
-              index={open.length + index}
+              index={listed.length + index}
               title={`Let the ${pot.plants.map(({ name }) => name).join(' and ')} rest`}
               detail={pot.rest_reason}
               pot={pot}
@@ -265,7 +296,7 @@ export function TodayPanel({
           {done.map((quest, index) => (
             <Row
               key={quest.id}
-              index={open.length + resting.length + index}
+              index={listed.length + resting.length + index}
               title={quest.title}
               done={quest.reward_coins}
               pot={potOf(quest.pot_id)}
