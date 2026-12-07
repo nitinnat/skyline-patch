@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { buildShell, createFinishes, CUT } from '../interior/shell'
-import { entrance, key, reachable } from '../interior/plan'
+import { entrance, interiorGround, key, reachable } from '../interior/plan'
 import { demoFarm, demoGreenhouseFarm, fullTrays, withGreenhouse } from '../test/handlers'
 import type { Glows } from '../interior/registry'
 import { BENCH_SLOTS, BENCH_TOP, displayGreenhouse, furnishGreenhouse, GREENHOUSE, traysIn } from './interior'
@@ -23,6 +23,22 @@ test('every bench slot can be walked up to from the door, along an aisle the ben
   for (const { at, by } of stations) {
     expect(open.has(key(at)), `slot at ${key(at)} can be reached`).toBe(true)
     expect(by.every((tile) => blocked.has(key(tile)))).toBe(true)
+  }
+})
+
+test('he tends a back tray from out in the aisle, clear of the tray and its tag, and a side tray from beside it', () => {
+  const fixtures = furnishGreenhouse(0, createFinishes(), glows)
+  const { group, stations } = displayGreenhouse(traysIn(withGreenhouse(demoFarm, fullTrays), 'summer'), createFinishes())
+  group.updateMatrixWorld(true)
+  const trays = group.children.filter(({ name }) => name === 'seed-tray').map((tray) => new THREE.Box3().setFromObject(tray))
+  const ground = interiorGround(GREENHOUSE, new Set(fixtures.blocked.map(key)), stations)
+
+  for (const [k, { at }] of stations.entries()) {
+    const spot = ground.spot(at)
+    const tray = trays[k]
+    if (k < 4) expect(spot.z - tray.max.z, `back tray ${k} is tended from the aisle`).toBeGreaterThan(1.4)
+    else expect(spot.z, `side tray ${k} is tended from beside it`).toBe(at.y + 0.5)
+    expect(spot.x > tray.min.x - 1 && spot.x < tray.max.x + 1, `tray ${k} is within reach`).toBe(true)
   }
 })
 
