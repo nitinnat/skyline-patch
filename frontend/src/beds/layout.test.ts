@@ -56,6 +56,12 @@ test.each([
   expect(spots.every(({ room }) => room >= 1)).toBe(true)
 })
 
+test('four seedlings over a 4x2 block stand in two even rows of two', () => {
+  const spots = cropSpots({ ...planting(4, 'tomato', 0, 0, 4, 2), count: 4 })
+
+  expect(spots.map(({ x, z }) => [x, z])).toEqual([[1.5, 0.5], [3.5, 0.5], [1.5, 1.5], [3.5, 1.5]])
+})
+
 test('the same planting always lays out the same way', () => {
   expect(cropSpots(planting(5, 'carrot', 0, 0))).toEqual(cropSpots(planting(5, 'carrot', 0, 0)))
 })

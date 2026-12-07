@@ -36,8 +36,8 @@ export function cropSpots({ plant_id, x, y, w, h, count }: BedPlanting): CropSpo
   const random = rng(plant_id)
   const jitter = (room: number) => (random() - 0.5) * room * 0.16
   if (count < w * h) {
-    const across = Math.min(w, Math.ceil(Math.sqrt((count * w) / h)))
-    const rows = Math.ceil(count / across)
+    const rows = Math.ceil(count / Math.min(w, Math.ceil(Math.sqrt((count * w) / h))))
+    const across = Math.ceil(count / rows)
     const room = Math.min(w / across, h / rows)
     return Array.from({ length: count }, (_, i) => {
       const row = Math.floor(i / across)
