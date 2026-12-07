@@ -39,8 +39,8 @@ function pane(group: THREE.Group, glass: THREE.Material, [ax, az]: [number, numb
 }
 
 // A glass greenhouse on its plot: a stone plinth, a brick knee wall and a white timber frame glazed all round and over
-// a ridged roof, so the benches and the seed trays on them show through at their real stages. Pendant lamps and a warm
-// haze light it from dusk.
+// a ridged roof, so the benches and the seed trays on them show through at their real stages. Pendant lamps light it
+// from dusk, warming the floor below them.
 export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Greenhouse, glow: Glow) {
   const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })
   const glass = new THREE.MeshStandardMaterial({
@@ -99,7 +99,7 @@ export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Gree
     box(solid, matte, 0x3c3834, [0.01, RIDGE - 2.3, 0.01], [bx, (RIDGE + 2.3) / 2, 0], false)
     part(solid, ball(0.07), glow.bulb, bx, 2.25, 0, false)
   }
-  part(solid, new THREE.BoxGeometry(W - 0.3, 1.6, D - 0.3), glow.halo, 0, 1.0, 0, false)
+  part(solid, new THREE.PlaneGeometry(W - 0.8, D - 0.8).rotateX(-Math.PI / 2), glow.halo, 0, 0.13, 0.15, false)
   const panes = new THREE.Group()
   pane(panes, glass, [-W / 2, D / 2], [W / 2, D / 2], KNEE, EAVE)
   pane(panes, glass, [-W / 2, -D / 2], [W / 2, -D / 2], KNEE, EAVE)

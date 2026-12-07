@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
@@ -133,10 +133,12 @@ function PotPicker({ sowing, today, onDone }: { sowing: Sowing; today: TodayOut 
     },
     onError: () => play('deny'),
   })
+  const shown = useRef<HTMLDivElement>(null)
+  useEffect(() => shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [])
   const areas = today?.areas.filter(({ kind }) => kind !== 'nursery') ?? []
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
   return (
-    <div className="grid gap-2 rounded-card bg-white/70 p-2.5 ring-1 ring-line">
+    <div ref={shown} className="grid gap-2 rounded-card bg-white/70 p-2.5 ring-1 ring-line">
       <p className="text-sm font-bold">{`Pot up the ${sowing.name} into`}</p>
       {pots.length ? (
         <ul className="grid max-h-56 gap-1.5 overflow-y-auto">
