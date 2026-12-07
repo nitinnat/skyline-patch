@@ -217,6 +217,59 @@ def test_a_scientific_name_match_ranks_below_a_common_name_match_of_the_same_kin
     assert [e.key for e in plants.search("sativ")] == ["sativa", "pea"]
 
 
+def test_a_name_match_ranks_above_an_alias_match_of_the_same_kind():
+    plants = Catalogue(validate_entries([entry("brunfelsia", "Kiss me quick", ["tomorrow flower"]),
+                                         entry("tomatillo", "Tomatillo"),
+                                         entry("husk", "Ground cherry", ["tomato husk"])]))
+
+    assert [e.key for e in plants.search("tom")] == ["tomatillo", "husk", "brunfelsia"]
+
+
+SEEDED = {"life": "annual", "germinate_days": [5, 12], "sources": ["https://extension.example.edu/tomato"]}
+
+
+def test_of_equal_matches_the_shorter_name_comes_first():
+    plants = Catalogue(validate_entries([entry("tomatillo", "Tomatillo"), entry("tomato", "Tomato")]))
+
+    assert [e.key for e in plants.search("tom")] == ["tomato", "tomatillo"]
+
+
+def sown(key: str, name: str, growth: dict | None, scientific_name: str = "Planta exempla") -> dict:
+    return {**entry(key, name, [], scientific_name), "growth": growth}
+
+
+SOWABLE = Catalogue(
+    validate_entries(
+        [
+            sown("tomorrow", "Yesterday-today-and-tomorrow", None),
+            sown("bears-paw", "Bear's paw", None, "Cotyledon tomentosa"),
+            sown("bush-tomato", "Bush tomato", {"life": "annual", "sources": ["https://extension.example.edu/t"]}),
+            sown("tomato", "Tomato", SEEDED),
+            sown("husk-tomato", "Husk tomato", SEEDED),
+        ]
+    )
+)
+
+
+def test_searching_for_seeds_puts_what_grows_from_seed_first_then_other_edibles():
+    assert [e.key for e in SOWABLE.search("tom")] == ["tomato", "bush-tomato", "husk-tomato", "tomorrow", "bears-paw"]
+    assert [e.key for e in SOWABLE.search("tom", seeds=True)] == [
+        "tomato", "husk-tomato", "bush-tomato", "tomorrow", "bears-paw"]
+    assert [e.key for e in SOWABLE.search("tom", limit=3, seeds=True)] == ["tomato", "husk-tomato", "bush-tomato"]
+
+
+def test_the_real_catalogue_finds_only_tomatoes_for_tom_when_sowing():
+    assert all("tomat" in e.name.lower() for e in search("tom", 8, seeds=True))
+
+
+async def test_catalogue_search_api_ranks_for_seeds_on_request(client):
+    plain = (await client.get("/api/catalogue", params={"q": "tom", "limit": 30})).json()
+    seeds = (await client.get("/api/catalogue", params={"q": "tom", "limit": 8, "seeds": "true"})).json()
+
+    assert "Yesterday-today-and-tomorrow" in [hit["name"] for hit in plain]
+    assert len(seeds) == 8 and all("tomat" in hit["name"].lower() for hit in seeds)
+
+
 def test_search_ignores_case_and_spacing_and_matches_scientific_names():
     assert [e.key for e in RANKED.search("  PUDINA ")] == ["mint"]
     assert [e.key for e in RANKED.search("mentha")] == ["mint"]

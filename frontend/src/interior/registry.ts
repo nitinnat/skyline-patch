@@ -18,10 +18,11 @@ export interface Glows {
 }
 
 // What is built into a building at its upgrade level: drawn with the shell, and standing on the floor tiles it blocks.
-// A building without a hearth has no `fire`.
+// A building without a hearth has no `fire`. A glasshouse's `glazing` is drawn but never tapped, so taps go through it.
 export interface Fixtures {
   group: THREE.Group
   flames: THREE.Group | null
+  glazing?: THREE.Group
   lamps: THREE.Vector3[]
   fire: THREE.Vector3 | null
   blocked: Point[]

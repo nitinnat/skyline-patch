@@ -24,7 +24,7 @@ test('nothing stands on the plot until the greenhouse is built, and then it stan
   expect(meshes(model).every(({ name }) => name === 'greenhouse')).toBe(true)
 })
 
-test('its glass is see-through, writes no depth and casts no shadow, so the trays show from outside', () => {
+test('its glass is tinted, nearly clear face on and silvered edge on, writes no depth and casts no shadow, so the trays show', () => {
   const greenhouse = new GreenhouseOnFarm(new Glow())
   greenhouse.set(demoGreenhouseFarm)
 
@@ -34,8 +34,30 @@ test('its glass is see-through, writes no depth and casts no shadow, so the tray
 
   expect(glass).toHaveLength(1)
   const [pane] = glass
-  expect(pane.material).toMatchObject({ opacity: expect.closeTo(0.18, 2), depthWrite: false })
+  expect(pane.material).toMatchObject({ opacity: expect.closeTo(0.14, 2), depthWrite: false })
+  expect([pane.material].flat().map((material) => material.customProgramCacheKey())).toEqual(['greenhouse-glass'])
   expect(pane.castShadow).toBe(false)
+})
+
+test('its lamps throw soft warm pools that only add light, and only once it is dusk', () => {
+  const glow = new Glow()
+  const greenhouse = new GreenhouseOnFarm(glow)
+  greenhouse.set(demoGreenhouseFarm)
+  const [material] = meshes(greenhouse.group).flatMap(({ material }) =>
+    material instanceof THREE.MeshStandardMaterial && material.blending === THREE.AdditiveBlending ? [material] : [],
+  )
+  const { emissiveMap } = material
+
+  expect(emissiveMap).toBeInstanceOf(THREE.DataTexture)
+  expect(material.emissive.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l).toBeGreaterThan(0.8)
+  expect(material.emissiveIntensity).toBe(0)
+  glow.set(1)
+  expect(material.emissiveIntensity).toBeGreaterThan(0)
+
+  const freed = vi.spyOn(THREE.Texture.prototype, 'dispose')
+  greenhouse.dispose()
+  expect(freed.mock.contexts).toContain(emissiveMap)
+  freed.mockRestore()
 })
 
 test('the whole greenhouse, benches full, is a handful of draws whatever is sown', () => {

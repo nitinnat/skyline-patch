@@ -125,7 +125,8 @@ export const api = {
   deletePot: (id: number) => remove(`/pots/${id}`),
   addPlant: (potId: number, body: PlantCreate) => send<Plant>('POST', `/pots/${potId}/plants`, body),
   plantMany: (areaId: number, items: PlantingItem[]) => send<Pot[]>('POST', `/areas/${areaId}/plantings`, { items }),
-  searchCatalogue: (q: string) => json<CataloguePlant[]>(`/catalogue?${new URLSearchParams({ q })}`),
+  searchCatalogue: (q: string, sowing?: { limit: number }) =>
+    json<CataloguePlant[]>(`/catalogue?${new URLSearchParams({ q, ...(sowing && { seeds: 'true', limit: String(sowing.limit) }) })}`),
   searchOnline: (q: string) => json<OnlinePlant[]>(`/plant-search?${new URLSearchParams({ q })}`),
   updatePlant: (id: number, body: PlantPatch) => send<PlantChanged>('PATCH', `/plants/${id}`, body),
   removePlant: (id: number, reason: 'died' | 'removed') => remove(`/plants/${id}?reason=${reason}`),

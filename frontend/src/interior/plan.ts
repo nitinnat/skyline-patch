@@ -4,7 +4,8 @@ import type { Ground } from '../farm/heroWalker'
 export type InteriorKey = 'cottage' | 'shed' | 'shop' | 'greenhouse'
 export type Side = 'north' | 'south' | 'east' | 'west'
 
-// A rectangle of floor tiles with its own walls. Tiles are the farm's: one unit square, the gardener's step.
+// A rectangle of floor tiles with its own walls. Tiles are the farm's: one unit square, the gardener's step. A glass
+// room's walls stop at a knee wall, the glass above them being its building's own.
 export interface Room {
   key: string
   name: string
@@ -13,7 +14,7 @@ export interface Room {
   w: number
   h: number
   floor: 'boards' | 'tiles' | 'bricks'
-  lining?: 'boards'
+  lining?: 'boards' | 'glass'
   plaster: number
   panel: number
 }
