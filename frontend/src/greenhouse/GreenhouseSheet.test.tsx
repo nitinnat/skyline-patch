@@ -174,3 +174,67 @@ test('potting up survives browsers whose scrollIntoView returns a promise', asyn
   expect(page.getByRole('region', { name: 'Tray 6' })).toBeInTheDocument()
   vi.restoreAllMocks()
 })
+
+const lettuceTrays = demoGreenhouseFarm.greenhouse.trays.map((tray) => ({
+  ...tray,
+  sowings: tray.sowings.map((sowing) => (sowing.name === 'Lettuce' ? { ...sowing, spacing: { per_square: 4, span: 1 } } : sowing)),
+}))
+const withBeds = (...beds: FarmBed[]) => ({ ...demoGreenhouseFarm, greenhouse: { ...demoGreenhouseFarm.greenhouse, trays: lettuceTrays }, beds })
+const square = (region: ReturnType<typeof within>, x: number, y: number) =>
+  region.getByRole('button', { name: new RegExp(`^Square ${x}, ${y}\\b`) })
+
+test('a bed crop plants out into a bed it picks, then the free squares it takes, and what does not fit stays in the tray', async () => {
+  const user = userEvent.setup()
+  const { page, posted } = open({ farm: withBeds(bed) })
+  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+
+  await user.click(tray.getByRole('button', { name: 'Plant out' }))
+  expect(tray.getByText("A vegetable bed's free squares, 4 to a square.")).toBeInTheDocument()
+  await user.click(within(tray.getByRole('list', { name: 'Beds to plant it out in' })).getByRole('button', { name: /Vegetable bed/ }))
+  const squares = within(tray.getByRole('region', { name: 'Plant out in the Vegetable bed' }))
+  expect(squares.getByRole('button', { name: 'Plant out' })).toBeDisabled()
+  await user.click(square(squares, 2, 3))
+
+  expect(squares.getByText('4 seedlings of 12 go in, 8 stay in the tray.')).toBeInTheDocument()
+  await user.click(squares.getByRole('button', { name: 'Plant out 4 seedlings' }))
+  await waitFor(() =>
+    expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/plant-out', body: { decoration_id: 7, x: 1, y: 2, w: 1, h: 1 } }]),
+  )
+})
+
+test('a bed with no room for the crop says so, and planted squares are refused before anything is sent', async () => {
+  const lettuce = { count: 4, sown_on: '2026-01-01', planted_out_on: null }
+  const full: FarmBed = { ...bed, decoration_id: 8, name: 'Full bed', w: 1, h: 1, plantings: [{ plant_id: 1, x: 0, y: 0, w: 1, h: 1, ...lettuce }] }
+  const half: FarmBed = { ...bed, plantings: [{ plant_id: 2, x: 0, y: 0, w: 2, h: 4, ...lettuce, count: 32 }] }
+  const user = userEvent.setup()
+  const { page, posted } = open({ farm: withBeds(full, half) })
+  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+
+  await user.click(tray.getByRole('button', { name: 'Plant out' }))
+  const [roomy, none] = within(tray.getByRole('list', { name: 'Beds to plant it out in' })).getAllByRole('button')
+  expect([roomy.textContent, none.textContent]).toEqual(['Vegetable bed4 x 4 ft · 8 free squares', 'Full bed1 x 1 ft · No room for it'])
+  expect(none).toBeDisabled()
+  await user.click(roomy)
+  const squares = within(tray.getByRole('region', { name: 'Plant out in the Vegetable bed' }))
+  document.elementFromPoint = () => square(squares, 2, 1)
+  fireEvent.pointerDown(square(squares, 3, 1))
+  fireEvent.pointerMove(square(squares, 3, 1), { buttons: 1 })
+  fireEvent.pointerUp(square(squares, 3, 1))
+
+  expect(squares.getByText('Some of those squares are already planted.')).toBeInTheDocument()
+  expect(squares.getByRole('button', { name: 'Plant out' })).toBeDisabled()
+  await user.click(squares.getByRole('button', { name: 'Back' }))
+  expect(tray.getByRole('list', { name: 'Pots to move it into' })).toBeInTheDocument()
+  expect(posted).toEqual([])
+})
+
+test('seedlings that are no bed crop only pot up', async () => {
+  const user = userEvent.setup()
+  const { page } = open({ farm: withBeds(bed) })
+  const first = within(page.getByRole('region', { name: 'Tray 1' }))
+
+  await user.click(first.getByRole('button', { name: 'Pot up' }))
+
+  expect(first.queryByRole('list', { name: 'Beds to plant it out in' })).not.toBeInTheDocument()
+  expect(first.getByText(/^Pot up the Basil into/)).toBeInTheDocument()
+})

@@ -1,4 +1,5 @@
-import type { Light, PotSize, Sowing, Sun, TodayArea, TodayPot } from '../api/types'
+import type { Crop, FarmBed, Light, PotSize, Sowing, Sun, TodayArea, TodayPot } from '../api/types'
+import { freeSquares, hasRoom } from '../beds/squares'
 
 const SIZES: PotSize[] = ['S', 'M', 'L']
 // How much sun a spot gets by the way it faces, as the look-in quests judge a window: south and west strong, north dim.
@@ -42,4 +43,14 @@ export function potChoices(seedling: Pick<Sowing, 'name' | 'light' | 'spread_in'
     .sort((a, b) => score(b) - score(a))
 }
 
-const score = ({ pot, notes }: PotChoice) => Number(!pot.plants.length) + notes.filter(({ good }) => good).length
+export interface BedChoice {
+  bed: FarmBed
+  room: boolean
+  free: number
+}
+
+// The vegetable beds seedlings can plant out in, those with a free block for one of them first.
+export const bedChoices = ({ span }: Pick<Crop, 'span'>, beds: FarmBed[]): BedChoice[] =>
+  beds.map((bed) => ({ bed, room: hasRoom(bed, span), free: freeSquares(bed) })).sort((a, b) => Number(b.room) - Number(a.room))
+
+const score =({ pot, notes }: PotChoice) => Number(!pot.plants.length) + notes.filter(({ good }) => good).length

@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.beds.models import BedPlanting, RaisedBed
-from app.beds.rules import BedFacts, bed_water_due, emerged_on, keeping_moist, with_beds
+from app.beds.rules import BedFacts, Start, bed_water_due, emerged_on, keeping_moist, with_beds
 from app.beds.spacing import Spacing, crop, crops, from_spread, spacing
 from app.catalogue import get
 from app.farm.catalogue import BEDS, GREENHOUSE, ITEMS
@@ -341,9 +341,17 @@ async def test_each_planting_gets_its_own_look_in(client, session, bed, set_now)
 def test_the_growth_model_counts_a_planting_from_when_it_came_up():
     tomato = get("tomato").growth
 
-    assert emerged_on(TODAY, None, tomato) == TODAY + timedelta(days=8)
-    assert emerged_on(None, TODAY, tomato) == TODAY - timedelta(days=34)
-    assert emerged_on(TODAY, None, None) == TODAY
+    assert emerged_on(Start(TODAY, None), tomato) == TODAY + timedelta(days=8)
+    assert emerged_on(Start(None, TODAY), tomato) == TODAY - timedelta(days=34)
+    assert emerged_on(Start(TODAY, None), None) == TODAY
+
+
+def test_seedlings_raised_in_a_tray_count_from_when_they_came_up_or_were_sown():
+    tomato = get("tomato").growth
+    out = TODAY + timedelta(days=40)
+
+    assert emerged_on(Start(TODAY, out, TODAY + timedelta(days=5)), tomato) == TODAY + timedelta(days=5)
+    assert emerged_on(Start(TODAY, out), tomato) == TODAY + timedelta(days=8)
 
 
 async def test_a_sown_planting_expects_its_harvest_from_its_sowing_day(client, session, bed):

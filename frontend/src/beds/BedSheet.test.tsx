@@ -134,6 +134,17 @@ test('a planted bed shows its one water quest for the whole bed and each plantin
   expect(square(7, 1)).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('seedlings planted out from a greenhouse tray show both their sowing and planting-out days', async () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const raised = { ...bed, plantings: bed.plantings.map((one) => ({ ...one, planted_out_on: '2026-01-14' })) }
+  open(farm, raised)
+
+  await userEvent.setup().click(square(7, 1))
+
+  expect(screen.getByRole('region', { name: 'Radish' })).toHaveTextContent('Sown Jan 10, planted out Jan 14')
+})
+
 function resizing() {
   const sizes: unknown[] = []
   server.use(

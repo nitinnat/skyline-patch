@@ -20,14 +20,27 @@ class BedFacts:
     sown: tuple[date, ...] = ()
 
 
-def emerged_on(sown_on: date | None, planted_out_on: date | None, growth: Growth | None) -> date:
-    """The day a planting became a seedling, which is where the growth model starts counting: some days after the
-    seed went in, or, for seedlings planted out, as many days before as they took to grow ready for it."""
+@dataclass(frozen=True)
+class Start:
+    """How a planting began: the day its seed went in, in the bed or in a greenhouse tray, the day its seedlings were
+    planted out, and the day a tray's seedlings were seen to come up."""
+
+    sown_on: date | None
+    planted_out_on: date | None
+    sprouted_on: date | None = None
+
+
+def emerged_on(start: Start, growth: Growth | None) -> date:
+    """The day a planting became a seedling, which is where the growth model starts counting: the day it was seen up,
+    else some days after the seed went in, or, for bought seedlings planted out, as many days before as they took to
+    grow ready for it."""
+    if start.sprouted_on is not None:
+        return start.sprouted_on
     germinate = (middle(growth.germinate_days) if growth else None) or 0.0
-    if planted_out_on is not None:
-        transplant = (middle(growth.transplant_days) if growth else None) or germinate
-        return planted_out_on - timedelta(days=round(transplant - germinate))
-    return sown_on + timedelta(days=round(germinate))
+    if start.sown_on is not None:
+        return start.sown_on + timedelta(days=round(germinate))
+    transplant = (middle(growth.transplant_days) if growth else None) or germinate
+    return start.planted_out_on - timedelta(days=round(transplant - germinate))
 
 
 def keeping_moist(bed: BedFacts, today: date) -> bool:

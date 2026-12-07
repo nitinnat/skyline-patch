@@ -41,7 +41,7 @@ const squareOf = (target: EventTarget | null): Square | null => {
   return square ? { x: Number(square.dataset.x), y: Number(square.dataset.y) } : null
 }
 
-function Squares({
+export function Squares({
   bed,
   plants,
   block,
@@ -234,7 +234,9 @@ function PlantForm({
 function PlantingCard({ bed, plant }: { bed: FarmBed; plant: TodayPlant }) {
   const planting = bed.plantings.find(({ plant_id }) => plant_id === plant.id)
   if (!planting) return null
-  const started = planting.sown_on ? `Sown ${dateLabel(planting.sown_on)}` : `Planted out ${dateLabel(planting.planted_out_on ?? '')}`
+  const sown = planting.sown_on && `Sown ${dateLabel(planting.sown_on)}`
+  const out = planting.planted_out_on && dateLabel(planting.planted_out_on)
+  const started = sown && out ? `${sown}, planted out ${out}` : (sown ?? `Planted out ${out}`)
   return (
     <section aria-label={plant.name} className="grid gap-2 rounded-card bg-cream p-3.5 shadow-chip ring-1 ring-line">
       <p className="font-extrabold">{plant.name}</p>

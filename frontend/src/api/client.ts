@@ -34,6 +34,7 @@ import type {
   PlantChanged,
   PlantCreate,
   PlantingIn,
+  PlantOutIn,
   PlantingItem,
   PlantPatch,
   Pot,
@@ -176,6 +177,8 @@ export const api = {
   markSprouted: (plantId: number) => request(`/greenhouse/sowings/${plantId}/sprouted`, { method: 'POST' }),
   potUp: (plantId: number, potId: number) =>
     send<{ plant_id: number; pot_id: number }>('POST', `/greenhouse/sowings/${plantId}/pot-up`, { pot_id: potId }),
+  plantOut: (plantId: number, body: PlantOutIn) =>
+    send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
   getAccess: () => json<AccessOut>('/pairing'),

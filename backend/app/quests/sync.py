@@ -114,7 +114,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
         entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
         growth = entry and entry.growth
         planting = started.get(plant.id)
-        emerged = planting and min(emerged_on(planting.sown_on, planting.planted_out_on, growth), today)
+        emerged = planting and min(emerged_on(planting, growth), today)
         return outlook(
             growth,
             plant.stage,

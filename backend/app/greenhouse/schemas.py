@@ -21,6 +21,14 @@ class PotUpIn(BaseModel):
     pot_id: int
 
 
+class PlantOutIn(BaseModel):
+    decoration_id: int
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    w: int = Field(default=1, ge=1, le=16)
+    h: int = Field(default=1, ge=1, le=16)
+
+
 class BuiltOut(BaseModel):
     coins: int
 
@@ -40,7 +48,22 @@ class PottedUpOut(BaseModel):
     pot_id: int
 
 
+class PlantedOutOut(BaseModel):
+    """`left` seedlings stay in the tray when the squares took fewer than were sown."""
+
+    plant_id: int
+    planted: int
+    left: int
+
+
+class SpacingOut(BaseModel):
+    per_square: int
+    span: int
+
+
 class SowingOut(BaseModel):
+    """`spacing` is how the seedlings go into a vegetable bed's squares, and none where they are not a bed crop."""
+
     plant_id: int
     name: str
     variety: str | None
@@ -51,6 +74,7 @@ class SowingOut(BaseModel):
     sprouted_on: date | None
     light: Light | None
     spread_in: float | None
+    spacing: SpacingOut | None
     sprouts_on: date | None
     ready_on: date | None
     phase: Phase

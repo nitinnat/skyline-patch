@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Iterable
+from dataclasses import asdict
 from datetime import datetime
 
 from fastapi import HTTPException
@@ -7,14 +8,17 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.beds.models import BedPlanting
+from app.beds.service import bed_crop, claim_squares
 from app.beds.store import bed_areas
 from app.clock import garden_today
 from app.farm.catalogue import GREENHOUSE
 from app.farm.service import lock_farm, reconcile_decorations
+from app.garden.footprints import Footprint
 from app.garden.service import catalogue_entry, lock_area, lock_pot
 from app.greenhouse.catalogue import BENCH_TRAYS, TRAY_CELLS
 from app.greenhouse.models import Sowing
-from app.greenhouse.schemas import SowIn
+from app.greenhouse.schemas import PlantOutIn, SowIn
 from app.greenhouse.view import IN_TRAYS, outlook_of
 from app.models import Area, AreaKind, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
 from app.profiles.service import get_or_create_profile
@@ -142,12 +146,29 @@ async def mark_sprouted(session: AsyncSession, garden: Garden, plant_id: int, no
     logger.info("[sprouted] garden=%s plant=%s on=%s", garden.id, plant.id, sowing.sprouted_on)
 
 
-async def pot_up(session: AsyncSession, garden: Garden, plant_id: int, pot_id: int, now: datetime) -> None:
-    """The seedlings move to the pot as the same plant, so its sowing, its sprouting and everything logged against it
-    go with it; the tray's own waterings stay with the tray."""
+async def up_sowing(session: AsyncSession, garden: Garden, plant_id: int, now: datetime) -> tuple[Sowing, Plant]:
     sowing, plant = await tray_sowing(session, garden, plant_id)
     if outlook_of(sowing, plant, garden_today(garden.timezone, now)).phase == "sown":
         raise HTTPException(409, "Wait until the seedlings are up.")
+    return sowing, plant
+
+
+async def move_plant(session: AsyncSession, plant: Plant, pot_id: int) -> None:
+    moved = await session.scalar(
+        update(Plant)
+        .where(Plant.id == plant.id, Plant.pot_id == plant.pot_id, Plant.removed_at.is_(None))
+        .values(pot_id=pot_id)
+        .returning(Plant.id)
+        .execution_options(synchronize_session=False)
+    )
+    if moved is None:
+        raise HTTPException(409, "Those seedlings have already moved.")
+
+
+async def pot_up(session: AsyncSession, garden: Garden, plant_id: int, pot_id: int, now: datetime) -> None:
+    """The seedlings move to the pot as the same plant, so its sowing, its sprouting and everything logged against it
+    go with it; the tray's own waterings stay with the tray."""
+    sowing, plant = await up_sowing(session, garden, plant_id, now)
     target = await session.scalar(
         select(Pot.id)
         .join(Area)
@@ -157,16 +178,49 @@ async def pot_up(session: AsyncSession, garden: Garden, plant_id: int, pot_id: i
     if target is None:
         raise HTTPException(404, "Pot not found.")
     if await session.scalar(bed_areas().where(Pot.id == target)) is not None:
-        raise HTTPException(409, "Plant seedlings out in a vegetable bed from the bed itself.")
+        raise HTTPException(409, "Plant seedlings out into a vegetable bed's squares instead.")
     await lock_pot(session, target)
-    moved = await session.scalar(
-        update(Plant)
-        .where(Plant.id == plant.id, Plant.pot_id == plant.pot_id, Plant.removed_at.is_(None))
-        .values(pot_id=target)
-        .returning(Plant.id)
-        .execution_options(synchronize_session=False)
-    )
-    if moved is None:
-        raise HTTPException(409, "Those seedlings have already moved.")
+    await move_plant(session, plant, target)
     await add_log(session, garden, now, pot_id=target, plant_id=plant.id, action=LogAction.potted_up)
     logger.info("[pot_up] garden=%s plant=%s tray=%s pot=%s", garden.id, plant.id, plant.pot_id, target)
+
+
+async def plant_out(
+    session: AsyncSession, garden: Garden, plant_id: int, body: PlantOutIn, now: datetime
+) -> tuple[int, int]:
+    """The seedlings go into a vegetable bed's free squares as the same plant, so the planting keeps its sowing, its
+    sprouting and its journal, and grows on from the day it came up. Squares that take fewer plants than were sown
+    leave the rest in the tray as a sowing of their own, on its last cells. Returns how many went out and how many
+    stay."""
+    sowing, plant = await up_sowing(session, garden, plant_id, now)
+    spot = Footprint(body.x, body.y, body.w, body.h)
+    entry = bed_crop(plant.care_profile.catalogue_key)
+    bed, _, rule = await claim_squares(session, garden, body.decoration_id, entry, spot)
+    planted = min(sowing.cells, rule.count(body.w, body.h))
+    left = sowing.cells - planted
+    tray_id = plant.pot_id
+    await move_plant(session, plant, bed.pot_id)
+    today = garden_today(garden.timezone, now)
+    session.add(
+        BedPlanting(plant_id=plant.id, **asdict(spot), count=planted, sown_on=sowing.sown_on, planted_out_on=today)
+    )
+    if left:
+        rest = Plant(
+            pot_id=tray_id, care_profile=plant.care_profile, name=plant.name, variety=plant.variety, stage=plant.stage,
+            created_at=plant.created_at,
+        )
+        session.add(rest)
+        await session.flush()
+        session.add(
+            Sowing(
+                plant_id=rest.id, first_cell=sowing.first_cell + planted, cells=left, sown_on=sowing.sown_on,
+                sprouted_on=sowing.sprouted_on,
+            )
+        )
+    sowing.cells = planted
+    await add_log(session, garden, now, pot_id=bed.pot_id, plant_id=plant.id, action=LogAction.planted_out)
+    logger.info(
+        "[plant_out] garden=%s plant=%s tray=%s bed=%s squares=%sx%s at=%s,%s planted=%s left=%s",
+        garden.id, plant.id, tray_id, bed.decoration.id, body.w, body.h, body.x, body.y, planted, left,
+    )
+    return planted, left

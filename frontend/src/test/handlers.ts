@@ -580,6 +580,7 @@ function sowing(
     sprouted_on: null,
     light: 'full_sun',
     spread_in: 20,
+    spacing: null,
     sprouts_on: null,
     ready_on: null,
     phase: 'sown',

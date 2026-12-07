@@ -1,19 +1,22 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
-import type { CataloguePlant, FarmBed, Greenhouse, Sowing, TodayOut, Tray } from '../api/types'
+import type { CataloguePlant, Crop, FarmBed, Greenhouse, Sowing, TodayOut, TodayPlant, Tray } from '../api/types'
+import { Squares } from '../beds/BedSheet'
+import { type Block, blockOf, IDLE, type Plan, type PlanEvent, planStep, plantsIn, refusal, spacingLabel } from '../beds/squares'
 import { DropIcon, GreenhouseIcon, MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText, Field } from '../components/ui'
 import { count, plantNames, SIZE_LABELS } from '../labels'
 import { FADE_BELOW, useMoreBelow } from './moreBelow'
-import { potChoices } from './potUp'
+import { bedChoices, potChoices } from './potUp'
 import { EMPTY_TINT, freeRun, PHASE_TINTS, sowingLines } from './sowings'
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+type Spacing = Pick<Crop, 'per_square' | 'span'>
 // Enough seeds to choose from while the sowing form stays on a phone's screen.
 const SEED_HITS = 8
 const KEY = [
@@ -142,9 +145,57 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
   )
 }
 
-// The garden's own pots a seedling can move up into, those that suit it first, each saying why.
-function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: TodayOut | undefined; beds: number[]; onDone: () => void }) {
+// A vegetable bed's squares for seedlings to plant out in, chosen as the bed sheet chooses them. Squares that take
+// fewer than were sown leave the rest in the tray.
+function PlantOut({
+  sowing,
+  spacing,
+  bed,
+  plants,
+  onBack,
+  onDone,
+}: { sowing: Sowing; spacing: Spacing; bed: FarmBed; plants: TodayPlant[]; onBack: () => void; onDone: () => void }) {
   const client = useQueryClient()
+  const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
+  const block = plan.kind === 'dragging' ? blockOf(plan.from, plan.to) : plan.kind === 'chosen' ? plan.block : null
+  const plantOut = useMutation({
+    mutationFn: (chosen: Block) => api.plantOut(sowing.plant_id, { decoration_id: bed.decoration_id, ...chosen }),
+    onSuccess: () => {
+      play('plant')
+      onDone()
+      return invalidateCoinsAndQuests(client)
+    },
+    onError: () => play('deny'),
+  })
+  const problem = block && refusal(bed, block, { name: sowing.name, span: spacing.span })
+  const going = block ? Math.min(sowing.cells, plantsIn(spacing, block)) : 0
+  const left = sowing.cells - going
+  return (
+    <section aria-label={`Plant out in the ${bed.name}`} className="grid gap-2">
+      <Squares bed={bed} plants={plants} block={block} viewing={null} tall="10rem" onEvent={send} />
+      <p className="min-h-5 text-sm font-semibold text-ink-soft">
+        {!block
+          ? `Tap a square, or drag across several: ${spacingLabel(spacing)}.`
+          : (problem ?? `${count(going, 'seedling')} of ${sowing.cells} go in${left ? `, ${left} stay in the tray` : ''}.`)}
+      </p>
+      <ErrorText error={plantOut.error} />
+      <div className="flex justify-end gap-2">
+        <Button look="ghost" size="sm" onClick={onBack}>
+          Back
+        </Button>
+        <Button look="primary" size="sm" disabled={!block || problem !== null || plantOut.isPending} onClick={() => block && plantOut.mutate(block)}>
+          {block && !problem ? `Plant out ${count(going, 'seedling')}` : 'Plant out'}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+// Where a seedling can move on to: the vegetable beds it grows in, then the garden's own pots, those that suit it
+// first, each saying why.
+function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: TodayOut | undefined; beds: FarmBed[]; onDone: () => void }) {
+  const client = useQueryClient()
+  const [bed, setBed] = useState<FarmBed | null>(null)
   const potUp = useMutation({
     mutationFn: (potId: number) => api.potUp(sowing.plant_id, potId),
     onSuccess: () => {
@@ -157,13 +208,56 @@ function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: Tod
   const shown = useRef<HTMLDivElement>(null)
   useEffect(() => {
     shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [])
-  const choices = potChoices(sowing, today?.areas ?? [], beds)
+  }, [bed])
+  const areas = today?.areas ?? []
+  const choices = potChoices(sowing, areas, beds.map(({ area_id }) => area_id))
+  const spacing = sowing.spacing
+  const outs = spacing ? bedChoices(spacing, beds) : []
   const list = useMoreBelow<HTMLUListElement>(choices.length)
+  if (bed && spacing)
+    return (
+      <div ref={shown} className="grid gap-2 rounded-card bg-white/70 p-2.5 ring-1 ring-line">
+        <p className="text-sm font-bold">{`Plant out the ${sowing.name} in the ${bed.name}`}</p>
+        <PlantOut
+          sowing={sowing}
+          spacing={spacing}
+          bed={bed}
+          plants={areas.find(({ id }) => id === bed.area_id)?.pots[0]?.plants ?? []}
+          onBack={() => setBed(null)}
+          onDone={onDone}
+        />
+      </div>
+    )
   return (
     <div ref={shown} className="grid gap-2 rounded-card bg-white/70 p-2.5 ring-1 ring-line">
+      {spacing && outs.length > 0 && (
+        <>
+          <p className="grid text-sm font-bold">
+            {`Plant out the ${sowing.name} in`}
+            <span className="text-xs font-semibold text-ink-soft">{`A vegetable bed's free squares, ${spacingLabel(spacing)}.`}</span>
+          </p>
+          <ul aria-label="Beds to plant it out in" className="grid gap-1.5">
+            {outs.map(({ bed: one, room, free }) => (
+              <li key={one.decoration_id}>
+                <button
+                  type="button"
+                  disabled={!room}
+                  className="pressable grid min-h-11 w-full rounded-card bg-cream px-3 py-1.5 text-left shadow-chip ring-1 ring-line disabled:opacity-60"
+                  onClick={() => setBed(one)}
+                >
+                  <span className="font-extrabold">{one.name}</span>
+                  <span className="text-xs font-semibold text-ink-soft">
+                    {`${one.w} x ${one.h} ft · `}
+                    <span className={room ? '' : 'text-berry'}>{room ? `${count(free, 'free square')}` : 'No room for it'}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <p className="grid text-sm font-bold">
-        {`Pot up the ${sowing.name} into`}
+        {`${outs.length ? 'Or pot' : 'Pot'} up the ${sowing.name} into`}
         <span className="text-xs font-semibold text-ink-soft">Empty pots with the room and light it likes come first.</span>
       </p>
       {choices.length ? (
@@ -208,7 +302,7 @@ function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: Tod
   )
 }
 
-function SowingRow({ sowing, today, onPotUp }: { sowing: Sowing; today: string; onPotUp: () => void }) {
+function SowingRow({ sowing, today, out, onPotUp }: { sowing: Sowing; today: string; out: boolean; onPotUp: () => void }) {
   const client = useQueryClient()
   const sprouted = useMutation({
     mutationFn: () => api.markSprouted(sowing.plant_id),
@@ -235,7 +329,7 @@ function SowingRow({ sowing, today, onPotUp }: { sowing: Sowing; today: string; 
         </Button>
       ) : (
         <Button size="sm" look={sowing.phase === 'ready' ? 'primary' : 'quiet'} onClick={onPotUp}>
-          Pot up
+          {out ? 'Plant out' : 'Pot up'}
         </Button>
       )}
     </div>
@@ -312,9 +406,14 @@ export function GreenhouseSheet({
             <ul className="grid gap-2">
               {tray.sowings.map((sowing) => (
                 <li key={sowing.plant_id} className="grid gap-2">
-                  <SowingRow sowing={sowing} today={day} onPotUp={() => setDoing({ kind: 'pot', plant: sowing.plant_id })} />
+                  <SowingRow
+                    sowing={sowing}
+                    today={day}
+                    out={sowing.spacing !== null && beds.length > 0}
+                    onPotUp={() => setDoing({ kind: 'pot', plant: sowing.plant_id })}
+                  />
                   {doing?.kind === 'pot' && doing.plant === sowing.plant_id && (
-                    <PotPicker sowing={sowing} today={today} beds={beds.map(({ area_id }) => area_id)} onDone={() => setDoing(null)} />
+                    <PotPicker sowing={sowing} today={today} beds={beds} onDone={() => setDoing(null)} />
                   )}
                 </li>
               ))}
