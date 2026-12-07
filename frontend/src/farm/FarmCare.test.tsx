@@ -515,6 +515,17 @@ test('a plant with a growth estimate says when to expect it, gently and as an es
   )
 })
 
+test('the plants sit above the quests, and a plant with no estimate says what to expect instead', async () => {
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const plants = sheet.getByRole('region', { name: 'Plants' })
+
+  expect(plants.compareDocumentPosition(sheet.getByRole('group', { name: 'Shelter the Tomato' }))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+  expect(within(plants).getByText('No growth estimate for this plant')).toBeInTheDocument()
+})
+
 test('the Sheltered switch sends the patch', async () => {
   const { today } = serveToday()
   const patched = vi.fn()
