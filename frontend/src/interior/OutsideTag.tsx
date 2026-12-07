@@ -8,7 +8,8 @@ const EDGE = 12
 // The way out of a building: a tag on its front doorstep that walks the gardener out through it. With the door out of
 // view it is just an arrow at the edge of the view, turned toward the door. The scene places it every frame (`door-at`), and
 // hides it while something is being placed. It stays in the part of the view no sheet covers, so it stands above a phone
-// sheet's backdrop: one tap closes the sheet and walks him out.
+// sheet's backdrop: one tap closes the sheet and walks him out. It acts on the press: while the camera settles after a
+// sheet closes it slides from under the finger, and the click that ends a tap lands on whatever is under it by then.
 export function OutsideTag() {
   const node = useRef<HTMLButtonElement>(null)
   const turn = useRef<HTMLSpanElement>(null)
@@ -36,7 +37,8 @@ export function OutsideTag() {
       ref={node}
       type="button"
       aria-label="Outside"
-      onClick={() => bridge.emit('walk-out', null)}
+      onPointerDown={(event) => event.button === 0 && bridge.emit('walk-out', null)}
+      onClick={(event) => event.detail === 0 && bridge.emit('walk-out', null)}
       className="glass invisible fixed top-0 left-0 z-[45] flex min-h-11 items-center gap-1 rounded-full py-1.5 pr-4 pl-2.5 text-sm font-extrabold whitespace-nowrap text-ink transition-[scale] duration-150 ease-out active:scale-95 data-[away]:size-11 data-[away]:justify-center data-[away]:p-0"
     >
       <span ref={turn} className="grid place-items-center">

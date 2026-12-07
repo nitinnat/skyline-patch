@@ -36,6 +36,26 @@ test('a sprawling squash takes the middle of each 3x3 block', () => {
   expect(spots.map(({ x, z, room }) => [x, z, room])).toEqual([[1.5, 1.5, 3], [1.5, 4.5, 3]])
 })
 
+test.each([
+  [6, 4, 4],
+  [4, 3, 3],
+  [2, 2, 2],
+  [3, 2, 2],
+  [5, 3, 3],
+  [1, 3, 1],
+  [2, 4, 1],
+  [3, 1, 4],
+  [7, 4, 2],
+])('%i seedlings planted out over a %ix%i block each stand in the middle of a square of their own, inside the block', (count, w, h) => {
+  const spots = cropSpots({ ...planting(4, 'tomato', 2, 1, w, h), count })
+  const squares = spots.map(({ x, z }) => `${x - 0.5},${z - 0.5}`)
+
+  expect(spots).toHaveLength(count)
+  expect(spots.every((spot) => inside(spot, 2, 1, w, h) && Number.isInteger(spot.x - 0.5) && Number.isInteger(spot.z - 0.5))).toBe(true)
+  expect(new Set(squares).size).toBe(count)
+  expect(spots.every(({ room }) => room >= 1)).toBe(true)
+})
+
 test('the same planting always lays out the same way', () => {
   expect(cropSpots(planting(5, 'carrot', 0, 0))).toEqual(cropSpots(planting(5, 'carrot', 0, 0)))
 })

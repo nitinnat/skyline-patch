@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { bridge } from '../farm/bridge'
@@ -46,6 +46,35 @@ test('tapping the way out walks the gardener out through the door', async () => 
 
   act(() => bridge.emit('door-at', { x: 12, y: 300, angle: 180 }))
   await userEvent.click(screen.getByRole('button', { name: 'Outside' }))
+
+  expect(walk).toHaveBeenCalledOnce()
+  off()
+})
+
+test('a press walks him out even when the settling camera slides the tag from under the finger before it lifts', () => {
+  const walk = vi.fn()
+  const off = bridge.on('walk-out', walk)
+  render(<OutsideTag />)
+  const tag = screen.getByRole('button', { name: 'Outside' })
+  act(() => bridge.emit('door-at', { x: 340, y: 577, angle: null }))
+
+  fireEvent.pointerDown(tag)
+  act(() => bridge.emit('door-at', { x: 350, y: 643, angle: null }))
+  fireEvent.pointerUp(tag)
+  fireEvent.click(document.body)
+
+  expect(walk).toHaveBeenCalledOnce()
+  off()
+})
+
+test('the way out walks him out from the keyboard too', async () => {
+  const walk = vi.fn()
+  const off = bridge.on('walk-out', walk)
+  render(<OutsideTag />)
+  act(() => bridge.emit('door-at', { x: 200, y: 300, angle: null }))
+
+  screen.getByRole('button', { name: 'Outside' }).focus()
+  await userEvent.keyboard('{Enter}')
 
   expect(walk).toHaveBeenCalledOnce()
   off()
