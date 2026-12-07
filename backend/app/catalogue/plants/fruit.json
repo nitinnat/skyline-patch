@@ -34,6 +34,18 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [730, 1095],
+      "flower_months": [12, 1, 2, 3],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://edis.ifas.ufl.edu/publication/HS402",
+        "https://hort.purdue.edu/newcrop/morton/lemon.html",
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf"
+      ],
+      "note": "Main bloom late Dec-Mar, may rebloom Jun/Nov; fruits year-round, peaks vary. harvest_days = 3rd year after planting a young tree"
     }
   },
   {
@@ -65,6 +77,17 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [12, 1, 2, 3, 4],
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc3737",
+        "https://hort.purdue.edu/newcrop/morton/lemon.html",
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/"
+      ],
+      "note": "Flowers intermittently, mainly spring (UF citrus bloom mid-Feb to early Apr); everbearing but mostly Dec-Apr"
     }
   },
   {
@@ -97,6 +120,17 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [730, 1095],
+      "flower_months": [12, 1, 2, 3],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://edis.ifas.ufl.edu/publication/HS402",
+        "https://hort.purdue.edu/newcrop/morton/lemon.html"
+      ],
+      "note": "Uses Citrus limon data (UF, Morton); no cultivar-specific figures. harvest_days = 3rd year after planting a young tree"
     }
   },
   {
@@ -130,6 +164,17 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [730, 1095],
+      "flower_months": [12, 1, 2, 3],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://edis.ifas.ufl.edu/publication/HS402",
+        "https://hort.purdue.edu/newcrop/morton/lemon.html"
+      ],
+      "note": "Uses Citrus limon data (UF, Morton); no cultivar-specific figures. harvest_days = 3rd year after planting a young tree"
     }
   },
   {
@@ -163,6 +208,13 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.7
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc4235"
+      ],
+      "note": "No reputable timing data found; UCR lists season as unknown"
     }
   },
   {
@@ -195,6 +247,18 @@
       "fruit_unripe_color": "#9cb86a",
       "fruit_shape": "citrus",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [730, 1095],
+      "flower_months": [12, 1, 2, 3],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc2367",
+        "https://hort.purdue.edu/newcrop/morton/lemon.html",
+        "https://edis.ifas.ufl.edu/publication/HS402"
+      ],
+      "note": "Eureka sport: crop all year, mainly late winter-early summer (UCR); bloom and bearing age from lemon (UF)"
     }
   },
   {
@@ -228,6 +292,13 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/lemon.html"
+      ],
+      "note": "No timing figures found in reputable sources"
     }
   },
   {
@@ -263,6 +334,16 @@
       "fruit_unripe_color": "#5f9a3a",
       "fruit_shape": "citrus",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [1095, 2190],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/mexican_lime.html",
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf"
+      ],
+      "note": "Everbearing; FL peaks May-Jun and Nov-Dec. Seedlings fruit in 3-6 yr; fruit ripens 5-6 months after flowering"
     }
   },
   {
@@ -295,6 +376,16 @@
       "fruit_unripe_color": "#4f8a3a",
       "fruit_shape": "citrus",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [1],
+      "harvest_months": [5, 6, 7, 8, 9, 10],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/tahiti_lime.html",
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf"
+      ],
+      "note": "Flowers off and on, mainly Jan; 70% of crop May-fall, peak Jul-Sep (Morton); UF lists Jun-Sep"
     }
   },
   {
@@ -327,6 +418,13 @@
       "fruit_unripe_color": "#4f7a2a",
       "fruit_shape": "citrus",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/mexican_lime.html"
+      ],
+      "note": "No reputable timing data found for Gondhoraj"
     }
   },
   {
@@ -360,6 +458,14 @@
       "fruit_unripe_color": "#3f6a2a",
       "fruit_shape": "citrus",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc2454"
+      ],
+      "note": "Grown for leaves, harvestable year-round; fruit matures late winter to early spring (UCR)"
     }
   },
   {
@@ -393,6 +499,16 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [730, 730],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/calamondin.html",
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf"
+      ],
+      "note": "Bears year-round (Morton); UF season Nov-Apr. Abundant crop at age 2 years"
     }
   },
   {
@@ -425,6 +541,16 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "oval",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [10, 11, 12, 1, 2, 3, 4],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/kumquat.html",
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf",
+        "https://ask.ifas.ufl.edu/publication/FR368"
+      ],
+      "note": "Nagami Oct-Jan (Morton), Nov-Apr (UF). UF says flowers open in spring; no months given"
     }
   },
   {
@@ -460,6 +586,13 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc1482"
+      ],
+      "note": "No reputable timing data found; UCR season unknown"
     }
   },
   {
@@ -493,6 +626,17 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [10, 11, 12, 1, 2, 3, 4, 5, 6],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf",
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/",
+        "https://hort.purdue.edu/newcrop/morton/orange.html"
+      ],
+      "note": "Florida: early varieties Oct-Jan through Valencia Mar-Jun; spring bloom mid-Feb to early Apr"
     }
   },
   {
@@ -529,6 +673,17 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [9, 10, 11, 12, 1, 2, 3],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf",
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/",
+        "https://hort.purdue.edu/newcrop/morton/mandarin_orange.html"
+      ],
+      "note": "Florida Satsuma Sep-Nov to Murcott Jan-Mar; Coorg (India) main crop Jan-Feb"
     }
   },
   {
@@ -561,6 +716,16 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [1, 2, 3],
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc3021",
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/"
+      ],
+      "note": "Ripe Jan-Mar at Riverside (UCR); flower months are the general citrus spring bloom (UF), not Kinnow-specific"
     }
   },
   {
@@ -592,6 +757,17 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.6
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [9, 10, 11, 12, 1, 2, 3, 4, 5],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/grapefruit.html",
+        "https://ask.ifas.ufl.edu/publication/HS132/pdf",
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/"
+      ],
+      "note": "FL legal maturity Sep-Oct, harvest until end of May; bloom to maturity 7-13 months"
     }
   },
   {
@@ -627,6 +803,14 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "citrus",
       "fruit_size": 2.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [11, 12, 1, 2],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/pummelo.html"
+      ],
+      "note": "Flowers 2-4 times a year, no months given; Florida ripening Nov-Feb, small spring crop possible"
     }
   },
   {
@@ -661,6 +845,16 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 1.6
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [1095, 1095],
+      "flower_months": [2, 3, 4],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/citron.html",
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/"
+      ],
+      "note": "Blooms nearly all year, mostly spring (mapped to UF citrus bloom months); trees bear at 3 years old"
     }
   },
   {
@@ -692,6 +886,17 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "long",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [11, 12, 1],
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc3768",
+        "https://hort.purdue.edu/newcrop/morton/citron.html",
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/"
+      ],
+      "note": "Main ripening Nov-Jan, some fruit year-round (UCR); citron blooms mostly in spring (Morton)"
     }
   },
   {
@@ -724,6 +929,14 @@
       "fruit_unripe_color": "#6e9e3a",
       "fruit_shape": "citrus",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [12, 1, 2, 3],
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc2709"
+      ],
+      "note": "UCR: main crop winter and early spring; fruit holds on the tree a long time"
     }
   },
   {
@@ -755,6 +968,16 @@
       "fruit_unripe_color": "#4f6a3a",
       "fruit_shape": "long",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [10, 11, 12],
+      "sources": [
+        "https://citrusvariety.ucr.edu/crc4302",
+        "https://www.rhs.org.uk/plants/243579/citrus-australasica-f/details"
+      ],
+      "note": "UCR: fruit year-round, peak Oct-Dec; RHS: ripens late autumn"
     }
   },
   {
@@ -794,6 +1017,18 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "round",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [1095, 1460],
+      "harvest_window_days": [105, 105],
+      "harvest_months": [8, 9, 10, 2, 3],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG045/pdf",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf",
+        "https://hort.purdue.edu/newcrop/morton/guava.html"
+      ],
+      "note": "Bears 3-4 yr after planting (seedlings 2-8 yr). FL seasons Aug-Oct, Feb-Mar; N India main crop mid-winter. Harvest ~15 wk"
     }
   },
   {
@@ -827,6 +1062,18 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "round",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [1095, 1460],
+      "harvest_window_days": [105, 105],
+      "harvest_months": [8, 9, 10, 2, 3],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG045/pdf",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf",
+        "https://hort.purdue.edu/newcrop/morton/guava.html"
+      ],
+      "note": "Uses guava data. Bears 3-4 yr after planting (seedlings 2-8 yr). FL Aug-Oct, Feb-Mar. Harvest ~15 wk"
     }
   },
   {
@@ -859,6 +1106,18 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "round",
       "fruit_size": 1.6
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [1095, 1460],
+      "harvest_window_days": [105, 105],
+      "harvest_months": [8, 9, 10, 2, 3],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG045/pdf",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf",
+        "https://hort.purdue.edu/newcrop/morton/guava.html"
+      ],
+      "note": "Uses guava data. Bears 3-4 yr after planting (seedlings 2-8 yr). FL Aug-Oct, Feb-Mar. Harvest ~15 wk"
     }
   },
   {
@@ -891,6 +1150,14 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [7, 8, 9, 10, 11, 12, 1, 2, 3],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/cattley_guava.html"
+      ],
+      "note": "India crops Jul-Aug and Jan-Feb; coastal California Aug-Mar"
     }
   },
   {
@@ -922,6 +1189,17 @@
       "fruit_unripe_color": "#6f9a4a",
       "fruit_shape": "oval",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [730, 1460],
+      "flower_months": [4, 5, 6],
+      "harvest_months": [9, 10, 11],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/HS1424/pdf",
+        "https://hort.purdue.edu/newcrop/morton/feijoa.html"
+      ],
+      "note": "First harvest 2-4 yr after planting; flowers Apr (FL) to Jun (SF Bay); fruit matures 20-26 wk after flowering"
     }
   },
   {
@@ -960,6 +1238,16 @@
       "fruit_unripe_color": "#c8b060",
       "fruit_shape": "round",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [365, 1095],
+      "harvest_months": [10, 11],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/pomegranate.html",
+        "https://ucanr.edu/site/uc-master-gardeners-placer-county/article/pomegranates"
+      ],
+      "note": "May bear 1 yr after planting out, 2.5-3 yr more common; ripens 6-7 months after spring flowering"
     }
   },
   {
@@ -992,6 +1280,16 @@
       "fruit_unripe_color": "#c8b060",
       "fruit_shape": "round",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [365, 1095],
+      "harvest_months": [10, 11],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/pomegranate.html",
+        "https://ucanr.edu/site/uc-master-gardeners-placer-county/article/pomegranates"
+      ],
+      "note": "Uses pomegranate data; var. nana fruit small but borne abundantly (Morton)"
     }
   },
   {
@@ -1028,6 +1326,21 @@
       "fruit_unripe_color": "#4f8a3a",
       "fruit_shape": "oval",
       "fruit_size": 1.6
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 35],
+      "transplant_days": [42, 180],
+      "flower_days": [135, 165],
+      "harvest_days": [180, 330],
+      "harvest_window_days": [730, 1440],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/papaya_ars.html",
+        "https://ask.ifas.ufl.edu/publication/MG054/pdf",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "flower_days from a PR trial sown mid-Nov, flowered Apr; harvest 6-11 months from seed; bears well ~2 yr"
     }
   },
   {
@@ -1060,6 +1373,20 @@
       "fruit_unripe_color": "#4f8a3a",
       "fruit_shape": "oval",
       "fruit_size": 1.6
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 35],
+      "transplant_days": [42, 180],
+      "flower_days": [135, 165],
+      "harvest_days": [180, 330],
+      "harvest_window_days": [730, 1440],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/papaya_ars.html",
+        "https://ask.ifas.ufl.edu/publication/MG054/pdf"
+      ],
+      "note": "Uses papaya data; no reputable Red Lady-specific figures found"
     }
   },
   {
@@ -1097,6 +1424,18 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "long",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_days": [300, 450],
+      "harvest_days": [270, 600],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG040/pdf",
+        "https://hort.purdue.edu/newcrop/morton/banana.html",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Days from planting a sucker: flower stalk 10-15 months, harvest 9-20 months (UF); ratoon bunch every 6-8 months"
     }
   },
   {
@@ -1129,6 +1468,17 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "long",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_days": [300, 450],
+      "harvest_days": [270, 600],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG040/pdf",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Uses general banana data (UF): flower 10-15 months, harvest 9-20 months from planting a sucker"
     }
   },
   {
@@ -1163,6 +1513,17 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "long",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_days": [300, 450],
+      "harvest_days": [270, 600],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG040/pdf",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Uses general banana data (UF): flower 10-15 months, harvest 9-20 months from planting a sucker"
     }
   },
   {
@@ -1196,6 +1557,16 @@
       "fruit_unripe_color": "#6a4a3a",
       "fruit_shape": "long",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [540, 540],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/banana.html",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Morton: 'Red' takes 18 months from planting to harvest"
     }
   },
   {
@@ -1230,6 +1601,16 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "long",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [420, 570],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/banana.html",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Puerto Rico plantains: 14-16 months (summer planting) to 17-19 months (winter planting) to harvest"
     }
   },
   {
@@ -1262,6 +1643,15 @@
       "fruit_unripe_color": "#c8a0a0",
       "fruit_shape": "long",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_days": [270, 360],
+      "harvest_days": [360, 450],
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/musa-velutina/common-name/pink-fruiting-banana/"
+      ],
+      "note": "NC State: flowers 9-12 months after planting, fruit ripens ~3 months later; ornamental"
     }
   },
   {
@@ -1290,6 +1680,13 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://www.rhs.org.uk/plants/6397/ensete-ventricosum/details"
+      ],
+      "note": "RHS: time to maturity 10-20 years; flowers rarely produced in cultivation"
     }
   },
   {
@@ -1327,6 +1724,18 @@
       "fruit_unripe_color": "#5f9a3a",
       "fruit_shape": "oval",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [365, 1825],
+      "flower_months": [12, 1, 2, 3, 4],
+      "harvest_months": [5, 6, 7, 8, 9, 10],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG216/pdf",
+        "https://hort.purdue.edu/newcrop/morton/mango_ars.html",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Grafted trees fruit 1-2 yr (Morton) to 3-5 yr (UF) after planting; seedlings ~6 yr. Fruit 100-150 d after bloom"
     }
   },
   {
@@ -1360,6 +1769,17 @@
       "fruit_unripe_color": "#5f9a3a",
       "fruit_shape": "oval",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [365, 1825],
+      "flower_months": [12, 1, 2, 3, 4],
+      "harvest_months": [5, 6, 7, 8, 9, 10],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG216/pdf",
+        "https://hort.purdue.edu/newcrop/morton/mango_ars.html"
+      ],
+      "note": "Uses mango data; 'Amrapali' is dwarf, precocious and late in season (Morton)"
     }
   },
   {
@@ -1396,6 +1816,17 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "oval",
       "fruit_size": 2.5
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [21, 56],
+      "harvest_days": [1460, 5110],
+      "harvest_months": [3, 4, 5, 6, 7, 8, 9, 10, 11],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/jackfruit_ars.html",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Seedlings bear in 4-14 yr, precocious clones 2.5-3.5 yr; fruit 3-8 months after flowering; UF season spring-fall"
     }
   },
   {
@@ -1430,6 +1861,16 @@
       "fruit_unripe_color": "#8a7a4a",
       "fruit_shape": "round",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [365, 1460],
+      "harvest_months": [5, 6, 7, 8, 9],
+      "sources": [
+        "https://ask.ifas.ufl.edu/publication/MG057/pdf",
+        "https://hort.purdue.edu/newcrop/morton/sapodilla.html"
+      ],
+      "note": "Grafted trees bear in 2nd-4th yr, seedlings 5-8 yr. Florida May-Sep; India main season Dec-Mar"
     }
   },
   {
@@ -1466,6 +1907,16 @@
       "fruit_unripe_color": "#6f9a4a",
       "fruit_shape": "round",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_days": [730, 1460],
+      "harvest_months": [7, 8, 9, 11, 12, 1],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/sugar_apple.html",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "Sugar apple: seedlings flower in 2-4 yr (Morton); UF season Jul-Sep and Nov-Jan"
     }
   },
   {
@@ -1499,6 +1950,14 @@
       "fruit_unripe_color": "#8f9a4a",
       "fruit_shape": "round",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [2, 3, 4, 5],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/custard_apple.html"
+      ],
+      "note": "Morton: crops in late winter and spring (months approximate)"
     }
   },
   {
@@ -1533,6 +1992,16 @@
       "fruit_unripe_color": "#5f9a4a",
       "fruit_shape": "oval",
       "fruit_size": 1.6
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [15, 30],
+      "harvest_days": [1095, 1825],
+      "harvest_months": [6, 7, 8, 9],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/soursop.html"
+      ],
+      "note": "Bears in 3-5 yr; flowers and fruits more or less continuously; main season Jun-Sep (S India, FL)"
     }
   },
   {
@@ -1568,6 +2037,17 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "oval",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 18],
+      "harvest_days": [300, 300],
+      "harvest_months": [7, 8, 9, 10, 11, 12, 1, 2],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/carambola.html",
+        "https://ask.ifas.ufl.edu/publication/MG373/pdf"
+      ],
+      "note": "harvest_days = grafted tree fruiting 10 months after planting out, not from seed"
     }
   },
   {
@@ -1603,6 +2083,15 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "long",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "harvest_months": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/bilimbi.html"
+      ],
+      "note": "Morton: begins flowering about Feb, blooms and fruits more or less continuously until Dec"
     }
   },
   {
@@ -1640,6 +2129,16 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [1825, 2190],
+      "flower_months": [3, 4, 5],
+      "harvest_months": [12, 1, 2, 3],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/emblic.html"
+      ],
+      "note": "N India flowers Mar-May; FL main crop winter-early spring; seedlings bear at 5-6 yr"
     }
   },
   {
@@ -1675,6 +2174,15 @@
       "fruit_unripe_color": "#b8d080",
       "fruit_shape": "round",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [1460, 1460],
+      "harvest_months": [4, 5, 8, 9],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/otaheite_gooseberry.html"
+      ],
+      "note": "South India crops Apr-May and Aug-Sep; seedlings give a substantial crop in 4 yr"
     }
   },
   {
@@ -1712,6 +2220,17 @@
       "fruit_unripe_color": "#6f8a4a",
       "fruit_shape": "oval",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 14],
+      "harvest_days": [2920, 3650],
+      "flower_months": [2, 3],
+      "harvest_months": [5, 6, 7],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/jambolan.html"
+      ],
+      "note": "Seedlings bear in 8-10 yr, grafted 4-7 yr; main season late May-Jul, small Oct crop possible"
     }
   },
   {
@@ -1746,6 +2265,15 @@
       "fruit_unripe_color": "#d8e0a0",
       "fruit_shape": "oval",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [3, 4, 5, 6],
+      "harvest_months": [3, 4, 5, 6, 7, 8],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/java_apple.html"
+      ],
+      "note": "Morton: India blooms Mar-Apr, ripe May-Jun; Java flowers Apr-Jun, fruits Jun-Aug; Ceylon ripe Mar-May"
     }
   },
   {
@@ -1779,6 +2307,15 @@
       "fruit_unripe_color": "#b8d080",
       "fruit_shape": "round",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [1, 2, 3, 4],
+      "harvest_months": [3, 4, 5, 6, 7],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/rose_apple.html"
+      ],
+      "note": "Morton: S India blooms Jan, C India Feb-Apr; ripens Mar-Jul by region (Florida/Bahamas May-Jul)"
     }
   },
   {
@@ -1810,6 +2347,16 @@
       "fruit_unripe_color": "#5f7a4a",
       "fruit_shape": "round",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [20, 40],
+      "harvest_months": [3, 4],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/jaboticabas.html",
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/jaboticaba/"
+      ],
+      "note": "UF: peak harvest late Mar-Apr in Florida, smaller crops through the year; flowers most abundant in spring"
     }
   },
   {
@@ -1843,6 +2390,16 @@
       "fruit_unripe_color": "#9cb86a",
       "fruit_shape": "oval",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [10, 11, 12, 1, 2],
+      "harvest_months": [2, 3, 4, 5],
+      "sources": [
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/loquat/",
+        "https://hort.purdue.edu/newcrop/morton/loquat.html"
+      ],
+      "note": "Fruit matures ~90 d after full bloom (Morton); ripens Feb in Florida, Apr California, Mar-May Israel"
     }
   },
   {
@@ -1875,6 +2432,16 @@
       "fruit_unripe_color": "#5f7a3a",
       "fruit_shape": "oval",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [28, 42],
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/avocado_ars.html",
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/vegetables/avocado/"
+      ],
+      "note": "Harvest season depends on cultivar; Florida and California cultivars together span the year"
     }
   },
   {
@@ -1908,6 +2475,18 @@
       "fruit_unripe_color": "#9cb060",
       "fruit_shape": "round",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_window_days": [21, 28],
+      "flower_months": [2, 3],
+      "harvest_months": [5, 6, 7],
+      "sources": [
+        "https://kvkdibrugarh.aau.ac.in/fc/litchi.html",
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/lychee/",
+        "https://hort.purdue.edu/newcrop/morton/lychee.html"
+      ],
+      "note": "Fruit matures ~2 months after flowering (Morton); picking runs 3-4 weeks"
     }
   },
   {
@@ -1939,6 +2518,16 @@
       "fruit_unripe_color": "#c8c060",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [9, 25],
+      "flower_months": [3, 4, 5],
+      "harvest_months": [6, 7, 8, 9, 10, 11],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/rambutan.html"
+      ],
+      "note": "Morton: Philippines flowers late Mar-early May, fruits Jul-Oct/Nov; Malaya main crop Jun, minor crop Dec"
     }
   },
   {
@@ -1971,6 +2560,15 @@
       "fruit_unripe_color": "#6f8a4a",
       "fruit_shape": "round",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [20, 43],
+      "harvest_months": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/mangosteen.html"
+      ],
+      "note": "Morton: India crops Apr-Jun and Jul-Oct; Ceylon May-Jul (later at altitude); Puerto Rico Jul-Aug, shaded Nov-Dec"
     }
   },
   {
@@ -2005,6 +2603,15 @@
       "fruit_unripe_color": "#9cb060",
       "fruit_shape": "round",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [12, 1, 2],
+      "harvest_months": [4, 5],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IndHort/article/download/119901/46112/473108"
+      ],
+      "note": "ICAR Indian Horticulture: harvested ~120 d after fruit set; seedlings flower in 7-8 yr, grafts 3-4 yr"
     }
   },
   {
@@ -2040,6 +2647,16 @@
       "fruit_unripe_color": "#9a8a5a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 7],
+      "harvest_months": [4, 5, 6, 7],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/tamarind.html",
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/tamarind/"
+      ],
+      "note": "Flowers in summer; pods ripen Apr-Jun (Morton) to Jul (UF) a year later; Hawaii ripens late summer-fall"
     }
   },
   {
@@ -2076,6 +2693,15 @@
       "fruit_unripe_color": "#7fa04a",
       "fruit_shape": "round",
       "fruit_size": 1.8
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [4, 5],
+      "harvest_months": [3, 4, 5, 6],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/bael_fruit.html"
+      ],
+      "note": "India: fruit ripens 10-11 months after bloom, Mar-Jun of the following year"
     }
   },
   {
@@ -2110,6 +2736,15 @@
       "fruit_unripe_color": "#9a9a7a",
       "fruit_shape": "round",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3],
+      "harvest_months": [10, 11, 12, 1, 2, 3],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/wood-apple.html"
+      ],
+      "note": "Morton: flowers Feb-Mar (Malaya); fruit ripens Oct-Mar in India"
     }
   },
   {
@@ -2142,6 +2777,15 @@
       "fruit_unripe_color": "#7f9a4a",
       "fruit_shape": "oval",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [4, 5],
+      "harvest_months": [9, 10],
+      "sources": [
+        "https://gardeningsolutions.ifas.ufl.edu/?p=4125",
+        "https://www.rhs.org.uk/fruit/olives/grow-your-own"
+      ]
     }
   },
   {
@@ -2175,6 +2819,15 @@
       "fruit_unripe_color": "#9cb060",
       "fruit_shape": "round",
       "fruit_size": 1.1
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [9, 10, 11, 12, 1],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/japanese_persimmon.html",
+        "https://extension.msstate.edu/publications/fruit-and-nut-review-oriental-persimmons?display=full"
+      ],
+      "note": "Harvest fall to early winter by cultivar; Jan only for late cultivars such as 'Ormond'"
     }
   },
   {
@@ -2208,6 +2861,17 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "round",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3, 4],
+      "harvest_months": [7, 8, 9],
+      "sources": [
+        "https://pubs.nmsu.edu/_circulars/CR701/index.html",
+        "https://www.rhs.org.uk/fruit/peaches/grow-your-own",
+        "https://extension.usu.edu/yardandgarden/research/peaches-in-the-garden.php"
+      ],
+      "note": "Bloom late Mar-Apr in New Mexico; RHS: early spring, sometimes Feb"
     }
   },
   {
@@ -2241,6 +2905,15 @@
       "fruit_unripe_color": "#9cb060",
       "fruit_shape": "round",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [3, 4],
+      "harvest_months": [7, 8, 9, 10],
+      "sources": [
+        "https://www.rhs.org.uk/fruit/plums/grow-your-own",
+        "https://extension.umd.edu/resource/growing-stone-fruits-home-garden/"
+      ]
     }
   },
   {
@@ -2274,6 +2947,18 @@
       "fruit_unripe_color": "#b8c060",
       "fruit_shape": "round",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [3],
+      "harvest_months": [6, 7, 8],
+      "sources": [
+        "https://pubs.nmsu.edu/_circulars/CR701/index.html",
+        "https://extension.usu.edu/yardandgarden/research/apricots-in-the-home-garden.php",
+        "https://www.rhs.org.uk/fruit/apricots/grow-your-own",
+        "https://extension.umd.edu/resource/growing-stone-fruits-home-garden/"
+      ],
+      "note": "Among the earliest blooms (Mar in New Mexico); harvest Jul-Aug, 'Harcot' from Jun"
     }
   },
   {
@@ -2308,6 +2993,18 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "round",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [4, 5],
+      "harvest_months": [8, 9, 10, 11],
+      "sources": [
+        "https://apples.extension.org/?p=865",
+        "https://pubs.nmsu.edu/_circulars/CR701/index.html",
+        "https://extension.umn.edu/fruit/growing-apples",
+        "https://www.rhs.org.uk/fruit/apples/grow-your-own"
+      ],
+      "note": "Bloom mid-Apr in the south to mid-May in Minnesota"
     }
   },
   {
@@ -2341,6 +3038,16 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "round",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [2, 3],
+      "harvest_months": [5, 6, 7],
+      "sources": [
+        "https://journals.flvc.org/edis/article/download/117999/134859/235509",
+        "https://gardeningsolutions.ifas.ufl.edu/?p=2889"
+      ],
+      "note": "UF/IFAS: prolonged bloom from late Feb; 'Anna', 'Dorsett Golden', 'TropicSweet' ripen late May-Jun (UF Gardening: Jun-Jul)"
     }
   },
   {
@@ -2374,6 +3081,17 @@
       "fruit_unripe_color": "#9cb060",
       "fruit_shape": "oval",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [8, 9, 10],
+      "sources": [
+        "https://extension.psu.edu/pear-production-in-home-fruit-plantings",
+        "https://apples.extension.org/?p=865",
+        "https://pubs.nmsu.edu/_circulars/CR701/index.html",
+        "https://extension.umn.edu/fruit/growing-pears-home-garden",
+        "https://www.rhs.org.uk/fruit/pears/grow-your-own"
+      ]
     }
   },
   {
@@ -2406,6 +3124,20 @@
       "fruit_unripe_color": "#d8c060",
       "fruit_shape": "round",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [3, 4],
+      "harvest_months": [5, 6, 7, 8],
+      "sources": [
+        "https://ipm.ucanr.edu/agriculture/cherry/bloom",
+        "https://ipm.ucanr.edu/agriculture/cherry/preharvest-through-harvest",
+        "https://pubs.ext.vt.edu/422/422-018/422-018.html",
+        "https://extension.umd.edu/resource/growing-stone-fruits-home-garden/",
+        "https://extension.oregonstate.edu/catalog/pub/pnw-642-sweet-cherry-orchard-establishment-pacific-northwest-0",
+        "https://www.rhs.org.uk/fruit/cherries/grow-your-own"
+      ],
+      "note": "Bloom Mar-early Apr (UC), later in cold areas; harvest May-Jun CA, Jun-mid Jul VA/MD/PNW, Jun-Aug UK"
     }
   },
   {
@@ -2442,6 +3174,16 @@
       "fruit_unripe_color": "#e8b0c0",
       "fruit_shape": "berry",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [6],
+      "harvest_months": [8, 9],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IndHort/article/download/130548/51513/472721",
+        "https://hort.purdue.edu/newcrop/morton/karanda.html"
+      ],
+      "note": "ICAR: S Rajasthan flowers Jun, ripens Aug-Sep; Morton: main ripening Aug-Sep, blooms off and on all year"
     }
   },
   {
@@ -2474,6 +3216,15 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "oval",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [5, 6, 7, 8, 9],
+      "harvest_months": [5, 6, 7, 8, 9],
+      "sources": [
+        "https://growables.org/information/TropicalFruit/CarissaJuliaMorton.htm"
+      ],
+      "note": "Morton (Fruits of Warm Climates): flowers and fruits all year, peak May-Sep"
     }
   },
   {
@@ -2510,6 +3261,18 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [7, 28],
+      "flower_months": [8, 9, 10, 11],
+      "harvest_months": [10, 11, 12, 1, 2, 3, 4],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IJAH/article/download/180456/66665/534370",
+        "https://journal.iahs.org.in/index.php/ijh/article/download/3218/1865",
+        "https://hort.purdue.edu/newcrop/morton/indian_jujube.html"
+      ],
+      "note": "Germination 7 d for extracted treated seed, 21-28 d in uncracked stones (Morton); N India harvest over by Apr"
     }
   },
   {
@@ -2542,6 +3305,16 @@
       "fruit_unripe_color": "#b8c060",
       "fruit_shape": "oval",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [5, 6, 7],
+      "harvest_months": [7, 8, 9, 10],
+      "sources": [
+        "https://pubs.nmsu.edu/_h/H330/",
+        "https://aggie-horticulture.tamu.edu/fruit-nut/fact-sheets/jujube/"
+      ],
+      "note": "NMSU: blooms May-Jul, matures Aug-Oct; Texas A&M: usually ripens Jul-Aug"
     }
   },
   {
@@ -2575,6 +3348,14 @@
       "fruit_unripe_color": "#c86a6a",
       "fruit_shape": "berry",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [15, 15],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/phalsa.html"
+      ],
+      "note": "Morton gives the fruiting season only as summer; no month-level source found"
     }
   },
   {
@@ -2607,6 +3388,14 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "round",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/barbados_cherry.html"
+      ],
+      "note": "Morton: spring crop from May then small crops to Dec; Homestead FL Mar-Nov; fruit ripe 22 d after flowering"
     }
   },
   {
@@ -2639,6 +3428,15 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "round",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [21, 28],
+      "harvest_months": [3, 4, 5, 6, 9, 10, 11],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/surinam_cherry.html"
+      ],
+      "note": "Florida/Bahamas: spring crop Mar/Apr-May/Jun, second crop Sep-Nov; fruit ripe ~3 wk after flowers open"
     }
   },
   {
@@ -2670,6 +3468,13 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "oval",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://gardeningsolutions.ifas.ufl.edu/?p=9279"
+      ],
+      "note": "UF: fruit from about 3 yr old, peaks ~5 yr; no month-level season found"
     }
   },
   {
@@ -2702,6 +3507,17 @@
       "fruit_unripe_color": "#c8d0a0",
       "fruit_shape": "berry",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [5],
+      "harvest_months": [6, 7, 8, 9],
+      "sources": [
+        "https://homegarden.cahnr.uconn.edu/factsheets/blueberries",
+        "https://extension.umd.edu/resource/growing-blueberries-home-garden",
+        "https://www.rhs.org.uk/fruit/blueberries/grow-your-own"
+      ],
+      "note": "Harvest Jun (early cultivars) to mid-Sep (late cultivars)"
     }
   },
   {
@@ -2733,6 +3549,16 @@
       "fruit_unripe_color": "#e8e0a0",
       "fruit_shape": "berry",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [5, 6],
+      "harvest_months": [6, 7, 8, 9, 10],
+      "sources": [
+        "https://extension.umn.edu/fruit/growing-raspberries-home-garden",
+        "https://www.rhs.org.uk/fruit/raspberries/grow-your-own"
+      ],
+      "note": "Summer-bearing crop Jun-Aug; fall-bearing (primocane) types Aug-Oct"
     }
   },
   {
@@ -2765,6 +3591,15 @@
       "fruit_unripe_color": "#c8323a",
       "fruit_shape": "berry",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [5, 6, 7, 8, 9],
+      "sources": [
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/blackberries/",
+        "https://www.rhs.org.uk/fruit/blackberries/grow-your-own"
+      ],
+      "note": "Florida ripens May-Jun; UK Jul-Sep"
     }
   },
   {
@@ -2796,6 +3631,16 @@
       "fruit_unripe_color": "#b8d08a",
       "fruit_shape": "round",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_window_days": [28, 42],
+      "harvest_months": [6, 7, 8],
+      "sources": [
+        "https://www.rhs.org.uk/fruit/gooseberries/grow-your-own",
+        "https://extension.usu.edu/yardandgarden/research/gooseberries-in-the-garden.php"
+      ],
+      "note": "Blooms very early in the season (no month given)"
     }
   },
   {
@@ -2827,6 +3672,13 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "oval",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://extension.usu.edu/yardandgarden/research/goji-in-the-garden.php"
+      ],
+      "note": "USU: blooms late spring, ripe ~35 d after full bloom, fruits mid-summer to late fall; no month-level source"
     }
   },
   {
@@ -2860,6 +3712,17 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "berry",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [50, 50],
+      "transplant_days": [420, 600],
+      "flower_months": [2, 3],
+      "harvest_months": [8, 9, 10, 11, 12, 1, 2],
+      "sources": [
+        "https://www.ctahr.hawaii.edu/oc/freepubs/pdf/coffee08.pdf"
+      ],
+      "note": "CTAHR Hawaii: seeds take 50+ d; nursery-bed seedlings transplant at 14-20 mo; bloom late Feb-Mar; harvest Aug-Dec, last Dec-Feb"
     }
   },
   {
@@ -2894,6 +3757,16 @@
       "fruit_unripe_color": "#6faa3a",
       "fruit_shape": "round",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 21],
+      "flower_months": [3, 4],
+      "harvest_months": [3, 4, 5, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/passionfruit.html"
+      ],
+      "note": "Purple form blooms mid-Mar-Apr in Florida; India peak harvests Aug-Dec and Mar-May; ripens 70-80 d after pollination"
     }
   },
   {
@@ -2925,6 +3798,16 @@
       "fruit_unripe_color": "#6faa3a",
       "fruit_shape": "round",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 21],
+      "flower_months": [4, 5, 6, 7, 8, 9, 10, 11],
+      "harvest_months": [3, 4, 5, 8, 9, 10, 11, 12],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/passionfruit.html"
+      ],
+      "note": "Yellow form blooms mid-Apr-mid-Nov in Florida; harvest months are Morton's general passionfruit figures for India"
     }
   },
   {
@@ -2961,6 +3844,17 @@
       "fruit_unripe_color": "#9cc060",
       "fruit_shape": "berry",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [4, 5, 6],
+      "harvest_months": [8, 9, 10],
+      "sources": [
+        "https://pubs.nmsu.edu/_h/H338/",
+        "https://www.rhs.org.uk/fruit/grapes/grow-your-own",
+        "https://extension.umn.edu/fruit/growing-grapes-home-garden"
+      ],
+      "note": "NMSU: average bloom Apr 15 (Las Cruces) to May 17 (Farmington), as late as early Jun"
     }
   },
   {
@@ -2993,6 +3887,17 @@
       "fruit_unripe_color": "#8fb850",
       "fruit_shape": "berry",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [4, 5, 6],
+      "harvest_months": [8, 9, 10],
+      "sources": [
+        "https://pubs.nmsu.edu/_h/H338/",
+        "https://www.rhs.org.uk/fruit/grapes/grow-your-own",
+        "https://extension.umn.edu/fruit/growing-grapes-home-garden"
+      ],
+      "note": "Same species as grapes; species-level timing"
     }
   },
   {
@@ -3027,6 +3932,16 @@
       "fruit_unripe_color": "#6faa3a",
       "fruit_shape": "oval",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [6, 7, 8, 9, 10],
+      "harvest_months": [6, 7, 8, 9, 10],
+      "sources": [
+        "https://www.growables.org/information/TropicalFruit/documents/Pitaya.pdf",
+        "https://www.afcd.gov.hk/english/agriculture/agr_useful/agr_useful_spe/Dragonfruit_cult.html"
+      ],
+      "note": "UH CTAHR F&N-9: flowering and production Jun-Oct; fruit ripe 30-50 d after flowering"
     }
   },
   {
@@ -3059,6 +3974,16 @@
       "fruit_unripe_color": "#6faa3a",
       "fruit_shape": "oval",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [6, 7, 8, 9, 10],
+      "harvest_months": [6, 7, 8, 9, 10],
+      "sources": [
+        "https://www.growables.org/information/TropicalFruit/documents/Pitaya.pdf",
+        "https://www.afcd.gov.hk/english/agriculture/agr_useful/agr_useful_spe/Dragonfruit_cult.html"
+      ],
+      "note": "UH CTAHR F&N-9 covers red-fleshed pitaya too: season Jun-Oct; fruit ripe 30-50 d after flowering"
     }
   },
   {
@@ -3090,6 +4015,13 @@
       "fruit_unripe_color": "#6faa3a",
       "fruit_shape": "oval",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://periodicos.uem.br/ojs/index.php/ActaSciAgron/article/view/43335"
+      ],
+      "note": "Only a southern-hemisphere study found: flowers spring-autumn, harvest summer-winter, 96-110 d fertilisation to ripe"
     }
   },
   {
@@ -3123,6 +4055,16 @@
       "fruit_unripe_color": "#e8e0a0",
       "fruit_shape": "berry",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_months": [5],
+      "harvest_months": [6, 7, 8, 9, 10],
+      "sources": [
+        "https://extension.umn.edu/fruit/growing-strawberries-home-garden",
+        "https://www.rhs.org.uk/fruit/strawberries/grow-your-own"
+      ],
+      "note": "June-bearers flower mid-May, fruit ~4 wk later (mid-Jun-early Jul, UMN); RHS calendar Jun-Oct includes perpetuals"
     }
   },
   {
@@ -3156,6 +4098,16 @@
       "fruit_unripe_color": "#e8e0a0",
       "fruit_shape": "berry",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 21],
+      "harvest_days": [100, 120],
+      "harvest_months": [7, 8, 9, 10],
+      "sources": [
+        "https://www.johnnyseeds.com/fruits/strawberry/strawberry-seeds/alexandria-strawberry-seed-697.html"
+      ],
+      "note": "Johnny's 'Alexandria': emerges in 2-3 wk, 100-120 d to fruit (basis not stated); north fruits midsummer-Oct"
     }
   },
   {
@@ -3187,6 +4139,15 @@
       "fruit_unripe_color": "#e8e0a0",
       "fruit_shape": "berry",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [6, 7, 8, 9, 10],
+      "sources": [
+        "https://www.rhs.org.uk/fruit/strawberries/grow-your-own",
+        "https://www.johnnyseeds.com/fruits/strawberry/strawberry-seeds/alexandria-strawberry-seed-697.html"
+      ],
+      "note": "Day-neutral types fruit midsummer-Oct in the north (Johnny's); RHS strawberry harvest Jun-Oct"
     }
   },
   {
@@ -3218,6 +4179,14 @@
       "fruit_unripe_color": "#e0e8c0",
       "fruit_shape": "berry",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [6, 7, 8, 9, 10],
+      "sources": [
+        "https://www.rhs.org.uk/fruit/strawberries/grow-your-own"
+      ],
+      "note": "No pineberry-specific source; RHS species-level strawberry harvest window"
     }
   },
   {
@@ -3252,6 +4221,15 @@
       "fruit_unripe_color": "#c8d08a",
       "fruit_shape": "berry",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [91, 91],
+      "harvest_window_days": [90, 150],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/cape_gooseberry.html"
+      ],
+      "note": "Grown as an annual (perennial only in the tropics); Bahamas first ripe fruit 13 wk after sowing; crops 3 mo (S India Jan-May)"
     }
   },
   {
@@ -3288,6 +4266,17 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "round",
       "fruit_size": 2.0
+    },
+    "growth": {
+      "life": "annual",
+      "transplant_days": [30, 30],
+      "harvest_days": [95, 119],
+      "sources": [
+        "https://www.johnnyseeds.com/fruits/watermelons/diploid-watermelons/crimson-sweet-watermelon-seed-2133.html",
+        "https://www.johnnyseeds.com/vegetables/watermelons/",
+        "https://hgic.clemson.edu/factsheet/watermelons/"
+      ],
+      "note": "harvest_days = 1 mo transplant + 65-89 d from transplant (Johnny's); direct-seeded add ~10 d; ~35 d fruit set to ripe"
     }
   },
   {
@@ -3323,6 +4312,19 @@
       "fruit_unripe_color": "#8fb060",
       "fruit_shape": "round",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [30, 35],
+      "harvest_days": [100, 119],
+      "sources": [
+        "https://www.johnnyseeds.com/growers-library/vegetables/melons/melons-key-growing-information.html",
+        "https://www.johnnyseeds.com/vegetables/melons/cantaloupe-muskmelon/",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-melons",
+        "https://extension.umn.edu/fruit/growing-melons-home-garden"
+      ],
+      "note": "harvest_days = 30-35 d transplant + 70-84 d from transplant (Johnny's cantaloupes); 35-45 d flowering to ripe (UMN)"
     }
   },
   {
@@ -3354,6 +4356,19 @@
       "fruit_unripe_color": "#9cc070",
       "fruit_shape": "round",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [30, 35],
+      "harvest_days": [100, 114],
+      "sources": [
+        "https://www.johnnyseeds.com/growers-library/vegetables/melons/melons-key-growing-information.html",
+        "https://www.johnnyseeds.com/vegetables/melons/honeydew-melons/",
+        "https://www.johnnyseeds.com/vegetables/melons/honeydew-melons/honey-blonde-f1-melon-seed-3640.html",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-melons"
+      ],
+      "note": "harvest_days = 30-35 d transplant + 70-79 d from transplant (Johnny's honeydews)"
     }
   },
   {
@@ -3388,6 +4403,15 @@
       "fruit_unripe_color": "#4f8a3a",
       "fruit_shape": "oval",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [450, 660],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/morton/pineapple.html",
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/pineapple/"
+      ],
+      "note": "From planting crowns/slips/suckers: fruit in 15-22 mo (Morton); plants mature in 14-18 mo then flower (UF)"
     }
   }
 ]

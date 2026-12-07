@@ -103,6 +103,12 @@ async def beds_view(session: AsyncSession, beds: list[Bed]) -> list[dict[str, An
     return [bed_out(bed, planted[bed.pot_id]) for bed in beds]
 
 
+async def planting_starts(session: AsyncSession, garden: Garden) -> dict[int, BedPlanting]:
+    """Each live planting of the garden's beds, by its plant."""
+    beds = await load_beds(session, garden)
+    return {planting.plant_id: planting for planting, _ in await live_plantings(session, [bed.pot_id for bed in beds])}
+
+
 async def require_empty_bed(session: AsyncSession, decoration_id: int) -> None:
     pot_id = await session.scalar(select(RaisedBed.pot_id).where(RaisedBed.decoration_id == decoration_id))
     if pot_id is not None and await live_plantings(session, [pot_id]):

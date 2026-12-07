@@ -1,7 +1,9 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
+from app.catalogue.schemas import Growth
+from app.garden.growth_model import middle
 from app.models import QuestKind
 from app.quests.rules import PotFacts, QuestDraft, Weather, draft, last_wet_on, rest_reason, water_due
 
@@ -16,6 +18,16 @@ class BedFacts:
 
     name: str
     sown: tuple[date, ...] = ()
+
+
+def emerged_on(sown_on: date | None, planted_out_on: date | None, growth: Growth | None) -> date:
+    """The day a planting became a seedling, which is where the growth model starts counting: some days after the
+    seed went in, or, for seedlings planted out, as many days before as they took to grow ready for it."""
+    germinate = (middle(growth.germinate_days) if growth else None) or 0.0
+    if planted_out_on is not None:
+        transplant = (middle(growth.transplant_days) if growth else None) or germinate
+        return planted_out_on - timedelta(days=round(transplant - germinate))
+    return sown_on + timedelta(days=round(germinate))
 
 
 def keeping_moist(bed: BedFacts, today: date) -> bool:

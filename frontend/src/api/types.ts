@@ -132,6 +132,7 @@ export interface TodayPlant extends PlantLooks {
   variety: string | null
   stage: Stage
   profile_id: number
+  expected: string | null
 }
 
 export interface TodayPot {

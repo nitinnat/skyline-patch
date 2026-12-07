@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.beds.models import BedPlanting, RaisedBed
-from app.beds.rules import BedFacts, bed_water_due, keeping_moist, with_beds
+from app.beds.rules import BedFacts, bed_water_due, emerged_on, keeping_moist, with_beds
 from app.beds.spacing import Spacing, crop, crops, from_spread, spacing
 from app.catalogue import get
 from app.farm.catalogue import BEDS, ITEMS
@@ -323,6 +323,24 @@ async def test_each_planting_gets_its_own_look_in(client, session, bed, set_now)
         assert (await client.post(f"/api/quests/{look['id']}/complete", json={"answer": "looks_good"})).status_code == 200
 
     assert len(set(looked)) == 2
+
+
+def test_the_growth_model_counts_a_planting_from_when_it_came_up():
+    tomato = get("tomato").growth
+
+    assert emerged_on(TODAY, None, tomato) == TODAY + timedelta(days=8)
+    assert emerged_on(None, TODAY, tomato) == TODAY - timedelta(days=34)
+    assert emerged_on(TODAY, None, None) == TODAY
+
+
+async def test_a_sown_planting_expects_its_harvest_from_its_sowing_day(client, session, bed):
+    await plant(client, bed, "radish", on=TODAY - timedelta(days=20))
+    await plant(client, bed, "radish", x=1, on=TODAY)
+
+    payload = (await client.get("/api/today")).json()
+
+    early, late = [p["expected"] for area in payload["areas"] for pot in area["pots"] for p in pot["plants"]]
+    assert (early, late) == ("first harvest around February 15", "first harvest around February 27")
 
 
 def bed_pot(plants=2, watered: date | None = None) -> PotFacts:

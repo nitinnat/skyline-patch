@@ -1,0 +1,137 @@
+from datetime import date, timedelta
+
+from app.catalogue.schemas import Growth
+from app.garden.growth_model import Outlook, expected_line, growth_rate, outlook, season
+from app.models import Stage
+from app.weather.client import DayWeather
+
+SOURCE = ["https://extension.example.edu/okra"]
+OKRA = Growth(life="annual", germinate_days=(6, 12), flower_days=(50, 60), harvest_days=(56, 64),
+              harvest_window_days=(50, 70), sources=SOURCE)
+TOMATO = Growth(life="annual", germinate_days=(5, 11), transplant_days=(42, 56), flower_days=(70, 90),
+                harvest_days=(100, 120), harvest_window_days=(56, 84), sources=SOURCE)
+LEMON = Growth(life="perennial", flower_months=[2, 3, 4], harvest_months=[11, 12, 1, 2], sources=SOURCE)
+SOWN = date(2026, 5, 1)
+LIMIT = 55
+
+
+def day(mean: float, on: date = SOWN) -> DayWeather:
+    return DayWeather(day=on, temp_min_f=mean - 10, temp_max_f=mean + 10, precip_in=0, wind_gust_mph=5)
+
+
+def spell(start: date, days: int, mean: float) -> dict[date, DayWeather]:
+    return {(on := start + timedelta(days=n)): day(mean, on) for n in range(days)}
+
+
+def okra(today: date, temps=None, stage=Stage.seedling, since=SOWN) -> Outlook | None:
+    return outlook(OKRA, stage, since, today, temps or {}, LIMIT)
+
+
+def test_a_seedling_okra_flowers_and_fruits_on_its_catalogue_days():
+    # Confirmed a seedling on May 1, so about 9 days from sowing: flowers at 55 days, first pods at 60.
+    assert okra(date(2026, 5, 10)) == Outlook(Stage.seedling, date(2026, 6, 16), date(2026, 6, 21), date(2026, 8, 20))
+
+
+def test_a_cool_spell_slows_growth():
+    # Ten days at a mean 10F above its cold limit grow half a day each, so everything comes five days later.
+    cool = spell(SOWN, 10, LIMIT + 10)
+
+    found = okra(date(2026, 5, 20), cool)
+
+    assert (found.flowers_on, found.harvest_on) == (date(2026, 6, 21), date(2026, 6, 26))
+
+
+def test_days_at_or_below_the_cold_limit_do_not_count_and_warm_days_count_fully():
+    assert growth_rate(day(LIMIT - 5), LIMIT) == 0
+    assert growth_rate(day(LIMIT + 10), LIMIT) == 0.5
+    assert growth_rate(day(LIMIT + 35), LIMIT) == growth_rate(None, LIMIT) == 1
+
+
+def test_the_expected_stage_reaches_blooming_once_flowers_are_due():
+    assert okra(date(2026, 6, 15)).stage is Stage.seedling
+    assert okra(date(2026, 6, 16)).stage is Stage.blooming
+
+
+def test_a_tomato_is_expected_to_grow_on_after_its_transplant_age():
+    # Seedling at 8 days, transplant-ready at 49, flowers at 80, first fruit at 110, picking for 70 days.
+    assert outlook(TOMATO, Stage.seedling, SOWN, date(2026, 6, 10), {}, 50).stage is Stage.seedling
+    assert outlook(TOMATO, Stage.seedling, SOWN, date(2026, 6, 11), {}, 50) == Outlook(
+        Stage.growing, date(2026, 7, 12), date(2026, 8, 11), date(2026, 10, 20)
+    )
+
+
+def test_a_confirmed_stage_is_never_expected_to_go_back():
+    assert outlook(TOMATO, Stage.blooming, SOWN, SOWN, {}, 50).stage is Stage.blooming
+
+
+def test_a_plant_confirmed_in_bloom_counts_its_fruit_from_that_day():
+    found = okra(date(2026, 7, 2), stage=Stage.blooming, since=date(2026, 7, 1))
+
+    assert (found.flowers_on, found.harvest_on) == (date(2026, 7, 1), date(2026, 7, 6))
+
+
+def test_no_timing_or_a_dormant_plant_has_no_outlook():
+    unknown = Growth(life="annual", sources=SOURCE)
+
+    assert outlook(None, Stage.seedling, SOWN, SOWN, {}, LIMIT) is None
+    assert outlook(unknown, Stage.seedling, SOWN, SOWN, {}, LIMIT) is None
+    assert okra(SOWN, stage=Stage.dormant) is None
+
+
+def test_a_lemon_follows_its_seasons():
+    found = outlook(LEMON, Stage.growing, SOWN, date(2026, 3, 10), {}, 40)
+
+    assert found == Outlook(Stage.blooming, date(2026, 2, 1), date(2026, 11, 1), date(2027, 2, 28), seasonal=True)
+
+
+def test_south_of_the_equator_the_seasons_turn_half_a_year():
+    found = outlook(LEMON, Stage.growing, SOWN, date(2026, 3, 10), {}, 40, south=True)
+
+    assert found == Outlook(Stage.growing, date(2026, 8, 1), date(2026, 5, 1), date(2026, 8, 31), seasonal=True)
+
+
+def test_a_young_tree_has_no_season_yet():
+    assert outlook(LEMON, Stage.seedling, SOWN, date(2026, 3, 10), {}, 40) is None
+
+
+def test_season_picks_the_run_under_way_else_the_next_and_nothing_all_year():
+    assert season([11, 12, 1, 2], date(2026, 1, 20)) == (date(2025, 11, 1), date(2026, 2, 28))
+    assert season([6, 7], date(2026, 8, 1)) == (date(2027, 6, 1), date(2027, 7, 31))
+    assert season([3, 4, 9, 10], date(2026, 5, 1)) == (date(2026, 9, 1), date(2026, 10, 31))
+    assert season(list(range(1, 13)), date(2026, 5, 1)) is None
+
+
+def test_the_expected_line_names_the_next_milestone_gently():
+    found = okra(date(2026, 5, 10))
+    flowering = Growth(life="annual", germinate_days=(6, 12), flower_days=(50, 60), sources=SOURCE)
+
+    assert expected_line(found, Stage.seedling, True, date(2026, 5, 10)) == "first fruit around June 21"
+    assert expected_line(
+        outlook(flowering, Stage.seedling, SOWN, SOWN, {}, LIMIT), Stage.seedling, False, SOWN
+    ) == "first flowers around June 16"
+    assert expected_line(found, Stage.blooming, False, date(2026, 6, 17)) == "first harvest around June 21"
+    assert expected_line(found, Stage.blooming, True, date(2026, 7, 1)) == "picking time, until around August 20"
+    assert expected_line(found, Stage.blooming, True, date(2026, 8, 21)) is None
+
+
+def test_a_plant_that_fruits_all_year_says_so():
+    year_round = Growth(life="perennial", flower_months=[2, 3], harvest_months=list(range(1, 13)), sources=SOURCE)
+    found = outlook(year_round, Stage.growing, SOWN, date(2026, 5, 10), {}, 40)
+
+    assert (found.stage, found.harvest_on, found.all_year) == (Stage.blooming, None, True)
+    assert expected_line(found, Stage.growing, True, date(2026, 5, 10)) == "fruit through the year"
+
+
+def test_a_date_in_a_later_year_names_the_year():
+    tree = Growth(life="perennial", germinate_days=(20, 40), harvest_days=(730, 1095), sources=SOURCE)
+
+    # 30 days from sowing as a seedling, so about 883 more days to its first fruit.
+    assert expected_line(outlook(tree, Stage.seedling, SOWN, SOWN, {}, 40), Stage.seedling, True, SOWN) == (
+        "first fruit around September 30, 2028"
+    )
+
+
+def test_a_seasonal_line_names_only_the_month():
+    found = outlook(LEMON, Stage.growing, SOWN, date(2026, 3, 10), {}, 40)
+
+    assert expected_line(found, Stage.blooming, True, date(2026, 3, 10)) == "fruit around November"

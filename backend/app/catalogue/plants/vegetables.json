@@ -32,6 +32,25 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [82, 146],
+      "sources": [
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/",
+        "https://extension.umd.edu/resource/growing-tomatoes-home-garden",
+        "https://old.celkau.in/Crops/Vegetables/Tomato/tomato.aspx",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/"
+      ],
+      "note": "Tender perennial grown as annual. harvest = 30-56 d transplant + 52-90 d from transplant (Clemson, UMD, KAU); flower ~8 wk from seed (UConn)"
     }
   },
   {
@@ -64,6 +83,23 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.35
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [87, 126],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/vegetables/tomatoes/cherry-tomatoes/supersweet-100-f1-tomato-seed-3981.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/",
+        "https://old.celkau.in/Crops/Vegetables/Tomato/tomato.aspx",
+        "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/"
+      ],
+      "note": "harvest = 30-56 d transplant + 57-70 d from transplant (Clemson cherry cultivars; Johnny's Supersweet 100 60 d); flower ~8 wk from seed (UConn)"
     }
   },
   {
@@ -96,6 +132,21 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [102, 134],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/",
+        "https://old.celkau.in/Crops/Vegetables/Tomato/tomato.aspx"
+      ],
+      "note": "harvest = 30-56 d transplant + 72-78 d from transplant (Clemson: Big Beef 72, Better Boy 75, Brandywine 78)"
     }
   },
   {
@@ -129,6 +180,21 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "oval",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [110, 136],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/",
+        "https://old.celkau.in/Crops/Vegetables/Tomato/tomato.aspx"
+      ],
+      "note": "harvest = 30-56 d transplant + 80 d from transplant (Clemson: San Marzano 80)"
     }
   },
   {
@@ -160,6 +226,22 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "oval",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [87, 126],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/vegetables/tomatoes/grape-tomatoes/red-pearl-organic-tomato-seed-97G.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/",
+        "https://old.celkau.in/Crops/Vegetables/Tomato/tomato.aspx"
+      ],
+      "note": "harvest = 30-56 d transplant + 57-70 d from transplant (Clemson: Sun Gold 57, Smarty 70; Johnny's Red Pearl 58)"
     }
   },
   {
@@ -191,6 +273,21 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "oval",
       "fruit_size": 0.35
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [82, 146],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/",
+        "https://old.celkau.in/Crops/Vegetables/Tomato/tomato.aspx"
+      ],
+      "note": "Generic tomato figures (no cultivar-specific source). harvest = 30-56 d transplant + 52-90 d from transplant"
     }
   },
   {
@@ -224,6 +321,21 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [82, 146],
+      "sources": [
+        "https://old.celkau.in/Crops/Vegetables/Tomato/tomato.aspx",
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/"
+      ],
+      "note": "Generic tomato figures. KAU: 1-month seedlings, first picking 60-70 d after transplant. harvest = 30-56 d transplant + 52-90 d"
     }
   },
   {
@@ -256,6 +368,20 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [82, 146],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/"
+      ],
+      "note": "Generic tomato figures (Clemson lists Black Cherry at 64 d from transplant). harvest = 30-56 d transplant + 52-90 d"
     }
   },
   {
@@ -287,6 +413,13 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.25
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/solanum-lycopersicum/"
+      ],
+      "note": "No reputable timing figures found for S. pimpinellifolium; life set as grown (annual) per coordinator ruling"
     }
   },
   {
@@ -319,6 +452,22 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [82, 146],
+      "harvest_window_days": [28, 42],
+      "sources": [
+        "https://extension.umn.edu/vegetables/growing-tomatoes",
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/"
+      ],
+      "note": "Generic tomato figures; window = bush types ripen over 4-6 wk (UMN). harvest = 30-56 d transplant + 52-90 d"
     }
   },
   {
@@ -351,6 +500,22 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [82, 146],
+      "harvest_window_days": [28, 42],
+      "sources": [
+        "https://extension.umn.edu/vegetables/growing-tomatoes",
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://gardening.cals.cornell.edu/garden-guidance/foodgarden/vegetable-growing-guides/tomato-growing-guide",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/"
+      ],
+      "note": "Generic tomato figures, assuming a bush (determinate) type; window = bush types ripen over 4-6 wk (UMN)"
     }
   },
   {
@@ -382,6 +547,20 @@
       "fruit_unripe_color": "#7fae4a",
       "fruit_shape": "round",
       "fruit_size": 0.35
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [30, 56],
+      "flower_days": [56, 56],
+      "harvest_days": [87, 126],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/tomato/",
+        "https://www.johnnyseeds.com/vegetables/tomatoes/cherry-tomatoes/supersweet-100-f1-tomato-seed-3981.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatoes/tomatoes-key-growing-information.html",
+        "https://ipm.cahnr.uconn.edu/scheduling-a-greenhouse-tomato-crop/"
+      ],
+      "note": "harvest = 30-56 d transplant + 57-70 d from transplant (Clemson cherry cultivars incl. Sun Gold 57)"
     }
   },
   {
@@ -414,6 +593,17 @@
       "fruit_unripe_color": "#c9d98a",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "transplant_days": [28, 56],
+      "harvest_days": [88, 131],
+      "sources": [
+        "https://www.johnnyseeds.com/growers-library/vegetables/tomatillos/tomatillo-key-growing-information.html",
+        "https://extension.usu.edu/yardandgarden/research/tomatillos-in-the-garden.php"
+      ],
+      "note": "harvest = 28-56 d transplant (Johnny's 4-5 wk, USU 6-8 wk) + 60-75 d from transplant (USU). Life not stated by sources"
     }
   },
   {
@@ -453,6 +643,23 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [28, 70],
+      "harvest_days": [80, 155],
+      "sources": [
+        "https://old.celkau.in/Crops/Vegetables/Chilli/chilli.aspx",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://hgic.clemson.edu/factsheet/pepper/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Frost-tender perennial. harvest spans seed-basis tables (UF 80-100, Clemson 100-120, UMD 110-155) and 28-70 d transplant + 70-85 d"
     }
   },
   {
@@ -488,6 +695,14 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [21, 28],
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/capsicum-frutescens/"
+      ],
+      "note": "Grown as annual. NC State: C. frutescens perennial lasting ~2 yr where frost-free; seeds take 3-4 wk to sprout"
     }
   },
   {
@@ -520,6 +735,19 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [28, 70],
+      "harvest_days": [80, 155],
+      "sources": [
+        "https://old.celkau.in/Crops/Vegetables/Chilli/chilli.aspx",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://hgic.clemson.edu/factsheet/pepper/",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Generic chilli (C. annuum) figures; no cultivar-specific source. Dried-red harvest will be later than first green pick"
     }
   },
   {
@@ -552,6 +780,19 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [28, 70],
+      "harvest_days": [80, 155],
+      "sources": [
+        "https://old.celkau.in/Crops/Vegetables/Chilli/chilli.aspx",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://hgic.clemson.edu/factsheet/pepper/",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Generic chilli (C. annuum) figures; no cultivar-specific source. Dried-red harvest will be later than first green pick"
     }
   },
   {
@@ -584,6 +825,19 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [28, 70],
+      "harvest_days": [80, 155],
+      "sources": [
+        "https://old.celkau.in/Crops/Vegetables/Chilli/chilli.aspx",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://hgic.clemson.edu/factsheet/pepper/",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Generic chilli (C. annuum) figures; no cultivar-specific source. Dried-red harvest will be later than first green pick"
     }
   },
   {
@@ -619,6 +873,13 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/capsicum-chinense/"
+      ],
+      "note": "NC State lists C. chinense as annual/perennial; no reputable timing figures found for bhut jolokia"
     }
   },
   {
@@ -650,6 +911,20 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "oval",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [136, 190],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/habanero-organic-habanero-pepper-seed-598G.html",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://plants.ces.ncsu.edu/plants/capsicum-chinense/"
+      ],
+      "note": "harvest = 56-70 d transplant + 80-120 d from transplant (Johnny's 80 green/100 orange; UMD habanero 90-120)"
     }
   },
   {
@@ -681,6 +956,19 @@
       "fruit_unripe_color": "#2f6a2a",
       "fruit_shape": "oval",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [116, 150],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/early-jalapeno-organic-pepper-seed-586G.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden"
+      ],
+      "note": "harvest = 56-70 d transplant + 60-80 d from transplant (Johnny's Early Jalapeno 60 green, 80 red)"
     }
   },
   {
@@ -715,6 +1003,19 @@
       "fruit_unripe_color": "#9cbf4a",
       "fruit_shape": "long",
       "fruit_size": 1.1
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [28, 70],
+      "harvest_days": [80, 155],
+      "sources": [
+        "https://old.celkau.in/Crops/Vegetables/Chilli/chilli.aspx",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://hgic.clemson.edu/factsheet/pepper/",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Generic chilli (C. annuum) figures; no cultivar-specific source"
     }
   },
   {
@@ -747,6 +1048,19 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [111, 145],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/red-ember-organic-f1-cayenne-pepper-seed-3130G.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden"
+      ],
+      "note": "harvest = 56-70 d transplant + 55-75 d from transplant (Johnny's Red Ember 55 green, 75 red)"
     }
   },
   {
@@ -779,6 +1093,17 @@
       "fruit_unripe_color": "#6b3fa0",
       "fruit_shape": "oval",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Generic pepper germination/transplant figures only; no source for ornamental fruiting time"
     }
   },
   {
@@ -810,6 +1135,17 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Generic pepper germination/transplant figures only; no paprika-specific harvest source"
     }
   },
   {
@@ -843,6 +1179,17 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "round",
       "fruit_size": 0.35
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [28, 70],
+      "sources": [
+        "https://old.celkau.in/Crops/Vegetables/Chilli/chilli.aspx",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Generic chilli germination/transplant figures only; no source for dalle harvest timing"
     }
   },
   {
@@ -875,6 +1222,21 @@
       "fruit_unripe_color": "#c9d86a",
       "fruit_shape": "long",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [114, 133],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/hungarian-hot-wax-organic-pepper-seed-3092G.11.html",
+        "https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/blazing-banana-f1-pepper-seed-5958.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://homegarden.cahnr.uconn.edu/factsheets/peppers/",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf"
+      ],
+      "note": "harvest = 56-70 d transplant + 58-63 d to yellow from transplant (Johnny's Hungarian Hot Wax 58, Blazing Banana 63); red ~83 d"
     }
   },
   {
@@ -907,6 +1269,18 @@
       "fruit_unripe_color": "#2f5228",
       "fruit_shape": "oval",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [121, 155],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/peppers/hot-peppers/walamo-f1-poblano-pepper-seed-5569.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production"
+      ],
+      "note": "harvest = 56-70 d transplant + 65-85 d from transplant (Johnny's Walamo 65 green, 85 brown)"
     }
   },
   {
@@ -938,6 +1312,14 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.35
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [21, 28],
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/capsicum-frutescens/"
+      ],
+      "note": "Grown as annual. NC State: C. frutescens perennial lasting ~2 yr where frost-free; seeds take 3-4 wk to sprout"
     }
   },
   {
@@ -969,6 +1351,13 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "oval",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/capsicum-chinense/"
+      ],
+      "note": "NC State lists C. chinense as annual/perennial; no reputable timing figures found for Carolina reaper"
     }
   },
   {
@@ -1001,6 +1390,13 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=4183"
+      ],
+      "note": "Grown as annual per coordinator ruling (FAO EcoCrop: perennial living 10+ yr, 120-150 growing days/yr); no first-harvest figure"
     }
   },
   {
@@ -1032,6 +1428,13 @@
       "fruit_unripe_color": "#4c8a2e",
       "fruit_shape": "long",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://www.rhs.org.uk/plants/522006/capsicum-baccatum-aji-delight/details"
+      ],
+      "note": "Grown as annual (RHS lists C. baccatum Aji Delight as annual); no reputable aji amarillo timing found"
     }
   },
   {
@@ -1068,6 +1471,23 @@
       "fruit_unripe_color": "#3f8a2a",
       "fruit_shape": "round",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [80, 155],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/pepper/",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://homegarden.cahnr.uconn.edu/factsheets/peppers/",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "Green stage. Spans seed-basis tables (UF 80-100, Clemson 100-120, UMD 110-155) and 56-70 d transplant + 70-85 d (UMD, Clemson)"
     }
   },
   {
@@ -1099,6 +1519,19 @@
       "fruit_unripe_color": "#3f8a2a",
       "fruit_shape": "round",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [140, 171],
+      "sources": [
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://plants.ces.ncsu.edu/plants/capsicum-annuum/"
+      ],
+      "note": "harvest = 56-70 d transplant + 70-80 d to mature green + 14-21 d to ripen (UMD)"
     }
   },
   {
@@ -1130,6 +1563,19 @@
       "fruit_unripe_color": "#3f8a2a",
       "fruit_shape": "round",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [140, 171],
+      "sources": [
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://homegarden.cahnr.uconn.edu/factsheets/peppers/",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production"
+      ],
+      "note": "harvest = 56-70 d transplant + 70-80 d to mature green + 14-21 d to ripen (UMD); UConn Labrador yellow at 80 d"
     }
   },
   {
@@ -1161,6 +1607,18 @@
       "fruit_unripe_color": "#3f8a2a",
       "fruit_shape": "round",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [140, 171],
+      "sources": [
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://www.johnnyseeds.com/growers-library/vegetables/peppers/peppers-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production"
+      ],
+      "note": "harvest = 56-70 d transplant + 70-80 d to mature green + 14-21 d to ripen (UMD)"
     }
   },
   {
@@ -1193,6 +1651,16 @@
       "fruit_unripe_color": "#3f8a2a",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production"
+      ],
+      "note": "Generic pepper germination/transplant figures only; no snack-pepper harvest source"
     }
   },
   {
@@ -1224,6 +1692,19 @@
       "fruit_unripe_color": "#3f8a2a",
       "fruit_shape": "round",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 8],
+      "transplant_days": [56, 70],
+      "harvest_days": [80, 155],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/pepper/",
+        "https://extension.umd.edu/resource/growing-peppers-home-garden",
+        "https://homegarden.cahnr.uconn.edu/factsheets/peppers/",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production"
+      ],
+      "note": "Purple is an immature stage like green (UConn), so green-bell figures used"
     }
   },
   {
@@ -1262,6 +1743,25 @@
       "fruit_unripe_color": "#8a6aa0",
       "fruit_shape": "oval",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [28, 70],
+      "flower_days": [63, 91],
+      "harvest_days": [90, 160],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/eggplant/",
+        "https://extension.missouri.edu/publications/g6369",
+        "https://ipm.ucanr.edu/home-and-landscape/cultural-tips-for-growing-eggplant/",
+        "https://old.celkau.in/Crops/Vegetables/Brinjal/brinjal.aspx",
+        "https://www.johnnyseeds.com/growers-library/vegetables/eggplant/eggplant-key-growing-information.html",
+        "https://extension.usu.edu/vegetableguide/tomato-pepper-eggplant/transplant-production",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf",
+        "https://plants.ces.ncsu.edu/plants/solanum-melongena/"
+      ],
+      "note": "flower: 3-wk plant +6-8 wk (UC) or 8-10 wk plant +3 wk (Missouri). harvest spans UF/Clemson/UMD seed basis and 8-10 wk + 65-90 d (MO)"
     }
   },
   {
@@ -1294,6 +1794,20 @@
       "fruit_unripe_color": "#8a6aa0",
       "fruit_shape": "long",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [28, 70],
+      "flower_days": [63, 91],
+      "harvest_days": [90, 160],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/eggplant/",
+        "https://extension.missouri.edu/publications/g6369",
+        "https://ipm.ucanr.edu/home-and-landscape/cultural-tips-for-growing-eggplant/",
+        "https://old.celkau.in/Crops/Vegetables/Brinjal/brinjal.aspx"
+      ],
+      "note": "Generic brinjal figures (no cultivar-type-specific source)"
     }
   },
   {
@@ -1327,6 +1841,20 @@
       "fruit_unripe_color": "#8a6aa0",
       "fruit_shape": "round",
       "fruit_size": 1.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [28, 70],
+      "flower_days": [63, 91],
+      "harvest_days": [90, 160],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/eggplant/",
+        "https://extension.missouri.edu/publications/g6369",
+        "https://ipm.ucanr.edu/home-and-landscape/cultural-tips-for-growing-eggplant/",
+        "https://old.celkau.in/Crops/Vegetables/Brinjal/brinjal.aspx"
+      ],
+      "note": "Generic brinjal figures (no cultivar-type-specific source)"
     }
   },
   {
@@ -1360,6 +1888,20 @@
       "fruit_unripe_color": "#8a6aa0",
       "fruit_shape": "round",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [28, 70],
+      "flower_days": [63, 91],
+      "harvest_days": [90, 160],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/eggplant/",
+        "https://extension.missouri.edu/publications/g6369",
+        "https://ipm.ucanr.edu/home-and-landscape/cultural-tips-for-growing-eggplant/",
+        "https://old.celkau.in/Crops/Vegetables/Brinjal/brinjal.aspx"
+      ],
+      "note": "Generic brinjal figures (no cultivar-type-specific source)"
     }
   },
   {
@@ -1392,6 +1934,20 @@
       "fruit_unripe_color": "#9dc46a",
       "fruit_shape": "oval",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [28, 70],
+      "flower_days": [63, 91],
+      "harvest_days": [90, 160],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/eggplant/",
+        "https://extension.missouri.edu/publications/g6369",
+        "https://ipm.ucanr.edu/home-and-landscape/cultural-tips-for-growing-eggplant/",
+        "https://old.celkau.in/Crops/Vegetables/Brinjal/brinjal.aspx"
+      ],
+      "note": "Generic brinjal figures (no cultivar-type-specific source)"
     }
   },
   {
@@ -1423,6 +1979,20 @@
       "fruit_unripe_color": "#e6ead0",
       "fruit_shape": "oval",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [28, 70],
+      "flower_days": [63, 91],
+      "harvest_days": [90, 160],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/eggplant/",
+        "https://extension.missouri.edu/publications/g6369",
+        "https://ipm.ucanr.edu/home-and-landscape/cultural-tips-for-growing-eggplant/",
+        "https://old.celkau.in/Crops/Vegetables/Brinjal/brinjal.aspx"
+      ],
+      "note": "Generic brinjal figures (no cultivar-type-specific source)"
     }
   },
   {
@@ -1454,6 +2024,19 @@
       "fruit_unripe_color": "#a8d070",
       "fruit_shape": "round",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [28, 70],
+      "flower_days": [63, 91],
+      "harvest_days": [90, 160],
+      "sources": [
+        "https://hgic.clemson.edu/factsheet/eggplant/",
+        "https://extension.missouri.edu/publications/g6369",
+        "https://ipm.ucanr.edu/home-and-landscape/cultural-tips-for-growing-eggplant/"
+      ],
+      "note": "Generic brinjal (S. melongena) figures; no Thai-type source"
     }
   },
   {
@@ -1488,6 +2071,13 @@
       "fruit_unripe_color": "#8fc060",
       "fruit_shape": "berry",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://plant-directory.ifas.ufl.edu/plant-directory/solanum-torvum"
+      ],
+      "note": "UF/IFAS: evergreen shrub or small tree to 16 ft; no timing figures found"
     }
   },
   {
@@ -1525,6 +2115,22 @@
       "fruit_unripe_color": "#9cc95a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [4, 14],
+      "flower_days": [44, 56],
+      "harvest_days": [50, 75],
+      "harvest_window_days": [40, 84],
+      "sources": [
+        "https://aggie-horticulture.tamu.edu/vegetable/files/2011/10/okra.pdf",
+        "https://www.aces.edu/blog/topics/lawn-garden/vegetable-gardening/rejuvenating-okra-producing-a-spring-crop-and-a-bigger-fall-crop-from-the-same-planting/",
+        "https://hgic.clemson.edu/factsheet/okra/",
+        "https://old.celkau.in/Crops/Vegetables/Bhindi/bhindi.aspx",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf"
+      ],
+      "note": "flower = harvest minus days after bloom (TAMU 50-60 d, 6 d; Alabama 55-60 d, 4-6 d). Window: KAU ~60-100 d, Clemson up to 12 wk"
     }
   },
   {
@@ -1557,6 +2163,19 @@
       "fruit_unripe_color": "#a8484f",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [4, 14],
+      "flower_days": [44, 56],
+      "harvest_days": [50, 75],
+      "harvest_window_days": [40, 84],
+      "sources": [
+        "https://aggie-horticulture.tamu.edu/vegetable/files/2011/10/okra.pdf",
+        "https://hgic.clemson.edu/factsheet/okra/",
+        "https://old.celkau.in/Crops/Vegetables/Bhindi/bhindi.aspx"
+      ],
+      "note": "Generic okra figures (no red-cultivar timing source)"
     }
   },
   {
@@ -1588,6 +2207,19 @@
       "fruit_unripe_color": "#9cc95a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [4, 14],
+      "flower_days": [44, 56],
+      "harvest_days": [50, 75],
+      "harvest_window_days": [40, 84],
+      "sources": [
+        "https://aggie-horticulture.tamu.edu/vegetable/files/2011/10/okra.pdf",
+        "https://hgic.clemson.edu/factsheet/okra/",
+        "https://old.celkau.in/Crops/Vegetables/Bhindi/bhindi.aspx"
+      ],
+      "note": "Generic okra figures (no dwarf-cultivar timing source)"
     }
   },
   {
@@ -1623,6 +2255,22 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "flower_days": [36, 53],
+      "harvest_days": [50, 60],
+      "harvest_window_days": [14, 21],
+      "sources": [
+        "https://extension.usu.edu/yardandgarden/research/beans-in-the-garden.php",
+        "https://extension.umd.edu/resource/growing-beans-home-garden",
+        "https://pubs.ext.vt.edu/426/426-402/426-402.html",
+        "https://hgic.clemson.edu/factsheet/bush-pole-type-snap-beans/",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf"
+      ],
+      "note": "Bush snap beans. flower = 50-60 d maturity minus 7-14 d bloom-to-pod (USU); window 2-3 wk on bush types (USU)"
     }
   },
   {
@@ -1655,6 +2303,19 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "harvest_days": [55, 110],
+      "harvest_window_days": [35, 42],
+      "sources": [
+        "https://extension.usu.edu/yardandgarden/research/beans-in-the-garden.php",
+        "https://extension.umd.edu/resource/growing-beans-home-garden",
+        "https://pubs.ext.vt.edu/426/426-402/426-402.html",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf"
+      ],
+      "note": "Harvest spans UF 55-75 and UMD/VT 60-110; window 5-6 wk on pole types (USU)"
     }
   },
   {
@@ -1690,6 +2351,13 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://hort.purdue.edu/newcrop/afcm/guar.html"
+      ],
+      "note": "Purdue: summer annual; season 60-90 d (determinate) or 120-150 d (indeterminate) but no green-pod harvest figure"
     }
   },
   {
@@ -1725,6 +2393,15 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 1.8
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [50, 60],
+      "sources": [
+        "https://aggie-horticulture.tamu.edu/vegetable/guides/specialty-vegetables/chinese-beans/",
+        "https://hort.purdue.edu/newcrop/afcm/cowpea.html"
+      ],
+      "note": "Green pods 50-60 d, dry 70 d (Texas A&M); life from Purdue cowpea (same species)"
     }
   },
   {
@@ -1760,6 +2437,20 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "flower_days": [43, 74],
+      "harvest_days": [60, 125],
+      "harvest_window_days": [7, 21],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/afcm/cowpea.html",
+        "https://hgic.clemson.edu/factsheet/southern-peas/",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf"
+      ],
+      "note": "flower = green harvest 60-90 d minus 16-17 d after bloom (Purdue). Harvest spans Purdue/UF 60-90 and Clemson 65-125"
     }
   },
   {
@@ -1797,6 +2488,17 @@
       "fruit_unripe_color": "#8faa5a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "harvest_days": [90, 90],
+      "sources": [
+        "https://uaex.uada.edu/yard-garden/resource-library/plant-week/hyacinth-bean-10-03-08.aspx",
+        "https://www.johnnyseeds.com/growers-library/flowers/hyacinth-bean/hyacinth-bean-key-growing-information.html",
+        "https://plants.ces.ncsu.edu/plants/lablab-purpureus/common-name/lablab"
+      ],
+      "note": "Perennial species mostly grown as annual (Arkansas; NC State lists annual). ~90 d from planting to first pods (Arkansas)"
     }
   },
   {
@@ -1828,6 +2530,17 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [75, 85],
+      "harvest_window_days": [56, 56],
+      "sources": [
+        "https://extension.umd.edu/resource/growing-beans-home-garden",
+        "https://pubs.ext.vt.edu/426/426-402/426-402.html",
+        "https://www.rhs.org.uk/vegetables/runner-beans/grow-your-own"
+      ],
+      "note": "Window: RHS says harvest continues 8 weeks or more if picked regularly. Life as grown; sources do not state botanical cycle"
     }
   },
   {
@@ -1861,6 +2574,15 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [60, 90],
+      "sources": [
+        "https://uog.edu/_resources/files/extension/publications/Winged_Beans.pdf"
+      ],
+      "note": "Perennial usually grown as annual; short-day types may not flower until days are under 12 h (Univ. of Guam)"
     }
   },
   {
@@ -1893,6 +2615,18 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 12],
+      "harvest_days": [65, 110],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf",
+        "https://extension.umd.edu/resource/growing-beans-home-garden",
+        "https://pubs.ext.vt.edu/426/426-402/426-402.html"
+      ],
+      "note": "Bush limas 65-75 d, pole limas 85-110 d (UMD, VT)"
     }
   },
   {
@@ -1925,6 +2659,15 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [75, 129],
+      "harvest_window_days": [3, 4],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2026-02/Edamame.pdf"
+      ],
+      "note": "Edamame (green pod) varieties 75-129 d; harvest window can be as short as 3-4 days (Mid-Atlantic guide via UMD)"
     }
   },
   {
@@ -1958,6 +2701,14 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [90, 120],
+      "sources": [
+        "https://hort.purdue.edu/newcrop/afcm/mungbean.html"
+      ],
+      "note": "Dry-seed maturity, 90-120 frost-free days from planting depending on variety (Purdue)"
     }
   },
   {
@@ -1990,6 +2741,16 @@
       "fruit_unripe_color": "#8fc05a",
       "fruit_shape": "pod",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "harvest_days": [85, 85],
+      "sources": [
+        "https://www.highmowingseeds.com/organic-non-gmo-light-red-kidney-dry-bean-b.html",
+        "https://extension.usu.edu/yardandgarden/research/beans-in-the-garden.php"
+      ],
+      "note": "Dry-bean maturity from direct seeding (High Mowing light red kidney 85 d); emergence 7-10 d (USU)"
     }
   },
   {
@@ -2023,6 +2784,15 @@
       "fruit_unripe_color": "#8fb86a",
       "fruit_shape": "pod",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [14, 14],
+      "harvest_days": [65, 65],
+      "sources": [
+        "https://aggie-horticulture.tamu.edu/vegetable/guides/specialty-vegetables/chinese-beans/"
+      ],
+      "note": "Green beans ~65 d, dry 90-100 d (Texas A&M)"
     }
   },
   {
@@ -2058,6 +2828,14 @@
       "fruit_unripe_color": "#7fa04a",
       "fruit_shape": "pod",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [110, 120],
+      "sources": [
+        "https://www.montana.edu/extension/pspp/documents/Chickpea%20Production.pdf"
+      ],
+      "note": "Dry-seed maturity of kabuli types; desi types mature somewhat earlier (Montana State)"
     }
   },
   {
@@ -2094,6 +2872,17 @@
       "fruit_unripe_color": "#8aa05a",
       "fruit_shape": "pod",
       "fruit_size": 0.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [14, 21],
+      "flower_days": [56, 210],
+      "harvest_days": [95, 256],
+      "sources": [
+        "https://cms.ctahr.hawaii.edu/soap/Resources/Sustainable-and-Organic-Topics/Pigeonpea",
+        "https://ecocrop.apps.fao.org/ecocrop/srv/en/cropView?id=576"
+      ],
+      "note": "Short-lived perennial shrub often grown as annual. Emergence 2-3 wk; 50% flowering 56-210 d; maturity 95-256 d (UH CTAHR)"
     }
   },
   {
@@ -2130,6 +2919,19 @@
       "fruit_unripe_color": "#8fc46a",
       "fruit_shape": "pod",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "flower_days": [39, 52],
+      "harvest_days": [50, 70],
+      "sources": [
+        "https://extension.usu.edu/yardandgarden/research/peas-in-the-garden.php",
+        "https://extension.umn.edu/vegetables/growing-peas",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/hillsborough/docs/pdf/lawngarden/Blue-chart-Vegetable-Gardening-Central-Florida-Planting-Dates.pdf"
+      ],
+      "note": "flower = 60-70 d maturity minus 18-21 d flower-to-harvest for shelling peas (USU)"
     }
   },
   {
@@ -2163,6 +2965,16 @@
       "fruit_unripe_color": "#8fc46a",
       "fruit_shape": "pod",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [10, 30],
+      "harvest_days": [55, 85],
+      "sources": [
+        "https://www.rareseeds.com/products/pea-mammoth-melting-sugar-snow",
+        "https://www.rareseeds.com/products/pea-green-beauty-snow",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide"
+      ]
     }
   },
   {
@@ -2195,6 +3007,16 @@
       "fruit_unripe_color": "#8fc46a",
       "fruit_shape": "pod",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [10, 30],
+      "harvest_days": [55, 85],
+      "sources": [
+        "https://www.rareseeds.com/products/pea-seeds-sugar-snap",
+        "https://www.rareseeds.com/products/pea-sugar-daddy-snap",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide"
+      ]
     }
   },
   {
@@ -2226,6 +3048,17 @@
       "fruit_unripe_color": "#8fc46a",
       "fruit_shape": "pod",
       "fruit_size": 0.9
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [10, 30],
+      "harvest_days": [50, 70],
+      "sources": [
+        "https://www.rareseeds.com/products/pea-tom-thumb-garden",
+        "https://www.rareseeds.com/products/pea-little-marvel-garden",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec17.pdf"
+      ]
     }
   },
   {
@@ -2261,6 +3094,23 @@
       "fruit_unripe_color": "#8fbf5a",
       "fruit_shape": "long",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 14],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [50, 75],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.missouri.edu/g6570",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://www.rareseeds.com/products/cucumber-poona-kheera",
+        "https://www.rareseeds.com/products/cucumber-marketmore-76",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "flower_days is TNAU's general cucurbit figure (most cucurbits flower 30-45 d after sowing)."
     }
   },
   {
@@ -2294,6 +3144,19 @@
       "fruit_unripe_color": "#8fbf5a",
       "fruit_shape": "long",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [50, 65],
+      "sources": [
+        "https://www.rareseeds.com/products/cucumber-beit-alpha",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "Beit Alpha (Persian) type. flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2326,6 +3189,21 @@
       "fruit_unripe_color": "#8fbf5a",
       "fruit_shape": "long",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 7],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [60, 60],
+      "sources": [
+        "https://territorialseed.com/products/cucumber-telegraph-improved",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.missouri.edu/g6570",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "Telegraph Improved: 60 d from direct seeding. Germination from generic cucumber rows; flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2360,6 +3238,17 @@
       "fruit_unripe_color": "#b8d890",
       "fruit_shape": "long",
       "fruit_size": 1.5
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "flower_days": [30, 45],
+      "harvest_days": [60, 75],
+      "sources": [
+        "https://www.rareseeds.com/products/cucumber-armenian-yard-long",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "Botanically a melon. flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2392,6 +3281,19 @@
       "fruit_unripe_color": "#d8e080",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [60, 70],
+      "sources": [
+        "https://www.rareseeds.com/products/cucumber-lemon-cuke",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2426,6 +3328,21 @@
       "fruit_unripe_color": "#9cc45a",
       "fruit_shape": "oval",
       "fruit_size": 1.1
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 14],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [50, 75],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.missouri.edu/g6570",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "Generic cucumber figures; no source specific to Indian yellow (dosakaya) cucumber was found."
     }
   },
   {
@@ -2458,6 +3375,21 @@
       "fruit_unripe_color": "#8fbf5a",
       "fruit_shape": "long",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [50, 65],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://www.rareseeds.com/products/cucumber-boston-pickling",
+        "https://www.rareseeds.com/products/cucumber-parisian-pickling",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2490,6 +3422,16 @@
       "fruit_unripe_color": "#9cc070",
       "fruit_shape": "oval",
       "fruit_size": 0.25
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [65, 75],
+      "sources": [
+        "https://www.rareseeds.com/products/cucumber-mexican-sour-gherkin",
+        "https://www.westcoastseeds.com/products/cucamelon"
+      ],
+      "note": "Tender perennial usually grown as an annual."
     }
   },
   {
@@ -2527,6 +3469,21 @@
       "fruit_unripe_color": "#8fc45a",
       "fruit_shape": "long",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 21],
+      "transplant_days": [28, 42],
+      "flower_days": [30, 45],
+      "harvest_days": [55, 110],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec11.pdf",
+        "https://www.rareseeds.com/products/bitter-melon-big-top",
+        "https://www.rareseeds.com/products/bitter-melon-abashi",
+        "https://www.rareseeds.com/products/bitter-melon-siamese",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "TNAU: first harvest 55-60 DAS; Baker Creek varieties 65-110 d. flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2566,6 +3523,18 @@
       "fruit_unripe_color": "#b7d68a",
       "fruit_shape": "long",
       "fruit_size": 1.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 10],
+      "flower_days": [30, 45],
+      "harvest_days": [55, 65],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec10.pdf",
+        "https://www.rareseeds.com/products/thai-bottle-gourd",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "TNAU: harvest starts 55-60 DAS, picked every 3-4 d. flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2603,6 +3572,18 @@
       "fruit_unripe_color": "#8fc45a",
       "fruit_shape": "long",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 10],
+      "flower_days": [30, 45],
+      "harvest_days": [50, 70],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec08.pdf",
+        "https://www.rareseeds.com/products/gourd-seeds-cluster-ridge-luffa",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "TNAU varieties: 50-70 d to first tender harvest (Baker Creek's 110-130 d is mature fruit). flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2639,6 +3620,19 @@
       "fruit_unripe_color": "#8fc45a",
       "fruit_shape": "long",
       "fruit_size": 1.2
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 14],
+      "flower_days": [30, 45],
+      "harvest_days": [60, 60],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec08.pdf",
+        "https://www.rareseeds.com/products/edible-gourd-dishcloth-luffa",
+        "https://www.rareseeds.com/products/gourd-seeds-thai-extra-long-sponge",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "TNAU: tender fruit about 60 DAS (catalogues' 120-130 d is mature sponge). flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2674,6 +3668,15 @@
       "fruit_unripe_color": "#a8d070",
       "fruit_shape": "long",
       "fruit_size": 2.0
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 7],
+      "harvest_days": [78, 80],
+      "sources": [
+        "https://cucurbitbreeding.wordpress.ncsu.edu/files/2018/04/snake-gourd-and-pointed-gourd-botany-and-horticulture.pdf"
+      ],
+      "note": "Seeds emerge in about 1 week. Picked every 5-6 d, 6-8 harvests per season."
     }
   },
   {
@@ -2710,6 +3713,18 @@
       "fruit_unripe_color": "#8fb070",
       "fruit_shape": "oval",
       "fruit_size": 1.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 10],
+      "flower_days": [30, 45],
+      "harvest_days": [100, 120],
+      "sources": [
+        "https://www.rareseeds.com/products/wax-melon-giant-bullet-head",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec09.pdf",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "harvest_days is for mature fruit; tender fruit is picked about 1 wk after anthesis (TNAU). flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2746,6 +3761,21 @@
       "fruit_unripe_color": "#6f9a3a",
       "fruit_shape": "round",
       "fruit_size": 1.8
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [28, 42],
+      "flower_days": [30, 45],
+      "harvest_days": [70, 125],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.missouri.edu/g6570",
+        "https://www.rareseeds.com/products/squash-winter-ayote-green-flesh",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2783,6 +3813,15 @@
       "fruit_unripe_color": "#6fa040",
       "fruit_shape": "oval",
       "fruit_size": 0.4
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_days": [50, 60],
+      "harvest_days": [70, 84],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec32.pdf"
+      ],
+      "note": "From planting stem cuttings: flowers in 50-60 d, fruits from 10-12 wk (TNAU)."
     }
   },
   {
@@ -2817,6 +3856,15 @@
       "fruit_unripe_color": "#8fc060",
       "fruit_shape": "oval",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [80, 90],
+      "flower_months": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      "sources": [
+        "https://cucurbitbreeding.wordpress.ncsu.edu/files/2018/04/snake-gourd-and-pointed-gourd-botany-and-horticulture.pdf"
+      ],
+      "note": "Grown from vine cuttings. Flowers Feb-Nov in South Asia; yields peak for 3-4 years."
     }
   },
   {
@@ -2853,6 +3901,13 @@
       "fruit_unripe_color": "#8fc45a",
       "fruit_shape": "oval",
       "fruit_size": 0.5
+    },
+    "growth": {
+      "life": "perennial",
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "No reputable timing source could be reached (TNAU/ICAR sites down). The source only confirms kakrol is dioecious."
     }
   },
   {
@@ -2887,6 +3942,13 @@
       "fruit_unripe_color": "#b8d88a",
       "fruit_shape": "round",
       "fruit_size": 0.7
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "No reputable timing source could be opened (TNAU/ICAR sites down; Baker Creek tinda page blocked). All timings null."
     }
   },
   {
@@ -2921,6 +3983,15 @@
       "fruit_unripe_color": "#b8d890",
       "fruit_shape": "oval",
       "fruit_size": 1.0
+    },
+    "growth": {
+      "life": "perennial",
+      "flower_days": [30, 60],
+      "sources": [
+        "https://edis.ifas.ufl.edu/publication/HS1454/pdf",
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/vegetables/chayote/"
+      ],
+      "note": "Grown from whole fruit. Flowers 1-2 months after sprouting; fruit ready about 35 d after pollination (UF/IFAS)."
     }
   },
   {
@@ -2953,6 +4024,22 @@
       "fruit_unripe_color": "#5f8a3a",
       "fruit_shape": "long",
       "fruit_size": 1.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [45, 60],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.missouri.edu/g6570",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://www.rareseeds.com/products/squash-summer-zucchini-black-beauty",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -2985,6 +4072,23 @@
       "fruit_unripe_color": "#d8d070",
       "fruit_shape": "long",
       "fruit_size": 1.1
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [45, 60],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.missouri.edu/g6570",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://www.rareseeds.com/products/squash-summer-crookneck-early-golden",
+        "https://www.rareseeds.com/products/squash-summer-early-prolific-straightneck",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -3016,6 +4120,22 @@
       "fruit_unripe_color": "#9cb86a",
       "fruit_shape": "oval",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [21, 35],
+      "flower_days": [30, 45],
+      "harvest_days": [70, 120],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.missouri.edu/g6570",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://www.rareseeds.com/products/squash-winter-butternut-waltham",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec07.pdf"
+      ],
+      "note": "flower_days is TNAU's general cucurbit figure."
     }
   },
   {
@@ -3048,6 +4168,19 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 12],
+      "harvest_days": [30, 70],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec28.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.rareseeds.com/products/radish-pusa-gulabi",
+        "https://www.rareseeds.com/products/radish-japanese-minowase-daikon"
+      ],
+      "note": "Asian/daikon (mooli) types."
     }
   },
   {
@@ -3076,6 +4209,18 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [3, 12],
+      "harvest_days": [22, 40],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec28.pdf",
+        "https://www.rareseeds.com/products/radish-early-scarlet-globe",
+        "https://www.rareseeds.com/products/radish-french-breakfast"
+      ]
     }
   },
   {
@@ -3105,6 +4250,19 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [6, 18],
+      "harvest_days": [60, 120],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec27.pdf",
+        "https://www.rareseeds.com/products/carrot-danvers-126-half-long",
+        "https://www.rareseeds.com/products/carrot-pusa-asita-black"
+      ],
+      "note": "Biennial grown as an annual. TNAU's Indian and European varieties take 90-120 d."
     }
   },
   {
@@ -3134,6 +4292,19 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 21],
+      "harvest_days": [50, 70],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec30.pdf",
+        "https://www.rareseeds.com/products/beet-detroit-dark-red",
+        "https://www.rareseeds.com/products/beet-bull-s-blood"
+      ],
+      "note": "Biennial grown as an annual."
     }
   },
   {
@@ -3163,6 +4334,19 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [2, 7],
+      "harvest_days": [40, 70],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec29.pdf",
+        "https://www.rareseeds.com/products/turnip-tokinashi",
+        "https://www.rareseeds.com/products/turnip-hida-beni-red"
+      ],
+      "note": "Biennial grown as an annual."
     }
   },
   {
@@ -3193,6 +4377,18 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 9],
+      "harvest_days": [40, 70],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://www.rareseeds.com/products/kohlrabi-early-white-vienna",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec14.pdf"
+      ],
+      "note": "Direct-sown figures. Biennial grown as an annual."
     }
   },
   {
@@ -3225,6 +4421,16 @@
       "flower_color": "#e8e0f0",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [70, 155],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec22.pdf"
+      ],
+      "note": "Counted from planting seed tubers. TNAU's varieties for the plains take 70-120 d."
     }
   },
   {
@@ -3257,6 +4463,17 @@
       "flower_color": "#c8a0d8",
       "flower_shape": "trumpet",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [75, 135],
+      "sources": [
+        "https://pop.kau.in/tubers.htm",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec23.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf"
+      ],
+      "note": "Counted from planting slips or vine cuttings. KAU: generally 3.5-4 months; short-duration varieties 75-85 d."
     }
   },
   {
@@ -3284,6 +4501,17 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [21, 28],
+      "harvest_days": [95, 130],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://www.rareseeds.com/products/parsnip-hollow-crown",
+        "https://www.rareseeds.com/products/parsnip-harris-model"
+      ],
+      "note": "Biennial grown as an annual."
     }
   },
   {
@@ -3311,6 +4539,21 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [14, 21],
+      "transplant_days": [42, 42],
+      "harvest_days": [365, 730],
+      "harvest_window_days": [56, 70],
+      "harvest_months": [4, 5, 6],
+      "sources": [
+        "https://extension.umn.edu/vegetables/growing-rhubarb-home-gardens",
+        "https://yardandgarden.extension.iastate.edu/how-to/growing-rhubarb-iowa",
+        "https://www.rhs.org.uk/vegetables/rhubarb/grow-your-own",
+        "https://www.rareseeds.com/products/rhubarb-seeds-victoria"
+      ],
+      "note": "From seed, first harvest in the 2nd or 3rd season (UMN; Baker Creek 365 d). Seed is started 6 wk before last frost. Picked Apr/May to late June."
     }
   },
   {
@@ -3344,6 +4587,19 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "transplant_days": [42, 70],
+      "harvest_days": [100, 220],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec15.pdf",
+        "https://www.rareseeds.com/products/onion-red-of-florence",
+        "https://www.rareseeds.com/products/onion-yellow-sweet-spanish"
+      ],
+      "note": "ISU: 100-120 d from seed. TNAU: 6-10 wk to transplant + 3-5 months after transplanting = 132-220 d."
     }
   },
   {
@@ -3375,6 +4631,16 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [30, 50],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://www.rareseeds.com/products/onion-ishikura-bunching"
+      ],
+      "note": "Perennial bunching onion grown as an annual for greens."
     }
   },
   {
@@ -3405,6 +4671,17 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "harvest_days": [80, 120],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.rareseeds.com/products/onion-zebrune-shallot"
+      ],
+      "note": "Seed-grown figures. Indian sambar onions are usually planted from bulbs."
     }
   },
   {
@@ -3437,6 +4714,16 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [90, 300],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec16.pdf"
+      ],
+      "note": "From cloves: fall-planted 270-300 d (UMD); TNAU variety 165-175 d; ISU 90 d from sets."
     }
   },
   {
@@ -3464,6 +4751,18 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "harvest_days": [70, 150],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://www.rareseeds.com/products/leek-carentan",
+        "https://www.rareseeds.com/products/leek-bulgarian-giant"
+      ],
+      "note": "Usually started indoors, but no source gives a seedling age at transplant."
     }
   },
   {
@@ -3495,6 +4794,15 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [180, 260],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT282/lec01.html",
+        "https://pop.kau.in/spices&condiments.htm"
+      ],
+      "note": "From seed rhizome: green ginger from month 6; mature ginger at 8 months (KAU: 245-260 d)."
     }
   },
   {
@@ -3526,6 +4834,15 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [210, 300],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT282/lec02.html",
+        "https://pop.kau.in/spices&condiments.htm"
+      ],
+      "note": "From seed rhizome: 7-9 months (TNAU); 7-10 months from early to long-duration varieties (KAU)."
     }
   },
   {
@@ -3555,6 +4872,14 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [180, 180],
+      "sources": [
+        "https://pop.kau.in/spices&condiments.htm"
+      ],
+      "note": "From rhizome: six-month crop. Planted rhizomes sprout in 3-4 weeks (KAU)."
     }
   },
   {
@@ -3588,6 +4913,15 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [150, 210],
+      "sources": [
+        "https://pop.kau.in/tubers.htm",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec25.pdf"
+      ],
+      "note": "From cormels: 5-6 months; KAU varieties run up to 7 months."
     }
   },
   {
@@ -3619,6 +4953,15 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [180, 270],
+      "sources": [
+        "https://pop.kau.in/tubers.htm",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec26.pdf"
+      ],
+      "note": "From corm pieces: matures in 8-9 months; can be dug from month 6 (TNAU)."
     }
   },
   {
@@ -3650,6 +4993,15 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [180, 330],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec24.pdf",
+        "https://pop.kau.in/tubers.htm"
+      ],
+      "note": "From stem cuttings: 9-11 months; short-duration varieties 6-7 months."
     }
   },
   {
@@ -3680,6 +5032,16 @@
       "density": 0.6,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [730, 1095],
+      "harvest_months": [8, 9, 10, 11, 12],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT282/lec04.html",
+        "https://pop.kau.in/spices&condiments.htm"
+      ],
+      "note": "harvest_days counts from planting: bears from year 2 (TNAU) or year 3 (KAU). Picked almost year-round in Kerala, peak Aug-Dec."
     }
   },
   {
@@ -3712,6 +5074,21 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [28, 56],
+      "harvest_days": [88, 186],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec12.pdf",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://extension.missouri.edu/g6570",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.rareseeds.com/products/cabbage-golden-acre"
+      ],
+      "note": "harvest_days = 4-8 wk to transplant + 60-130 d after transplanting (ISU, TNAU)."
     }
   },
   {
@@ -3739,6 +5116,20 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [28, 56],
+      "harvest_days": [88, 186],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec12.pdf",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://extension.missouri.edu/g6570",
+        "https://www.rareseeds.com/products/cabbage-kalibos"
+      ],
+      "note": "Uses the cabbage figures: harvest_days = 4-8 wk to transplant + 60-130 d after transplanting."
     }
   },
   {
@@ -3771,6 +5162,20 @@
       "flower_color": "#f2ead2",
       "flower_shape": "pom",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [21, 56],
+      "harvest_days": [76, 136],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec13.pdf",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://extension.missouri.edu/g6570",
+        "https://www.rareseeds.com/products/cauliflower-amazing"
+      ],
+      "note": "harvest_days = 3-8 wk to transplant + 55-80 d after transplanting (ISU)."
     }
   },
   {
@@ -3800,6 +5205,20 @@
       "flower_color": "#3f6a3a",
       "flower_shape": "pom",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [35, 56],
+      "harvest_days": [85, 121],
+      "sources": [
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://extension.missouri.edu/g6570",
+        "https://www.rareseeds.com/products/broccoli-waltham-29"
+      ],
+      "note": "harvest_days = 5-8 wk to transplant + 50-65 d after transplanting (ISU, UMD)."
     }
   },
   {
@@ -3828,6 +5247,18 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "harvest_days": [50, 60],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.missouri.edu/g6570",
+        "https://www.rareseeds.com/products/kale-nero-di-toscana",
+        "https://www.rareseeds.com/products/kale-dwarf-siberian"
+      ],
+      "note": "Direct-sown; days to first leaf harvest."
     }
   },
   {
@@ -3858,6 +5289,19 @@
       "fruit_unripe_color": "#9cc070",
       "fruit_shape": "round",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [28, 56],
+      "harvest_days": [108, 156],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.missouri.edu/g6570",
+        "https://hgic.clemson.edu/factsheet/starting-seeds-indoors/",
+        "https://www.rareseeds.com/products/brussels-sprout-long-island-improved"
+      ],
+      "note": "harvest_days = 4-8 wk to transplant + 80-100 d after transplanting (UMD)."
     }
   },
   {
@@ -3887,6 +5331,18 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "transplant_days": [28, 42],
+      "harvest_days": [55, 100],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.rareseeds.com/products/chinese-cabbage-hilton",
+        "https://www.rareseeds.com/products/chinese-cabbage-golden-beauty"
+      ],
+      "note": "Maturity days from UMD and catalogues; the sources don't say whether they count from seed or transplant."
     }
   },
   {
@@ -3923,6 +5379,17 @@
       "fruit_unripe_color": "#9cc46a",
       "fruit_shape": "long",
       "fruit_size": 1.4
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "harvest_days": [65, 105],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
+        "https://www.rareseeds.com/products/corn-golden-bantam-12-row",
+        "https://www.rareseeds.com/products/corn-stowell-s-evergreen-sweet"
+      ]
     }
   },
   {
@@ -3954,6 +5421,16 @@
       "fruit_unripe_color": "#9cc46a",
       "fruit_shape": "long",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "harvest_window_days": [14, 28],
+      "sources": [
+        "https://publications.ca.uky.edu/sites/publications.ca.uky.edu/files/babycorn.pdf",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf"
+      ],
+      "note": "Ears picked 2-3 d after silks emerge (UKY). Germination is from UMD's corn row."
     }
   },
   {
@@ -3988,6 +5465,16 @@
       "flower_color": "#f2c230",
       "flower_shape": "cup",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [100, 150],
+      "sources": [
+        "https://www.rareseeds.com/products/peanut-tennessee-red",
+        "https://www.rareseeds.com/products/rabat-market-peanut",
+        "https://pop.kau.in/oilseeds.htm"
+      ]
     }
   },
   {
@@ -4022,6 +5509,14 @@
       "fruit_unripe_color": "#8faa5a",
       "fruit_shape": "pod",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [80, 110],
+      "sources": [
+        "https://pop.kau.in/oilseeds.htm"
+      ],
+      "note": "KAU variety durations are 80-110 d."
     }
   },
   {
@@ -4049,6 +5544,20 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [10, 21],
+      "transplant_days": [70, 84],
+      "harvest_days": [730, 1095],
+      "harvest_window_days": [42, 56],
+      "harvest_months": [5, 6],
+      "sources": [
+        "https://extension.umn.edu/vegetables/growing-asparagus-home-gardens",
+        "https://www.rareseeds.com/products/asparagus-mary-washington",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf"
+      ],
+      "note": "First harvest 2 yr after planting crowns, 3 yr from seed. Season runs early May to late June (Minnesota)."
     }
   },
   {
@@ -4077,6 +5586,18 @@
       "flower_color": "#8a5fc0",
       "flower_shape": "pom",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "germinate_days": [10, 21],
+      "transplant_days": [60, 90],
+      "harvest_days": [85, 180],
+      "sources": [
+        "https://www.rareseeds.com/products/artichoke-green-globe",
+        "https://www.rareseeds.com/products/artichoke-colorado-red-star",
+        "https://extension.usu.edu/yardandgarden/research/artichoke-in-the-garden"
+      ],
+      "note": "Catalogue maturity days; the starting point isn't stated. Plants need a chill period to bud in the first year."
     }
   },
   {
@@ -4104,6 +5625,14 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_months": [10, 11],
+      "sources": [
+        "https://extension.umn.edu/vegetables/growing-horseradish"
+      ],
+      "note": "Root cuttings planted in early spring. Roots dug late Oct-early Nov, or in spring."
     }
   },
   {
@@ -4135,6 +5664,15 @@
       "flower_color": "#9a7ad0",
       "flower_shape": "cup",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 12],
+      "transplant_days": [28, 42],
+      "harvest_days": [120, 120],
+      "sources": [
+        "https://www.rareseeds.com/products/jicama-or-yam-bean"
+      ]
     }
   },
   {
@@ -4164,6 +5702,14 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [210, 210],
+      "sources": [
+        "https://pop.kau.in/medicinalplants.htm"
+      ],
+      "note": "From rhizomes: matures in 7 months (KAU)."
     }
   }
 ]

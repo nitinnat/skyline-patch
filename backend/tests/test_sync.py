@@ -5,6 +5,7 @@ import pytest
 from app.models import Area, AreaKind, CareLog, CareProfile, Category, LogAction, Plant, Pot, PotSize, Room, Stage, Sun
 from app.quests.rules import PlantFacts, PotFacts
 from app.quests.sync import load_pot_facts, sheltered_spans
+from app.weather.client import DayWeather
 
 D = date(2026, 1, 15)
 CREATED = date(2025, 12, 26)
@@ -51,7 +52,7 @@ def test_sheltered_spans(moves, sheltered, spans):
 
 
 async def test_facts_for_a_new_pot(session, garden, pot, plant):
-    assert await load_pot_facts(session, garden, D) == [
+    assert await load_pot_facts(session, garden, D, {}) == [
         PotFacts(
             id=1,
             size=PotSize.M,
@@ -73,7 +74,7 @@ async def test_facts_carry_the_pots_own_settings(session, garden, pot, plant):
     plant.stage, plant.last_looked_on = Stage.dormant, ago(3)
     await session.commit()
 
-    [facts] = await load_pot_facts(session, garden, D)
+    [facts] = await load_pot_facts(session, garden, D, {})
 
     assert (facts.size, facts.interval_factor) == (PotSize.L, 1.15)
     assert facts.plants == (PlantFacts(1, "basil", Stage.dormant, 3.0, 40, 95, 30, ago(3)),)
@@ -86,7 +87,7 @@ async def test_pots_come_in_id_order_with_their_areas_exposure(session, garden, 
     session.add(Pot(area_id=porch.id, x=0, y=0, size=PotSize.S, created_at=noon(D)))
     await session.commit()
 
-    facts = await load_pot_facts(session, garden, D)
+    facts = await load_pot_facts(session, garden, D, {})
 
     assert [(pot.id, pot.sun, pot.rain_reaches, pot.plants) for pot in facts] == [
         (1, Sun.SE, True, (BASIL,)),
@@ -105,7 +106,7 @@ async def test_a_pot_in_an_indoor_area_is_indoor_and_its_plants_carry_their_ligh
     (await session.get(CareProfile, plant.care_profile_id)).light = "shade"
     await session.commit()
 
-    facts = await load_pot_facts(session, garden, D)
+    facts = await load_pot_facts(session, garden, D, {})
 
     assert [(pot.id, pot.indoor, pot.sun, [p.light for p in pot.plants]) for pot in facts] == [
         (1, False, Sun.SE, ["shade"]),
@@ -121,7 +122,7 @@ async def test_plants_of_one_pot_come_in_id_order_with_their_own_profiles(sessio
     session.add(Plant(pot_id=pot.id, care_profile_id=fig.id, name="fig", stage=Stage.seedling))
     await session.commit()
 
-    [facts] = await load_pot_facts(session, garden, D)
+    [facts] = await load_pot_facts(session, garden, D, {})
 
     assert facts.plants == (BASIL, PlantFacts(2, "fig", Stage.seedling, 7.0, 20, 100, 40, None))
 
@@ -130,7 +131,7 @@ async def test_removed_plants_are_left_out(session, garden, pot, plant):
     plant.removed_at, plant.removed_reason = noon(D), "died"
     await session.commit()
 
-    [facts] = await load_pot_facts(session, garden, D)
+    [facts] = await load_pot_facts(session, garden, D, {})
 
     assert facts.plants == ()
 
@@ -143,7 +144,7 @@ async def test_latest_watering_and_wet_soil_are_garden_dates(session, garden, po
     await log(session, pot, LogAction.looked_ok, noon(D))
     await log(session, other_pot, LogAction.watered, noon(ago(1)))
 
-    first, second = await load_pot_facts(session, garden, D)
+    first, second = await load_pot_facts(session, garden, D, {})
 
     assert (first.last_watered_on, first.last_soil_wet_on) == (date(2026, 1, 12), date(2026, 1, 14))
     assert (second.last_watered_on, second.last_soil_wet_on) == (ago(1), None)
@@ -153,7 +154,7 @@ async def test_created_on_is_a_garden_date(session, garden, pot):
     pot.created_at = datetime(2026, 1, 10, 3, 0, tzinfo=UTC)
     await session.commit()
 
-    [facts] = await load_pot_facts(session, garden, D)
+    [facts] = await load_pot_facts(session, garden, D, {})
 
     assert facts.created_on == date(2026, 1, 9)
 
@@ -167,7 +168,7 @@ async def test_sheltered_spans_come_from_the_log_in_time_order(session, garden, 
     await log(session, other_pot, IN, noon(ago(4)))
     await log(session, other_pot, OUT, noon(ago(2)))
 
-    first, second = await load_pot_facts(session, garden, D)
+    first, second = await load_pot_facts(session, garden, D, {})
 
     assert first.sheltered_spans == ((date(2026, 1, 9), ago(3)), (ago(1), None))
     assert second.sheltered_spans == ((ago(4), ago(2)),)
@@ -177,7 +178,7 @@ async def test_a_sheltered_pot_with_no_log_has_been_inside_since_it_was_made(ses
     pot.sheltered, pot.created_at = True, noon(ago(8))
     await session.commit()
 
-    [facts] = await load_pot_facts(session, garden, D)
+    [facts] = await load_pot_facts(session, garden, D, {})
 
     assert facts.sheltered and facts.sheltered_spans == ((ago(8), None),)
 
@@ -185,7 +186,7 @@ async def test_a_sheltered_pot_with_no_log_has_been_inside_since_it_was_made(ses
 async def test_a_pot_that_is_out_has_no_open_span(session, garden, pot):
     await log(session, pot, IN, noon(ago(5)))
 
-    [facts] = await load_pot_facts(session, garden, D)
+    [facts] = await load_pot_facts(session, garden, D, {})
 
     assert not facts.sheltered and facts.sheltered_spans == ((ago(5), D),)
 
@@ -198,8 +199,47 @@ async def test_no_date_is_after_today(session, garden, pot, plant):
     for action in (LogAction.watered, LogAction.soil_wet, OUT, IN):
         await log(session, pot, action, tomorrow)
 
-    [facts] = await load_pot_facts(session, garden, D)
+    [facts] = await load_pot_facts(session, garden, D, {})
 
     assert (facts.created_on, facts.last_watered_on, facts.last_soil_wet_on) == (D, D, D)
     assert facts.sheltered_spans == ((D, None),)
     assert facts.plants[0].last_looked_on == D
+
+
+def okra_profile() -> CareProfile:
+    return CareProfile(species_key="okra", display_name="Okra", category=Category.fruiting, water_interval_days=2,
+                       min_temp_f=55, max_temp_f=100, max_wind_mph=25, details={}, needs_review=False,
+                       catalogue_key="okra")
+
+
+async def test_a_plants_outlook_runs_from_its_latest_stage_change(session, garden, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    okra = Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.blooming, created_at=noon(ago(40)))
+    session.add(okra)
+    await session.flush()
+    for stage, days in (("growing", 20), ("blooming", 2)):
+        session.add(CareLog(garden_id=1, pot_id=pot.id, plant_id=okra.id, action=LogAction.grew, note=stage,
+                            created_at=noon(ago(days))))
+    await session.commit()
+
+    [facts] = await load_pot_facts(session, garden, D, {})
+
+    assert facts.plants[0].outlook.flowers_on == ago(2)
+    assert facts.plants[0].outlook.harvest_on > ago(2)
+
+
+async def test_an_indoor_plant_grows_on_whatever_the_weather_outside(session, garden, area, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.seedling,
+                      created_at=noon(ago(10))))
+    await session.commit()
+    cold = {ago(n): DayWeather(ago(n), 20, 30, 0, 5) for n in range(1, 11)}
+
+    [outside] = await load_pot_facts(session, garden, D, cold)
+    area.kind = AreaKind.indoor
+    await session.commit()
+    [inside] = await load_pot_facts(session, garden, D, cold)
+
+    assert inside.plants[0].outlook.harvest_on < outside.plants[0].outlook.harvest_on
