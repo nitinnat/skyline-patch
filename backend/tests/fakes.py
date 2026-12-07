@@ -52,6 +52,9 @@ def forecast_body(today: date, past_days: int = PAST_DAYS, **overrides: dict[int
     return {"daily": daily}
 
 
+OWNERS_PLANTS = ("sweet-cherry", "lemon", "banana-pepper", "chilli", "capsicum", "okra", "brinjal", "baby-brinjal")
+
+
 def validate_entries(raw: list[dict]) -> list[Entry]:
     return unique(ENTRIES.validate_python(raw))
 

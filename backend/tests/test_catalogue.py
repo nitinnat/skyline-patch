@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from app.catalogue.schemas import Look, default_look
+from app.catalogue.schemas import Life, Look, default_look
 from app.catalogue import get, match_name, search
 from app.catalogue.service import PLANTS_DIR, Catalogue, catalogue, load_entries
 from app.models import Category
-from tests.fakes import validate_entries
+from tests.fakes import OWNERS_PLANTS, validate_entries
 
 TOMATO = {
     "key": "tomato-cherry",
@@ -257,3 +257,63 @@ async def test_catalogue_search_api_limit_and_empty_query(client):
     assert len((await client.get("/api/catalogue", params={"q": "a", "limit": 3})).json()) == 3
     assert (await client.get("/api/catalogue", params={"q": "a", "limit": 0})).status_code == 422
     assert (await client.get("/api/catalogue", params={"q": "a", "limit": 51})).status_code == 422
+
+
+EDIBLES = ("fruit.json", "vegetables.json", "herbs.json", "greens.json")
+GROWTH = {"life": "annual", "germinate_days": [6, 12], "harvest_days": [55, 65],
+          "sources": ["https://extension.example.edu/okra"]}
+
+
+def edibles():
+    return [entry for name in EDIBLES for entry in validate_entries(json.loads((PLANTS_DIR / name).read_text()))]
+
+
+def test_every_edible_has_growth_data_or_an_explicit_unknown_and_a_source():
+    missing = [entry.key for entry in edibles() if entry.growth is None or not entry.growth.sources]
+    assert missing == []
+
+
+def test_growth_milestones_come_in_order():
+    for entry in edibles():
+        growth = entry.growth
+        steps = [growth.germinate_days, growth.transplant_days, growth.flower_days, growth.harvest_days]
+        known = [days for days in steps if days is not None]
+        assert all(a[0] <= b[1] for a, b in zip(known, known[1:])), entry.key
+
+def test_the_owners_real_plants_have_a_harvest_to_expect():
+    growth = {entry.key: entry.growth for entry in edibles()}
+    for key in OWNERS_PLANTS:
+        assert growth[key].harvest_days or growth[key].harvest_months, key
+
+
+def test_tender_perennials_grown_as_annuals_end_at_harvest():
+    grown_yearly = ("Solanum lycopersicum", "Capsicum", "Solanum melongena", "Physalis philadelphica")
+    for entry in edibles():
+        if entry.scientific_name.startswith(grown_yearly):
+            assert entry.growth.life is Life.annual and not entry.growth.harvest_months, entry.key
+
+
+def test_a_valid_growth_entry():
+    [plant] = validate_entries([{**TOMATO, "growth": GROWTH}])
+    assert plant.growth.harvest_days == (55, 65) and plant.growth.flower_months is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"life": "tree"},
+        {"germinate_days": [12, 6]},
+        {"harvest_days": [-1, 5]},
+        {"harvest_days": [5]},
+        {"flower_months": [0]},
+        {"harvest_months": [13]},
+        {"flower_months": []},
+        {"sources": []},
+        {"sources": ["the internet"]},
+        {"note": "x" * 161},
+        {"days_to_bloom": [1, 2]},
+    ],
+)
+def test_growth_outside_the_contract_is_rejected(bad):
+    with pytest.raises(ValueError):
+        validate_entries([{**TOMATO, "growth": {**GROWTH, **bad}}])

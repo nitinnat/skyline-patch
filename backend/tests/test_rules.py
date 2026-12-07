@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.garden.growth_model import Outlook
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import temp_factor
 from app.quests.rules import (
@@ -12,6 +13,8 @@ from app.quests.rules import (
     bring_out_ready,
     check_back_due,
     generate_quests,
+    growth_due,
+    growth_reason,
     last_wet_on,
     least_recently_seen,
     light_note,
@@ -942,3 +945,60 @@ def test_a_check_back_pays_the_same_as_any_look_in():
 
     assert look_ins(pots)[0].reward_coins == look_ins([pot()])[0].reward_coins
     assert look_ins(pots)[0].reason == "Is the basil perking up? A few days ago you noticed it not growing much."
+
+
+def expecting(flowers=None, harvest=None, until=None):
+    return Outlook(Stage.blooming, flowers, harvest, until)
+
+
+def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None):
+    return replace(plant(id, name, stage, looked=looked), outlook=outlook)
+
+
+def test_a_plant_due_to_flower_gets_a_gentle_look_in():
+    pots = [pot(1, plants=(plant(1, looked=ago(9)),)), pot(2, plants=(growing(2, outlook=expecting(flowers=D)),))]
+
+    assert look_ins(pots) == [QuestDraft(QuestKind.look_in, 2, 2, "Your okra may be flowering about now; have a look.", 5)]
+
+
+def test_a_harvest_due_takes_over_from_flowers():
+    pots = [pot(plants=(growing(stage=Stage.blooming, outlook=expecting(ago(5), ago(1), D + timedelta(days=30))),))]
+
+    assert look_ins(pots)[0].reason == "Your okra may be ready to harvest about now; have a look."
+
+
+def test_the_growth_look_in_asks_once_per_milestone():
+    flowering = expecting(flowers=ago(2))
+
+    assert growth_reason(growing(looked=ago(3), outlook=flowering), D) is not None
+    assert growth_reason(growing(looked=ago(2), outlook=flowering), D) is None
+    assert growth_reason(growing(looked=None, outlook=flowering), D) is not None
+
+
+def test_a_plant_already_confirmed_in_bloom_is_not_asked_about_flowers():
+    assert growth_reason(growing(stage=Stage.blooming, outlook=expecting(flowers=ago(1))), D) is None
+
+
+def test_a_milestone_still_ahead_or_long_past_is_never_chased():
+    assert growth_reason(growing(outlook=expecting(flowers=D + timedelta(days=1))), D) is None
+    late = expecting(flowers=ago(80), harvest=ago(60), until=ago(1))
+    assert growth_reason(growing(looked=ago(90), outlook=late), D) is None
+
+
+def test_no_outlook_keeps_the_usual_look_in():
+    assert look_ins([pot(plants=(growing(),))])[0].reason == "How does the okra look today?"
+
+
+def test_a_check_back_still_comes_before_a_growth_look_in():
+    pots = [pot(1, plants=(plant(1, noticed=(ago(3), "spots")),)), pot(2, plants=(growing(2, outlook=expecting(D)),))]
+
+    assert look_ins(pots)[0].check_back
+
+
+def test_growth_look_ins_go_to_the_earliest_milestone_then_the_lowest_plant():
+    pots = [
+        pot(1, plants=(growing(4, outlook=expecting(ago(1))), growing(3, outlook=expecting(ago(1))))),
+        pot(2, plants=(growing(2, outlook=expecting(D)),)),
+    ]
+
+    assert growth_due(pots, D)[1].id == 3

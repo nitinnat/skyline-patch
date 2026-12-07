@@ -18,6 +18,7 @@ from app.quests.economy import (
     SUN_FACTOR,
     temp_factor,
 )
+from app.garden.growth_model import Outlook
 from app.journal.tips import SEEN, Symptom
 from app.weather.client import DayWeather
 
@@ -34,6 +35,7 @@ class PlantFacts:
     last_looked_on: date | None
     light: str | None = None
     noticed: tuple[date, Symptom] | None = None
+    outlook: Outlook | None = None
 
 
 @dataclass(frozen=True)
@@ -241,6 +243,28 @@ def check_back_reason(plant: PlantFacts) -> str:
     return f"Is the {plant.name} perking up? A few days ago you noticed {SEEN[plant.noticed[1]]}."
 
 
+def growth_reason(plant: PlantFacts, today: date) -> tuple[date, str] | None:
+    """Asks once when the growth model's date for a milestone arrives, and never once the harvest window has
+    passed: a plant that is slower than the estimate is never chased."""
+    found = plant.outlook
+    if found is None or (found.harvest_until is not None and found.harvest_until < today):
+        return None
+    seen = plant.last_looked_on or date.min
+    if found.harvest_on and seen < found.harvest_on <= today:
+        return found.harvest_on, f"Your {plant.name} may be ready to harvest about now; have a look."
+    if found.flowers_on and plant.stage is not Stage.blooming and seen < found.flowers_on <= today:
+        return found.flowers_on, f"Your {plant.name} may be flowering about now; have a look."
+    return None
+
+
+def growth_due(pots: Sequence[PotFacts], today: date) -> tuple[PotFacts, PlantFacts] | None:
+    return min(
+        ((pot, plant) for pot in pots for plant in pot.plants if growth_reason(plant, today) is not None),
+        key=lambda found: (growth_reason(found[1], today), found[1].id),
+        default=None,
+    )
+
+
 def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraft:
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
@@ -264,6 +288,9 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
     if (due := check_back_due(pots, today)) is not None:
         pot, plant = due
         drafts.append(replace(draft(QuestKind.look_in, pot.id, plant.id, check_back_reason(plant)), check_back=True))
+    elif (grown := growth_due(pots, today)) is not None:
+        pot, plant = grown
+        drafts.append(draft(QuestKind.look_in, pot.id, plant.id, growth_reason(plant, today)[1]))
     elif (look := least_recently_seen(pots)) is not None:
         drafts.append(draft(QuestKind.look_in, look[0].id, look[1].id, look_in_reason(*look)))
     return drafts

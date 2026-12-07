@@ -30,6 +30,17 @@
       "density": 0.85,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [30, 55],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-spinach",
+        "https://www.johnnyseeds.com/vegetables/spinach/savoyed-leaf-spinach/bloomsdale-spinach-seed-3645.html"
+      ],
+      "note": "30 = baby leaf (Johnny's); 37-55 full (UMD). Palak (Beta vulgaris var. bengalensis) is a different species."
     }
   },
   {
@@ -57,6 +68,17 @@
       "density": 0.85,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [30, 55],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/spinach/savoyed-leaf-spinach/bloomsdale-spinach-seed-3645.html",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-spinach"
+      ],
+      "note": "Bloomsdale (savoy) 30 d baby leaf; full-size from general spinach figures."
     }
   },
   {
@@ -89,6 +111,15 @@
       "density": 0.75,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 10],
+      "harvest_days": [30, 40],
+      "sources": [
+        "https://www.westcoastseeds.com/blogs/wcs-academy/how-to-grow-fenugreek",
+        "https://fedcoseeds.com/seeds/fenugreek-herb-4569"
+      ]
     }
   },
   {
@@ -119,6 +150,15 @@
       "flower_color": "#f2c230",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [30, 35],
+      "harvest_window_days": [105, 115],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IJSS/article/download/160647/57645/442047"
+      ],
+      "note": "ICAR-NRCSS: cuttings from 30-35 to 140-145 days after sowing, every 10-15 days."
     }
   },
   {
@@ -153,6 +193,17 @@
       "flower_color": "#8a2f4a",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "transplant_days": [20, 25],
+      "harvest_days": [24, 50],
+      "harvest_window_days": [25, 66],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec31.pdf",
+        "https://www.johnnyseeds.com/vegetables/greens/specialty-greens/red-leaf-vegetable-amaranth-specialty-green-seed-516.html"
+      ],
+      "note": "Usually direct sown; 20-25 d seedlings for multicut types. Pulling ends ~55-60 DAS; multicut to ~90 DAS."
     }
   },
   {
@@ -185,6 +236,17 @@
       "flower_color": "#8a2f4a",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "transplant_days": [20, 25],
+      "harvest_days": [30, 50],
+      "harvest_window_days": [20, 24],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec31.pdf",
+        "https://www.johnnyseeds.com/vegetables/greens/specialty-greens/red-leaf-vegetable-amaranth-specialty-green-seed-516.html"
+      ],
+      "note": "Arka Arunima: first picking 30 DAS, two more cuts at 10-12 d; Johnny's Red Leaf 50 d."
     }
   },
   {
@@ -216,6 +278,14 @@
       "flower_color": "#8faa5a",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [25, 35],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec31.pdf"
+      ],
+      "note": "Generic leaf-amaranth first clipping 25-35 DAS; no A. viridis-specific figure found."
     }
   },
   {
@@ -246,6 +316,15 @@
       "flower_color": "#8a2f4a",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [30, 35],
+      "harvest_window_days": [35, 55],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec31.pdf"
+      ],
+      "note": "Pusa Kirti (A. blitum): ready 30-35 d, harvest extends to 70-85 d. TNAU CO.3 (A. tristis) first clip 20 d."
     }
   },
   {
@@ -276,6 +355,16 @@
       "flower_color": "#d84a2a",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "transplant_days": [20, 25],
+      "harvest_days": [24, 50],
+      "sources": [
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec31.pdf",
+        "https://www.johnnyseeds.com/vegetables/greens/specialty-greens/red-leaf-vegetable-amaranth-specialty-green-seed-516.html"
+      ],
+      "note": "Figures are for leaf A. tricolor (tampala); none found for the ornamental 'Splendens'."
     }
   },
   {
@@ -313,6 +402,18 @@
       "fruit_unripe_color": "#6f8a4a",
       "fruit_shape": "berry",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [10, 21],
+      "transplant_days": [35, 42],
+      "harvest_days": [50, 85],
+      "sources": [
+        "https://hort.extension.wisc.edu/articles/malabar-spinach-basella-alba/",
+        "https://www.johnnyseeds.com/vegetables/greens/specialty-greens/red-malabar-spinach-specialty-green-seed-2437.html",
+        "https://plants.ces.ncsu.edu/plants/basella-alba/"
+      ],
+      "note": "Tender perennial grown as annual. 50 baby / 85 full size from seeding (Johnny's)."
     }
   },
   {
@@ -346,6 +447,17 @@
       "fruit_unripe_color": "#6f8a4a",
       "fruit_shape": "berry",
       "fruit_size": 0.3
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [10, 21],
+      "transplant_days": [35, 42],
+      "harvest_days": [50, 85],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/greens/specialty-greens/red-malabar-spinach-specialty-green-seed-2437.html",
+        "https://hort.extension.wisc.edu/articles/malabar-spinach-basella-alba/"
+      ],
+      "note": "Tender perennial grown as annual. 50 baby / 85 full size from seeding (Johnny's)."
     }
   },
   {
@@ -378,6 +490,15 @@
       "flower_color": "#f2e8f0",
       "flower_shape": "trumpet",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "flower_days": [48, 63],
+      "harvest_days": [20, 50],
+      "sources": [
+        "https://plantuse.plantnet.org/en/Ipomoea_aquatica_(PROSEA)"
+      ],
+      "note": "PROSEA handbook: upland direct-sown harvest 20-50 DAS; 'perennial or sometimes annual'."
     }
   },
   {
@@ -406,6 +527,18 @@
       "flower_color": "#f2d23a",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [14, 21],
+      "transplant_days": [14, 28],
+      "harvest_days": [50, 70],
+      "sources": [
+        "https://extension.usu.edu/yardandgarden/research/new-zealand-spinach-in-the-garden",
+        "https://www.westcoastseeds.com/blogs/wcs-academy/how-to-grow-new-zealand-spinach",
+        "https://www3.ctahr.hawaii.edu/UHMG/downloads/NZSpinach.pdf"
+      ],
+      "note": "Frost-tender, grown as annual (overwinters zone 8+). Transplant = indoor start 2-4 wk before last frost."
     }
   },
   {
@@ -439,6 +572,16 @@
       "flower_color": "#f2d23a",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [4, 6],
+      "harvest_days": [28, 45],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.johnnyseeds.com/vegetables/greens/mustard-greens/miz-america-f1-mustard-green-seed-3749.html"
+      ],
+      "note": "28 baby / 40 full (Johnny's, counted from emergence); 40-45 (UMD)."
     }
   },
   {
@@ -468,6 +611,17 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "transplant_days": [14, 28],
+      "harvest_days": [50, 50],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/greens/pac-choi-bok-choy/joi-choi-f1-green-seed-507.html",
+        "https://www.johnnyseeds.com/growers-library/vegetables/greens/pac-choi-key-growing-information.html",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "Joi Choi full size 50 d, counted from emergence after direct seeding."
     }
   },
   {
@@ -495,6 +649,14 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [18, 40],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/greens/asian-greens/mizuna-organic-asian-green-seed-2883.html"
+      ],
+      "note": "18 baby / 40 full size, counted from emergence; recut every 5-14 d."
     }
   },
   {
@@ -523,6 +685,14 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [25, 45],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/greens/asian-greens/tatsoi-organic-asian-green-seed-2897.html"
+      ],
+      "note": "25 baby / 45 full size, counted from emergence."
     }
   },
   {
@@ -552,6 +722,19 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [21, 49],
+      "harvest_days": [50, 60],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.umd.edu/resource/leafy-greens",
+        "https://extension.rutgers.edu/fs787/",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "Transplant age 3-5 wk (UMD), 4-6 (Fedco), 5-7 (Rutgers)."
     }
   },
   {
@@ -583,6 +766,16 @@
       "flower_color": "#f2eadc",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "harvest_days": [21, 40],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/greens/arugula-roquette/arugula-standard-organic-salad-arugula-seed-2891.html",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "21 baby / 40 full size, counted from emergence; recut every 5-14 d."
     }
   },
   {
@@ -614,6 +807,16 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "harvest_days": [7, 30],
+      "sources": [
+        "https://www.johnnyseeds.com/growers-library/vegetables/greens/cress-key-growing-information.html",
+        "https://www.westcoastseeds.com/blogs/garden-wisdom/about-cress-and-watercress",
+        "https://fedcoseeds.com/seeds/wrinkled-crinkled-crumpled-cress-organic-specialty-greens-3056"
+      ],
+      "note": "7-10 d at 2 in tall (Johnny's) up to 30 d from emergence (Fedco). Germinates usually within 7 d."
     }
   },
   {
@@ -641,6 +844,16 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [55, 70],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://www.johnnyseeds.com/vegetables/greens/cress/watercress-green-seed-384.html",
+        "https://www.westcoastseeds.com/blogs/garden-wisdom/about-cress-and-watercress"
+      ],
+      "note": "Aquatic perennial, often grown as annual."
     }
   },
   {
@@ -671,6 +884,21 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 15],
+      "transplant_days": [21, 42],
+      "harvest_days": [40, 50],
+      "sources": [
+        "https://www.purdue.edu/hla/sites/yardandgarden/lettuce-cool-crop-for-indiana-gardens/",
+        "https://www.aces.edu/blog/topics/lawn-garden/growing-lettuce-in-spring-or-fall/",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-lettuce",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.rutgers.edu/fs787/",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "Leaf lettuce. Transplant age 3-4 wk (Fedco, Johnny's) to 5-6 wk (Rutgers)."
     }
   },
   {
@@ -699,6 +927,19 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 15],
+      "transplant_days": [21, 42],
+      "harvest_days": [70, 75],
+      "sources": [
+        "https://www.purdue.edu/hla/sites/yardandgarden/lettuce-cool-crop-for-indiana-gardens/",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-lettuce",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.rutgers.edu/fs787/",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ]
     }
   },
   {
@@ -727,6 +968,20 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 15],
+      "transplant_days": [21, 42],
+      "harvest_days": [70, 85],
+      "sources": [
+        "https://www.purdue.edu/hla/sites/yardandgarden/lettuce-cool-crop-for-indiana-gardens/",
+        "https://www.aces.edu/blog/topics/lawn-garden/growing-lettuce-in-spring-or-fall/",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-lettuce",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.rutgers.edu/fs787/",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ]
     }
   },
   {
@@ -755,6 +1010,21 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 15],
+      "transplant_days": [21, 42],
+      "harvest_days": [40, 70],
+      "sources": [
+        "https://www.purdue.edu/hla/sites/yardandgarden/lettuce-cool-crop-for-indiana-gardens/",
+        "https://www.aces.edu/blog/topics/lawn-garden/growing-lettuce-in-spring-or-fall/",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-lettuce",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://extension.rutgers.edu/fs787/",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "40-50 d (Alabama) to 60-70 d seed to harvest (Purdue)."
     }
   },
   {
@@ -783,6 +1053,20 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 15],
+      "transplant_days": [21, 42],
+      "harvest_days": [40, 50],
+      "sources": [
+        "https://www.purdue.edu/hla/sites/yardandgarden/lettuce-cool-crop-for-indiana-gardens/",
+        "https://www.aces.edu/blog/topics/lawn-garden/growing-lettuce-in-spring-or-fall/",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-lettuce",
+        "https://extension.rutgers.edu/fs787/",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "Leaf-lettuce figures."
     }
   },
   {
@@ -811,6 +1095,19 @@
       "density": 0.9,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 7],
+      "transplant_days": [21, 28],
+      "harvest_days": [59, 80],
+      "sources": [
+        "https://www.johnnyseeds.com/growers-library/vegetables/chicory/chicory-endive-escarole-key-growing-information.html",
+        "https://www.johnnyseeds.com/vegetables/chicory/escarole/eliance-organic-escarole-seed-4216G.html",
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "Johnny's 45-52 d from transplant + 3-4 wk transplant age, or +14-21 d if direct sown. UMD lists 40-50."
     }
   },
   {
@@ -840,6 +1137,19 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "transplant_days": [28, 42],
+      "harvest_days": [30, 60],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://plants.ces.ncsu.edu/plants/beta-vulgaris-leaf-beet-group",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-swiss-chard",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "~30 d baby leaf, ~60 d mature leaves (NC State). Flowers in second year."
     }
   },
   {
@@ -867,6 +1177,19 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 14],
+      "transplant_days": [28, 42],
+      "harvest_days": [30, 60],
+      "sources": [
+        "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
+        "https://plants.ces.ncsu.edu/plants/beta-vulgaris-leaf-beet-group",
+        "https://www.westcoastseeds.com/blogs/how-to-grow/grow-swiss-chard",
+        "https://fedcoseeds.com/seeds/veggie-chart"
+      ],
+      "note": "Same figures as Swiss chard."
     }
   },
   {
@@ -896,6 +1219,21 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 21],
+      "transplant_days": [70, 91],
+      "harvest_days": [150, 171],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/celery-and-celeriac/celery/tango-organic-celery-seed-647G.html",
+        "https://sites.udel.edu/weeklycropupdate/?p=17705",
+        "https://extension.rutgers.edu/fs787/",
+        "https://fedcoseeds.com/seeds/veggie-chart",
+        "https://extension.umn.edu/planting-and-growing-guides/starting-seeds-indoors",
+        "https://plants.ces.ncsu.edu/plants/apium-graveolens/"
+      ],
+      "note": "harvest_days = 10-13 wk transplant age + 80 d from transplant (Tango)."
     }
   },
   {
@@ -924,6 +1262,15 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "perennial",
+      "harvest_days": [40, 60],
+      "sources": [
+        "https://www.johnnyseeds.com/vegetables/greens/sorrel/sorrel-green-seed-383.html",
+        "https://extension.umn.edu/vegetables/growing-sorrel"
+      ],
+      "note": "40 baby / 60 full size from direct seeding. Harvest early spring until frost (UMN); months not stated."
     }
   },
   {
@@ -953,6 +1300,13 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://floraveg.eu/factsheet/default/129848"
+      ],
+      "note": "No reputable cultivation timings found; only life span sourced."
     }
   },
   {
@@ -984,6 +1338,16 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "transplant_days": [35, 40],
+      "harvest_days": [40, 45],
+      "harvest_window_days": [60, 100],
+      "sources": [
+        "https://epubs.icar.org.in/index.php/IndHort/article/download/105390/41264/272930"
+      ],
+      "note": "ICAR: first cut 40-45 d after sowing or transplanting, then every ~20 d for 4-6 cuts."
     }
   },
   {
@@ -1016,6 +1380,18 @@
       "flower_color": "#f2d23a",
       "flower_shape": "cup",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [14, 21],
+      "flower_days": [28, 56],
+      "harvest_days": [50, 60],
+      "sources": [
+        "https://www.rareseeds.com/products/purslane-green",
+        "https://cals.cornell.edu/weed-science/weed-profiles/common-purslane",
+        "https://johnnyseeds.com/vegetables/greens/specialty-greens/goldberg-golden-purslane-specialty-green-seed-386.html"
+      ],
+      "note": "flower_days = 4-8 wk after emergence (Cornell)."
     }
   },
   {
@@ -1047,6 +1423,13 @@
       "flower_color": "#f2f0e8",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "sources": [
+        "https://www.nparks.gov.sg/florafaunaweb/flora/1/6/1656"
+      ],
+      "note": "Propagated by stem cuttings; no reputable harvest timings found."
     }
   },
   {
@@ -1083,6 +1466,17 @@
       "fruit_unripe_color": "#c86a5a",
       "fruit_shape": "round",
       "fruit_size": 0.6
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [5, 10],
+      "transplant_days": [28, 42],
+      "harvest_days": [56, 84],
+      "harvest_window_days": [84, 84],
+      "sources": [
+        "https://extension.rutgers.edu/fs1298"
+      ],
+      "note": "First leaf cut 8 wk after direct seeding or 6 wk after 4-6 wk transplants; 3-5 cuts over 12 wk."
     }
   },
   {
@@ -1111,6 +1505,16 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "growth": {
+      "life": "annual",
+      "germinate_days": [7, 14],
+      "harvest_days": [80, 85],
+      "sources": [
+        "https://www.johnnyseeds.com/herbs/cutting-celery/cutting-celery-organic-herb-seed-922G.html",
+        "https://plants.ces.ncsu.edu/plants/apium-graveolens/"
+      ],
+      "note": "Johnny's cutting (leaf) celery, days from seeding; grown as annual."
     }
   }
 ]
