@@ -169,6 +169,7 @@ async def test_a_long_bed_turned_stands_on_its_turned_footprint(client, session,
 
     [pot] = (await farm(client))["pots"]
     assert {tuple(tile) for tile in pot["tiles"]} == {(SPOT[0] + x, SPOT[1] + y) for x in range(4) for y in range(8)}
+    assert (pot["w"], pot["h"]) == (4, 8)
 
 
 async def test_nothing_else_goes_on_a_bed(client, session, bed):
