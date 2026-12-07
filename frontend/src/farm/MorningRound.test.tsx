@@ -56,6 +56,7 @@ async function startRound() {
 }
 
 const arrive = (potId: number) => act(() => bridge.emit('round-at', potId))
+const head = (potId: number) => act(() => bridge.emit('round-next', potId))
 
 test('Start my round closes Today and walks him to the nearest pot with a quest, asking its quests at its side', async () => {
   const answers = serveGarden()
@@ -63,16 +64,21 @@ test('Start my round closes Today and walks him to the nearest pot with a quest,
   const { user, round } = await startRound()
 
   expect(screen.queryByRole('dialog', { name: 'Today' })).not.toBeInTheDocument()
-  expect(round.getByText('1 of 4')).toBeInTheDocument()
+  expect(round.getByText('1 of 3')).toBeInTheDocument()
   expect(round.getByText('On to the next plant')).toBeInTheDocument()
   expect(walks).toEqual([[1, 2, 4]])
+  head(2)
+  expect(round.getByText('Tomato, Marigold')).toBeInTheDocument()
+  expect(round.getByText('2 quests')).toBeInTheDocument()
 
   arrive(2)
+  expect(round.getByRole('group', { name: 'Shelter the Tomato' })).toBeInTheDocument()
+  expect(round.getByRole('group', { name: 'Look in on the Marigold' })).toBeInTheDocument()
   await user.click(await round.findByRole('button', { name: 'Sheltered it' }))
   await user.click(await round.findByRole('button', { name: 'Looks good' }))
 
   expect(await round.findByText('On to the next plant')).toBeInTheDocument()
-  expect(round.getByText('3 of 4')).toBeInTheDocument()
+  expect(round.getByText('2 of 3')).toBeInTheDocument()
   expect(walks).toEqual([[1, 2, 4], [1, 4]])
   expect(answers.mock.calls).toEqual([[3], [5]])
 })
@@ -92,25 +98,48 @@ test('every answer of the round pays once, then a finish counts them and the vie
   arrive(4)
   await user.click(await round.findByRole('button', { name: 'Brought it out' }))
 
-  expect(await screen.findByText('All 4 looked after', {}, { timeout: 6000 })).toBeInTheDocument()
+  expect(await screen.findByText('All 3 looked after', {}, { timeout: 6000 })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
   expect(answers.mock.calls).toEqual([[1], [3], [5], [4]])
 }, 10_000)
 
-test('a pot can be passed by, and ending the round is free: the rest wait in Today', async () => {
-  const answers = serveGarden()
+test('a pot can be passed by, and ending the round is free: the finish says the rest wait in Today', async () => {
+  const answers = serveGarden({ ...demoAction, coins_earned: 0, message: 'Thanks.' })
   const { walks, ends } = listen()
   const { user, round } = await startRound()
 
   arrive(4)
   await user.click(await round.findByRole('button', { name: 'Not now, next plant' }))
   expect(walks).toEqual([[1, 2, 4], [1, 2]])
+  arrive(1)
+  await user.click(await round.findByRole('button', { name: 'Watered' }))
+  await round.findByText('On to the next plant')
   await user.click(round.getByRole('button', { name: 'End round' }))
 
-  expect(await screen.findByText('Round ended. The rest wait in Today.')).toBeInTheDocument()
+  expect(await screen.findByText('1 of 3 looked after', {}, { timeout: 6000 })).toBeInTheDocument()
+  expect(screen.getByText('The rest wait in Today.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Today/ })).toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
-  expect(answers).not.toHaveBeenCalled()
+  expect(answers.mock.calls).toEqual([[1]])
+}, 10_000)
+
+test('a round with nothing answered, passed by or ended at once, still ends on a kind word', async () => {
+  serveGarden()
+  const { user, round } = await startRound()
+  for (const potId of [1, 2, 4]) {
+    arrive(potId)
+    await user.click(await round.findByRole('button', { name: 'Not now, next plant' }))
+  }
+  expect(await screen.findByText('Round ended')).toBeInTheDocument()
+  expect(screen.getByText('Everything waits in Today. No rush.')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
+})
+
+test('ending the round before any stop still says so', async () => {
+  serveGarden()
+  const { user, round } = await startRound()
+  await user.click(round.getByRole('button', { name: 'End round' }))
+  expect(await screen.findByText('Round ended')).toBeInTheDocument()
 })

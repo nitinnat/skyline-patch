@@ -86,6 +86,7 @@ import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
 import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
+import { RoundMark } from './roundMark'
 import { footprint, type Size, turned, yawOf } from './turns'
 import { BedModels, bedGhost } from '../beds/bedModel'
 import { bedOfDecoration, bedOfPot } from '../beds/layout'
@@ -254,6 +255,7 @@ export class FarmScene3D implements Surface {
   private readonly resize: ResizeObserver
   readonly camera: FarmCamera
   private readonly overlay = new FarmOverlay()
+  private readonly asking = new RoundMark()
   private readonly walker: HeroWalker
   private visits: Visit[] = []
   private visiting: VisitState | null = null
@@ -310,6 +312,7 @@ export class FarmScene3D implements Surface {
     const { scene } = stage
     if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
     scene.add(this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.greenhouse.group, this.walker.body, this.overlay.group)
+    this.overlay.group.add(this.asking.mesh)
     this.draw()
     this.walker.stand(this.walker.tile)
   }
@@ -1017,15 +1020,30 @@ export class FarmScene3D implements Surface {
   // A morning round's next stop is the nearest pot of those left; the view holds on the round between its stops.
   stopAt(potIds: number[]) {
     this.rounding = true
+    this.asking.set(null)
     const [potId] = nearestFirst(potIds, this.walker.tile, (from, id) => this.routeTo(id, from))
     if (potId === undefined) return
+    bridge.emit('round-next', potId)
     this.visits.push({ potId, kind: 'stop' })
     if (!this.visiting) this.nextVisit()
   }
 
+  // Ending a round stops him where he is; answers still on their way play out.
   endRound() {
     this.rounding = false
-    if (!this.visiting) this.camera.endVisits(reducedMotion())
+    this.asking.set(null)
+    this.visits = this.visits.filter(({ kind }) => kind !== 'stop')
+    if (this.visiting?.visit.kind === 'stop') {
+      this.walker.stop()
+      this.overlay.walkTo(undefined)
+      this.nextVisit()
+    } else if (!this.visiting) this.camera.endVisits(reducedMotion())
+  }
+
+  private arrive(potId: number) {
+    const pot = this.farm.pots.find(({ id }) => id === potId)
+    this.asking.set(pot ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null)
+    bridge.emit('round-at', potId)
   }
 
   private nextVisit() {
@@ -1096,7 +1114,7 @@ export class FarmScene3D implements Surface {
   }
 
   private finish(visit: Visit) {
-    if (visit.kind === 'stop') return bridge.emit('round-at', visit.potId)
+    if (visit.kind === 'stop') return this.arrive(visit.potId)
     const { potId, kind } = visit
     this.landed(potId)
     if (kind === 'water') this.splash(potId)
@@ -1158,7 +1176,7 @@ export class FarmScene3D implements Surface {
     this.overlay.walkTo(undefined)
     if (cloched.length) this.draw()
     for (const visit of unlanded) {
-      if (visit.kind === 'stop') bridge.emit('round-at', visit.potId)
+      if (visit.kind === 'stop') this.arrive(visit.potId)
       else this.landed(visit.potId)
     }
     this.announce()
@@ -1479,6 +1497,7 @@ export class FarmScene3D implements Surface {
     this.time += dt
     this.drift?.tick(this.time)
     this.walker.tick(dt)
+    this.asking.tick(dt, reducedMotion())
     this.living.tick(dt, {
       hero: this.walker.body.position,
       look: this.weather?.look ?? CLEAR,
@@ -1957,6 +1976,7 @@ export class FarmScene3D implements Surface {
     this.flourish?.dispose()
     this.veil?.remove()
     setFrost(0, 0)
+    this.asking.dispose()
     this.overlay.dispose()
     this.shadows.dispose()
     this.meadow.dispose()

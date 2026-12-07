@@ -62,6 +62,7 @@ type Events = {
   'visits-pending': boolean
   'resolve-visits': null
   'round-to': number[]
+  'round-next': number
   'round-at': number
   'round-end': null
   'level-up': { level: number; unlocked: string[] }
@@ -145,6 +146,7 @@ const listeners: Listeners = {
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
   'round-to': new Set(),
+  'round-next': new Set(),
   'round-at': new Set(),
   'round-end': new Set(),
   'level-up': new Set(),
