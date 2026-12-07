@@ -1763,6 +1763,25 @@ test('a vegetable bed is drawn as its pot, frame and crops, and never again as a
   expect(everything(stage.scene).filter(({ userData }) => userData.decorationId === bed.decoration_id)).toEqual([])
 })
 
+test('a bed answered Shelter is covered once he gets there, and keeps its cover while the refetch is slow', () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const { scene, stage } = mount(farm)
+  const cover = () => stage.scene.getObjectByName(`bed-${bed.pot_id}`)?.getObjectByName('bed-cover')
+
+  scene.visit(bed.pot_id, 'protect', 'sheltered')
+  run(scene, 0.5)
+  expect(cover()).toBeUndefined()
+  run(scene, 20)
+  runMotion(now() + 1)
+  expect(cover()?.visible).toBe(true)
+
+  const refreshed = structuredClone(farm)
+  refreshed.pots = refreshed.pots.map((pot) => (pot.id === bed.pot_id ? { ...pot, sheltered: true } : pot))
+  scene.setFarm(refreshed)
+  expect(cover()?.scale.z).toBe(1)
+})
+
 test('outside Arrange a tap on a bed opens it like a pot; in Arrange it is picked up like a decoration and hidden while carried', () => {
   const farm = plantedBeds(demoFarm)
   const [bed] = farm.beds

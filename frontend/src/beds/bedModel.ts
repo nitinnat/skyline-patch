@@ -9,6 +9,7 @@ import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
 import type { SeasonNow } from '../world/season'
+import { FrostCovers } from './frostCover'
 import { bedOfPot, cropSpots } from './layout'
 
 await MeshoptSimplifier.ready
@@ -234,6 +235,7 @@ export class BedModels {
   private crops = new Map<string, Crop>()
   private usedBodies = new Set<number>()
   private usedCrops = new Set<string>()
+  private readonly covers = new FrostCovers()
 
   // The model for a planned pot that is a bed's, or null for any other pot.
   model({ pot, mark }: PlannedPot, farm: FarmOut, season: SeasonNow) {
@@ -243,6 +245,8 @@ export class BedModels {
     const group = Object.assign(new THREE.Group(), { name: `bed-${pot.id}` })
     const body = this.body(bed, pot.plants, season)
     body.rotation.y = yawOf(decoration.turns)
+    const tunnel = { length: Math.max(bed.w, bed.h), span: Math.min(bed.w, bed.h), across: bed.w > bed.h }
+    this.covers.place(pot.id, body, pot.sheltered, { ...tunnel, rim: FRAME_H, soil: SOIL_Y, top: body.userData.top })
     group.add(body)
     if (mark) {
       const marker = buildMarker(mark)
@@ -298,6 +302,7 @@ export class BedModels {
       crops.add(mesh)
     }
     body.add(crops)
+    body.userData.top = new THREE.Box3().setFromObject(crops).max.y
     this.bodies.set(bed.pot_id, { key, body })
     return body
   }
@@ -333,12 +338,14 @@ export class BedModels {
       }
     this.usedBodies.clear()
     this.usedCrops.clear()
+    this.covers.sweep()
   }
 
   dispose() {
     this.bodies.forEach(({ body }) => this.free(body))
     this.crops.forEach((crop) => crop.parts.forEach((geometry) => geometry.dispose()))
     this.frameMaterial.dispose()
+    this.covers.dispose()
     this.bodies.clear()
     this.crops.clear()
   }

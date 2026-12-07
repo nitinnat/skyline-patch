@@ -283,3 +283,19 @@ test.each([
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
   expect(after.unnamed).toEqual([])
 })
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('every vegetable bed under frost cloth on the worst farm stays inside the draw budget on a %s, a call a bed', async (_size, width, height) => {
+  const worst = landscaped(plantedBeds(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays)), 'blooming'))
+  const covered = structuredClone(worst)
+  covered.pots = covered.pots.map((pot) => ({ ...pot, sheltered: pot.sheltered || covered.beds.some(({ pot_id }) => pot_id === pot.id) }))
+  const after = await measure(width, height, 'summer', covered)
+  const [open, under] = [await measure(width, height, 'summer', worst, true), await measure(width, height, 'summer', covered, true)]
+  console.info(`[budget] covered beds ${width}x${height}: ${after.calls} calls, ${after.triangles} triangles; whole farm ${open.calls} -> ${under.calls} calls`)
+
+  expect(under.calls - open.calls).toBe(covered.beds.length)
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
+  expect(after.unnamed).toEqual([])
+})
