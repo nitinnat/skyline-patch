@@ -5,7 +5,7 @@ import { planFarm } from '../farm/farmPlan'
 import { demoFarm } from '../test/handlers'
 import { plantedBeds, plantOf, planting } from '../test/beds'
 import { only } from '../world/season'
-import { BED_TRIANGLES, BedModels, bedGhost, FRAME_H } from './bedModel'
+import { BED_TRIANGLES, BedModels, bedGhost, FRAME_H, MOONLIT, moonlightAt, moonlit } from './bedModel'
 
 const SEASON = { season: 'summer', progress: 0.5, mix: only('summer') } as const
 
@@ -105,4 +105,17 @@ test('the preview of a bed being placed is its frame at its size', () => {
   const size = new THREE.Box3().setFromObject(bedGhost({ w: 4, h: 4 })).getSize(new THREE.Vector3())
 
   expect(Math.round(size.x * 100) / 100).toBe(4)
+})
+
+test('after dark a bed lifts a little by its own colour, to read against the moonlit grass, in a material freed with the beds', () => {
+  const models = new BedModels()
+  const frame = build(plantedBeds(demoFarm), models).getObjectByName('bed-frame')
+  if (!(frame instanceof THREE.Mesh) || !(frame.material instanceof THREE.Material)) throw new Error('no bed frame')
+  let freed = false
+  frame.material.addEventListener('dispose', () => (freed = true))
+
+  expect(moonlit('#include <common>\n#include <emissivemap_fragment>')).toContain('totalEmissiveRadiance += diffuseColor.rgb * uMoonlight;')
+  expect([moonlightAt(0), moonlightAt(1)]).toEqual([0, MOONLIT])
+  models.dispose()
+  expect(freed).toBe(true)
 })
