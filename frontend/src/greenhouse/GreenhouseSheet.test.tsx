@@ -1,0 +1,105 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
+import { expect, test, vi } from 'vitest'
+import type { TodayOut } from '../api/types'
+import { demoGreenhouseFarm, demoToday, server } from '../test/handlers'
+import { GreenhouseSheet } from './GreenhouseSheet'
+
+const today: TodayOut = {
+  ...demoToday,
+  day: '2026-01-15',
+  areas: [...demoToday.areas, { ...demoToday.areas[0], id: 90, name: 'Greenhouse', kind: 'nursery', pots: [] }],
+  quests: [...demoToday.quests, { ...demoToday.quests[0], id: 77, kind: 'water', pot_id: 302, status: 'open' }],
+}
+
+function open(props: Partial<Parameters<typeof GreenhouseSheet>[0]> = {}) {
+  const posted: { path: string; body: unknown }[] = []
+  server.use(
+    http.post('/api/greenhouse/*', async ({ request }) => {
+      posted.push({ path: new URL(request.url).pathname, body: await request.text().then((text) => (text ? JSON.parse(text) : null)) })
+      return request.url.endsWith('/sprouted') ? new HttpResponse(null, { status: 204 }) : HttpResponse.json({})
+    }),
+  )
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <GreenhouseSheet farm={demoGreenhouseFarm} today={today} onCare={() => {}} onClose={() => {}} {...props} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+  return { page: within(screen.getByRole('dialog', { name: 'Greenhouse' })), posted }
+}
+
+test('each tray lists its sowings, when they should come up and when they will be ready, and which tray wants water', () => {
+  const { page } = open()
+  const first = within(page.getByRole('region', { name: 'Tray 1' }))
+
+  expect(first.getByText('Sprouts expected around Jan 24')).toBeInTheDocument()
+  expect(first.getByText('Up, and ready to pot up around Feb 10')).toBeInTheDocument()
+  expect(first.getByText('Waiting for sprouts')).toBeInTheDocument()
+  expect(first.queryByText('Due for water')).not.toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Tray 6' })).getByText('Due for water')).toBeInTheDocument()
+  expect(page.getByText('2 trays of 8 on the benches')).toBeInTheDocument()
+})
+
+test('a tray walked up to inside comes first', () => {
+  const { page } = open({ focus: 302 })
+
+  expect(page.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Tray 6', 'Tray 1'])
+})
+
+test("saying seeds are up, and adding a tray, go to the greenhouse", async () => {
+  const user = userEvent.setup()
+  const { page, posted } = open()
+
+  await user.click(within(page.getByRole('region', { name: 'Tray 1' })).getAllByRole('button', { name: "They're up" })[0])
+  await user.click(page.getByRole('button', { name: 'Add a tray' }))
+
+  await waitFor(() => expect(posted.map(({ path }) => path)).toEqual(['/api/greenhouse/sowings/401/sprouted', '/api/greenhouse/trays']))
+})
+
+test('sowing picks real seeds from the catalogue, the cells they fill and the day they were sown', async () => {
+  const user = userEvent.setup()
+  const { page, posted } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 1' }))
+
+  await user.click(tray.getByRole('button', { name: 'Sow seeds' }))
+  await user.type(tray.getByRole('textbox', { name: 'Search for the seeds you sowed' }), 'mi')
+  await user.click(await tray.findByRole('button', { name: /^Mint/ }))
+  await user.type(tray.getByRole('textbox', { name: 'Variety (optional)' }), 'Moroccan')
+  await user.click(tray.getByRole('button', { name: 'Fewer cells' }))
+  await user.click(tray.getByRole('button', { name: 'Sow 5 cells' }))
+
+  await waitFor(() =>
+    expect(posted).toEqual([
+      { path: '/api/greenhouse/trays/301/sowings', body: { catalogue_key: 'mint', variety: 'Moroccan', cells: 5, sown_on: '2026-01-15' } },
+    ]),
+  )
+})
+
+test('seedlings that are up pot up into one of the garden pots, never back into a tray', async () => {
+  const user = userEvent.setup()
+  const { page, posted } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+
+  await user.click(tray.getByRole('button', { name: 'Pot up' }))
+  const choices = tray.getAllByRole('button').filter((button) => button.textContent?.includes(demoToday.areas[0].name))
+  expect(choices.length).toBe(demoToday.areas[0].pots.length)
+  expect(tray.queryByText('Greenhouse')).not.toBeInTheDocument()
+  await user.click(choices[0])
+
+  await waitFor(() => expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/pot-up', body: { pot_id: demoToday.areas[0].pots[0].id } }]))
+})
+
+test('Care opens the tray as a pot, for its watering', async () => {
+  const onCare = vi.fn()
+  const user = userEvent.setup()
+  const { page } = open({ onCare })
+
+  await user.click(within(page.getByRole('region', { name: 'Tray 6' })).getByRole('button', { name: 'Care' }))
+
+  expect(onCare).toHaveBeenCalledWith(302)
+})

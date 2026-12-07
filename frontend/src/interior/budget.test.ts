@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
-import { demoFarm, demoWeatherNow, server } from '../test/handlers'
+import { demoFarm, demoWeatherNow, fullTrays, server } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
@@ -67,7 +67,12 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   }
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
-  const farm = { ...structuredClone(demoFarm), home_level: level, furniture: full ? furnished : demoFarm.furniture }
+  const farm = {
+    ...structuredClone(demoFarm),
+    home_level: level,
+    furniture: full ? furnished : demoFarm.furniture,
+    greenhouse: { ...demoFarm.greenhouse, trays: full ? fullTrays : [] },
+  }
   const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, 'summer')
   scenes.push(scene)
   scene.setWeather(weather)
@@ -112,7 +117,9 @@ test.each([
   ['shed', 'phone', 390, 844, NOON, CLEAR],
   ['shop', 'laptop', 1440, 900, NIGHT, STORM],
   ['shop', 'phone', 390, 844, NOON, CLEAR],
-] as const)('the %s inside, every shelf and display full, stays inside its draw budget on a %s', async (building, _size, width, height, sun, weather) => {
+  ['greenhouse', 'laptop', 1440, 900, NIGHT, STORM],
+  ['greenhouse', 'phone', 390, 844, NOON, CLEAR],
+] as const)('the %s inside, every shelf, display and bench full, stays inside its draw budget on a %s', async (building, _size, width, height, sun, weather) => {
   const { calls, triangles } = await measure(width, height, 4, sun, weather, true, building)
   console.info(`[budget] ${building} full, ${width}x${height}: ${calls} calls and ${triangles} triangles`)
 

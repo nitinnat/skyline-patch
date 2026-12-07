@@ -36,6 +36,7 @@ class AreaKind(StrEnum):
     balcony = "balcony"
     bed = "bed"
     indoor = "indoor"
+    nursery = "nursery"
 
 
 class Room(StrEnum):
@@ -87,6 +88,9 @@ class LogAction(StrEnum):
     looked_same = "looked_same"
     looked_worse = "looked_worse"
     picked = "picked"
+    sown = "sown"
+    sprouted = "sprouted"
+    potted_up = "potted_up"
 
 
 def str_enum(enum: type[StrEnum]) -> Enum:

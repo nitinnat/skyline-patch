@@ -8,6 +8,7 @@ import type {
   CataloguePlant,
   FarmOut,
   Feature,
+  Greenhouse,
   IndoorPot,
   Journal,
   Garden,
@@ -19,6 +20,7 @@ import type {
   PairingCode,
   Place,
   PotPhotoOut,
+  Sowing,
   SymptomOut,
   ProfileSummary,
   TodayOut,
@@ -548,6 +550,42 @@ export const demoLand: Land[] = [
 ]
 
 // The map the backend's build_layout draws for the demo garden's two areas.
+export const demoGreenhouse: Greenhouse = {
+  key: 'greenhouse',
+  name: 'Glass greenhouse',
+  level: 6,
+  price: 900,
+  cells: 24,
+  columns: 6,
+  benches: 8,
+  trays: [],
+}
+
+function sowing(
+  plant_id: number,
+  name: string,
+  category: Sowing['category'],
+  first_cell: number,
+  cells: number,
+  more: Partial<Sowing> = {},
+): Sowing {
+  return {
+    plant_id,
+    name,
+    variety: null,
+    category,
+    first_cell,
+    cells,
+    sown_on: '2026-01-01',
+    sprouted_on: null,
+    sprouts_on: null,
+    ready_on: null,
+    phase: 'sown',
+    growth: 0,
+    ...more,
+  }
+}
+
 export const demoFarm: FarmOut = {
   coins: demoGarden.coins,
   xp: demoGarden.xp,
@@ -595,6 +633,7 @@ export const demoFarm: FarmOut = {
     cottage: { x: 3, y: 2, w: 5, h: 3, door: [5, 5] },
     shop: { x: 25, y: 2, w: 5, h: 3, door: [27, 5] },
     shed: { x: 10, y: 2, w: 3, h: 3, door: [11, 5] },
+    greenhouse: null,
     spawn: [5, 6],
   },
   pots: demoGarden.areas.flatMap((area, index) =>
@@ -740,7 +779,48 @@ export const demoFarm: FarmOut = {
     { id: 3, item_key: 'landscape', interior: 'cottage', x: 0, y: 4, turns: 3 },
     { id: 4, item_key: 'sofa', interior: null, x: null, y: null, turns: 0 },
   ],
+  greenhouse: demoGreenhouse,
 }
+
+// A farm with the greenhouse built beside the shed, as build_layout draws it, holding `trays`.
+export const withGreenhouse = (farm: FarmOut, trays: Greenhouse['trays']): FarmOut => ({
+  ...farm,
+  layout: {
+    ...farm.layout,
+    rows: farm.layout.rows.map((row, y) =>
+      y >= 2 && y <= 4 ? `${row.slice(0, 15)}GGGG${row.slice(19)}` : y === 5 ? `${row.slice(0, 17)}p${row.slice(18)}` : row,
+    ),
+    greenhouse: { x: 15, y: 2, w: 4, h: 3, door: [17, 5] },
+  },
+  greenhouse: { ...farm.greenhouse, trays },
+})
+
+// Every bench full, every cell sown, at every stage.
+export const fullTrays: Greenhouse['trays'] = Array.from({ length: 8 }, (_, slot) => ({
+  id: 500 + slot,
+  slot,
+  sowings: (['sown', 'sprouted', 'sprouted', 'ready'] as const).map((phase, k) =>
+    sowing(600 + slot * 4 + k, 'Tomato', 'fruiting', k * 6, 6, { phase, growth: phase === 'ready' ? 1 : k * 0.4 }),
+  ),
+}))
+
+// The demo farm with the greenhouse built, its trays sown at every stage.
+export const demoGreenhouseFarm = withGreenhouse(demoFarm, [
+  {
+    id: 301,
+    slot: 0,
+    sowings: [
+      sowing(401, 'Tomato', 'fruiting', 0, 6, { sown_on: '2026-01-15', sprouts_on: '2026-01-24', ready_on: '2026-02-27' }),
+      sowing(402, 'Basil', 'leafy_herb', 6, 6, { phase: 'sprouted', growth: 0.3, sprouted_on: '2026-01-08', ready_on: '2026-02-10' }),
+      sowing(403, 'Marigold', 'flowering', 12, 4, { sown_on: '2026-01-12' }),
+    ],
+  },
+  {
+    id: 302,
+    slot: 5,
+    sowings: [sowing(404, 'Lettuce', 'leafy_herb', 0, 12, { phase: 'ready', growth: 1, sprouted_on: '2025-12-20', ready_on: '2026-01-14' })],
+  },
+])
 
 // The demo garden with all its land bought, as build_layout draws it.
 export const demoLandFarm: FarmOut = {

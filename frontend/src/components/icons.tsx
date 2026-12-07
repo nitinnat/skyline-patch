@@ -186,6 +186,13 @@ export const ShedIcon = (p: IconProps) => (
   </Line>
 )
 
+export const GreenhouseIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M3.5 11L12 5l8.5 6M5 10v10h14V10" />
+    <path d="M9.5 20v-5.5h5V20M5 14.5h4.5M14.5 14.5H19M12 5v4.5" />
+  </Line>
+)
+
 export const HomeIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M3.5 11L12 4l8.5 7M5.5 9.5V20h13V9.5" />

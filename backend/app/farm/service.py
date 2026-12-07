@@ -16,6 +16,7 @@ from app.farm.layout import Building, FarmLayout, build_layout, can_landscape, c
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
+from app.greenhouse.view import greenhouse_view
 from app.interior.catalogue import FURNITURE
 from app.interior.models import OwnedFurniture
 from app.journal.service import fresh_milestones
@@ -41,14 +42,17 @@ logger = logging.getLogger(__name__)
 
 
 async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
-    areas = await session.execute(
-        select(Area.id, Area.width_ft, Area.depth_ft)
-        .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Area.kind != AreaKind.indoor)
-        .where(Area.id.not_in(bed_areas()))
-        .order_by(Area.sort_order, Area.id)
-    )
+    areas = (
+        await session.execute(
+            select(Area.id, Area.width_ft, Area.depth_ft, Area.kind)
+            .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Area.kind != AreaKind.indoor)
+            .where(Area.id.not_in(bed_areas()))
+            .order_by(Area.sort_order, Area.id)
+        )
+    ).all()
     owned = await session.scalars(select(LandPlot.plot_key).where(LandPlot.garden_id == garden.id))
-    return build_layout(areas.all(), set(owned))
+    yards = [(area_id, width, depth) for area_id, width, depth, kind in areas if kind is not AreaKind.nursery]
+    return build_layout(yards, set(owned), len(yards) < len(areas))
 
 
 async def lock_farm(session: AsyncSession, garden: Garden) -> None:
@@ -86,6 +90,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             select(Pot, Area.room)
             .join(Area)
             .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
+            .where(Area.kind != AreaKind.nursery)
             .order_by(Area.sort_order, Area.id, Pot.id)
             .options(LIVE_PLANTS)
         )
@@ -158,6 +163,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             "cottage": building_out(layout.cottage),
             "shop": building_out(layout.shop),
             "shed": building_out(layout.shed),
+            "greenhouse": layout.greenhouse and building_out(layout.greenhouse),
             "spawn": layout.spawn,
         },
         "pots": [pot_out(pot, at) for pot, room in pots if room is None and (at := on_farm(pot))],
@@ -180,6 +186,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "landscaping": LANDSCAPING,
         "pieces": FURNITURE,
         "furniture": furniture.all(),
+        "greenhouse": await greenhouse_view(session, garden, garden_today(garden.timezone, now)),
     }
 
 

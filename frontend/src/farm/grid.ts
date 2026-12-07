@@ -9,6 +9,7 @@ export type Interaction =
   | { kind: 'shed' }
   | { kind: 'home' }
   | { kind: 'land'; key: string }
+  | { kind: 'greenhouse'; tray?: number }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
 const WALKABLE = 'gpyk'
@@ -131,19 +132,24 @@ const forSale = (farm: FarmOut, at: Point, plot = false) =>
       (same(at, pointOf(land.stake)) || (plot && (within(land.wild, at) || (land.gap !== null && within(land.gap, at))))),
   )
 
+// The buildings standing on the farm, by what their door leads to: the three that are always there, and the greenhouse
+// once it is built. The cottage opens the shop's Home tab.
+const houses = ({ layout }: FarmOut) => [
+  ...BUILDINGS.map((name) => ({ ...layout[name], kind: name === 'cottage' ? ('home' as const) : name })),
+  ...(layout.greenhouse ? [{ ...layout.greenhouse, kind: 'greenhouse' as const }] : []),
+]
+
 // The building or land a tap lands on, by the building's whole footprint or door, or any tile of the land: the panel
-// it opens straight away. The cottage opens the shop's Home tab.
+// it opens straight away.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
-  for (const name of BUILDINGS) {
-    const { door, ...body } = farm.layout[name]
-    if (within(body, tap) || same(tap, pointOf(door))) return { kind: name === 'cottage' ? 'home' : name }
-  }
+  const house = houses(farm).find(({ door, ...body }) => within(body, tap) || same(tap, pointOf(door)))
+  if (house) return { kind: house.kind }
   const land = forSale(farm, tap, true)
   return land ? { kind: 'land', key: land.key } : null
 }
 
 export function tapRoute(farm: FarmOut, blocked: Set<string>, from: Point, tap: Point): Point[] | null {
-  const building = BUILDINGS.map((name) => farm.layout[name]).find((body) => within(body, tap))
+  const building = houses(farm).find((body) => within(body, tap))
   if (building) return findPath(farm, blocked, from, pointOf(building.door))
   const land = forSale(farm, tap, true)
   if (land) return findPath(farm, blocked, from, pointOf(land.stake))
@@ -171,9 +177,8 @@ export const trapped = (farm: FarmOut, blocked: Set<string>, at: Point) =>
   findPath(farm, blocked, at, pointOf(farm.layout.spawn)) === null
 
 export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
-  if (same(at, pointOf(farm.layout.shop.door))) return { kind: 'shop' }
-  if (same(at, pointOf(farm.layout.shed.door))) return { kind: 'shed' }
-  if (same(at, pointOf(farm.layout.cottage.door))) return { kind: 'home' }
+  const house = houses(farm).find(({ door }) => same(at, pointOf(door)))
+  if (house) return { kind: house.kind }
   const land = forSale(farm, at)
   return land ? { kind: 'land', key: land.key } : null
 }

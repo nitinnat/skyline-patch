@@ -14,7 +14,7 @@ from app.catalogue.lookup import OnlinePlant, look_up
 from app.garden.deps import LIVE_PLANTS, POTS
 from app.garden.footprints import Footprint
 from app.garden.schemas import PlantCreate
-from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
+from app.models import Area, AreaKind, Garden, Plant, Pot, Quest, QuestStatus
 from app.profiles.service import get_or_create_profile
 
 logger = logging.getLogger(__name__)
@@ -99,7 +99,7 @@ async def remove_pots(session: AsyncSession, which: ColumnElement[bool], now: da
 
 
 async def garden_tree(session: AsyncSession, garden: Garden) -> Garden:
-    areas = selectinload(Garden.areas.and_(Area.removed_at.is_(None))).options(POTS)
+    areas = selectinload(Garden.areas.and_(Area.removed_at.is_(None), Area.kind != AreaKind.nursery)).options(POTS)
     return (await session.execute(select(Garden).where(Garden.id == garden.id).options(areas))).scalar_one()
 
 

@@ -12,6 +12,7 @@ from app.farm.catalogue import BEDS, ITEMS
 from app.models import Area, AreaKind, CareLog, LogAction, OwnedDecoration, Plant, Pot, PotSize, QuestKind, Stage, Sun
 from app.quests.economy import level_need
 from app.quests.rules import PlantFacts, PotFacts, QuestDraft
+from app.greenhouse.catalogue import GREENHOUSE
 from tests.conftest import DEFAULT_NOW
 from tests.test_farm_api import LEVEL_FOUR_XP, coins, farm, give, place, store
 
@@ -170,6 +171,19 @@ async def test_a_long_bed_turned_stands_on_its_turned_footprint(client, session,
     [pot] = (await farm(client))["pots"]
     assert {tuple(tile) for tile in pot["tiles"]} == {(SPOT[0] + x, SPOT[1] + y) for x in range(4) for y in range(8)}
     assert (pot["w"], pot["h"]) == (4, 8)
+
+
+async def test_neither_a_bed_nor_the_greenhouse_trays_become_a_yard(client, session, garden, area):
+    await give(session, GREENHOUSE.price + 1000, xp=sum(level_need(level) for level in range(1, max(GREENHOUSE.level, 4))))
+    assert (await client.post("/api/greenhouse/build")).status_code == 200
+    bed = await buy_bed(client, session)
+
+    assert (await place(client, bed, (10, 22))).status_code == 200
+
+    payload = await farm(client)
+    assert [yard["area_id"] for yard in payload["layout"]["yards"]] == [area.id]
+    assert payload["layout"]["greenhouse"] is not None
+    assert [pot["id"] for pot in payload["pots"]] == [payload["beds"][0]["pot_id"]]
 
 
 async def test_nothing_else_goes_on_a_bed(client, session, bed):

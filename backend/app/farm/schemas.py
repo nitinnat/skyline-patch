@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.beds.schemas import BedOut
 from app.garden.schemas import Out, PlantLook, Progress
+from app.greenhouse.schemas import GreenhouseOut
 from app.interior.catalogue import Spot as PieceSpot
 from app.interior.grids import InteriorKey
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
@@ -37,6 +38,7 @@ class LayoutOut(BaseModel):
     cottage: BuildingOut
     shop: BuildingOut
     shed: BuildingOut
+    greenhouse: BuildingOut | None
     spawn: tuple[int, int]
 
 
@@ -189,6 +191,7 @@ class FarmOut(Progress):
     landscaping: list[MaterialOut]
     pieces: list[PieceOut]
     furniture: list[FurnitureOut]
+    greenhouse: GreenhouseOut
 
 
 class BuyIn(BaseModel):

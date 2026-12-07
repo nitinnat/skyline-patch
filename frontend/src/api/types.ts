@@ -22,7 +22,13 @@ export type LogAction =
   | 'looked_same'
   | 'looked_worse'
   | 'picked'
-export type CareAction = Exclude<LogAction, 'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked'>
+  | 'sown'
+  | 'sprouted'
+  | 'potted_up'
+export type CareAction = Exclude<
+  LogAction,
+  'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up'
+>
 export type Symptom = 'yellow_leaves' | 'drooping' | 'spots' | 'pests' | 'crispy_edges' | 'not_growing'
 export type Outcome = 'better' | 'same' | 'worse'
 
@@ -147,7 +153,9 @@ export interface TodayPot {
   plants: TodayPlant[]
 }
 
-export interface TodayArea extends Omit<Area, 'pots'> {
+// A greenhouse's seed trays come as an area of their own, a `nursery`, which Setup never shows.
+export interface TodayArea extends Omit<Area, 'pots' | 'kind'> {
+  kind: AreaKind | 'nursery'
   pots: TodayPot[]
 }
 
@@ -392,6 +400,7 @@ export interface Layout {
   cottage: Building
   shop: Building
   shed: Building
+  greenhouse: Building | null
   spawn: [number, number]
 }
 
@@ -593,6 +602,47 @@ export interface FarmOut extends Progress {
   landscaping: Material[]
   pieces: Piece[]
   furniture: Furniture[]
+  greenhouse: Greenhouse
+}
+
+export type SowingPhase = 'sown' | 'sprouted' | 'ready'
+
+// Seeds in a run of tray cells. The expected days are the catalogue's estimates, null where it has no numbers;
+// `growth` runs from 0 as they come up to 1 when they are ready to pot up.
+export interface Sowing {
+  plant_id: number
+  name: string
+  variety: string | null
+  category: Category
+  first_cell: number
+  cells: number
+  sown_on: string
+  sprouted_on: string | null
+  sprouts_on: string | null
+  ready_on: string | null
+  phase: SowingPhase
+  growth: number
+}
+
+// A seed tray is a pot in the greenhouse; `slot` is its place on the benches.
+export interface Tray {
+  id: number
+  slot: number
+  sowings: Sowing[]
+}
+
+export interface Greenhouse extends HomeUpgrade {
+  cells: number
+  columns: number
+  benches: number
+  trays: Tray[]
+}
+
+export interface SowIn {
+  catalogue_key: string
+  variety?: string | null
+  cells: number
+  sown_on?: string
 }
 
 export type Access = 'local' | 'paired' | 'none'

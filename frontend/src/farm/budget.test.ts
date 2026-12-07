@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut, LandscapeTile, WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
-import { demoFarm, demoLandFarm, demoWeatherNow, server } from '../test/handlers'
+import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
@@ -226,6 +226,19 @@ test.each(
   expect(after.unnamed, 'every mesh is named, or sits in something named, so a budget report can say what it is').toEqual([])
 })
 
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('the glass greenhouse, every bench full, adds no more than eight draw calls to the worst farm on a %s', async (_size, width, height) => {
+  const before = await measure(width, height, 'summer', landscaped(fullFarm(undefined, demoLandFarm)))
+  const after = await measure(width, height, 'summer', landscaped(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays))))
+  console.info(`[budget] greenhouse: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  expect(after.calls - before.calls).toBeLessThanOrEqual(8)
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
+  expect(after.unnamed).toEqual([])
+})
+
 test('the count is the same on every run', async () => {
   expect(await measure(1440, 900, 'autumn')).toEqual(await measure(1440, 900, 'autumn'))
 })
@@ -260,12 +273,13 @@ test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, 
 test.each([
   ['laptop', 1440, 900],
   ['phone', 390, 844],
-] as const)('two vegetable beds planted in every square, all land bought, stay inside the draw budget on a %s', async (_size, width, height) => {
-  const before = await measure(width, height, 'summer', fullFarm(undefined, demoLandFarm))
-  const after = await measure(width, height, 'summer', plantedBeds(fullFarm(undefined, demoLandFarm), 'blooming'))
+] as const)('two vegetable beds planted in every square beside a full greenhouse, on the worst farm, stay inside the draw budget on a %s', async (_size, width, height) => {
+  const worst = fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays))
+  const before = await measure(width, height, 'summer', landscaped(worst))
+  const after = await measure(width, height, 'summer', landscaped(plantedBeds(worst, 'blooming')))
   console.info(`[budget] beds ${width}x${height}: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
 
   expect(after.calls - before.calls).toBeLessThanOrEqual(12)
-  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
   expect(after.unnamed).toEqual([])
 })

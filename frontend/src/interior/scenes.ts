@@ -28,6 +28,11 @@ export function sceneStep(state: SceneState, event: SceneEvent): SceneState {
 }
 
 // The farm doors that lead inside.
-const INSIDE: Partial<Record<Interaction['kind'], InteriorKey>> = { home: 'cottage', shed: 'shed', shop: 'shop' }
+const INSIDE: Partial<Record<Interaction['kind'], InteriorKey>> = {
+  home: 'cottage',
+  shed: 'shed',
+  shop: 'shop',
+  greenhouse: 'greenhouse',
+}
 
 export const interiorFor = (interaction: Interaction | null) => (interaction && INSIDE[interaction.kind]) ?? null

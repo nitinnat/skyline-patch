@@ -64,7 +64,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
       stop = startInterior(parent, state.at, kept.farm, where, { ...kept, season: start.season.season })
       bridge.emit('place-changed', { kind: 'inside', key: state.at, name: INTERIORS[state.at].plan.name })
     } else if (before.kind === 'leaving') {
-      const at = pointOf(kept.farm.layout[before.from].door)
+      const at = pointOf(kept.farm.layout[before.from]?.door ?? kept.farm.layout.spawn)
       stop = startFarm(parent, kept.farm, where, { ...start, editing: kept.editing, placing: kept.placing, at })
       bridge.emit('place-changed', { kind: 'farm' })
     }

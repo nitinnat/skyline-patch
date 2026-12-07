@@ -43,6 +43,7 @@ import type {
   PotPhotoOut,
   ProfilePatch,
   Sighting,
+  SowIn,
   Symptom,
   SymptomOut,
   TodayOut,
@@ -167,6 +168,13 @@ export const api = {
   placePiece: (id: number, spot: { interior: InteriorKey; x: number; y: number; turns: number }) =>
     send<Furniture>('POST', `/farm/furniture/${id}/place`, spot),
   storePiece: (id: number) => json<Furniture>(`/farm/furniture/${id}/store`, { method: 'POST' }),
+  buildGreenhouse: () => json<{ coins: number }>('/greenhouse/build', { method: 'POST' }),
+  addTray: () => json<{ id: number; slot: number }>('/greenhouse/trays', { method: 'POST' }),
+  sow: (trayId: number, body: SowIn) =>
+    send<{ plant_id: number; first_cell: number }>('POST', `/greenhouse/trays/${trayId}/sowings`, body),
+  markSprouted: (plantId: number) => request(`/greenhouse/sowings/${plantId}/sprouted`, { method: 'POST' }),
+  potUp: (plantId: number, potId: number) =>
+    send<{ plant_id: number; pot_id: number }>('POST', `/greenhouse/sowings/${plantId}/pot-up`, { pot_id: potId }),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
   getAccess: () => json<AccessOut>('/pairing'),

@@ -74,6 +74,7 @@ const farm: FarmOut = {
     cottage: { x: 1, y: 1, w: 1, h: 1, door: [1, 2] },
     shop: { x: 3, y: 1, w: 3, h: 1, door: [4, 2] },
     shed: { x: 7, y: 1, w: 1, h: 1, door: [7, 2] },
+    greenhouse: null,
     spawn: [1, 3],
   },
   pots: [pot(1, 3, 5), pot(2, 5, 6)],
@@ -88,6 +89,7 @@ const farm: FarmOut = {
   landscaping: demoFarm.landscaping,
   pieces: demoFarm.pieces,
   furniture: [],
+  greenhouse: demoFarm.greenhouse,
 }
 const walled: FarmOut = { ...farm, layout: { ...farm.layout, rows: NO_GATE } }
 const crowded: FarmOut = { ...farm, pots: [pot(1, 4, 6), pot(2, 3, 6), pot(3, 5, 6), pot(4, 4, 5)] }
