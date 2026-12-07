@@ -4,7 +4,7 @@ import { yawOf } from '../farm/turns'
 import { SOIL_Y } from './bedModel'
 
 const FLASH_S = 1.6
-const PEAK = 0.55
+const PEAK = 0.4
 // How far inside the view's edges a bed must be for its flash to be seen.
 const IN_VIEW = 0.85
 
