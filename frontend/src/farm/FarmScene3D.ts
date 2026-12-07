@@ -1657,8 +1657,8 @@ export class FarmScene3D implements Surface {
     this.models = new Map()
     const pots = this.plan.pots.map((planned) => {
       const { pot, x, z, bed } = planned
-      const sheltered = this.cloches.get(pot.id) ?? pot.sheltered
-      const model = this.beds.model(planned, this.farm, this.season) ?? potModel({ ...planned, pot: { ...pot, sheltered } }, this.season)
+      const shown = { ...planned, pot: { ...pot, sheltered: this.cloches.get(pot.id) ?? pot.sheltered } }
+      const model = this.beds.model(shown, this.farm, this.season) ?? potModel(shown, this.season)
       model.position.set(x, bed ? 0.02 : 0.05, z)
       model.userData.tile = { x: pot.tile_x, y: pot.tile_y }
       model.userData.rest = model.position.y
