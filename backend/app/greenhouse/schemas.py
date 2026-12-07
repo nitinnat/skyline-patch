@@ -3,6 +3,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from app.catalogue.schemas import Light
 from app.garden.schemas import Variety
 from app.greenhouse.catalogue import TRAY_CELLS
 from app.greenhouse.timing import Phase
@@ -48,6 +49,8 @@ class SowingOut(BaseModel):
     cells: int
     sown_on: date
     sprouted_on: date | None
+    light: Light | None
+    spread_in: float | None
     sprouts_on: date | None
     ready_on: date | None
     phase: Phase

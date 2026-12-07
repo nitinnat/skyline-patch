@@ -7,6 +7,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.beds.store import bed_areas
 from app.clock import garden_today
 from app.farm.catalogue import GREENHOUSE
 from app.farm.service import lock_farm, reconcile_decorations
@@ -155,6 +156,8 @@ async def pot_up(session: AsyncSession, garden: Garden, plant_id: int, pot_id: i
     )
     if target is None:
         raise HTTPException(404, "Pot not found.")
+    if await session.scalar(bed_areas().where(Pot.id == target)) is not None:
+        raise HTTPException(409, "Plant seedlings out in a vegetable bed from the bed itself.")
     await lock_pot(session, target)
     moved = await session.scalar(
         update(Plant)

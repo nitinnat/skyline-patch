@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import select, update
 
+from app.beds.models import RaisedBed
 from app.catalogue import get as catalogue_entry
 from app.farm.catalogue import GREENHOUSE
 from app.farm.layout import GREENHOUSE_W, build_layout
@@ -14,6 +15,8 @@ from app.models import Area, AreaKind, CareLog, Garden, LogAction, OwnedDecorati
 from app.quests.economy import level_need
 from app.quests.rules import PlantFacts, PotFacts, watering_interval_days
 from tests.conftest import DEFAULT_NOW
+from tests.test_beds import SPOT, buy_bed
+from tests.test_farm_api import place
 
 TODAY = date(2026, 1, 15)
 TOMATO = catalogue_entry("tomato").growth
@@ -178,6 +181,15 @@ async def test_sowing_fills_cells_and_follows_the_catalogue(client, session, tra
     assert await session.scalar(select(CareLog.action).where(CareLog.plant_id == plant.id)) is LogAction.sown
 
 
+async def test_a_sowing_says_the_light_and_room_its_seedlings_will_want(client, tray):
+    await sow(client, tray, "tomato")
+    tomato = catalogue_entry("tomato")
+
+    [sowing] = (await greenhouse(client))["trays"][0]["sowings"]
+
+    assert (sowing["light"], sowing["spread_in"]) == (tomato.light, tomato.look.spread_in)
+
+
 async def test_a_sowing_needs_room_a_real_plant_and_a_day_already_come(client, tray):
     await sow(client, tray, cells=TRAY_CELLS - 2)
 
@@ -285,3 +297,18 @@ async def test_seedlings_only_pot_up_into_a_real_pot_of_this_garden(client, sess
     nowhere = await client.post(f"/api/greenhouse/sowings/{plant_id}/pot-up", json={"pot_id": 999})
 
     assert (into_tray.status_code, nowhere.status_code) == (404, 404)
+
+
+async def test_seedlings_go_into_a_vegetable_bed_from_the_bed_not_by_potting_up(client, session, tray, set_now):
+    plant_id = (await sow(client, tray)).json()["plant_id"]
+    await give(session, 2000)
+    bed = await buy_bed(client, session)
+    assert (await place(client, bed, SPOT)).status_code == 200
+    bed_pot = await session.scalar(select(RaisedBed.pot_id).where(RaisedBed.decoration_id == bed.id))
+    set_now(DEFAULT_NOW + timedelta(days=30))
+
+    refused = await client.post(f"/api/greenhouse/sowings/{plant_id}/pot-up", json={"pot_id": bed_pot})
+
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": "Plant seedlings out in a vegetable bed from the bed itself."}
+    assert await session.scalar(select(Plant.pot_id).where(Plant.id == plant_id)) == tray
