@@ -202,9 +202,11 @@ async def test_three_vegetables_share_the_bed_and_show_on_the_farm(client, sessi
     for key, x in (("tomato", 0), ("lettuce", 1), ("carrot", 2)):
         assert (await plant(client, bed, key, x=x, start="plant_out" if key == "tomato" else "sow")).status_code == 201
 
+    await client.get("/api/today")
     payload = await farm(client)
     [pot] = payload["pots"]
     assert [plant["name"] for plant in pot["plants"]] == ["Tomato", "Lettuce", "Carrot"]
+    assert pot["open_quests"] == ["Water the Vegetable bed", "Look in on the Tomato"]
     assert [(row["x"], row["count"]) for row in payload["beds"][0]["plantings"]] == [(0, 1), (1, 4), (2, 16)]
     assert payload["beds"][0]["plantings"][0]["planted_out_on"] == "2026-01-15"
 
@@ -278,7 +280,7 @@ async def test_three_plantings_get_one_water_quest_for_the_whole_bed(client, ses
     payload = (await client.get("/api/today")).json()
 
     water = [quest for quest in payload["quests"] if quest["kind"] == "water"]
-    assert len(water) == 1
+    assert len(water) == 1 and water[0]["title"] == "Water the Vegetable bed"
     assert water[0]["reason"] == "The Vegetable bed is due for water. Check the soil first, then water the whole bed."
     assert [quest["kind"] for quest in payload["quests"]] == ["water", "look_in"]
 

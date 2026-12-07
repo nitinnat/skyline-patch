@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, UploadFile
 from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.beds.store import load_beds
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.models import Area, Garden, Plant, Pot, Quest, QuestStatus
@@ -65,6 +66,7 @@ async def read_today(
         .where(Plant.removed_at.is_(None))
         .order_by(Quest.status != QuestStatus.open, Quest.id)
     )
+    beds = {bed.pot_id: bed.area.name for bed in await load_beds(session, garden)}
     payload = TodayOut.model_validate(
         {
             "garden": garden,
@@ -72,7 +74,10 @@ async def read_today(
             "headline": headline(synced.weather, synced.today),
             "weather": synced.weather.get(synced.today),
             "areas": areas.all(),
-            "quests": [{**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back)} for row in quests],
+            "quests": [
+                {**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back, beds.get(row.pot_id))}
+                for row in quests
+            ],
         }
     )
     resting = {pot.id: rest_reason(pot, synced.weather, synced.today) for pot in synced.pots}

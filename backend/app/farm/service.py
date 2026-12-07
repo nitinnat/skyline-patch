@@ -105,10 +105,12 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         .where(Quest.status == QuestStatus.open, Plant.removed_at.is_(None))
         .order_by(Quest.id)
     )
+    beds = await load_beds(session, garden)
+    bed_names = {bed.pot_id: bed.area.name for bed in beds}
     open_quests = defaultdict(list)
     open_kinds = defaultdict(list)
     for pot_id, kind, plant_name in quests:
-        open_quests[pot_id].append(quest_title(kind, plant_name))
+        open_quests[pot_id].append(quest_title(kind, plant_name, bed=bed_names.get(pot_id)))
         open_kinds[pot_id].append(kind)
     decorations = await session.scalars(
         select(OwnedDecoration).where(OwnedDecoration.garden_id == garden.id).order_by(OwnedDecoration.id)
@@ -118,7 +120,6 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     )
     areas = await session.execute(select(Area.id, Area.name, Area.kind).where(Area.garden_id == garden.id))
     area_of = {row.id: row for row in areas}
-    beds = await load_beds(session, garden)
     bed_at = {bed.pot_id: bed.footprint for bed in beds}
 
     def on_farm(pot: Pot) -> Footprint | None:
