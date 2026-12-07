@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useReducer, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useToday } from '../api/queries'
 import type { Quest } from '../api/types'
 import { useEased } from '../components/CoinCounter'
-import { CoinIcon, LeafIcon, SunIcon } from '../components/icons'
+import { CoinIcon, LeafIcon, MARK_TINTS, MarkIcon, SunIcon } from '../components/icons'
 import { buzz, play } from '../components/sound'
 import { Button } from '../components/ui'
 import { type CareEvents, QuestCard, questAnswers, useCare } from '../garden/care'
+import { count, plantNames } from '../labels'
 import { bridge } from './bridge'
 import type { Moment } from './rewards'
-import { ahead, type Round, roundReducer } from './round'
+import { ahead, asked, progress, type Round, roundReducer } from './round'
 
-// Runs the round against the scene: each walk asks it for the nearest pot left, its arrival asks that pot's quests,
-// and the view it held comes back once the round ends, finished or left.
+// Runs the round against the scene: each walk asks it for the nearest pot left, which it names back, its arrival asks
+// that pot's quests, and the view it held comes back once the round ends, finished or left.
 export function useRound(quests: Quest[] | undefined, blocked: boolean, add: (moment: Moment) => void) {
   const [round, dispatch] = useReducer(roundReducer, { phase: 'off' })
   const active = round.phase === 'walking' || round.phase === 'asking'
@@ -20,6 +22,7 @@ export function useRound(quests: Quest[] | undefined, blocked: boolean, add: (mo
     if (quests) dispatch({ type: 'sync', quests })
   }, [quests])
   useEffect(() => bridge.on('round-at', (potId) => dispatch({ type: 'arrived', potId })), [])
+  useEffect(() => bridge.on('round-next', (potId) => dispatch({ type: 'heading', potId })), [])
   useEffect(() => {
     if (toward) bridge.emit('round-to', toward)
   }, [toward])
@@ -50,9 +53,39 @@ export function useRound(quests: Quest[] | undefined, blocked: boolean, add: (mo
     leave: useCallback(() => {
       play('close')
       dispatch({ type: 'leave' })
-      add({ kind: 'toast', id: performance.now(), message: 'Round ended. The rest wait in Today.', coins: 0 })
-    }, [add]),
+    }, []),
   }
+}
+
+// Between stops: the plants he is walking to and what they will be asked, on one line.
+function Heading({ round }: { round: Round & { phase: 'walking' } }) {
+  const pot = useToday()
+    .data?.areas.flatMap(({ pots }) => pots)
+    .find(({ id }) => id === round.next)
+  const there = ahead(round).filter(({ pot_id }) => pot_id === round.next)
+  return (
+    <div className="flex min-h-11 items-center gap-3 px-1">
+      <LeafIcon size={22} className="shrink-0 animate-breathe motion-reduce:animate-none" />
+      {pot ? (
+        <>
+          <p className="grid min-w-0 flex-1 leading-tight">
+            <span className="text-sm font-semibold text-ink-soft">Next</span>
+            <span className="truncate font-extrabold">{plantNames(pot.plants)}</span>
+          </p>
+          <span className="flex shrink-0 items-center gap-1">
+            {[...new Set(there.map(({ kind }) => kind))].map((kind) => (
+              <span key={kind} aria-hidden className={`grid size-7 place-items-center rounded-lg ${MARK_TINTS[kind]}`}>
+                <MarkIcon mark={kind} size={18} />
+              </span>
+            ))}
+            <span className="pl-1 text-sm font-semibold text-ink-soft">{count(there.length, 'quest')}</span>
+          </span>
+        </>
+      ) : (
+        <p className="font-bold text-ink-soft">On to the next plant</p>
+      )}
+    </div>
+  )
 }
 
 function RoundQuest({ quest, events }: { quest: Quest; events: CareEvents }) {
@@ -83,9 +116,7 @@ export function RoundCard({
   onSkip: () => void
   onLeave: () => void
 }) {
-  const total = round.quests.length
-  const settled = round.done.length + round.skipped.length
-  const here = round.phase === 'asking' ? ahead(round).find(({ pot_id }) => pot_id === round.potId) : undefined
+  const { at, of } = progress(round)
   return (
     <section
       aria-label="Morning round"
@@ -95,12 +126,12 @@ export function RoundCard({
         <div className="grid flex-1 gap-1.5">
           <p className="flex items-baseline justify-between text-sm font-extrabold">
             Morning round
-            <span className="tabular text-ink-soft">{`${Math.min(settled + 1, total)} of ${total}`}</span>
+            <span className="tabular text-ink-soft">{`${at} of ${of}`}</span>
           </p>
           <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]">
             <div
               className="h-full origin-left rounded-full bg-linear-to-r from-leaf to-[#6fb35a] transition-transform duration-700 ease-(--ease-out)"
-              style={{ transform: `scaleX(${settled / total})` }}
+              style={{ transform: `scaleX(${(at - 1) / of})` }}
             />
           </div>
         </div>
@@ -109,22 +140,21 @@ export function RoundCard({
         </Button>
       </div>
       <div
-        key={here?.id ?? 'walking'}
+        key={round.phase === 'asking' ? round.potId : `to-${round.next}`}
         aria-live="polite"
-        className="grid min-h-[7.5rem] content-center gap-1 transition-[opacity,translate] duration-250 ease-(--ease-out) starting:translate-y-1.5 starting:opacity-0 motion-reduce:starting:translate-y-0"
+        className="grid gap-1.5 transition-[opacity,translate] duration-250 ease-(--ease-out) starting:translate-y-1.5 starting:opacity-0 motion-reduce:starting:translate-y-0"
       >
-        {here ? (
+        {round.phase === 'asking' ? (
           <>
-            <RoundQuest quest={here} events={events} />
+            {asked(round).map((quest) => (
+              <RoundQuest key={quest.id} quest={quest} events={events} />
+            ))}
             <Button look="ghost" size="sm" className="justify-self-center" onClick={onSkip}>
               Not now, next plant
             </Button>
           </>
         ) : (
-          <p className="flex items-center justify-center gap-2.5 font-bold text-ink-soft">
-            <LeafIcon size={22} className="animate-breathe motion-reduce:animate-none" />
-            On to the next plant
-          </p>
+          <Heading round={round} />
         )}
       </div>
     </section>
@@ -134,7 +164,8 @@ export function RoundCard({
 const HOLD_MS = 3400
 const LEAVE_MS = 200
 
-// The round's finish: the farm warms with light for a breath while the tally rises over it, then both let go.
+// The round's finish, however it ended: the farm warms with light for a breath while the tally rises over it, then
+// both let go. A round that answered nothing ends on a quiet word instead.
 export function RoundFinish({
   looked,
   of,
@@ -149,6 +180,7 @@ export function RoundFinish({
   const [leaving, setLeaving] = useState(false)
   const [target, setTarget] = useState(0)
   const shown = Math.round(useEased(target, 700))
+  const none = looked === 0
   useEffect(() => {
     const count = setTimeout(() => setTarget(coins), 280)
     const hold = setTimeout(() => setLeaving(true), HOLD_MS)
@@ -164,10 +196,12 @@ export function RoundFinish({
   }, [leaving, onDone])
   return createPortal(
     <div className="pointer-events-none fixed inset-0 z-40">
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgb(255_238_186/0.7),rgb(255_222_140/0.32)_50%,transparent_80%)] mix-blend-screen animate-[brighten_1900ms_var(--ease-out)_both]"
-      />
+      {!none && (
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgb(255_238_186/0.7),rgb(255_222_140/0.32)_50%,transparent_80%)] mix-blend-screen animate-[brighten_1900ms_var(--ease-out)_both]"
+        />
+      )}
       <div className="absolute inset-x-4 top-[calc(var(--hud-bottom,6rem)+1.75rem)] flex justify-center">
         <button
           type="button"
@@ -180,26 +214,38 @@ export function RoundFinish({
             (leaving ? 'scale-[0.98] opacity-0 duration-200 ease-(--ease-out)' : '')
           }
         >
-          <span className="relative grid size-13 shrink-0 animate-pop place-items-center rounded-full bg-coin-soft ring-4 ring-coin/15 [animation-delay:140ms] motion-reduce:animate-none">
-            <SunIcon size={34} />
-            <span aria-hidden className="absolute inset-0">
-              {[0, 1, 2, 3, 4].map((k) => (
-                <span
-                  key={k}
-                  className="absolute size-1.5 rounded-full bg-coin animate-[sparkle_1400ms_var(--ease-out)_both] motion-reduce:hidden"
-                  style={{
-                    left: `${[8, 78, 44, 92, 0][k]}%`,
-                    top: `${[18, 8, 88, 60, 66][k]}%`,
-                    animationDelay: `${[260, 300, 360, 410, 470][k]}ms`,
-                  }}
-                />
-              ))}
-            </span>
+          <span
+            className={
+              'relative grid size-13 shrink-0 animate-pop place-items-center rounded-full ring-4 [animation-delay:140ms] motion-reduce:animate-none ' +
+              (none ? 'bg-leaf-soft ring-leaf/15' : 'bg-coin-soft ring-coin/15')
+            }
+          >
+            {none ? <LeafIcon size={30} /> : <SunIcon size={34} />}
+            {!none && (
+              <span aria-hidden className="absolute inset-0">
+                {[0, 1, 2, 3, 4].map((k) => (
+                  <span
+                    key={k}
+                    className="absolute size-1.5 rounded-full bg-coin animate-[sparkle_1400ms_var(--ease-out)_both] motion-reduce:hidden"
+                    style={{
+                      left: `${[8, 78, 44, 92, 0][k]}%`,
+                      top: `${[18, 8, 88, 60, 66][k]}%`,
+                      animationDelay: `${[260, 300, 360, 410, 470][k]}ms`,
+                    }}
+                  />
+                ))}
+              </span>
+            )}
           </span>
           <span className="grid gap-0.5">
             <span className="font-display text-[1.375rem] leading-tight font-semibold">
-              {looked === of ? `All ${of} looked after` : `${looked} looked after`}
+              {none ? 'Round ended' : looked === of ? `All ${of} looked after` : `${looked} of ${of} looked after`}
             </span>
+            {looked < of && (
+              <span className="text-sm font-semibold text-ink-soft">
+                {none ? 'Everything waits in Today. No rush.' : 'The rest wait in Today.'}
+              </span>
+            )}
             {coins > 0 && (
               <span className="tabular flex items-center gap-1 font-extrabold text-[#7a5408]">
                 <CoinIcon size={18} />

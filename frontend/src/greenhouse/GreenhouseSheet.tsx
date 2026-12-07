@@ -9,19 +9,37 @@ import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText, Field } from '../components/ui'
 import { count, plantNames } from '../labels'
-import { freeRun, PHASE_TINTS, sowingLines } from './sowings'
+import { EMPTY_TINT, freeRun, PHASE_TINTS, sowingLines } from './sowings'
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+// Enough seeds to choose from while the sowing form stays on a phone's screen.
+const SEED_HITS = 8
+const KEY = [
+  ['Empty', EMPTY_TINT],
+  ['Sown', PHASE_TINTS.sown],
+  ['Up', PHASE_TINTS.sprouted],
+  ['Ready', PHASE_TINTS.ready],
+]
 
-// The tray's cells in rows, each tinted by what is sown in it and how far it has come.
+// The tray's cells in rows, each tinted by what is sown in it and how far it has come, with a key to the tints.
 function Cells({ tray, greenhouse }: { tray: Tray; greenhouse: Greenhouse }) {
   const sownIn = (at: number) => tray.sowings.find(({ first_cell, cells }) => at >= first_cell && at < first_cell + cells)
   return (
-    <div className="grid gap-0.5 rounded-[0.6rem] bg-[#2f3331] p-1" style={{ gridTemplateColumns: `repeat(${greenhouse.columns}, 1fr)` }} aria-hidden>
-      {Array.from({ length: greenhouse.cells }, (_, at) => {
-        const sown = sownIn(at)
-        return <span key={at} className={`aspect-square rounded-[0.2rem] ${sown ? PHASE_TINTS[sown.phase] : 'bg-[#4a3426]'}`} />
-      })}
+    <div className="grid gap-1.5">
+      <div className="grid gap-0.5 rounded-[0.6rem] bg-[#2f3331] p-1" style={{ gridTemplateColumns: `repeat(${greenhouse.columns}, 1fr)` }} aria-hidden>
+        {Array.from({ length: greenhouse.cells }, (_, at) => {
+          const sown = sownIn(at)
+          return <span key={at} className={`aspect-square rounded-[0.2rem] ${sown ? PHASE_TINTS[sown.phase] : EMPTY_TINT}`} />
+        })}
+      </div>
+      <ul aria-label="What the colours mean" className="flex flex-wrap gap-x-3 gap-y-1 px-0.5 text-xs font-bold text-ink-soft">
+        {KEY.map(([label, tint]) => (
+          <li key={label} className="flex items-center gap-1.5">
+            <span className={`size-2.5 rounded-[0.15rem] ring-1 ring-black/10 ${tint}`} aria-hidden />
+            {label}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -35,8 +53,8 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
   const [cells, setCells] = useState(Math.min(6, most))
   const [day, setDay] = useState(today)
   const found = useQuery({
-    queryKey: ['catalogue', query],
-    queryFn: () => api.searchCatalogue(query),
+    queryKey: ['catalogue', 'seeds', query],
+    queryFn: () => api.searchCatalogue(query, { limit: SEED_HITS }),
     enabled: query.trim().length > 1 && !chosen,
     placeholderData: keepPreviousData,
   })
@@ -134,7 +152,9 @@ function PotPicker({ sowing, today, onDone }: { sowing: Sowing; today: TodayOut 
     onError: () => play('deny'),
   })
   const shown = useRef<HTMLDivElement>(null)
-  useEffect(() => shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [])
+  useEffect(() => {
+    shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [])
   const areas = today?.areas.filter(({ kind }) => kind !== 'nursery') ?? []
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
   return (

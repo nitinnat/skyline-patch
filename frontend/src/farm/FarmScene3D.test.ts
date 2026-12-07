@@ -590,6 +590,30 @@ test('answered quests are visited in the order answered', () => {
   expect(splash.mock.calls).toEqual([[second.id], [first.id]])
 })
 
+test("a round's stop names its pot, rings it once he is there, and ending the round stops him and lets the ring go", () => {
+  const { scene, stage } = mount()
+  const [, second] = demoFarm.pots
+  const heading: number[] = []
+  const arrived: number[] = []
+  offs.push(bridge.on('round-next', (potId) => heading.push(potId)), bridge.on('round-at', (potId) => arrived.push(potId)))
+  const ring = () => stage.scene.getObjectByName('round-mark')
+
+  scene.stopAt([second.id])
+  expect(heading).toEqual([second.id])
+  expect(ring()?.visible).toBe(false)
+  run(scene, 30)
+  expect(arrived).toEqual([second.id])
+  expect(ring()?.visible).toBe(true)
+  expect(ring()?.position.x).toBe(second.tile_x + second.w / 2)
+
+  scene.stopAt([first.id])
+  expect(ring()?.visible).toBe(false)
+  scene.endRound()
+  run(scene, 30)
+  expect(arrived).toEqual([second.id])
+  expect(ring()?.visible).toBe(false)
+})
+
 test('tapping the ground cancels the queued visits', () => {
   const { scene } = mount()
   const [, second] = demoFarm.pots
@@ -1546,17 +1570,20 @@ test('Landscape eases to a yard zoom about the middle of the view instead of the
   expect(placed(scene)).toEqual(painted)
 })
 
-test('the yard switch shows the yard nearest the middle of the view, also while the camera follows him out of the cottage', () => {
+test('the yard switch shows the yard nearest the middle of the view, also as he comes back out of the cottage', () => {
   const farm = structuredClone(demoFarm)
   const [near, far] = farm.layout.yards
   for (const pot of farm.pots) pot.open_quest_kinds = pot.tile_x >= far.x ? ['water'] : []
+  const before = mount(farm, 'summer', PHONE).scene
+  before.focusYard(near.area_id)
+  run(before, 3)
   const { scene } = mount(farm, 'summer', PHONE)
   const heard: number[] = []
   offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
 
   scene.focusYard(far.area_id)
   run(scene, 3)
-  scene.arriveAt({ x: 5, y: 5 })
+  scene.arriveAt({ x: 5, y: 5 }, before.camera.snapshot())
   run(scene, 3)
 
   expect(heard.at(-1)).toBe(near.area_id)
@@ -1607,7 +1634,44 @@ test('coming back out of a building keeps the farm zoom he went in with', () => 
   run(back.scene, 2)
 
   expect(back.scene.camera.distance).toBeCloseTo(saved.distance, 2)
-  expect(back.scene.camera.mode.kind).toBe('follow')
+})
+
+test.each([
+  ['zoomed out', (scene: FarmScene3D) => scene.zoomBy(1.4)],
+  ['showing the whole farm', (scene: FarmScene3D) => scene.overview()],
+  [
+    'following him after a walk',
+    (scene: FarmScene3D) => {
+      vi.spyOn(scene, 'tileUnder').mockReturnValueOnce({ x: 20, y: 16 })
+      scene.tap(400, 300)
+      run(scene, 8)
+    },
+  ],
+])('walking into the cottage by a tap from a view %s and back out returns that exact view, zoom included', (_, look) => {
+  const LAPTOP: [number, number] = [1280, 800]
+  const hud = { left: 0, right: 0, top: 96, bottom: 84 }
+  const { scene } = mount(structuredClone(demoFarm), 'summer', LAPTOP)
+  scene.setInset(hud)
+  look(scene)
+  run(scene, 3)
+  const before = placed(scene)
+  const enter = vi.fn()
+  offs.push(bridge.on('enter-building', enter))
+  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 4, y: 3 })
+
+  scene.tap(400, 300)
+  while (!enter.mock.calls.length) scene.tick(1 / 30)
+  run(scene, FADE_MS / 1000)
+  const saved = scene.camera.snapshot()
+
+  const back = mount(structuredClone(demoFarm), 'summer', LAPTOP)
+  back.scene.arriveAt({ x: 5, y: 5 }, saved)
+  back.scene.setInset(hud)
+  run(back.scene, 3)
+
+  expect(back.scene.camera.distance).toBeCloseTo(before.distance, 2)
+  expect(back.scene.camera.focus.x).toBeCloseTo(before.focus.x, 2)
+  expect(back.scene.camera.focus.z).toBeCloseTo(before.focus.z, 2)
 })
 
 test('coming back out of the shed with a piece to place keeps the farm zoom, not the new scene\'s first framing', () => {

@@ -14,8 +14,8 @@ router = APIRouter()
 
 
 @router.get("/catalogue", response_model=list[CatalogueHit])
-async def search_catalogue(q: str = "", limit: Annotated[int, Query(ge=1, le=50)] = 20) -> list[Entry]:
-    return search(q, limit)
+async def search_catalogue(q: str = "", limit: Annotated[int, Query(ge=1, le=50)] = 20, seeds: bool = False) -> list[Entry]:
+    return search(q, limit, seeds)
 
 
 @router.get("/plant-search")

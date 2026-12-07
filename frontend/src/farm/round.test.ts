@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Quest } from '../api/types'
-import { type Round, type RoundAction, roundReducer } from './round'
+import { asked, progress, type Round, type RoundAction, roundReducer, roundStops } from './round'
 
 const quest = (id: number, potId: number, coins = 10, status: Quest['status'] = 'open'): Quest => ({
   id,
@@ -20,7 +20,7 @@ const run = (actions: RoundAction[], from: Round = { phase: 'off' }) => actions.
 const start: RoundAction = { type: 'start', quests: today }
 
 test('a round starts walking towards every pot with an open quest, and nothing starts without one', () => {
-  expect(run([start])).toMatchObject({ phase: 'walking', toward: [7, 8, 9] })
+  expect(run([start])).toMatchObject({ phase: 'walking', toward: [7, 8, 9], next: null })
   expect(run([{ type: 'start', quests: [quest(5, 1, 10, 'done')] }])).toEqual({ phase: 'off' })
 })
 
@@ -44,7 +44,7 @@ test('every quest answered finishes the round with what it paid', () => {
     { type: 'arrived', potId: 9 },
     { type: 'sync', quests: answered(1, 2, 3, 4) },
   ])
-  expect(round).toEqual({ phase: 'finished', looked: 4, of: 4, coins: 40 })
+  expect(round).toEqual({ phase: 'finished', looked: 3, of: 3, coins: 40 })
   expect(run([{ type: 'closed' }], round)).toEqual({ phase: 'off' })
 })
 
@@ -58,21 +58,58 @@ test('skipping a pot passes it by without guilt; the finish counts only what was
     { type: 'arrived', potId: 9 },
     { type: 'skip' },
   ])
-  expect(round).toEqual({ phase: 'finished', looked: 1, of: 4, coins: 10 })
+  expect(round).toEqual({ phase: 'finished', looked: 1, of: 3, coins: 10 })
 })
 
-test('a round where nothing was answered ends quietly', () => {
+test('a round where nothing was answered still finishes, with nothing owed', () => {
   const round = run([start, { type: 'arrived', potId: 7 }, { type: 'skip' }])
   expect(run([{ type: 'arrived', potId: 8 }, { type: 'skip' }, { type: 'arrived', potId: 9 }, { type: 'skip' }], round)).toEqual({
-    phase: 'off',
+    phase: 'finished',
+    looked: 0,
+    of: 3,
+    coins: 0,
   })
 })
 
-test('leaving is free at any point and never finishes', () => {
-  expect(run([start, { type: 'leave' }])).toEqual({ phase: 'off' })
+test('leaving is free at any point and finishes with what was answered so far', () => {
+  expect(run([start, { type: 'leave' }])).toEqual({ phase: 'finished', looked: 0, of: 3, coins: 0 })
   expect(run([start, { type: 'arrived', potId: 7 }, { type: 'sync', quests: answered(1) }, { type: 'leave' }])).toEqual({
-    phase: 'off',
+    phase: 'finished',
+    looked: 1,
+    of: 3,
+    coins: 10,
   })
+  expect(run([{ type: 'leave' }])).toEqual({ phase: 'off' })
+})
+
+test('a stop asks every quest at its pot at once, so passing it by never drops one unseen', () => {
+  const asking = run([start, { type: 'arrived', potId: 8 }])
+  expect(asking.phase === 'asking' && asked(asking).map(({ id }) => id)).toEqual([2, 3])
+  const one = run([{ type: 'sync', quests: answered(2) }], asking)
+  expect(one.phase === 'asking' && asked(one).map(({ id }) => id)).toEqual([3])
+})
+
+test('the round counts stops, as many as the pots Today offers it, and each skip moves it on by one', () => {
+  const nine = [...today, quest(5, 10), quest(6, 11), quest(7, 12), quest(8, 13), quest(9, 7)]
+  expect(roundStops(nine)).toBe(7)
+  expect(roundStops([...nine, quest(10, 14, 10, 'done')])).toBe(7)
+  let round = run([{ type: 'start', quests: nine }])
+  const seen: string[] = []
+  for (const potId of [7, 8, 9, 10, 11, 12, 13]) {
+    if (round.phase !== 'walking') break
+    seen.push(`${progress(round).at} of ${progress(round).of}`)
+    round = run([{ type: 'arrived', potId }], round)
+    if (round.phase === 'asking') round = run([{ type: 'skip' }], round)
+  }
+  expect(seen).toEqual(['1 of 7', '2 of 7', '3 of 7', '4 of 7', '5 of 7', '6 of 7', '7 of 7'])
+  expect(round).toEqual({ phase: 'finished', looked: 0, of: 7, coins: 0 })
+})
+
+test('the walk names the pot the scene heads for, until it moves on', () => {
+  const heading = run([start, { type: 'heading', potId: 8 }])
+  expect(heading).toMatchObject({ phase: 'walking', next: 8 })
+  expect(run([{ type: 'arrived', potId: 8 }, { type: 'skip' }], heading)).toMatchObject({ phase: 'walking', next: null })
+  expect(run([{ type: 'heading', potId: 8 }])).toEqual({ phase: 'off' })
 })
 
 test('answers given elsewhere count, and arriving at a pot with nothing left walks him on', () => {
@@ -92,5 +129,6 @@ test('a round in progress ignores a second start, and a finish waits to be close
   const walking = run([start])
   expect(run([start], walking)).toBe(walking)
   const finished: Round = { phase: 'finished', looked: 1, of: 1, coins: 10 }
+  expect(run([{ type: 'heading', potId: 7 }], finished)).toBe(finished)
   expect(run([{ type: 'leave' }, { type: 'sync', quests: today }], finished)).toBe(finished)
 })

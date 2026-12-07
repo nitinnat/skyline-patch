@@ -297,7 +297,8 @@ function floor(group: THREE.Group, finishes: Finishes, room: Room, seed: number)
 }
 
 // The rooms' floors and walls, built once: what the camera sees, and a full-height copy of the front walls with a
-// ceiling that only casts shadows, so the window light falls in through the windows alone.
+// ceiling that only casts shadows, so the window light falls in through the windows alone. Sun falls freely into a
+// glass room.
 export function buildShell(plan: InteriorPlan, finishes: Finishes) {
   const { width, depth } = extent(plan)
   const all = runs(plan)
@@ -305,16 +306,17 @@ export function buildShell(plan: InteriorPlan, finishes: Finishes) {
   block(seen, finishes.matte, VOID, [width + THICK * 2, 0.04, depth + THICK * 2], [width / 2, 0.005, depth / 2], 0)
   plan.rooms.forEach((room, k) => floor(seen, finishes, room, k * 17))
   for (const run of all) {
-    const tall = run.low ? CUT : WALL_TALL
+    const tall = run.low || run.room.lining === 'glass' ? CUT : WALL_TALL
     wallBody(seen, finishes, run, tall, !run.low)
-    wallTrim(seen, finishes, run, tall)
+    if (run.room.lining !== 'glass') wallTrim(seen, finishes, run, tall)
     for (const hole of run.holes) if (hole.bottom < tall) openingTrim(seen, finishes, run, hole, tall)
   }
   const glass = panes(all)
   for (const pane of glass) if (pane.shown) mullions(seen, finishes, pane)
   const caster = new THREE.Group()
-  for (const run of all.filter(({ low }) => low)) wallBody(caster, finishes, { ...run, low: false }, WALL_TALL, false)
-  block(caster, finishes.matte, VOID, [width + THICK * 2, 0.2, depth + THICK * 2], [width / 2, WALL_TALL + 0.2, depth / 2], 0)
+  const roofed = plan.rooms.filter(({ lining }) => lining !== 'glass')
+  for (const run of all.filter(({ low, room }) => low && roofed.includes(room))) wallBody(caster, finishes, { ...run, low: false }, WALL_TALL, false)
+  if (roofed.length) block(caster, finishes.matte, VOID, [width + THICK * 2, 0.2, depth + THICK * 2], [width / 2, WALL_TALL + 0.2, depth / 2], 0)
   const shadow = merged(caster)
   shadow.traverse((part) => {
     part.layers.set(SHADOW_ONLY)
@@ -336,7 +338,8 @@ export function paneQuads(panes: Pane[], inset: number, material: THREE.Material
       }
       return quad.applyMatrix4(new THREE.Matrix4().makeRotationY(turn).setPosition(centre).multiply(new THREE.Matrix4().makeTranslation(0, 0, inset)))
     })
-  const mesh = new THREE.Mesh(mergeGeometries(quads), material)
+  const mesh = new THREE.Mesh(quads.length ? mergeGeometries(quads) : new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)), material)
+  mesh.visible = quads.length > 0
   quads.forEach((quad) => quad.dispose())
   return mesh
 }

@@ -1,5 +1,6 @@
 import type { Sowing, SowingPhase } from '../api/types'
 
+export const EMPTY_TINT = 'bg-[#4a3426]'
 export const PHASE_TINTS: Record<SowingPhase, string> = {
   sown: 'bg-[#8a6a45]',
   sprouted: 'bg-[#9cc66a]',

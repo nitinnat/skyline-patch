@@ -1,18 +1,21 @@
 import * as THREE from 'three'
 import type { Building, FarmOut, Greenhouse } from '../api/types'
 import { ball, disposeOwned, type Glow, merged, part } from '../farm/farmModels'
+import { greenhouseGlass } from './glass'
+import { glasshouse } from './glasshouse'
 import { box, seedTray } from './trays'
 
-const FRAME = 0xf2f1ea
 const BRICK = 0xa86a4f
 const STONE = 0x9c958a
 const GRAVEL = 0xb9ab95
 const WOOD = 0xa07a52
+const PLINTH = 0.14
 const KNEE = 0.45
 const EAVE = 1.9
 const RIDGE = 2.7
-const BEAM = 0.06
 const BENCH_TOP = 0.72
+const DOOR = 0.84
+const LAMPS = [-0.8, 0.8]
 // Trays are drawn a little smaller outside, where four must fit along the back bench.
 const TRAY_SCALE = 0.9
 
@@ -22,68 +25,48 @@ const SLOTS = (w: number, d: number) => [
   ...[-1, 1].flatMap((side) => [-0.3, 0.5].map((z) => ({ x: side * (w / 2 - 0.3), z, turn: Math.PI / 2 }))),
 ]
 
-// A glass pane from `a` to `b` along the ground plan, `low` to `high` up; a gable end is a triangle up to `peak`.
-function pane(group: THREE.Group, glass: THREE.Material, [ax, az]: [number, number], [bx, bz]: [number, number], low: number, high: number, peak?: number) {
-  const length = Math.hypot(bx - ax, bz - az)
-  const shape = new THREE.Shape()
-  shape.moveTo(-length / 2, low)
-  shape.lineTo(length / 2, low)
-  shape.lineTo(length / 2, high)
-  if (peak !== undefined) shape.lineTo(0, peak)
-  shape.lineTo(-length / 2, high)
-  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), glass)
-  mesh.position.set((ax + bx) / 2, 0, (az + bz) / 2)
-  mesh.rotation.y = -Math.atan2(bz - az, bx - ax)
-  mesh.castShadow = false
-  group.add(mesh)
+// What lights the greenhouse from dusk: the pendant bulbs, and the soft pool each throws on the gravel.
+export interface Lamps {
+  bulb: THREE.Material
+  pool: THREE.MeshStandardMaterial
 }
 
-// A glass greenhouse on its plot: a stone plinth, a brick knee wall and a white timber frame glazed all round and over
-// a ridged roof, so the benches and the seed trays on them show through at their real stages. Pendant lamps light it
-// from dusk, warming the floor below them.
-export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Greenhouse, glow: Glow) {
+// A soft round pool of light, brightest in the middle, in the colour channels so it adds light where it falls.
+function poolTexture() {
+  const size = 64
+  const data = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    const d = Math.hypot((i % size) / (size - 1) - 0.5, Math.floor(i / size) / (size - 1) - 0.5) * 2
+    const light = Math.round(255 * Math.max(0, 1 - d) ** 2)
+    data.set([light, light, light, 255], i * 4)
+  }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.magFilter = texture.minFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
+// A glass greenhouse on its plot: a stone plinth and a brick knee wall under a white-painted frame, glazed all round
+// and over a crested ridge, so the benches and the seed trays on them show through at their real stages. The glass
+// silvers where it is seen edge on and mists near its foot. Pendant lamps light it from dusk, each throwing a warm
+// pool on the gravel.
+export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Greenhouse, lamps: Lamps) {
   const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })
-  const glass = new THREE.MeshStandardMaterial({
-    color: 0xe4f3ef,
-    transparent: true,
-    opacity: 0.18,
-    roughness: 0.08,
-    metalness: 0.1,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  })
+  const glass = greenhouseGlass(KNEE, 0.14)
   const W = w - 0.4
   const D = h - 0.5
   const doorX = door[0] + 0.5 - (x + w / 2)
   const solid = new THREE.Group()
-  box(solid, matte, STONE, [W + 0.16, 0.1, D + 0.16], [0, 0.05, 0])
-  box(solid, matte, GRAVEL, [W - 0.1, 0.02, D - 0.1], [0, 0.11, 0], false)
-  const knee = (from: number, to: number, z: number) => box(solid, matte, BRICK, [to - from, KNEE - 0.1, 0.12], [(from + to) / 2, 0.1 + (KNEE - 0.1) / 2, z])
-  knee(-W / 2, doorX - 0.42, D / 2)
-  knee(doorX + 0.42, W / 2, D / 2)
+  const panes = new THREE.Group()
+  box(solid, matte, STONE, [W + 0.22, PLINTH, D + 0.22], [0, PLINTH / 2, 0])
+  box(solid, matte, GRAVEL, [W - 0.1, 0.02, D - 0.1], [0, PLINTH + 0.01, 0], false)
+  const knee = (from: number, to: number, z: number) => box(solid, matte, BRICK, [to - from, KNEE - PLINTH, 0.12], [(from + to) / 2, (KNEE + PLINTH) / 2, z])
+  knee(-W / 2, doorX - DOOR / 2, D / 2)
+  knee(doorX + DOOR / 2, W / 2, D / 2)
   knee(-W / 2, W / 2, -D / 2)
-  for (const side of [-1, 1]) box(solid, matte, BRICK, [0.12, KNEE - 0.1, D], [side * (W / 2), 0.1 + (KNEE - 0.1) / 2, 0])
-  const post = (px: number, pz: number, from = KNEE, to = EAVE) => box(solid, matte, FRAME, [BEAM, to - from, BEAM], [px, (from + to) / 2, pz])
-  for (const side of [-1, 1]) for (const end of [-1, 1]) post((side * W) / 2, (end * D) / 2)
-  for (const k of [-1, 0, 1]) {
-    post((k * W) / 4, -D / 2)
-    if (Math.abs((k * W) / 4 - doorX) > 0.5) post((k * W) / 4, D / 2)
-  }
-  for (const end of [-1, 1]) post((end * W) / 2, 0)
-  for (const end of [-1, 1]) {
-    box(solid, matte, FRAME, [W + BEAM, BEAM, BEAM], [0, EAVE, (end * D) / 2])
-    box(solid, matte, FRAME, [BEAM, BEAM, D + BEAM], [(end * W) / 2, EAVE, 0])
-  }
-  for (const px of [doorX - 0.42, doorX + 0.42]) post(px, D / 2, 0.1, 1.8)
-  box(solid, matte, FRAME, [0.9, BEAM, BEAM], [doorX, 1.8, D / 2])
-  box(solid, matte, STONE, [0.9, 0.06, 0.3], [doorX, 0.03, D / 2 + 0.2])
-  box(solid, matte, FRAME, [W + 0.12, BEAM, BEAM], [0, RIDGE, 0])
-  const slope = Math.hypot(D / 2, RIDGE - EAVE)
-  for (const k of [-2, -1, 0, 1, 2])
-    for (const end of [-1, 1]) {
-      const rafter = box(solid, matte, FRAME, [BEAM, BEAM, slope], [(k * W) / 4, (EAVE + RIDGE) / 2, (end * D) / 4])
-      rafter.rotation.x = end * Math.atan2(RIDGE - EAVE, D / 2)
-    }
+  for (const side of [-1, 1]) box(solid, matte, BRICK, [0.12, KNEE - PLINTH, D], [side * (W / 2), (KNEE + PLINTH) / 2, 0])
+  box(solid, matte, STONE, [DOOR + 0.1, 0.07, 0.34], [doorX, 0.035, D / 2 + 0.24])
+  glasshouse(solid, panes, matte, glass, { w: W, d: D, knee: KNEE, eave: EAVE, ridge: RIDGE, wall: 0.12, doorX, door: DOOR, doorTop: 1.75, floor: PLINTH })
   box(solid, matte, WOOD, [W - 0.2, 0.05, 0.5], [0, BENCH_TOP, -D / 2 + 0.3])
   for (const side of [-1, 1]) box(solid, matte, WOOD, [0.5, 0.05, 1.7], [side * (W / 2 - 0.3), BENCH_TOP, 0.1])
   for (const [bx, bz] of [[-W / 2 + 0.15, -D / 2 + 0.1], [W / 2 - 0.15, -D / 2 + 0.1], [-W / 2 + 0.15, 0.9], [W / 2 - 0.15, 0.9]] as const)
@@ -95,20 +78,10 @@ export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Gree
     const look = { slot: tray.slot, cells: greenhouse.cells, columns: greenhouse.columns, sowings: tray.sowings }
     seedTray(solid, matte, look, [slot.x, BENCH_TOP + 0.025, slot.z], slot.turn).scale.setScalar(TRAY_SCALE)
   }
-  for (const bx of [-0.8, 0.8]) {
+  for (const bx of LAMPS) {
     box(solid, matte, 0x3c3834, [0.01, RIDGE - 2.3, 0.01], [bx, (RIDGE + 2.3) / 2, 0], false)
-    part(solid, ball(0.07), glow.bulb, bx, 2.25, 0, false)
-  }
-  part(solid, new THREE.PlaneGeometry(W - 0.8, D - 0.8).rotateX(-Math.PI / 2), glow.halo, 0, 0.13, 0.15, false)
-  const panes = new THREE.Group()
-  pane(panes, glass, [-W / 2, D / 2], [W / 2, D / 2], KNEE, EAVE)
-  pane(panes, glass, [-W / 2, -D / 2], [W / 2, -D / 2], KNEE, EAVE)
-  for (const side of [-1, 1]) pane(panes, glass, [side * (W / 2), -D / 2], [side * (W / 2), D / 2], KNEE, EAVE, RIDGE)
-  for (const end of [-1, 1]) {
-    const roof = new THREE.Mesh(new THREE.PlaneGeometry(W, slope), glass)
-    roof.position.set(0, (EAVE + RIDGE) / 2, (end * D) / 4)
-    roof.rotation.x = -Math.PI / 2 + end * Math.atan2(RIDGE - EAVE, D / 2)
-    panes.add(roof)
+    part(solid, ball(0.07), lamps.bulb, bx, 2.25, 0, false)
+    part(solid, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), lamps.pool, bx, PLINTH + 0.025, 0.1, false)
   }
   const model = merged(solid)
   model.add(...merged(panes).children)
@@ -118,14 +91,24 @@ export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Gree
   return model
 }
 
-
 // The greenhouse once built, redrawn only when its plot or its trays change.
 export class GreenhouseOnFarm {
   readonly group = Object.assign(new THREE.Group(), { name: 'greenhouse' })
   targets: THREE.Object3D[] = []
   private key = ''
+  private readonly lamps: Lamps
 
-  constructor(private readonly glow: Glow) {}
+  constructor(glow: Glow) {
+    const pool = Object.assign(glow.material(0x000000, 0xffe2bd, 0.55), {
+      emissiveMap: poolTexture(),
+      roughness: 1,
+      envMapIntensity: 0,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+    this.lamps = { bulb: glow.bulb, pool }
+  }
 
   set(farm: FarmOut) {
     const { greenhouse: building } = farm.layout
@@ -134,7 +117,7 @@ export class GreenhouseOnFarm {
     this.key = key
     this.clear()
     if (!building) return
-    const model = greenhouseModel(building, farm.greenhouse, this.glow)
+    const model = greenhouseModel(building, farm.greenhouse, this.lamps)
     this.group.add(model)
     this.targets = [model]
   }
@@ -149,6 +132,7 @@ export class GreenhouseOnFarm {
 
   dispose() {
     this.clear()
+    this.lamps.pool.emissiveMap?.dispose()
     this.group.removeFromParent()
   }
 }

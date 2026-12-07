@@ -80,6 +80,31 @@ test('sowing picks real seeds from the catalogue, the cells they fill and the da
   )
 })
 
+test('the seed search asks for what grows from seed first, a short list that keeps the form on screen', async () => {
+  const asked: URLSearchParams[] = []
+  server.use(
+    http.get('/api/catalogue', ({ request }) => {
+      asked.push(new URL(request.url).searchParams)
+      return HttpResponse.json([])
+    }),
+  )
+  const user = userEvent.setup()
+  const { page } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 1' }))
+
+  await user.click(tray.getByRole('button', { name: 'Sow seeds' }))
+  await user.type(tray.getByRole('textbox', { name: 'Search for the seeds you sowed' }), 'tom')
+
+  await waitFor(() => expect(asked.at(-1)?.toString()).toBe('q=tom&seeds=true&limit=8'))
+})
+
+test('each tray has a key to what its cell colours mean', () => {
+  const { page } = open()
+  const key = within(within(page.getByRole('region', { name: 'Tray 1' })).getByRole('list', { name: 'What the colours mean' }))
+
+  expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Empty', 'Sown', 'Up', 'Ready'])
+})
+
 test('seedlings that are up pot up into one of the garden pots, never back into a tray', async () => {
   const user = userEvent.setup()
   const { page, posted } = open()
@@ -102,4 +127,18 @@ test('Care opens the tray as a pot, for its watering', async () => {
   await user.click(within(page.getByRole('region', { name: 'Tray 6' })).getByRole('button', { name: 'Care' }))
 
   expect(onCare).toHaveBeenCalledWith(302)
+})
+
+test('potting up survives browsers whose scrollIntoView returns a promise', async () => {
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => Promise.resolve())
+  const user = userEvent.setup()
+  const { page, posted } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+
+  await user.click(tray.getByRole('button', { name: 'Pot up' }))
+  await user.click(tray.getAllByRole('button').filter((button) => button.textContent?.includes(demoToday.areas[0].name))[0])
+
+  await waitFor(() => expect(posted).toHaveLength(1))
+  expect(page.getByRole('region', { name: 'Tray 6' })).toBeInTheDocument()
+  vi.restoreAllMocks()
 })

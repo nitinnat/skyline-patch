@@ -1,9 +1,10 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { Quest, TodayOut, TodayPot } from '../api/types'
 import { CheckIcon, ChevronIcon, LeafIcon, QuestsIcon, SunIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
 import { type CareEvents, CoinPill, MarkBadge, QuestCard, questAnswers, useCare, useShelterAll } from '../garden/care'
 import { count, plantNames } from '../labels'
+import { roundStops } from './round'
 
 const enter = (index: number) => ({
   className: 'animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none',
@@ -177,7 +178,6 @@ export function TodayPanel({
   onCollapse?: () => void
   onRound?: () => void
 }) {
-  const heading = useId()
   const [folded, setFolded] = useState(false)
   const pots = today.areas.flatMap(({ pots }) => pots)
   const potOf = (id: number) => pots.find((pot) => pot.id === id)
@@ -188,7 +188,7 @@ export function TodayPanel({
   const earned = done.reduce((sum, quest) => sum + quest.reward_coins, 0)
   const total = today.quests.length
   return (
-    <section aria-labelledby={heading} className="grid content-start gap-2.5">
+    <section aria-label="Today" className="grid content-start gap-2.5">
       <div
         className={
           'sticky z-20 grid gap-2.5 pb-1 ' +
@@ -199,9 +199,7 @@ export function TodayPanel({
       >
         <div className="flex items-end justify-between gap-3 px-1">
           <div>
-            <h2 id={heading} className={inSheet ? 'sr-only' : 'text-[1.375rem] leading-tight font-semibold'}>
-              Today
-            </h2>
+            {!inSheet && <h2 className="text-[1.375rem] leading-tight font-semibold">Today</h2>}
             <p className="text-sm font-semibold text-ink-soft">
               {total ? `${done.length} of ${total} done` : 'Nothing asked of you'}
             </p>
@@ -235,7 +233,7 @@ export function TodayPanel({
             <QuestsIcon size={20} />
             Start my round
           </span>
-          <span className="text-sm font-semibold text-white/80">{count(new Set(open.map(({ pot_id }) => pot_id)).size, 'pot')}</span>
+          <span className="text-sm font-semibold text-white/80">{count(roundStops(today.quests), 'pot')}</span>
         </Button>
       )}
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}

@@ -95,7 +95,8 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
     play('levelup')
     buzz([14, 70, 22])
   },
-  round: () => {
+  round: (moment) => {
+    if (moment.kind !== 'round' || !moment.looked) return
     play('wrapup')
     buzz([10, 60, 16])
     bridge.emit('celebrate', null)
