@@ -1,17 +1,27 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import type { TodayOut } from '../api/types'
+import type { FarmBed, TodayArea, TodayOut } from '../api/types'
 import { demoGreenhouseFarm, demoToday, server } from '../test/handlers'
 import { GreenhouseSheet } from './GreenhouseSheet'
 
+const [frontYard] = demoToday.areas
+const emptyPot = (id: number) => ({ ...frontYard.pots[0], id, size: 'L' as const, plants: [] })
+const spot = (id: number, name: string, more: Partial<TodayArea>): TodayArea => ({ ...frontYard, id, name, pots: [emptyPot(id + 10)], ...more })
+const bed: FarmBed = { decoration_id: 7, pot_id: 103, area_id: 93, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4, plantings: [] }
 const today: TodayOut = {
   ...demoToday,
   day: '2026-01-15',
-  areas: [...demoToday.areas, { ...demoToday.areas[0], id: 90, name: 'Greenhouse', kind: 'nursery', pots: [] }],
+  areas: [
+    ...demoToday.areas,
+    spot(90, 'Greenhouse', { kind: 'nursery' }),
+    spot(91, 'North wall', { sun: 'N' }),
+    spot(92, 'Back step', { sun: 'SW' }),
+    spot(93, 'Vegetable bed', { kind: 'bed' }),
+  ],
   quests: [...demoToday.quests, { ...demoToday.quests[0], id: 77, kind: 'water', pot_id: 302, status: 'open' }],
 }
 
@@ -26,7 +36,7 @@ function open(props: Partial<Parameters<typeof GreenhouseSheet>[0]> = {}) {
   render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
-        <GreenhouseSheet farm={demoGreenhouseFarm} today={today} onCare={() => {}} onClose={() => {}} {...props} />
+        <GreenhouseSheet farm={{ ...demoGreenhouseFarm, beds: [bed] }} today={today} onCare={() => {}} onClose={() => {}} {...props} />
       </QueryClientProvider>
     </MemoryRouter>,
   )
@@ -105,18 +115,40 @@ test('each tray has a key to what its cell colours mean', () => {
   expect(key.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Empty', 'Sown', 'Up', 'Ready'])
 })
 
-test('seedlings that are up pot up into one of the garden pots, never back into a tray', async () => {
+test('seedlings pot up into the garden pots that suit them first, each saying why, never a tray or a vegetable bed', async () => {
   const user = userEvent.setup()
   const { page, posted } = open()
   const tray = within(page.getByRole('region', { name: 'Tray 6' }))
 
   await user.click(tray.getByRole('button', { name: 'Pot up' }))
-  const choices = tray.getAllByRole('button').filter((button) => button.textContent?.includes(demoToday.areas[0].name))
-  expect(choices.length).toBe(demoToday.areas[0].pots.length)
-  expect(tray.queryByText('Greenhouse')).not.toBeInTheDocument()
+  const choices = within(tray.getByRole('list', { name: 'Pots to move it into' })).getAllByRole('button')
+  expect(choices.slice(0, 4).map((choice) => choice.textContent)).toEqual([
+    'Empty large potSuits itBack step · Sunny · Room to grow',
+    'Large pot with Tomato, MarigoldFront yard · Sunny · Room to grow',
+    'Empty large potNorth wall · Shady, too dark for it · Room to grow',
+    'Medium pot with BasilFront yard · Sunny · Too small for it',
+  ])
+  expect(choices).toHaveLength(8)
   await user.click(choices[0])
 
-  await waitFor(() => expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/pot-up', body: { pot_id: demoToday.areas[0].pots[0].id } }]))
+  await waitFor(() => expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/pot-up', body: { pot_id: 102 } }]))
+})
+
+test('a list longer than its room fades at its foot until it is scrolled to the end', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(190)
+  const user = userEvent.setup()
+  const { page } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+
+  await user.click(tray.getByRole('button', { name: 'Pot up' }))
+  const list = tray.getByRole('list', { name: 'Pots to move it into' })
+  expect(list).toHaveAttribute('data-more')
+  list.scrollTop = 210
+  fireEvent.scroll(list)
+
+  await waitFor(() => expect(list).not.toHaveAttribute('data-more'))
+  vi.restoreAllMocks()
 })
 
 test('Care opens the tray as a pot, for its watering', async () => {

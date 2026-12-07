@@ -578,6 +578,8 @@ function sowing(
     cells,
     sown_on: '2026-01-01',
     sprouted_on: null,
+    light: 'full_sun',
+    spread_in: 20,
     sprouts_on: null,
     ready_on: null,
     phase: 'sown',

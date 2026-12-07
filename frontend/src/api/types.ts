@@ -618,6 +618,8 @@ export interface Sowing {
   cells: number
   sown_on: string
   sprouted_on: string | null
+  light: Light | null
+  spread_in: number | null
   sprouts_on: string | null
   ready_on: string | null
   phase: SowingPhase
