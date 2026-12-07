@@ -278,10 +278,10 @@ export function QuestCard({
         aria-label={title}
         className={`grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-card bg-cream p-2.5 shadow-chip ring-1 ring-line ${className}`}
       >
-        <span className="row-span-3">
+        <span className="row-span-3 self-start">
           <MarkBadge mark={mark} size="sm" />
         </span>
-        <div className="flex min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
+        <div className="flex min-h-10 min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
           <p className="min-w-0">{heading}</p>
           {reward !== undefined && <CoinPill coins={reward} />}
         </div>

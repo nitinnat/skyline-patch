@@ -152,7 +152,9 @@ function PotPicker({ sowing, today, onDone }: { sowing: Sowing; today: TodayOut 
     onError: () => play('deny'),
   })
   const shown = useRef<HTMLDivElement>(null)
-  useEffect(() => shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), [])
+  useEffect(() => {
+    shown.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [])
   const areas = today?.areas.filter(({ kind }) => kind !== 'nursery') ?? []
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
   return (

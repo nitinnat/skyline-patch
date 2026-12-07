@@ -128,3 +128,17 @@ test('Care opens the tray as a pot, for its watering', async () => {
 
   expect(onCare).toHaveBeenCalledWith(302)
 })
+
+test('potting up survives browsers whose scrollIntoView returns a promise', async () => {
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => Promise.resolve())
+  const user = userEvent.setup()
+  const { page, posted } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+
+  await user.click(tray.getByRole('button', { name: 'Pot up' }))
+  await user.click(tray.getAllByRole('button').filter((button) => button.textContent?.includes(demoToday.areas[0].name))[0])
+
+  await waitFor(() => expect(posted).toHaveLength(1))
+  expect(page.getByRole('region', { name: 'Tray 6' })).toBeInTheDocument()
+  vi.restoreAllMocks()
+})
