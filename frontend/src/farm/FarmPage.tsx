@@ -279,8 +279,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     }
   }, [])
   const arranging = mode.kind !== 'idle' || furnish.busy
-  const panelShown = wide && panelOpen && !!today.data && !arranging
-  const pillShown = wide && !!today.data && !panelOpen && !arranging
+  // Today collapses to its pill under another side panel, and out of the way of a morning round, and comes back after.
+  const sidePanel = !['none', 'today', 'pot'].includes(overlay.kind)
+  const panelShown = wide && panelOpen && !!today.data && !arranging && !sidePanel && !round.active
+  const pillShown = wide && !!today.data && (!panelOpen || sidePanel) && !arranging && !round.active
   // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
   // panel or sheet. The camera leaves a view at rest where it is as a panel opens; it frames the gardener, his visits
   // and a pot sheet's pot in what is left open.
@@ -490,6 +492,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           className={`glass pressable absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none ${hud}`}
           onClick={() => {
             play('open')
+            if (sidePanel) dispatch({ type: 'close', kind: overlay.kind })
             setPanelOpen(true)
           }}
         >
