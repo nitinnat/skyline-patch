@@ -53,19 +53,30 @@ const UNCOVERED: Cover = { bottom: 0, right: 0 }
 
 // A phone sheet rests at a snap point the owner chose, or dips to the lowest one while something plays out above it:
 // the coin flight for a moment after a reward, and every quest visit until the queue drains. It rises back once both
-// are over. A snap by the owner during a dip wins and ends it.
+// are over. A step that needs the whole sheet raises it to full height, and lowers it back once done. A snap by the
+// owner during a dip or a raise wins and ends it.
 type Dipped = { kind: 'dipped'; back: Point; flight: boolean; visits: boolean }
-export type Snap = { kind: 'resting'; at: Point } | Dipped
+export type Snap = { kind: 'resting'; at: Point } | { kind: 'raised'; back: Point } | Dipped
 
-export type SnapAction = { type: 'snap'; to: Point } | { type: 'dip' } | { type: 'rise' } | { type: 'visits'; pending: boolean }
+export type SnapAction =
+  | { type: 'snap'; to: Point }
+  | { type: 'dip' }
+  | { type: 'rise' }
+  | { type: 'visits'; pending: boolean }
+  | { type: 'raise' }
+  | { type: 'lower' }
 
 const settle = (state: Dipped): Snap => (state.flight || state.visits ? state : { kind: 'resting', at: state.back })
+// Where the sheet stands once any dip is over.
+const settledAt = (state: Snap) => (state.kind === 'resting' ? state.at : state.kind === 'raised' ? 1 : state.back)
 
 export function snapReducer(state: Snap, action: SnapAction): Snap {
   if (action.type === 'snap') return { kind: 'resting', at: action.to }
+  if (action.type === 'raise') return { kind: 'raised', back: settledAt(state) }
+  if (action.type === 'lower') return state.kind === 'raised' ? { kind: 'resting', at: state.back } : state
   if (action.type === 'rise') return state.kind === 'dipped' ? settle({ ...state, flight: false }) : state
   if (action.type === 'visits' && !action.pending) return state.kind === 'dipped' ? settle({ ...state, visits: false }) : state
-  const dipped: Dipped = state.kind === 'dipped' ? state : { kind: 'dipped', back: state.at, flight: false, visits: false }
+  const dipped: Dipped = state.kind === 'dipped' ? state : { kind: 'dipped', back: settledAt(state), flight: false, visits: false }
   if (action.type === 'dip') return dipped.flight ? state : { ...dipped, flight: true }
   return dipped.visits ? state : { ...dipped, visits: true }
 }
@@ -74,8 +85,9 @@ export function snapReducer(state: Snap, action: SnapAction): Snap {
 // something outside any sheet, does nothing, so a late reward never moves a sheet that opened since.
 const SheetDip = createContext(() => {})
 export const useSheetDip = () => useContext(SheetDip)
-// Lets what a phone sheet shows raise it to full height, for a step that needs the whole sheet.
-const SheetRaise = createContext(() => {})
+// Lets what a phone sheet shows raise it to full height, for a step that needs the whole sheet: an effect, whose
+// cleanup lowers the sheet back once the step is gone.
+const SheetRaise = createContext((): (() => void) | undefined => undefined)
 export const useSheetRaise = () => useContext(SheetRaise)
 
 export function Sheet({
@@ -133,7 +145,7 @@ export function Sheet({
   }, [])
   const wide = useWide()
   const snapping = snap && !wide
-  const point = state.kind === 'resting' ? state.at : snaps[0]
+  const point = state.kind === 'dipped' ? snaps[0] : settledAt(state)
   const flying = state.kind === 'dipped' && state.flight
 
   useEffect(() => {
@@ -146,7 +158,11 @@ export function Sheet({
     if (live.current) dispatch({ type: 'dip' })
   }, [])
   const raise = useCallback(() => {
-    if (live.current) dispatch({ type: 'snap', to: 1 })
+    if (!live.current) return
+    dispatch({ type: 'raise' })
+    return () => {
+      if (live.current) dispatch({ type: 'lower' })
+    }
   }, [])
   useEffect(() => {
     if (!flying) return
