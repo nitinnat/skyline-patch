@@ -188,6 +188,7 @@ test('a bed crop plants out into a bed it picks, then the free squares it takes,
   const { page, posted } = open({ farm: withBeds(bed) })
   const tray = within(page.getByRole('region', { name: 'Tray 6' }))
 
+  expect(tray.getByText('Ready to plant out')).toBeInTheDocument()
   await user.click(tray.getByRole('button', { name: 'Plant out' }))
   expect(tray.getByText("A vegetable bed's free squares, 4 to a square.")).toBeInTheDocument()
   await user.click(within(tray.getByRole('list', { name: 'Beds to plant it out in' })).getByRole('button', { name: /Vegetable bed/ }))

@@ -26,4 +26,5 @@ test('seedlings that are up say when they will be ready to pot up, and then that
   expect(sowingLines(basil, '2026-01-15', day).status).toBe('Up, and ready to pot up around 02-10')
   expect(sowingLines(untimed, '2026-01-15', day).status).toBe('Up and growing')
   expect(sowingLines({ ...basil, phase: 'ready' }, '2026-02-10', day).status).toBe('Ready to pot up')
+  expect(sowingLines({ ...basil, phase: 'ready' }, '2026-02-10', day, 'plant out').status).toBe('Ready to plant out')
 })

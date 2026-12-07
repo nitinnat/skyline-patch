@@ -7,7 +7,7 @@ import type { CataloguePlant, Crop, FarmBed, Greenhouse, Sowing, TodayOut, Today
 import { Squares } from '../beds/BedSheet'
 import { type Block, blockOf, IDLE, type Plan, type PlanEvent, planStep, plantsIn, refusal, spacingLabel } from '../beds/squares'
 import { DropIcon, GreenhouseIcon, MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
-import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
+import { type Cover, Sheet, SheetIcon, useSheetRaise } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText, Field } from '../components/ui'
 import { count, plantNames, SIZE_LABELS } from '../labels'
@@ -158,6 +158,8 @@ function PlantOut({
   const client = useQueryClient()
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
   const block = plan.kind === 'dragging' ? blockOf(plan.from, plan.to) : plan.kind === 'chosen' ? plan.block : null
+  const raise = useSheetRaise()
+  useEffect(raise, [raise])
   const plantOut = useMutation({
     mutationFn: (chosen: Block) => api.plantOut(sowing.plant_id, { decoration_id: bed.decoration_id, ...chosen }),
     onSuccess: () => {
@@ -247,7 +249,7 @@ function PotPicker({ sowing, today, beds, onDone }: { sowing: Sowing; today: Tod
                 >
                   <span className="font-extrabold">{one.name}</span>
                   <span className="text-xs font-semibold text-ink-soft">
-                    {`${one.w} x ${one.h} ft · `}
+                    {`${Math.min(one.w, one.h)} x ${Math.max(one.w, one.h)} ft · `}
                     <span className={room ? '' : 'text-berry'}>{room ? `${count(free, 'free square')}` : 'No room for it'}</span>
                   </span>
                 </button>
@@ -311,7 +313,7 @@ function SowingRow({ sowing, today, out, onPotUp }: { sowing: Sowing; today: str
       return invalidateCoinsAndQuests(client)
     },
   })
-  const { status, since } = sowingLines(sowing, today, shortDay)
+  const { status, since } = sowingLines(sowing, today, shortDay, out ? 'plant out' : 'pot up')
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card bg-cream/90 p-2.5 shadow-chip ring-1 ring-line">
       <span className={`size-3 shrink-0 rounded-full ${PHASE_TINTS[sowing.phase]}`} aria-hidden />
