@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { plantedBeds } from '../test/beds'
 import type { Decoration, FarmOut, FarmPot } from '../api/types'
 import { demoFarm, demoLandFarm } from '../test/handlers'
 import {
@@ -603,4 +604,17 @@ test('bought land has no stake, and the gardener walks onto it and over the foot
   expect(route(at(5, 6), at(46, 36), demoLandFarm)).not.toBeNull()
   expect(findPath(demoLandFarm, blocked, at(42, 35), at(44, 35))).toEqual([at(43, 35), at(44, 35)])
   expect(stepFrom(demoLandFarm, blocked, at(42, 34), 'right')).toBeNull()
+})
+
+test('a vegetable bed is owned at the size it is set to, and moving it one tile over its own pot is allowed', () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  farm.beds[0] = { ...bed, w: 6 }
+  const decoration = farm.decorations.find(({ id }) => id === bed.decoration_id)
+  const at = { x: (decoration?.x ?? 0) + 1, y: decoration?.y ?? 0 }
+
+  expect(owned(farm).find((piece) => piece.decoration.id === bed.decoration_id)?.item).toMatchObject({ w: 6, h: 4 })
+  expect(freeForDecoration(farm, at)).toBe(false)
+  expect(freeForDecoration(farm, at, bed.decoration_id)).toBe(true)
+  expect(freeForDecoration(farm, at, farm.beds[1].decoration_id)).toBe(false)
 })
