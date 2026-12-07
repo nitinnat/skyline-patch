@@ -724,7 +724,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       )}
       <LookCloser />
-      {current?.kind === 'toast' && <Toast key={current.id} message={current.message} coins={current.coins} onDone={next} />}
+      {current?.kind === 'toast' && <Toast key={current.id} message={current.message} coins={current.coins} cover={cover} onDone={next} />}
       {current?.kind === 'level' && (
         <LevelUpCard
           key={current.level}
