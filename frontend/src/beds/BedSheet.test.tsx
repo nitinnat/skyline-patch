@@ -3,19 +3,19 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import type { FarmBed, FarmOut, PlantingIn } from '../api/types'
-import { bedQuests, CROPS, plantedBeds, todayPot } from '../test/beds'
+import type { FarmBed, FarmOut, PlantingIn, TodayPot } from '../api/types'
+import { bedQuests, CROPS, plantedBeds, planting as plantingOf, todayPot } from '../test/beds'
 import { demoFarm, server } from '../test/handlers'
 import { BedSheet } from './BedSheet'
 
 const DAY = '2026-01-15'
 
-function open(farm: FarmOut, bed: FarmBed, onToast = vi.fn()) {
+function open(farm: FarmOut, bed: FarmBed, onToast = vi.fn(), pot: TodayPot = todayPot(farm, bed)) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <BedSheet
         bed={bed}
-        pot={todayPot(farm, bed)}
+        pot={pot}
         quests={bed.plantings.length ? bedQuests(bed) : []}
         day={DAY}
         timezone="America/Chicago"
@@ -143,6 +143,20 @@ test('seedlings planted out from a greenhouse tray show both their sowing and pl
   await userEvent.setup().click(square(7, 1))
 
   expect(screen.getByRole('region', { name: 'Radish' })).toHaveTextContent('Sown Jan 10, planted out Jan 14')
+})
+
+test('a planting shows its variety, and the bed counts its plants beside its plantings', async () => {
+  const farm = plantedBeds(demoFarm)
+  const [full] = farm.beds
+  const bed = { ...full, plantings: [{ ...plantingOf(901, 'tomato', 0, 0, 2, 3), planted_out_on: '2026-01-14' }] }
+  const pot = todayPot(farm, full)
+  open(farm, bed, vi.fn(), { ...pot, plants: [{ ...pot.plants[0], variety: 'Cherry' }] })
+
+  expect(screen.getByText('1 planting · 6 plants')).toBeInTheDocument()
+  await userEvent.setup().click(square(1, 1))
+  const card = screen.getByRole('region', { name: 'Tomato' })
+  expect(card).toHaveTextContent('Tomato Cherry')
+  expect(card).toHaveTextContent('6 plants over 6 squares')
 })
 
 function resizing() {

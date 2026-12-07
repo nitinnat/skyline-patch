@@ -239,7 +239,10 @@ function PlantingCard({ bed, plant }: { bed: FarmBed; plant: TodayPlant }) {
   const started = sown && out ? `${sown}, planted out ${out}` : (sown ?? `Planted out ${out}`)
   return (
     <section aria-label={plant.name} className="grid gap-2 rounded-card bg-cream p-3.5 shadow-chip ring-1 ring-line">
-      <p className="font-extrabold">{plant.name}</p>
+      <p className="font-extrabold">
+        {plant.name}
+        {plant.variety && <span className="font-semibold text-ink-soft">{` ${plant.variety}`}</span>}
+      </p>
       <p className="text-sm text-ink-soft">
         {count(planting.count, 'plant')} over {count(planting.w * planting.h, 'square')} · {started} · {STAGE_LABELS[plant.stage]}
       </p>
@@ -358,6 +361,7 @@ export function BedSheet({
   const [more, setMore] = useState(false)
   const [sizing, setSizing] = useState(false)
   const planted = bed.plantings.length > 0
+  const plants = bed.plantings.reduce((sum, planting) => sum + planting.count, 0)
   const planning = composing(plan)
   const block = plan.kind === 'dragging' ? blockOf(plan.from, plan.to) : plan.kind === 'chosen' ? plan.block : null
   const viewing = plan.kind === 'viewing' ? pot.plants.find(({ id }) => id === plan.plantId) : undefined
@@ -366,7 +370,10 @@ export function BedSheet({
       <Pill className="bg-coin-soft text-wood">
         {Math.min(bed.w, bed.h)} x {Math.max(bed.w, bed.h)} ft
       </Pill>
-      <Pill className="bg-leaf/12 text-leaf-deep">{count(bed.plantings.length, 'planting')}</Pill>
+      <Pill className="bg-leaf/12 text-leaf-deep">
+        {count(bed.plantings.length, 'planting')}
+        {planted && ` · ${count(plants, 'plant')}`}
+      </Pill>
     </div>
   )
   return (

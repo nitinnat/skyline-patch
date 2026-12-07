@@ -5,8 +5,11 @@ import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import type { FarmBed, TodayArea, TodayOut } from '../api/types'
+import { flashBed } from '../beds/bedFlash'
 import { demoGreenhouseFarm, demoToday, server } from '../test/handlers'
 import { GreenhouseSheet } from './GreenhouseSheet'
+
+vi.mock('../beds/bedFlash', () => ({ flashBed: vi.fn() }))
 
 const [frontYard] = demoToday.areas
 const emptyPot = (id: number) => ({ ...frontYard.pots[0], id, size: 'L' as const, plants: [] })
@@ -30,13 +33,14 @@ function open(props: Partial<Parameters<typeof GreenhouseSheet>[0]> = {}) {
   server.use(
     http.post('/api/greenhouse/*', async ({ request }) => {
       posted.push({ path: new URL(request.url).pathname, body: await request.text().then((text) => (text ? JSON.parse(text) : null)) })
-      return request.url.endsWith('/sprouted') ? new HttpResponse(null, { status: 204 }) : HttpResponse.json({})
+      if (request.url.endsWith('/sprouted')) return new HttpResponse(null, { status: 204 })
+      return HttpResponse.json(request.url.endsWith('/plant-out') ? { plant_id: 404, planted: 4, left: 8 } : {})
     }),
   )
   render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
-        <GreenhouseSheet farm={{ ...demoGreenhouseFarm, beds: [bed] }} today={today} onCare={() => {}} onClose={() => {}} {...props} />
+        <GreenhouseSheet farm={{ ...demoGreenhouseFarm, beds: [bed] }} today={today} onCare={() => {}} onToast={() => {}} onClose={() => {}} {...props} />
       </QueryClientProvider>
     </MemoryRouter>,
   )
@@ -185,12 +189,16 @@ const square = (region: ReturnType<typeof within>, x: number, y: number) =>
 
 test('a bed crop plants out into a bed it picks, then the free squares it takes, and what does not fit stays in the tray', async () => {
   const user = userEvent.setup()
-  const { page, posted } = open({ farm: withBeds(bed) })
-  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+  const onToast = vi.fn()
+  const { page, posted } = open({ farm: withBeds(bed), onToast })
+  const region = page.getByRole('region', { name: 'Tray 6' })
+  const tray = within(region)
 
   expect(tray.getByText('Ready to plant out')).toBeInTheDocument()
   await user.click(tray.getByRole('button', { name: 'Plant out' }))
-  expect(tray.getByText("A vegetable bed's free squares, 4 to a square.")).toBeInTheDocument()
+  expect(tray.getByText('Where should the 12 lettuce seedlings go?')).toBeInTheDocument()
+  expect(tray.getByText("Into a vegetable bed's free squares, 4 to a square.")).toBeInTheDocument()
+  expect(tray.getByText('Or up into a pot. Empty pots with the room and light it likes come first.')).toBeInTheDocument()
   await user.click(within(tray.getByRole('list', { name: 'Beds to plant it out in' })).getByRole('button', { name: /Vegetable bed/ }))
   const squares = within(tray.getByRole('region', { name: 'Plant out in the Vegetable bed' }))
   expect(squares.getByRole('button', { name: 'Plant out' })).toBeDisabled()
@@ -201,6 +209,13 @@ test('a bed crop plants out into a bed it picks, then the free squares it takes,
   await waitFor(() =>
     expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/plant-out', body: { decoration_id: 7, x: 1, y: 2, w: 1, h: 1 } }]),
   )
+
+  await waitFor(() => expect(onToast).toHaveBeenCalledWith('4 lettuce seedlings planted out in the Vegetable bed, 8 still in the tray.'))
+  expect(flashBed).toHaveBeenCalledWith(7)
+  expect(tray.queryByRole('region', { name: 'Plant out in the Vegetable bed' })).not.toBeInTheDocument()
+  const lettuce = lettuceTrays[1].sowings.find(({ name }) => name === 'Lettuce')
+  const cells = [...region.querySelectorAll('[aria-hidden] > span')]
+  expect(cells.flatMap((cell, at) => (cell.querySelector('[data-lifting]') ? [at] : []))).toEqual([0, 1, 2, 3].map((k) => (lettuce?.first_cell ?? 0) + k))
 })
 
 test('a bed with no room for the crop says so, and planted squares are refused before anything is sent', async () => {
@@ -237,5 +252,5 @@ test('seedlings that are no bed crop only pot up', async () => {
   await user.click(first.getByRole('button', { name: 'Pot up' }))
 
   expect(first.queryByRole('list', { name: 'Beds to plant it out in' })).not.toBeInTheDocument()
-  expect(first.getByText(/^Pot up the Basil into/)).toBeInTheDocument()
+  expect(first.getByText('Up into a pot. Empty pots with the room and light it likes come first.')).toBeInTheDocument()
 })

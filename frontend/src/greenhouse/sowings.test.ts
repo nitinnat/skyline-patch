@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Sowing } from '../api/types'
 import { demoGreenhouseFarm } from '../test/handlers'
-import { freeRun, sowingLines } from './sowings'
+import { freeRun, plantedOutLine, seedlings, sowingLines, whereTo } from './sowings'
 
 const [tray] = demoGreenhouseFarm.greenhouse.trays
 const [tomato, basil, marigold] = tray.sowings
@@ -27,4 +27,15 @@ test('seedlings that are up say when they will be ready to pot up, and then that
   expect(sowingLines(untimed, '2026-01-15', day).status).toBe('Up and growing')
   expect(sowingLines({ ...basil, phase: 'ready' }, '2026-02-10', day).status).toBe('Ready to pot up')
   expect(sowingLines({ ...basil, phase: 'ready' }, '2026-02-10', day, 'plant out').status).toBe('Ready to plant out')
+})
+
+test('seedlings are named with their variety first, and counted', () => {
+  const cherry = { name: 'Tomato', variety: 'Cherry' }
+
+  expect(seedlings(6, cherry)).toBe('6 cherry tomato seedlings')
+  expect(seedlings(1, { name: 'Tomato', variety: null })).toBe('1 tomato seedling')
+  expect(whereTo({ ...cherry, cells: 6 })).toBe('Where should the 6 cherry tomato seedlings go?')
+  expect(whereTo({ name: 'Basil', variety: null, cells: 1 })).toBe('Where should the basil seedling go?')
+  expect(plantedOutLine(cherry, 6, 0, 'Vegetable bed')).toBe('6 cherry tomato seedlings planted out in the Vegetable bed.')
+  expect(plantedOutLine(cherry, 4, 2, 'Kitchen bed')).toBe('4 cherry tomato seedlings planted out in the Kitchen bed, 2 still in the tray.')
 })

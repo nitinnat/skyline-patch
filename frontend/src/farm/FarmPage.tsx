@@ -684,6 +684,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             today={today.data}
             focus={overlay.tray}
             onCare={(id) => dispatch({ type: 'open', overlay: { kind: 'pot', id } })}
+            onToast={show}
             onClose={() => dispatch({ type: 'close', kind: 'greenhouse' })}
             onCover={setCover}
           />

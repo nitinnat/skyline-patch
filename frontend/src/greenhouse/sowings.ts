@@ -29,3 +29,16 @@ export function sowingLines(sowing: Sowing, today: string, day: (on: string) => 
   if (sowing.sprouts_on && sowing.sprouts_on > today) return { since, status: `Sprouts expected around ${day(sowing.sprouts_on)}` }
   return { since, status: 'Waiting for sprouts' }
 }
+
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+// A crop named in a sentence, its variety first: "cherry tomato" for a Tomato sown as Cherry.
+const named = ({ name, variety }: Pick<Sowing, 'name' | 'variety'>) => lower(variety ? `${variety} ${lower(name)}` : name)
+
+export const seedlings = (n: number, sowing: Pick<Sowing, 'name' | 'variety'>) => `${n} ${named(sowing)} seedling${n === 1 ? '' : 's'}`
+
+export const whereTo = (sowing: Pick<Sowing, 'name' | 'variety' | 'cells'>) =>
+  `Where should the ${sowing.cells === 1 ? `${named(sowing)} seedling` : seedlings(sowing.cells, sowing)} go?`
+
+export const plantedOutLine = (sowing: Pick<Sowing, 'name' | 'variety'>, planted: number, left: number, bed: string) =>
+  `${seedlings(planted, sowing)} planted out in the ${bed}${left ? `, ${left} still in the tray` : ''}.`

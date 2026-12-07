@@ -54,11 +54,12 @@ export type Opens = Extract<Interaction, { kind: 'shed' | 'shop' | 'greenhouse' 
 export type InteriorInteraction = { kind: 'leave' } | Opens
 
 // Where to stand to use something, the floor tiles that thing stands on (a tap on them walks to the station), and the
-// panel it opens.
+// panel it opens. `stand` is where on the floor he stands at `at`, when not its middle.
 export interface Station {
   at: Point
   by: Point[]
   opens: Opens
+  stand?: { x: number; z: number }
 }
 
 export const key = ({ x, y }: Point) => `${x},${y}`
@@ -193,7 +194,7 @@ export function interiorGround(plan: InteriorPlan, blocked: Set<string>, station
       return { next, interaction: next ? null : opens(at) }
     },
     surface: () => 'path',
-    spot: (at) => standOn(plan, at),
+    spot: (at) => stations.find((station) => same(station.at, at))?.stand ?? standOn(plan, at),
     door: (at) => (same(at, outside) ? { bell: false } : null),
   }
 }
