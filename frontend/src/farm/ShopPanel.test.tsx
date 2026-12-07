@@ -1,10 +1,55 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { BED_ITEMS } from '../test/beds'
 import { demoFarm } from '../test/handlers'
 import { CONFIRM_MS, ShopPanel } from './ShopPanel'
+
+vi.mock('../interior/pieceThumbs', () => ({ thumbOf: (kind: string, item: string) => `${kind}-${item}.png` }))
+
+const card = (page: ReturnType<typeof shop>, name: string) => {
+  const item = page.getByText(name, { selector: 'span' }).closest('li')
+  if (!item) throw new Error(`no card for ${name}`)
+  return item
+}
+
+test('every shop item is drawn from its own model, as the cottage pieces are', async () => {
+  const page = shop(170)
+
+  await waitFor(() => expect(card(page, 'Fence').querySelector('img')).toHaveAttribute('src', 'decoration-fence.png'))
+  await waitFor(() => expect(card(page, 'Well').querySelector('img')).toHaveAttribute('src', 'decoration-well.png'))
+})
+
+test('a piece above his level is upcoming: in colour, its level as a tag, with no lock and no button', async () => {
+  const page = shop(1000)
+
+  const well = card(page, 'Well')
+  await waitFor(() => expect(well.querySelector('img')).toBeInTheDocument())
+  expect(within(well).getByText('Level 4')).toBeInTheDocument()
+  expect(within(well).queryByRole('button')).not.toBeInTheDocument()
+  expect(well.innerHTML).not.toMatch(/grayscale|opacity-40|opacity-50/)
+})
+
+test('the Shop, Home and Cottage tabs stay above the scrolling shelves, whose names stay in view', () => {
+  const page = shop(170)
+
+  expect(page.getByRole('radiogroup', { name: 'Shop view' }).closest('.overflow-y-auto')).toBeNull()
+  expect(page.getByRole('region', { name: 'All year' }).closest('.overflow-y-auto')).not.toBeNull()
+  expect(page.getByRole('heading', { name: 'All year' })).toHaveClass('sticky')
+  expect(page.getByRole('heading', { name: 'This season' })).toHaveClass('sticky')
+})
+
+test('the Home tab shows each upgrade on the cottage, the later ones upcoming', async () => {
+  const user = userEvent.setup()
+  const page = shop(1000)
+
+  await user.click(page.getByRole('radio', { name: 'Home' }))
+
+  const loft = card(page, 'Loft with a dormer window')
+  await waitFor(() => expect(loft.querySelector('img')).toHaveAttribute('src', 'home-loft.png'))
+  expect(loft.innerHTML).not.toMatch(/grayscale|opacity-40/)
+})
 
 const shop = (coins: number, props: Partial<Parameters<typeof ShopPanel>[0]> = {}) => {
   render(

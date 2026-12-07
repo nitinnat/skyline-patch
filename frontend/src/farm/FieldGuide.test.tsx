@@ -35,12 +35,16 @@ test('a visitor met shows its name, the garden day it was first seen and what dr
   expect(page.getByText('Monarch').closest('li')).toHaveTextContent('Came for your flowers in bloom.')
 })
 
-test('a visitor not met yet shows a silhouette and a hint, never its name, and nothing says it was missed', async () => {
+test('the visitors not met yet are one card a shelf, with how many are left and where to look, never their names', async () => {
   const page = guide()
 
-  expect(page.getAllByText('Summer nights, near a light')).toHaveLength(2)
+  const birds = within(page.getByRole('region', { name: 'Birds' }))
+  expect(birds.getByText('10 more birds to find')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('7 more butterflies to find')).toBeInTheDocument()
+  const moths = within(page.getByRole('region', { name: 'Moths' }))
+  expect(moths.getByText('4 more moths to find')).toBeInTheDocument()
+  expect(moths.getAllByText('Summer nights, near a light')).toHaveLength(1)
   expect(page.queryByText('Luna moth')).not.toBeInTheDocument()
-  expect(page.getAllByRole('listitem')).toHaveLength(27)
   expect(document.body.textContent).not.toMatch(/miss|streak|lost|late|again tomorrow/i)
   await vi.waitFor(() => expect(page.getByText('Monarch').closest('li')?.querySelector('img')).toHaveAttribute('src'))
 })

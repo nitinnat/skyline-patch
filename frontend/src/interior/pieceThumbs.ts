@@ -2,9 +2,11 @@ import * as THREE from 'three'
 import { bedGhost } from '../beds/bedModel'
 import { boughtBed } from '../beds/layout'
 import { modelThumb } from '../components/plantThumbs'
+import { cottage } from '../farm/cottage'
 import { decoration, Glow } from '../farm/farmModels'
 import { isAnimated, LivingDecorations } from '../farm/living'
 import { pieceModel } from './furnitureModels'
+import type { ThumbKind } from './PieceThumb'
 import { createFinishes } from './shell'
 
 const finishes = createFinishes()
@@ -14,13 +16,23 @@ const glows = {
   flame: new THREE.MeshBasicMaterial({ color: 0xffa040 }),
 }
 
-export const pieceThumb = (key: string) => modelThumb(`piece-${key}`, () => pieceModel(key, finishes, glows, 1.6))
+const pieceThumb = (key: string) => modelThumb(`piece-${key}`, () => pieceModel(key, finishes, glows, 1.6))
 
 const glow = new Glow()
 const living = new LivingDecorations(glow)
 
-export const decorationThumb = (key: string) =>
+const decorationThumb = (key: string) =>
   modelThumb(`decoration-${key}`, () => {
     const bed = boughtBed(key)
     return bed ? bedGhost(bed) : isAnimated(key) ? living.preview(key) : decoration(key, glow)
   })
+
+// The cottage as it stands once an upgrade is built, on the farm's own five by three footprint.
+const UPGRADES = ['window_boxes', 'porch', 'chimney', 'loft']
+const COTTAGE = { name: 'cottage' as const, x: 0, z: 0, w: 5, d: 3, door: 0 }
+
+const homeThumb = (key: string) =>
+  modelThumb(`home-${key}`, () => cottage(COTTAGE, glow, { level: UPGRADES.indexOf(key) + 1, season: 'summer' }))
+
+export const thumbOf = (kind: ThumbKind, key: string) =>
+  ({ furniture: pieceThumb, decoration: decorationThumb, home: homeThumb })[kind](key)

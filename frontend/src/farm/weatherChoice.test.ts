@@ -31,3 +31,13 @@ test('a previewed season brings a temperature that fits it, whatever the live re
   expect(previewed(december, previewSeason(''))).toBe(december)
   expect(previewed(undefined, 'summer')).toBeUndefined()
 })
+
+test('a chosen snowfall is below freezing whatever the live reading, while other skies keep it', () => {
+  const clear = weatherFor('clear', undefined)
+  const mild = clear && { ...clear, temperature_f: 46 }
+
+  expect(weatherFor('snow', mild)?.temperature_f).toBe(30)
+  expect(weatherFor('snow', mild && { ...mild, temperature_f: 12 })?.temperature_f).toBe(12)
+  expect(weatherFor('snow', undefined)?.temperature_f).toBe(30)
+  expect(weatherFor('rain', mild)?.temperature_f).toBe(46)
+})

@@ -7,48 +7,62 @@ import { useVisitorsAbout } from './VisitorHint'
 // page itself does not need.
 const PLATES_AFTER_MS = 480
 
-const SHELVES: { label: string; bodies: Body[] }[] = [
-  { label: 'Birds', bodies: ['bird'] },
-  { label: 'Butterflies', bodies: ['butterfly'] },
-  { label: 'Moths', bodies: ['moth'] },
-  { label: 'Bees and dragonflies', bodies: ['bee'] },
+const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
+  { label: 'Birds', bodies: ['bird'], noun: ['bird', 'birds'] },
+  { label: 'Butterflies', bodies: ['butterfly'], noun: ['butterfly', 'butterflies'] },
+  { label: 'Moths', bodies: ['moth'], noun: ['moth', 'moths'] },
+  { label: 'Bees and dragonflies', bodies: ['bee'], noun: ['insect', 'insects'] },
 ]
 
-function Plate({ visitor, met, plate, day }: { visitor: Visitor; met: boolean; plate?: string; day?: string }) {
+function Plate({ visitor, plate, day }: { visitor: Visitor; plate?: string; day?: string }) {
   return (
     <li className="grid content-start gap-2 rounded-card bg-cream p-2.5 shadow-card ring-1 ring-line">
-      <div
-        className={
-          'grid aspect-square place-items-center overflow-hidden rounded-[0.8rem] ' +
-          (met ? 'bg-radial-[at_50%_40%] from-white to-floor' : 'bg-ink/[0.04]')
-        }
-      >
+      <div className="grid aspect-square place-items-center overflow-hidden rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
         {plate && (
-          <img
-            src={plate}
-            alt=""
-            className={
-              'size-full object-contain transition-opacity duration-300 ease-(--ease-out) starting:opacity-0 ' +
-              (met ? '' : 'opacity-[0.13] brightness-0')
-            }
-          />
+          <img src={plate} alt="" className="size-full object-contain transition-opacity duration-300 ease-(--ease-out) starting:opacity-0" />
         )}
       </div>
-      {met ? (
-        <div className="grid gap-0.5 px-1 pb-1">
-          <p className="font-display text-[1.0625rem] leading-tight font-semibold text-balance">{visitor.name}</p>
-          <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>
-          <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>
-        </div>
-      ) : (
-        <p className="px-1 pb-1 text-[0.8125rem] leading-snug text-ink-soft text-pretty">{hint(visitor)}</p>
-      )}
+      <div className="grid gap-0.5 px-1 pb-1">
+        <p className="font-display text-[1.0625rem] leading-tight font-semibold text-balance">{visitor.name}</p>
+        <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>
+        <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>
+      </div>
     </li>
   )
 }
 
-// Every visitor the farm can draw, as a page of plates: those met with their picture, the day of the first meeting and
-// what drew them; the rest as a silhouette and a hint of when and where they come.
+// The visitors of a shelf still to come, as one card: a silhouette and where and when to look, never their names.
+function StillToFind({ unmet, noun, plates }: { unmet: Visitor[]; noun: [string, string]; plates?: Map<string, string> }) {
+  return (
+    <li className="col-span-2 flex items-start gap-3.5 rounded-card bg-cream/70 p-3 ring-1 ring-line ring-inset">
+      <span aria-hidden className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-[0.8rem] bg-ink/[0.05]">
+        {plates?.has(unmet[0].key) && (
+          <img
+            src={plates.get(unmet[0].key)}
+            alt=""
+            className="size-full object-contain opacity-[0.16] brightness-0 transition-opacity duration-300 starting:opacity-0"
+          />
+        )}
+      </span>
+      <div className="grid min-w-0 gap-1">
+        <p className="font-display text-[1.0625rem] leading-tight font-semibold">
+          {unmet.length} more {noun[unmet.length === 1 ? 0 : 1]} to find
+        </p>
+        <ul aria-label="Where to look" className="grid gap-0.5 text-[0.8125rem] leading-snug text-ink-soft">
+          {[...new Set(unmet.map(hint))].map((where) => (
+            <li key={where} className="flex gap-1.5 text-pretty">
+              <span aria-hidden className="mt-[0.45em] size-1 shrink-0 rounded-full bg-leaf/60" />
+              {where}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </li>
+  )
+}
+
+// Every visitor the farm can draw, shelf by shelf: those met as plates with their picture, the day of the first meeting
+// and what drew them; the rest as one card of hints of when and where they come.
 export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[]; timezone: string }) {
   const [plates, setPlates] = useState<Map<string, string>>()
   useEffect(() => {
@@ -88,26 +102,24 @@ export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[];
           or tap it, to add it here.
         </p>
       </div>
-      {SHELVES.map(({ label, bodies }) => {
+      {SHELVES.map(({ label, bodies, noun }) => {
         const shelf = VISITORS.filter(({ body }) => bodies.includes(body))
+        const unmet = shelf.filter(({ key }) => !met.has(key))
         return (
           <section key={label} aria-label={label} className="grid gap-2.5">
             <h3 className="flex items-baseline justify-between text-xs font-extrabold tracking-wide text-ink-soft uppercase">
               {label}
               <span className="tabular">
-                {shelf.filter(({ key }) => met.has(key)).length} of {shelf.length}
+                {shelf.length - unmet.length} of {shelf.length}
               </span>
             </h3>
             <ul className="grid grid-cols-2 gap-2.5">
-              {shelf.map((visitor) => (
-                <Plate
-                  key={visitor.key}
-                  visitor={visitor}
-                  met={met.has(visitor.key)}
-                  day={met.get(visitor.key)}
-                  plate={plates?.get(visitor.key)}
-                />
-              ))}
+              {shelf
+                .filter(({ key }) => met.has(key))
+                .map((visitor) => (
+                  <Plate key={visitor.key} visitor={visitor} day={met.get(visitor.key)} plate={plates?.get(visitor.key)} />
+                ))}
+              {unmet.length > 0 && <StillToFind unmet={unmet} noun={noun} plates={plates} />}
             </ul>
           </section>
         )

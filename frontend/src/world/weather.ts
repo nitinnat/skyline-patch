@@ -66,12 +66,14 @@ uniform vec3 uColor;
 varying float vAlpha;
 void main() { gl_FragColor = vec4(uColor, vAlpha); }`
 
+// A white flake with a faint cool rim, so it still reads against snow lying on the ground.
 const SNOW_FRAGMENT = `
 uniform vec3 uColor;
 varying float vAlpha;
 void main() {
   float d = length(gl_PointCoord - 0.5);
-  gl_FragColor = vec4(uColor, vAlpha * (1.0 - smoothstep(0.15, 0.5, d)));
+  vec3 rim = vec3(0.62, 0.7, 0.82);
+  gl_FragColor = vec4(mix(uColor, rim, smoothstep(0.12, 0.42, d)), vAlpha * (1.0 - smoothstep(0.28, 0.5, d)));
 }`
 
 const seeded = (i: number, salt: number) => {
@@ -220,7 +222,7 @@ interface Original {
 export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = {}) {
   const reduced = reducedMotion()
   const rain = rainMesh(reduced ? 350 : 1400, 0x9fb2c6)
-  const snow = snowPoints(reduced ? 250 : 900)
+  const snow = snowPoints(reduced ? 400 : 1600)
   const rings = ripples(reduced ? 12 : 40)
   const pools = puddles(Math.max(8, Math.round((bounds.getSize(new THREE.Vector3()).x * bounds.getSize(new THREE.Vector3()).z) / (40 * scale * scale))), bounds, scale)
   const group = Object.assign(new THREE.Group(), { name: 'weather' })
@@ -328,7 +330,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     snow.uniforms.uDensity.value = w.snow * Math.min(1, room * 1.5)
     snow.uniforms.uOpacity.value = 1
     snow.uniforms.uFall.value = 1.1 * scale
-    snow.uniforms.uPoint.value = 150 * scale * Math.min(window.devicePixelRatio, 2)
+    snow.uniforms.uPoint.value = 210 * scale * Math.min(window.devicePixelRatio, 2)
     snow.uniforms.uWind.value.copy(drift).multiplyScalar(0.6)
     rings.mesh.visible = w.rain > 0.05 && w.wet > 0.3
     rings.uniforms.uOpacity.value = 0.5 * Math.min(w.rain * 1.5, 1) * w.wet

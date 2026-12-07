@@ -8,6 +8,18 @@ globalThis.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 }
+// Everything is in view unless a test says otherwise.
+Object.defineProperty(globalThis, 'IntersectionObserver', {
+  writable: true,
+  value: class {
+    constructor(private readonly seen: (entries: { target: Element; isIntersecting: boolean }[]) => void) {}
+    observe(target: Element) {
+      this.seen([{ target, isIntersecting: true }])
+    }
+    unobserve() {}
+    disconnect() {}
+  },
+})
 window.matchMedia = (query: string) =>
   Object.assign(new EventTarget(), {
     matches: false,
