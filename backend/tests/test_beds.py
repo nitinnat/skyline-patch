@@ -8,11 +8,10 @@ from app.beds.models import BedPlanting, RaisedBed
 from app.beds.rules import BedFacts, bed_water_due, emerged_on, keeping_moist, with_beds
 from app.beds.spacing import Spacing, crop, crops, from_spread, spacing
 from app.catalogue import get
-from app.farm.catalogue import BEDS, ITEMS
+from app.farm.catalogue import BEDS, GREENHOUSE, ITEMS
 from app.models import Area, AreaKind, CareLog, LogAction, OwnedDecoration, Plant, Pot, PotSize, QuestKind, Stage, Sun
 from app.quests.economy import level_need
 from app.quests.rules import PlantFacts, PotFacts, QuestDraft
-from app.greenhouse.catalogue import GREENHOUSE
 from tests.conftest import DEFAULT_NOW
 from tests.test_farm_api import LEVEL_FOUR_XP, coins, farm, give, place, store
 

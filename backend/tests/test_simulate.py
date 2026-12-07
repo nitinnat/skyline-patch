@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.farm.catalogue import BEDS, CATALOGUE, HOME, ITEMS, LAND
+from app.farm.catalogue import BEDS, CATALOGUE, GREENHOUSE, HOME, ITEMS, LAND
 from app.interior.catalogue import FURNITURE
 from app.quests.simulate import DAYS, LATITUDE, START, WANTED, WARES, saved_for, simulate, weekly_table
 from app.season import season_on
@@ -125,6 +125,12 @@ def test_each_home_upgrade_is_bought_in_order_within_four_weeks_of_unlocking(yea
     assert list(bought) == [upgrade.key for upgrade in HOME], weekly_table(year)
     assert max(waits.values()) <= UPGRADE_WAIT, f"Days from unlocking to buying: {waits}.\n{weekly_table(year)}"
 
+
+def test_the_greenhouse_is_bought_within_four_weeks_of_unlocking(year):
+    unlocked = next(day.day for day in year if day.level >= GREENHOUSE.level)
+    bought = next(day.day for day in year if GREENHOUSE.key in day.bought)
+
+    assert bought - unlocked <= UPGRADE_WAIT, weekly_table(year)
 
 def test_the_table_has_a_row_a_week(year):
     table = weekly_table(year).splitlines()
