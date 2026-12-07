@@ -1126,3 +1126,98 @@ test('a round that the screen turns to phone width during comes back to the phon
 
   near(at(cam), cam.framing(home()))
 })
+
+const BED = { x: 14, y: 21, w: 8, h: 4 }
+// A phone sheet raised to full height: nothing of the farm is left open under the HUD.
+const FULL_SHEET = { ...PHONE_HUD, bottom: 932 - 48 }
+
+test('a sheet that leaves no open area moves nothing, and the yard switch reads the middle of the view itself', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST], true)
+  const before = at(cam)
+
+  cam.setInset(FULL_SHEET, false)
+  cam.noteSheet(BED)
+  run(cam, 2)
+
+  expect(at(cam)).toEqual(before)
+  expect(cam.nearest([EAST, WEST])).toBe(EAST)
+  cam.noteSheet(null)
+  cam.setInset(PHONE_HUD, false)
+  run(cam, 2)
+  expect(at(cam)).toEqual(before)
+})
+
+test('a sheet raised to full height over its revealed piece holds the reveal, and closing goes back to the view before', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST], true)
+  const before = at(cam)
+  cam.setInset({ ...PHONE_HUD, bottom: 0.5 * 932 }, false)
+  cam.noteSheet(BED)
+  run(cam, 3)
+  const revealed = at(cam)
+
+  cam.setInset(FULL_SHEET, false)
+  run(cam, 2)
+  expect(at(cam)).toEqual(revealed)
+  cam.noteSheet(null)
+  cam.setInset(PHONE_HUD, false)
+  run(cam, 4)
+  near(at(cam), before)
+})
+
+test('leaving Arrange goes back to the view from before it, past a Landscape yard zoom', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST, WEST], true)
+  run(cam, 0.5)
+  const before = at(cam)
+
+  cam.holdView()
+  cam.yardZoom()
+  run(cam, 4)
+  expect(cam.distance).toBeLessThan(before.distance * 0.9)
+  cam.releaseView()
+  run(cam, 4)
+
+  near(at(cam), before)
+})
+
+test("a pan in Arrange makes the view the player's, and leaving Arrange keeps it", () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST, WEST], true)
+  run(cam, 0.5)
+
+  cam.holdView()
+  cam.panStart(215, 466)
+  cam.panMove(115, 466)
+  cam.panEnd(false)
+  run(cam, 1)
+  const panned = at(cam)
+  cam.releaseView()
+  run(cam, 2)
+
+  expect(at(cam)).toEqual(panned)
+})
+
+test('Landscape frames its square in what the tray leaves open, though the tray rises after the zoom began', () => {
+  const cam = garden(LAPTOP)
+  cam.setInset({ left: 0, right: 0, top: 64, bottom: 134 }, false)
+  cam.lookAt([EAST, WEST], true)
+  const middle = cam.centre()
+  const yard = cam.nearest([EAST, WEST]) ?? WEST
+
+  cam.yardZoom()
+  cam.step(1 / 60, still)
+  cam.setInset({ left: 0, right: 0, top: 64, bottom: 254 }, false)
+  run(cam, 4)
+
+  const after = cam.centre()
+  expect(Math.hypot(after.x - middle.x, after.z - middle.z)).toBeLessThan(0.5)
+  const side = Math.max(yard.w, yard.h)
+  const square = { x: after.x - side / 2, y: after.z - side / 2, w: side, h: side }
+  for (const corner of cornersOf(square)) expect(inOpen(cam, LAPTOP, corner)).toBe(true)
+})

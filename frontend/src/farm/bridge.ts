@@ -92,6 +92,7 @@ type Events = {
   veiled: boolean
   'pot-long-press': number
   'sheet-pot': number | null
+  'sheet-today': boolean
   'sheet-decoration': number | null
   'zoom-by': number
   'find-hero': null
@@ -177,6 +178,7 @@ const listeners: Listeners = {
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
   'sheet-decoration': new Set(),
+  'sheet-today': new Set(),
   'zoom-by': new Set(),
   'find-hero': new Set(),
   overview: new Set(),

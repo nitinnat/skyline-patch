@@ -281,6 +281,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const arranging = mode.kind !== 'idle' || furnish.busy
   // Today collapses to its pill under another side panel, and out of the way of a morning round, and comes back after.
   const sidePanel = !['none', 'today', 'pot'].includes(overlay.kind)
+  const todaySheet = !wide && overlay.kind === 'today' && !!today.data
+  useEffect(() => {
+    if (scene.generation) bridge.emit('sheet-today', todaySheet)
+  }, [scene.generation, todaySheet])
   const panelShown = wide && panelOpen && !!today.data && !arranging && !sidePanel && !round.active
   const pillShown = wide && !!today.data && (!panelOpen || sidePanel) && !arranging && !round.active
   // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
