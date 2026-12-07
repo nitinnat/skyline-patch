@@ -1276,3 +1276,54 @@ test('a refused upgrade shows the reason on its card', async () => {
 
   expect(await panel('Shop').findByRole('alert')).toHaveTextContent('Window boxes and shutters is already built.')
 })
+
+async function laptopToday() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('min-width'),
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  vi.stubGlobal('innerWidth', 1280)
+  cleanups.push(() => vi.unstubAllGlobals())
+  const rendered = await renderFarm()
+  await rendered.user.click(await screen.findByRole('button', { name: 'Today, 4 to do' }))
+  expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+  return rendered
+}
+
+test('on a laptop Today collapses while a morning round runs and comes back when it ends', async () => {
+  const { user } = await laptopToday()
+
+  await user.click(screen.getByRole('button', { name: /Start my round/ }))
+
+  expect(await screen.findByRole('region', { name: 'Morning round' })).toBeInTheDocument()
+  expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'End round' }))
+
+  expect(await screen.findByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+})
+
+test('on a laptop Today collapses to its pill while another side panel is open and comes back when it closes', async () => {
+  const { user } = await laptopToday()
+
+  await stand(SHOP)
+
+  expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Today, 4 to do' })).toBeInTheDocument()
+
+  await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
+
+  expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+})
+
+test('on a laptop the collapsed Today pill closes the side panel over it and opens Today', async () => {
+  const { user } = await laptopToday()
+  await user.click(screen.getByRole('button', { name: 'Weather' }))
+  expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Today, 4 to do' }))
+
+  expect(screen.queryByRole('dialog', { name: /Weather/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+})
