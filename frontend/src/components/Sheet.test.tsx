@@ -140,3 +140,20 @@ test('a wide sheet tells the farm what it covers only once it knows where it sta
   expect(cover).toHaveBeenLastCalledWith({ bottom: 0, right: 444 })
   window.matchMedia = original
 })
+
+test('a sheet that turns from wide to phone keeps its snap point controlled', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => Object.assign(original(query), { matches: query === '(min-width: 1024px)' })
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const sheet = () => (
+    <Sheet title="Lemon" snap onClose={() => {}}>
+      <p>Inside</p>
+    </Sheet>
+  )
+  const { rerender } = render(sheet())
+
+  window.matchMedia = original
+  rerender(sheet())
+
+  expect(error.mock.calls.flat().join(' ')).not.toMatch(/uncontrolled/)
+})

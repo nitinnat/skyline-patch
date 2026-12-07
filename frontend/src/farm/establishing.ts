@@ -1,5 +1,5 @@
 import { gardenDay } from '../world/season'
-import type { Box, FarmCamera } from './farmCamera'
+import type { Boxes, FarmCamera } from './farmCamera'
 
 const KEY = 'garden.shot-day'
 const HOLD_SECONDS = 1.2
@@ -23,7 +23,7 @@ export class OpeningShot {
 
   constructor(
     private readonly camera: FarmCamera,
-    private readonly home: Box[],
+    private readonly home: Boxes,
   ) {}
 
   step(dt: number) {
