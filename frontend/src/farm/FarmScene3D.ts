@@ -48,7 +48,7 @@ import {
 import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
 import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
-import { type Box, type CameraView, FarmCamera, groundBox, widened } from './farmCamera'
+import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
@@ -77,7 +77,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
-import { FACING, fadesIn, farmGround, HeroWalker } from './heroWalker'
+import { FACING, fadesIn, farmGround, HeroWalker, legGait } from './heroWalker'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
@@ -87,6 +87,7 @@ import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from 
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
+import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
 import { BedModels, bedGhost } from '../beds/bedModel'
 import { bedOfDecoration, bedOfPot } from '../beds/layout'
@@ -201,6 +202,7 @@ export class FarmScene3D implements Surface {
   private hovered: number | null = null
   private sheeted: number | null = null
   private sheetedDecoration: number | null = null
+  private todaySheet = false
   private lifted: Lifted | null = null
   private selecting: Selecting | null = null
   private tool: Tool | null = null
@@ -604,8 +606,20 @@ export class FarmScene3D implements Surface {
 
   noteSheet(potId: number | null) {
     this.sheeted = potId
-    this.camera.noteSheet(this.potBox())
+    this.camera.noteSheet(this.sheetSubject())
     this.overlay.select(this.selectedBox())
+  }
+
+  // The phone's Today sheet frames his yards in the strip above it, as a pot sheet does its pot; a pot opened from it
+  // takes over, keeping the view from before Today to come back to.
+  noteToday(open: boolean) {
+    this.todaySheet = open
+    this.camera.noteSheet(this.sheetSubject())
+  }
+
+  private sheetSubject() {
+    const yards = chipYards(this.farm)
+    return this.potBox() ?? (this.todaySheet && yards.length ? spanning(yards) : null)
   }
 
   noteDecorationSheet(id: number | null) {
@@ -753,7 +767,7 @@ export class FarmScene3D implements Surface {
   // Eases to one yard, framed whole in the uncovered area as Arrange frames it; the page's yard switcher sends this. A
   // pan under way keeps the camera, and the switch is told the yard still in view.
   focusYard(areaId: number) {
-    const yard = this.farm.layout.yards.find(({ area_id }) => area_id === areaId)
+    const yard = chipYards(this.farm).find(({ area_id }) => area_id === areaId)
     if (this.camera.panning && this.shownYard !== null) return bridge.emit('yard-focused', this.shownYard)
     if (!yard || this.camera.panning) return
     this.camera.lookAt([widened(yard)], false)
@@ -809,7 +823,7 @@ export class FarmScene3D implements Surface {
   }
 
   private nearestYard() {
-    return this.camera.nearest(this.farm.layout.yards)
+    return this.camera.nearest(chipYards(this.farm))
   }
 
   private potUnder(clientX: number, clientY: number, tile: Point | null) {
@@ -1079,7 +1093,7 @@ export class FarmScene3D implements Surface {
       this.finish(visit)
       return this.nextVisit()
     }
-    this.walker.walkTo(route, null)
+    this.walker.walkTo(route, null, visit.kind === 'stop' ? legGait(route) : 'stroll')
     this.overlay.walkTo(this.walker.destination)
     if (!route.length && !this.walker.moving) this.reach()
   }
@@ -1263,8 +1277,13 @@ export class FarmScene3D implements Surface {
     this.cancelVisits()
     this.walker.stop()
     this.hover(null)
-    if (on) this.camera.stopFollowing()
-    else this.clearSelection()
+    if (on) {
+      this.camera.stopFollowing()
+      this.camera.holdView()
+    } else {
+      this.clearSelection()
+      this.camera.releaseView()
+    }
     this.overlay.setEditing(on, this.farm)
     this.stage.invalidate()
   }
@@ -1839,7 +1858,8 @@ export class FarmScene3D implements Surface {
     this.boards = boards
     this.setGlow(this.glow.level)
     scene.add(land)
-    const { width, height, yards } = this.farm.layout
+    const { width, height } = this.farm.layout
+    const yards = chipYards(this.farm)
     bridge.emit(
       'yards',
       yards.map(({ area_id, name }) => ({ areaId: area_id, name })),
@@ -2069,6 +2089,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('clear-stroke', () => scene.clearStroke()),
     bridge.on('focus-yard', (areaId) => scene.focusYard(areaId)),
     bridge.on('sheet-pot', (potId) => scene.noteSheet(potId)),
+    bridge.on('sheet-today', (open) => scene.noteToday(open)),
     bridge.on('sheet-decoration', (id) => scene.noteDecorationSheet(id)),
     bridge.on('zoom-by', (ratio) => scene.zoomBy(ratio)),
     bridge.on('find-hero', () => scene.findHero()),
