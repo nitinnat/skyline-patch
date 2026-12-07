@@ -4,6 +4,8 @@ import pytest
 from sqlalchemy import select, update
 
 from app.beds.models import RaisedBed
+from app.beds.rules import Start
+from app.beds.store import planting_starts
 from app.catalogue import get as catalogue_entry
 from app.farm.catalogue import GREENHOUSE
 from app.farm.layout import GREENHOUSE_W, build_layout
@@ -299,7 +301,7 @@ async def test_seedlings_only_pot_up_into_a_real_pot_of_this_garden(client, sess
     assert (into_tray.status_code, nowhere.status_code) == (404, 404)
 
 
-async def test_seedlings_go_into_a_vegetable_bed_from_the_bed_not_by_potting_up(client, session, tray, set_now):
+async def test_seedlings_go_into_a_vegetable_bed_by_planting_out_not_potting_up(client, session, tray, set_now):
     plant_id = (await sow(client, tray)).json()["plant_id"]
     await give(session, 2000)
     bed = await buy_bed(client, session)
@@ -310,5 +312,128 @@ async def test_seedlings_go_into_a_vegetable_bed_from_the_bed_not_by_potting_up(
     refused = await client.post(f"/api/greenhouse/sowings/{plant_id}/pot-up", json={"pot_id": bed_pot})
 
     assert refused.status_code == 409
-    assert refused.json() == {"detail": "Plant seedlings out in a vegetable bed from the bed itself."}
+    assert refused.json() == {"detail": "Plant seedlings out into a vegetable bed's squares instead."}
     assert await session.scalar(select(Plant.pot_id).where(Plant.id == plant_id)) == tray
+
+
+# Planting out into a vegetable bed
+
+
+@pytest.fixture
+async def bed(client, session, built) -> OwnedDecoration:
+    await give(session, 2000)
+    bed = await buy_bed(client, session)
+    assert (await place(client, bed, SPOT)).status_code == 200
+    return bed
+
+
+async def plant_out(client, plant_id: int, bed: OwnedDecoration, x=0, y=0, w=1, h=1):
+    return await client.post(
+        f"/api/greenhouse/sowings/{plant_id}/plant-out", json={"decoration_id": bed.id, "x": x, "y": y, "w": w, "h": h}
+    )
+
+
+async def up(client, tray: int, set_now, key: str = "tomato", cells: int = 2) -> int:
+    plant_id = (await sow(client, tray, key, cells)).json()["plant_id"]
+    set_now(DEFAULT_NOW + timedelta(days=4))
+    await client.post(f"/api/greenhouse/sowings/{plant_id}/sprouted")
+    set_now(DEFAULT_NOW + timedelta(days=30))
+    return plant_id
+
+
+async def test_planting_out_keeps_the_seedlings_history_and_frees_their_cells(client, session, garden, tray, bed, set_now):
+    plant_id = await up(client, tray, set_now)
+
+    moved = await plant_out(client, plant_id, bed, w=2)
+
+    assert moved.status_code == 200 and moved.json() == {"plant_id": plant_id, "planted": 2, "left": 0}
+    bed_pot = await session.scalar(select(RaisedBed.pot_id).where(RaisedBed.decoration_id == bed.id))
+    assert await session.scalar(select(Plant.pot_id).where(Plant.id == plant_id)) == bed_pot
+    logs = await session.scalars(select(CareLog.action).where(CareLog.plant_id == plant_id).order_by(CareLog.id))
+    assert list(logs) == [LogAction.sown, LogAction.sprouted, LogAction.planted_out]
+    [planting] = next(row for row in (await client.get("/api/farm")).json()["beds"] if row["decoration_id"] == bed.id)[
+        "plantings"
+    ]
+    assert planting == {
+        "plant_id": plant_id, "x": 0, "y": 0, "w": 2, "h": 1, "count": 2, "sown_on": "2026-01-15",
+        "planted_out_on": "2026-02-14",
+    }
+    assert (await planting_starts(session, garden))[plant_id] == Start(TODAY, date(2026, 2, 14), date(2026, 1, 19))
+    assert (await greenhouse(client))["trays"][0]["sowings"] == []
+    assert (await sow(client, tray, cells=TRAY_CELLS)).status_code == 201
+    assert (await plant_out(client, plant_id, bed, x=2)).status_code == 404
+
+
+async def test_a_planted_out_tomato_grows_on_from_the_day_it_came_up(client, tray, bed, set_now):
+    plant_id = await up(client, tray, set_now)
+    await plant_out(client, plant_id, bed)
+    # A tomato sown in the bed on Jan 11 is expected up 8 days later, on Jan 19, the day the tray's was seen up.
+    await client.post(
+        f"/api/beds/{bed.id}/plantings",
+        json={"catalogue_key": "tomato", "x": 3, "y": 3, "start": "sow", "on": "2026-01-11"},
+    )
+
+    today = (await client.get("/api/today")).json()
+
+    [bed_area] = [area for area in today["areas"] if area["kind"] == "bed"]
+    [out, sown] = [plant["expected"] for plant in bed_area["pots"][0]["plants"]]
+    assert out is not None and out == sown
+
+
+async def test_seedlings_plant_out_only_once_up_into_free_squares_of_a_bed(client, session, tray, bed, set_now):
+    plant_id = (await sow(client, tray)).json()["plant_id"]
+    early = await plant_out(client, plant_id, bed)
+    set_now(DEFAULT_NOW + timedelta(days=30))
+    await client.post(
+        f"/api/beds/{bed.id}/plantings",
+        json={"catalogue_key": "radish", "x": 0, "y": 0, "start": "sow", "on": "2026-02-14"},
+    )
+
+    taken = await plant_out(client, plant_id, bed, w=2)
+    outside = await plant_out(client, plant_id, bed, x=3, w=2)
+    nowhere = await client.post(
+        f"/api/greenhouse/sowings/{plant_id}/plant-out", json={"decoration_id": 999, "x": 1, "y": 0}
+    )
+
+    assert (early.status_code, early.json()["detail"]) == (409, "Wait until the seedlings are up.")
+    assert (taken.status_code, taken.json()["detail"]) == (409, "Some of those squares are already planted.")
+    assert (outside.status_code, outside.json()["detail"]) == (409, "Those squares are outside the bed.")
+    assert nowhere.status_code == 404
+    assert len((await greenhouse(client))["trays"][0]["sowings"]) == 1
+
+
+async def test_only_bed_crops_plant_out_and_sprawlers_need_whole_blocks(client, tray, bed, set_now):
+    marigold = await up(client, tray, set_now, "marigold")
+    zucchini = await up(client, tray, set_now, "zucchini")
+
+    flower = await plant_out(client, marigold, bed)
+    squash = await plant_out(client, zucchini, bed, w=2, h=2)
+
+    assert (flower.status_code, flower.json()["detail"]) == (422, "That plant is not grown in a vegetable bed.")
+    assert (squash.status_code, squash.json()["detail"]) == (409, "Each Zucchini needs a block of 3 x 3 squares.")
+
+
+async def test_squares_that_take_fewer_than_were_sown_leave_the_rest_in_the_tray(client, session, tray, bed, set_now):
+    plant_id = await up(client, tray, set_now, cells=6)
+
+    moved = await plant_out(client, plant_id, bed, w=2)
+
+    assert moved.json() == {"plant_id": plant_id, "planted": 2, "left": 4}
+    [rest] = (await greenhouse(client))["trays"][0]["sowings"]
+    assert rest["plant_id"] != plant_id
+    assert (rest["name"], rest["first_cell"], rest["cells"]) == ("Tomato", 2, 4)
+    assert (rest["sown_on"], rest["sprouted_on"], rest["phase"]) == ("2026-01-15", "2026-01-19", "sprouted")
+    assert await session.scalar(select(Sowing.cells).where(Sowing.plant_id == plant_id)) == 2
+    assert (await sow(client, tray, cells=2)).json()["first_cell"] == 0
+    again = await plant_out(client, rest["plant_id"], bed, x=2, w=2, h=2)
+    assert again.json() == {"plant_id": rest["plant_id"], "planted": 4, "left": 0}
+
+
+async def test_a_sowing_says_how_it_spaces_out_in_a_bed_if_it_grows_in_one(client, tray):
+    await sow(client, tray, "tomato", 2)
+    await sow(client, tray, "zucchini", 2)
+    await sow(client, tray, "marigold", 2)
+
+    sowings = (await greenhouse(client))["trays"][0]["sowings"]
+
+    assert [sowing["spacing"] for sowing in sowings] == [{"per_square": 1, "span": 1}, {"per_square": 1, "span": 3}, None]

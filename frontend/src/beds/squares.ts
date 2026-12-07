@@ -39,6 +39,14 @@ export const isFree = (bed: FarmBed, block: Block) => {
   return squaresOf(block).every((square) => !planted.has(square))
 }
 
+export const freeSquares = (bed: FarmBed) => bed.w * bed.h - plantedSquares(bed).size
+
+// Whether a free block `span` squares a side, the room one plant of a crop takes, is left anywhere in the bed.
+export const hasRoom = (bed: FarmBed, span: number) =>
+  Array.from({ length: bed.w * bed.h }, (_, i): Block => ({ x: i % bed.w, y: Math.floor(i / bed.w), w: span, h: span })).some(
+    (block) => block.x + span <= bed.w && block.y + span <= bed.h && isFree(bed, block),
+  )
+
 export function planStep(bed: FarmBed, plan: Plan, event: PlanEvent): Plan {
   switch (event.type) {
     case 'press': {

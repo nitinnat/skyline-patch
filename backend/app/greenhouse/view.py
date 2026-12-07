@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.beds.spacing import crop, spacing
 from app.catalogue import get as catalogue_entry
 from app.catalogue.schemas import Entry
 from app.farm.catalogue import GREENHOUSE
@@ -69,6 +70,7 @@ async def greenhouse_view(session: AsyncSession, garden: Garden, today: date) ->
                 "sprouted_on": sowing.sprouted_on,
                 "light": entry.light if entry else plant.care_profile.light,
                 "spread_in": entry.look.spread_in if entry else None,
+                "spacing": asdict(spacing(entry)) if entry and crop(entry.key) else None,
                 **asdict(outlook_of(sowing, plant, today)),
             }
         )

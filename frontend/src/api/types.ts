@@ -25,9 +25,10 @@ export type LogAction =
   | 'sown'
   | 'sprouted'
   | 'potted_up'
+  | 'planted_out'
 export type CareAction = Exclude<
   LogAction,
-  'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up'
+  'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out'
 >
 export type Symptom = 'yellow_leaves' | 'drooping' | 'spots' | 'pests' | 'crispy_edges' | 'not_growing'
 export type Outcome = 'better' | 'same' | 'worse'
@@ -575,6 +576,14 @@ export interface Crop {
   span: number
 }
 
+export interface PlantOutIn {
+  decoration_id: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 export interface PlantingIn {
   catalogue_key: string
   x: number
@@ -608,7 +617,8 @@ export interface FarmOut extends Progress {
 export type SowingPhase = 'sown' | 'sprouted' | 'ready'
 
 // Seeds in a run of tray cells. The expected days are the catalogue's estimates, null where it has no numbers;
-// `growth` runs from 0 as they come up to 1 when they are ready to pot up.
+// `growth` runs from 0 as they come up to 1 when they are ready to pot up; `spacing` is how they go into a vegetable
+// bed's squares, null where they are not a bed crop.
 export interface Sowing {
   plant_id: number
   name: string
@@ -620,6 +630,7 @@ export interface Sowing {
   sprouted_on: string | null
   light: Light | null
   spread_in: number | null
+  spacing: Pick<Crop, 'per_square' | 'span'> | null
   sprouts_on: string | null
   ready_on: string | null
   phase: SowingPhase

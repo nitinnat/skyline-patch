@@ -9,9 +9,10 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.models import BedPlanting, RaisedBed
-from app.beds.rules import BedFacts
+from app.beds.rules import BedFacts, Start
 from app.farm.catalogue import ITEMS, Item
 from app.garden.footprints import Footprint, turned
+from app.greenhouse.models import Sowing
 from app.models import Area, AreaKind, Garden, OwnedDecoration, Plant, Pot, PotSize, Sun
 
 logger = logging.getLogger(__name__)
@@ -103,10 +104,17 @@ async def beds_view(session: AsyncSession, beds: list[Bed]) -> list[dict[str, An
     return [bed_out(bed, planted[bed.pot_id]) for bed in beds]
 
 
-async def planting_starts(session: AsyncSession, garden: Garden) -> dict[int, BedPlanting]:
-    """Each live planting of the garden's beds, by its plant."""
+async def planting_starts(session: AsyncSession, garden: Garden) -> dict[int, Start]:
+    """How each live planting of the garden's beds began, by its plant, with the day it came up if it was raised in a
+    greenhouse tray."""
     beds = await load_beds(session, garden)
-    return {planting.plant_id: planting for planting, _ in await live_plantings(session, [bed.pot_id for bed in beds])}
+    rows = await session.execute(
+        select(BedPlanting.plant_id, BedPlanting.sown_on, BedPlanting.planted_out_on, Sowing.sprouted_on)
+        .join(Plant, Plant.id == BedPlanting.plant_id)
+        .outerjoin(Sowing, Sowing.plant_id == BedPlanting.plant_id)
+        .where(Plant.pot_id.in_([bed.pot_id for bed in beds]), Plant.removed_at.is_(None))
+    )
+    return {plant_id: Start(*started) for plant_id, *started in rows}
 
 
 async def require_empty_bed(session: AsyncSession, decoration_id: int) -> None:

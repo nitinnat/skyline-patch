@@ -26,6 +26,7 @@ const DOTS: Record<LogAction, string> = {
   sown: 'bg-wood',
   sprouted: 'bg-leaf',
   potted_up: 'bg-leaf ring-leaf-soft!',
+  planted_out: 'bg-leaf ring-leaf-soft!',
 }
 
 export const usePotHistory = (potId: number) =>

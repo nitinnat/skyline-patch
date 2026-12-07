@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
-from app.greenhouse.schemas import BuiltOut, PottedUpOut, PotUpIn, SownOut, SowIn, TrayOut
-from app.greenhouse.service import add_tray, build_greenhouse, mark_sprouted, pot_up, sow
+from app.greenhouse.schemas import BuiltOut, PlantedOutOut, PlantOutIn, PottedUpOut, PotUpIn, SownOut, SowIn, TrayOut
+from app.greenhouse.service import add_tray, build_greenhouse, mark_sprouted, plant_out, pot_up, sow
 from app.models import Garden
 
 router = APIRouter(prefix="/greenhouse")
@@ -64,3 +64,16 @@ async def potted_up(
     await pot_up(session, garden, plant_id, body.pot_id, now)
     await session.commit()
     return PottedUpOut(plant_id=plant_id, pot_id=body.pot_id)
+
+
+@router.post("/sowings/{plant_id}/plant-out", response_model=PlantedOutOut)
+async def planted_out(
+    plant_id: int,
+    body: PlantOutIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> PlantedOutOut:
+    planted, left = await plant_out(session, garden, plant_id, body, now)
+    await session.commit()
+    return PlantedOutOut(plant_id=plant_id, planted=planted, left=left)

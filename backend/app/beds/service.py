@@ -8,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.models import BedPlanting
 from app.beds.schemas import PlantingIn
-from app.beds.spacing import crop, spacing
+from app.beds.spacing import Spacing, crop, spacing
 from app.beds.store import Bed, bed_areas, bed_out, live_plantings, load_beds
+from app.catalogue import Entry
 from app.clock import garden_today
 from app.farm.catalogue import ITEMS
 from app.farm.service import decoration_tiles, fits, landscape_plants, load_layout, lock_farm
@@ -28,27 +29,40 @@ async def get_bed(session: AsyncSession, garden: Garden, decoration_id: int) -> 
     return bed
 
 
-async def plant_squares(
-    session: AsyncSession, garden: Garden, decoration_id: int, body: PlantingIn, now: datetime
-) -> dict[str, Any]:
-    """One planting of one crop over a block of squares, as many plants as square foot spacing puts there. Plantings
-    on one bed queue on its pot, so two never take the same square."""
-    entry = crop(body.catalogue_key)
+def bed_crop(key: str | None) -> Entry:
+    entry = crop(key) if key else None
     if entry is None:
         raise HTTPException(422, "That plant is not grown in a vegetable bed.")
-    if body.on > garden_today(garden.timezone, now):
-        raise HTTPException(422, "Pick today or a day before.")
+    return entry
+
+
+async def claim_squares(
+    session: AsyncSession, garden: Garden, decoration_id: int, entry: Entry, spot: Footprint
+) -> tuple[Bed, list[BedPlanting], Spacing]:
+    """The bed's live plantings and the crop's spacing, once `spot` is whole blocks of free squares inside it. Plantings
+    on one bed queue on its pot, so two never take the same square."""
     rule = spacing(entry)
-    if body.w % rule.span or body.h % rule.span:
+    if spot.w % rule.span or spot.h % rule.span:
         raise HTTPException(409, f"Each {entry.name} needs a block of {rule.span} x {rule.span} squares.")
     bed = await get_bed(session, garden, decoration_id)
     await lock_pot(session, bed.pot_id)
-    spot = Footprint(body.x, body.y, body.w, body.h)
     if not spot.inside(bed.area.width_ft, bed.area.depth_ft):
         raise HTTPException(409, "Those squares are outside the bed.")
     planted = [planting for planting, _ in await live_plantings(session, [bed.pot_id])]
     if any(spot.overlaps(Footprint(p.x, p.y, p.w, p.h)) for p in planted):
         raise HTTPException(409, "Some of those squares are already planted.")
+    return bed, planted, rule
+
+
+async def plant_squares(
+    session: AsyncSession, garden: Garden, decoration_id: int, body: PlantingIn, now: datetime
+) -> dict[str, Any]:
+    """One planting of one crop over a block of squares, as many plants as square foot spacing puts there."""
+    entry = bed_crop(body.catalogue_key)
+    if body.on > garden_today(garden.timezone, now):
+        raise HTTPException(422, "Pick today or a day before.")
+    spot = Footprint(body.x, body.y, body.w, body.h)
+    bed, planted, rule = await claim_squares(session, garden, decoration_id, entry, spot)
     profile = await get_or_create_profile(session, entry)
     plant = Plant(pot_id=bed.pot_id, care_profile=profile, name=entry.name, stage=body.stage, created_at=now)
     session.add(plant)

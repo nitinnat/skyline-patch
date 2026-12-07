@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
-import type { PotSize, Sun, TodayArea, TodayPot } from '../api/types'
+import type { FarmBed, PotSize, Sun, TodayArea, TodayPot } from '../api/types'
 import { demoToday } from '../test/handlers'
-import { potChoices, wantedSize } from './potUp'
+import { bedChoices, potChoices, wantedSize } from './potUp'
 
 const [template] = demoToday.areas
 const basil = template.pots[0].plants
@@ -53,4 +53,19 @@ test('a shade lover is kept out of strong sun, and a seedling of unknown light i
     good: false,
   })
   expect(unknown[0].notes).toEqual([{ text: 'Room to grow', good: true }])
+})
+
+test('beds with a free block for one plant come first, and a full one or one too tight for a sprawler has no room', () => {
+  const bed = (id: number, w: number, h: number, plantings: FarmBed['plantings'] = []): FarmBed => ({
+    decoration_id: id, pot_id: id, area_id: id, name: `Bed ${id}`, sun: 'S', w, h, max_w: w, max_h: h, plantings,
+  })
+  const planted = { plant_id: 1, x: 0, y: 0, w: 2, h: 2, count: 4, sown_on: '2026-01-01', planted_out_on: null }
+  const beds = [bed(1, 2, 2, [planted]), bed(2, 4, 4, [planted]), bed(3, 2, 2)]
+
+  expect(bedChoices({ span: 1 }, beds).map(({ bed: { decoration_id }, room, free }) => [decoration_id, room, free])).toEqual([
+    [2, true, 12],
+    [3, true, 4],
+    [1, false, 0],
+  ])
+  expect(bedChoices({ span: 3 }, beds).map(({ room }) => room)).toEqual([false, false, false])
 })
