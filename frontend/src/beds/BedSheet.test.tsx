@@ -85,7 +85,7 @@ test('a drag across squares chooses the block between them, and seedlings carry 
   fireEvent.pointerUp(square(1, 1))
   expect(screen.getByText('Plant 2 squares (2 x 1 ft)')).toBeInTheDocument()
   await user.click(await screen.findByRole('radio', { name: /Lettuce/ }))
-  await user.click(screen.getByRole('radio', { name: 'Plant out seedlings' }))
+  await user.click(screen.getByRole('radio', { name: 'Seedlings planted out' }))
   fireEvent.change(screen.getByLabelText('Planted out on'), { target: { value: '2026-01-10' } })
   await user.click(screen.getByRole('button', { name: 'Plant Lettuce' }))
 
@@ -134,8 +134,8 @@ test('the bed is set to the owner’s real size, never past the size bought', as
   open(farm, farm.beds[1])
   const user = userEvent.setup()
 
-  expect(screen.getByRole('button', { name: 'Wider width' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Narrower length' }))
+  expect(screen.getByRole('button', { name: 'More width' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Less depth' }))
 
   await vi.waitFor(() => expect(sizes).toEqual([{ width_ft: 4, depth_ft: 3 }]))
 })

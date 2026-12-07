@@ -13,7 +13,7 @@ import { blockOf, type Block, IDLE, type Plan, type PlanEvent, planStep, plantin
 
 // The crops most square-foot beds start with, offered before any search.
 const FAVOURITES = ['tomato', 'lettuce', 'radish', 'carrot', 'basil', 'spinach', 'capsicum', 'french-beans', 'garden-pea', 'cucumber', 'zucchini', 'onion']
-const START_LABELS = { sow: 'Sow seed', plant_out: 'Plant out seedlings' }
+const START_LABELS = { sow: 'Seeds sown here', plant_out: 'Seedlings planted out' }
 const SHOWN = 12
 
 const cropsKey = ['bed-crops']
@@ -129,7 +129,7 @@ function PlantForm({ bed, block, day, onPlanted, onToast }: { bed: FarmBed; bloc
         Plant {count(block.w * block.h, 'square')} ({block.w} x {block.h} ft)
       </p>
       <Field label="Find a vegetable" type="search" value={query} placeholder="Radish, okra, methi..." onChange={(event) => setQuery(event.target.value)} />
-      <div role="radiogroup" aria-label="Vegetable" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+      <div role="radiogroup" aria-label="Vegetable" className="grid grid-cols-2 gap-1.5">
         {offered.map((one) => (
           <button
             key={one.key}
@@ -190,10 +190,10 @@ function BedSize({ bed }: { bed: FarmBed }) {
         {label}: {value} ft
       </span>
       <span className="flex gap-1.5">
-        <Button aria-label={`Narrower ${label.toLowerCase()}`} disabled={value <= 1 || resize.isPending} onClick={() => resize.mutate(change(value - 1))}>
+        <Button aria-label={`Less ${label.toLowerCase()}`} disabled={value <= 1 || resize.isPending} onClick={() => resize.mutate(change(value - 1))}>
           −
         </Button>
-        <Button aria-label={`Wider ${label.toLowerCase()}`} disabled={value >= most || resize.isPending} onClick={() => resize.mutate(change(value + 1))}>
+        <Button aria-label={`More ${label.toLowerCase()}`} disabled={value >= most || resize.isPending} onClick={() => resize.mutate(change(value + 1))}>
           +
         </Button>
       </span>
@@ -202,8 +202,8 @@ function BedSize({ bed }: { bed: FarmBed }) {
   return (
     <section aria-label="Bed size" className="grid gap-2 rounded-card bg-cream p-3.5 ring-1 ring-line">
       {step('Width', bed.w, bed.max_w, (width_ft) => ({ width_ft, depth_ft: bed.h }))}
-      {step('Length', bed.h, bed.max_h, (depth_ft) => ({ width_ft: bed.w, depth_ft }))}
-      <p className="text-xs text-ink-soft">Set it to your real bed, up to the {bed.max_w} x {bed.max_h} ft you bought.</p>
+      {step('Depth', bed.h, bed.max_h, (depth_ft) => ({ width_ft: bed.w, depth_ft }))}
+      <p className="text-xs text-ink-soft">Set it to your real bed, up to the size you bought.</p>
       <ErrorText error={resize.error} />
     </section>
   )
@@ -273,27 +273,40 @@ export function BedSheet({
   const subtitle = (
     <div className="flex flex-wrap gap-1.5">
       <Pill className="bg-coin-soft text-wood">
-        {bed.w} x {bed.h} ft
+        {Math.min(bed.w, bed.h)} x {Math.max(bed.w, bed.h)} ft
       </Pill>
       <Pill className="bg-leaf/12 text-leaf-deep">{count(bed.plantings.length, 'planting')}</Pill>
     </div>
   )
   return (
     <Sheet title={bed.name} subtitle={subtitle} snap hold={hold} onCover={onCover} onLift={onLift} onClose={onClose}>
-      {pot.plants.length > 0 && <BedQuests pot={pot} quests={care.quests} onToast={onToast} onPaid={care.onPaid} />}
-      <section aria-label="Plan the bed" className="grid gap-2">
-        <Squares bed={bed} plants={pot.plants} block={block} viewing={viewing?.id ?? null} onEvent={send} />
-        <p className="text-sm text-ink-soft">
-          {bed.plantings.length ? 'Tap a planted square to see it, or drag across free squares to plant more.' : 'Tap a square, or drag across several, to plant it.'}
-        </p>
-      </section>
-      {plan.kind === 'chosen' && <PlantForm key={JSON.stringify(plan.block)} bed={bed} block={plan.block} day={day} onPlanted={() => send({ type: 'clear' })} onToast={onToast} />}
-      {viewing && <PlantingCard bed={bed} plant={viewing} />}
-      <BedSize bed={bed} />
-      {pot.plants.length > 0 && (
-        <Button onClick={() => setMore(true)}>Journals, stages and history</Button>
-      )}
-      {more && <PotSheet {...care} onClose={() => setMore(false)} />}
+      {/* On a phone, Chrome's scroll anchoring moved the planting form under the finger as a tap began, so the tap
+          landed on whatever slid beneath it. Nothing in the bed sheet anchors its scroll. */}
+      <div className="grid content-start gap-4 [overflow-anchor:none]">
+        {pot.plants.length > 0 && <BedQuests pot={pot} quests={care.quests} onToast={onToast} onPaid={care.onPaid} />}
+        <section aria-label="Plan the bed" className="grid gap-2">
+          <Squares bed={bed} plants={pot.plants} block={block} viewing={viewing?.id ?? null} onEvent={send} />
+          <p className="text-sm text-ink-soft">
+            {bed.plantings.length
+              ? 'Tap a planted square to see it, or drag across free squares to plant more.'
+              : 'Tap a square, or drag across several, to plant it.'}
+          </p>
+        </section>
+        {plan.kind === 'chosen' && (
+          <PlantForm
+            key={JSON.stringify(plan.block)}
+            bed={bed}
+            block={plan.block}
+            day={day}
+            onPlanted={() => send({ type: 'clear' })}
+            onToast={onToast}
+          />
+        )}
+        {viewing && <PlantingCard bed={bed} plant={viewing} />}
+        <BedSize bed={bed} />
+        {pot.plants.length > 0 && <Button onClick={() => setMore(true)}>Journals, stages and history</Button>}
+        {more && <PotSheet {...care} onClose={() => setMore(false)} />}
+      </div>
     </Sheet>
   )
 }

@@ -78,6 +78,15 @@ function buildFrame(w: number, h: number) {
   return mergeGeometries(parts)
 }
 
+// The shop's bed sizes as the farm lays them out, for pictures drawn from a key alone.
+const BOUGHT: Record<string, Size> = {
+  veg_bed_4x4: { w: 4, h: 4 },
+  veg_bed_4x8: { w: 8, h: 4 },
+  veg_bed_8x8: { w: 8, h: 8 },
+  veg_plot_16x16: { w: 16, h: 16 },
+}
+export const boughtBed = (key: string): Size | undefined => BOUGHT[key]
+
 export const bedFrame = (w: number, h: number) => geo(`vegetable-bed-${w}x${h}`, () => buildFrame(w, h))
 
 // A bed's frame alone, for the preview carried while it is placed or moved.

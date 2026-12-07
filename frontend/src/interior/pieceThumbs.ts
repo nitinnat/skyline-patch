@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { bedGhost, boughtBed } from '../beds/bedModel'
 import { modelThumb } from '../components/plantThumbs'
 import { decoration, Glow } from '../farm/farmModels'
 import { isAnimated, LivingDecorations } from '../farm/living'
@@ -18,4 +19,7 @@ const glow = new Glow()
 const living = new LivingDecorations(glow)
 
 export const decorationThumb = (key: string) =>
-  modelThumb(`decoration-${key}`, () => (isAnimated(key) ? living.preview(key) : decoration(key, glow)))
+  modelThumb(`decoration-${key}`, () => {
+    const bed = boughtBed(key)
+    return bed ? bedGhost(bed) : isAnimated(key) ? living.preview(key) : decoration(key, glow)
+  })
