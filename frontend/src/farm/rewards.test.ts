@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { demoLand, demoWrapUp } from '../test/handlers'
-import { type Moment, type RewardAction, rewardsReducer, showing } from './rewards'
+import { cutShort, type Moment, type RewardAction, rewardsReducer, showing } from './rewards'
 
 const toast = (id: number): Moment => ({ kind: 'toast', id, message: 'Nice work. +10 coins.', coins: 10 })
 const visit: Moment = { kind: 'visit' }
@@ -44,6 +44,15 @@ test("a round's finish comes after the last answer's toast and visit, and waits 
   expect(showing(run([next, visited], queue), true)).toBeUndefined()
   expect(showing(run([next, visited], queue))).toEqual(round)
   expect(showing(run([next, visited, next], queue))).toEqual(wrap)
+})
+
+test("the last answer's toast gives way to the round's finish once the coins have landed", () => {
+  const round: Moment = { kind: 'round', looked: 9, of: 9, coins: 100 }
+  const landed = run([add(toast(1)), add(round)])
+  expect(cutShort(landed, true)).toBe(false)
+  expect(cutShort(landed, false)).toBe(true)
+  expect(cutShort(run([add(toast(1)), add(visit), add(round)]), false)).toBe(false)
+  expect(cutShort(run([add(toast(1)), add(level)]), false)).toBe(false)
 })
 
 test('a level-up waits off screen while the answer beat is busy, and comes once it is done', () => {

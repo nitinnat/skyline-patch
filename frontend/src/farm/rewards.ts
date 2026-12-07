@@ -42,6 +42,9 @@ export function showing(queue: Moment[], busy = false) {
   return head?.kind === 'visit' || (busy && head && AFTER_COINS.includes(head.kind)) ? undefined : head
 }
 
+export const cutShort = (queue: Moment[], busy: boolean) =>
+  !busy && queue[0]?.kind === 'toast' && queue[1]?.kind === 'round'
+
 export function rewardsReducer(queue: Moment[], action: RewardAction): Moment[] {
   if (action.type === 'next') return showing(queue) ? queue.slice(1) : queue
   if (action.type === 'visited') {
@@ -99,9 +102,13 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
 export function useRewards(busy: boolean) {
   const [queue, dispatch] = useReducer(rewardsReducer, [])
   const current = showing(queue, busy)
+  const cut = cutShort(queue, busy)
   useEffect(() => {
     if (current) CUES[current.kind]?.(current)
   }, [current])
+  useEffect(() => {
+    if (cut) dispatch({ type: 'next' })
+  }, [cut])
   return {
     queue,
     current,
