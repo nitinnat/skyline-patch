@@ -15,6 +15,9 @@ type Gait = keyof typeof STEP_S
 // A door he can reach in this long he hurries to; a farther one he sets off for while the fade takes him in.
 const DOOR_WALK_S = 2
 export const fadesIn = (route: Point[]) => route.length * STEP_S.hurry > DOOR_WALK_S
+// A morning round's leg longer than this at a stroll he hurries, so the next pot is never a long wait away.
+const ROUND_LEG_S = 3
+export const legGait = (route: Point[]): Gait => (route.length * STEP_S.stroll > ROUND_LEG_S ? 'hurry' : 'stroll')
 const HERO_SCALE = 1.45
 export const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
 

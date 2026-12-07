@@ -24,6 +24,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     ground?: Ground
     sightings?: string[]
     sheetPot?: number | null
+    sheetToday?: boolean
     inset?: ViewInset
   } = { farm, editing: start.editing, placing: start.placing, furnishing: null, arranging: false }
   let state: SceneState = { kind: 'farm' }
@@ -47,6 +48,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     if (kept.ground) bridge.emit('set-ground', kept.ground)
     if (kept.sightings) bridge.emit('set-sightings', kept.sightings)
     if (kept.sheetPot !== undefined) bridge.emit('sheet-pot', kept.sheetPot)
+    if (kept.sheetToday !== undefined) bridge.emit('sheet-today', kept.sheetToday)
     if (kept.inset) bridge.emit('set-view-inset', kept.inset)
   }
   const send = (event: SceneEvent) => {
@@ -97,6 +99,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     bridge.on('set-ground', (ground) => (kept.ground = ground)),
     bridge.on('set-sightings', (keys) => (kept.sightings = keys)),
     bridge.on('sheet-pot', (potId) => (kept.sheetPot = potId)),
+    bridge.on('sheet-today', (open) => (kept.sheetToday = open)),
     bridge.on('set-view-inset', (inset) => (kept.inset = inset)),
     bridge.on('enter-building', (to) => send({ type: 'enter', to })),
     bridge.on('leave-building', () => send({ type: 'leave' })),

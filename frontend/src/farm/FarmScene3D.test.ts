@@ -10,7 +10,7 @@ import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
-import { BUILDINGS, blockedTiles, findPath, placeable, pointOf } from './grid'
+import { BUILDINGS, blockedTiles, findPath, placeable, pointOf, visitRoute } from './grid'
 import { fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
@@ -1762,4 +1762,166 @@ test('outside Arrange a tap on a bed opens it like a pot; in Arrange it is picke
   const [ghost] = added(stage, before)
   expect(new THREE.Box3().setFromObject(ghost).getSize(new THREE.Vector3()).x).toBeCloseTo(bed.w, 1)
   expect(stage.scene.getObjectByName(`bed-${bed.pot_id}`)?.visible).toBe(false)
+})
+
+const PHONE_HUD = { left: 0, right: 0, top: 160, bottom: 120 }
+const nearView = (a: ReturnType<typeof placed>, b: ReturnType<typeof placed>) => {
+  expect(a.focus.x).toBeCloseTo(b.focus.x, 1)
+  expect(a.focus.z).toBeCloseTo(b.focus.z, 1)
+  expect(a.distance).toBeCloseTo(b.distance, 1)
+}
+const farPot = () => {
+  const far = demoFarm.pots.at(-1)
+  if (!far) throw new Error('the farm has no pots')
+  return far
+}
+
+test("the yard switch never names a vegetable bed's area, even when the farm lists it among the yards", () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const decoration = farm.decorations.find(({ id }) => id === bed.decoration_id)
+  if (decoration?.x == null || decoration.y == null) throw new Error('the bed is not placed')
+  const box = { x: decoration.x, y: decoration.y, w: bed.w, h: bed.h }
+  farm.layout.yards.push({ area_id: bed.area_id, name: bed.name, kind: 'bed', ...box })
+  const listed: number[][] = []
+  const heard: number[] = []
+  offs.push(
+    bridge.on('yards', (yards) => listed.push(yards.map(({ areaId }) => areaId))),
+    bridge.on('yard-focused', (areaId) => heard.push(areaId)),
+  )
+  const { scene } = mount(farm, 'summer', PHONE)
+
+  scene.camera.lookAt([box], true)
+  run(scene, 1)
+  scene.focusYard(bed.area_id)
+  run(scene, 1)
+
+  expect(listed.at(-1)).toEqual(demoFarm.layout.yards.map(({ area_id }) => area_id))
+  expect(heard).not.toContain(bed.area_id)
+})
+
+test('on a phone, a sheet raised to full height leaves the view and the yard switch where they were, open and closed', () => {
+  const { scene } = mount(structuredClone(demoFarm), 'summer', PHONE)
+  const [near] = demoFarm.layout.yards
+  scene.setInset(PHONE_HUD)
+  scene.focusYard(near.area_id)
+  run(scene, 3)
+  const before = placed(scene)
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+
+  scene.setInset({ ...PHONE_HUD, bottom: PHONE[1] - 48 })
+  scene.noteSheet(farPot().id)
+  run(scene, 2)
+  expect(placed(scene)).toEqual(before)
+  scene.noteSheet(null)
+  scene.setInset(PHONE_HUD)
+  run(scene, 3)
+
+  expect(placed(scene)).toEqual(before)
+  expect(heard).toEqual([])
+})
+
+test('closing a sheet that slid the view brings the yard switch straight back with the view, with no stop on the way', () => {
+  const { scene } = mount(structuredClone(demoFarm), 'summer', PHONE)
+  const [near] = demoFarm.layout.yards
+  scene.setInset(PHONE_HUD)
+  scene.focusYard(near.area_id)
+  run(scene, 3)
+  const before = placed(scene)
+  scene.setInset({ ...PHONE_HUD, bottom: 0.5 * PHONE[1] })
+  scene.noteSheet(farPot().id)
+  run(scene, 3)
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+
+  scene.noteSheet(null)
+  scene.setInset(PHONE_HUD)
+  run(scene, 4)
+
+  nearView(placed(scene), before)
+  expect(heard.filter((areaId) => areaId !== near.area_id)).toEqual([])
+})
+
+test('on a phone, Today frames the yards in the strip it leaves open, and closing it goes back to the view before', () => {
+  const [width, height] = [430, 932]
+  const { scene, stage } = mount(structuredClone(demoFarm), 'summer', [width, height])
+  scene.setInset({ ...PHONE_HUD, top: 170 })
+  scene.camera.lookAt([{ x: 4, y: 20, w: 6, h: 6 }], true)
+  run(scene, 1)
+  const before = placed(scene)
+  const strip = { top: 170, bottom: 577 }
+  const shown = ([x, z]: number[]) => {
+    stage.camera.updateMatrixWorld()
+    const at = new THREE.Vector3(x, 0, z).project(stage.camera)
+    const [px, py] = [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height]
+    return px >= 0 && px <= width && py >= strip.top && py <= height - strip.bottom
+  }
+
+  scene.setInset({ left: 0, right: 0, ...strip })
+  scene.noteToday(true)
+  run(scene, 3)
+  expect(corners(demoFarm.layout.yards).every(shown)).toBe(true)
+  scene.noteToday(false)
+  scene.setInset({ ...PHONE_HUD, top: 170 })
+  run(scene, 4)
+
+  nearView(placed(scene), before)
+})
+
+test("a pot opened from Today keeps Today's earlier view to come back to once the pot's sheet closes", () => {
+  const { scene } = mount(structuredClone(demoFarm), 'summer', PHONE)
+  scene.setInset(PHONE_HUD)
+  scene.camera.lookAt([{ x: 4, y: 20, w: 6, h: 6 }], true)
+  run(scene, 1)
+  const before = placed(scene)
+
+  scene.setInset({ ...PHONE_HUD, bottom: 0.6 * PHONE[1] })
+  scene.noteToday(true)
+  run(scene, 2)
+  scene.noteSheet(farPot().id)
+  scene.noteToday(false)
+  run(scene, 2)
+  scene.noteSheet(null)
+  scene.setInset(PHONE_HUD)
+  run(scene, 4)
+
+  nearView(placed(scene), before)
+})
+
+test('Done out of Arrange after Landscape goes back to the view from before Arrange', () => {
+  const { scene } = mount(structuredClone(demoFarm), 'summer', PHONE)
+  scene.setInset(PHONE_HUD)
+  run(scene, 1)
+  const before = placed(scene)
+
+  scene.setEditMode(true)
+  scene.setLandscapeTool({ kind: 'gravel', group: 'ground' })
+  run(scene, 4)
+  expect(Math.abs(scene.camera.distance - before.distance)).toBeGreaterThan(0.5)
+  scene.setLandscapeTool(null)
+  run(scene, 1)
+  scene.setEditMode(false)
+  run(scene, 4)
+
+  nearView(placed(scene), before)
+})
+
+test('a round leg of more than a few seconds is walked at the hurried pace', () => {
+  const { scene } = mount()
+  const far = farPot()
+  const route = visitRoute(demoFarm, blockedTiles(demoFarm), pointOf(demoFarm.layout.spawn), far) ?? []
+  const arrived: number[] = []
+  offs.push(bridge.on('round-at', (potId) => arrived.push(potId)))
+  expect(route.length * 0.2).toBeGreaterThan(3)
+
+  scene.stopAt([far.id])
+  let seconds = 0
+  while (!arrived.length && seconds < 30) {
+    scene.tick(1 / 30)
+    seconds += 1 / 30
+  }
+
+  expect(arrived).toEqual([far.id])
+  expect(seconds).toBeLessThan(route.length * 0.16)
 })

@@ -48,6 +48,13 @@ export const groundBox = (boxes: Box[]) => ({
   bottom: Math.max(...boxes.map(({ y, h }) => y + h)) + 0.6,
 })
 
+// The one box round all of these.
+export const spanning = (boxes: Box[]): Box => {
+  const x = Math.min(...boxes.map((box) => box.x))
+  const y = Math.min(...boxes.map((box) => box.y))
+  return { x, y, w: Math.max(...boxes.map((box) => box.x + box.w)) - x, h: Math.max(...boxes.map((box) => box.y + box.h)) - y }
+}
+
 // Everything the camera needs to show the same view again in a new scene.
 export interface CameraView extends Placed {
   inset: ViewInset
@@ -66,6 +73,8 @@ const STILL: Ground = { x: 0, z: 0 }
 // How fast a flicked view slows: it coasts on a third as far as a scroll's friction of 4 would carry it.
 const COAST = 12
 const NO_INSET: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
+// Less open height than this, as under a phone sheet raised to full height, leaves no room to show anything in.
+const OPEN_MIN_PX = 96
 
 export interface StepInput {
   frozen: boolean
@@ -87,6 +96,7 @@ export class FarmCamera {
   private sheetPot: Box | null = null
   private beforeSheet: (() => Placed) | null = null
   private beforeVisit: (() => Placed) | null = null
+  private beforeMode: (() => Placed) | null = null
   // The framing the game last aimed the view at, asked again for a new screen shape, until the player moves the view.
   private resting: (() => Placed) | null = null
   private size: { width: number; height: number } | null = null
@@ -233,14 +243,27 @@ export class FarmCamera {
   }
 
   // Landscaping keeps the middle of the view and eases to a yard's zoom: a square as wide as the longest side of the
-  // yard nearest it, so a long, shallow yard on a wide screen does not bring the view down to a few tiles.
+  // yard nearest it, so a long, shallow yard on a wide screen does not bring the view down to a few tiles. The square
+  // is framed in whatever the HUD leaves open as the glide goes, so the tray rising after it starts stays clear of it.
   yardZoom() {
     const centre = this.centre()
     const yard = this.nearest(this.map.yards)
     if (!yard) return
     const side = Math.max(yard.w, yard.h)
-    const { distance } = this.frame([{ x: centre.x - side / 2, y: centre.z - side / 2, w: side, h: side }])
-    this.aim(() => this.place(centre, distance), false)
+    const square = [{ x: centre.x - side / 2, y: centre.z - side / 2, w: side, h: side }]
+    this.aim(() => this.place(centre, this.frame(square).distance), false)
+  }
+
+  // Arrange keeps the view it opened on, and leaving it glides back there, unless the player moved the view meanwhile.
+  // A camera that has not yet drawn a frame, as when a scene starts in Arrange, has no view of its own to keep.
+  holdView() {
+    if (this.size) this.beforeMode ??= this.back()
+  }
+
+  releaseView() {
+    const before = this.beforeMode
+    this.beforeMode = null
+    if (before) this.aim(before, false)
   }
 
   nearest<T extends Box>(boxes: T[]): T | undefined {
@@ -339,9 +362,10 @@ export class FarmCamera {
     if (before) this.aim(before, false)
   }
 
+  // A sheet that leaves no open area has nowhere to show its piece, so the view holds still under it.
   private showSheetPot() {
     const pot = this.sheetPot
-    if (!pot || this.panning || this.shows(pot)) return
+    if (!pot || this.panning || this.closed || this.shows(pot)) return
     this.beforeSheet ??= this.back()
     this.reveal(pot)
   }
@@ -365,12 +389,13 @@ export class FarmCamera {
     }
   }
 
-  // A pan, a pinch or Find me under a sheet or during a visit makes the view the player's: nothing restores an
-  // earlier one.
+  // A pan, a pinch or Find me under a sheet, during a visit or in Arrange makes the view the player's: nothing
+  // restores an earlier one.
   private giveToPlayer() {
     this.sheetPot = null
     this.beforeSheet = null
     this.beforeVisit = null
+    this.beforeMode = null
     this.resting = null
   }
 
@@ -511,8 +536,14 @@ export class FarmCamera {
     return this.shows(box, placed) ? placed : this.showing(box, placed.distance, tall)
   }
 
-  // The ground at the middle of the uncovered area.
+  private get closed() {
+    const { height } = this.view()
+    return height - this.inset.top - this.inset.bottom < OPEN_MIN_PX
+  }
+
+  // The ground at the middle of the uncovered area, or of the view when nothing is left uncovered.
   centre(): Ground {
+    if (this.closed) return { ...this.focus }
     const shift = this.shiftFrom(this.focus)
     return { x: this.focus.x - shift.x, z: this.focus.z - shift.z }
   }
