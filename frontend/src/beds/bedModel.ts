@@ -3,10 +3,9 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FarmBed, FarmOut, FarmPlant } from '../api/types'
-import { geo, TINT } from '../farm/farmModels'
+import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
-import { DISTANT_ERROR } from '../farm/distant'
-import { slim } from '../farm/slim'
+import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
@@ -150,11 +149,6 @@ export function bedGhost({ w, h }: Size) {
   return group
 }
 
-interface Level {
-  near: THREE.BufferGeometry
-  far: THREE.BufferGeometry | null
-}
-
 interface Crop {
   parts: Map<Finish, THREE.BufferGeometry>
   width: number
@@ -243,9 +237,6 @@ export class BedModels {
   private usedBodies = new Set<number>()
   private usedCrops = new Set<string>()
   private readonly covers = new FrostCovers()
-  // Each crop mesh's geometry as built and, once a distant view has asked for it, slimmed to DISTANT_ERROR.
-  private readonly levels = new Map<THREE.Mesh, Level>()
-  private far = false
 
   // The model for a planned pot that is a bed's, or null for any other pot.
   model({ pot, mark }: PlannedPot, farm: FarmOut, season: SeasonNow) {
@@ -286,7 +277,8 @@ export class BedModels {
     if (kept) this.free(kept.body)
     const body = new THREE.Group()
     const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frameMaterial)
-    frame.castShadow = frame.receiveShadow = true
+    frame.receiveShadow = true
+    shadowChild(frame, outlineOf(frame.geometry))
     frame.name = 'bed-frame'
     frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)
@@ -309,9 +301,6 @@ export class BedModels {
       const mesh = new THREE.Mesh(mergeGeometries(list), finishMaterial(finish))
       list.forEach((geometry) => geometry.dispose())
       mesh.receiveShadow = true
-      const level = { near: mesh.geometry, far: null }
-      this.levels.set(mesh, level)
-      this.show(mesh, level)
       crops.add(mesh)
     }
     body.add(crops)
@@ -331,24 +320,9 @@ export class BedModels {
     return crop
   }
 
-  // Distant views draw every bed's crops slimmed, which they cannot tell apart from the crops as built.
-  distant(far: boolean) {
-    if (far === this.far) return
-    this.far = far
-    this.levels.forEach((level, mesh) => this.show(mesh, level))
-  }
-
-  private show(mesh: THREE.Mesh, level: Level) {
-    mesh.geometry = this.far ? (level.far ??= slim(level.near, DISTANT_ERROR)) : level.near
-  }
-
   private free(body: THREE.Group) {
     body.getObjectByName('bed-crops')?.traverse((child) => {
-      if (!(child instanceof THREE.Mesh)) return
-      const level = this.levels.get(child)
-      level?.near.dispose()
-      level?.far?.dispose()
-      this.levels.delete(child)
+      if (child instanceof THREE.Mesh) child.geometry.dispose()
     })
   }
 

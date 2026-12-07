@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Builder, finishMaterial } from '../world/plants/kit'
 import type { PlannedBuilding } from './farmPlan'
-import { outline, slim } from './slim'
+import { outline, shadowChild, slim } from './slim'
 
 // Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
 const shared = new WeakSet<object>()
@@ -303,6 +303,9 @@ export function merged(model: THREE.Group) {
     const mesh = new THREE.Mesh(mergeGeometries(geometries), material)
     mesh.castShadow = shadow
     mesh.receiveShadow = true
+    // A vertex-coloured part casts from its outline. A plain-coloured one keeps casting itself: one that cast no shadow
+    // of its own would read as ground to the rain, which wets it.
+    if (shadow && material.vertexColors) shadowChild(mesh, outline(mesh.geometry))
     out.add(mesh)
   }
   for (const light of lights) {

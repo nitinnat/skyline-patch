@@ -4,6 +4,7 @@ import type { FarmOut } from '../api/types'
 import { planFarm } from '../farm/farmPlan'
 import { demoFarm } from '../test/handlers'
 import { plantedBeds, plantOf, planting } from '../test/beds'
+import { SHADOW_ONLY } from '../world/light'
 import { only } from '../world/season'
 import { BED_TRIANGLES, BedModels, bedGhost, FRAME_H, MOONLIT, moonlightAt, moonlit } from './bedModel'
 
@@ -120,35 +121,13 @@ test('after dark a bed lifts a little by its own colour, to read against the moo
   expect(freed).toBe(true)
 })
 
-const cropsOf = (model: THREE.Object3D) =>
-  (model.getObjectByName('bed-crops')?.children ?? []).flatMap((part) => (part instanceof THREE.Mesh ? [part.geometry] : []))
-const drawn = (geometries: THREE.BufferGeometry[]) => geometries.reduce((sum, { index }) => sum + (index?.count ?? 0) / 3, 0)
+test("a bed's frame casts its shadow from a simplified outline of itself, on the layer only the sun's shadow camera draws", () => {
+  const frame = build(plantedBeds(demoFarm)).getObjectByName('bed-frame')
+  if (!(frame instanceof THREE.Mesh)) throw new Error('no bed frame')
+  const [twin] = frame.children
 
-test('from a distant view the crops draw slimmed, made once and kept, and as built again close up; freeing the beds frees both', () => {
-  const models = new BedModels()
-  const model = build(plantedBeds(demoFarm), models)
-  const near = cropsOf(model)
-
-  models.distant(true)
-  const far = cropsOf(model)
-  models.distant(false)
-  const back = cropsOf(model)
-  models.distant(true)
-
-  expect(drawn(far)).toBeLessThan(drawn(near) * 0.6)
-  expect(back).toEqual(near)
-  expect(cropsOf(model)).toEqual(far)
-  const freed = new Set<THREE.BufferGeometry>()
-  for (const geometry of [...near, ...far]) geometry.addEventListener('dispose', () => freed.add(geometry))
-  models.dispose()
-  expect(freed.size).toBe(near.length * 2)
-})
-
-test('a bed built while the view is distant starts with its crops slimmed', () => {
-  const farm = plantedBeds(demoFarm)
-  const close = cropsOf(build(farm))
-  const models = new BedModels()
-  models.distant(true)
-
-  expect(drawn(cropsOf(build(farm, models)))).toBeLessThan(drawn(close) * 0.6)
+  expect(frame.castShadow).toBe(false)
+  expect(twin).toBeInstanceOf(THREE.Mesh)
+  expect(twin instanceof THREE.Mesh && twin.castShadow && twin.layers.mask).toBe(1 << SHADOW_ONLY)
+  expect(twin instanceof THREE.Mesh && triangles(twin) < triangles(frame) / 4).toBe(true)
 })

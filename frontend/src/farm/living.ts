@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FarmOut } from '../api/types'
 import { sfx } from '../audio'
+import { SHADOW_ONLY } from '../world/light'
 import { reducedMotion } from '../world/motion'
 import type { SunPhase } from '../world/sun'
 import { type WeatherLook, windVector } from '../world/weatherModel'
@@ -406,6 +407,7 @@ export class LivingDecorations {
       mesh.castShadow = layer === 'shadow'
       mesh.receiveShadow = layer !== 'pool' && layer !== 'shadow'
       mesh.name = `living-${layer}`
+      if (layer === 'shadow') mesh.layers.set(SHADOW_ONLY)
       this.meshes.push(mesh)
     }
     this.perches = this.baths.map((bath) => bath.clone().setY(RIM.height))

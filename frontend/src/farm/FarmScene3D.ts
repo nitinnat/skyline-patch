@@ -55,7 +55,6 @@ import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
 import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { distant } from './distant'
 import { eyeFor, FOV, frameGround, HERO_TALL } from './follow'
 import {
   blockedTiles,
@@ -1564,7 +1563,6 @@ export class FarmScene3D implements Surface {
       scene.fog.far = distance * 4
     }
     camera.updateMatrixWorld()
-    this.beds.distant(distant(distance, this.view.height))
     this.bedFlash.tick(dt, this.farm, this.models, camera)
     this.offerGrowth()
     this.placeLabel()
