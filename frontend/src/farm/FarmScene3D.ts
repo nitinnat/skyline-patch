@@ -325,13 +325,12 @@ export class FarmScene3D implements Surface {
     bridge.emit('enter-building', inside)
   }
 
-  // Back out of a building: he stands on its doorstep facing out, and the view follows him at the zoom the farm had
-  // when he went in, or else the home view's.
+  // Back out of a building: he stands on its doorstep facing out, under the farm view he went in from, or else the home
+  // view. A door tap leaves the view where it was while he walks in.
   arriveAt(tile: Point, view?: CameraView) {
     this.walker.stand(tile, FACING.down)
     if (view) this.camera.resume(view)
     else this.frameHome()
-    this.camera.follow()
   }
 
   retryHero() {
@@ -897,10 +896,11 @@ export class FarmScene3D implements Surface {
     if (!tile) return
     this.cancelVisits()
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile)
-    if ('open' in action) bridge.emit('open-pot', action.open)
-    else this.camera.follow()
     const opened = panelAt(this.farm, tile)
     const inside = interiorFor(opened)
+    if ('open' in action) bridge.emit('open-pot', action.open)
+    else if (inside) this.camera.stopFollowing()
+    else this.camera.follow()
     if (opened && !inside) bridge.emit('interact', opened)
     const gait = opened || 'open' in action ? 'hurry' : 'stroll'
     this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, gait)
