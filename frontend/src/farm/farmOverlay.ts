@@ -10,22 +10,14 @@ const LEGAL = 0x8fdc5a
 const ILLEGAL = 0xe0402a
 const REFUSED = 0xff2a14
 
-// A square outline one unit across, flat on the ground: stretched over a footprint it reads as a frame, not a fill.
-export function frameGeometry(border: number) {
-  const outer = new THREE.Shape([
-    new THREE.Vector2(-0.5, -0.5),
-    new THREE.Vector2(0.5, -0.5),
-    new THREE.Vector2(0.5, 0.5),
-    new THREE.Vector2(-0.5, 0.5),
-  ])
-  const inner = 0.5 - border
+// A rectangular outline `w` by `h` (a unit square unless given), `border` wide inside its edge, flat on the ground:
+// stretched over a footprint it reads as a frame, not a fill.
+export function frameGeometry(border: number, w = 1, h = 1) {
+  const [x, z] = [w / 2, h / 2]
+  const outer = new THREE.Shape([new THREE.Vector2(-x, -z), new THREE.Vector2(x, -z), new THREE.Vector2(x, z), new THREE.Vector2(-x, z)])
+  const [ix, iz] = [x - border, z - border]
   outer.holes.push(
-    new THREE.Path([
-      new THREE.Vector2(-inner, -inner),
-      new THREE.Vector2(-inner, inner),
-      new THREE.Vector2(inner, inner),
-      new THREE.Vector2(inner, -inner),
-    ]),
+    new THREE.Path([new THREE.Vector2(-ix, -iz), new THREE.Vector2(-ix, iz), new THREE.Vector2(ix, iz), new THREE.Vector2(ix, -iz)]),
   )
   return new THREE.ShapeGeometry(outer).rotateX(-Math.PI / 2)
 }
@@ -70,6 +62,14 @@ export class AimMark {
   }
 }
 
+// Marks a footprint on the ground: one tile, a round pot, is ringed; anything larger, such as a vegetable bed, is framed
+// `border` wide just outside its edges, since a ring stretched over it would hide under its body and peek out as ovals.
+function surround(mesh: THREE.Mesh, ring: THREE.BufferGeometry, border: number, { x, y, w, h }: Rect, lift: number) {
+  if (mesh.geometry !== ring) mesh.geometry.dispose()
+  mesh.geometry = w === 1 && h === 1 ? ring : frameGeometry(border, w + 2 * border, h + 2 * border)
+  mesh.position.set(x + w / 2, lift, y + h / 2)
+}
+
 function setTiles(mesh: THREE.InstancedMesh, tiles: Point[], y: number) {
   tiles.forEach(({ x, y: z }, i) => mesh.setMatrixAt(i, placed(x + 0.5, y, z + 0.5)))
   mesh.count = tiles.length
@@ -96,14 +96,10 @@ export class FarmOverlay {
   private plantable = instanced(this.cell, this.tints.plantable, 0, false)
   private paved = instanced(this.cell, this.tints.paved, 0, false)
   private free = instanced(this.frame, this.tints.free, 0, false)
-  private readonly outline = new THREE.Mesh(
-    new THREE.RingGeometry(0.5, 0.57, 48).rotateX(-Math.PI / 2),
-    basic({ color: 0xfff1b8, opacity: 0.9 }),
-  )
-  private readonly selected = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.5, 48).rotateX(-Math.PI / 2),
-    basic({ color: 0xeba92b, opacity: 0.95 }),
-  )
+  private readonly hoverRing = new THREE.RingGeometry(0.5, 0.57, 48).rotateX(-Math.PI / 2)
+  private readonly outline = new THREE.Mesh(this.hoverRing, basic({ color: 0xfff1b8, opacity: 0.9 }))
+  private readonly selectRing = new THREE.RingGeometry(0.42, 0.5, 48).rotateX(-Math.PI / 2)
+  private readonly selected = new THREE.Mesh(this.selectRing, basic({ color: 0xeba92b, opacity: 0.95 }))
   private readonly marquee = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), basic({ opacity: 0.55 }))
   private readonly rim = new THREE.Mesh(frameGeometry(0.06), basic({ opacity: 0.95, depthTest: false }))
   private readonly destination = new THREE.Mesh(
@@ -192,17 +188,13 @@ export class FarmOverlay {
 
   hover(pot: FarmPot | undefined) {
     this.outline.visible = Boolean(pot)
-    if (!pot) return
-    this.outline.scale.set(pot.w, 1, pot.h)
-    this.outline.position.set(pot.tile_x + pot.w / 2, 0.05, pot.tile_y + pot.h / 2)
+    if (pot) surround(this.outline, this.hoverRing, 0.07, { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h }, 0.05)
   }
 
   // The pot or decoration whose sheet or action bar is open.
   select(box: Rect | null) {
     this.selected.visible = box !== null
-    if (!box) return
-    this.selected.scale.set(box.w, 1, box.h)
-    this.selected.position.set(box.x + box.w / 2, 0.055, box.y + box.h / 2)
+    if (box) surround(this.selected, this.selectRing, 0.08, box, 0.055)
   }
 
   walkTo(end: Point | undefined) {
@@ -236,7 +228,7 @@ export class FarmOverlay {
     this.group.removeFromParent()
     for (const mesh of [this.plantable, this.paved, this.free, this.strokeCells, this.strokeEdges]) mesh.dispose()
     for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination]) mesh.geometry.dispose()
-    for (const geometry of [this.cell, this.frame, this.bar]) geometry.dispose()
+    for (const geometry of [this.cell, this.frame, this.bar, this.hoverRing, this.selectRing]) geometry.dispose()
     this.brush.dispose()
     for (const mesh of [this.grid, this.outline, this.selected, this.marquee, this.rim, this.destination, this.moving])
       mesh.material.dispose()

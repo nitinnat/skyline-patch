@@ -1182,7 +1182,7 @@ test('an answer that reaches a level shows its toast, lets the visit finish, the
   expect(card()).not.toBeInTheDocument()
   const shown = within(await screen.findByRole('dialog', { name: 'Level 3' }, { timeout: 3000 }))
   expect(coins()).toHaveLength(0)
-  expect(celebrations).toHaveBeenCalledOnce()
+  await waitFor(() => expect(celebrations).toHaveBeenCalledOnce())
   expect(shown.getByRole('list')).toHaveTextContent('LanternBenchFloor lamp')
   expect(shown.getByText(/anywhere to close/)).toBeInTheDocument()
   await user.click(shown.getByRole('button', { name: 'See it in the shop' }))

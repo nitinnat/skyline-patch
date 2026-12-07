@@ -119,3 +119,36 @@ test('after dark a bed lifts a little by its own colour, to read against the moo
   models.dispose()
   expect(freed).toBe(true)
 })
+
+const cropsOf = (model: THREE.Object3D) =>
+  (model.getObjectByName('bed-crops')?.children ?? []).flatMap((part) => (part instanceof THREE.Mesh ? [part.geometry] : []))
+const drawn = (geometries: THREE.BufferGeometry[]) => geometries.reduce((sum, { index }) => sum + (index?.count ?? 0) / 3, 0)
+
+test('from a distant view the crops draw slimmed, made once and kept, and as built again close up; freeing the beds frees both', () => {
+  const models = new BedModels()
+  const model = build(plantedBeds(demoFarm), models)
+  const near = cropsOf(model)
+
+  models.distant(true)
+  const far = cropsOf(model)
+  models.distant(false)
+  const back = cropsOf(model)
+  models.distant(true)
+
+  expect(drawn(far)).toBeLessThan(drawn(near) * 0.6)
+  expect(back).toEqual(near)
+  expect(cropsOf(model)).toEqual(far)
+  const freed = new Set<THREE.BufferGeometry>()
+  for (const geometry of [...near, ...far]) geometry.addEventListener('dispose', () => freed.add(geometry))
+  models.dispose()
+  expect(freed.size).toBe(near.length * 2)
+})
+
+test('a bed built while the view is distant starts with its crops slimmed', () => {
+  const farm = plantedBeds(demoFarm)
+  const close = cropsOf(build(farm))
+  const models = new BedModels()
+  models.distant(true)
+
+  expect(drawn(cropsOf(build(farm, models)))).toBeLessThan(drawn(close) * 0.6)
+})
