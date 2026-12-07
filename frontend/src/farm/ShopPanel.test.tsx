@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
+import { BED_ITEMS } from '../test/beds'
 import { demoFarm } from '../test/handlers'
 import { CONFIRM_MS, ShopPanel } from './ShopPanel'
 
@@ -34,6 +35,19 @@ test('each section lists the items it can afford first, then the rest', () => {
   const page = shop(170)
 
   expect(buyLabels('This season', page)).toEqual(['Buy Basket of bulbs', 'Buy Blossom planter', 'Buy Birdhouse'])
+})
+
+test('vegetable beds have their own section, told apart from the decorative raised bed', () => {
+  const page = shop(1000, { farm: { ...demoFarm, catalogue: [...demoFarm.catalogue, ...BED_ITEMS], coins: 1000, level: 10 } })
+
+  const beds = page.getByRole('region', { name: 'Vegetable beds' })
+  expect(within(beds).getAllByRole('button', { name: /^Buy / }).map((button) => button.getAttribute('aria-label'))).toEqual([
+    'Buy Vegetable bed, 4 x 4 ft',
+    'Buy Vegetable bed, 4 x 8 ft',
+  ])
+  expect(beds).toHaveTextContent('The Raised bed under All year is a decoration.')
+  expect(buyLabels('All year', page)).toContain('Buy Raised bed')
+  expect(buyLabels('All year', page)).not.toContain('Buy Vegetable bed, 4 x 4 ft')
 })
 
 test('the shop opens at the top, not at an item it was focused on', () => {

@@ -70,7 +70,7 @@ export function IconButton({
 }
 
 const labelClass = 'grid gap-1.5 text-[0.8125rem] font-bold text-ink-soft'
-const controlClass =
+export const controlClass =
   'min-h-12 w-full rounded-[0.875rem] bg-cream px-3.5 text-base font-semibold text-ink ring-1 ring-line ' +
   'shadow-[inset_0_1px_2px_rgb(47_37_32/0.06)] outline-none transition-[box-shadow] duration-150 ' +
   'placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60'

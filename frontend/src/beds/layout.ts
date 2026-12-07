@@ -1,4 +1,5 @@
 import type { BedPlanting, FarmBed, FarmOut } from '../api/types'
+import type { Size } from '../farm/turns'
 import { rng } from '../world/plants/kit'
 
 export interface CropSpot {
@@ -9,7 +10,16 @@ export interface CropSpot {
   yaw: number
 }
 
-export const bedOfPot = (farm: FarmOut, potId: number) => farm.beds.find(({ pot_id }) => pot_id === potId)
+// The shop's bed sizes as the farm lays them out, for pictures drawn and shelves sorted from a key alone.
+const BOUGHT: Record<string, Size> = {
+  veg_bed_4x4: { w: 4, h: 4 },
+  veg_bed_4x8: { w: 8, h: 4 },
+  veg_bed_8x8: { w: 8, h: 8 },
+  veg_plot_16x16: { w: 16, h: 16 },
+}
+export const boughtBed = (key: string): Size | undefined => BOUGHT[key]
+
+export const bedOfPot =(farm: FarmOut, potId: number) => farm.beds.find(({ pot_id }) => pot_id === potId)
 export const bedOfDecoration = (farm: FarmOut, id: number | null) => farm.beds.find(({ decoration_id }) => decoration_id === id)
 
 // Rows of plants in a square foot: two cucumbers side by side, eight peas in two rows along a trellis, otherwise an

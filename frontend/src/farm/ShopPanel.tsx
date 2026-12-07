@@ -8,6 +8,7 @@ import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, canHover, Segmented } from '../components/ui'
 import type { Season } from '../world/season'
+import { boughtBed } from '../beds/layout'
 import { GreenhouseBuild } from '../greenhouse/GreenhouseBuild'
 import { InteriorShop } from '../interior/InteriorShop'
 import { bridge } from './bridge'
@@ -144,7 +145,8 @@ export function ShopPanel({
   const tier = (item: CatalogueItem) => (locked(item) ? 2 : item.price > farm.coins ? 1 : 0)
   const order = (a: CatalogueItem, b: CatalogueItem) => tier(a) - tier(b) || rank(a) - rank(b)
   const shelf = farm.catalogue.filter((item) => item.season === season).sort(order)
-  const stock = farm.catalogue.filter((item) => !item.season).sort(order)
+  const stock = farm.catalogue.filter((item) => !item.season && !boughtBed(item.key)).sort(order)
+  const beds = farm.catalogue.filter((item) => boughtBed(item.key)).sort(order)
   const owned = (item: CatalogueItem) => farm.decorations.filter(({ item_key }) => item_key === item.key).length
   const card = (item: CatalogueItem) => {
     if (locked(item)) return <LockedItem key={item.key} item={item} focused={focus.includes(item.key)} />
@@ -242,7 +244,7 @@ export function ShopPanel({
         <HomeTab farm={farm} openQuests={openQuests} onBuilt={onBuilt} onToday={onToday} />
       ) : (
         <>
-          {openQuests > 0 && [...shelf, ...stock].some((item) => !locked(item) && item.price > farm.coins) && (
+          {openQuests > 0 && [...shelf, ...beds, ...stock].some((item) => !locked(item) && item.price > farm.coins) && (
             <QuestsHint onToday={onToday} />
           )}
           <section aria-labelledby="shop-season" className={`grid gap-2.5 rounded-panel p-3 ring-1 ${SEASON_TINTS[season]}`}>
@@ -256,6 +258,20 @@ export function ShopPanel({
             </div>
             <ul className="grid grid-cols-2 gap-2.5">{shelf.map(card)}</ul>
           </section>
+          {beds.length > 0 && (
+            <section aria-labelledby="shop-beds" className="grid gap-2.5 rounded-panel bg-leaf/[0.07] p-3 ring-1 ring-leaf/20">
+              <div className="grid gap-0.5 px-1">
+                <h3 id="shop-beds" className="font-display text-lg leading-tight font-semibold">
+                  Vegetable beds
+                </h3>
+                <p className="text-sm font-semibold text-ink-soft">
+                  Real beds you plant square by square with what you grow, each with its own watering and harvest quests.
+                  The Raised bed under All year is a decoration.
+                </p>
+              </div>
+              <ul className="grid grid-cols-2 gap-2.5">{beds.map(card)}</ul>
+            </section>
+          )}
           <section aria-labelledby="shop-all-year" className="grid gap-2.5">
             <h3 id="shop-all-year" className="px-1 font-display text-lg leading-tight font-semibold">
               All year
