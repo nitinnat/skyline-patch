@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { type Box, FarmCamera, type Viewport } from './farmCamera'
+import { type Box, FarmCamera, type Viewport, widened } from './farmCamera'
 import { type Ground, HERO_TALL, nearestFor, RIM, screenOf } from './follow'
 
 const PHONE = { left: 0, top: 0, width: 390, height: 844 }
@@ -1050,4 +1050,79 @@ test.each([
   run(cam, 3)
 
   for (const corner of cornersOf(pot)) expect(inOpen(cam, view, corner)).toBe(true)
+})
+
+// A screen that turns from a laptop into a phone, as a browser window narrowed to phone width does, with the home view
+// the scene asks for: both yards and the cottage on a wide screen, the busier yard on a tall one.
+function turning() {
+  const view = { ...LAPTOP }
+  const cam = roundSeven(view)
+  const home = () => (cam.aspect() < 1 ? [widened(WEST)] : [EAST, WEST, COTTAGE])
+  const narrow = () => {
+    Object.assign(view, TALL_PHONE)
+    cam.setInset(R7_PHONE_HUD, false)
+  }
+  cam.setInset(LAPTOP_HUD, false)
+  return { cam, home, narrow }
+}
+
+const near = (a: { focus: Ground; distance: number }, b: { focus: Ground; distance: number }) => {
+  expect(a.focus.x).toBeCloseTo(b.focus.x, 1)
+  expect(a.focus.z).toBeCloseTo(b.focus.z, 1)
+  expect(a.distance).toBeCloseTo(b.distance, 1)
+}
+
+test('a resize to phone width frames the home view the phone asks for', () => {
+  const { cam, home, narrow } = turning()
+  cam.lookAt(home, true)
+  run(cam, 0.5)
+
+  narrow()
+  run(cam, 3)
+
+  near(at(cam), cam.framing(home()))
+  for (const corner of cornersOf(WEST)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+})
+
+test('a resize leaves a view the player moved where he left it', () => {
+  const { cam, home, narrow } = turning()
+  cam.lookAt(home, true)
+  cam.panStart(640, 400)
+  cam.panMove(600, 420)
+  cam.panEnd(false)
+  run(cam, 0.5)
+  const left = at(cam)
+
+  narrow()
+  run(cam, 0.5)
+
+  expect(cam.distance).toBe(left.distance)
+  expect(cam.focus).toEqual(left.focus)
+})
+
+test('a round begun while the view eases home comes back to the home view, not to where the ease was', () => {
+  const { cam, home } = turning()
+  cam.distance = 60
+  cam.lookAt(home, false)
+  cam.step(1 / 60, still)
+
+  cam.visit(EAST, HERO_TALL, { x: 6, z: 10 }, false)
+  run(cam, 2, { frozen: false, hero: { x: 6, z: 10 } })
+  cam.endVisits(false)
+  run(cam, 4)
+
+  near(at(cam), cam.framing(home()))
+})
+
+test('a round that the screen turns to phone width during comes back to the phone\'s home view', () => {
+  const { cam, home, narrow } = turning()
+  cam.lookAt(home, true)
+
+  cam.visit(EAST, HERO_TALL, { x: 6, z: 10 }, false)
+  run(cam, 2, { frozen: false, hero: { x: 6, z: 10 } })
+  narrow()
+  cam.endVisits(false)
+  run(cam, 4)
+
+  near(at(cam), cam.framing(home()))
 })
