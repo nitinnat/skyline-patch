@@ -60,6 +60,8 @@ class Catalogue:
         self.texts = [
             [species_key(text) for text in (entry.name, entry.scientific_name, *entry.aliases)] for entry in self.entries
         ]
+        # What sowing searches for first: plants grown from seed, then other edibles (every edible has growth data).
+        self.sowable = [2 if not entry.growth else 0 if entry.growth.germinate_days else 1 for entry in self.entries]
         self.by_name = {species_key(text): entry for entry in entries for text in (entry.name, *entry.aliases)}
         self.by_key = {entry.key: entry for entry in entries}
         self.by_scientific_name: dict[str, Entry] = {}
@@ -69,16 +71,17 @@ class Catalogue:
     def get(self, key: str) -> Entry | None:
         return self.by_key.get(key)
 
-    def search(self, q: str, limit: int = 20) -> list[Entry]:
+    def search(self, q: str, limit: int = 20, seeds: bool = False) -> list[Entry]:
         query = species_key(q)
         if not query:
             return []
         ranked = []
         for position, (entry, texts) in enumerate(zip(self.entries, self.texts)):
-            # Each kind of match counts twice: a scientific name (texts[1]) ranks just below a common name or alias.
-            tiers = [2 * t + (index == 1) for index, t in enumerate(tier(query, text) for text in texts) if t is not None]
+            # Each kind of match counts three times: the name ranks above an alias, and an alias above the scientific name.
+            kinds = [0, 2, *(1 for _ in entry.aliases)]
+            tiers = [3 * t + kind for kind, t in zip(kinds, (tier(query, text) for text in texts)) if t is not None]
             if tiers:
-                ranked.append((min(tiers), position, entry))
+                ranked.append((self.sowable[position] if seeds else 0, min(tiers), position, entry))
         return [entry for *_, entry in sorted(ranked)[:limit]]
 
     def match_name(self, name: str) -> Entry | None:
@@ -98,8 +101,8 @@ def catalogue() -> Catalogue:
     return Catalogue(load_entries(PLANTS_DIR))
 
 
-def search(q: str, limit: int = 20) -> list[Entry]:
-    return catalogue().search(q, limit)
+def search(q: str, limit: int = 20, seeds: bool = False) -> list[Entry]:
+    return catalogue().search(q, limit, seeds)
 
 
 def get(key: str) -> Entry | None:
