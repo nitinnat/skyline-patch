@@ -945,6 +945,7 @@ const [placedPiece, , , storedPiece] = demoFarm.furniture
 const noContent = () => new HttpResponse(null, { status: 204 })
 
 export const handlers = [
+  http.get('*/models/visitors/:file', () => new HttpResponse(null, { status: 404 })),
   http.get('/api/garden', () => HttpResponse.json(demoGarden)),
   http.post('/api/garden', () => HttpResponse.json(demoGarden, { status: 201 })),
   http.patch('/api/garden', () => HttpResponse.json(demoGarden)),

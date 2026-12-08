@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { beeGeometry, birdGeometry, butterflyGeometry, creatureMaterials } from './creatures'
+import { acquireVisitor, poseVisitor, type VisitorAsset } from './visitorModels'
 import { type Body, coloursOf, VISITORS, type Visitor } from './visitors'
 
 const SIZE = 192
@@ -17,11 +18,27 @@ const POSES: Record<Body, { geometry: () => THREE.BufferGeometry; flap: number; 
   bee: { geometry: beeGeometry, flap: 0.25, spread: 1, eye: [1.1, 2.1, 0.7], distance: 1.7 },
 }
 
-let plates: Map<string, string> | null = null
+let plates: Promise<Map<string, string>> | undefined
 
 // A small picture of every visitor, drawn once with the same bodies and colours as on the farm, as image URLs by key.
 export function portraits() {
-  if (plates) return plates
+  return plates ??= renderPortraits().catch((error: unknown) => {
+    plates = undefined
+    console.warn('[portraits] Could not render the Field guide', error)
+    return new Map()
+  })
+}
+
+async function renderPortraits() {
+  const leases = VISITORS.map(({ key }) => acquireVisitor(key))
+  try {
+    return drawPortraits(await Promise.all(leases.map(({ ready }) => ready)))
+  } finally {
+    for (const lease of leases) lease.release()
+  }
+}
+
+function drawPortraits(assets: (VisitorAsset | null)[]) {
   const canvas = document.createElement('canvas')
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true })
   renderer.setSize(SIZE, SIZE, false)
@@ -39,6 +56,23 @@ export function portraits() {
   const geometries = new Map<Body, THREE.BufferGeometry>()
   VISITORS.forEach((visitor, look) => {
     const pose = POSES[visitor.body]
+    const model = assets[look]?.create()
+    if (model) {
+      const { body, wings } = model
+      poseVisitor(wings, visitor.body, visitor.body === 'butterfly' ? 0.06 : pose.flap, pose.spread)
+      scene.add(body)
+      box.setFromObject(body, true)
+      const eye = visitor.key === 'great_horned_owl' ? [0.82, 0.45, 2.3]
+        : visitor.body === 'bird' ? [2.3, 0.55, 1.45] : pose.eye
+      const [x, y, z] = eye
+      box.getCenter(middle)
+      camera.position.set(x, y, z).setLength(box.getSize(size).length() * (visitor.body === 'bird' ? 1.85 : 1.65)).add(middle)
+      camera.lookAt(middle)
+      renderer.render(scene, camera)
+      made.set(visitor.key, canvas.toDataURL('image/png'))
+      body.removeFromParent()
+      return
+    }
     const geometry = geometries.get(visitor.body) ?? pose.geometry()
     geometries.set(visitor.body, geometry)
     geometry.setAttribute('pose', new THREE.InstancedBufferAttribute(new Float32Array([pose.flap, pose.spread]), 2))
@@ -65,6 +99,5 @@ export function portraits() {
   materials.dispose()
   renderer.dispose()
   renderer.forceContextLoss()
-  plates = made
   return made
 }
