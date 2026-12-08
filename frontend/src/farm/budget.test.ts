@@ -13,7 +13,7 @@ import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import * as wildlife from '../world/flock'
 import { VISITORS } from '../world/visitors'
-import { plantModelReady } from '../world/plantModels'
+import { plantModelReady, textureDecoder } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
 import { acquireVisitor, VISITOR_MODELS } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
@@ -111,6 +111,7 @@ const scenes: FarmScene3D[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 
 vi.setConfig({ testTimeout: 30_000 })
+vi.spyOn(textureDecoder, 'decode').mockResolvedValue(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
 

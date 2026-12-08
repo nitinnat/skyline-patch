@@ -36,7 +36,7 @@ export function buildPlant(plant: PlantInput, stage: Stage, foliage: Foliage = '
   const look = plant.look ?? FORM_DEFAULTS[form].look
   const shown = stage === 'seedling' ? 'leaf' : foliage
   const authored = authoredParts({ ...plant, form }, stage, shown)
-  if (authored) return meshes(authored, true)
+  if (authored) return meshes(authored.parts, true, authored.atlas)
   if (isModel(plant.model)) return make(BESPOKE[plant.model], look, stage, `model:${plant.model}`, shown)
   return make(FORM_RECIPES[form], look, stage, `form:${form}`, shown)
 }

@@ -1,16 +1,23 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
-import { Color, Mesh, type BufferGeometry } from 'three'
+import { Box3, Color, DataTexture, Mesh, type BufferGeometry } from 'three'
 import { describe, expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
-import { authoredParts, onPlantModel, plantModelReady, plantModelUrls } from './plantModels'
+import { authoredParts, onPlantModel, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
 import { buildPlant } from './plants'
 import { FORM_DEFAULTS } from './plants/looks'
+import { plantSize } from './plants/stage'
+import type { PlantLook } from './types'
 
-const lemon = { model: 'lemon', form: 'small_tree', catalogue_key: 'lemon' }
+const atlas = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+const decode = vi.spyOn(textureDecoder, 'decode').mockResolvedValue(atlas)
+
+const lemon = { model: null, form: 'small_tree', catalogue_key: 'lemon' }
 const glb = (path: string) => new Uint8Array(readFileSync(`public/models/plants/${path}`)).buffer
-const serve = (url: string, path: string) => server.use(http.get(`*/models/plants/${url}`, () => HttpResponse.arrayBuffer(glb(path))))
+const serve = (...paths: string[]) =>
+  server.use(...paths.map((path) => http.get(`*/models/plants/${path}`, () => HttpResponse.arrayBuffer(glb(path)))))
 const colours = (geometry: BufferGeometry) => Array.from(geometry.getAttribute('color').array)
+const meshes = (root: ReturnType<typeof buildPlant>) => root.children.filter((child) => child instanceof Mesh)
 
 describe('plantModelUrls', () => {
   test('a blooming plant tries its fruiting model first, its species before its form', () => {
@@ -22,15 +29,24 @@ describe('plantModelUrls', () => {
     ])
   })
 
-  test('a plant with no catalogue key has only its form', () => {
+  test('a plant with no catalogue key has only its form, and one with no fruit no fruiting model', () => {
     expect(plantModelUrls({ model: null, form: 'small_tree' }, 'growing', 'leaf')).toEqual(['models/plants/forms/small_tree/growing.glb'])
+    expect(plantModelUrls({ model: null, form: 'fern' }, 'blooming', 'chilled')).toEqual(['models/plants/forms/fern/blooming.glb'])
   })
 
-  test('bare winter wood is the dormant model, blossom the flowering one and autumn its own', () => {
+  test('a species names its seasons by stage, a form by a variant of the stage, and a seedling ignores the season', () => {
     const cherry = { model: null, form: 'small_tree', catalogue_key: 'sweet-cherry' }
-    expect(plantModelUrls(cherry, 'blooming', 'bare')).toEqual(['models/plants/sweet-cherry/dormant.glb', 'models/plants/forms/small_tree/dormant.glb'])
-    expect(plantModelUrls(cherry, 'growing', 'blossom')).toEqual(['models/plants/sweet-cherry/blooming.glb', 'models/plants/forms/small_tree/blooming.glb'])
-    expect(plantModelUrls(cherry, 'growing', 'autumn').slice(0, 2)).toEqual(['models/plants/sweet-cherry/autumn.glb', 'models/plants/sweet-cherry/growing.glb'])
+    expect(plantModelUrls(cherry, 'blooming', 'bare')).toEqual(['models/plants/sweet-cherry/dormant.glb', 'models/plants/forms/small_tree/blooming-bare.glb'])
+    expect(plantModelUrls(cherry, 'growing', 'blossom')).toEqual([
+      'models/plants/sweet-cherry/blooming.glb',
+      'models/plants/forms/small_tree/growing-blossom.glb',
+    ])
+    expect(plantModelUrls(cherry, 'growing', 'autumn')).toEqual([
+      'models/plants/sweet-cherry/autumn.glb',
+      'models/plants/sweet-cherry/growing.glb',
+      'models/plants/forms/small_tree/growing-autumn.glb',
+    ])
+    expect(plantModelUrls(cherry, 'seedling', 'autumn')).toEqual(['models/plants/sweet-cherry/seedling.glb', 'models/plants/forms/small_tree/seedling.glb'])
   })
 })
 
@@ -42,32 +58,62 @@ describe('authoredParts', () => {
     expect(authoredParts(plant, 'growing', 'leaf')).toBeNull()
   })
 
-  test('the species model loads once and every plant shares its geometry, one mesh per finish', async () => {
-    serve('lemon/dormant.glb', 'lemon/dormant.glb')
+  test('a form with no model for the season falls back to the procedural plant', async () => {
+    serve('forms/fern/growing.glb')
+    const fern = { model: null, form: 'fern' }
+    await plantModelReady(fern, 'growing', 'autumn')
+    expect(authoredParts(fern, 'growing', 'autumn')).toBeNull()
+  })
+
+  test('the species model loads once and every plant shares its geometry, one untextured mesh per finish', async () => {
+    serve('lemon/dormant.glb')
     const heard = vi.fn()
     const stop = onPlantModel(heard)
     authoredParts(lemon, 'dormant', 'leaf')
     await plantModelReady(lemon, 'dormant')
     stop()
     expect(heard).toHaveBeenCalledOnce()
-    const first = buildPlant(lemon, 'dormant')
-    const second = buildPlant(lemon, 'dormant')
-    const meshes = (root: typeof first) => root.children.filter((child) => child instanceof Mesh)
+    const [first, second] = [buildPlant(lemon, 'dormant'), buildPlant(lemon, 'dormant')]
     expect(meshes(first).length).toBeGreaterThan(1)
     expect(new Set(meshes(first).map(({ material }) => material.userData.finish)).size).toBe(meshes(first).length)
+    expect(meshes(first).every(({ material }) => !material.map)).toBe(true)
     expect(meshes(second)[0].geometry).toBe(meshes(first)[0].geometry)
   })
 
-  test('a form model is tinted by how the species look differs from the form default', async () => {
-    serve('forms/small_tree/seedling.glb', 'lemon/seedling.glb')
-    const base = { model: null, form: 'small_tree', look: FORM_DEFAULTS.small_tree.look }
-    const red = { ...base, look: { ...base.look, leaf_color: '#c03020' } }
-    await plantModelReady(base, 'seedling')
-    const leaves = (parts: ReturnType<typeof authoredParts>) => parts?.find(([finish]) => finish === 'waxy')?.[1]
-    const plain = leaves(authoredParts(base, 'seedling', 'leaf'))!
-    const tinted = leaves(authoredParts(red, 'seedling', 'leaf'))!
+  test('form models decode their shared atlas once and every plant of every look draws with the same materials', async () => {
+    serve('forms/small_tree/blooming-fruit.glb', 'forms/fern/growing.glb')
+    const tree = { model: null, form: 'small_tree', look: FORM_DEFAULTS.small_tree.look }
+    const red = { ...tree, look: { ...tree.look, leaf_color: '#c03020' } }
+    const fern = { model: null, form: 'fern' }
+    await Promise.all([plantModelReady(tree, 'blooming'), plantModelReady(fern, 'growing')])
+    expect(decode).toHaveBeenCalledOnce()
+    const [plain, tinted, frond] = [buildPlant(tree, 'blooming'), buildPlant(red, 'blooming'), buildPlant(fern, 'growing')]
+    expect(meshes(plain)).toHaveLength(1)
+    expect(meshes(tinted)[0].material).toBe(meshes(plain)[0].material)
+    expect(meshes(frond)[0].material).toBe(meshes(plain)[0].material)
+    expect(meshes(plain)[0].material.map).toBe(atlas)
+  })
+
+  test('a form model is sized to the plant and its leaves tinted by the species leaf colour', async () => {
+    serve('forms/fern/growing.glb')
+    const base = { model: null, form: 'fern', look: FORM_DEFAULTS.fern.look }
+    const tall = { ...base, look: { ...base.look, height_in: 40, spread_in: 30, leaf_color: '#c03020' } }
+    await plantModelReady(base, 'growing')
+    const leaves = (plant: typeof base) => authoredParts(plant, 'growing', 'leaf')?.parts[0][1]
+    const [short, high] = [leaves(base)!, leaves(tall)!]
+    const size = (geometry: BufferGeometry) => new Box3().setFromObject(new Mesh(geometry)).max
+    expect(size(high).y / size(short).y).toBeCloseTo(plantSize(tall.look, 'growing').height / plantSize(base.look, 'growing').height, 4)
+    expect(size(high).x / size(short).x).toBeCloseTo(plantSize(tall.look, 'growing').spread / plantSize(base.look, 'growing').spread, 4)
     const ratio = new Color('#c03020').r / new Color(base.look.leaf_color).r
-    expect(tinted).not.toBe(plain)
-    expect(colours(tinted)[0]).toBeCloseTo(colours(plain)[0] * ratio, 4)
+    expect(colours(high)[0]).toBeCloseTo(colours(short)[0] * ratio, 4)
+  })
+
+  test('a species with no flowers hides them on its form model', async () => {
+    serve('forms/small_tree/blooming-fruit.glb')
+    const look: PlantLook = { ...FORM_DEFAULTS.small_tree.look, flower_shape: 'star', flower_color: '#ffffff' }
+    const tree = { model: null, form: 'small_tree', look }
+    await plantModelReady(tree, 'blooming')
+    const triangles = (plant: typeof tree) => (authoredParts(plant, 'blooming', 'leaf')?.parts[0][1].index?.count ?? 0) / 3
+    expect(triangles({ ...tree, look: { ...look, flower_shape: 'none' } })).toBeLessThan(triangles(tree))
   })
 })
