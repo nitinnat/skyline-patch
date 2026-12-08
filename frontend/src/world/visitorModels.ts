@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { Body } from './visitors'
 
-export const VISITOR_MODELS = ['great_horned_owl', 'northern_cardinal', 'monarch']
+export const VISITOR_MODELS = ['great_horned_owl', 'northern_cardinal', 'monarch', 'honeybee', 'bumblebee', 'flower_fly', 'green_darner']
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const WINGS = new Map([['LeftWing', -1], ['RightWing', 1]])
