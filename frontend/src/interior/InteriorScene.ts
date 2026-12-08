@@ -373,7 +373,7 @@ export class InteriorScene {
     if (pot) return new THREE.Vector3(pot.position.x, pot.position.y + 0.75, pot.position.z)
     const { x, y } = this.walker.tile
     const near = tiles.reduce((best, at) => (Math.hypot(at.x - x, at.y - y) < Math.hypot(best.x - x, best.y - y) ? at : best))
-    return new THREE.Vector3(near.x + 0.5, 1.3, near.y + 0.5)
+    return new THREE.Vector3(near.x + 0.5, 1.8, near.y + 0.5)
   }
 
   // The interact key acts on what he faces as a tap on it would, and opens the sheet of an indoor pot.
