@@ -11,6 +11,9 @@ import { createLightRig, lightFor } from '../world/light'
 import { now, runMotion } from '../world/motion'
 import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
+import * as wildlife from '../world/flock'
+import { VISITORS } from '../world/visitors'
+import { acquireVisitor, VISITOR_MODELS } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
 import { isFurniture } from './furnitureModels'
@@ -20,9 +23,10 @@ import { plantedBeds } from '../test/beds'
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
 const NOON = { elevation: 60, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 } as const
-const SKIES: Record<'storm' | 'clear', { sun: SunPhase; weather: WeatherNow }> = {
+const SKIES: Record<'storm' | 'clear' | 'clearNight', { sun: SunPhase; weather: WeatherNow }> = {
   storm: { sun: NIGHT, weather: { ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, is_day: false } },
   clear: { sun: NOON, weather: { ...demoWeatherNow, condition: 'clear', cloud_cover: 0, precipitation_in: 0, temperature_f: 84, is_day: true } },
+  clearNight: { sun: NIGHT, weather: { ...demoWeatherNow, condition: 'clear', cloud_cover: 0, precipitation_in: 0, temperature_f: 67, is_day: false } },
 }
 
 // Every decoration placed, each on the same tile whichever of them `placed` keeps, and every cottage upgrade built.
@@ -115,12 +119,17 @@ async function measure(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
   )
-  await loadHeroParts()
+  server.use(http.get('*/models/visitors/:file', ({ params }) =>
+    HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer),
+  ))
+  const leases = VISITOR_MODELS.map(acquireVisitor)
+  await Promise.all([loadHeroParts(), ...leases.map(({ ready }) => ready)])
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const { stage, run } = stageAt(width, height, SKIES[sky].sun)
   const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
+  for (const lease of leases) lease.release()
   stage.onTick((dt) => scene.tick(dt))
   scene.setWeather(SKIES[sky].weather)
   scene.frameHome()
@@ -146,17 +155,19 @@ async function measure(
     stage.camera.updateProjectionMatrix()
   }
   let visitors = 0
+  const authored: string[] = []
   const unnamed = new Set<string>()
   stage.scene.traverse((part) => {
     if (part instanceof THREE.InstancedMesh && part.visible && part.material.customProgramCacheKey() === 'creature-paint') visitors += part.count
   })
   stage.scene.traverseVisible((part) => {
+    if (VISITOR_MODELS.includes(part.name)) authored.push(part.name)
     let named: THREE.Object3D | null = part
     while (named && named !== stage.scene && !named.name) named = named.parent
     if (part instanceof THREE.Mesh && named === stage.scene) unnamed.add(`${part.geometry.type} ${part.geometry.index?.count ?? 0}`)
   })
   const tally = new Map<string, DrawCount>()
-  return { ...countDraws(stage.scene, stage.camera, tally), visitors, unnamed: [...unnamed].sort(), tally }
+  return { ...countDraws(stage.scene, stage.camera, tally), visitors: visitors + authored.length, authored: authored.sort(), unnamed: [...unnamed].sort(), tally }
 }
 
 test.each(
@@ -294,6 +305,34 @@ test.each([
 })
 
 const worstFarm = () => landscaped(plantedBeds(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays)), 'blooming'))
+
+test.each(['clear', 'clearNight'] as const)('the whole landscaped farm with its visitors out in %s stays inside the draw budget', async (sky) => {
+  const createFlock = wildlife.createFlock
+  const night = sky === 'clearNight'
+  const keys = night ? ['great_horned_owl'] : ['northern_cardinal', 'monarch']
+  const byKind = new Map(VISITORS.flatMap(({ key, body }, index) => keys.includes(key) ? [[body, index]] : []))
+  const mock = vi.spyOn(wildlife, 'createFlock').mockImplementation((...args) => {
+    const flock = createFlock(...args)
+    const step = flock.step
+    flock.step = (...args) => {
+      step(...args)
+      for (const creature of flock.all) {
+        const index = byKind.get(creature.kind)
+        if (index === undefined || (night && creature.index > 0)) continue
+        Object.assign(creature, { visitor: index, shown: 1, x: 8 + creature.index, y: 0.4, z: 10 })
+      }
+    }
+    return flock
+  })
+  try {
+    const { authored, calls, triangles } = await measure(1440, 900, 'summer', underCloth(worstFarm()), 'whole', undefined, sky)
+    console.info(`[budget] visitors ${sky}: ${calls} calls, ${triangles} triangles; ${authored.join(', ')}`)
+    expect([...new Set(authored)].sort()).toEqual([...keys].sort())
+    expect(calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles * 0.9, `${calls} calls and ${triangles} triangles`).toBe(true)
+  } finally {
+    mock.mockRestore()
+  }
+})
 
 function underCloth(base: FarmOut): FarmOut {
   const farm = structuredClone(base)
