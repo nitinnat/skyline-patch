@@ -3,21 +3,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from crops.shapes import GOLD, ORIGIN, ROUND, SCALE, DRY, bloom, palette, rosette, run_crop, shoot, sprout
+from crops.families import harvested, rosette
+from crops.shapes import ROUND, grow, palette
 
-LEAF = palette("3f7a32", "b8dc6e")
+LEAF = palette("3f7f2a", "c4e27e")
 
 
-def build(plant, stage, look):
+def build(crop, stage, fruiting):
     if stage == "seedling":
-        return sprout(plant, LEAF, ROUND)
-    size = SCALE[stage]
+        return rosette(crop, 6, .14, .1, LEAF, ROUND, petiole=0, lift=(1.2, .5), droop=(.3, .8), ruffle=.2, rows=4)
     if stage == "dormant":
-        return rosette(plant, 6, .2, .09, DRY, ROUND, lift=.02, arch=.02, cup=.15)
-    rosette(plant, 9, .26 * size, .12 * size, LEAF, ROUND, lift=.35, arch=.2)
-    if stage == "blooming":
-        tip = shoot(plant, ORIGIN, 1.1, .03, .75, .012)
-        bloom(plant, tip, .05, GOLD, GOLD, count=5)
+        return harvested(crop, LEAF, shape=ROUND, petiole=0, ruffle=.3, rows=4)
+    size = .8 if stage == "growing" else 1
+    rosette(crop, 18 if stage == "blooming" else 14, .42 * size, .36 * size, LEAF, ROUND, petiole=0,
+            lift=(1.4, .22), droop=(.2, 1.15), cup=.6, ruffle=.25, teeth=.05, frill=.18, rows=12, cols=3, vein=.3, tint=(.12, -.1))
 
 
-run_crop(build)
+grow(build)

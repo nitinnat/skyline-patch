@@ -4,6 +4,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from crops.families import legume
-from crops.shapes import CREAM, run_crop
+from crops.shapes import grow, palette
 
-run_crop(legume(True, .12, .026, CREAM), ("blooming-fruit", "growing-fruit"))
+grow(legume("teepee", 1.55, palette("e8e4ec", "ffffff"), .22, .03, bumps=5, paired=True, seed=2), fruiting=True)

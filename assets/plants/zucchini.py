@@ -3,30 +3,42 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from kit import direction
+from random import Random
 
-from crops.families import greens, petiole
-from crops.shapes import GOLD, GOLDEN_ANGLE, LOBED, PETAL, SCALE, UP, blade, bloom, palette, pod, run_crop
+from crops.families import (MILDEW, SQUASH_LEAF, SQUASH_STEM, WILT, gourd, squash_flower, squash_leaf,
+                            squash_seedling, zucchini_skin)
+from crops.shapes import GOLDEN, ORIGIN, UP, grow, heading, palette, sweep
 
-LEAF = palette("2f6b2e", "7fb84a")
-FRUIT = palette("1f4f22", "3f7a33")
-
-
-def build(plant, stage, look):
-    if stage in ("seedling", "dormant"):
-        return greens(plant, stage, LEAF, LOBED, 4, .2, .1, reach=.12)
-    size = SCALE[stage]
-    for i in range(5):
-        angle = i * GOLDEN_ANGLE
-        tip = petiole(plant, angle, .22 * size, .1 * size)
-        blade(plant, tip, angle, .24 * size, .18 * size, LEAF, LOBED, .2, .1, .15, .5)
-    if stage == "blooming":
-        for i in range(2):
-            bloom(plant, direction(i * 3) * .18 * size + UP * .05 * size, .07 * size, GOLD, GOLD, count=5, rise=.15, profile=PETAL, width=.4)
-    if look == "fruit":
-        for i in range(3):
-            start = direction(i * 2.1) * .12 * size + UP * .03 * size
-            pod(plant, start, start + direction(i * 2.1) * .15 * size, .03 * size, FRUIT, (.9, 1, 1, .8), sides=7)
+FRUIT = palette("16351a", "6a9a4a")
 
 
-run_crop(build, ("blooming-fruit", "growing-fruit"))
+def build(crop, stage, fruiting):
+    if stage == "seedling":
+        return squash_seedling(crop)
+    rng = Random(4)
+    dormant = stage == "dormant"
+    size = .8 if stage == "growing" else 1
+    crown = UP * .06
+    sweep(crop, [ORIGIN, UP * .04, crown], [.05, .055, .04], SQUASH_STEM, sides=7)
+    count = 8 if dormant else (11 if stage == "blooming" else 9)
+    for i in range(count):
+        t = i / (count - 1)
+        angle = i * GOLDEN + rng.uniform(-.2, .2)
+        squash_leaf(crop, crown, angle, (.42 - .14 * t) * size * (.85 if dormant else 1),
+                    (MILDEW if i % 2 else WILT) if dormant else SQUASH_LEAF,
+                    rise=(.25 if dormant else 1.15 - .55 * t), pitch=.35 - .3 * t, reach=.85 - .3 * t,
+                    droop=.5 if dormant else 0, seed=i)
+    if stage == "blooming" or (fruiting and stage == "growing"):
+        for k in range(2):
+            squash_flower(crop, crown + heading(k * 3, 0) * .05 + UP * .04, heading(k * 3, 1.1), .17)
+    if fruiting or dormant:
+        ripe = stage == "blooming" or dormant
+        for k in range(1 if dormant else 3):
+            angle = k * 2.1 + .6
+            length = (.62 if dormant else .42 if ripe else .22) * size
+            start = crown + heading(angle, 0) * .05 - UP * .02
+            gourd(crop, start, heading(angle, -.12), length, length * (.2 if dormant else .17), FRUIT,
+                  bend=.05, paint=zucchini_skin(FRUIT))
+
+
+grow(build, fruiting=True)

@@ -4,6 +4,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from crops.families import tomato
-from crops.shapes import run_crop
+from crops.shapes import grow
 
-run_crop(tomato(.024, .03, 5), ("blooming-fruit", "growing-fruit"))
+grow(tomato(.07, per_truss=4, trusses=4, size=1.67), fruiting=True)

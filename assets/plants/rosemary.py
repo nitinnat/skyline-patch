@@ -3,30 +3,25 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from crops.shapes import BLUE, GOLDEN_ANGLE, NEEDLE, ORIGIN, PETAL, SCALE, UP, WOOD, blade, bloom, direction, palette, run_crop, shoot, sprout
+from crops.families import herb, sprout
+from crops.shapes import NEEDLE, grow, heading, orb, palette
 
-NEEDLES = palette("2f5a3a", "6f9a6a")
-DORMANT_NEEDLES = palette("5b6b4a", "8f9a6a")
+LEAF = palette("2f4a3a", "9db8a2")
+WOOD = palette("5a4634", "a08868")
+FLOWER = palette("6a80c8", "c4d2ff")
 
 
-def build(plant, stage, look):
+def build(crop, stage, fruiting):
     if stage == "seedling":
-        return sprout(plant, NEEDLES, NEEDLE)
-    size = SCALE[stage]
-    leaves = DORMANT_NEEDLES if stage == "dormant" else NEEDLES
-    for i in range(6):
-        angle = i * GOLDEN_ANGLE
-        reach = .08 * size * (.6 + .2 * (i % 3))
-        height = .3 * size * (.7 + .3 * (i % 2))
-        tip = shoot(plant, ORIGIN, angle, reach, height, .01, WOOD)
-        axis = direction(angle)
-        for k in range(1, 7):
-            t = k / 7
-            anchor = axis * reach * t + UP * height * t
-            for side in (-1, 1):
-                blade(plant, anchor, angle + side * .9, .06 * size, .014, leaves, NEEDLE, .6, .05, 0, .3)
-        if stage == "blooming":
-            bloom(plant, tip + UP * .01, .025 * size, BLUE, BLUE, count=5, rise=.1, profile=PETAL, width=.3)
+        return sprout(crop, .05, .045, LEAF, NEEDLE, .16, pair=5, cotyledon=NEEDLE, cot_width=.25)
+    size = .8 if stage == "growing" else 1
+    tips = herb(crop, 12, 1.15 * size * (.9 if stage == "dormant" else 1), LEAF, .17, .15, NEEDLE, nodes=14, pair=3,
+                stem=WOOD, reach=.55, lean=.6, cup=.6, droop=.1, rows=2, cols=1, stem_width=.011, seed=5, vein=.4)
+    if stage == "blooming":
+        for k, (at, direction) in enumerate(tips):
+            for j in range(4):
+                orb(crop, at - direction * (.03 + .07 * j) + heading(k + j * 2.1, 0) * .02, .014, FLOWER, .8,
+                    sides=5, rings=2)
 
 
-run_crop(build)
+grow(build)
