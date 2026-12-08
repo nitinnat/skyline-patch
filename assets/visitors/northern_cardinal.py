@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from sculpt import assemble, bird_wings, blend, export, feet, loft, orb, quill, rgb, shade
 
 brick, vermilion, flame, raspberry = map(rgb, ("a12632", "d6413c", "f65a44", "751e2f"))
-mask, bill, gleam = map(rgb, ("28232c", "fa7639", "ffb46b"))
+mask, bill, gleam = map(rgb, ("28232c", "c34444", "f37a6c"))
 
 
 def breast(p):
@@ -40,9 +40,9 @@ for side in (-1, 1):
         orb("Catchlight", (side * .135, -.368, .281), (.009, .007, .008), lambda _: rgb("efdec6"), 6, 2),
     ])
 body.extend([
-    quill("Upper mandible", (0, -.352, .233), (0, -.545, .184), .066, .052,
-          lambda p: blend(bill, gleam, (p.z - .202) * 15), 10, 4, .4),
-    quill("Lower mandible", (0, -.364, .187), (0, -.524, .178), .058, .028, lambda _: bill, 8, 3, .55),
+    quill("Upper mandible", (0, -.346, .22), (0, -.465, .191), .047, .035,
+          lambda p: blend(bill, gleam, (p.z - .197) * 21), 10, 4, .45),
+    quill("Lower mandible", (0, -.343, .183), (0, -.459, .19), .044, .018, lambda _: bill, 8, 3, .55),
 ])
 for i in range(-2, 3):
     body.append(quill("Tail feather", (i * .027, .186, -.204), (i * .047, .83 - abs(i) * .046, -.325),

@@ -306,7 +306,11 @@ test.each([
 
 const worstFarm = () => landscaped(plantedBeds(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays)), 'blooming'))
 
-test.each(['clear', 'clearNight'] as const)('the whole landscaped farm with its visitors out in %s stays inside the draw budget', async (sky) => {
+test.each([
+  ['clearNight', []],
+  ['clear', ['honeybee', 'bumblebee', 'flower_fly']],
+  ['clear', ['green_darner', 'green_darner', 'green_darner']],
+] as const)('the whole landscaped farm with its visitors out in %s (%j) stays inside the draw budget', async (sky, insects: readonly string[]) => {
   const createFlock = wildlife.createFlock
   const night = sky === 'clearNight'
   const keys = night ? ['great_horned_owl'] : ['northern_cardinal', 'monarch']
@@ -317,7 +321,9 @@ test.each(['clear', 'clearNight'] as const)('the whole landscaped farm with its 
     flock.step = (...args) => {
       step(...args)
       for (const creature of flock.all) {
-        const index = byKind.get(creature.kind)
+        const index = creature.kind === 'bee' && insects.length
+          ? VISITORS.findIndex(({ key }) => key === insects[creature.index])
+          : byKind.get(creature.kind)
         if (index === undefined || (night && creature.index > 0)) continue
         Object.assign(creature, { visitor: index, shown: 1, x: 8 + creature.index, y: 0.4, z: 10 })
       }
@@ -327,7 +333,7 @@ test.each(['clear', 'clearNight'] as const)('the whole landscaped farm with its 
   try {
     const { authored, calls, triangles } = await measure(1440, 900, 'summer', underCloth(worstFarm()), 'whole', undefined, sky)
     console.info(`[budget] visitors ${sky}: ${calls} calls, ${triangles} triangles; ${authored.join(', ')}`)
-    expect([...new Set(authored)].sort()).toEqual([...keys].sort())
+    expect([...new Set(authored)].sort()).toEqual([...new Set([...keys, ...insects])].sort())
     expect(calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles * 0.9, `${calls} calls and ${triangles} triangles`).toBe(true)
   } finally {
     mock.mockRestore()
