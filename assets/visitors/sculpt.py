@@ -30,7 +30,7 @@ def shade(color, p, strength=.06):
     return tuple(max(0, min(1, c + wash * strength)) for c in color)
 
 
-def mesh(name, points, faces, paint, subdivision=0):
+def mesh(name, points, faces, paint, subdivision=0, material=pigment):
     data = bpy.data.meshes.new(name)
     data.from_pydata(points, [], faces)
     part = bpy.data.objects.new(name, data)
@@ -45,7 +45,7 @@ def mesh(name, points, faces, paint, subdivision=0):
         mod = part.modifiers.new("Smooth sculpt", "SUBSURF")
         mod.levels = subdivision
         bpy.ops.object.modifier_apply(modifier=mod.name)
-    data.materials.append(pigment)
+    data.materials.append(material)
     layer = data.color_attributes.new(name="Pigment", type="BYTE_COLOR", domain="POINT")
     for vertex, swatch in zip(data.vertices, layer.data):
         swatch.color_srgb = (*paint(vertex.co), 1)
@@ -155,6 +155,38 @@ def bird_wings(origin, length, base, light, dark, barred=False, motif=None, roun
                                pos(.22 + .78 * t, .37 + .03 * sin(pi * t), -.02),
                                (.055 - .012 * t) * length, .016, brush, 6 if motif else 5, 4 if motif else 2))
         assemble(name, parts, (x, y, z))
+
+
+def insect_wings(hinge, outlines, glass, vein):
+    membrane = pigment.copy()
+    membrane.name = "Wing membrane"
+    membrane.surface_render_method = "BLENDED"
+    nodes = membrane.node_tree.nodes
+    surface = nodes.get("Principled BSDF")
+    surface.inputs["Alpha"].default_value = .57
+    surface.inputs["Roughness"].default_value = .4
+
+    for side, name in ((1, "RightWing"), (-1, "LeftWing")):
+        parts = []
+        for outline in outlines:
+            points, faces, colors = [], [], []
+            chords = (0, .065, .235, .30, .61, .93, 1)
+            for i, (x, front, back, z) in enumerate(outline):
+                spread = i / (len(outline) - 1)
+                for j, chord in enumerate(chords):
+                    y = front + chord * (back - front)
+                    points.append((side * x, y, z + .02 * sin(pi * chord) * sin(pi * spread)))
+                    tint = vein if j in (0, 2, 6) else glass
+                    colors.append(tint)
+            width = len(chords)
+            for row in range(len(outline) - 1):
+                for col in range(width - 1):
+                    i = row * width + col
+                    face = (i, i + 1, i + width + 1, i + width)
+                    faces.append(face if side == 1 else face[::-1])
+            swatches = iter(colors)
+            parts.append(mesh("Wing", points, faces, lambda _: next(swatches), material=membrane))
+        assemble(name, parts, (side * hinge[0], hinge[1], hinge[2]))
 
 
 def songbird(name, profile, paint, eye, bill, tail, legs, eye_ring=None):

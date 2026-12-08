@@ -9,7 +9,8 @@ docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" skyline-visitor-too
     american_robin american_goldfinch black_capped_chickadee house_wren song_sparrow \
     dark_eyed_junco eastern_bluebird blue_jay eastern_screech_owl \
     eastern_tiger_swallowtail cabbage_white red_admiral painted_lady clouded_sulphur spring_azure mourning_cloak \
-    luna_moth rosy_maple_moth miller_moth winter_moth; do
+    luna_moth rosy_maple_moth miller_moth winter_moth \
+    honeybee bumblebee flower_fly green_darner; do
     blender -b -t 2 --python-exit-code 1 --python "assets/visitors/$key.py"
     gltfpack -i /tmp/visitor.glb -o "$out/$key.glb" -cc -kn -km
   done
