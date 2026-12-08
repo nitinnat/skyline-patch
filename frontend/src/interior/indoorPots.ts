@@ -152,6 +152,10 @@ export class IndoorPlants {
 
   constructor(private readonly host: IndoorHost) {}
 
+  get pots() {
+    return this.placed
+  }
+
   // Redraws when the pots or the floor they may take have changed, and says whether it did.
   set(pots: IndoorPot[], taken: Point[]) {
     const rooms = new Set(this.host.plan.rooms.map(({ key }) => key))

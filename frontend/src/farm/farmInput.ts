@@ -1,3 +1,5 @@
+import type { Action } from '../controls/bindings'
+import { actionFor } from '../controls'
 import { bridge, type CellRect } from './bridge'
 import { HOLD_MS, isTap, TAP_SLOP } from './edit'
 import type { Direction, Point } from './grid'
@@ -57,18 +59,12 @@ export type Gesture =
 
 const IDLE: Gesture = { kind: 'idle' }
 
-const KEYS: Record<string, Direction> = {
-  ArrowUp: 'up',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  ArrowDown: 'down',
-  w: 'up',
-  a: 'left',
-  d: 'right',
-  s: 'down',
-}
+const MOVES: Partial<Record<Action, Direction>> = { up: 'up', down: 'down', left: 'left', right: 'right' }
 
-export const keyOf = ({ key }: KeyboardEvent): Direction | undefined => KEYS[key.length === 1 ? key.toLowerCase() : key]
+export const keyOf = (event: KeyboardEvent) => {
+  const action = actionFor(event)
+  return action && MOVES[action]
+}
 
 // Keys typed into a field, inside an open sheet, menu or radio group, or with a modifier belong to the page, not the hero.
 const TAKEN =
@@ -79,6 +75,15 @@ export const forHero = (event: KeyboardEvent) =>
   !event.metaKey &&
   !event.altKey &&
   !(event.target instanceof Element && event.target.closest(TAKEN))
+
+// Space and Enter on a focused button press the button; any other interact key, or one pressed over the game, acts on
+// what the gardener faces.
+const PRESSABLE = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]'
+export const forInteract = (event: KeyboardEvent) =>
+  !event.repeat &&
+  actionFor(event) === 'interact' &&
+  forHero(event) &&
+  !((event.key === ' ' || event.key === 'Enter') && event.target instanceof Element && event.target.closest(PRESSABLE))
 
 export function createInput(surface: Surface, editing = false) {
   let gesture: Gesture = IDLE

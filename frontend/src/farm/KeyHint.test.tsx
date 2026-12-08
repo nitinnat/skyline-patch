@@ -1,0 +1,71 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { keyBindings } from '../controls'
+import { rebind } from '../controls/bindings'
+import { bridge } from './bridge'
+import { KeyHint } from './KeyHint'
+
+afterEach(() => keyBindings.reset())
+
+const reach = (label: string | null) => act(() => bridge.emit('reach-at', label === null ? null : { label, x: 300, y: 200 }))
+
+test('the hint names the interact key and what he faces, over it, and fades when nothing is in reach', () => {
+  render(<KeyHint />)
+  reach('Okra')
+
+  const hint = screen.getByText('Okra').closest('div')
+  expect(hint).toHaveTextContent('EOkra')
+  expect(hint).toHaveAttribute('data-shown')
+  expect(hint?.style.transform).toBe('translate3d(300px, 200px, 0px) translate(-50%, -100%)')
+
+  reach(null)
+  expect(hint).not.toHaveAttribute('data-shown')
+})
+
+test('the interact key acts only while the hint is up', () => {
+  const acted = vi.fn()
+  const off = bridge.on('act', acted)
+  render(<KeyHint />)
+
+  fireEvent.keyDown(window, { key: 'e' })
+  expect(acted).not.toHaveBeenCalled()
+
+  reach('Go inside')
+  fireEvent.keyDown(window, { key: 'e' })
+  fireEvent.keyDown(window, { key: 'Enter' })
+  expect(acted).toHaveBeenCalledTimes(2)
+  off()
+})
+
+test('a key typed into a field never acts', () => {
+  const acted = vi.fn()
+  const off = bridge.on('act', acted)
+  render(
+    <>
+      <KeyHint />
+      <input aria-label="Name" />
+    </>,
+  )
+  reach('Okra')
+
+  fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'e' })
+  expect(acted).not.toHaveBeenCalled()
+  off()
+})
+
+test('after a rebind the hint shows the new key, which acts, and the old one does not', () => {
+  const acted = vi.fn()
+  const off = bridge.on('act', acted)
+  render(<KeyHint />)
+  reach('Okra')
+  const result = rebind(keyBindings.get(), 'interact', 0, 'f')
+  if (result.kind !== 'bound') throw new Error(result.reason)
+
+  act(() => keyBindings.set(result.bindings))
+  fireEvent.keyDown(window, { key: 'e' })
+  fireEvent.keyDown(window, { key: 'f' })
+
+  expect(screen.getByText('Okra').closest('p')).toHaveTextContent('FOkra')
+  expect(acted).toHaveBeenCalledOnce()
+  off()
+})

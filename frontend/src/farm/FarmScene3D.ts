@@ -78,6 +78,7 @@ import {
   visitRoute,
 } from './grid'
 import { FACING, fadesIn, farmGround, HeroWalker, legGait } from './heroWalker'
+import { farmTargets, Reach, type Target } from './interact'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
@@ -218,6 +219,7 @@ export class FarmScene3D implements Surface {
   private readonly beds = new BedModels()
   private readonly bedFlash = new BedFlash()
   private readonly greenhouse = new GreenhouseOnFarm(this.glow)
+  private readonly inReach = new Reach(() => farmTargets(this.farm), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private cat: ReturnType<typeof addCat> | null = null
@@ -920,7 +922,25 @@ export class FarmScene3D implements Surface {
     if (this.meetAt(clientX, clientY)) return
     const picked = this.stage.pick(clientX, clientY, this.targets)
     const tile: Point | null = picked ? picked.userData.tile : this.tileUnder(clientX, clientY)
-    if (!tile) return
+    if (tile) this.tapTile(tile)
+  }
+
+  // The interact key acts on what he faces as a tap on it would.
+  act() {
+    const target = this.inReach.current
+    if (target && !this.editing && this.placing === null) this.tapTile(target.act)
+  }
+
+  // Over a pot's plants, or over a building's door.
+  private hintAt({ tiles: [first] }: Target<Point>) {
+    const pot = this.farm.pots.find(({ tiles }) => tiles.some(([x, y]) => x === first.x && y === first.y))
+    const model = pot && this.models.get(pot.id)
+    if (!model) return new THREE.Vector3(first.x + 0.5, 2.1, first.y)
+    const box = growthBox.setFromObject(model)
+    return box.getCenter(new THREE.Vector3()).setY(box.max.y + 0.15)
+  }
+
+  private tapTile(tile: Point) {
     this.cancelVisits()
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile)
     const opened = panelAt(this.farm, tile)
@@ -1568,6 +1588,7 @@ export class FarmScene3D implements Surface {
     this.placeLabel()
     this.placeVisitor()
     this.placeLandTags()
+    this.inReach.show(this.walker.tile, this.walker.heading, (at) => this.toClient(at))
   }
 
   // A growth moment waits until its plant shows on the farm with nothing over it, then joins the page's reward queue,
@@ -1636,6 +1657,7 @@ export class FarmScene3D implements Surface {
   }
 
   private draw() {
+    this.inReach.stale()
     const key = JSON.stringify(this.farm.layout)
     if (key !== this.landKey) {
       this.landKey = key
@@ -2125,6 +2147,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
     bridge.on('hold-home', () => scene.holdHome()),
     bridge.on('show-upgrade', (level) => scene.showUpgrade(level)),
+    bridge.on('act', () => scene.act()),
     bridge.on('set-edit-mode', (on) => {
       if (on === input.editing) return
       input.setEditing(on)

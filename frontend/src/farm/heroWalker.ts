@@ -7,7 +7,7 @@ import type { FarmOut } from '../api/types'
 import { bridge } from './bridge'
 import { centre } from './farmPlan'
 import { shortestTurn } from './follow'
-import { arrival, type Direction, directionTo, findPath, type Interaction, interactionAt, type Point, surfaceAt } from './grid'
+import { arrival, type Direction, DIRECTIONS, directionTo, findPath, type Interaction, interactionAt, type Point, surfaceAt } from './grid'
 
 // Seconds a step takes: a stroll by keys and on quest visits, a hurry to whatever a tap opened.
 const STEP_S = { stroll: 0.2, hurry: 0.12 }
@@ -104,6 +104,12 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
 
   get steering() {
     return this.held.length > 0
+  }
+
+  // The way he faces, to the nearest quarter turn.
+  get heading() {
+    const off = (direction: Direction) => Math.abs(shortestTurn(this.facing, FACING[direction]))
+    return DIRECTIONS.reduce((best, direction) => (off(direction) < off(best) ? direction : best))
   }
 
   get destination() {
