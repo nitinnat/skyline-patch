@@ -68,7 +68,11 @@ export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[];
   useEffect(() => {
     let gone = false
     const timer = setTimeout(
-      () => import('../world/portraits').then(({ portraits }) => gone || setPlates(portraits())),
+      () => import('../world/portraits').then(async ({ portraits }) => {
+        if (gone) return
+        const images = await portraits()
+        if (!gone) setPlates(images)
+      }),
       PLATES_AFTER_MS,
     )
     return () => {

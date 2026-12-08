@@ -4,6 +4,7 @@ import { chilly, type Creature, createFlock, type Habitat, type Heard, type Kind
 import { now, play, reducedMotion, spring } from './motion'
 import { hash, rng, windStrength } from './plants/kit'
 import type { Season } from './season'
+import { loadVisitorFlock } from './visitorFlock'
 import { type Visitor, VISITORS } from './visitors'
 
 const rand = (seed: number) => {
@@ -324,10 +325,8 @@ export interface LifeOptions {
   about?: (keys: string[]) => void
 }
 
-// The farm's small lives: the flock's visitors, each drawn as its own colours and size on one of three bodies
-// (butterflies and moths, bees and dragonflies, birds), and fireflies over the bounds at night, drawn as four instanced
-// meshes and stepped on the shared motion runner. Winter, or air too cold for insects (`feel`), keeps only the birds
-// and the moths that fly in the cold, and reduced motion shows none of them.
+// The flock draws individual models when available and batches the remaining visitors and fireflies in instanced meshes.
+// Winter and cold keep only the birds and winter moths. Reduced motion hides all ambient wildlife.
 export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
   if (reducedMotion()) return { object, creatures: [], inhabit() {}, feel() {}, know() {}, meet: () => false, dispose() {} }
@@ -354,6 +353,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     arches: [],
   }
   const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)))
+  const models = loadVisitorFlock(object)
   const materials = creatureMaterials()
   const herd = (geometry: THREE.BufferGeometry, kinds: Kind[]) => {
     const most = kinds.reduce((sum, kind) => sum + MOST[kind], 0)
@@ -386,6 +386,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
       if (c.shown <= 0 || !kinds.includes(c.kind)) continue
       const s = SCALE[c.kind] * VISITORS[c.visitor].size * scale * c.shown
       turn.set(c.tilt, c.heading, 0)
+      if (models.draw(c, turn, s, RISE[c.kind] * s)) continue
       mesh.setMatrixAt(n, matrix.compose(at.set(c.x, c.y + RISE[c.kind] * s, c.z), spin.setFromEuler(turn), size.setScalar(s)))
       pose.setXY(n, c.flap, c.spread)
       look.setX(n, c.visitor)
@@ -438,6 +439,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
         about(keys)
       }
     }
+    models.hide()
     for (const one of herds) draw(one)
     flies.count = sky.dark > 0.05 && !winter ? Math.round(FIREFLIES * (1 - Math.min(1, sky.wet * 2.5))) : 0
     flies.visible = flies.count > 0
@@ -469,6 +471,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
         mesh.geometry.dispose()
         mesh.dispose()
       }
+      models.dispose()
       materials.dispose()
     },
   }
