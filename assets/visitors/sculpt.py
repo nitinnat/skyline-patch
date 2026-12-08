@@ -118,36 +118,69 @@ def assemble(name, parts, origin=(0, 0, 0)):
     return body
 
 
-def feet(width, z, forward, feather, horn):
+def feet(width, z, forward, feather, horn, thickness=1, height=.21):
     parts = []
     for x in (-width, width):
-        parts.append(quill("Tarsus", (x, forward + .02, z + .21), (x, forward, z + .024),
-                           .034, .03, lambda _: feather, 6, 2))
+        parts.append(quill("Tarsus", (x, forward + .02, z + height), (x, forward, z + .024),
+                           .034 * thickness, .03 * thickness, lambda _: feather, 6, 2))
         for toe in (-1, 0, 1):
             tip = (x + .048 * toe, forward - .1 + abs(toe) * .022, z + .01)
-            parts.append(quill("Toe", (x, forward + .026, z + .037), tip, .013, .014, lambda _: horn, 5, 2))
+            parts.append(quill("Toe", (x, forward + .026, z + .037), tip,
+                               .013 * thickness, .014 * thickness, lambda _: horn, 5, 2))
     return parts
 
 
-def bird_wings(origin, length, base, light, dark, barred):
+def bird_wings(origin, length, base, light, dark, barred=False, motif=None, rounded=False):
     for side, name in ((1, "RightWing"), (-1, "LeftWing")):
         x, y, z = origin
         x *= side
         def pos(span, sweep, lift):
+            if rounded:
+                sweep -= .15 * sin(pi * span)
             return (x + side * span * length, y + sweep * length, z + lift)
         def brush(p):
             span = abs(p.x - x) / length
             t = .46 + .3 * sin(p.y * 23 + span * 5)
             if barred:
                 t -= .52 * max(0, cos(span * 36 + p.y * 11)) ** 3
-            return shade(blend(dark, blend(base, light, t), .65 + .25 * sin(span * pi)), p, .024)
-        parts = [quill("Coverts", pos(-.09, .01, 0), pos(.86, .17, .012), .143 * length, .053, brush, 10, 5)]
+            color = blend(dark, blend(base, light, t), .65 + .25 * sin(span * pi))
+            if motif:
+                color = motif(span, (p.y - y) / length, color)
+            return shade(color, p, .024)
+        parts = [quill("Coverts", pos(-.09, .01, 0), pos(.86, .17, .012),
+                       .143 * length, .053, brush, 10, 7 if motif else 5)]
         for i in range(7):
             t = i / 6
             parts.append(quill("Flight feather", pos(.05 + .52 * t, -.03 + .16 * t, -.012),
                                pos(.22 + .78 * t, .37 + .03 * sin(pi * t), -.02),
-                               (.055 - .012 * t) * length, .016, brush, 5, 2))
+                               (.055 - .012 * t) * length, .016, brush, 6 if motif else 5, 4 if motif else 2))
         assemble(name, parts, (x, y, z))
+
+
+def songbird(name, profile, paint, eye, bill, tail, legs, eye_ring=None):
+    body = loft("Plumage", profile, 14, paint, 1)
+    parts = [body]
+    ink, catchlight = rgb("231e21"), rgb("fff3d9")
+    y, z = eye
+    for side in (-1, 1):
+        _, center, normal, _ = body.ray_cast(Vector((side, y, z)), Vector((-side, 0, 0)))
+        if eye_ring:
+            parts.append(orb("Eye ring", center - normal * .010, (.023, .035, .036), lambda _: eye_ring, 10, 5))
+        parts.extend([
+            orb("Eye", center - normal * .006, (.024, .027, .028), lambda _: ink, 10, 5),
+            orb("Catchlight", center + Vector((side * .014, -.011, .011)),
+                (.007, .006, .008), lambda _: catchlight, 6, 2),
+        ])
+    start, tip, width, depth, color = bill
+    parts.append(quill("Bill", (0, *start), (0, *tip), width, depth,
+                       lambda p: shade(blend(color, ink, .16 if p.z < start[1] else 0), p, .017),
+                       10, 4, .42))
+    start, tip, spread, fork, tail_paint = tail
+    for i in range(-2, 3):
+        parts.append(quill("Tail feather", (i * spread * .5, *start),
+                           (i * spread, tip[0] + abs(i) * fork, tip[1]), spread + .009, .013,
+                           lambda p: tail_paint(p, abs(i) == 2), 6, 4))
+    assemble(name, parts + feet(*legs))
 
 
 def export():

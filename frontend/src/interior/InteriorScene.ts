@@ -8,6 +8,7 @@ import { approach, eyeFor, FOV, frameGround, type Ground, groundAt, HERO_TALL, s
 import { type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
+import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { createStage, playLevelBurst, type Stage } from '../world'
 import { reducedMotion } from '../world/motion'
 import type { LightTone } from '../world/palette'
@@ -45,6 +46,8 @@ export const INDOOR_LIGHT: LightTone = {
 }
 
 type View = { x: number; y: number; w: number; h: number }
+// What the interact key does in a room: a tap on a floor tile, or opening an indoor pot.
+type InteriorAct = { at: Point } | { pot: number }
 
 const TILT = 0.84
 // How much farther than the floor's depth needs the camera may stand to show the whole floor at once.
@@ -161,6 +164,10 @@ export class InteriorScene {
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  private readonly reach = new Reach<InteriorAct>(
+    () => this.reachable(),
+    (target) => this.hintAt(target),
+  )
 
   constructor(
     private readonly stage: Stage,
@@ -347,6 +354,34 @@ export class InteriorScene {
     this.furnishing.set(this.shown())
     this.plants.set(farm.indoor_pots, this.taken())
     this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked, this.stations()))
+    this.reach.stale()
+  }
+
+  // What the interact key can reach in here: what each station stands on, the doorway out, and the indoor pots.
+  private reachable(): Target<InteriorAct>[] {
+    const { outside } = entrance(this.interior.plan)
+    return [
+      ...this.stations().map(({ by, opens }) => ({ tiles: by, label: opensLabel(this.farm, opens), act: { at: by[0] } })),
+      { tiles: [outside], label: 'Go outside', act: { at: outside } },
+      ...this.plants.pots.map(({ pot, at }) => ({ tiles: [at], label: potLabel(this.farm, pot), act: { pot: pot.id } })),
+    ]
+  }
+
+  // Over a pot's plant, or over the tile of the target nearest him.
+  private hintAt({ tiles, act }: Target<InteriorAct>) {
+    const pot = 'pot' in act && this.plants.pots.find((placed) => placed.pot.id === act.pot)
+    if (pot) return new THREE.Vector3(pot.position.x, pot.position.y + 0.75, pot.position.z)
+    const { x, y } = this.walker.tile
+    const near = tiles.reduce((best, at) => (Math.hypot(at.x - x, at.y - y) < Math.hypot(best.x - x, best.y - y) ? at : best))
+    return new THREE.Vector3(near.x + 0.5, 1.8, near.y + 0.5)
+  }
+
+  // The interact key acts on what he faces as a tap on it would, and opens the sheet of an indoor pot.
+  act() {
+    const target = this.reach.current
+    if (!target || this.placer.placing || this.arranging) return
+    if ('pot' in target.act) return bridge.emit('open-pot', target.act.pot)
+    this.goTo(target.act.at)
   }
 
   // Where the way out shows, on the doorstep below the gardener's feet, while it is far enough inside the part of the
@@ -449,12 +484,15 @@ export class InteriorScene {
   }
 
   tap(clientX: number, clientY: number) {
-    const { plan } = this.interior
     const hit = this.floorPoint(clientX, clientY)
     if (this.placer.placing) return hit && this.placer.follow({ x: hit.x, y: hit.z })
     if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
     const at = hit && this.meant(hit)
-    const goal = at && tapTarget(plan, this.plants.blocked, at, this.stations())
+    if (at) this.goTo(at)
+  }
+
+  private goTo(at: Point) {
+    const goal = tapTarget(this.interior.plan, this.plants.blocked, at, this.stations())
     if (!goal) return
     const { tile } = this.walker
     const station = goal.x === tile.x && goal.y === tile.y && !this.walker.moving && this.stationAt(tile)
@@ -551,6 +589,7 @@ export class InteriorScene {
     this.aim(dt)
     this.glow.material.opacity = reducedMotion() ? 0.5 : 0.42 + 0.16 * Math.sin(this.time * 2.2)
     bridge.emit('door-at', this.placer.placing || this.arranging ? null : this.doorAt())
+    this.reach.show(this.walker.tile, this.walker.heading, (at) => this.pixel(at.clone().project(this.stage.camera)))
     if (this.time < this.label) {
       const top = this.walker.body.position.clone().setY(HERO_TALL + 0.3).project(this.stage.camera)
       const { left, top: y0, width, height } = this.view
@@ -701,6 +740,7 @@ export function startInterior(
     bridge.on('set-furnish-mode', (mode) => scene.setFurnishMode(mode)),
     bridge.on('set-arranging', (on) => scene.setArranging(on)),
     bridge.on('walk-out', () => scene.walkOut()),
+    bridge.on('act', () => scene.act()),
   ]
   return () => {
     offs.forEach((off) => off())

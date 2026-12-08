@@ -117,6 +117,8 @@ type Events = {
   'set-arranging': boolean
   'piece-picked': number | null
   'piece-shown': number | null
+  'reach-at': { label: string; x: number; y: number } | null
+  act: null
 }
 type Listeners = { [K in keyof Events]: Set<(payload: Events[K]) => void> }
 
@@ -202,6 +204,8 @@ const listeners: Listeners = {
   'set-arranging': new Set(),
   'piece-picked': new Set(),
   'piece-shown': new Set(),
+  'reach-at': new Set(),
+  act: new Set(),
 }
 
 export const bridge = {

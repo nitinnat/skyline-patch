@@ -8,7 +8,9 @@ import { InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
 import { SHADOW_ONLY } from './shell'
-import { extent } from './plan'
+import { extent, roomAt } from './plan'
+import { DIRECTIONS, type Direction, directionTo, type Point } from '../farm/grid'
+import { FACING } from '../farm/heroWalker'
 import { FOV, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
 import { BENCH_TOP } from '../greenhouse/interior'
@@ -719,4 +721,91 @@ test('a tray sown from the sheet appears on its bench at once', () => {
   scene.setFarm(structuredClone(demoGreenhouseFarm))
 
   expect(triangles()).toBeGreaterThan(bare)
+})
+
+const STEP: Record<Direction, Point> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
+
+const reachOf = () => {
+  const heard: ({ label: string } | null)[] = []
+  offs.push(bridge.on('reach-at', (reach) => heard.push(reach && { label: reach.label })))
+  return heard
+}
+
+test('just inside, facing the doorway, the hint says Go outside and the key walks him out', () => {
+  const { scene } = mount(structuredClone(demoFarm), true)
+  const leave = vi.fn()
+  offs.push(bridge.on('leave-building', leave))
+  const heard = reachOf()
+
+  scene['walker'].turn('down')
+  scene.tick(1 / 30)
+  expect(heard.at(-1)).toEqual({ label: 'Go outside' })
+
+  scene.act()
+  run(scene, 1)
+  expect(leave).toHaveBeenCalledOnce()
+})
+
+test('facing the shed bench, the hint says Shed and the key opens the Shed', () => {
+  const { scene } = mount(structuredClone(demoFarm), true, [800, 600], 'shed')
+  const opened = vi.fn()
+  offs.push(bridge.on('interact', opened))
+  const heard = reachOf()
+
+  scene['walker'].stand({ x: 4, y: 1 }, FACING.up)
+  scene.tick(1 / 30)
+  expect(heard.at(-1)).toEqual({ label: 'Shed' })
+
+  scene.act()
+  expect(opened).toHaveBeenLastCalledWith({ kind: 'shed' })
+})
+
+test('facing a greenhouse tray, the hint names what is sown and the key opens that tray', () => {
+  const { scene } = mount(structuredClone(demoGreenhouseFarm), true, [800, 600], 'greenhouse')
+  const opened = vi.fn()
+  offs.push(bridge.on('interact', opened))
+  const heard = reachOf()
+  const station = scene['stations']().find(({ opens }) => opens.kind === 'greenhouse' && opens.tray !== undefined)
+  if (!station) throw new Error('no tray station')
+  const [tray] = station.by
+
+  scene['walker'].stand(station.at, FACING[directionTo(station.at, tray)])
+  scene.tick(1 / 30)
+  expect(heard.at(-1)?.label).not.toBe('Greenhouse')
+
+  scene.act()
+  expect(opened).toHaveBeenLastCalledWith(station.opens)
+})
+
+test('facing an indoor pot, the key opens its sheet', () => {
+  const { scene } = mount(structuredClone(demoFarm), true)
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  const { plan } = INTERIORS.cottage
+  const free = (at: Point) => roomAt(plan, at) !== undefined && !scene.plants.blocked.has(`${at.x},${at.y}`)
+  const facing = scene.plants.pots.flatMap(({ pot, at }) =>
+    DIRECTIONS.map((direction) => ({ pot, from: { x: at.x - STEP[direction].x, y: at.y - STEP[direction].y }, direction })).filter(
+      ({ from }) => free(from),
+    ),
+  )[0]
+
+  scene['walker'].stand(facing.from, FACING[facing.direction])
+  scene.tick(1 / 30)
+  scene.act()
+
+  expect(opened).toHaveBeenCalledExactlyOnceWith(facing.pot.id)
+})
+
+test('while arranging furniture the key does nothing', () => {
+  const { scene } = mount(structuredClone(demoFarm), true)
+  const leave = vi.fn()
+  offs.push(bridge.on('leave-building', leave))
+  scene['walker'].turn('down')
+  scene.tick(1 / 30)
+
+  scene.setArranging(true)
+  scene.act()
+  run(scene, 1)
+
+  expect(leave).not.toHaveBeenCalled()
 })

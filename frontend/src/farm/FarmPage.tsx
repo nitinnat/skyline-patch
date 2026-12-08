@@ -51,6 +51,7 @@ import { useFurnish } from '../interior/useFurnish'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
+import { KeyHint } from './KeyHint'
 import { WorldLabel } from './WorldLabel'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
@@ -737,6 +738,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {!inside && !editing && <LandTags land={farm.land} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
+      {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}

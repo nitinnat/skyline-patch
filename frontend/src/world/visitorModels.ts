@@ -5,6 +5,8 @@ import type { Body } from './visitors'
 
 export const VISITOR_MODELS = [
   'great_horned_owl', 'northern_cardinal', 'monarch',
+  'american_robin', 'american_goldfinch', 'black_capped_chickadee', 'house_wren', 'song_sparrow',
+  'dark_eyed_junco', 'eastern_bluebird', 'blue_jay', 'eastern_screech_owl',
   'eastern_tiger_swallowtail', 'cabbage_white', 'red_admiral', 'painted_lady', 'clouded_sulphur', 'spring_azure', 'mourning_cloak',
   'luna_moth', 'rosy_maple_moth', 'miller_moth', 'winter_moth',
 ]
