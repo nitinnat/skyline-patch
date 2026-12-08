@@ -67,19 +67,51 @@ export function swaying(material: THREE.MeshStandardMaterial, pose = still) {
   return material
 }
 
+function patched(material: THREE.MeshStandardMaterial, name: string, edit: (shader: THREE.WebGLProgramParametersWithUniforms) => void) {
+  const compile = material.onBeforeCompile
+  const key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer)
+    edit(shader)
+  }
+  material.customProgramCacheKey = () => `${key}-${name}`
+  return material
+}
+
+// Authored foliage carries normals that point out of the plant's mass, so either side of a leaf shades as part of one
+// soft volume instead of the side facing away going dark.
+const softened = (material: THREE.MeshStandardMaterial) =>
+  patched(material, 'soft', (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''),
+    )
+  })
+
+// The atlas's leaf shapes are cut out in the shader rather than with `alphaTest`, which the shadow pass would copy
+// onto the farm's outline twins: they carry no uvs, so every texel they sampled would be the atlas's clear corner.
+const cutout = (material: THREE.MeshStandardMaterial) =>
+  patched(material, 'cutout', (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', 'if ( diffuseColor.a < 0.5 ) discard;')
+  })
+
 const materials = new Map<string, THREE.MeshStandardMaterial>()
-export function finishMaterial(finish: Finish, sway = true) {
-  const key = `${finish}${sway ? '-sway' : ''}`
+export function finishMaterial(finish: Finish, sway = true, soft = false, atlas: THREE.Texture | null = null) {
+  const key = `${finish}${sway ? '-sway' : ''}${soft ? '-soft' : ''}${atlas ? `-${atlas.uuid}` : ''}`
   let found = materials.get(key)
   if (!found) {
     found = new THREE.MeshStandardMaterial({
       vertexColors: true,
+      map: atlas,
       roughness: FINISHES[finish],
       side: THREE.DoubleSide,
       envMapIntensity: finish === 'gloss' ? 1 : 0.6,
     })
     found.userData.finish = finish
+    found.userData.soft = soft
     if (sway) swaying(found)
+    if (soft) softened(found)
+    if (atlas) cutout(found)
     materials.set(key, found)
   }
   return found
@@ -88,14 +120,17 @@ export function finishMaterial(finish: Finish, sway = true) {
 export function setPlantSway(plant: THREE.Object3D, sway: boolean) {
   plant.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.finish)
-      o.material = finishMaterial(o.material.userData.finish, sway)
+      o.material = finishMaterial(o.material.userData.finish, sway, o.material.userData.soft, o.material.map)
   })
 }
 
 // A copy of a plant finish for one plant's reaction: a swaying finish keeps the wind and follows the pose.
 export function posed(material: THREE.MeshStandardMaterial, pose: Pose) {
+  const { finish, soft } = material.userData
   const copy = material.clone()
-  return material === finishMaterial(material.userData.finish) ? swaying(copy, pose) : copy
+  if (material === finishMaterial(finish, true, soft, material.map)) swaying(copy, pose)
+  if (soft) softened(copy)
+  return copy.map ? cutout(copy) : copy
 }
 
 const STRAW = new THREE.Color(0xb5a377)
@@ -165,10 +200,10 @@ export class Builder {
   }
 }
 
-export function meshes(parts: [Finish, THREE.BufferGeometry][]) {
+export function meshes(parts: [Finish, THREE.BufferGeometry][], soft = false, atlas: THREE.Texture | null = null) {
   const group = new THREE.Group()
   for (const [finish, geometry] of parts) {
-    const mesh = new THREE.Mesh(geometry, finishMaterial(finish))
+    const mesh = new THREE.Mesh(geometry, finishMaterial(finish, true, soft, atlas))
     mesh.castShadow = true
     mesh.receiveShadow = true
     group.add(mesh)

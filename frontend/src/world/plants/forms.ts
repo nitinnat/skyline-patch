@@ -24,7 +24,7 @@ import {
 import type { Ctx, Recipe } from './recipe'
 import { blendHex, countFor, ripeness } from './stage'
 
-const BARK = '#74584a'
+export const BARK = '#74584a'
 
 function leafPlacer(b: Builder, c: Ctx, color: string): Place {
   switch (c.look.leaf) {

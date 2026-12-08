@@ -8,10 +8,9 @@ export function CropMark({ crop, className }: { crop: Pick<Crop, 'name' | 'model
   const key = JSON.stringify([crop.model, crop.form, crop.look])
   useEffect(() => {
     let gone = false
-    import('../components/plantThumbs').then(
-      ({ plantThumb }) => gone || setUrl(plantThumb([{ ...crop, stage: 'blooming' }], null)),
-      () => gone || setUrl(null),
-    )
+    import('../components/plantThumbs')
+      .then(({ plantThumb }) => plantThumb([{ ...crop, stage: 'blooming' }], null))
+      .then((url) => gone || setUrl(url), () => gone || setUrl(null))
     return () => {
       gone = true
     }

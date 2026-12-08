@@ -18,10 +18,9 @@ export function PlantThumb({
   const key = JSON.stringify([plants, size, glaze])
   useEffect(() => {
     let gone = false
-    import('./plantThumbs').then(
-      ({ plantThumb }) => gone || setUrl(plants.length ? plantThumb(plants, size, glaze) : null),
-      () => gone || setUrl(null),
-    )
+    import('./plantThumbs')
+      .then(({ plantThumb }) => (plants.length ? plantThumb(plants, size, glaze) : null))
+      .then((url) => gone || setUrl(url), () => gone || setUrl(null))
     return () => {
       gone = true
     }

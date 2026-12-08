@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { PotSize, Stage } from '../api/types'
 import { buildPlant, buildPot, soilHeight } from '../world'
+import { plantModelReady } from '../world/plantModels'
 import { glazeOf } from '../world/pots'
 import type { PlantInput } from '../world/plants'
 
@@ -41,8 +42,9 @@ function setUp() {
   return rig
 }
 
-export function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0): string | null {
-  const key = JSON.stringify([plants.map(({ model, form, look, stage }) => [model, form, look, stage]), size, glazeOf(glaze)])
+export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0): Promise<string | null> {
+  const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }) => [catalogue_key, model, form, look, stage]), size, glazeOf(glaze)])
+  await Promise.all(plants.map((plant) => plantModelReady(plant, plant.stage)))
   return modelThumb(key, () => {
     const group = new THREE.Group()
     const base = size ? soilHeight(size) : 0

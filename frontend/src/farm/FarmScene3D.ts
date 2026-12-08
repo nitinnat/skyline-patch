@@ -24,6 +24,7 @@ import type { Habitat } from '../world/flock'
 import { frostFor, type Ground, lies, setFrost } from '../world/frost'
 import { playMilestone } from '../world/milestone'
 import { reducedMotion } from '../world/motion'
+import { onPlantModel } from '../world/plantModels'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
@@ -193,6 +194,7 @@ export class FarmScene3D implements Surface {
   private placing: number | null = null
   private placeTurns = 0
   private ghost: PlaceGhost | null = null
+  private readonly stopModels = onPlantModel(() => this.draw())
   // Where a finger holds the ghost, from its corner tile, while it drags it.
   private grip: Point | null = null
   private carried: Carried | null = null
@@ -2012,6 +2014,7 @@ export class FarmScene3D implements Surface {
   }
 
   dispose() {
+    this.stopModels()
     if (this.pending) bridge.emit('visits-pending', false)
     this.resize.disconnect()
     this.walker.dispose()

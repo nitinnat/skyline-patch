@@ -47,6 +47,11 @@ function OpenQuest({
 
 // The one answer for a night with several pots to shelter: the same pay as answering each, and skipping it is fine. The
 // pots it covers are listed in it, not again below, so it reads as one job.
+function chipLabel(plants: { name: string }[]) {
+  const names = [...new Set(plants.map(({ name }) => name))]
+  return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') || 'Pot'
+}
+
 function ShelterAll({
   quests,
   headline,
@@ -69,11 +74,11 @@ function ShelterAll({
     <div
       role="group"
       aria-label={title}
-      className="grid gap-3 rounded-card bg-cream p-3.5 shadow-card ring-1 ring-line animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none"
+      className="grid grid-cols-1 gap-3 rounded-card bg-cream p-3.5 shadow-card ring-1 ring-line animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none"
     >
       <div className="flex items-start gap-3">
         <MarkBadge mark="protect" />
-        <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5 pt-0.5">
           <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
             {title}
             <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} />
@@ -83,14 +88,14 @@ function ShelterAll({
             {quests.map((quest) => {
               const pot = potOf(quest.pot_id)
               return (
-                <li key={quest.id} className="min-w-0">
+                <li key={quest.id} className="max-w-full min-w-0">
                   <button
                     type="button"
                     title={quest.reason}
                     className="pressable flex min-h-10 max-w-full items-center rounded-full bg-ink/[0.05] px-3 text-sm font-bold [@media(hover:hover)]:hover:bg-ink/[0.09]"
                     onClick={() => onOpen(quest.pot_id)}
                   >
-                    <span className="truncate">{pot ? plantNames(pot.plants) || 'Pot' : quest.title}</span>
+                    <span className="truncate">{pot ? chipLabel(pot.plants) : quest.title}</span>
                   </button>
                 </li>
               )
@@ -212,7 +217,7 @@ export function TodayPanel({
   const earned = done.reduce((sum, quest) => sum + quest.reward_coins, 0)
   const total = today.quests.length
   return (
-    <section aria-label="Today" className="grid content-start gap-2.5">
+    <section aria-label="Today" className="grid grid-cols-1 content-start gap-2.5">
       <div
         className={
           'sticky z-20 grid gap-2.5 pb-1 ' +

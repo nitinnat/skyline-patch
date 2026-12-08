@@ -28,13 +28,16 @@ export type Recipe = (b: Builder, c: Ctx) => void
 
 const LEAFINESS: Record<Foliage, number> = { leaf: 1, chilled: 1, blossom: 0.15, autumn: 0.85, bare: 0 }
 
+export const leafColor = (look: PlantLook, foliage: Foliage) =>
+  foliage === 'blossom' ? blendHex(look.leaf_color, FOLIAGE.fresh, 0.45) : foliage === 'chilled' ? blendHex(look.leaf_color, FOLIAGE.chill, 0.3) : look.leaf_color
+export const flowerColor = (look: PlantLook) => look.flower_color ?? '#f4f0e8'
+
 // The stage sets the plant's size, leaves and flowers; the season then thins or drops the leaves, colours them, and
 // swaps fruit for blossom in spring.
 export function context(look: PlantLook, stage: Stage, seed: string, foliage: Foliage = 'leaf'): Ctx {
   const base = STAGE_STYLE[stage]
   const style = { ...base, leafiness: base.leafiness * LEAFINESS[foliage] }
   const { height, spread } = plantSize(look, stage)
-  const leaf = { blossom: blendHex(look.leaf_color, FOLIAGE.fresh, 0.45), chilled: blendHex(look.leaf_color, FOLIAGE.chill, 0.3) }
   return {
     look,
     stage,
@@ -42,11 +45,11 @@ export function context(look: PlantLook, stage: Stage, seed: string, foliage: Fo
     H: height,
     W: spread,
     rand: rng(hash(seed)),
-    leaf: foliage === 'blossom' || foliage === 'chilled' ? leaf[foliage] : look.leaf_color,
+    leaf: leafColor(look, foliage),
     foliage,
     bloom: foliage === 'blossom' || (base.bloom && foliage !== 'autumn' && foliage !== 'bare'),
     fruiting: base.bloom && foliage !== 'blossom' && foliage !== 'bare',
-    flower: look.flower_color ?? '#f4f0e8',
+    flower: flowerColor(look),
     fruit: (ripe) => fruitColor(look, ripe),
     fruitSize: look.fruit_size ?? 1,
     leafSize: look.leaf_size,
