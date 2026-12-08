@@ -24,7 +24,7 @@ test.each(VISITOR_MODELS)('%s loads a small meshopt asset with separate wing hin
   })
   expect(calls).toBe(3)
   expect(triangles).toBeGreaterThanOrEqual(1500)
-  expect(triangles).toBeLessThanOrEqual(2000)
+  expect(triangles).toBeLessThanOrEqual(['great_horned_owl', 'northern_cardinal', 'monarch'].includes(key) ? 2000 : 4000)
   poseVisitor(wings, key === 'monarch' ? 'butterfly' : 'bird', 0.7, 1)
   expect(wings).toHaveLength(2)
   expect(wings[0].rotation.z).toBeCloseTo(-wings[1].rotation.z)

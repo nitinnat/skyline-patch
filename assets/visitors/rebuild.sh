@@ -5,7 +5,9 @@ docker build -q -t skyline-visitor-tools assets/visitors
 docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" skyline-visitor-tools sh -eu -c '
   out=frontend/public/models/visitors
   mkdir -p "$out"
-  for key in great_horned_owl northern_cardinal monarch; do
+  for key in great_horned_owl northern_cardinal monarch \
+      eastern_tiger_swallowtail cabbage_white red_admiral painted_lady clouded_sulphur spring_azure mourning_cloak \
+      luna_moth rosy_maple_moth miller_moth winter_moth; do
     blender -b -t 2 --python-exit-code 1 --python "assets/visitors/$key.py"
     gltfpack -i /tmp/visitor.glb -o "$out/$key.glb" -cc -kn -km
   done
