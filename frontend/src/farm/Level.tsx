@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { actionFor } from '../controls'
 import type { CatalogueItem, Piece, Progress } from '../api/types'
 import { DecorationIcon } from '../components/icons'
 import { Button, CloseHint } from '../components/ui'
@@ -234,7 +235,7 @@ export function CelebrationCard({
   const [leaving, setLeaving] = useState(false)
   useEffect(() => {
     dialog.current?.focus()
-    const key = (event: KeyboardEvent) => event.key === 'Escape' && setLeaving(true)
+    const key = (event: KeyboardEvent) => (event.key === 'Escape' || actionFor(event) === 'back') && setLeaving(true)
     window.addEventListener('keydown', key)
     const timer = setTimeout(() => setLeaving(true), SHOWN_MS - LEAVE_MS)
     return () => {
