@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { bridge } from './bridge'
-import { createInput, type Drop, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
+import { keyBindings } from '../controls'
+import { rebind } from '../controls/bindings'
+import { createInput, type Drop, forInteract, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
 
 const POT: Thing = { kind: 'pot', id: 7 }
 const BENCH: Thing = { kind: 'decoration', id: 4 }
@@ -380,4 +382,44 @@ test('arrow keys and WASD walk, whatever the caps lock, but not with a modifier,
   expect(surface.press.mock.calls).toEqual([['up'], ['up']])
   window.removeEventListener('keydown', input.keyDown)
   sheet.remove()
+})
+
+test('movement follows the key bindings: a rebound key walks, the key it replaced no longer does', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  const result = rebind(keyBindings.get(), 'up', 0, 'i')
+  if (result.kind !== 'bound') throw new Error(result.reason)
+  keyBindings.set(result.bindings)
+
+  input.keyDown(new KeyboardEvent('keydown', { key: 'I', cancelable: true }))
+  input.keyDown(new KeyboardEvent('keydown', { key: 'w', cancelable: true }))
+  input.keyDown(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }))
+  keyBindings.reset()
+
+  expect(surface.press.mock.calls).toEqual([['up'], ['up']])
+})
+
+test('the interact keys act over the game, but not in a field, with a modifier, held down, or as Space or Enter on a button', () => {
+  const field = document.createElement('input')
+  const button = document.createElement('button')
+  document.body.append(field, button)
+  const interacts = (init: KeyboardEventInit, target: Element = document.body) => {
+    let heard = false
+    const listen = (event: KeyboardEvent) => (heard = forInteract(event))
+    window.addEventListener('keydown', listen)
+    target.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }))
+    window.removeEventListener('keydown', listen)
+    return heard
+  }
+
+  expect([interacts({ key: 'e' }), interacts({ key: ' ' }), interacts({ key: 'Enter' })]).toEqual([true, true, true])
+  expect(interacts({ key: 'q' })).toBe(false)
+  expect(interacts({ key: 'e' }, field)).toBe(false)
+  expect(interacts({ key: 'e', ctrlKey: true })).toBe(false)
+  expect(interacts({ key: 'e', repeat: true })).toBe(false)
+  expect(interacts({ key: ' ' }, button)).toBe(false)
+  expect(interacts({ key: 'Enter' }, button)).toBe(false)
+  expect(interacts({ key: 'e' }, button)).toBe(true)
+  field.remove()
+  button.remove()
 })

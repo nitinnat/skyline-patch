@@ -134,7 +134,7 @@ const forSale = (farm: FarmOut, at: Point, plot = false) =>
 
 // The buildings standing on the farm, by what their door leads to: the three that are always there, and the greenhouse
 // once it is built. The cottage opens the shop's Home tab.
-const houses = ({ layout }: FarmOut) => [
+export const houses = ({ layout }: FarmOut) => [
   ...BUILDINGS.map((name) => ({ ...layout[name], kind: name === 'cottage' ? ('home' as const) : name })),
   ...(layout.greenhouse ? [{ ...layout.greenhouse, kind: 'greenhouse' as const }] : []),
 ]

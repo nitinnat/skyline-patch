@@ -1,6 +1,8 @@
 import bpy
 from math import cos, pi, sin, tau
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 pigment = bpy.data.materials.new("Vertex pigment")
@@ -116,35 +118,42 @@ def assemble(name, parts, origin=(0, 0, 0)):
     return body
 
 
-def feet(width, z, forward, feather, horn):
+def feet(width, z, forward, feather, horn, thickness=1, height=.21):
     parts = []
     for x in (-width, width):
-        parts.append(quill("Tarsus", (x, forward + .02, z + .21), (x, forward, z + .024),
-                           .034, .03, lambda _: feather, 6, 2))
+        parts.append(quill("Tarsus", (x, forward + .02, z + height), (x, forward, z + .024),
+                           .034 * thickness, .03 * thickness, lambda _: feather, 6, 2))
         for toe in (-1, 0, 1):
             tip = (x + .048 * toe, forward - .1 + abs(toe) * .022, z + .01)
-            parts.append(quill("Toe", (x, forward + .026, z + .037), tip, .013, .014, lambda _: horn, 5, 2))
+            parts.append(quill("Toe", (x, forward + .026, z + .037), tip,
+                               .013 * thickness, .014 * thickness, lambda _: horn, 5, 2))
     return parts
 
 
-def bird_wings(origin, length, base, light, dark, barred):
+def bird_wings(origin, length, base, light, dark, barred=False, motif=None, rounded=False):
     for side, name in ((1, "RightWing"), (-1, "LeftWing")):
         x, y, z = origin
         x *= side
         def pos(span, sweep, lift):
+            if rounded:
+                sweep -= .15 * sin(pi * span)
             return (x + side * span * length, y + sweep * length, z + lift)
         def brush(p):
             span = abs(p.x - x) / length
             t = .46 + .3 * sin(p.y * 23 + span * 5)
             if barred:
                 t -= .52 * max(0, cos(span * 36 + p.y * 11)) ** 3
-            return shade(blend(dark, blend(base, light, t), .65 + .25 * sin(span * pi)), p, .024)
-        parts = [quill("Coverts", pos(-.09, .01, 0), pos(.86, .17, .012), .143 * length, .053, brush, 10, 5)]
+            color = blend(dark, blend(base, light, t), .65 + .25 * sin(span * pi))
+            if motif:
+                color = motif(span, (p.y - y) / length, color)
+            return shade(color, p, .024)
+        parts = [quill("Coverts", pos(-.09, .01, 0), pos(.86, .17, .012),
+                       .143 * length, .053, brush, 10, 7 if motif else 5)]
         for i in range(7):
             t = i / 6
             parts.append(quill("Flight feather", pos(.05 + .52 * t, -.03 + .16 * t, -.012),
                                pos(.22 + .78 * t, .37 + .03 * sin(pi * t), -.02),
-                               (.055 - .012 * t) * length, .016, brush, 5, 2))
+                               (.055 - .012 * t) * length, .016, brush, 6 if motif else 5, 4 if motif else 2))
         assemble(name, parts, (x, y, z))
 
 
@@ -180,6 +189,142 @@ def insect_wings(hinge, outlines, glass, vein):
         assemble(name, parts, (side * hinge[0], hinge[1], hinge[2]))
 
 
+def songbird(name, profile, paint, eye, bill, tail, legs, eye_ring=None):
+    body = loft("Plumage", profile, 14, paint, 1)
+    parts = [body]
+    ink, catchlight = rgb("231e21"), rgb("fff3d9")
+    y, z = eye
+    for side in (-1, 1):
+        _, center, normal, _ = body.ray_cast(Vector((side, y, z)), Vector((-side, 0, 0)))
+        if eye_ring:
+            parts.append(orb("Eye ring", center - normal * .010, (.023, .035, .036), lambda _: eye_ring, 10, 5))
+        parts.extend([
+            orb("Eye", center - normal * .006, (.024, .027, .028), lambda _: ink, 10, 5),
+            orb("Catchlight", center + Vector((side * .014, -.011, .011)),
+                (.007, .006, .008), lambda _: catchlight, 6, 2),
+        ])
+    start, tip, width, depth, color = bill
+    parts.append(quill("Bill", (0, *start), (0, *tip), width, depth,
+                       lambda p: shade(blend(color, ink, .16 if p.z < start[1] else 0), p, .017),
+                       10, 4, .42))
+    start, tip, spread, fork, tail_paint = tail
+    for i in range(-2, 3):
+        parts.append(quill("Tail feather", (i * spread * .5, *start),
+                           (i * spread, tip[0] + abs(i) * fork, tip[1]), spread + .009, .013,
+                           lambda p: tail_paint(p, abs(i) == 2), 6, 4))
+    assemble(name, parts + feet(*legs))
+
+
 def export():
     bpy.ops.export_scene.gltf(filepath="/tmp/visitor.glb", export_format="GLB",
                               export_all_vertex_colors=True)
+
+
+def ramp(value, edge, width=.025):
+    return min(1, max(0, (value - edge) / width + .5))
+
+
+def oval(x, y, center, radii, feather=.24):
+    return 1 - ramp(((x - center[0]) / radii[0]) ** 2 + ((y - center[1]) / radii[1]) ** 2, 1, feather)
+
+
+def spot(center, radii, paint, sides=10):
+    x, y = center
+    a, b = radii
+    return [(x + a * cos(i * tau / sides), y + b * sin(i * tau / sides)) for i in range(sides)], paint
+
+
+def lepidopteran(name, fore, hind, fore_paint, hind_paint, coat, *, bulk=1, roof=0, comb=0,
+                 fore_marks=(), hind_marks=()):
+    fur, shadow, ink = map(rgb, coat)
+
+    def body_paint(p):
+        return shade(blend(shadow, fur, .56 + 2.4 * p.z + .12 * cos(134 * p.y)), p, .045)
+
+    parts = [
+        quill("Abdomen", (0, -.12, .009), (0, .48, -.018), .056 * bulk, .044 * bulk, body_paint, 10, 5),
+        orb("Thorax", (0, -.073, .025), (.082 * bulk, .148, .073 * bulk), body_paint, 12, 6),
+        orb("Head", (0, -.204, .031), (.054 * bulk, .056, .055), body_paint, 10, 4),
+    ]
+    for side in (-1, 1):
+        parts.append(orb("Eye", (side * .047 * bulk, -.224, .047), (.019, .027, .026), lambda _: ink, 7, 3))
+        tip_x, tip_y = (.155, -.425) if roof else (.133, -.492)
+        feeler = [Vector((side * x, y, z)) for x, y, z in (
+            (.033, -.237, .065), (.071, -.314, .111), (tip_x - .037, tip_y + .045, .133),
+            (tip_x, tip_y, .138),
+        )]
+        for a, b in zip(feeler, feeler[1:]):
+            reach = (b - a) * .12
+            parts.append(quill("Antenna", a - reach, b + reach, .008, .008, lambda _: ink, 5, 2))
+        if not roof:
+            parts.append(orb("Antenna club", feeler[-1], (.013, .024, .013), lambda _: ink, 7, 3))
+        for i in range(1, comb + 1):
+            t = i / (comb + 1)
+            start = feeler[1].lerp(feeler[2], t)
+            length = .045 * sin(pi * t)
+            for direction in (-1, 1):
+                end = start + Vector((side * (direction * length + .014), -.016 + direction * length / 2, -.009))
+                parts.append(quill("Antenna tooth", start, end, .004, .004, lambda _: shadow, 4, 1))
+        for i in range(3):
+            parts.append(quill("Leg", (side * .027, -.128 + i * .064, -.011),
+                               (side * (.105 + i * .018), -.171 + i * .105, -.071),
+                               .009, .008, lambda _: shadow, 5, 2))
+    assemble(name, parts)
+
+    for side, wing in ((-1, "LeftWing"), (1, "RightWing")):
+        hinge = (.048, -.075, .008)
+        lobes = [
+            scale_wing("Forewing", side, hinge, (.043, -.074), fore, .012, roof, fore_paint, fore_marks),
+            scale_wing("Hindwing", side, hinge, (.051, .056), hind, -.029, roof, hind_paint, hind_marks),
+        ]
+        assemble(wing, lobes, (side * hinge[0], hinge[1], hinge[2]))
+    export()
+
+
+def scale_wing(name, side, hinge, root, outline, level, roof, paint, marks):
+    points, colors, faces = [], [], []
+    radii = (.025, .18, .34, .49, .64, .78, .88, .956, 1)
+    root = Vector(root)
+    edge = list(map(Vector, outline))
+    stations = []
+    for i, (a, b) in enumerate(zip(edge, edge[1:])):
+        divisions = 3 if (a - b).length > .18 else 2
+        stations.extend((a.lerp(b, j / divisions), i + j / divisions) for j in range(divisions))
+    stations.append((edge[-1], len(edge) - 1))
+    vein_color = rgb("514b44")
+    for tip, sector in stations:
+        u = sector / (len(edge) - 1)
+        vein = .037 * max(0, cos(sector * tau / 3)) ** 14
+        for r in radii:
+            x, y = root.lerp(tip, r)
+            z = level + .028 * sin(pi * r) * sin(pi * u) + .015 * r * r
+            points.append((x, y, z))
+            pigment = blend(paint(x, y, r, u), vein_color, vein * sin(pi * r))
+            colors.append(shade(pigment, Vector((x, y, z)), .019))
+    stride = len(radii)
+    for i in range(len(stations) - 1):
+        for j in range(stride - 1):
+            v = i * stride + j
+            faces.append((v, v + 1, v + stride + 1, v + stride))
+
+    if marks:
+        surface = BVHTree.FromPolygons(points, faces)
+        for layer, (mark, color) in enumerate(marks):
+            start = len(points)
+            outline = []
+            for x, y in mark:
+                hit, _, _, _ = surface.ray_cast((x, y, 2), (0, 0, -1))
+                if hit is None:
+                    raise ValueError(f"{name} pigment lies outside the wing at {(x, y)}")
+                outline.append(Vector((x, y, hit.z + .006 + .0015 * layer)))
+            points.extend(outline)
+            colors.extend([color] * len(outline))
+            faces.extend(tuple(start + index for index in tri) for tri in tessellate_polygon([outline]))
+
+    # A shallow roof at the pivots lets moths lower the wings around the abdomen.
+    fold_cos, fold_sin = cos(roof), sin(roof)
+    hx, _, hz = hinge
+    folded = [(side * (hx + (x - hx) * fold_cos + (z - hz) * fold_sin),
+               y, hz - (x - hx) * fold_sin + (z - hz) * fold_cos) for x, y, z in points]
+    swatches = iter(colors)
+    return mesh(name, folded, faces if side == 1 else [face[::-1] for face in faces], lambda _: next(swatches))

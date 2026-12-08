@@ -1,5 +1,6 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useReducer, useRef, useState } from 'react'
+import { useBackKey } from '../controls'
 import { CloseIcon } from './icons'
 import { play } from './sound'
 import { useWide } from './ui'
@@ -202,6 +203,11 @@ export function Sheet({
     onCover({ bottom: snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height, right: 0 })
   }, [onCover, open, wide, snapping, point, height, left])
   useEffect(() => () => onCover?.(UNCOVERED), [onCover])
+  const shut = useCallback(() => {
+    play('close')
+    setKept(false)
+  }, [])
+  useBackKey(open, shut)
 
   return (
     <Drawer.Root
@@ -219,9 +225,7 @@ export function Sheet({
       }
       swipeDirection={wide ? 'right' : 'down'}
       onOpenChange={(next) => {
-        if (next) return
-        play('close')
-        setKept(false)
+        if (!next) shut()
       }}
       onOpenChangeComplete={(next) => next || onClose()}
     >
