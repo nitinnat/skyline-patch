@@ -1,3 +1,9 @@
-from species import export_species, pothos
+from kit import export_models
+from species import pothos
 
-export_species("marble-queen-pothos", pothos)
+
+def build(plant, stage, look):
+    pothos(plant, stage, look, seed=83)
+
+
+export_models(build)

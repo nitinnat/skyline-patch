@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -13,6 +13,8 @@ import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import * as wildlife from '../world/flock'
 import { VISITORS } from '../world/visitors'
+import { plantModelReady } from '../world/plantModels'
+import { foliageFor } from '../world/plants'
 import { acquireVisitor, VISITOR_MODELS } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
@@ -29,6 +31,9 @@ const SKIES: Record<'storm' | 'clear' | 'clearNight', { sun: SunPhase; weather: 
   clearNight: { sun: NIGHT, weather: { ...demoWeatherNow, condition: 'clear', cloud_cover: 0, precipitation_in: 0, temperature_f: 67, is_day: false } },
 }
 
+// The species with authored models, grown in every pot, as the heaviest plants a pot can hold.
+const AUTHORED = ['sweet-cherry', 'lemon', 'okra', 'capsicum', 'chilli', 'banana-pepper', 'baby-brinjal', 'marble-queen-pothos']
+
 // Every decoration placed, each on the same tile whichever of them `placed` keeps, and every cottage upgrade built.
 function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm, homeLevel = base.home.length): FarmOut {
   const farm = structuredClone(base)
@@ -36,6 +41,9 @@ function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = 
   const free = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y }))).filter((at) => freeForDecoration(farm, at))
   const [plant] = farm.pots[0].plants
   farm.pots[0].plants = [{ ...plant, catalogue_key: 'sweet-cherry', model: null, form: 'small_tree', stage: 'blooming' }]
+  farm.pots.slice(1).forEach((pot, i) => {
+    pot.plants = pot.plants.map((grown) => ({ ...grown, catalogue_key: AUTHORED[(i + 1) % AUTHORED.length] }))
+  })
   farm.decorations = farm.catalogue
     .map(({ key }, i) => ({ id: i + 1, item_key: key, turns: 0, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
     .filter((_, i) => placed(farm.catalogue[i]))
@@ -122,8 +130,17 @@ async function measure(
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer),
   ))
+  server.use(http.get('*/models/plants/*', ({ request }) => {
+    const file = `public${new URL(request.url).pathname}`
+    return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
+  }))
+  const plants = farm.pots.flatMap(({ plants }) => plants)
   const leases = VISITOR_MODELS.map(acquireVisitor)
-  await Promise.all([loadHeroParts(), ...leases.map(({ ready }) => ready)])
+  await Promise.all([
+    loadHeroParts(),
+    ...leases.map(({ ready }) => ready),
+    ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
+  ])
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const { stage, run } = stageAt(width, height, SKIES[sky].sun)

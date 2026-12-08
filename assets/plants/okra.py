@@ -1,3 +1,11 @@
-from species import export_species, vegetable
+from kit import export_models
+from species import okra
 
-export_species("okra", vegetable, {"blooming-fruit": "fruit"})
+HEIGHT = {"growing": 1.34, "blooming": 1.67, "dormant": 1.17}
+
+
+def build(plant, stage, look):
+    okra(plant, stage, look, seed=53, height=HEIGHT.get(stage))
+
+
+export_models(build, ("seedling", "growing", "blooming", "blooming-fruit", "dormant"))

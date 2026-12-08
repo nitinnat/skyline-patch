@@ -1,3 +1,4 @@
+import json
 import os
 from math import cos, sin, tau
 from pathlib import Path
@@ -7,6 +8,25 @@ from mathutils import Vector
 
 STAGES = ("seedling", "growing", "blooming", "dormant")
 UP = Vector((0, 0, 1))
+CATALOGUE = Path(__file__).resolve().parents[2] / "backend/app/catalogue/plants"
+STAGE_SCALE = {"seedling": 1, "growing": .8, "blooming": 1, "dormant": .7}
+
+
+def look(key):
+    return next(p["look"] for f in sorted(CATALOGUE.glob("*.json")) for p in json.loads(f.read_text())
+                if p["key"] == key)
+
+
+# The procedural plant's height and spread in world units, so a model fills the pot as the plant it replaces.
+def display_size(inches):
+    return max(.25, 1.4 * (max(inches, 1) / 36) ** .62)
+
+
+def stage_size(key, stage):
+    if stage == "seedling":
+        return .36, .3
+    found = look(key)
+    return tuple(display_size(found[k]) * STAGE_SCALE[stage] for k in ("height_in", "spread_in"))
 
 
 def rgb(hex_color):
@@ -26,14 +46,19 @@ class Plant:
         self.vertices = []
         self.faces = []
         self.pigments = []
+        self.coats = []
+        self.normals = {}
 
-    def surface(self, vertices, faces, pigments):
+    # A part is what a species tint recolours (leaf, flower, fruit, or plant for none) and a finish is its sheen in
+    # the game: matte, waxy, gloss or petal.
+    def surface(self, vertices, faces, pigments, part="plant", finish="matte"):
         offset = len(self.vertices)
         self.vertices.extend(vertices)
         self.faces.extend(tuple(i + offset for i in face) for face in faces)
         self.pigments.extend(pigments)
+        self.coats.extend([f"{part}-{finish}"] * len(faces))
 
-    def tube(self, path, radii, palette, sides=6, flutes=0):
+    def tube(self, path, radii, palette, sides=6, flutes=0, part="plant", finish="matte"):
         points = [Vector(point) for point in path]
         verts, colors, faces = [], [], []
         for k, (point, radius) in enumerate(zip(points, radii)):
@@ -49,27 +74,33 @@ class Plant:
                     a, b = k * sides + i, k * sides + (i + 1) % sides
                     faces.append((a - sides, b - sides, b, a))
         faces.extend((tuple(reversed(range(sides))), tuple(range(len(verts) - sides, len(verts)))))
-        self.surface(verts, faces, colors)
+        self.surface(verts, faces, colors, part, finish)
 
     def export(self, path):
         data = bpy.data.meshes.new("Sculpt")
         data.from_pydata(self.vertices, [], self.faces)
         data.update()
+        if self.normals:
+            data.normals_split_custom_set_from_vertices([self.normals.get(i, (0, 0, 0)) for i in range(len(self.vertices))])
         colors = data.color_attributes.new(name="Pigment", type="BYTE_COLOR", domain="POINT")
         for swatch, pigment in zip(colors.data, self.pigments):
             swatch.color_srgb = (*pigment, 1)
-        for face in data.polygons:
+        coats = sorted(set(self.coats))
+        for face, coat in zip(data.polygons, self.coats):
             face.use_smooth = True
-        material = bpy.data.materials.new("Plant pigment")
-        material.use_nodes = True
-        material.use_backface_culling = False
-        nodes = material.node_tree.nodes
-        surface = nodes.get("Principled BSDF")
-        surface.inputs["Roughness"].default_value = .8
-        color = nodes.new("ShaderNodeVertexColor")
-        color.layer_name = colors.name
-        material.node_tree.links.new(color.outputs["Color"], surface.inputs["Base Color"])
-        data.materials.append(material)
+            face.material_index = coats.index(coat)
+        for coat in coats:
+            material = bpy.data.materials.new(coat)
+            material.use_nodes = True
+            material.use_backface_culling = False
+            nodes = material.node_tree.nodes
+            surface = nodes.get("Principled BSDF")
+            surface.inputs["Roughness"].default_value = .8
+            color = nodes.new("ShaderNodeVertexColor")
+            color.layer_name = colors.name
+            material.node_tree.links.new(color.outputs["Color"], surface.inputs["Base Color"])
+            data.materials.append(material)
+        print(f"[plant] {path} tris={sum(len(face) - 2 for face in self.faces)}")
         bpy.context.collection.objects.link(bpy.data.objects.new("Sculpt", data))
         bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_all_vertex_colors=True)
 

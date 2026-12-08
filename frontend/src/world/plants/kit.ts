@@ -67,9 +67,25 @@ export function swaying(material: THREE.MeshStandardMaterial, pose = still) {
   return material
 }
 
+// Authored foliage carries normals that point out of the plant's mass, so either side of a leaf shades as part of one
+// soft volume instead of the side facing away going dark.
+function softened(material: THREE.MeshStandardMaterial) {
+  const compile = material.onBeforeCompile
+  const key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''),
+    )
+  }
+  material.customProgramCacheKey = () => `${key}-soft`
+  return material
+}
+
 const materials = new Map<string, THREE.MeshStandardMaterial>()
-export function finishMaterial(finish: Finish, sway = true) {
-  const key = `${finish}${sway ? '-sway' : ''}`
+export function finishMaterial(finish: Finish, sway = true, soft = false) {
+  const key = `${finish}${sway ? '-sway' : ''}${soft ? '-soft' : ''}`
   let found = materials.get(key)
   if (!found) {
     found = new THREE.MeshStandardMaterial({
@@ -79,7 +95,9 @@ export function finishMaterial(finish: Finish, sway = true) {
       envMapIntensity: finish === 'gloss' ? 1 : 0.6,
     })
     found.userData.finish = finish
+    found.userData.soft = soft
     if (sway) swaying(found)
+    if (soft) softened(found)
     materials.set(key, found)
   }
   return found
@@ -88,14 +106,16 @@ export function finishMaterial(finish: Finish, sway = true) {
 export function setPlantSway(plant: THREE.Object3D, sway: boolean) {
   plant.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.finish)
-      o.material = finishMaterial(o.material.userData.finish, sway)
+      o.material = finishMaterial(o.material.userData.finish, sway, o.material.userData.soft)
   })
 }
 
 // A copy of a plant finish for one plant's reaction: a swaying finish keeps the wind and follows the pose.
 export function posed(material: THREE.MeshStandardMaterial, pose: Pose) {
+  const { finish, soft } = material.userData
   const copy = material.clone()
-  return material === finishMaterial(material.userData.finish) ? swaying(copy, pose) : copy
+  if (material === finishMaterial(finish, true, soft)) swaying(copy, pose)
+  return soft ? softened(copy) : copy
 }
 
 const STRAW = new THREE.Color(0xb5a377)
@@ -165,10 +185,10 @@ export class Builder {
   }
 }
 
-export function meshes(parts: [Finish, THREE.BufferGeometry][]) {
+export function meshes(parts: [Finish, THREE.BufferGeometry][], soft = false) {
   const group = new THREE.Group()
   for (const [finish, geometry] of parts) {
-    const mesh = new THREE.Mesh(geometry, finishMaterial(finish))
+    const mesh = new THREE.Mesh(geometry, finishMaterial(finish, true, soft))
     mesh.castShadow = true
     mesh.receiveShadow = true
     group.add(mesh)

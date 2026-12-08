@@ -1,3 +1,18 @@
-from species import export_species, vegetable
+from kit import export_models, rgb
+from species import BROAD, pepper, solanum
 
-export_species("baby-brinjal", vegetable, {"blooming-fruit": "fruit"})
+PURPLE = (rgb("240a2e"), rgb("8a52a8"))
+CALYX = ((rgb("4a6435"), rgb("8ea263")), .34, -.55, 1.1)
+egg = pepper(PURPLE, PURPLE, .12, sides=10, stalk=.2, cap=CALYX, profile=[
+    (0, 0), (.04, .22), (.15, .35), (.4, .41), (.68, .39), (.88, .27), (1, 0)])
+
+
+def build(plant, stage, look):
+    solanum(plant, stage, look, seed=41, height={"growing": 1., "blooming": 1.25, "dormant": .88}.get(stage, .3),
+            outline=BROAD, leaf_size=.21, leaf_width=.95, dark=rgb("46703c"), light=rgb("a9c688"),
+            rib=rgb("8a6f8e"), stem_colors=(rgb("4f3f55"), rgb("6f7d55")), fruit=egg, fruit_count=6,
+            flower=((rgb("7c58b0"), rgb("b896e0")), (rgb("e0b020"), rgb("f6dc50"))), finish="matte", wave=.05,
+            spokes=14, rings=3, per_node=1, droop=.3, kids=(3, 2), apart=.9)
+
+
+export_models(build, ("seedling", "growing", "blooming", "blooming-fruit", "dormant"))
