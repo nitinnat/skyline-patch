@@ -19,7 +19,7 @@ interface Pending {
   source: PlantSource
   name: string
   scientific?: string
-  plant?: Pick<Choice, 'model' | 'form' | 'look'>
+  plant?: Pick<Choice, 'key' | 'model' | 'form' | 'look'>
   light: Light | null
 }
 
@@ -53,7 +53,7 @@ function Row({
 }: {
   name: string
   scientific?: string
-  plant?: Pick<Choice, 'model' | 'form' | 'look'>
+  plant?: Pick<Choice, 'key' | 'model' | 'form' | 'look'>
   stage: Stage
   light: Light | null
   chosen?: number
@@ -71,7 +71,7 @@ function Row({
         }
         onClick={onPick}
       >
-        <PlantThumb plants={plant ? [{ ...plant, stage }] : []} className="size-14 rounded-[0.9rem]" />
+        <PlantThumb plants={plant ? [{ ...plant, catalogue_key: plant.key, stage }] : []} className="size-14 rounded-[0.9rem]" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate font-extrabold">{name}</span>
           {scientific && <span className="truncate text-xs text-ink-soft italic">{scientific}</span>}
@@ -205,7 +205,7 @@ export function PlantPicker({
       <Sheet title={title} subtitle={subtitle} close="Cancel" onClose={onClose}>
         <div className="grid justify-items-center gap-3 rounded-card bg-cream p-4 text-center shadow-card ring-1 ring-line">
           <PlantThumb
-            plants={pending.plant ? [{ ...pending.plant, stage }] : []}
+            plants={pending.plant ? [{ ...pending.plant, catalogue_key: pending.plant.key, stage }] : []}
             size={target.kind === 'pot' ? null : size}
             className="size-36 rounded-[1.5rem]"
           />

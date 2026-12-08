@@ -11,9 +11,9 @@ docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" skyline-visitor-too
     out=frontend/public/models/plants/${key%.py}
     raw=$(mktemp -d)
     mkdir -p "$out"
-    PLANT_GLBS="$raw" blender -b -t 2 --python-exit-code 1 --python "$source"
+    PLANT_GLBS="$raw" PYTHONPATH=/repo/assets/plants blender -b -t 2 --python-use-system-env --python-exit-code 1 --python "$source"
     for model in "$raw"/*.glb; do
-      gltfpack -i "$model" -o "$out/${model##*/}" -cc -vpf -vnf
+      gltfpack -i "$model" -o "$out/${model##*/}" -cc -vpf -vnf -km
     done
     rm -r "$raw"
   done

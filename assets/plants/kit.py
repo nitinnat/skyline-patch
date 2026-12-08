@@ -62,6 +62,7 @@ class Plant:
             face.use_smooth = True
         material = bpy.data.materials.new("Plant pigment")
         material.use_nodes = True
+        material.use_backface_culling = False
         nodes = material.node_tree.nodes
         surface = nodes.get("Principled BSDF")
         surface.inputs["Roughness"].default_value = .8
