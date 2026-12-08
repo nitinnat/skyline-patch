@@ -11,7 +11,7 @@ import { FarmCamera } from './farmCamera'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, pointOf, visitRoute } from './grid'
-import { fadesIn } from './heroWalker'
+import { FACING, fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
@@ -1961,4 +1961,75 @@ test('a round leg of more than a few seconds is walked at the hurried pace', () 
 
   expect(arrived).toEqual([far.id])
   expect(seconds).toBeLessThan(route.length * 0.16)
+})
+
+const reachOf = () => {
+  const heard: ({ label: string } | null)[] = []
+  offs.push(bridge.on('reach-at', (reach) => heard.push(reach && { label: reach.label })))
+  return heard
+}
+
+const besidePot = (farm: FarmOut) =>
+  farm.pots.flatMap((pot) => {
+    const [x, y] = pot.tiles[0]
+    const free = !farm.pots.some(({ tiles }) => tiles.some(([tx, ty]) => tx === x && ty === y - 1))
+    return free && 'gpyk'.includes(farm.layout.rows[y - 1]?.[x] ?? '') ? [{ pot, above: { x, y: y - 1 } }] : []
+  })[0]
+
+test('facing a pot beside him, the hint names its plant and the interact key opens its sheet as a tap would', () => {
+  const { scene } = mount()
+  const { pot, above } = besidePot(demoFarm)
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  const heard = reachOf()
+
+  scene['walker'].stand(above, FACING.down)
+  scene.tick(1 / 60)
+  expect(heard.at(-1)).toEqual({ label: pot.plants[0].name })
+
+  scene.act()
+  expect(opened).toHaveBeenCalledExactlyOnceWith(pot.id)
+})
+
+test('turned away from the pot, the hint does not name it and the key does not open it', () => {
+  const { scene } = mount()
+  const { pot, above } = besidePot(demoFarm)
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  const heard = reachOf()
+
+  scene['walker'].stand(above, FACING.up)
+  scene.tick(1 / 60)
+  scene.act()
+
+  expect(heard.at(-1)?.label).not.toBe(pot.plants[0].name)
+  expect(opened).not.toHaveBeenCalled()
+})
+
+test('facing a building from its doorstep, the hint says Go inside and the key takes him in', () => {
+  const { scene } = mount()
+  const enter = vi.fn()
+  offs.push(bridge.on('enter-building', enter))
+  const heard = reachOf()
+
+  scene['walker'].stand(pointOf(demoFarm.layout.shed.door), FACING.up)
+  scene.tick(1 / 60)
+  expect(heard.at(-1)).toEqual({ label: 'Go inside' })
+
+  scene.act()
+  expect(enter).toHaveBeenCalledExactlyOnceWith('shed')
+})
+
+test('while arranging the farm the key does nothing', () => {
+  const { scene } = mount()
+  const { above } = besidePot(demoFarm)
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  scene['walker'].stand(above, FACING.down)
+  scene.tick(1 / 60)
+
+  scene.setEditMode(true)
+  scene.act()
+
+  expect(opened).not.toHaveBeenCalled()
 })

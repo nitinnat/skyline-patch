@@ -1,6 +1,8 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { keyBindings } from '../controls'
+import { rebind } from '../controls/bindings'
 import { DIP_MS, Sheet, SNAPS, type Snap, type SnapAction, snapReducer, useSheetDip, useSheetRaise } from './Sheet'
 
 const run = (actions: SnapAction[], from: Snap = { kind: 'resting', at: SNAPS[1] }) => actions.reduce(snapReducer, from)
@@ -214,4 +216,24 @@ test('on a wide screen the title shows and the bar sits under it', () => {
   expect(screen.getByText('Shop')).not.toHaveClass('sr-only')
   expect(screen.getByRole('radiogroup', { name: 'Shop view' }).closest('header')).toBeNull()
   window.matchMedia = original
+})
+
+test('Esc closes a sheet, and so does a key bound to Close, but not when typed into a field', async () => {
+  const result = rebind(keyBindings.get(), 'back', 1, 'q')
+  if (result.kind !== 'bound') throw new Error(result.reason)
+  keyBindings.set(result.bindings)
+  const closed = vi.fn()
+  render(
+    <Sheet title="Basil" onClose={closed}>
+      <input aria-label="Note" />
+    </Sheet>,
+  )
+
+  fireEvent.keyDown(screen.getByLabelText('Note'), { key: 'q' })
+  await new Promise((done) => setTimeout(done, 50))
+  expect(closed).not.toHaveBeenCalled()
+
+  fireEvent.keyDown(document.body, { key: 'q' })
+  await waitFor(() => expect(closed).toHaveBeenCalledOnce())
+  keyBindings.reset()
 })

@@ -6,6 +6,7 @@ import { ChevronIcon, LayoutIcon, PlusIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { useToast } from '../components/Toast'
 import { Button, Confirm } from '../components/ui'
+import { ControlsPanel } from '../controls/ControlsPanel'
 import { count, KIND_LABELS, SUN_LABELS } from '../labels'
 import { PairingPanel } from '../pairing/PairingPanel'
 import { sunPhase } from '../world/sun'
@@ -347,6 +348,7 @@ export function Setup({ garden }: { garden: Garden | null }) {
           >
             <Areas garden={garden} onSaved={(message) => show(message)} />
             <PairingPanel className={panel} />
+            <ControlsPanel className={panel} />
           </GardenDetails>
         </div>
       )}

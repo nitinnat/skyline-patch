@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { actionFor } from '../controls'
 import { api } from '../api/client'
 import { keys, useWrapUp } from '../api/queries'
 import type { WrapUp } from '../api/types'
@@ -69,7 +70,7 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
   }, [leaving, onDone])
   useEffect(() => {
     dialog.current?.focus()
-    const key = (event: KeyboardEvent) => event.key === 'Escape' && setLeaving(true)
+    const key = (event: KeyboardEvent) => (event.key === 'Escape' || actionFor(event) === 'back') && setLeaving(true)
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
