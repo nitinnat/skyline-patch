@@ -40,7 +40,7 @@ export function placementStep<S>(state: Placement<S>, event: PlacementEvent<S>):
     case 'start': {
       if (state.kind === 'save' || state.kind === 'lift') return state
       const { id, turns } = event
-      if (event.lift) return { kind: 'lift', id, turns }
+      if (event.lift) return state.kind === 'idle' ? { kind: 'lift', id, turns } : state
       const back = state.kind === 'arranging' || (state.kind === 'aim' && state.back)
       return { kind: 'aim', id, turns, at: null, fits: false, none: false, back }
     }

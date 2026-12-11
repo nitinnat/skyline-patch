@@ -58,6 +58,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     console.info(`[world] ${before.kind} -> ${state.kind}`)
     if (state.kind === 'entering' || state.kind === 'leaving') {
       fade(true)
+      window.clearTimeout(timer)
       timer = window.setTimeout(() => send({ type: 'faded' }), FADE_MS)
       return
     }
@@ -91,7 +92,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
       kept.furnishing = mode
       if (!mode) return
       const elsewhere = state.kind === 'inside' && state.at !== 'cottage'
-      then = elsewhere ? { type: 'enter', to: 'cottage' } : null
+      then = elsewhere || state.kind === 'leaving' ? { type: 'enter', to: 'cottage' } : null
       send(elsewhere ? { type: 'leave' } : { type: 'enter', to: 'cottage' })
     }),
     bridge.on('set-arranging', (on) => (kept.arranging = on)),
