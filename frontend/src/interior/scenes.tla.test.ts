@@ -103,11 +103,15 @@ function view(path: Action[]): State {
 
   stop()
   vi.clearAllTimers()
-  const quiet = { settle: 'none', then: 'none' } as const
   if (swapped)
-    return outside
-      ? { ...now, ...quiet, scene: 'entering', where: arrived, fading: true }
-      : { ...now, settle: 'none', then: walksOn ? 'cottage' : 'none', scene: 'leaving', where: here, fading: true }
+    return {
+      ...now,
+      settle: 'none',
+      then: walksOn ? 'cottage' : 'none',
+      scene: outside ? 'entering' : 'leaving',
+      where: outside ? arrived : here,
+      fading: true,
+    }
   return {
     ...now,
     then: 'none',
@@ -125,7 +129,7 @@ test('the world takes every step the spec allows, to the same state, and ignores
     view,
   })
 
-  expect(replayed.states).toBe(18)
+  expect(replayed.states).toBe(22)
   expect(replayed.transitions).toBeGreaterThan(40)
   expect(replayed.ignored).toBeGreaterThan(40)
 })

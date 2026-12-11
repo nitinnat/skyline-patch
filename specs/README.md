@@ -22,7 +22,7 @@ specs/check.sh          # every spec
 specs/check.sh round    # one
 ```
 
-Docker is the only requirement. The script builds an image from `tools/Dockerfile` (a JRE pinned by digest and `tla2tools.jar` v1.7.4 pinned by SHA-256), runs TLC in it with no network and only `specs/` mounted, and fails on any violated invariant or property, and on any deadlock unless the config says `CHECK_DEADLOCK FALSE`. It then rewrites the state graphs the conformance tests read. Those JSON files are checked in, so the code's own tests need no Java. CI runs the script and fails if a checked-in graph is stale.
+Docker is the only requirement. The script builds an image from `tools/Dockerfile` (Python and a JRE, each pinned by digest, and `tla2tools.jar` v1.7.4 pinned by SHA-256), runs TLC in it with no network and only `specs/` mounted, and fails on any violated invariant or property, and on any deadlock unless the config says `CHECK_DEADLOCK FALSE`. It then rewrites the state graphs the conformance tests read. Those JSON files are checked in, so the code's own tests need no Java. CI runs the script and fails if a checked-in graph is stale.
 
 ## How to add a spec
 
