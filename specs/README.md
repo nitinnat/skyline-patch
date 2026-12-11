@@ -20,7 +20,7 @@ Docker is the only requirement. The script builds an image from `tools/Dockerfil
 
 1. Make `specs/<machine>/<Machine>.tla` and `<Machine>.cfg`. Bound the constants so TLC finishes in seconds. Every extra `*.cfg` in the folder is checked too, against the module named by the part before its first dot (`Round.big.cfg` checks `Round.tla`).
 2. Record each step in a variable named `act`: a record with a `type` and the step's arguments, such as `act' = [type |-> "arrived", pot |-> p]`. Its starting value is never read. If one step can end in more than one state, put the choice in `act`, so that a state and an action name one next state.
-3. Model every action the code accepts, in every state where it changes something. Leave out the states where the code ignores it. The conformance test tries every action the graph has anywhere against every state, and where the spec has no such step the code must leave the state unchanged.
+3. Model every action the code accepts, in every state where it changes something. Leave out the states where the code ignores it. The conformance test tries every action the graph has anywhere against every state, and where the spec has no such step the code must leave the state unchanged. If a constant bounds the model (say, at most four arrivals), the test's `step` must stop at the same bound, or the code will take a step the bounded spec lacks.
 4. Ask for the graph with comment lines in the config:
    ```
    \* GRAPH frontend/src/farm/round.tla.json
