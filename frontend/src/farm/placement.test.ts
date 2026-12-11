@@ -59,6 +59,13 @@ test('a bought piece lifts off the shop before it can be aimed', () => {
   expect(placementStep(lifting, { type: 'lifted' })).toMatchObject({ kind: 'aim', id: 7, back: false })
 })
 
+test('a piece lifts off the shop from play only, so none taken up while arranging forgets to come back to arranging', () => {
+  const arranging = run([{ type: 'arrange' }, { type: 'pick', id: 7 }])
+  expect(placementStep(arranging, { type: 'start', id: 7, turns: 0, lift: true })).toBe(arranging)
+  const moving = placementStep(arranging, { type: 'start', id: 7, turns: 0 })
+  expect(placementStep(moving, { type: 'start', id: 8, turns: 0, lift: true })).toBe(moving)
+})
+
 test('picking and Done belong to arranging; Arrange starts from play only', () => {
   expect(placementStep(IDLE, { type: 'pick', id: 3 })).toBe(IDLE)
   expect(run([{ type: 'arrange' }, { type: 'done' }])).toBe(IDLE)

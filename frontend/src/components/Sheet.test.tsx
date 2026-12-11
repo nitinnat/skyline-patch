@@ -8,7 +8,7 @@ import { DIP_MS, Sheet, SNAPS, type Snap, type SnapAction, snapReducer, useSheet
 const run = (actions: SnapAction[], from: Snap = { kind: 'resting', at: SNAPS[1] }) => actions.reduce(snapReducer, from)
 
 test('a dip drops the sheet for a moment and rises back to where the owner left it', () => {
-  expect(run([{ type: 'dip' }])).toEqual({ kind: 'dipped', back: SNAPS[1], flight: true, visits: false })
+  expect(run([{ type: 'dip' }])).toEqual({ kind: 'dipped', back: SNAPS[1], lifted: false, flight: true, visits: false })
   expect(run([{ type: 'snap', to: 1 }, { type: 'dip' }, { type: 'rise' }])).toEqual({ kind: 'resting', at: 1 })
 })
 
@@ -29,7 +29,7 @@ test('a second reward during a dip does not stack', () => {
 
 test('a quest visit holds the dip past the coin flight and the sheet rises only once the visits drain', () => {
   const held = run([{ type: 'snap', to: 1 }, { type: 'dip' }, { type: 'visits', pending: true }, { type: 'rise' }])
-  expect(held).toEqual({ kind: 'dipped', back: 1, flight: false, visits: true })
+  expect(held).toEqual({ kind: 'dipped', back: 1, lifted: false, flight: false, visits: true })
   expect(run([{ type: 'visits', pending: false }], held)).toEqual({ kind: 'resting', at: 1 })
 })
 
@@ -37,6 +37,7 @@ test('visits that drain before the coin flight ends leave the dip to the flight'
   expect(run([{ type: 'dip' }, { type: 'visits', pending: true }, { type: 'visits', pending: false }])).toEqual({
     kind: 'dipped',
     back: SNAPS[1],
+    lifted: false,
     flight: true,
     visits: false,
   })
@@ -61,6 +62,17 @@ test('a step that raised the sheet lowers it back to where it was once it is don
 
 test('a snap by the owner while raised wins, and the step ending after it changes nothing', () => {
   expect(run([{ type: 'raise' }, { type: 'snap', to: SNAPS[0] }, { type: 'lower' }])).toEqual({ kind: 'resting', at: SNAPS[0] })
+})
+
+test('a reward during a raised step dips the sheet, and it still goes back to where it was before the step', () => {
+  const dipped = run([{ type: 'snap', to: SNAPS[0] }, { type: 'raise' }, { type: 'dip' }])
+  expect(run([{ type: 'rise' }], dipped)).toEqual({ kind: 'raised', back: SNAPS[0] })
+  expect(run([{ type: 'rise' }, { type: 'lower' }], dipped)).toEqual({ kind: 'resting', at: SNAPS[0] })
+  expect(run([{ type: 'lower' }, { type: 'rise' }], dipped)).toEqual({ kind: 'resting', at: SNAPS[0] })
+})
+
+test('a second raise keeps the point the first one gives back', () => {
+  expect(run([{ type: 'raise' }, { type: 'raise' }, { type: 'lower' }])).toEqual({ kind: 'resting', at: SNAPS[1] })
 })
 
 afterEach(() => vi.restoreAllMocks())
