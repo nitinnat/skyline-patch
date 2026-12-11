@@ -144,6 +144,29 @@ test('turning the piece on the way out of the shop still walks him on into the c
   expect(startInterior).toHaveBeenLastCalledWith(expect.anything(), 'cottage', demoFarm, WHERE, expect.anything())
 })
 
+test.each(['shed', 'shop'] as const)(
+  'furniture picked while he is walking into the %s is carried in, back out and on into the cottage',
+  (to) => {
+    const { veil } = world()
+    const mode = { id: 4, turns: 0, at: null }
+    bridge.emit('enter-building', to)
+    vi.advanceTimersByTime(100)
+
+    bridge.emit('set-furnish-mode', mode)
+    vi.advanceTimersByTime(FADE_MS - 100)
+    expect(startInterior).toHaveBeenLastCalledWith(expect.anything(), to, demoFarm, WHERE, expect.objectContaining({ furnishing: mode }))
+
+    vi.advanceTimersByTime(30 + FADE_MS)
+    expect(startFarm).toHaveBeenCalledTimes(2)
+    expect(veil().style.opacity).toBe('1')
+
+    vi.advanceTimersByTime(30 + FADE_MS)
+    expect(startInterior).toHaveBeenLastCalledWith(expect.anything(), 'cottage', demoFarm, WHERE, expect.objectContaining({ furnishing: mode }))
+    vi.advanceTimersByTime(30)
+    expect(veil().style.opacity).toBe('0')
+  },
+)
+
 test('a second walk in during the fade, or a leave from the farm, does nothing', () => {
   world()
   bridge.emit('leave-building', null)

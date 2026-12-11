@@ -14,7 +14,7 @@ VARIABLES
   live,    \* the scenes running
   dark,    \* the veil is down
   fading,  \* the fade timer is running
-  settle,  \* the short timer after a swap: none, lift (lifts the veil) or cottage (walks on into the cottage)
+  settle,  \* the short timer after a swap: none, lift (lifts the veil) or cottage (walks on towards the cottage)
   then,    \* the walk queued for after the swap: none or cottage
   act,     \* the step just taken
   errand   \* history: furniture is to be placed and the gardener is not in the cottage yet
@@ -55,11 +55,11 @@ Leave ==
   /\ act' = [type |-> "leave"]
 
 \* The page says a piece of furniture is to be placed. It says so again whenever the piece turns, which can be
-\* mid-fade. It is not modelled while he is walking into another building: see README.md.
+\* mid-fade. While he is walking into another building, or out of any, the walk to the cottage waits for the swap.
 Furnish ==
-  LET elsewhere == scene = "inside" /\ where # Cottage IN
-  /\ ~(scene = "entering" /\ where # Cottage)
-  /\ then' = (IF elsewhere \/ scene = "leaving" THEN "cottage" ELSE "none")
+  LET elsewhere == scene = "inside" /\ where # Cottage
+      arriving == scene = "entering" /\ where # Cottage IN
+  /\ then' = (IF elsewhere \/ arriving \/ scene = "leaving" THEN "cottage" ELSE "none")
   /\ errand' = ~(scene = "inside" /\ where = Cottage)
   /\ IF elsewhere THEN Fade("leaving", where)
      ELSE IF scene = "farm" THEN Fade("entering", Cottage)
@@ -78,12 +78,14 @@ Faded ==
   /\ UNCHANGED dark
   /\ act' = [type |-> "timer"]
 
-\* The short timer fires: the veil lifts, or the queued walk begins.
+\* The short timer fires: the veil lifts, or the queued walk goes on. From the farm that is into the cottage. From the
+\* building he has just walked into it is back out, with the cottage still queued.
 Settle ==
   /\ settle # "none"
-  /\ UNCHANGED <<then, errand>>
-  /\ IF settle = "lift" THEN dark' = FALSE /\ settle' = "none" /\ UNCHANGED <<scene, where, live, fading>>
-     ELSE Fade("entering", Cottage)
+  /\ UNCHANGED errand
+  /\ IF settle = "lift" THEN dark' = FALSE /\ settle' = "none" /\ UNCHANGED <<scene, where, live, fading, then>>
+     ELSE IF scene = "farm" THEN Fade("entering", Cottage) /\ UNCHANGED then
+     ELSE Fade("leaving", where) /\ then' = "cottage"
   /\ act' = [type |-> "timer"]
 
 Next == Leave \/ Furnish \/ Faded \/ Settle \/ \E building \in Buildings : Enter(building)
@@ -95,8 +97,8 @@ LiveMatches == live = {IF scene \in {"inside", "leaving"} THEN where ELSE Farm}
 VeilCoversFade == fading => dark
 QuietIsClear == ~fading /\ settle = "none" => ~dark
 OneTimer == fading = (scene \in {"entering", "leaving"}) /\ ~(fading /\ settle # "none")
-QueueOnlyLeaving == then # "none" => scene = "leaving"
-QueuedWalkFromFarm == settle = "cottage" => scene = "farm"
+QueueOnlyBehindFade == then # "none" => fading /\ ~(scene = "entering" /\ where = Cottage)
+QueuedWalkNotInCottage == settle = "cottage" => where # Cottage
 
 SwapIsHidden == [][live' # live => dark]_vars
 LeavingGoesToFarm == [][scene = "leaving" => scene' \in {"leaving", "farm"}]_vars
@@ -108,5 +110,6 @@ TimersFire == WF_vars(Faded) /\ WF_vars(Settle)
 FadeCompletes == TimersFire => (fading ~> ~fading)
 EnterArrives == TimersFire => ((scene = "entering") ~> (scene = "inside"))
 LeaveReturns == TimersFire => ((scene = "leaving") ~> (scene = "farm"))
+QueueSurvivesArrival == TimersFire => ((scene = "entering" /\ then = "cottage") ~> (settle = "cottage"))
 ErrandArrives == TimersFire => (errand ~> ~errand)
 =============================================================================

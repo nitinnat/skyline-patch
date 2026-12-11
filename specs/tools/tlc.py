@@ -124,7 +124,8 @@ def check(config: Path) -> bool:
         command = ["java", "-XX:+UseParallelGC", "-cp", JAR, "tlc2.TLC", "-workers", "auto", "-metadir", f"{work}/meta"]
         command += ["-dump", "dot", f"{work}/graph"] if target else []
         ran = subprocess.run([*command, "-config", config.name, f"{spec}.tla"], cwd=config.parent, capture_output=True, text=True)
-        counts = re.search(r"(\d+) states generated, (\d+) distinct states found", ran.stdout)
+        # TLC's last progress line has the same words with thousands separators; the summary line starts with the count.
+        counts = re.search(r"^(\d+) states generated, (\d+) distinct states found", ran.stdout, flags=re.MULTILINE)
         if ran.returncode or not counts:
             print(ran.stdout + ran.stderr)
             print(f"FAIL {config.relative_to(SPECS)}: TLC exited with {ran.returncode}")

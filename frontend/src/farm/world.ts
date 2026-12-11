@@ -31,7 +31,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   let stop = startFarm(parent, farm, where, start)
   let timer = 0
   let lifting = 0
-  let then: SceneEvent | null = null
+  let then = false
   const veil = document.createElement('div')
   veil.className = 'absolute inset-0 bg-[#1b1512] transition-opacity duration-[420ms] ease-(--ease-in-out)'
   const fade = (dark: boolean) => {
@@ -74,8 +74,14 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     parent.append(veil)
     replay()
     const queued = then
-    then = null
-    timer = window.setTimeout(() => (queued ? send(queued) : fade(false)), 30)
+    then = false
+    timer = window.setTimeout(() => (queued ? toCottage() : fade(false)), 30)
+  }
+  // Mid-fade or inside another building, the walk into the cottage waits for the next swap.
+  const toCottage = () => {
+    const elsewhere = state.kind === 'inside' && state.at !== 'cottage'
+    then = elsewhere || state.kind === 'leaving' || (state.kind === 'entering' && state.to !== 'cottage')
+    send(elsewhere ? { type: 'leave' } : { type: 'enter', to: 'cottage' })
   }
 
   const offs = [
@@ -90,10 +96,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }),
     bridge.on('set-furnish-mode', (mode) => {
       kept.furnishing = mode
-      if (!mode) return
-      const elsewhere = state.kind === 'inside' && state.at !== 'cottage'
-      then = elsewhere || state.kind === 'leaving' ? { type: 'enter', to: 'cottage' } : null
-      send(elsewhere ? { type: 'leave' } : { type: 'enter', to: 'cottage' })
+      if (mode) toCottage()
     }),
     bridge.on('set-arranging', (on) => (kept.arranging = on)),
     bridge.on('set-weather', (now) => (kept.weather = now)),
