@@ -40,12 +40,14 @@ async def claim_squares(
     session: AsyncSession, garden: Garden, decoration_id: int, entry: Entry, spot: Footprint
 ) -> tuple[Bed, list[BedPlanting], Spacing]:
     """The bed's live plantings and the crop's spacing, once `spot` is whole blocks of free squares inside it. Plantings
-    on one bed queue on its pot, so two never take the same square."""
+    on one bed queue on its pot, so two never take the same square. A resize takes that lock too, so the bed's size is
+    read again under it."""
     rule = spacing(entry)
     if spot.w % rule.span or spot.h % rule.span:
         raise HTTPException(409, f"Each {entry.name} needs a block of {rule.span} x {rule.span} squares.")
     bed = await get_bed(session, garden, decoration_id)
     await lock_pot(session, bed.pot_id)
+    await session.refresh(bed.area)
     if not spot.inside(bed.area.width_ft, bed.area.depth_ft):
         raise HTTPException(409, "Those squares are outside the bed.")
     planted = [planting for planting, _ in await live_plantings(session, [bed.pot_id])]
@@ -93,6 +95,8 @@ async def fit_bed(session: AsyncSession, garden: Garden, area: Area) -> bool:
     bought = ITEMS[bed.decoration.item_key]
     if area.width_ft > bought.w or area.depth_ft > bought.h:
         raise HTTPException(409, f"This bed can be at most {bought.w} x {bought.h} ft.")
+    # The pot before its plantings are read: a planting under way holds it, and is seen once it has committed.
+    await lock_pot(session, bed.pot_id)
     planted = [planting for planting, _ in await live_plantings(session, [bed.pot_id])]
     if not all(Footprint(p.x, p.y, p.w, p.h).inside(area.width_ft, area.depth_ft) for p in planted):
         raise HTTPException(409, "Clear the plantings outside the new size first.")

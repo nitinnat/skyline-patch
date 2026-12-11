@@ -1,0 +1,60 @@
+# Quests
+
+The life of a quest row and the coins it pays: `sync_quests` in `backend/app/quests/sync.py`, `complete_quest` and `close_and_pay` in `backend/app/quests/actions.py`, and `buy_item` in `backend/app/farm/service.py`.
+
+## What is modelled
+
+- A quest row for each slot (a kind and a pot) and day: not asked yet, open, done or expired.
+- `sync`, with the rules reduced to the set of slots they ask for. It expires the open rows of earlier days, withdraws and reopens today's Protect and Bring back out quests as the forecast changes, and opens a row for a slot asked for the first time today.
+- Answering and buying as database transactions, each split into the statements that take a row lock and the commit that releases it:
+  - `Answer` locks the quest row and reads it. A closed quest is refused.
+  - `Pay` adds the reward, which locks the garden row.
+  - `Buy` is one `UPDATE` that lowers the balance only where it covers the price. A balance that is too low is refused without waiting. Otherwise the statement waits for the garden row and checks the balance it finds there.
+- The coins: the committed balance, how often each row has paid, and how many purchases have committed.
+
+Three configs check it:
+
+| Config | Checks | Distinct states |
+|---|---|---|
+| `Quests.cfg` | one request at a time, a Protect quest | 367 |
+| `Quests.steady.cfg` | one request at a time, a Look in quest, which is never withdrawn | 292 |
+| `Quests.race.cfg` | two requests at once, both kinds | 90,535 |
+
+Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then finds two buys that both pass the balance check, in five steps, and `NoOverspend` fails. That is the race the locks prevent.
+
+## What is abstracted away
+
+- The rules. `sync` may ask for any set of slots at any time.
+- Water quests. They are answered from the pot by `water_pot`, which looks for today's open quest under the same quest lock and pays through the same `close_and_pay`.
+- Shelter all, `answer_all_protect`: several answers in one transaction.
+- A quest retargeted to another plant after its plant is removed.
+- The pot lock that `complete_quest` takes before the quest lock. It orders answers against removing the pot. The spec's quest lock stands for both.
+- `sync` as a transaction. It is one atomic step here, and only runs while no request holds a quest row.
+- Rollbacks. A request that takes a lock commits.
+- Experience, which is paid with the coins by the same statement, and the other things coins buy. They lower the balance with the same guarded `UPDATE`.
+
+## Invariants
+
+- **TypeOK**: every variable has a value of the right kind.
+- **PaidAtMostOnce**: no quest row ever pays twice, whether the same answer arrives twice or two requests race.
+- **PaidOnlyWhenDone**: a row has paid exactly when it is done.
+- **CoinsNeverNegative**: the balance never goes below zero.
+- **NoOverspend**: the balance is always the starting coins, plus the rewards paid, minus the purchases committed. Nothing is spent that was not earned, and no write is lost.
+- **NoQuestAhead**: no row exists for a day that has not come.
+- **DoneIsFinal** (a property of steps): a done quest stays done.
+- **PastDaysStayClosed** (a property of steps): a quest that expired on an earlier day never reopens.
+
+TLC also checks for deadlock: two requests never wait on each other's locks.
+
+## Liveness
+
+Fairness is written into each property. The spec itself assumes none.
+
+- **EveryQuestCloses**: every open quest ends as done or expired, and stays closed. It assumes that days pass and that the app syncs again after each one. The app syncs on every request that reads Today, so this is the assumption that the game is opened again. A quest left open on a day after which the game is never opened stays open in the database, and no screen shows it. It also assumes requests run, as below. The model's last day never ends, so its quests are left out of the property.
+- **EveryRequestEnds**: a request that has started ends, paid, bought or refused. It assumes that a request holding its locks goes on to commit, and that a request waiting for the garden row gets it in the end, however often others take it first. PostgreSQL queues lock waiters in order.
+
+## Conformance
+
+`backend/tests/test_tla_quests.py` replays `quests.tla.json` and `quests_steady.tla.json` against the real `sync_quests`, `complete_quest` and `buy_item` on a test database. The exported graphs have one request, so the test folds its steps into one call (`whole_requests` in `backend/tests/tla_requests.py`). The rules are replaced by a stub that asks for the slots the spec's `sync` names. The rewards, the price and the starting coins in the configs are the real ones.
+
+Three more tests play interleavings from `Quests.race.cfg` with two real transactions: two buys at once, a buy while a reward is being paid, and two answers to one quest at once. They assert that the second request waits on a row lock exactly where the spec does not enable its step.
