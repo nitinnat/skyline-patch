@@ -95,6 +95,15 @@ test('the weather sheet lists the six days ahead, each with its high and low and
   expect(screen.queryByText('The real forecast, not the chosen sky')).not.toBeInTheDocument()
 })
 
+test('what holds all week is said once above the days, and no day repeats it', async () => {
+  render(sheet('live'))
+
+  const week = await screen.findByText(demoOutlook.week[0].text)
+
+  expect(week.compareDocumentPosition(screen.getByRole('list')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(within(screen.getByRole('list')).queryByText(/pothos/)).not.toBeInTheDocument()
+})
+
 test('a day whose sky the forecast did not give shows no sky icon', async () => {
   render(sheet('live'))
 
@@ -112,7 +121,7 @@ test('under a chosen sky the days ahead are still listed, and say they are the r
 })
 
 test('the days ahead say so when there is no forecast', async () => {
-  server.use(http.get('/api/outlook', () => HttpResponse.json({ days: [] })))
+  server.use(http.get('/api/outlook', () => HttpResponse.json({ week: [], days: [] })))
   render(sheet('live'))
 
   expect(await screen.findByText('Forecast unavailable', { selector: 'p' })).toBeInTheDocument()

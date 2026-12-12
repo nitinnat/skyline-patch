@@ -926,6 +926,7 @@ export const demoOnline: OnlinePlant[] = [
 export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0 } }
 
 export const demoOutlook: Outlook = {
+  week: [{ kind: 'cold', text: 'Lows of about 55 to 64°F all week: Marble queen pothos may want shelter.' }],
   days: [
     { day: '2026-06-16', temp_min_f: 61, temp_max_f: 86, precip_in: 0, wind_gust_mph: 12, sky: 'clear', notes: [] },
     {
