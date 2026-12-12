@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Quest, TodayPlant, TodayPot } from '../api/types'
+import type { ExpectedFooting, Quest, TodayPlant, TodayPot } from '../api/types'
 import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
@@ -55,17 +55,26 @@ function NoteField({ value, onChange }: { value: string; onChange: (value: strin
   )
 }
 
+const RESTS_ON: Record<ExpectedFooting, string> = {
+  times: 'An estimate from typical growing times. Every plant keeps its own pace.',
+  records:
+    'An estimate from typical growing times and the weather this garden has recorded at this time of year. Every plant keeps its own pace.',
+  seasons:
+    'Growth is slow in the cold. This is a rough guess from typical seasons for this latitude, and it will sharpen as the garden records its own weather.',
+  stalled: 'Growth has stalled in the cold. An estimate will come when it warms up.',
+}
+
 function Expected({ plant }: { plant: TodayPlant }) {
   if (!plant.expected)
     return (
       <p className="px-0.5 text-[0.8125rem] text-ink-soft">
-        No growth estimate for this plant
+        {plant.expected_footing === 'stalled' ? RESTS_ON.stalled : 'No growth estimate for this plant'}
       </p>
     )
   return (
     <p className="px-0.5 text-[0.8125rem] text-ink-soft">
       Expected: <span className="font-bold text-ink">{plant.expected}</span>
-      <span className="block text-xs">An estimate from typical growing times. Every plant keeps its own pace.</span>
+      <span className="block text-xs">{RESTS_ON[plant.expected_footing ?? 'times']}</span>
     </p>
   )
 }

@@ -21,7 +21,8 @@ interface SceneState {
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
 // the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
-// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view.
+// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view. A
+// scene whose WebGL context is lost counts as failed until the context is back or Try again starts a new one.
 export function useFarmScene(where: { latitude: number; longitude: number; timezone: string }, state: SceneState) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(state)
@@ -40,6 +41,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     let stop: (() => void) | undefined
     let gone = false
     const off = bridge.on('place-changed', setPlace)
+    const offLost = bridge.on('scene-lost', (lost) => setGame(lost ? 'failed' : 'ready'))
     import('./world')
       .then(({ startWorld }) => {
         if (gone || !holder.current) return
@@ -56,6 +58,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     return () => {
       gone = true
       off()
+      offLost()
       stop?.()
     }
   }, [attempt, latitude, longitude, timezone])
