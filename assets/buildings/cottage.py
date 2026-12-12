@@ -109,8 +109,23 @@ cottage.roof((-HW - GABLE, RIDGE, 0), (1, 0, 0), W + 2 * GABLE, HD + OVERHANG, P
 for x in (-HW - GABLE - .01, HW + GABLE + .01):
     cottage.box((.05, .16, .05), (x, RIDGE - .04, 0), TRIM, bevel=.012)
     cottage.lathe([(.035, 0, TRIM), (.04, .03, lit(TRIM, 1.1)), (.01, .08, TRIM)], (x, RIDGE + .03, 0), sides=6, smooth=False)
-cottage.lathe([(.09, 0, lit(IRON, 1.4)), (.045, .05, IRON), (.045, .3, IRON), (.11, .32, IRON), (.014, .42, lit(IRON, 1.3))], (-1.45, slope_at(.55) - .04, .55))
+cottage.lathe([(.09, 0, lit(IRON, 1.4)), (.045, .05, IRON), (.045, .3, IRON), (.11, .32, IRON), (.014, .42, lit(IRON, 1.3))], (-1, slope_at(.38) - .04, .38))
 cottage.box((W - .04, EAVE, D - .04), (0, EAVE / 2, 0), WALL, part="Shadow", skip=("-y",))
+
+# A roof light on the front slope, lit from the attic at night, so the long slope is broken before the dormer and the
+# chimney come.
+down = Vector((0, -sin(PITCH), cos(PITCH)))
+out = Vector((0, cos(PITCH), sin(PITCH)))
+on_roof = Matrix((Vector((1, 0, 0)), out, Vector((1, 0, 0)).cross(out))).transposed()
+SKY, LONG, WIDE = Vector((-1.75, slope_at(.62) - .02, .62)), .62, .5
+cottage.box((WIDE + .12, .03, LONG + .12), SKY, lit(IRON, 1.5), on_roof, bevel=.01)
+for x in (-1, 1):
+    cottage.box((.06, .1, LONG), SKY + Vector((x * (WIDE - .06) / 2, 0, 0)) + out * .05, TRIM, on_roof, bevel=.012, skip=("-y",))
+for z in (-1, 1):
+    cottage.box((WIDE, .1, .06), SKY + down * (z * (LONG - .06) / 2) + out * .05, TRIM, on_roof, bevel=.012, skip=("-y",))
+cottage.box((WIDE - .1, .03, .03), SKY + out * .07, TRIM, on_roof)
+glass = [SKY + out * .06 + Vector((x * (WIDE - .1) / 2, 0, 0)) + down * (z * (LONG - .1) / 2) for x, z in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+cottage.face(glass, [TRIM] * 4, "Window")
 
 cottage.anchor("Door", front.at(middle, 0, 0))
 cottage.anchor("Light", front.at(LAMP[0], LAMP[1] + .1, .7))
