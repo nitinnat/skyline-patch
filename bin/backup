@@ -26,14 +26,17 @@ while (($#)); do
       [[ $keep =~ ^[1-9][0-9]*$ ]] || usage
       shift
       ;;
-    # bin/restore --replace: kept apart from the nightly archives, so --keep never counts or deletes it.
+    # For bin/restore only, and kept apart from the nightly archives, so --keep never counts or deletes them: the garden
+    # --replace overwrites, and the garden --roll-back finds in place, which may mix the two gardens' photos.
     --pre-restore) tag=pre-restore- ;;
+    --roll-back) tag=roll-back- ;;
     *) usage ;;
   esac
   shift
 done
 target_stack "$dev"
 lock_stack "${tag:+inherited}"
+mkdir -p "$backup_dir"
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 archive=$backup_dir/$project-$tag$stamp.tar
