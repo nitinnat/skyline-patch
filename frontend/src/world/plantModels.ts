@@ -77,6 +77,7 @@ const FAMILIES: Partial<Record<string, Member[]>> = families
 const formOf = (form: string) => FORMS.find((id) => id === form) ?? 'bushy_herb'
 const lookOf = ({ form, look }: PlantInput) => look ?? FORM_DEFAULTS[formOf(form)].look
 const isForm = (url: string) => url.includes('/forms/')
+const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
 
 // The plant of its family a plant with no model of its own is drawn as: one of its form, nearest it in fruit shape and
 // then size, the family's namesake first.
@@ -204,8 +205,8 @@ interface Shift {
 // how far before it takes none.
 const NEAR = 0.2
 const REACH = 0.4
-// Below this distance from unripe to ripe, a fruit's ripeness is read as its distance from unripe, so a fruit whose
-// catalogue colours are alike still tells its ripe fruit from its green.
+// Below this distance from unripe to ripe, a namesake's catalogue colours cannot tell its ripe fruit from its green, so
+// the ripe end is read from the model's own fruit: its colour farthest from unripe.
 const RIPENING = 0.15
 const SKINS = ['Fruit', 'fruit-gloss', 'fruit-waxy']
 const linear = (hex: string) => new THREE.Vector3(...color.set(hex).toArray())
@@ -214,12 +215,20 @@ const lightness = (c: THREE.Vector3) => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c
 const share = (c: THREE.Vector3) => c.clone().divideScalar(c.x + c.y + c.z || 1)
 const floor = new THREE.Vector3(1e-3, 1e-3, 1e-3)
 
+function ripening(geometry: THREE.BufferGeometry, [unripe, ripe]: [THREE.Vector3, THREE.Vector3]): [THREE.Vector3, THREE.Vector3] {
+  if (share(unripe).distanceTo(share(ripe)) >= RIPENING) return [unripe, ripe]
+  const colors = geometry.getAttribute('color')
+  const apart = (i: number) => share(new THREE.Vector3().fromBufferAttribute(colors, i)).distanceTo(share(unripe))
+  const farthest = Array.from({ length: colors.count }, (_, i) => i).reduce((best, i) => (apart(i) > apart(best) ? i : best), 0)
+  return [unripe, new THREE.Vector3().fromBufferAttribute(colors, farthest)]
+}
+
 // What a family model's material is shifted by, from its namesake's catalogue colours to the plant's: fruit from unripe
 // to ripe, anything else by leaf or flower. A colour the plant shares with its namesake is left as authored.
-function shiftsOf(name: string, from: Member['look'], to: Member['look']): Shift[] {
+function shiftsOf(name: string, geometry: THREE.BufferGeometry, from: Member['look'], to: Member['look']): Shift[] {
   const kind = SKINS.includes(name) ? 'skin' : 'fruit'
-  const shifts: Shift[] = name.toLowerCase().startsWith('fruit')
-    ? [{ from: ends(fruitColor(from, 0), fruitColor(from, 1)), to: ends(fruitColor(to, 0), fruitColor(to, 1)), kind }]
+  const shifts: Shift[] = isFruit(name)
+    ? [{ from: ripening(geometry, ends(fruitColor(from, 0), fruitColor(from, 1))), to: ends(fruitColor(to, 0), fruitColor(to, 1)), kind }]
     : [
         { from: ends(from.leaf_color, from.leaf_color), to: ends(to.leaf_color, to.leaf_color), kind: 'tint' },
         ...(from.flower_color && to.flower_color
@@ -239,11 +248,8 @@ function recolour(geometry: THREE.BufferGeometry, shifts: Shift[]) {
     here.fromBufferAttribute(colors, i)
     const tone = share(here)
     const fits = lines.map(({ start, run }) => {
-      const across = THREE.MathUtils.clamp(tone.clone().sub(start).dot(run) / (run.lengthSq() || 1), 0, 1)
-      return {
-        along: run.length() < RIPENING ? THREE.MathUtils.clamp(tone.distanceTo(start) / RIPENING, 0, 1) : across,
-        weight: 1 - THREE.MathUtils.smoothstep(tone.distanceTo(start.clone().addScaledVector(run, across)), NEAR, REACH),
-      }
+      const along = THREE.MathUtils.clamp(tone.clone().sub(start).dot(run) / (run.lengthSq() || 1), 0, 1)
+      return { along, weight: 1 - THREE.MathUtils.smoothstep(tone.distanceTo(start.clone().addScaledVector(run, along)), NEAR, REACH) }
     })
     const k = fits.reduce((best, fit, j) => (fit.weight > fits[best].weight ? j : best), 0)
     const { from, to, kind } = shifts[k]
@@ -254,6 +260,45 @@ function recolour(geometry: THREE.BufferGeometry, shifts: Shift[]) {
       kind === 'tint' ? now.divide(was.max(floor)).multiply(here) : now.multiplyScalar(lightness(here) / Math.max(lightness(was), 1e-4))
     here.lerp(painted, kind === 'skin' ? 1 : weight).toArray(colors.array, i * 3)
   }
+}
+
+// The vertices of each fruit in a piece: each run of connected faces, with any lesser run inside its bounds, such as a
+// strawberry's seeds.
+function fruitsIn(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute('position')
+  const { index } = geometry
+  const corner = (k: number) => (index ? index.getX(k) : k)
+  const root = Array.from({ length: position.count }, (_, i) => i)
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])))
+  for (let k = 0; k < (index?.count ?? position.count); k += 3) for (const j of [1, 2]) root[find(corner(k + j))] = find(corner(k))
+  const runs = new Map<number, number[]>()
+  for (let i = 0; i < position.count; i++) runs.set(find(i), [...(runs.get(find(i)) ?? []), i])
+  const fruits: { vertices: number[]; bounds: THREE.Box3 }[] = []
+  for (const vertices of [...runs.values()].sort((a, b) => b.length - a.length)) {
+    const bounds = new THREE.Box3().setFromPoints(vertices.map((i) => new THREE.Vector3().fromBufferAttribute(position, i)))
+    const host = fruits.find((fruit) => fruit.vertices.length > vertices.length && fruit.bounds.containsPoint(bounds.getCenter(new THREE.Vector3())))
+    if (host) host.vertices.push(...vertices)
+    else fruits.push({ vertices, bounds })
+  }
+  return fruits.map(({ vertices }) => vertices)
+}
+
+// Scales each fruit by `ratio` about the point it grows from, its nearest to a calyx, or on a model with none its top,
+// as every such model's fruit hangs.
+function grow(geometry: THREE.BufferGeometry, ratio: number, pieces: Piece[]) {
+  if (ratio === 1) return geometry
+  const pointsOf = (piece: THREE.BufferGeometry, vertices = Array.from({ length: piece.getAttribute('position').count }, (_, i) => i)) =>
+    vertices.map((i) => new THREE.Vector3().fromBufferAttribute(piece.getAttribute('position'), i))
+  const calyx = pieces.filter(({ name }) => name.startsWith('calyx')).flatMap((piece) => pointsOf(piece.geometry))
+  const reach = (point: THREE.Vector3) => (calyx.length ? -Math.min(...calyx.map((c) => c.distanceToSquared(point))) : point.y)
+  const { array } = geometry.getAttribute('position')
+  for (const fruit of fruitsIn(geometry)) {
+    const points = pointsOf(geometry, fruit)
+    const reaches = points.map(reach)
+    const from = points[reaches.indexOf(Math.max(...reaches))].clone()
+    points.forEach((point, k) => point.sub(from).multiplyScalar(ratio).add(from).toArray(array, fruit[k] * 3))
+  }
+  return geometry
 }
 
 // The size a form model is authored at: one unit wide and about one tall, as its README sets. One that stands taller is
@@ -273,17 +318,18 @@ function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, 
     const { height, spread } = plantSize(look, stage)
     const authored = member ? plantSize(member.look, stage) : form ? unitOf(pieces) : { height: 1, spread: 1 }
     sized.makeScale(spread / authored.spread, height / authored.height, spread / authored.spread)
+    const ratio = member ? (look.fruit_size ?? 1) / (member.look.fruit_size ?? 1) : 1
     const byFinish = new Map<Finish, THREE.BufferGeometry[]>()
     for (const { name, geometry } of pieces) {
       const shade = form ? formTint(name, look, foliage) : 0xffffff
       if (shade === null) continue
-      const shown = form || member ? geometry.clone().applyMatrix4(sized) : geometry
+      const shown = form || member ? (isFruit(name) ? grow(geometry.clone(), ratio, pieces) : geometry.clone()).applyMatrix4(sized) : geometry
       if (form) {
         const colors = shown.getAttribute('color')
         tint.set(shade).multiplyScalar(FORM_GAIN)
         for (let i = 0; i < colors.count; i++) color.fromBufferAttribute(colors, i).multiply(tint).toArray(colors.array, i * 3)
       }
-      if (member) recolour(shown, shiftsOf(name, member.look, look))
+      if (member) recolour(shown, shiftsOf(name, shown, member.look, look))
       const finish = name.split('-')[1]
       const drawn = form ? FORM_FINISH : (FINISHES.find((known) => known === finish) ?? 'matte')
       byFinish.set(drawn, [...(byFinish.get(drawn) ?? []), shown])

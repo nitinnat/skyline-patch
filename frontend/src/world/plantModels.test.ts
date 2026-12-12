@@ -352,6 +352,70 @@ describe('a plant with no model of its own', () => {
     expect(pairs.some(([mine]) => share(mine).distanceTo(shareOf(fruitColor(pepper.look, 1))) < 0.05)).toBe(true)
   })
 
+  const drawn = (plant: PlantInput) => authoredParts(plant, 'blooming', 'leaf')?.parts ?? []
+
+  test.each(peppers)('%s draws no fruit between its green and its ripe colour', async (key) => {
+    serveAll()
+    const pepper = named(key)
+    await plantModelReady(pepper, 'blooming')
+    const [[, skin]] = drawn(pepper).filter(([finish]) => finish === 'gloss')
+    const ends = [fruitColor(pepper.look, 0), fruitColor(pepper.look, 1)].map(shareOf)
+    const tones = Array.from({ length: skin.getAttribute('color').count }, (_, i) => share(colours(skin).slice(i * 3, i * 3 + 3)))
+    expect(tones.filter((tone) => Math.min(...ends.map((end) => tone.distanceTo(end))) > 0.2)).toEqual([])
+  })
+
+  describe('draws its fruit at its own size', () => {
+    const points = (geometry: BufferGeometry, vertices = Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i)) =>
+      vertices.map((i) => new Vector3().fromBufferAttribute(geometry.getAttribute('position'), i))
+    // Each fruit's vertices: a run of connected faces.
+    const runs = (geometry: BufferGeometry) => {
+      const index = Array.from(geometry.index?.array ?? [])
+      const root = Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i)
+      const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])))
+      for (let k = 0; k < index.length; k += 3) for (const j of [1, 2]) root[find(index[k + j])] = find(index[k])
+      const found = new Map<number, number[]>()
+      for (const i of root.keys()) found.set(find(i), [...(found.get(find(i)) ?? []), i])
+      return [...found.values()]
+    }
+    const size = (fruit: Vector3[]) => new Box3().setFromPoints(fruit).getSize(new Vector3()).length()
+    // The median, over each pair of neighbouring vertices `plant` draws apart from `other`, of how much farther apart
+    // they are: the scale of its fruit to the other's.
+    const fruitScale = (plant: PlantInput, other: PlantInput) => {
+      const [mine, theirs] = [plant, other].map((one) => drawn(one).flatMap(([, geometry]) => points(geometry)))
+      const moved = mine.flatMap((point, i) => (point.distanceTo(theirs[i]) > 1e-6 ? [i] : []))
+      const ratios = moved.slice(1).flatMap((i, k) => (moved[k] === i - 1 ? [mine[i].distanceTo(mine[i - 1]) / theirs[i].distanceTo(theirs[i - 1])] : []))
+      return ratios.sort((a, b) => a - b)[Math.floor(ratios.length / 2)]
+    }
+    const baby = { model: 'brinjal', form: 'low_fruiting_bush', catalogue_key: 'baby-brinjal' }
+    const roma = families.tomato.find(({ key }) => key === 'roma-tomato')?.look.fruit_size
+
+    test('brinjal and long brinjal grow their fruit to at least twice baby brinjal’s, and grape tomato to 0.3/0.7 of Roma’s', async () => {
+      serveAll()
+      const [grape, brinjals] = [named('grape-tomato'), ['brinjal', 'long-brinjal'].map(named)]
+      await Promise.all([grape, baby, ...brinjals].map((plant) => plantModelReady(plant, 'blooming')))
+      for (const brinjal of brinjals) expect(fruitScale(brinjal, baby)).toBeGreaterThanOrEqual(2)
+      expect(fruitScale(grape, { ...grape, look: { ...grape.look, fruit_size: roma } })).toBeCloseTo(0.3 / 0.7, 3)
+    })
+
+    test('a grown fruit stays on its calyx, and nothing else moves or gains a triangle', async () => {
+      serveAll()
+      const brinjal = named('long-brinjal')
+      await Promise.all([brinjal, baby].map((plant) => plantModelReady(plant, 'blooming')))
+      const [mine, theirs] = [brinjal, baby].map(drawn)
+      expect(mine.map(([finish, geometry]) => [finish, geometry.index?.count])).toEqual(theirs.map(([finish, geometry]) => [finish, geometry.index?.count]))
+      for (const [k, [finish, geometry]] of mine.entries()) if (finish !== 'gloss') expect(points(geometry)).toEqual(points(theirs[k][1]))
+      const calyx = (await authoredMeshes('baby-brinjal/blooming-fruit.glb')).filter(({ name }) => name === 'calyx-matte').flatMap(({ geometry }) => points(geometry))
+      const gap = (fruit: Vector3[]) => Math.min(...fruit.flatMap((point) => calyx.map((c) => c.distanceTo(point))))
+      const [[[, grown]], [[, authored]]] = [mine, theirs].map((parts) => parts.filter(([finish]) => finish === 'gloss'))
+      const fruits = runs(authored)
+      expect(fruits.length).toBe(3)
+      for (const fruit of fruits) {
+        expect(size(points(grown, fruit))).toBeCloseTo(size(points(authored, fruit)) * 1.2 / 0.5, 4)
+        expect(gap(points(grown, fruit))).toBeCloseTo(gap(points(authored, fruit)), 4)
+      }
+    })
+  })
+
   test('takes its own leaf colour on the family leaves, and its flowers keep theirs', async () => {
     serveAll()
     const purple = named('purple-basil')
