@@ -43,11 +43,20 @@ wipe() {
   wait_for_backend
 }
 
+# Runs a command on the photos in the running backend, which is quicker than a one-off container, or in a one-off.
+photos_reader() {
+  if [[ $(docker inspect -f '{{.State.Status}}' "$(service_container backend)") == running ]]; then
+    dc exec -T backend "$@"
+  else
+    in_media "$@"
+  fi
+}
+
 # Every row of every table, a checksum of every photo, and anything a restore left lying about.
 snapshot() {
   sql "SELECT format('SELECT %L, t::text FROM %I t ORDER BY 2;', tablename, tablename) FROM pg_tables WHERE schemaname = 'public' ORDER BY 1" |
     dc exec -T postgres psql -U garden -d garden -v ON_ERROR_STOP=1 -Atq
-  in_media sh -c 'cd /data/media && find . -type f | sort | xargs -r sha256sum && find . -mindepth 1 -type d | sort'
+  photos_reader sh -c 'cd /data/media && find . -type f | sort | xargs -r sha256sum && find . -mindepth 1 -type d | sort'
   sql "SELECT datname FROM pg_database WHERE datname LIKE 'garden%' ORDER BY 1" postgres
 }
 

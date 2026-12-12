@@ -52,14 +52,9 @@ dc() {
   (cd "$root" && "${compose[@]}" "$@")
 }
 
-# Runs a command on the photos: in the backend while it runs, which is quicker, and otherwise in a one-off backend
-# container, which mounts them whether the backend is running or not.
+# Runs a command in a one-off backend container, which mounts the photos whether the backend is running or not.
 in_media() {
-  if [[ $(docker inspect -f '{{.State.Status}}' "$(service_container backend)") == running ]]; then
-    dc exec -T backend "$@"
-  else
-    dc run --rm --no-deps -T backend "$@"
-  fi
+  dc run --rm --no-deps -T backend "$@"
 }
 
 # Holds a lock for as long as the script runs, so no two of bin/backup and bin/restore act on one project at once. The
