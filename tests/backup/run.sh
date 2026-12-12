@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehearses bin/backup and bin/restore end to end on a throwaway Compose project with its own volumes: a full round
 # trip, each refusal, a restore that fails after the swap, and real signals sent to running ones. It wipes that project's garden, so it only ever runs on
-# a project whose name ends in "-test", and it writes archives to a temporary folder (its lock file goes to backups/, named after it). It stops the containers it
+# a project whose name ends in "-test", and it writes archives to a temporary folder (its lock file is named after it). It stops the containers it
 # started and leaves the volumes. After the first three steps, every step starts and ends on the seeded garden.
 set -euo pipefail
 
@@ -154,6 +154,10 @@ wait_for_one_offs() {
   done
 }
 
+photo_steps() {
+  docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=garden.photo-step=1 | wc -l
+}
+
 # bin/restore must exit non-zero with the given words, and leave the garden and the backup folder as they were.
 expect_refusal() {
   local words=$1 before after output listing
@@ -263,12 +267,14 @@ expect_refusal "garden.dump does not match its checksum" --replace "$work/damage
 dc start backend
 wait_for_backend
 
-step "A restore that finished but was not cleared away is resolved without losing the live garden"
-dc exec -T backend sh -c 'mkdir /data/media/.outgoing && echo old >/data/media/.outgoing/dddddddddddddddddddddddddddddddd.jpg'
+step "A restore that finished but was not cleared away is resolved without losing the live garden, by the command it prints"
+dc exec -T backend sh -c 'cd /data/media && mkdir .outgoing .outgoing.moving .outgoing.discarding &&
+  echo old >.outgoing/dddddddddddddddddddddddddddddddd.jpg && echo old >.outgoing.moving/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.jpg'
 expect_refusal "no garden is set aside" --roll-back
-expect_refusal "exec backend rm -rf /data/media/.outgoing' deletes them" --replace "$archive"
-dc exec -T backend rm -rf /data/media/.outgoing
-expect_seeded "clearing the replaced photos away changed the live garden"
+clear_away="${compose[*]} exec backend sh -c \"rm -rf /data/media/.outgoing*\""
+expect_refusal "'$clear_away' deletes them" --replace "$archive"
+(cd "$root" && sh -c "$clear_away" </dev/null)
+expect_seeded "the printed command did not clear every leftover away, or changed the live garden"
 earlier=$(newest "$project-roll-back-*.tar")
 pre_restore=$(newest "$project-pre-restore-*.tar")
 dc stop backend
@@ -395,26 +401,62 @@ dc run -d --rm --no-deps backend sh -c 'sleep 15 && cd /data/media && mkdir .out
 wait_for_one_offs
 expect_seeded "--roll-back did not wait for the photo step, which then moved the garden's photos aside"
 
-step "--roll-back gives up on a one-off container that does not end, through a closed terminal, naming it and freeing the lock"
+step "--roll-back takes turns on the photo lock with a photo step it does not wait for, such as one a signal let start late"
+set_garden_aside
+dc run --rm --no-deps -T backend sh -c 'cd /data/media && mkdir .outgoing && mv ./*.jpg .outgoing && echo new >ffffffffffffffffffffffffffffffff.jpg'
+# A late copy of the roll-back's own photo step: it deletes the photos in place once the ones from before look back.
+# shellcheck disable=SC2016
+dc run -d --rm --no-deps --label garden.photo-step=1 backend flock /data/media sh -c 'cd /data/media &&
+  for _ in $(seq 100); do [ -d .outgoing ] || break; sleep 0.2; done &&
+  find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing ! -name .outgoing.discarding -exec rm -rf {} +' >/dev/null
+"$root/bin/restore" --roll-back
+wait_for_one_offs
+expect_seeded "--roll-back moved photos beside another photo step, which then deleted the ones it had put back"
+
+step "--roll-back cut short past its time limit, while its own photo step waits its turn, carries on"
+set_garden_aside
+dc run -d --rm --no-deps --label garden.photo-step=1 backend flock /data/media sleep 20 >/dev/null
+GARDEN_ONE_OFF_WAIT=2 start_restore --roll-back
+wait_for_line "Putting the garden from before back"
+until (($(photo_steps) >= 2)); do
+  kill -0 "$running" 2>/dev/null || fail "the roll-back ended before its photo step started: $(cat "$log")"
+  sleep 0.2
+done
+sleep 3
+kill -INT -- "-$running"
+wait_for_line "Interrupted: carrying on"
+(($(photo_steps) >= 2)) || fail "the photo step the signal cut short did not outlive its client, so this proves nothing"
+status=0
+wait "$running" || status=$?
+cat "$log"
+((status == 0)) || fail "the roll-back gave up on its own photo step: it exited $status"
+wait_for_one_offs
+expect_seeded "the roll-back cut short during its own photo step did not put the garden back"
+
+step "--roll-back blocked by a one-off container that does not end gives up before its backup, so a retry writes no archive, and a closed terminal frees the lock"
 set_garden_aside
 blocker=$project-left-open
 dc run -d --rm --no-deps --name "$blocker" backend sleep 120 >/dev/null
-GARDEN_ONE_OFF_WAIT=10 start_restore --roll-back
+for _ in 1 2; do
+  GARDEN_ONE_OFF_WAIT=2 expect_refusal "Gave up waiting for the one-off containers $blocker of $project" --roll-back
+done
+listing=$(archives)
+start_restore --roll-back
 wait_for_line "Waiting for the one-off containers $blocker "
 kill -HUP -- "-$running"
 status=0
 wait "$running" || status=$?
 cat "$log"
-((status == 1)) || fail "the roll-back did not give up on the container left open: it exited $status"
-[[ $(grep -c "Gave up waiting for the one-off containers $blocker of $project" "$log") == 1 ]] ||
-  fail "the roll-back did not give up once, naming the container it gave up on"
-grep -q "still set aside, whole" "$log" || fail "the roll-back that gave up did not say where the garden from before is"
+((status == 130)) || fail "the roll-back did not stop on the hang-up: it exited $status"
+[[ $listing == "$(archives)" ]] || fail "the roll-back stopped during its wait wrote an archive"
 docker kill "$blocker" >/dev/null
 wait_for_one_offs
 "$root/bin/restore" --roll-back
 expect_seeded "--roll-back did not put the garden back once the container left open had ended"
 
-step "--roll-back goes on through real signals, and no other run starts while it works"
+step "--roll-back goes on through real signals, and no other run starts while it works, from this checkout or another"
+mkdir "$work/checkout"
+cp -R "$root/bin" "$work/checkout/"
 set_garden_aside
 start_restore --roll-back
 # A signal that lands between two Docker calls cuts nothing, so Ctrl-C is pressed until one has cut a step short.
@@ -442,6 +484,11 @@ if output=$(GARDEN_BACKUP_DIR=$work/elsewhere "$root/bin/backup" 2>&1); then
   fail "bin/backup writing to another folder ran beside a roll-back"
 fi
 [[ $output == *"another bin/backup or bin/restore is running"* ]] || fail "bin/backup writing to another folder did not refuse beside a roll-back: $output"
+if output=$(XDG_STATE_HOME=$work/state "$work/checkout/bin/backup" 2>&1); then
+  fail "bin/backup from another checkout, with XDG_STATE_HOME set, ran beside a roll-back"
+fi
+[[ $output == *"another bin/backup or bin/restore is running"* ]] ||
+  fail "bin/backup from another checkout, with XDG_STATE_HOME set, did not refuse beside a roll-back: $output"
 wait "$signaller"
 status=0
 wait "$running" || status=$?
@@ -461,6 +508,37 @@ cat "$log"
 ((status == 130)) || fail "the restore did not stop on the hang-up through its own trap: it exited $status"
 grep -q "The garden is as it was before the restore" "$log" || fail "the restore cut short did not say it put the garden back"
 [[ $(snapshot) == "$changed" ]] || fail "the restore cut short did not put the garden back"
+remove_photo "$extra"
+expect_seeded "the garden was not put back for the next step"
+
+step "A swap step that Docker starts only after the garden was put back moves nothing"
+add_photo "$extra"
+changed=$(snapshot)
+holder=$project-photo-holder
+dc run -d --rm --no-deps --label garden.photo-step=1 --name "$holder" backend flock /data/media sleep 600 >/dev/null
+start_restore --replace "$archive"
+until (($(photo_steps) >= 2)); do
+  kill -0 "$running" 2>/dev/null || fail "the restore ended before its swap step started: $(cat "$log")"
+  sleep 0.2
+done
+swap=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=garden.photo-step=1 | grep -v "$(docker ps -q --filter name="^$holder\$")")
+kill -HUP -- "-$running"
+until (($(photo_steps) >= 3)); do
+  kill -0 "$running" 2>/dev/null || fail "the restore ended before putting the photos back: $(cat "$log")"
+  sleep 0.2
+done
+# The swap step, still queued on the lock after its client is gone, is frozen so that it runs only once the garden is back.
+docker pause "$swap" >/dev/null
+docker kill "$holder" >/dev/null
+status=0
+wait "$running" || status=$?
+cat "$log"
+((status == 130)) || fail "the restore cut short during its swap did not stop through its own trap: it exited $status"
+grep -q "The garden is as it was before the restore" "$log" || fail "the restore cut short during its swap did not say it put the garden back"
+docker unpause "$swap" >/dev/null
+wait_for_one_offs
+[[ $(snapshot) == "$changed" ]] || fail "the late swap step moved the photos of the garden that was put back"
+expect_refusal "Pass --replace" "$archive"
 remove_photo "$extra"
 expect_seeded "the garden was not put back for the next step"
 
