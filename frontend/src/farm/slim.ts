@@ -68,6 +68,35 @@ export function shadowTwin(mesh: THREE.InstancedMesh, shape: THREE.BufferGeometr
   return twin
 }
 
+// The layers the view draws a part with a far version on: its own geometry up close and the far one zoomed out.
+export const NEAR_ONLY = 2
+export const FAR_ONLY = 3
+// The zoom, as a multiple of the nearest, past which the view draws far versions. Coming back in, it keeps them to a
+// tenth inside it, so a view resting on the line never flickers between the two.
+export const FAR_ZOOM = 4.5
+const BACK = 0.9
+
+// Hands `mesh`'s view at a distance to a twin drawn from `far`, sharing its placements and colours, so each zoom draws
+// one of the two and never both. Call it once the colours are set.
+export function farTwin(mesh: THREE.InstancedMesh, far: THREE.BufferGeometry) {
+  const twin = new THREE.InstancedMesh(far, mesh.material, 0)
+  twin.instanceMatrix = mesh.instanceMatrix
+  twin.instanceColor = mesh.instanceColor
+  twin.count = mesh.count
+  twin.name = `${mesh.name}-far`
+  twin.receiveShadow = mesh.receiveShadow
+  twin.layers.set(FAR_ONLY)
+  mesh.layers.set(NEAR_ONLY)
+  return twin
+}
+
+// Has `camera` draw the near or the far versions for `zoom`.
+export function tierFor(camera: THREE.Camera, zoom: number) {
+  const far = zoom > FAR_ZOOM * (camera.layers.isEnabled(FAR_ONLY) ? BACK : 1)
+  camera.layers.enable(far ? FAR_ONLY : NEAR_ONLY)
+  camera.layers.disable(far ? NEAR_ONLY : FAR_ONLY)
+}
+
 // The same for a single mesh: the twin rides as its child, so it follows every pose the mesh takes.
 export function shadowChild(mesh: THREE.Mesh, shape: THREE.BufferGeometry) {
   const twin = new THREE.Mesh(shape, mesh.material)
