@@ -90,8 +90,12 @@ def out_today(pot: PotFacts, today: date) -> bool:
     return not pot.sheltered and out_on(pot, today)
 
 
+def rain_reaches(pot: PotFacts, day: date) -> bool:
+    return not pot.indoor and pot.rain_reaches and out_on(pot, day)
+
+
 def rained_on(pot: PotFacts, weather: Weather, day: date) -> bool:
-    return not pot.indoor and pot.rain_reaches and out_on(pot, day) and day in weather and weather[day].precip_in >= RAIN_RESET_IN
+    return rain_reaches(pot, day) and day in weather and weather[day].precip_in >= RAIN_RESET_IN
 
 
 def watering_interval_days(pot: PotFacts, weather: Weather, today: date) -> int:

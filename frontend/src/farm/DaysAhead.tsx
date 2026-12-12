@@ -77,13 +77,13 @@ export function DaysAhead({ today, live }: { today: string | undefined; live: bo
       </div>
       {outlook.data?.days.length ? (
         <div className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
-          {outlook.data.week.length > 0 && (
+          {outlook.data.week?.length ? (
             <div className="grid gap-1.5 py-2.5">
               {outlook.data.week.map((note) => (
                 <Note key={note.text} note={note} />
               ))}
             </div>
-          )}
+          ) : null}
           <ol className="divide-y divide-line">
             {outlook.data.days.map((day) => (
               <Day key={day.day} day={day} today={today} />

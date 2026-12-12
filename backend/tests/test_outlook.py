@@ -62,6 +62,15 @@ def test_a_day_the_forecast_lacks_is_left_out():
     assert [(found.weather.day - TODAY).days for found in days] == [1, 2, 3, 5, 6]
 
 
+def test_a_plant_past_a_limit_on_every_day_the_forecast_has_is_past_it_every_day_ahead():
+    forecast = weather(*(day(offset, low=30.0) for offset in range(1, 7)))
+    del forecast[TODAY + timedelta(days=4)]
+
+    assert days_ahead([pot(1, a_plant(1, "lemon", min_temp_f=32))], (), forecast, TODAY).week == (
+        Note(NoteKind.cold, "Lows of about 30°F every day ahead: Lemon may want shelter."),
+    )
+
+
 def test_a_low_below_a_plants_limit_names_that_plant_on_that_day():
     pots = [pot(1, a_plant(1, "lemon", min_temp_f=32)), pot(2, a_plant(2, "kale", min_temp_f=10))]
 
@@ -94,22 +103,22 @@ def test_three_plants_are_all_named_and_a_fourth_is_the_first_to_be_counted():
     }
 
 
-def test_a_plant_past_a_limit_all_week_is_named_once_above_the_days_and_left_out_of_them():
+def test_a_plant_past_a_limit_every_day_is_named_once_above_the_days_and_left_out_of_them():
     pots = [pot(1, a_plant(1, "marble queen pothos", min_temp_f=50)), pot(2, a_plant(2, "lemon", min_temp_f=32))]
     forecast = weather(*(day(offset, low=low) for offset, low in enumerate((38.0, 41.4, 30.0, 44.0, 36.0, 40.0), start=1)))
 
     assert days_ahead(pots, (), forecast, TODAY).week == (
-        Note(NoteKind.cold, "Lows of about 30 to 44°F all week: Marble queen pothos may want shelter."),
+        Note(NoteKind.cold, "Lows of about 30 to 44°F every day ahead: Marble queen pothos may want shelter."),
     )
     assert notes(pots, forecast) == {3: [Note(NoteKind.cold, "Low of about 30°F: Lemon may want shelter.")]}
 
 
-def test_most_of_the_days_are_rolled_up_with_their_count_and_half_of_them_stay_daily():
+def test_most_of_the_days_are_rolled_up_naming_the_days_they_miss_and_half_of_them_stay_daily():
     pots = [pot(1, a_plant(1, "tomato", max_wind_mph=25), a_plant(2, "basil", max_wind_mph=30))]
     forecast = weather(day(1, gust=28.0), day(2, gust=33.0), day(4, gust=35.0), day(6, gust=26.0))
 
     assert days_ahead(pots, (), forecast, TODAY).week == (
-        Note(NoteKind.wind, "Gusts of about 26 to 35 mph on 4 of the 6 days ahead: Tomato may want shelter."),
+        Note(NoteKind.wind, "Gusts of about 26 to 35 mph every day ahead but Sunday and Tuesday: Tomato may want shelter."),
     )
     assert notes(pots, forecast) == {
         2: [Note(NoteKind.wind, "Gusts of about 33 mph: Basil may want shelter.")],
@@ -130,9 +139,9 @@ def test_plants_past_a_limit_on_the_same_days_share_a_note_and_each_limit_has_it
     forecast = weather(*(day(offset, low=low, gust=15.0) for offset, low in enumerate((35.0, 35.0, 42.0, 35.0, 35.0, 35.0), start=1)))
 
     assert days_ahead(pots, (), forecast, TODAY).week == (
-        Note(NoteKind.cold, "Lows of about 35 to 42°F all week: Pothos and fig may want shelter."),
-        Note(NoteKind.cold, "Lows of about 35°F on 5 of the 6 days ahead: Lemon may want shelter."),
-        Note(NoteKind.wind, "Gusts of about 15 mph all week: Pothos may want shelter."),
+        Note(NoteKind.cold, "Lows of about 35 to 42°F every day ahead: Pothos and fig may want shelter."),
+        Note(NoteKind.cold, "Lows of about 35°F every day ahead but Sunday: Lemon may want shelter."),
+        Note(NoteKind.wind, "Gusts of about 15 mph every day ahead: Pothos may want shelter."),
     )
     assert notes(pots, forecast) == {}
 
@@ -142,9 +151,12 @@ def test_a_rainy_sky_with_too_little_rain_to_count_says_so_and_any_other_sky_say
     light, cloudy, snowy, unsaid = (
         replace(day(offset, rain=0.1), weather_code=code) for offset, code in ((1, 61), (2, 3), (3, 71), (4, None))
     )
-    forecast = weather(light, cloudy, snowy, unsaid)
+    forecast = weather(light, cloudy, snowy, unsaid, replace(day(5), weather_code=51))
 
-    assert notes(pots, forecast) == {1: [Note(NoteKind.rain, "Under 0.25 in of rain: too little to skip a watering.")]}
+    assert notes(pots, forecast) == {
+        1: [Note(NoteKind.rain, "About 0.1 in of rain: likely too little to skip a watering.")],
+        5: [Note(NoteKind.rain, "A trace of rain: likely too little to skip a watering.")],
+    }
     assert notes([pot(2, a_plant(2, "mint"), rain_reaches=False)], forecast) == {}
 
 
@@ -223,12 +235,12 @@ async def test_the_outlook_gives_six_days_with_their_figures_sky_and_notes(clien
     }
 
 
-async def test_the_outlook_says_a_week_long_cold_once(client, plant, set_weather):
+async def test_the_outlook_says_a_cold_on_every_day_once(client, plant, set_weather):
     set_weather(temp_min_f={offset: 30.0 for offset in range(1, 7)})
 
     outlook = (await client.get("/api/outlook")).json()
 
-    assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 30°F all week: Basil may want shelter."}]
+    assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 30°F every day ahead: Basil may want shelter."}]
     assert [found["notes"] for found in outlook["days"]] == [[]] * 6
 
 
@@ -286,16 +298,16 @@ def test_a_snowy_day_carries_no_rain_note_though_the_forecast_counts_its_snow_as
     }
 
 
-async def test_the_fixtures_cold_is_said_once_for_the_week_and_its_snowy_day_says_nothing_of_rain(client, plant, monkeypatch):
+async def test_the_fixtures_cold_is_said_once_for_every_day_and_its_snowy_day_says_nothing_of_rain(client, plant, monkeypatch):
     monkeypatch.setitem(HANDLERS, WEATHER_HOST, lambda request: httpx.Response(200, json=FIXTURE))
 
     outlook = (await client.get("/api/outlook")).json()
     tomorrow = outlook["days"][0]
 
     assert (tomorrow["day"], tomorrow["sky"], tomorrow["precip_in"]) == ("2026-01-16", "snow", 0.5)
-    assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 12 to 34°F all week: Basil may want shelter."}]
+    assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 12 to 34°F every day ahead: Basil may want shelter."}]
     assert {found["day"]: found["notes"] for found in outlook["days"] if found["notes"]} == {
-        "2026-01-20": [{"kind": "rain", "text": "Under 0.25 in of rain: too little to skip a watering."}]
+        "2026-01-20": [{"kind": "rain", "text": "About 0.1 in of rain: likely too little to skip a watering."}]
     }
 
 

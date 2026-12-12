@@ -4,7 +4,7 @@ from datetime import date
 from enum import StrEnum
 
 from app.quests.economy import RAIN_RESET_IN
-from app.quests.rules import DAY, Limit, PlantFacts, PotFacts, Weather, exceeded, out_on
+from app.quests.rules import DAY, Limit, PlantFacts, PotFacts, Weather, exceeded, rain_reaches
 from app.weather.client import DayWeather
 from app.weather.conditions import Condition, condition_for
 from app.weather.service import OUTLOOK_DAYS
@@ -31,8 +31,6 @@ class DayAhead:
 
 @dataclass(frozen=True)
 class Ahead:
-    """`week` holds what is true of most of the days, said once so that no day has to repeat it."""
-
     week: tuple[Note, ...]
     days: tuple[DayAhead, ...]
 
@@ -59,7 +57,6 @@ RAINY = (Condition.drizzle, Condition.rain, Condition.heavy_rain, Condition.stor
 
 
 def listed(names: Sequence[str]) -> str:
-    """A lone plant past the named ones is named too, since its name says more than "1 more"."""
     shown = names if len(names) <= NAMED + 1 else [*names[:NAMED], f"{len(names) - NAMED} more"]
     named = " and ".join([", ".join(shown[:-1]), shown[-1]] if len(shown) > 1 else shown)
     return named[0].upper() + named[1:]
@@ -95,7 +92,8 @@ def week_notes(days: Sequence[DayWeather], past: Sequence[dict[Limit, list[str]]
         for on, names in sorted(spans.items(), key=lambda span: -len(span[0])):
             readings = sorted({round(note.reading(days[at])) for at in on})
             between = f"{readings[0]} to {readings[-1]}" if len(readings) > 1 else readings[0]
-            span = "all week" if len(on) == OUTLOOK_DAYS else f"on {len(on)} of the {len(days)} days ahead"
+            off = " and ".join(f"{found.day:%A}" for at, found in enumerate(days) if at not in on)
+            span = f"every day ahead but {off}" if off else "every day ahead"
             text = f"{note.figures} of about {between}{note.unit} {span}: {listed(names)} {note.wish}."
             notes[limit] |= dict.fromkeys(names, Note(note.kind, text))
     return notes
@@ -107,17 +105,16 @@ def rain_note(pots: Sequence[PotFacts], beds: Collection[int], day: DayWeather) 
     sky = None if day.weather_code is None else condition_for(day.weather_code)
     if sky is Condition.snow:
         return None
-    reached = {
-        pot.id in beds for pot in pots if pot.plants and not pot.indoor and pot.rain_reaches and out_on(pot, day.day)
-    }
+    reached = {pot.id in beds for pot in pots if pot.plants and rain_reaches(pot, day.day)}
     if not reached:
         return None
+    amount = f"{day.precip_in:.2f}".rstrip("0").rstrip(".")
     if day.precip_in < RAIN_RESET_IN:
         if sky not in RAINY:
             return None
-        return Note(NoteKind.rain, f"Under {RAIN_RESET_IN} in of rain: too little to skip a watering.")
+        rain = "A trace of rain" if amount == "0" else f"About {amount} in of rain"
+        return Note(NoteKind.rain, f"{rain}: likely too little to skip a watering.")
     what = " and ".join(name for name, bed in (("pots", False), ("beds", True)) if bed in reached)
-    amount = f"{day.precip_in:.2f}".rstrip("0").rstrip(".")
     return Note(NoteKind.rain, f"About {amount} in of rain: {what} the rain reaches can likely skip a watering.")
 
 

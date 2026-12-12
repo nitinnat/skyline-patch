@@ -205,7 +205,7 @@ export interface OutlookDay extends Weather {
 }
 
 export interface Outlook {
-  week: OutlookNote[]
+  week?: OutlookNote[]
   days: OutlookDay[]
 }
 
