@@ -1,5 +1,6 @@
 import logging
 from datetime import timedelta
+from http.cookies import SimpleCookie
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -16,7 +17,7 @@ import segno
 from app import gate as gate_module
 from app.pairing import access
 from app.pairing import router as pairing_router
-from app.pairing.access import DEVICE_LIFETIME, IDLE_LIFETIME, INGRESS_HEADER, allowed_host, device_name
+from app.pairing.access import COOKIE, DEVICE_LIFETIME, IDLE_LIFETIME, INGRESS_HEADER, allowed_host, device_name
 from tests.conftest import DEFAULT_NOW, INGRESS_SECRET
 from tests.photos import PNG
 
@@ -359,6 +360,34 @@ async def test_a_device_last_seen_exactly_its_idle_lifetime_ago_is_refused(clien
     set_now(DEFAULT_NOW + IDLE_LIFETIME)
 
     assert (await phone.get("/api/garden")).status_code == 401
+
+
+def flags(header: str) -> dict:
+    cookie = SimpleCookie(header)[COOKIE]
+    return {name: cookie[name] for name in ("path", "domain", "httponly", "samesite", "secure")}
+
+
+async def test_a_refused_device_has_its_cookie_deleted_as_it_was_set(client, phone, garden, set_now):
+    paired = await pair(phone, await new_code(client))
+    set_now(DEFAULT_NOW + IDLE_LIFETIME)
+
+    for path in ("/api/garden", "/api/pairing/devices"):
+        r = await phone.get(path, headers={"cookie": f"{COOKIE}={paired.cookies[COOKIE]}"})
+        deleted = SimpleCookie(r.headers["set-cookie"])[COOKIE]
+        assert r.status_code == 401 and (deleted.value, deleted["max-age"]) == ("", "0"), path
+        assert flags(r.headers["set-cookie"]) == flags(paired.headers["set-cookie"]), path
+    assert COOKIE not in phone.cookies
+
+
+async def test_only_a_refused_cookie_is_deleted(client, phone, garden):
+    assert "set-cookie" not in (await phone.get("/api/garden")).headers
+
+    dead = {"cookie": f"{COOKIE}=dead"}
+    assert "set-cookie" not in (await phone.get("/api/pairing", headers=dead)).headers
+    r = await phone.post("/api/pairing", json={"code": await new_code(client)}, headers=dead)
+
+    assert r.status_code == 201 and len(r.headers.get_list("set-cookie")) == 1 and r.cookies[COOKIE]
+    assert (await phone.get("/api/garden")).status_code == 200
 
 
 async def test_the_lifetime_limit_holds_for_a_device_seen_yesterday(client, phone, garden, set_now):

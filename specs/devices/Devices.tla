@@ -3,7 +3,8 @@
 (* and backend/app/gate.py: admitted while live, refused once unseen too    *)
 (* long, too old or removed, and free to pair again. A request is two steps *)
 (* of the gate, the read that admits the device and the write that records  *)
-(* it was seen, and the laptop can remove the device between them.          *)
+(* it was seen, and the laptop can remove the device between them. A        *)
+(* refusal asks the phone to delete its cookie, which it may not do.        *)
 EXTENDS Naturals
 
 CONSTANTS
@@ -23,6 +24,7 @@ vars == <<paired, age, since, tx, answer, act>>
 Min(a, b) == IF a < b THEN a ELSE b
 Live == paired /\ age < Life /\ since < Idle
 Resting == tx["r"].pc = "idle"
+Forget == paired' = FALSE /\ age' = 0 /\ since' = 0
 
 Init ==
     /\ paired = FALSE
@@ -42,7 +44,7 @@ Pair ==
 (* The laptop removes a device at any moment, mid-request included.          *)
 Remove ==
     /\ paired
-    /\ paired' = FALSE /\ age' = 0 /\ since' = 0
+    /\ Forget
     /\ act' = [type |-> "remove"]
     /\ UNCHANGED <<tx, answer>>
 
@@ -53,17 +55,25 @@ Tick ==
     /\ act' = [type |-> "tick"]
     /\ UNCHANGED <<paired, tx, answer>>
 
-(* The read. A live device already seen within the tick needs no write.      *)
+(* The read. A live device already seen within the tick needs no write. A    *)
+(* refusal asks the phone to delete its cookie. One that keeps it, ignoring  *)
+(* the deletion or never receiving it, still names its old device, which     *)
+(* stays refused; one that deletes it names no device until it pairs again.  *)
 Request ==
     /\ Resting
-    /\ act' = [type |-> "request", tx |-> "r"]
-    /\ IF Live /\ since > 0
-       THEN tx' = [tx EXCEPT !["r"].pc = "write"] /\ answer' = "pending"
-       ELSE tx' = tx /\ answer' = IF Live THEN "admitted" ELSE "refused"
-    /\ UNCHANGED <<paired, age, since>>
+    /\ \E kept \in BOOLEAN :
+        /\ act' = [type |-> "request", tx |-> "r", kept |-> kept]
+        /\ IF ~Live
+           THEN /\ tx' = tx /\ answer' = "refused"
+                /\ IF kept THEN UNCHANGED <<paired, age, since>> ELSE Forget
+           ELSE /\ IF since > 0
+                   THEN tx' = [tx EXCEPT !["r"].pc = "write"] /\ answer' = "pending"
+                   ELSE tx' = tx /\ answer' = "admitted"
+                /\ UNCHANGED <<paired, age, since>>
 
 (* The write names the device's row. If the laptop removed it after the      *)
-(* read, nothing is updated and the request is refused.                      *)
+(* read, nothing is updated and the request is refused. The cookie it asks   *)
+(* the phone to delete already names no device.                              *)
 Write ==
     /\ tx["r"].pc = "write"
     /\ tx' = [tx EXCEPT !["r"].pc = "idle"]
