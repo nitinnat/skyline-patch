@@ -2,7 +2,7 @@ from math import atan2, cos, hypot, pi, sin
 
 from mathutils import Vector
 
-from kit import UP, Building, Wall, lit, rgb
+from kit import Building, Wall, lit, rgb
 
 W, D = 2.5, 2.4
 HW, HD = W / 2, D / 2
@@ -105,7 +105,7 @@ shed.tube(coil, [.024] * len(coil), HOSE, sides=5, flat=front.out)
 front.box((.03, .03, .1), 2.1, 1.19, .012, IRON)
 
 foot, head = front.at(.03, 0, .27), front.at(.1, 1.7, .04)
-shed.tube([foot, head], [.022, .019], ASH, sides=5)
+shed.tube([foot, head], [.026, .022], ASH, sides=5)
 front.box((.32, .035, .03), .1, 1.7, .03, IRON)
 for k in range(6):
     front.box((.016, .11, .016), .1 + (k - 2.5) * .056, 1.765, .036, IRON, skip=("-z", "-y"))

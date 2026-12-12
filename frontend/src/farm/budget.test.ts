@@ -21,7 +21,7 @@ import { FARM_BUDGET } from './budget'
 import { buildingModelReady } from './buildingModels'
 import { FarmScene3D } from './FarmScene3D'
 import { isFurniture } from './furnitureModels'
-import { BUILDINGS, freeForDecoration } from './grid'
+import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
 
@@ -165,7 +165,7 @@ async function measure(
   await Promise.all([
     loadHeroParts(),
     ...leases.map(({ ready }) => ready),
-    ...BUILDINGS.map(buildingModelReady),
+    ...['shed', 'shop'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
   ])
   const canvas = document.createElement('canvas')

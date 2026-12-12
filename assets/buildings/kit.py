@@ -146,8 +146,8 @@ class Building:
         self.surface(vertices, faces, colors, smooth=True, weather=False)
 
     # Shingles in courses down one slope of a roof, from a ridge `length` long starting at `ridge` and running `along`,
-    # to an eave `slope` away `down` it. Each is its own face, a little off its neighbours in width, length, lift and
-    # colour, and darker where the course above overhangs it.
+    # to an eave `slope` away `down` it. Each is its own face with its lower corners clipped, a little off its
+    # neighbours in width, length, lift and colour, and darker where the course above overhangs it.
     def shingles(self, ridge, along, down, length, slope, colors, width=.3, exposure=.26, lift=.03, moss=(.42, .47, .3)):
         ridge, along, down = Vector(ridge), Vector(along).normalized(), Vector(down).normalized()
         flipped = along.cross(down).y > 0
@@ -168,13 +168,16 @@ class Building:
                     color = mix(color, moss, self.random.uniform(.2, .5))
                 reach = foot + self.random.uniform(-.01, .01)
                 rise = [lift * self.random.uniform(.75, 1.25) for _ in range(2)]
+                clip = min(.05, (b - a) / 4)
                 corners = [
-                    ridge + along * a + down * reach + out * rise[0],
-                    ridge + along * b + down * reach + out * rise[1],
+                    ridge + along * (a + clip) + down * reach + out * rise[0],
+                    ridge + along * (b - clip) + down * reach + out * rise[1],
+                    ridge + along * b + down * (reach - clip) + out * rise[1],
                     ridge + along * b + down * head + out * .004,
                     ridge + along * a + down * head + out * .004,
+                    ridge + along * a + down * (reach - clip) + out * rise[0],
                 ]
-                shades = [lit(color, 1.06), lit(color, 1.06), lit(color, .6), lit(color, .6)]
+                shades = [lit(color, k) for k in (1.08, 1.08, 1, .6, .6, 1)]
                 if flipped:
                     corners.reverse()
                     shades.reverse()
