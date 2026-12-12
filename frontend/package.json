@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "build:server": "vite build --ssr server/main.ts --outDir dist-server",
     "build:compress": "node scripts/precompress.mjs dist",
+    "budget": "node scripts/bundle-budget.mjs",
     "test": "vitest run",
     "bake:hero": "node scripts/bake-hero.mjs"
   },
