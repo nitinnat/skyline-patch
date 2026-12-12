@@ -147,7 +147,7 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
             <span style={after(240)} className={`grid gap-1.5 rounded-card bg-cream/80 p-3 ring-1 ring-line ${RISE}`}>
               <span className="flex items-center gap-1.5 text-[0.6875rem] font-extrabold tracking-wide text-berry uppercase">
                 <FruitIcon size={14} />
-                Picked this season
+                Harvested this season
               </span>
               <span className="flex flex-wrap gap-x-3 gap-y-1 text-[0.9375rem]">
                 {picked.map(({ plant_id, name, count }) => (

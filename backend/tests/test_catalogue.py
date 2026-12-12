@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from app.catalogue.schemas import Life, Look, default_look
+from app.catalogue.schemas import Life, Look, WholePlant, default_look
 from app.catalogue import get, match_name, search
+from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_of
 from app.catalogue.service import PLANTS_DIR, Catalogue, catalogue, load_entries
 from app.models import Category
 from tests.fakes import OWNERS_PLANTS, validate_entries
@@ -337,6 +338,55 @@ def test_the_owners_real_plants_have_a_harvest_to_expect():
     growth = {entry.key: entry.growth for entry in edibles()}
     for key in OWNERS_PLANTS:
         assert growth[key].harvest_days or growth[key].harvest_months, key
+
+
+LIFTED = {
+    "radish", "red-radish", "carrot", "parsnip", "turnip", "beetroot", "potato", "sweet-potato", "onion", "garlic", "leek",
+    "ginger", "turmeric", "horseradish", "tapioca", "colocasia", "elephant-foot-yam",
+}
+CUT_WHOLE = {"cabbage", "red-cabbage", "cauliflower", "chinese-cabbage", "kohlrabi", "florence-fennel"}
+
+
+def test_the_crops_taken_whole_are_the_sourced_ones_and_each_has_a_harvest_time():
+    whole = {entry.key: entry.growth for entry in edibles() if entry.growth.whole_plant}
+
+    assert {key for key, growth in whole.items() if growth.whole_plant is WholePlant.lifted} == LIFTED
+    assert {key for key, growth in whole.items() if growth.whole_plant is WholePlant.cut} == CUT_WHOLE
+    assert all(growth.harvest_days or growth.harvest_months for growth in whole.values())
+
+
+@pytest.mark.parametrize(
+    ("category", "key", "ends"),
+    [
+        (Category.leafy_herb, "radish", True),
+        (Category.leafy_herb, "horseradish", True),
+        (Category.leafy_herb, "lettuce", True),
+        (Category.fruiting, "tomato", True),
+        (Category.leafy_herb, "mint", False),
+        (Category.fruiting, "lemon", False),
+        (Category.fruiting, None, False),
+        (Category.generic, "money-plant", False),
+    ],
+)
+def test_the_lot_ends_a_crop_taken_whole_or_one_that_is_not_a_perennial(category, key, ends):
+    assert ends_with_harvest(category, key) is ends
+
+
+@pytest.mark.parametrize(
+    ("category", "key", "kind"),
+    [
+        (Category.fruiting, "tomato", Harvest.pick),
+        (Category.fruiting, None, Harvest.pick),
+        (Category.leafy_herb, "lettuce", Harvest.cut),
+        (Category.generic, "cardamom", Harvest.cut),
+        (Category.leafy_herb, "radish", Harvest.whole),
+        (Category.generic, "ginger", Harvest.whole),
+        (Category.generic, "money-plant", None),
+        (Category.leafy_herb, None, None),
+    ],
+)
+def test_how_a_plant_is_harvested_follows_its_catalogue_entry(category, key, kind):
+    assert harvest_of(category, key) is kind
 
 
 def test_tender_perennials_grown_as_annuals_end_at_harvest():

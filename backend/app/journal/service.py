@@ -12,7 +12,7 @@ from app.clock import garden_today
 from app.garden.growth import GROWTH
 from app.journal.schemas import Celebrated, CareThread, CareTotals, JournalPhoto, Milestone
 from app.journal.tips import care_tip
-from app.models import CareLog, Garden, LogAction, Plant, Stage, WeatherDay
+from app.models import CareLog, Category, Garden, LogAction, Plant, Stage, WeatherDay
 from app.quests.economy import CHECK_BACK_DAYS, FROST_F
 from app.quests.photos import photo_url
 
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 WATERINGS = (50, 100)
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
 MOVES = (LogAction.sheltered, LogAction.unsheltered)
-CELEBRATED = ("first_flower", "first_fruit")
+CELEBRATED = ("first_flower", "first_fruit", "first_harvest")
 OUTCOMES = {LogAction.looked_better: "better", LogAction.looked_same: "same", LogAction.looked_worse: "worse"}
 
 
@@ -100,7 +100,8 @@ def tell(
             case LogAction.picked:
                 picked += 1
                 if picked == 1:
-                    milestones.append(Milestone(kind="first_fruit", day=day, log_id=log.id))
+                    kind = "first_fruit" if plant.care_profile.category is Category.fruiting else "first_harvest"
+                    milestones.append(Milestone(kind=kind, day=day, log_id=log.id))
             case LogAction.photo:
                 photos.append(JournalPhoto(id=log.id, url=photo_url(log.photo_path), day=day, stage=stage))
             case LogAction.noticed:

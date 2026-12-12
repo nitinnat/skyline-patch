@@ -1,6 +1,7 @@
 """Conformance with specs/beds: a bed's size, plantings, place on the farm and pot, replayed against the real
-planting, resizing, plant removal, storing, placing and pot editing, and the interleavings of Beds.race.cfg that a
-planting has with a resize and with storing the bed, played with two real requests."""
+planting, resizing, plant removal, harvesting the lot, storing, placing and pot editing, and the interleavings of
+Beds.race.cfg that a planting has with a resize and with storing the bed, played with two real requests. The two
+harvests of one planting at once are played in tests/test_harvests.py."""
 
 from pathlib import Path
 
@@ -60,7 +61,11 @@ class Bed:
         else:
             at = action["at"]
             for planting in await self.plantings():
-                if (planting.x, planting.y, planting.w, planting.h) == (at["x"], at["y"], at["w"], at["h"]):
+                if (planting.x, planting.y, planting.w, planting.h) != (at["x"], at["y"], at["w"], at["h"]):
+                    continue
+                if action["type"] == "harvest":
+                    await self.client.post(f"/api/plants/{planting.plant_id}/picked", json={"lot": True})
+                else:
                     await self.client.delete(f"/api/plants/{planting.plant_id}", params={"reason": "removed"})
 
     async def view(self) -> dict:
@@ -93,7 +98,7 @@ async def test_a_bed_follows_the_spec(bed):
 
     replayed = await follow(graph, bed.reset, bed.step, bed.view)
 
-    assert replayed["states"] >= 51 and replayed["transitions"] >= 318 and replayed["ignored"] >= 1000
+    assert replayed["states"] >= 51 and replayed["transitions"] >= 398 and replayed["ignored"] >= 1000
 
 
 # Beds.race.cfg: the two orders in which a planting and a resize that cuts it off can meet on the bed's pot.
