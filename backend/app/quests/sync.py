@@ -192,7 +192,8 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
     asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has
     one row a day: the insert below never adds a second one beside a withdrawn or done quest, and reopening only
-    ever turns an expired row back to open, so a quest is paid at most once. A quest that expired because its plant
+    ever turns an expired row back to open, so a quest is paid at most once. An open Protect quest's reason is
+    rewritten from the latest forecast, so it never quotes the morning's figures beside the afternoon's. A quest that expired because its plant
     was removed is retargeted to the plant the rules now pick, so the slot it holds is not lost for the day.
 
     An open Water quest stays payable all day, even when a forecast later in the day gives the pot a Rest marker:
@@ -237,7 +238,14 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                     index_elements=keys,
                     index_where=text(where),
                     set_={**{name: upsert.excluded[name] for name in RETARGETED}, "status": QuestStatus.open},
-                    where=and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
+                    where=or_(
+                        and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
+                        and_(
+                            Quest.status == QuestStatus.open,
+                            Quest.kind == QuestKind.protect,
+                            Quest.reason != upsert.excluded.reason,
+                        ),
+                    ),
                 ).returning(literal_column("xmax = 0"))
             )
             written += result.scalars().all()
