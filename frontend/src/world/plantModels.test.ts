@@ -16,7 +16,7 @@ import families from './plants/families.json'
 import fruitLengths from './plants/fruitLengths.json'
 import { KEPT_LOOKS } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
-import { fruitColor, plantSize } from './plants/stage'
+import { fruitColor, plantSize, STAGE_STYLE } from './plants/stage'
 import { FORMS, FRUIT_SHAPES, type PlantLook } from './types'
 
 beforeEach(() => serveModels('models/plants/'))
@@ -103,6 +103,37 @@ describe('the model files', () => {
     server.events.removeListener('request:start', heard)
     expect(asked).toEqual(['/models/plants/lettuce/blooming.glb'])
   })
+
+  const species = [...new Set(listed.filter((file) => !file.startsWith('forms/')).map((file) => file.split('/')[0]))]
+  const GROWTH = [['growing', 'growing'], ['blooming', 'blooming'], ['blooming-fruit', 'blooming']] as const
+  const boxOf = async (path: string) =>
+    (await authoredMeshes(path)).reduce((all, { geometry }) => all.union(new Box3().setFromObject(new Mesh(geometry))), new Box3())
+  const widthOf = async (path: string) => {
+    const size = (await boxOf(path)).getSize(new Vector3())
+    return Math.max(size.x, size.z)
+  }
+
+  test.each(species)('%s spreads no more than a fifth past its stage size from one growth stage to the next', async (key) => {
+    const stages = GROWTH.filter(([file]) => listed.includes(`${key}/${file}`))
+    const widths = await Promise.all(stages.map(([file]) => widthOf(`${key}/${file}.glb`)))
+    stages.slice(1).forEach(([file, stage], i) => {
+      const [before, was] = stages[i]
+      expect(widths[i + 1] / widths[i], `${before} to ${file}`).toBeLessThanOrEqual((1.2 * STAGE_STYLE[stage].scale) / STAGE_STYLE[was].scale)
+    })
+  })
+
+  test.each([...families.chilli, ...families.capsicum, ...families.okra].map(({ key, look }) => [key, look] as const))(
+    'a %s stands at its catalogue height in every stage and spreads within a fifth of its catalogue spread',
+    async (key, look) => {
+      for (const [file, stage] of [...GROWTH, ['dormant', 'dormant'] as const]) {
+        const { height, spread } = plantSize(look, stage)
+        expect((await boxOf(`${key}/${file}.glb`)).max.y, `${file} height`).toBeCloseTo(height, 1)
+        const width = await widthOf(`${key}/${file}.glb`)
+        expect(width, `${file} spread`).toBeGreaterThanOrEqual(0.8 * spread)
+        expect(width, `${file} spread`).toBeLessThanOrEqual(1.2 * spread)
+      }
+    },
+  )
 })
 
 describe('authoredParts', () => {

@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { expect, test } from 'vitest'
 import { SHADOW_ONLY } from '../world/light'
-import { outline, SHADOW_ERROR, shadowTwin, slim, VIEW_ERROR } from './slim'
+import { FAR_ONLY, FAR_ZOOM, farTwin, NEAR_ONLY, outline, SHADOW_ERROR, shadowTwin, slim, tierFor, VIEW_ERROR } from './slim'
 
 const triangles = (geometry: THREE.BufferGeometry) => (geometry.index?.count ?? geometry.getAttribute('position').count) / 3
 const boxOf = (geometry: THREE.BufferGeometry) => new THREE.Box3().setFromObject(new THREE.Mesh(geometry))
@@ -88,4 +88,33 @@ test('a shadow twin casts in place of its mesh from the shadow-only layer, shari
   expect(twin.instanceMatrix).toBe(mesh.instanceMatrix)
   expect(twin.count).toBe(2)
   expect(twin.layers.mask).toBe(1 << SHADOW_ONLY)
+})
+
+test('a far twin draws in place of its mesh from the far layer, sharing its placements and colours', () => {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 3)
+  mesh.name = 'hedge'
+  mesh.count = 2
+  mesh.setColorAt(0, new THREE.Color('green'))
+  const far = new THREE.BoxGeometry()
+
+  const twin = farTwin(mesh, far)
+
+  expect(twin.name).toBe('hedge-far')
+  expect(twin.geometry).toBe(far)
+  expect([twin.material, twin.instanceMatrix, twin.instanceColor, twin.count]).toEqual([mesh.material, mesh.instanceMatrix, mesh.instanceColor, 2])
+  expect([mesh.layers.mask, twin.layers.mask]).toEqual([1 << NEAR_ONLY, 1 << FAR_ONLY])
+})
+
+test('the view draws the far versions past the far zoom, and the near ones again only a tenth inside it', () => {
+  const camera = new THREE.PerspectiveCamera()
+  const near = new THREE.Object3D()
+  near.layers.set(NEAR_ONLY)
+  const shown = (zoom: number) => {
+    tierFor(camera, zoom)
+    return camera.layers.test(near.layers) ? 'near' : 'far'
+  }
+
+  expect([1, 2.5, FAR_ZOOM].map(shown)).toEqual(['near', 'near', 'near'])
+  expect([FAR_ZOOM * 1.01, FAR_ZOOM * 0.95, FAR_ZOOM * 0.91, FAR_ZOOM * 0.89, FAR_ZOOM * 0.95].map(shown)).toEqual(['far', 'far', 'far', 'near', 'near'])
+  expect(camera.layers.isEnabled(0)).toBe(true)
 })

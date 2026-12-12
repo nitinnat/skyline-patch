@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { assert, beforeEach, expect, test, vi } from 'vitest'
 import type { FarmOut, LandscapeTile } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { serveLandscaping } from '../test/landscaping'
@@ -8,6 +8,7 @@ import { worldLook } from '../world/palette'
 import { only, SEASONS } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
 import { Landscape, LANDSCAPING, loadLandscapeModels } from './landscapeModels'
+import { FAR_ONLY, NEAR_ONLY } from './slim'
 
 beforeEach(async () => {
   serveLandscaping()
@@ -46,7 +47,8 @@ const build = (farm: FarmOut, season: (typeof SEASONS)[number] = 'summer') => {
 
 const drawn = (group: THREE.Group) =>
   group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name.startsWith('landscape-'))
-const meshes = (group: THREE.Group) => drawn(group).filter((mesh) => mesh.layers.isEnabled(0))
+// What the view draws up close.
+const meshes = (group: THREE.Group) => drawn(group).filter((mesh) => mesh.layers.isEnabled(0) || mesh.layers.isEnabled(NEAR_ONLY))
 const flat = (group: THREE.Group) => meshes(group).filter((mesh) => !(mesh instanceof THREE.InstancedMesh))
 
 test('each painted surface is one merged mesh with a quad per tile, however many tiles it covers', () => {
@@ -108,6 +110,24 @@ test('hedges and scenery plants cast their shadows from coarse authored shapes o
     expect(triangles(twin), twin.name).toBeLessThanOrEqual(80)
   }
   expect(casters.map(({ name }) => name)).toEqual(['landscape-trunk'])
+})
+
+test('the hedges, edging stones and border are drawn zoomed far out from coarser authored parts, sharing their placements and colours', () => {
+  const { group } = build(landscaped)
+  const triangles = ({ geometry, count }: THREE.InstancedMesh) => ((geometry.index?.count ?? 0) / 3) * count
+  const fars = drawn(group).filter((mesh): mesh is THREE.InstancedMesh => mesh instanceof THREE.InstancedMesh && mesh.layers.mask === 1 << FAR_ONLY)
+
+  expect(fars.map(({ name }) => name.replace(/landscape-|-far/g, '')).sort()).toEqual(
+    ['clump', 'flower', 'hedge', ...new Set(names(group).filter((name) => name.startsWith('edging')))].sort(),
+  )
+  for (const far of fars) {
+    const near = parts(group).find((mesh) => mesh.instanceMatrix === far.instanceMatrix)
+    expect(near?.layers.mask, far.name).toBe(1 << NEAR_ONLY)
+    expect(far.instanceColor).toBe(near?.instanceColor)
+    expect(far.count).toBe(near?.count)
+    expect(painted(far), far.name).toBe(true)
+    expect(triangles(far), far.name).toBeLessThan(near ? triangles(near) * 0.7 : 0)
+  }
 })
 
 test('every season dresses it: winter strips the border and the ornamental tree, but lays no snow of its own', () => {
@@ -192,17 +212,25 @@ test('a file that failed is asked for again by the next load, and drawn from onc
   expect(painted(hedge())).toBe(true)
 })
 
-test('a rebuild frees what the last one made and dispose frees the rest', () => {
+test('a rebuild frees what the last one made and dispose frees the rest, each far part once', () => {
   const landscape = build(landscaped)
   const [first] = flat(landscape.group)
   let freed = false
   first.geometry.addEventListener('dispose', () => (freed = true))
+  const far = landscape.group.getObjectByName('landscape-hedge-far')
+  assert(far instanceof THREE.InstancedMesh)
+  const [twin, shape] = [vi.fn(), vi.fn()]
+  far.addEventListener('dispose', twin)
+  far.geometry.addEventListener('dispose', shape)
 
   landscape.set({ ...demoFarm, landscape: [] })
 
   expect(freed).toBe(true)
+  expect(twin).toHaveBeenCalledOnce()
+  expect(shape).not.toHaveBeenCalled()
   expect(landscape.group.children.map(({ name }) => name)).toEqual(['ground-path'])
   landscape.dispose()
+  expect(shape).toHaveBeenCalledOnce()
 })
 
 test("the farm's own path is laid in flat tiles with the landscaping while the yard kit cannot be had", () => {

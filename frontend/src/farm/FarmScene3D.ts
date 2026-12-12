@@ -82,7 +82,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
-import { FACING, fadesIn, farmGround, HeroWalker, legGait } from './heroWalker'
+import { FACING, fadesIn, farmGround, HeroWalker, legStep, STEP_S } from './heroWalker'
 import { farmTargets, Reach, type Target } from './interact'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
@@ -95,6 +95,7 @@ import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
 import { Sightline } from './sightline'
+import { tierFor } from './slim'
 import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
 import { BedFlash } from '../beds/bedFlash'
@@ -801,6 +802,7 @@ export class FarmScene3D implements Surface {
     camera.position.set(eye.x, eye.y, eye.z)
     camera.lookAt(focus.x, 0, focus.z)
     camera.updateMatrixWorld()
+    tierFor(camera, distance / nearestFor(aspect))
     const marks = pot ? [...this.models.values()].flatMap(({ userData }) => userData.marker ?? []) : []
     return this.stage.snapshot(camera, POSTCARD.width, POSTCARD.height, {
       hide: [this.overlay.group, ...marks],
@@ -983,8 +985,8 @@ export class FarmScene3D implements Surface {
     else if (inside) this.camera.stopFollowing()
     else this.camera.follow()
     if (opened && !inside) bridge.emit('interact', opened)
-    const gait = opened || 'open' in action ? 'hurry' : 'stroll'
-    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, gait)
+    const step = opened || 'open' in action ? STEP_S.hurry : STEP_S.stroll
+    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, step)
     this.overlay.walkTo(this.walker.destination)
     if (inside && action.route && fadesIn(action.route)) this.interact(opened, true)
     else if (inside && action.route?.length === 0 && !this.walker.moving) this.interact(opened)
@@ -1160,7 +1162,7 @@ export class FarmScene3D implements Surface {
       this.finish(visit)
       return this.nextVisit()
     }
-    this.walker.walkTo(route, null, visit.kind === 'stop' ? legGait(route) : 'stroll')
+    this.walker.walkTo(route, null, visit.kind === 'stop' ? legStep(route) : STEP_S.stroll)
     this.overlay.walkTo(this.walker.destination)
     if (!route.length && !this.walker.moving) this.reach()
   }
@@ -1624,6 +1626,7 @@ export class FarmScene3D implements Surface {
     camera.far = distance * 6
     camera.updateProjectionMatrix()
     scene.userData.zoom = distance / nearestFor(this.camera.aspect())
+    tierFor(camera, scene.userData.zoom)
     if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)

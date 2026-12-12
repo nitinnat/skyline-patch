@@ -301,15 +301,27 @@ def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraf
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
 
+def last_wet_note(pot: PotFacts, weather: Weather, today: date) -> str:
+    wet = last_wet_on(pot, weather, today)
+    if wet is None:
+        return "No watering logged yet."
+    ago = (today - wet).days
+    when = "yesterday" if ago == 1 else f"on {wet:%A}" if ago < 7 else f"{ago} days ago"
+    interval = watering_interval_days(pot, weather, today)
+    return (
+        f"{'Last watered' if wet == pot.last_watered_on else 'Rain reached it'} {when}. "
+        f"{'Indoors' if pot.indoor else 'In this weather'} it usually goes about "
+        f"{'a day' if interval == 1 else f'{interval} days'} between waterings."
+    )
+
+
 def water_reason(pot: PotFacts, plant: PlantFacts, weather: Weather, today: date) -> str:
     """No stage changes by itself: a bare plant is told what Dormant would do, and the owner decides. A pot follows its
     thirstiest plant, so Dormant is offered only when it would space the pot's watering out."""
+    note = last_wet_note(pot, weather, today)
     if not plant.bare:
-        return f"The {plant.name} is due for water. Check the soil first."
-    reason = (
-        f"The {plant.name} is due for water. It rests bare through winter and drinks little then, so check the soil "
-        "first."
-    )
+        return f"{note} Check the soil first."
+    reason = f"{note} The {plant.name} rests bare through winter and drinks little then, so check the soil first."
     resting = replace(
         pot, plants=tuple(replace(other, stage=Stage.dormant) if other is plant else other for other in pot.plants)
     )
