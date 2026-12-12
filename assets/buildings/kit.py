@@ -152,8 +152,8 @@ class Building:
     # Shingles in courses down one slope of a roof, from a ridge `length` long starting at `ridge` and running `along`,
     # to an eave `slope` away `down` it. Each is its own face with its lower corners clipped, a little off its
     # neighbours in width, length and lift, and dark where the course above overhangs it. A course shares one tone, so
-    # the roof reads as rows from far off. With `butts`, each shingle's lifted foot is closed by an upright dark edge,
-    # which snow lying on the roof leaves bare, so the courses still show under it.
+    # the roof reads as rows from far off. With `butts`, each shingle's lifted foot is closed by an upright edge in the
+    # course's shadow, which snow lying on the roof leaves bare, so the courses still show under it as unbroken lines.
     def shingles(self, ridge, along, down, length, slope, colors, width=.3, exposure=.26, lift=.03, moss=(.42, .47, .3), butts=False):
         ridge, along, down = Vector(ridge), Vector(along).normalized(), Vector(down).normalized()
         flipped = along.cross(down).y > 0
@@ -190,12 +190,13 @@ class Building:
                     shades.reverse()
                 self.face(corners, shades)
                 if butts:
-                    toes = [ridge + along * (a + clip) + down * reach, ridge + along * (b - clip) + down * reach]
+                    toes = [ridge + along * a + down * reach, ridge + along * b + down * reach]
                     lip = [toes[0] + out * rise[0], toes[1] + out * rise[1], toes[1] + out * rise[1] - UP * ((rise[1] - .004) / out.y),
                            toes[0] + out * rise[0] - UP * ((rise[0] - .004) / out.y)]
                     if (lip[1] - lip[0]).cross(lip[3] - lip[0]).dot(down) < 0:
                         lip.reverse()
-                    self.face(lip, [lit(color, .66)] * 2 + [lit(color, .44)] * 2)
+                    shadow = mix(color, (.4, .38, .36), .45)
+                    self.face(lip, [lit(shadow, .8)] * 2 + [lit(shadow, .6)] * 2)
             course += 1
 
     # A pitched roof from a ridge `length` long starting at `ridge` and running `along`, each slope reaching `run` out

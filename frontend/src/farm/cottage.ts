@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { at, Builder, leaf, sphereGeo, tube, v3 } from '../world/plants/kit'
 import type { Season } from '../world/season'
-import { buildingAsset, LAMP } from './buildingModels'
+import { assembleBuilding, buildingAsset } from './buildingModels'
 import {
   cylinder,
   DARK_WOOD,
@@ -22,7 +22,6 @@ import {
   window,
 } from './farmModels'
 import type { PlannedBuilding } from './farmPlan'
-import { shadowChild } from './slim'
 
 export interface HomeLook {
   level: number
@@ -273,14 +272,9 @@ function authored(glow: Glow, layers: string[], { level, season }: HomeLook) {
     }
   }
   const join = (role: string) => mergeGeometries(roles.get(role) ?? [])
-  const group = new THREE.Group()
-  const body = new THREE.Mesh(join('Body'), TINT)
-  shadowChild(body, join('Shadow'))
-  const lit = { Window: level >= 3 ? glow.hearth : glow.window, Lamp: glow.lamp, Lantern: glow.lantern }
-  group.add(body, ...Object.entries(lit).flatMap(([role, material]) => (roles.has(role) ? [new THREE.Mesh(join(role), material)] : [])))
-  for (const mesh of group.children) mesh.receiveShadow = true
-  if (asset.light && layers.includes('')) glow.light(group, asset.light.x, asset.light.y, asset.light.z, LAMP.peak, LAMP.reach)
-  return group
+  const glass = new Map([...roles.keys()].filter((role) => role !== 'Body' && role !== 'Shadow').map((role) => [role, join(role)]))
+  const light = layers.includes('') ? asset.light : null
+  return assembleBuilding({ body: join('Body'), shadow: join('Shadow'), parts: glass, light }, glow, level >= 3 ? glow.hearth : glow.window)
 }
 
 // The cottage built here in code, which stands only when its authored model could not be had.
