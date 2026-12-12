@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { decoration, Glow } from '../farm/farmModels'
+import { decoration } from '../farm/decorModels'
+import { Glow } from '../farm/farmModels'
 import { furnitureModel, isFurniture } from '../farm/furnitureModels'
 import { isLiving, livingModel } from '../farm/livingModels'
 import { isSeasonal, seasonalModel } from '../farm/seasonalModels'
@@ -30,8 +31,8 @@ function shapes(key: string) {
   model.updateMatrixWorld(true)
   const out: THREE.BufferGeometry[] = []
   model.traverse((part) => {
-    if (part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial)
-      out.push(plain(part.geometry, part.matrixWorld, part.material.color))
+    if (part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial && part.layers.isEnabled(0))
+      out.push(plain(part.geometry, part.matrixWorld, part.material.vertexColors ? undefined : part.material.color))
   })
   return out
 }
