@@ -147,7 +147,8 @@ class Building:
 
     # Shingles in courses down one slope of a roof, from a ridge `length` long starting at `ridge` and running `along`,
     # to an eave `slope` away `down` it. Each is its own face with its lower corners clipped, a little off its
-    # neighbours in width, length, lift and colour, and darker where the course above overhangs it.
+    # neighbours in width, length and lift, and dark where the course above overhangs it. A course shares one tone, so
+    # the roof reads as rows from far off.
     def shingles(self, ridge, along, down, length, slope, colors, width=.3, exposure=.26, lift=.03, moss=(.42, .47, .3)):
         ridge, along, down = Vector(ridge), Vector(along).normalized(), Vector(down).normalized()
         flipped = along.cross(down).y > 0
@@ -157,15 +158,16 @@ class Building:
             foot = slope - course * exposure
             head = max(0, foot - exposure * 1.45)
             edge = -width * (.5 * (course % 2) + self.random.uniform(0, .15))
+            row = self.tone(self.random.choice(colors), .06)
             while edge < length:
                 wide = width * self.random.uniform(.88, 1.12)
                 a, b = max(0, edge), min(length, edge + wide)
                 edge += wide
                 if b - a < .04:
                     continue
-                color = self.tone(self.random.choice(colors), .07)
+                color = self.tone(row, .035)
                 if course < 2 and self.random.random() < .2:
-                    color = mix(color, moss, self.random.uniform(.2, .5))
+                    color = mix(color, moss, self.random.uniform(.12, .28))
                 reach = foot + self.random.uniform(-.01, .01)
                 rise = [lift * self.random.uniform(.75, 1.25) for _ in range(2)]
                 clip = min(.05, (b - a) / 4)
@@ -177,7 +179,7 @@ class Building:
                     ridge + along * a + down * head + out * .004,
                     ridge + along * a + down * (reach - clip) + out * rise[0],
                 ]
-                shades = [lit(color, k) for k in (1.08, 1.08, 1, .6, .6, 1)]
+                shades = [lit(color, k) for k in (1.14, 1.14, 1.04, .48, .48, 1.04)]
                 if flipped:
                     corners.reverse()
                     shades.reverse()
@@ -185,20 +187,22 @@ class Building:
             course += 1
 
     # A pitched roof from a ridge `length` long starting at `ridge` and running `along`, each slope reaching `run` out
-    # to its eave: shingles `widths` wide on the two slopes, ridge tiles, a fascia under each eave, a barge board at
-    # each gable end in `rakes`, and the two plain slopes that cast its shadow.
-    def roof(self, ridge, along, length, run, pitch, colors, trim, widths=(.3, .3), exposure=.26, rakes=(True, True)):
+    # to its eave: shingles `widths` wide on the two slopes, a ridge beam under ridge tiles, a `fascia` deep under each
+    # eave, a barge board at each gable end in `rakes`, and the two plain slopes that cast its shadow.
+    def roof(self, ridge, along, length, run, pitch, colors, trim, widths=(.3, .3), exposure=.26, rakes=(True, True), fascia=.11):
         ridge, along = Vector(ridge), Vector(along).normalized()
         slope = run / cos(pitch)
         tiles = round(length / .32)
-        caps = [self.tone(colors[0], .1) for _ in range(tiles)]
+        caps = [self.tone(lit(colors[0], 1.12), .1) for _ in range(tiles)]
+        self.box((length, .1, .07), ridge + along * length / 2 + UP * .02, lit(colors[1], .62),
+                 Matrix.Rotation(atan2(-along.z, along.x), 4, "Y"), skip=("-y",), spread=0)
         for side, width in zip((1, -1), widths):
             flat = along.cross(UP) * side
             down = flat * cos(pitch) - UP * sin(pitch)
             out = flat * sin(pitch) + UP * cos(pitch)
             eave = ridge + down * slope
             self.shingles(ridge, along, down, length, slope + .03, colors, width, exposure)
-            self.box((length, .11, .03), eave + along * length / 2 - UP * .06 - flat * .015, trim,
+            self.box((length, fascia, .03), eave + along * length / 2 - UP * (fascia / 2 + .005) - flat * .015, trim,
                      Matrix.Rotation(atan2(flat.x, flat.z), 4, "Y"), bevel=.01, skip=("-z", "-y"), shade=(.8, 1))
             for end, away, shown in zip((ridge, ridge + along * length), (-along, along), rakes):
                 if shown:
@@ -207,7 +211,7 @@ class Building:
             for k, color in enumerate(caps):
                 a = ridge + along * (length * k / tiles)
                 b = ridge + along * min(length, length * (k + 1.14) / tiles)
-                corners = [a + UP * .06, b + UP * .035, b + down * .15 + out * .03, a + down * .15 + out * .055]
+                corners = [a + UP * .1, b + UP * .075, b + down * .17 + out * .04, a + down * .17 + out * .065]
                 shades = [lit(color, 1.1)] * 2 + [lit(color, .78)] * 2
                 self.face(corners if side > 0 else corners[::-1], shades if side > 0 else shades[::-1])
             sunk = [ridge - UP * .08, ridge + along * length - UP * .08, eave + along * length - UP * .08, eave - UP * .08]

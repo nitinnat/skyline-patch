@@ -3,19 +3,19 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelFiles } from '../world/modelFiles'
 import { floats } from '../world/plantModels'
-import { finishMaterial } from '../world/plants/kit'
-import { keep } from '../world/shared'
-import type { Glow, Sign } from './farmModels'
+import { type Glow, type Sign, TINT } from './farmModels'
 import { shadowChild } from './slim'
+
+// The buildings authored in Blender by `assets/buildings/rebuild.sh`, each a file under `models/buildings`.
+const AUTHORED = ['shed', 'shop']
 
 // The parts of a model that light up in the evening, each named for the node it is in, and what draws it.
 const LIT = ['Window', 'Lamp'] as const
 type Lit = (typeof LIT)[number]
 const litBy = (glow: Glow): Record<Lit, THREE.Material> => ({ Window: glow.window, Lamp: glow.lamp })
 
-// A building authored in Blender (`assets/buildings`), as its file names it: the painted `Body`, the plain `Shadow`
-// hull it casts its shadow from, its lit glass, the `Sign` plate its name is painted over and the `Light` its lamp
-// throws. The body is drawn with the paint the cottage's vertex-coloured parts share.
+// A building as its file names it: the painted `Body`, the plain `Shadow` hull it casts its shadow from, its lit
+// glass, the `Sign` plate its name is painted over and the `Light` its lamp throws.
 interface Asset {
   body: THREE.BufferGeometry
   shadow: THREE.BufferGeometry
@@ -24,12 +24,10 @@ interface Asset {
   light: THREE.Vector3 | null
 }
 
-const PAINT = finishMaterial('matte', false)
 const LAMP = { peak: 9, reach: 9 }
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const assets = new Map<string, Asset>()
 const loading = new Map<string, Promise<void>>()
-const watchers = new Set<(name: string) => void>()
 
 async function fetchAsset(name: string): Promise<Asset | null> {
   const file = `models/buildings/${name}.glb`
@@ -38,22 +36,21 @@ async function fetchAsset(name: string): Promise<Asset | null> {
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
   scene.updateMatrixWorld(true)
   const parts = new Map<string, THREE.BufferGeometry>()
-  scene.traverse((node) => {
-    if (!(node instanceof THREE.Mesh) || !node.parent) return
-    const geometry = new THREE.BufferGeometry()
-    for (const attribute of ['position', 'normal', 'color'])
-      if (node.geometry.hasAttribute(attribute)) geometry.setAttribute(attribute, floats(node.geometry.getAttribute(attribute), 3))
-    geometry.setIndex(node.geometry.index && Array.from(node.geometry.index.array))
-    parts.set(node.parent.name, keep(geometry.applyMatrix4(node.matrixWorld)))
-    node.geometry.dispose()
-    for (const material of [node.material].flat()) material.dispose()
-  })
+  for (const part of scene.children)
+    part.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return
+      const geometry = new THREE.BufferGeometry()
+      for (const attribute of ['position', 'normal', 'color'])
+        if (node.geometry.hasAttribute(attribute)) geometry.setAttribute(attribute, floats(node.geometry.getAttribute(attribute), 3))
+      geometry.setIndex(node.geometry.index && Array.from(node.geometry.index.array))
+      parts.set(part.name, geometry.applyMatrix4(node.matrixWorld))
+      for (const material of [node.material].flat()) material.dispose()
+    })
   const body = parts.get('Body')
   const shadow = parts.get('Shadow')
   if (!body || !shadow) throw new Error(`${file} has no Body or no Shadow`)
   const plate = parts.get('Sign')
   plate?.computeBoundingBox()
-  plate?.dispose()
   return {
     body,
     shadow,
@@ -66,7 +63,8 @@ async function fetchAsset(name: string): Promise<Asset | null> {
   }
 }
 
-// Settles once the building's model has loaded or could not be. One that could not be is asked for again next time.
+// Settles once the building's model has loaded or could not be. One that could not be is asked for again by the next
+// land that would have drawn it, and stands on the land after that.
 export function buildingModelReady(name: string) {
   let found = loading.get(name)
   if (!found) {
@@ -76,17 +74,20 @@ export function buildingModelReady(name: string) {
         return null
       })
       .then((asset) => {
-        if (!asset) return void loading.delete(name)
-        assets.set(name, asset)
-        for (const watcher of watchers) watcher(name)
+        if (asset) assets.set(name, asset)
+        else loading.delete(name)
       })
     loading.set(name, found)
   }
   return found
 }
 
-// The authored model of the building `name`, its sign painted by `sign`: undefined until its file has loaded, which
-// asking starts, so whoever asks draws the building some other way meanwhile.
+// Settles once every authored building has loaded or could not be. The farm waits for it before its first land is
+// built, so the buildings built in code show only when a file could not be had. The models are kept for the life of
+// the page: each land frees the buffers it drew them from, and the next draws them again.
+export const loadBuildingModels = () => Promise.all(AUTHORED.map(buildingModelReady))
+
+// The authored model of the building `name`, its sign painted by `sign`, or undefined when it has none to draw.
 export function authoredBuilding(name: string, glow: Glow, sign: Sign) {
   const asset = assets.get(name)
   if (!asset) {
@@ -94,7 +95,7 @@ export function authoredBuilding(name: string, glow: Glow, sign: Sign) {
     return undefined
   }
   const group = new THREE.Group()
-  const body = new THREE.Mesh(asset.body, PAINT)
+  const body = new THREE.Mesh(asset.body, TINT)
   shadowChild(body, asset.shadow)
   const lit = litBy(glow)
   group.add(body, ...asset.glass.map(([part, geometry]) => new THREE.Mesh(geometry, lit[part])))
@@ -107,15 +108,4 @@ export function authoredBuilding(name: string, glow: Glow, sign: Sign) {
   for (const mesh of group.children) mesh.receiveShadow = true
   if (asset.light) glow.light(group, asset.light.x, asset.light.y, asset.light.z, LAMP.peak, LAMP.reach)
   return group
-}
-
-// Tells `watcher` the name of each building as its model loads. When the last watcher leaves, every loaded model's
-// buffers are freed from the graphics card; the models stay, and upload again when a farm next draws them.
-export function watchBuildingModels(watcher: (name: string) => void) {
-  watchers.add(watcher)
-  return () => {
-    watchers.delete(watcher)
-    if (watchers.size) return
-    for (const { body, shadow, glass } of assets.values()) for (const geometry of [body, shadow, ...glass.map(([, pane]) => pane)]) geometry.dispose()
-  }
 }

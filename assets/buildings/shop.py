@@ -1,5 +1,7 @@
 from math import atan2, pi, sin
 
+from mathutils import Vector
+
 from kit import UP, Building, Wall, lit, rgb
 
 W, D = 4.7, 2.4
@@ -17,12 +19,22 @@ IRON = rgb(0x34383c)
 BOARD = rgb(0x6b4a2f)
 PLANTER = rgb(0x8a6446)
 CLAY = rgb(0xc0704a)
+BRICKS = (rgb(0xa8553f), rgb(0x96493a))
 BOX = rgb(0x416f3e)
 STRIPES = (rgb(0xc9574c), rgb(0xf6ecd8))
 STONES = [rgb(c) for c in (0xa39d92, 0x8f8a80, 0xb7b1a5, 0x827d74)]
 SHINGLES = [rgb(c) for c in (0x4f5d80, 0x465478, 0x596789, 0x535f7c)]
 
-shop = Building(259)
+
+
+# An old roof: the ridge has settled a little in the middle.
+def settle(p):
+    if p.y < EAVE:
+        return p
+    return Vector((p.x, p.y - .06 * min(1, (p.y - EAVE) / RISE) * max(0, 1 - (p.x / (HW + GABLE)) ** 2), p.z))
+
+
+shop = Building(259, settle)
 pick = shop.random
 front = Wall(shop, (-HW, 0, HD), (1, 0, 0))
 east = Wall(shop, (HW, 0, HD), (0, 0, -1))
@@ -80,7 +92,31 @@ front.box((.035, .13, .01), x1 - .14, y0 + .8, -deep + .035, BRASS)
 front.box((.05, .05, .045), x1 - .14, y0 + .8, -deep + .045, BRASS, bevel=.015)
 shop.box((1.1, .2, .3), (0, .1, HD + .15), STONES[2], bevel=.03, skip=("-y",), shade=(.82, 1.05))
 
-shop.roof((-HW - GABLE, RIDGE, 0), (1, 0, 0), W + 2 * GABLE, HD + OVERHANG, atan2(RISE, HD), SHINGLES, TRIM, widths=(.22, 3 * W), exposure=.21)
+shop.roof((-HW - GABLE, RIDGE, 0), (1, 0, 0), W + 2 * GABLE, HD + OVERHANG, atan2(RISE, HD), SHINGLES, TRIM, widths=(.27, 3 * W), exposure=.25, fascia=.16)
+
+# A gable over the door breaks the long slope: its wall stands on the front wall, with a vent window that lights.
+PEAK, SPAN = .95, .95
+vent = (HW - .17, EAVE + .2, HW + .17, EAVE + .5)
+
+
+def peak(y):
+    half = SPAN * max(0, 1 - (y - EAVE) / PEAK)
+    return HW - half, HW + half
+
+
+front.laps([EAVE - .05, EAVE + .2, EAVE + .35, EAVE + .5, EAVE + .7, EAVE + PEAK], peak, WALL, (vent,))
+front.window(*vent, TRIM, bars=((.5,), ()), deep=.04, casing=.05, sill=.04)
+shop.roof((0, EAVE + PEAK, .2), (0, 0, 1), HD - .08, SPAN + .16, atan2(PEAK, SPAN), SHINGLES, TRIM, widths=(.21, .21), exposure=.19, rakes=(False, True))
+front.box((.16, .16, .05), HW, EAVE + PEAK - .14, .11, TRIM, tilt=pi / 4, bevel=.012)
+
+# A brick chimney on the front slope, where the camera sees it stand clear of the roof.
+STACK = (1.55, .5)
+for course in range(5):
+    shop.box((.36, .135, .36), (STACK[0], 3.42 + .135 * course, STACK[1]), BRICKS[course % 2], bevel=.012, skip=("-y",), spread=.09, weather=False)
+shop.box((.46, .06, .46), (STACK[0], 4.1, STACK[1]), STONES[1], bevel=.016)
+shop.lathe([(.085, 0, CLAY), (.07, .13, CLAY), (.085, .15, lit(CLAY, 1.1)), (.05, .15, lit(CLAY, .3))], (STACK[0], 4.13, STACK[1]))
+shop.box((.4, .1, .4), (STACK[0], 3.72, STACK[1] + .02), IRON, skip=("-y", "+y"), spread=0)
+shop.box((.34, .75, .34), (STACK[0], 3.76, STACK[1]), WALL, part="Shadow")
 shop.box((W - .04, EAVE, D - .04), (0, EAVE / 2, 0), WALL, part="Shadow", skip=("-y",))
 
 LEFT, WIDE, TOP, DROP, REACH = .1, W - .2, 2.24, .24, .53
@@ -103,7 +139,6 @@ for stripe in range(9):
         hang = (.07, .13) if half == 0 else (.13, .07)
         a, b = cloth(s0, 1), cloth(s1, 1)
         shop.face([a - UP * hang[0], b - UP * hang[1], b, a], [lit(color, .82)] * 2 + [lit(color, .98)] * 2, weather=False)
-shop.tube([cloth(0, 1), cloth(1, 1)], [.014, .014], IRON, sides=4)
 for s in (.004, .5, .996):
     shop.tube([front.at(LEFT + WIDE * s, TOP - DROP - .38, .02), cloth(s, 1) - UP * .012], [.012, .012], IRON, sides=4)
 shop.face([front.at(LEFT, TOP - .05, 0), front.at(LEFT + WIDE, TOP - .05, 0), front.at(LEFT + WIDE, TOP - DROP - .05, REACH), front.at(LEFT, TOP - DROP - .05, REACH)], [WALL] * 4, "Shadow")
@@ -115,6 +150,7 @@ for x in (HW - .9, HW + .9):
 for x in (HW - 1.45, HW + 1.45):
     front.lantern(x, 2.56, IRON, stand=.3)
 shop.anchor("Light", (0, 2.5, HD + .75))
+shop.anchor("Door", front.at((door[0] + door[2]) / 2, 0, 0))
 
 for x in (door[0] - .25, door[2] + .25):
     shop.pot(front.at(x, 0, .15), .11, CLAY)

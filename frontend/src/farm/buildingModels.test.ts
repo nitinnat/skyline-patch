@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { demoFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { SHADOW_ONLY } from '../world/light'
-import { buildingModelReady } from './buildingModels'
+import { authoredBuilding, buildingModelReady } from './buildingModels'
 import { buildingModel, Glow, TINT } from './farmModels'
 import { planFarm } from './farmPlan'
 
@@ -41,11 +41,11 @@ test.each(AUTHORED)('the authored %s stands where the one built in code stood an
   const glow = new Glow()
   const sign = vi.fn((_text: string, w: number, h: number) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial()))
   const built = buildingModel(building, glow, sign)
-  expect(painted(built, TINT), 'no earlier test loaded the model').toEqual([])
   sign.mockClear()
 
   await buildingModelReady(name)
-  const authored = buildingModel(building, glow, sign)
+  const authored = authoredBuilding(name, glow, sign)
+  if (!authored) throw new Error(`The ${name} did not load`)
 
   const [before, after] = [cost(built), cost(authored)]
   console.info(`[budget] ${name}: ${before.calls} calls and ${before.triangles} triangles built in code, ${after.calls} and ${after.triangles} authored`)
@@ -64,7 +64,7 @@ test.each(AUTHORED)('the authored %s stands where the one built in code stood an
   expect(painted(authored, TINT).filter((mesh) => mesh.castShadow && mesh.layers.isEnabled(SHADOW_ONLY))).toHaveLength(1)
   expect(painted(authored, glow.window)).toHaveLength(1)
   expect(painted(authored, glow.lamp)).toHaveLength(1)
-  expect(lights(authored)).toHaveLength(lights(built).length)
+  expect(lights(authored), 'its lantern lights the ground by its door').toHaveLength(1)
   if (name === 'shop') {
     expect(sign).toHaveBeenCalledExactlyOnceWith('Shop', expect.closeTo(2.1, 2), expect.closeTo(0.4, 2))
     const plate = sign.mock.results[0].value
@@ -74,4 +74,23 @@ test.each(AUTHORED)('the authored %s stands where the one built in code stood an
     expect(plate.position.z).toBeGreaterThan(building.d / 2 - 0.3)
   } else expect(sign).not.toHaveBeenCalled()
   glow.dispose()
+})
+
+// Where a model file puts the node named `node`.
+function anchor(name: string, node: string): number[] {
+  const bytes = new Uint8Array(file(name))
+  const length = new DataView(bytes.buffer).getUint32(12, true)
+  const { nodes } = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length)))
+  return nodes.find((found: { name?: string }) => found.name === node).translation
+}
+
+test.each(AUTHORED)("the authored %s has its door where the plan puts the building's door, in its front wall", (name) => {
+  const building = planFarm(demoFarm).buildings.find((planned) => planned.name === name)
+  if (!building) throw new Error(`The farm plans no ${name}`)
+
+  const [x, y, z] = anchor(name, 'Door')
+
+  expect(x).toBeCloseTo(building.door, 3)
+  expect(y).toBeCloseTo(0, 3)
+  expect(z).toBeCloseTo(building.d / 2 - 0.3, 3)
 })

@@ -53,7 +53,7 @@ def joints(length, count):
 door = (.75, BASE + .02, 1.75, 1.6)
 pane = (.2, .98, .56, 1.46)
 attic = (1.07, 2.08, 1.43, 2.46)
-side = (.9, .95, 1.5, 1.5)
+side = (1.43, .95, 2.03, 1.5)
 
 for wall, length, top, holes, count in ((front, W, roofline, (door, pane, attic), 10), (east, D, eave, (side,), 7), (west, D, eave, (), 7)):
     edges = joints(length, count)
@@ -113,4 +113,6 @@ for k in range(6):
 shed.pot(front.at(.3, 0, .16), .13, CLAY)
 shed.pot(front.at(.55, 0, .2), .09, lit(CLAY, .92))
 
+shed.anchor("Light", front.at(2.1, 1.5, .7))
+shed.anchor("Door", front.at((door[0] + door[2]) / 2, 0, 0))
 shed.export()

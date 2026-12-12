@@ -3,7 +3,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Builder, finishMaterial } from '../world/plants/kit'
 import { isShared, keep } from '../world/shared'
-import { authoredBuilding } from './buildingModels'
 import type { PlannedBuilding } from './farmPlan'
 import { outline, shadowChild, slim } from './slim'
 
@@ -314,9 +313,10 @@ export function merged(model: THREE.Group) {
   return out
 }
 
-// The shed or the shop: its authored model once that has loaded, and until then, or if it never does, the one built here.
+// The shed or the shop built here in code, which stands only when its authored model could not be had.
 export function buildingModel(building: PlannedBuilding, glow: Glow, sign: Sign) {
-  return authoredBuilding(building.name, glow, sign) ?? merged(building.name === 'shed' ? shed(building, glow) : shop(building, glow, sign))
+  if (building.name === 'shed') return merged(shed(building, glow))
+  return merged(shop(building, glow, sign))
 }
 
 // A low gate: two posts and a beam, and the yard's name on a board beside the path, on the side away from any door.

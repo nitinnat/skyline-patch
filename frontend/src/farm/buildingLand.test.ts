@@ -8,7 +8,7 @@ import { freedUnder, resourcesOf } from '../test/resources'
 import type { Stage } from '../world'
 import { modelFiles } from '../world/modelFiles'
 import { only } from '../world/season'
-import { buildingModelReady } from './buildingModels'
+import { loadBuildingModels } from './buildingModels'
 import { FarmScene3D } from './FarmScene3D'
 import { TINT } from './farmModels'
 
@@ -38,7 +38,7 @@ function mount() {
     frame() {},
     pick: () => null,
     onTick: () => () => {},
-    invalidate: vi.fn(),
+    invalidate() {},
     setSky() {},
     pause() {},
     drawn: () => ({ calls: 0, triangles: 0 }),
@@ -54,7 +54,7 @@ function mount() {
     if (!found) throw new Error(`No ${name} stands on the farm`)
     return found
   }
-  return { scene, stage, standing }
+  return { scene, standing }
 }
 
 const painted = (model: THREE.Object3D, material: THREE.Material) => {
@@ -74,7 +74,7 @@ test('with the models failing to load, the farm goes on drawing the buildings bu
   const { standing } = mount()
   const before = AUTHORED.map(standing)
 
-  await Promise.all(AUTHORED.map(buildingModelReady))
+  await loadBuildingModels()
 
   expect(AUTHORED.map(standing)).toEqual(before)
   expect(before.map((model) => painted(model, TINT))).toEqual([[], []])
@@ -82,31 +82,43 @@ test('with the models failing to load, the farm goes on drawing the buildings bu
   expect(warned.mock.calls.map(([message]) => message).sort()).toEqual(['[buildingModels] Could not load shed', '[buildingModels] Could not load shop'])
 })
 
-test('a farm draws its buildings built in code at once, then swaps each authored one in as it loads', async () => {
-  serveBuildings()
-  const { stage, standing } = mount()
-  const before = AUTHORED.map(standing)
-  const freed = before.map(freedUnder)
-  expect(before.map((model) => painted(model, TINT))).toEqual([[], []])
-
-  await Promise.all(AUTHORED.map(buildingModelReady))
-
-  AUTHORED.forEach((name, i) => {
-    const model = standing(name)
-    expect(model).not.toBe(before[i])
-    expect(before[i].parent).toBeNull()
-    expect(painted(model, TINT)).toHaveLength(2)
-    expect(model.position).toEqual(before[i].position)
-    expect(model.userData.tile).toEqual(before[i].userData.tile)
-    expect([...resourcesOf(before[i])].filter((resource) => resource instanceof THREE.BufferGeometry && !freed[i].has(resource))).toEqual([])
+test('a model that failed to load is asked for again by the next farm, and the farm after that draws it', async () => {
+  vi.mocked(modelFiles.fetch).mockImplementationOnce(async () => {
+    throw new Error('offline')
   })
-  expect(lights(standing('shop'))).toHaveLength(1)
-  expect(stage.invalidate).toHaveBeenCalled()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  serveBuildings()
+  const asked = asks()
+  await loadBuildingModels()
+  expect(asks()).toBe(asked + 2)
+
+  const { scene } = mount()
+  scene.dispose()
+  scenes.length = 0
+  await loadBuildingModels()
+
+  expect(asks()).toBe(asked + 3)
+  const { standing } = mount()
+  for (const name of AUTHORED) expect(painted(standing(name), TINT)).toHaveLength(2)
+})
+
+test('the first land of a page that waited for the models draws the authored buildings, and none built in code', async () => {
+  serveBuildings()
+  await loadBuildingModels()
+
+  const { standing } = mount()
+
+  expect(standing('shed').children).toHaveLength(4)
+  expect(standing('shop').children).toHaveLength(5)
+  for (const name of AUTHORED) {
+    expect(painted(standing(name), TINT)).toHaveLength(2)
+    expect(lights(standing(name))).toHaveLength(1)
+  }
 })
 
 test('tearing the farm down frees the authored buildings, and the next farm draws them at once without asking again', async () => {
   serveBuildings()
-  await Promise.all(AUTHORED.map(buildingModelReady))
+  await loadBuildingModels()
   const first = mount()
   const models = AUTHORED.map(first.standing)
   const freed = models.map(freedUnder)

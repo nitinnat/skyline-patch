@@ -6,6 +6,7 @@ import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageF
 import { plantModelFiles } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
+import { authoredBuilding } from './buildingModels'
 import { cottage, type HomeLook } from './cottage'
 import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING } from './farmModels'
 import {
@@ -51,7 +52,7 @@ export function instanced(geometry: THREE.BufferGeometry, material: THREE.Materi
 
 // Painted boards for names: a pale board with dark, bold lettering, and the face lit from within as the evening
 // glow rises, so it reads by day and by night.
-export function signMaker(boards: THREE.MeshStandardMaterial[]) {
+function signMaker(boards: THREE.MeshStandardMaterial[]) {
   return (text: string, w: number, h: number) => {
     const canvas = document.createElement('canvas')
     canvas.width = 512
@@ -218,7 +219,11 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     land.add(arch)
   }
   const buildings = plan.buildings.map((building) =>
-    standBuilding(building.name === 'cottage' ? cottage(building, glow, home) : buildingModel(building, glow, sign), building, farm),
+    standBuilding(
+      building.name === 'cottage' ? cottage(building, glow, home) : (authoredBuilding(building.name, glow, sign) ?? buildingModel(building, glow, sign)),
+      building,
+      farm,
+    ),
   )
   land.add(...buildings)
   return { land, buildings, boards, trees, wild, forest }

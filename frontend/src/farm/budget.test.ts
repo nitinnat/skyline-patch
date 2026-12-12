@@ -20,6 +20,7 @@ import { acquireVisitor } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { buildingModelReady } from './buildingModels'
 import { FarmScene3D } from './FarmScene3D'
+import { TINT } from './farmModels'
 import { isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
@@ -182,6 +183,8 @@ async function measure(
   scene.setWeather(SKIES[sky].weather)
   scene.frameHome()
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
+  for (const name of ['shed', 'shop'])
+    expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
   run(20)
   if (react) {
     react(scene)
