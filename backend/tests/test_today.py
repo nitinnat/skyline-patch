@@ -306,6 +306,18 @@ async def test_an_open_protect_quest_quotes_the_latest_forecast(client, session,
     assert await quests_of(session, QuestKind.protect) == [(2, QuestStatus.open)]
 
 
+async def test_an_open_water_quest_takes_the_rules_latest_wording(client, session, plant, set_now):
+    await today(client)
+    await session.execute(update(Quest).where(Quest.id == 1).values(reason="Wording from before an update."))
+    await session.commit()
+    set_now(FOUR)
+
+    afternoon = await today(client)
+
+    assert afternoon["quests"] == [WATER, LOOK_IN]
+    assert await quests_of(session, QuestKind.water) == [(1, QuestStatus.open)]
+
+
 async def test_a_withdrawn_protect_quest_reopens_when_the_frost_returns(
     client, session, plant, set_now, set_weather, caplog
 ):
