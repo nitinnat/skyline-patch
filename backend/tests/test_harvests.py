@@ -4,8 +4,11 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import func, select
 
+from app.catalogue.harvest import Harvest, growth_of, harvest_now
+from app.garden.growth_model import outlook
 from app.journal import router as journal_router
-from app.models import CareLog, Category, Garden, LogAction, Plant, Quest, Stage
+from app.models import CareLog, CareProfile, Category, Garden, LogAction, Plant, Quest, Stage
+from app.quests.rules import PlantFacts, growth_reason
 from app.season import season_start
 from tests.conftest import DEFAULT_NOW
 from tests.test_beds import bed, bed_of, plant as plant_bed  # noqa: F401
@@ -110,6 +113,56 @@ async def test_a_bare_plant_is_harvested_only_in_its_harvest_months(client, pot,
     assert [(await harvest(client, plant_id)).status_code for plant_id in (peach, persimmon)] == [409, 200]
     plants = {p["name"]: p["harvest_now"] for area in (await today(client))["areas"] for pot in area["pots"] for p in pot["plants"]}
     assert plants == {"Peach": None, "Persimmon": "pick"}
+
+
+def a_tree(key: str, stage=Stage.growing) -> Plant:
+    return Plant(id=1, stage=stage, care_profile=CareProfile(category=Category.fruiting, catalogue_key=key))
+
+
+@pytest.mark.parametrize(
+    ("key", "latitude", "day", "indoor", "expected"),
+    [
+        ("peach", 40.0, date(2027, 1, 15), False, None),
+        ("persimmon", 40.0, date(2027, 1, 15), False, Harvest.pick),
+        ("peach", -35.0, date(2027, 7, 15), False, None),
+        ("persimmon", -35.0, date(2027, 7, 15), False, Harvest.pick),
+        ("peach", -35.0, date(2027, 1, 15), False, Harvest.pick),
+        ("peach", 40.0, date(2027, 1, 15), True, Harvest.pick),
+    ],
+)
+def test_harvest_months_turn_half_a_year_in_the_south_and_an_indoor_plant_has_no_bare_winter(
+    key, latitude, day, indoor, expected
+):
+    assert harvest_now(a_tree(key), indoor, day, latitude) == expected
+
+
+@pytest.mark.parametrize(("key", "months"), [("pineapple", 15), ("ivy-gourd", 6)])
+def test_a_young_fruiting_perennial_is_neither_offered_nor_asked_after_a_harvest_it_cannot_yet_give(key, months):
+    planted, growth, plant = date(2027, 3, 1), growth_of(key), a_tree(key)
+    days = [planted + timedelta(days=n) for n in range(months * 30)]
+    harvests = [harvest_now(plant, False, day, 40.0) for day in days]
+    reasons = [
+        growth_reason(
+            PlantFacts(
+                1, key, Stage.growing, 3, 40, 95, 30, planted,
+                outlook=outlook(growth, Stage.growing, planted, day, {}, 40),
+                harvest=harvest,
+            ),
+            day,
+        )
+        for day, harvest in zip(days, harvests)
+    ]
+
+    assert set(harvests) == {None}
+    assert not [reason for reason in reasons if reason and "harvest" in reason[1]]
+
+
+def test_a_newly_planted_pineapple_is_due_to_fruit_on_its_catalogue_days():
+    planted = date(2027, 3, 1)
+
+    assert outlook(growth_of("pineapple"), Stage.growing, planted, planted, {}, 40).harvest_on == planted + timedelta(
+        days=555
+    )
 
 
 async def test_today_gives_the_harvest_there_is_to_take_today(client, session, pot, other_pot, pepper):

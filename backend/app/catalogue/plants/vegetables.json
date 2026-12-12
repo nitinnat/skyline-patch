@@ -2091,7 +2091,7 @@
         "https://plant-directory.ifas.ufl.edu/plant-directory/solanum-torvum",
         "https://prosea.prota4u.org/view.aspx?id=2202"
       ],
-      "note": "Evergreen shrub or small tree to 16 ft (UF/IFAS). Flowers all year; fruit harvested while still immature (PROSEA)"
+      "note": "Evergreen shrub to 16 ft (UF/IFAS). Flowers all year, fruit picked immature (PROSEA); all-year harvest inferred, no months given"
     }
   },
   {
@@ -3832,12 +3832,10 @@
       "life": "perennial",
       "flower_days": [50, 60],
       "harvest_days": [70, 84],
-      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
       "sources": [
-        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec32.pdf",
-        "https://agritech.tnau.ac.in/itk/itk_crop_vegetables_Covaikai.html"
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec32.pdf"
       ],
-      "note": "From stem cuttings: flowers in 50-60 d, fruits from 10-12 wk, then harvested all year in Tamil Nadu (TNAU)"
+      "note": "From planting stem cuttings: flowers in 50-60 d, fruits from 10-12 wk (TNAU)."
     }
   },
   {

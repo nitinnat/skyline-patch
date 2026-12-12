@@ -1622,8 +1622,8 @@ test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and
 
 test('a plant that gives no harvest has no harvest card', async () => {
   renderFarm()
-  const sheet = await openPot(BASIL, 'Basil')
-  expect(sheet.queryByRole('region', { name: 'Basil harvest' })).not.toBeInTheDocument()
+  const sheet = await openPot(ALOE, 'Aloe')
+  expect(sheet.queryByRole('region', { name: 'Aloe harvest' })).not.toBeInTheDocument()
 })
 
 test('a leaf crop takes Harvested, and its first harvest is celebrated as a first harvest', async () => {

@@ -4508,13 +4508,11 @@
     "growth": {
       "life": "perennial",
       "harvest_days": [450, 660],
-      "harvest_months": [5, 6, 7, 8],
       "sources": [
         "https://hort.purdue.edu/newcrop/morton/pineapple.html",
-        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/pineapple/",
-        "https://old.celkau.in/Crops/Fruits/Pineapple/harvesting.aspx"
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/pineapple/"
       ],
-      "note": "From crowns, slips or suckers: fruit in 15-22 mo (Morton). Under natural conditions the crop comes May-Aug in Kerala (KAU)"
+      "note": "From planting crowns/slips/suckers: fruit in 15-22 mo (Morton); plants mature in 14-18 mo then flower (UF)"
     }
   }
 ]
