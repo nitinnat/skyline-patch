@@ -86,6 +86,7 @@ class PotToday(Out):
     size: PotSize
     sheltered: bool
     rest_reason: str | None = None
+    next_water_on: date | None = None
     plants: list[PlantToday]
 
 

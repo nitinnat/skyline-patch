@@ -168,6 +168,7 @@ export interface TodayPot {
   size: PotSize
   sheltered: boolean
   rest_reason: string | null
+  next_water_on: string | null
   plants: TodayPlant[]
 }
 
