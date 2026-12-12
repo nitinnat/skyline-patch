@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import { keep } from '../world/shared'
 import { modelParts } from './buildingModels'
-import { builtDecoration, type Glow, outlineOf, TINT } from './farmModels'
-import { type Baked, MOVE } from './livingModels'
+import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
+import { type Baked, lightPool, MOVE } from './livingModels'
 import { outline, shadowChild } from './slim'
 
-// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, each a file under `models/decor`. The last three
-// are garden furniture, drawn in the living decorations' layers.
+// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, each a file under `models/decor`. The garden
+// furniture and the seasonal pieces among them are drawn in the living decorations' layers.
 export const DECOR = [
   'fence',
   'stepping_stone',
@@ -19,13 +19,20 @@ export const DECOR = [
   'mailbox',
   'garden_chair',
   'watering_can_stand',
+  'frosted_evergreen',
+  'brazier',
+  'woodpile',
+  'blossom_planter',
+  'birdhouse',
+  'bulb_basket',
 ] as const
 
-// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, and the `Sway` of leaves
-// and flowers that move in the wind. Every geometry is shared by every placed copy and kept for the page.
+// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
+// and flowers that move in the wind, and the `Ember` of a fire that flickers and brightens as the evening comes. Every
+// geometry is shared by every placed copy and kept for the page.
 type Parts = Map<string, THREE.BufferGeometry>
 const pieces = new Map<string, Parts>()
-const furniture = new Map<string, Baked>()
+const living = new Map<string, Baked>()
 const loading = new Map<string, Promise<void>>()
 
 async function fetchPiece(key: string) {
@@ -71,11 +78,16 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
 }
 
 // One of the living layers from an authored part: every vertex of `code`, moving about the ground under it at `foot`.
+// Lamp glass carries no colour of its own; it is given the lamp's, which only a Shop picture reads.
 function layer(source: THREE.BufferGeometry, code: number, foot = 0) {
   const geometry = source.clone()
   const position = geometry.getAttribute('position')
   const moves = new Float32Array(position.count * 4)
   for (let i = 0; i < position.count; i++) moves.set([position.getX(i), foot, position.getZ(i), code], i * 4)
+  if (!geometry.hasAttribute('color')) {
+    const lamp = new THREE.Color(LAMP[0]).toArray()
+    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: position.count * 3 }, (_, i) => lamp[i % 3]), 3))
+  }
   geometry.setAttribute('aRough', new THREE.BufferAttribute(new Float32Array(position.count).fill(0.85), 1))
   geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
   geometry.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3))
@@ -83,28 +95,33 @@ function layer(source: THREE.BufferGeometry, code: number, foot = 0) {
   return keep(geometry)
 }
 
-// The authored piece of garden furniture `key` as the living decorations draw it, or undefined while it has none.
-export function authoredFurniture(key: string): Baked | undefined {
+// The authored piece `key` as the living decorations draw it, or undefined while it has none. A piece with a fire
+// casts a pool of light round it at night.
+export function authoredLiving(key: string): Baked | undefined {
   const parts = pieces.get(key)
   const body = parts?.get('Body')
   if (!parts || !body) return undefined
-  let found = furniture.get(key)
+  let found = living.get(key)
   if (!found) {
-    const swaying = parts.get('Sway')
-    swaying?.computeBoundingBox()
+    const footed = (name: string, code: number) => {
+      const source = parts.get(name)
+      source?.computeBoundingBox()
+      return source ? layer(source, code, source.boundingBox?.min.y) : null
+    }
     const solid = layer(body, MOVE.still)
-    const detail = swaying ? layer(swaying, MOVE.stalk, swaying.boundingBox?.min.y) : null
+    const detail = footed('Sway', MOVE.stalk)
+    const ember = footed('Ember', MOVE.flame)
     found = {
       solid,
       detail,
       shadow: keep(outline(solid)),
       water: null,
-      glass: null,
-      ember: null,
-      pool: null,
+      glass: footed('Lamp', MOVE.still),
+      ember,
+      pool: ember && keep(lightPool()),
       height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
     }
-    furniture.set(key, found)
+    living.set(key, found)
   }
   return found
 }

@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 
 import asyncio
 
-from app.gate import MAX_BODY_BYTES, REQUEST_HEADER
+from app.gate import MAX_UPLOAD_BYTES, REQUEST_HEADER
 from app.main import app
 from app.models import PairedDevice, Quest
 import segno
@@ -249,7 +249,7 @@ async def test_a_phone_origin_must_be_https(client, phone):
 
 
 async def test_a_body_that_says_it_is_too_large_is_refused_unread(client, pot, media_dir):
-    r = await client.post(f"/api/pots/{pot.id}/photo", content=b"x", headers={"content-length": str(MAX_BODY_BYTES + 1)})
+    r = await client.post(f"/api/pots/{pot.id}/photo", content=b"x", headers={"content-length": str(MAX_UPLOAD_BYTES + 1)})
 
     assert r.status_code == 413 and r.json() == {"detail": "The request is too large."}
 

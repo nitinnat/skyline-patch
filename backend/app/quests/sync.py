@@ -16,6 +16,7 @@ from app.clock import garden_today
 from app.garden.climate import typical_means
 from app.garden.deps import LIVE_PLANTS
 from app.garden.growth_model import Outlook, outlook
+from app.garden.service import lock_quest_writes, lock_quests
 from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
@@ -185,14 +186,17 @@ async def load_pot_facts(
 
 
 async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> Synced:
-    """Leaves the commit to the caller, which commits before taking any pot or plant lock: the upsert below locks
-    every conflicting quest row, even one it does not change. The weather is read before anything is written, so a
-    slow fetch holds no row locks.
+    """Leaves the commit to the caller, which commits before taking any pot or plant lock. The weather and the facts
+    are read before anything is written, so a slow fetch holds no lock. Then syncs write one at a time, and each locks
+    every quest row it may write in `lock_quests` order before writing any, as the actions that lock several do: the
+    statements below lock rows in no order of their own, and the upsert locks every conflicting row, even one it does
+    not change. Only a sync adds quests, so the rows it adds itself are the only ones it locks later.
 
     A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
     asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has
     one row a day: the insert below never adds a second one beside a withdrawn or done quest, and reopening only
-    ever turns an expired row back to open, so a quest is paid at most once. A quest that expired because its plant
+    ever turns an expired row back to open, so a quest is paid at most once. An open Protect quest's reason is
+    rewritten from the latest forecast, so it never quotes the morning's figures beside the afternoon's. A quest that expired because its plant
     was removed is retargeted to the plant the rules now pick, so the slot it holds is not lost for the day.
 
     An open Water quest stays payable all day, even when a forecast later in the day gives the pot a Rest marker:
@@ -200,6 +204,10 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     penalty. Watering a resting pot with no open quest still earns nothing."""
     today = garden_today(garden.timezone, now)
     weather = await get_weather(session, garden, now, http)
+    pots = await load_pot_facts(session, garden, today, weather)
+    drafts = with_beds(generate_quests(pots, weather, today), pots, await bed_facts(session, garden), weather, today)
+    await lock_quest_writes(session, garden.id)
+    await lock_quests(session, Quest.garden_id == garden.id, or_(Quest.status == QuestStatus.open, Quest.day == today))
     removed = select(Plant.id).where(Plant.removed_at.is_not(None))
     expired = await session.execute(
         update(Quest)
@@ -208,8 +216,6 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         .values(status=QuestStatus.expired)
         .execution_options(synchronize_session=False)
     )
-    pots = await load_pot_facts(session, garden, today, weather)
-    drafts = with_beds(generate_quests(pots, weather, today), pots, await bed_facts(session, garden), weather, today)
     todays_moves = (
         update(Quest)
         .where(Quest.garden_id == garden.id, Quest.day == today, Quest.kind.in_(MOVE_QUESTS))
@@ -237,7 +243,14 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                     index_elements=keys,
                     index_where=text(where),
                     set_={**{name: upsert.excluded[name] for name in RETARGETED}, "status": QuestStatus.open},
-                    where=and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
+                    where=or_(
+                        and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
+                        and_(
+                            Quest.status == QuestStatus.open,
+                            Quest.kind == QuestKind.protect,
+                            Quest.reason != upsert.excluded.reason,
+                        ),
+                    ),
                 ).returning(literal_column("xmax = 0"))
             )
             written += result.scalars().all()

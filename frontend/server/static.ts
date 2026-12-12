@@ -3,6 +3,7 @@ import { createServer, request as forward, STATUS_CODES, type IncomingMessage, t
 import { extname } from 'node:path'
 import { follow, type IngressOptions, type Log, networkServer, readSecret, stamp } from './ingress'
 import { ENCODINGS, encodingsFor } from './precompress.mjs'
+import { withoutQueries } from './redact'
 
 const PROXIED = ['/api/', '/media/']
 const HASHED = '/assets/'
@@ -186,7 +187,7 @@ function proxy(request: IncomingMessage, response: ServerResponse, backend: URL,
     },
   )
   upstream.on('error', (error) => {
-    log.warn(`[ingress] ${request.method} ${request.url} did not reach the backend: ${String(error)}`)
+    log.warn(`[ingress] ${request.method} ${withoutQueries(request.url ?? '')} did not reach the backend: ${String(error)}`)
     if (response.headersSent) response.destroy()
     else refuse(response, 502)
   })

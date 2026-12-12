@@ -13,7 +13,7 @@ function card(props: Partial<Parameters<typeof QuestCard>[0]> = {}) {
     <QuestCard
       mark="protect"
       title="Shelter the Basil"
-      reason="Low of 32F coming, it suffers below 35F."
+      reason="Low of 32°F coming, it suffers below 35°F."
       reward={12}
       answers={answers}
       pending={false}
@@ -27,7 +27,7 @@ function card(props: Partial<Parameters<typeof QuestCard>[0]> = {}) {
 test('a compact quest card shows its reason under the title', () => {
   render(card())
 
-  expect(screen.getByText('Low of 32F coming, it suffers below 35F.')).toBeInTheDocument()
+  expect(screen.getByText('Low of 32°F coming, it suffers below 35°F.')).toBeInTheDocument()
 })
 
 test('a compact quest card without an error reserves no empty line', () => {

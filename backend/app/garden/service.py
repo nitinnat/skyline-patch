@@ -4,7 +4,7 @@ from datetime import datetime
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,11 +20,13 @@ from app.profiles.service import get_or_create_profile
 logger = logging.getLogger(__name__)
 
 REMOVED_WITH_POT = "Removed with its pot"
+QUESTS_LOCK = 2
 
-# Writers lock rows in one order, area, then pot, then its plants and quests, then the garden, so no two of them
-# wait on each other. Each lock re-reads the row and refuses one that was removed while the request waited for it.
-# Quest sync is not part of this order: it takes the weather advisory lock and quest rows only, and every caller
-# commits it before an action takes any lock here.
+# Writers lock rows in one order, area, then pots by id, then their plants, the quest write lock and quests, then the
+# garden, so no two of them wait on each other. Each lock re-reads the row and refuses one that was removed while the
+# request waited for it. Quest sync takes the weather and quest write locks and quest rows only, and every caller
+# commits it before an action takes any lock here. Sync and the actions still meet on quest rows, so every statement
+# that locks several of them takes them through `lock_quests`, in its order.
 
 
 async def lock_area(session: AsyncSession, area: Area) -> dict[int, Footprint]:
@@ -72,6 +74,16 @@ async def lock_pot(session: AsyncSession, pot_id: int) -> None:
         raise HTTPException(404, "Pot not found.")
 
 
+async def lock_quest_writes(session: AsyncSession, garden_id: int) -> None:
+    """Held by whoever writes quest rows by a predicate after locking them, so no sync opens or adds a row in between
+    that the write would then lock out of order."""
+    await session.execute(select(func.pg_advisory_xact_lock(QUESTS_LOCK, garden_id)))
+
+
+async def lock_quests(session: AsyncSession, *where: ColumnElement[bool]) -> None:
+    await session.execute(select(Quest.id).where(*where).order_by(Quest.pot_id, Quest.kind, Quest.id).with_for_update())
+
+
 def require_free(spot: Footprint, area: Area, taken: Iterable[Footprint]) -> None:
     if not spot.inside(area.width_ft, area.depth_ft):
         raise HTTPException(409, "The pot must sit inside the area.")
@@ -97,18 +109,21 @@ def catalogue_entry(key: str) -> Entry:
     return entry
 
 
-async def remove_pots(session: AsyncSession, which: ColumnElement[bool], now: datetime) -> None:
+async def remove_pots(session: AsyncSession, garden: Garden, which: ColumnElement[bool], now: datetime) -> None:
     """Statements rather than loaded objects, so a plant another request added while this one waited for the pot's
     lock is removed with it."""
     pots = list(await session.scalars(
-        update(Pot).where(which, Pot.removed_at.is_(None)).values(removed_at=now).returning(Pot.id)
+        select(Pot.id).where(which, Pot.removed_at.is_(None)).order_by(Pot.id).with_for_update(key_share=True)
     ))
+    await session.execute(update(Pot).where(Pot.id.in_(pots)).values(removed_at=now))
     plants = list(await session.scalars(
         update(Plant)
         .where(Plant.pot_id.in_(pots), Plant.removed_at.is_(None))
         .values(removed_at=now, removed_reason=REMOVED_WITH_POT)
         .returning(Plant.id)
     ))
+    await lock_quest_writes(session, garden.id)
+    await lock_quests(session, Quest.pot_id.in_(pots), Quest.status == QuestStatus.open)
     expired = await session.execute(
         update(Quest).where(Quest.pot_id.in_(pots), Quest.status == QuestStatus.open).values(status=QuestStatus.expired)
     )
