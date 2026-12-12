@@ -60,9 +60,9 @@ export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, gla
   })
 }
 
-// A model drawn once, turned a little and lit from the front, as a picture kept by `key`. A picture the lost context
-// left blank is drawn once more on a fresh one, and never kept.
-export function modelThumb(key: string, build: () => THREE.Object3D, again = true): string | null {
+// A model drawn once, turned a little and lit from the front, as a picture kept by `key`; `free` frees what the model
+// owns once it is drawn. A picture the lost context left blank is drawn once more on a fresh one, and never kept.
+export function modelThumb(key: string, build: () => THREE.Object3D, free: (model: THREE.Object3D) => void = () => {}, again = true): string | null {
   const known = cache.get(key)
   if (known) {
     cache.delete(key)
@@ -83,7 +83,8 @@ export function modelThumb(key: string, build: () => THREE.Object3D, again = tru
   r.renderer.render(r.scene, r.camera)
   const url = r.renderer.domElement.toDataURL('image/png')
   r.scene.remove(group)
-  if (r.renderer.getContext().isContextLost()) return again ? modelThumb(key, build, false) : null
+  free(group)
+  if (r.renderer.getContext().isContextLost()) return again ? modelThumb(key, build, free, false) : null
   cache.set(key, url)
   const [oldest] = cache.keys()
   if (cache.size > KEEP) cache.delete(oldest)

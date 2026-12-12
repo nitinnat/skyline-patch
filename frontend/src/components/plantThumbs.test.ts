@@ -44,3 +44,21 @@ test('a blank picture is never kept, so the next ask draws it', () => {
   starved = false
   expect(modelThumb('chair', box)).toBe(`drawn-${renderers.length - 1}`)
 })
+
+test('a picture frees its model once drawn, the blank one a lost context left as well', () => {
+  const free = vi.fn()
+  const built: THREE.Object3D[] = []
+  const build = () => built[built.push(box()) - 1]
+
+  modelThumb('stool', build, free)
+
+  expect(free.mock.calls).toEqual([[built[0]]])
+
+  loseAll()
+  starved = true
+  modelThumb('bench', build, free)
+  starved = false
+
+  expect(built).toHaveLength(3)
+  expect(free.mock.calls).toEqual(built.map((model) => [model]))
+})
