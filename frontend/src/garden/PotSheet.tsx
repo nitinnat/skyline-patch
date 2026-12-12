@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateHistory } from '../api/queries'
 import type { ExpectedFooting, Quest, TodayPlant, TodayPot } from '../api/types'
@@ -10,9 +10,9 @@ import { play } from '../components/sound'
 import { Button, ErrorText, Pill } from '../components/ui'
 import { nextWaterDay } from '../farm/comingUp'
 import { LIGHT_LABELS, plantNames } from '../labels'
-import { foliageFor } from '../world/plants/seasonal'
+import { reducedMotion } from '../world/motion'
 import type { SeasonNow } from '../world/season'
-import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
+import { type Answer, type CareEvents, HarvestCard, harvestNow, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
 import { PhotoInput } from './PhotoInput'
@@ -44,6 +44,13 @@ export function NoteField({
     },
     onError: () => play('deny'),
   })
+  // The box grows open at the foot of the sheet, so once it has, it is brought into view with its Save note: at once
+  // where motion is reduced and it does not grow.
+  const box = useRef<HTMLDivElement>(null)
+  const reveal = () => box.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' })
+  useEffect(() => {
+    if (open && reducedMotion()) reveal()
+  }, [open])
   return (
     <div className="contents">
       <button
@@ -58,11 +65,13 @@ export function NoteField({
         {open ? 'Hide the note' : value ? 'Edit the note' : 'Add a note'}
       </button>
       <div
+        ref={box}
         className={
           'order-3 col-span-2 grid transition-[grid-template-rows,opacity] duration-300 ease-(--ease-out) motion-reduce:transition-none ' +
           (open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')
         }
         inert={!open}
+        onTransitionEnd={(event) => open && event.propertyName === 'grid-template-rows' && reveal()}
       >
         <div className="overflow-hidden">
           <label className="mt-1 grid gap-1.5 px-0.5 pb-1 text-[0.8125rem] font-bold text-ink-soft">
@@ -191,13 +200,10 @@ function PotCare({
             />
           </div>
           <ErrorText error={care.error} />
-          {pot.plants.map(
-            (plant) =>
-              plant.harvest &&
-              !(season && foliageFor(plant, season) === 'bare') && (
-                <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={plant.harvest} onToast={onToast} />
-              ),
-          )}
+          {pot.plants.map((plant) => {
+            const harvest = harvestNow(plant, season)
+            return harvest && <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={harvest} onToast={onToast} />
+          })}
           <div className="grid grid-cols-2 gap-x-2">
             <NoteField potId={pot.id} value={draft} onChange={setDraft} onToast={onToast} />
             <PhotoInput potId={pot.id} />

@@ -82,7 +82,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
-import { FACING, fadesIn, farmGround, HeroWalker, legGait } from './heroWalker'
+import { FACING, fadesIn, farmGround, HeroWalker, legStep, STEP_S } from './heroWalker'
 import { farmTargets, Reach, type Target } from './interact'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
@@ -94,6 +94,7 @@ import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
+import { heightOf, Sightline } from './sightline'
 import { tierFor } from './slim'
 import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
@@ -238,6 +239,7 @@ export class FarmScene3D implements Surface {
   private readonly living = new LivingDecorations(this.glow)
   private readonly beds = new BedModels()
   private readonly bedFlash = new BedFlash()
+  private readonly sightline = new Sightline()
   private readonly greenhouse = new GreenhouseOnFarm(this.glow)
   private readonly inReach = new Reach(() => farmTargets(this.farm), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
@@ -636,7 +638,7 @@ export class FarmScene3D implements Surface {
 
   noteSheet(potId: number | null) {
     this.sheeted = potId
-    this.camera.noteSheet(this.sheetSubject())
+    this.camera.noteSheet(this.sheetSubject(), this.sheetTall())
     this.overlay.select(this.selectedBox())
   }
 
@@ -644,12 +646,17 @@ export class FarmScene3D implements Surface {
   // takes over, keeping the view from before Today to come back to.
   noteToday(open: boolean) {
     this.todaySheet = open
-    this.camera.noteSheet(this.sheetSubject())
+    this.camera.noteSheet(this.sheetSubject(), this.sheetTall())
   }
 
   private sheetSubject() {
     const yards = chipYards(this.farm)
     return this.potBox() ?? (this.todaySheet && yards.length ? spanning(yards) : null)
+  }
+
+  private sheetTall() {
+    const model = this.sheeted === null ? undefined : this.models.get(this.sheeted)
+    return model ? heightOf(model) : 0
   }
 
   noteDecorationSheet(id: number | null) {
@@ -866,7 +873,7 @@ export class FarmScene3D implements Surface {
   }
 
   private potUnder(clientX: number, clientY: number, tile: Point | null) {
-    const picked = this.stage.pick(clientX, clientY, [...this.models.values()])
+    const picked = this.stage.pick(clientX, clientY, [...this.models.values()].filter((model) => !this.sightline.seesThrough(model)))
     if (picked) return Number(picked.userData.potId)
     return (tile && this.farm.pots.find(({ tiles }) => tiles.some(([x, y]) => x === tile.x && y === tile.y))?.id) ?? null
   }
@@ -976,8 +983,8 @@ export class FarmScene3D implements Surface {
     else if (inside) this.camera.stopFollowing()
     else this.camera.follow()
     if (opened && !inside) bridge.emit('interact', opened)
-    const gait = opened || 'open' in action ? 'hurry' : 'stroll'
-    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, gait)
+    const step = opened || 'open' in action ? STEP_S.hurry : STEP_S.stroll
+    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, step)
     this.overlay.walkTo(this.walker.destination)
     if (inside && action.route && fadesIn(action.route)) this.interact(opened, true)
     else if (inside && action.route?.length === 0 && !this.walker.moving) this.interact(opened)
@@ -1153,7 +1160,7 @@ export class FarmScene3D implements Surface {
       this.finish(visit)
       return this.nextVisit()
     }
-    this.walker.walkTo(route, null, visit.kind === 'stop' ? legGait(route) : 'stroll')
+    this.walker.walkTo(route, null, visit.kind === 'stop' ? legStep(route) : STEP_S.stroll)
     this.overlay.walkTo(this.walker.destination)
     if (!route.length && !this.walker.moving) this.reach()
   }
@@ -1621,6 +1628,7 @@ export class FarmScene3D implements Surface {
     if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)
+    this.sightline.tick(this.sheeted, this.farm.pots, this.models, this.camera)
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()
@@ -2060,6 +2068,7 @@ export class FarmScene3D implements Surface {
     this.living.dispose()
     this.beds.dispose()
     this.bedFlash.dispose()
+    this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
     this.cat?.dispose()

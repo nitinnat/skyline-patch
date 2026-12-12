@@ -90,10 +90,11 @@ const softened = (material: THREE.MeshStandardMaterial) =>
   })
 
 // The atlas's leaf shapes are cut out in the shader rather than with `alphaTest`, which the shadow pass would copy
-// onto the farm's outline twins: they carry no uvs, so every texel they sampled would be the atlas's clear corner.
+// onto the farm's outline twins: they carry no uvs, so every texel they sampled would be the atlas's clear corner. The
+// cut is made at half the material's opacity, so a see-through copy keeps its leaves whole.
 const cutout = (material: THREE.MeshStandardMaterial) =>
   patched(material, 'cutout', (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', 'if ( diffuseColor.a < 0.5 ) discard;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', 'if ( diffuseColor.a < 0.5 * opacity ) discard;')
   })
 
 const materials = new Map<string, THREE.MeshStandardMaterial>()

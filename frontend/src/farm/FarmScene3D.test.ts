@@ -241,6 +241,22 @@ test('the pot whose sheet is open in Arrange is ringed on the ground until the s
   expect(ringed()).toHaveLength(0)
 })
 
+test('a tap on the sheet\'s pot through the see-through pot in front of it opens the sheet\'s pot', () => {
+  const farm = structuredClone(demoFarm)
+  const [behind, front] = farm.pots
+  Object.assign(front, { tile_x: behind.tile_x, tile_y: behind.tile_y + 1, tiles: [[behind.tile_x, behind.tile_y + 1]] })
+  const { scene, stage } = mount(farm)
+  // The ray meets the pot in front first, then the one behind it.
+  stage.pick = (_x, _y, targets) =>
+    [front.id, behind.id].flatMap((id) => targets.filter(({ userData }) => Number(userData.potId) === id))[0] ?? null
+  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: front.id })
+
+  scene.noteSheet(behind.id)
+  scene.tick(1 / 60)
+
+  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: behind.id })
+})
+
 test('a new layout frees everything the old land made for itself and keeps what is shared', () => {
   const { scene, stage } = mount()
   const old = geometries(stage.scene)
@@ -2236,6 +2252,27 @@ test('a round leg of more than a few seconds is walked at the hurried pace', () 
 
   expect(arrived).toEqual([far.id])
   expect(seconds).toBeLessThan(route.length * 0.16)
+})
+
+test('a round leg too long to hurry over in a few seconds is still walked in them, from the far side of the farm', () => {
+  const { scene } = mount()
+  const [near] = demoFarm.pots
+  const from = { x: 31, y: 2 }
+  scene['walker'].stand(from)
+  const route = visitRoute(demoFarm, blockedTiles(demoFarm), from, near) ?? []
+  const arrived: number[] = []
+  offs.push(bridge.on('round-at', (potId) => arrived.push(potId)))
+  expect(route.length * 0.12).toBeGreaterThan(4)
+
+  scene.stopAt([near.id])
+  let seconds = 0
+  while (!arrived.length && seconds < 30) {
+    scene.tick(1 / 30)
+    seconds += 1 / 30
+  }
+
+  expect(arrived).toEqual([near.id])
+  expect(seconds).toBeLessThan(4)
 })
 
 const reachOf = () => {

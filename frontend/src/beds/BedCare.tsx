@@ -4,7 +4,7 @@ import type { BedPlanting, FarmBed, Quest, TodayPlant, TodayPot } from '../api/t
 import { ChevronIcon, JournalIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { Button, Confirm, ErrorText, Pill } from '../components/ui'
-import { type Answer, type CareEvents, HarvestCard, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
+import { type Answer, type CareEvents, HarvestCard, harvestNow, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
 import { History, useWateredToday } from '../garden/History'
 import { JournalSheet } from '../garden/Journal'
 import { PhotoInput } from '../garden/PhotoInput'
@@ -110,11 +110,12 @@ function BedMap({ bed, planting }: { bed: Pick<FarmBed, 'w' | 'h'>; planting: Be
 
 function PlantingDetail({ pot, plant, planting, onToast }: Grown & { pot: TodayPot } & Pick<CareEvents, 'onToast'>) {
   const [journal, setJournal] = useState(false)
+  const harvest = harvestNow(plant)
   return (
     <>
       <StageSelect potId={pot.id} plant={plant} caption="Stage" />
       <Expected plant={plant} />
-      {plant.harvest && <HarvestCard potId={pot.id} plant={plant} harvest={plant.harvest} planting={planting.count} onToast={onToast} />}
+      {harvest && <HarvestCard potId={pot.id} plant={plant} harvest={harvest} planting={planting.count} onToast={onToast} />}
       <div className="flex flex-wrap gap-2">
         <Button className="flex-1" onClick={() => setJournal(true)}>
           <JournalIcon size={20} className="text-wood" />
