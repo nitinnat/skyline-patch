@@ -15,7 +15,7 @@ from app.quests.economy import MAX_INTERVAL_DAYS
 from app.quests.rules import PotFacts, rained_on
 from app.weather import client
 from app.weather.client import DayWeather, fetch_daily
-from app.weather.service import OUTLOOK_DAYS, QUEST_DAYS_AHEAD, get_weather, retry_at
+from app.weather.service import OUTLOOK_DAYS, QUEST_DAYS_AHEAD, forget_forecast, get_weather, retry_at
 from tests.fakes import forecast_body
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "open_meteo.json").read_text())
@@ -305,6 +305,21 @@ async def test_a_forecast_for_a_day_now_past_is_replaced_by_the_measured_value(s
 
     assert forecast[rainy].precip_in == 0.6 and rained_on(pot, forecast, rainy)
     assert measured[rainy].precip_in == 0.0 and not rained_on(pot, measured, rainy)
+
+
+async def test_a_moved_garden_still_waters_by_the_rain_that_fell_before_the_move(session, garden, meteo):
+    yesterday = TODAY - timedelta(days=1)
+    pot = PotFacts(1, PotSize.M, False, 1.0, Sun.SE, True, (), None, None, TODAY, ())
+    meteo.answer = forecast_body(TODAY, precip_in={-1: 0.6})
+    await get_weather(session, garden, NOW, meteo.http)
+    garden.latitude = 41.0
+    await forget_forecast(session, garden, NOW, garden.timezone)
+    meteo.answer = FAILURES["server error"]
+
+    weather = await get_weather(session, garden, NOW, meteo.http)
+
+    assert garden.moved_on == TODAY
+    assert list(weather) == WINDOW[:30] and rained_on(pot, weather, yesterday)
 
 
 async def test_today_is_the_gardens_date(session, garden, meteo):

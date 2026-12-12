@@ -72,8 +72,9 @@ async def load_pot_facts(
     """Every date is a garden date and none is after `today`. A plant's growth outlook runs from the day its stage
     was last set, else the day it was planted; indoors the weather outside does not slow it. Outdoors it grows
     through every day of weather the garden has stored, and a day with none grows as the garden's typical weather
-    for it allows, once the garden has any weather to go on. A reader with no use for the growth outlooks leaves
-    them out with `growth`."""
+    for it allows, once the garden has any weather to go on. A garden that moved has only the weather since its
+    move to go on, as the days before it were recorded at another place. A reader with no use for the growth
+    outlooks leaves them out with `growth`."""
 
     def day_of(at: datetime) -> date:
         return min(garden_today(garden.timezone, at), today)
@@ -115,7 +116,12 @@ async def load_pot_facts(
     }
 
     started = await planting_starts(session, garden)
-    recorded = await stored_days(session, garden, date.min, today) | weather if growth else {}
+    recorded = {}
+    if growth:
+        since = garden.moved_on or date.min
+        recorded = await stored_days(session, garden, since, today) | {
+            day: weather[day] for day in weather if day >= since
+        }
     typical = typical_means(recorded, garden.latitude) if recorded else None
 
     def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
