@@ -8,7 +8,7 @@ import { partsLoader } from './buildingModels'
 import { groundTiles, instanced, placed } from './farmLand'
 import { TREE } from './farmModels'
 import { type Links, pathLinks } from './landscape'
-import { outline, shadowTwin, slim } from './slim'
+import { farTwin, outline, shadowTwin, slim } from './slim'
 import { farmPath, yardKit } from './yardModels'
 
 // Surfaces repeat every two tiles, so a pattern never lines up with the grid.
@@ -357,8 +357,9 @@ const CASTERS = ['hedge', 'box', 'shrub', 'conifer', 'crown', 'tuft']
 const turnOf = (tile: LandscapeTile, salt: string) => rng(hash(`${salt}:${tile.x},${tile.y}`))
 
 // Everything laid on the farm in Arrange's landscaping, built once per landscape: each painted surface and each path is
-// one merged mesh, and the border flowers, hedges, edging stones and scenery plants are instanced. The materials and
-// textures are made once for the season and kept until `dispose`; each rebuild frees only its own geometry and buffers.
+// one merged mesh, and the border flowers, hedges, edging stones and scenery plants are instanced, the heaviest of them
+// drawn from the coarser `<part>Far` their files hold when the view zooms far out. The materials and textures are made
+// once for the season and kept until `dispose`; each rebuild frees only its own geometry and buffers.
 export class Landscape {
   readonly group = new THREE.Group()
   private readonly surfaces = new Map<string, THREE.MeshStandardMaterial>()
@@ -368,12 +369,20 @@ export class Landscape {
   private readonly flat = new THREE.MeshStandardMaterial({ roughness: 1 })
   private readonly bark: THREE.MeshStandardMaterial
   private readonly geometries: Record<string, THREE.BufferGeometry>
+  private readonly fars: Map<string, THREE.BufferGeometry>
   private readonly outlines: Map<string, THREE.BufferGeometry>
+  private readonly distant: [THREE.InstancedMesh, THREE.BufferGeometry][] = []
 
   constructor(private readonly look: WorldLook) {
     this.kerb = new THREE.MeshStandardMaterial({ color: LANDSCAPE.kerb, roughness: 1 })
     this.bark = new THREE.MeshStandardMaterial({ color: look.bark, roughness: 0.85, vertexColors: true })
     this.geometries = Object.fromEntries(Object.entries(PARTS).map(([key, part]) => [key, drawable(part)]))
+    this.fars = new Map(
+      Object.entries(PARTS).flatMap(([key, [file, part]]) => {
+        const far = files.parts(file)?.get(`${part}Far`)
+        return far ? [[key, slim(far)]] : []
+      }),
+    )
     this.outlines = new Map(
       CASTERS.map((key) => {
         const [file, part] = PARTS[key]
@@ -416,6 +425,7 @@ export class Landscape {
     this.border(of('flower_border'))
     this.edges(of('hedge'), of('edging'))
     this.plants(of('box_shrub'), of('flowering_shrub'), of('conifer'), of('ornamental_tree'))
+    for (const [mesh, far] of this.distant.splice(0)) this.group.add(farTwin(mesh, far))
   }
 
   // The farm's own path, built with the landscaping so it opens to each path laid beside it: authored pieces from the
@@ -427,13 +437,16 @@ export class Landscape {
     this.group.add(kit ? farmPath(kit, farm, tiles) : groundTiles('path', tiles, 0.008, this.look.ground.path, this.flat))
   }
 
-  // A caster with an outline hands its shadow to a twin drawn from it.
+  // A caster with an outline hands its shadow to a twin drawn from it, and a part with a far version its view zoomed
+  // far out, once its colours are set.
   private add(name: string, material: THREE.Material, count: number, shadow = false) {
     const mesh = instanced(this.geometries[name], material, count, shadow)
     mesh.name = `landscape-${name}`
     this.group.add(mesh)
     const shape = this.outlines.get(name)
     if (shadow && shape) this.group.add(shadowTwin(mesh, shape))
+    const far = this.fars.get(name)
+    if (far) this.distant.push([mesh, far])
     return mesh
   }
 
@@ -540,6 +553,6 @@ export class Landscape {
       material.dispose()
     }
     for (const material of [this.kerb, this.leaves, this.matte, this.flat, this.bark]) material.dispose()
-    for (const geometry of [...Object.values(this.geometries), ...this.outlines.values()]) geometry.dispose()
+    for (const geometry of [...Object.values(this.geometries), ...this.fars.values(), ...this.outlines.values()]) geometry.dispose()
   }
 }

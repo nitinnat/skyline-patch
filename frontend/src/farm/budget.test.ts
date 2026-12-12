@@ -8,7 +8,7 @@ import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhou
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
-import { createLightRig, lightFor } from '../world/light'
+import { createLightRig, lightFor, SHADOW_ONLY } from '../world/light'
 import { now, runMotion } from '../world/motion'
 import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
@@ -41,6 +41,7 @@ import { loadCatModel } from '../world/catBody'
 import { loadTreeModels } from './treeModels'
 import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
+import { tierFor } from './slim'
 import { authoredDetail, DETAIL_KINDS, loadMeadowModels } from './meadowModels'
 
 beforeEach(() => serveModels())
@@ -160,7 +161,7 @@ async function measure(
   height: number,
   season: Season,
   farm = fullFarm(),
-  view: 'home' | 'above' | 'farthest' | 'whole' = 'home',
+  view: 'home' | 'above' | 'nearest' | 'farthest' | 'whole' = 'home',
   react?: (scene: FarmScene3D) => void,
   sky: keyof typeof SKIES = 'storm',
 ) {
@@ -219,7 +220,7 @@ async function measure(
     else if (isLiving(key)) expect(animatedModel(key), `the ${key} measured is the authored one`).not.toBe(livingModel(key))
     else expect(stage.scene.getObjectByName(key)?.children[0], `the ${key} measured is the authored one`).toHaveProperty('material', TINT)
   stage.scene.traverse((part) => {
-    if (part instanceof THREE.InstancedMesh && part.name.startsWith('landscape-') && part.layers.isEnabled(0))
+    if (part instanceof THREE.InstancedMesh && part.name.startsWith('landscape-') && !part.layers.isEnabled(SHADOW_ONLY))
       expect(Math.min(...part.geometry.getAttribute('color').array), `the ${part.name} measured is the authored one`).toBeLessThan(1)
   })
   run(20)
@@ -227,8 +228,8 @@ async function measure(
     react(scene)
     run(0.4)
   }
-  if (view === 'farthest') {
-    scene.zoomBy(1e6)
+  if (view === 'farthest' || view === 'nearest') {
+    scene.zoomBy(view === 'farthest' ? 1e6 : 1e-6)
     run(0.1)
   }
   if (view === 'whole') {
@@ -251,7 +252,16 @@ async function measure(
     if (part instanceof THREE.Mesh && named === stage.scene) unnamed.add(`${part.geometry.type} ${part.geometry.index?.count ?? 0}`)
   })
   const tally = new Map<string, DrawCount>()
-  return { ...countDraws(stage.scene, stage.camera, tally), visitors: authored.length, authored: authored.sort(), unnamed: [...unnamed].sort(), tally }
+  const [close, closeTally] = [stage.camera.clone(), new Map<string, DrawCount>()]
+  tierFor(close, 1)
+  return {
+    ...countDraws(stage.scene, stage.camera, tally),
+    upClose: { ...countDraws(stage.scene, close, closeTally), tally: closeTally },
+    visitors: authored.length,
+    authored: authored.sort(),
+    unnamed: [...unnamed].sort(),
+    tally,
+  }
 }
 
 test.each(
@@ -454,10 +464,22 @@ test.each([
 })
 
 
-const heaviest = (tally: Map<string, DrawCount>) =>
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('at the home view and the nearest zoom the worst farm draws no far version on a %s', async (_size, width, height) => {
+  for (const view of ['home', 'nearest'] as const) {
+    const { calls, triangles, upClose } = await measure(width, height, 'summer', underCloth(worstFarm()), view)
+    console.info(`[budget] ${view} ${width}x${height}: ${calls} calls, ${triangles} triangles`)
+
+    expect({ calls, triangles }).toEqual({ calls: upClose.calls, triangles: upClose.triangles })
+  }
+})
+
+const heaviest = (tally: Map<string, DrawCount>, by: keyof DrawCount = 'calls', top = 12) =>
   [...tally]
-    .sort((a, b) => b[1].calls - a[1].calls)
-    .slice(0, 12)
+    .sort((a, b) => b[1][by] - a[1][by])
+    .slice(0, top)
     .map(([part, { calls, triangles }]) => `${part} ${calls} (${triangles})`)
     .join(', ')
 
@@ -468,8 +490,13 @@ test.each(
   ] as const),
 )('the worst farm, every bed under cloth, zoomed all the way out and over the whole farm stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
   for (const view of ['farthest', 'whole'] as const) {
-    const { calls, triangles, tally } = await measure(width, height, season, underCloth(worstFarm()), view)
-    console.info(`[budget] zoomed out (${view}) ${season} ${width}x${height}: ${calls} calls, ${triangles} triangles`)
+    const { calls, triangles, tally, upClose } = await measure(width, height, season, underCloth(worstFarm()), view)
+    console.info(
+      `[budget] zoomed out (${view}) ${season} ${width}x${height}: ${calls} calls, ${triangles} triangles, ` +
+        `${upClose.triangles} with the near versions; most: ${heaviest(tally, 'triangles', 5)}`,
+    )
+    expect(calls, 'the far versions draw in place of the near ones, never beside them').toBe(upClose.calls)
+    expect(seen({ triangles, calls, tally }, LANDSCAPE), 'the landscaping draws its far versions').toBeLessThan(seen(upClose, LANDSCAPE) * 0.65)
 
     expect(
       calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles * 0.9,

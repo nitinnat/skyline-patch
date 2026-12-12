@@ -94,6 +94,7 @@ import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
+import { tierFor } from './slim'
 import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
 import { BedFlash } from '../beds/bedFlash'
@@ -792,6 +793,7 @@ export class FarmScene3D implements Surface {
     camera.position.set(eye.x, eye.y, eye.z)
     camera.lookAt(focus.x, 0, focus.z)
     camera.updateMatrixWorld()
+    tierFor(camera, distance / nearestFor(aspect))
     const marks = pot ? [...this.models.values()].flatMap(({ userData }) => userData.marker ?? []) : []
     return this.stage.snapshot(camera, POSTCARD.width, POSTCARD.height, {
       hide: [this.overlay.group, ...marks],
@@ -1615,6 +1617,7 @@ export class FarmScene3D implements Surface {
     camera.far = distance * 6
     camera.updateProjectionMatrix()
     scene.userData.zoom = distance / nearestFor(this.camera.aspect())
+    tierFor(camera, scene.userData.zoom)
     if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)
