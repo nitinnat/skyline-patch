@@ -26,7 +26,7 @@ LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Loo
            "reason": "How does the basil look today?", "reward_coins": 5, "status": "open",
            "check_back": False}
 PROTECT = {"id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
-           "reason": "Low of 28F coming, it suffers below 40F.", "reward_coins": 15,
+           "reason": "Low of 28°F coming, it suffers below 40°F.", "reward_coins": 15,
            "status": "open", "check_back": False}
 FROST = {"temp_min_f": {1: 28.0}}
 NOON, FOUR, EIGHT = DEFAULT_NOW, DEFAULT_NOW + timedelta(hours=4), DEFAULT_NOW + timedelta(hours=8)
@@ -197,7 +197,7 @@ async def test_headline_frost(client, plant, frosty_http):
     assert payload["weather"]["temp_min_f"] == 50.0
     assert payload["quests"][1] == {
         "id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
-        "reason": "Low of 28F coming, it suffers below 40F.", "reward_coins": 15, "status": "open",
+        "reason": "Low of 28°F coming, it suffers below 40°F.", "reward_coins": 15, "status": "open",
         "check_back": False,
     }
     assert kinds(payload) == {"water", "protect", "look_in"}
@@ -291,6 +291,19 @@ async def test_a_protect_quest_is_withdrawn_when_its_reason_goes(client, session
         (D, QuestKind.look_in, QuestStatus.open),
     ]
     assert moved(caplog) == ["withdrawn=0 reopened=0", "withdrawn=1 reopened=0"]
+
+
+async def test_an_open_protect_quest_quotes_the_latest_forecast(client, session, plant, set_now, set_weather):
+    set_weather(**FROST)
+    await today(client)
+    set_weather(temp_min_f={1: 31.0})
+    set_now(FOUR)
+
+    afternoon = await today(client)
+
+    assert afternoon["quests"] == [WATER, PROTECT | {"reason": "Low of 31°F coming, it suffers below 40°F."},
+                                   LOOK_IN | {"id": 3}]
+    assert await quests_of(session, QuestKind.protect) == [(2, QuestStatus.open)]
 
 
 async def test_a_withdrawn_protect_quest_reopens_when_the_frost_returns(

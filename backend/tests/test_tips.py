@@ -32,7 +32,7 @@ def test_drooping_reads_the_watering_interval():
 
 def test_crispy_edges_read_the_light_and_heat_limit():
     assert "softer light" in care_tip("crispy_edges", "fern", profile(Category.generic, light="shade"))
-    assert "above 90F" in care_tip("crispy_edges", "tomato", profile(Category.fruiting, hi=90))
+    assert "above 90°F" in care_tip("crispy_edges", "tomato", profile(Category.fruiting, hi=90))
 
 
 def test_pests_on_something_eaten_stay_with_plain_water():

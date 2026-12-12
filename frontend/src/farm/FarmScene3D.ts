@@ -312,12 +312,7 @@ export class FarmScene3D implements Surface {
     this.view = canvas.getBoundingClientRect()
     this.resize = new ResizeObserver(() => (this.view = canvas.getBoundingClientRect()))
     this.resize.observe(canvas)
-    this.camera = new FarmCamera(
-      () => this.view,
-      () => {
-        if (!this.shot) this.frameHome()
-      },
-    )
+    this.camera = new FarmCamera(() => this.view)
     this.walker = new HeroWalker(
       farmGround(farm, this.blocked),
       pointOf(farm.layout.spawn),

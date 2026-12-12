@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.models import Garden, WeatherDay
+from app.outside import OPEN_METEO
 from app.weather.client import FORECAST_DAYS, PAST_DAYS, Current, DayWeather, fetch_current, fetch_daily
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,7 @@ async def stored_days(session: AsyncSession, garden: Garden, since: date, until:
 
 
 async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> None:
+    OPEN_METEO.draw(now)
     try:
         days = await fetch_daily(garden.latitude, garden.longitude, garden.timezone, http)
     except httpx.HTTPStatusError as exc:
@@ -126,6 +128,7 @@ async def current_weather(garden: Garden, now: datetime, http: httpx.AsyncClient
     cached = current_cache.get(garden.id)
     if cached is not None and cached[0] == place and now < cached[2]:
         return cached[1]
+    OPEN_METEO.draw(now)
     try:
         current = await fetch_current(garden.latitude, garden.longitude, garden.timezone, http)
     except httpx.HTTPStatusError as exc:

@@ -23,8 +23,8 @@ const seasonName = (season: Season, start: string, year: number) =>
 
 const card = 'flex min-h-[4.5rem] w-full items-center gap-3 rounded-card p-2 text-left ring-1 ring-line'
 
-// A plant that still grows opens its journal. One since removed opens nothing, so it shows its whole name, and says
-// where it grew and how it ended.
+// Every row says where the plant grows or grew. A plant that still grows opens its journal. One since removed opens
+// nothing, so it shows its whole name, and says how it ended.
 function Row({ row, year, onOpen }: { row: Harvested; year: number; onOpen?: () => void }) {
   const { plant, place, removed, first_on, last_on } = row
   const facts = (
@@ -35,11 +35,9 @@ function Row({ row, year, onOpen }: { row: Harvested; year: number; onOpen?: () 
         <span className="text-xs font-bold text-ink-soft">
           {first_on === last_on ? day(first_on) : `${day(first_on)} to ${day(last_on)}`}
         </span>
-        {removed && (
-          <span className="text-xs text-pretty text-ink-soft">
-            {place}, {REMOVED[removed.how]} {dayIn(removed.on, year)}
-          </span>
-        )}
+        <span className="text-xs text-pretty text-ink-soft">
+          {removed ? `${place}, ${REMOVED[removed.how]} ${dayIn(removed.on, year)}` : place}
+        </span>
       </span>
       <span className="grid shrink-0 justify-items-end gap-0.5">
         <span className="tabular font-display text-xl leading-none font-semibold">{row.count}</span>
