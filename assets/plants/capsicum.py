@@ -8,7 +8,7 @@ bell = pepper(GREEN, RED, .13, lobes=4, depth=.13, sides=12, stalk=.2, profile=[
 
 
 # A capsicum is the chilli's height and spread (24 by 18 in); its broad oval leaves make it the fuller of the two.
-SHAPE = {"lengths": (.12, .4, .16), "angle": 15, "rise": 18}
+SHAPE = {"lengths": (.12, .4, .16), "angle": 21, "rise": 18}
 
 
 def build(plant, stage, look):
