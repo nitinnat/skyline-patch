@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from app.catalogue.schemas import Days, Growth
+from app.garden.climate import Typical, mean_f
 from app.garden.growth import GROWTH
 from app.models import Stage
 from app.weather.client import DayWeather
@@ -12,12 +13,16 @@ DAY = timedelta(days=1)
 # A day whose mean sits this far above the plant's cold limit grows a full day; cooler days grow a share of one.
 FULL_DAY_ABOVE_F = 20
 HORIZON = timedelta(days=7300)
+# A date that waits out more slow days of typical weather than this is named by its part of the month only.
+LEAN_DAYS = 14
+PARTS = ("early", "mid", "late")
 
 
 @dataclass(frozen=True)
 class Outlook:
     """An estimate only: the gardener's confirmed stage always wins. `seasonal` outlooks come from the plant's
-    flowering and harvest months, so their dates are month starts and ends."""
+    flowering and harvest months, so their dates are month starts and ends. A date on or after `rough_from` leans
+    on typical weather for the season, where the days before it had recorded or forecast weather."""
 
     stage: Stage
     flowers_on: date | None
@@ -25,17 +30,25 @@ class Outlook:
     harvest_until: date | None
     seasonal: bool = False
     all_year: bool = False
+    rough_from: date | None = None
 
 
 def middle(days: Days | None) -> float | None:
     return None if days is None else sum(days) / 2
 
 
-def growth_rate(day: DayWeather | None, cold_limit_f: int) -> float:
-    if day is None:
-        return 1.0
-    mean = (day.temp_min_f + day.temp_max_f) / 2
+def share_of_day(mean: float, cold_limit_f: int) -> float:
     return min(max((mean - cold_limit_f) / FULL_DAY_ABOVE_F, 0.0), 1.0)
+
+
+def growth_rate(day: DayWeather | None, cold_limit_f: int) -> float:
+    return 1.0 if day is None else share_of_day(mean_f(day), cold_limit_f)
+
+
+def pace(day: date, temps: Mapping[date, DayWeather], cold_limit_f: int, typical: Typical | None) -> float:
+    if day in temps or typical is None:
+        return growth_rate(temps.get(day), cold_limit_f)
+    return share_of_day(typical(day), cold_limit_f)
 
 
 def age_at_stage(growth: Growth, stage: Stage) -> float | None:
@@ -52,15 +65,23 @@ def age_at_stage(growth: Growth, stage: Stage) -> float | None:
 
 
 def reaching(
-    age: float, target: float, since: date, temps: Mapping[date, DayWeather], cold_limit_f: int
-) -> date | None:
-    day = since
+    age: float,
+    target: float,
+    since: date,
+    temps: Mapping[date, DayWeather],
+    cold_limit_f: int,
+    typical: Typical | None,
+) -> tuple[date | None, bool]:
+    """The day `age` reaches `target`, and whether getting there leans on typical weather."""
+    day, leaned = since, 0
     while age < target:
         if day - since > HORIZON:
-            return None
-        age += growth_rate(temps.get(day), cold_limit_f)
+            return None, False
+        grown = pace(day, temps, cold_limit_f, typical)
+        leaned += day not in temps and grown < 1
+        age += grown
         day += DAY
-    return day
+    return day, leaned > LEAN_DAYS
 
 
 def expected_stage(growth: Growth, confirmed: Stage, age: float) -> Stage:
@@ -75,23 +96,31 @@ def expected_stage(growth: Growth, confirmed: Stage, age: float) -> Stage:
 
 
 def by_days(
-    growth: Growth, stage: Stage, since: date, today: date, temps: Mapping[date, DayWeather], cold_limit_f: int
+    growth: Growth,
+    stage: Stage,
+    since: date,
+    today: date,
+    temps: Mapping[date, DayWeather],
+    cold_limit_f: int,
+    typical: Typical | None,
 ) -> Outlook | None:
     start = age_at_stage(growth, stage)
     flower, harvest = middle(growth.flower_days), middle(growth.harvest_days)
     if start is None or (flower is None and harvest is None):
         return None
 
-    def on(target: float | None) -> date | None:
-        return None if target is None else reaching(start, target, since, temps, cold_limit_f)
+    def on(target: float | None) -> tuple[date | None, bool]:
+        return (None, False) if target is None else reaching(start, target, since, temps, cold_limit_f, typical)
 
-    age = start + sum(growth_rate(temps.get(since + n * DAY), cold_limit_f) for n in range((today - since).days))
-    harvest_on, window = on(harvest), middle(growth.harvest_window_days)
+    age = start + sum(pace(since + n * DAY, temps, cold_limit_f, typical) for n in range((today - since).days))
+    reached = (flowers_on, _), (harvest_on, _) = on(flower), on(harvest)
+    window = middle(growth.harvest_window_days)
     return Outlook(
         expected_stage(growth, stage, age),
-        on(flower),
+        flowers_on,
         harvest_on,
         harvest_on + timedelta(days=window) if harvest_on and window is not None else None,
+        rough_from=min((day for day, rough in reached if rough), default=None),
     )
 
 
@@ -145,20 +174,27 @@ def outlook(
     temps: Mapping[date, DayWeather],
     cold_limit_f: int,
     south: bool = False,
+    typical: Typical | None = None,
 ) -> Outlook | None:
     """`stage` is the gardener's confirmed stage and `since` the day it was set. `temps` holds the days of weather
-    the plant grew through; a day missing from it counts as a typical growing day."""
+    the plant grew through. A day missing from it grows as the `typical` mean temperature for that day allows, and
+    as a full growing day when there is no `typical`, as for a plant indoors."""
     if growth is None:
         return None
     if (growth.flower_months or growth.harvest_months) and stage is not Stage.seedling:
         return by_season(growth, today, south)
-    return by_days(growth, stage, since, today, temps, cold_limit_f)
+    return by_days(growth, stage, since, today, temps, cold_limit_f, typical)
 
 
 def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
     def around(day: date) -> str:
-        named = f"{day:%B}" if found.seasonal else f"{day:%B} {day.day}"
-        return named if day.year == today.year or found.seasonal else f"{named}, {day.year}"
+        if found.seasonal:
+            return f"{day:%B}"
+        if found.rough_from and day >= found.rough_from:
+            named, year = f"{PARTS[min((day.day - 1) // 10, 2)]} {day:%B}", f" {day.year}"
+        else:
+            named, year = f"{day:%B} {day.day}", f", {day.year}"
+        return named if day.year == today.year else named + year
 
     first, crop = "" if found.seasonal else "first ", "fruit" if fruiting else "harvest"
     if found.all_year:

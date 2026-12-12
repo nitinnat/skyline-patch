@@ -13,13 +13,14 @@ from app.beds.rules import emerged_on, with_beds
 from app.beds.store import bed_facts, planting_starts
 from app.catalogue import get as catalogue_entry
 from app.clock import garden_today
+from app.garden.climate import typical_means
 from app.garden.deps import LIVE_PLANTS
 from app.garden.growth_model import Outlook, outlook
 from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
 from app.weather.client import DayWeather
-from app.weather.service import get_weather
+from app.weather.service import get_weather, stored_days
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +68,8 @@ def sheltered_spans(
 
 async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, weather: Weather) -> list[PotFacts]:
     """Every date is a garden date and none is after `today`. A plant's growth outlook runs from the day its stage
-    was last set, else the day it was planted; indoors the weather outside does not slow it."""
+    was last set, else the day it was planted; indoors the weather outside does not slow it. Outdoors, a day with
+    no weather grows as the garden's typical weather for it allows, once the garden has any weather to go on."""
 
     def day_of(at: datetime) -> date:
         return min(garden_today(garden.timezone, at), today)
@@ -109,6 +111,11 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
     }
 
     started = await planting_starts(session, garden)
+    typical = (
+        typical_means(await stored_days(session, garden, date.min, today) | weather, garden.latitude)
+        if weather
+        else None
+    )
 
     def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
         entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
@@ -123,6 +130,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
             {} if indoor else weather,
             plant.care_profile.min_temp_f,
             garden.latitude < 0,
+            None if indoor else typical,
         )
 
     sprouts = await expected_sprouts(session, garden, today)
