@@ -3,9 +3,11 @@ import { assert, expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { freeForDecoration } from './grid'
-import { worldLook } from '../world/palette'
+import { lightTone, worldLook } from '../world/palette'
 import { only } from '../world/season'
+import { planFarm } from './farmPlan'
 import { buildMeadow, grassAt, meadowGround, meadowPlan, overgrowthPlan } from './meadow'
+import { buildDecal } from './wildLand'
 
 const summer = worldLook(only('summer'))
 
@@ -72,6 +74,46 @@ test('the grass colour drifts over several tiles rather than changing tile by ti
 
   expect(range).toBeGreaterThan(0.06)
   expect(Math.max(...steps)).toBeLessThan(range / 3)
+})
+
+test('a mild winter lawn reads olive to green in full sun, never an ochre sheet', () => {
+  const winter = worldLook(only('winter'))
+  const { day, noon } = lightTone(only('winter'))
+  const light = new THREE.Color(day.sun)
+    .multiplyScalar(day.power * Math.sin(THREE.MathUtils.degToRad(noon)))
+    .add(new THREE.Color(day.sky).multiplyScalar(day.hemi))
+  const colour = new THREE.Color()
+  const hsl = { h: 0, s: 0, l: 0 }
+  const hues = Array.from({ length: 160 * 160 }, (_, n) =>
+    grassAt((n % 160) / 2, Math.floor(n / 160) / 2, winter.grass, colour).multiply(light).getHSL(hsl, THREE.SRGBColorSpace).h * 360,
+  )
+
+  expect(Math.min(...hues)).toBeGreaterThan(50)
+  expect(Math.max(...hues)).toBeLessThan(95)
+})
+
+test('the lawn and the land for sale both carry the grass-scale detail, one texture for the page', () => {
+  const winter = worldLook(only('winter'))
+  const [wild] = planFarm(demoFarm).wilds
+  assert(wild, 'the demo farm has no land for sale')
+  const compiled = (mesh: THREE.Mesh) => {
+    const [material] = [mesh.material].flat()
+    const shader = Object.assign(Object.create(null), {
+      uniforms: {},
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    })
+    material.onBeforeCompile(shader, Object.create(THREE.WebGLRenderer.prototype))
+    return shader
+  }
+  const ground = compiled(meadowGround(40, 30, [{ x: 0, y: 0 }], demoFarm.layout.rows, winter))
+  const decal = compiled(buildDecal(wild, winter))
+  const detail = ground.uniforms.uGrassDetail?.value
+
+  expect(detail).toBeInstanceOf(THREE.DataTexture)
+  expect(detail.wrapS).toBe(THREE.RepeatWrapping)
+  expect(decal.uniforms.uGrassDetail?.value).toBe(detail)
+  for (const { fragmentShader } of [ground, decal]) expect(fragmentShader).toContain('texture2D(uGrassDetail')
 })
 
 test('the ground is one mesh over the grass tiles and the detail is one instanced mesh per kind', () => {
