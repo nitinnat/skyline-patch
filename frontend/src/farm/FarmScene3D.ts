@@ -30,8 +30,8 @@ import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
-import { CLEAR, windVector } from '../world/weatherModel'
-import { bridge, type CellRect, type PlaceMode, type ViewInset } from './bridge'
+import { CLEAR, windEast } from '../world/weatherModel'
+import { bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
   cellIn,
@@ -57,7 +57,7 @@ import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './
 import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, FOV, frameGround, HERO_TALL, HORIZON } from './follow'
+import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -625,6 +625,10 @@ export class FarmScene3D implements Surface {
 
   setInset(inset: ViewInset) {
     this.camera.setInset(inset, this.frozen)
+  }
+
+  setSkyGap(gap: SkyGap) {
+    this.sky.gap(gap, this.view.width, this.view.height)
   }
 
   noteSheet(potId: number | null) {
@@ -1577,7 +1581,7 @@ export class FarmScene3D implements Surface {
       sun: this.stage.scene.userData.sun,
       glow: this.glow.level,
     })
-    this.sky.tick(dt, this.stage.scene.userData.sun, this.weather?.sky ?? CALM, windVector(this.weather?.look ?? CLEAR).x, reducedMotion())
+    this.sky.tick(dt, this.stage.scene.userData.sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion())
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -1602,10 +1606,7 @@ export class FarmScene3D implements Surface {
     camera.near = 0.3
     camera.far = distance * 6
     camera.updateProjectionMatrix()
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.near = distance * 1.5
-      scene.fog.far = distance * 4
-    }
+    if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)
     this.offerGrowth()
@@ -2146,6 +2147,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('set-weather', (now) => scene.setWeather(now)),
     bridge.on('set-ground', (ground) => scene.setGround(ground)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
+    bridge.on('set-sky-gap', (gap) => scene.setSkyGap(gap)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('move-decoration-result', ({ id, ok }) => scene.decorationResult(id, ok)),
     bridge.on('clear-selection', () => scene.clearSelection()),

@@ -6,11 +6,13 @@ import {
   eyeFor,
   farthestFor,
   fitDistance,
+  fogFor,
   footprint,
   frameGround,
   GIVE,
   groundAt,
   HERO_TALL,
+  HORIZON,
   nearestFor,
   reach,
   RIM,
@@ -224,4 +226,23 @@ test('a fling past the edge goes out a little, by less than the give, and spring
     expect(crossed).toBe(false)
     expect(state.at).toBeCloseTo(10, 2)
   }
+})
+
+test('under cloud the far woods fade into the haze of the horizon, while what the view looks at stays clear', () => {
+  const focus = { x: 20, z: 6 }
+  const depthOf = (z: number, distance: number) => distance + (focus.z - z) * Math.sin(TILT)
+  for (const distance of [12, 30, 60]) {
+    const [clear, overcast] = [0, 1].map((cloud) => {
+      const fog = { near: 0, far: 0 }
+      fogFor(fog, focus, distance, cloud)
+      return (z: number) => Math.max(0, (depthOf(z, distance) - fog.near) / (fog.far - fog.near))
+    })
+
+    expect(overcast(HORIZON.edge), 'the far woods').toBeGreaterThan(0.45)
+    expect(overcast(focus.z), 'what the view looks at').toBe(0)
+    expect(overcast(HORIZON.edge)).toBeGreaterThan(clear(HORIZON.edge) + 0.2)
+  }
+  const fog = { near: 0, far: 0 }
+  fogFor(fog, focus, 60, 0)
+  expect(fog).toEqual({ near: 90, far: 240 })
 })

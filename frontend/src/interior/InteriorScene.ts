@@ -12,11 +12,11 @@ import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { playLevelBurst, type Stage, type Theatre } from '../world'
 import { reducedMotion } from '../world/motion'
 import { type LightTone, lightTone } from '../world/palette'
-import { only, type Season } from '../world/season'
+import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { keep } from '../world/shared'
 import type { SunPhase } from '../world/sun'
-import { approach as ease, CLEAR, lookFor, type WeatherLook, windVector } from '../world/weatherModel'
+import { approach as ease, CLEAR, lookFor, type WeatherLook, windEast } from '../world/weatherModel'
 import { IndoorPlants } from './indoorPots'
 import { FurnishPlacer, type Room } from './furnishPlacer'
 import { Furnishing } from './furnishing'
@@ -179,7 +179,7 @@ export class InteriorScene {
     canvas: HTMLCanvasElement,
     private readonly interior: Interior,
     farm: FarmOut,
-    private readonly season: Season,
+    private readonly season: SeasonNow,
   ) {
     const { scene } = stage
     scene.fog = null
@@ -195,7 +195,7 @@ export class InteriorScene {
     })
     this.resize.observe(canvas)
     const { plan } = interior
-    this.sky = createSky(lightTone(only(season)))
+    this.sky = createSky(lightTone(season.mix))
     const shell = buildShell(plan, this.finishes)
     this.walls = shell.seen
     this.glow = doorGlow(plan)
@@ -274,7 +274,7 @@ export class InteriorScene {
   private restock() {
     const { goods } = this.interior
     if (!goods) return
-    const keys = goods.keys(this.farm, this.season)
+    const keys = goods.keys(this.farm, this.season.season)
     if (keys.join() === this.goodsKeys) return
     this.goodsKeys = keys.join()
     this.goods.removeFromParent()
@@ -661,7 +661,7 @@ export class InteriorScene {
     this.overhead.cloud = this.look.cloud
     this.overhead.fog = this.look.fog
     this.overhead.gloom = this.look.storm * 0.6
-    this.sky.tick(dt, sun, this.overhead, windVector(this.look).x, still)
+    this.sky.tick(dt, sun, this.overhead, windEast(this.look), still)
     const hedgeColor = mixed(this.hedgeMaterial.color, HEDGE, sun)
     hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), this.look.snow * 0.75)
     this.rainMaterial.opacity = Math.min(1, this.look.rain * 1.1)
@@ -730,7 +730,7 @@ export function startInterior(
   building: InteriorKey,
   farm: FarmOut,
   where: { latitude: number; longitude: number },
-  start: { furnishing: FurnishMode | null; arranging: boolean; season: Season },
+  start: { furnishing: FurnishMode | null; arranging: boolean; season: SeasonNow },
 ) {
   const { canvas } = theatre
   const stage = theatre.stage(where, { tone: INDOOR_LIGHT })

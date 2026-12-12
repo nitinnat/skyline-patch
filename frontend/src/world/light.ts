@@ -58,9 +58,17 @@ const overcast = (hex: number, cloud: number, flash = 0, gloom = 0) => {
 export const skyTint = (sun: SunPhase, [day, dusk, night]: [number, number, number], { cloud, flash, gloom = 0 }: Sky) =>
   overcast(blend(sun, day, dusk, night), cloud, flash, gloom)
 
-// Where the sun's light comes from, never from lower than the light can fall, and the moon's, opposite it.
+// Where the sun's light comes from, never from lower than the light can fall.
 export const sunward = (sun: SunPhase, tone: LightTone) => toward(sun.azimuth, Math.min(tone.noon, Math.max(sun.elevation, 14)))
-export const moonward = (sun: SunPhase) => toward((sun.azimuth + 180) % 360, 50)
+
+// The moon is always full and keeps opposite the sun's hour, but in the northern sky the view faces: it rises in the
+// east, stands due north at midnight and sets in the west, never nearer due east or west than 20 degrees.
+const MOON_SWING = 70
+export const moonward = (sun: SunPhase) => {
+  const opposite = sun.azimuth - 180
+  const north = Math.sign(opposite) * (90 - Math.abs(90 - Math.abs(opposite)))
+  return toward(THREE.MathUtils.clamp(north, -MOON_SWING, MOON_SWING), 50)
+}
 
 export function lightFor(
   sun: SunPhase,

@@ -19,7 +19,7 @@ export interface SkyWeather {
 export const CALM: SkyWeather = { cloud: 0, fog: 0, flash: 0, gloom: 0 }
 
 // The sun or the moon in the band: `x` from -1 at its west end to 1 at its east, `y` from the horizon to 1 at the top of
-// what shows of the band, and how brightly it shows.
+// the open sky, and how brightly it shows.
 export interface Disc {
   x: number
   y: number
@@ -41,7 +41,7 @@ export interface SkyLook {
 
 const ZENITH: [number, number, number] = [0x4f9be6, 0x35327a, 0x0b0e2c]
 const CLOUDS: [number, number, number] = [0xffffff, 0xffb894, 0x3a3f66]
-const MOON_HIGH = 0.62
+const MOON_HIGH = 0.8
 
 // The band shows the northern sky, so a light from the north half of it shows where it stands, east to the right, and
 // one from behind the view does not show: its shadows fall away up the screen.
@@ -70,12 +70,40 @@ export function skyFor(sun: SunPhase, { cloud, fog, flash, gloom }: SkyWeather, 
   }
 }
 
-// The height of the band's `y` 0 to 1 in clip space, where the screen is 2 high: what the HUD covers at the top.
+// The height of the band's `y` 0 to 1 in clip space, where the screen is 2 high.
 const SPAN = 0.36
 // How far each way along the ground's far edge the haze over it reaches, in tiles.
 const REACH = 400
-// How much of the band's half width the sun and the moon travel, which keeps them clear of its ends.
+// How much of the open sky's half width the sun and the moon travel, which keeps them clear of its ends.
 const SPREAD = 0.72
+// The radii of the moon and the sun, and how far below the open sky's top a disc's centre may rise.
+export const MOON_SIZE = 0.1
+export const SUN_SIZE = 0.115
+const HEADROOM = 0.13
+// How much open sky a disc needs, up and across, to show at all and to show whole: a gap little wider than the disc
+// would make it read as one more button.
+const ROOM: [number, number] = [0.12, 0.22]
+const WIDE: [number, number] = [0.45, 0.6]
+
+// The part of the band nothing covers, in the band's units: its west and east ends, its top and its bottom, which is
+// below the horizon when the opening reaches down to it.
+export interface OpenSky {
+  west: number
+  east: number
+  top: number
+  bottom: number
+}
+
+// Where a disc stands in the open sky, wholly inside it and above the horizon, and how brightly: none where the open
+// sky has no room for it.
+export function place({ x, y, shine }: Disc, { west, east, top, bottom }: OpenSky, into: THREE.Vector3) {
+  const half = (east - west) / 2
+  const low = Math.max(0, bottom + SUN_SIZE)
+  const high = top - HEADROOM - low
+  const reach = Math.min(half * SPREAD, half - SUN_SIZE)
+  const room = THREE.MathUtils.smoothstep(high, ...ROOM) * THREE.MathUtils.smoothstep(half, ...WIDE)
+  return into.set((west + east) / 2 + x * reach, low + y * high, shine * room)
+}
 
 // One mesh for an outdoor scene: a triangle over the whole screen at the far plane, and a strip lying on the last
 // `uDepth` tiles of ground before its north edge at `uEdge`, which thickens to the horizon's colour as the ground ends.
@@ -88,7 +116,6 @@ varying float vWide;
 varying float vPan;
 varying float vHaze;
 varying float vGround;
-varying float vTop;
 void main() {
   vec4 edge = projectionMatrix * viewMatrix * vec4(cameraPosition.x, 0.0, uEdge, 1.0);
   float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
@@ -99,10 +126,12 @@ void main() {
   vGround = ground;
   vSky = vec2(at.x / at.w * aspect, at.y / at.w - edge.y / edge.w) / ${SPAN};
   vWide = aspect / ${SPAN};
-  vTop = (1.0 - edge.y / edge.w) / ${SPAN};
   vPan = cameraPosition.x * 0.012;
   gl_Position = at;
 }`
+
+// The top of the windows' sky, in the band's units.
+const GLASS_TOP = 0.94
 
 // The windows of a room `uRoom` wide and deep show the band above the hills as one sky: it runs along the west wall,
 // the north wall and the east wall in turn, so the sun or the moon stands in the one window that faces it.
@@ -113,14 +142,12 @@ varying float vWide;
 varying float vPan;
 varying float vHaze;
 varying float vGround;
-varying float vTop;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vec3 facing = mat3(modelMatrix) * normal;
   float along = facing.z > 0.5 ? world.x : facing.x > 0.0 ? -world.z : uRoom.x + world.z;
   vSky = vec2((along - 0.5 * uRoom.x) * 1.1, 0.14 + uv.y * 0.8);
   vWide = 0.55 * (uRoom.x + uRoom.y) / ${SPREAD};
-  vTop = 0.94;
   vPan = 0.0;
   vHaze = 0.0;
   vGround = 0.0;
@@ -145,7 +172,6 @@ varying float vWide;
 varying float vPan;
 varying float vHaze;
 varying float vGround;
-varying float vTop;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -175,7 +201,7 @@ void main() {
   float y = max(vSky.y, 0.0);
   float soft = fwidth(vSky.y) * 1.5;
   vec3 color = mix(uHorizon, uZenith, 1.0 - exp(-1.7 * y));
-  float sunSide = 0.5 + 0.5 * clamp(uSun.x, -1.0, 1.0) * vSky.x / vWide;
+  float sunSide = 0.5 + 0.5 * clamp(uSun.x / (vWide * ${SPREAD}), -1.0, 1.0) * vSky.x / vWide;
   color += uGlowTint * uWarmth * sunSide * 2.6 * y * exp(-4.5 * y);
 
   vec2 grid = vSky * 24.0;
@@ -186,17 +212,14 @@ void main() {
   float twinkle = 0.72 + 0.28 * sin(uTime * (0.5 + 1.6 * hash(cell + 5.5)) + 40.0 * chosen);
   color += step(0.8, chosen) * smoothstep(size, size * 0.25, distance(grid, star)) * (0.4 + 3.0 * (chosen - 0.8)) * twinkle * uStars * smoothstep(0.08, 0.35, y);
 
-  float top = max(vTop, 0.35);
-  vec2 moonAt = vec2(uMoon.x * vWide * ${SPREAD}, uMoon.y * top);
-  float moonFar = distance(vSky, moonAt);
-  vec3 moon = vec3(0.9, 0.93, 1.0) * (1.25 - 0.3 * noise((vSky - moonAt) * 22.0 + 4.0));
+  float moonFar = distance(vSky, uMoon.xy);
+  vec3 moon = vec3(0.9, 0.93, 1.0) * (1.25 - 0.3 * noise((vSky - uMoon.xy) * 22.0 + 4.0));
   color += vec3(0.5, 0.6, 0.9) * uMoon.z * 0.18 * exp(-moonFar * moonFar * 20.0);
-  color = mix(color, moon, smoothstep(0.1 + soft, 0.1 - soft, moonFar) * uMoon.z);
+  color = mix(color, moon, smoothstep(${MOON_SIZE} + soft, ${MOON_SIZE} - soft, moonFar) * uMoon.z);
 
-  vec2 sunAt = vec2(uSun.x * vWide * ${SPREAD}, uSun.y * top);
-  float sunFar = distance(vSky, sunAt);
+  float sunFar = distance(vSky, uSun.xy);
   color += uGlowTint * uSun.z * 0.5 * exp(-sunFar * sunFar * 7.0) * smoothstep(0.0, 0.15, y);
-  color = mix(color, mix(uGlowTint, vec3(1.0), 0.55) * 1.7, smoothstep(0.115 + soft, 0.115 - soft, sunFar) * uSun.z);
+  color = mix(color, mix(uGlowTint, vec3(1.0), 0.55) * 1.7, smoothstep(${SUN_SIZE} + soft, ${SUN_SIZE} - soft, sunFar) * uSun.z);
 
   float billow = billows(vec2(vSky.x * 0.42 - uDrift, vSky.y * 1.5) * 1.9);
   float edge = mix(0.68, 0.14, uCloud);
@@ -253,30 +276,60 @@ export function createSky(tone: LightTone) {
   const moved = ({ cloud, fog, flash, gloom }: SkyWeather) =>
     cloud !== shown.cloud || fog !== shown.fog || flash !== shown.flash || gloom !== shown.gloom
 
+  let shownLook: SkyLook | undefined
   const show = (look: SkyLook) => {
+    shownLook = look
     uniforms.uHorizon.value.setHex(look.horizon)
     uniforms.uZenith.value.setHex(look.zenith)
     uniforms.uCloudTint.value.setHex(look.cloudTint)
     uniforms.uGlowTint.value.setHex(look.glowTint)
-    uniforms.uSun.value.set(look.sun.x, look.sun.y, look.sun.shine)
-    uniforms.uMoon.value.set(look.moon.x, look.moon.y, look.moon.shine)
     uniforms.uCloud.value = look.cloud
     uniforms.uStars.value = look.stars
     uniforms.uMist.value = look.mist
     uniforms.uWarmth.value = look.warmth
   }
+  // The opening at the top of the screen nothing covers, in clip space, and the open sky in the band that leaves.
+  const uncovered = { west: -1, east: 1, bottom: -1 }
+  const open: OpenSky = { west: -1, east: 1, top: 1, bottom: -1 }
+  const stand = () => {
+    if (!shownLook) return
+    place(shownLook.sun, open, uniforms.uSun.value)
+    place(shownLook.moon, open, uniforms.uMoon.value)
+  }
+  const ground = new THREE.Vector3()
+  const frame = (camera: THREE.Camera) => {
+    const wide = camera.projectionMatrix.elements[5] / camera.projectionMatrix.elements[0] / SPAN
+    const horizon = ground.set(camera.position.x, 0, uniforms.uEdge.value).project(camera).y
+    open.west = uncovered.west * wide
+    open.east = uncovered.east * wide
+    open.top = (1 - horizon) / SPAN
+    open.bottom = (uncovered.bottom - horizon) / SPAN
+    stand()
+  }
+  backdrop.onBeforeRender = (_renderer, _scene, camera) => frame(camera)
 
   return {
     backdrop,
     glass,
+    // The band moves with the camera that draws it, so the backdrop places the discs afresh for each draw.
+    frame,
     // Where the ground ends to the north, and how many tiles before it the haze begins.
     horizon(edge: number, depth: number) {
       uniforms.uEdge.value = edge
       uniforms.uDepth.value = depth
     },
-    // The size of the room whose windows the glass is in.
+    // The gap the HUD leaves at the top of a screen `width` by `height`, in pixels. The sun and the moon keep to it.
+    gap({ left, right, bottom }: { left: number; right: number; bottom: number }, width: number, height: number) {
+      uncovered.west = -1 + (2 * left) / Math.max(width, 1)
+      uncovered.east = -1 + (2 * right) / Math.max(width, 1)
+      uncovered.bottom = 1 - (2 * bottom) / Math.max(height, 1)
+    },
+    // The size of the room whose windows the glass is in, all of whose sky is open.
     room(width: number, depth: number) {
       uniforms.uRoom.value.set(width, depth)
+      const half = (0.55 * (width + depth)) / SPREAD
+      Object.assign(open, { west: -half, east: half, top: GLASS_TOP, bottom: -1 })
+      stand()
     },
     // The sky is drawn afresh only when the sun or the weather has moved. `wind` is how fast the air blows east.
     tick(dt: number, sun: SunPhase | undefined, weather: SkyWeather, wind: number, still: boolean) {
@@ -284,6 +337,7 @@ export function createSky(tone: LightTone) {
         lit = sun
         Object.assign(shown, weather)
         show(skyFor(sun, weather, tone))
+        stand()
       }
       if (still) return
       uniforms.uDrift.value += dt * (DRIFT + BLOWN * wind)

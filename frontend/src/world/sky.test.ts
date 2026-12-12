@@ -1,8 +1,10 @@
+import * as THREE from 'three'
 import { expect, test } from 'vitest'
+import { eyeFor, FOV, HORIZON } from '../farm/follow'
 import { lightFor, moonward, sunward } from './light'
 import { lightTone, SUMMER_LIGHT } from './palette'
 import { only } from './season'
-import { createSky, skyFor } from './sky'
+import { createSky, MOON_SIZE, place, skyFor, SUN_SIZE } from './sky'
 import { type SunPhase, sunPhase } from './sun'
 
 const at = (iso: string) => sunPhase(40, -100, new Date(iso))
@@ -68,14 +70,94 @@ test('the sun shows on the side its light comes from, and not at all when it sta
   expect(skyFor(SUNRISE, OVERCAST).sun.shine).toBeLessThan(0.2)
 })
 
-test('the moon shows at night on the side its light comes from, and not when that is behind the view', () => {
-  const evening = skyFor(EVENING, CLEAR)
+test('the moon rises in the east, stands due north at midnight and sets in the west, where its light comes from', () => {
+  const [evening, midnight, summer] = [EVENING, MIDNIGHT, NIGHT].map((sun) => skyFor(sun, CLEAR).moon)
+  const dawn = skyFor({ ...EVENING, azimuth: 108 }, CLEAR).moon
 
-  expect(Math.sign(evening.moon.x)).toBe(Math.sign(moonward(EVENING)[0]))
-  expect(evening.moon.shine).toBeGreaterThan(0.5)
-  expect(evening.sun.shine).toBe(0)
-  expect(skyFor(MIDNIGHT, CLEAR).moon.shine).toBe(0)
+  expect(evening.x).toBeGreaterThan(0.5)
+  expect(dawn.x).toBeLessThan(-0.5)
+  expect(midnight.x).toBeCloseTo(0, 5)
+  expect(Math.abs(summer.x)).toBeLessThan(0.1)
+  for (const moon of [evening, dawn, midnight, summer]) expect(moon.shine).toBe(1)
+  for (const sun of [EVENING, MIDNIGHT, NIGHT]) {
+    expect(moonward(sun)[2], 'its shadows fall towards the view').toBeLessThan(0)
+    expect(Math.sign(moonward(sun)[0])).toBe(Math.sign(Math.round(skyFor(sun, CLEAR).moon.x * 1e6)))
+  }
+  expect(skyFor(EVENING, CLEAR).sun.shine).toBe(0)
   expect(skyFor(EVENING, OVERCAST).moon.shine).toBeLessThan(0.2)
+})
+
+test.each(Array.from({ length: 12 }, (_, k) => k + 1))('in month %i the moon shows all through a clear night', (month) => {
+  const night = Array.from({ length: 96 }, (_, k) => sunPhase(40, -100, new Date(Date.UTC(2026, month - 1, 15, 0, k * 15)))).filter(
+    (sun) => sun.night > 0.5,
+  )
+
+  expect(night.length).toBeGreaterThan(20)
+  for (const sun of night) expect(skyFor(sun, CLEAR).moon.shine).toBeGreaterThan(0.5)
+})
+
+test('the sun and the moon stand wholly in the open sky, inside its ends, below its top and above its bottom, or not at all', () => {
+  const into = new THREE.Vector3()
+  for (const top of [0, 0.3, 0.5, 0.8, 1.5])
+    for (const bottom of [-2, -0.05, 0.2])
+      for (const [west, east] of [[-1.3, 1.3], [-0.3, 0.4], [-3, 0.5], [0.2, 0.4]])
+        for (const x of [-1, -0.5, 0, 0.7, 1])
+          for (const y of [0.03, 0.4, 0.62, 0.85])
+            for (const size of [MOON_SIZE, SUN_SIZE]) {
+              const placed = place({ x, y, shine: 1 }, { west, east, top, bottom }, into)
+              if (placed.z === 0) continue
+              expect(placed.y + size).toBeLessThan(top)
+              expect(placed.y - size).toBeGreaterThanOrEqual(Math.min(bottom, -size))
+              expect(placed.x - size).toBeGreaterThanOrEqual(west)
+              expect(placed.x + size).toBeLessThanOrEqual(east)
+            }
+  const open = { west: -1.3, east: 1.3, top: 1, bottom: -2 }
+  expect(place({ x: 0, y: 0.62, shine: 0.8 }, open, into).z).toBe(0.8)
+  expect(place({ x: 0, y: 0.62, shine: 1 }, { ...open, top: 0.2 }, into).z).toBe(0)
+  expect(place({ x: 0, y: 0.62, shine: 1 }, { ...open, west: -0.1, east: 0.1 }, into).z).toBe(0)
+  expect(place({ x: 0, y: 0.62, shine: 1 }, { ...open, bottom: 0.7 }, into).z).toBe(0)
+})
+
+// The farm's camera zoomed out over the far woods on a screen `width` by `height`, and the horizon's height in clip space.
+const farView = (width: number, height: number) => {
+  const camera = new THREE.PerspectiveCamera(FOV, width / height, 0.3, 400)
+  const focus = { x: 20, z: 4 }
+  const eye = eyeFor(focus, 60)
+  camera.position.set(eye.x, eye.y, eye.z)
+  camera.lookAt(focus.x, 0, focus.z)
+  camera.updateMatrixWorld()
+  const horizon = new THREE.Vector3(eye.x, 0, HORIZON.edge).project(camera).y
+  return { camera, horizon }
+}
+const moonIn = (sky: ReturnType<typeof createSky>, camera: THREE.Camera) => {
+  sky.frame(camera)
+  return sky.backdrop.material.uniforms.uMoon.value.clone()
+}
+
+test('the moon stands in the gap the controls leave at the top of the screen, and hides when the gap has no room', () => {
+  const sky = createSky(SUMMER_LIGHT)
+  sky.horizon(HORIZON.edge, HORIZON.haze)
+  sky.tick(0, MIDNIGHT, CLEAR, 0, false)
+  const laptop = farView(1280, 800)
+  const phone = farView(430, 932)
+  const centre = (left: number, right: number) => (((left + right) / 1280 - 1) * (1280 / 800)) / 0.36
+
+  sky.gap({ left: 230, right: 1060, bottom: 800 }, 1280, 800)
+  const between = moonIn(sky, laptop.camera)
+  sky.gap({ left: 0, right: 1280, bottom: 800 }, 1280, 800)
+  const open = moonIn(sky, laptop.camera)
+  sky.gap({ left: 214, right: 277, bottom: 116 }, 430, 932)
+  const narrow = moonIn(sky, phone.camera)
+  sky.gap({ left: 0, right: 430, bottom: 40 }, 430, 932)
+  const shallow = moonIn(sky, phone.camera)
+
+  expect(laptop.horizon, 'the horizon is on the screen').toBeLessThan(0.9)
+  expect(between.z).toBe(1)
+  expect(between.x).toBeCloseTo(centre(230, 1060), 5)
+  expect(open.x).toBeCloseTo(0, 5)
+  expect(narrow.z).toBe(0)
+  expect(shallow.z).toBe(0)
+  sky.dispose()
 })
 
 const drawn = (sky: ReturnType<typeof createSky>) => {
