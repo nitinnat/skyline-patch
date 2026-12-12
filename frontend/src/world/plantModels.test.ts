@@ -106,10 +106,10 @@ describe('the model files', () => {
 
   const species = [...new Set(listed.filter((file) => !file.startsWith('forms/')).map((file) => file.split('/')[0]))]
   const GROWTH = [['growing', 'growing'], ['blooming', 'blooming'], ['blooming-fruit', 'blooming']] as const
+  const boxOf = async (path: string) =>
+    (await authoredMeshes(path)).reduce((all, { geometry }) => all.union(new Box3().setFromObject(new Mesh(geometry))), new Box3())
   const widthOf = async (path: string) => {
-    const size = (await authoredMeshes(path))
-      .reduce((all, { geometry }) => all.union(new Box3().setFromObject(new Mesh(geometry))), new Box3())
-      .getSize(new Vector3())
+    const size = (await boxOf(path)).getSize(new Vector3())
     return Math.max(size.x, size.z)
   }
 
@@ -122,10 +122,16 @@ describe('the model files', () => {
     })
   })
 
-  test.each([...families.chilli, ...families.capsicum].map(({ key, look }) => [key, look] as const))(
-    'a %s in flower and in fruit spreads no more than a fifth past its catalogue spread',
+  test.each([...families.chilli, ...families.capsicum, ...families.okra].map(({ key, look }) => [key, look] as const))(
+    'a %s stands at its catalogue height in every stage and spreads within a fifth of its catalogue spread',
     async (key, look) => {
-      for (const file of ['blooming', 'blooming-fruit']) expect(await widthOf(`${key}/${file}.glb`), file).toBeLessThanOrEqual(1.2 * plantSize(look, 'blooming').spread)
+      for (const [file, stage] of [...GROWTH, ['dormant', 'dormant'] as const]) {
+        const { height, spread } = plantSize(look, stage)
+        expect((await boxOf(`${key}/${file}.glb`)).max.y, `${file} height`).toBeCloseTo(height, 1)
+        const width = await widthOf(`${key}/${file}.glb`)
+        expect(width, `${file} spread`).toBeGreaterThanOrEqual(0.8 * spread)
+        expect(width, `${file} spread`).toBeLessThanOrEqual(1.2 * spread)
+      }
     },
   )
 })
