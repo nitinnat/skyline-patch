@@ -25,6 +25,12 @@ function build(farm: FarmOut, models: BedModels, index = 0) {
   return model
 }
 
+// One crop a bed, which is all a test about the cover needs and a fraction of the cost of building every crop.
+const planted = (): FarmOut => {
+  const farm = plantedBeds(demoFarm)
+  return { ...farm, pots: farm.pots.map((pot) => ({ ...pot, plants: pot.plants.slice(0, 1) })) }
+}
+
 const coverOf = (model: THREE.Object3D) => model.getObjectByName('bed-cover')
 const settle = (seconds = 1) => runMotion(now() + seconds)
 
@@ -66,11 +72,11 @@ test('a sheltered bed wears one cover the length and width of the bed, over its 
 })
 
 test('a bed out in the open has no cover', () => {
-  expect(coverOf(build(plantedBeds(demoFarm), fresh()))).toBeUndefined()
+  expect(coverOf(build(planted(), fresh()))).toBeUndefined()
 })
 
 test('a turned bed turns its cover with it', () => {
-  const farm = sheltered(plantedBeds(demoFarm))
+  const farm = sheltered(planted())
   farm.decorations = farm.decorations.map((decoration) => (decoration.id === farm.beds[0].decoration_id ? { ...decoration, turns: 1 } : decoration))
 
   const cover = coverOf(build(farm, fresh()))
@@ -88,7 +94,7 @@ test('every cover is one mesh in the one material all covers share, drawn in a s
 })
 
 test('answering Shelter unrolls the cover along the bed, and Bring back out rolls it away and takes it off', () => {
-  const farm = plantedBeds(demoFarm)
+  const farm = planted()
   const beds = fresh()
   build(farm, beds)
   beds.sweep()
@@ -119,7 +125,7 @@ test('a bed already sheltered when first drawn shows its cover at once', () => {
 
 test('with reduced motion the cover goes on and comes off at once', () => {
   window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
-  const farm = plantedBeds(demoFarm)
+  const farm = planted()
   const beds = fresh()
   build(farm, beds)
 
@@ -130,7 +136,7 @@ test('with reduced motion the cover goes on and comes off at once', () => {
 })
 
 test("a cover's geometry is freed when its bed is gone, when its crops outgrow it, and with the beds; the shared material with the beds", () => {
-  const farm = sheltered(plantedBeds(demoFarm))
+  const farm = sheltered(planted())
   const beds = new BedModels()
   const freed: string[] = []
   const watch = (model: THREE.Object3D, name: string) => {
