@@ -7,6 +7,7 @@ import { serveModels } from '../test/models'
 import { freedUnder, resourcesOf } from '../test/resources'
 import type { Stage } from '../world'
 import { modelFiles } from '../world/modelFiles'
+import { now, runMotion } from '../world/motion'
 import { only } from '../world/season'
 import { loadBuildingModels } from './buildingModels'
 import { FarmScene3D } from './FarmScene3D'
@@ -17,7 +18,7 @@ vi.mock('../world/hero', async (importOriginal) => ({
   buildHero: () => new Promise(() => {}),
 }))
 
-const AUTHORED = ['shed', 'shop'] as const
+const AUTHORED = ['shed', 'shop', 'cottage'] as const
 
 function serveBuildings() {
   serveModels('models/buildings/')
@@ -31,7 +32,7 @@ function serveBuildings() {
 const scenes: FarmScene3D[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 
-function mount() {
+function mount(farm = structuredClone(demoFarm)) {
   const stage: Stage = {
     scene: new THREE.Scene(),
     camera: new THREE.PerspectiveCamera(35, 800 / 600, 0.05, 400),
@@ -47,14 +48,14 @@ function mount() {
   }
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
-  const scene = new FarmScene3D(stage, canvas, structuredClone(demoFarm), { season: 'summer', progress: 0.5, mix: only('summer') })
+  const scene = new FarmScene3D(stage, canvas, farm, { season: 'summer', progress: 0.5, mix: only('summer') })
   scenes.push(scene)
   const standing = (name: string) => {
     const found = stage.scene.getObjectByName(name)
     if (!found) throw new Error(`No ${name} stands on the farm`)
     return found
   }
-  return { scene, standing }
+  return { scene, stage, standing }
 }
 
 const painted = (model: THREE.Object3D, material: THREE.Material) => {
@@ -77,9 +78,9 @@ test('with the models failing to load, the farm goes on drawing the buildings bu
   await loadBuildingModels()
 
   expect(AUTHORED.map(standing)).toEqual(before)
-  expect(before.map((model) => painted(model, TINT))).toEqual([[], []])
+  expect(before.map((model) => painted(model, TINT))).toEqual([[], [], []])
   expect(before.every((model) => model.children.length > 3)).toBe(true)
-  expect(warned.mock.calls.map(([message]) => message).sort()).toEqual(['[buildingModels] Could not load shed', '[buildingModels] Could not load shop'])
+  expect(warned.mock.calls.map(([message]) => message).sort()).toEqual(AUTHORED.map((name) => `[buildingModels] Could not load ${name}`).sort())
 })
 
 test('a model that failed to load is asked for again by the next farm, and the farm after that draws it', async () => {
@@ -90,14 +91,14 @@ test('a model that failed to load is asked for again by the next farm, and the f
   serveBuildings()
   const asked = asks()
   await loadBuildingModels()
-  expect(asks()).toBe(asked + 2)
+  expect(asks()).toBe(asked + AUTHORED.length)
 
   const { scene } = mount()
   scene.dispose()
   scenes.length = 0
   await loadBuildingModels()
 
-  expect(asks()).toBe(asked + 3)
+  expect(asks()).toBe(asked + AUTHORED.length + 1)
   const { standing } = mount()
   for (const name of AUTHORED) expect(painted(standing(name), TINT)).toHaveLength(2)
 })
@@ -110,6 +111,7 @@ test('the first land of a page that waited for the models draws the authored bui
 
   expect(standing('shed').children).toHaveLength(4)
   expect(standing('shop').children).toHaveLength(5)
+  expect(standing('cottage').children).toHaveLength(4)
   for (const name of AUTHORED) {
     expect(painted(standing(name), TINT)).toHaveLength(2)
     expect(lights(standing(name))).toHaveLength(1)
@@ -131,4 +133,29 @@ test('tearing the farm down frees the authored buildings, and the next farm draw
   const second = mount()
   for (const name of AUTHORED) expect(painted(second.standing(name), TINT)).toHaveLength(2)
   expect(asks()).toBe(asked)
+})
+
+test('an upgrade to the authored cottage is raised on its own, then the cottage stands whole with it', async () => {
+  serveBuildings()
+  await loadBuildingModels()
+  const { scene, stage, standing } = mount()
+  const body = (model: THREE.Object3D) => painted(model, TINT).filter((mesh) => mesh.layers.isEnabled(0))
+  const before = standing('cottage')
+  const start = now()
+
+  scene.showUpgrade(1)
+  runMotion(start + 0.5)
+  const raised = stage.scene.children[stage.scene.children.length - 1]
+  expect(body(raised)).toHaveLength(1)
+  expect(standing('cottage')).toBe(before)
+  const freed = freedUnder(raised)
+  const [shown, part] = [before, raised].map((model) => body(model)[0].geometry.index?.count ?? 0)
+
+  runMotion(start + 9)
+
+  expect(raised.parent).toBeNull()
+  expect(freed.size).toBeGreaterThan(0)
+  expect(standing('cottage')).not.toBe(before)
+  expect(body(standing('cottage'))[0].geometry.index?.count).toBe(shown + part)
+  expect(lights(standing('cottage'))).toHaveLength(1)
 })

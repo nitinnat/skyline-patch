@@ -12,9 +12,10 @@ AXES = {
     "+y": Vector((0, 1, 0)), "-y": Vector((0, -1, 0)),
     "+z": Vector((0, 0, 1)), "-z": Vector((0, 0, -1)),
 }
-# The parts the game draws with its own materials, or uses and never draws: glass that lights at dusk, lamp glass, the
-# plate its sign is painted on, and the plain hull that casts the building's shadow. Everything else is the Body.
-DRIVEN = ("Window", "Lamp", "Sign", "Shadow")
+# The parts the game draws with its own materials, or uses and never draws: glass that lights at dusk, lamp and lantern
+# glass, the plate its sign is painted on, and the plain hull that casts the building's shadow. Everything else is the
+# Body, or painted by the game in colours of its choosing.
+DRIVEN = ("Window", "Lamp", "Lantern", "Sign", "Shadow")
 
 
 def rgb(color):
@@ -53,6 +54,7 @@ class Building:
         self.warp = warp
         self.surfaces = {}
         self.anchors = {}
+        self.layer = None
 
     def tone(self, color, spread=.07):
         return lit(color, 1 + self.random.uniform(-spread, spread))
@@ -61,6 +63,8 @@ class Building:
         points = [Vector(v) for v in vertices]
         if weather and part == "Body":
             colors = [aged(color, p) for color, p in zip(colors, points)]
+        if self.layer:
+            part = f"{self.layer}_{part}"
         self.surfaces.setdefault(part, []).append(([self.warp(p) for p in points], faces, colors, smooth))
 
     def face(self, corners, colors, part="Body", weather=True):
@@ -125,7 +129,7 @@ class Building:
         self.surface(vertices, faces, colors, part, smooth=smooth, weather=weather)
 
     # A lumpy rounded mass, lighter on top: clipped foliage, a full sack.
-    def blob(self, centre, radii, color, sides=8, rings=4, lumps=.1):
+    def blob(self, centre, radii, color, sides=8, rings=4, lumps=.1, part="Body"):
         centre = Vector(centre)
         vertices, colors, faces = [centre - Vector((0, radii[1], 0))], [lit(color, .6)], []
         for k in range(1, rings + 1):
@@ -143,13 +147,14 @@ class Building:
             faces.extend(((0, 1 + i, 1 + after), (last, last - sides + after, last - sides + i)))
             for start in range(1, last - sides, sides):
                 faces.append((start + i, start + sides + i, start + sides + after, start + after))
-        self.surface(vertices, faces, colors, smooth=True, weather=False)
+        self.surface(vertices, faces, colors, part, smooth=True, weather=False)
 
     # Shingles in courses down one slope of a roof, from a ridge `length` long starting at `ridge` and running `along`,
     # to an eave `slope` away `down` it. Each is its own face with its lower corners clipped, a little off its
     # neighbours in width, length and lift, and dark where the course above overhangs it. A course shares one tone, so
-    # the roof reads as rows from far off.
-    def shingles(self, ridge, along, down, length, slope, colors, width=.3, exposure=.26, lift=.03, moss=(.42, .47, .3)):
+    # the roof reads as rows from far off. With `butts`, each shingle's lifted foot is closed by an upright dark edge,
+    # which snow lying on the roof leaves bare, so the courses still show under it.
+    def shingles(self, ridge, along, down, length, slope, colors, width=.3, exposure=.26, lift=.03, moss=(.42, .47, .3), butts=False):
         ridge, along, down = Vector(ridge), Vector(along).normalized(), Vector(down).normalized()
         flipped = along.cross(down).y > 0
         out = along.cross(down) * (1 if flipped else -1)
@@ -184,12 +189,19 @@ class Building:
                     corners.reverse()
                     shades.reverse()
                 self.face(corners, shades)
+                if butts:
+                    toes = [ridge + along * (a + clip) + down * reach, ridge + along * (b - clip) + down * reach]
+                    lip = [toes[0] + out * rise[0], toes[1] + out * rise[1], toes[1] + out * rise[1] - UP * ((rise[1] - .004) / out.y),
+                           toes[0] + out * rise[0] - UP * ((rise[0] - .004) / out.y)]
+                    if (lip[1] - lip[0]).cross(lip[3] - lip[0]).dot(down) < 0:
+                        lip.reverse()
+                    self.face(lip, [lit(color, .66)] * 2 + [lit(color, .44)] * 2)
             course += 1
 
     # A pitched roof from a ridge `length` long starting at `ridge` and running `along`, each slope reaching `run` out
     # to its eave: shingles `widths` wide on the two slopes, a ridge beam under ridge tiles, a `fascia` deep under each
     # eave, a barge board at each gable end in `rakes`, and the two plain slopes that cast its shadow.
-    def roof(self, ridge, along, length, run, pitch, colors, trim, widths=(.3, .3), exposure=.26, rakes=(True, True), fascia=.11):
+    def roof(self, ridge, along, length, run, pitch, colors, trim, widths=(.3, .3), exposure=.26, rakes=(True, True), fascia=.11, lift=.03, butts=False):
         ridge, along = Vector(ridge), Vector(along).normalized()
         slope = run / cos(pitch)
         tiles = round(length / .32)
@@ -201,7 +213,7 @@ class Building:
             down = flat * cos(pitch) - UP * sin(pitch)
             out = flat * sin(pitch) + UP * cos(pitch)
             eave = ridge + down * slope
-            self.shingles(ridge, along, down, length, slope + .03, colors, width, exposure)
+            self.shingles(ridge, along, down, length, slope + .03, colors, width, exposure, lift, butts=butts)
             self.box((length, fascia, .03), eave + along * length / 2 - UP * (fascia / 2 + .005) - flat * .015, trim,
                      Matrix.Rotation(atan2(flat.x, flat.z), 4, "Y"), bevel=.01, skip=("-z", "-y"), shade=(.8, 1))
             for end, away, shown in zip((ridge, ridge + along * length), (-along, along), rakes):
@@ -230,7 +242,10 @@ class Building:
     def anchor(self, name, at):
         self.anchors[name] = Vector(at)
 
+    # Parts made while a `layer` is set are named `<layer>_<part>` and stand under a node named for the layer, which the
+    # game shows or hides whole.
     def export(self):
+        layers = {}
         for part, surfaces in self.surfaces.items():
             vertices, faces, colors, smooth = [], [], [], []
             for points, polygons, pigments, soft in surfaces:
@@ -246,7 +261,7 @@ class Building:
                 face.use_smooth = soft
             material = bpy.data.materials.new(part)
             material.use_nodes = True
-            if part not in DRIVEN:
+            if part.split("_")[-1] not in DRIVEN:
                 layer = data.color_attributes.new(name="Pigment", type="BYTE_COLOR", domain="POINT")
                 for swatch, pigment in zip(layer.data, colors):
                     swatch.color_srgb = (*pigment, 1)
@@ -255,7 +270,14 @@ class Building:
                 color.layer_name = layer.name
                 material.node_tree.links.new(color.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
             data.materials.append(material)
-            bpy.context.collection.objects.link(bpy.data.objects.new(part, data))
+            mesh = bpy.data.objects.new(part, data)
+            bpy.context.collection.objects.link(mesh)
+            if "_" in part:
+                name = part.split("_")[0]
+                if name not in layers:
+                    layers[name] = bpy.data.objects.new(name, None)
+                    bpy.context.collection.objects.link(layers[name])
+                mesh.parent = layers[name]
             print(f"[building] {part} tris={sum(len(face) - 2 for face in faces)}")
         for name, at in self.anchors.items():
             marker = bpy.data.objects.new(name, None)

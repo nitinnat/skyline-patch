@@ -170,7 +170,7 @@ async function measure(
     loadHeroParts(),
     loadTreeModels(),
     ...leases.map(({ ready }) => ready),
-    ...['shed', 'shop'].map(buildingModelReady),
+    ...['shed', 'shop', 'cottage'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
   ])
   const canvas = document.createElement('canvas')
@@ -183,7 +183,7 @@ async function measure(
   scene.setWeather(SKIES[sky].weather)
   scene.frameHome()
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
-  for (const name of ['shed', 'shop'])
+  for (const name of ['shed', 'shop', 'cottage'])
     expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
   run(20)
   if (react) {
