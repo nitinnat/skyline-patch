@@ -16,9 +16,9 @@ from app.pairing import access
 from app.pairing import router as pairing_router
 from app.pairing.access import INGRESS_HEADER, allowed_host, device_name
 from tests.conftest import DEFAULT_NOW, INGRESS_SECRET
+from tests.photos import PNG
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1"
-PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
 
 
 @pytest.fixture

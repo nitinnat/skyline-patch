@@ -71,7 +71,7 @@ const GROUPS: Record<Grouped, Group> = {
   protect: {
     least: 2,
     title: (n, headline) => {
-      const plants = `${n === 2 ? 'both' : `all ${n}`} tender plants`
+      const plants = `${n === 2 ? 'both' : `all ${n}`} pots`
       return headline?.startsWith('Frost') ? `${headline}: shelter ${plants}` : `Shelter ${plants}`
     },
     note: 'Tap once when they are all covered.',

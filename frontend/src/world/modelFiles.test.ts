@@ -4,7 +4,7 @@ import { serveModels } from '../test/models'
 import { loadTreeModels } from '../farm/treeModels'
 import { loadHeroParts } from './hero'
 import { authoredParts, plantModelReady } from './plantModels'
-import { acquireVisitor } from './visitorModels'
+import { visitorAsset } from './visitorModels'
 
 const basil = { model: null, form: 'bushy_herb', catalogue_key: 'basil' }
 
@@ -21,9 +21,7 @@ test('a test that serves no models asks nothing of the network for them, and not
 
   expect(authoredParts(basil, 'growing', 'leaf')).toBeUndefined()
   await plantModelReady(basil, 'growing')
-  const robin = acquireVisitor('american_robin')
-  expect(await robin.ready).toBeNull()
-  robin.release()
+  expect(await visitorAsset('american_robin')).toBeNull()
   await expect(loadHeroParts()).rejects.toThrow('404')
   expect(await loadTreeModels()).toBeNull()
 
@@ -38,9 +36,7 @@ test('a test that serves models has them asked of its handlers', async () => {
   const { asked, stop } = requests()
 
   await plantModelReady({ model: null, form: 'fern', catalogue_key: 'mint' }, 'growing')
-  const wren = acquireVisitor('house_wren')
-  await wren.ready
-  wren.release()
+  await visitorAsset('house_wren')
 
   stop()
   expect(asked).toEqual(['/models/plants/mint/growing.glb', '/models/plants/forms/fern/growing.glb', '/models/visitors/house_wren.glb'])

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { afterEach, expect, test } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { planFarm } from '../farm/farmPlan'
 import { demoFarm } from '../test/handlers'
 import { plantedBeds } from '../test/beds'
+import { withoutModels } from '../test/models'
 import { now, runMotion } from '../world/motion'
 import { only } from '../world/season'
 import { BedModels, FRAME_H } from './bedModel'
@@ -24,6 +25,12 @@ function build(farm: FarmOut, models: BedModels, index = 0) {
   return model
 }
 
+// One crop a bed, which is all a test about the cover needs and a fraction of the cost of building every crop.
+const planted = (): FarmOut => {
+  const farm = plantedBeds(demoFarm)
+  return { ...farm, pots: farm.pots.map((pot) => ({ ...pot, plants: pot.plants.slice(0, 1) })) }
+}
+
 const coverOf = (model: THREE.Object3D) => model.getObjectByName('bed-cover')
 const settle = (seconds = 1) => runMotion(now() + seconds)
 
@@ -40,8 +47,18 @@ afterEach(() => {
   window.matchMedia = original
 })
 
+// Both beds sheltered from their first draw, built once for the tests that only look at them.
+const coveredBeds = new BedModels()
+let covered: THREE.Object3D[] = []
+beforeAll(() => {
+  withoutModels()
+  const farm = sheltered(plantedBeds(demoFarm, 'blooming'))
+  covered = [build(farm, coveredBeds, 0), build(farm, coveredBeds, 1)]
+})
+afterAll(() => coveredBeds.dispose())
+
 test('a sheltered bed wears one cover the length and width of the bed, over its tallest crop', () => {
-  const model = build(sheltered(plantedBeds(demoFarm, 'blooming')), fresh())
+  const [model] = covered
 
   const cover = coverOf(model)
   if (!(cover instanceof THREE.Mesh)) throw new Error('no cover')
@@ -55,11 +72,11 @@ test('a sheltered bed wears one cover the length and width of the bed, over its 
 })
 
 test('a bed out in the open has no cover', () => {
-  expect(coverOf(build(plantedBeds(demoFarm), fresh()))).toBeUndefined()
+  expect(coverOf(build(planted(), fresh()))).toBeUndefined()
 })
 
 test('a turned bed turns its cover with it', () => {
-  const farm = sheltered(plantedBeds(demoFarm))
+  const farm = sheltered(planted())
   farm.decorations = farm.decorations.map((decoration) => (decoration.id === farm.beds[0].decoration_id ? { ...decoration, turns: 1 } : decoration))
 
   const cover = coverOf(build(farm, fresh()))
@@ -70,19 +87,14 @@ test('a turned bed turns its cover with it', () => {
 })
 
 test('every cover is one mesh in the one material all covers share, drawn in a single pass', () => {
-  const farm = sheltered(plantedBeds(demoFarm))
-  const beds = fresh()
-
-  const covers = [build(farm, beds, 0), build(farm, beds, 1)].map(coverOf)
-
-  const [first, second] = covers.map((cover) => (cover instanceof THREE.Mesh ? cover.material : null))
+  const [first, second] = covered.map(coverOf).map((cover) => (cover instanceof THREE.Mesh ? cover.material : null))
   expect(first).toBeInstanceOf(THREE.Material)
   expect(second).toBe(first)
   expect(first instanceof THREE.Material && (first.side !== THREE.DoubleSide || first.forceSinglePass)).toBe(true)
 })
 
 test('answering Shelter unrolls the cover along the bed, and Bring back out rolls it away and takes it off', () => {
-  const farm = plantedBeds(demoFarm)
+  const farm = planted()
   const beds = fresh()
   build(farm, beds)
   beds.sweep()
@@ -108,12 +120,12 @@ test('answering Shelter unrolls the cover along the bed, and Bring back out roll
 })
 
 test('a bed already sheltered when first drawn shows its cover at once', () => {
-  expect(coverOf(build(sheltered(plantedBeds(demoFarm)), fresh()))?.scale.z).toBe(1)
+  expect(covered.map((model) => coverOf(model)?.scale.z)).toEqual([1, 1])
 })
 
 test('with reduced motion the cover goes on and comes off at once', () => {
   window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
-  const farm = plantedBeds(demoFarm)
+  const farm = planted()
   const beds = fresh()
   build(farm, beds)
 
@@ -124,7 +136,7 @@ test('with reduced motion the cover goes on and comes off at once', () => {
 })
 
 test("a cover's geometry is freed when its bed is gone, when its crops outgrow it, and with the beds; the shared material with the beds", () => {
-  const farm = sheltered(plantedBeds(demoFarm))
+  const farm = sheltered(planted())
   const beds = new BedModels()
   const freed: string[] = []
   const watch = (model: THREE.Object3D, name: string) => {

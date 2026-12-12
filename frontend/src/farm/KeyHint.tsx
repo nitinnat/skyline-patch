@@ -66,10 +66,12 @@ export function KeyHint() {
         'data-shown:opacity-100 [@media(hover:none)]:hidden'
       }
     >
-      <p className="glass flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1 text-sm font-extrabold whitespace-nowrap text-ink">
-        <Keycap>{capOf(key)}</Keycap>
-        {shown}
-      </p>
+      {shown && (
+        <p className="glass flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1 text-sm font-extrabold whitespace-nowrap text-ink">
+          <Keycap>{capOf(key)}</Keycap>
+          {shown}
+        </p>
+      )}
     </div>,
     document.body,
   )
