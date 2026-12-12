@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
-import { demoFarm, demoGarden, demoLandFarm } from '../test/handlers'
+import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
+import { serveModels } from '../test/models'
+import { freedUnder } from '../test/resources'
 import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
@@ -15,6 +19,7 @@ import { FACING, fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
+import { plantModelReady } from '../world/plantModels'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
@@ -1442,6 +1447,68 @@ test('bought land clears in the world before the farm it was bought in is drawn,
   expect(cleared).toHaveBeenCalledExactlyOnceWith('east_meadow')
   expect(stakes()).toEqual([])
 })
+
+test('leaving while bought land clears tells the page at once, and the clearing never draws into the scene left behind', () => {
+  const { scene, stage } = mount()
+  const cleared = vi.fn()
+  offs.push(bridge.on('land-cleared', cleared))
+  const start = now()
+  scene.clearLand('east_meadow')
+  scene.setFarm(structuredClone(demoLandFarm))
+  runMotion(start + 1)
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(cleared).toHaveBeenCalledExactlyOnceWith('east_meadow')
+  const left = everything(stage.scene).length
+  runMotion(start + 5)
+  expect(cleared).toHaveBeenCalledOnce()
+  expect(everything(stage.scene)).toHaveLength(left)
+})
+
+test('leaving while an upgrade is raised frees it, and the cottage is never rebuilt in the scene left behind', () => {
+  const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: 1 })
+  const start = now()
+  scene.showUpgrade(2)
+  runMotion(start + 0.5)
+  const raised = stage.scene.children[stage.scene.children.length - 1]
+  const freed = freedUnder(raised)
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(raised.parent).toBeNull()
+  const left = everything(stage.scene).length
+  runMotion(start + 9)
+  expect(everything(stage.scene).length).toBeLessThanOrEqual(left)
+})
+
+const glb = (path: string) => new Uint8Array(readFileSync(`public/models/plants/${path}`)).buffer
+const serve = (...paths: string[]) => {
+  serveModels('models/plants/')
+  server.use(...paths.map((path) => http.get(`*/models/plants/${path}`, () => HttpResponse.arrayBuffer(glb(path)))))
+}
+
+test('plant models that load redraw the farm once, on the next frame, and only when a pot on it is drawn from one', async () => {
+  serve('lemon/dormant.glb', 'sweet-cherry/growing.glb', 'pumpkin/growing.glb')
+  const farm = structuredClone(demoFarm)
+  Object.assign(farm.pots[0].plants[0], { catalogue_key: 'lemon', stage: 'dormant' })
+  Object.assign(farm.pots[1].plants[0], { catalogue_key: 'sweet-cherry', stage: 'growing' })
+  const { scene, stage } = mount(farm)
+  const removed = vi.spyOn(stage.scene, 'remove')
+  const redraws = () => removed.mock.calls.filter(([group]) => group.children.some(({ name }) => name.startsWith('pot-'))).length
+
+  await Promise.all(farm.pots.slice(0, 2).map(({ plants: [plant] }) => plantModelReady(plant, plant.stage)))
+  expect(redraws()).toBe(0)
+  scene.tick(1 / 60)
+  expect(redraws()).toBe(1)
+
+  await plantModelReady({ model: null, form: 'staked_vine', catalogue_key: 'pumpkin' }, 'growing')
+  scene.tick(1 / 60)
+  expect(redraws()).toBe(1)
+}, 30_000)
 
 test('walking onto the cottage door takes him inside instead of opening a panel', () => {
   const { scene } = mount()

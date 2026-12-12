@@ -108,3 +108,17 @@ test('snow that has not thawed lies from the first frame and stays until it thaw
   expect(tickers.size).toBe(0)
   weather.dispose()
 })
+
+test('disposing frees every instanced mesh it drew with, the puddles included', () => {
+  const { stage } = fakeStage()
+  const weather = createWeather(stage, BOUNDS)
+  const freed: THREE.InstancedMesh[] = []
+  const instanced: THREE.InstancedMesh[] = []
+  stage.scene.traverse((part) => part instanceof THREE.InstancedMesh && instanced.push(part))
+  for (const mesh of instanced) mesh.addEventListener('dispose', () => freed.push(mesh))
+
+  weather.dispose()
+
+  expect(instanced.length).toBeGreaterThan(0)
+  expect(freed).toEqual(instanced)
+})

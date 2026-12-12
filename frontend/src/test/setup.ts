@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { server } from './handlers'
+import { withoutModels } from './models'
 
 globalThis.ResizeObserver = class {
   observe() {}
@@ -41,6 +42,7 @@ beforeAll(() =>
     },
   }),
 )
+beforeEach(withoutModels)
 afterEach(() => {
   cleanup()
   server.resetHandlers()

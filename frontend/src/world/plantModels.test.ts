@@ -1,13 +1,19 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import { Box3, Color, DataTexture, Mesh, type BufferGeometry } from 'three'
-import { describe, expect, test, vi } from 'vitest'
+import listed from 'virtual:plant-models'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { disposeOwned } from '../farm/farmModels'
 import { server } from '../test/handlers'
-import { authoredParts, onPlantModel, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
+import { serveModels } from '../test/models'
+import { freedUnder } from '../test/resources'
+import { authoredParts, onPlantModel, plantModelFiles, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
 import { buildPlant } from './plants'
 import { FORM_DEFAULTS } from './plants/looks'
 import { plantSize } from './plants/stage'
 import { FORMS, type PlantLook } from './types'
+
+beforeEach(() => serveModels('models/plants/'))
 
 const atlas = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
 const decode = vi.spyOn(textureDecoder, 'decode').mockResolvedValue(atlas)
@@ -50,6 +56,37 @@ describe('plantModelUrls', () => {
   })
 })
 
+describe('the model files', () => {
+  test('the list the loader reads is every model in the folder', () => {
+    const onDisk = readdirSync('public/models/plants', { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.glb'))
+    expect(listed.map((file) => `${file}.glb`).sort()).toEqual(onDisk.sort())
+    expect(listed.length).toBeGreaterThan(200)
+  })
+
+  test('a plant is drawn only from files that exist: a leaf crop has no fruiting model, an unknown species none of its own', () => {
+    const lettuce = { model: null, form: 'bushy_herb', catalogue_key: 'lettuce' }
+    expect(plantModelUrls(lettuce, 'blooming', 'leaf')).toContain('models/plants/lettuce/blooming-fruit.glb')
+    expect(plantModelFiles(lettuce, 'blooming', 'leaf')[0]).toBe('models/plants/lettuce/blooming.glb')
+    expect(plantModelFiles({ model: null, form: 'fern', catalogue_key: 'no-such-plant' }, 'growing', 'leaf')).toEqual(['models/plants/forms/fern/growing.glb'])
+    expect(plantModelFiles({ model: null, form: 'fern' }, 'growing', 'autumn')).toEqual([])
+  })
+
+  test('nothing is asked of the network for a file that is not there', async () => {
+    serve('lettuce/blooming.glb')
+    const asked: string[] = []
+    const heard = ({ request }: { request: Request }) => asked.push(new URL(request.url).pathname)
+    server.events.on('request:start', heard)
+    const fern = { model: null, form: 'fern', catalogue_key: 'no-such-plant' }
+
+    expect(authoredParts(fern, 'growing', 'autumn')).toBeNull()
+    await plantModelReady(fern, 'growing', 'autumn')
+    await plantModelReady({ model: null, form: 'bushy_herb', catalogue_key: 'lettuce' }, 'blooming')
+
+    server.events.removeListener('request:start', heard)
+    expect(asked).toEqual(['/models/plants/lettuce/blooming.glb'])
+  })
+})
+
 describe('authoredParts', () => {
   test('is unknown while loading, then null when neither the species nor the form has a model', async () => {
     const plant = { model: null, form: 'bushy_herb', catalogue_key: 'no-such-plant' }
@@ -72,7 +109,7 @@ describe('authoredParts', () => {
     authoredParts(lemon, 'dormant', 'leaf')
     await plantModelReady(lemon, 'dormant')
     stop()
-    expect(heard).toHaveBeenCalledOnce()
+    expect(heard).toHaveBeenCalledExactlyOnceWith('models/plants/lemon/dormant.glb')
     const [first, second] = [buildPlant(lemon, 'dormant'), buildPlant(lemon, 'dormant')]
     expect(meshes(first).length).toBeGreaterThan(1)
     expect(new Set(meshes(first).map(({ material }) => material.userData.finish)).size).toBe(meshes(first).length)
@@ -92,6 +129,22 @@ describe('authoredParts', () => {
     expect(meshes(tinted)[0].material).toBe(meshes(plain)[0].material)
     expect(meshes(frond)[0].material).toBe(meshes(plain)[0].material)
     expect(meshes(plain)[0].material.map).toBe(atlas)
+  })
+
+  test('freeing a plant frees only what is its own, never the model or the atlas every plant shares', async () => {
+    serve('forms/fern/growing.glb')
+    const fern = { model: null, form: 'fern' }
+    await plantModelReady(fern, 'growing')
+    const plant = buildPlant(fern, 'growing')
+    const [mesh] = meshes(plant)
+    const own = mesh.material.clone()
+    mesh.material = own
+    const freed = freedUnder(plant)
+
+    disposeOwned(plant)
+
+    expect(own.map).toBe(atlas)
+    expect([...freed]).toEqual([own])
   })
 
   test('a form model is sized to the plant and its leaves tinted by the species leaf colour', async () => {

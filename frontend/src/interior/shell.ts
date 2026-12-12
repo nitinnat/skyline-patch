@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { merged, tinted } from '../farm/farmModels'
+import { keep } from '../world/shared'
 import { extent, gaps, type InteriorPlan, type Opening, type Room, roomAt, type Side } from './plan'
 
 export const WALL_TALL = 3
@@ -32,9 +33,10 @@ export interface Finishes {
   glossy: THREE.MeshStandardMaterial
 }
 
+// A room draws every build in it with these, so no one build owns them: the room that made them frees them as it goes.
 export const createFinishes = (): Finishes => ({
-  matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }),
-  glossy: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 }),
+  matte: keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })),
+  glossy: keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 })),
 })
 
 // Bevels this small read the same cut once as rounded, from as far as the camera stands.
