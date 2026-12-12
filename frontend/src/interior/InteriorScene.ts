@@ -229,6 +229,7 @@ export class InteriorScene {
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
+    this.sky.room(width, depth)
     stage.frame(new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(width, WALL_TALL, depth)))
     const door = entrance(plan)
     this.walker = new HeroWalker(
@@ -603,10 +604,8 @@ export class InteriorScene {
     this.plants.tick(dt)
     const before = this.look
     this.look = ease(before, this.target, dt)
-    if (this.look.cloud !== before.cloud || this.look.storm !== before.storm) {
-      Object.assign(this.overhead, { cloud: this.look.cloud, gloom: this.look.storm * 0.6 })
-      this.stage.setSky(this.overhead)
-    }
+    if (this.look.cloud !== before.cloud || this.look.storm !== before.storm)
+      this.stage.setSky({ cloud: this.look.cloud, fog: 0, flash: 0, gloom: this.look.storm * 0.6 })
     const sun: SunPhase | undefined = this.stage.scene.userData.sun
     const still = reducedMotion()
     this.light(dt, sun, still)
@@ -635,6 +634,9 @@ export class InteriorScene {
     this.fixtures.flames?.children.forEach((flame, k) => {
       flame.scale.y = (0.3 + 0.08 * k) * (still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2))
     })
+    this.overhead.cloud = this.look.cloud
+    this.overhead.fog = this.look.fog
+    this.overhead.gloom = this.look.storm * 0.6
     this.sky.tick(dt, sun, this.overhead, windVector(this.look).x, still)
     const hedgeColor = mixed(this.hedgeMaterial.color, HEDGE, sun)
     hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), this.look.snow * 0.75)
