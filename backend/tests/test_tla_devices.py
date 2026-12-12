@@ -77,4 +77,4 @@ async def test_a_paired_device_follows_the_spec(client, phone, session, set_now,
 
     replayed = await follow(whole_requests(load(GRAPH)), device.reset, device.step, device.view)
 
-    assert replayed["states"] >= 19 and replayed["transitions"] >= 60 and replayed["replays"] >= 76 and replayed["ignored"] >= 16
+    assert replayed["states"] >= 20 and replayed["transitions"] >= 77 and replayed["replays"] >= 100 and replayed["ignored"] >= 23
