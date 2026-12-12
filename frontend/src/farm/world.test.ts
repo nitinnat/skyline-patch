@@ -205,6 +205,43 @@ test('arranging from inside walks him out to the farm in Arrange', () => {
   expect(startFarm).toHaveBeenLastCalledWith(expect.anything(), demoFarm, WHERE, expect.objectContaining({ editing: true, at: { x: 5, y: 5 } }))
 })
 
+test.each([
+  ['Arrange', () => bridge.emit('set-edit-mode', true)],
+  ['a decoration to place', () => bridge.emit('set-place-mode', { id: 4, at: null, turns: 0 })],
+  ['a walk out', () => bridge.emit('leave-building', null)],
+])('%s asked for while he is walking in takes him back out to the farm once he has arrived', (_, ask) => {
+  const { veil } = world()
+  bridge.emit('enter-building', 'shed')
+  vi.advanceTimersByTime(100)
+
+  ask()
+  vi.advanceTimersByTime(FADE_MS - 100)
+  expect(startInterior).toHaveBeenCalledOnce()
+  expect(veil().style.opacity).toBe('1')
+
+  vi.advanceTimersByTime(30 + FADE_MS)
+  expect(stopInterior).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(30)
+  expect(veil().style.opacity).toBe('0')
+  expect(startInterior).toHaveBeenCalledOnce()
+})
+
+test('Arrange asked for on his way to the cottage with a piece in hand keeps him on the farm', () => {
+  const { veil } = world()
+  bridge.emit('enter-building', 'shop')
+  vi.advanceTimersByTime(FADE_MS + 30)
+  bridge.emit('set-furnish-mode', { id: 4, turns: 0, at: null })
+  vi.advanceTimersByTime(100)
+
+  bridge.emit('set-edit-mode', true)
+  vi.advanceTimersByTime(FADE_MS + 30 + FADE_MS)
+
+  expect(startInterior).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenLastCalledWith(expect.anything(), demoFarm, WHERE, expect.objectContaining({ editing: true }))
+  expect(veil().style.opacity).toBe('0')
+})
+
 test('placing a piece of furniture from the farm walks him into the cottage with the piece in hand', () => {
   world()
   const mode = { id: 4, turns: 1, at: null }

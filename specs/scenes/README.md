@@ -1,6 +1,6 @@
 # Scenes
 
-Models where the game is: `sceneStep` in `frontend/src/interior/scenes.ts`, and `startWorld` in `frontend/src/farm/world.ts`, which runs one scene at a time and fades between them. Checked with three buildings (cottage, shed, shop): 30 states.
+Models where the game is: `sceneStep` in `frontend/src/interior/scenes.ts`, and `startWorld` in `frontend/src/farm/world.ts`, which runs one scene at a time and fades between them. Checked with three buildings (cottage, shed, shop): 40 states.
 
 ## What is modelled
 
@@ -10,10 +10,10 @@ Models where the game is: `sceneStep` in `frontend/src/interior/scenes.ts`, and 
   - `dark`: the veil is down.
   - `fading`: the fade timer, which swaps the scenes when it fires.
   - `settle`: the short timer after a swap, which lifts the veil or takes the queued walk on.
-  - `then`: the walk queued for after the swap. Placing furniture from the shed or the shop walks him out and then on into the cottage. If he is still walking into the shed or the shop, he arrives first and then does the same.
-- What the owner and the page can do at any moment, mid-fade included: walk in, walk out (also Arrange and placing a decoration, which send the same event), and ask to place furniture. The page repeats that last one whenever the piece turns.
+  - `then`: the walk queued for after the swap, to the cottage or back out to the farm. Placing furniture from the shed or the shop walks him out and then on into the cottage. If he is still walking into the shed or the shop, he arrives first and then does the same. A walk out asked for while he is walking in waits until he has arrived.
+- What the owner and the page can do at any moment, mid-fade included: walk in, walk out (also Arrange and placing a decoration, which send the same event), and ask to place furniture. The page repeats that last one whenever the piece turns. Of a walk out and furniture to place, the one asked for last wins: each calls off the other's queued walk.
 
-`errand` is a history variable for one property, left out of the exported graph: furniture is to be placed and he is not in the cottage yet.
+Two history variables serve the properties and are left out of the exported graph. `errand`: furniture is to be placed and he is not in the cottage yet. `called`: he was asked out to the farm and is not there yet.
 
 ## What is left out
 
@@ -30,29 +30,32 @@ Models where the game is: `sceneStep` in `frontend/src/interior/scenes.ts`, and 
 | `VeilCoversFade`, `SwapIsHidden` | The veil is down for the whole fade, and scenes only ever swap behind it. |
 | `QuietIsClear` | Once no timer is pending, the veil is up. The game is never left dark. |
 | `OneTimer` | A fade timer runs exactly while entering or leaving, and never alongside the short timer. |
-| `QueueOnlyBehindFade` | A walk is only queued behind a fade: a walk out, or a walk into the shed or the shop. |
-| `QueuedWalkNotInCottage` | The queued walk only goes on from the farm, the shed or the shop, never from the cottage. |
+| `QueueOnlyBehindFade` | A walk is only queued behind a fade. One to the cottage waits behind a walk out, or a walk into the shed or the shop. One out to the farm waits behind a walk in. |
+| `QueuedWalkNotInCottage` | The queued walk to the cottage only goes on from the farm, the shed or the shop, never from the cottage. |
+| `QueuedWalkOutIsInside` | The queued walk out only goes on from inside a building. |
+| `CalledIsHeeded` | While he has been asked out and is not on the farm yet, a fade is running or the walk out is about to start. He is never left standing inside. |
 | `EnteringGoesInside` | A walk in ends inside the building he walked into, nowhere else. |
 | `LeavingGoesToFarm` | A walk out ends on the farm, never in another building. |
 
 ## Liveness
 
-All five assume only that timers fire. Nothing is assumed of the owner.
+All six assume only that timers fire. Nothing is assumed of the owner.
 
 | Name | In plain words |
 |---|---|
 | `FadeCompletes` | A fade always completes. |
 | `EnterArrives` | Walking in always gets him inside. |
 | `LeaveReturns` | Walking out always gets him back to the farm. With `EnteringGoesInside` and `LeavingGoesToFarm`, entering then leaving returns to the farm. |
-| `QueueSurvivesArrival` | A walk queued while he is walking into the shed or the shop is still queued when he arrives. Nothing the owner does in that fade drops it. |
+| `QueueSurvivesArrival` | A walk to the cottage queued while he is walking into the shed or the shop is still queued when he arrives, unless he is asked out to the farm in that fade. |
 | `ErrandArrives` | Once furniture is to be placed, he reaches the cottage, unless the owner walks him somewhere else first. |
+| `CalledReturns` | Once he is asked out to the farm he gets there, unless furniture to place sends him to the cottage first. |
 
 ## Conformance
 
 `frontend/src/interior/scenes.tla.test.ts` replays the exported graph, `frontend/src/interior/scenes.tla.json`, twice:
 
 - against `sceneStep`, for the reducer's own steps;
-- against `startWorld` with fake timers and stand-in scenes. The world keeps its state to itself, so each of the 22 states is read off a fresh replay: which scenes run and whether the veil is down, then what the timers go on to do.
+- against `startWorld` with fake timers and stand-in scenes. The world keeps its state to itself, so each of the 28 states is read off a fresh replay: which scenes run and whether the veil is down, then what the timers go on to do.
 
 Both also try every action in every state where the spec leaves it out, which the code must ignore.
 
@@ -60,6 +63,10 @@ Both also try every action in every state where the spec leaves it out, which th
 
 - `VeilCoversFade` failed: walk in, then walk out in the instant after arriving. The short timer from the arrival was still pending and lifted the veil mid-fade, so the swap back to the farm showed. Starting a fade now cancels that timer.
 - `ErrandArrives` failed: in the shed, pick furniture to place, then turn the piece while he is walking out. The repeated request cleared the queued walk, and he stopped on the farm with the piece in hand. A request during a walk out now keeps the walk to the cottage queued.
+
+## Found by review
+
+- A walk out asked for mid-fade was dropped. Arrange pressed while he was walking into a building left the page in Arrange with him inside, and pressed while he was on his way to the cottage with a piece in hand it left him in the cottage. The spec had left the request out of every state but `inside`, so the replay agreed with the code. The request is now modelled wherever it changes something, and `CalledIsHeeded` and `CalledReturns` say what it must do.
 
 ## Found by the conformance test
 
