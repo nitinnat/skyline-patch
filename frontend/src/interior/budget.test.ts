@@ -9,12 +9,15 @@ import { serveModels } from '../test/models'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
+import { only } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import { INTERIOR_BUDGET } from './budget'
 import { INDOOR_LIGHT, InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
 import { SHELF_SLOTS } from './shed'
+
+const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
 beforeEach(() => serveModels('models/hero/'))
 
@@ -76,7 +79,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     furniture: full ? furnished : demoFarm.furniture,
     greenhouse: { ...demoFarm.greenhouse, trays: full ? fullTrays : [] },
   }
-  const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, 'summer')
+  const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, SUMMER)
   scenes.push(scene)
   scene.setWeather(weather)
   await expect.poll(() => scene3.getObjectByName('hero')?.children.length).toBe(1)

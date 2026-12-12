@@ -95,7 +95,7 @@ test.each([
 
   bridge.emit('enter-building', to)
   vi.advanceTimersByTime(FADE_MS)
-  expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, to, demoFarm, WHERE, expect.objectContaining({ season: 'winter' }))
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, to, demoFarm, WHERE, expect.objectContaining({ season: START.season }))
   expect(places).toHaveBeenLastCalledWith({ kind: 'inside', key: to, name })
 
   bridge.emit('leave-building', null)

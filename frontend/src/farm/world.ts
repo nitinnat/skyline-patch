@@ -4,7 +4,7 @@ import { INTERIORS } from '../interior/registry'
 import { type SceneEvent, type SceneState, sceneStep } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import { createTheatre } from '../world/stage'
-import { bridge, type FurnishMode, type PlaceMode, type ViewInset } from './bridge'
+import { bridge, type FurnishMode, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { type StartState, startFarm, type Where } from './FarmScene3D'
 import { pointOf } from './grid'
 
@@ -34,6 +34,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     sheetPot?: number | null
     sheetToday?: boolean
     inset?: ViewInset
+    skyGap?: SkyGap
   } = { farm, editing: start.editing, placing: start.placing, furnishing: null, arranging: false }
   let state: SceneState = { kind: 'farm' }
   const canvas = document.createElement('canvas')
@@ -74,6 +75,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     if (kept.sheetPot !== undefined) bridge.emit('sheet-pot', kept.sheetPot)
     if (kept.sheetToday !== undefined) bridge.emit('sheet-today', kept.sheetToday)
     if (kept.inset) bridge.emit('set-view-inset', kept.inset)
+    if (kept.skyGap) bridge.emit('set-sky-gap', kept.skyGap)
   }
   const send = (event: SceneEvent) => {
     const before = state
@@ -88,7 +90,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }
     stop()
     if (state.kind === 'inside') {
-      stop = startInterior(theatre, state.at, kept.farm, where, { ...kept, season: start.season.season })
+      stop = startInterior(theatre, state.at, kept.farm, where, { ...kept, season: start.season })
       bridge.emit('place-changed', { kind: 'inside', key: state.at, name: INTERIORS[state.at].plan.name })
     } else if (before.kind === 'leaving') {
       const at = pointOf(kept.farm.layout[before.from]?.door ?? kept.farm.layout.spawn)
@@ -150,6 +152,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     bridge.on('sheet-pot', (potId) => (kept.sheetPot = potId)),
     bridge.on('sheet-today', (open) => (kept.sheetToday = open)),
     bridge.on('set-view-inset', (inset) => (kept.inset = inset)),
+    bridge.on('set-sky-gap', (gap) => (kept.skyGap = gap)),
     bridge.on('enter-building', (to) => send({ type: 'enter', to })),
     bridge.on('leave-building', toFarm),
   ]

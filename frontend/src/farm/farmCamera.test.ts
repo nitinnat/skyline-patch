@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { type Box, FarmCamera, type Viewport, widened } from './farmCamera'
-import { type Ground, HERO_TALL, nearestFor, RIM, screenOf } from './follow'
+import { demoFarm, demoLandFarm } from '../test/handlers'
+import { planFarm } from './farmPlan'
+import { type Ground, HERO_TALL, HORIZON, nearestFor, RIM, screenOf } from './follow'
 
 const PHONE = { left: 0, top: 0, width: 390, height: 844 }
 const YARD = { x: 10, y: 10, w: 6, h: 4 }
@@ -1224,4 +1226,33 @@ test('Landscape frames its square in what the tray leaves open, though the tray 
   const side = Math.max(yard.w, yard.h)
   const square = { x: after.x - side / 2, y: after.z - side / 2, w: side, h: side }
   for (const corner of cornersOf(square)) expect(inOpen(cam, LAPTOP, corner)).toBe(true)
+})
+
+test.each([
+  ['a laptop', 1280, 800, 150, demoFarm],
+  ['a phone', 430, 932, 170, demoFarm],
+  ['a laptop with all the land', 1280, 800, 150, demoLandFarm],
+  ['a phone with all the land', 430, 932, 170, demoLandFarm],
+])('zoomed all the way out and over the whole farm, the ground ends only at the horizon on %s', (_screen, width, height, hud, farm) => {
+  const { world } = planFarm(farm)
+  const { yards, cottage, shop } = farm.layout
+  const cam = new FarmCamera(() => ({ left: 0, top: 0, width, height }), vi.fn())
+  cam.setMap(world.right, world.bottom, yards)
+  cam.setInset({ left: 0, right: 0, top: hud, bottom: 0 }, false)
+  const corners = () =>
+    [-RIM, world.right + RIM].map((x) => screenOf({ x, z: HORIZON.edge }, cam.focus, cam.distance, width / height))
+
+  for (const look of [() => cam.zoomAt(width / 2, height / 2, 1e6, false), () => cam.overview([...yards, cottage, shop], true)]) {
+    for (const x of [0, world.right / 2, world.right]) {
+      cam.focus = { x: world.right / 2, z: world.bottom / 2 }
+      look()
+      cam.focus = { x, z: -3 * RIM }
+      run(cam, 3)
+      const [[west, row], [east]] = corners()
+
+      expect(row, 'the horizon is on the screen').toBeLessThan(1)
+      expect(west, 'the haze reaches the left of the screen').toBeLessThanOrEqual(-1)
+      expect(east, 'the haze reaches the right of the screen').toBeGreaterThanOrEqual(1)
+    }
+  }
 })

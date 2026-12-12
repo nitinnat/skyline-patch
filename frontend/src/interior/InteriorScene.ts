@@ -11,11 +11,12 @@ import { fireLit } from '../farm/home'
 import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { playLevelBurst, type Stage, type Theatre } from '../world'
 import { reducedMotion } from '../world/motion'
-import type { LightTone } from '../world/palette'
-import type { Season } from '../world/season'
+import { type LightTone, lightTone } from '../world/palette'
+import type { SeasonNow } from '../world/season'
+import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { keep } from '../world/shared'
 import type { SunPhase } from '../world/sun'
-import { approach as ease, CLEAR, lookFor, type WeatherLook } from '../world/weatherModel'
+import { approach as ease, CLEAR, lookFor, type WeatherLook, windEast } from '../world/weatherModel'
 import { IndoorPlants } from './indoorPots'
 import { FurnishPlacer, type Room } from './furnishPlacer'
 import { Furnishing } from './furnishing'
@@ -58,9 +59,7 @@ const KEEP_CLEAR = 24
 // How far inside the edge of the uncovered view the way out's arrow sits, in pixels.
 const ARROW_INSET = 28
 const BACKDROP = 0x1b1512
-const SKY = { day: new THREE.Color(0xcfe5f5), dusk: new THREE.Color(0xf2b98a), night: new THREE.Color(0x1d2642) }
 const HEDGE = { day: new THREE.Color(0x6a9550), dusk: new THREE.Color(0x46573a), night: new THREE.Color(0x141e1a) }
-const GREY = new THREE.Color(0xc3c8cc)
 const SNOW = new THREE.Color(0xeef2f5)
 const LABEL_S = 3
 // Taps on anything standing above this height mean the floor in front of it, this far back toward the camera.
@@ -70,7 +69,7 @@ const tinted = new THREE.Color()
 const dulled = new THREE.Color()
 const seen = new THREE.Vector3()
 
-const mixed = (out: THREE.Color, tones: typeof SKY, sun: SunPhase | undefined) =>
+const mixed = (out: THREE.Color, tones: typeof HEDGE, sun: SunPhase | undefined) =>
   sun
     ? out.setRGB(0, 0, 0).add(tinted.copy(tones.day).multiplyScalar(sun.day)).add(tinted.copy(tones.dusk).multiplyScalar(sun.dusk)).add(tinted.copy(tones.night).multiplyScalar(sun.night))
     : out.copy(tones.day)
@@ -128,7 +127,8 @@ export class InteriorScene {
     ember: keep(new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 })),
     flame: keep(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
   }
-  private readonly skyMaterial = new THREE.MeshBasicMaterial({ vertexColors: true })
+  private readonly sky: SkyBackdrop
+  private readonly overhead = { ...CALM }
   private readonly hedgeMaterial = new THREE.MeshBasicMaterial()
   private readonly rainMaterial = new THREE.MeshBasicMaterial({ map: rainOnGlass(), transparent: true, opacity: 0, depthWrite: false })
   private readonly snowMaterial = new THREE.MeshBasicMaterial({ map: snowPast(), transparent: true, opacity: 0, depthWrite: false })
@@ -179,7 +179,7 @@ export class InteriorScene {
     canvas: HTMLCanvasElement,
     private readonly interior: Interior,
     farm: FarmOut,
-    private readonly season: Season,
+    private readonly season: SeasonNow,
   ) {
     const { scene } = stage
     scene.fog = null
@@ -195,6 +195,7 @@ export class InteriorScene {
     })
     this.resize.observe(canvas)
     const { plan } = interior
+    this.sky = createSky(lightTone(season.mix))
     const shell = buildShell(plan, this.finishes)
     this.walls = shell.seen
     this.glow = doorGlow(plan)
@@ -202,7 +203,7 @@ export class InteriorScene {
       this.glow,
       shell.seen,
       shell.shadow,
-      paneQuads(shell.panes, -0.09, this.skyMaterial, (t) => new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.78, 0.86, 0.95), t)),
+      paneQuads(shell.panes, -0.09, this.sky.glass),
       hedge(shell.panes, this.hedgeMaterial),
       paneQuads(shell.panes, -0.06, this.snowMaterial),
       paneQuads(shell.panes, -0.04, this.rainMaterial),
@@ -229,6 +230,7 @@ export class InteriorScene {
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
+    this.sky.room(width, depth)
     stage.frame(new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(width, WALL_TALL, depth)))
     const door = entrance(plan)
     this.walker = new HeroWalker(
@@ -272,7 +274,7 @@ export class InteriorScene {
   private restock() {
     const { goods } = this.interior
     if (!goods) return
-    const keys = goods.keys(this.farm, this.season)
+    const keys = goods.keys(this.farm, this.season.season)
     if (keys.join() === this.goodsKeys) return
     this.goodsKeys = keys.join()
     this.goods.removeFromParent()
@@ -656,9 +658,10 @@ export class InteriorScene {
     this.fixtures.flames?.children.forEach((flame, k) => {
       flame.scale.y = (0.3 + 0.08 * k) * (still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2))
     })
-    const sky = mixed(this.skyMaterial.color, SKY, sun)
-    sky.lerp(dulled.copy(GREY).multiplyScalar(0.35 + 0.65 * (sun?.day ?? 1)), this.look.cloud * 0.7)
-    sky.lerp(dulled.copy(SNOW).multiplyScalar(0.45 + 0.55 * (sun?.day ?? 1)), this.look.snow * 0.6)
+    this.overhead.cloud = this.look.cloud
+    this.overhead.fog = this.look.fog
+    this.overhead.gloom = this.look.storm * 0.6
+    this.sky.tick(dt, sun, this.overhead, windEast(this.look), still)
     const hedgeColor = mixed(this.hedgeMaterial.color, HEDGE, sun)
     hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), this.look.snow * 0.75)
     this.rainMaterial.opacity = Math.min(1, this.look.rain * 1.1)
@@ -704,7 +707,8 @@ export class InteriorScene {
     this.furnishing.dispose()
     this.room.removeFromParent()
     disposeOwned(this.room)
-    for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.skyMaterial, this.hedgeMaterial]) material.dispose()
+    for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.hedgeMaterial]) material.dispose()
+    this.sky.dispose()
     for (const material of [this.rainMaterial, this.snowMaterial]) {
       material.map?.dispose()
       material.dispose()
@@ -726,7 +730,7 @@ export function startInterior(
   building: InteriorKey,
   farm: FarmOut,
   where: { latitude: number; longitude: number },
-  start: { furnishing: FurnishMode | null; arranging: boolean; season: Season },
+  start: { furnishing: FurnishMode | null; arranging: boolean; season: SeasonNow },
 ) {
   const { canvas } = theatre
   const stage = theatre.stage(where, { tone: INDOOR_LIGHT })
