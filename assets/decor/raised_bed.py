@@ -4,21 +4,23 @@ from mathutils import Vector
 
 from kit import Piece, lit, mix, rgb, species
 
-# A kitchen bed of corrugated galvanised steel, unlike the cedar beds the garden grows its crops in: ribbed walls under
-# a rolled rim, riveted angle at the corners, and dark soil planted with frilly lettuces, two rows of carrots and three
-# rainbow chard, a pair of painted markers among them. The leaves stir in the wind.
+# A tall kitchen bed of corrugated galvanised steel, unlike the low cedar beds the garden grows its crops in: ribbed walls
+# under a rolled rim, riveted angle at the corners, and dark soil planted with marigolds, two rows of carrots and
+# rainbow chard, a pair of painted markers among them. The leaves and flowers stir in the wind.
 ZINC = rgb(0xa9b1b5)
 TRIM = rgb(0x8f989d)
 RIVET = rgb(0x6c7378)
 SOIL = rgb(0x3f2c20)
-LETTUCE = [(rgb(0x4f8a35), rgb(0xa8d070)), (rgb(0x5f2f3c), rgb(0x9a5a62)), (rgb(0x4f8a35), rgb(0xa8d070)), (rgb(0x3f7a30), rgb(0x8fc060))]
+FOLIAGE = (rgb(0x355f2a), rgb(0x6f9a45))
+MARIGOLD = [(rgb(0xd8641a), rgb(0xf59a2c)), (rgb(0xe0a018), rgb(0xf8cc3a))]
+HEART = (rgb(0x8a3a10), rgb(0xc06018))
 FROND = (rgb(0x3f7a2e), rgb(0x7aab4a))
 CARROT = rgb(0xd9772e)
 CHARD = (rgb(0x2f5a2a), rgb(0x4f8a3a))
 STALKS = [rgb(c) for c in (0xc0392b, 0xe0a23a, 0xd0506a)]
 STAKE = rgb(0xd8c49a)
 SIGNS = [rgb(c) for c in (0xe8e0c8, 0xc8dcc0)]
-HALF_X, HALF_Z, TALL = .91, .42, .3
+HALF_X, HALF_Z, TALL = .91, .42, .42
 EARTH = TALL - .03
 
 bed = Piece(324)
@@ -67,15 +69,21 @@ soil = [Vector((-HALF_X + .02 + i * (2 * HALF_X - .04) / cols, EARTH + .01 * sin
 bed.surface(soil, [(j * (cols + 1) + i, (j + 1) * (cols + 1) + i, (j + 1) * (cols + 1) + i + 1, j * (cols + 1) + i + 1) for j in range(rows) for i in range(cols)],
             [lit(SOIL, pick.uniform(.8, 1.2)) for _ in soil], smooth=True)
 
-# Lettuces: rosettes of ruffled leaves, outer leaves lying open and inner ones cupped upright.
+# Marigolds: clumps of deep, ferny leaves under orange and gold pompom heads on stems of their own heights.
 for k, (x, z) in enumerate(((-.7, -.19), (-.7, .19), (-.42, -.19), (-.42, .19))):
     base = Vector((x, EARTH + .01, z))
     spin = pick.uniform(0, tau)
-    for count, rise, length in ((8, .45, .17), (5, 1.1, .13), (3, 2.4, .09)):
-        for i in range(count):
-            a = spin + tau * i / count + rise
-            bed.leaf(base, Vector((cos(a), rise, sin(a))), length * pick.uniform(.9, 1.1), *LETTUCE[k], part="Sway", outline=species.BROAD, spokes=5,
-                     rings=2, width=1.2, fold=.12, droop=.06, wave=.14)
+    for i in range(4):
+        a = spin + tau * i / 4
+        bed.leaf(base, Vector((cos(a), .7, sin(a))), pick.uniform(.11, .14), *FOLIAGE, part="Sway", outline=species.PALMATE, spokes=6, rings=1,
+                 width=1.1, droop=.1)
+    for i in range(4):
+        a = spin + tau * (i + .5) / 4
+        r = pick.uniform(.03, .07) if i else 0
+        head = base + Vector((cos(a) * r, pick.uniform(.15, .22), sin(a) * r))
+        bed.tube([base, head], [.004, .003], FOLIAGE[0], sides=4, part="Sway", flat=Vector((1, 0, 0)))
+        bed.flower(head, Vector((cos(a) * r * 4, 1, sin(a) * r * 4)), .04, MARIGOLD[(k + i) % 2], HEART, part="Sway", petals=12, width=.5,
+                   cup=.35, detail=1)
 
 # Two rows of carrots: orange shoulders in the soil under feathery tops.
 for k in range(8):
