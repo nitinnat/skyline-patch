@@ -3,10 +3,17 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import type { FarmBed, FarmOut, PlantingIn, TodayPot } from '../api/types'
+import { useFarm, useToday } from '../api/queries'
+import type { FarmBed, FarmOut, PickedOut, PlantingIn, TodayPot } from '../api/types'
+import { bridge } from '../farm/bridge'
 import { bedQuests, CROPS, plantedBeds, planting as plantingOf, todayPot } from '../test/beds'
-import { demoFarm, server } from '../test/handlers'
+import { demoFarm, demoJournal, demoPostcards, demoToday, server } from '../test/handlers'
 import { BedSheet } from './BedSheet'
+
+vi.mock('../farm/postcard', async (original) => ({
+  ...(await original<typeof import('../farm/postcard')>()),
+  composePostcard: async () => new Blob(['card'], { type: 'image/webp' }),
+}))
 
 const DAY = '2026-01-15'
 
@@ -286,4 +293,197 @@ test('the search finds bed vegetables by the start of a word, best first', async
   await user.type(await screen.findByRole('searchbox', { name: 'Find a vegetable' }), 'ca')
 
   expect(within(screen.getByRole('radiogroup', { name: 'Vegetable' })).getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Carrot'])
+})
+
+// The bed as the farm and Today serve it, so a harvest that ends a planting shows in the sheet once both are read again.
+function liveBed() {
+  const farm = plantedBeds(demoFarm)
+  const id = farm.beds[0].decoration_id
+  const sent: [number, boolean][] = []
+  const removed = vi.fn()
+  const onToast = vi.fn()
+  server.use(
+    http.get('/api/farm', () => HttpResponse.json(farm)),
+    http.get('/api/today', () =>
+      HttpResponse.json({ ...demoToday, areas: [{ ...demoToday.areas[0], pots: [todayPot(farm, farm.beds[0])] }] }),
+    ),
+    http.delete('/api/plants/:id', () => {
+      removed()
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const answer = (out: Pick<PickedOut, 'picked' | 'milestone' | 'message'>) =>
+    server.use(
+      http.post('/api/plants/:id/picked', async ({ params, request }) => {
+        const plantId = Number(params.id)
+        const { lot } = (await request.json()) as { lot: boolean }
+        sent.push([plantId, lot])
+        if (lot) {
+          const [bed] = farm.beds
+          bed.plantings = bed.plantings.filter(({ plant_id }) => plant_id !== plantId)
+          farm.pots = farm.pots.map((pot) => ({ ...pot, plants: pot.plants.filter((plant) => plant.id !== plantId) }))
+        }
+        return HttpResponse.json({ log_id: 31, finished: lot, ...out })
+      }),
+    )
+  function Live() {
+    const bed = useFarm().data?.beds.find(({ decoration_id }) => decoration_id === id)
+    const pot = useToday()
+      .data?.areas.flatMap(({ pots }) => pots)
+      .find((one) => one.id === bed?.pot_id)
+    if (!bed || !pot) return null
+    return <BedSheet bed={bed} pot={pot} quests={[]} day={DAY} timezone="America/Chicago" onToast={onToast} onPaid={vi.fn()} onClose={vi.fn()} />
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Live />
+    </QueryClientProvider>,
+  )
+  const plantAt = (x: number, y: number) => farm.beds[0].plantings.find((one) => one.x === x && one.y === y)?.plant_id
+  return { sent, removed, answer, onToast, plantAt }
+}
+
+test('a lettuce planting is harvested from its card, and Harvested the lot ends it and frees its squares', async () => {
+  const { sent, removed, answer, onToast, plantAt } = liveBed()
+  const snapped = vi.fn()
+  const off = bridge.on('snap-moment', snapped)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Square 5, 1: Lettuce' }))
+  const lettuce = plantAt(4, 0)
+  const harvest = within(within(screen.getByRole('region', { name: 'Lettuce' })).getByRole('region', { name: 'Lettuce harvest' }))
+
+  answer({ picked: 1, milestone: null, message: 'Lettuce: 1 harvested.' })
+  await user.click(harvest.getByRole('button', { name: 'Harvested' }))
+
+  await waitFor(() => expect(onToast).toHaveBeenCalledWith('Lettuce: 1 harvested.'))
+  expect(screen.getByRole('button', { name: 'Square 5, 1: Lettuce' })).toBeInTheDocument()
+
+  answer({ picked: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
+  await user.click(harvest.getByRole('button', { name: 'Harvested the lot' }))
+  const asked = harvest.getByRole('group', { name: 'Harvested the lot' })
+  expect(asked).toHaveTextContent('Harvested all the Lettuce? That ends the planting and frees its squares.')
+  expect(sent).toEqual([[lettuce, false]])
+  await user.click(within(asked).getByRole('button', { name: 'Harvested the lot' }))
+
+  expect(await screen.findByRole('button', { name: 'Square 5, 1' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Square 5, 2' })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Lettuce' })).toBeNull()
+  expect(sent).toEqual([[lettuce, false], [lettuce, true]])
+  expect(removed).not.toHaveBeenCalled()
+  expect(snapped).not.toHaveBeenCalled()
+  expect(onToast).toHaveBeenLastCalledWith('Lettuce: the whole crop harvested.')
+  off()
+})
+
+// The journal of a plant never harvested before, counting what the test says has been harvested since.
+function neverHarvested() {
+  const totals = { ...demoJournal.totals, picked: 0 }
+  server.use(http.get('/api/plants/:id/journal', () => HttpResponse.json({ ...demoJournal, totals })))
+  return totals
+}
+
+function album() {
+  const cards: (FormDataEntryValue | null)[][] = []
+  server.use(
+    http.post('/api/postcards', async ({ request }) => {
+      const card = await request.formData()
+      cards.push([card.get('kind'), card.get('caption')])
+      return HttpResponse.json(demoPostcards[0], { status: 201 })
+    }),
+  )
+  return cards
+}
+
+const theLot = async (user: ReturnType<typeof userEvent.setup>, harvest: ReturnType<typeof within>) => {
+  await user.click(harvest.getByRole('button', { name: 'Harvested the lot' }))
+  await user.click(within(harvest.getByRole('group', { name: 'Harvested the lot' })).getByRole('button', { name: 'Harvested the lot' }))
+}
+
+test('a bed of radishes is pulled a few at a time or all at once, and a first harvest that ends it sends a postcard of the bed as it stood', async () => {
+  const { sent, answer, onToast, plantAt } = liveBed()
+  neverHarvested()
+  const cards = album()
+  const snappedAfter: number[] = []
+  const off = bridge.on('snap-moment', ({ take }) => {
+    snappedAfter.push(sent.length)
+    take(document.createElement('canvas'))
+  })
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Square 7, 1: Radish' }))
+  const radish = plantAt(6, 0)
+  const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
+
+  expect(await harvest.findByText('Nothing harvested yet')).toBeInTheDocument()
+  expect(harvest.getByRole('button', { name: 'Harvested' })).toBeInTheDocument()
+  answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
+  await theLot(user, harvest)
+
+  expect(await screen.findByRole('button', { name: 'Square 7, 1' })).toBeInTheDocument()
+  expect(sent).toEqual([[radish, true]])
+  expect(snappedAfter).toEqual([0])
+  expect(onToast).toHaveBeenLastCalledWith("Radish's first harvest. A postcard for your Album.")
+  await waitFor(() => expect(cards).toEqual([['moment', "Radish's first harvest"]]))
+  off()
+})
+
+test('a first cut still waiting for its moment gets its postcard when the lot ends the planting first', async () => {
+  const { answer, onToast } = liveBed()
+  const totals = neverHarvested()
+  const cards = album()
+  const off = bridge.on('snap-moment', ({ take }) => take(document.createElement('canvas')))
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Square 5, 1: Lettuce' }))
+  const harvest = within(screen.getByRole('region', { name: 'Lettuce harvest' }))
+
+  answer({ picked: 1, milestone: 'first_harvest', message: 'Lettuce: 1 harvested.' })
+  totals.picked = 1
+  await user.click(harvest.getByRole('button', { name: 'Harvested' }))
+  expect(await harvest.findByText('1 harvested')).toBeInTheDocument()
+  answer({ picked: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
+  await theLot(user, harvest)
+
+  await waitFor(() => expect(cards).toEqual([['moment', "Lettuce's first harvest"]]))
+  expect(onToast).toHaveBeenLastCalledWith("Lettuce's first harvest. A postcard for your Album.")
+  off()
+})
+
+test('with no farm to picture it, a first harvest that ends the planting is a plain toast and no postcard', async () => {
+  const { answer, onToast } = liveBed()
+  neverHarvested()
+  const cards = album()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Square 7, 1: Radish' }))
+  const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
+  await harvest.findByText('Nothing harvested yet')
+
+  answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
+  await theLot(user, harvest)
+
+  expect(await screen.findByRole('button', { name: 'Square 7, 1' })).toBeInTheDocument()
+  expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested.')
+  expect(cards).toEqual([])
+})
+
+test('a refused harvest of the lot shows its message once, in the confirm', async () => {
+  liveBed()
+  server.use(http.post('/api/plants/:id/picked', () => HttpResponse.json({ detail: 'Plant not found.' }, { status: 404 })))
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Square 5, 1: Lettuce' }))
+  const harvest = within(screen.getByRole('region', { name: 'Lettuce harvest' }))
+
+  await theLot(user, harvest)
+
+  expect(await harvest.findAllByText('Plant not found.')).toHaveLength(1)
+})
+
+test('a crop with nothing to harvest keeps a plain card', async () => {
+  const farm = plantedBeds(demoFarm)
+  const pot = todayPot(farm, farm.beds[0])
+  open(farm, farm.beds[0], vi.fn(), { ...pot, plants: pot.plants.map((plant) => ({ ...plant, harvest: null })) })
+
+  await userEvent.setup().click(square(5, 1))
+
+  const card = within(screen.getByRole('region', { name: 'Lettuce' }))
+  expect(card.queryByRole('region', { name: 'Lettuce harvest' })).toBeNull()
+  expect(card.getByRole('button', { name: 'Clear these squares' })).toBeInTheDocument()
 })

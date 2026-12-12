@@ -6,7 +6,7 @@ import { type Cover, Sheet } from '../components/Sheet'
 import { ErrorText, Pill } from '../components/ui'
 import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
 import type { SeasonNow } from '../world/season'
-import { type Answer, type CareEvents, MarkBadge, PickedCard, QuestCard, questAnswers, useCare, waterAnswers } from './care'
+import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, usePotHistory } from './History'
 import { JournalSheet } from './Journal'
 import { PhotoInput } from './PhotoInput'
@@ -84,9 +84,10 @@ function PotCare({
   quests,
   day,
   timezone,
+  season,
   onToast,
   onPaid,
-}: CareEvents & { pot: TodayPot; quests: Quest[]; day: string; timezone: string }) {
+}: CareEvents & { pot: TodayPot; quests: Quest[]; day: string; timezone: string; season?: SeasonNow }) {
   const [draft, setDraft] = useState('')
   const [journalOf, setJournalOf] = useState<number>()
   const journal = pot.plants.find(({ id }) => id === journalOf)
@@ -148,11 +149,12 @@ function PotCare({
             />
           </div>
           <ErrorText error={care.error} />
-          {pot.plants
-            .filter(({ category }) => category === 'fruiting')
-            .map((plant) => (
-              <PickedCard key={plant.id} potId={pot.id} plant={plant} onToast={onToast} />
-            ))}
+          {pot.plants.map(
+            (plant) =>
+              plant.harvest && (
+                <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={plant.harvest} onToast={onToast} />
+              ),
+          )}
           <div className="grid grid-cols-2 gap-x-2">
             <NoteField value={draft} onChange={setDraft} />
             <PhotoInput potId={pot.id} />
@@ -176,7 +178,7 @@ function PotCare({
               </button>
             ))}
           </section>
-          {journal && <JournalSheet pot={pot} plant={journal} onClose={() => setJournalOf(undefined)} />}
+          {journal && <JournalSheet pot={pot} plant={journal} season={season} onClose={() => setJournalOf(undefined)} />}
         </>
       ) : (
         <p className="rounded-card bg-cream p-4 text-ink-soft ring-1 ring-line">
@@ -236,7 +238,7 @@ export function PotSheet({
       onLift={onLift}
       onClose={onClose}
     >
-      <PotCare {...care} />
+      <PotCare {...care} season={season} />
     </Sheet>
   )
 }

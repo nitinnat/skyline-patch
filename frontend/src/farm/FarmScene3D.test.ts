@@ -7,25 +7,25 @@ import { sfx } from '../audio'
 import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { serveTrees } from '../test/trees'
-import { freedUnder } from '../test/resources'
+import { drawnFreed, freedUnder } from '../test/resources'
 import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
 import { loadTreeModels } from './treeModels'
-import { FarmScene3D } from './FarmScene3D'
+import { FarmScene3D, startFarm } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, type Point, pointOf, visitRoute } from './grid'
 import { FACING, fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
-import { plantModelReady } from '../world/plantModels'
+import { authoredParts, plantModelReady, textureDecoder } from '../world/plantModels'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
-import { plantedBeds } from '../test/beds'
+import { plantedBeds, plantOf, planting } from '../test/beds'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -290,6 +290,23 @@ test('a movement key pressed during a right-button pan does not take the camera 
   run(0.5)
 
   expect(stage.camera.position.x).toBeGreaterThan(start + 1)
+})
+
+test('a walk key held as the window loses focus is let go there, and its release is not waited for after', () => {
+  const release = vi.spyOn(FarmScene3D.prototype, 'release')
+  offs.push(() => release.mockRestore())
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  const theatre = { canvas, stage: fakeStage, dispose() {} }
+  const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
+  offs.push(startFarm(theatre, structuredClone(demoFarm), { latitude: 40, longitude: -100, timezone: 'America/Chicago' }, { editing: false, placing: null, season }))
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', cancelable: true }))
+  window.dispatchEvent(new Event('blur'))
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', cancelable: true }))
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: '\u2211', code: 'KeyW' }))
+
+  expect(release.mock.calls).toEqual([[], ['up']])
 })
 
 test('a new layout frees each resource the old land owned exactly once, textures and materials included', () => {
@@ -1492,6 +1509,11 @@ const serve = (...paths: string[]) => {
   serveModels('models/plants/')
   server.use(...paths.map((path) => http.get(`*/models/plants/${path}`, () => HttpResponse.arrayBuffer(glb(path)))))
 }
+// How many times the farm's pots and beds have been drawn again since.
+const redrawsOf = (stage: Stage) => {
+  const removed = vi.spyOn(stage.scene, 'remove')
+  return () => removed.mock.calls.filter(([group]) => group.children.some(({ name }) => name.startsWith('pot-'))).length
+}
 
 test('plant models that load redraw the farm once, on the next frame, and only when a pot on it is drawn from one', async () => {
   serve('lemon/dormant.glb', 'sweet-cherry/growing.glb', 'pumpkin/growing.glb')
@@ -1499,8 +1521,7 @@ test('plant models that load redraw the farm once, on the next frame, and only w
   Object.assign(farm.pots[0].plants[0], { catalogue_key: 'lemon', stage: 'dormant' })
   Object.assign(farm.pots[1].plants[0], { catalogue_key: 'sweet-cherry', stage: 'growing' })
   const { scene, stage } = mount(farm)
-  const removed = vi.spyOn(stage.scene, 'remove')
-  const redraws = () => removed.mock.calls.filter(([group]) => group.children.some(({ name }) => name.startsWith('pot-'))).length
+  const redraws = redrawsOf(stage)
 
   await Promise.all(farm.pots.slice(0, 2).map(({ plants: [plant] }) => plantModelReady(plant, plant.stage)))
   expect(redraws()).toBe(0)
@@ -1510,6 +1531,52 @@ test('plant models that load redraw the farm once, on the next frame, and only w
   await plantModelReady({ model: null, form: 'staked_vine', catalogue_key: 'pumpkin' }, 'growing')
   scene.tick(1 / 60)
   expect(redraws()).toBe(1)
+}, 30_000)
+
+test("a bed drawn before its crop's model has loaded is drawn from the model in one redraw, and its stand-in crops are freed", async () => {
+  serve('kale/growing.glb')
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const kale = { ...plantOf(1, 'lettuce'), catalogue_key: 'kale' }
+  farm.beds[0] = { ...bed, plantings: [planting(1, 'lettuce', 0, 0, 8, 4)] }
+  farm.pots = farm.pots.map((pot) => (pot.id === bed.pot_id ? { ...pot, plants: [kale] } : pot))
+  const { scene, stage } = mount(farm)
+  const redraws = redrawsOf(stage)
+  const crops = () => stage.scene.getObjectByName(`bed-${bed.pot_id}`)?.getObjectByName('bed-crops')
+  const points = () => crops()?.children.map((child) => (child instanceof THREE.Mesh ? child.geometry.attributes.position.count : 0))
+  const standIn = points()
+  const freed = freedUnder(crops() ?? stage.scene)
+
+  await plantModelReady(kale, 'growing')
+  scene.tick(1 / 60)
+  scene.tick(1 / 60)
+
+  expect(redraws()).toBe(1)
+  expect(points()).not.toEqual(standIn)
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, freed)).toEqual([])
+}, 30_000)
+
+test('a pot whose species model fails to load is drawn from its form model, loaded before it, in one redraw', async () => {
+  serve('forms/palm/growing.glb')
+  vi.spyOn(textureDecoder, 'decode').mockResolvedValue(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
+  server.use(http.get('*/models/plants/okra/growing.glb', () => new HttpResponse(null, { status: 500 })))
+  await plantModelReady({ model: null, form: 'palm' }, 'growing')
+  const farm = structuredClone(demoFarm)
+  const [plant] = farm.pots[0].plants
+  Object.assign(plant, { model: null, form: 'palm', catalogue_key: 'okra', stage: 'growing' })
+  const { scene, stage } = mount(farm)
+  const redraws = redrawsOf(stage)
+  const drawn = () => everything(stage.scene.getObjectByName(`pot-${farm.pots[0].id}`)?.getObjectByName('plant-okra') ?? stage.scene)
+  const authored = () => authoredParts(plant, 'growing', 'leaf')?.parts[0][1]
+  expect(authored()).toBeUndefined()
+
+  await plantModelReady(plant, 'growing')
+  scene.tick(1 / 60)
+  scene.tick(1 / 60)
+
+  expect(redraws()).toBe(1)
+  expect(drawn().map((part) => part instanceof THREE.Mesh && part.geometry)).toContain(authored())
 }, 30_000)
 
 test('walking onto the cottage door takes him inside instead of opening a panel', () => {

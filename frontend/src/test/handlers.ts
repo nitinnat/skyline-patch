@@ -345,7 +345,8 @@ export const demoToday: TodayOut = {
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null
-        return { ...plant, ...looks, profile_id: id, expected, expected_footing: expected ? ('times' as const) : null }
+        const harvest = looks.category === 'fruiting' ? ('pick' as const) : null
+        return { ...plant, ...looks, profile_id: id, expected, expected_footing: expected ? ('times' as const) : null, harvest, harvest_ends: false }
       }),
     })),
   })),
@@ -1019,7 +1020,7 @@ export const handlers = [
     HttpResponse.json({ ...demoPlant, id: idOf(params), milestone: null } satisfies PlantChanged),
   ),
   http.post('/api/plants/:id/picked', () =>
-    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, message: 'Basil: 4 picked.' } satisfies PickedOut),
+    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, finished: false, message: 'Tomato: 4 picked.' } satisfies PickedOut),
   ),
   http.delete('/api/plants/:id', noContent),
   http.patch('/api/care-profiles/:id', ({ params }) => HttpResponse.json({ ...demoProfile, id: idOf(params) } satisfies CareProfile)),
