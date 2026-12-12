@@ -250,7 +250,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         add(due ? { kind: 'milestone', ...due } : { kind: 'grow', ...grew })
       }),
       bridge.on('visitor-met', ({ key, name, slot }) => {
-        record(key)
+        if (!previewSeason()) record(key)
         add({ kind: 'visitor', slot, name })
       }),
       bridge.on('place-aim', (aim) => dispatch({ type: 'aim', at: aim?.at ?? null, fits: aim?.fits ?? false })),

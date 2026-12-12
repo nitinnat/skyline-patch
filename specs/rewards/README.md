@@ -40,7 +40,7 @@ Fairness is written into each property, and the spec itself assumes none.
 - **Drains**: once moments stop arriving, if each moment on screen is eventually dismissed and each visit eventually finishes, the queue empties and stays empty.
 - **AllPlayed**: under the same assumptions, every moment that arrived has by then played or been merged.
 
-Both assumptions are needed. Without `visited`, TLC finds the queue stuck behind a visit forever, because everything ranked after a visit waits for the hero. The app depends on the scene always reporting the end of a visit, which it also does when it is disposed.
+Both assumptions are needed. Without `visited`, TLC finds the queue stuck behind a visit forever, because everything ranked after a visit waits for the hero. The app depends on the scene always reporting the end of a visit, which it also does when it is disposed. The first assumption, that each moment on screen is dismissed, rests on the season's turn ending without the scene: once its pan has run well past its length it counts as skipped, and a skip the scene leaves unanswered closes it.
 
 ## Conformance
 

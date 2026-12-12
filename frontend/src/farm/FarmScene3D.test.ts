@@ -1405,6 +1405,16 @@ test('skipping the tour lands on the closing view at once and still takes the po
   expect(ended).toHaveBeenCalledOnce()
 })
 
+test('a scene built after the tour began still answers a skip with the postcard', () => {
+  const { scene, ended, run } = touring()
+
+  scene.skipTour()
+  run(10)
+
+  expect(ended).toHaveBeenCalledOnce()
+  expect([ended.mock.calls[0][0].width, ended.mock.calls[0][0].height]).toEqual([1440, 960])
+})
+
 test('with reduced motion the closing view crossfades in over the old one instead of a pan', () => {
   const original = window.matchMedia
   window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })

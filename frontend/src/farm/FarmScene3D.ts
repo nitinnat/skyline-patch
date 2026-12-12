@@ -743,10 +743,12 @@ export class FarmScene3D implements Surface {
     this.camera.tour({ stops: [opening, ...sights, end], seconds: TOUR_SECONDS })
   }
 
+  // A scene built while the page's moment was up never started the pan, and answers a skip all the same.
   skipTour() {
-    if (!this.camera.touring) return
-    this.flourish?.end()
-    this.camera.endTour()
+    if (this.camera.touring) {
+      this.flourish?.end()
+      this.camera.endTour()
+    }
     this.tourEnded()
   }
 
