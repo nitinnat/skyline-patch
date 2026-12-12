@@ -20,9 +20,9 @@ def bunch(s, node, ripe):
 def build(plant, stage, look):
     solanum(plant, stage, look, seed=41, height={"growing": 1., "blooming": 1.25, "dormant": .88}.get(stage, .3),
             outline=BROAD, leaf_size=.21, leaf_width=.95, dark=rgb("46703c"), light=rgb("a9c688"),
-            rib=rgb("8a6f8e"), stem_colors=(rgb("4f3f55"), rgb("6f7d55")), fruit=bunch, fruit_count=6,
+            rib=rgb("8a6f8e"), stem_colors=(rgb("4f3f55"), rgb("6f7d55")), fruit=bunch, fruit_count=7,
             flower=((rgb("7c58b0"), rgb("b896e0")), (rgb("e0b020"), rgb("f6dc50"))), finish="matte", wave=.05,
-            spokes=14, rings=3, per_node=1, droop=.3, kids=(3, 2), apart=.5, fruit_reach=.6)
+            spokes=14, rings=3, per_node=1, droop=.3, kids=(3, 2), apart=.5, fruit_reach=.95)
 
 
 export_models(build, ("seedling", "growing", "blooming", "blooming-fruit", "dormant"))
