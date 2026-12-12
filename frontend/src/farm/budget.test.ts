@@ -22,6 +22,8 @@ import { isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
+import { serveTrees } from '../test/trees'
+import { loadTreeModels } from './treeModels'
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
 const NOON = { elevation: 60, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 } as const
@@ -135,10 +137,12 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
+  serveTrees()
   const plants = farm.pots.flatMap(({ plants }) => plants)
   const leases = VISITORS.map(({ key }) => acquireVisitor(key))
   await Promise.all([
     loadHeroParts(),
+    loadTreeModels(),
     ...leases.map(({ ready }) => ready),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
   ])

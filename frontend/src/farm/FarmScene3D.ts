@@ -96,6 +96,7 @@ import { BedModels, bedGhost } from '../beds/bedModel'
 import { bedOfDecoration, bedOfPot } from '../beds/layout'
 import { POSTCARD } from './postcard'
 import type { Placed } from './tour'
+import { disposeTreeModels } from './treeModels'
 import { frontOf } from './wildLand'
 import {
   act,
@@ -2041,6 +2042,7 @@ export class FarmScene3D implements Surface {
     this.overgrowth.dispose()
     this.landscape.dispose()
     disposeOwned(this.land)
+    disposeTreeModels()
     this.glow.dispose()
   }
 }
