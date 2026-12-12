@@ -249,6 +249,23 @@ test('the game does not start until the balcony kit has answered for its model',
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
 })
 
+test('the game does not start until the pots have answered for their model', async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/pots/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/pots/pots.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
 test('a game that fails to load says so, and Try again loads it', async () => {
   loadGame(() => {
     throw new Error('offline')
@@ -1433,7 +1450,7 @@ async function laptopToday() {
   vi.stubGlobal('innerWidth', 1280)
   cleanups.push(() => vi.unstubAllGlobals())
   const rendered = await renderFarm()
-  await rendered.user.click(await screen.findByRole('button', { name: 'Today, 4 to do' }))
+  await rendered.user.click(await screen.findByRole('button', { name: 'Today, 4 jobs' }))
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
   return rendered
 }
@@ -1457,7 +1474,7 @@ test('on a laptop Today collapses to its pill while another side panel is open a
   await stand(SHOP)
 
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Today, 4 to do' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Today, 4 jobs' })).toBeInTheDocument()
 
   await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
 
@@ -1469,7 +1486,7 @@ test('on a laptop the collapsed Today pill closes the side panel over it and ope
   await user.click(screen.getByRole('button', { name: 'Weather' }))
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
 
-  await user.click(screen.getByRole('button', { name: 'Today, 4 to do' }))
+  await user.click(screen.getByRole('button', { name: 'Today, 4 jobs' }))
 
   expect(screen.queryByRole('dialog', { name: /Weather/ })).not.toBeInTheDocument()
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()

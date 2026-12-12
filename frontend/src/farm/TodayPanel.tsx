@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { Quest, TodayOut, TodayPot } from '../api/types'
 import { CheckIcon, ChevronIcon, LeafIcon, QuestsIcon, SunIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
@@ -13,6 +12,7 @@ import {
   useCare,
 } from '../garden/care'
 import { count, plantNames } from '../labels'
+import { isDone, isOpen, todayJobs } from './jobs'
 
 const enter = (index: number) => ({
   className: 'animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none',
@@ -80,7 +80,6 @@ function which(found: ReturnType<typeof covered>) {
 }
 
 interface Group {
-  least: number
   title: (covering: string, headline: string | null) => string
   note: string
   list: string
@@ -89,22 +88,18 @@ interface Group {
 
 const GROUPS: Record<Grouped, Group> = {
   protect: {
-    least: 2,
     title: (covering, headline) => (headline?.startsWith('Frost') ? `${headline}: shelter ${covering}` : `Shelter ${covering}`),
     note: 'Tap once when they are all covered.',
     list: 'Pots to shelter',
     done: 'Sheltered them all',
   },
   water: {
-    least: 3,
     title: (covering) => `Water ${covering}`,
     note: 'Tap once when they are all watered. Found one still wet? Open it from its chip.',
     list: 'Pots to water',
     done: 'Watered them all',
   },
 }
-
-const GROUPED: Grouped[] = ['protect', 'water']
 
 // The one answer for several pots that want the same job: the same pay as answering each, and skipping it is fine. The
 // pots it covers are listed in it, not again below, so it reads as one job. Soil still wet stays an answer of the pot.
@@ -145,7 +140,7 @@ function AnswerAll({
           </p>
           <p className="text-sm leading-snug text-ink-soft">{group.note}</p>
           <ul aria-label={group.list} className="flex flex-wrap gap-1.5 pt-1.5">
-            {quests.map((quest) => {
+            {quests.filter((quest, index) => quests.findIndex(({ pot_id }) => pot_id === quest.pot_id) === index).map((quest) => {
               const pot = potOf(quest.pot_id)
               return (
                 <li key={quest.id} className="max-w-full min-w-0">
@@ -253,19 +248,23 @@ function AllDone({ earned }: { earned: number }) {
 
 export function TodayPanel({
   today,
+  folded,
   inSheet = false,
+  onFold,
   onOpen,
   onCollapse,
   onRound,
   ...events
 }: CareEvents & {
   today: TodayOut
+  folded: Grouped[]
   inSheet?: boolean
+  onFold: (kind: Grouped) => void
   onOpen: (potId: number) => void
   onCollapse?: () => void
   onRound?: () => void
 }) {
-  const [folded, setFolded] = useState<Grouped[]>([])
+  const jobs = todayJobs(today.quests, folded)
   const pots = today.areas.flatMap(({ pots }) => pots)
   const beds: Beds = new Map(
     today.areas.filter(({ kind }) => kind === 'bed').flatMap(({ name, pots }) => pots.map(({ id }): [number, string] => [id, name])),
@@ -273,12 +272,15 @@ export function TodayPanel({
   const potOf = (id: number) => pots.find((pot) => pot.id === id)
   const open = today.quests.filter(({ status }) => status === 'open')
   const done = today.quests.filter(({ status }) => status === 'done')
-  const groups = GROUPED.map((kind) => ({ kind, quests: open.filter((quest) => quest.kind === kind) }))
-    .filter(({ kind, quests }) => quests.length >= GROUPS[kind].least && !folded.includes(kind))
-  const listed = open.filter((quest) => !groups.some(({ kind }) => kind === quest.kind))
+  const groups = jobs.filter(isOpen).flatMap(({ group, quests }) => {
+    const left = quests.filter(({ status }) => status === 'open')
+    return group && left.length > 1 ? [{ kind: group, quests: left }] : []
+  })
+  const listed = open.filter((quest) => !groups.some(({ quests }) => quests.includes(quest)))
   const resting = pots.filter(({ rest_reason }) => rest_reason)
   const earned = done.reduce((sum, quest) => sum + quest.reward_coins, 0)
-  const total = today.quests.length
+  const total = jobs.length
+  const finished = jobs.filter(isDone).length
   return (
     <section aria-label="Today" className="grid grid-cols-1 content-start gap-2.5">
       <div
@@ -293,7 +295,7 @@ export function TodayPanel({
           <div>
             {!inSheet && <h2 className="text-[1.375rem] leading-tight font-semibold">Today</h2>}
             <p className="text-sm font-semibold text-ink-soft">
-              {total ? `${done.length} of ${total} done` : 'Nothing asked of you'}
+              {!total ? 'Nothing asked of you' : finished ? `${finished} of ${total} done` : `${count(total, 'job')} today`}
             </p>
           </div>
           <div className="flex items-center gap-1">
@@ -309,7 +311,7 @@ export function TodayPanel({
           <div aria-hidden className="h-2 overflow-hidden rounded-full bg-ink/[0.07]">
             <div
               className="h-full origin-left rounded-full bg-linear-to-r from-leaf to-[#6fb35a] transition-transform duration-700 ease-(--ease-out)"
-              style={{ transform: `scaleX(${done.length / total})` }}
+              style={{ transform: `scaleX(${finished / total})` }}
             />
           </div>
         )}
@@ -339,7 +341,7 @@ export function TodayPanel({
           events={events}
           potOf={potOf}
           onOpen={onOpen}
-          onFold={() => setFolded((kinds) => [...kinds, kind])}
+          onFold={() => onFold(kind)}
         />
       ))}
       {total + resting.length ? (

@@ -399,10 +399,10 @@ def test_tender_perennials_grown_as_annuals_end_at_harvest():
 
 
 DECIDUOUS = {
-    "apple", "apricot", "blackberry", "blueberry", "boston-ivy", "butterfly-bush", "confederate-rose", "crepe-myrtle",
-    "dwarf-pomegranate", "goji-berry", "gooseberry", "grapes", "green-grapes", "hardy-hibiscus", "hydrangea",
-    "japanese-maple", "jujube", "lilac", "low-chill-apple", "peach", "pear", "persimmon", "plum", "pomegranate",
-    "raspberry", "rose-of-sharon", "sweet-cherry", "trumpet-vine", "winter-jasmine", "wisteria",
+    "apple", "apricot", "blackberry", "blueberry", "boston-ivy", "butterfly-bush", "clematis", "confederate-rose",
+    "crepe-myrtle", "dwarf-pomegranate", "goji-berry", "gooseberry", "grapes", "green-grapes", "hardy-hibiscus",
+    "hydrangea", "japanese-maple", "jujube", "lilac", "low-chill-apple", "peach", "pear", "persimmon", "plum",
+    "pomegranate", "raspberry", "rose-of-sharon", "sweet-cherry", "trumpet-vine", "winter-jasmine", "wisteria",
 }
 
 
