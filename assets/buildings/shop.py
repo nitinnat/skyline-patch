@@ -117,6 +117,9 @@ shop.box((.46, .06, .46), (STACK[0], 4.1, STACK[1]), STONES[1], bevel=.016)
 shop.lathe([(.085, 0, CLAY), (.07, .13, CLAY), (.085, .15, lit(CLAY, 1.1)), (.05, .15, lit(CLAY, .3))], (STACK[0], 4.13, STACK[1]))
 shop.box((.4, .1, .4), (STACK[0], 3.72, STACK[1] + .02), IRON, skip=("-y", "+y"), spread=0)
 shop.box((.34, .75, .34), (STACK[0], 3.76, STACK[1]), WALL, part="Shadow")
+
+# A vent pipe with a coned cap on the other side of the gable, so the slope is broken on both sides of it.
+shop.lathe([(.1, 0, lit(IRON, 1.4)), (.05, .05, IRON), (.05, .34, IRON), (.13, .36, IRON), (.015, .47, lit(IRON, 1.3))], (-1.45, 3.62, .5))
 shop.box((W - .04, EAVE, D - .04), (0, EAVE / 2, 0), WALL, part="Shadow", skip=("-y",))
 
 LEFT, WIDE, TOP, DROP, REACH = .1, W - .2, 2.24, .24, .53
