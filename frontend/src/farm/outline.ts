@@ -49,6 +49,8 @@ export function screenOutline({ x, y, w, h }: Box, top: number, camera: THREE.Pe
 }
 
 // Whether a box and a convex outline share any area: neither the box's sides nor any of the outline's edges part them.
+// The edge test needs the outline wound as `hull` winds it, clockwise on screen, so that the box lies on an edge's outer
+// side when every corner's cross product is at most zero.
 export function overlapsOutline(box: ScreenBox, outline: Point[]) {
   const corners = [
     { x: box.left, y: box.top },

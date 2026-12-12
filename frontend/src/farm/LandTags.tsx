@@ -36,6 +36,18 @@ export function LandTags({ land, level }: { land: Land[]; level: number }) {
 
 const overlaps = (a: ScreenBox, b: ScreenBox) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 
+// Safari before 17.4 has no checkVisibility, so there the same answer comes from the computed styles: visibility is
+// inherited, while display and opacity have to be read up the ancestors.
+function visible(node: Element) {
+  if ('checkVisibility' in Element.prototype) return node.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  if (getComputedStyle(node).visibility === 'hidden') return false
+  for (let at: Element | null = node; at; at = at.parentElement) {
+    const { display, opacity } = getComputedStyle(at)
+    if (display === 'none' || opacity === '0') return false
+  }
+  return true
+}
+
 function clearOf(tag: ScreenBox) {
   const { cover, doors, yards } = heard
   const seen = tag.left > cover.left && tag.right < window.innerWidth - cover.right && tag.top > cover.top && tag.bottom < window.innerHeight - cover.bottom
@@ -43,7 +55,7 @@ function clearOf(tag: ScreenBox) {
   return (
     seen &&
     [...document.querySelectorAll('[role="dialog"], button')].every(
-      (node) => !overlaps(tag, node.getBoundingClientRect()) || !node.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      (node) => !overlaps(tag, node.getBoundingClientRect()) || !visible(node),
     ) &&
     yards.every((yard) => !overlapsOutline(tag, yard)) &&
     doors.every((door) => Math.hypot(door.x - x, door.y - tag.bottom) >= DOOR_CLEAR)
@@ -73,7 +85,7 @@ function LandTag({ plot, within }: { plot: Land; within: boolean }) {
   return (
     <div
       ref={node}
-      className={`glass pointer-events-none invisible fixed opacity-0 transition-[opacity,visibility] duration-200 ease-(--ease-out) motion-reduce:transition-none top-0 left-0 z-20 mb-3 rounded-full whitespace-nowrap ${within ? 'px-3 py-1 text-sm font-extrabold text-ink' : 'px-2.5 py-0.5 text-xs font-bold text-ink-soft'}`}
+      className={`glass pointer-events-none invisible fixed top-0 left-0 z-20 mb-3 opacity-0 transition-[opacity,visibility] duration-200 ease-(--ease-out) motion-reduce:transition-none rounded-full whitespace-nowrap ${within ? 'px-3 py-1 text-sm font-extrabold text-ink' : 'px-2.5 py-0.5 text-xs font-bold text-ink-soft'}`}
     >
       <span>{`${plot.name} · Level ${plot.level}`}</span>
       {within && (
