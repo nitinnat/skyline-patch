@@ -22,8 +22,10 @@ import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
 import { gardenDay, previewSeason, seasonNow } from '../world/season'
+import { EarlierDay } from './EarlierDay'
 
-export type Send = (note: string | null) => Promise<ActionOut>
+// `on` is the earlier garden day the care was done, for an answer that can say so.
+export type Send = (note: string | null, on?: string) => Promise<ActionOut>
 
 export type LookCloserAsk = { plantId: number; again: boolean }
 
@@ -33,6 +35,7 @@ export interface Answer {
   care: CareAction
   primary?: boolean
   closer?: LookCloserAsk
+  earlier?: boolean
 }
 
 // The answers that say something is off ask what the plant shows next. The one dialog that asks is LookCloser, which
@@ -79,7 +82,13 @@ const CHECK_BACK_ANSWERS: [CompleteIn['answer'], string, CareAction][] = [
 const LOOKS_CLOSER: CompleteIn['answer'][] = ['something_off', 'same', 'worse']
 
 export const waterAnswers = (potId: number): Answer[] => [
-  { label: 'Watered', primary: true, care: 'watered', send: (note) => api.waterPot(potId, { answer: 'watered', note }) },
+  {
+    label: 'Watered',
+    primary: true,
+    earlier: true,
+    care: 'watered',
+    send: (note, on) => api.waterPot(potId, { answer: 'watered', note, on }),
+  },
   { label: 'Soil still wet', care: 'soil_wet', send: (note) => api.waterPot(potId, { answer: 'soil_wet', note }) },
 ]
 
@@ -133,7 +142,11 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
       )
       onLogged?.(result.log_id)
       if (answer.closer) lookCloser.open(answer.closer)
-      return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
+      return Promise.all([
+        invalidateCoinsAndQuests(client),
+        invalidateHistory(client, potId),
+        client.invalidateQueries({ queryKey: ['journal'] }),
+      ])
     },
     onError: () => refused(client),
   })
@@ -141,7 +154,7 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
 
 export type Grouped = 'protect' | 'water'
 
-const ANSWER_ALL: Record<Grouped, { send: (questIds: number[]) => Promise<AnswerAllOut>; care: CareAction }> = {
+const ANSWER_ALL: Record<Grouped, { send: (questIds: number[], on?: string) => Promise<AnswerAllOut>; care: CareAction }> = {
   protect: { send: () => api.shelterAll(), care: 'sheltered' },
   water: { send: api.waterAll, care: 'watered' },
 }
@@ -151,8 +164,8 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
   const client = useQueryClient()
   const dip = useSheetDip()
   const { send, care } = ANSWER_ALL[kind]
-  return useMutation<AnswerAllOut, Error, { questIds: number[]; from: Element }>({
-    mutationFn: ({ questIds }) => send(questIds),
+  return useMutation<AnswerAllOut, Error, { questIds: number[]; from: Element; on?: string }>({
+    mutationFn: ({ questIds, on }) => send(questIds, on),
     onMutate: () => {
       play(SOUNDS[kind] ?? 'tap')
       buzz(10)
@@ -163,6 +176,7 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
       return Promise.all([
         invalidateCoinsAndQuests(client),
         ...potIds.map((potId) => invalidateHistory(client, potId)),
+        ...(kind === 'water' ? [client.invalidateQueries({ queryKey: ['journal'] })] : []),
       ])
     },
     onError: () => refused(client),
@@ -368,6 +382,9 @@ export function QuestCard({
   ) : (
     title
   )
+  const earlier = answers.find((answer) => answer.earlier)
+  const pickDay =
+    earlier && ((on: string, from: Element) => onAnswer({ ...earlier, send: (note) => earlier.send(note, on) }, from))
   // A failed answer's message lays over the reason line, so the answers never move under the finger.
   if (compact)
     return (
@@ -409,6 +426,7 @@ export function QuestCard({
             ))}
           </div>
         )}
+        {pickDay && <EarlierDay className="col-start-2" disabled={pending} onPick={pickDay} />}
       </div>
     )
   return (
@@ -443,6 +461,7 @@ export function QuestCard({
           ))}
         </div>
       )}
+      {pickDay && <EarlierDay className="-mt-1.5" disabled={pending} onPick={pickDay} />}
     </div>
   )
 }

@@ -462,6 +462,7 @@ export const demoJournal: Journal = {
   milestones: [],
   totals: { watered: 12, sheltered: 0, photos: 0, picked: 3 },
   threads: [],
+  waterings: [],
 }
 
 export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }

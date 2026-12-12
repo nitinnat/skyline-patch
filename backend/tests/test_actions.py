@@ -7,6 +7,7 @@ from sqlalchemy import func, select, update
 
 from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestStatus, Stage
 from app.quests import sync
+from app.quests.rules import last_wet_on
 from tests.conftest import DEFAULT_NOW, add_log
 
 UNASKED = "Logged. No quest asked for this, so no coins this time."
@@ -780,9 +781,9 @@ async def test_each_action_logs_one_line(client, session, pot, plant, set_now, c
     await client.patch("/api/plants/1", json={"stage": "blooming"})
 
     assert action_lines(caplog) == [
-        "[water] pot=1 answer=soil_wet quest=1 coins=10 xp=10 level=1 factor=1.15",
+        "[water] pot=1 answer=soil_wet on=2026-01-15 quest=1 coins=10 xp=10 level=1 factor=1.15",
         "[water] pot=1 answer=watered duplicate_of=1",
-        "[water] pot=1 answer=watered quest=None coins=0 xp=0 level=1 factor=1.15",
+        "[water] pot=1 answer=watered on=2026-01-15 quest=None coins=0 xp=0 level=1 factor=1.15",
         "[complete] quest=3 kind=look_in answer=looks_good pot=1 plant=1 coins=5 xp=5 level=1",
         "[complete] quest=2 kind=protect answer=done pot=1 plant=1 coins=15 xp=15 level=1",
         "[shelter] pot=1 action=unsheltered",
@@ -873,3 +874,153 @@ async def test_check_back_and_look_in_answers_do_not_mix(client, session, plant,
     assert (await complete(client, look["id"], "looks_good")).status_code == 422
     assert (await complete(client, look["id"], "something_off")).status_code == 422
     assert await coins(session) == 0
+
+
+TODAY = date(2026, 1, 15)
+
+
+async def planted_days_ago(session, days: int) -> None:
+    await session.execute(update(Plant).values(created_at=DEFAULT_NOW - timedelta(days=days)))
+    await session.commit()
+
+
+async def last_watered_on(session, garden) -> date | None:
+    return (await sync.load_pot_facts(session, garden, TODAY, {}, growth=False))[0].last_watered_on
+
+
+async def next_water_on(client) -> date:
+    return date.fromisoformat((await client.get("/api/today")).json()["areas"][0]["pots"][0]["next_water_on"])
+
+
+async def test_a_watering_logged_for_an_earlier_day_counts_from_that_day(client, session, garden, plant):
+    await planted_days_ago(session, 10)
+
+    await water(client, on="2026-01-13")
+    two_days_ago = await next_water_on(client)
+    assert await last_watered_on(session, garden) == date(2026, 1, 13)
+
+    await water(client, on="2026-01-14")
+
+    facts = (await sync.load_pot_facts(session, garden, TODAY, {}, growth=False))[0]
+    assert last_wet_on(facts, {}, TODAY) == date(2026, 1, 14)
+    assert await next_water_on(client) == two_days_ago + timedelta(days=1)
+    history = (await client.get("/api/pots/1/history")).json()
+    assert [row["id"] for row in history] == [2, 1]
+    journal = (await client.get("/api/plants/1/journal")).json()
+    assert journal["waterings"] == ["2026-01-14", "2026-01-13"]
+
+
+async def test_an_earlier_day_is_the_garden_s_day_not_the_server_s(client, session, garden, plant, set_now):
+    await planted_days_ago(session, 10)
+    set_now(datetime(2026, 1, 16, 3, 0, tzinfo=UTC))
+
+    assert (await water(client, on="2026-01-16")).status_code == 422
+    assert (await water(client, on="2026-01-14")).status_code == 200
+
+    assert await session.scalar(select(CareLog.created_at)) == datetime(2026, 1, 15, 5, 59, 59, 999999, tzinfo=UTC)
+    assert await last_watered_on(session, garden) == date(2026, 1, 14)
+
+
+async def test_an_earlier_watering_answers_today_s_quest_and_pays_it_once(client, session, plant):
+    await planted_days_ago(session, 10)
+    await client.get("/api/today")
+
+    first = (await water(client, on="2026-01-14")).json()
+    today = (await client.get("/api/today")).json()
+    assert today["areas"][0]["pots"][0]["rest_reason"] == "Watered recently."
+    assert any(q["kind"] == "water" and q["status"] == "done" for q in today["quests"])
+    again = (await water(client, on="2026-01-14")).json()
+    other = (await water(client, on="2026-01-12")).json()
+
+    assert first == action(1, 10, 10, "Nice work. +10 coins.")
+    assert again == action(1, 0, 10, "Logged.")
+    assert other == action(2, 0, 10, "Logged as watered on Monday.")
+    assert await coins(session) == 10
+    assert await logs(session) == [(LogAction.watered, 1, None, 1, None), (LogAction.watered, 1, None, None, None)]
+    assert await factor(session) == 1.0
+
+
+async def test_an_unasked_watering_for_an_earlier_day_pays_nothing_and_says_the_day(client, session, plant):
+    await planted_days_ago(session, 10)
+    await water(client)
+
+    r = (await water(client, on="2026-01-14")).json()
+
+    assert r == action(2, 0, 10, "Logged as watered yesterday.")
+    assert await factor(session) == 1.0
+
+
+async def test_a_day_already_watered_is_not_logged_again(client, session, plant, watered_yesterday):
+    await planted_days_ago(session, 10)
+
+    r = (await water(client, on="2026-01-14")).json()
+    tuesday = (await water(client, on="2026-01-13")).json()
+
+    assert r == action(1, 0, 0, "Logged.")
+    assert tuesday == action(2, 0, 0, "Logged as watered on Tuesday.")
+    assert await factor(session) == 1.0
+
+
+async def test_no_day_logs_the_watering_now(client, session, garden, plant):
+    await water(client)
+
+    assert await session.scalar(select(CareLog.created_at)) == DEFAULT_NOW
+    assert await last_watered_on(session, garden) == TODAY
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"on": "2026-01-16"},
+        {"on": "2026-01-08"},
+        {"on": "2026-01-09"},
+        {"on": "2026-01-14T00:00:00"},
+        {"on": "2026-01-14T00:00:00Z"},
+        {"on": 1768348800},
+        {"on": "yesterday"},
+        {"answer": "soil_wet", "on": "2026-01-14"},
+    ],
+)
+async def test_a_watering_for_a_day_out_of_range_is_refused(client, session, plant, extra):
+    await planted_days_ago(session, 5)
+
+    r = await water(client, **{"answer": "watered", **extra})
+
+    assert r.status_code == 422
+    assert await coins(session) == 0 and await logs(session) == []
+
+
+async def test_six_days_back_is_the_furthest(client, session, garden, plant):
+    await planted_days_ago(session, 10)
+
+    assert (await water(client, on="2026-01-09")).status_code == 200
+    assert await last_watered_on(session, garden) == date(2026, 1, 9)
+
+
+async def test_a_watering_before_the_plant_was_added_is_refused(client, session, plant):
+    await planted_days_ago(session, 1)
+
+    assert (await water(client, on="2026-01-13")).status_code == 422
+    assert (await water(client, on="2026-01-14")).status_code == 200
+
+
+async def test_watering_them_all_on_an_earlier_day_logs_each_on_that_day(client, session, garden, tender_pots):
+    await planted_days_ago(session, 10)
+    waters = await open_waters(client)
+
+    r = await client.post("/api/quests/water/answer-all", json={"quest_ids": [q["id"] for q in waters], "on": "2026-01-14"})
+
+    assert r.json()["coins_earned"] == sum(q["reward_coins"] for q in waters) == await coins(session)
+    facts = await sync.load_pot_facts(session, garden, TODAY, {}, growth=False)
+    assert [pot.last_watered_on for pot in facts] == [date(2026, 1, 14)] * 3
+
+
+@pytest.mark.parametrize(("planted", "on", "status"), [(10, "2026-01-08", 422), (1, "2026-01-13", 422), (1, "2026-01-14", 200)])
+async def test_watering_them_all_refuses_a_day_out_of_range(client, session, tender_pots, planted, on, status):
+    await planted_days_ago(session, planted)
+    waters = await open_waters(client)
+
+    r = await client.post("/api/quests/water/answer-all", json={"quest_ids": [q["id"] for q in waters], "on": on})
+
+    assert r.status_code == status
+    assert (await coins(session) > 0) == (status == 200)

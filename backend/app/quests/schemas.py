@@ -1,7 +1,8 @@
+import re
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, StringConstraints, computed_field
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, computed_field, model_validator
 
 from app.catalogue.harvest import Harvest, ends_with_harvest, growth_of, harvest_of
 from app.farm.catalogue import unlocked_between
@@ -125,15 +126,34 @@ class TodayOut(Out):
     quests: list[QuestOut]
 
 
+def calendar_day(value: object) -> object:
+    if type(value) is date:
+        return value
+    if not (isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)):
+        raise ValueError("A day is written YYYY-MM-DD.")
+    return value
+
+
+WateringDay = Annotated[date, BeforeValidator(calendar_day)]
+
+
 class WaterIn(BaseModel):
     answer: Literal["watered", "soil_wet"]
     note: Note | None = None
+    on: WateringDay | None = None
+
+    @model_validator(mode="after")
+    def wet_today(self) -> Self:
+        if self.on is not None and self.answer == "soil_wet":
+            raise ValueError("Soil still wet is logged for today only.")
+        return self
 
 
 class WaterAllIn(BaseModel):
     """The water quests the gardener saw on the card, so a pot that came due since is not logged as watered."""
 
     quest_ids: Annotated[list[RowId], Field(min_length=1, max_length=200)]
+    on: WateringDay | None = None
 
 
 class CompleteIn(BaseModel):

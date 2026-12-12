@@ -321,6 +321,21 @@ export function JournalSheet({
           </div>
           {journal.data.milestones.length > 0 && <Milestones milestones={journal.data.milestones} />}
           {journal.data.threads.length > 0 && <Threads threads={journal.data.threads} />}
+          {!!journal.data.waterings?.length && (
+            <section aria-label="Recent waterings" className="grid gap-2">
+              <h4 className="font-display text-lg font-semibold">Recent waterings</h4>
+              <ol className="grid gap-2 rounded-card bg-cream p-4 text-sm shadow-card ring-1 ring-line">
+                {journal.data.waterings.map((day, index) => (
+                  <li key={`${day}-${index}`} className="flex justify-between gap-3">
+                    <span className="font-bold">Watered</span>
+                    <time dateTime={day} className="text-ink-soft">
+                      {onDay(day, { weekday: 'long', month: 'short', day: 'numeric' })}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <p className="pt-1 text-center text-sm font-semibold text-ink-soft">
             {count(journal.data.totals.watered, 'watering')} · Sheltered {count(journal.data.totals.sheltered, 'time')} ·{' '}
             {count(journal.data.totals.photos, 'photo')}

@@ -45,7 +45,9 @@ test.each([
   ['2026-06-15T05:00:00Z', 'Today'],
   ['2026-06-15T04:59:59Z', 'Yesterday'],
   ['2026-06-14T05:00:00Z', 'Yesterday'],
-  ['2026-06-12T23:40:00Z', '3 days ago'],
+  ['2026-06-12T23:40:00Z', 'Friday'],
+  ['2026-06-09T12:00:00Z', 'Tuesday'],
+  ['2026-06-08T12:00:00Z', '7 days ago'],
   ['2026-05-16T12:00:00Z', '30 days ago'],
 ])('an entry logged at %s is "%s" on June 15 in Chicago', (at, label) => {
   expect(dayLabel(at, '2026-06-15', 'America/Chicago')).toBe(label)

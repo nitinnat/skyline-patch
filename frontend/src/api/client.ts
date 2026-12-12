@@ -140,8 +140,8 @@ export const api = {
   waterPot: (potId: number, body: WaterIn) => send<ActionOut>('POST', `/pots/${potId}/water`, body),
   completeQuest: (questId: number, body: CompleteIn) => send<ActionOut>('POST', `/quests/${questId}/complete`, body),
   shelterAll: () => json<AnswerAllOut>('/quests/protect/answer-all', { method: 'POST' }),
-  waterAll: (questIds: number[]) =>
-    send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds }),
+  waterAll: (questIds: number[], on?: string) =>
+    send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds, on }),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
