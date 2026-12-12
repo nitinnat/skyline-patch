@@ -1,11 +1,12 @@
-from math import cos, pi, sin, tau
+from math import cos, pi, sin, tan, tau
 
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 from kit import IRON, Piece, lit, mix, rgb
 
-# A stone well: courses of dressed stones round a dark shaft with water at the bottom, a coping on top, a timber frame
-# carrying a windlass wound with rope and a bucket hanging from it, under a little shingled roof.
+# A stone well: courses of dressed stones round a dark shaft with water deep at the bottom, a coping on top, a timber
+# frame carrying a windlass wound with rope and a bucket hanging from it, under a little shingled roof whose gable faces
+# the front.
 STONES = [rgb(c) for c in (0xa9a49a, 0x9a958b, 0xb6b0a4, 0x8e897f)]
 MORTAR = rgb(0x5a554d)
 MOSS = rgb(0x6b7d45)
@@ -40,8 +41,8 @@ def stone(a0, a1, y0, y1, color, out=OUT, inside=IN):
 
 
 well.band([(OUT - .015, 0, MORTAR), (OUT - .015, .5, MORTAR)], (0, 0, 0), sides=16)
-well.band([(IN + .004, .5, MORTAR), (IN + .004, .3, lit(MORTAR, .5))], (0, 0, 0), sides=16)
-well.lathe([(IN + .005, .3, WATER), (.001, .3, lit(WATER, 1.3))], (0, 0, 0), sides=16)
+well.band([(IN + .004, .5, MORTAR), (IN + .004, .22, lit(MORTAR, .4))], (0, 0, 0), sides=16)
+well.lathe([(IN + .005, .22, lit(WATER, .9)), (.15, .22, lit(WATER, .6)), (.001, .22, lit(WATER, .4))], (0, 0, 0), sides=16)
 for course, (y0, y1) in enumerate(((0, .17), (.175, .335), (.34, .5))):
     count = 11
     shift = pick.uniform(0, tau) + (course % 2) * pi / count
@@ -54,8 +55,7 @@ for k in range(9):
     stone(a0, a0 + tau / 9 - .02, .505, .58, lit(pick.choice(STONES), 1.08), OUT + .02, IN - .02)
 
 for x in (-.36, .36):
-    well.board((.08, 1.38, .08), (x, .87, 0), TIMBER, bevel=.014, skip=("-y",), wobble=.01, shade=(.75, 1.05))
-    well.beam((x, 1.3, -.02), (x * .55, 1.55, -.02), (.05, .04), lit(TIMBER, .9))
+    well.board((.08, 1.24, .08), (x, .8, 0), TIMBER, bevel=.014, skip=("-y",), wobble=.01, shade=(.75, 1.05))
 well.tube([(-.44, 1.22, 0), (.44, 1.22, 0)], [.03, .03], DARK, sides=8, flat=Vector((0, 0, 1)))
 well.tube([(.44, 1.22, 0), (.5, 1.22, 0), (.5, 1.1, .02), (.5, 1.1, .1)], [.016] * 4, IRON, sides=5, flat=Vector((0, 0, 1)))
 well.tube([(.5, 1.1, .1), (.56, 1.1, .1)], [.02, .02], DARK, sides=6, flat=Vector((0, 0, 1)))
@@ -72,15 +72,19 @@ for y in (.035, .12):
 well.tube([bucket + Vector((-.088, .14, 0)), bucket + Vector((-.06, .2, 0)), bucket + Vector((0, .21, 0)), bucket + Vector((.06, .2, 0)),
            bucket + Vector((.088, .14, 0))], [.006] * 5, IRON, sides=4, flat=Vector((0, 0, 1)))
 
-# The roof: two shingled slopes under a ridge board, with barge boards on both gables.
-RIDGE, RUN, PITCH, LENGTH = Vector((-.52, 1.78, 0)), .34, .78, 1.04
-slope = RUN / cos(PITCH)
+# The roof: a ridge running front to back and two shingled slopes falling to the sides, so the camera looks into its
+# gable. The gable boards and the barge boards along its rakes stand upright, and snow lying on the slopes leaves them
+# bare, so the roof keeps its pitch under snow.
+RIDGE, RUN, PITCH, LENGTH = Vector((0, 1.8, -.34)), .5, .72, .68
+rise, reach = RUN * tan(PITCH), RUN + .05
 for side in (1, -1):
-    down = Vector((0, -sin(PITCH), side * cos(PITCH)))
-    well.shingles(RIDGE, (1, 0, 0), down, LENGTH, slope + .03, SHINGLES, .16, .12, .012, butts=True)
-    spin = Matrix.Rotation(side * PITCH, 4, "X")
-    for x in (RIDGE.x - .01, RIDGE.x + LENGTH + .01):
-        well.box((.03, .022, slope + .04), Vector((x, RIDGE.y + .006, 0)) + down * (slope / 2), DARK, spin, bevel=.006)
-well.board((LENGTH + .04, .045, .07), RIDGE + Vector((LENGTH / 2, .03, 0)), lit(DARK, 1.1), bevel=.012, wobble=.004)
+    down = Vector((side * cos(PITCH), -sin(PITCH), 0))
+    well.shingles(RIDGE, (0, 0, 1), down, LENGTH, RUN / cos(PITCH) + .03, SHINGLES, .16, .12, .012, butts=True)
+for end, face in ((RIDGE.z + .03, -1), (RIDGE.z + LENGTH - .03, 1)):
+    well.slab([(-RUN + .06, 0), (RUN - .06, 0), (0, (RUN - .06) * tan(PITCH))], .02, (0, RIDGE.y - rise + .04, end), TIMBER, shade=(.62, .95))
+    for side in (1, -1):
+        well.beam((0, RIDGE.y + .01, end + face * .02), (side * reach, RIDGE.y + .01 - reach * tan(PITCH), end + face * .02), (.07, .03), DARK,
+                  wobble=.006)
+well.board((.04, .06, LENGTH + .05), RIDGE + Vector((0, .03, LENGTH / 2)), lit(DARK, 1.1), bevel=.012, wobble=.004)
 
 well.export()

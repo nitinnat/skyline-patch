@@ -123,12 +123,17 @@ class Piece(buildings.Building):
         at = Vector(at) + out * .002
         self.face([at - side - up, at + side - up, at + side + up, at - side + up], [lit(color, 1.2), color, lit(color, .8), color], weather=False)
 
-    # Sculpted with the plants' own leaf and flower makers, which draw with z up and both sides of a leaf. The living
-    # decorations draw only front faces, so every face is turned to face up, towards the camera.
+    # Sculpted with the plants' own leaf and flower makers, which draw with z up and both sides of a leaf. The swaying
+    # layer draws only front faces, so each of its faces is drawn once from each side; on a body every face is turned to
+    # face up, towards the camera.
     def sculpt(self, draw, part="Body"):
         plant = plants.Plant()
         draw(species.Sculptor(plant, self.random.randrange(1 << 30)))
         points = [Vector((v.x, v.z, -v.y)) for v in plant.vertices]
+        if part == "Sway":
+            for faces in (plant.faces, [face[::-1] for face in plant.faces]):
+                self.surface(points, faces, plant.pigments, part, smooth=True, weather=False)
+            return
         faces = [face if (points[face[1]] - points[face[0]]).cross(points[face[-1]] - points[face[0]]).y >= 0 else face[::-1]
                  for face in plant.faces]
         self.surface(points, faces, plant.pigments, part, smooth=True, weather=False)
