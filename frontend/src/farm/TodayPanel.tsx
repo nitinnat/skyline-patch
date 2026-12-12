@@ -13,7 +13,6 @@ import {
   useCare,
 } from '../garden/care'
 import { count, plantNames } from '../labels'
-import { roundStops } from './round'
 
 const enter = (index: number) => ({
   className: 'animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none',
@@ -59,9 +58,27 @@ function chipLabel(plants: { name: string }[]) {
   return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') || 'Pot'
 }
 
+// The pots and the beds a set of quests is for, each counted apart: a bed's plantings are one bed.
+function covered(quests: Quest[], beds: Set<number>) {
+  const ids = new Set(quests.map(({ pot_id }) => pot_id))
+  const inBeds = [...ids].filter((id) => beds.has(id)).length
+  return { pots: ids.size - inBeds, beds: inBeds }
+}
+
+const tally = ({ pots, beds }: ReturnType<typeof covered>) =>
+  [pots && count(pots, 'pot'), beds && count(beds, 'bed')].filter(Boolean).join(' and ')
+
+// "the bed", "both pots", "all 3 pots", or "2 pots and 1 bed".
+function which(found: ReturnType<typeof covered>) {
+  const n = found.pots + found.beds
+  if (found.pots && found.beds) return tally(found)
+  const noun = found.beds ? 'bed' : 'pot'
+  return n === 1 ? `the ${noun}` : n === 2 ? `both ${noun}s` : `all ${count(n, noun)}`
+}
+
 interface Group {
   least: number
-  title: (n: number, headline: string | null) => string
+  title: (covering: string, headline: string | null) => string
   note: string
   list: string
   done: string
@@ -70,17 +87,14 @@ interface Group {
 const GROUPS: Record<Grouped, Group> = {
   protect: {
     least: 2,
-    title: (n, headline) => {
-      const plants = `${n === 2 ? 'both' : `all ${n}`} pots`
-      return headline?.startsWith('Frost') ? `${headline}: shelter ${plants}` : `Shelter ${plants}`
-    },
+    title: (covering, headline) => (headline?.startsWith('Frost') ? `${headline}: shelter ${covering}` : `Shelter ${covering}`),
     note: 'Tap once when they are all covered.',
     list: 'Pots to shelter',
     done: 'Sheltered them all',
   },
   water: {
     least: 3,
-    title: (n) => `Water all ${n} pots`,
+    title: (covering) => `Water ${covering}`,
     note: 'Tap once when they are all watered. Found one still wet? Open it from its chip.',
     list: 'Pots to water',
     done: 'Watered them all',
@@ -94,6 +108,7 @@ const GROUPED: Grouped[] = ['protect', 'water']
 function AnswerAll({
   kind,
   quests,
+  beds,
   headline,
   events,
   potOf,
@@ -102,6 +117,7 @@ function AnswerAll({
 }: {
   kind: Grouped
   quests: Quest[]
+  beds: Set<number>
   headline: string | null
   events: CareEvents
   potOf: (id: number) => TodayPot | undefined
@@ -110,7 +126,7 @@ function AnswerAll({
 }) {
   const all = useAnswerAll(kind, events)
   const group = GROUPS[kind]
-  const title = group.title(quests.length, headline)
+  const title = group.title(which(covered(quests, beds)), headline)
   return (
     <div
       role="group"
@@ -248,6 +264,7 @@ export function TodayPanel({
 }) {
   const [folded, setFolded] = useState<Grouped[]>([])
   const pots = today.areas.flatMap(({ pots }) => pots)
+  const beds = new Set(today.areas.filter(({ kind }) => kind === 'bed').flatMap(({ pots }) => pots.map(({ id }) => id)))
   const potOf = (id: number) => pots.find((pot) => pot.id === id)
   const open = today.quests.filter(({ status }) => status === 'open')
   const done = today.quests.filter(({ status }) => status === 'done')
@@ -303,7 +320,7 @@ export function TodayPanel({
             <QuestsIcon size={20} />
             Start my round
           </span>
-          <span className="text-sm font-semibold text-white/80">{count(roundStops(today.quests), 'pot')}</span>
+          <span className="text-sm font-semibold text-white/80">{tally(covered(open, beds))}</span>
         </Button>
       )}
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
@@ -312,6 +329,7 @@ export function TodayPanel({
           key={kind}
           kind={kind}
           quests={quests}
+          beds={beds}
           headline={today.headline}
           events={events}
           potOf={potOf}

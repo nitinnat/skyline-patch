@@ -825,6 +825,43 @@ function dryDay(potIds: number[]) {
   return served
 }
 
+const BED = 700
+
+// A raised bed's area in Today, holding the one pot its plantings share.
+const bedArea = (served: ReturnType<typeof serveToday>) =>
+  served.today.areas.push({
+    ...served.today.areas[0],
+    id: 60,
+    name: 'Kitchen bed',
+    kind: 'bed',
+    pots: [{ ...served.today.areas[0].pots[0], id: BED, plants: [] }],
+  })
+
+test('a bed due for water beside two pots is counted as a bed, in the card and in the round', async () => {
+  bedArea(dryDay([BASIL, TOMATO, BED]))
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  expect(await today.findByRole('group', { name: 'Water 2 pots and 1 bed' })).toBeInTheDocument()
+  expect(today.getByRole('button', { name: /Start my round/ })).toHaveTextContent('3 pots and 1 bed')
+})
+
+test('two plantings of one bed to shelter on a frost night are one bed to shelter', async () => {
+  const served = frostNight()
+  const protect = served.today.quests.find(({ kind }) => kind === 'protect')
+  if (!protect) throw new Error('no shelter quest')
+  served.today.quests = [
+    ...served.today.quests.filter(({ kind }) => kind !== 'protect'),
+    { ...protect, id: 200, pot_id: BED, plant_id: 201 },
+    { ...protect, id: 202, pot_id: BED, plant_id: 203 },
+  ]
+  bedArea(served)
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  expect(await today.findByRole('group', { name: 'Frost tonight: shelter the bed' })).toBeInTheDocument()
+})
+
 test('three pots due for water offer one card above the list, for their summed pay', async () => {
   dryDay([BASIL, TOMATO, ROSEMARY])
   const user = renderFarm()
