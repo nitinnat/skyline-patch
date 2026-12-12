@@ -108,6 +108,8 @@ def test_entries_outside_the_contract_are_rejected(bad):
         with_look(fruit_shape="squash"),
         {**TOMATO, "look": {**LEAFY, "fruit_size": 1.0}},
         {**TOMATO, "look": {**LEAFY, "fruit_unripe_color": "#7fae4a"}},
+        {**TOMATO, "look": {**LEAFY, "fruit_length_in": 2.0}},
+        with_look(fruit_length_in=0),
         {**TOMATO, "look": {**LEAFY, "petals": 5}},
     ],
 )

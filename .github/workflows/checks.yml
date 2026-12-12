@@ -27,7 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: The checked-in plant families match the catalogue
-        run: node scripts/plant-families.mjs && git diff --exit-code src/world/plants/families.json src/test/familyPlants.json
+        run: node scripts/plant-families.mjs && git diff --exit-code src/world/plants/families.json src/world/plants/fruitLengths.json src/test/familyPlants.json
       - run: npm ci
       - run: npx tsc -b --noEmit
       - run: npx vitest run

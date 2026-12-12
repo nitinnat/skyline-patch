@@ -19,7 +19,7 @@ STORED = {"model": "basil", "form": "fern", "look": FERN_LOOK, "light": "shade",
 
 
 def full(look: dict) -> dict:
-    return {"flower_color": None, "fruit_color": None, "fruit_unripe_color": None, "fruit_size": None, **look}
+    return {"flower_color": None, "fruit_color": None, "fruit_unripe_color": None, "fruit_size": None, "fruit_length_in": None, **look}
 
 
 def shown(entry: dict) -> dict:
