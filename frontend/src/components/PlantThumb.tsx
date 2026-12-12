@@ -23,7 +23,7 @@ export function PlantThumb({
   useEffect(() => {
     let gone = false
     import('./plantThumbs')
-      .then(({ plantThumb }) => (plants.length ? plantThumb(plants, size, glaze, season) : null))
+      .then(({ plantThumb }) => (plants.length ? plantThumb(plants, size, glaze, { season, snug: true }) : null))
       .then((url) => gone || setUrl(url), () => gone || setUrl(null))
     return () => {
       gone = true

@@ -103,7 +103,7 @@ test("a pot's picture is drawn in the farm's season, as its plant stands outside
   await openPot(BASIL, 'Basil')
 
   const season = seasonNow(demoGarden.latitude, demoGarden.timezone)
-  await waitFor(() => expect(plantThumb).toHaveBeenCalledWith([expect.objectContaining({ id: expect.any(Number), name: 'Basil' })], expect.any(String), BASIL, season))
+  await waitFor(() => expect(plantThumb).toHaveBeenCalledWith([expect.objectContaining({ id: expect.any(Number), name: 'Basil' })], expect.any(String), BASIL, { season, snug: true }))
 })
 
 test('a resting pot says why and still takes a water answer', async () => {

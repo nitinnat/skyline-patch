@@ -48,11 +48,18 @@ function setUp() {
   return rig
 }
 
-// The plants in their pot, or on their own with no `size`. With the `season`, each plant of the garden wears the
-// leaves it has on the farm; without it, as for a plant not yet planted, it is in summer leaf.
-export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0, season?: SeasonNow): Promise<string | null> {
+export interface PlantThumbOptions {
+  // The season on the farm, for plants of the garden to wear the leaves they have there. Without it, as for a plant
+  // not yet planted, they are in summer leaf.
+  season?: SeasonNow
+  // Frames the plants by their own shape, to fill a picture that stands on its own card.
+  snug?: boolean
+}
+
+// The plants in their pot, or on their own with no `size`.
+export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0, { season, snug }: PlantThumbOptions = {}): Promise<string | null> {
   const foliage = plants.map(({ id, catalogue_key = null }): Foliage => (season && id !== undefined ? foliageFor({ id, catalogue_key }, season) : 'leaf'))
-  const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }, k) => [catalogue_key, model, form, look, stage, foliage[k]]), size, glazeOf(glaze)])
+  const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }, k) => [catalogue_key, model, form, look, stage, foliage[k]]), size, glazeOf(glaze), snug])
   await Promise.all(plants.map((plant, k) => plantModelReady(plant, plant.stage, foliage[k])))
   const build = () => {
     const group = new THREE.Group()
@@ -67,7 +74,7 @@ export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, gla
     })
     return group
   }
-  return modelThumb(key, build, { snug: true })
+  return modelThumb(key, build, { snug })
 }
 
 const toward = new THREE.Vector3(0, 0.42, 0.9).normalize()

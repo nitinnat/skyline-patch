@@ -65,8 +65,8 @@ const formOf = (form: string) => FORMS.find((id) => id === form) ?? 'bushy_herb'
 const lookOf = ({ form, look }: PlantInput) => look ?? FORM_DEFAULTS[formOf(form)].look
 const isForm = (url: string) => url.includes('/forms/')
 
-// Every file a plant's model could come from, the likeliest first, whether or not it has been made. A seedling is too
-// small to show the season. A species model has its own season names: bare winter wood is its
+// Every file a plant's model could come from, the likeliest first, whether or not it has been made.
+// A seedling is too small to show the season. A species model has its own season names: bare winter wood is its
 // dormant model, spring blossom its blooming one without fruit, and autumn its own. A form model has a variant of the
 // stage for each season, as `assets/plants/forms/README.md` names them. A grown plant blooming in leaf tries its
 // fruiting model first, as the procedural plant fruits as it flowers.
