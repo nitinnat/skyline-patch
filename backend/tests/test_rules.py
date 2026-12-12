@@ -583,6 +583,15 @@ def test_cold_uses_the_lower_of_today_and_tomorrow():
     assert "Low of 30°F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30)}, D)[1]
 
 
+def test_a_figure_is_quoted_as_the_weather_sheet_shows_it():
+    """The sheet rounds half up, as the browser does, so a low of 40.5°F shows there as 41°F."""
+    cold = pot(plants=(plant(lo=50),))
+    assert "Low of 41°F" in protect_reason(cold, {**MILD, TOMORROW: wx(1, lo=40.5)}, D)[1]
+    assert "Low of 40°F" in protect_reason(cold, {**MILD, TOMORROW: wx(1, lo=40.49)}, D)[1]
+    assert "High of 97°F" in protect_reason(pot(), {**MILD, D: wx(0, hi=96.5)}, D)[1]
+    assert "Gusts of 33 mph" in protect_reason(pot(), {**MILD, D: wx(0, gust=32.5)}, D)[1]
+
+
 def test_protect_skips_a_missing_day():
     assert "Low of 30°F" in protect_reason(pot(), {D: wx(0, lo=30)}, D)[1]
     assert "Low of 30°F" in protect_reason(pot(), {TOMORROW: wx(1, lo=30, hi=120, gust=90)}, D)[1]

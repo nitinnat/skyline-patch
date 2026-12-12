@@ -6,7 +6,7 @@ from enum import StrEnum
 from app.catalogue import Entry
 from app.models import Stage
 from app.quests.economy import RAIN_RESET_IN
-from app.quests.rules import DAY, Limit, PlantFacts, PotFacts, Weather, exceeded, rain_reaches
+from app.quests.rules import DAY, Limit, PlantFacts, PotFacts, Weather, exceeded, rain_reaches, whole
 from app.weather.client import DayWeather
 from app.weather.conditions import Condition, condition_for
 from app.weather.service import OUTLOOK_DAYS
@@ -99,7 +99,7 @@ def week_notes(days: Sequence[DayWeather], past: Sequence[dict[Limit, list[str]]
                 spans.setdefault(on, []).append(name)
         notes[limit] = {}
         for on, names in sorted(spans.items(), key=lambda span: -len(span[0])):
-            readings = sorted({round(note.reading(days[at])) for at in on})
+            readings = sorted({whole(note.reading(days[at])) for at in on})
             between = f"{readings[0]} to {readings[-1]}" if len(readings) > 1 else readings[0]
             off = " and ".join(f"{found.day:%A}" for at, found in enumerate(days) if at not in on)
             span = f"every day ahead but {off}" if off else "every day ahead"
@@ -137,7 +137,7 @@ def days_ahead(pots: Sequence[PotFacts], beds: Collection[int], weather: Weather
     for day, limits in zip(days, past):
         notes = [
             Note(
-                note.kind, f"{note.figure} of about {round(note.reading(day))}{note.unit}: {listed(names)} {note.wish}."
+                note.kind, f"{note.figure} of about {whole(note.reading(day))}{note.unit}: {listed(names)} {note.wish}."
             )
             for limit, note in LIMIT_NOTES.items()
             if (names := [name for name in limits[limit] if name not in week[limit]])
