@@ -6,6 +6,7 @@ import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageF
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
+import { authoredBuilding } from './buildingModels'
 import { cottage, type HomeLook } from './cottage'
 import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING } from './farmModels'
 import {
@@ -218,7 +219,11 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     land.add(arch)
   }
   const buildings = plan.buildings.map((building) =>
-    standBuilding(building.name === 'cottage' ? cottage(building, glow, home) : buildingModel(building, glow, sign), building, farm),
+    standBuilding(
+      building.name === 'cottage' ? cottage(building, glow, home) : (authoredBuilding(building.name, glow, sign) ?? buildingModel(building, glow, sign)),
+      building,
+      farm,
+    ),
   )
   land.add(...buildings)
   return { land, buildings, boards, trees, wild, forest }
