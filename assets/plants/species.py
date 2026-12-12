@@ -401,9 +401,9 @@ def calyx(s, top, axis, size, colors, sepals=5, spread=.55, stalk=.5, width=.9):
         spoke = splay(f, tau * i / sepals + s.jitter(.3), radians(70))
         s.leaf(top, (spoke * (1 - spread) + f * spread).normalized(), size, SEPAL,
                leaf_paint(s, *colors, variance=.04), width=width, spokes=4, rings=1, fold=.05, droop=-.1, hint=-f,
-               part="fruit", finish="matte")
+               part="calyx", finish="matte")
     s.stem([top - f * size * .1, top - f * size * stalk * .6 + outward(top) * size * .2, top - f * size * stalk],
-           size * .16, size * .12, colors, sides=4, part="fruit")
+           size * .16, size * .12, colors, sides=4, part="calyx")
 
 
 def hang(s, node, size, sway=.7):
