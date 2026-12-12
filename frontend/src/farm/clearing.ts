@@ -95,7 +95,7 @@ function leafStorm({ x, y, w, h }: Tiles) {
 
 // Bought land clears: the rope and stake lift away, the overgrowth sinks into the grass in a ripple from where he
 // stood, leaves and motes rise off it, and the trees that walled it off step back into the woods. With reduced motion
-// it is cleared at once.
+// it is cleared at once. Returns how to stop it part way, when the scene it plays in is left.
 export function playClearing(clearing: Clearing, reduced: boolean, done: () => void) {
   const { scene, rect, from, out, marker, decal, trees, overgrowth } = clearing
   const growth = held(overgrowth, rect, from, 1.3)
@@ -108,14 +108,15 @@ export function playClearing(clearing: Clearing, reduced: boolean, done: () => v
   }
   if (reduced) {
     hide()
-    return done()
+    done()
+    return () => {}
   }
   const storm = leafStorm(rect)
   scene.add(storm.group)
   const lift = marker.position.clone()
   const opacity = decal.material.opacity
   const sway = new THREE.Quaternion()
-  play((t) => {
+  const stop = play((t) => {
     if (t >= CLEARING_SECONDS) {
       hide()
       storm.dispose()
@@ -140,4 +141,8 @@ export function playClearing(clearing: Clearing, reduced: boolean, done: () => v
     storm.step(t)
     return true
   })
+  return () => {
+    stop()
+    storm.dispose()
+  }
 }

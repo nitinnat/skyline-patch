@@ -52,7 +52,7 @@ import { claimShot, OpeningShot } from './establishing'
 import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
-import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
+import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
 import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
@@ -194,7 +194,15 @@ export class FarmScene3D implements Surface {
   private placing: number | null = null
   private placeTurns = 0
   private ghost: PlaceGhost | null = null
-  private readonly stopModels = onPlantModel(() => this.draw())
+  // A plant model one of the pots waits on has loaded, so the farm is drawn again on the next frame: once, however
+  // many loaded since the last.
+  private modelsLoaded = false
+  private readonly stopModels = onPlantModel((url) => {
+    if (drawnFrom(this.plan.pots, this.season, url)) this.modelsLoaded = true
+  })
+  // Stops the land clearing while `clearing`, and the upgrade being raised while it is.
+  private stopClearing = () => {}
+  private stopRaise = () => {}
   // Where a finger holds the ghost, from its corner tile, while it drags it.
   private grip: Point | null = null
   private carried: Carried | null = null
@@ -528,10 +536,15 @@ export class FarmScene3D implements Surface {
     const part = standBuilding(upgradeModel(building, this.glow, { ...this.homeLook(), level }), building, this.farm)
     this.stage.scene.add(part)
     playDust(this.stage.scene, new THREE.Box3().setFromObject(part))
-    playRaise(part, () => {
+    const stop = playRaise(part, () => {
+      this.stopRaise = () => {}
       disposeOwned(part)
       this.sendHome({ type: 'built' })
     })
+    this.stopRaise = () => {
+      stop()
+      disposeOwned(part)
+    }
   }
 
   private rebuildCottage() {
@@ -969,7 +982,7 @@ export class FarmScene3D implements Surface {
     this.camera.lookAt([wild.land.rect], reducedMotion())
     sfx.play('grow')
     const { from, along, out } = frontOf(wild)
-    playClearing(
+    this.stopClearing = playClearing(
       {
         scene: this.stage.scene,
         rect: wild.land.rect,
@@ -1533,6 +1546,10 @@ export class FarmScene3D implements Surface {
   }
 
   tick(dt: number) {
+    if (this.modelsLoaded) {
+      this.modelsLoaded = false
+      this.draw()
+    }
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
     const sun = this.stage.scene.userData.sun
@@ -2015,6 +2032,11 @@ export class FarmScene3D implements Surface {
 
   dispose() {
     this.stopModels()
+    this.stopRaise()
+    if (this.clearing) {
+      this.stopClearing()
+      bridge.emit('land-cleared', this.clearing)
+    }
     if (this.pending) bridge.emit('visits-pending', false)
     this.resize.disconnect()
     this.walker.dispose()

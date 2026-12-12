@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import listed from 'virtual:plant-models'
 import type { Stage } from '../api/types'
 import { BARK } from './plants/forms'
 import type { Finish } from './plants/kit'
@@ -57,13 +58,15 @@ const loader = new GLTFLoader()
 const files = new Map<string, Model | null>()
 const loading = new Map<string, Promise<void>>()
 const tinted = new Map<string, Parts>()
-const listeners = new Set<() => void>()
+const listeners = new Set<(url: string) => void>()
+const exists = new Set(listed.map((file) => `models/plants/${file}.glb`))
 
 const formOf = (form: string) => FORMS.find((id) => id === form) ?? 'bushy_herb'
 const lookOf = ({ form, look }: PlantInput) => look ?? FORM_DEFAULTS[formOf(form)].look
 const isForm = (url: string) => url.includes('/forms/')
 
-// A seedling is too small to show the season. A species model has its own season names: bare winter wood is its
+// Every file a plant's model could come from, the likeliest first, whether or not it has been made. A seedling is too
+// small to show the season. A species model has its own season names: bare winter wood is its
 // dormant model, spring blossom its blooming one without fruit, and autumn its own. A form model has a variant of the
 // stage for each season, as `assets/plants/forms/README.md` names them. A grown plant blooming in leaf tries its
 // fruiting model first, as the procedural plant fruits as it flowers.
@@ -83,6 +86,11 @@ export function plantModelUrls(plant: PlantInput, stage: Stage, foliage: Foliage
     ...form.map((name) => `models/plants/forms/${formOf(plant.form)}/${name}.glb`),
   ]
 }
+
+// The files a plant's model may come from, in the order they are tried: only ones that exist, so nothing is ever
+// asked of the network that is not there.
+export const plantModelFiles = (plant: PlantInput, stage: Stage, foliage: Foliage) =>
+  plantModelUrls(plant, stage, foliage).filter((url) => exists.has(url))
 
 const floats = (from: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number) =>
   new THREE.BufferAttribute(Float32Array.from({ length: from.count * size }, (_, k) => from.getComponent(Math.floor(k / size), k % size)), size)
@@ -125,7 +133,7 @@ function load(url: string) {
     found = fetchModel(url).then(
       (model) => {
         files.set(url, model)
-        if (model) for (const listener of listeners) listener()
+        if (model) for (const listener of listeners) listener(url)
       },
       (error: unknown) => {
         console.warn(`[plantModels] Could not load ${url}`, error)
@@ -182,7 +190,7 @@ function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, 
 // The authored model for a plant at a stage, from its species or else its form: undefined while a file it may come
 // from is still loading, which starts it, and null when neither has one.
 export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage): Authored | null | undefined {
-  for (const url of plantModelUrls(plant, stage, foliage)) {
+  for (const url of plantModelFiles(plant, stage, foliage)) {
     if (!files.has(url)) {
       void plantModelReady(plant, stage, foliage)
       return undefined
@@ -195,13 +203,14 @@ export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage)
 
 // Settles once every file the plant's model may come from has loaded or is known to be missing.
 export async function plantModelReady(plant: PlantInput, stage: Stage, foliage: Foliage = 'leaf') {
-  for (const url of plantModelUrls(plant, stage, foliage)) {
+  for (const url of plantModelFiles(plant, stage, foliage)) {
     await load(url)
     if (files.get(url)) return
   }
 }
 
-export function onPlantModel(listener: () => void) {
+// Tells `listener` the file of each model as it loads.
+export function onPlantModel(listener: (url: string) => void) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
