@@ -151,6 +151,12 @@ class Sculptor:
             faces.append(tuple(rings[-1]))
         self.plant.surface(verts, faces, colors, part, finish)
 
+    # A leaf stalk too thin to need a tube: one flat strip facing up.
+    def ribbon(self, start, end, width, palette):
+        side = frame(end - start)[1] * width / 2
+        self.plant.surface([start - side, start + side, end + side, end - side], [(0, 1, 2, 3)],
+                           [palette[0], palette[0], palette[1], palette[1]])
+
     def stem(self, path, r0, r1, palette, sides=5, part="plant", finish="matte"):
         n = len(path)
         radii = [r0 + (r1 - r0) * (k / (n - 1)) ** .8 for k in range(n)]
@@ -186,8 +192,8 @@ class Sculptor:
                  finish="matte")
 
     def bud(self, center, axis, radius, colors):
-        self.orb(center, axis, radius, lambda t, a, p: mix(colors[0], colors[1], t), length=radius * 2.4, sides=6,
-                 rings=4, part="flower", finish="matte", shape=lambda t: sin(pi * t) ** .8 * (1 - .35 * t))
+        self.orb(center, axis, radius, lambda t, a, p: mix(colors[0], colors[1], t), length=radius * 2.4, sides=5,
+                 rings=3, part="flower", finish="matte", shape=lambda t: sin(pi * t) ** .8 * (1 - .35 * t))
 
 
 def bend(start, direction, length, steps, pull=Vector((0, 0, 0)), rng=None, wobble=0.):
@@ -315,7 +321,7 @@ DRIED = rgb("8a6a3c")
 # the leaves. `fruit(sculptor, node, ripe)` draws one fruit hanging from a node.
 def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width, dark, light, rib, stem_colors,
             fruit, fruit_count, flower, finish="waxy", wave=0., spokes=8, kids=(4, 2), droop=.32, angle=34,
-            per_node=2, rings=2, apart=1.1):
+            per_node=2, rings=2, apart=1.1, fruit_reach=.55):
     s = Sculptor(plant, seed)
     if stage == "seedling":
         seedling(s, outline, (dark, light), stem_colors, width=leaf_width, finish=finish, spokes=spokes)
@@ -347,6 +353,8 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
             yaw = turn + s.jitter(.3)
             facing = Vector((cos(yaw), sin(yaw), 0)).dot(outward(p))
             if facing < -.3 and not end:
+                if facing < -.65 and stage == "blooming":
+                    continue
                 yaw += pi * .6
             size = leaf_size * (.72 if young and end else 1) * (1 + s.jitter(.18)) * (.85 if dormant else 1)
             pitch = radians(38 if young and end else -4 + 10 * p.z) + s.jitter(.3) - (radians(25) if dormant else 0)
@@ -354,7 +362,7 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
             colors = (DRIED, rgb("b89a5c")) if withered else (dark, light)
             base = p + d.normalized() * s.jitter(.02)
             stalk = heading(yaw, pitch + .45) * size * .16
-            s.stem([base, base + stalk], .004, .003, stem_colors, sides=3)
+            s.ribbon(base, base + stalk, .008, stem_colors)
             s.leaf(base + stalk, heading(yaw, pitch), size, outline,
                    leaf_paint(s, *colors, rib=rib, tip=None if dormant else tip),
                    width=leaf_width, spokes=spokes, rings=rings, fold=.22, droop=droop + (.3 if dormant else 0),
@@ -364,10 +372,10 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
     if stage == "blooming":
         for p, d, level, end, _ in forks[:max(3, len(forks) // 2)]:
             facing = (DOWN * .6 + outward(p) * .5).normalized()
-            s.flower(p + DOWN * .02, facing, .03, flower[0], flower[1], cup=.25)
+            s.flower(p + DOWN * .02, facing, .03, flower[0], flower[1], cup=.25, detail=1)
     if look == "fruit":
         for i, p in enumerate(spaced(s, [n[0] for n in nodes if n[2] >= 1 and not n[3]], fruit_count, apart)):
-            anchor = p + outward(p) * leaf_size * .55 + DOWN * leaf_size * .2
+            anchor = p + outward(p) * leaf_size * fruit_reach + DOWN * leaf_size * .2
             s.stem(bend(p, (anchor - p), (anchor - p).length, 2, pull=DOWN * .3), .006, .005, stem_colors, sides=4)
             fruit(s, anchor, 1 if i % 3 else .5)
     occlude(plant)
@@ -392,10 +400,10 @@ def calyx(s, top, axis, size, colors, sepals=5, spread=.55, stalk=.5, width=.9):
     for i in range(sepals):
         spoke = splay(f, tau * i / sepals + s.jitter(.3), radians(70))
         s.leaf(top, (spoke * (1 - spread) + f * spread).normalized(), size, SEPAL,
-               leaf_paint(s, *colors, variance=.04), width=width, spokes=4, rings=2, fold=.05, droop=-.1, hint=-f,
+               leaf_paint(s, *colors, variance=.04), width=width, spokes=4, rings=1, fold=.05, droop=-.1, hint=-f,
                part="fruit", finish="matte")
     s.stem([top - f * size * .1, top - f * size * stalk * .6 + outward(top) * size * .2, top - f * size * stalk],
-           size * .16, size * .12, colors, sides=5, part="fruit")
+           size * .16, size * .12, colors, sides=4, part="fruit")
 
 
 def hang(s, node, size, sway=.7):
@@ -439,7 +447,7 @@ def tree(s, *, trunk, scaffolds, forks, spread, radius, bark, twigs=0, lift=.35)
 
     def limb(start, direction, length, r, level):
         path = bend(start, direction, length, 3 if level < 2 else 2, pull=Vector((0, 0, lift)), rng=s.rng, wobble=.12)
-        s.stem(path, r, r * .65, bark, sides=(6, 5, 4)[min(level, 2)])
+        s.stem(path, r, r * .65, bark, sides=(6, 4, 3)[min(level, 2)])
         for k in range(1, len(path)):
             nodes.append((path[k], path[k] - path[k - 1], level, level >= 1 or k == len(path) - 1))
         ends.append((path[-1], path[-1] - path[-2], level))
@@ -488,7 +496,7 @@ def okra(plant, stage, look, *, seed, height):
     tall = {"growing": .55, "blooming": .8, "dormant": .62}[stage]
     stem = bend(Vector((0, 0, 0)), Vector((s.jitter(.05), s.jitter(.05), 1)), tall, 7, rng=s.rng, wobble=.04)
     s.stem(stem, .022, .009, stem_colors, sides=7)
-    count = {"growing": 14, "blooming": 20, "dormant": 11}[stage]
+    count = {"growing": 14, "blooming": 19, "dormant": 11}[stage]
     turn = s.rng.uniform(0, tau)
     axils = []
     for i in range(count):
@@ -500,7 +508,7 @@ def okra(plant, stage, look, *, seed, height):
         young = 1 - t
         size = (.095 + .12 * young ** .7) * (1 + s.jitter(.12))
         petiole = heading(turn, radians(50 - 25 * young + (-35 if dormant else 0))) * size * (.5 + .5 * young)
-        s.stem(bend(p, petiole, petiole.length, 3, pull=DOWN * .4), .005, .0035, stem_colors, sides=4)
+        s.stem(bend(p, petiole, petiole.length, 3, pull=DOWN * .4), .005, .0035, stem_colors, sides=3)
         withered = dormant and i < 3
         blade = (DRIED, rgb("b0945a")) if withered else (dark, light)
         s.leaf(p + petiole, heading(turn, radians(5 + 25 * t) - (.5 if dormant else 0)), size, PALMATE,
@@ -510,7 +518,7 @@ def okra(plant, stage, look, *, seed, height):
     top = stem[-1]
     for i in range(4):
         s.leaf(top, heading(turn + i * 1.6, radians(65)), .05 + .012 * i, PALMATE,
-               leaf_paint(s, mix(dark, light, .4), rgb("b8d478")), width=1., spokes=14, rings=2, fold=.3, droop=0)
+               leaf_paint(s, mix(dark, light, .4), rgb("b8d478")), width=1., spokes=10, rings=2, fold=.3, droop=0)
     upper = [a for a in axils if .4 < a[2] < .95]
     if stage == "blooming":
         for p, turn, t in upper[-4::2]:
@@ -524,8 +532,8 @@ def okra(plant, stage, look, *, seed, height):
             base = p + side * .045
             axis = (UP * 1.6 + side).normalized()
             length = .14 * (1 + s.jitter(.15))
-            path = [base + axis * length * u + side * .012 * sin(pi * u) for u in (0, .06, .25, .5, .75, .92, 1)]
-            radii = [0, .013, .016, .015, .012, .006, 0]
+            path = [base + axis * length * u + side * .012 * sin(pi * u) for u in (0, .06, .3, .7, .92, 1)]
+            radii = [0, .013, .016, .013, .006, 0]
             colors = (rgb("8a7040"), rgb("b89a60")) if dormant else (rgb("78b040"), rgb("cfe68a"))
             s.body(path, radii, lambda t, a, q, c=colors: mix(c[0], c[1], clamp(.45 + .35 * cos(5 * a) + .15 * t)),
                    sides=10, lobes=5, depth=.16, finish="matte")
@@ -558,19 +566,20 @@ def lemon_tree(plant, stage, look, *, seed, height):
     nodes, ends = tree(s, trunk=.22, scaffolds=4 if grown else 3, forks=(2,) if grown else (1,), spread=.26,
                        radius=.03, bark=bark, lift=.3)
     for p, d, level in ends:
-        count = (10 if level else 7) if not dormant else (5 if level else 3)
-        cluster(s, p, count, .13, CITRUS, (dark, light), width=.9, droop=.25, tip=tip, rib=rgb("6f9a4a"),
+        count = (7 if level else 6) if not dormant else (5 if level else 3)
+        cluster(s, p, count, .13 if dormant else .14, CITRUS, (dark, light), width=.9, droop=.25, tip=tip,
+                rib=rgb("6f9a4a"),
                 lean=Vector((0, 0, .25)))
     cluster(s, Vector((0, 0, .22 + .26 * .8)), 8 if not dormant else 4, .13, CITRUS, (dark, light), width=.9,
             droop=.12, tip=tip, lean=Vector((0, 0, .6)))
     for p, d, level, _ in nodes[1::4]:
-        cluster(s, p, 5 if not dormant else 2, .12, CITRUS, (dark, light), width=.9, droop=.2, tip=tip)
+        cluster(s, p, 4 if not dormant else 2, .12, CITRUS, (dark, light), width=.9, droop=.2, tip=tip)
     outer = [e[0] for e in ends]
     if grown:
-        for p in spaced(s, outer, 7, .6):
+        for p in spaced(s, outer, 4 if look == "fruit" else 7, .6):
             out = outward(p)
             s.flower(p + out * .1 + UP * .02, (out + UP * .5).normalized(), .036, (rgb("f2ece0"), rgb("fffdf6")),
-                     (rgb("e2c840"), rgb("f6e070")), cup=.35)
+                     (rgb("e2c840"), rgb("f6e070")), cup=.35, detail=1)
             s.bud(p + out * .08 + UP * .07, (UP + out).normalized(), .013, (rgb("b07aa0"), rgb("f2e4ec")))
     if look == "fruit":
         for i, p in enumerate(spaced(s, outer, 6, .8)):
@@ -580,7 +589,7 @@ def lemon_tree(plant, stage, look, *, seed, height):
             ripe = i % 4 != 3
             skin = (rgb("d8a818"), rgb("fbe45a")) if ripe else (rgb("6a9a2a"), rgb("aac85a"))
             axis = (DOWN + out * .2).normalized()
-            s.orb(anchor + axis * .055, axis, .05, citrus_paint(skin), length=.125, sides=10, rings=7,
+            s.orb(anchor + axis * .055, axis, .05, citrus_paint(skin), length=.125, sides=8, rings=5,
                   finish="waxy", shape=lambda t: sin(pi * t) ** .75 * (1 - .25 * max(0, t - .85) / .15))
     occlude(plant, strength=.35)
     soften(plant)
@@ -622,32 +631,31 @@ def cherry_tree(plant, stage, look, *, seed, height):
     elif blossom:
         petals = (rgb("f4cdd8"), rgb("fff8f8"))
         for p, d, level in ends:
-            cluster(s, p, 2, .07, CHERRY, (rgb("6a9a40"), rgb("b6d470")), **leafy)
-            for i in range(6 if level else 3):
+            cluster(s, p, 2 if level < 2 else 1, .07, CHERRY, (rgb("6a9a40"), rgb("b6d470")), **leafy)
+            for i in range((3, 3, 4)[level]):
                 facing = (Vector((s.jitter(1), s.jitter(1), s.jitter(1))) + UP * .6).normalized()
-                s.flower(p + facing * .05, facing, .027, petals, (rgb("d89aa8"), rgb("f0d070")), cup=.4,
+                s.flower(p + facing * .055, facing, .032, petals, (rgb("d89aa8"), rgb("f0d070")), cup=.4,
                          outline=ROUND_PETAL, width=1., detail=1)
         for p, d, level, _ in nodes:
-            if level >= 1 and s.rng.random() < .3:
+            if level >= 1 and s.rng.random() < .1:
                 facing = (outward(p) + UP).normalized()
-                s.flower(p, facing, .027, petals, (rgb("d89aa8"), rgb("f0d070")), cup=.4, outline=ROUND_PETAL,
+                s.flower(p, facing, .032, petals, (rgb("d89aa8"), rgb("f0d070")), cup=.4, outline=ROUND_PETAL,
                          width=1., detail=1)
     else:
         for p, d, level in ends:
-            cluster(s, p, (3, 5, 7)[level], .14, CHERRY, (dark, light), tip=rgb("a2c466"), rib=rgb("8aaf5a"), **leafy)
-        for p, d, level, _ in nodes[1::5]:
-            cluster(s, p, 5, .12, CHERRY, (dark, light), tip=rgb("a2c466"), **leafy)
+            cluster(s, p, (3, 3, 5)[level], .15, CHERRY, (dark, light), tip=rgb("a2c466"), rib=rgb("8aaf5a"), **leafy)
+        for p, d, level, _ in nodes[1::6]:
+            cluster(s, p, 3, .13, CHERRY, (dark, light), tip=rgb("a2c466"), **leafy)
     if look == "fruit":
         skin = (rgb("5a0a14"), rgb("d02a40"))
-        for p in spaced(s, [e[0] for e in ends], 8, .6):
+        for p in spaced(s, [e[0] for e in ends], 7, .6):
             anchor = p + outward(p) * .1 + DOWN * .02
             for side in (-1, 1):
                 swing = Vector((-outward(p).y, outward(p).x, 0)) * side * .025
                 end = anchor + swing + DOWN * .09
-                s.stem([anchor, anchor + swing * .5 + DOWN * .03, end], .0025, .002, (rgb("4f6a2a"), rgb("7f9a45")),
-                       sides=3)
+                s.stem([anchor, end], .0025, .002, (rgb("4f6a2a"), rgb("7f9a45")), sides=3)
                 s.orb(end + DOWN * .02, DOWN, .025, lambda t, a, q: mix(skin[0], skin[1],
-                      clamp(.45 + .35 * sin(a + 1.1) + .1 * t)), length=.045, sides=7, rings=5, finish="gloss")
+                      clamp(.45 + .35 * sin(a + 1.1) + .1 * t)), length=.045, sides=6, rings=4, finish="gloss")
     occlude(plant, strength=.35)
     soften(plant)
     fit(plant, height)

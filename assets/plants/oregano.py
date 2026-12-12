@@ -14,7 +14,7 @@ FLOWER = palette("c47aa8", "f6d2ea")
 
 
 def cluster(crop, at, size, colours):
-    orb(crop, at, size, colours, .7, sides=7, rings=4,
+    orb(crop, at, size, colours, .7, sides=6, rings=3,
         paint=lambda u, v, p: wash(mix(*colours, .3 + .5 * u + .3 * sin(v * 40 + u * 17)), p, .08))
 
 

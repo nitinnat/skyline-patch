@@ -20,14 +20,14 @@ BUD = palette("3f6a2c", "a6c46a")
 def pom(crop, centre, size, colours, seed=0):
     for layer in range(3):
         t = layer / 2
-        count = 9 - 2 * layer
+        count = 8 - 2 * layer
         length = size * (1 - .3 * t)
         for i in range(count):
             angle = seed + i * tau / count + layer * .6
             leaf(crop, centre + UP * size * .35 * t, heading(angle, .05 + 1.0 * t), length, length * .85, colours,
                  ROUND, rows=3, cols=1, droop=.3, cup=.5, ruffle=.35, vein=-.1, tint=.2 * t - .08, seed=i + layer)
     orb(crop, centre + UP * size * .5, size * .3, colours, .7, sides=6, rings=3)
-    orb(crop, centre - UP * size * .2, size * .3, STEM, 1.1, sides=6, rings=3)
+    orb(crop, centre - UP * size * .2, size * .3, STEM, 1.1, sides=5, rings=2)
 
 
 def build(crop, stage, fruiting):
