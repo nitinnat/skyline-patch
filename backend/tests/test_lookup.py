@@ -181,18 +181,25 @@ async def test_summary_sentences_may_end_in_a_year_but_not_an_author_initial():
 
 
 @pytest.mark.parametrize(
-    "handler",
+    "answer", [{**WIKIPEDIA_ANSWER, "type": "disambiguation"}, {**WIKIPEDIA_ANSWER, "extract": " "}]
+)
+async def test_a_page_with_no_summary_is_none(answer):
+    async with fake_client(lambda request: httpx.Response(200, json=answer)) as client:
+        assert await fetch_summary("Ocimum basilicum", client) is None
+
+
+@pytest.mark.parametrize(
+    ("handler", "error"),
     [
-        lambda request: httpx.Response(404, json={"type": "not_found"}),
-        lambda request: httpx.Response(200, json={**WIKIPEDIA_ANSWER, "type": "disambiguation"}),
-        lambda request: httpx.Response(200, json={**WIKIPEDIA_ANSWER, "extract": " "}),
-        lambda request: httpx.Response(200, text="not json"),
-        refuse,
+        (lambda request: httpx.Response(404, json={"type": "not_found"}), httpx.HTTPStatusError),
+        (lambda request: httpx.Response(200, text="not json"), ValueError),
+        (refuse, httpx.ConnectError),
     ],
 )
-async def test_a_failed_summary_is_none(handler):
+async def test_a_failed_summary_raises(handler, error):
     async with fake_client(handler) as client:
-        assert await fetch_summary("Ocimum basilicum", client) is None
+        with pytest.raises(error):
+            await fetch_summary("Ocimum basilicum", client)
 
 
 def plain_entry(key: str, name: str, scientific_name: str) -> dict:

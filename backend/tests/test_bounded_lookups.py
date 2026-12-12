@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 import httpx
@@ -8,24 +9,26 @@ from app.deps import get_http
 from app.farm.schemas import MAX_SPOTS
 from app.gate import MAX_JSON_BYTES
 from app.main import app
-from app.outside import CALLS_A_MINUTE, KEEP_FOR, KEPT, Budget, Lookups
+from app.outside import CALLS_A_MINUTE, KEEP_FOR, KEPT, WIKIPEDIA, Budget, Lookups
 from tests.conftest import DEFAULT_NOW
-from tests.fakes import WEATHER_HOST, open_meteo
+from tests.fakes import HANDLERS, WEATHER_HOST, WIKIPEDIA_HOST, open_meteo, refuse, wikipedia
+from tests.test_lookup import ONLINE_PICK
 from tests.photos import PNG
+from tests.test_weather_now import CURRENT
 
 SEARCHES = ["/api/geocode", "/api/plant-search"]
 
 
 @pytest.fixture
 def asked():
-    """The hosts of every outside call the app makes, answered by the usual fakes and a timezone for anything else
-    asked of the weather host."""
+    """The hosts of every outside call the app makes, answered by the usual fakes, and with current weather and a
+    timezone for anything but a forecast asked of the weather host."""
     hosts = []
 
     def recording(request: httpx.Request) -> httpx.Response:
         hosts.append(request.url.host)
         if request.url.host == WEATHER_HOST and "daily" not in request.url.params:
-            return httpx.Response(200, json={"timezone": "America/Chicago"})
+            return httpx.Response(200, json={"current": CURRENT, "timezone": "America/Chicago"})
         return open_meteo(request)
 
     async def get_recording_http():
@@ -103,7 +106,7 @@ async def test_the_forecast_still_refreshes_after_the_searches_spent_the_budget(
         await client.get("/api/geocode", params={"q": f"place {n}"})
 
     assert (await client.get("/api/outlook")).status_code == 200
-    assert (await client.get("/api/weather/now")).status_code == 200
+    assert (await client.get("/api/weather/now")).json()["condition"] == "rain"
     assert asked[CALLS_A_MINUTE:] == [WEATHER_HOST, WEATHER_HOST]
 
 
@@ -171,7 +174,7 @@ async def test_the_largest_landscaping_stroke_fits_under_the_cap(client, garden)
 
     r = await client.post("/api/farm/landscape", json={"kind": "stone_wall_long_name", "spots": spots})
 
-    assert r.status_code != 413
+    assert r.status_code == 404
 
 
 async def test_a_landscaping_stroke_over_the_spot_limit_is_422(client, garden):
@@ -180,3 +183,30 @@ async def test_a_landscaping_stroke_over_the_spot_limit_is_422(client, garden):
     r = await client.post("/api/farm/landscape", json={"kind": None, "spots": spots})
 
     assert r.status_code == 422
+
+
+async def test_a_species_summary_is_asked_of_wikipedia_once(client, asked, pot):
+    for _ in range(2):
+        assert (await client.post(f"/api/pots/{pot.id}/plants", json=ONLINE_PICK)).status_code == 201
+
+    assert asked.count(WIKIPEDIA_HOST) == 1
+
+
+async def test_a_failed_summary_is_asked_again(client, asked, pot, monkeypatch):
+    monkeypatch.setitem(HANDLERS, WIKIPEDIA_HOST, refuse)
+    await client.post(f"/api/pots/{pot.id}/plants", json=ONLINE_PICK)
+    monkeypatch.setitem(HANDLERS, WIKIPEDIA_HOST, wikipedia)
+    await client.post(f"/api/pots/{pot.id}/plants", json=ONLINE_PICK)
+
+    assert asked.count(WIKIPEDIA_HOST) == 2
+
+
+async def test_a_plant_added_past_wikipedias_budget_is_added_without_notes(client, asked, pot, caplog):
+    caplog.set_level(logging.INFO, logger="app")
+    for _ in range(CALLS_A_MINUTE):
+        WIKIPEDIA.draw(DEFAULT_NOW)
+
+    r = await client.post(f"/api/pots/{pot.id}/plants", json=ONLINE_PICK)
+
+    assert r.status_code == 201 and r.json()["profile"]["notes"] is None
+    assert asked == [] and "[lookup] Wikipedia budget spent" in caplog.text

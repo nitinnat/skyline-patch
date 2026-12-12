@@ -45,7 +45,7 @@ class Budget:
         self.calls.append(now)
 
 
-OPEN_METEO, INATURALIST = Budget(), Budget()
+OPEN_METEO, INATURALIST, WIKIPEDIA = Budget(), Budget(), Budget()
 
 
 class Lookups[T]:
