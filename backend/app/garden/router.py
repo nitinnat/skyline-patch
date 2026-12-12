@@ -199,7 +199,7 @@ async def create_pot(
 ) -> Pot:
     """A pot made with its first plant is one write, so a failure leaves neither behind. The online lookup runs before
     the area lock; the plant's profile is written after it, as batch planting does."""
-    source = await plant_source(body.plant, http) if body.plant else None
+    source = await plant_source(body.plant, http, now) if body.plant else None
     taken = await lock_area(session, area)
     pot = Pot(area_id=area.id, created_at=now, plants=[], **body.model_dump(exclude={"plant"}))
     require_free(Footprint(pot.x, pot.y, pot.w, pot.h), area, taken.values())
@@ -294,7 +294,7 @@ async def create_plant(
     now: datetime = Depends(get_now),
     http: httpx.AsyncClient = Depends(get_http),
 ) -> Plant:
-    source = await plant_source(body, http)
+    source = await plant_source(body, http, now)
     await lock_pot(session, pot.id)
     plant = await new_plant(session, body, source, now)
     plant.pot_id = pot.id

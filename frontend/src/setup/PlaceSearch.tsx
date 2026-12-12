@@ -226,6 +226,7 @@ export function PlaceSearch({
               label="Nearest town or city"
               type="search"
               placeholder="Town or city"
+              maxLength={100}
               value={term}
               onChange={(event) => {
                 setTerm(event.target.value)
