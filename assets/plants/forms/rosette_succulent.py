@@ -18,7 +18,7 @@ def rosette(s, count, size):
             lift -= .1 * (1 - inner)
         base = direction(a) * (size * .05 * (1 - inner)) + UP * (size * (.04 + .16 * inner))
         heading = direction(a, lift)
-        tone = gray(s.rng.uniform(.88, 1) * (.93 + .07 * inner))
+        tone = gray(s.rng.uniform(.95, 1.1) * (.93 + .07 * inner))
         s.fleshy(base, heading, UP - heading * .3, length, length * (.34 - .06 * inner), length * .24, tone=tone,
                  rise=.12 + .25 * inner, sides=6, rings=5)
 

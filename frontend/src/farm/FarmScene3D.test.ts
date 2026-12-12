@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
-import { demoFarm, demoGarden, demoLandFarm } from '../test/handlers'
+import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
+import { serveModels } from '../test/models'
+import { freedUnder } from '../test/resources'
 import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
@@ -10,11 +14,12 @@ import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
-import { BUILDINGS, blockedTiles, findPath, placeable, pointOf, visitRoute } from './grid'
+import { BUILDINGS, blockedTiles, findPath, placeable, type Point, pointOf, visitRoute } from './grid'
 import { FACING, fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
+import { plantModelReady } from '../world/plantModels'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
@@ -44,8 +49,10 @@ function fakeStage(): Stage {
 }
 
 const scenes: FarmScene3D[] = []
+const views = new Map<FarmScene3D, { camera: THREE.Camera; canvas: HTMLCanvasElement }>()
 const offs: (() => void)[] = []
 afterEach(() => {
+  views.clear()
   scenes.splice(0).forEach((scene) => scene.dispose())
   offs.splice(0).forEach((off) => off())
 })
@@ -58,10 +65,21 @@ function mount(farm: FarmOut = structuredClone(demoFarm), season: Season = 'summ
   stage.camera.aspect = width / height
   const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
+  views.set(scene, { camera: stage.camera, canvas })
   scene.frameHome()
   scene.tick(1 / 60)
   stage.camera.updateMatrixWorld()
   return { scene, stage, canvas }
+}
+
+// Where the middle of a tile shows on the canvas right now, so a pointer there goes through the scene's own raycast.
+function over(scene: FarmScene3D, { x, y }: Point): [number, number] {
+  const view = views.get(scene)
+  if (!view) throw new Error('over() needs a scene from mount()')
+  view.camera.updateMatrixWorld()
+  const { width, height } = view.canvas.getBoundingClientRect()
+  const seen = new THREE.Vector3(x + 0.5, 0, y + 0.5).project(view.camera)
+  return [((seen.x + 1) / 2) * width, ((1 - seen.y) / 2) * height]
 }
 
 const everything = (root: THREE.Object3D) => {
@@ -1080,14 +1098,11 @@ test('a tap moves the ghost to that spot and says whether it fits there; it neve
   const aim = listen('place-aim')
   const interact = listen('interact')
   scene.setPlaceMode({ id: 2, at: null, turns: 0 })
-  const tile = vi.spyOn(scene, 'tileUnder')
 
-  tile.mockReturnValue({ x: 12, y: 15 })
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 12, y: 15 }))
   expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
 
-  tile.mockReturnValue({ x: 8, y: 16 })
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 8, y: 16 }))
   expect(aim).toHaveBeenLastCalledWith({ at: { x: 8, y: 16 }, fits: false })
   expect(interact).not.toHaveBeenCalled()
 })
@@ -1098,14 +1113,14 @@ test('a gazebo follows the finger centred on it, for every size, and its footpri
   const { scene } = mount(farm)
   const aim = listen('place-aim')
   scene.setPlaceMode({ id: 60, at: null, turns: 0 })
-  const tile = vi.spyOn(scene, 'tileUnder')
 
-  tile.mockReturnValue({ x: 20, y: 18 })
-  scene.tap(400, 300)
-  expect(aim).toHaveBeenLastCalledWith({ at: { x: 19, y: 17 }, fits: expect.any(Boolean) })
+  scene.tap(...over(scene, { x: 20, y: 18 }))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 19, y: 17 }, fits: true })
 
-  tile.mockReturnValue({ x: 0, y: 0 })
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 9, y: 16 }))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 8, y: 15 }, fits: false })
+
+  scene.tap(...over(scene, { x: 0, y: 0 }))
   expect(aim).toHaveBeenLastCalledWith({ at: { x: 0, y: 0 }, fits: false })
 })
 
@@ -1113,42 +1128,38 @@ test('a finger that grabs the ghost drags it from where it took hold, and a pres
   const { scene } = mount()
   const aim = listen('place-aim')
   scene.setPlaceMode({ id: 2, at: null, turns: 0 })
-  const tile = vi.spyOn(scene, 'tileUnder')
-  tile.mockReturnValue({ x: 12, y: 15 })
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 12, y: 15 }))
 
-  tile.mockReturnValue({ x: 20, y: 20 })
-  expect(scene.grabPreview(400, 300)).toBe(false)
-  tile.mockReturnValue({ x: 13, y: 15 })
-  expect(scene.grabPreview(400, 300)).toBe(true)
-  tile.mockReturnValue({ x: 16, y: 18 })
-  scene.steer(420, 320)
+  expect(scene.grabPreview(...over(scene, { x: 20, y: 20 }))).toBe(false)
+  expect(scene.grabPreview(...over(scene, { x: 13, y: 15 }))).toBe(true)
+  scene.steer(...over(scene, { x: 16, y: 18 }))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 15, y: 18 }, fits: true })
 
-  expect(aim).toHaveBeenLastCalledWith({ at: { x: 15, y: 18 }, fits: expect.any(Boolean) })
+  scene.steer(...over(scene, { x: 9, y: 16 }))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 8, y: 16 }, fits: false })
 })
 
-const gesture = (type: string, x: number, pointerType: 'mouse' | 'touch') =>
-  new PointerEvent(type, { clientX: x, clientY: 300, pointerId: 1, button: 0, pointerType })
+const gesture = (type: string, [clientX, clientY]: [number, number], pointerType: 'mouse' | 'touch') =>
+  new PointerEvent(type, { clientX, clientY, pointerId: 1, button: 0, pointerType })
 
 test('with the mouse, a click locks the preview: moving to Place leaves it, and only a drag from it moves it', () => {
   const { scene } = mount()
   const input = createInput(scene)
   const aim = listen('place-aim')
   scene.setPlaceMode({ id: 2, at: null, turns: 0 })
-  const tile = vi.spyOn(scene, 'tileUnder').mockImplementation((x) => ({ x: Math.floor(x / 20), y: 15 }))
+  const row = (x: number) => over(scene, { x, y: 15 })
 
-  input.down(gesture('pointerdown', 240, 'mouse'))
-  input.up(gesture('pointerup', 240, 'mouse'))
+  input.down(gesture('pointerdown', row(12), 'mouse'))
+  input.up(gesture('pointerup', row(12), 'mouse'))
   expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
 
-  for (const x of [300, 420, 560, 700]) input.move(gesture('pointermove', x, 'mouse'))
+  for (const x of [15, 21, 28, 35]) input.move(gesture('pointermove', row(x), 'mouse'))
   expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
 
-  input.down(gesture('pointerdown', 245, 'mouse'))
-  for (const x of [260, 290, 320]) input.move(gesture('pointermove', x, 'mouse'))
-  input.up(gesture('pointerup', 320, 'mouse'))
-  expect(aim).toHaveBeenLastCalledWith({ at: { x: 16, y: 15 }, fits: expect.any(Boolean) })
-  tile.mockRestore()
+  input.down(gesture('pointerdown', row(12), 'mouse'))
+  for (const x of [13, 14, 16]) input.move(gesture('pointermove', row(x), 'mouse'))
+  input.up(gesture('pointerup', row(16), 'mouse'))
+  expect(aim).toHaveBeenLastCalledWith({ at: { x: 16, y: 15 }, fits: true })
 })
 
 test('with a finger, a drag that starts away from the preview pans the view and leaves the preview where it is', () => {
@@ -1156,14 +1167,15 @@ test('with a finger, a drag that starts away from the preview pans the view and 
   const input = createInput(scene)
   const aim = listen('place-aim')
   scene.setPlaceMode({ id: 2, at: null, turns: 0 })
-  vi.spyOn(scene, 'tileUnder').mockImplementation((x) => ({ x: Math.floor(x / 20), y: 15 }))
-  input.down(gesture('pointerdown', 240, 'touch'))
-  input.up(gesture('pointerup', 240, 'touch'))
+  const row = (x: number) => over(scene, { x, y: 15 })
+  input.down(gesture('pointerdown', row(12), 'touch'))
+  input.up(gesture('pointerup', row(12), 'touch'))
   const camera = stage.camera.position.clone()
 
-  input.down(gesture('pointerdown', 600, 'touch'))
-  for (const x of [560, 500, 440]) input.move(gesture('pointermove', x, 'touch'))
-  input.up(gesture('pointerup', 440, 'touch'))
+  const [from, ...drag] = [30, 28, 25, 22].map(row)
+  input.down(gesture('pointerdown', from, 'touch'))
+  for (const point of drag) input.move(gesture('pointermove', point, 'touch'))
+  input.up(gesture('pointerup', drag[2], 'touch'))
   for (let t = 0; t < 0.5; t += 1 / 60) scene.tick(1 / 60)
 
   expect(aim).toHaveBeenLastCalledWith({ at: { x: 12, y: 15 }, fits: true })
@@ -1184,24 +1196,28 @@ test('a bought piece starts clear of the gardener, never under him or behind his
 })
 
 test('a turn keeps the ghost where it is and says again whether it fits', () => {
-  const farm = withPond()
+  const farm = structuredClone(demoFarm)
+  farm.decorations.push({ id: 60, item_key: 'hammock', x: null, y: null, turns: 0 })
   const { scene } = mount(farm)
   const aim = listen('place-aim')
-  scene.setPlaceMode({ id: 50, at: null, turns: 0 })
-  const [[{ at }]] = aim.mock.calls
+  const besideTheBench = { x: 8, y: 15 }
+  scene.setPlaceMode({ id: 60, at: null, turns: 0 })
+  scene.tap(...over(scene, besideTheBench))
+  expect(aim).toHaveBeenLastCalledWith({ at: besideTheBench, fits: true })
 
-  scene.setPlaceMode({ id: 50, at: null, turns: 1 })
+  scene.setPlaceMode({ id: 60, at: null, turns: 1 })
+  expect(aim).toHaveBeenLastCalledWith({ at: besideTheBench, fits: false })
 
-  expect(aim).toHaveBeenLastCalledWith({ at, fits: expect.any(Boolean) })
+  scene.setPlaceMode({ id: 60, at: null, turns: 2 })
+  expect(aim).toHaveBeenLastCalledWith({ at: besideTheBench, fits: true })
 })
 
 test('a tap on any tile of a plot for sale opens its sheet', () => {
   const { scene } = mount()
   const interact = vi.fn()
   offs.push(bridge.on('interact', interact))
-  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 45, y: 15 })
 
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 45, y: 15 }))
 
   expect(interact).toHaveBeenCalledExactlyOnceWith({ kind: 'land', key: 'east_meadow' })
 })
@@ -1215,8 +1231,7 @@ test('each plot for sale tells the page where its price tag sits while the plot 
   scene.tick(1 / 60)
   expect(meadow()).toEqual({ key: 'east_meadow', at: null })
 
-  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 45, y: 15 })
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 45, y: 15 }))
   run(scene, 30)
   expect(meadow()).toEqual({ key: 'east_meadow', at: { x: expect.any(Number), y: expect.any(Number) } })
   expect(new Set(tags.mock.calls.map(([{ key }]) => key))).toEqual(new Set(['east_meadow', 'south_orchard', 'brook_clearing']))
@@ -1261,13 +1276,11 @@ const carryBench = (to: { x: number; y: number }) => {
   const mounted = mount()
   const { scene, stage } = mounted
   scene.setEditMode(true)
-  const tile = vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 8, y: 16 })
   const before = [...stage.scene.children]
-  expect(scene.thingUnder(400, 300)).toEqual(BENCH)
-  expect(scene.lift(BENCH, 400, 300)).toBe(true)
+  expect(scene.thingUnder(...over(scene, { x: 8, y: 16 }))).toEqual(BENCH)
+  expect(scene.lift(BENCH, ...over(scene, { x: 8, y: 16 }))).toBe(true)
   const [ghost] = added(stage, before)
-  tile.mockReturnValue(to)
-  scene.dragLift(420, 310)
+  scene.dragLift(...over(scene, to))
   return { ...mounted, ghost }
 }
 
@@ -1285,9 +1298,10 @@ test('a decoration whose sheet is open is kept in view by its turned footprint',
 
 test('outside Arrange a decoration is never picked up', () => {
   const { scene } = mount()
-  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 8, y: 16 })
 
-  expect(scene.thingUnder(400, 300)).toBeNull()
+  expect(scene.thingUnder(...over(scene, { x: 8, y: 16 }))).toBeNull()
+  scene.setEditMode(true)
+  expect(scene.thingUnder(...over(scene, { x: 8, y: 16 }))).toEqual(BENCH)
 })
 
 test('a decoration lifted in Arrange leaves its spot, and dropped on blocked tiles is refused and settles back', () => {
@@ -1434,6 +1448,68 @@ test('bought land clears in the world before the farm it was bought in is drawn,
   expect(stakes()).toEqual([])
 })
 
+test('leaving while bought land clears tells the page at once, and the clearing never draws into the scene left behind', () => {
+  const { scene, stage } = mount()
+  const cleared = vi.fn()
+  offs.push(bridge.on('land-cleared', cleared))
+  const start = now()
+  scene.clearLand('east_meadow')
+  scene.setFarm(structuredClone(demoLandFarm))
+  runMotion(start + 1)
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(cleared).toHaveBeenCalledExactlyOnceWith('east_meadow')
+  const left = everything(stage.scene).length
+  runMotion(start + 5)
+  expect(cleared).toHaveBeenCalledOnce()
+  expect(everything(stage.scene)).toHaveLength(left)
+})
+
+test('leaving while an upgrade is raised frees it, and the cottage is never rebuilt in the scene left behind', () => {
+  const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: 1 })
+  const start = now()
+  scene.showUpgrade(2)
+  runMotion(start + 0.5)
+  const raised = stage.scene.children[stage.scene.children.length - 1]
+  const freed = freedUnder(raised)
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(raised.parent).toBeNull()
+  const left = everything(stage.scene).length
+  runMotion(start + 9)
+  expect(everything(stage.scene).length).toBeLessThanOrEqual(left)
+})
+
+const glb = (path: string) => new Uint8Array(readFileSync(`public/models/plants/${path}`)).buffer
+const serve = (...paths: string[]) => {
+  serveModels('models/plants/')
+  server.use(...paths.map((path) => http.get(`*/models/plants/${path}`, () => HttpResponse.arrayBuffer(glb(path)))))
+}
+
+test('plant models that load redraw the farm once, on the next frame, and only when a pot on it is drawn from one', async () => {
+  serve('lemon/dormant.glb', 'sweet-cherry/growing.glb', 'pumpkin/growing.glb')
+  const farm = structuredClone(demoFarm)
+  Object.assign(farm.pots[0].plants[0], { catalogue_key: 'lemon', stage: 'dormant' })
+  Object.assign(farm.pots[1].plants[0], { catalogue_key: 'sweet-cherry', stage: 'growing' })
+  const { scene, stage } = mount(farm)
+  const removed = vi.spyOn(stage.scene, 'remove')
+  const redraws = () => removed.mock.calls.filter(([group]) => group.children.some(({ name }) => name.startsWith('pot-'))).length
+
+  await Promise.all(farm.pots.slice(0, 2).map(({ plants: [plant] }) => plantModelReady(plant, plant.stage)))
+  expect(redraws()).toBe(0)
+  scene.tick(1 / 60)
+  expect(redraws()).toBe(1)
+
+  await plantModelReady({ model: null, form: 'staked_vine', catalogue_key: 'pumpkin' }, 'growing')
+  scene.tick(1 / 60)
+  expect(redraws()).toBe(1)
+}, 30_000)
+
 test('walking onto the cottage door takes him inside instead of opening a panel', () => {
   const { scene } = mount()
   const enter = vi.fn()
@@ -1457,9 +1533,8 @@ test('a tap on the cottage walks him to its door and in', () => {
   run(scene, 0.25)
   scene.release()
   run(scene, 0.5)
-  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 4, y: 3 })
 
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 4, y: 3 }))
   expect(enter).not.toHaveBeenCalled()
   run(scene, 2)
 
@@ -1500,8 +1575,7 @@ test('a door tap takes him inside within 3 s from anywhere on the farm: a quick 
     for (const { at: start } of [near[0], farthest(near), far[0], farthest(far)]) {
       scene.arriveAt(start)
       enter.mockClear()
-      vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: body.x, y: body.y })
-      scene.tap(400, 300)
+      scene.tap(...over(scene, body))
       let waited = 0
       while (!enter.mock.calls.length && waited < 3) {
         scene.tick(1 / 30)
@@ -1517,9 +1591,8 @@ test('a tap on a pot opens its sheet at once, before he takes a step', () => {
   const { scene } = mount()
   const open = vi.fn()
   offs.push(bridge.on('open-pot', open))
-  vi.spyOn(scene, 'tileUnder').mockReturnValue(pointOf(first.tiles[0]))
 
-  scene.tap(400, 300)
+  scene.tap(...over(scene, pointOf(first.tiles[0])))
 
   expect(open).toHaveBeenCalledExactlyOnceWith(first.id)
 })
@@ -1609,10 +1682,12 @@ test('on a phone the yard switch names the yard the opening shot comes down to, 
 
 test('tapping a pot opens it without the camera setting off after the hero', () => {
   const { scene } = mount()
-  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: first.tile_x, y: first.tile_y })
+  const open = vi.fn()
+  offs.push(bridge.on('open-pot', open))
 
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: first.tile_x, y: first.tile_y }))
 
+  expect(open).toHaveBeenCalledExactlyOnceWith(first.id)
   expect(scene.camera.mode.kind).not.toBe('follow')
 })
 
@@ -1660,8 +1735,7 @@ test.each([
   [
     'following him after a walk',
     (scene: FarmScene3D) => {
-      vi.spyOn(scene, 'tileUnder').mockReturnValueOnce({ x: 20, y: 16 })
-      scene.tap(400, 300)
+      scene.tap(...over(scene, { x: 20, y: 16 }))
       run(scene, 8)
     },
   ],
@@ -1675,9 +1749,8 @@ test.each([
   const before = placed(scene)
   const enter = vi.fn()
   offs.push(bridge.on('enter-building', enter))
-  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: 4, y: 3 })
 
-  scene.tap(400, 300)
+  scene.tap(...over(scene, { x: 4, y: 3 }))
   while (!enter.mock.calls.length) scene.tick(1 / 30)
   run(scene, FADE_MS / 1000)
   const saved = scene.camera.snapshot()
@@ -1738,13 +1811,13 @@ test('a finger flick keeps the view coasting after the finger lifts', () => {
   vi.useFakeTimers()
   const { scene } = mount()
   const input = createInput(scene)
-  input.down(gesture('pointerdown', 600, 'touch'))
+  input.down(gesture('pointerdown', [600, 300], 'touch'))
   for (const x of [570, 530, 480, 420, 350]) {
     vi.advanceTimersByTime(16)
-    input.move(gesture('pointermove', x, 'touch'))
+    input.move(gesture('pointermove', [x, 300], 'touch'))
     scene.tick(1 / 60)
   }
-  input.up(gesture('pointerup', 350, 'touch'))
+  input.up(gesture('pointerup', [350, 300], 'touch'))
   const released = { ...scene.camera.focus }
   run(scene, 1)
 
@@ -1787,14 +1860,14 @@ test('outside Arrange a tap on a bed opens it like a pot; in Arrange it is picke
   const [bed] = farm.beds
   const decoration = farm.decorations.find(({ id }) => id === bed.decoration_id)
   const { scene, stage } = mount(farm)
-  vi.spyOn(scene, 'tileUnder').mockReturnValue({ x: decoration?.x ?? 0, y: decoration?.y ?? 0 })
+  const onBed = () => over(scene, { x: decoration?.x ?? 0, y: decoration?.y ?? 0 })
 
-  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: bed.pot_id })
+  expect(scene.thingUnder(...onBed())).toEqual({ kind: 'pot', id: bed.pot_id })
   scene.setEditMode(true)
-  const thing = scene.thingUnder(400, 300)
+  const thing = scene.thingUnder(...onBed())
   expect(thing).toEqual({ kind: 'decoration', id: bed.decoration_id })
   const before = [...stage.scene.children]
-  expect(thing && scene.lift(thing, 400, 300)).toBe(true)
+  expect(thing && scene.lift(thing, ...onBed())).toBe(true)
 
   const [ghost] = added(stage, before)
   expect(new THREE.Box3().setFromObject(ghost).getSize(new THREE.Vector3()).x).toBeCloseTo(bed.w, 1)

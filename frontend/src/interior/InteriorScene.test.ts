@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { bridge } from '../farm/bridge'
 import { demoFarm, demoGreenhouseFarm, demoWeatherNow } from '../test/handlers'
+import { drawnFreed, freedUnder } from '../test/resources'
 import type { Stage } from '../world'
 import { InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
@@ -155,7 +156,19 @@ test('tapping the way out walks him out through the front door, and the door glo
   run(scene, 6)
 
   expect(leave).toHaveBeenCalledOnce()
-  expect(stage.scene.getObjectByName('door-glow')).toBeDefined()
+  const glow = stage.scene.getObjectByName('door-glow')
+  assert(glow instanceof THREE.Mesh && glow.material instanceof THREE.MeshBasicMaterial, 'no door glow')
+  const shown = () => {
+    let visible = true
+    glow.traverseAncestors((part) => (visible &&= part.visible))
+    return visible && glow.visible ? glow.material.opacity : 0
+  }
+  const levels = Array.from({ length: 90 }, () => {
+    scene.tick(1 / 30)
+    return shown()
+  })
+  expect(Math.min(...levels)).toBeGreaterThan(0.2)
+  expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThan(0.2)
 })
 
 test('the way out is placed over the front door, and hidden while arranging', () => {
@@ -399,16 +412,22 @@ test('the cottage rooms show their indoor pots on the sill, on a stand or on the
 test('indoor pots added from the farm appear in their room and take their tile of floor', () => {
   const farm = structuredClone(demoFarm)
   const { scene, stage } = mount({ ...farm, indoor_pots: [] })
-  expect(potAt(stage, 101)).toBeUndefined()
+  const walkTo = (x: number, z: number) => {
+    scene.tap(...onScreen(stage, x + 0.5, z + 0.5))
+    run(scene, 4)
+    const feet = hero(stage)
+    assert(feet, 'no hero')
+    return [Math.floor(feet.x), Math.floor(feet.z)]
+  }
+  expect(potAt(stage, 102)).toBeUndefined()
+  run(scene, 1)
+  expect(walkTo(1, 5)).toEqual([1, 5])
+  expect(walkTo(3, 5)).toEqual([3, 5])
 
   scene.setFarm(farm)
 
-  expect(potAt(stage, 101)).toBeDefined()
-  run(scene, 1)
-  scene.tap(...onScreen(stage, 0.5, 2.5))
-  run(scene, 3)
-  const { x, z } = hero(stage) ?? new THREE.Vector3()
-  expect([Math.floor(x), Math.floor(z)]).not.toEqual([0, 2])
+  expect(potAt(stage, 102)).toEqual(new THREE.Vector3(1.5, 0.05, 5.5))
+  expect(walkTo(1, 5)).not.toEqual([1, 5])
 })
 
 const onScreen = (stage: Stage, x: number, z: number): [number, number] => {
@@ -472,6 +491,39 @@ test('disposing frees everything it built and leaves only the stage light behind
 
   expect(stage.scene.children.map((part) => part.type)).toEqual(['DirectionalLight'])
   expect(freed.every((spy) => spy.mock.calls.length === 1)).toBe(true)
+})
+
+test('placing furniture in a room with pots frees nothing the room still draws', () => {
+  const farm = structuredClone(demoFarm)
+  const { scene, stage } = mount(farm)
+  const freed = freedUnder(stage.scene)
+
+  scene.setFarm({ ...farm, furniture: [...farm.furniture, { id: 9, item_key: 'side_table', interior: 'cottage', x: 0, y: 2, turns: 0 }] })
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, freed)).toEqual([])
+})
+
+test('a home upgrade built while inside frees nothing the room still draws', () => {
+  const farm = { ...structuredClone(demoFarm), home_level: 2 }
+  const { scene, stage } = mount(farm)
+  const freed = freedUnder(stage.scene)
+
+  scene.setFarm({ ...farm, home_level: 3 })
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, freed)).toEqual([])
+})
+
+test('leaving frees nothing the next room draws its pots and plants with', () => {
+  const { scene, stage } = mount()
+  const freed = freedUnder(stage.scene)
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(mount().stage.scene, freed)).toEqual([])
 })
 
 const screenOf = (stage: Stage, x: number, y: number, z: number) => {

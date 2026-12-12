@@ -12,6 +12,7 @@ import { startFarm } from './FarmScene3D'
 import { WrapUpCard } from './WrapUp'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 
 const SETTLED = { timeout: 5000 }
 const SLOW = 15_000

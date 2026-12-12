@@ -55,6 +55,7 @@ import type {
   WrapUp,
 } from './types'
 import type { InteriorKey } from '../interior/plan'
+import { oncePerWish } from './buyRequests'
 
 export class ApiError extends Error {
   constructor(
@@ -156,7 +157,7 @@ export const api = {
     return json<Postcard>('/postcards', { method: 'POST', body })
   },
   getFarm: () => json<FarmOut>('/farm'),
-  buyItem: (item_key: string) => send<BuyOut>('POST', '/farm/buy', { item_key }),
+  buyItem: oncePerWish((item_key, request_id) => send<BuyOut>('POST', '/farm/buy', { item_key, request_id })),
   upgradeHome: (key: string) => send<UpgradeHomeOut>('POST', '/farm/home/upgrade', { key }),
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
   placeDecoration: (id: number, x: number, y: number, turns: number) =>
@@ -166,7 +167,9 @@ export const api = {
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
   bedCrops: () => json<Crop[]>('/beds/crops'),
   plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
-  buyPiece: (item_key: string) => send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key }),
+  buyPiece: oncePerWish((item_key, request_id) =>
+    send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key, request_id }),
+  ),
   placePiece: (id: number, spot: { interior: InteriorKey; x: number; y: number; turns: number }) =>
     send<Furniture>('POST', `/farm/furniture/${id}/place`, spot),
   storePiece: (id: number) => json<Furniture>(`/farm/furniture/${id}/store`, { method: 'POST' }),

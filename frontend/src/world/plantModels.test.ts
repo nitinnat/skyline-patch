@@ -1,13 +1,19 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import { Box3, Color, DataTexture, Mesh, type BufferGeometry } from 'three'
-import { describe, expect, test, vi } from 'vitest'
+import listed from 'virtual:plant-models'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { disposeOwned } from '../farm/farmModels'
 import { server } from '../test/handlers'
-import { authoredParts, onPlantModel, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
+import { serveModels } from '../test/models'
+import { freedUnder } from '../test/resources'
+import { authoredParts, onPlantModel, plantModelFiles, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
 import { buildPlant } from './plants'
 import { FORM_DEFAULTS } from './plants/looks'
 import { plantSize } from './plants/stage'
-import type { PlantLook } from './types'
+import { FORMS, type PlantLook } from './types'
+
+beforeEach(() => serveModels('models/plants/'))
 
 const atlas = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
 const decode = vi.spyOn(textureDecoder, 'decode').mockResolvedValue(atlas)
@@ -50,6 +56,37 @@ describe('plantModelUrls', () => {
   })
 })
 
+describe('the model files', () => {
+  test('the list the loader reads is every model in the folder', () => {
+    const onDisk = readdirSync('public/models/plants', { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.glb'))
+    expect(listed.map((file) => `${file}.glb`).sort()).toEqual(onDisk.sort())
+    expect(listed.length).toBeGreaterThan(200)
+  })
+
+  test('a plant is drawn only from files that exist: a leaf crop has no fruiting model, an unknown species none of its own', () => {
+    const lettuce = { model: null, form: 'bushy_herb', catalogue_key: 'lettuce' }
+    expect(plantModelUrls(lettuce, 'blooming', 'leaf')).toContain('models/plants/lettuce/blooming-fruit.glb')
+    expect(plantModelFiles(lettuce, 'blooming', 'leaf')[0]).toBe('models/plants/lettuce/blooming.glb')
+    expect(plantModelFiles({ model: null, form: 'fern', catalogue_key: 'no-such-plant' }, 'growing', 'leaf')).toEqual(['models/plants/forms/fern/growing.glb'])
+    expect(plantModelFiles({ model: null, form: 'fern' }, 'growing', 'autumn')).toEqual([])
+  })
+
+  test('nothing is asked of the network for a file that is not there', async () => {
+    serve('lettuce/blooming.glb')
+    const asked: string[] = []
+    const heard = ({ request }: { request: Request }) => asked.push(new URL(request.url).pathname)
+    server.events.on('request:start', heard)
+    const fern = { model: null, form: 'fern', catalogue_key: 'no-such-plant' }
+
+    expect(authoredParts(fern, 'growing', 'autumn')).toBeNull()
+    await plantModelReady(fern, 'growing', 'autumn')
+    await plantModelReady({ model: null, form: 'bushy_herb', catalogue_key: 'lettuce' }, 'blooming')
+
+    server.events.removeListener('request:start', heard)
+    expect(asked).toEqual(['/models/plants/lettuce/blooming.glb'])
+  })
+})
+
 describe('authoredParts', () => {
   test('is unknown while loading, then null when neither the species nor the form has a model', async () => {
     const plant = { model: null, form: 'bushy_herb', catalogue_key: 'no-such-plant' }
@@ -72,7 +109,7 @@ describe('authoredParts', () => {
     authoredParts(lemon, 'dormant', 'leaf')
     await plantModelReady(lemon, 'dormant')
     stop()
-    expect(heard).toHaveBeenCalledOnce()
+    expect(heard).toHaveBeenCalledExactlyOnceWith('models/plants/lemon/dormant.glb')
     const [first, second] = [buildPlant(lemon, 'dormant'), buildPlant(lemon, 'dormant')]
     expect(meshes(first).length).toBeGreaterThan(1)
     expect(new Set(meshes(first).map(({ material }) => material.userData.finish)).size).toBe(meshes(first).length)
@@ -94,6 +131,22 @@ describe('authoredParts', () => {
     expect(meshes(plain)[0].material.map).toBe(atlas)
   })
 
+  test('freeing a plant frees only what is its own, never the model or the atlas every plant shares', async () => {
+    serve('forms/fern/growing.glb')
+    const fern = { model: null, form: 'fern' }
+    await plantModelReady(fern, 'growing')
+    const plant = buildPlant(fern, 'growing')
+    const [mesh] = meshes(plant)
+    const own = mesh.material.clone()
+    mesh.material = own
+    const freed = freedUnder(plant)
+
+    disposeOwned(plant)
+
+    expect(own.map).toBe(atlas)
+    expect([...freed]).toEqual([own])
+  })
+
   test('a form model is sized to the plant and its leaves tinted by the species leaf colour', async () => {
     serve('forms/fern/growing.glb')
     const base = { model: null, form: 'fern', look: FORM_DEFAULTS.fern.look }
@@ -107,6 +160,29 @@ describe('authoredParts', () => {
     const ratio = new Color('#c03020').r / new Color(base.look.leaf_color).r
     expect(colours(high)[0]).toBeCloseTo(colours(short)[0] * ratio, 4)
   })
+
+  // What a form model multiplies a tint by, per vertex of the material the tint colours: the model under a white tint
+  // less the model under a black one, so 1 is the species colour as it is and 2 the most a model can store.
+  const shading = (plant: { model: null; form: string; look: PlantLook }, tinted: 'leaf_color' | 'flower_color') => {
+    const baked = (tint: string) => colours(authoredParts({ ...plant, look: { ...plant.look, [tinted]: tint } }, 'blooming', 'leaf')!.parts[0][1])
+    const [white, black] = [baked('#ffffff'), baked('#000000')]
+    return white.map((value, i) => value - black[i]).filter((value, i) => i % 3 === 0 && value > 0)
+  }
+
+  test.each(FORMS.flatMap((form) => [[form, 'leaf_color'] as const, [form, 'flower_color'] as const]))(
+    'a %s form model shades its %s around the species colour, with no highlight flattened at the most it can store',
+    async (form, tinted) => {
+      serve(`forms/${form}/blooming.glb`)
+      const plant = { model: null, form, look: { ...FORM_DEFAULTS.fern.look, flower_shape: 'star' as const, fruit_shape: 'none' as const } }
+      await plantModelReady(plant, 'blooming')
+      const values = shading(plant, tinted)
+      if (!values.length) return
+      const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+      expect(mean).toBeGreaterThan(0.95)
+      expect(mean).toBeLessThan(1.2)
+      expect(values.filter((value) => value > 1.98).length / values.length).toBeLessThan(0.02)
+    },
+  )
 
   test('a species with no flowers hides them on its form model', async () => {
     serve('forms/small_tree/blooming-fruit.glb')

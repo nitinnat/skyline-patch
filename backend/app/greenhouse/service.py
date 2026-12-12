@@ -13,6 +13,7 @@ from app.beds.service import bed_crop, claim_squares
 from app.beds.store import bed_areas
 from app.clock import garden_today
 from app.farm.catalogue import GREENHOUSE
+from app.farm.purchases import spend
 from app.farm.service import lock_farm, reconcile_decorations
 from app.garden.footprints import Footprint
 from app.garden.service import catalogue_entry, lock_area, lock_pot
@@ -23,7 +24,6 @@ from app.greenhouse.view import IN_TRAYS, outlook_of
 from app.models import Area, AreaKind, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
 from app.profiles.service import get_or_create_profile
 from app.quests.actions import add_log
-from app.quests.economy import level_progress
 
 logger = logging.getLogger(__name__)
 
@@ -41,17 +41,7 @@ async def build_greenhouse(session: AsyncSession, garden: Garden) -> int:
     await lock_farm(session, garden)
     if await greenhouse_area(session, garden) is not None:
         raise HTTPException(409, f"The {GREENHOUSE.name.lower()} is already built.")
-    if level_progress(garden.xp)[0] < GREENHOUSE.level:
-        raise HTTPException(409, f"Unlocks at level {GREENHOUSE.level}.")
-    coins = await session.scalar(
-        update(Garden)
-        .where(Garden.id == garden.id, Garden.coins >= GREENHOUSE.price)
-        .values(coins=Garden.coins - GREENHOUSE.price)
-        .returning(Garden.coins)
-        .execution_options(synchronize_session=False)
-    )
-    if coins is None:
-        raise HTTPException(409, "Not enough coins.")
+    coins = await spend(session, garden, GREENHOUSE.price, GREENHOUSE.level)
     count = await session.scalar(select(func.count()).select_from(Area).where(Area.garden_id == garden.id))
     session.add(
         Area(

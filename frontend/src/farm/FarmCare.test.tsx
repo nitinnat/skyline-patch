@@ -22,7 +22,9 @@ import { seasonLabel, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
-vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
+const plantThumb = vi.hoisted(() => vi.fn((..._drawn: unknown[]) => null))
+vi.mock('../components/plantThumbs', () => ({ plantThumb, modelThumb: () => null }))
 
 const BASIL = 1
 const TOMATO = 2
@@ -95,6 +97,14 @@ test('a water quest holds the water answers, and the sheet says why it is there'
   expect(water.getByRole('button', { name: 'Watered' })).toBeInTheDocument()
   expect(water.getByRole('button', { name: 'Soil still wet' })).toBeInTheDocument()
   expect(sheet.queryByText('No need to water today.')).not.toBeInTheDocument()
+})
+
+test("a pot's picture is drawn in the farm's season, as its plant stands outside", async () => {
+  renderFarm()
+  await openPot(BASIL, 'Basil')
+
+  const season = seasonNow(demoGarden.latitude, demoGarden.timezone)
+  await waitFor(() => expect(plantThumb).toHaveBeenCalledWith([expect.objectContaining({ id: expect.any(Number), name: 'Basil' })], expect.any(String), BASIL, { season, snug: true }))
 })
 
 test('a resting pot says why and still takes a water answer', async () => {
@@ -515,6 +525,34 @@ test('a plant with a growth estimate says when to expect it, gently and as an es
   )
 })
 
+test('an estimate that leans on guessed seasons says so, and one the cold holds back gives no date', async () => {
+  const { today } = serveToday()
+  const [tomato, marigold] = today.areas[0].pots[1].plants
+  Object.assign(tomato, { expected: 'first fruit around May 2027', expected_footing: 'seasons' })
+  Object.assign(marigold, { expected: null, expected_footing: 'stalled' })
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const plants = within(sheet.getByRole('region', { name: 'Plants' }))
+
+  expect(plants.getByText('first fruit around May 2027').parentElement).toHaveTextContent(
+    'Expected: first fruit around May 2027Growth is slow in the cold. This is a rough guess from typical seasons for this latitude, and it will sharpen as the garden records its own weather.',
+  )
+  expect(plants.getByText('Growth has stalled in the cold. An estimate will come when it warms up.')).toBeInTheDocument()
+  expect(plants.queryByText('No growth estimate for this plant')).not.toBeInTheDocument()
+})
+
+test('an estimate that leans on the weather the garden has recorded says so', async () => {
+  const { today } = serveToday()
+  const [tomato] = today.areas[0].pots[1].plants
+  Object.assign(tomato, { expected: 'first fruit around late May', expected_footing: 'records' })
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  expect(sheet.getByText('first fruit around late May').parentElement).toHaveTextContent(
+    'An estimate from typical growing times and the weather this garden has recorded at this time of year. Every plant keeps its own pace.',
+  )
+})
+
 test('the plants sit above the quests, and a plant with no estimate says what to expect instead', async () => {
   renderFarm()
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
@@ -848,16 +886,21 @@ test('on a narrower laptop Today starts as a pill that opens the panel', async (
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
 })
 
-test('the farm is told which part of the view the HUD covers', async () => {
+// jsdom lays nothing out, so the header and the Today panel are given their edges and everything else sits at the
+// bottom of the window, covering nothing.
+test('the farm is told which part of the view the HUD covers: under the header, and beside the Today panel', async () => {
+  laptop(1600)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.tagName === 'HEADER') return new DOMRect(20, 16, 1560, 72)
+    if (this.tagName === 'ASIDE') return new DOMRect(20, 104, 368, 500)
+    return new DOMRect(0, window.innerHeight, 0, 0)
+  })
   const insets = vi.fn()
   const off = bridge.on('set-view-inset', insets)
   renderFarm()
 
-  await waitFor(() =>
-    expect(insets).toHaveBeenCalledWith(
-      expect.objectContaining({ left: expect.any(Number), top: expect.any(Number), bottom: expect.any(Number) }),
-    ),
-  )
+  await screen.findByRole('list', { name: "Today's quests" })
+  await waitFor(() => expect(insets).toHaveBeenLastCalledWith({ left: 388, right: 0, top: 88, bottom: 0 }))
   off()
 })
 

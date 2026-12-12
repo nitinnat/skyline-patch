@@ -41,11 +41,14 @@ function titleFor(target: PickerTarget, areaName = 'the yard') {
   return `Plant in ${areaName}`
 }
 
+// A plant in the list is pictured grown and in flower or fruit, the way it is known, so one variety tells from the
+// next; the stage chosen for planting shows once it is picked.
+const KNOWN_BY: Stage = 'blooming'
+
 function Row({
   name,
   scientific,
   plant,
-  stage,
   light,
   chosen,
   disabled,
@@ -54,7 +57,6 @@ function Row({
   name: string
   scientific?: string
   plant?: Pick<Choice, 'key' | 'model' | 'form' | 'look'>
-  stage: Stage
   light: Light | null
   chosen?: number
   disabled: boolean
@@ -71,7 +73,7 @@ function Row({
         }
         onClick={onPick}
       >
-        <PlantThumb plants={plant ? [{ ...plant, catalogue_key: plant.key, stage }] : []} className="size-14 rounded-[0.9rem]" />
+        <PlantThumb plants={plant ? [{ ...plant, catalogue_key: plant.key, stage: KNOWN_BY }] : []} className="size-14 rounded-[0.9rem]" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate font-extrabold">{name}</span>
           {scientific && <span className="truncate text-xs text-ink-soft italic">{scientific}</span>}
@@ -190,7 +192,6 @@ export function PlantPicker({
       name={plant.name}
       scientific={plant.scientific_name}
       plant={plant}
-      stage={stage}
       light={plant.light}
       chosen={basket.find((item) => item.plant.key === plant.key)?.count}
       disabled={busy}
@@ -322,7 +323,6 @@ export function PlantPicker({
                           key={inat_id}
                           name={common_name ?? scientific_name}
                           scientific={common_name ? scientific_name : undefined}
-                          stage={stage}
                           light={null}
                           disabled={busy}
                           onPick={() =>

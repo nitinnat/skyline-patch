@@ -2,11 +2,9 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Builder, finishMaterial } from '../world/plants/kit'
+import { isShared, keep } from '../world/shared'
 import type { PlannedBuilding } from './farmPlan'
 import { outline, shadowChild, slim } from './slim'
-
-// Geometries and materials that live for the whole page, shared by every build; disposeOwned never frees them.
-const shared = new WeakSet<object>()
 
 const geometries = new Map<string, THREE.BufferGeometry>()
 export function geo(key: string, make: () => THREE.BufferGeometry) {
@@ -14,7 +12,7 @@ export function geo(key: string, make: () => THREE.BufferGeometry) {
   if (!found) {
     found = make()
     geometries.set(key, found)
-    shared.add(found)
+    keep(found)
   }
   return found
 }
@@ -26,7 +24,7 @@ export function outlineOf(geometry: THREE.BufferGeometry) {
   if (!found) {
     found = outline(geometry)
     outlines.set(geometry, found)
-    shared.add(found)
+    keep(found)
   }
   return found
 }
@@ -38,12 +36,12 @@ export function paint(color: number, roughness = 0.85) {
   if (!found) {
     found = new THREE.MeshStandardMaterial({ color, roughness })
     materials.set(key, found)
-    shared.add(found)
+    keep(found)
   }
   return found
 }
 
-export const isShared = (resource: object) => shared.has(resource)
+export { isShared }
 
 // Frees what one build made for itself: its geometries, materials, textures and instance buffers.
 export function disposeOwned(root: THREE.Object3D) {
@@ -51,11 +49,11 @@ export function disposeOwned(root: THREE.Object3D) {
   root.traverse((object) => {
     if (object instanceof THREE.InstancedMesh) owned.add(object)
     if (!(object instanceof THREE.Mesh)) return
-    if (!shared.has(object.geometry)) owned.add(object.geometry)
+    if (!isShared(object.geometry)) owned.add(object.geometry)
     for (const material of [object.material].flat()) {
-      if (shared.has(material)) continue
+      if (isShared(material)) continue
       owned.add(material)
-      for (const value of Object.values(material)) if (value instanceof THREE.Texture) owned.add(value)
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture && !isShared(value)) owned.add(value)
     }
   })
   owned.forEach((resource) => resource.dispose())
@@ -72,7 +70,7 @@ export const lathe = (key: string, points: [number, number][], segments = 32) =>
 // Small parts of many colours drawn with one material, the plants' own matte finish: the colour rides on the
 // geometry, which carries no uv so it merges with the plant kit's leaves and flowers.
 export const TINT = finishMaterial('matte', false)
-shared.add(TINT)
+keep(TINT)
 export function tinted(key: string, color: number, make: () => THREE.BufferGeometry) {
   return geo(`${key}-${color}`, () => {
     const geometry = make().deleteAttribute('uv')
@@ -128,13 +126,13 @@ export class Glow {
   material(color: number, emissive: number, peak: number) {
     const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
     this.materials.push({ material, peak })
-    shared.add(material)
+    keep(material)
     return material
   }
 
   private own(color: number, emissive: number) {
     const material = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0, roughness: 0.4 })
-    shared.add(material)
+    keep(material)
     return material
   }
 
@@ -296,7 +294,7 @@ export function merged(model: THREE.Group) {
     const geometry: THREE.BufferGeometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone()
     part.geometries.push(geometry.applyMatrix4(child.matrixWorld))
     parts.set(key, part)
-    if (!shared.has(child.geometry)) child.geometry.dispose()
+    if (!isShared(child.geometry)) child.geometry.dispose()
   })
   const out = new THREE.Group()
   for (const { material, shadow, geometries } of parts.values()) {
@@ -367,7 +365,7 @@ const contactPaint = new THREE.MeshBasicMaterial({
   opacity: 0.55,
   depthWrite: false,
 })
-shared.add(contactPaint)
+keep(contactPaint)
 
 // The soft shadows pooled under the pots, each one unit across, in one instanced mesh, so the pots sit on the floor
 // rather than hovering over it.
@@ -382,7 +380,7 @@ export function contactShadows(count: number) {
 
 const IRON = 0x34383c
 const railingPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })
-shared.add(railingPaint)
+keep(railingPaint)
 
 // A balcony railing: square wooden posts, and between each pair a span one tile long of a flat wooden handrail over
 // slim iron balusters and a low iron rail.

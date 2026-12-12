@@ -90,6 +90,7 @@ type Events = {
   'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
   veiled: boolean
+  'scene-lost': boolean
   'pot-long-press': number
   'sheet-pot': number | null
   'sheet-today': boolean
@@ -177,6 +178,7 @@ const listeners: Listeners = {
   'land-at': new Set(),
   'set-view-inset': new Set(),
   veiled: new Set(),
+  'scene-lost': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
   'sheet-decoration': new Set(),
