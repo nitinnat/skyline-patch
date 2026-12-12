@@ -32,6 +32,15 @@ window.matchMedia = (query: string) =>
 Element.prototype.scrollIntoView = () => {}
 Object.defineProperty(document, 'fonts', { value: { load: async () => [], check: () => true } })
 Element.prototype.animate = vi.fn().mockReturnValue({ cancel() {} })
+// jsdom has no checkVisibility; this one reads the inline styles a test sets, on the node and its ancestors.
+Element.prototype.checkVisibility = function (options) {
+  for (let node: Element | null = this; node; node = node.parentElement) {
+    const { display, opacity, visibility } = getComputedStyle(node)
+    if (display === 'none' || (options?.opacityProperty && opacity === '0')) return false
+    if (node === this && options?.visibilityProperty && visibility === 'hidden') return false
+  }
+  return true
+}
 
 let unhandled = 0
 
