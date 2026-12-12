@@ -4,6 +4,7 @@ import pytest
 
 from app.catalogue.schemas import Life, Look, default_look
 from app.catalogue import get, match_name, search
+from app.catalogue.harvest import Harvest, harvest_of
 from app.catalogue.service import PLANTS_DIR, Catalogue, catalogue, load_entries
 from app.models import Category
 from tests.fakes import OWNERS_PLANTS, validate_entries
@@ -337,6 +338,36 @@ def test_the_owners_real_plants_have_a_harvest_to_expect():
     growth = {entry.key: entry.growth for entry in edibles()}
     for key in OWNERS_PLANTS:
         assert growth[key].harvest_days or growth[key].harvest_months, key
+
+
+LIFTED = {
+    "radish", "red-radish", "carrot", "parsnip", "turnip", "potato", "onion", "garlic", "leek", "ginger", "turmeric",
+    "horseradish",
+}
+
+
+def test_the_crops_lifted_whole_are_the_sourced_roots_and_bulbs_and_each_has_a_harvest_time():
+    lifted = {entry.key: entry.growth for entry in edibles() if entry.growth.lifted}
+
+    assert set(lifted) == LIFTED
+    assert all(growth.harvest_days or growth.harvest_months for growth in lifted.values())
+
+
+@pytest.mark.parametrize(
+    ("category", "key", "kind"),
+    [
+        (Category.fruiting, "tomato", Harvest.pick),
+        (Category.fruiting, None, Harvest.pick),
+        (Category.leafy_herb, "lettuce", Harvest.cut),
+        (Category.generic, "cardamom", Harvest.cut),
+        (Category.leafy_herb, "radish", Harvest.lift),
+        (Category.generic, "ginger", Harvest.lift),
+        (Category.generic, "money-plant", None),
+        (Category.leafy_herb, None, None),
+    ],
+)
+def test_how_a_plant_is_harvested_follows_its_catalogue_entry(category, key, kind):
+    assert harvest_of(category, key) is kind
 
 
 def test_tender_perennials_grown_as_annuals_end_at_harvest():

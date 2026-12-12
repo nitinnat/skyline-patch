@@ -4173,12 +4173,14 @@
       "life": "annual",
       "germinate_days": [3, 12],
       "harvest_days": [30, 70],
+      "lifted": true,
       "sources": [
         "https://eagriorg.github.io/eagri50/HORT281/pdf/lec28.pdf",
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://www.rareseeds.com/products/radish-pusa-gulabi",
-        "https://www.rareseeds.com/products/radish-japanese-minowase-daikon"
+        "https://www.rareseeds.com/products/radish-japanese-minowase-daikon",
+        "https://extension.umn.edu/vegetables/growing-radishes"
       ],
       "note": "Asian/daikon (mooli) types."
     }
@@ -4214,12 +4216,14 @@
       "life": "annual",
       "germinate_days": [3, 12],
       "harvest_days": [22, 40],
+      "lifted": true,
       "sources": [
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://eagriorg.github.io/eagri50/HORT281/pdf/lec28.pdf",
         "https://www.rareseeds.com/products/radish-early-scarlet-globe",
-        "https://www.rareseeds.com/products/radish-french-breakfast"
+        "https://www.rareseeds.com/products/radish-french-breakfast",
+        "https://extension.umn.edu/vegetables/growing-radishes"
       ]
     }
   },
@@ -4255,12 +4259,14 @@
       "life": "annual",
       "germinate_days": [6, 18],
       "harvest_days": [60, 120],
+      "lifted": true,
       "sources": [
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://eagriorg.github.io/eagri50/HORT281/pdf/lec27.pdf",
         "https://www.rareseeds.com/products/carrot-danvers-126-half-long",
-        "https://www.rareseeds.com/products/carrot-pusa-asita-black"
+        "https://www.rareseeds.com/products/carrot-pusa-asita-black",
+        "https://extension.umn.edu/vegetables/growing-carrots-and-parsnips"
       ],
       "note": "Biennial grown as an annual. TNAU's Indian and European varieties take 90-120 d."
     }
@@ -4339,12 +4345,14 @@
       "life": "annual",
       "germinate_days": [2, 7],
       "harvest_days": [40, 70],
+      "lifted": true,
       "sources": [
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://eagriorg.github.io/eagri50/HORT281/pdf/lec29.pdf",
         "https://www.rareseeds.com/products/turnip-tokinashi",
-        "https://www.rareseeds.com/products/turnip-hida-beni-red"
+        "https://www.rareseeds.com/products/turnip-hida-beni-red",
+        "https://extension.umn.edu/vegetables/growing-turnips-and-rutabagas"
       ],
       "note": "Biennial grown as an annual."
     }
@@ -4425,10 +4433,12 @@
     "growth": {
       "life": "annual",
       "harvest_days": [70, 155],
+      "lifted": true,
       "sources": [
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
-        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec22.pdf"
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec22.pdf",
+        "https://extension.umn.edu/vegetables/growing-potatoes"
       ],
       "note": "Counted from planting seed tubers. TNAU's varieties for the plains take 70-120 d."
     }
@@ -4506,10 +4516,12 @@
       "life": "annual",
       "germinate_days": [21, 28],
       "harvest_days": [95, 130],
+      "lifted": true,
       "sources": [
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://www.rareseeds.com/products/parsnip-hollow-crown",
-        "https://www.rareseeds.com/products/parsnip-harris-model"
+        "https://www.rareseeds.com/products/parsnip-harris-model",
+        "https://extension.umn.edu/vegetables/growing-carrots-and-parsnips"
       ],
       "note": "Biennial grown as an annual."
     }
@@ -4593,11 +4605,13 @@
       "germinate_days": [7, 14],
       "transplant_days": [42, 70],
       "harvest_days": [100, 220],
+      "lifted": true,
       "sources": [
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://eagriorg.github.io/eagri50/HORT281/pdf/lec15.pdf",
         "https://www.rareseeds.com/products/onion-red-of-florence",
-        "https://www.rareseeds.com/products/onion-yellow-sweet-spanish"
+        "https://www.rareseeds.com/products/onion-yellow-sweet-spanish",
+        "https://extension.umn.edu/vegetables/growing-onions"
       ],
       "note": "ISU: 100-120 d from seed. TNAU: 6-10 wk to transplant + 3-5 months after transplanting = 132-220 d."
     }
@@ -4718,10 +4732,12 @@
     "growth": {
       "life": "annual",
       "harvest_days": [90, 300],
+      "lifted": true,
       "sources": [
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
-        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec16.pdf"
+        "https://eagriorg.github.io/eagri50/HORT281/pdf/lec16.pdf",
+        "https://extension.umn.edu/vegetables/growing-garlic"
       ],
       "note": "From cloves: fall-planted 270-300 d (UMD); TNAU variety 165-175 d; ISU 90 d from sets."
     }
@@ -4756,11 +4772,13 @@
       "life": "annual",
       "germinate_days": [5, 14],
       "harvest_days": [70, 150],
+      "lifted": true,
       "sources": [
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://www.rareseeds.com/products/leek-carentan",
-        "https://www.rareseeds.com/products/leek-bulgarian-giant"
+        "https://www.rareseeds.com/products/leek-bulgarian-giant",
+        "https://extension.umn.edu/vegetables/growing-leeks"
       ],
       "note": "Usually started indoors, but no source gives a seedling age at transplant."
     }
@@ -4798,6 +4816,7 @@
     "growth": {
       "life": "annual",
       "harvest_days": [180, 260],
+      "lifted": true,
       "sources": [
         "https://eagriorg.github.io/eagri50/HORT282/lec01.html",
         "https://pop.kau.in/spices&condiments.htm"
@@ -4838,6 +4857,7 @@
     "growth": {
       "life": "annual",
       "harvest_days": [210, 300],
+      "lifted": true,
       "sources": [
         "https://eagriorg.github.io/eagri50/HORT282/lec02.html",
         "https://pop.kau.in/spices&condiments.htm"
@@ -5629,6 +5649,7 @@
     "growth": {
       "life": "perennial",
       "harvest_months": [10, 11],
+      "lifted": true,
       "sources": [
         "https://extension.umn.edu/vegetables/growing-horseradish"
       ],

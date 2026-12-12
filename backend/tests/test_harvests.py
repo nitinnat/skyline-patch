@@ -4,11 +4,15 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import func, select
 
+from app.journal import router as journal_router
 from app.models import CareLog, Category, Garden, LogAction, Plant, Quest
 from app.season import season_start
 from tests.conftest import DEFAULT_NOW
+from tests.test_beds import bed, bed_of, plant as plant_bed  # noqa: F401
 from tests.test_journal import at, journal, log
 from tests.test_postcards import send
+from tests.test_races import Held, in_order
+from tests.test_today import today
 
 
 @pytest.fixture
@@ -32,11 +36,15 @@ async def test_the_first_pick_is_the_first_fruit_and_each_pick_counts(client, se
     first = await pick(client, pepper)
     second = await pick(client, pepper)
 
-    assert first == {"log_id": 1, "picked": 1, "milestone": "first_fruit", "message": "Banana pepper: 1 picked."}
-    assert second == {"log_id": 2, "picked": 2, "milestone": None, "message": "Banana pepper: 2 picked."}
+    assert first == {
+        "log_id": 1, "picked": 1, "milestone": "first_fruit", "finished": False, "message": "Banana pepper: 1 picked.",
+    }
+    assert second == {
+        "log_id": 2, "picked": 2, "milestone": None, "finished": False, "message": "Banana pepper: 2 picked.",
+    }
     rows = (await session.execute(select(CareLog.action, CareLog.plant_id, CareLog.pot_id))).all()
     assert [tuple(row) for row in rows] == [(LogAction.picked, pepper.id, pot.id)] * 2
-    assert "[picked] plant=1 log=1 picked=1 milestone=first_fruit" in caplog.messages
+    assert "[picked] plant=1 log=1 picked=1 milestone=first_fruit finished=False" in caplog.messages
 
 
 async def test_picking_never_pays_coins_or_experience_however_often(client, session, pepper, set_now):
@@ -49,12 +57,99 @@ async def test_picking_never_pays_coins_or_experience_however_often(client, sess
     assert (await pick(client, pepper))["picked"] == 61
 
 
-async def test_only_a_fruiting_plant_is_picked(client, session, plant):
-    r = await client.post(f"/api/plants/{plant.id}/picked")
+async def grow(client, pot, key: str) -> int:
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": key, "stage": "growing"})
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
 
-    assert r.status_code == 409
+
+async def harvest(client, plant_id: int, **body):
+    return await client.post(f"/api/plants/{plant_id}/picked", json=body)
+
+
+async def harvests(session) -> int:
+    return await session.scalar(select(func.count()).select_from(CareLog).where(CareLog.action == LogAction.picked))
+
+
+async def test_a_plant_with_nothing_to_harvest_is_not_picked(client, session, pot, plant):
+    r = await client.post(f"/api/plants/{plant.id}/picked")
+    pothos = await harvest(client, await grow(client, pot, "money-plant"))
+
+    assert (r.status_code, pothos.status_code) == (409, 409)
     assert (await client.post("/api/plants/999/picked")).status_code == 404
     assert await session.scalar(select(CareLog.id)) is None
+
+
+async def test_a_leaf_crop_is_cut_again_and_again_and_goes_on_growing(client, session, pot):
+    lettuce = await grow(client, pot, "lettuce")
+
+    first, second = (await harvest(client, lettuce)).json(), (await harvest(client, lettuce)).json()
+
+    assert first == {
+        "log_id": 1, "picked": 1, "milestone": "first_harvest", "finished": False, "message": "Lettuce: 1 harvested.",
+    }
+    assert (second["picked"], second["milestone"], second["finished"]) == (2, None, False)
+    assert await session.scalar(select(Plant.removed_at).where(Plant.id == lettuce)) is None
+    assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
+    assert (await journal(client, await session.get(Plant, lettuce)))["milestones"] == [
+        {"kind": "first_harvest", "day": "2026-01-15", "stage": None}
+    ]
+
+
+async def test_a_root_crop_is_lifted_once_which_ends_it(client, session, pot, caplog):
+    caplog.set_level(logging.INFO, logger="app")
+    radish = await grow(client, pot, "radish")
+
+    lifted = await harvest(client, radish)
+
+    assert lifted.json() == {
+        "log_id": 1, "picked": 1, "milestone": "first_harvest", "finished": True,
+        "message": "Radish: the whole crop harvested.",
+    }
+    assert tuple((await session.execute(select(Plant.removed_at, Plant.removed_reason))).one()) == (DEFAULT_NOW, "removed")
+    assert (await harvest(client, radish)).status_code == 404
+    assert await harvests(session) == 1
+    assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
+    assert "[picked] plant=1 log=1 picked=1 milestone=first_harvest finished=True" in caplog.messages
+
+
+async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(client, session, bed):
+    assert (await plant_bed(client, bed, "lettuce", w=2)).status_code == 201
+    lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
+    assert (await harvest(client, lettuce)).json()["finished"] is False
+
+    lot = await harvest(client, lettuce, lot=True)
+
+    assert (lot.status_code, lot.json()["picked"], lot.json()["finished"]) == (200, 2, True)
+    assert (await bed_of(client, bed))["plantings"] == []
+    assert (await session.get(Plant, lettuce)).removed_reason == "removed"
+    assert (await harvest(client, lettuce, lot=True)).status_code == 404
+    assert await harvests(session) == 2
+    assert (await plant_bed(client, bed, "radish", w=2)).status_code == 201
+    assert (await client.get("/api/wrap-up")).json()["picked"] == [{"plant_id": lettuce, "name": "Lettuce", "count": 2}]
+
+
+async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(client, session, bed, monkeypatch):
+    assert (await plant_bed(client, bed, "lettuce")).status_code == 201
+    lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
+
+    first, second = await in_order(
+        session, Held(monkeypatch, "lock_pot", journal_router),
+        harvest(client, lettuce, lot=True),
+        harvest(client, lettuce, lot=True),
+    )
+
+    assert (first.status_code, second.status_code) == (200, 404)
+    assert await harvests(session) == 1
+
+
+async def test_today_says_how_each_plant_is_harvested(client, other_pot, pepper):
+    for key in ("lettuce", "radish", "money-plant"):
+        await grow(client, other_pot, key)
+
+    plants = {p["name"]: p["harvest"] for area in (await today(client))["areas"] for pot in area["pots"] for p in pot["plants"]}
+
+    assert plants == {"Banana pepper": "pick", "Lettuce": "cut", "Radish": "lift", "Money plant": None}
 
 
 async def test_the_journal_counts_picks_and_dates_the_first_fruit(client, session, pot, pepper):

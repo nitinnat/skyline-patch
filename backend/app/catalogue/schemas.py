@@ -134,7 +134,8 @@ Months = Annotated[list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=1,
 
 class Growth(BaseModel):
     """Day counts run from sowing, or from planting the set, slip or cutting. Months are the northern hemisphere's,
-    in season order, and only for perennials that crop year after year."""
+    in season order, and only for perennials that crop year after year. `lifted` marks a root, bulb, tuber or
+    rhizome crop, whose harvest pulls or digs the whole plant, where a source says so."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -146,6 +147,7 @@ class Growth(BaseModel):
     harvest_window_days: Days | None = None
     flower_months: Months | None = None
     harvest_months: Months | None = None
+    lifted: bool = False
     sources: Annotated[list[Annotated[str, StringConstraints(pattern=r"^https?://\S+$")]], Field(min_length=1)]
     note: Annotated[str, Field(max_length=160)] | None = None
 
