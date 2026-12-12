@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, StringConstraints, computed_field
 
 from app.catalogue.harvest import Harvest, ends_with_harvest, growth_of, harvest_of
 from app.farm.catalogue import unlocked_between
@@ -137,6 +137,14 @@ class WaterAllIn(BaseModel):
 class CompleteIn(BaseModel):
     answer: Literal["done", "looks_good", "something_off", "better", "same", "worse"]
     note: Note | None = None
+
+
+class NoteIn(BaseModel):
+    note: Annotated[Note, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class NotedOut(BaseModel):
+    log_id: int
 
 
 class Paid(Progress):

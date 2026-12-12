@@ -10,7 +10,9 @@ from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind,
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
 from app.quests.photos import MEDIA_URL, photo_url
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, PotPhotoOut, WaterAllIn, WaterIn
+from app.quests.schemas import (
+    ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, NotedOut, PotPhotoOut, WaterAllIn, WaterIn,
+)
 from app.quests.sync import WETTINGS, Synced
 
 logger = logging.getLogger(__name__)
@@ -254,6 +256,13 @@ async def add_pot_photo(
     )
     logger.info("[pot_photo] pot=%s plant=%s log=%s file=%s bytes=%s", pot_id, plant_id, log_id, photo_path, size)
     return PotPhotoOut(log_id=log_id, photo_url=photo_url(photo_path))
+
+
+async def add_pot_note(session: AsyncSession, garden: Garden, pot: Pot, note: str, now: datetime) -> NotedOut:
+    plant_id = pot.plants[0].id if len(pot.plants) == 1 else None
+    log_id = await add_log(session, garden, now, pot_id=pot.id, plant_id=plant_id, action=LogAction.noted, note=note)
+    logger.info("[note] pot=%s plant=%s log=%s chars=%s", pot.id, plant_id, log_id, len(note))
+    return NotedOut(log_id=log_id)
 
 
 async def pot_history(session: AsyncSession, pot_id: int, limit: int) -> Sequence[RowMapping]:

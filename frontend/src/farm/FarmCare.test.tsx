@@ -292,7 +292,7 @@ test("the note opens from Add a note, goes with Something's off and clears after
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
 
   await user.click(sheet.getByRole('button', { name: 'Add a note' }))
-  expect(sheet.getByText('Goes with the next thing you log.')).toBeInTheDocument()
+  expect(sheet.getByText('Save it on its own, or it goes with the next thing you log.')).toBeInTheDocument()
   await user.type(sheet.getByLabelText('Note (optional)'), ' Yellow lower leaves ')
   await user.click(
     within(sheet.getByRole('group', { name: 'Look in on the Marigold' })).getByRole('button', {
@@ -303,6 +303,37 @@ test("the note opens from Add a note, goes with Something's off and clears after
   expect(await screen.findByRole('status')).toHaveTextContent(answer.message)
   expect(posted).toHaveBeenCalledExactlyOnceWith('5', { answer: 'something_off', note: 'Yellow lower leaves' })
   expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
+})
+
+test('a note saves on its own, clears and closes the box, and heads the history', async () => {
+  const noted = vi.fn()
+  const saved: HistoryEntry = {
+    id: 9, action: 'noted', note: 'New buds on the lower stems', photo_url: null, plant_name: null, created_at: '2026-06-15T14:00:00Z',
+  }
+  server.use(
+    http.post('/api/pots/:id/note', async ({ params, request }) => {
+      noted(params.id, await request.json())
+      server.use(http.get('/api/pots/:id/history', () => HttpResponse.json([saved, ...demoHistory])))
+      return HttpResponse.json({ log_id: saved.id }, { status: 201 })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(sheet.getByRole('button', { name: 'Add a note' }))
+  const save = sheet.getByRole('button', { name: 'Save note' })
+  expect(save).toBeDisabled()
+  await user.type(sheet.getByLabelText('Note (optional)'), '   ')
+  expect(save).toBeDisabled()
+  await user.type(sheet.getByLabelText('Note (optional)'), 'New buds on the lower stems ')
+  await user.click(save)
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Note saved.')
+  expect(noted).toHaveBeenCalledExactlyOnceWith(String(TOMATO), { note: 'New buds on the lower stems' })
+  expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
+  expect(sheet.getByRole('button', { name: 'Add a note' })).toHaveAttribute('aria-expanded', 'false')
+  const history = within(await sheet.findByRole('list', { name: 'History' }))
+  await waitFor(() => expect(history.getAllByRole('listitem')[0]).toHaveTextContent(/^Note.*New buds on the lower stems$/))
 })
 
 test("something's off asks what the plant shows over the pot sheet, which stays open", async () => {
