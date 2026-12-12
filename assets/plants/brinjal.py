@@ -3,7 +3,7 @@ from species import BROAD, pepper, solanum
 
 PURPLE = (rgb("240a2e"), rgb("8a52a8"))
 CALYX = ((rgb("4a6435"), rgb("8ea263")), .34, -.55, 1.1)
-egg = pepper(PURPLE, PURPLE, .165, sides=10, stalk=.2, cap=CALYX, profile=[
+egg = pepper(PURPLE, PURPLE, .175, sides=10, stalk=.2, cap=CALYX, profile=[
     (0, 0), (.04, .22), (.15, .35), (.4, .41), (.68, .39), (.88, .27), (1, 0)])
 
 
