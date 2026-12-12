@@ -820,7 +820,7 @@ test('the bed’s history shows its latest two entries, and a key press shows al
   const entries = () => within(list).queryAllByRole('listitem').map((item) => within(item).getByText(/^Entry/).textContent)
 
   await waitFor(() => expect(entries()).toEqual(['Entry 10', 'Entry 9']))
-  const more = panel.getByRole('button', { name: 'Show all 10' })
+  const more = panel.getByRole('button', { name: 'Show 8 more' })
   expect(more).toHaveAttribute('aria-expanded', 'false')
   expect(more).toHaveAttribute('aria-controls', list.id)
 
