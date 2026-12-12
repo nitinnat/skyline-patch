@@ -148,20 +148,27 @@ test('the preview of a bed being placed is its frame at its size', () => {
 // How far the outermost leaves of a sown bed may spill over its frame.
 const LEAF = 0.25
 
+const meshesOf = (root: THREE.Object3D) => {
+  const found: THREE.Mesh[] = []
+  root.traverse((child) => child instanceof THREE.Mesh && found.push(child))
+  return found
+}
+
 test.each([
   [4, 4],
   [8, 4],
   [8, 8],
   [16, 16],
 ])('the Shop pictures a %i by %i bed sown in its frame in a few meshes, its front row of blocks bare to show the soil', (w, h) => {
-  const [, crops] = bedShowcase({ w, h }).children
+  const picture = bedShowcase({ w, h })
+  picture.updateMatrixWorld(true)
+  const [, ...crops] = meshesOf(picture)
+  const box = new THREE.Box3()
+  for (const crop of crops) box.expandByObject(crop)
   const block = Math.max(1, Math.min(w, h) / 4)
-  const box = new THREE.Box3().setFromObject(crops)
-  const meshes: THREE.Mesh[] = []
-  crops.traverse((child) => child instanceof THREE.Mesh && meshes.push(child))
-  const sown = meshes.reduce((sum, { geometry }) => sum + (geometry.index?.count ?? 0) / 3, 0)
+  const sown = crops.reduce((sum, { geometry }) => sum + (geometry.index?.count ?? geometry.attributes.position.count) / 3, 0)
 
-  expect(meshes.length).toBeLessThanOrEqual(3)
+  expect(meshesOf(picture).length).toBeLessThanOrEqual(4)
   expect(sown).toBeLessThanOrEqual(BED_TRIANGLES)
   expect(box.min.x).toBeGreaterThan(-w / 2 - LEAF)
   expect(box.max.x).toBeLessThan(w / 2 + LEAF)
@@ -171,9 +178,11 @@ test.each([
 })
 
 test('the Shop shares one sown picture of each size of bed', () => {
-  const crops = (size: { w: number; h: number }) => bedShowcase(size).children[1].children.map((mesh) => mesh instanceof THREE.Mesh && mesh.geometry)
+  const first = meshesOf(bedShowcase({ w: 16, h: 16 }))
+  const second = meshesOf(bedShowcase({ w: 16, h: 16 }))
 
-  expect(crops({ w: 8, h: 4 })).toEqual(crops({ w: 8, h: 4 }))
+  expect(second.length).toBe(first.length)
+  second.forEach((mesh, i) => expect(mesh.geometry).toBe(first[i].geometry))
 })
 
 test('after dark a bed lifts a little by its own colour, to read against the moonlit grass, in a material freed with the beds', () => {
