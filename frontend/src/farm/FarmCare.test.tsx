@@ -1047,19 +1047,20 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   window.localStorage.clear()
 })
 
-test('a chosen sky leaves out the live forecast on the weather sheet until Live comes back', async () => {
+test("a chosen sky keeps today's real figures on the weather sheet, and the preview's way back brings Live back", async () => {
   window.localStorage.clear()
   const user = renderFarm()
 
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
   const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
-  expect(popover.getByText('Gusts')).toBeInTheDocument()
   await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
 
-  expect(popover.queryByText('Gusts')).not.toBeInTheDocument()
-  expect(popover.queryByText('Today')).not.toBeInTheDocument()
-  await user.click(popover.getByRole('button', { name: /^Live weather/ }))
-  expect(popover.getByText('Gusts')).toBeInTheDocument()
+  const today = popover.getByRole('region', { name: 'Today' })
+  expect(today).toHaveAccessibleDescription('The real weather, not the chosen sky')
+  expect(within(today).getByText('Gusts')).toBeInTheDocument()
+  await user.click(popover.getByRole('button', { name: 'Back to live weather' }))
+  expect(popover.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
+  expect(popover.queryByRole('button', { name: 'Back to live weather' })).not.toBeInTheDocument()
   window.localStorage.clear()
 })
 
