@@ -19,6 +19,7 @@ from app.models import (
 )
 from app.quests.rules import PlantFacts, PotFacts
 from app.quests.sync import load_pot_facts, sheltered_spans
+from app.season import Season, plant_season
 from app.weather.client import DayWeather
 
 D = date(2026, 1, 15)
@@ -376,3 +377,14 @@ async def test_a_deciduous_plant_out_in_winter_and_not_marked_dormant_is_bare(
     [facts] = await load_pot_facts(session, garden, day, {})
 
     assert [found.bare for found in facts.plants] == [bare]
+
+
+async def test_across_the_winter_boundary_a_plant_is_bare_on_the_days_the_farm_draws_it_bare(session, garden, plant):
+    (await session.get(CareProfile, plant.care_profile_id)).catalogue_key = "sweet-cherry"
+    await session.commit()
+    days = [date(2026, 11, 24) + timedelta(days=n) for n in range(15)]
+
+    drawn = [(await load_pot_facts(session, garden, day, {}))[0].plants[0].bare for day in days]
+
+    assert drawn == [plant_season(day, garden.latitude, plant.id) is Season.winter for day in days]
+    assert drawn[0] is False and drawn[-1] is True

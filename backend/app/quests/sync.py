@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.rules import emerged_on, with_beds
 from app.beds.store import bed_facts, planting_starts
+from app.catalogue import Entry
 from app.catalogue import get as catalogue_entry
 from app.clock import garden_today
 from app.garden.climate import typical_means
@@ -20,7 +21,7 @@ from app.garden.service import lock_quest_writes, lock_quests
 from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus, Stage
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
-from app.season import Season, season_on
+from app.season import Season, plant_season
 from app.weather.client import DayWeather
 from app.weather.service import get_weather, stored_days
 
@@ -126,8 +127,7 @@ async def load_pot_facts(
     )
     typical = typical_means(recorded, garden.latitude) if recorded or garden.moved_on else None
 
-    def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
-        entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
+    def growth_outlook(plant: Plant, pot: Pot, indoor: bool, entry: Entry | None) -> Outlook | None:
         growth = entry and entry.growth
         planting = started.get(plant.id)
         emerged = planting and min(emerged_on(planting, growth), today)
@@ -143,13 +143,30 @@ async def load_pot_facts(
         )
 
     sprouts = await expected_sprouts(session, garden, today)
-    winter = season_on(today, garden.latitude) is Season.winter
 
-    def bare(plant: Plant, indoor: bool) -> bool:
+    def plant_facts(plant: Plant, pot: Pot, indoor: bool) -> PlantFacts:
         key = plant.care_profile.catalogue_key
         entry = catalogue_entry(key) if key else None
-        deciduous = entry is not None and entry.deciduous is not None
-        return deciduous and winter and not indoor and plant.stage is not Stage.dormant
+        return PlantFacts(
+            id=plant.id,
+            name=plant.name,
+            stage=plant.stage,
+            water_interval_days=plant.care_profile.water_interval_days,
+            min_temp_f=plant.care_profile.min_temp_f,
+            max_temp_f=plant.care_profile.max_temp_f,
+            max_wind_mph=plant.care_profile.max_wind_mph,
+            last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
+            light=plant.care_profile.light,
+            noticed=noticed.get(plant.id),
+            outlook=growth_outlook(plant, pot, indoor, entry) if growth else None,
+            sprouts_on=sprouts.get(plant.id),
+            bare=entry is not None
+            and entry.deciduous is not None
+            and not indoor
+            and plant.stage is not Stage.dormant
+            and plant_season(today, garden.latitude, plant.id) is Season.winter,
+        )
+
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
@@ -165,24 +182,7 @@ async def load_pot_facts(
             interval_factor=pot.interval_factor,
             sun=sun,
             rain_reaches=rain_reaches,
-            plants=tuple(
-                PlantFacts(
-                    id=plant.id,
-                    name=plant.name,
-                    stage=plant.stage,
-                    water_interval_days=plant.care_profile.water_interval_days,
-                    min_temp_f=plant.care_profile.min_temp_f,
-                    max_temp_f=plant.care_profile.max_temp_f,
-                    max_wind_mph=plant.care_profile.max_wind_mph,
-                    last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
-                    light=plant.care_profile.light,
-                    noticed=noticed.get(plant.id),
-                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS) if growth else None,
-                    sprouts_on=sprouts.get(plant.id),
-                    bare=bare(plant, kind in UNDER_GLASS),
-                )
-                for plant in pot.plants
-            ),
+            plants=tuple(plant_facts(plant, pot, kind in UNDER_GLASS) for plant in pot.plants),
             last_watered_on=latest.get((pot.id, LogAction.watered)),
             last_soil_wet_on=latest.get((pot.id, LogAction.soil_wet)),
             created_on=day_of(pot.created_at),

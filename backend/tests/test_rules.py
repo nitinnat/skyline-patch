@@ -603,6 +603,26 @@ def test_a_bare_plant_due_for_water_is_told_it_drinks_little_and_how_dormant_wou
     assert leafy.reason == "The basil is due for water. Check the soil first."
 
 
+def test_a_bare_plant_sharing_a_pot_with_a_thirstier_one_is_not_promised_less_watering():
+    """The pot follows its thirstiest plant, so marking the cherry Dormant would not space the pot's watering out."""
+    bare = replace(plant(name="Sweet cherry"), bare=True)
+    [water] = [
+        found
+        for found in generate_quests([pot(plants=(bare, plant(id=2, name="lemon")))], MILD, D)
+        if found.kind is QuestKind.water
+    ]
+    assert water.reason == (
+        "The Sweet cherry is due for water. It rests bare through winter and drinks little then, so check the soil "
+        "first."
+    )
+    [alone] = [
+        found
+        for found in generate_quests([pot(plants=(bare, plant(id=2, name="lemon", interval=20)))], MILD, D)
+        if found.kind is QuestKind.water
+    ]
+    assert alone.reason.endswith("Marked Dormant, it is asked for water less often.")
+
+
 def test_protect_skips_a_missing_day():
     assert "Low of 30°F" in protect_reason(pot(), {D: wx(0, lo=30)}, D)[1]
     assert "Low of 30°F" in protect_reason(pot(), {TOMORROW: wx(1, lo=30, hi=120, gust=90)}, D)[1]
