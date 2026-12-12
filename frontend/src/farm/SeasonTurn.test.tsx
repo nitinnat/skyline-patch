@@ -281,6 +281,28 @@ test('a season answered while a sheet is open waits for the sheet to close', asy
   expect(moment()).toBeInTheDocument()
 })
 
+test('a season that plays as the album closes by keyboard holds focus, then gives it back to the album button', async () => {
+  const { looked } = serve('2001-spring')
+  const answer = slowAnswer()
+  const user = await renderFarm()
+  const button = screen.getByRole('button', { name: /^Album/ })
+  button.focus()
+  await user.keyboard('{Enter}')
+  await screen.findByRole('dialog', { name: 'Album' })
+  looked.mockClear()
+  answer()
+  await waitFor(() => expect(looked).toHaveBeenCalled())
+
+  await user.keyboard('{Escape}')
+  await playing()
+  await pass(500)
+  expect(moment()).toHaveFocus()
+
+  act(() => bridge.emit('tour-ended', null))
+  await settled(() => expect(moment()).not.toBeInTheDocument())
+  expect(button).toHaveFocus()
+})
+
 test('a season answered during the morning round waits for the round to end', async () => {
   const { looked } = serve('2001-spring')
   const answer = slowAnswer()
