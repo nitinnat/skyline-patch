@@ -6,6 +6,7 @@ import { SHADOW_ONLY } from '../world/light'
 import { reducedMotion } from '../world/motion'
 import type { SunPhase } from '../world/sun'
 import { type WeatherLook, windVector } from '../world/weatherModel'
+import { authoredLiving } from './decorModels'
 import { type Glow, LAMP } from './farmModels'
 import type { PlannedDecoration } from './farmPlan'
 import { FURNITURE_FOOTPRINTS, furnitureModel, isFurniture } from './furnitureModels'
@@ -21,8 +22,8 @@ export const FLIGHT = 1.8
 // The living and seasonal decorations and the garden furniture, which this layer draws; everything else is a model of
 // its own.
 export const isAnimated = (key: string) => isLiving(key) || isSeasonal(key) || isFurniture(key)
-const animatedModel = (key: string) =>
-  isSeasonal(key) ? seasonalModel(key) : isFurniture(key) ? furnitureModel(key) : livingModel(key as LivingKey)
+export const animatedModel = (key: string) =>
+  isSeasonal(key) ? seasonalModel(key) : isFurniture(key) ? furnitureModel(key) : (authoredLiving(key) ?? livingModel(key as LivingKey))
 
 const STIR_REACH = 0.8
 const FOOTPRINTS: Record<string, [number, number]> = { pond: [1.8, 1.8], hammock: [1.9, 0.7], ...FURNITURE_FOOTPRINTS }
