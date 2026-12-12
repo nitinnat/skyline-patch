@@ -202,15 +202,28 @@ async def test_a_failed_summary_is_asked_again(client, asked, pot, monkeypatch):
     assert asked.count(WIKIPEDIA_HOST) == 2
 
 
-async def test_an_oddly_cased_name_does_not_spoil_the_kept_summary():
-    def wikipedia_titles_in_sentence_case(request: httpx.Request) -> httpx.Response:
-        title = request.url.path.rsplit("/", 1)[-1]
-        found = title[1:] == title[1:].lower()
-        return httpx.Response(200, json=WIKIPEDIA_ANSWER if found else {**WIKIPEDIA_ANSWER, "type": "disambiguation"})
+WIKIPEDIA_PAGES = {
+    "Ocimum_basilicum": WIKIPEDIA_ANSWER,
+    "Ocimum_Basilicum": {**WIKIPEDIA_ANSWER, "type": "disambiguation"},
+    "×_Hesperotropsis_leylandii": WIKIPEDIA_ANSWER,
+}
 
-    async with fake_client(wikipedia_titles_in_sentence_case) as client:
-        await notes("Ocimum BASILICUM", client, DEFAULT_NOW)
+
+def wikipedia_by_title(request: httpx.Request) -> httpx.Response:
+    title = request.url.path.rsplit("/", 1)[-1]
+    page = WIKIPEDIA_PAGES.get(title[:1].upper() + title[1:])
+    return httpx.Response(200, json=page) if page else httpx.Response(404)
+
+
+async def test_an_oddly_cased_name_does_not_spoil_the_kept_summary():
+    async with fake_client(wikipedia_by_title) as client:
+        await notes("ocimum Basilicum", client, DEFAULT_NOW)
         assert await notes("Ocimum basilicum", client, DEFAULT_NOW) == BASIL_NOTES
+
+
+async def test_an_intergeneric_hybrids_summary_is_found():
+    async with fake_client(wikipedia_by_title) as client:
+        assert await notes("× Hesperotropsis leylandii", client, DEFAULT_NOW) == BASIL_NOTES
 
 
 async def test_a_plant_added_past_wikipedias_budget_is_added_without_notes(client, asked, pot, caplog):
