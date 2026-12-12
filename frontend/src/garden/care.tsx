@@ -21,7 +21,7 @@ import { bridge } from '../farm/bridge'
 import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
-import { gardenDay, seasonNow } from '../world/season'
+import { gardenDay, previewSeason, seasonNow } from '../world/season'
 
 export type Send = (note: string | null) => Promise<ActionOut>
 
@@ -200,7 +200,7 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
             kind: 'moment',
             caption,
           })
-          onToast(`${caption}. A postcard for your Album.`)
+          onToast(previewSeason() ? `${caption}.` : `${caption}. A postcard for your Album.`)
         } else onToast(message)
         return Promise.all([invalidateGarden(client), invalidateHistory(client, potId)])
       }

@@ -9,7 +9,7 @@ import type { FarmOut } from '../api/types'
 import App from '../App'
 import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
 import { modelFiles } from '../world/modelFiles'
-import { SEASONS, seasonNow } from '../world/season'
+import { type Season, SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import { CONFIRM_MS } from './ShopPanel'
@@ -19,8 +19,6 @@ const { stop, theatre } = vi.hoisted(() => ({ stop: vi.fn(), theatre: { dispose(
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 vi.mock('../world/stage', () => ({ createTheatre: () => theatre }))
 vi.mock('../world/portraits', () => ({ portraits: () => new Map() }))
-
-window.history.replaceState(null, '', '/?season=winter')
 
 const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude, timezone: demoGarden.timezone }
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
@@ -39,6 +37,11 @@ afterEach(() => {
   cleanups.splice(0).forEach((off) => off())
   vi.clearAllMocks()
 })
+
+function previewing(season: Season) {
+  window.history.replaceState(null, '', `/?season=${season}`)
+  cleanups.push(() => window.history.replaceState(null, '', '/'))
+}
 
 function heard(
   event:
@@ -318,8 +321,7 @@ test('a shop interaction opens the shop', async () => {
 })
 
 test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces and no others", async (season) => {
-  window.history.replaceState(null, '', `/?season=${season}`)
-  cleanups.push(() => window.history.replaceState(null, '', '/?season=winter'))
+  previewing(season)
   await renderFarm()
 
   await stand(SHOP)
@@ -935,13 +937,13 @@ test('the weather chip and sheet say which town the weather is read for', async 
 
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Weather details' }).parentElement).toHaveTextContent(
-      '30°F, partly cloudy · Fernhollow',
+      '72°F, partly cloudy · Fernhollow',
     ),
   )
   await user.click(screen.getByRole('button', { name: 'Weather details' }))
 
   expect(
-    panel('30°F').getByText((_, node) => node?.tagName === 'SPAN' && node.textContent === 'Weather for Fernhollow, Lowmarsh'),
+    panel('72°F').getByText((_, node) => node?.tagName === 'SPAN' && node.textContent === 'Weather for Fernhollow, Lowmarsh'),
   ).toBeInTheDocument()
 })
 
@@ -1210,8 +1212,6 @@ function sightings() {
 }
 
 test('meeting a visitor saves it once, floats its name over it, and the guide shows it after a reload', async () => {
-  window.history.replaceState(null, '', '/')
-  cleanups.push(() => window.history.replaceState(null, '', '/?season=winter'))
   const posted = sightings()
   const { unmount } = await renderFarm()
   const shown = heard('show-visitor')
@@ -1234,7 +1234,23 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })
 
+test('a farm in a season it has not seen plays the season turn and remembers it', async () => {
+  const marked = vi.fn()
+  server.use(
+    http.get('/api/garden', () => HttpResponse.json({ ...demoGarden, season_seen: '2001-spring' })),
+    http.post('/api/season/seen', async ({ request }) => {
+      marked(await request.json())
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  await renderFarm()
+
+  await waitFor(() => expect(marked).toHaveBeenCalledOnce())
+  expect(await screen.findByRole('dialog', { name: /has come$/ })).toBeInTheDocument()
+})
+
 test('a visitor met in a previewed season is named but not saved', async () => {
+  previewing('winter')
   const posted = sightings()
   await renderFarm()
 

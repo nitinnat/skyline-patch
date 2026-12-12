@@ -20,14 +20,16 @@ const TOUR_WAIT_MS = 12000
 const SKIP_WAIT_MS = 1500
 
 // Once the farm is showing, decides whether this visit turns the season: the first visit only records it, a new one
-// hands the moment to the reward queue. Either way the server remembers the season at once, so it never plays twice.
-// A previewed season is not the garden's, so it neither plays nor is remembered.
+// hands the moment to the reward queue. A new season plays only once the server has remembered it, so it never plays
+// twice; when the device's day and the server's fall in different seasons the server refuses, and the turn waits for
+// the visit where they agree. A previewed season is not the garden's, so it neither plays nor is remembered.
 export function useSeasonTurn(garden: Garden, season: Season, ready: boolean, play: (season: Season) => void) {
   const client = useQueryClient()
   const decided = useRef(false)
   const { mutate } = useMutation({
     mutationFn: api.markSeasonSeen,
     onSuccess: () => client.invalidateQueries({ queryKey: keys.garden }),
+    onError: (error, key) => console.error(`[season] ${key} was not marked seen`, error),
   })
   const { season_seen: seen, timezone } = garden
   useEffect(() => {
@@ -36,8 +38,7 @@ export function useSeasonTurn(garden: Garden, season: Season, ready: boolean, pl
     const key = seasonKey(gardenDay(timezone, new Date()), season)
     const turn = turnFor(seen, key)
     if (turn === 'none') return
-    mutate(key)
-    if (turn === 'play') play(season)
+    mutate(key, { onSuccess: () => turn === 'play' && play(season) })
   }, [ready, seen, timezone, season, mutate, play])
 }
 

@@ -227,6 +227,21 @@ test('a season already seen plays nothing and sends nothing', async () => {
   expect(tour).not.toHaveBeenCalled()
 })
 
+test('a season the server will not mark seen yet plays nothing, says why in the log, and leaves it for a later visit', async () => {
+  const { marked } = serve('2001-spring')
+  server.use(http.post('/api/season/seen', () => HttpResponse.json({ detail: 'Not that season' }, { status: 409 })))
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const tour = heard('season-tour')
+  await renderFarm()
+
+  await waitFor(() => expect(logged).toHaveBeenCalledWith(`[season] ${KEY} was not marked seen`, expect.anything()))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+  expect(marked).not.toHaveBeenCalled()
+  logged.mockRestore()
+})
+
 test('the album’s Postcards tab shows every postcard by year, takes one by hand and confirms a save', async () => {
   const { posted } = serve(KEY)
   server.use(http.get('/media/b.webp', () => new HttpResponse(new Blob(['b'], { type: 'image/webp' }))))
@@ -279,11 +294,15 @@ test('a previewed season keeps no postcard, and the album cannot take one', asyn
   preview('summer')
   const { posted } = serve(KEY)
   const user = await renderFarm()
-  const { result } = renderHook(() => useSavePostcard(), {
+  const { result, rerender } = renderHook(() => useSavePostcard(), {
     wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
   })
 
+  const first = result.current.mutate
   act(() => result.current.mutate({ shot: document.createElement('canvas'), season: 'summer', year: 2026, kind: 'moment' }))
+  rerender()
+  expect(result.current.mutate).toBe(first)
+  expect(result.current).not.toHaveProperty('mutateAsync')
   await user.click(screen.getByRole('button', { name: /^Album/ }))
   const sheet = await screen.findByRole('dialog', { name: 'Album' })
   await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
