@@ -21,7 +21,9 @@ Each model is authored at unit scale: the ground (or the soil in a pot) is at y 
 
 ## Tint contract
 
-Each model is split into named materials. Every vertex carries a `COLOR_0` grey, and every material samples one shared, painted, alpha-tested atlas (embedded in each file). Both are value only, so the loader tints by setting the material colour, which three.js multiplies with the vertex colour and the texture. Shading, veins, canopy depth and per-leaf variation are already painted in, so the colour is used as is.
+Each model is split into named materials. Every vertex carries a `COLOR_0` grey, and every material samples one shared, painted, alpha-tested atlas (embedded in each file). Both are value only, so the loader tints by multiplying the vertex colour by the species colour. Shading, veins, canopy depth and per-leaf variation are already painted in.
+
+Vertex colours are stored at half their linear value (`GAIN` in `_sculpt/geometry.py`), and the loader doubles them (`FORM_GAIN` in `plantModels.ts`). A painted value of 1 therefore shows the species colour exactly, and leaf tips and highlights can rise above it. When a model is written, the shading of each tinted material is scaled so its vertices average 1.08 times the tint in linear light (`MEAN`), and its highlights are eased under 1.7 (`PEAK`), below the 2.0 a file can store. Each painted cell of the atlas averages `LEVEL` (0.9 in sRGB), so a textured leaf comes out a little under its species colour and a solid stem or fruit a little over. `plantModels.test.ts` holds every form to a vertex mean between 0.95 and 1.2 with under 2% of vertices at the stored ceiling. A multiply-only tint over shading that averaged well under 1 used to leave these models far darker than the species plants. The untinted materials (`detail`, `autumn`) are stored the same way, so the doubling restores their authored colours.
 
 - `leaf`: multiply by the species leaf colour (for the blossom and chilled looks, the leaf colour already blended by `seasonal.ts`). Green stems, petioles and cactus bodies are part of `leaf`.
 - `flower`: multiply by the species flower colour.
@@ -34,4 +36,4 @@ Keep the material names exact, because the loader selects the tint by name. A sp
 
 ## Budget
 
-Every model is between about 1,000 and 4,000 triangles, apart from the seedlings (60 to 700) and a few sparse dormant and bare looks. The largest is `climber/blooming-fruit` at 3,966. Each file is about 100 KB, most of it the 512 px atlas.
+Every model is between about 1,000 and 4,000 triangles, apart from the seedlings (60 to 700) and a few sparse dormant and bare looks. The largest is `climber/blooming-fruit` at 3,966. The species models in the folder above keep to the same 4,000 ceiling. Each file is about 100 KB, most of it the 512 px atlas.

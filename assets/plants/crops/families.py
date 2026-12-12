@@ -53,20 +53,27 @@ GREEN_FRUIT = palette("4f8a2f", "b4d670")
 FLOWER = palette("e0a81c", "ffe169")
 
 
-def tomato(radius, height=1., ribs=0, rib=0., dimple=.12, taper=0., per_truss=6, trusses=3, size=1.67, hang=1.):
+# One vine tied to a stake by default. `leaders` above one makes a bush of stems leaning out of the crown, `nodes` is
+# how many leaves the plant carries, `pairs` and `leaf_size` shape each leaf, `girth` thickens the stems and `reach`
+# is how far a truss stands off its stem.
+def tomato(radius, height=1., ribs=0, rib=0., dimple=.12, taper=0., per_truss=6, trusses=3, size=1.67, hang=1.,
+           leaders=1, nodes=11, pairs=3, leaf_size=1., girth=1., reach=.22):
+    small = radius < .052
+
     def fruit(crop, centre, ripe, scale, seed):
         colours = mix(RIPE[0], GREEN_FRUIT[0], 1 - ripe), mix(RIPE[1], GREEN_FRUIT[1], 1 - ripe)
         if .25 < ripe < .75:
             colours = TURNING
         r = radius * scale
-        orb(crop.gloss, centre, r, colours, height, sides=10 if ribs or r > .06 else 8, rings=6 if r > .05 else 5,
-            ribs=ribs, rib=rib, dimple=dimple, taper=taper)
-        calyx(crop, centre + UP * (r * height * (1 - dimple * .6)), UP, r * .75, SEPAL, droop=.35, seed=seed)
+        orb(crop.gloss, centre, r, colours, height, sides=10 if ribs else 6 if small else 8,
+            rings=6 if ribs else 4 if small else 5, ribs=ribs, rib=rib, dimple=dimple, taper=taper)
+        calyx(crop, centre + UP * (r * height * (1 - dimple * .6)), UP, r * .75, SEPAL, count=4 if small else 5,
+              droop=.35, seed=seed)
 
     def truss(crop, node, angle, ripe, seed, flowers=False):
         rng = Random(seed)
         out = heading(angle, .1)
-        knee = node + out * (.22 + radius) + UP * .04
+        knee = node + out * (reach + radius) + UP * .04
         stalk(crop, [node, node + out * .03 + UP * .03, knee], .007, .005, TOMATO_STEM, sides=4, steps=1)
         count = 4 if flowers else per_truss
         step = .035 if flowers else radius * 1.5
@@ -87,28 +94,40 @@ def tomato(radius, height=1., ribs=0, rib=0., dimple=.12, taper=0., per_truss=6,
     def vine(crop, stage, fruiting, scale):
         rng = Random(7)
         top = size * scale
-        post = stake(crop, top * 1.04)
-        sway = [Vector((.015 * sin(k * 1.7), .012 * cos(k * 1.3), top * k / 6)) for k in range(7)]
-        spine = stalk(crop, sway, .02 * scale + .008, .007, TOMATO_STEM, sides=6, steps=3)
-        for z in (.3, .62, .9):
-            tie(crop, Vector((sway[0].x, sway[0].y, top * z)), post + UP * top * z)
-        nodes = (12 if fruiting else 14) if stage == "blooming" else 11
-        for k in range(nodes):
-            t = (k + .6) / nodes
+        post = stake(crop, top * (1.04 if leaders == 1 else .8))
+        spines = []
+        for j in range(leaders):
+            out = heading(j * tau / leaders + .9, 0) * (0 if leaders == 1 else .42)
+            tall = top * (1 if leaders == 1 else .62 - .05 * j)
+            sway = [Vector((.015 * sin(k * 1.7 + j), .012 * cos(k * 1.3 + j), tall * k / 6)) + out * tall * (k / 6) ** .8
+                    for k in range(7)]
+            spines.append(stalk(crop, sway, (.02 * scale + .008) * girth, .007 * girth, TOMATO_STEM, sides=6, steps=2))
+            if leaders > 1:
+                compound(crop, spines[j][-1], heading(j * tau / leaders + .9, .9), top * .34, TOMATO_LEAF, pairs=1,
+                         leaflet=.6, width=.62, droop=1.1, rows=4, cols=1, teeth=.2, tint=.15, seed=j)
+        for z in (.3, .62, .9) if leaders == 1 else (.3,):
+            at = spines[0][int(z * (len(spines[0]) - 1))]
+            tie(crop, at, post + UP * at.z)
+        count = nodes if fruiting or stage == "growing" else nodes + 2
+        for k in range(count):
+            spine = spines[k % leaders]
+            t = (k // leaders + .6) / ((count - 1) // leaders + 1)
             at = spine[int(t * (len(spine) - 1))]
             angle = k * 2.4 + rng.uniform(-.3, .3)
-            length = top * (.34 - .16 * t) + .09
-            compound(crop, at, heading(angle, .7 - .4 * t), length, TOMATO_LEAF, pairs=3, leaflet=.44, width=.62,
-                     droop=1.3, spread=1.15, rows=4, cols=1, teeth=.2, tint=.1 * t + rng.uniform(-.1, .1),
-                     seed=k * 5)
+            length = (top * (.34 - (.16 if leaders == 1 else .05) * t) + .09) * leaf_size
+            compound(crop, at, heading(angle, .7 - .4 * t), length, TOMATO_LEAF, pairs=pairs,
+                     leaflet=.44 * (3 / pairs) ** .5, width=.62, droop=1.3, spread=1.15, rows=4, cols=1, teeth=.2,
+                     tint=.1 * t + rng.uniform(-.1, .1), seed=k * 5)
         if stage == "blooming" or fruiting:
             for k in range(trusses):
-                t = .28 + .45 * k / max(trusses - 1, 1)
+                spine = spines[k % leaders]
+                t = .28 + (.45 if leaders == 1 else .25) * (k // leaders) / max((trusses - 1) // leaders, 1)
                 at = spine[int(t * (len(spine) - 1))]
-                angle = k * tau / trusses + .5
+                angle = (k * tau / trusses + .5 if leaders == 1
+                         else (k % leaders) * tau / leaders + .9 + .9 * (k // leaders) - .45)
                 truss(crop, at, angle, 1. if stage == "blooming" and fruiting else 0., k * 11 + 3,
                       flowers=not fruiting)
-            truss(crop, spine[int(.88 * (len(spine) - 1))], 5.1, 0, 99, flowers=True)
+            truss(crop, spines[0][int(.88 * (len(spines[0]) - 1))], 5.1, 0, 99, flowers=True)
 
     def seedling(crop):
         stalk(crop, [ORIGIN, (.004, 0, .05), (0, .003, .1)], .005, .0035, TOMATO_STEM, sides=5)
@@ -231,7 +250,7 @@ def herb(crop, stems, height, colours, length, width, shape=OVAL, nodes=5, stem=
 def frond(crop, base, direction, length, colours, pairs=5, width=.32, teeth=.6, shape=LANCE, droop=1.,
           stem=STEM, rachis=.006, rows=4, spread=.95, tint=0., seed=0, rib=None):
     spine = arc(base, direction, length, droop, pairs + 1)
-    stalk(crop, spine, rachis, rachis * .4, stem, sides=4, steps=1)
+    stalk(crop, spine, rachis, rachis * .4, stem, sides=3, steps=1)
     for k in range(1, pairs + 1):
         here, after = spine[k], spine[k + 1]
         along = (after - here).normalized()
@@ -268,7 +287,8 @@ def trifoliate(crop, at, direction, size, colours, seed=0, droop=.9, rows=5, col
 
 
 def pea_flower(crop, at, facing, size, colours, seed=0):
-    blossom(crop, at, facing, size, colours, palette("cfd9a8", "eef2cf"), count=3, cup=1.1, seed=seed)
+    blossom(crop, at, facing, size, colours, palette("cfd9a8", "eef2cf"), count=3, cup=1.1, seed=seed,
+            heart_detail=(5, 2))
 
 
 def legume(climb, height, flower, pod_length, pod_width, bumps=0, paired=False, seed=0):
@@ -289,7 +309,7 @@ def legume(climb, height, flower, pod_length, pod_width, bumps=0, paired=False, 
             start = at + heading(spin, -.1) * .09
             length = pod_length * (1 if ripe else .6) * (1 - .1 * j)
             pod(crop.gloss, start, heading(spin, -1.25), length, pod_width * (1 if ripe else .75), colours,
-                bend=.12, flat=.62 if not bumps else .85, bumps=bumps)
+                bend=.12, flat=.62 if not bumps else .85, bumps=bumps, steps=5)
 
     def build(crop, stage, fruiting):
         rng = Random(seed)
@@ -313,10 +333,10 @@ def legume(climb, height, flower, pod_length, pod_width, bumps=0, paired=False, 
                 r = .05 if climb == "pole" else .1 + .03 * sin(u * 9)
                 a = u * turns * tau + seed
                 points.append(Vector((r * cos(a) + (.0 if climb == "pole" else 0), r * sin(a), top * u)))
-            vines = [stalk(crop, points, .012, .006, stem, sides=5, steps=3)]
+            vines = [stalk(crop, points, .012, .006, stem, sides=5, steps=2)]
             for turn in (2.1, 4.2):
                 vines.append(stalk(crop, [Vector((p.x * cos(turn) - p.y * sin(turn), p.x * sin(turn) + p.y * cos(turn),
-                                                  p.z * .9)) for p in points], .01, .005, stem, sides=5, steps=3))
+                                                  p.z * .9)) for p in points], .01, .005, stem, sides=5, steps=2))
         else:
             vines = []
             for i in range(6):
@@ -357,12 +377,12 @@ def tendril_from(crop, at, angle, size, colours=STEM):
     out = heading(angle, .3)
     side = heading(angle + pi / 2, 0)
     path = [at]
-    for i in range(1, 8):
-        u = i / 7
+    for i in range(1, 6):
+        u = i / 5
         a = u * 3.5 * pi
         r = size * (.5 - .3 * u)
         path.append(at + out * size * u * .9 + side * (r * sin(a)) + UP * (r * (1 - cos(a))))
-    sweep(crop, path, [.004 * (1 - .6 * i / 7) for i in range(8)], colours, sides=3)
+    sweep(crop, path, [.004 * (1 - .6 * i / 5) for i in range(6)], colours, sides=3)
 
 
 def support(crop, kind, height):

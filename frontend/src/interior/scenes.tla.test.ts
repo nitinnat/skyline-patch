@@ -138,9 +138,11 @@ test('the world takes every step the spec allows, to the same state, and ignores
     start: (): Action[] => [],
     step: (path, action) => [...path, action],
     view,
+    routes: 3,
   })
 
   expect(replayed.states).toBe(28)
+  expect(replayed.replayed).toBeGreaterThan(50)
   expect(replayed.transitions).toBeGreaterThan(40)
   expect(replayed.ignored).toBeGreaterThan(40)
 })

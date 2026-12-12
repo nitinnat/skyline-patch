@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { bridge } from '../farm/bridge'
 import { demoFarm, demoGreenhouseFarm, demoWeatherNow } from '../test/handlers'
@@ -155,7 +155,19 @@ test('tapping the way out walks him out through the front door, and the door glo
   run(scene, 6)
 
   expect(leave).toHaveBeenCalledOnce()
-  expect(stage.scene.getObjectByName('door-glow')).toBeDefined()
+  const glow = stage.scene.getObjectByName('door-glow')
+  assert(glow instanceof THREE.Mesh && glow.material instanceof THREE.MeshBasicMaterial, 'no door glow')
+  const shown = () => {
+    let visible = true
+    glow.traverseAncestors((part) => (visible &&= part.visible))
+    return visible && glow.visible ? glow.material.opacity : 0
+  }
+  const levels = Array.from({ length: 90 }, () => {
+    scene.tick(1 / 30)
+    return shown()
+  })
+  expect(Math.min(...levels)).toBeGreaterThan(0.2)
+  expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThan(0.2)
 })
 
 test('the way out is placed over the front door, and hidden while arranging', () => {
@@ -399,16 +411,22 @@ test('the cottage rooms show their indoor pots on the sill, on a stand or on the
 test('indoor pots added from the farm appear in their room and take their tile of floor', () => {
   const farm = structuredClone(demoFarm)
   const { scene, stage } = mount({ ...farm, indoor_pots: [] })
-  expect(potAt(stage, 101)).toBeUndefined()
+  const walkTo = (x: number, z: number) => {
+    scene.tap(...onScreen(stage, x + 0.5, z + 0.5))
+    run(scene, 4)
+    const feet = hero(stage)
+    assert(feet, 'no hero')
+    return [Math.floor(feet.x), Math.floor(feet.z)]
+  }
+  expect(potAt(stage, 102)).toBeUndefined()
+  run(scene, 1)
+  expect(walkTo(1, 5)).toEqual([1, 5])
+  expect(walkTo(3, 5)).toEqual([3, 5])
 
   scene.setFarm(farm)
 
-  expect(potAt(stage, 101)).toBeDefined()
-  run(scene, 1)
-  scene.tap(...onScreen(stage, 0.5, 2.5))
-  run(scene, 3)
-  const { x, z } = hero(stage) ?? new THREE.Vector3()
-  expect([Math.floor(x), Math.floor(z)]).not.toEqual([0, 2])
+  expect(potAt(stage, 102)).toEqual(new THREE.Vector3(1.5, 0.05, 5.5))
+  expect(walkTo(1, 5)).not.toEqual([1, 5])
 })
 
 const onScreen = (stage: Stage, x: number, z: number): [number, number] => {

@@ -35,15 +35,16 @@ def build(s):
         s.tube(loop, [.004] * 9, sides=3, channel="detail", palette=(.8, 1), cap=False, color=TWINE)
     main = [Vector((sin(i * 1.7) * .025, .01 * i, .95 * i / 7)) for i in range(8)]
     s.tube(main, [.022 - .0016 * i for i in range(8)], sides=6, channel="leaf", palette=(.55, .8))
-    s.leaves_along(main, 16, .56, .72, "compound", start=.06, end=.96, lift=.25, shrink=.35, segs=(4, 2),
-                   fold=.25, curl=.9, droop=.15)
-    for k, t in enumerate((.16, .3, .44, .58, .72, .84)):
+    s.leaves_along(main, 24, .62, .74, "compound", start=.05, end=.97, lift=.25, shrink=.4, segs=(4, 2),
+                   fold=.25, curl=.9, droop=.2)
+    for k, t in enumerate((.1, .2, .3, .4, .5, .6, .7, .8, .88)):
         start = point_on(main, t)
         a = k * 2.4 + .6
-        shoot = [start, start + direction(a, .9) * .12, start + direction(a, 1.4) * .22]
+        long = .2 + .14 * (1 - t)
+        shoot = [start, start + direction(a, .8) * long * .5, start + direction(a, 1.1) * long]
         s.tube(shoot, [.009, .007, .004], sides=4, channel="leaf", palette=(.55, .8))
-        s.leaves_along(shoot, 3, .42, .72, "compound", start=.3, lift=.3, shrink=.2, segs=(4, 2), fold=.25,
-                       curl=.8, droop=.1, spin=a)
+        s.leaves_along(shoot, 4, .46, .74, "compound", start=.25, lift=.3, shrink=.2, segs=(4, 2), fold=.25,
+                       curl=.8, droop=.15, spin=a)
         heading = direction(a + 1.6)
         if k % 2 and s.fruit:
             truss(s, point_on(main, t + .06), heading, 4, True)

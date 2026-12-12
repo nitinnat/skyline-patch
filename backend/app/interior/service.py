@@ -1,15 +1,16 @@
 import logging
+from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.farm.purchases import own_once, spend
 from app.farm.service import lock_farm
 from app.interior.catalogue import PIECES, Piece
 from app.interior.grids import GRIDS, Grid
 from app.interior.models import OwnedFurniture
 from app.models import Garden
-from app.quests.economy import level_progress
 
 logger = logging.getLogger(__name__)
 
@@ -29,24 +30,17 @@ def fits(grid: Grid, piece: Piece, x: int, y: int, turns: int, others: list[tupl
     return wanted <= room and not wanted & used
 
 
-async def buy_piece(session: AsyncSession, garden: Garden, key: str) -> dict:
+async def buy_piece(session: AsyncSession, garden: Garden, key: str, request_id: UUID) -> dict:
     piece = PIECES.get(key)
     if piece is None:
         raise HTTPException(404, "Piece not found.")
-    if level_progress(garden.xp)[0] < piece.level:
-        raise HTTPException(409, f"Unlocks at level {piece.level}.")
-    coins = await session.scalar(
-        update(Garden)
-        .where(Garden.id == garden.id, Garden.coins >= piece.price)
-        .values(coins=Garden.coins - piece.price)
-        .returning(Garden.coins)
-        .execution_options(synchronize_session=False)
-    )
-    if coins is None:
-        raise HTTPException(409, "Not enough coins.")
-    furniture = OwnedFurniture(garden_id=garden.id, item_key=piece.key)
-    session.add(furniture)
-    await session.flush()
+    furniture, coins = await own_once(session, OwnedFurniture, garden, piece.key, request_id)
+    if coins is not None:
+        logger.info(
+            "[buy_piece] garden=%s piece=%s request=%s repeat_of=%s", garden.id, piece.key, request_id, furniture.id
+        )
+        return {"coins": coins, "furniture": furniture}
+    coins = await spend(session, garden, piece.price, piece.level)
     logger.info(
         "[buy_piece] garden=%s piece=%s price=%s coins=%s furniture=%s", garden.id, piece.key, piece.price, coins, furniture.id
     )

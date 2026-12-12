@@ -7,7 +7,7 @@ import { authoredParts, onPlantModel, plantModelReady, plantModelUrls, textureDe
 import { buildPlant } from './plants'
 import { FORM_DEFAULTS } from './plants/looks'
 import { plantSize } from './plants/stage'
-import type { PlantLook } from './types'
+import { FORMS, type PlantLook } from './types'
 
 const atlas = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
 const decode = vi.spyOn(textureDecoder, 'decode').mockResolvedValue(atlas)
@@ -107,6 +107,29 @@ describe('authoredParts', () => {
     const ratio = new Color('#c03020').r / new Color(base.look.leaf_color).r
     expect(colours(high)[0]).toBeCloseTo(colours(short)[0] * ratio, 4)
   })
+
+  // What a form model multiplies a tint by, per vertex of the material the tint colours: the model under a white tint
+  // less the model under a black one, so 1 is the species colour as it is and 2 the most a model can store.
+  const shading = (plant: { model: null; form: string; look: PlantLook }, tinted: 'leaf_color' | 'flower_color') => {
+    const baked = (tint: string) => colours(authoredParts({ ...plant, look: { ...plant.look, [tinted]: tint } }, 'blooming', 'leaf')!.parts[0][1])
+    const [white, black] = [baked('#ffffff'), baked('#000000')]
+    return white.map((value, i) => value - black[i]).filter((value, i) => i % 3 === 0 && value > 0)
+  }
+
+  test.each(FORMS.flatMap((form) => [[form, 'leaf_color'] as const, [form, 'flower_color'] as const]))(
+    'a %s form model shades its %s around the species colour, with no highlight flattened at the most it can store',
+    async (form, tinted) => {
+      serve(`forms/${form}/blooming.glb`)
+      const plant = { model: null, form, look: { ...FORM_DEFAULTS.fern.look, flower_shape: 'star' as const, fruit_shape: 'none' as const } }
+      await plantModelReady(plant, 'blooming')
+      const values = shading(plant, tinted)
+      if (!values.length) return
+      const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+      expect(mean).toBeGreaterThan(0.95)
+      expect(mean).toBeLessThan(1.2)
+      expect(values.filter((value) => value > 1.98).length / values.length).toBeLessThan(0.02)
+    },
+  )
 
   test('a species with no flowers hides them on its form model', async () => {
     serve('forms/small_tree/blooming-fruit.glb')

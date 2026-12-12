@@ -5,6 +5,7 @@ import asyncio
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -81,7 +82,7 @@ class Game:
         await complete_quest(session, garden, synced, quest_id, CompleteIn(answer=ANSWER[slot]), self.now)
 
     async def buy(self, session: AsyncSession) -> None:
-        await buy_item(session, await session.scalar(select(Garden)), ITEM.key, self.now)
+        await buy_item(session, await session.scalar(select(Garden)), ITEM.key, uuid4(), self.now)
 
     async def step(self, action: dict) -> None:
         if action["type"] == "sync":
