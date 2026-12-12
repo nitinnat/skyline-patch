@@ -6,7 +6,7 @@ import type { Condition, TodayOut, WeatherNow } from '../api/types'
 import { CheckIcon, ChevronIcon, ConditionIcon, PinIcon, WindIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
 import { arrowKeys, tabStop } from '../components/ui'
-import { keysOf } from '../labels'
+import { count, keysOf } from '../labels'
 import { type SeasonNow, seasonLabel } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { DaysAhead } from './DaysAhead'
@@ -344,8 +344,9 @@ export function DockButton({
           <span className="sr-only">, all done</span>
         </span>
       ) : badge ? (
-        <span className="tabular absolute top-1 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-berry px-1 text-[0.6875rem] text-white ring-2 ring-cream">
-          {badge}
+        <span className="tabular absolute top-1 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-leaf-soft px-1 text-[0.6875rem] text-ink ring-2 ring-cream">
+          <span aria-hidden>{badge}</span>
+          <span className="sr-only">, {count(badge, 'job')}</span>
         </span>
       ) : null}
     </button>
