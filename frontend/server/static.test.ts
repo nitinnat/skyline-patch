@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { createServer, request, type IncomingHttpHeaders } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { brotliDecompressSync, gunzipSync } from 'node:zlib'
+import { brotliCompressSync, brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { INGRESS_HEADER } from './ingress'
-import { precompress } from './precompress'
+import { precompress } from './precompress.mjs'
 import { serve } from './static'
 
 const SECRET = 'test-ingress-secret'
@@ -48,6 +48,11 @@ beforeAll(async () => {
   writeFileSync(`${home}/dist/index.html`, SHELL)
   writeFileSync(`${home}/dist/assets/app-abc123.js`, 'console.log("app")')
   writeFileSync(`${home}/dist/assets/world-def456.js`, WORLD)
+  // Listed before its file where a folder lists in the order of creation, and after it where it lists in reverse.
+  writeFileSync(`${home}/dist/assets/early-0f1e2d.js.br`, '')
+  writeFileSync(`${home}/dist/assets/early-0f1e2d.js`, WORLD)
+  writeFileSync(`${home}/dist/assets/edited-a9b8c7.js`, WORLD)
+  writeFileSync(`${home}/dist/models/hero.bin`, WORLD)
   writeFileSync(`${home}/dist/assets/serif-0a1b2c.woff2`, WORLD)
   writeFileSync(`${home}/dist/models/a fern.glb`, 'glb')
   writeFileSync(`${home}/dist/.env`, SECRET)
@@ -59,6 +64,9 @@ beforeAll(async () => {
   symlinkSync(`${home}/secrets/server.key`, `${home}/dist/linked.key`)
   symlinkSync(`${home}/secrets`, `${home}/dist/linked`)
   precompress(`${home}/dist`)
+  // A copy left from before its file was last written: made from other bytes, and older than the file.
+  writeFileSync(`${home}/dist/assets/edited-a9b8c7.js.br`, brotliCompressSync('export const world = "before"'))
+  utimesSync(`${home}/dist/assets/edited-a9b8c7.js.br`, 1, 1)
   await new Promise<void>((resolve) => backend.listen(0, '127.0.0.1', resolve))
   laptopPort = await freePort()
   networkPort = await freePort()
@@ -138,8 +146,9 @@ test('an unchanged file is not sent again', async () => {
   expect(head.headers['content-length']).toBe(String(SHELL.length))
 })
 
-test('a browser that accepts a compressed copy gets it, and any other gets the file', async () => {
-  const path = '/assets/world-def456.js'
+const compressed = ['/assets/world-def456.js', '/assets/early-0f1e2d.js']
+
+test.each(compressed)('a browser that accepts a compressed copy gets it, and any other gets the file (%s)', async (path) => {
   const brotli = await send(networkPort, path, { headers: { 'accept-encoding': 'br, gzip' } })
   const gzip = await send(networkPort, path, { headers: { 'accept-encoding': 'gzip, deflate, br;q=0' } })
   const plain = await send(networkPort, path)
@@ -181,26 +190,54 @@ test('a font is sent as it is, and a compressed copy has no address of its own',
   expect(font).toMatchObject({ status: 200, body: WORLD })
   expect(font.headers).not.toHaveProperty('content-encoding')
   expect(font.headers).not.toHaveProperty('vary')
-  for (const copy of ['/assets/world-def456.js.br', '/assets/world-def456.js.gz']) {
-    expect(await send(networkPort, copy)).toMatchObject({ status: 404 })
+  for (const path of compressed) {
+    for (const suffix of ['.br', '.gz']) expect(await send(networkPort, path + suffix)).toMatchObject({ status: 404 })
   }
 })
 
-test('no other site can frame the game, and the laptop can frame its own', async () => {
-  for (const path of ['/', '/farm', '/assets/world-def456.js']) {
-    expect((await send(networkPort, path)).headers).toMatchObject({
-      'content-security-policy': "frame-ancestors 'self'",
-      'x-frame-options': 'SAMEORIGIN',
-    })
-    expect((await send(laptopPort, path)).headers['content-security-policy']).toBe(
-      "frame-ancestors 'self' http://localhost:* http://127.0.0.1:*",
-    )
-  }
-  const shell = await send(networkPort, '/')
-  const unchanged = await send(networkPort, '/', { headers: { 'if-none-match': String(shell.headers.etag) } })
+test('a model has a brotli copy only, so a browser without brotli gets the file', async () => {
+  const brotli = await send(networkPort, '/models/hero.bin', { headers: { 'accept-encoding': 'gzip, br' } })
+  const gzip = await send(networkPort, '/models/hero.bin', { headers: { 'accept-encoding': 'gzip, deflate' } })
 
-  expect(unchanged.headers['content-security-policy']).toBe("frame-ancestors 'self'")
-  expect((await send(networkPort, '/api/garden')).headers).not.toHaveProperty('content-security-policy')
+  expect(brotliDecompressSync(brotli.bytes).toString()).toBe(WORLD)
+  expect(brotli.headers).toMatchObject({ 'content-encoding': 'br', 'cache-control': 'no-cache', vary: 'accept-encoding' })
+  expect(gzip.body).toBe(WORLD)
+  expect(gzip.headers).toMatchObject({ vary: 'accept-encoding' })
+  expect(gzip.headers).not.toHaveProperty('content-encoding')
+  expect(await send(networkPort, '/models/hero.bin.gz')).toMatchObject({ status: 404 })
+})
+
+test('a copy older than its file is never sent, as the file or at its own address', async () => {
+  const edited = await send(networkPort, '/assets/edited-a9b8c7.js', { headers: { 'accept-encoding': 'br' } })
+  const gzip = await send(networkPort, '/assets/edited-a9b8c7.js', { headers: { 'accept-encoding': 'gzip' } })
+
+  expect(edited).toMatchObject({ status: 200, body: WORLD })
+  expect(edited.headers).not.toHaveProperty('content-encoding')
+  expect(gunzipSync(gzip.bytes).toString()).toBe(WORLD)
+  expect(await send(networkPort, '/assets/edited-a9b8c7.js.br')).toMatchObject({ status: 404 })
+})
+
+const SAME_ORIGIN_ONLY = { 'content-security-policy': "frame-ancestors 'self'", 'x-frame-options': 'SAMEORIGIN' }
+
+test('only the game itself may frame a page or an asset, on the laptop as on the network', async () => {
+  for (const port of [laptopPort, networkPort]) {
+    for (const path of ['/', '/farm', '/assets/world-def456.js', '/models/hero.bin']) {
+      expect((await send(port, path)).headers).toMatchObject(SAME_ORIGIN_ONLY)
+    }
+    const shell = await send(port, '/')
+    const unchanged = await send(port, '/', { headers: { 'if-none-match': String(shell.headers.etag) } })
+
+    expect(unchanged).toMatchObject({ status: 304, headers: SAME_ORIGIN_ONLY })
+  }
+})
+
+test('an answer that refuses a request cannot be framed either, and a proxied one is left alone', async () => {
+  for (const port of [laptopPort, networkPort]) {
+    expect(await send(port, '/%')).toMatchObject({ status: 400, headers: SAME_ORIGIN_ONLY })
+    expect(await send(port, '/assets/gone.js')).toMatchObject({ status: 404, headers: SAME_ORIGIN_ONLY })
+    expect(await send(port, '/', { method: 'POST' })).toMatchObject({ status: 405, headers: SAME_ORIGIN_ONLY })
+    expect((await send(port, '/api/garden')).headers).not.toHaveProperty('content-security-policy')
+  }
 })
 
 test.each(['POST', 'PUT', 'PATCH', 'DELETE'])('the build is read-only (%s)', async (method) => {
@@ -329,7 +366,7 @@ test('a backend that is down is a 502', async () => {
   const answer = await send(port, '/api/garden')
   await lonely.close()
 
-  expect(answer.status).toBe(502)
+  expect(answer).toMatchObject({ status: 502, headers: SAME_ORIGIN_ONLY })
 })
 
 test('refuses to start without a build', () => {
