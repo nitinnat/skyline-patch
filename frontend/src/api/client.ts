@@ -51,6 +51,7 @@ import type {
   Town,
   UpgradeHomeOut,
   WaterIn,
+  Outlook,
   WeatherNow,
   WrapUp,
 } from './types'
@@ -118,6 +119,7 @@ export const api = {
   townAt: (lat: number, lon: number) =>
     json<Town | null>(`/town?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
   weatherNow: () => json<WeatherNow>('/weather/now'),
+  outlook: () => json<Outlook>('/outlook'),
   createArea: (body: AreaCreate) => send<Area>('POST', '/areas', body),
   updateArea: (id: number, body: AreaPatch) => send<Area>('PATCH', `/areas/${id}`, body),
   deleteArea: (id: number) => remove(`/areas/${id}`),
