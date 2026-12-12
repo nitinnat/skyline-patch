@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import { server } from '../test/handlers'
+import { demoHarvests, server } from '../test/handlers'
 import { HarvestsPage } from './Harvests'
 
 vi.mock('../components/plantThumbs', () => ({ plantThumb: async () => null }))
@@ -47,6 +47,23 @@ test('a plant still growing opens its journal', async () => {
   await userEvent.click(await screen.findByRole('button', { name: /Tomato/ }))
 
   expect(await screen.findByRole('dialog', { name: "Tomato's journal" })).toBeInTheDocument()
+})
+
+test('a year holding both ends of the winter tells the two apart by their months', async () => {
+  const [, autumn] = demoHarvests.years
+  const winter = (start: string) => ({ ...autumn.seasons[0], season: 'winter' as const, start })
+  server.use(
+    http.get('/api/harvests', () =>
+      HttpResponse.json({ years: [{ ...autumn, seasons: [winter('2025-12-01'), winter('2024-12-01')] }] }),
+    ),
+  )
+  page()
+
+  expect(await screen.findByRole('region', { name: 'Winter, December 2025' })).toBeInTheDocument()
+  expect(screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent)).toEqual([
+    'Winter, December',
+    'Winter, January and February',
+  ])
 })
 
 test('with nothing harvested the page says what will be kept here and how', async () => {

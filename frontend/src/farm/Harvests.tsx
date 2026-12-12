@@ -6,11 +6,18 @@ import { PlantThumb } from '../components/PlantThumb'
 import { ErrorText, Pill } from '../components/ui'
 import { JournalSheet, onDay } from '../garden/Journal'
 import { count } from '../labels'
+import type { Season } from '../world/season'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
 
 const day = (on: string) => onDay(on, { month: 'short', day: 'numeric' })
 
-const card = 'flex min-h-[4.5rem] w-full items-center gap-3 rounded-card p-2 text-left ring-1 ring-line'
+// The season that spans New Year falls in two calendar years, so a year can hold its tail and its head.
+const seasonName = (season: Season, start: string, year: number) =>
+  start.endsWith('-12-01')
+    ? `${SEASON_NAMES[season]}, ${start.startsWith(String(year)) ? 'December' : 'January and February'}`
+    : SEASON_NAMES[season]
+
+const card ='flex min-h-[4.5rem] w-full items-center gap-3 rounded-card p-2 text-left ring-1 ring-line'
 
 // A plant that still grows opens its journal. One since removed stays as it was logged, and says where it grew.
 function Row({ row, onOpen }: { row: Harvested; onOpen?: () => void }) {
@@ -19,7 +26,7 @@ function Row({ row, onOpen }: { row: Harvested; onOpen?: () => void }) {
     <>
       <PlantThumb plants={[plant]} className="size-14" />
       <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
-        <span className="truncate font-bold">{plant.name}</span>
+        <span className="line-clamp-2 font-bold">{plant.name}</span>
         <span className="text-xs font-bold text-ink-soft">
           {first_on === last_on ? day(first_on) : `${day(first_on)} to ${day(last_on)}`}
         </span>
@@ -95,10 +102,10 @@ export function HarvestsPage() {
             </Pill>
           </p>
           {seasons.map(({ season, start, plants: rows }) => (
-            <section key={start} aria-label={`${SEASON_NAMES[season]} ${year}`} className="grid gap-2">
+            <section key={start} aria-label={`${seasonName(season, start, year)} ${year}`} className="grid gap-2">
               <h4 className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-ink-soft uppercase">
                 <span aria-hidden className={`size-2.5 rounded-full ring-1 ${SEASON_TINTS[season]}`} />
-                {SEASON_NAMES[season]}
+                {seasonName(season, start, year)}
               </h4>
               <ul className="grid gap-2">
                 {rows.map((row) => (
