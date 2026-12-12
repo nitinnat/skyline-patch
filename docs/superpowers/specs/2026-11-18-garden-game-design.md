@@ -431,6 +431,11 @@ The owner agreed to delete everything retired. On the backend side that is the A
   - Before anything is proxied, it replaces `x-garden-ingress` on every request. The loopback listener's value carries a secret the backend wrote at start-up, and every other request is `lan`.
   - The backend accepts only an exact match. With no secret yet, nothing is the laptop.
   - The backend port is not published. This relies on a loopback publish that other machines cannot reach: Docker Desktop, or Docker Engine 28 or later.
+- **The frontend server (2026-12-11):**
+  - `docker compose up -d` runs built images. The frontend image holds the `vite build` output and one small Node server (`frontend/server/static.ts`), with no source tree, no `node_modules` and no dev server. Its container is read-only and has no capabilities.
+  - The server lists the build's files once at start-up and answers only from that list, so no request can name a file outside the build, such as the key or the laptop secret in `/secrets`. Dotfiles and links are left out. It passes `/api/` and `/media/` to the backend with the browser's Host header.
+  - The Vite dev server is for development only: `docker-compose.dev.yml` is a separate Compose project with its own data, published on the laptop's loopback at 5190.
+  - 5181 is published on every interface unless `LAN_BIND` in `.env` names the laptop's home address. The README says why this is opt-in.
 - **Admission:**
   - Before any route runs and before any request body is read, the backend decides whether a request is from the laptop, a paired device, or nobody. Every route except pairing and health, and every photo under `/media`, needs the laptop or a paired device.
   - Every `/api` request must carry `X-Garden-Request: 1`, which the game's own fetches send. Another site cannot add it without a CORS preflight, which nothing answers, and a link or form cannot add it at all, so no navigation can trigger a write or a quest sync. The only exceptions are the image and download links above and health.

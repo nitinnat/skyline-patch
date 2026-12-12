@@ -1,6 +1,6 @@
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Matrix3, Matrix4, Mesh, Sphere, Vector3, type Euler, type Material, type Object3D } from 'three'
 import type { Creature } from './flock'
-import { acquireVisitor, poseVisitor, type VisitorAsset, type VisitorModel, VISITOR_MODELS } from './visitorModels'
+import { acquireVisitor, poseVisitor, type VisitorAsset, type VisitorModel } from './visitorModels'
 import { VISITORS } from './visitors'
 
 // All insect membranes share a material. Bake their posed vertices into one transparent draw.
@@ -89,7 +89,7 @@ export function loadVisitorFlock(group: Object3D) {
   const assets = new Map<string, VisitorAsset>()
   const membranes = insectWings(group)
   let disposed = false
-  const leases = VISITOR_MODELS.map((key) => {
+  const leases = VISITORS.map(({ key }) => {
     const lease = acquireVisitor(key)
     void lease.ready.then((asset) => {
       if (asset && !disposed) assets.set(key, asset)
@@ -105,7 +105,7 @@ export function loadVisitorFlock(group: Object3D) {
     draw(creature: Creature, rotation: Euler, scale: number, rise: number) {
       const visitor = VISITORS[creature.visitor]
       const asset = assets.get(visitor.key)
-      if (!asset) return false
+      if (!asset) return
       let slot = models.get(creature)
       if (slot?.key !== visitor.key) {
         slot?.model.body.removeFromParent()
@@ -134,7 +134,6 @@ export function loadVisitorFlock(group: Object3D) {
       body.scale.setScalar(scale)
       poseVisitor(wings, visitor.body, creature.flap, creature.spread)
       for (const wing of slot.membranes) membranes.draw(wing)
-      return true
     },
     dispose() {
       disposed = true

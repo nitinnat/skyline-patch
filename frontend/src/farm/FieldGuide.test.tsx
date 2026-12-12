@@ -49,6 +49,13 @@ test('the visitors not met yet are one card a shelf, with how many are left and 
   await vi.waitFor(() => expect(page.getByText('Monarch').closest('li')?.querySelector('img')).toHaveAttribute('src'))
 })
 
+test('a visitor met whose picture could not be drawn keeps its card with an empty frame', async () => {
+  const page = guide()
+
+  await vi.waitFor(() => expect(page.getByText('Monarch').closest('li')?.querySelector('img')).toHaveAttribute('src'))
+  expect(page.getByText('Northern cardinal').closest('li')?.querySelector('img')).toBeNull()
+})
+
 test('the guide says how many visitors not yet in it are on the farm now, and nothing when none are', () => {
   act(() => bridge.emit('visitors-about', ['great_horned_owl']))
   const page = guide()

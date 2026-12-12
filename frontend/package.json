@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:server": "vite build --ssr server/main.ts --outDir dist-server",
     "test": "vitest run",
     "bake:hero": "node scripts/bake-hero.mjs"
   },
