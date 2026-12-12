@@ -842,7 +842,12 @@ test('a bed due for water beside two pots is counted as a bed, in the card and i
   const user = renderFarm()
   const today = await openToday(user)
 
-  expect(await today.findByRole('group', { name: 'Water 2 pots and 1 bed' })).toBeInTheDocument()
+  const card = within(await today.findByRole('group', { name: 'Water 2 pots and 1 bed' }))
+  expect(within(card.getByRole('list', { name: 'Pots to water' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+    'Basil',
+    'Tomato, Marigold',
+    'Kitchen bed',
+  ])
   expect(today.getByRole('button', { name: /Start my round/ })).toHaveTextContent('3 pots and 1 bed')
 })
 

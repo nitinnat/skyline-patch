@@ -58,8 +58,11 @@ function chipLabel(plants: { name: string }[]) {
   return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') || 'Pot'
 }
 
+// Each bed's pot by the bed's name.
+type Beds = Map<number, string>
+
 // The pots and the beds a set of quests is for, each counted apart: a bed's plantings are one bed.
-function covered(quests: Quest[], beds: Set<number>) {
+function covered(quests: Quest[], beds: Beds) {
   const ids = new Set(quests.map(({ pot_id }) => pot_id))
   const inBeds = [...ids].filter((id) => beds.has(id)).length
   return { pots: ids.size - inBeds, beds: inBeds }
@@ -117,7 +120,7 @@ function AnswerAll({
 }: {
   kind: Grouped
   quests: Quest[]
-  beds: Set<number>
+  beds: Beds
   headline: string | null
   events: CareEvents
   potOf: (id: number) => TodayPot | undefined
@@ -152,7 +155,7 @@ function AnswerAll({
                     className="pressable flex min-h-10 max-w-full items-center rounded-full bg-ink/[0.05] px-3 text-sm font-bold [@media(hover:hover)]:hover:bg-ink/[0.09]"
                     onClick={() => onOpen(quest.pot_id)}
                   >
-                    <span className="truncate">{pot ? chipLabel(pot.plants) : quest.title}</span>
+                    <span className="truncate">{beds.get(quest.pot_id) ?? (pot ? chipLabel(pot.plants) : quest.title)}</span>
                   </button>
                 </li>
               )
@@ -264,7 +267,9 @@ export function TodayPanel({
 }) {
   const [folded, setFolded] = useState<Grouped[]>([])
   const pots = today.areas.flatMap(({ pots }) => pots)
-  const beds = new Set(today.areas.filter(({ kind }) => kind === 'bed').flatMap(({ pots }) => pots.map(({ id }) => id)))
+  const beds: Beds = new Map(
+    today.areas.filter(({ kind }) => kind === 'bed').flatMap(({ name, pots }) => pots.map(({ id }): [number, string] => [id, name])),
+  )
   const potOf = (id: number) => pots.find((pot) => pot.id === id)
   const open = today.quests.filter(({ status }) => status === 'open')
   const done = today.quests.filter(({ status }) => status === 'done')
