@@ -135,6 +135,7 @@ def ordered(days: tuple[int, int]) -> tuple[int, int]:
 DayCount = Annotated[int, Field(ge=0, le=7300)]
 Days = Annotated[tuple[DayCount, DayCount], AfterValidator(ordered)]
 Months = Annotated[list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=1, max_length=12)]
+Sources = Annotated[list[Annotated[str, StringConstraints(pattern=r"^https?://\S+$")]], Field(min_length=1)]
 
 
 class Growth(BaseModel):
@@ -154,8 +155,16 @@ class Growth(BaseModel):
     flower_months: Months | None = None
     harvest_months: Months | None = None
     whole_plant: WholePlant | None = None
-    sources: Annotated[list[Annotated[str, StringConstraints(pattern=r"^https?://\S+$")]], Field(min_length=1)]
+    sources: Sources
     note: Annotated[str, Field(max_length=160)] | None = None
+
+
+class Deciduous(BaseModel):
+    """Set where a source says the plant drops its leaves for winter."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    sources: Sources
 
 
 class Entry(BaseModel):
@@ -176,6 +185,7 @@ class Entry(BaseModel):
     form: Form
     look: Look
     growth: Growth | None = None
+    deciduous: Deciduous | None = None
 
 
 class CatalogueHit(BaseModel):

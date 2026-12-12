@@ -24,7 +24,7 @@ export function grows(before: Stage, after: Stage) {
 
 export const displayFeet = (inches: number) => Math.max(0.25, 1.4 * (Math.max(inches, 1) / 36) ** 0.62)
 
-export function plantSize(look: PlantLook, stage: Stage) {
+export function plantSize(look: Pick<PlantLook, 'height_in' | 'spread_in'>, stage: Stage) {
   const style = STAGE_STYLE[stage]
   if (stage === 'seedling') return { height: 0.24, spread: 0.2 }
   return { height: displayFeet(look.height_in) * style.scale, spread: displayFeet(look.spread_in) * style.scale }
@@ -41,7 +41,7 @@ export function blendHex(from: string, to: string, k: number) {
   return `#${parts.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 }
 
-export const fruitColor = (look: PlantLook, ripe: number) =>
+export const fruitColor = (look: Pick<PlantLook, 'fruit_color' | 'fruit_unripe_color'>, ripe: number) =>
   blendHex(look.fruit_unripe_color ?? '#6f9e45', look.fruit_color ?? '#c8382a', ripe < 0.35 ? 0 : ripe > 0.75 ? 1 : (ripe - 0.35) / 0.4)
 
 export const countFor = (base: number, density: number, leafiness: number) =>

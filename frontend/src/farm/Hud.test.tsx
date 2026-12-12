@@ -7,6 +7,7 @@ import { expect, test, vi } from 'vitest'
 import { demoOutlook, demoToday, demoWeatherNow, server } from '../test/handlers'
 import { seasonOn } from '../world/season'
 import { Dock, DockLink, GardenChip, WeatherSheet, YardSwitch } from './Hud'
+import { type Choice, weatherFor } from './weatherChoice'
 
 test('a dock tab tints on hover only where a fine pointer can hover, so a tap does not leave it tinted', () => {
   render(
@@ -59,7 +60,7 @@ test('the weather chip names the town for live weather and drops it for a chosen
   expect(screen.getByText('Not live')).toBeInTheDocument()
 })
 
-const sheet = (choice: 'live' | 'snow', onCover?: () => void) => (
+const sheet = (choice: 'live' | 'storm', onCover?: () => void, onChoose: (choice: Choice) => void = () => {}) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <WeatherSheet
       name="Garden"
@@ -67,10 +68,11 @@ const sheet = (choice: 'live' | 'snow', onCover?: () => void) => (
       latitude={40}
       longitude={-100}
       today={demoToday}
-      now={demoWeatherNow}
+      now={weatherFor(choice, demoWeatherNow)}
+      live={demoWeatherNow}
       choice={choice}
       season={seasonOn('2026-04-10', 40)}
-      onChoose={() => {}}
+      onChoose={onChoose}
       onLocation={() => {}}
       onClose={() => {}}
       onCover={onCover}
@@ -124,11 +126,58 @@ test('a day whose sky the forecast did not give shows no sky icon', async () => 
 })
 
 test('under a chosen sky the days ahead are still listed, and say they are the real forecast', async () => {
-  render(sheet('snow'))
+  render(sheet('storm'))
 
   expect(await daysAhead()).toHaveLength(6)
   expect(screen.getByText('The real forecast, not the chosen sky')).toBeInTheDocument()
-  expect(screen.queryByText('Gusts')).not.toBeInTheDocument()
+})
+
+test('the weather sheet leads with the real weather, and the sky tiles come after it', async () => {
+  render(sheet('live'))
+  const sky = screen.getByRole('group', { name: 'Sky on the farm' })
+
+  for (const forecast of [screen.getByRole('region', { name: 'Today' }), await screen.findByRole('list')])
+    expect(forecast.compareDocumentPosition(sky) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test("under a chosen sky today's real figures stay, said to be the real weather and not the chosen sky", () => {
+  render(sheet('storm'))
+  const today = screen.getByRole('region', { name: 'Today' })
+  const row = (label: string) => within(today).getByText(label).nextSibling?.textContent
+
+  expect(today).toHaveAccessibleDescription('The real weather, not the chosen sky')
+  expect([row('Wind'), row('Temperature'), row('Rain'), row('Gusts')]).toEqual([
+    '8 mph',
+    'High 84°F, low 58°F',
+    '0.00 in',
+    '34 mph',
+  ])
+  expect(within(today).getByText('Windy today')).toBeInTheDocument()
+})
+
+test('the sky tiles say they only change how the farm looks, and the quests follow the real weather', () => {
+  render(sheet('live'))
+
+  const sky = screen.getByRole('group', { name: 'Sky on the farm' })
+
+  expect(within(sky).getByRole('heading', { name: 'Sky on the farm' })).toBeVisible()
+  expect(sky).toHaveAccessibleDescription(
+    'Only changes how the farm looks and records nothing. Your quests still follow the real weather.',
+  )
+})
+
+test('a chosen sky is marked as a preview with a way back to the live weather, which live weather does not need', async () => {
+  const user = userEvent.setup()
+  const onChoose = vi.fn()
+  const { rerender } = render(sheet('storm', undefined, onChoose))
+  expect(screen.getByText(/Sky preview/)).toHaveTextContent('Sky preview: Storm')
+
+  await user.click(screen.getByRole('button', { name: 'Back to live weather' }))
+  expect(onChoose).toHaveBeenCalledWith('live')
+
+  rerender(sheet('live'))
+  expect(screen.queryByText(/Sky preview/)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Back to live weather' })).not.toBeInTheDocument()
 })
 
 test('the days ahead say so when there is no forecast', async () => {

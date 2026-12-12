@@ -10,6 +10,7 @@ import type { SeasonNow } from '../world/season'
 export interface ThumbPlant extends PlantInput {
   id?: number
   stage: Stage
+  deciduous?: boolean
 }
 
 // How much of the picture a snug model spans, along the side it fills.
@@ -58,7 +59,7 @@ export interface PlantThumbOptions {
 
 // The plants in their pot, or on their own with no `size`.
 export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0, { season, snug }: PlantThumbOptions = {}): Promise<string | null> {
-  const foliage = plants.map(({ id, catalogue_key = null }): Foliage => (season && id !== undefined ? foliageFor({ id, catalogue_key }, season) : 'leaf'))
+  const foliage = plants.map(({ id, deciduous = false }): Foliage => (season && id !== undefined ? foliageFor({ id, deciduous }, season) : 'leaf'))
   const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }, k) => [catalogue_key, model, form, look, stage, foliage[k]]), size, glazeOf(glaze), snug])
   await Promise.all(plants.map((plant, k) => plantModelReady(plant, plant.stage, foliage[k])))
   const build = () => {
@@ -77,14 +78,14 @@ export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, gla
   return modelThumb(key, build, { snug })
 }
 
-const toward = new THREE.Vector3(0, 0.42, 0.9).normalize()
+const FRONT = new THREE.Vector3(0, 0.42, 0.9).normalize()
 const right = new THREE.Vector3()
 const up = new THREE.Vector3()
 const point = new THREE.Vector3()
 
 // Stands the camera along `toward` from `centre`, as near as keeps the model within FILL of the picture: measured on
 // its own points, as the box round a turned model is wider than the model.
-function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centre: THREE.Vector3) {
+function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centre: THREE.Vector3, toward: THREE.Vector3) {
   camera.position.copy(centre).add(toward)
   camera.lookAt(centre)
   camera.updateMatrixWorld()
@@ -97,7 +98,7 @@ function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centr
     const positions = part.geometry.getAttribute('position')
     for (let i = 0; i < positions.count; i++) {
       point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld).sub(centre)
-      distance = Math.max(distance, point.dot(toward) + Math.max(Math.abs(point.dot(right)), Math.abs(point.dot(up))) / spread)
+      distance = Math.max(distance, point.dot(toward) + Math.max(Math.abs(point.dot(right)) / camera.aspect, Math.abs(point.dot(up))) / spread)
     }
   })
   camera.position.copy(centre).addScaledVector(toward, distance)
@@ -108,6 +109,10 @@ interface ThumbOptions {
   free?: (model: THREE.Object3D) => void
   // Frames the model by its own shape so it fills the picture, where the default leaves room for a shadow under it.
   snug?: boolean
+  // A wider picture, its width over its height, for a model wider than it stands.
+  aspect?: number
+  // Which way the camera looks back at a snug model from, where the default looks a little down on it.
+  toward?: THREE.Vector3
 }
 
 // A model drawn once, turned a little and lit from the front, as a picture kept by `key`. A picture the lost context
@@ -121,18 +126,23 @@ export function modelThumb(key: string, build: () => THREE.Object3D, options: Th
   }
   const r = setUp()
   if (!r) return null
+  const { aspect = 1 } = options
+  r.renderer.setSize(Math.round(SIZE * aspect), SIZE)
+  r.camera.aspect = aspect
   const group = build()
   group.rotation.y = -0.5
   r.scene.add(group)
   const box = new THREE.Box3().setFromObject(group, options.snug)
   const centre = box.getCenter(new THREE.Vector3())
-  if (options.snug) standSnug(r.camera, group, centre)
+  const radius = box.getSize(new THREE.Vector3()).length() / 2
+  if (options.snug) standSnug(r.camera, group, centre, options.toward ?? FRONT)
   else {
-    const radius = box.getSize(new THREE.Vector3()).length() / 2
     const distance = (radius / Math.sin(THREE.MathUtils.degToRad(r.camera.fov / 2))) * 0.82
     r.camera.position.set(centre.x, centre.y + distance * 0.42, centre.z + distance * 0.9)
   }
   r.camera.lookAt(centre)
+  r.camera.far = r.camera.position.distanceTo(centre) + radius
+  r.camera.updateProjectionMatrix()
   r.renderer.render(r.scene, r.camera)
   const url = r.renderer.domElement.toDataURL('image/png')
   r.scene.remove(group)

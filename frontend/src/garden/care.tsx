@@ -225,8 +225,15 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
   })
 }
 
+// Whether today falls in the plant's harvest months, turned half a year in the south. A plant with none can crop any day.
+function inHarvest(months: number[] | null, day: string, latitude: number) {
+  const month = Number(day.slice(5, 7))
+  return !months || months.includes(latitude < 0 ? ((month + 5) % 12) + 1 : month)
+}
+
 // Some of a crop is harvested with its button, again and again. Where harvesting can end the plant, the lot is
-// harvested behind a confirm. One plant taken whole, a potted radish or a bed's single cabbage, has only that.
+// harvested behind a confirm. One plant taken whole, a potted radish or a bed's single cabbage, has only that. Out of
+// its harvest months the button stays, quieter, for a crop that comes early or late.
 // `planting` is how many plants a bed planting holds.
 export function HarvestCard({
   potId,
@@ -242,6 +249,7 @@ export function HarvestCard({
   onToast: CareEvents['onToast']
 }) {
   const picked = useJournal(plant.id).data?.totals.picked
+  const garden = useGarden().data
   const take = useHarvest(potId, plant, onToast)
   const words = HARVEST_WORDS[harvest]
   const Icon = harvest === 'pick' ? FruitIcon : LeafIcon
@@ -273,7 +281,12 @@ export function HarvestCard({
           </span>
         </p>
         {!one && (
-          <Button look="primary" size="sm" disabled={take.isPending} onClick={() => take.mutate(false)}>
+          <Button
+            look={garden && !inHarvest(plant.harvest_months, gardenDay(garden.timezone, new Date()), garden.latitude) ? 'quiet' : 'primary'}
+            size="sm"
+            disabled={take.isPending}
+            onClick={() => take.mutate(false)}
+          >
             {words.done}
           </Button>
         )}

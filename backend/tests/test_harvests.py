@@ -184,6 +184,20 @@ async def test_today_says_how_each_plant_is_harvested_and_whether_the_lot_ends_i
     }
 
 
+async def test_today_gives_each_plant_its_harvest_months_and_whether_it_drops_its_leaves(client, other_pot, pepper):
+    for key in ("sweet-cherry", "lemon"):
+        await grow(client, other_pot, key)
+
+    plants = {
+        p["name"]: (p["harvest_months"], p["deciduous"])
+        for area in (await today(client))["areas"] for pot in area["pots"] for p in pot["plants"]
+    }
+
+    assert plants["Sweet cherry"] == ([5, 6, 7, 8], True)
+    assert plants["Lemon"][1] is False
+    assert plants["Banana pepper"][1] is False
+
+
 async def test_the_journal_counts_picks_and_dates_the_first_fruit(client, session, pot, pepper):
     await log(session, pot, LogAction.picked, at(date(2026, 1, 3)), pepper)
     await log(session, pot, LogAction.picked, at(date(2026, 1, 9)), pepper)

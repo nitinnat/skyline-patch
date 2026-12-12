@@ -42,4 +42,4 @@ export function buildPlant(plant: PlantInput, stage: Stage, foliage: Foliage = '
 }
 
 export { setPlantSway, setWind, shelterPlant } from './kit'
-export { deciduous, type Foliage, foliageFor } from './seasonal'
+export { type Foliage, foliageFor } from './seasonal'

@@ -152,6 +152,10 @@ export interface TodayPlant extends PlantLooks {
   harvest: Harvest | null
   // Whether harvesting the lot ends the plant: never a perennial, or a plant the catalogue does not know.
   harvest_ends: boolean
+  // The months a perennial crops in, as the northern hemisphere has them.
+  harvest_months: number[] | null
+  // Whether the catalogue says it drops its leaves for winter.
+  deciduous: boolean
 }
 
 export interface TodayPot {
@@ -493,6 +497,7 @@ export interface FarmPlant extends PlantLooks {
   id: number
   name: string
   stage: Stage
+  deciduous: boolean
 }
 
 export interface LastCare {

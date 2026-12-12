@@ -421,6 +421,10 @@ export class FarmCamera {
     })
   }
 
+  get goal() {
+    return this.resting
+  }
+
   // A pan, a pinch or a tour owns the camera until it ends.
   get panning() {
     return this.mode.kind === 'pan' || this.mode.kind === 'tour'
