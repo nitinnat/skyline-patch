@@ -6,7 +6,6 @@ import { interiorFor } from '../interior/scenes'
 import {
   addAmbientLife,
   animatePlantIn,
-  createStage,
   createWeather,
   liftCloche,
   playGrowth,
@@ -16,6 +15,7 @@ import {
   popMarker,
   settleCloche,
   type Stage,
+  type Theatre,
   type Weather,
 } from '../world'
 import type { CatHome } from '../world/cat'
@@ -52,7 +52,7 @@ import { claimShot, OpeningShot } from './establishing'
 import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
-import { buildLand, groundShadows, potModel, standBuilding } from './farmLand'
+import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
 import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
@@ -171,6 +171,7 @@ const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
 const landAt = new THREE.Vector3()
+const doorAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
@@ -194,7 +195,15 @@ export class FarmScene3D implements Surface {
   private placing: number | null = null
   private placeTurns = 0
   private ghost: PlaceGhost | null = null
-  private readonly stopModels = onPlantModel(() => this.draw())
+  // A plant model one of the pots waits on has loaded, so the farm is drawn again on the next frame: once, however
+  // many loaded since the last.
+  private modelsLoaded = false
+  private readonly stopModels = onPlantModel((url) => {
+    if (drawnFrom(this.plan.pots, this.season, url)) this.modelsLoaded = true
+  })
+  // Stops the land clearing while `clearing`, and the upgrade being raised while it is.
+  private stopClearing = () => {}
+  private stopRaise = () => {}
   // Where a finger holds the ghost, from its corner tile, while it drags it.
   private grip: Point | null = null
   private carried: Carried | null = null
@@ -528,10 +537,15 @@ export class FarmScene3D implements Surface {
     const part = standBuilding(upgradeModel(building, this.glow, { ...this.homeLook(), level }), building, this.farm)
     this.stage.scene.add(part)
     playDust(this.stage.scene, new THREE.Box3().setFromObject(part))
-    playRaise(part, () => {
+    const stop = playRaise(part, () => {
+      this.stopRaise = () => {}
       disposeOwned(part)
       this.sendHome({ type: 'built' })
     })
+    this.stopRaise = () => {
+      stop()
+      disposeOwned(part)
+    }
   }
 
   private rebuildCottage() {
@@ -969,7 +983,7 @@ export class FarmScene3D implements Surface {
     this.camera.lookAt([wild.land.rect], reducedMotion())
     sfx.play('grow')
     const { from, along, out } = frontOf(wild)
-    playClearing(
+    this.stopClearing = playClearing(
       {
         scene: this.stage.scene,
         rect: wild.land.rect,
@@ -1027,7 +1041,7 @@ export class FarmScene3D implements Surface {
   // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
   // while the stake is off the canvas. Where each building's door is goes with it, so the page keeps tags off the doors.
   private placeLandTags() {
-    const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(new THREE.Vector3(x + door, 0, z + d / 2)))
+    const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(doorAt.set(x + door, 0, z + d / 2)))
     bridge.emit('doors-at', doors)
     for (const [key, { stake }] of this.wild) {
       const anchor = stake.getWorldPosition(landAt).setY(1.6)
@@ -1533,6 +1547,10 @@ export class FarmScene3D implements Surface {
   }
 
   tick(dt: number) {
+    if (this.modelsLoaded) {
+      this.modelsLoaded = false
+      this.draw()
+    }
     const level = Number(this.stage.scene.userData.glow ?? 0)
     if (level !== this.glow.level) this.setGlow(level)
     const sun = this.stage.scene.userData.sun
@@ -2015,6 +2033,11 @@ export class FarmScene3D implements Surface {
 
   dispose() {
     this.stopModels()
+    this.stopRaise()
+    if (this.clearing) {
+      this.stopClearing()
+      bridge.emit('land-cleared', this.clearing)
+    }
     if (this.pending) bridge.emit('visits-pending', false)
     this.resize.disconnect()
     this.walker.dispose()
@@ -2045,10 +2068,10 @@ export class FarmScene3D implements Surface {
   }
 }
 
-function frameRate(parent: HTMLElement, stage: Stage) {
+function frameRate(canvas: HTMLCanvasElement, stage: Stage) {
   const readout = document.createElement('p')
   readout.className = 'pointer-events-none absolute top-40 left-1/2 -translate-x-1/2 whitespace-nowrap rounded lg:top-2 bg-ink/60 px-2 py-1 text-xs text-paper tabular-nums'
-  parent.append(readout)
+  canvas.after(readout)
   let frames = 0
   let since = performance.now()
   const stop = stage.onTick(() => {
@@ -2083,12 +2106,10 @@ export interface StartState {
   view?: { current: CameraView | undefined }
 }
 
-export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season, at, view }: StartState) {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'size-full'
+export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editing, placing, season, at, view }: StartState) {
+  const { canvas } = theatre
   canvas.style.cursor = 'grab'
-  const stage = createStage(canvas, where, { tone: lightTone(season.mix) })
-  parent.append(canvas)
+  const stage = theatre.stage(where, { tone: lightTone(season.mix) })
   const scene = new FarmScene3D(stage, canvas, farm, season)
   const input = createInput(scene, editing)
   scene.onLost = input.lost
@@ -2098,17 +2119,19 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
   if (at) scene.arriveAt(at, view?.current)
   else if (view?.current) scene.camera.resume(view.current)
   else scene.open(where.timezone)
-  const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(parent, stage) : () => {}
+  const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
   const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()
-  canvas.addEventListener('pointerdown', input.down)
-  canvas.addEventListener('pointermove', input.move)
-  canvas.addEventListener('pointerup', input.up)
-  canvas.addEventListener('pointercancel', input.cancel)
-  canvas.addEventListener('pointerleave', input.leave)
-  canvas.addEventListener('wheel', input.wheel, { passive: false })
-  canvas.addEventListener('contextmenu', menu)
+  const listening = new AbortController()
+  const { signal } = listening
+  canvas.addEventListener('pointerdown', input.down, { signal })
+  canvas.addEventListener('pointermove', input.move, { signal })
+  canvas.addEventListener('pointerup', input.up, { signal })
+  canvas.addEventListener('pointercancel', input.cancel, { signal })
+  canvas.addEventListener('pointerleave', input.leave, { signal })
+  canvas.addEventListener('wheel', input.wheel, { passive: false, signal })
+  canvas.addEventListener('contextmenu', menu, { signal })
   window.addEventListener('keydown', input.keyDown)
   window.addEventListener('keyup', input.keyUp)
   window.addEventListener('blur', blur)
@@ -2168,6 +2191,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     if (view) view.current = scene.camera.snapshot()
     scene.dispose()
     stage.dispose()
-    canvas.remove()
+    listening.abort()
+    canvas.style.cursor = ''
   }
 }

@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Literal
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
@@ -195,7 +196,10 @@ class FarmOut(Progress):
 
 
 class BuyIn(BaseModel):
+    """One wish to buy: sent again with the same `request_id`, it is answered with what it bought the first time."""
+
     item_key: str
+    request_id: UUID = Field(default_factory=uuid4)
 
 
 class BuyOut(BaseModel):

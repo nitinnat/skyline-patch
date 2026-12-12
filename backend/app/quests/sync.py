@@ -13,13 +13,14 @@ from app.beds.rules import emerged_on, with_beds
 from app.beds.store import bed_facts, planting_starts
 from app.catalogue import get as catalogue_entry
 from app.clock import garden_today
+from app.garden.climate import typical_means
 from app.garden.deps import LIVE_PLANTS
 from app.garden.growth_model import Outlook, outlook
 from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
 from app.weather.client import DayWeather
-from app.weather.service import get_weather
+from app.weather.service import get_weather, stored_days
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +66,14 @@ def sheltered_spans(
     return tuple(spans)
 
 
-async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, weather: Weather) -> list[PotFacts]:
+async def load_pot_facts(
+    session: AsyncSession, garden: Garden, today: date, weather: Weather, growth: bool = True
+) -> list[PotFacts]:
     """Every date is a garden date and none is after `today`. A plant's growth outlook runs from the day its stage
-    was last set, else the day it was planted; indoors the weather outside does not slow it."""
+    was last set, else the day it was planted; indoors the weather outside does not slow it. Outdoors it grows
+    through every day of weather the garden has stored, and a day with none grows as the garden's typical weather
+    for it allows, once the garden has any weather to go on. A reader with no use for the growth outlooks leaves
+    them out with `growth`."""
 
     def day_of(at: datetime) -> date:
         return min(garden_today(garden.timezone, at), today)
@@ -109,6 +115,8 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
     }
 
     started = await planting_starts(session, garden)
+    recorded = await stored_days(session, garden, date.min, today) | weather if growth else {}
+    typical = typical_means(recorded, garden.latitude) if recorded else None
 
     def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
         entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
@@ -120,9 +128,10 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
             plant.stage,
             staged.get(plant.id) or emerged or day_of(plant.created_at or pot.created_at),
             today,
-            {} if indoor else weather,
+            {} if indoor else recorded,
             plant.care_profile.min_temp_f,
             garden.latitude < 0,
+            None if indoor else typical,
         )
 
     sprouts = await expected_sprouts(session, garden, today)
@@ -153,7 +162,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
                     last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
                     light=plant.care_profile.light,
                     noticed=noticed.get(plant.id),
-                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS),
+                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS) if growth else None,
                     sprouts_on=sprouts.get(plant.id),
                 )
                 for plant in pot.plants

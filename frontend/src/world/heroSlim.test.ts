@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 import { slim } from './heroSlim'
 
 const triangles = (g: THREE.BufferGeometry) => (g.index?.count ?? g.attributes.position.count) / 3
@@ -15,7 +15,9 @@ test('a dense smooth surface keeps its shape and shading on a fraction of the tr
   const a = new THREE.Vector3()
   const b = new THREE.Vector3()
   const c = new THREE.Vector3()
-  const index = slimmed.index?.array ?? []
+  assert(slimmed.index, 'the slimmed surface has no faces')
+  const index = slimmed.index.array
+  expect(index.length).toBeGreaterThan(300)
   for (let i = 0; i < index.length; i += 3) {
     a.fromBufferAttribute(pos, index[i])
     b.fromBufferAttribute(pos, index[i + 1])

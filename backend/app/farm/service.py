@@ -1,18 +1,21 @@
 import logging
+import time
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy import select, true, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.store import add_bed, bed_areas, bed_items, beds_view, load_beds, require_empty_bed
 from app.clock import garden_today
 from app.farm.catalogue import BEDS, CATALOGUE, HOME, ITEMS, LAND, LANDSCAPING, LAYERS, MATERIALS, PLOTS, Item
 from app.farm.layout import Building, FarmLayout, build_layout, can_landscape, can_place
+from app.farm.purchases import own_once, spend
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
@@ -34,7 +37,6 @@ from app.models import (
     QuestStatus,
     Sighting,
 )
-from app.quests.economy import level_progress
 from app.quests.titles import quest_title
 from app.season import season_on
 
@@ -77,6 +79,7 @@ def building_out(building: Building) -> dict[str, Any]:
 async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dict[str, Any]:
     """Every read sees one snapshot: an area added between the layout and the pots would otherwise have a pot with
     no yard."""
+    started = time.perf_counter()
     await session.commit()
     await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
     hero = (
@@ -95,12 +98,19 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             .options(LIVE_PLANTS)
         )
     ).all()
-    fresh = await fresh_milestones(session, garden, [plant for pot, _ in pots for plant in pot.plants], now)
+    plants = [plant for pot, _ in pots for plant in pot.plants]
+    fresh = await fresh_milestones(session, garden, plants, now)
+    latest = (
+        select(CareLog.action, CareLog.created_at)
+        .where(CareLog.garden_id == garden.id, CareLog.pot_id == Pot.id)
+        .order_by(CareLog.created_at.desc(), CareLog.id.desc())
+        .limit(1)
+        .lateral()
+    )
     last_care = await session.execute(
-        select(CareLog.pot_id, CareLog.action, CareLog.created_at)
-        .where(CareLog.garden_id == garden.id, CareLog.pot_id.is_not(None))
-        .ext(distinct_on(CareLog.pot_id))
-        .order_by(CareLog.pot_id, CareLog.created_at.desc(), CareLog.id.desc())
+        select(Pot.id.label("pot_id"), latest.c.action, latest.c.created_at)
+        .join(latest, true())
+        .where(Pot.id.in_([pot.id for pot, _ in pots]))
     )
     last_care_of = {row.pot_id: row for row in last_care}
     quests = await session.execute(
@@ -147,7 +157,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             "new_milestone": any(plant.id in fresh for plant in pot.plants),
         }
 
-    return {
+    view = {
         "coins": hero.coins,
         "xp": hero.xp,
         "outfit": hero.outfit,
@@ -188,29 +198,27 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "furniture": furniture.all(),
         "greenhouse": await greenhouse_view(session, garden, garden_today(garden.timezone, now)),
     }
+    logger.info(
+        "[farm_view] garden=%s day=%s pots=%s plants=%s fresh=%s ms=%.0f",
+        garden.id, garden_today(garden.timezone, now), len(pots), len(plants), len(fresh),
+        (time.perf_counter() - started) * 1000,
+    )
+    return view
 
 
-async def buy_item(session: AsyncSession, garden: Garden, item_key: str, now: datetime) -> dict[str, Any]:
+async def buy_item(
+    session: AsyncSession, garden: Garden, item_key: str, request_id: UUID, now: datetime
+) -> dict[str, Any]:
     item = ITEMS.get(item_key)
     if item is None:
         raise HTTPException(404, "Item not found.")
+    decoration, coins = await own_once(session, OwnedDecoration, garden, item.key, request_id)
+    if coins is not None:
+        logger.info("[buy] garden=%s item=%s request=%s repeat_of=%s", garden.id, item.key, request_id, decoration.id)
+        return {"coins": coins, "decoration": decoration}
     if item.season and item.season != season_on(garden_today(garden.timezone, now), garden.latitude):
         raise HTTPException(409, f"{item.name} comes back to the shop in {item.season}.")
-    if level_progress(garden.xp)[0] < item.level:
-        raise HTTPException(409, f"Unlocks at level {item.level}.")
-    # The only place coins go down. The balance is checked and lowered in one statement, so it never goes negative.
-    coins = await session.scalar(
-        update(Garden)
-        .where(Garden.id == garden.id, Garden.coins >= item.price)
-        .values(coins=Garden.coins - item.price)
-        .returning(Garden.coins)
-        .execution_options(synchronize_session=False)
-    )
-    if coins is None:
-        raise HTTPException(409, "Not enough coins.")
-    decoration = OwnedDecoration(garden_id=garden.id, item_key=item.key)
-    session.add(decoration)
-    await session.flush()
+    coins = await spend(session, garden, item.price, item.level)
     if item in BEDS:
         await add_bed(session, garden, decoration, now)
     logger.info(
@@ -220,34 +228,30 @@ async def buy_item(session: AsyncSession, garden: Garden, item_key: str, now: da
 
 
 async def upgrade_home(session: AsyncSession, garden: Garden, key: str) -> dict[str, Any]:
-    """Each upgrade is bought by name, so a second tap on the same one finds it built instead of buying the next."""
+    """Each upgrade is bought by name, and upgrades queue on the garden row, so a second tap on the same one finds it
+    built instead of buying the next."""
     step = next((index for index, upgrade in enumerate(HOME) if upgrade.key == key), None)
     if step is None:
         raise HTTPException(404, "Upgrade not found.")
     upgrade = HOME[step]
-    if level_progress(garden.xp)[0] < upgrade.level:
-        raise HTTPException(409, f"Unlocks at level {upgrade.level}.")
-    bought = (
-        await session.execute(
-            update(Garden)
-            .where(Garden.id == garden.id, Garden.home_level == step, Garden.coins >= upgrade.price)
-            .values(coins=Garden.coins - upgrade.price, home_level=step + 1)
-            .returning(Garden.coins, Garden.home_level)
-            .execution_options(synchronize_session=False)
-        )
-    ).one_or_none()
-    if bought is None:
-        built = await session.scalar(select(Garden.home_level).where(Garden.id == garden.id))
-        if built > step:
-            raise HTTPException(409, f"{upgrade.name} is already built.")
-        if built < step:
-            raise HTTPException(409, f"{HOME[built].name} comes first.")
-        raise HTTPException(409, "Not enough coins.")
+    await lock_farm(session, garden)
+    built = await session.scalar(select(Garden.home_level).where(Garden.id == garden.id))
+    if built > step:
+        raise HTTPException(409, f"{upgrade.name} is already built.")
+    if built < step:
+        raise HTTPException(409, f"{HOME[built].name} comes first.")
+    coins = await spend(session, garden, upgrade.price, upgrade.level)
+    await session.execute(
+        update(Garden)
+        .where(Garden.id == garden.id)
+        .values(home_level=step + 1)
+        .execution_options(synchronize_session=False)
+    )
     logger.info(
         "[upgrade_home] garden=%s upgrade=%s price=%s coins=%s home_level=%s",
-        garden.id, upgrade.key, upgrade.price, bought.coins, bought.home_level,
+        garden.id, upgrade.key, upgrade.price, coins, step + 1,
     )
-    return {"coins": bought.coins, "home_level": bought.home_level}
+    return {"coins": coins, "home_level": step + 1}
 async def buy_land(session: AsyncSession, garden: Garden, plot_key: str, now: datetime) -> dict[str, Any]:
     """Purchases of land queue on the garden row, so a second sees the first's plot and pays nothing."""
     plot = PLOTS.get(plot_key)
@@ -259,17 +263,7 @@ async def buy_land(session: AsyncSession, garden: Garden, plot_key: str, now: da
     )
     if owned is not None:
         raise HTTPException(409, f"{plot.name} is already yours.")
-    if level_progress(garden.xp)[0] < plot.level:
-        raise HTTPException(409, f"Unlocks at level {plot.level}.")
-    coins = await session.scalar(
-        update(Garden)
-        .where(Garden.id == garden.id, Garden.coins >= plot.price)
-        .values(coins=Garden.coins - plot.price)
-        .returning(Garden.coins)
-        .execution_options(synchronize_session=False)
-    )
-    if coins is None:
-        raise HTTPException(402, "Not enough coins.")
+    coins = await spend(session, garden, plot.price, plot.level)
     session.add(LandPlot(garden_id=garden.id, plot_key=plot.key, bought_at=now))
     logger.info("[buy_land] garden=%s plot=%s price=%s coins=%s", garden.id, plot.key, plot.price, coins)
     return {"coins": coins, "key": plot.key}
@@ -339,15 +333,7 @@ async def landscape(
     }
     changed = [spot for spot in dict.fromkeys(spots) if (laid[spot].kind if spot in laid else None) != kind]
     spent = material.price * len(changed) if material else 0
-    coins = await session.scalar(
-        update(Garden)
-        .where(Garden.id == garden.id, Garden.coins >= spent)
-        .values(coins=Garden.coins - spent)
-        .returning(Garden.coins)
-        .execution_options(synchronize_session=False)
-    )
-    if coins is None:
-        raise HTTPException(409, "Not enough coins.")
+    coins = await spend(session, garden, spent)
     for x, y, layer in changed:
         tile = laid.get((x, y, layer))
         if tile and kind:

@@ -9,13 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.models import Garden, WeatherDay
-from app.weather.client import PAST_DAYS, Current, DayWeather, fetch_current, fetch_daily
+from app.weather.client import FORECAST_DAYS, PAST_DAYS, Current, DayWeather, fetch_current, fetch_daily
 
 logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(hours=3)
 RETRY_AFTER = timedelta(minutes=10)
-REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "fetched_at")
+REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "fetched_at")
+# The quests and the growth model read this far ahead; only the days ahead read the whole forecast.
+QUEST_DAYS_AHEAD = 3
+OUTLOOK_DAYS = FORECAST_DAYS - 1
 
 # Garden id to the earliest next attempt after a failed fetch. Process memory only: a restart allows one attempt.
 retry_at: dict[int, datetime] = {}
@@ -36,10 +39,25 @@ async def lock_weather(session: AsyncSession, garden: Garden) -> None:
     await session.execute(select(func.pg_advisory_xact_lock(WEATHER_LOCK, garden.id)))
 
 
-async def newest_fetch(session: AsyncSession, garden: Garden, today: date) -> datetime | None:
-    return await session.scalar(
-        select(func.max(WeatherDay.fetched_at)).where(WeatherDay.garden_id == garden.id, WeatherDay.day > today)
+async def forecast_held(session: AsyncSession, garden: Garden, today: date) -> tuple[datetime | None, date | None]:
+    """When the days after today were last fetched, and the last of them."""
+    held = await session.execute(
+        select(func.max(WeatherDay.fetched_at), func.max(WeatherDay.day))
+        .where(WeatherDay.garden_id == garden.id, WeatherDay.day > today)
     )
+    return tuple(held.one())
+
+
+async def stored_days(session: AsyncSession, garden: Garden, since: date, until: date) -> dict[date, DayWeather]:
+    rows = await session.execute(
+        select(
+            WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph,
+            WeatherDay.weather_code,
+        )
+        .where(WeatherDay.garden_id == garden.id, WeatherDay.day.between(since, until))
+        .order_by(WeatherDay.day)
+    )
+    return {row.day: DayWeather(*row) for row in rows}
 
 
 async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> None:
@@ -68,30 +86,27 @@ async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: ht
 
 
 async def get_weather(
-    session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient
+    session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient, ahead: int = QUEST_DAYS_AHEAD
 ) -> dict[date, DayWeather]:
     today = garden_today(garden.timezone, now)
 
-    def stale(newest: datetime | None) -> bool:
-        return (newest is None or now - newest > STALE_AFTER) and now >= retry_at.get(garden.id, now)
+    def stale(held: tuple[datetime | None, date | None]) -> bool:
+        """A forecast that ends before the day asked for is fetched again sooner, as one cached when the app read
+        fewer days ahead is, but no more often than a failed fetch is retried."""
+        newest, last = held
+        short = last is None or last < today + timedelta(days=ahead)
+        fresh_for = RETRY_AFTER if short else STALE_AFTER
+        return (newest is None or now - newest > fresh_for) and now >= retry_at.get(garden.id, now)
 
-    if stale(await newest_fetch(session, garden, today)):
+    if stale(await forecast_held(session, garden, today)):
         await lock_weather(session, garden)
         moved = await session.scalar(
             select(tuple_(Garden.latitude, Garden.longitude, Garden.timezone) != place_of(garden))
             .where(Garden.id == garden.id)
         )
-        if not moved and stale(await newest_fetch(session, garden, today)):
+        if not moved and stale(await forecast_held(session, garden, today)):
             await refresh(session, garden, now, http)
-    rows = await session.execute(
-        select(
-            WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph
-        )
-        .where(WeatherDay.garden_id == garden.id)
-        .where(WeatherDay.day.between(today - timedelta(days=PAST_DAYS), today + timedelta(days=3)))
-        .order_by(WeatherDay.day)
-    )
-    return {row.day: DayWeather(*row) for row in rows}
+    return await stored_days(session, garden, today - timedelta(days=PAST_DAYS), today + timedelta(days=ahead))
 
 
 async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, old_timezone: str) -> None:

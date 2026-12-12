@@ -10,6 +10,7 @@ import { demoCatalogue, demoGarden, demoOnline, server } from '../test/handlers'
 import { bridge, type CellRect } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
 
 const offs: (() => void)[] = []
@@ -804,4 +805,23 @@ test('a stroke the farm refuses is wiped from the ground and the tray says why',
 
   expect(await screen.findByText('Not enough coins.')).toBeInTheDocument()
   expect(wiped).toHaveBeenCalledOnce()
+})
+
+test('the landscape tabs follow the arrow keys, keep one Tab stop and name the samples they show', async () => {
+  const { user } = await editFarm()
+  await user.click(screen.getByRole('button', { name: 'Landscape' }))
+  const tab = (name: string) => screen.getByRole('tab', { name })
+  expect(screen.getByRole('tabpanel', { name: 'Ground' })).toBeInTheDocument()
+
+  tab('Ground').focus()
+  await user.keyboard('{ArrowRight}')
+
+  expect(tab('Paths')).toHaveFocus()
+  expect(tab('Paths')).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tabpanel', { name: 'Paths' })).toBeInTheDocument()
+  expect(screen.getAllByRole('tab').filter(({ tabIndex }) => tabIndex === 0)).toEqual([tab('Paths')])
+  await user.keyboard('{ArrowLeft}{ArrowLeft}')
+  expect(tab('Plants')).toHaveAttribute('aria-selected', 'true')
+  await user.keyboard('{Home}')
+  expect(tab('Ground')).toHaveFocus()
 })

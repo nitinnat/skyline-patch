@@ -10,6 +10,7 @@ from _sculpt.geometry import GOLDEN, UP, across, direction, export_forms, gray, 
 
 def build(s):
     s.crown = Vector((0, 0, .3)), Vector((.45, .45, .6))
+    s.shade = .7
     for k in range(18):
         a = k * GOLDEN
         inner = k / 17

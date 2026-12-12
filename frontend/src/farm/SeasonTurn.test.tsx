@@ -6,6 +6,8 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Postcard } from '../api/types'
 import App from '../App'
+import { keyBindings } from '../controls'
+import { DEFAULT_BINDINGS } from '../controls/bindings'
 import { demoGarden, demoPostcards, server } from '../test/handlers'
 import { gardenDay, seasonNow } from '../world/season'
 import { bridge } from './bridge'
@@ -14,6 +16,7 @@ import { seasonName } from './postcard'
 import { seasonKey } from './seasonChange'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('./postcard', async (original) => ({
   ...(await original<typeof import('./postcard')>()),
   composePostcard: vi.fn(async () => new Blob(['postcard'], { type: 'image/webp' })),
@@ -28,6 +31,7 @@ const SLOW = 15_000
 const offs: (() => void)[] = []
 afterEach(() => {
   offs.splice(0).forEach((off) => off())
+  keyBindings.reset()
   vi.clearAllMocks()
 })
 
@@ -131,7 +135,60 @@ test('the postcard reveal leads to the album', async () => {
   expect(screen.getByRole('dialog', { name: 'Album' })).toBeInTheDocument()
 }, SLOW)
 
-test('any tap or key skips the pan, and the postcard still comes from the closing view', async () => {
+test('the album button takes focus on the postcard, Tab stays on it and Enter opens the album', async () => {
+  serve('2001-spring')
+  const user = await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+
+  const album = reveal().getByRole('button', { name: 'See the album' })
+  expect(album).toHaveFocus()
+  await user.tab()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+  expect(moment()).toBeInTheDocument()
+  expect(album).toHaveFocus()
+
+  await user.keyboard('{Enter}')
+  expect(await screen.findByRole('dialog', { name: 'Album' })).toBeInTheDocument()
+}, SLOW)
+
+test('only Escape, Enter, Space and the Close key skip the pan, and no browser shortcut is taken', async () => {
+  serve('2001-spring')
+  const skip = heard('skip-tour')
+  await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+  const card = screen.getByRole('dialog', { name: `${seasonName(SEASON)} has come` })
+  expect(card).toHaveFocus()
+
+  expect(fireEvent.keyDown(card, { key: 'r', metaKey: true })).toBe(true)
+  expect(fireEvent.keyDown(card, { key: 'Enter', ctrlKey: true })).toBe(true)
+  expect(fireEvent.keyDown(card, { key: 'F5' })).toBe(true)
+  expect(fireEvent.keyDown(card, { key: 'x' })).toBe(true)
+  expect(skip).not.toHaveBeenCalled()
+
+  expect(fireEvent.keyDown(card, { key: ' ' })).toBe(false)
+  expect(skip).toHaveBeenCalledOnce()
+}, SLOW)
+
+test('a key bound to Close carries on from the postcard, and other keys leave it up', async () => {
+  serve('2001-spring')
+  act(() => keyBindings.set({ ...DEFAULT_BINDINGS, back: ['q'] }))
+  await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+  const album = reveal().getByRole('button', { name: 'See the album' })
+
+  fireEvent.keyDown(album, { key: 'x' })
+  fireEvent.keyDown(album, { key: 'ArrowDown' })
+  await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+  expect(moment()).toBeInTheDocument()
+
+  fireEvent.keyDown(album, { key: 'q' })
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
+  expect(screen.queryByRole('dialog', { name: 'Album' })).not.toBeInTheDocument()
+}, SLOW)
+
+test('a tap or Escape skips the pan, and the postcard still comes from the closing view', async () => {
   const { posted } = serve('2001-spring')
   const skip = heard('skip-tour')
   await renderFarm()

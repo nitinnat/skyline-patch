@@ -23,6 +23,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
+import { farmTargets, pickTarget } from './interact'
 
 const ROWS = [
   'ttttttttt',
@@ -553,6 +554,28 @@ test('a tap on a building body or door names its panel; open ground names none',
 
 
 const meadow = (pots: FarmPot[]): FarmOut => ({ ...farm, layout: { ...farm.layout, rows: Array(7).fill('ggggggg') }, pots })
+
+test('the interact key opens the pot he faces from where he stands, so he still faces it once its sheet closes', () => {
+  const map = meadow([pot(1, 3, 4), pot(2, 1, 6, 3, 1)])
+  const acts = (hero: Point, facing: Direction) => {
+    const target = pickTarget(hero, facing, farmTargets(map))
+    return target && tapAction(map, blockedTiles(map), hero, target.act)
+  }
+
+  expect(acts(at(3, 3), 'down')).toEqual({ open: 1, route: [] })
+  expect(acts(at(2, 3), 'right')).toEqual({ open: 1, route: [] })
+  expect(acts(at(3, 5), 'down')).toEqual({ open: 2, route: [] })
+  expect(acts(at(0, 5), 'right')).toEqual({ open: 2, route: [] })
+})
+
+test('a tap on a pot he is not beside still walks him to it', () => {
+  const map = meadow([pot(1, 3, 4)])
+
+  const action = tapAction(map, blockedTiles(map), at(1, 2), at(3, 4))
+
+  expect(action).toMatchObject({ open: 1 })
+  expect(action.route).toHaveLength(3)
+})
 
 test('a visit walks round to the front of a pot rather than stopping behind it, where its plant would hide him', () => {
   const map = meadow([pot(1, 3, 3)])

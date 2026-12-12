@@ -3,7 +3,7 @@ from species import PEPPER, pepper, solanum
 
 GREEN = (rgb("1f5a22"), rgb("5fae3c"))
 RED = (rgb("8f1a14"), rgb("e0402a"))
-bell = pepper(GREEN, RED, .13, lobes=4, depth=.13, sides=16, stalk=.2, profile=[
+bell = pepper(GREEN, RED, .13, lobes=4, depth=.13, sides=12, stalk=.2, profile=[
     (.1, 0), (0, .22), (.03, .42), (.1, .5), (.3, .52), (.55, .5), (.78, .46), (.92, .38), (1, .2), (.97, 0)])
 
 

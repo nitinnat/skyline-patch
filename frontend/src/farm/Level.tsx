@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { actionFor } from '../controls'
 import type { CatalogueItem, Piece, Progress } from '../api/types'
 import { DecorationIcon } from '../components/icons'
+import { useModalFocus } from '../components/modalFocus'
 import { Button, CloseHint } from '../components/ui'
 import { PieceThumb } from '../interior/PieceThumb'
 import { PETALS } from '../world/palette'
@@ -216,7 +217,8 @@ function Confetti() {
   )
 }
 
-// A celebration over the farm that leaves by itself after a few seconds, or at a tap or Escape.
+// A celebration over the farm that leaves by itself after a few seconds, or at a tap or Escape. It waits while the
+// keyboard is on one of its buttons.
 export function CelebrationCard({
   eyebrow,
   title,
@@ -233,16 +235,18 @@ export function CelebrationCard({
   const heading = useId()
   const dialog = useRef<HTMLDivElement>(null)
   const [leaving, setLeaving] = useState(false)
+  const [held, setHeld] = useState(false)
+  useModalFocus(dialog)
   useEffect(() => {
-    dialog.current?.focus()
     const key = (event: KeyboardEvent) => (event.key === 'Escape' || actionFor(event) === 'back') && setLeaving(true)
     window.addEventListener('keydown', key)
-    const timer = setTimeout(() => setLeaving(true), SHOWN_MS - LEAVE_MS)
-    return () => {
-      window.removeEventListener('keydown', key)
-      clearTimeout(timer)
-    }
+    return () => window.removeEventListener('keydown', key)
   }, [])
+  useEffect(() => {
+    if (held) return
+    const timer = setTimeout(() => setLeaving(true), SHOWN_MS - LEAVE_MS)
+    return () => clearTimeout(timer)
+  }, [held])
   useEffect(() => {
     if (!leaving) return
     const timer = setTimeout(onDone, LEAVE_MS)
@@ -261,6 +265,8 @@ export function CelebrationCard({
         (leaving ? 'opacity-0 duration-200' : '')
       }
       onClick={() => setLeaving(true)}
+      onFocus={(event) => setHeld(event.target !== event.currentTarget)}
+      onBlur={() => setHeld(false)}
     >
       <div
         className={

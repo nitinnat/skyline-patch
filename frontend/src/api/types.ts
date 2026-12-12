@@ -133,6 +133,10 @@ export type ProfilePatch = Partial<
   Pick<ProfileSummary, 'category' | 'water_interval_days' | 'min_temp_f' | 'max_temp_f' | 'max_wind_mph'>
 >
 
+// What a growth estimate rests on beyond the plant's typical growing times: the garden's own weather records,
+// or seasons guessed from its latitude. Stalled has no date, because that guess puts it more than a year off.
+export type ExpectedFooting = 'times' | 'records' | 'seasons' | 'stalled'
+
 export interface TodayPlant extends PlantLooks {
   id: number
   name: string
@@ -140,6 +144,7 @@ export interface TodayPlant extends PlantLooks {
   stage: Stage
   profile_id: number
   expected: string | null
+  expected_footing: ExpectedFooting | null
 }
 
 export interface TodayPot {
@@ -178,6 +183,18 @@ export type Condition =
   | 'snow'
   | 'storm'
   | 'unknown'
+
+export type OutlookNoteKind = 'cold' | 'heat' | 'wind' | 'rain'
+
+export interface OutlookDay extends Weather {
+  day: string
+  sky: Condition | null
+  notes: { kind: OutlookNoteKind; text: string }[]
+}
+
+export interface Outlook {
+  days: OutlookDay[]
+}
 
 export interface WeatherNow {
   condition: Condition

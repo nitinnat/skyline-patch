@@ -78,3 +78,14 @@ test('a change made while the browser says it is offline is sent at once, not pa
   expect(sentWhileOffline).toBe(1)
   expect(await outcome).toMatchObject({ status: 0 })
 })
+
+test('a change to the garden or to a quest refetches the days ahead, so a moved garden or a sheltered pot shows', async () => {
+  for (const invalidate of [invalidateGarden, invalidateCoinsAndQuests]) {
+    const client = new QueryClient()
+    client.setQueryData(keys.outlook, { days: [] })
+
+    await invalidate(client)
+
+    expect(stale(client)).toEqual([keys.outlook])
+  }
+})

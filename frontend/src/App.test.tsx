@@ -9,6 +9,7 @@ import { useGarden } from './api/queries'
 import { demoFarm, demoGarden, demoToday, server } from './test/handlers'
 
 vi.mock('./farm/FarmScene3D', () => ({ startFarm: () => () => {} }))
+vi.mock('./world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 
 function Path() {
   return <output data-testid="path">{useLocation().pathname}</output>

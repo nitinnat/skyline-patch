@@ -49,8 +49,9 @@ export function opensLabel({ greenhouse }: FarmOut, opens: Opens) {
 }
 
 // On the farm acting is a tap on the target's tile: a pot opens its sheet, or its bed's, and a building is gone into.
+// Each tile of a pot is its own target, so the tap lands on the tile he faces and never walks him along a wide one.
 export const farmTargets = (farm: FarmOut): Target<Point>[] => [
-  ...farm.pots.map((pot) => ({ tiles: pot.tiles.map(pointOf), label: potLabel(farm, pot), act: pointOf(pot.tiles[0]) })),
+  ...farm.pots.flatMap((pot) => pot.tiles.map(pointOf).map((tile) => ({ tiles: [tile], label: potLabel(farm, pot), act: tile }))),
   ...houses(farm).map(({ door, ...body }) => ({ tiles: [pointOf(door), ...tilesOf(body)], label: 'Go inside', act: { x: body.x, y: body.y } })),
 ]
 

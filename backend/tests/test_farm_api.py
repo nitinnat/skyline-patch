@@ -910,7 +910,7 @@ async def test_buying_land_without_enough_coins(client, session, garden):
 
     response = await buy_land(client, "east_meadow")
 
-    assert response.status_code == 402 and response.json() == NOT_ENOUGH
+    assert response.status_code == 409 and response.json() == NOT_ENOUGH
     assert await coins(session) == LAND[0].price - 1 and await land(session) == []
 
 

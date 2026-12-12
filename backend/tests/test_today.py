@@ -17,7 +17,7 @@ from tests.fakes import HERB_LOOK, OWNERS_PLANTS
 D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
-         "expected": None, **HERB_LOOK}
+         "expected": None, "expected_footing": None, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
          "check_back": False}
@@ -251,7 +251,7 @@ async def test_pot_with_no_plants(client, session, pot):
 async def test_weather_cache_is_kept_when_no_quest_is_written(client, session, garden):
     await today(client)
 
-    assert await session.scalar(select(func.count()).select_from(WeatherDay)) == 34
+    assert await session.scalar(select(func.count()).select_from(WeatherDay)) == 37
 
 
 async def test_two_devices_at_once_make_one_set_of_quests(client, session, pot, monkeypatch):
@@ -561,8 +561,11 @@ async def test_the_owners_real_plants_carry_an_expected_harvest(client, pot, key
 
     [plant] = (await today(client))["areas"][0]["pots"][0]["plants"]
 
-    assert re.fullmatch(
-        r"fruit through the year|((first )?fruit|picking time, until) around [A-Z][a-z]+( \d{1,2})?(, \d{4})?",
+    # In a January at latitude 40 a date rests on guessed seasons, so it names a month at most or is held back.
+    assert plant["expected_footing"] in ("times", "seasons", "stalled")
+    assert (plant["expected"] is None) == (plant["expected_footing"] == "stalled")
+    assert plant["expected"] is None or re.fullmatch(
+        r"fruit through the year|((first )?fruit|picking time, until) around [A-Z][a-z]+( \d{1,2})?(,? \d{4})?",
         plant["expected"],
     )
 

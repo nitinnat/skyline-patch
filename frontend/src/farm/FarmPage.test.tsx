@@ -14,8 +14,9 @@ import { startFarm } from './FarmScene3D'
 import { CONFIRM_MS } from './ShopPanel'
 import type { Interaction } from './grid'
 
-const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
+const { stop, theatre } = vi.hoisted(() => ({ stop: vi.fn(), theatre: { dispose() {} } }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
+vi.mock('../world/stage', () => ({ createTheatre: () => theatre }))
 vi.mock('../world/portraits', () => ({ portraits: () => new Map() }))
 
 window.history.replaceState(null, '', '/?season=winter')
@@ -133,10 +134,10 @@ const rows = (name: string) =>
     .getAllByRole('listitem')
     .map((row) => row.textContent)
 
-test('starts one game in the canvas holder with the farm and stops it on unmount', async () => {
+test('starts one game in the theatre with the farm and stops it on unmount', async () => {
   const { unmount } = await renderFarm()
 
-  expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, PLAYING)
+  expect(startFarm).toHaveBeenCalledExactlyOnceWith(theatre, demoFarm, PLACE, PLAYING)
   expect(stop).not.toHaveBeenCalled()
   expect(screen.queryByRole('region')).not.toBeInTheDocument()
 
@@ -185,9 +186,32 @@ test('a game that fails to load says so, and Try again loads it', async () => {
   vi.doUnmock('./world')
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, PLAYING))
+  await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(theatre, demoFarm, PLACE, PLAYING))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
+test('a scene whose WebGL context is lost says the farm could not load, and Try again starts a new one', async () => {
+  await renderFarm()
+
+  act(() => bridge.emit('scene-lost', true))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The farm could not load.')
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledTimes(2))
+  expect(stop).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a lost context that comes back late clears the message by itself', async () => {
+  await renderFarm()
+  act(() => bridge.emit('scene-lost', true))
+  await screen.findByRole('alert')
+
+  act(() => bridge.emit('scene-lost', false))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(startFarm).toHaveBeenCalledOnce()
 })
 
 test('a device without WebGL gets a plain message and no Try again', async () => {
@@ -405,7 +429,7 @@ test('buying posts the item, reads the farm again and hands the item to the farm
   await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' }))
 
   expect(await screen.findByRole('region', { name: 'Place a decoration' })).toHaveTextContent('Place the Fence')
-  expect(posted).toHaveBeenCalledExactlyOnceWith({ item_key: 'fence' })
+  expect(posted).toHaveBeenCalledExactlyOnceWith({ item_key: 'fence', request_id: expect.any(String) })
   expect(reads).toHaveBeenCalledTimes(2)
   expect(sent).toHaveBeenLastCalledWith(farm)
   expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()
@@ -596,7 +620,7 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
   expect(rows('Shed')).toEqual([
     expect.stringMatching(/^BenchBy the .+MovePut away$/),
     'LanternIn the shedPlace',
-    'SofaIn the shed',
+    'SofaIn the shed, for the cottagePlace',
   ])
 })
 
@@ -765,7 +789,7 @@ test('Put away stores the decoration and reads the farm again', async () => {
 
   await user.click(panel('Shed').getByRole('button', { name: 'Put away Bench' }))
 
-  await waitFor(() => expect(rows('Shed')).toEqual(['BenchIn the shedPlace', 'LanternIn the shedPlace', 'SofaIn the shed']))
+  await waitFor(() => expect(rows('Shed')).toEqual(['BenchIn the shedPlace', 'LanternIn the shedPlace', 'SofaIn the shed, for the cottagePlace']))
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id))
   expect(reads).toHaveBeenCalledTimes(2)
 })
@@ -973,7 +997,7 @@ test('a scene started again by Try again picks up the placement in progress', as
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
   await waitFor(() =>
-    expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, {
+    expect(startFarm).toHaveBeenCalledExactlyOnceWith(theatre, demoFarm, PLACE, {
       ...PLAYING,
       placing: { id: lantern.id, at: null, turns: 0 },
     }),
