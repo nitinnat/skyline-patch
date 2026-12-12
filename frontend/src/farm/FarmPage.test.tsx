@@ -232,6 +232,23 @@ test('the game does not start until the balcony kit has answered for its model',
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
 })
 
+test('the game does not start until the pots have answered for their model', async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/pots/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/pots/pots.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
 test('a game that fails to load says so, and Try again loads it', async () => {
   loadGame(() => {
     throw new Error('offline')

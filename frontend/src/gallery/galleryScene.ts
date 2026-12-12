@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { PotSize, QuestKind, Stage } from '../api/types'
+import { loadPotModels, potVessel } from '../farm/potModels'
 import {
   addAmbientLife,
   animatePlantIn,
@@ -8,7 +9,6 @@ import {
   buildHero,
   buildMarker,
   buildPlant,
-  buildPot,
   createStage,
   type Condition,
   createWeather,
@@ -39,10 +39,11 @@ function markerFor(mark: QuestKind | 'rest', size: PotSize, cloche = false) {
 }
 
 async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
+  await loadPotModels()
   if (entry.kind === 'plant')
     return STAGES.map((stage) => {
       const slot = new THREE.Group()
-      slot.add(buildPot('M', 0))
+      slot.add(potVessel('M', 0))
       const plant = buildPlant(entry.plant, stage)
       plant.position.y = soilHeight('M')
       plant.name = 'plant'
@@ -65,7 +66,7 @@ async function slotsFor(entry: Entry, heroes: Hero[]): Promise<THREE.Group[]> {
     )
   return POTS.map(({ size, glaze, mark, cloche }) => {
     const slot = new THREE.Group()
-    slot.add(buildPot(size, glaze))
+    slot.add(potVessel(size, glaze))
     if (cloche) {
       const plant = buildPlant({ model: 'basil', form: 'bushy_herb' }, 'growing')
       plant.position.y = soilHeight(size)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { PotSize, Stage } from '../api/types'
-import { buildPlant, buildPot, foliageFor, soilHeight } from '../world'
+import { loadPotModels, potVessel } from '../farm/potModels'
+import { buildPlant, foliageFor, soilHeight } from '../world'
 import { plantModelReady } from '../world/plantModels'
 import { glazeOf } from '../world/pots'
 import type { Foliage, PlantInput } from '../world/plants'
@@ -62,11 +63,11 @@ export interface PlantThumbOptions {
 export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0, { season, snug }: PlantThumbOptions = {}): Promise<string | null> {
   const foliage = plants.map(({ id, deciduous = false }): Foliage => (season && id !== undefined ? foliageFor({ id, deciduous }, season) : 'leaf'))
   const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }, k) => [catalogue_key, model, form, look, stage, foliage[k]]), size, glazeOf(glaze), snug])
-  await Promise.all(plants.map((plant, k) => plantModelReady(plant, plant.stage, foliage[k])))
+  await Promise.all([...plants.map((plant, k) => plantModelReady(plant, plant.stage, foliage[k])), size && loadPotModels()])
   const build = () => {
     const group = new THREE.Group()
     const base = size ? soilHeight(size) : 0
-    if (size) group.add(buildPot(size, glaze))
+    if (size) group.add(potVessel(size, glaze))
     plants.forEach((plant, index) => {
       const model = buildPlant(plant, plant.stage, foliage[index])
       const spread = plants.length > 1 ? (index / (plants.length - 1) - 0.5) * 0.36 : 0

@@ -2,13 +2,14 @@ import * as THREE from 'three'
 import type { FarmOut, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
+import { buildBedPatch, buildCloche, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
 import { authoredBuilding } from './buildingModels'
 import { cottage, type HomeLook } from './cottage'
 import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING, TINT } from './farmModels'
+import { potVessel } from './potModels'
 import {
   type FarmPlan,
   footprintScale,
@@ -219,12 +220,11 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const fill = Math.min(POT_FILL, 0.46 / (radius * 1.1))
   const { pot: footprint, plant: grown } = footprintScale(pot)
   const [sx, sy, sz] = footprint.map((share) => share * fill)
-  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : buildPot(pot.size, pot.id, pot.sheltered)
+  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : potVessel(pot.size, pot.id, pot.sheltered, [sx, sy, sz])
   const across = radius * 2.5
   if (bed) vessel.scale.set((pot.w * 0.96) / across, 1, (pot.h * 0.96) / across)
   else {
     vessel.name = 'vessel'
-    vessel.scale.set(sx, sy, sz)
     group.userData.shadow = { w: radius * 3 * sx, d: radius * 3 * sz }
   }
   group.add(vessel)
