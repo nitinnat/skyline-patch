@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { authoredLiving } from './decorModels'
 import { cylinder, geo, lathe, paint, part, rounded } from './farmModels'
 import { type Baked, bake, bar, bead, blob, ember, GLASS, LEAVES, lightPool, MOVE, moss, moving, rng } from './livingModels'
 
@@ -640,7 +641,7 @@ const builders: Record<SeasonalKey, () => Baked> = {
 const built = new Map<SeasonalKey, Baked>()
 
 // Built once per page and shared by every placement; nothing here is ever disposed.
-export function seasonalModel(key: SeasonalKey) {
+export function builtSeasonal(key: SeasonalKey) {
   let found = built.get(key)
   if (!found) {
     found = builders[key]()
@@ -648,3 +649,6 @@ export function seasonalModel(key: SeasonalKey) {
   }
   return found
 }
+
+// The authored piece once its model has loaded, otherwise the one built in code.
+export const seasonalModel = (key: SeasonalKey) => authoredLiving(key) ?? builtSeasonal(key)

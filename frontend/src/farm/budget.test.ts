@@ -23,6 +23,7 @@ import { DECOR, loadDecorModels } from './decorModels'
 import { FarmScene3D } from './FarmScene3D'
 import { TINT } from './farmModels'
 import { builtFurniture, furnitureModel, isFurniture } from './furnitureModels'
+import { builtSeasonal, isSeasonal, seasonalModel } from './seasonalModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
@@ -188,6 +189,7 @@ async function measure(
     expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
   for (const key of DECOR)
     if (isFurniture(key)) expect(furnitureModel(key), `the ${key} measured is the authored one`).not.toBe(builtFurniture(key))
+    else if (isSeasonal(key)) expect(seasonalModel(key), `the ${key} measured is the authored one`).not.toBe(builtSeasonal(key))
     else expect(stage.scene.getObjectByName(key)?.children[0], `the ${key} measured is the authored one`).toHaveProperty('material', TINT)
   run(20)
   if (react) {
