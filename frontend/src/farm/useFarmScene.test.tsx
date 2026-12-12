@@ -9,13 +9,17 @@ import { loadTreeModels } from './treeModels'
 import { useFarmScene } from './useFarmScene'
 import { loadYardModels } from './yardModels'
 
-const { startWorld, cat } = vi.hoisted(() => {
-  let arrive = () => {}
-  const loaded = new Promise<void>((resolve) => (arrive = resolve))
-  return { startWorld: vi.fn(() => () => {}), cat: { loaded, arrive: () => arrive() } }
+const { startWorld, cat, landscaping } = vi.hoisted(() => {
+  const later = () => {
+    let arrive = () => {}
+    const loaded = new Promise<void>((resolve) => (arrive = resolve))
+    return { loaded, arrive: () => arrive() }
+  }
+  return { startWorld: vi.fn(() => () => {}), cat: later(), landscaping: later() }
 })
 vi.mock('./world', () => ({ startWorld }))
 vi.mock('../world/catBody', () => ({ loadCatModel: () => cat.loaded }))
+vi.mock('./landscapeModels', () => ({ loadLandscapeModels: () => landscaping.loaded }))
 
 function Farm() {
   const { holder } = useFarmScene(
@@ -34,13 +38,19 @@ function Farm() {
   return <div ref={holder} />
 }
 
-test('the farm lands only once the authored cat has loaded, so the cat built in code never shows first', async () => {
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+
+test('the farm lands only once the authored cat and landscaping have loaded, so neither built in code shows first', async () => {
   render(<Farm />)
   await Promise.all([import('./world'), loadTreeModels(), loadBuildingModels(), loadDecorModels(), loadYardModels(), loadRoomModels()])
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  expect(startWorld, 'everything else has loaded; the cat has not').not.toHaveBeenCalled()
+  await settle()
+  expect(startWorld, 'everything else has loaded; the cat and the landscaping have not').not.toHaveBeenCalled()
 
   cat.arrive()
+  await settle()
+  expect(startWorld, 'the landscaping has not loaded').not.toHaveBeenCalled()
+
+  landscaping.arrive()
 
   await vi.waitFor(() => expect(startWorld).toHaveBeenCalledOnce())
 })
