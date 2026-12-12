@@ -373,6 +373,8 @@ export const demoToday: TodayOut = {
       reward_coins: 10,
       status: 'open',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
     {
       id: 3,
@@ -384,6 +386,8 @@ export const demoToday: TodayOut = {
       reward_coins: 15,
       status: 'open',
       check_back: false,
+      cause: 'wind',
+      forecast: 'Gusts of 34 mph today',
     },
     {
       id: 4,
@@ -395,6 +399,8 @@ export const demoToday: TodayOut = {
       reward_coins: 10,
       status: 'open',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
     {
       id: 5,
@@ -406,6 +412,8 @@ export const demoToday: TodayOut = {
       reward_coins: 5,
       status: 'open',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
     {
       id: 2,
@@ -417,6 +425,8 @@ export const demoToday: TodayOut = {
       reward_coins: 10,
       status: 'done',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
   ],
 }

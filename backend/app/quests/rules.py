@@ -2,9 +2,8 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from enum import StrEnum
 
-from app.models import PotSize, QuestKind, Stage, Sun
+from app.models import Limit, PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
     BRING_OUT_CLEAR_DAYS,
     CHECK_BACK_DAYS,
@@ -69,6 +68,8 @@ class QuestDraft:
     reason: str
     reward_coins: int
     check_back: bool = False
+    cause: Limit | None = None
+    forecast: str | None = None
 
 
 Weather = Mapping[date, DayWeather]
@@ -163,40 +164,53 @@ def whole(value: float) -> int:
     return math.floor(value + 0.5)
 
 
-def breach(plant: PlantFacts, weather: Weather, today: date) -> tuple[float, str] | None:
-    """The size of the plant's first breached limit and the reason that names it."""
+@dataclass(frozen=True)
+class Breach:
+    """How far the weather goes past one of a plant's limits: `forecast` says the weather, `limit` the plant's."""
+
+    by: float
+    cause: Limit
+    forecast: str
+    limit: str
+
+    @property
+    def reason(self) -> str:
+        return f"{self.forecast}, {self.limit}."
+
+
+def breach(plant: PlantFacts, weather: Weather, today: date) -> Breach | None:
+    """The plant's first breached limit."""
     now = weather.get(today)
     low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
     if low is not None and low < plant.min_temp_f:
-        return plant.min_temp_f - low, (
-            f"Low of {whole(low)}°F coming, it suffers below {plant.min_temp_f}°F."
+        return Breach(
+            plant.min_temp_f - low, Limit.cold, f"Low of {whole(low)}°F coming", f"it suffers below {plant.min_temp_f}°F"
         )
     if now is not None and now.temp_max_f > plant.max_temp_f:
-        return now.temp_max_f - plant.max_temp_f, (
-            f"High of {whole(now.temp_max_f)}°F today, it suffers above {plant.max_temp_f}°F."
+        return Breach(
+            now.temp_max_f - plant.max_temp_f,
+            Limit.heat,
+            f"High of {whole(now.temp_max_f)}°F today",
+            f"it suffers above {plant.max_temp_f}°F",
         )
     if now is not None and now.wind_gust_mph > plant.max_wind_mph:
-        return now.wind_gust_mph - plant.max_wind_mph, (
-            f"Gusts of {whole(now.wind_gust_mph)} mph today, "
-            f"it suffers above {plant.max_wind_mph} mph."
+        return Breach(
+            now.wind_gust_mph - plant.max_wind_mph,
+            Limit.wind,
+            f"Gusts of {whole(now.wind_gust_mph)} mph today",
+            f"it suffers above {plant.max_wind_mph} mph",
         )
     return None
 
 
-def protect_reason(pot: PotFacts, weather: Weather, today: date) -> tuple[int, str] | None:
+def protect_reason(pot: PotFacts, weather: Weather, today: date) -> tuple[int, Breach] | None:
     if pot.sheltered or pot.indoor:
         return None
     found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today)) is not None}
     if not found:
         return None
-    plant_id = min(found, key=lambda plant_id: (-found[plant_id][0], plant_id))
-    return plant_id, found[plant_id][1]
-
-
-class Limit(StrEnum):
-    cold = "cold"
-    heat = "heat"
-    wind = "wind"
+    plant_id = min(found, key=lambda plant_id: (-found[plant_id].by, plant_id))
+    return plant_id, found[plant_id]
 
 
 def exceeded(plant: PlantFacts, day: DayWeather) -> dict[Limit, float]:
@@ -322,7 +336,10 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
                 draft(QuestKind.water, pot.id, first.id, water_reason(first))
             )
         if (protect := protect_reason(pot, weather, today)) is not None:
-            drafts.append(draft(QuestKind.protect, pot.id, *protect))
+            plant_id, hit = protect
+            drafts.append(
+                replace(draft(QuestKind.protect, pot.id, plant_id, hit.reason), cause=hit.cause, forecast=hit.forecast)
+            )
         elif bring_out_ready(pot, weather, today):
             drafts.append(
                 draft(QuestKind.bring_out, pot.id, first.id, "The forecast is clear for the next three days.")

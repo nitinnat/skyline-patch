@@ -21,13 +21,13 @@ BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "categor
          "deciduous": False, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
-         "check_back": False}
+         "check_back": False, "cause": None, "forecast": None}
 LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Look in on the basil",
            "reason": "How does the basil look today?", "reward_coins": 5, "status": "open",
-           "check_back": False}
+           "check_back": False, "cause": None, "forecast": None}
 PROTECT = {"id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
            "reason": "Low of 28°F coming, it suffers below 40°F.", "reward_coins": 15,
-           "status": "open", "check_back": False}
+           "status": "open", "check_back": False, "cause": "cold", "forecast": "Low of 28°F coming"}
 FROST = {"temp_min_f": {1: 28.0}}
 NOON, FOUR, EIGHT = DEFAULT_NOW, DEFAULT_NOW + timedelta(hours=4), DEFAULT_NOW + timedelta(hours=8)
 
@@ -127,7 +127,7 @@ async def test_new_pot_gets_quest_same_day(client, plant, area):
     assert before["quests"] == kept == [WATER, LOOK_IN]
     assert new == {"id": new["id"], "kind": "water", "pot_id": 2, "plant_id": 2, "title": "Water the mint",
                    "reason": "The mint is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
-                   "check_back": False}
+                   "check_back": False, "cause": None, "forecast": None}
     assert new["id"] > LOOK_IN["id"]
 
 
@@ -198,7 +198,7 @@ async def test_headline_frost(client, plant, frosty_http):
     assert payload["quests"][1] == {
         "id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
         "reason": "Low of 28°F coming, it suffers below 40°F.", "reward_coins": 15, "status": "open",
-        "check_back": False,
+        "check_back": False, "cause": "cold", "forecast": "Low of 28°F coming",
     }
     assert kinds(payload) == {"water", "protect", "look_in"}
 
@@ -301,9 +301,19 @@ async def test_an_open_protect_quest_quotes_the_latest_forecast(client, session,
 
     afternoon = await today(client)
 
-    assert afternoon["quests"] == [WATER, PROTECT | {"reason": "Low of 31°F coming, it suffers below 40°F."},
+    assert afternoon["quests"] == [WATER, PROTECT | {"reason": "Low of 31°F coming, it suffers below 40°F.",
+                                                        "forecast": "Low of 31°F coming"},
                                    LOOK_IN | {"id": 3}]
     assert await quests_of(session, QuestKind.protect) == [(2, QuestStatus.open)]
+
+
+async def test_an_open_protect_quest_asked_before_causes_were_kept_gains_its_cause(client, session, plant, set_weather):
+    set_weather(**FROST)
+    await today(client)
+    await session.execute(update(Quest).where(Quest.kind == QuestKind.protect).values(cause=None, forecast=None))
+    await session.commit()
+
+    assert (await today(client))["quests"] == [WATER, PROTECT, LOOK_IN | {"id": 3}]
 
 
 async def test_a_withdrawn_protect_quest_reopens_when_the_frost_returns(

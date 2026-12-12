@@ -1,4 +1,4 @@
-import type { Quest, TodayOut, TodayPot } from '../api/types'
+import type { Limit, Quest, TodayOut, TodayPot } from '../api/types'
 import { CheckIcon, ChevronIcon, LeafIcon, QuestsIcon, SunIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
 import {
@@ -12,7 +12,7 @@ import {
   useCare,
 } from '../garden/care'
 import { count, plantNames } from '../labels'
-import { isDone, isOpen, todayJobs } from './jobs'
+import { byCause, isDone, isOpen, todayJobs } from './jobs'
 
 const enter = (index: number) => ({
   className: 'animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none',
@@ -89,7 +89,7 @@ interface Group {
 const GROUPS: Record<Grouped, Group> = {
   protect: {
     title: (covering, headline) => (headline?.startsWith('Frost') ? `${headline}: shelter ${covering}` : `Shelter ${covering}`),
-    note: 'Tap once when they are all covered.',
+    note: 'Tap once when they are all sheltered.',
     list: 'Pots to shelter',
     done: 'Sheltered them all',
   },
@@ -99,6 +99,12 @@ const GROUPS: Record<Grouped, Group> = {
     list: 'Pots to water',
     done: 'Watered them all',
   },
+}
+
+const SHELTER: Record<Limit, string> = {
+  cold: 'Cover them or bring them in.',
+  heat: 'Give them shade.',
+  wind: 'Move them out of the wind.',
 }
 
 // The one answer for several pots that want the same job: the same pay as answering each, and skipping it is fine. The
@@ -138,24 +144,30 @@ function AnswerAll({
             {title}
             <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} />
           </p>
-          <p className="text-sm leading-snug text-ink-soft">{group.note}</p>
-          <ul aria-label={group.list} className="flex flex-wrap gap-1.5 pt-1.5">
-            {quests.filter((quest, index) => quests.findIndex(({ pot_id }) => pot_id === quest.pot_id) === index).map((quest) => {
-              const pot = potOf(quest.pot_id)
-              return (
-                <li key={quest.id} className="max-w-full min-w-0">
-                  <button
-                    type="button"
-                    title={quest.reason}
-                    className="pressable flex min-h-10 max-w-full items-center rounded-full bg-ink/[0.05] px-3 text-sm font-bold [@media(hover:hover)]:hover:bg-ink/[0.09]"
-                    onClick={() => onOpen(quest.pot_id)}
-                  >
-                    <span className="truncate">{beds.get(quest.pot_id) ?? (pot ? chipLabel(pot.plants) : quest.title)}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+          {byCause(quests).map(({ cause, forecast, quests: pots }) => (
+            <div key={cause ?? 'any'} className="grid gap-1.5 pt-1">
+              <p className="text-sm leading-snug text-ink-soft">
+                {forecast && <span className="font-bold text-ink">{forecast}. </span>}
+                {cause ? SHELTER[cause] : group.note}
+              </p>
+              <ul aria-label={forecast ?? group.list} className="flex flex-wrap gap-1.5">
+                {pots.map((quest) => {
+                  const pot = potOf(quest.pot_id)
+                  return (
+                    <li key={quest.id} className="max-w-full min-w-0">
+                      <button
+                        type="button"
+                        className="pressable flex min-h-10 max-w-full items-center rounded-full bg-ink/[0.05] px-3 text-sm font-bold [@media(hover:hover)]:hover:bg-ink/[0.09]"
+                        onClick={() => onOpen(quest.pot_id)}
+                      >
+                        <span className="truncate">{beds.get(quest.pot_id) ?? (pot ? chipLabel(pot.plants) : quest.title)}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
           {all.error && (
             <p role="alert" className="text-sm leading-tight font-bold text-berry">
               {all.error.message}

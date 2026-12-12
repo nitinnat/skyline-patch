@@ -72,7 +72,7 @@ async def read_today(
     quests = await session.execute(
         select(
             Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.reward_coins, Quest.status,
-            Quest.check_back, Plant.name.label("plant_name"),
+            Quest.check_back, Quest.cause, Quest.forecast, Plant.name.label("plant_name"),
         )
         .join(Plant, Plant.id == Quest.plant_id)
         .where(Quest.garden_id == garden.id, Quest.day == synced.today, Quest.status != QuestStatus.expired)
