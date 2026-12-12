@@ -885,24 +885,64 @@ test('facing an indoor pot, the key opens its sheet', () => {
   expect(opened).toHaveBeenCalledExactlyOnceWith(facing.pot.id)
 })
 
-test.each([101, 102, 103])('a tap on indoor pot %i walks him up to it and turns him to it, so the key opens it', (id) => {
+const potOnScreen = (scene: InteriorScene, stage: Stage, id: number) => {
+  const placed = scene.plants.pots.find(({ pot }) => pot.id === id)
+  if (!placed) throw new Error('pot not placed')
+  const { x, y, z } = placed.position
+  stage.scene.updateMatrixWorld()
+  return { placed, at: screenOf(stage, x, y + 0.1, z) }
+}
+
+test.each([101, 102, 103])('a tap on indoor pot %i walks him up to it and turns him to it, so a second tap or the key opens it', (id) => {
   const { scene, stage } = mount()
   const opened = vi.fn()
   offs.push(bridge.on('open-pot', opened))
   const heard = reachOf()
   run(scene, 1)
-  const placed = scene.plants.pots.find(({ pot }) => pot.id === id)
-  if (!placed) throw new Error('pot not placed')
-  const { x, y, z } = placed.position
+  const { placed, at } = potOnScreen(scene, stage, id)
 
-  stage.scene.updateMatrixWorld()
-
-  scene.tap(...screenOf(stage, x, y + 0.1, z))
+  scene.tap(...at)
   run(scene, 6)
   expect(heard.at(-1)).toEqual({ label: placed.pot.plants[0].name })
+  expect(opened).not.toHaveBeenCalled()
 
-  scene.act()
+  scene.tap(...at)
   expect(opened).toHaveBeenCalledExactlyOnceWith(id)
+  scene.act()
+  expect(opened).toHaveBeenNthCalledWith(2, id)
+})
+
+test('a tap on an indoor pot he stands beside but faces away from turns him to it, and opens it only on the next tap', () => {
+  const { scene, stage } = mount(structuredClone(demoFarm), true)
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  const { placed, at } = potOnScreen(scene, stage, 102)
+  const beside = { x: placed.at.x + 1, y: placed.at.y }
+  scene['walker'].stand(beside, FACING.right)
+  scene.tick(1 / 30)
+
+  scene.tap(...at)
+  run(scene, 1)
+  expect(opened).not.toHaveBeenCalled()
+  expect(scene['walker'].heading).toBe(directionTo(scene['walker'].tile, placed.at))
+
+  scene.tap(...at)
+  expect(opened).toHaveBeenCalledExactlyOnceWith(102)
+})
+
+test('arranging, a tap on the indoor pot he faces opens nothing', () => {
+  const { scene, stage } = mount()
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  run(scene, 1)
+  const { at } = potOnScreen(scene, stage, 102)
+  scene.tap(...at)
+  run(scene, 6)
+
+  scene.setArranging(true)
+  scene.tap(...at)
+
+  expect(opened).not.toHaveBeenCalled()
 })
 
 test('while arranging furniture the key does nothing', () => {
@@ -1044,3 +1084,42 @@ test.each(['pointercancel', 'lostpointercapture'])(
     expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
   },
 )
+
+test('on a touch screen, a tap on an indoor pot walks him to it and the next tap opens its sheet', () => {
+  const { stage, finger, run } = start()
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  run(1)
+  stage.scene.updateMatrixWorld()
+  const pot = screenOf(stage, 1.5, 0.15, 5.5)
+  const tap = () => {
+    finger('pointerdown', pot)
+    finger('pointerup', pot)
+  }
+
+  tap()
+  run(6)
+  expect(opened).not.toHaveBeenCalled()
+
+  tap()
+  expect(opened).toHaveBeenCalledExactlyOnceWith(102)
+})
+
+test('arranging, a piece dragged and let go over an indoor pot he faces opens nothing', () => {
+  const { stage, finger, run } = start()
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  run(1)
+  stage.scene.updateMatrixWorld()
+  const pot = screenOf(stage, 1.5, 0.15, 5.5)
+  finger('pointerdown', pot)
+  finger('pointerup', pot)
+  run(6)
+
+  bridge.emit('set-arranging', true)
+  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
+  finger('pointermove', pot)
+  finger('pointerup', pot)
+
+  expect(opened).not.toHaveBeenCalled()
+})

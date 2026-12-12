@@ -17,7 +17,7 @@ import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { keep } from '../world/shared'
 import type { SunPhase } from '../world/sun'
 import { approach as ease, CLEAR, lookFor, type WeatherLook, windEast } from '../world/weatherModel'
-import { IndoorPlants } from './indoorPots'
+import { IndoorPlants, type PlacedPot } from './indoorPots'
 import { FurnishPlacer, type Room } from './furnishPlacer'
 import { Furnishing } from './furnishing'
 import { furnitureBlocks, type Grid, gridOf, type Placed, placedIn, windowOf } from './furniture'
@@ -65,6 +65,7 @@ const LABEL_S = 3
 // Taps on anything standing above this height mean the floor in front of it, this far back toward the camera.
 const FLOOR_TOP = 0.1
 const IN_FRONT = 0.35
+const beside = (tile: Point, to: Point) => Math.max(Math.abs(to.x - tile.x), Math.abs(to.y - tile.y)) === 1
 const tinted = new THREE.Color()
 const dulled = new THREE.Color()
 const seen = new THREE.Vector3()
@@ -499,8 +500,9 @@ export class InteriorScene {
     if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
     if (!hit) return
     const { at, pot } = this.meant(hit)
+    if (pot && this.faces(pot.at)) return bridge.emit('open-pot', pot.pot.id)
     this.goTo(at)
-    this.tapped = pot
+    this.tapped = pot?.at ?? null
     if (!this.walker.moving && !this.walker.destination) this.faceTapped()
   }
 
@@ -511,7 +513,13 @@ export class InteriorScene {
     this.tapped = null
     if (!pot) return
     const { tile } = this.walker
-    if (Math.max(Math.abs(pot.x - tile.x), Math.abs(pot.y - tile.y)) === 1) this.walker.turn(directionTo(tile, pot))
+    if (beside(tile, pot)) this.walker.turn(directionTo(tile, pot))
+  }
+
+  // Standing still beside the pot, turned to it, as the walk a tap on it began leaves him.
+  private faces(pot: Point) {
+    const { tile, moving, destination, heading } = this.walker
+    return !moving && !destination && beside(tile, pot) && heading === directionTo(tile, pot)
   }
 
   private goTo(at: Point) {
@@ -533,16 +541,16 @@ export class InteriorScene {
   }
 
   // The floor tile a tap means, along the ray `floorPoint` has just cast: the one under it, or for a tap on a wall or
-  // on something standing in the room, the floor just in front of it on the side the camera sees. With it, the tile
-  // of the indoor pot the tap landed on, if it landed on one.
-  private meant(floor: THREE.Vector3): { at: Point; pot: Point | null } {
+  // on something standing in the room, the floor just in front of it on the side the camera sees. With it, the
+  // indoor pot the tap landed on, if it landed on one.
+  private meant(floor: THREE.Vector3): { at: Point; pot: PlacedPot | null } {
     const tileOf = ({ x, z }: THREE.Vector3) => ({ x: Math.floor(x), y: Math.floor(z) })
     const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.plants.group])
     if (!first || first.point.y <= FLOOR_TOP) return { at: tileOf(floor), pot: null }
     const { x, z } = first.point
     const apart = (from: { x: number; z: number }) => Math.hypot(from.x - x, from.z - z)
     const pot = this.plants.group.getObjectById(first.object.id)
-      ? this.plants.pots.reduce((near, placed) => (apart(placed.position) < apart(near.position) ? placed : near)).at
+      ? this.plants.pots.reduce((near, placed) => (apart(placed.position) < apart(near.position) ? placed : near))
       : null
     const back = this.raycaster.ray.direction.clone().setY(0).normalize()
     return { at: tileOf(first.point.addScaledVector(back, -IN_FRONT)), pot }
