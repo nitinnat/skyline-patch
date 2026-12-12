@@ -69,7 +69,11 @@ def require_free(spot: Footprint, area: Area, taken: Iterable[Footprint]) -> Non
 async def commit_pot(session: AsyncSession) -> None:
     try:
         await session.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
+        constraint = exc.orig.__cause__.constraint_name
+        if constraint != "uq_pots_area_cell":
+            logger.exception("[commit_pot] constraint=%s", constraint)
+            raise
         raise HTTPException(409, "That spot already has a pot.") from None
 
 

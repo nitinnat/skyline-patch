@@ -61,7 +61,7 @@ async def load_beds(session: AsyncSession, garden: Garden) -> list[Bed]:
         .join(RaisedBed, RaisedBed.decoration_id == OwnedDecoration.id)
         .join(Pot, Pot.id == RaisedBed.pot_id)
         .join(Area, Area.id == Pot.area_id)
-        .where(OwnedDecoration.garden_id == garden.id, Area.removed_at.is_(None))
+        .where(OwnedDecoration.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
         .order_by(OwnedDecoration.id)
     )
     return [Bed(decoration, pot_id, area) for decoration, pot_id, area in rows]
@@ -118,8 +118,13 @@ async def planting_starts(session: AsyncSession, garden: Garden) -> dict[int, St
 
 
 async def require_empty_bed(session: AsyncSession, decoration_id: int) -> None:
+    """Holds the bed's pot, as a planting does, so the bed is put away before a planting or after it and never
+    around one. Call it before the garden row is locked: pots come before the garden in the writers' order."""
     pot_id = await session.scalar(select(RaisedBed.pot_id).where(RaisedBed.decoration_id == decoration_id))
-    if pot_id is not None and await live_plantings(session, [pot_id]):
+    if pot_id is None:
+        return
+    await session.execute(select(Pot.id).where(Pot.id == pot_id).with_for_update(key_share=True))
+    if await live_plantings(session, [pot_id]):
         raise HTTPException(409, "Clear the bed's plantings before putting it away.")
 
 

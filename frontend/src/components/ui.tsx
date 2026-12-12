@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { keysOf } from '../labels'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { ChevronIcon } from './icons'
@@ -120,6 +120,30 @@ export function Select<T extends string>({
   )
 }
 
+const STEPS = new Map([
+  ['ArrowRight', 1],
+  ['ArrowDown', 1],
+  ['ArrowLeft', -1],
+  ['ArrowUp', -1],
+])
+
+// What a radiogroup or tablist promises the keyboard: the arrow keys, Home and End move through its options, round
+// the ends, and choose the one they land on.
+export const arrowKeys = (role: 'radio' | 'tab') => (event: KeyboardEvent<HTMLElement>) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const options = [...event.currentTarget.querySelectorAll<HTMLElement>(`[role="${role}"]:not(:disabled)`)]
+  const at = options.findIndex((option) => option === document.activeElement)
+  const step = STEPS.get(event.key)
+  const to = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : step ? (at + step + options.length) % options.length : -1
+  if (at < 0 || to < 0) return
+  event.preventDefault()
+  options[to].focus()
+  options[to].click()
+}
+
+// One option of such a group is in the Tab order: the chosen one, or the first while none is.
+export const tabStop = (chosen: number, at: number) => (at === Math.max(chosen, 0) ? 0 : -1)
+
 export function Segmented<T extends string>({
   label,
   value,
@@ -144,6 +168,7 @@ export function Segmented<T extends string>({
       aria-disabled={disabled || undefined}
       className="relative grid rounded-[1rem] bg-ink/[0.06] p-1"
       style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
+      onKeyDown={arrowKeys('radio')}
     >
       <span
         aria-hidden
@@ -153,12 +178,13 @@ export function Segmented<T extends string>({
         }
         style={{ width: `calc((100% - 0.5rem) / ${values.length})`, transform: `translateX(${index * 100}%)` }}
       />
-      {values.map((option) => (
+      {values.map((option, at) => (
         <button
           key={option}
           type="button"
           role="radio"
           aria-checked={option === value}
+          tabIndex={tabStop(index, at)}
           aria-label={options[option]}
           disabled={disabled}
           className={

@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.beds.service import fit_bed, keep_bed
+from app.beds.service import fit_bed, keep_bed, keep_bed_pot
 from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.service import reconcile_decorations
 from app.garden.deps import get_area, get_plant, get_pot
@@ -211,11 +211,14 @@ async def update_pot(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> Pot:
+    changes = body.changes()
+    # A bed is covered by hand through its pot's shelter flag; anything else would move or reshape the pot.
+    if changes.keys() - {"sheltered"}:
+        await keep_bed_pot(session, pot)
     area = await session.get_one(Area, pot.area_id)
     others = await lock_area(session, area)
     await lock_pot(session, pot.id)
     del others[pot.id]
-    changes = body.changes()
     moved = changes.get("sheltered", pot.sheltered) != pot.sheltered
     for field, value in changes.items():
         setattr(pot, field, value)
@@ -267,6 +270,7 @@ async def create_plantings(
 async def delete_pot(
     pot: Pot = Depends(get_pot), session: AsyncSession = Depends(get_session), now: datetime = Depends(get_now)
 ) -> None:
+    await keep_bed_pot(session, pot)
     await lock_pot(session, pot.id)
     await remove_pots(session, Pot.id == pot.id, now)
     await session.commit()

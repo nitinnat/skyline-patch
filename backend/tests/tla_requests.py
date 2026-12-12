@@ -12,7 +12,8 @@ from tests.tla import canonical, replays
 
 def whole_requests(graph: dict, locks: tuple[str, ...] = ()) -> dict:
     """The graph between the states where no request is under way, without `tx` and the `locks` variables. A request
-    that ends where it began, refused, is left out, so the code must leave the state unchanged there."""
+    that ends where it began, refused, is left out, so the code must leave the state unchanged there. One the spec
+    refuses everywhere would then never be tried, so it stays, as a step from each state to itself."""
     states = graph["states"]
     steps: list[list[tuple[dict, int]]] = [[] for _ in states]
     for source, action, target in graph["transitions"]:
@@ -28,11 +29,14 @@ def whole_requests(graph: dict, locks: tuple[str, ...] = ()) -> dict:
 
     resting = [index for index in range(len(states)) if at_rest(index)]
     number = {index: at for at, index in enumerate(resting)}
-    transitions = [
-        [number[source], {name: value for name, value in action.items() if name != "tx"}, number[end]]
+    requests = [
+        (number[source], {name: value for name, value in action.items() if name != "tx"}, number[settled(target, action.get("tx"))])
         for source in resting
         for action, target in steps[source]
-        if (end := settled(target, action.get("tx"))) != source
+    ]
+    accepted = {canonical(action) for source, action, end in requests if end != source}
+    transitions = [
+        [source, action, end] for source, action, end in requests if end != source or canonical(action) not in accepted
     ]
     return {
         "spec": graph["spec"],
