@@ -12,7 +12,8 @@ export const FADE_MS = 420
 // The game's one running scene, the farm or a building's inside, and the fade between them. It keeps what the page last
 // sent, so the scene it starts after a fade begins in step with the page, and says when the veil is down (`veiled`),
 // from the start of a fade until it has lifted. Arranging the farm or placing a decoration from inside walks the
-// gardener back out, and placing furniture walks him into the cottage, out of the shed or the shop first.
+// gardener back out, and placing furniture walks him into the cottage, out of the shed or the shop first. Asked for
+// mid-fade, either walk waits for the swap, and the one asked for last wins.
 export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
   const kept: {
     farm: FarmOut
@@ -31,7 +32,9 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   let stop = startFarm(parent, farm, where, start)
   let timer = 0
   let lifting = 0
-  let then = false
+  // The walk queued behind the fade, and after the swap the one about to begin.
+  let then: 'cottage' | 'farm' | null = null
+  let next: typeof then = null
   const veil = document.createElement('div')
   veil.className = 'absolute inset-0 bg-[#1b1512] transition-opacity duration-[420ms] ease-(--ease-in-out)'
   const fade = (dark: boolean) => {
@@ -73,26 +76,38 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }
     parent.append(veil)
     replay()
-    const queued = then
-    then = false
-    timer = window.setTimeout(() => (queued ? toCottage() : fade(false)), 30)
+    next = then
+    then = null
+    timer = window.setTimeout(() => {
+      if (next === 'cottage') toCottage()
+      else if (next === 'farm') toFarm()
+      else fade(false)
+    }, 30)
   }
   // Mid-fade or inside another building, the walk into the cottage waits for the next swap.
   const toCottage = () => {
     const elsewhere = state.kind === 'inside' && state.at !== 'cottage'
-    then = elsewhere || state.kind === 'leaving' || (state.kind === 'entering' && state.to !== 'cottage')
+    const waits = elsewhere || state.kind === 'leaving' || (state.kind === 'entering' && state.to !== 'cottage')
+    then = waits ? 'cottage' : null
+    next = null
     send(elsewhere ? { type: 'leave' } : { type: 'enter', to: 'cottage' })
+  }
+  // While he is walking in, the walk back out waits for the swap.
+  const toFarm = () => {
+    then = state.kind === 'entering' ? 'farm' : null
+    next = null
+    send({ type: 'leave' })
   }
 
   const offs = [
     bridge.on('set-farm', (next) => (kept.farm = next)),
     bridge.on('set-edit-mode', (on) => {
       kept.editing = on
-      if (on) send({ type: 'leave' })
+      if (on) toFarm()
     }),
     bridge.on('set-place-mode', (mode) => {
       kept.placing = mode
-      if (mode) send({ type: 'leave' })
+      if (mode) toFarm()
     }),
     bridge.on('set-furnish-mode', (mode) => {
       kept.furnishing = mode
@@ -106,7 +121,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     bridge.on('sheet-today', (open) => (kept.sheetToday = open)),
     bridge.on('set-view-inset', (inset) => (kept.inset = inset)),
     bridge.on('enter-building', (to) => send({ type: 'enter', to })),
-    bridge.on('leave-building', () => send({ type: 'leave' })),
+    bridge.on('leave-building', toFarm),
   ]
   return () => {
     offs.forEach((off) => off())
