@@ -5,7 +5,7 @@ import { bridge } from '../farm/bridge'
 import { demoFarm, demoGreenhouseFarm, demoWeatherNow } from '../test/handlers'
 import { drawnFreed, freedUnder } from '../test/resources'
 import type { Stage } from '../world'
-import { InteriorScene } from './InteriorScene'
+import { InteriorScene, startInterior } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
 import { SHADOW_ONLY } from './shell'
@@ -848,6 +848,26 @@ test('facing an indoor pot, the key opens its sheet', () => {
   expect(opened).toHaveBeenCalledExactlyOnceWith(facing.pot.id)
 })
 
+test.each([101, 102, 103])('a tap on indoor pot %i walks him up to it and turns him to it, so the key opens it', (id) => {
+  const { scene, stage } = mount()
+  const opened = vi.fn()
+  offs.push(bridge.on('open-pot', opened))
+  const heard = reachOf()
+  run(scene, 1)
+  const placed = scene.plants.pots.find(({ pot }) => pot.id === id)
+  if (!placed) throw new Error('pot not placed')
+  const { x, y, z } = placed.position
+
+  stage.scene.updateMatrixWorld()
+
+  scene.tap(...screenOf(stage, x, y + 0.1, z))
+  run(scene, 6)
+  expect(heard.at(-1)).toEqual({ label: placed.pot.plants[0].name })
+
+  scene.act()
+  expect(opened).toHaveBeenCalledExactlyOnceWith(id)
+})
+
 test('while arranging furniture the key does nothing', () => {
   const { scene } = mount(structuredClone(demoFarm), true)
   const leave = vi.fn()
@@ -860,4 +880,141 @@ test('while arranging furniture the key does nothing', () => {
   run(scene, 1)
 
   expect(leave).not.toHaveBeenCalled()
+})
+
+function start(state: Partial<Parameters<typeof startInterior>[4]> = {}) {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  canvas.setPointerCapture = () => {}
+  const stage = fakeStage()
+  let tick = (_dt: number) => {}
+  stage.onTick = (each) => {
+    tick = each
+    return () => {}
+  }
+  const theatre = { canvas, stage: () => stage, dispose() {} }
+  const where = { latitude: 40, longitude: -100 }
+  offs.push(startInterior(theatre, 'cottage', structuredClone(demoFarm), where, { furnishing: null, arranging: false, season: 'summer', ...state }))
+  return {
+    stage,
+    finger: (type: string, [clientX, clientY]: readonly [number, number], pointerId = 1) =>
+      canvas.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId, button: 0, pointerType: 'touch' })),
+    run(seconds: number) {
+      for (let t = 0; t < seconds; t += 1 / 30) tick(1 / 30)
+    },
+  }
+}
+
+const dropsHeard = () => {
+  const drops = vi.fn()
+  offs.push(bridge.on('furnish-drop', drops))
+  return drops
+}
+
+test('indoors a walk key is let go by the key it is, whatever character its release reports', () => {
+  const { stage, run } = start()
+  run(1)
+  const from = hero(stage)?.z ?? 0
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', cancelable: true }))
+  run(0.2)
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: '∑', code: 'KeyW' }))
+  run(2)
+
+  expect(hero(stage)?.z).toBeCloseTo(from - 1)
+})
+
+test('indoors a walk key held as the window loses focus is let go, and its release elsewhere is never waited for', () => {
+  const { stage, run } = start()
+  run(1)
+  const from = hero(stage)?.z ?? 0
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', cancelable: true }))
+  run(0.2)
+  window.dispatchEvent(new Event('blur'))
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', cancelable: true }))
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp', code: 'ArrowUp' }))
+  run(2)
+
+  expect(hero(stage)?.z).toBeCloseTo(from - 1)
+})
+
+test('arranging, another finger lifting does not put the dragged piece down, and the finger that picked it up does', () => {
+  const { stage, finger, run } = start({ arranging: true })
+  const drops = dropsHeard()
+  run(1)
+  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
+  finger('pointermove', screenOf(stage, 5.5, 0, 2.5))
+
+  finger('pointerup', [700, 500], 2)
+  expect(drops).not.toHaveBeenCalled()
+
+  finger('pointerup', screenOf(stage, 5.5, 0, 2.5))
+  expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
+})
+
+test('arranging, a second finger touching the room does not take the dragged piece from the first', () => {
+  const { stage, finger, run } = start({ arranging: true })
+  const drops = dropsHeard()
+  run(1)
+  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
+  finger('pointermove', screenOf(stage, 6.5, 0, 2.5))
+
+  finger('pointerdown', [700, 500], 2)
+  finger('pointermove', [690, 480], 2)
+  finger('pointerup', [690, 480], 2)
+  finger('pointermove', screenOf(stage, 5.5, 0, 2.5))
+  finger('pointerup', screenOf(stage, 5.5, 0, 2.5))
+
+  expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
+})
+
+test('a cancelled touch ends the drag of a preview, and its later moves no longer carry it', () => {
+  const { stage, finger, run } = start({ furnishing: { id: 4, turns: 1, at: null } })
+  const aims = vi.fn()
+  offs.push(bridge.on('furnish-aim', aims))
+  run(1)
+  finger('pointerdown', screenOf(stage, 4.5, 0, 3))
+  finger('pointerup', screenOf(stage, 4.5, 0, 3))
+  finger('pointerdown', screenOf(stage, 4.5, 0, 3))
+  finger('pointermove', screenOf(stage, 5.5, 0, 3))
+  expect(aims).toHaveBeenLastCalledWith({ at: { x: 5, y: 2, turns: 1 }, fits: true })
+
+  finger('pointercancel', screenOf(stage, 5.5, 0, 3))
+  finger('pointermove', screenOf(stage, 4.5, 0, 3))
+
+  expect(aims).toHaveBeenLastCalledWith({ at: { x: 5, y: 2, turns: 1 }, fits: true })
+})
+
+test('arranging, a cancelled touch puts the piece down where it last fitted, and its later moves no longer carry it', () => {
+  const { stage, finger, run } = start({ arranging: true })
+  const drops = dropsHeard()
+  run(1)
+  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
+  finger('pointermove', screenOf(stage, 5.5, 0, 2.5))
+
+  finger('pointercancel', screenOf(stage, 5.5, 0, 2.5))
+  finger('pointermove', screenOf(stage, 6.5, 0, 2.5))
+  finger('pointerup', screenOf(stage, 6.5, 0, 2.5))
+
+  expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
+})
+
+test('arranging, a touch cancelled over the spot a piece came from puts it back, free to be picked up again', () => {
+  const { stage, finger, run } = start({ arranging: true })
+  const drops = dropsHeard()
+  run(1)
+  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
+  finger('pointermove', screenOf(stage, 5.5, 0, 2.5))
+  finger('pointermove', screenOf(stage, 2.5, 0, 3.5))
+
+  finger('pointercancel', screenOf(stage, 2.5, 0, 3.5))
+  run(2)
+  expect(drops).not.toHaveBeenCalled()
+
+  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5), 2)
+  finger('pointermove', screenOf(stage, 5.5, 0, 2.5), 2)
+  finger('pointerup', screenOf(stage, 5.5, 0, 2.5), 2)
+  expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
 })
