@@ -95,6 +95,17 @@ test('a tinted shelf keeps its name stuck over all its pieces, painted in its ow
   }
 })
 
+test('each Cottage shelf keeps its name stuck over all its pieces', async () => {
+  const user = userEvent.setup()
+  const page = shop(1000)
+
+  await user.click(page.getByRole('radio', { name: 'Cottage' }))
+
+  for (const name of ['Furniture', 'Rugs', 'For the walls', 'Curtains']) {
+    expect(page.getByRole('heading', { name }).parentElement).toBe(page.getByRole('region', { name }))
+  }
+})
+
 test('vegetable beds have their own section, told apart from the decorative raised bed', () => {
   const page = shop(1000, { farm: { ...demoFarm, catalogue: [...demoFarm.catalogue, ...BED_ITEMS], coins: 1000, level: 10 } })
 
