@@ -7,7 +7,7 @@ import { useFarm, useToday } from '../api/queries'
 import type { FarmBed, FarmOut, PickedOut, PlantingIn, TodayPot } from '../api/types'
 import { bridge } from '../farm/bridge'
 import { bedQuests, CROPS, plantedBeds, planting as plantingOf, todayPot } from '../test/beds'
-import { demoFarm, demoJournal, demoPostcards, demoToday, server } from '../test/handlers'
+import { demoAction, demoFarm, demoJournal, demoPhoto, demoPostcards, demoToday, server } from '../test/handlers'
 import { BedSheet } from './BedSheet'
 
 vi.mock('../farm/postcard', async (original) => ({
@@ -509,7 +509,7 @@ test('a bed of sixteen plantings opens its journals under the bed’s name and s
   expect(panel.getByText('16 plantings · 200 plants')).toBeInTheDocument()
   const rows = within(panel.getByRole('region', { name: 'Plants' })).getAllByRole('button')
   expect(rows).toHaveLength(16)
-  expect(rows[0]).toHaveAccessibleName('Tomato Growing · 2 plants')
+  expect(rows[0]).toHaveAccessibleName('Tomato Growing · 2 plants · Jan 10')
   expect(rows[0]).toHaveAttribute('aria-expanded', 'false')
   expect(stagePickers()).toHaveLength(0)
   expect(panel.queryByRole('region', { name: /harvest$/ })).toBeNull()
@@ -521,7 +521,7 @@ test('a bed of sixteen plantings opens its journals under the bed’s name and s
 
   await user.click(rows[6])
   expect(rows[0]).toHaveAttribute('aria-expanded', 'false')
-  expect(rows[6]).toHaveAccessibleName('Radish Growing · 32 plants')
+  expect(rows[6]).toHaveAccessibleName('Radish 32 plants over 2 squares · Sown Jan 10')
   expect(stagePickers()).toHaveLength(1)
   expect(panel.getByRole('radiogroup', { name: 'Radish stage' })).toBeInTheDocument()
   expect(panel.getByRole('region', { name: 'Radish harvest' })).toBeInTheDocument()
@@ -604,9 +604,53 @@ test('a planting cleared from its row leaves the list, and a bed cleared of its 
 
   await clear()
   await waitFor(() => expect(rows()).toHaveLength(1))
-  expect(rows()[0]).toHaveAccessibleName('Tomato Growing · 2 plants')
+  expect(rows()[0]).toHaveAccessibleName('Tomato Growing · 2 plants · Jan 10')
+  expect(rows()[0]).toHaveFocus()
   await clear()
 
   expect(await panel.findByText('Nothing grows in this bed. Tap its squares to plant.')).toBeInTheDocument()
+  expect(panel.getByRole('heading', { name: 'Plants' })).toHaveFocus()
   expect(removed).toHaveBeenCalledTimes(2)
+})
+
+test('a note written in the bed’s panel goes with its next answer, and a photo of the whole bed goes to its history', async () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const answered: unknown[] = []
+  const photos = vi.fn()
+  server.use(
+    http.post('/api/quests/:id/complete', async ({ request }) => {
+      answered.push(await request.json())
+      return HttpResponse.json(demoAction)
+    }),
+    http.post('/api/pots/:id/photo', ({ params }) => {
+      photos(Number(params.id))
+      return HttpResponse.json(demoPhoto)
+    }),
+  )
+  open(farm, bed)
+  const user = userEvent.setup()
+  const panel = await journals(user)
+
+  await user.click(panel.getByRole('button', { name: 'Add a note' }))
+  await user.type(panel.getByRole('textbox', { name: 'Note (optional)' }), 'Holes in the lower leaves')
+  await user.click(within(panel.getByRole('group', { name: 'Look in on the Tomato' })).getByRole('button', { name: "Something's off" }))
+  await vi.waitFor(() => expect(answered).toEqual([{ answer: 'something_off', note: 'Holes in the lower leaves' }]))
+  await waitFor(() => expect(panel.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue(''))
+
+  await user.upload(panel.getByLabelText('Add photo'), new File(['x'], 'bed.png', { type: 'image/png' }))
+  await vi.waitFor(() => expect(photos).toHaveBeenCalledWith(bed.pot_id))
+})
+
+test('the bed’s watering says when it was watered today', async () => {
+  const farm = plantedBeds(demoFarm)
+  server.use(
+    http.get('/api/pots/:id/history', () =>
+      HttpResponse.json([{ id: 1, action: 'watered', note: null, photo_url: null, plant_name: null, created_at: `${DAY}T15:00:00Z` }]),
+    ),
+  )
+  open(farm, farm.beds[0])
+  const panel = await journals(userEvent.setup())
+
+  expect(await within(panel.getByRole('group', { name: 'Water the Vegetable bed' })).findByText('Watered today.')).toBeInTheDocument()
 })

@@ -1,15 +1,17 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { BedPlanting, FarmBed, Quest, TodayPlant, TodayPot } from '../api/types'
 import { ChevronIcon, JournalIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
 import { Button, Confirm, ErrorText, Pill } from '../components/ui'
 import { type Answer, type CareEvents, HarvestCard, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
-import { History } from '../garden/History'
+import { History, useWateredToday } from '../garden/History'
 import { JournalSheet } from '../garden/Journal'
+import { PhotoInput } from '../garden/PhotoInput'
 import { ShelterSwitch, StageSelect } from '../garden/PotSettings'
-import { Expected } from '../garden/PotSheet'
+import { Expected, NoteField } from '../garden/PotSheet'
 import { count, STAGE_LABELS } from '../labels'
+import { reducedMotion } from '../world/motion'
 import { CropMark } from './CropMark'
 
 const dateLabel = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -21,11 +23,19 @@ export function plantingsLabel(bed: FarmBed) {
   return `${count(bed.plantings.length, 'planting')}${plants ? ` · ${count(plants, 'plant')}` : ''}`
 }
 
-export function BedQuests({ pot, quests, ...events }: CareEvents & { pot: TodayPot; quests: Quest[] }) {
-  const care = useCare(pot.id, events)
+export function BedQuests({
+  pot,
+  quests,
+  note,
+  onNoted,
+  wateredToday,
+  ...events
+}: CareEvents & { pot: TodayPot; quests: Quest[]; note?: string; onNoted?: () => void; wateredToday?: boolean }) {
+  const care = useCare(pot.id, events, onNoted)
   const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
   const water = open.find((quest) => quest.kind === 'water')
-  const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) => care.mutate({ answer: choice, note: null, from, kind: quest.kind })
+  const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) =>
+    care.mutate({ answer: choice, note: note?.trim() || null, from, kind: quest.kind })
   return (
     <section aria-label="Care" className="grid gap-3">
       {open
@@ -48,6 +58,7 @@ export function BedQuests({ pot, quests, ...events }: CareEvents & { pot: TodayP
         mark="water"
         title={water ? water.title : 'Watering'}
         reason={water ? water.reason : 'The whole bed is watered as one. Log it whenever you water.'}
+        note={wateredToday ? 'Watered today.' : undefined}
         reward={water?.reward_coins}
         answers={waterAnswers(pot.id)}
         pending={care.isPending}
@@ -61,17 +72,18 @@ export function BedQuests({ pot, quests, ...events }: CareEvents & { pot: TodayP
 
 type Grown = { plant: TodayPlant; planting: BedPlanting }
 
-function PlantingDetail({ pot, plant, planting, onToast }: Grown & { pot: TodayPot } & Pick<CareEvents, 'onToast'>) {
-  const [journal, setJournal] = useState(false)
+function plantingLine(planting: BedPlanting) {
   const sown = planting.sown_on && `Sown ${dateLabel(planting.sown_on)}`
   const out = planting.planted_out_on && dateLabel(planting.planted_out_on)
   const started = sown && out ? `${sown}, planted out ${out}` : (sown ?? `Planted out ${out}`)
+  return `${count(planting.count, 'plant')} over ${count(planting.w * planting.h, 'square')} · ${started}`
+}
+
+function PlantingDetail({ pot, plant, planting, onToast }: Grown & { pot: TodayPot } & Pick<CareEvents, 'onToast'>) {
+  const [journal, setJournal] = useState(false)
   return (
     <>
-      <p className="text-sm text-ink-soft">
-        {count(planting.count, 'plant')} over {count(planting.w * planting.h, 'square')} · {started}
-      </p>
-      <StageSelect potId={pot.id} plant={plant} />
+      <StageSelect potId={pot.id} plant={plant} caption="Stage" />
       <Expected plant={plant} />
       {plant.harvest && <HarvestCard potId={pot.id} plant={plant} harvest={plant.harvest} planting={planting.count} onToast={onToast} />}
       <div className="flex flex-wrap gap-2">
@@ -99,18 +111,24 @@ export function PlantingCard({ bed, pot, plant, onToast }: { bed: FarmBed; pot: 
         {plant.name}
         {plant.variety && <span className="font-semibold text-ink-soft">{` ${plant.variety}`}</span>}
       </p>
+      <p className="text-sm text-ink-soft">{plantingLine(planting)}</p>
       <PlantingDetail pot={pot} plant={plant} planting={planting} onToast={onToast} />
     </section>
   )
 }
 
 function PlantRow({ pot, plant, planting, open, onToggle, onToast }: Grown & { pot: TodayPot; open: boolean; onToggle: () => void } & Pick<CareEvents, 'onToast'>) {
+  const row = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (open) row.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' })
+  }, [open])
+  const started = planting.sown_on ?? planting.planted_out_on
   return (
-    <li className={'grid transition-colors duration-200 ' + (open ? 'bg-paper' : '')}>
+    <li ref={row} className={'grid transition-colors duration-200 ' + (open ? 'bg-paper' : '')}>
       <button
         type="button"
         aria-expanded={open}
-        className="flex min-h-12 items-center gap-3 px-2.5 py-1 text-left transition-colors duration-150 -outline-offset-3 hover:bg-paper active:bg-floor/70"
+        className="flex min-h-11 items-center gap-3 px-2.5 py-1 text-left transition-colors duration-150 -outline-offset-3 hover:bg-paper active:bg-floor/70"
         onClick={onToggle}
       >
         <span className="relative size-9 shrink-0 overflow-hidden rounded-[0.55rem] bg-[#7a5638]">
@@ -122,7 +140,7 @@ function PlantRow({ pot, plant, planting, open, onToggle, onToast }: Grown & { p
             {plant.variety && <span className="font-semibold text-ink-soft">{` ${plant.variety}`}</span>}
           </span>{' '}
           <span className="tabular truncate text-sm font-semibold text-ink-soft">
-            {STAGE_LABELS[plant.stage]} · {count(planting.count, 'plant')}
+            {open ? plantingLine(planting) : `${STAGE_LABELS[plant.stage]} · ${count(planting.count, 'plant')}${started ? ` · ${dateLabel(started)}` : ''}`}
           </span>
         </span>
         <ChevronIcon
@@ -139,7 +157,6 @@ function PlantRow({ pot, plant, planting, open, onToggle, onToast }: Grown & { p
   )
 }
 
-// A bed's care, its shelter and its plantings as a list, each opening to its own stage, harvest and journal.
 export function BedCareSheet({
   bed,
   day,
@@ -148,9 +165,20 @@ export function BedCareSheet({
   ...care
 }: CareEvents & { bed: FarmBed; pot: TodayPot; quests: Quest[]; day: string; timezone: string; onClose: () => void }) {
   const { pot, quests } = care
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<{ id: number; at: number } | null>(null)
+  const [draft, setDraft] = useState('')
+  const wateredToday = useWateredToday(pot.id, day, timezone)
   const heading = useId()
-  const grown = bed.plantings.flatMap((planting) => pot.plants.filter(({ id }) => id === planting.plant_id).map((plant) => ({ plant, planting })))
+  const title = useRef<HTMLHeadingElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const grown = bed.plantings.flatMap((planting) => {
+    const plant = pot.plants.find(({ id }) => id === planting.plant_id)
+    return plant ? [{ plant, planting }] : []
+  })
+  const gone = open !== null && !grown.some(({ plant }) => plant.id === open.id)
+  useEffect(() => {
+    if (gone) (list.current?.querySelectorAll<HTMLElement>(':scope > li > button')[open.at] ?? title.current)?.focus()
+  }, [gone, open])
   const subtitle = (
     <div className="flex flex-wrap gap-1.5">
       <Pill className="bg-leaf/12 text-leaf-deep">{plantingsLabel(bed)}</Pill>
@@ -160,25 +188,26 @@ export function BedCareSheet({
   return (
     <Sheet title={`${bed.name}, ${bedSize(bed)}`} subtitle={subtitle} snap onClose={onClose}>
       <div className="grid content-start gap-4">
-        <BedQuests {...care} />
-        <ShelterSwitch
-          pot={pot}
-          asked={quests.some(({ pot_id, status, kind }) => pot_id === pot.id && status === 'open' && (kind === 'protect' || kind === 'bring_out'))}
-        />
+        <BedQuests {...care} note={draft} onNoted={() => setDraft('')} wateredToday={wateredToday} />
+        <ShelterSwitch pot={pot} quests={quests} />
+        <div className="grid grid-cols-2 gap-x-2">
+          <NoteField value={draft} onChange={setDraft} />
+          <PhotoInput potId={pot.id} />
+        </div>
         <section aria-labelledby={heading} className="grid gap-2">
-          <h4 id={heading} className="text-lg font-semibold">
+          <h4 ref={title} id={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
             Plants
           </h4>
           {grown.length ? (
-            <ul className="divide-y divide-line overflow-hidden rounded-card bg-cream shadow-chip ring-1 ring-line">
-              {grown.map(({ plant, planting }) => (
+            <ul ref={list} className="divide-y divide-line overflow-hidden rounded-card bg-cream shadow-chip ring-1 ring-line">
+              {grown.map(({ plant, planting }, at) => (
                 <PlantRow
                   key={plant.id}
                   pot={pot}
                   plant={plant}
                   planting={planting}
-                  open={open === plant.id}
-                  onToggle={() => setOpen(open === plant.id ? null : plant.id)}
+                  open={open?.id === plant.id}
+                  onToggle={() => setOpen(open?.id === plant.id ? null : { id: plant.id, at })}
                   onToast={care.onToast}
                 />
               ))}

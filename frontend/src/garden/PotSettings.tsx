@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { invalidateGarden, invalidateHistory } from '../api/queries'
-import type { Stage, TodayPlant, TodayPot } from '../api/types'
+import type { Quest, Stage, TodayPlant, TodayPot } from '../api/types'
 import { ShelterIcon, StageIcon } from '../components/icons'
 import { ErrorText, Segmented, Toggle } from '../components/ui'
 import { milestones } from '../farm/milestones'
@@ -22,7 +22,7 @@ function usePotChange<Variables, Result>(
   })
 }
 
-export function StageSelect({ potId, plant }: { potId: number; plant: TodayPlant }) {
+export function StageSelect({ potId, plant, caption }: { potId: number; plant: TodayPlant; caption?: string }) {
   const restage = usePotChange(
     potId,
     (stage: Stage) => api.updatePlant(plant.id, { stage }),
@@ -32,7 +32,7 @@ export function StageSelect({ potId, plant }: { potId: number; plant: TodayPlant
   return (
     <div className="grid gap-1.5">
       <p aria-hidden className="text-[0.8125rem] font-bold text-ink-soft">
-        {label}
+        {caption ?? label}
       </p>
       <Segmented
         label={label}
@@ -47,8 +47,11 @@ export function StageSelect({ potId, plant }: { potId: number; plant: TodayPlant
   )
 }
 
-export function ShelterSwitch({ pot, asked }: { pot: TodayPot; asked: boolean }) {
+export function ShelterSwitch({ pot, quests }: { pot: TodayPot; quests: Quest[] }) {
   const shelter = usePotChange(pot.id, (sheltered: boolean) => api.updatePot(pot.id, { sheltered }))
+  const asked = quests.some(
+    ({ pot_id, status, kind }) => pot_id === pot.id && status === 'open' && (kind === 'protect' || kind === 'bring_out'),
+  )
   return (
     <>
       <Toggle
