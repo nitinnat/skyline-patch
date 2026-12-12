@@ -2333,3 +2333,28 @@ test('leaving the farm and coming back draws the authored trees at once, never t
   expect(trees(back.stage)).toEqual(standing)
   expect(standing.filter((name) => /trunk|crown|pine-\d|limbs/.test(name))).toEqual([])
 })
+
+test('once a retried balcony kit arrives, the next landscaping lays the farm path and the walkway authored together', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  const files = { open: false }
+  vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) =>
+    files.open && path.startsWith('models/yards/') ? new Response(new Uint8Array(readFileSync(`public/${path}`))) : new Response(null, { status: 404 }),
+  )
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const [{ FarmScene3D: Fresh }, { loadYardModels }] = await Promise.all([import('./FarmScene3D'), import('./yardModels')])
+  const stage = fakeStage()
+  const farm = structuredClone(demoFarm)
+  const scene = new Fresh(stage, document.createElement('canvas'), farm, { season: 'summer', progress: 0.5, mix: only('summer') })
+  offs.push(() => scene.dispose())
+  const gravel = (...xs: number[]) => ({ ...farm, landscape: xs.map((x) => ({ x, y: 20, layer: 'ground' as const, kind: 'gravel' })) })
+  await loadYardModels()
+  files.open = true
+  scene.setFarm(gravel(20))
+  await loadYardModels()
+  scene.setFarm(gravel(20, 21))
+
+  expect(stage.scene.getObjectByName('farm-path')).toBeDefined()
+  expect(stage.scene.getObjectByName('balcony-floor')).toBeDefined()
+  expect(stage.scene.getObjectByName('decking')).toBeUndefined()
+})
