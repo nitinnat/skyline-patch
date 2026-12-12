@@ -257,7 +257,7 @@ function inFlower(geometry: THREE.BufferGeometry, color: number) {
 // The authored cottage's parts under the nodes named in `layers` ('' for the cottage itself), merged into one painted
 // body casting one shadow and one mesh for each glow, or undefined while its model is not loaded. From the chimney on,
 // the windows glow with the hearth.
-function authored(glow: Glow, layers: string[], level: number, season: Season) {
+function authored(glow: Glow, layers: string[], { level, season }: HomeLook) {
   const asset = buildingAsset('cottage')
   if (!asset) return undefined
   const roles = new Map<string, THREE.BufferGeometry[]>()
@@ -293,11 +293,12 @@ export function builtCottage(building: PlannedBuilding, glow: Glow, { level, sea
 }
 
 export const cottage = (building: PlannedBuilding, glow: Glow, look: HomeLook) =>
-  authored(glow, ['', ...UPGRADE_NODES.slice(0, look.level)], look.level, look.season) ?? builtCottage(building, glow, look)
+  authored(glow, ['', ...UPGRADE_NODES.slice(0, look.level)], look) ?? builtCottage(building, glow, look)
 
 // One upgrade alone, for the moment it is built; the cottage is drawn whole with it once it has settled.
-export function upgradeModel(building: PlannedBuilding, glow: Glow, { level, season }: HomeLook) {
-  const model = authored(glow, [UPGRADE_NODES[level - 1]], level, season)
+export function upgradeModel(building: PlannedBuilding, glow: Glow, look: HomeLook) {
+  const { level, season } = look
+  const model = authored(glow, [UPGRADE_NODES[level - 1]], look)
   if (model) return model
   const group = new THREE.Group()
   UPGRADES[level - 1](group, frameOf(building), glow, season)

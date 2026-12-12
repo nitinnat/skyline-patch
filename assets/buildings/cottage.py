@@ -67,7 +67,7 @@ for wall in (east, west):
     wall.panel(*vent, -.04, lit(TRIM, .35))
     wall.reveal(*vent, .04, TRIM)
     for k in range(4):
-        wall.box((.24, .03, .05), HD, vent[1] + .04 + k * .065, -.035, TRIM, tilt=0, skip=("-z", "-x", "+x"), shade=(.7, 1.05))
+        wall.box((.24, .03, .05), HD, vent[1] + .04 + k * .065, -.035, TRIM, skip=("-z", "-x", "+x"), shade=(.7, 1.05))
     wall.box((.36, .05, .04), HD, vent[1] - .025, .01, TRIM, bevel=.01)
     wall.box((.36, .05, .04), HD, vent[3] + .025, .01, TRIM, bevel=.01)
     wall.box((D + .08, .07, .05), D / 2, BASE + .035, .028, TRIM, bevel=.014, spread=.03)
@@ -96,10 +96,10 @@ front.box((x1 - x0 + .36, .035, .085), middle, y1 + .125, .012, TRIM, bevel=.01,
 front.box((x1 - x0 - .03, y1 - y0 - .015, .035), middle, (y0 + y1) / 2, -deep, DOOR, bevel=.008, shade=(.86, 1.04))
 for column in (-1, 1):
     for low, high in ((y0 + .12, y0 + .62), (y0 + .74, y1 - .12)):
-        front.box((.25, high - low, .014), middle + column * .18, (low + high) / 2, .0, lit(DOOR, 1.1), bevel=.012, skip=("-z",))
+        front.box((.25, high - low, .014), middle + column * .18, (low + high) / 2, 0, lit(DOOR, 1.1), bevel=.012, skip=("-z",))
         front.panel(middle + column * .18 - .1, low + .05, middle + column * .18 + .1, high - .05, .016, lit(DOOR, .96), (1.06, .9))
-front.box((.035, .14, .012), x1 - .1, y0 + .74, .0, BRASS)
-front.box((.05, .05, .045), x1 - .1, y0 + .72, .0, BRASS, bevel=.016)
+front.box((.035, .14, .012), x1 - .1, y0 + .74, 0, BRASS)
+front.box((.05, .05, .045), x1 - .1, y0 + .72, 0, BRASS, bevel=.016)
 cottage.box((1.05, .2, .34), (0, .1, HD + .17), STONES[2], bevel=.03, skip=("-y",), shade=(.82, 1.05))
 
 LAMP = (HW + .6, 1.5)
@@ -118,6 +118,7 @@ cottage.anchor("Light", front.at(LAMP[0], LAMP[1] + .1, .7))
 # Level one: board shutters beside both front windows, and a box of flowers under each. The greens and the blooms are
 # separate parts, so the game can paint them the season's colours.
 cottage.layer = "WindowBoxes"
+facing = (front.out * .6 + UP).normalized()
 for x0, y0, x1, y1 in panes:
     centre = (x0 + x1) / 2
     for side in (-1, 1):
@@ -130,10 +131,10 @@ for x0, y0, x1, y1 in panes:
             front.box((.1, .02, .01), x - side * .09, y, .065, IRON)
         front.box((.03, .6, .02), x, (y0 + y1) / 2, .045, SAGE_DARK, tilt=side * .42, bevel=.006)
     front.box((.92, .2, .22), centre, .84, .01, SAGE, bevel=.016, shade=(.78, 1.04))
-    front.box((.96, .03, .24), centre, .955, .0, lit(SAGE, 1.06), bevel=.008)
+    front.box((.96, .03, .24), centre, .955, 0, lit(SAGE, 1.06), bevel=.008)
     front.box((.86, .02, .18), centre, .96, .03, SOIL, skip=("-y",))
     for out in (-.34, .34):
-        front.box((.05, .12, .12), centre + out, .69, .0, SAGE_DARK, bevel=.008)
+        front.box((.05, .12, .12), centre + out, .69, 0, SAGE_DARK, bevel=.008)
     for k in range(26):
         x = centre - .41 + .82 * (k + pick.uniform(.1, .9)) / 26
         base = front.at(x, .97, .07 + .09 * (k % 3) / 2 + pick.uniform(-.02, .02))
@@ -150,19 +151,17 @@ for x0, y0, x1, y1 in panes:
     for k in range(11):
         x = centre - .38 + .76 * (k + pick.uniform(.2, .8)) / 11
         head = front.at(x, 1.03 + pick.uniform(0, .09), .09 + pick.uniform(-.04, .05))
-        front_face = front.out * .6 + UP
-        front_face.normalize()
-        across = front_face.cross(front.right).normalized()
+        across = facing.cross(front.right).normalized()
         petals = 5
         ring = [head + (front.right * cos(tau * p / petals + k) + across * sin(tau * p / petals + k)) * pick.uniform(.034, .042) for p in range(petals)]
         lobes = [head + (front.right * cos(tau * (p + .5) / petals + k) + across * sin(tau * (p + .5) / petals + k)) * .022 for p in range(petals)]
-        heart = head + front_face * .012
+        heart = head + facing * .012
         points = [heart, *ring, *lobes]
         faces = [(0, 1 + p, 1 + petals + p) for p in range(petals)] + [(0, 1 + petals + (p - 1) % petals, 1 + p) for p in range(petals)]
         shades = [lit(SHADE, .7)] + [SHADE] * petals + [lit(SHADE, .86)] * petals
         cottage.surface(points, faces, shades, f"Blooms{k % 3}", weather=False)
-        cottage.blob(heart + front_face * .004, (.011, .008, .011), rgb(0xf2d36b), sides=4, rings=1, lumps=0)
-        cottage.tube([head - UP * .1 - front.out * .03, head - front_face * .01], [.005, .004], rgb(0x4f8a3a), sides=3, flat=front.right)
+        cottage.blob(heart + facing * .004, (.011, .008, .011), rgb(0xf2d36b), sides=4, rings=1, lumps=0)
+        cottage.tube([head - UP * .1 - front.out * .03, head - facing * .01], [.005, .004], rgb(0x4f8a3a), sides=3, flat=front.right)
     cottage.box((.9, .22, .24), front.at(centre, .85, .13), SAGE, part="Shadow")
 
 # Level two: a timber porch along the front. A plank floor, two posts with braces under a beam, and a lean-to roof
@@ -192,8 +191,7 @@ cottage.box((SPAN + .28, .04, .07), porch_top + Vector((SPAN / 2 + .14, .03, .02
 porch_eave = porch_top + porch_down * porch_slope
 cottage.box((SPAN + .3, .12, .03), porch_eave + Vector((SPAN / 2 + .14, -.07, -.01)), TRIM, bevel=.01, skip=("-z", "-y"), shade=(.8, 1))
 porch_out = Vector((0, cos(FALL), sin(FALL)))
-spin = [porch_down, porch_out, porch_down.cross(porch_out)]
-rake = Matrix(spin).transposed()
+rake = Matrix((porch_down, porch_out, porch_down.cross(porch_out))).transposed()
 for x in (-SPAN / 2 - .15, SPAN / 2 + .15):
     cottage.box((porch_slope + .02, .12, .04), porch_top + Vector((x + SPAN / 2 + .14, 0, 0)) + porch_down * porch_slope / 2 - porch_out * .04, TRIM, rake, bevel=.012, shade=(.85, 1))
 cottage.box((porch_slope, .05, SPAN + .28), porch_top + Vector((SPAN / 2 + .14, 0, 0)) + porch_down * porch_slope / 2 - porch_out * .08, TRIM, rake, part="Shadow")
@@ -255,8 +253,8 @@ cottage.box((SIZE[0], CAP - low, SIZE[1]), STACK + UP * ((CAP + low) / 2), WALL,
 cottage.anchor("Smoke", settle(STACK + UP * (CAP + .38)))
 
 WOOD = HW + 1.9
-for level, row in enumerate(((-.27, -.09, .09, .27), (-.18, 0, .18), (-.09, .09))):
-    for k, dx in enumerate(row):
+for level, logs in enumerate(((-.27, -.09, .09, .27), (-.18, 0, .18), (-.09, .09))):
+    for k, dx in enumerate(logs):
         r = .075 + pick.uniform(-.008, .008)
         at = front.at(WOOD + dx + pick.uniform(-.01, .01), .075 + level * .135, .04)
         reach = .34 + pick.uniform(-.03, .03)
@@ -290,5 +288,4 @@ cottage.roof((0, TOP + PEAK, FACE + .2), (0, 0, -1), FACE + .2 - .05, HALF + .14
 loft.box((.14, .14, .05), HALF, TOP + PEAK - .14, .2, TRIM, tilt=pi / 4, bevel=.012)
 cottage.box((HALF * 2, TOP - foot, .5), (0, (TOP + foot) / 2, FACE - .25), WALL, part="Shadow")
 
-cottage.layer = None
 cottage.export()
