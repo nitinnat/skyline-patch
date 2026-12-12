@@ -1,3 +1,5 @@
+import logging
+import time
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Annotated
@@ -25,6 +27,7 @@ from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 def headline(weather: Mapping[date, DayWeather], today: date) -> str | None:
     for day, frost in ((today, "Frost tonight"), (today + DAY, "Frost tomorrow night")):
@@ -49,6 +52,7 @@ async def read_today(
     now: datetime = Depends(get_now),
     http: httpx.AsyncClient = Depends(get_http),
 ) -> TodayOut:
+    started = time.perf_counter()
     synced = await sync_quests(session, garden, now, http)
     await session.commit()
     areas = await session.scalars(
@@ -92,6 +96,10 @@ async def read_today(
                     plant.expected = expected_line(
                         outlooks[plant.id], plant.stage, plant.category is Category.fruiting, synced.today
                     )
+    logger.info(
+        "[read_today] garden=%s day=%s pots=%s quests=%s ms=%.0f",
+        garden.id, synced.today, len(synced.pots), len(payload.quests), (time.perf_counter() - started) * 1000,
+    )
     return payload
 
 
