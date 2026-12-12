@@ -22,6 +22,7 @@ import { seasonLabel, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 const plantThumb = vi.hoisted(() => vi.fn((..._drawn: unknown[]) => null))
 vi.mock('../components/plantThumbs', () => ({ plantThumb, modelThumb: () => null }))
 

@@ -3,7 +3,7 @@ export { addAmbientLife, animatePlantIn, liftCloche, playGrowth, playLevelBurst,
 export { buildPlant, foliageFor, setPlantSway, setWind } from './plants'
 export { playReaction } from './reaction'
 export { buildBedPatch, buildCloche, buildMarker, buildPot, POT_DIMS, soilHeight } from './pots'
-export { createStage, NoWebGL, type Stage } from './stage'
+export { createStage, NoWebGL, type Stage, type Theatre } from './stage'
 export { sunPhase } from './sun'
 export { type Condition, type Conditions, createWeather, type Weather } from './weather'
 export type { Outfit, PlantLook } from './types'

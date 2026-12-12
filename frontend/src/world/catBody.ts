@@ -603,6 +603,7 @@ export function buildCat() {
     dispose() {
       geometry.dispose()
       material.dispose()
+      mesh.skeleton.dispose()
     },
   }
 }
