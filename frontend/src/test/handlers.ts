@@ -344,6 +344,7 @@ export const demoToday: TodayOut = {
     pots: pots.map(({ area_id, plants, ...pot }) => ({
       ...pot,
       rest_reason: restReasons[pot.id] ?? null,
+      next_water_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null

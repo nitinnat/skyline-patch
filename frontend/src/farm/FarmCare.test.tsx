@@ -1034,6 +1034,63 @@ test('says so kindly when today asks for nothing', async () => {
   expect(panel.getByText('Nothing needs doing today.')).toBeInTheDocument()
 })
 
+function nextWater(today: typeof demoToday, days: Partial<Record<number, string>>) {
+  for (const pot of today.areas.flatMap(({ pots }) => pots)) pot.next_water_on = days[pot.id] ?? null
+}
+
+test('an answered day says when the pots will next want water, naming the next two days', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  nextWater(today, { [BASIL]: '2026-06-16', [ALOE]: '2026-06-16', [ROSEMARY]: '2026-06-18', [TOMATO]: '2026-06-19' })
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('Coming up, if the forecast holds: water the Basil and Aloe tomorrow, the Rosemary on Thursday.')).toBeInTheDocument()
+})
+
+test('an answered day with no watering in the forecast says so', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('No watering expected in the days ahead.')).toBeInTheDocument()
+})
+
+test('a day that asks for nothing still says what is coming up', async () => {
+  const { today } = serveToday()
+  today.quests = []
+  today.areas[0].pots[2].rest_reason = null
+  nextWater(today, { [ROSEMARY]: '2026-06-17' })
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('Nothing asked of you')).toBeInTheDocument()
+  expect(panel.getByText('Coming up, if the forecast holds: water the Rosemary on Wednesday.')).toBeInTheDocument()
+})
+
+test('a pot with no Water quest says about when it will next want water', async () => {
+  const { today } = serveToday()
+  nextWater(today, { [ALOE]: '2026-06-16' })
+  renderFarm()
+
+  const sheet = await openPot(ALOE, 'Aloe')
+
+  expect(sheet.getByText('Next water about tomorrow. Log it whenever you water.')).toBeInTheDocument()
+})
+
+test('a pot with no next water in the forecast keeps the plain wording', async () => {
+  serveToday()
+  renderFarm()
+
+  const sheet = await openPot(ALOE, 'Aloe')
+
+  expect(sheet.getByText('Log it whenever you water.')).toBeInTheDocument()
+})
+
 function laptop(width: number) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('min-width'),

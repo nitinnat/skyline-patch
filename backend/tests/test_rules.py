@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.beds.rules import BedFacts, next_water_on
 from app.garden.growth_model import Outlook
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import temp_factor
@@ -1046,3 +1047,41 @@ def test_growth_look_ins_go_to_the_earliest_milestone_then_the_lowest_plant():
     ]
 
     assert growth_due(pots, D)[1].id == 3
+
+
+AHEAD = {wx(i).day: wx(i) for i in range(-2, 7)}
+
+
+def test_next_water_counts_the_interval_on_from_todays_watering():
+    assert next_water_on(pot(watered=D), None, AHEAD, D) == D + timedelta(days=3)
+
+
+def test_forecast_rain_that_reaches_the_pot_moves_its_next_water_later():
+    rain = {**AHEAD, D + timedelta(days=2): wx(2, rain=0.5)}
+
+    assert next_water_on(pot(watered=D), None, rain, D) == D + timedelta(days=5)
+    assert next_water_on(pot(watered=D), None, {day: w for day, w in rain.items() if day <= D + timedelta(days=4)}, D) is None
+
+
+def test_a_sheltered_pot_ignores_forecast_rain():
+    sheltered = pot(sheltered=True, spans=((ago(5), None),), watered=D)
+    rain = {**AHEAD, D + timedelta(days=2): wx(2, rain=0.5)}
+
+    assert next_water_on(sheltered, None, rain, D) == next_water_on(sheltered, None, AHEAD, D) == D + timedelta(days=4)
+
+
+def test_an_empty_pot_a_dormant_plant_or_no_forecast_has_no_next_water():
+    assert next_water_on(pot(plants=()), None, AHEAD, D) is None
+    assert next_water_on(pot(plants=(plant(stage=Stage.dormant),), watered=D), None, AHEAD, D) is None
+    assert next_water_on(pot(watered=D), None, {}, D) is None
+
+
+def test_a_pot_shared_by_two_plants_follows_the_thirstiest():
+    shared = pot(plants=(plant(1, interval=7), plant(2, interval=2)), watered=D)
+
+    assert next_water_on(shared, None, AHEAD, D) == D + timedelta(days=2)
+
+
+def test_a_bed_kept_moist_for_fresh_sowings_wants_water_tomorrow():
+    assert next_water_on(pot(watered=D), BedFacts("Bed", (D,)), AHEAD, D) == D + timedelta(days=1)
+    assert next_water_on(pot(watered=D), BedFacts("Bed"), AHEAD, D) == D + timedelta(days=3)

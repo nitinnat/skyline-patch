@@ -57,6 +57,18 @@ def bed_water_due(pot: PotFacts, bed: BedFacts, weather: Weather, today: date) -
     return wet is None or wet < today
 
 
+def next_water_on(pot: PotFacts, bed: BedFacts | None, weather: Weather, today: date) -> date | None:
+    """The first forecast day after today on which the rules would ask for water, if it is not watered before then."""
+    return min(
+        (
+            day
+            for day in weather
+            if day > today and (water_due(pot, weather, day) if bed is None else bed_water_due(pot, bed, weather, day))
+        ),
+        default=None,
+    )
+
+
 def water_reason(bed: BedFacts, today: date) -> str:
     if keeping_moist(bed, today):
         return f"Fresh sowings in the {bed.name}: keep the soil moist until they come up."
