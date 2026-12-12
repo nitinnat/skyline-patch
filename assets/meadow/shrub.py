@@ -16,17 +16,18 @@ for k in range(4):
     size = pick.uniform(.2, .27)
     masses.append((Vector((cos(a) * r, size * .85 + pick.uniform(0, .08), sin(a) * r)), Vector((size, size * .85, size))))
 for centre, radii in masses:
-    shrub.blob(centre, radii, lit(LEAF, .78), sides=7, rings=3, lumps=.14)
-for k in range(150):
+    shrub.blob(centre, radii, lit(LEAF, .78), sides=8, rings=4, lumps=.05)
+for k in range(120):
     centre, radii = masses[k % len(masses)]
     up = pick.uniform(-.15, 1)
     a = pick.uniform(0, tau)
     s = (1 - up * up) ** .5
     out = Vector((s * cos(a), up, s * sin(a)))
-    at = centre + Vector((out.x * radii.x, out.y * radii.y, out.z * radii.z)) * .97
+    onto = lambda p, centre=centre, radii=radii: centre + (p - centre) * (1.01 / Vector(((p - centre)[i] / radii[i] for i in range(3))).length)
+    at = onto(centre + out)
     if at.y < .03:
         continue
-    shade = .66 + .3 * (acos(-up) / pi) + pick.uniform(-.05, .05)
-    shrub.leaflet(at, out, pick.uniform(.1, .14), lit(LEAF, shade), lift=.2)
+    shade = .64 + .5 * (acos(-up) / pi) + pick.uniform(-.08, .04)
+    shrub.leaflet(at, out, pick.uniform(.12, .17), lit(LEAF, shade), onto)
 
 shrub.export()

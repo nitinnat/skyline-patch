@@ -108,17 +108,17 @@ class Detail(buildings.Building):
         faces += [(2 * sides + (i + 1) % sides, 2 * sides + i, top) for i in range(sides)]
         self.mesh(vertices, faces, colors)
 
-    # A small pointed leaf lying on a surface at `at` whose outward normal is `out`, tipped `lift` away from it.
-    def leaflet(self, at, out, length, color, lift=.35):
+    # A small pointed leaf from `at` on a surface whose outward normal there is `out`, each point laid `onto` the
+    # surface so the leaf follows its curve and takes the light, and the snow, as the surface does.
+    def leaflet(self, at, out, length, color, onto):
         out = out.normalized()
         spin = self.random.uniform(0, tau)
         tangent = (across(out) if abs(out.y) < .95 else Vector((1, 0, 0))).normalized()
-        tangent = tangent * cos(spin) + out.cross(tangent) * sin(spin)
-        along = (tangent + out * lift).normalized()
+        along = tangent * cos(spin) + out.cross(tangent) * sin(spin)
         side = out.cross(along).normalized()
         at = Vector(at)
         self.mesh(
-            [at, at + along * length * .45 - side * length * .24, at + along * length * .45 + side * length * .24, at + along * length],
+            [onto(p) for p in (at, at + along * length * .45 - side * length * .24, at + along * length * .45 + side * length * .24, at + along * length)],
             [(0, 1, 3), (0, 3, 2)],
             [lit(color, .8), color, color, lit(color, 1.12)],
         )
