@@ -20,6 +20,12 @@ vi.mock('three', async (actual) => {
         ratios.push(ratio)
       }
       setSize() {}
+      getSize(target: THREE.Vector2) {
+        return target.set(400, 300)
+      }
+      getPixelRatio() {
+        return 1
+      }
       render(...drawn: unknown[]) {
         draws.push(drawn)
       }
@@ -164,5 +170,60 @@ test('each stage takes the pixel ratio the window has when it starts, not the on
   expect(ratios.at(-1)).toBe(2)
 
   vi.unstubAllGlobals()
+  theatre.dispose()
+})
+
+// The 2D copy a snapshot is taken into, every pixel of it as opaque as `copied` says.
+let copied = 255
+const getContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')!
+beforeEach(() =>
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    value: () => ({
+      drawImage() {},
+      getImageData: (_x: number, _y: number, width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4).fill(copied),
+      }),
+    }),
+  }),
+)
+afterEach(() => {
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', getContext)
+  copied = 255
+})
+
+test('a snapshot is one frame at the size asked for, after which the stage is drawn again as it was', () => {
+  const theatre = createTheatre(sized())
+  const stage = theatre.stage(PLACE)
+  const view = new THREE.PerspectiveCamera()
+  const drawn = draws.length
+
+  const shot = stage.snapshot(view, 4, 3)
+
+  expect(shot).toMatchObject({ width: 4, height: 3 })
+  expect(draws.slice(drawn).map(([, camera]) => camera)).toEqual([view, stage.camera])
+  stage.dispose()
+  theatre.dispose()
+})
+
+test('a snapshot is no picture when the context is lost, the stage has ended or the frame came out blank', () => {
+  const canvas = sized()
+  const theatre = createTheatre(canvas)
+  const stage = theatre.stage(PLACE)
+  const view = new THREE.PerspectiveCamera()
+
+  copied = 0
+  expect(stage.snapshot(view, 4, 3)).toBeNull()
+
+  copied = 255
+  canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+  const drawn = draws.length
+  expect(stage.snapshot(view, 4, 3)).toBeNull()
+  expect(draws).toHaveLength(drawn)
+
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  expect(stage.snapshot(view, 4, 3)).not.toBeNull()
+  stage.dispose()
+  expect(stage.snapshot(view, 4, 3)).toBeNull()
   theatre.dispose()
 })

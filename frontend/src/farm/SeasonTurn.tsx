@@ -53,7 +53,8 @@ const leave = (toAlbum: boolean) => (phase: Phase): Phase =>
 // Escape, Enter, Space and the Close key. The pan itself plays in the scene; when it ends (or is skipped) the scene
 // hands over the postcard, which flips in with the keyboard on its album button and stays until a tap or one of those
 // keys carries on. The scene may never answer (rebuilt, lost or gone), so the pan counts as skipped once it has run
-// long past its length, and a skip the scene leaves unanswered closes the moment without a postcard.
+// long past its length. A skip the scene leaves unanswered, or a pan that ends with no picture, closes the moment
+// without a postcard.
 export function SeasonTurnMoment({
   season,
   year,
@@ -94,6 +95,7 @@ export function SeasonTurnMoment({
     if (!touring) return
     const off = bridge.on('tour-ended', (shot) => {
       off()
+      if (!shot) return setPhase({ kind: 'leaving', shot: null, toAlbum: false })
       latest.current.onPostcard(shot)
       setPhase({ kind: 'revealing', shot })
     })

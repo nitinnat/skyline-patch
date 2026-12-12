@@ -20,7 +20,13 @@ export function MilestoneMoment({
   const caption = milestoneLine(moment)
   useEffect(() => {
     const timer = setTimeout(
-      () => bridge.emit('snap-moment', { potId: moment.potId, take: (shot) => onSnap(shot, caption) }),
+      () =>
+        bridge.emit('snap-moment', {
+          potId: moment.potId,
+          take: (shot) => {
+            if (shot) onSnap(shot, caption)
+          },
+        }),
       SNAP_MS,
     )
     return () => clearTimeout(timer)
