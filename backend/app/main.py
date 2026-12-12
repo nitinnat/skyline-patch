@@ -58,8 +58,8 @@ async def keep_tls_current() -> None:
         await asyncio.sleep(TLS_CHECK_SECONDS)
         try:
             await run_in_threadpool(renew_tls)
-        except (OSError, ValueError) as exc:
-            logger.warning("[local_tls] renewal check failed with %s", type(exc).__name__)
+        except Exception:
+            logger.exception("[local_tls] renewal check failed")
 
 
 @asynccontextmanager
@@ -97,5 +97,6 @@ async def health(session: AsyncSession = Depends(get_session)) -> dict[str, str]
     try:
         await session.execute(text("SELECT 1"))
     except (DBAPIError, OSError):
+        logger.warning("[health] the database cannot be reached", exc_info=True)
         raise HTTPException(503, "The database cannot be reached.") from None
     return {"status": "ok"}
