@@ -1,6 +1,6 @@
 import importlib.util
 import sys
-from math import cos, sin, tau
+from math import cos, pi, sin, tau
 from pathlib import Path
 
 import bmesh
@@ -27,6 +27,7 @@ sys.modules["kit"] = here
 UP = buildings.UP
 lit, mix, rgb = buildings.lit, buildings.mix, buildings.rgb
 IRON = rgb(0x2f3236)
+FLAME = (rgb(0xe0441a), rgb(0xff8a2a), rgb(0xffd36a))
 
 
 def zup(p):
@@ -122,6 +123,26 @@ class Piece(buildings.Building):
         up = out.cross(side)
         at = Vector(at) + out * .002
         self.face([at - side - up, at + side - up, at + side + up, at - side + up], [lit(color, 1.2), color, lit(color, .8), color], weather=False)
+
+    # A tongue of fire rising `height` from `base`, `width` across at its widest and its tip leant by `lean` in x and z,
+    # orange at the root and yellow at the tip. Its part is the fire the game sets flickering.
+    def flame(self, base, height, lean, width, part="Ember"):
+        base = Vector(base)
+        vertices, colors, faces = [], [], []
+        for k in range(7):
+            t = k / 6
+            middle = base + Vector((lean[0] * t * t, height * t, lean[1] * t * t))
+            r = width * sin(pi * min(1, .25 + t)) ** .8 * (1 - t) ** .6 + .002
+            color = mix(FLAME[0], FLAME[1], min(1, t * 2.2)) if t < .45 else mix(FLAME[1], FLAME[2], (t - .45) / .55)
+            for i in range(6):
+                angle = tau * (i + .5 * (k % 2)) / 6
+                vertices.append(middle + Vector((r * cos(angle), 0, r * sin(angle))))
+                colors.append(color)
+                if k:
+                    a, b = k * 6 + i, k * 6 + (i + 1) % 6
+                    faces.append((a, b, b - 6, a - 6))
+        faces.append(tuple(reversed(range(36, 42))))
+        self.surface(vertices, faces, colors, part, smooth=True, weather=False)
 
     # Sculpted with the plants' own leaf and flower makers, which draw with z up and both sides of a leaf. The swaying
     # layer draws only front faces, so each of its faces is drawn once from each side; on a body every face is turned to

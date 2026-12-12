@@ -33,6 +33,15 @@ BOOKS = [rgb(c) for c in (0x8c5a46, 0x5f7468, 0xc2a36b, 0x6d6f8a, 0xa8806b, 0x4f
 TILES = [rgb(c) for c in (0xefe8da, 0xf4eee2, 0xe8e0cf)]
 LEAF = rgb(0x5d8a4a)
 
+# The fire over the logs in three flickering clumps, left, middle and right, each a tall tongue and the licks round it:
+# (dx from the hearth's middle, foot height, z, height, lean of the tip in x and z, width).
+FIRE = (
+    ((-.2, .29, .31, .4, (-.06, .02), .08), (-.31, .27, .37, .2, (-.04, .02), .05), (-.1, .31, .27, .26, (.03, -.01), .055)),
+    ((.03, .33, .3, .56, (.04, -.01), .1), (-.05, .35, .35, .3, (-.03, .02), .06), (.13, .33, .27, .36, (.04, .01), .06),
+     (.0, .3, .38, .18, (0, .03), .055)),
+    ((.25, .29, .31, .42, (.07, 0), .078), (.35, .26, .36, .21, (.04, .02), .05), (.17, .32, .36, .27, (-.02, .02), .055)),
+)
+
 room = Room(338)
 pick = room.random
 
@@ -41,7 +50,13 @@ pick = room.random
 # mortar bed: courses of uneven height, each stone its own width, tone and depth, its corners knocked off unevenly and a
 # little out of level, and now and then a long stone standing up through two courses.
 def stonework(x0, x1, y0, y1, z, holes=(), course=.22):
-    room.box((x1 - x0, y1 - y0, .02), ((x0 + x1) / 2, (y0 + y1) / 2, z - .01), MORTAR, spread=.02)
+    mortar = room.tone(MORTAR, .02)
+    xs = sorted({x0, x1, *(c for h in holes for c in (h[0], h[2]) if x0 < c < x1)})
+    for a, b in zip(xs, xs[1:]):
+        ys = sorted({y0, y1, *(c for h in holes if h[0] < b and a < h[2] for c in (h[1], h[3]) if y0 < c < y1)})
+        for c, d in zip(ys, ys[1:]):
+            if not any(h[0] <= a and b <= h[2] and h[1] <= c and d <= h[3] for h in holes):
+                room.face([Vector((a, c, z)), Vector((b, c, z)), Vector((b, d, z)), Vector((a, d, z))], [mortar] * 4)
     y, standing = y0, []
     while y < y1 - .03:
         tall = min(course * pick.uniform(.7, 1.3), y1 - y)
@@ -135,8 +150,8 @@ def kettle(x, y, z):
 
 
 # Once the chimney is up: a fieldstone fireplace and chimney breast, a sooty brick firebox with splayed cheeks, iron
-# fire dogs with logs across them over a bed of embers, an oak mantel beam on stone corbels, a flagstone hearth, and
-# candles, a picture and a vase on the mantel.
+# fire dogs with logs across them over a bed of embers, the fire's `Flame` clumps over them, an oak mantel beam on stone
+# corbels, a flagstone hearth, and candles, a picture and a vase on the mantel.
 def hearth(x):
     left, right = x - 1.1, x + 1.1
     opening = (x - .55, FLOOR, x + .55, .95)
@@ -179,6 +194,9 @@ def hearth(x):
     room.log((x - .42, .22, .34), (x + .4, .25, .38), .055, BARK, GRAIN)
     room.log((x - .36, .23, .23), (x + .44, .21, .25), .05, lit(BARK, 1.1), GRAIN)
     room.log((x - .2, .33, .3), (x + .28, .32, .3), .045, lit(BARK, .9), GRAIN)
+    for k, tongues in enumerate(FIRE):
+        for dx, y, z, height, lean, width in tongues:
+            room.flame((x + dx, y, z), height, lean, width, part=f"Flame{k}")
     for k, (a, b) in enumerate(((-1.2, -.05), (-.05, .55), (.55, 1.2))):
         room.box((b - a - .015, .06, .58), (x + (a + b) / 2, FLOOR + .015, .79), STONES[(k * 2 + 1) % 6], bevel=.018, skip=("-y",),
                  spread=.05)

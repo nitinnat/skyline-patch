@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { keep } from '../world/shared'
-import { modelParts } from './buildingModels'
+import { partsLoader } from './buildingModels'
 import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
 import { type Baked, lightPool, MOVE } from './livingModels'
 import { outline, shadowChild } from './slim'
@@ -39,41 +39,17 @@ export const DECOR = [
 // and flowers that move in the wind, the `Ember` of a fire that flickers and brightens as the evening comes, and each
 // part named from `Hang`, a chime or feeder that swings whole from its hook. Every geometry is shared by every placed
 // copy and kept for the page.
-type Parts = Map<string, THREE.BufferGeometry>
-const pieces = new Map<string, Parts>()
+const pieces = partsLoader<string>('models/decor', 'decorModels')
 const living = new Map<string, Baked>()
-const loading = new Map<string, Promise<void>>()
-
-async function fetchPiece(key: string) {
-  try {
-    const found = await modelParts(`models/decor/${key}.glb`)
-    if (found?.parts.has('Body')) {
-      for (const geometry of found.parts.values()) keep(geometry)
-      pieces.set(key, found.parts)
-    }
-  } catch (error) {
-    console.warn(`[decorModels] Could not load ${key}`, error)
-  }
-  if (!pieces.has(key)) loading.delete(key)
-}
-
-function pieceReady(key: string) {
-  let found = loading.get(key)
-  if (!found) {
-    found = fetchPiece(key)
-    loading.set(key, found)
-  }
-  return found
-}
 
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
-export const loadDecorModels = () => Promise.all(DECOR.map(pieceReady)).then(() => undefined)
+export const loadDecorModels = () => Promise.all(DECOR.map(pieces.ready)).then(() => undefined)
 
 // The decoration `key`, authored when its model has loaded and built in code when it has not. The stepping stone
 // casts no shadow; every other piece casts its outline's.
 export function decoration(key: string, glow: Glow): THREE.Object3D {
-  const parts = pieces.get(key)
+  const parts = pieces.parts(key)
   const body = parts?.get('Body')
   if (!parts || !body) return builtDecoration(key, glow)
   const group = new THREE.Group()
@@ -113,7 +89,7 @@ function boxOf(source: THREE.BufferGeometry) {
 // about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire casts a pool
 // of light round it at night.
 export function authoredLiving(key: string): Baked | undefined {
-  const parts = pieces.get(key)
+  const parts = pieces.parts(key)
   const body = parts?.get('Body')
   if (!parts || !body) return undefined
   let found = living.get(key)
