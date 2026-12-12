@@ -97,8 +97,8 @@ const cutout = (material: THREE.MeshStandardMaterial) =>
   })
 
 const materials = new Map<string, THREE.MeshStandardMaterial>()
-export function finishMaterial(finish: Finish, sway = true, soft = false, atlas: THREE.Texture | null = null) {
-  const key = `${finish}${sway ? '-sway' : ''}${soft ? '-soft' : ''}${atlas ? `-${atlas.uuid}` : ''}`
+export function finishMaterial(finish: Finish, sway = true, soft = false, atlas: THREE.Texture | null = null, sheltered = false) {
+  const key = `${finish}${sway ? '-sway' : ''}${soft ? '-soft' : ''}${atlas ? `-${atlas.uuid}` : ''}${sheltered ? '-sheltered' : ''}`
   let found = materials.get(key)
   if (!found) {
     found = new THREE.MeshStandardMaterial({
@@ -110,6 +110,7 @@ export function finishMaterial(finish: Finish, sway = true, soft = false, atlas:
     })
     found.userData.finish = finish
     found.userData.soft = soft
+    found.userData.sheltered = sheltered
     if (sway) swaying(found)
     if (soft) softened(found)
     if (atlas) cutout(found)
@@ -118,12 +119,17 @@ export function finishMaterial(finish: Finish, sway = true, soft = false, atlas:
   return found
 }
 
-export function setPlantSway(plant: THREE.Object3D, sway: boolean) {
+function refinish(plant: THREE.Object3D, sway: boolean, sheltered: boolean) {
   plant.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.finish)
-      o.material = finishMaterial(o.material.userData.finish, sway, o.material.userData.soft, o.material.map)
+      o.material = finishMaterial(o.material.userData.finish, sway, o.material.userData.soft, o.material.map, sheltered)
   })
 }
+
+export const setPlantSway = (plant: THREE.Object3D, sway: boolean) => refinish(plant, sway, false)
+
+// A plant under cover stands still, out of the wind and the snow.
+export const shelterPlant = (plant: THREE.Object3D, sheltered: boolean) => refinish(plant, !sheltered, sheltered)
 
 // A copy of a plant finish for one plant's reaction: a swaying finish keeps the wind and follows the pose.
 export function posed(material: THREE.MeshStandardMaterial, pose: Pose) {

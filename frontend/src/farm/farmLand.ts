@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { FarmOut, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
+import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
@@ -270,7 +270,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     model.scale.setScalar(grown)
     const [dx, dz] = spots[i]
     model.position.set(dx * spread * (bed ? pot.w : sx), base, dz * spread * (bed ? pot.h : sz))
-    if (pot.sheltered) setPlantSway(model, false)
+    if (pot.sheltered) shelterPlant(model, true)
     model.userData.plantId = plant.id
     model.userData.stage = plant.stage
     group.add(model)

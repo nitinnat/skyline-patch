@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { expect, test, vi } from 'vitest'
+import { snowOn } from '../test/snow'
+import { finishMaterial } from './plants/kit'
 import type { Stage } from './stage'
 import { createWeather } from './weather'
 
@@ -121,4 +123,39 @@ test('disposing frees every instanced mesh it drew with, the puddles included', 
 
   expect(instanced.length).toBeGreaterThan(0)
   expect(freed).toEqual(instanced)
+})
+
+test('snow lies on the farm it falls on, and the same plant drawn in a sheet picture or a room is clear', () => {
+  const { stage, run } = fakeStage()
+  const floor = ground()
+  const plant = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte'))
+  stage.scene.add(floor, plant)
+  const weather = createWeather(stage, BOUNDS)
+  weather.set({ condition: 'snow', cloud_cover: 100, precipitation_in: 0.3 })
+  weather.lie(true)
+  run(1)
+
+  const picture = new THREE.Scene().add(new THREE.Mesh(plant.geometry, plant.material))
+  expect(snowOn(plant, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(floor, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(plant, picture)).toBe(0)
+  expect(snowOn(plant, stage.scene)).toBeGreaterThan(0.5)
+  weather.dispose()
+  expect(snowOn(plant, stage.scene)).toBe(0)
+})
+
+test('a plant under cover stays clear of the snow that lies on open plants and still structures beside it', () => {
+  const { stage, run } = fakeStage()
+  const open = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy'))
+  const fence = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte', false))
+  const covered = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy', false, false, null, true))
+  stage.scene.add(open, fence, covered)
+  const weather = createWeather(stage, BOUNDS)
+  weather.lie(true)
+  run(1)
+
+  expect(snowOn(open, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(fence, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(covered, stage.scene)).toBe(0)
+  weather.dispose()
 })
