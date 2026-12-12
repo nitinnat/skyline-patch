@@ -52,7 +52,7 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onFail, onShop
   const inside = here.kind === 'inside' && here.key === 'cottage'
   const where = here.kind === 'inside' ? here.key : 'farm'
   const settled = () => client.invalidateQueries({ queryKey: keys.farm })
-  // A piece dropped from a drag saves at once, so one refused stays where it was rather than waiting for Place.
+  // A piece dropped from a drag saves at once, so one refused goes back to where it was rather than waiting for Place.
   const place = useMutation({
     mutationFn: ({ id, at }: { id: number; at: Spot; dropped?: boolean }) =>
       api.placePiece(id, { interior: 'cottage', ...at }),
@@ -60,11 +60,12 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onFail, onShop
       await settled()
       send({ type: 'placed' })
     },
-    onError: (_, { dropped }) => {
+    onError: (_, { id, dropped }) => {
       play('deny')
       send({ type: 'refused' })
       if (dropped) {
         send({ type: 'cancel' })
+        bridge.emit('furnish-refused', id)
         onFail("Couldn't set it down there, so it stayed where it was.")
       }
       settled()

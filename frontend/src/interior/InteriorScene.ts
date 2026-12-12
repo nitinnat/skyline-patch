@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { FarmOut, WeatherNow } from '../api/types'
-import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
+import { bridge, type FurnishMode, type ScreenBox, type ViewInset } from '../farm/bridge'
 import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { walkKeys } from '../farm/farmInput'
@@ -399,23 +399,28 @@ export class InteriorScene {
   private doorAt() {
     const { outside } = entrance(this.interior.plan)
     const door = this.pixel(seen.set(outside.x + 0.5, 0, outside.y + 0.3).project(this.stage.camera))
-    if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null }
+    const { clear } = this
+    if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null, clear }
     const { x, y, w, h } = this.within(this.inset)
     const cx = x + w / 2
     const cy = y + h / 2
     const dx = door.x - cx
     const dy = door.y - cy
     const reach = Math.min((w / 2 - ARROW_INSET) / Math.abs(dx), (h / 2 - ARROW_INSET) / Math.abs(dy))
-    return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI) }
+    return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI), clear }
+  }
+
+  // The part of the view nothing covers, on screen.
+  private get clear(): ScreenBox {
+    const { left, right, top, bottom } = this.inset
+    const { width, height } = this.view
+    return { left, right: width - right, top, bottom: height - bottom }
   }
 
   // A point on screen, if it is in the part of the view nothing covers, at least `margin` pixels inside it.
   private uncovered(spot: { x: number; y: number } | null, margin = 0) {
-    const { left, right, top, bottom } = this.inset
-    const { width, height } = this.view
-    return spot && spot.x > left + margin && spot.x < width - right - margin && spot.y > top + margin && spot.y < height - bottom - margin
-      ? spot
-      : null
+    const { left, right, top, bottom } = this.clear
+    return spot && spot.x > left + margin && spot.x < right - margin && spot.y > top + margin && spot.y < bottom - margin ? spot : null
   }
 
   private pixel(seen: THREE.Vector3) {
@@ -456,6 +461,10 @@ export class InteriorScene {
 
   drop(commit: boolean) {
     this.placer.drop(commit)
+  }
+
+  furnishRefused(id: number) {
+    this.placer.refused(id, this.roomNow())
   }
 
   setWeather(now: WeatherNow) {
@@ -813,6 +822,7 @@ export function startInterior(
     bridge.on('retry-hero', () => scene.retryHero(latest)),
     bridge.on('set-furnish-mode', (mode) => scene.setFurnishMode(mode)),
     bridge.on('set-arranging', (on) => scene.setArranging(on)),
+    bridge.on('furnish-refused', (id) => scene.furnishRefused(id)),
     bridge.on('walk-out', () => scene.walkOut()),
     bridge.on('act', () => scene.act()),
   ]
