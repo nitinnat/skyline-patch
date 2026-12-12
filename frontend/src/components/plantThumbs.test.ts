@@ -98,26 +98,42 @@ test('a plant with its season is pictured as the farm draws it: the cherry bare 
   expect(bare).not.toBeNull()
 })
 
-test.each([
-  ['tall and thin', 0.2, 1.4, 0.2],
-  ['low and wide', 1.2, 0.3, 0.9],
-  ['even', 0.6, 0.6, 0.6],
-])('a plant picture fills its frame to the margin, never past it: %s', async (_shape, w, h, d) => {
-  const tall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d))
-  modelThumb(`snug-${w}`, () => tall, { snug: true })
-  const { camera } = shots[shots.length - 1]
+const BED_VIEW = { aspect: 1.5, toward: new THREE.Vector3(0, 0.62, 0.8).normalize() }
 
-  tall.rotation.y = -0.5
-  tall.updateMatrixWorld(true)
+// How far out of its middle the box's farthest corner is drawn, on either axis of the picture, and how deep.
+function reachOf(w: number, h: number, d: number, model: THREE.Object3D) {
+  const { camera } = shots[shots.length - 1]
+  model.rotation.y = -0.5
+  model.updateMatrixWorld(true)
   camera.updateMatrixWorld(true)
   const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => new THREE.Vector3((x * w) / 2, (y * h) / 2, (z * d) / 2))))
-  const reach = Math.max(
-    ...corners.flatMap((corner) => {
-      const { x, y } = corner.applyMatrix4(tall.matrixWorld).project(camera)
-      return [Math.abs(x), Math.abs(y)]
-    }),
-  )
+  const drawn = corners.map((corner) => corner.applyMatrix4(model.matrixWorld).project(camera))
+  return { across: Math.max(...drawn.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)])), deep: Math.max(...drawn.map(({ z }) => z)) }
+}
 
-  expect(reach).toBeLessThanOrEqual(0.93)
-  expect(reach).toBeGreaterThan(0.88)
+test.each([
+  ['tall and thin', 0.2, 1.4, 0.2, {} as Partial<typeof BED_VIEW>],
+  ['low and wide', 1.2, 0.3, 0.9, {}],
+  ['even', 0.6, 0.6, 0.6, {}],
+  ['a bed in a wide picture', 4, 0.5, 4, BED_VIEW],
+  ['a plot in a wide picture', 16, 0.5, 16, BED_VIEW],
+])('a snug picture fills its frame to the margin, never past it: %s', async (_shape, w, h, d, view) => {
+  const model = new THREE.Mesh(new THREE.BoxGeometry(w, h, d))
+  modelThumb(`snug-${w}-${h}`, () => model, { snug: true, ...view })
+
+  const { across } = reachOf(w, h, d, model)
+
+  expect(shots[shots.length - 1].camera.aspect).toBe(view.aspect ?? 1)
+  expect(across).toBeLessThanOrEqual(0.93)
+  expect(across).toBeGreaterThan(0.88)
+})
+
+test.each([
+  ['framed by its box', {}],
+  ['framed snugly', { snug: true, ...BED_VIEW }],
+])('a model however large is drawn whole, never cut off behind: %s', (_framing, options) => {
+  const plot = new THREE.Mesh(new THREE.BoxGeometry(40, 0.5, 40))
+  modelThumb(`plot-${JSON.stringify(options)}`, () => plot, options)
+
+  expect(reachOf(40, 0.5, 40, plot).deep).toBeLessThan(1)
 })
