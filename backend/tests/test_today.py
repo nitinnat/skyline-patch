@@ -20,7 +20,7 @@ BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "categor
          "expected": None, "expected_footing": None, "harvest": None, "harvest_ends": False, "harvest_months": None,
          "deciduous": False, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
-         "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
+         "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
          "check_back": False}
 LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Look in on the basil",
            "reason": "How does the basil look today?", "reward_coins": 5, "status": "open",
@@ -126,7 +126,7 @@ async def test_new_pot_gets_quest_same_day(client, plant, area):
     [*kept, new] = after["quests"]
     assert before["quests"] == kept == [WATER, LOOK_IN]
     assert new == {"id": new["id"], "kind": "water", "pot_id": 2, "plant_id": 2, "title": "Water the mint",
-                   "reason": "The mint is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
+                   "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
                    "check_back": False}
     assert new["id"] > LOOK_IN["id"]
 
