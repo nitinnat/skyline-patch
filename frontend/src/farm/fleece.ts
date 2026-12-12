@@ -27,6 +27,7 @@ const SKIRT = [-0.06, -0.035, -0.015]
 const ROOM = 0.95
 const AROUND = 96
 const UP = 24
+const RISE = Array.from({ length: UP }, (_, j) => TIE + 0.02 + ((j + 1) / UP) * (1 - TIE - 0.02))
 
 const cloth = keep(
   new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.9 }),
@@ -50,6 +51,15 @@ function reach(tie: number[], power: number, half: number[], t: number, angle: n
   return (tied + (full - tied) * opening(t)) * crowning(t)
 }
 
+// The least the cloth reaches at `t` as drawn: straight between the rows of its rise, so inside its curve near the crown.
+function drawnReach(tie: number[], power: number, half: number[], t: number, angle: number) {
+  const j = RISE.findIndex((row) => row >= t)
+  if (j < 1) return reach(tie, power, half, t, angle) * least(t)
+  const k = (t - RISE[j - 1]) / (RISE[j] - RISE[j - 1])
+  const at = (row: number) => reach(tie, power, half, row, angle) * least(row)
+  return at(RISE[j - 1]) * (1 - k) + at(RISE[j]) * k
+}
+
 // Gathers each plant in toward the middle of the pot, its stem and its spread alike, until every point of it sits inside
 // the fleece, its height kept. Drawn in about the fleece's own axis, a point keeps its bearing, so one pass finds how far.
 export function gatherUnder({ tie, round, tieAt, half, top }: Fleece, plants: THREE.Object3D[]) {
@@ -64,7 +74,7 @@ export function gatherUnder({ tie, round, tieAt, half, top }: Fleece, plants: TH
       for (let i = 0; i < position.count; i++) {
         const { x, y, z } = point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
         const t = Math.max(0, (y - tieAt) / (top - tieAt))
-        drawn = Math.min(drawn, (reach(tie, power, half, t, Math.atan2(z, x)) * least(t) * ROOM) / Math.hypot(x, z))
+        drawn = Math.min(drawn, (drawnReach(tie, power, half, t, Math.atan2(z, x)) * ROOM) / Math.hypot(x, z))
       }
     })
     if (drawn === 1) continue
@@ -93,7 +103,7 @@ function fleeceGeometry(tie: number[], power: number, half: number[]) {
     [-0.01, true],
     [TIE + 0.01, true],
     [TIE + 0.012, false],
-    ...Array.from({ length: UP }, (_, j): [number, boolean] => [TIE + 0.02 + ((j + 1) / UP) * (1 - TIE - 0.02), false]),
+    ...RISE.map((t): [number, boolean] => [t, false]),
   ]
   for (const [t, twine] of rows)
     for (let i = 0; i < AROUND; i++) {

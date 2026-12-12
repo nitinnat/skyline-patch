@@ -26,10 +26,10 @@ async def buy_bed(client, session, key: str = "veg_bed_4x4") -> OwnedDecoration:
     return await session.get(OwnedDecoration, response.json()["decoration"]["id"])
 
 
-async def plant(client, bed: OwnedDecoration, key: str, x=0, y=0, w=1, h=1, start="sow", on=TODAY):
+async def plant(client, bed: OwnedDecoration, key: str, x=0, y=0, w=1, h=1, start="sow", on=TODAY, stage="seedling"):
     return await client.post(
         f"/api/beds/{bed.id}/plantings",
-        json={"catalogue_key": key, "x": x, "y": y, "w": w, "h": h, "start": start, "on": on.isoformat()},
+        json={"catalogue_key": key, "x": x, "y": y, "w": w, "h": h, "start": start, "on": on.isoformat(), "stage": stage},
     )
 
 

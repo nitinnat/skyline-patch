@@ -6,6 +6,7 @@ import type { Season } from '../world/season'
 import { miniature } from './miniature'
 import type { InteriorPlan, Opens, Station } from './plan'
 import type { Fixtures, Glows } from './registry'
+import { authoredFittings, roomParts } from './roomModels'
 import { pots, round, wateringCan } from './shed'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
@@ -38,8 +39,8 @@ const AWNING = 0xc4574d
 const LINEN = 0xe9e0cc
 const JARS = [0xd9952f, 0xa8463c, 0x8a9a5a, 0xc9a874]
 const PACKETS = [0xd9a3a8, 0xe2c36b, 0x8fb08a, 0xc27a4a, 0x8fa7bf, 0xe8d9b0, 0xb98fb0]
-// The season's displays: the tile each stands on and how tall it is.
-const DISPLAYS = [
+// The season's displays: the tile each stands on and how tall it is, as `assets/interiors/shop.py` builds them.
+export const DISPLAYS = [
   { x: 5, tall: 0.5 },
   { x: 7, tall: 0.72 },
   { x: 9, tall: 0.5 },
@@ -168,8 +169,7 @@ function floorThings(group: THREE.Group, f: Finishes) {
   }
 }
 
-export function furnishShop(_level: number, f: Finishes, glows: Glows): Fixtures {
-  const group = new THREE.Group()
+function built(group: THREE.Group, f: Finishes, glows: Glows) {
   shelves(group, f, 0.08, 3.92, 0)
   shelves(group, f, 6.08, 9.92, 3)
   counter(group, f)
@@ -178,6 +178,15 @@ export function furnishShop(_level: number, f: Finishes, glows: Glows): Fixtures
   chalkboard(group, f)
   floorThings(group, f)
   for (const [x, z] of [[2, 2.5], [7.5, 2.5]]) pendant(group, f, glows, x, z)
+}
+
+// The shelves, counter, seed table, the season's displays, the chalkboard, rugs, the potted tree and the pendant lamps.
+// They are authored, and built here in code only while the authored file cannot be had.
+export function furnishShop(_level: number, f: Finishes, glows: Glows): Fixtures {
+  const group = new THREE.Group()
+  const parts = roomParts('shop')
+  if (parts) group.add(...authoredFittings(parts, [''], f, glows))
+  else built(group, f, glows)
   const opens: Opens = { kind: 'shop' }
   return {
     group,

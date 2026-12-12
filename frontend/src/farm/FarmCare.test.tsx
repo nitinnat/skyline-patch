@@ -1622,13 +1622,13 @@ test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and
 
 test('a plant that gives no harvest has no harvest card', async () => {
   renderFarm()
-  const sheet = await openPot(BASIL, 'Basil')
-  expect(sheet.queryByRole('region', { name: 'Basil harvest' })).not.toBeInTheDocument()
+  const sheet = await openPot(ALOE, 'Aloe')
+  expect(sheet.queryByRole('region', { name: 'Aloe harvest' })).not.toBeInTheDocument()
 })
 
 test('a leaf crop takes Harvested, and its first harvest is celebrated as a first harvest', async () => {
   const cut = structuredClone(demoToday)
-  for (const area of cut.areas) for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) plant.harvest = 'cut'
+  for (const area of cut.areas) for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'cut', harvest_now: 'cut' })
   server.use(
     http.get('/api/today', () => HttpResponse.json(cut)),
     http.post('/api/plants/:id/picked', () =>
@@ -1651,7 +1651,7 @@ test('a leaf crop takes Harvested, and its first harvest is celebrated as a firs
 test('one plant taken whole has only a confirm, which harvests the lot', async () => {
   const whole = structuredClone(demoToday)
   for (const area of whole.areas)
-    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_ends: true })
+    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_now: 'whole', harvest_ends: true })
   const sent = vi.fn()
   server.use(
     http.get('/api/today', () => HttpResponse.json(whole)),
@@ -1698,7 +1698,7 @@ test('a first harvest that ends the plant during a season preview names the mile
   window.history.replaceState(null, '', '/?season=winter')
   const whole = structuredClone(demoToday)
   for (const area of whole.areas)
-    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_ends: true })
+    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_now: 'whole', harvest_ends: true })
   const posted = vi.fn()
   server.use(
     http.get('/api/today', () => HttpResponse.json(whole)),

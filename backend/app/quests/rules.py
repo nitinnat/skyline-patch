@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from enum import StrEnum
 
+from app.catalogue.harvest import Harvest
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
     BRING_OUT_CLEAR_DAYS,
@@ -42,6 +43,8 @@ class PlantFacts:
     sprouts_on: date | None = None
     # Deciduous, out in winter and not marked Dormant: the farm draws it bare.
     bare: bool = False
+    # The harvest there is to take today, as `harvest_now` decides it.
+    harvest: Harvest | None = None
 
 
 @dataclass(frozen=True)
@@ -275,14 +278,15 @@ def check_back_reason(plant: PlantFacts) -> str:
 def growth_reason(plant: PlantFacts, today: date) -> tuple[date, str] | None:
     """Asks once when the growth model's date for a milestone arrives, and never once the harvest window has
     passed: a plant that is slower than the estimate is never chased. Seeds in a tray are asked after once they are
-    expected up, unless the gardener has already said they are."""
+    expected up, unless the gardener has already said they are. A harvest is asked after only where there is one to
+    take today, so a fruiting plant not yet marked in flower is asked whether it flowers instead."""
     seen = plant.last_looked_on or date.min
     if plant.sprouts_on and seen < plant.sprouts_on <= today:
         return plant.sprouts_on, f"Any sprouts yet? The {plant.name} you sowed should be coming up about now."
     found = plant.outlook
     if found is None or (found.harvest_until is not None and found.harvest_until < today):
         return None
-    if found.harvest_on and seen < found.harvest_on <= today:
+    if found.harvest_on and plant.harvest and seen < found.harvest_on <= today:
         return found.harvest_on, f"Your {plant.name} may be ready to harvest about now; have a look."
     if found.flowers_on and plant.stage is not Stage.blooming and seen < found.flowers_on <= today:
         return found.flowers_on, f"Your {plant.name} may be flowering about now; have a look."

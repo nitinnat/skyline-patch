@@ -21,8 +21,7 @@ import { bridge } from '../farm/bridge'
 import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
-import { foliageFor } from '../world/plants/seasonal'
-import { gardenDay, previewSeason, type SeasonNow, seasonNow } from '../world/season'
+import { gardenDay, previewSeason, seasonNow } from '../world/season'
 
 export type Send = (note: string | null) => Promise<ActionOut>
 
@@ -224,13 +223,6 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
     },
     onError: () => play('deny'),
   })
-}
-
-// The harvest there is to take from a plant now: none from a seedling or a plant standing bare, and fruit only once it
-// flowers, unless the catalogue gives the months a perennial crops in.
-export function harvestNow(plant: TodayPlant, season?: SeasonNow): Harvest | null {
-  if (plant.stage === 'seedling' || (season && foliageFor(plant, season) === 'bare')) return null
-  return plant.harvest === 'pick' && plant.stage !== 'blooming' && !plant.harvest_months ? null : plant.harvest
 }
 
 // Whether today falls in the plant's harvest months, turned half a year in the south. A plant with none can crop any day.

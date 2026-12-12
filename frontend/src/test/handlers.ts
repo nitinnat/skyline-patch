@@ -333,6 +333,7 @@ export const demoProfile: CareProfile = {
 
 const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil still wet.' }
 const expectations: Partial<Record<number, string>> = { 2: 'first fruit around July 20' }
+const harvests: Partial<Record<string, 'pick' | 'cut'>> = { tomato: 'pick', basil: 'cut', rosemary: 'cut' }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -348,7 +349,7 @@ export const demoToday: TodayOut = {
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null
-        const harvest = looks.category === 'fruiting' ? ('pick' as const) : null
+        const harvest = harvests[looks.catalogue_key ?? ''] ?? null
         return {
           ...plant,
           ...looks,
@@ -356,6 +357,7 @@ export const demoToday: TodayOut = {
           expected,
           expected_footing: expected ? ('times' as const) : null,
           harvest,
+          harvest_now: plant.stage === 'seedling' || (harvest === 'pick' && plant.stage !== 'blooming') ? null : harvest,
           harvest_ends: false,
           harvest_months: null,
           deciduous: false,

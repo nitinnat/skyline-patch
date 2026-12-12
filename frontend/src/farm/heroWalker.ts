@@ -10,16 +10,19 @@ import { shortestTurn } from './follow'
 import { arrival, type Direction, DIRECTIONS, directionTo, findPath, type Interaction, interactionAt, type Point, surfaceAt } from './grid'
 import { outline, shadowChild, VIEW_ERROR } from './slim'
 
-// Seconds a step takes: a stroll by keys and on quest visits, a hurry to whatever a tap opened.
-export const STEP_S = { stroll: 0.2, hurry: 0.12 }
+// Seconds a step takes: a stroll by keys and on quest visits, a hurry to whatever a tap opened, and the briskest a long
+// round leg is ever walked, so it never reads as a scurry.
+export const STEP_S = { stroll: 0.2, hurry: 0.12, brisk: 0.08 }
 // A door he can reach in this long he hurries to; a farther one he sets off for while the fade takes him in.
 const DOOR_WALK_S = 2
 export const fadesIn = (route: Point[]) => route.length * STEP_S.hurry > DOOR_WALK_S
 // A morning round's leg longer than this at a stroll he hurries, and one too long even for a hurry he walks faster still,
-// so the next pot is never a long wait away.
+// up to a brisk step, so the next pot is never a long wait away.
 const ROUND_LEG_S = 3
 export const legStep = (route: Point[]) =>
-  route.length * STEP_S.stroll > ROUND_LEG_S ? Math.min(STEP_S.hurry, ROUND_LEG_S / route.length) : STEP_S.stroll
+  route.length * STEP_S.stroll > ROUND_LEG_S
+    ? Math.max(STEP_S.brisk, Math.min(STEP_S.hurry, ROUND_LEG_S / route.length))
+    : STEP_S.stroll
 const HERO_SCALE = 1.45
 export const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
 

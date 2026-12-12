@@ -47,7 +47,7 @@ class Bed:
 
     async def step(self, action: dict) -> None:
         if action["type"] == "plant":
-            await plant(self.client, self.decoration, CROP, **action["at"])
+            await plant(self.client, self.decoration, CROP, **action["at"], stage="growing")
         elif action["type"] == "resize":
             await resize(self.client, self.area_id, action["to"]["w"], action["to"]["h"])
         elif action["type"] == "store":

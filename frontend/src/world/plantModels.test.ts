@@ -122,12 +122,16 @@ describe('the model files', () => {
     })
   })
 
-  test.each([...families.chilli, ...families.capsicum, ...families.okra].map(({ key, look }) => [key, look] as const))(
-    'a %s stands at its catalogue height in every stage and spreads within a fifth of its catalogue spread',
+  test.each(
+    [...families.chilli, ...families.capsicum, ...families.brinjal, ...families.okra].map(({ key, look }) => [key, look] as const),
+  )(
+    'a %s stands on the soil at its catalogue height in every stage and spreads within a fifth of its catalogue spread',
     async (key, look) => {
       for (const [file, stage] of [...GROWTH, ['dormant', 'dormant'] as const]) {
         const { height, spread } = plantSize(look, stage)
-        expect((await boxOf(`${key}/${file}.glb`)).max.y, `${file} height`).toBeCloseTo(height, 1)
+        const box = await boxOf(`${key}/${file}.glb`)
+        expect(box.min.y, `${file} below the soil`).toBeGreaterThanOrEqual(-0.01)
+        expect(box.max.y, `${file} height`).toBeCloseTo(height, 1)
         const width = await widthOf(`${key}/${file}.glb`)
         expect(width, `${file} spread`).toBeGreaterThanOrEqual(0.8 * spread)
         expect(width, `${file} spread`).toBeLessThanOrEqual(1.2 * spread)

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 import pytest
 
 from app.beds.rules import BedFacts, next_water_on
+from app.catalogue.harvest import Harvest
 from app.garden.growth_model import Outlook
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import temp_factor
@@ -1041,8 +1042,8 @@ def expecting(flowers=None, harvest=None, until=None):
     return Outlook(Stage.blooming, flowers, harvest, until)
 
 
-def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None):
-    return replace(plant(id, name, stage, looked=looked), outlook=outlook)
+def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None, harvest=None):
+    return replace(plant(id, name, stage, looked=looked), outlook=outlook, harvest=harvest)
 
 
 def test_a_plant_due_to_flower_gets_a_gentle_look_in():
@@ -1052,9 +1053,16 @@ def test_a_plant_due_to_flower_gets_a_gentle_look_in():
 
 
 def test_a_harvest_due_takes_over_from_flowers():
-    pots = [pot(plants=(growing(stage=Stage.blooming, outlook=expecting(ago(5), ago(1), D + timedelta(days=30))),))]
+    due = expecting(ago(5), ago(1), D + timedelta(days=30))
+    pots = [pot(plants=(growing(stage=Stage.blooming, outlook=due, harvest=Harvest.pick),))]
 
     assert look_ins(pots)[0].reason == "Your okra may be ready to harvest about now; have a look."
+
+
+def test_a_plant_with_nothing_to_harvest_yet_is_asked_whether_it_flowers_instead():
+    pots = [pot(plants=(growing(outlook=expecting(ago(5), ago(1), D + timedelta(days=30))),))]
+
+    assert look_ins(pots)[0].reason == "Your okra may be flowering about now; have a look."
 
 
 def test_the_growth_look_in_asks_once_per_milestone():

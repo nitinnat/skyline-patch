@@ -60,21 +60,44 @@ function screenTall(meshes: THREE.Mesh[], camera: THREE.Camera) {
   return high - low
 }
 
-test('growing, the five balcony fruiting plants stand in outlines of their own, each at least 15% apart in height to width', async () => {
+const growingPlant = async (key: string) => {
+  const plant = (await potOf(key, { w: 1, h: 1, sheltered: false, water: false })).getObjectByName(`plant-${key}`)
+  assert(plant)
+  return plant
+}
+
+// Baby brinjal is left out: the catalogue's 30 by 24 in against the peppers' 24 by 18 in puts their outlines only about
+// 4% apart in height to width, so at its real size it is told apart by its purple stems instead.
+const OUTLINED = BALCONY.filter((key) => key !== 'baby-brinjal')
+
+test('growing, the four balcony peppers and okra stand in outlines of their own, each at least 15% apart in height to width', async () => {
   const ratios = await Promise.all(
-    BALCONY.map(async (key) => {
-      const pot = await potOf(key, { w: 1, h: 1, sheltered: false, water: false })
-      const plant = pot.getObjectByName(`plant-${key}`)
-      assert(plant)
-      const size = sizeOf(plant)
+    OUTLINED.map(async (key) => {
+      const size = sizeOf(await growingPlant(key))
       return size.y / Math.max(size.x, size.z)
     }),
   )
 
   const sorted = [...ratios].sort((a, b) => a - b)
   sorted.slice(1).forEach((ratio, i) => expect(ratio / sorted[i]).toBeGreaterThanOrEqual(1.15))
-  expect(ratios[BALCONY.indexOf('okra')]).toBe(sorted[4])
-  expect(ratios[BALCONY.indexOf('chilli')]).toBeGreaterThan(ratios[BALCONY.indexOf('capsicum')])
+  expect(ratios[OUTLINED.indexOf('okra')]).toBe(sorted[3])
+  expect(ratios[OUTLINED.indexOf('chilli')]).toBeGreaterThan(ratios[OUTLINED.indexOf('capsicum')])
+})
+
+test('growing, only the baby brinjal of the balcony fruiting plants has purple in it', async () => {
+  const purple = async (key: string) => {
+    const plant = await growingPlant(key)
+    let found = 0
+    plant.traverse((mesh) => {
+      if (!(mesh instanceof THREE.Mesh) || !mesh.geometry.hasAttribute('color')) return
+      const color = mesh.geometry.getAttribute('color')
+      for (let i = 0; i < color.count; i++) if (color.getX(i) > color.getY(i) && color.getZ(i) > color.getY(i)) found++
+    })
+    return found
+  }
+
+  for (const key of OUTLINED) expect(await purple(key), key).toBe(0)
+  expect(await purple('baby-brinjal')).toBeGreaterThan(0)
 })
 
 test('growing, a capsicum stands at its catalogue height, about as wide as its catalogue spread', async () => {

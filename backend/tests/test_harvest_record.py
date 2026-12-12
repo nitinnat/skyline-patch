@@ -38,7 +38,7 @@ async def test_the_record_keeps_every_harvest_by_year_and_season_with_plants_sin
     client, session, pot, pepper, bed, set_now
 ):
     lettuce = await session.get(Plant, await grow(client, pot, "lettuce"))
-    assert (await plant_bed(client, bed, "radish")).status_code == 201
+    assert (await plant_bed(client, bed, "radish", stage="growing")).status_code == 201
     radish = (await bed_of(client, bed))["plantings"][0]["plant_id"]
     # Half past eleven on New Year's Eve in the garden is already January in UTC.
     new_years_eve = datetime(2025, 12, 31, 23, 30, tzinfo=ZoneInfo("America/Chicago"))
@@ -77,7 +77,7 @@ async def test_the_record_keeps_every_harvest_by_year_and_season_with_plants_sin
 
 
 async def test_resizing_a_bed_after_its_harvest_leaves_the_record_as_logged(client, session, bed):
-    assert (await plant_bed(client, bed, "radish")).status_code == 201
+    assert (await plant_bed(client, bed, "radish", stage="growing")).status_code == 201
     planted = await bed_of(client, bed)
     assert (await harvest(client, planted["plantings"][0]["plant_id"], lot=True)).status_code == 200
     before = await record(client)

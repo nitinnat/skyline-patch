@@ -99,12 +99,14 @@ async def read_today(
     forecast = synced.weather | await stored_days(session, garden, synced.today, synced.today + OUTLOOK_DAYS * DAY)
     next_water = {pot.id: next_water_on(pot, beds.get(pot.id), forecast, synced.today) for pot in synced.pots}
     outlooks = {plant.id: plant.outlook for pot in synced.pots for plant in pot.plants if plant.outlook}
+    harvests = {plant.id: plant.harvest for pot in synced.pots for plant in pot.plants}
     for area in payload.areas:
         for pot in area.pots:
             # A pot another request added since the sync has no facts yet, and no plants to rest.
             pot.rest_reason = resting.get(pot.id)
             pot.next_water_on = next_water.get(pot.id)
             for plant in pot.plants:
+                plant.harvest_now = harvests.get(plant.id)
                 if plant.id in outlooks:
                     plant.expected = expected_line(
                         outlooks[plant.id], plant.stage, plant.category is Category.fruiting, synced.today

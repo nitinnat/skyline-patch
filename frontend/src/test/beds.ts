@@ -100,6 +100,10 @@ const LIFTED = ['radish', 'carrot']
 export const harvestOf = ({ category, catalogue_key }: Pick<FarmPlant, 'category' | 'catalogue_key'>): Harvest | null =>
   catalogue_key && LIFTED.includes(catalogue_key) ? 'whole' : category === 'fruiting' ? 'pick' : category === 'leafy_herb' ? 'cut' : null
 
+// As Today gives it for these crops, none with harvest months: nothing from a seedling, and fruit once it flowers.
+const harvestNow = (plant: FarmPlant): Harvest | null =>
+  plant.stage === 'seedling' || (harvestOf(plant) === 'pick' && plant.stage !== 'blooming') ? null : harvestOf(plant)
+
 // The same bed as Today lists it, its plants with their care profiles.
 export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   const pot = farm.pots.find(({ id }) => id === bed.pot_id)
@@ -107,7 +111,7 @@ export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   return {
     id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null, next_water_on: null,
     plants: pot.plants.map((plant) => ({
-      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_ends: true, harvest_months: null,
+      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_now: harvestNow(plant), harvest_ends: true, harvest_months: null,
     })),
   }
 }
