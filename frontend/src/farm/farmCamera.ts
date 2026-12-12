@@ -98,6 +98,7 @@ export class FarmCamera {
   private sheetPot: Box | null = null
   private beforeSheet: (() => Placed) | null = null
   private beforeVisit: (() => Placed) | null = null
+  private heldVisit = false
   private beforeMode: (() => Placed) | null = null
   // The framing the game last aimed the view at, asked again for a new screen shape, until the player moves the view.
   private resting: (() => Placed) | null = null
@@ -281,6 +282,7 @@ export class FarmCamera {
   // The view from before the first of a run of visits comes back after the last, unless the player moves it meanwhile.
   visit(box: Box | null, tall: number, hero: Ground, now: boolean) {
     this.setAlongside(box, tall)
+    this.heldVisit = !!box && !!this.sheetPot
     if (!box || this.sheetPot) return
     this.beforeVisit ??= this.back()
     if (now) this.lookAt([around(hero), box], true, tall)
@@ -362,7 +364,8 @@ export class FarmCamera {
     }
     this.beforeSheet = null
     if (before) this.aim(before, false)
-    if (!open || !this.alongside) return
+    if (!open || !this.alongside || !this.heldVisit) return
+    this.heldVisit = false
     this.beforeVisit ??= this.back()
     this.follow()
     this.alongside.distance = this.wanted
@@ -410,6 +413,7 @@ export class FarmCamera {
     this.sheetPot = null
     this.beforeSheet = null
     this.beforeVisit = null
+    this.heldVisit = false
     this.beforeMode = null
     this.resting = null
   }

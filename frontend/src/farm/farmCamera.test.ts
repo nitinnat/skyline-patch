@@ -368,6 +368,7 @@ test('tapping a pot while following stops the chase, frames the pot above its sh
   expect(cam.mode.kind).not.toBe('follow')
   for (const corner of cornersOf(lemon)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
   expect(across(cam, TALL_PHONE, lemon)).toBeGreaterThanOrEqual(64)
+  expect(across(cam, TALL_PHONE, lemon)).toBeLessThan(68)
 
   cam.noteSheet(null)
   cam.setInset(PHONE_HUD, false)
@@ -1186,6 +1187,35 @@ test('a round started from the phone\'s Today sheet follows him to a pot on the 
   cam.setInset(PHONE_HUD, false)
   run(cam, 4, { frozen: false, hero: to })
   near(at(cam), home)
+})
+
+test('a pot sheet opened and closed after the player pans away mid-round leaves the view where the player put it', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([EAST], true)
+  const from = { x: 24.5, z: 12.5 }
+  const pothos = { x: 8, y: 9, w: 1, h: 1 }
+  cam.visit(pothos, HERO_TALL, from, false)
+  run(cam, 1, { frozen: false, hero: from })
+
+  cam.panStart(195, 300)
+  cam.panMove(195, 380)
+  cam.panEnd(false)
+  run(cam, 1, { frozen: false, hero: from })
+  const panned = at(cam)
+  const lemon = { x: 22, y: 15, w: 2, h: 2 }
+  cam.noteSheet(lemon)
+  cam.setInset(TODAY_SHEET, false)
+  run(cam, 3, { frozen: false, hero: from })
+  cam.noteSheet(null)
+  cam.setInset(PHONE_HUD, false)
+  run(cam, 4, { frozen: false, hero: from })
+
+  expect(cam.mode.kind).not.toBe('follow')
+  near(at(cam), panned)
+  cam.endVisits(false)
+  run(cam, 2, { frozen: false, hero: from })
+  near(at(cam), panned)
 })
 
 test('a pot sheet opened over the phone\'s wide view of both yards brings its pot close enough to pick out', () => {
