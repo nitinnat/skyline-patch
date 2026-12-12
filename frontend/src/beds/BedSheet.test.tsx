@@ -624,14 +624,14 @@ test('a first harvest the farm cannot picture, its context lost, is a plain toas
     take(null)
   })
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Square 7, 1: Radish' }))
+  await user.click(await screen.findByRole('button', { name: 'Row 1, column 7, Radish' }))
   const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
   await harvest.findByText('Nothing harvested yet')
 
   answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
   await theLot(user, harvest)
 
-  expect(await screen.findByRole('button', { name: 'Square 7, 1' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
   expect(snapped).toHaveBeenCalledOnce()
   expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested.')
   expect(cards).toEqual([])
