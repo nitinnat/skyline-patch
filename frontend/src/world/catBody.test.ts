@@ -1,28 +1,49 @@
 import { readFileSync } from 'node:fs'
+import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { assert, expect, test, vi } from 'vitest'
 import { catFiles } from '../test/cat'
 import { server } from '../test/handlers'
-import { serveModels } from '../test/models'
 import { createCat } from './cat'
-import { buildCat, loadCatModel } from './catBody'
+import type { CatBody } from './catBody'
 
 const file = () => new Uint8Array(readFileSync('public/models/cat/cat.glb')).buffer
-const serveCat = () => {
-  serveModels('models/cat/')
-  server.use(catFiles())
+
+// The cat's module afresh, the authored cat not yet loaded, asking the test's server for its file.
+async function fresh() {
+  vi.resetModules()
+  return import('./catBody')
 }
-const skinned = (cat: ReturnType<typeof buildCat>) => {
+const answer = (body: () => Response) => server.use(http.get('*/models/cat/cat.glb', body))
+const missing = () => answer(() => new HttpResponse(null, { status: 404 }))
+
+// The shipped file with one joint moved off its rest.
+function withMovedBone() {
+  const glb = file()
+  const view = new DataView(glb)
+  const length = view.getUint32(12, true)
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, length)))
+  json.nodes.find(({ name }: { name: string }) => name === 'shin1').translation[1] -= 0.03
+  const text = new TextEncoder().encode(JSON.stringify(json).padEnd(length, ' '))
+  expect(text.length).toBe(length)
+  new Uint8Array(glb, 20, length).set(text)
+  return glb
+}
+
+const skinned = (cat: CatBody) => {
   const meshes = cat.object.children.filter((child) => child instanceof THREE.SkinnedMesh)
   expect(meshes).toHaveLength(1)
   return meshes[0]
 }
 const triangles = (mesh: THREE.Mesh) => (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3
 
-test('a cat that goes frees the bone texture the renderer made for its skeleton', () => {
+test('a cat that goes frees the bone texture the renderer made for its skeleton', async () => {
+  missing()
+  const { buildCat, loadCatModel } = await fresh()
   const cat = buildCat()
+  await loadCatModel()
   const bones = skinned(cat).skeleton.computeBoneTexture().boneTexture
   const freed = vi.fn()
   bones!.addEventListener('dispose', freed)
@@ -33,7 +54,10 @@ test('a cat that goes frees the bone texture the renderer made for its skeleton'
 })
 
 test('the authored file is rigged on the skeleton the poses drive, every bone at its rest', async () => {
+  missing()
+  const { buildCat, loadCatModel } = await fresh()
   const built = buildCat()
+  await loadCatModel()
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(file(), '')
   const authored = scene.getObjectByName('Cat')
   assert(authored instanceof THREE.SkinnedMesh)
@@ -45,7 +69,7 @@ test('the authored file is rigged on the skeleton the poses drive, every bone at
 })
 
 // The pose a cat holds after two seconds in each mode, as the box round its drawn skin.
-function holds(cat: ReturnType<typeof buildCat>) {
+function holds(cat: CatBody) {
   const farm = createCat({ sunny: [{ x: 0, y: 0, z: 0 }], porch: { x: 0, y: 0, z: 0 }, route: () => null }, () => 0.5)
   const mesh = skinned(cat)
   const at = new THREE.Vector3()
@@ -59,11 +83,12 @@ function holds(cat: ReturnType<typeof buildCat>) {
   })
 }
 
-// The authored cat, once loaded, is kept for the page, so this runs before any test that loads it.
 test('until its file loads the cat is built in code and the next cat asks again; the authored one then holds every pose on no more triangles', async () => {
+  missing()
+  const { buildCat, loadCatModel } = await fresh()
   const built = buildCat()
   await loadCatModel()
-  serveCat()
+  server.use(catFiles())
   await loadCatModel()
   const [authored, next] = [buildCat(), buildCat()]
 
@@ -79,8 +104,24 @@ test('until its file loads the cat is built in code and the next cat asks again;
   for (const cat of [built, authored, next]) cat.dispose()
 })
 
+test('a file whose skeleton is not the one the poses drive is refused, and the cat is built in code', async () => {
+  missing()
+  const { buildCat, loadCatModel } = await fresh()
+  const built = buildCat()
+  await loadCatModel()
+  answer(() => HttpResponse.arrayBuffer(withMovedBone()))
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await loadCatModel()
+  const cat = buildCat()
+
+  expect(warn).toHaveBeenCalledWith('[catBody] Could not load the cat', expect.objectContaining({ message: expect.stringMatching(/not rigged/) }))
+  expect(triangles(skinned(cat)), 'the cat built in code').toBe(triangles(skinned(built)))
+  for (const body of [built, cat]) body.dispose()
+})
+
 test('an authored cat that goes frees its skeleton but leaves the mesh the next cat draws from', async () => {
-  serveCat()
+  server.use(catFiles())
+  const { buildCat, loadCatModel } = await fresh()
   await loadCatModel()
   const cat = buildCat()
   const mesh = skinned(cat)

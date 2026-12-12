@@ -94,6 +94,7 @@ def sculpt_body():
     field.resolution = .007
     field.threshold = .6
     ellipsoid(field, (0, .56, .22), (.13, .205, .19))
+    ellipsoid(field, (0, .41, .3), (.15, .09, .15))
     ellipsoid(field, (0, .55, -.05), (.12, .16, .22))
     ellipsoid(field, (0, .45, -.17), (.095, .075, .15))
     ellipsoid(field, (0, .6, -.36), (.13, .15, .15))
@@ -105,8 +106,9 @@ def sculpt_body():
         capsule(field, (side * .11, .28, -.41), (side * .11, .1, -.41), .045)
         capsule(field, (side * .11, .1, -.41), (side * .11, -.06, -.38), .036)
         ellipsoid(field, (side * .11, -.078, -.35), (.045, .03, .062))
-        capsule(field, (side * .095, .42, .36), (side * .1, .21, .36), .054)
-        capsule(field, (side * .1, .21, .36), (side * .1, -.02, .37), .041)
+        capsule(field, (side * .095, .42, .36), (side * .1, .23, .35), .065)
+        ellipsoid(field, (side * .1, .215, .345), (.048, .05, .055))
+        capsule(field, (side * .1, .21, .36), (side * .1, -.02, .37), .043)
         ellipsoid(field, (side * .1, -.04, .39), (.045, .029, .056))
         ellipsoid(field, (side * .023, .768, .712), (.03, .024, .028))
         ellipsoid(field, (side * .052, .83, .725), (.03, .022, .024), negative=True)
@@ -186,19 +188,27 @@ def face(p):
     cheek = smooth(.07, .1, across) * smooth(.012, .004, abs(y - (.808 - .9 * (.69 - z)))) * smooth(.58, .64, z)
     crown = smooth(.88, .91, y) * smooth(.012, .0, abs(sin((z - .6) * 40)) - .5)
     fur = blend(ginger, stripe, max(forehead * lines * .8, cheek, crown) * .95)
-    eye_ring = smooth(.045, .028, (Vector((across, y, z)) - Vector((.05, .826, .71))).length)
+    eye_ring = smooth(.034, .024, (Vector((across, y, z)) - Vector((.05, .826, .71))).length)
     muzzle = smooth(.79, .772, y) * smooth(.69, .72, z) + smooth(.775, .76, y) * smooth(.66, .7, z)
     chin = smooth(.765, .745, y) * smooth(.6, .65, z)
-    color = blend(blend(fur, cream, eye_ring * .55), cream, max(muzzle, chin))
+    color = blend(blend(fur, cream, eye_ring * .35), cream, max(muzzle, chin))
     lips = smooth(.004, .0, abs(y - .772 + 2 * across * across)) * smooth(.045, .02, across) * smooth(.72, .74, z)
     return blend(color, deep, lips * .6)
 
 
 def paint(part):
+    # Each vertex's coat is blended with its neighbours', so a stripe never lands as a lone dark speck.
+    vertices = part.data.vertices
+    colors = [shade(coat(cat_frame(v.co), cat_frame(v.normal)), cat_frame(v.co), .015) for v in vertices]
+    near = [[] for _ in vertices]
+    for edge in part.data.edges:
+        a, b = edge.vertices
+        near[a].append(b)
+        near[b].append(a)
+    colors = [blend(colors[i], tuple(sum(colors[j][c] for j in near[i]) / len(near[i]) for c in range(3)), .6) for i in range(len(vertices))]
     layer = part.data.color_attributes.new(name="Pigment", type="BYTE_COLOR", domain="POINT")
-    for vertex, swatch in zip(part.data.vertices, layer.data):
-        p = cat_frame(vertex.co)
-        swatch.color_srgb = (*shade(coat(p, cat_frame(vertex.normal)), p, .015), 1)
+    for swatch, color in zip(layer.data, colors):
+        swatch.color_srgb = (*color, 1)
 
 
 def solid(name, points, faces, colors):
