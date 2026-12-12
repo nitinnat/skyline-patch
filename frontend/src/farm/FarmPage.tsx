@@ -174,12 +174,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     onShop: () => dispatch({ type: 'open', overlay: { kind: 'shop', tab: 'cottage' } }),
     onGarden: () => dispatch({ type: 'edit' }),
   })
-  useSeasonTurn(
-    garden,
-    season.season,
-    scene.game === 'ready' && !inside,
-    useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
-  )
   const savePostcard = useSavePostcard()
   const year = Number(gardenDay(timezone, new Date()).slice(0, 4))
   const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
@@ -194,9 +188,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     (shot: HTMLCanvasElement, caption: string) => saveCard({ shot, season: season.season, year, kind: 'moment', caption }),
     [saveCard, season.season, year],
   )
+  const turning = useSeasonTurn(
+    garden,
+    season.season,
+    scene.game === 'ready' && !inside,
+    round.active || mode.kind !== 'idle' || overlay.kind !== 'none',
+    useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
+  )
   useWrapUpCard(
     !!today.data,
-    round.active ||
+    turning ||
+      round.active ||
       rewards.queue.length > 0 ||
       beat.beats.length > 0 ||
       mode.kind !== 'idle' ||

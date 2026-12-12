@@ -40,6 +40,7 @@ const EMPTY = 6
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
 })
 
 function serveToday() {
@@ -970,7 +971,6 @@ test('?season= previews a season in the weather sheet, at a temperature that fit
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
 
   expect(within(await screen.findByRole('dialog', { name: '30°F' })).getByText('Mid-winter')).toBeInTheDocument()
-  window.history.replaceState(null, '', '/')
 })
 
 test('with no live weather the HUD shows the forecast', async () => {
@@ -1378,7 +1378,6 @@ test('a first fruit during a season preview plays on the pot but promises no pos
   expect(await screen.findByText("Tomato's first fruit")).toBeInTheDocument()
   expect(screen.queryByText(/postcard/i)).not.toBeInTheDocument()
   off()
-  window.history.replaceState(null, '', '/')
 })
 
 test('a first harvest that ends the plant during a season preview names the milestone but promises no postcard', async () => {
@@ -1409,7 +1408,6 @@ test('a first harvest that ends the plant during a season preview names the mile
   expect(screen.queryByText(/postcard/i)).not.toBeInTheDocument()
   expect(posted).not.toHaveBeenCalled()
   off()
-  window.history.replaceState(null, '', '/')
 })
 
 test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {

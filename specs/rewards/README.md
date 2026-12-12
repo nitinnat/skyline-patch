@@ -21,6 +21,7 @@ The six exported kinds are the ones that behave differently: the toast, the visi
 
 - A moment's content. Only its kind and identity matter to the reducer.
 - `busy`. While coins are in flight the app hides a level-up or a round's finish, and `cutShort` hurries a toast along. Both live in `showing` and the hook, not in the reducer, so they are outside the model.
+- When a moment arrives. The model lets any kind arrive at any time. The app holds the season's turn back until the server has marked it seen and no sheet, round or arranging is open, and the wrap-up waits while that turn is pending, so on screen the season comes before the day's wrap-up.
 - The number of arrivals is bounded so the model is finite. A stream of moments that never ends could keep a low-ranked one waiting, and the model does not cover that.
 
 ## Invariants
