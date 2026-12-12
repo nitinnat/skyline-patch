@@ -16,6 +16,7 @@ DARK = rgb(0x5e3f26)
 ROPE = rgb(0xb59a6a)
 SHINGLES = [rgb(c) for c in (0xb8553e, 0xa84b36, 0xc2654a, 0x9e4a38)]
 OUT, IN = .42, .3
+RIDGE, RUN, PITCH, LENGTH = Vector((0, 1.8, -.34)), .5, .72, .68
 
 well = Piece(308)
 pick = well.random
@@ -54,8 +55,10 @@ for k in range(9):
     a0 = tau * k / 9 + .01
     stone(a0, a0 + tau / 9 - .02, .505, .58, lit(pick.choice(STONES), 1.08), OUT + .02, IN - .02)
 
+# The posts stand in the stonework and run up to the roof, their tops cut to its pitch.
 for x in (-.36, .36):
-    well.board((.08, 1.24, .08), (x, .8, 0), TIMBER, bevel=.014, skip=("-y",), wobble=.01, shade=(.75, 1.05))
+    tops = [RIDGE.y - abs(x + dx) * tan(PITCH) - .008 for dx in (-.04, .04)]
+    well.slab([(-.04, .18), (.04, .18), (.04, tops[1]), (-.04, tops[0])], .08, (x, 0, 0), TIMBER, bevel=.014, shade=(.75, 1.05))
 well.tube([(-.44, 1.22, 0), (.44, 1.22, 0)], [.03, .03], DARK, sides=8, flat=Vector((0, 0, 1)))
 well.tube([(.44, 1.22, 0), (.5, 1.22, 0), (.5, 1.1, .02), (.5, 1.1, .1)], [.016] * 4, IRON, sides=5, flat=Vector((0, 0, 1)))
 well.tube([(.5, 1.1, .1), (.56, 1.1, .1)], [.02, .02], DARK, sides=6, flat=Vector((0, 0, 1)))
@@ -75,7 +78,6 @@ well.tube([bucket + Vector((-.088, .14, 0)), bucket + Vector((-.06, .2, 0)), buc
 # The roof: a ridge running front to back and two shingled slopes falling to the sides, so the camera looks into its
 # gable. The gable boards and the barge boards along its rakes stand upright, and snow lying on the slopes leaves them
 # bare, so the roof keeps its pitch under snow.
-RIDGE, RUN, PITCH, LENGTH = Vector((0, 1.8, -.34)), .5, .72, .68
 rise, reach = RUN * tan(PITCH), RUN + .05
 for side in (1, -1):
     down = Vector((side * cos(PITCH), -sin(PITCH), 0))

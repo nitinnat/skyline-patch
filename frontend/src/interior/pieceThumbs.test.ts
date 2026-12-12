@@ -51,3 +51,10 @@ test.each<[ThumbKind, string]>([
   expect(resourcesOf(model).size).toBeGreaterThan(0)
   expect(freed.size).toBe(0)
 })
+
+test.each(['veg_bed_4x8', 'veg_plot_16x16'])('the picture of a %s owns nothing: its frame and its sown crops are kept for the next', (key) => {
+  const { model, owned } = shoot('decoration', key)
+
+  expect(resourcesOf(model).size).toBeGreaterThan(1)
+  expect(owned).toEqual([])
+})

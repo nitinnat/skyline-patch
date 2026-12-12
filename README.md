@@ -129,6 +129,7 @@ A save from before one garden was enforced may hold two (a double tap at first r
 - The source is mounted. The backend runs `uvicorn --reload` and the frontend is the Vite dev server with hot reload.
 - It is at `http://localhost:5190`, on the laptop only. Phones cannot reach it.
 - It is its own Compose project, `garden-dev`, with its own database, media and certificates. It runs beside the game and never reads or writes the real garden. `docker exec backend poetry run python -m app.dev.seed` fills it with a demo garden.
+- The dev server keeps Vite's dependency cache in `/var/cache/vite`, named by `FRONTEND_CACHE_DIR` on its command only. Test runs and builds in the container keep Vite's default `node_modules/.vite` under their own folder, so they cannot rewrite it.
 - Its containers are named `backend` and `frontend`, and its database container is `garden-dev-postgres-1`. The game's own containers carry the project's name instead, so reach those with `docker compose exec <service>`.
 
 Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml stop`.

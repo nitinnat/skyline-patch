@@ -52,7 +52,7 @@ def bough(root, out, reach, droop, width, frost=.8):
         wide = width * (.3 + .75 * min(1, t * 1.6)) * (1 + (.42 if k % 2 else -.22)) * (1 - .45 * t ** 4)
         thick = .012 * (1 - t) + .003
         top = mix(lit(tone, 1 + .12 * t), TIP, .28 * t)
-        frosted = mix(top, FROST, frost * .8 * t ** 1.6)
+        frosted = mix(top, FROST, frost * .3 * t ** 2.5)
         edge = lit(top, 1 + .1 * t)
         for p, color in ((centre - side * wide, lit(edge, .92)), (centre + Vector((0, thick, 0)), frosted), (centre + side * wide, lit(edge, .95)),
                          (centre - Vector((0, thick, 0)), UNDER)):
@@ -82,7 +82,7 @@ leader = Vector((0, 1.13, 0))
 for k in range(4):
     a = tau * k / 4 + .4
     bough(leader + Vector((0, .02 * k, 0)), Vector((cos(a), 0, sin(a))), .09, -.04, .045, frost=.5)
-tree.lathe([(.035, 1.1, NEEDLES[2]), (.03, 1.2, lit(NEEDLES[2], 1.1)), (.012, 1.27, TIP), (.001, 1.29, lit(FROST, .95))], (0, 0, 0), sides=7)
+tree.lathe([(.035, 1.1, NEEDLES[2]), (.03, 1.2, lit(NEEDLES[2], 1.1)), (.012, 1.27, TIP), (.001, 1.29, mix(TIP, FROST, .5))], (0, 0, 0), sides=7)
 
 # Warm bulbs on the boughs, the glass the game lights at dusk.
 for level, a, root, tip in tips[::2]:
@@ -98,7 +98,7 @@ for level, a, root, tip in tips:
     out = Vector((cos(a), 0, sin(a)))
     for i in (-1, 0, 1):
         spray = (out + out.cross(Vector((0, 1, 0))) * .45 * i).normalized()
-        tree.leaf(tip - out * .02, Vector((spray.x, .25, spray.z)), .06, lit(TIP, .9), mix(TIP, FROST, .55), part="Sway", spokes=4, rings=1,
+        tree.leaf(tip - out * .02, Vector((spray.x, .25, spray.z)), .06, lit(TIP, .9), mix(TIP, FROST, .2), part="Sway", spokes=4, rings=1,
                   width=.45, fold=.1, droop=.1)
 
 tree.export()

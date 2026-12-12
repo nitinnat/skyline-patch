@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { at, Builder, leaf, sphereGeo, tube, v3 } from '../world/plants/kit'
 import type { Season } from '../world/season'
-import { assembleBuilding, buildingAsset } from './buildingModels'
+import { assembleBuilding, buildingAsset, LIT } from './buildingModels'
 import {
   cylinder,
   DARK_WOOD,
@@ -272,7 +272,7 @@ function authored(glow: Glow, layers: string[], { level, season }: HomeLook) {
     }
   }
   const join = (role: string) => mergeGeometries(roles.get(role) ?? [])
-  const glass = new Map([...roles.keys()].filter((role) => role !== 'Body' && role !== 'Shadow').map((role) => [role, join(role)]))
+  const glass = new Map(LIT.filter((role) => roles.has(role)).map((role) => [role, join(role)]))
   const light = layers.includes('') ? asset.light : null
   return assembleBuilding({ body: join('Body'), shadow: join('Shadow'), parts: glass, light }, glow, level >= 3 ? glow.hearth : glow.window)
 }
