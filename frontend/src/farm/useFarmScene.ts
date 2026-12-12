@@ -7,7 +7,9 @@ import type { SeasonNow } from '../world/season'
 import { bridge, type PlaceMode } from './bridge'
 import type { CameraView } from './farmCamera'
 
-export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
+export type Game = 'loading' | 'ready' | 'recovering' | 'failed' | 'no-webgl'
+
+const afterContext = { lost: 'recovering', gone: 'failed', back: 'ready' } as const satisfies Record<string, Game>
 
 export const sceneModules = () =>
   [
@@ -34,8 +36,8 @@ interface SceneState {
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
 // the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
 // counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view, and
-// the building he was in. A scene whose WebGL context is lost counts as failed until the context is back or Try again
-// starts a new one.
+// the building he was in. A scene whose WebGL context is lost is recovering until the context is back, or failed once it
+// has not soon come back, until it does or Try again starts a new one.
 export function useFarmScene(where: { latitude: number; longitude: number; timezone: string }, state: SceneState) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(state)
@@ -58,7 +60,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
       room.current = next.kind === 'inside' ? next.key : undefined
       setPlace(next)
     })
-    const offLost = bridge.on('scene-lost', (lost) => setGame(lost ? 'failed' : 'ready'))
+    const offContext = bridge.on('scene-context', (context) => setGame(afterContext[context]))
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
     // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies, the cottage's fittings inside and
     // the cat, which would otherwise stand built in code until their models arrived.
@@ -93,7 +95,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     return () => {
       gone = true
       off()
-      offLost()
+      offContext()
       stop?.()
     }
   }, [attempt, latitude, longitude, timezone])

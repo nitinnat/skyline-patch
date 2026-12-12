@@ -267,11 +267,27 @@ test('a game that fails to load says so, and Try again loads it', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })
 
-test('a scene whose WebGL context is lost says the farm could not load, and Try again starts a new one', async () => {
+test('a scene whose WebGL context is lost waits quietly for it, then shows the farm again when it comes back', async () => {
   await renderFarm()
 
-  act(() => bridge.emit('scene-lost', true))
+  act(() => bridge.emit('scene-context', 'lost'))
+  expect(screen.getByRole('status')).toHaveTextContent('One moment...')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+
+  act(() => bridge.emit('scene-context', 'back'))
+
+  expect(screen.queryByText('One moment...')).not.toBeInTheDocument()
+  expect(startFarm).toHaveBeenCalledOnce()
+})
+
+test('a context that does not come back says the farm could not load, and Try again starts a new scene', async () => {
+  await renderFarm()
+
+  act(() => bridge.emit('scene-context', 'lost'))
+  act(() => bridge.emit('scene-context', 'gone'))
   expect(await screen.findByRole('alert')).toHaveTextContent('The farm could not load.')
+  expect(screen.queryByText('One moment...')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
   await waitFor(() => expect(startFarm).toHaveBeenCalledTimes(2))
@@ -281,10 +297,10 @@ test('a scene whose WebGL context is lost says the farm could not load, and Try 
 
 test('a lost context that comes back late clears the message by itself', async () => {
   await renderFarm()
-  act(() => bridge.emit('scene-lost', true))
+  act(() => bridge.emit('scene-context', 'gone'))
   await screen.findByRole('alert')
 
-  act(() => bridge.emit('scene-lost', false))
+  act(() => bridge.emit('scene-context', 'back'))
 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(startFarm).toHaveBeenCalledOnce()

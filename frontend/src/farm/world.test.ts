@@ -290,26 +290,27 @@ test('every scene of a visit plays in the one theatre, on its one canvas, until 
   expect(theatre.dispose).toHaveBeenCalledOnce()
 })
 
-test('a context lost and not soon restored is told to the page, and a restore, however late, is told too', () => {
+test('a lost context is told to the page at once, as gone once it has not soon come back, and its return however late', () => {
   world()
-  const lost = vi.fn()
-  offs.push(bridge.on('scene-lost', lost))
+  const heard = vi.fn()
+  offs.push(bridge.on('scene-context', heard))
   const [, context] = vi.mocked(createTheatre).mock.calls[0]
 
   context?.lost?.()
+  expect(heard.mock.calls).toEqual([['lost']])
   vi.advanceTimersByTime(RESTORE_MS - 1)
-  expect(lost).not.toHaveBeenCalled()
+  expect(heard).toHaveBeenCalledOnce()
   vi.advanceTimersByTime(1)
-  expect(lost).toHaveBeenCalledExactlyOnceWith(true)
+  expect(heard).toHaveBeenLastCalledWith('gone')
 
   context?.restored?.()
-  expect(lost).toHaveBeenLastCalledWith(false)
+  expect(heard).toHaveBeenLastCalledWith('back')
 })
 
-test('a context restored in time, or a world stopped while it waits, never tells the page it was lost', () => {
+test('a context restored in time, or a world stopped while it waits, is never told to the page as gone', () => {
   world()
-  const lost = vi.fn()
-  offs.push(bridge.on('scene-lost', lost))
+  const heard = vi.fn()
+  offs.push(bridge.on('scene-context', heard))
   const [, context] = vi.mocked(createTheatre).mock.calls[0]
 
   context?.lost?.()
@@ -320,7 +321,7 @@ test('a context restored in time, or a world stopped while it waits, never tells
   stop = () => {}
   vi.advanceTimersByTime(RESTORE_MS * 2)
 
-  expect(lost.mock.calls).toEqual([[false]])
+  expect(heard.mock.calls).toEqual([['lost'], ['back'], ['lost']])
 })
 
 test.each([

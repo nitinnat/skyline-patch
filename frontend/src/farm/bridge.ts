@@ -106,7 +106,7 @@ type Events = {
   'set-view-inset': ViewInset
   'set-sky-gap': SkyGap
   veiled: boolean
-  'scene-lost': boolean
+  'scene-context': 'lost' | 'gone' | 'back'
   'pot-long-press': number
   'sheet-pot': number | null
   'sheet-today': boolean
@@ -197,7 +197,7 @@ const listeners: Listeners = {
   'set-view-inset': new Set(),
   'set-sky-gap': new Set(),
   veiled: new Set(),
-  'scene-lost': new Set(),
+  'scene-context': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
   'sheet-decoration': new Set(),
