@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import { Box3, Color, DataTexture, MathUtils, Mesh, Vector3, type BufferGeometry } from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import listed from 'virtual:plant-models'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { disposeOwned } from '../farm/farmModels'
@@ -13,7 +15,7 @@ import { buildPlant, type PlantInput } from './plants'
 import families from './plants/families.json'
 import { FORM_DEFAULTS } from './plants/looks'
 import { fruitColor, plantSize } from './plants/stage'
-import { FORMS, type PlantLook } from './types'
+import { FORMS, FRUIT_SHAPES, type PlantLook } from './types'
 
 beforeEach(() => serveModels('models/plants/'))
 
@@ -27,6 +29,17 @@ const serve = (...paths: string[]) =>
 const pathOf = (request: Request) => new URL(request.url).pathname.split('/models/plants/')[1]
 const colours = (geometry: BufferGeometry) => Array.from(geometry.getAttribute('color').array)
 const meshes = (root: ReturnType<typeof buildPlant>) => root.children.filter((child) => child instanceof Mesh)
+// A model file's meshes as authored, each with its material's name.
+const authoredMeshes = async (path: string) => {
+  const loader = new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .register(() => ({ name: 'plant_atlas', loadTexture: async () => atlas }))
+  const { scene } = await loader.parseAsync(glb(path), '')
+  scene.updateMatrixWorld(true)
+  const found: Mesh[] = []
+  scene.traverse((node) => node instanceof Mesh && found.push(node))
+  return found.map((mesh) => ({ name: [mesh.material].flat()[0].name, geometry: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld) }))
+}
 
 describe('plantModelUrls', () => {
   test('a blooming plant tries its fruiting model first, its species before its form', () => {
@@ -229,6 +242,22 @@ describe('authoredParts', () => {
     expect(triangles({ ...tree, look: { ...look, flower_shape: 'none' } })).toBeLessThan(triangles(tree))
   })
 
+  test.each([
+    ['grass_tuft', 'blooming'],
+    ['broadleaf_tropical', 'seedling'],
+    ['small_tree', 'growing'],
+  ] as const)('a %s %s form model taller than one unit still spreads as wide as its look gives', async (form, stage) => {
+    serve(`forms/${form}/${stage}.glb`)
+    const plant = { model: null, form, look: { ...FORM_DEFAULTS[form].look, flower_shape: 'star' as const, fruit_shape: 'none' as const } }
+    await plantModelReady(plant, stage)
+    const box = (geometries: BufferGeometry[]) =>
+      geometries.reduce((all, geometry) => all.union(new Box3().setFromObject(new Mesh(geometry))), new Box3())
+    const raw = box((await authoredMeshes(`forms/${form}/${stage}.glb`)).map(({ geometry }) => geometry))
+    const drawn = box(authoredParts(plant, stage, 'leaf')?.parts.map(([, geometry]) => geometry) ?? [])
+    expect(raw.max.y).toBeGreaterThan(1)
+    expect(drawn.getSize(new Vector3()).x).toBeCloseTo(raw.getSize(new Vector3()).x * plantSize(plant.look, stage).spread, 3)
+  })
+
   test.each(FORMS)('a %s form model stands no taller than its look gives, and a staked vine at it', async (form) => {
     server.use(http.get('*/models/plants/forms/*', ({ request }) => HttpResponse.arrayBuffer(glb(pathOf(request)))))
     const plant = { model: null, form, look: { ...FORM_DEFAULTS[form].look, fruit_shape: 'round' as const } }
@@ -244,22 +273,30 @@ describe('authoredParts', () => {
 
 describe('a plant with no model of its own', () => {
   const FAMILY: Partial<Record<string, { key: string; form: string; look: Pick<PlantLook, 'fruit_color' | 'fruit_unripe_color'> }[]>> = families
-  const inputOf = ({ key, model, form, fruiting, look }: (typeof familyPlants)[number]): PlantInput & { look: PlantLook } => ({
+  const inputOf = ({ key, model, form, look }: (typeof familyPlants)[number]): PlantInput & { look: PlantLook } => ({
     model,
     form,
     catalogue_key: key,
-    look: { ...FORM_DEFAULTS.bushy_herb.look, ...look, fruit_shape: fruiting ? 'round' : 'none' },
+    look: { ...FORM_DEFAULTS.bushy_herb.look, ...look, fruit_shape: FRUIT_SHAPES.find((shape) => shape === look.fruit_shape) ?? 'none' },
   })
   const named = (key: string) => inputOf(familyPlants.find((plant) => plant.key === key) ?? familyPlants[0])
   const serveAll = () => server.use(http.get('*/models/plants/*', ({ request }) => HttpResponse.arrayBuffer(glb(pathOf(request)))))
   const share = (rgb: number[]) => new Vector3(rgb[0], rgb[1], rgb[2]).divideScalar(rgb[0] + rgb[1] + rgb[2] || 1)
   const shareOf = (hex: string) => share(new Color(hex).toArray())
-  // The colours of the vertices drawn differently for `plant` than for `other`.
-  const changed = (plant: PlantInput, other: PlantInput) => {
+  // Each vertex's colour as drawn for `plant` and for `other`.
+  const paired = (plant: PlantInput, other: PlantInput) => {
     const [mine, theirs] = [plant, other].map((one) => authoredParts(one, 'blooming', 'leaf')?.parts.flatMap(([, geometry]) => colours(geometry)) ?? [])
-    return Array.from({ length: mine.length / 3 }, (_, i) => mine.slice(i * 3, i * 3 + 3)).filter((rgb, i) =>
-      rgb.some((value, k) => Math.abs(value - theirs[i * 3 + k]) > 0.01),
-    )
+    return Array.from({ length: mine.length / 3 }, (_, i) => [mine.slice(i * 3, i * 3 + 3), theirs.slice(i * 3, i * 3 + 3)])
+  }
+  // The colours of the vertices drawn differently for `plant` than for `other`.
+  const changed = (plant: PlantInput, other: PlantInput) =>
+    paired(plant, other)
+      .filter(([mine, theirs]) => mine.some((value, k) => Math.abs(value - theirs[k]) > 0.01))
+      .map(([mine]) => mine)
+  const namesakeFruit = (plant: PlantInput & { look: PlantLook }) => {
+    const file = plantModelFile(plant, 'blooming', 'leaf') ?? ''
+    const namesake = FAMILY[plant.model ?? '']?.find((member) => file.startsWith(`models/plants/${member.key}/`))?.look
+    return { ...plant, look: { ...plant.look, fruit_color: namesake?.fruit_color, fruit_unripe_color: namesake?.fruit_unripe_color } }
   }
 
   test.each(familyPlants.map((plant) => [plant.key, plant] as const))('%s draws its family model where the family has one of its form', (_, plant) => {
@@ -268,9 +305,11 @@ describe('a plant with no model of its own', () => {
     expect(own.length ? own.some((folder) => first.startsWith(folder)) : first.startsWith(`models/plants/forms/${plant.form}/`)).toBe(true)
   })
 
-  test('draws the one of its family nearest it in fruit size, the namesake first', () => {
+  test('draws the one of its family nearest it in fruit shape and then size, the namesake first', () => {
     const first = (key: string) => plantModelFiles(named(key), 'blooming', 'leaf')[0]
-    expect(first('yellow-pear-tomato')).toBe('models/plants/tomato-cherry/blooming-fruit.glb')
+    expect(first('desi-tomato')).toBe('models/plants/tomato/blooming-fruit.glb')
+    expect(first('yellow-pear-tomato')).toBe('models/plants/roma-tomato/blooming-fruit.glb')
+    expect(first('currant-tomato')).toBe('models/plants/tomato-cherry/blooming-fruit.glb')
     expect(first('black-tomato')).toBe('models/plants/tomato/blooming-fruit.glb')
     expect(first('green-brinjal')).toBe('models/plants/baby-brinjal/blooming-fruit.glb')
     expect(first('runner-bean')).toBe('models/plants/pole-beans/blooming-fruit.glb')
@@ -278,14 +317,12 @@ describe('a plant with no model of its own', () => {
     expect(first('patio-tomato')).toBe('models/plants/forms/low_fruiting_bush/blooming-fruit.glb')
   })
 
-  const fruiting = familyPlants.filter((plant) => plant.fruiting && !plantModelFiles(inputOf(plant), 'blooming', 'leaf')[0].includes('/forms/'))
+  const fruiting = familyPlants.filter((plant) => plant.look.fruit_shape !== 'none' && !plantModelFiles(inputOf(plant), 'blooming', 'leaf')[0].includes('/forms/'))
   test.each(fruiting.map((plant) => [plant.key, plant] as const))('%s carries its own fruit colour on its family fruit', async (_, plant) => {
     serveAll()
     const input = inputOf(plant)
     await plantModelReady(input, 'blooming')
-    const file = plantModelFile(input, 'blooming', 'leaf') ?? ''
-    const namesake = FAMILY[plant.model]?.find((member) => file.startsWith(`models/plants/${member.key}/`))?.look
-    const theirs = { ...input, look: { ...input.look, fruit_color: namesake?.fruit_color, fruit_unripe_color: namesake?.fruit_unripe_color } }
+    const theirs = namesakeFruit(input)
     const moved = changed(input, theirs)
     const [unripe, ripe] = [fruitColor(input.look, 0), fruitColor(input.look, 1)].map(shareOf)
     const run = ripe.clone().sub(unripe)
@@ -299,6 +336,22 @@ describe('a plant with no model of its own', () => {
     expect(moved.some((rgb) => share(rgb).distanceTo(ripe) < 0.05)).toBe(true)
   })
 
+  const peppers = ['red-bell-pepper', 'yellow-bell-pepper', 'orange-bell-pepper', 'mini-sweet-pepper', 'purple-bell-pepper']
+  test.each(peppers)('%s ripens to its own colour under a green calyx', async (key) => {
+    serveAll()
+    const pepper = named(key)
+    await plantModelReady(pepper, 'blooming')
+    const [calyx] = (await authoredMeshes('capsicum/blooming-fruit.glb'))
+      .filter(({ name }) => name === 'calyx-matte')
+      .map(({ geometry }) => geometry.getAttribute('color'))
+    const green = new Set(Array.from({ length: calyx.count }, (_, i) => new Vector3().fromBufferAttribute(calyx, i).toArray().map(Math.fround).join()))
+    const pairs = paired(pepper, namesakeFruit(pepper))
+    const caps = pairs.filter(([, theirs]) => green.has(theirs.join()))
+    expect(caps.length).toBeGreaterThanOrEqual(calyx.count)
+    expect(caps.filter(([mine, theirs]) => mine.join() !== theirs.join())).toEqual([])
+    expect(pairs.some(([mine]) => share(mine).distanceTo(shareOf(fruitColor(pepper.look, 1))) < 0.05)).toBe(true)
+  })
+
   test('takes its own leaf colour on the family leaves, and its flowers keep theirs', async () => {
     serveAll()
     const purple = named('purple-basil')
@@ -307,7 +360,10 @@ describe('a plant with no model of its own', () => {
     const moved = changed(purple, green).map(share)
     const mean = moved.reduce((sum, tone) => sum.add(tone), new Vector3()).divideScalar(moved.length)
     expect(mean.distanceTo(shareOf(purple.look.leaf_color))).toBeLessThan(mean.distanceTo(shareOf(green.look.leaf_color)) / 2)
-    expect(moved.length).toBeLessThan((authoredParts(purple, 'blooming', 'leaf')?.parts[0][1].getAttribute('color').count ?? 0))
+    const [flower, leaf] = [purple.look.flower_color ?? '', purple.look.leaf_color].map(shareOf)
+    const flowers = paired(purple, green).filter(([mine]) => share(mine).distanceTo(flower) < share(mine).distanceTo(leaf) / 2)
+    expect(flowers.length).toBeGreaterThan(0)
+    expect(flowers.filter(([mine, theirs]) => mine.some((value, k) => Math.abs(value - theirs[k]) > 0.01))).toEqual([])
   })
 
   test('stands at its own height and spread, not its namesake', async () => {

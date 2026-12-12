@@ -31,7 +31,9 @@ export interface Authored {
 interface Member {
   key: string
   form: string
-  look: Pick<PlantLook, 'height_in' | 'spread_in' | 'leaf_color' | 'flower_color' | 'fruit_color' | 'fruit_unripe_color' | 'fruit_size'>
+  look: Pick<PlantLook, 'height_in' | 'spread_in' | 'leaf_color' | 'flower_color' | 'fruit_color' | 'fruit_unripe_color' | 'fruit_size'> & {
+    fruit_shape: string
+  }
 }
 
 const FINISHES: Finish[] = ['matte', 'waxy', 'gloss', 'petal']
@@ -76,11 +78,14 @@ const formOf = (form: string) => FORMS.find((id) => id === form) ?? 'bushy_herb'
 const lookOf = ({ form, look }: PlantInput) => look ?? FORM_DEFAULTS[formOf(form)].look
 const isForm = (url: string) => url.includes('/forms/')
 
-// The plant of its family a plant with no model of its own is drawn as: one of its form, nearest it in fruit size, the
-// family's namesake first.
+// The plant of its family a plant with no model of its own is drawn as: one of its form, nearest it in fruit shape and
+// then size, the family's namesake first.
 function memberOf({ model, form, look }: PlantInput) {
+  const reshaped = (member: Member) => Number(member.look.fruit_shape !== look?.fruit_shape)
   const apart = (member: Member) => Math.round(Math.abs((member.look.fruit_size ?? 1) - (look?.fruit_size ?? 1)) * 100)
-  return FAMILIES[model ?? '']?.filter((member) => member.form === form).sort((a, b) => apart(a) - apart(b))[0]
+  return FAMILIES[model ?? '']
+    ?.filter((member) => member.form === form)
+    .sort((a, b) => reshaped(a) - reshaped(b) || apart(a) - apart(b))[0]
 }
 
 function speciesOf(plant: PlantInput): { key?: string | null; member?: Member } {
@@ -251,11 +256,10 @@ function recolour(geometry: THREE.BufferGeometry, shifts: Shift[]) {
   }
 }
 
-// The size a form model is authored at: about one unit tall, as its README sets. One that stands taller is brought down
-// to it whole, so the plant stands no taller than its look gives.
+// The size a form model is authored at: one unit wide and about one tall, as its README sets. One that stands taller is
+// brought down to its look's height, keeping its spread.
 function unitOf(pieces: Piece[]) {
-  const top = Math.max(1, ...pieces.map(({ geometry }) => new THREE.Box3().setFromObject(new THREE.Mesh(geometry)).max.y))
-  return { height: top, spread: top }
+  return { height: Math.max(1, ...pieces.map(({ geometry }) => new THREE.Box3().setFromObject(new THREE.Mesh(geometry)).max.y)), spread: 1 }
 }
 
 // A species model is drawn as authored, one mesh per finish, or for a plant of its family with no model of its own,

@@ -10,7 +10,8 @@
         "flower_color": "#f2eef2",
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -25,7 +26,8 @@
         "flower_color": "#f2eee8",
         "fruit_color": "#5f9a3a",
         "fruit_unripe_color": "#8fc05a",
-        "fruit_size": 1
+        "fruit_size": 1,
+        "fruit_shape": "pod"
       }
     },
     {
@@ -38,7 +40,8 @@
         "flower_color": "#f2eee8",
         "fruit_color": "#5f9a3a",
         "fruit_unripe_color": "#8fc05a",
-        "fruit_size": 1
+        "fruit_size": 1,
+        "fruit_shape": "pod"
       }
     }
   ],
@@ -53,7 +56,8 @@
         "flower_color": "#9a6fc0",
         "fruit_color": "#4b1f5c",
         "fruit_unripe_color": "#8a6aa0",
-        "fruit_size": 0.5
+        "fruit_size": 0.5,
+        "fruit_shape": "round"
       }
     }
   ],
@@ -68,7 +72,8 @@
         "flower_color": "#f4f1e4",
         "fruit_color": "#2f7a2a",
         "fruit_unripe_color": "#3f8a2a",
-        "fruit_size": 1.3
+        "fruit_size": 1.3,
+        "fruit_shape": "round"
       }
     }
   ],
@@ -83,7 +88,8 @@
         "flower_color": "#f4f1e4",
         "fruit_color": "#d42a1e",
         "fruit_unripe_color": "#4c8a2e",
-        "fruit_size": 0.6
+        "fruit_size": 0.6,
+        "fruit_shape": "long"
       }
     },
     {
@@ -96,7 +102,8 @@
         "flower_color": "#f4f1e4",
         "fruit_color": "#f2d548",
         "fruit_unripe_color": "#c9d86a",
-        "fruit_size": 1
+        "fruit_size": 1,
+        "fruit_shape": "long"
       }
     }
   ],
@@ -111,7 +118,8 @@
         "flower_color": "#f4f0e8",
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -126,7 +134,8 @@
         "flower_color": "#f2d23a",
         "fruit_color": "#3f7a2e",
         "fruit_unripe_color": "#8fbf5a",
-        "fruit_size": 1
+        "fruit_size": 1,
+        "fruit_shape": "long"
       }
     }
   ],
@@ -141,7 +150,8 @@
         "flower_color": "#fbf7ec",
         "fruit_color": "#f2d633",
         "fruit_unripe_color": "#6e9e3a",
-        "fruit_size": 1
+        "fruit_size": 1,
+        "fruit_shape": "citrus"
       }
     }
   ],
@@ -156,7 +166,8 @@
         "flower_color": "#f59a1b",
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -171,7 +182,8 @@
         "flower_color": "#e0c8e8",
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -186,7 +198,8 @@
         "flower_color": null,
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -201,7 +214,8 @@
         "flower_color": "#f4e27a",
         "fruit_color": "#6fa83a",
         "fruit_unripe_color": "#9cc95a",
-        "fruit_size": 1
+        "fruit_size": 1,
+        "fruit_shape": "pod"
       }
     }
   ],
@@ -216,7 +230,8 @@
         "flower_color": "#e0c0e0",
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -231,7 +246,8 @@
         "flower_color": "#8aa0d8",
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -246,7 +262,8 @@
         "flower_color": null,
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -261,7 +278,8 @@
         "flower_color": "#f6f4ee",
         "fruit_color": "#d8282a",
         "fruit_unripe_color": "#e8e0a0",
-        "fruit_size": 0.6
+        "fruit_size": 0.6,
+        "fruit_shape": "berry"
       }
     }
   ],
@@ -276,7 +294,8 @@
         "flower_color": "#c8a0d0",
         "fruit_color": null,
         "fruit_unripe_color": null,
-        "fruit_size": null
+        "fruit_size": null,
+        "fruit_shape": "none"
       }
     }
   ],
@@ -291,7 +310,8 @@
         "flower_color": "#f2c230",
         "fruit_color": "#d8322a",
         "fruit_unripe_color": "#7fae4a",
-        "fruit_size": 0.8
+        "fruit_size": 0.8,
+        "fruit_shape": "round"
       }
     },
     {
@@ -304,7 +324,8 @@
         "flower_color": "#f2c230",
         "fruit_color": "#d8322a",
         "fruit_unripe_color": "#7fae4a",
-        "fruit_size": 1.3
+        "fruit_size": 1.3,
+        "fruit_shape": "round"
       }
     },
     {
@@ -317,7 +338,8 @@
         "flower_color": "#f2c230",
         "fruit_color": "#d8322a",
         "fruit_unripe_color": "#7fae4a",
-        "fruit_size": 0.7
+        "fruit_size": 0.7,
+        "fruit_shape": "oval"
       }
     },
     {
@@ -330,7 +352,8 @@
         "flower_color": "#f2c230",
         "fruit_color": "#d8322a",
         "fruit_unripe_color": "#7fae4a",
-        "fruit_size": 0.35
+        "fruit_size": 0.35,
+        "fruit_shape": "round"
       }
     }
   ]

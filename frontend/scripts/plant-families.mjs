@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url))
 const [catalogue = at('../../backend/app/catalogue/plants')] = process.argv.slice(2)
-const KEPT = ['height_in', 'spread_in', 'leaf_color', 'flower_color', 'fruit_color', 'fruit_unripe_color', 'fruit_size']
+const KEPT = ['height_in', 'spread_in', 'leaf_color', 'flower_color', 'fruit_color', 'fruit_unripe_color', 'fruit_size', 'fruit_shape']
 
 const folders = new Set(readdirSync(at('../public/models/plants')))
 const plants = readdirSync(catalogue)
@@ -26,7 +26,7 @@ const families = Object.fromEntries(
 )
 const others = plants
   .filter(({ key, model }) => families[model] && !folders.has(key))
-  .map(({ key, model, form, look }) => ({ key, model, form, fruiting: look.fruit_shape !== 'none', look: kept(look) }))
+  .map(({ key, model, form, look }) => ({ key, model, form, look: kept(look) }))
 
 const write = (path, value) => writeFileSync(at(path), `${JSON.stringify(value, null, 2)}\n`)
 write('../src/world/plants/families.json', families)
