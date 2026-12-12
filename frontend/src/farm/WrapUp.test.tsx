@@ -113,3 +113,22 @@ test("the wrap-up tallies the season's harvest per plant, and leaves it out when
   render(<WrapUpCard wrap={{ ...demoWrapUp, show: true }} onDone={() => {}} />)
   expect(screen.queryByText('Picked this season')).not.toBeInTheDocument()
 })
+
+test('the wrap-up keeps Tab on its card and hands focus back to where it was when it goes', async () => {
+  const user = userEvent.setup()
+  render(<button type="button">Today</button>)
+  screen.getByRole('button', { name: 'Today' }).focus()
+  const { unmount } = render(<WrapUpCard wrap={{ ...demoWrapUp, show: true }} onDone={() => {}} />)
+  const dialog = screen.getByRole('dialog', { name: 'A good day in the garden' })
+  expect(dialog).toHaveFocus()
+
+  await user.tab()
+  await user.tab()
+  expect(dialog).toContainElement(document.activeElement as HTMLElement)
+  expect(document.activeElement).not.toBe(dialog)
+  await user.tab({ shift: true })
+  expect(dialog).toContainElement(document.activeElement as HTMLElement)
+
+  unmount()
+  expect(screen.getByRole('button', { name: 'Today' })).toHaveFocus()
+})

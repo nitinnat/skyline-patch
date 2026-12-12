@@ -1,4 +1,5 @@
 import logging
+import time
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import datetime
@@ -6,8 +7,8 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy import select, true, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.store import add_bed, bed_areas, bed_items, beds_view, load_beds, require_empty_bed
@@ -78,6 +79,7 @@ def building_out(building: Building) -> dict[str, Any]:
 async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dict[str, Any]:
     """Every read sees one snapshot: an area added between the layout and the pots would otherwise have a pot with
     no yard."""
+    started = time.perf_counter()
     await session.commit()
     await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
     hero = (
@@ -96,12 +98,19 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             .options(LIVE_PLANTS)
         )
     ).all()
-    fresh = await fresh_milestones(session, garden, [plant for pot, _ in pots for plant in pot.plants], now)
+    plants = [plant for pot, _ in pots for plant in pot.plants]
+    fresh = await fresh_milestones(session, garden, plants, now)
+    latest = (
+        select(CareLog.action, CareLog.created_at)
+        .where(CareLog.garden_id == garden.id, CareLog.pot_id == Pot.id)
+        .order_by(CareLog.created_at.desc(), CareLog.id.desc())
+        .limit(1)
+        .lateral()
+    )
     last_care = await session.execute(
-        select(CareLog.pot_id, CareLog.action, CareLog.created_at)
-        .where(CareLog.garden_id == garden.id, CareLog.pot_id.is_not(None))
-        .ext(distinct_on(CareLog.pot_id))
-        .order_by(CareLog.pot_id, CareLog.created_at.desc(), CareLog.id.desc())
+        select(Pot.id.label("pot_id"), latest.c.action, latest.c.created_at)
+        .join(latest, true())
+        .where(Pot.id.in_([pot.id for pot, _ in pots]))
     )
     last_care_of = {row.pot_id: row for row in last_care}
     quests = await session.execute(
@@ -148,7 +157,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             "new_milestone": any(plant.id in fresh for plant in pot.plants),
         }
 
-    return {
+    view = {
         "coins": hero.coins,
         "xp": hero.xp,
         "outfit": hero.outfit,
@@ -189,6 +198,12 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "furniture": furniture.all(),
         "greenhouse": await greenhouse_view(session, garden, garden_today(garden.timezone, now)),
     }
+    logger.info(
+        "[farm_view] garden=%s day=%s pots=%s plants=%s fresh=%s ms=%.0f",
+        garden.id, garden_today(garden.timezone, now), len(pots), len(plants), len(fresh),
+        (time.perf_counter() - started) * 1000,
+    )
+    return view
 
 
 async def buy_item(
@@ -351,8 +366,8 @@ async def place_decoration(
 
 
 async def store_decoration(session: AsyncSession, garden: Garden, decoration_id: int) -> OwnedDecoration:
+    await require_empty_bed(session, decoration_id)
     decoration = await get_decoration(session, garden, decoration_id)
-    await require_empty_bed(session, decoration.id)
     decoration.x = decoration.y = None
     logger.info("[store] garden=%s decoration=%s item=%s", garden.id, decoration.id, decoration.item_key)
     return decoration

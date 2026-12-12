@@ -96,7 +96,8 @@ async def device_access(request: Request) -> Access:
 class LimitBody:
     """Caps a body before it is parsed or spooled to disk, whether or not it states its length: small for pairing,
     a photo's worth elsewhere. A body must arrive within BODY_SECONDS; an upload, which is the photo route or any
-    multipart body as the form parser itself recognises one, gets UPLOAD_SECONDS and one of a few slots. Raising
+    multipart body as the form parser itself recognises one, gets UPLOAD_SECONDS and one of a few slots. Pairing is
+    open to a device that is not paired, so it never counts as an upload, whatever it says it sends. Raising
     HTTPException from `receive` lets FastAPI answer it, where any other error becomes a 400."""
 
     def __init__(self, app: ASGIApp) -> None:
@@ -107,13 +108,14 @@ class LimitBody:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         headers = dict(scope["headers"])
-        limit = MAX_PAIRING_BYTES if scope["path"].startswith(PAIRING) else MAX_BODY_BYTES
+        pairing = scope["path"].startswith(PAIRING)
+        limit = MAX_PAIRING_BYTES if pairing else MAX_BODY_BYTES
         length = headers.get(b"content-length")
         if length is not None and int(length) > limit:
             return await refuse(scope, receive, send, 413, TOO_LARGE)
         media_type, _ = parse_options_header(headers.get(b"content-type", b""))
         now = asyncio.get_running_loop().time()
-        if not (PHOTO_UPLOAD.match(scope["path"]) or media_type.startswith(b"multipart/")):
+        if pairing or not (PHOTO_UPLOAD.match(scope["path"]) or media_type.startswith(b"multipart/")):
             return await self.app(scope, limited(receive, limit, now + BODY_SECONDS), send)
         if self.uploads.locked():
             return await refuse(scope, receive, send, 503, "Another upload is in progress. Try again in a moment.")

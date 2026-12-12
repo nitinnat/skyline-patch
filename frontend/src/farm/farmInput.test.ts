@@ -399,7 +399,7 @@ test('movement follows the key bindings: a rebound key walks, the key it replace
   expect(surface.press.mock.calls).toEqual([['up'], ['up']])
 })
 
-test('the interact keys act over the game, but not in a field, with a modifier, held down, or as Space or Enter on a button', () => {
+test('the interact keys act over the game, but not in a field, with a modifier, held down, or as Space or Enter on a button reached with Tab', () => {
   const field = document.createElement('input')
   const button = document.createElement('button')
   document.body.append(field, button)
@@ -417,9 +417,38 @@ test('the interact keys act over the game, but not in a field, with a modifier, 
   expect(interacts({ key: 'e' }, field)).toBe(false)
   expect(interacts({ key: 'e', ctrlKey: true })).toBe(false)
   expect(interacts({ key: 'e', repeat: true })).toBe(false)
+  field.focus()
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+  button.focus()
   expect(interacts({ key: ' ' }, button)).toBe(false)
   expect(interacts({ key: 'Enter' }, button)).toBe(false)
   expect(interacts({ key: 'e' }, button)).toBe(true)
   field.remove()
   button.remove()
+})
+
+test('Space and Enter are not kept by a button that a click or a closing sheet left focused', () => {
+  const chip = document.createElement('button')
+  const field = document.createElement('input')
+  document.body.append(chip, field)
+  const interacts = (key: string) => {
+    let heard = false
+    const listen = (event: KeyboardEvent) => (heard = forInteract(event))
+    window.addEventListener('keydown', listen)
+    chip.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    window.removeEventListener('keydown', listen)
+    return heard
+  }
+
+  chip.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  chip.focus()
+  expect([interacts(' '), interacts('Enter')]).toEqual([true, true])
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+  field.focus()
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  chip.focus()
+  expect([interacts(' '), interacts('Enter')]).toEqual([true, true])
+  chip.remove()
+  field.remove()
 })

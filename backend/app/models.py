@@ -183,6 +183,7 @@ class CareProfile(Base):
 
 class Plant(Base):
     __tablename__ = "plants"
+    __table_args__ = (Index("ix_plants_pot", "pot_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     pot_id: Mapped[int] = mapped_column(ForeignKey("pots.id", ondelete="CASCADE"))
@@ -212,6 +213,8 @@ class Quest(Base):
             postgresql_where=text("kind != 'look_in'"),
         ),
         Index("uq_quests_look_in_day", "garden_id", "day", unique=True, postgresql_where=text("kind = 'look_in'")),
+        Index("ix_quests_pot", "pot_id"),
+        Index("ix_quests_plant", "plant_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -232,6 +235,7 @@ class CareLog(Base):
     __tablename__ = "care_logs"
     __table_args__ = (
         Index("ix_care_logs_pot_created", "pot_id", "created_at"),
+        Index("ix_care_logs_plant_created", "plant_id", "created_at"),
         Index("ix_care_logs_garden_action", "garden_id", "action"),
     )
 

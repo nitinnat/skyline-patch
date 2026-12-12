@@ -30,6 +30,7 @@ jobs:
       - run: npx tsc -b --noEmit
       - run: npx vitest run
       - run: npx vite build
+      - run: npm run build:server
 
   specs:
     runs-on: ubuntu-latest

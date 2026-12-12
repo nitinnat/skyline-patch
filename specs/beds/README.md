@@ -1,22 +1,27 @@
 # Beds
 
-One raised bed's squares: `plant_squares`, `claim_squares` and `fit_bed` in `backend/app/beds/service.py`, with `update_area` in `backend/app/garden/router.py`.
+One raised bed's squares, its place on the farm and its pot: `plant_squares`, `claim_squares`, `fit_bed` and `keep_bed_pot` in `backend/app/beds/service.py`, `require_empty_bed` in `backend/app/beds/store.py`, with `update_area`, `update_pot` and `delete_pot` in `backend/app/garden/router.py` and `store_decoration` in `backend/app/farm/service.py`.
 
 ## What is modelled
 
 - The bed's size, no larger than the size it was bought at.
 - Its plantings, each the rectangle of squares it covers.
-- Planting and resizing as database transactions, each split into the steps that read, take a row lock and commit:
-  - A planting reads the bed, locks the bed's pot, and checks its squares against the bed's size and its live plantings.
+- Whether it stands on the farm or is put away in the shed.
+- Its one pot: whole, cut to another footprint, or removed.
+- Planting, resizing and storing as database transactions, each split into the steps that read, take a row lock and commit:
+  - A planting reads the bed, locks the bed's pot, and checks its squares against the bed's size and its live plantings. A bed in the shed takes none.
   - A resize locks the bed's area, locks the bed's pot, checks that every planting lies inside the new size, and writes the size.
+  - Storing locks the bed's pot, checks that the bed has no live planting, and puts it in the shed.
+- Placing a stored bed back on the farm.
+- Removing the bed's pot, and patching its position, footprint or size. Both are refused in every state.
 - Clearing a planting, which is removing its plant. It queues on the pot like a planting.
 
 Two configs check it:
 
 | Config | Checks | Distinct states |
 |---|---|---|
-| `Beds.cfg` | one request at a time, a 2 x 2 bed | 3,899 |
-| `Beds.race.cfg` | two requests at once, a 2 x 1 bed | 8,308 |
+| `Beds.cfg` | one request at a time, a 2 x 2 bed | 4,973 |
+| `Beds.race.cfg` | two requests at once, a 2 x 1 bed | 20,208 |
 
 ## The race TLC found
 
@@ -31,10 +36,23 @@ The other order fails too: a planting that waited for a resize went on to check 
 
 The fix is two lines in `backend/app/beds/service.py`. `fit_bed` locks the pot before it reads the plantings, and `claim_squares` reads the bed's size again once it holds the pot. `ReadUnderLock = TRUE` models the fixed code. Setting it to `FALSE` in `Beds.race.cfg` brings back the old code, and `InsideBed` fails with the trace above.
 
+## What a review found
+
+A code review found two more ways to a bed that is lost, and the spec had no step for either. `Guarded = TRUE` models the code with both closed. Setting it to `FALSE` in `Beds.race.cfg` brings back the old code.
+
+- **The pot could go.** `DELETE /api/pots/{id}` removed a bed's pot and `PATCH` could cut it down. The bed stayed bought and listed, and no planting could lock its pot again. `PotCoversBed` fails in two steps. Removing a bed's pot is now refused, and so is any patch that moves or reshapes it.
+- **A stored bed could be planted.** A planting never asked whether the bed stood on the farm, and storing read the plantings without the pot lock. `StoredBedIsEmpty` fails in six steps:
+  1. A planting takes the pot lock. It has not committed.
+  2. Storing reads the plantings, sees none, and commits. The bed is in the shed.
+  3. The planting commits, into a bed the farm no longer shows.
+
+  Storing now takes the pot lock before it reads, and a planting reads the bed's place under that lock and refuses a bed in the shed.
+
 ## What is abstracted away
 
+- The pot's shelter flag, which is the bed's frost cover. A patch that sets only that flag is accepted and changes nothing here.
 - Crops, their spacing and how many plants a block of squares takes. A planting is its rectangle.
-- Whether the resized bed still fits where it stands on the farm. That check queues on the garden row and has no part in what the plantings may do.
+- Whether the resized bed still fits where it stands on the farm, and where a placed bed goes. Those checks queue on the garden row and have no part in what the plantings may do. Storing takes the pot before the garden row, the order a resize takes them in.
 - Plantings that arrive from a greenhouse tray. They claim their squares through the same `claim_squares`.
 - Rollbacks. A request that passes its check commits.
 
@@ -43,19 +61,21 @@ The fix is two lines in `backend/app/beds/service.py`. `fit_bed` locks the pot b
 - **TypeOK**: every variable has a value of the right kind.
 - **NoOverlap**: no two plantings share a square.
 - **InsideBed**: every planting lies inside the bed. A resize never cuts a planting or leaves it outside.
+- **StoredBedIsEmpty**: a bed in the shed has no plantings, so none is hidden from the farm.
+- **PotCoversBed**: the bed keeps the one whole pot its plantings live in, so it can always be planted again.
 - **LocksHeldByWriters**: a row lock is only held by a request that is between taking it and committing.
 - **ResizeKeepsPlantings** (a property of steps): a resize changes the size and leaves every planting as it was.
 
-TLC also checks for deadlock: a resize takes the area and then the pot, a planting takes only the pot, so they never wait on each other.
+TLC also checks for deadlock: a resize takes the area and then the pot, a planting and storing take only the pot, so they never wait on each other.
 
 ## Liveness
 
 Fairness is written into the property. The spec itself assumes none.
 
-- **EveryRequestEnds**: a planting or a resize that has started ends, done or refused. It assumes that a request holding what it needs goes on to commit, and that a request waiting for a row lock gets it in the end, however often others take it first. PostgreSQL queues lock waiters in order.
+- **EveryRequestEnds**: a request that has started ends, done or refused. It assumes that a request holding what it needs goes on to commit, and that a request waiting for a row lock gets it in the end, however often others take it first. PostgreSQL queues lock waiters in order.
 
 ## Conformance
 
-`backend/tests/test_tla_beds.py` replays `beds.tla.json` against the real routes for planting, resizing and removing a plant, on a test database. The exported graph has one request, so the test folds its steps into one call (`whole_requests` in `backend/tests/tla_requests.py`). The shop's smallest bed is 4 x 4, so the test plays the model's 2 x 2 bed in its corner.
+`backend/tests/test_tla_beds.py` replays `beds.tla.json` against the real routes for planting, resizing, removing a plant, storing, placing, and removing and patching the pot, on a test database. The exported graph has one request, so the test folds its steps into one call (`whole_requests` in `backend/tests/tla_requests.py`). The two pot requests are refused everywhere, so the folded graph keeps each as a step from every state to itself, and the replay tries both in all of them. The shop's smallest bed is 4 x 4, so the test plays the model's 2 x 2 bed in its corner.
 
-Two more tests play the two orders of the race above with two real requests. They are the regression tests for the fix.
+Four more tests play the races with two real requests: the two orders of a planting and a resize, and the two orders of a planting and storing. They are the regression tests for the fixes.

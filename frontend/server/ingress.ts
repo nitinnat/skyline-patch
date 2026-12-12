@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, unwatchFile, watchFile } from 'node:fs'
-import { createServer as createHttpServer, type IncomingMessage, type Server } from 'node:http'
+import { createServer as createHttpServer, type IncomingMessage, type RequestListener, type Server } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import type { Plugin } from 'vite'
 
@@ -17,15 +17,15 @@ export interface IngressOptions {
   plainNetwork?: boolean
 }
 
-// Docker Desktop hides client addresses, so the backend cannot tell the laptop from a phone. This plugin replaces
-// the ingress header on every request, before Vite's proxy copies the request's headers: a request accepted by the
+// Docker Desktop hides client addresses, so the backend cannot tell the laptop from a phone. The frontend server
+// replaces the ingress header on every request, before the proxy copies the request's headers: one accepted by the
 // laptop listener carries the backend's secret, and every other request, whatever it sent, is marked "lan".
 export function stamp(request: IncomingMessage, laptopPort: number, secret: string | undefined) {
   request.headers[INGRESS_HEADER] =
     secret !== undefined && request.socket.localPort === laptopPort ? `local ${secret}` : 'lan'
 }
 
-const readSecret = (dir: string) =>
+export const readSecret = (dir: string) =>
   existsSync(`${dir}/ingress-secret`) ? readFileSync(`${dir}/ingress-secret`, 'utf8').trim() : undefined
 
 const readPair = (dir: string) => ({ cert: readFileSync(`${dir}/server.crt`), key: readFileSync(`${dir}/server.key`) })
@@ -37,6 +37,35 @@ export function follow(path: string, onChange: () => void, intervalMs = CHECK_MS
     if (current.mtimeMs !== previous.mtimeMs) onChange()
   })
   return () => unwatchFile(path)
+}
+
+export interface Log {
+  info(message: string): void
+  warn(message: string): void
+}
+
+// The network listener over HTTPS, following the published pair. Undefined while the backend has published none.
+export function networkServer(
+  dir: string,
+  handler: RequestListener,
+  log: Log,
+  plain = false,
+): { server: Server; unfollow: () => void } | undefined {
+  if (plain) return { server: createHttpServer(handler), unfollow: () => {} }
+  if (!existsSync(`${dir}/server.crt`) || !existsSync(`${dir}/server.key`)) {
+    log.warn('[ingress] no certificate yet: the network listener stays closed')
+    return
+  }
+  const server = createHttpsServer(readPair(dir), handler)
+  const unfollow = follow(`${dir}/server.crt`, () => {
+    try {
+      server.setSecureContext(readPair(dir))
+      log.info('[ingress] now serving the renewed certificate')
+    } catch (error) {
+      log.warn(`[ingress] kept the previous certificate: ${String(error)}`)
+    }
+  })
+  return { server, unfollow }
 }
 
 export function ingress({ laptopPort, networkPort, dir, plainNetwork = false }: IngressOptions): Plugin {
@@ -59,29 +88,14 @@ export function ingress({ laptopPort, networkPort, dir, plainNetwork = false }: 
         stamp(request, laptopPort, secret)
         next()
       })
-      const listen = (network: Server) => {
-        network.on('upgrade', (request, socket, head) => httpServer.emit('upgrade', request, socket, head))
-        httpServer.once('listening', () => network.listen(networkPort, '0.0.0.0'))
-        httpServer.once('close', () => network.close())
-      }
-      if (plainNetwork) return listen(createHttpServer(server.middlewares))
-      if (!existsSync(`${dir}/server.crt`) || !existsSync(`${dir}/server.key`)) {
-        logger.warn('[ingress] no certificate yet: the network listener stays closed')
-        return
-      }
-      const network = createHttpsServer(readPair(dir), server.middlewares)
-      httpServer.once(
-        'close',
-        follow(`${dir}/server.crt`, () => {
-          try {
-            network.setSecureContext(readPair(dir))
-            logger.info('[ingress] now serving the renewed certificate')
-          } catch (error) {
-            logger.warn(`[ingress] kept the previous certificate: ${String(error)}`)
-          }
-        }),
-      )
-      listen(network)
+      const network = networkServer(dir, server.middlewares, logger, plainNetwork)
+      if (!network) return
+      network.server.on('upgrade', (request, socket, head) => httpServer.emit('upgrade', request, socket, head))
+      httpServer.once('listening', () => network.server.listen(networkPort, '0.0.0.0'))
+      httpServer.once('close', () => {
+        network.unfollow()
+        network.server.close()
+      })
     },
   }
 }

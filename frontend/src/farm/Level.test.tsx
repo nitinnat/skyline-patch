@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { demoFarm } from '../test/handlers'
@@ -100,4 +100,36 @@ test('the level-up card leaves after about five seconds, or at once on a tap any
   act(() => vi.advanceTimersByTime(200))
   expect(tapped).toHaveBeenCalledOnce()
   vi.useRealTimers()
+})
+
+test('the level-up card keeps Tab on its own buttons and stays up while one of them holds focus', () => {
+  vi.useFakeTimers()
+  const done = vi.fn()
+  render(<LevelUpCard level={3} unlocked={unlocks} onShop={() => {}} onDone={done} />)
+  const card = screen.getByRole('dialog', { name: 'Level 3' })
+  const shop = within(card).getByRole('button', { name: 'See it in the shop' })
+  expect(card).toHaveFocus()
+
+  act(() => shop.focus())
+  expect(fireEvent.keyDown(shop, { key: 'Tab' })).toBe(false)
+  expect(card).toContainElement(document.activeElement as HTMLElement)
+  act(() => vi.advanceTimersByTime(8000))
+  expect(done).not.toHaveBeenCalled()
+
+  act(() => card.focus())
+  act(() => vi.advanceTimersByTime(4900))
+  act(() => vi.advanceTimersByTime(200))
+  expect(done).toHaveBeenCalledOnce()
+  vi.useRealTimers()
+})
+
+test('the level-up card hands focus back to where it was when it goes', () => {
+  render(<button type="button">Today</button>)
+  screen.getByRole('button', { name: 'Today' }).focus()
+  const { unmount } = render(<LevelUpCard level={3} unlocked={[]} onShop={() => {}} onDone={() => {}} />)
+  expect(screen.getByRole('dialog', { name: 'Level 3' })).toHaveFocus()
+
+  unmount()
+
+  expect(screen.getByRole('button', { name: 'Today' })).toHaveFocus()
 })

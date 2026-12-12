@@ -1,9 +1,38 @@
+import { readFileSync } from 'node:fs'
+import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { expect, test, vi } from 'vitest'
+import { server } from '../test/handlers'
 import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
+import { acquireVisitor } from './visitorModels'
+import { type Body, VISITORS } from './visitors'
 
 const after = (seconds: number) => runMotion(now() + seconds)
+
+const visitorModels = (found = true) =>
+  server.use(http.get('*/models/visitors/:file', ({ params }) =>
+    found
+      ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer)
+      : new HttpResponse(null, { status: 404 }),
+  ))
+
+async function modelsSettled() {
+  const leases = VISITORS.map(({ key }) => acquireVisitor(key))
+  await Promise.all(leases.map(({ ready }) => ready))
+  for (const lease of leases) lease.release()
+}
+
+const BODIES = new Map(VISITORS.map(({ key, body }) => [key, body]))
+
+function drawn(life: { object: THREE.Object3D }) {
+  const count: Partial<Record<Body, number>> = {}
+  for (const child of life.object.children) {
+    const body = BODIES.get(child.name)
+    if (body && child.visible) count[body] = (count[body] ?? 0) + 1
+  }
+  return count
+}
 
 test('a spring overshoots a little and settles at one', () => {
   expect(spring(0)).toBe(0)
@@ -71,31 +100,55 @@ test('a level burst sparkles around the hero and then cleans up', () => {
   expect(hero.children.length).toBe(1)
 })
 
-test('wildlife draws its creatures on the motion runner and leaves nothing behind when disposed', () => {
+test('wildlife draws its creatures on the motion runner and leaves nothing behind when disposed', async () => {
+  visitorModels()
   const scene = new THREE.Scene()
   const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
   const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
     habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
   })
+  await modelsSettled()
   for (let t = 0.1; t < 3; t += 0.1) after(t)
-  const drawn = life.object.children.flatMap((child) => (child instanceof THREE.InstancedMesh && child.visible ? [child.count] : []))
-  expect(drawn).toEqual([4, 3, 2])
+  expect(drawn(life)).toEqual({ butterfly: 4, bee: 3, bird: 2 })
   expect(after(0)).toBe(true)
   life.dispose()
   expect(after(0)).toBe(false)
   expect(scene.children).toEqual([])
 })
 
-test('on a day too cold for insects only the birds come out', () => {
+test.each([
+  ['is still loading', true],
+  ['failed to load', false],
+])('a visitor whose model %s is on the farm but shows nothing', async (_why, found) => {
+  visitorModels(found)
+  const scene = new THREE.Scene()
+  const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
+  const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
+  })
+  if (!found) await modelsSettled()
+  for (let t = 0.1; t < 3; t += 0.1) after(t)
+  const meshes: THREE.Object3D[] = []
+  life.object.traverseVisible((part) => {
+    if (part instanceof THREE.Mesh) meshes.push(part)
+  })
+
+  expect(life.creatures.filter(({ shown }) => shown > 0)).toHaveLength(9)
+  expect(meshes).toEqual([])
+  life.dispose()
+})
+
+test('on a day too cold for insects only the birds come out', async () => {
+  visitorModels()
   const scene = new THREE.Scene()
   const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
   const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
     habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
   })
   life.feel(41)
+  await modelsSettled()
   for (let t = 0.1; t < 3; t += 0.1) after(t)
-  const drawn = life.object.children.flatMap((child) => (child instanceof THREE.InstancedMesh && child.visible ? [child.count] : []))
-  expect(drawn).toEqual([2])
+  expect(drawn(life)).toEqual({ bird: 2 })
   life.dispose()
 })
 
