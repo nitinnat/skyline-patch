@@ -1,6 +1,7 @@
 """Conformance with specs/devices: a paired phone's life after pairing, replayed against the real gate with its
-lifetimes shrunk to a few clock ticks of SEEN_EVERY. The laptop removing the device between the gate's read and its
-write is played in tests/test_pairing.py."""
+lifetimes shrunk to a few clock ticks of SEEN_EVERY. A refusal deletes the cookie, and a phone that keeps it sends the
+old token again. The laptop removing the device between the gate's read and its write is played in
+tests/test_pairing.py."""
 
 from pathlib import Path
 
@@ -45,7 +46,14 @@ class Phone:
             self.now += TICK
             self.set_now(self.now)
         else:
-            self.answer = ANSWERS[(await self.phone.get("/api/pairing/devices")).status_code]
+            sent = [cookie for cookie in self.phone.cookies.jar if cookie.name == COOKIE]
+            r = await self.phone.get("/api/pairing/devices")
+            self.answer = ANSWERS[r.status_code]
+            assert ("set-cookie" in r.headers) == (self.answer == "refused" and bool(sent))
+            assert (COOKIE in self.phone.cookies) == (self.answer == "admitted")
+            if action["kept"]:
+                for cookie in sent:
+                    self.phone.cookies.jar.set_cookie(cookie)
 
     async def view(self) -> dict:
         token = self.phone.cookies.get(COOKIE)

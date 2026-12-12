@@ -4,7 +4,7 @@
 (* long, too old or removed, and free to pair again. A request is two steps *)
 (* of the gate, the read that admits the device and the write that records  *)
 (* it was seen, and the laptop can remove the device between them. A        *)
-(* refusal deletes the phone's cookie.                                      *)
+(* refusal asks the phone to delete its cookie, which it may not do.        *)
 EXTENDS Naturals
 
 CONSTANTS
@@ -56,20 +56,24 @@ Tick ==
     /\ UNCHANGED <<paired, tx, answer>>
 
 (* The read. A live device already seen within the tick needs no write. A    *)
-(* refusal deletes the cookie, so the phone no longer names its old device.  *)
+(* refusal asks the phone to delete its cookie. One that keeps it, ignoring  *)
+(* the deletion or never receiving it, still names its old device, which     *)
+(* stays refused; one that deletes it names no device until it pairs again.  *)
 Request ==
     /\ Resting
-    /\ act' = [type |-> "request", tx |-> "r"]
-    /\ IF ~Live
-       THEN tx' = tx /\ answer' = "refused" /\ Forget
-       ELSE /\ IF since > 0
-               THEN tx' = [tx EXCEPT !["r"].pc = "write"] /\ answer' = "pending"
-               ELSE tx' = tx /\ answer' = "admitted"
-            /\ UNCHANGED <<paired, age, since>>
+    /\ \E kept \in BOOLEAN :
+        /\ act' = [type |-> "request", tx |-> "r", kept |-> kept]
+        /\ IF ~Live
+           THEN /\ tx' = tx /\ answer' = "refused"
+                /\ IF kept THEN UNCHANGED <<paired, age, since>> ELSE Forget
+           ELSE /\ IF since > 0
+                   THEN tx' = [tx EXCEPT !["r"].pc = "write"] /\ answer' = "pending"
+                   ELSE tx' = tx /\ answer' = "admitted"
+                /\ UNCHANGED <<paired, age, since>>
 
 (* The write names the device's row. If the laptop removed it after the      *)
-(* read, nothing is updated and the request is refused. The cookie it        *)
-(* deletes already names no device.                                          *)
+(* read, nothing is updated and the request is refused. The cookie it asks   *)
+(* the phone to delete already names no device.                              *)
 Write ==
     /\ tx["r"].pc = "write"
     /\ tx' = [tx EXCEPT !["r"].pc = "idle"]
