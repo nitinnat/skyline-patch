@@ -36,9 +36,10 @@ export const DECOR = [
 ] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
-// and flowers that move in the wind, the `Ember` of a fire that flickers and brightens as the evening comes, and each
-// part named from `Hang`, a chime or feeder that swings whole from its hook. Every geometry is shared by every placed
-// copy and kept for the page.
+// and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
+// `Flame`, a tongue of that fire licking about its own foot, and each part named from `Hang`, a chime or feeder that
+// swings whole from the middle of the top of its bounds, where its hook must be. Every geometry is shared by every
+// placed copy and kept for the page.
 type Parts = Map<string, THREE.BufferGeometry>
 const pieces = new Map<string, Parts>()
 const living = new Map<string, Baked>()
@@ -124,16 +125,20 @@ export function authoredLiving(key: string): Baked | undefined {
       const foot = boxOf(source).min.y
       return keep(layer(source, code, (x, z) => [x, foot, z]))
     }
-    const hung = [...parts].flatMap(([name, source]) => {
-      if (!name.startsWith('Hang')) return []
-      const { min, max } = boxOf(source)
-      return [layer(source, MOVE.hang, () => [(min.x + max.x) / 2, max.y, (min.z + max.z) / 2])]
-    })
+    const whole = (prefix: string, code: number, top: boolean) =>
+      [...parts].flatMap(([name, source]) => {
+        if (!name.startsWith(prefix)) return []
+        const { min, max } = boxOf(source)
+        return [layer(source, code, () => [(min.x + max.x) / 2, top ? max.y : min.y, (min.z + max.z) / 2])]
+      })
+    const hung = whole('Hang', MOVE.hang, true)
     const still = layer(body, MOVE.still, (x, z) => [x, 0, z])
     const solid = keep(hung.length ? mergeGeometries([still, ...hung]) : still)
     solid.computeBoundingBox()
     const detail = footed('Sway', MOVE.stalk)
-    const ember = footed('Ember', MOVE.flame)
+    const coals = footed('Ember', MOVE.flame)
+    const flames = whole('Flame', MOVE.flame, false)
+    const ember = coals && keep(flames.length ? mergeGeometries([coals, ...flames]) : coals)
     found = {
       solid,
       detail,

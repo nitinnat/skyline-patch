@@ -119,6 +119,24 @@ test('the authored brazier burns in the fire layer and lights a pool, and the ev
   expect(seasonalModel('frosted_evergreen').glass).not.toBeNull()
 })
 
+test("each of the brazier's flames licks about one point at its own foot, so it grows and leans whole", async () => {
+  await loadDecorModels()
+  const { ember } = seasonalModel('brazier')
+  if (!ember) throw new Error('no fire')
+  const position = ember.getAttribute('position')
+  const moves = ember.getAttribute('aMove')
+  const pivots = new Map<string, number>()
+  for (let i = 0; i < moves.count; i++) {
+    if (position.getY(i) < 0.6) continue
+    const pivot = [moves.getX(i), moves.getY(i), moves.getZ(i)].map((n) => n.toFixed(3)).join(' ')
+    pivots.set(pivot, Math.min(pivots.get(pivot) ?? Infinity, position.getY(i) - moves.getY(i)))
+  }
+
+  expect(pivots.size).toBeGreaterThan(1)
+  expect(pivots.size).toBeLessThanOrEqual(8)
+  expect([...pivots.values()].every((above) => above > 0)).toBe(true)
+})
+
 test('the authored chime swings whole from the tip of its hook, and each feeder from its own', async () => {
   await loadDecorModels()
   const hooks = (baked: Baked) => {
