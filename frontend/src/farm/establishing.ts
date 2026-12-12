@@ -17,19 +17,25 @@ export function claimShot(timezone: string, now = new Date()) {
 }
 
 // The wide framing holds for a moment, then the camera glides on to the home framing, which keeps re-aiming as the HUD
-// around it changes. `step` says once the shot is over.
+// around it changes. `step` says once the shot is over: landed home, or ended the moment anything else aims the camera.
 export class OpeningShot {
   private hold = HOLD_SECONDS
+  private goal: FarmCamera['goal']
 
   constructor(
     private readonly camera: FarmCamera,
     private readonly home: Boxes,
-  ) {}
+  ) {
+    this.goal = camera.goal
+  }
 
   step(dt: number) {
+    if (this.camera.goal !== this.goal) return true
     if (this.hold > 0) {
       this.hold -= dt
-      if (this.hold <= 0) this.camera.lookAt(this.home, false)
+      if (this.hold > 0) return false
+      this.camera.lookAt(this.home, false)
+      this.goal = this.camera.goal
       return false
     }
     return this.camera.mode.kind !== 'glide'
