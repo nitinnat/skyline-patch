@@ -1,6 +1,7 @@
 import type { FarmOut, WeatherNow } from '../api/types'
 import { startInterior } from '../interior/InteriorScene'
 import { INTERIORS } from '../interior/registry'
+import type { InteriorKey } from '../interior/plan'
 import { type SceneEvent, type SceneState, sceneStep } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import { createTheatre } from '../world/stage'
@@ -20,8 +21,9 @@ type Walk = 'cottage' | 'farm' | null
 // fade until it has lifted. Arranging the farm or placing a decoration from inside walks the gardener back out, and
 // placing furniture walks him into the cottage, out of the shed or the shop first. Asked for mid-fade, either walk
 // waits for the swap, and the one asked for last wins. If the browser takes the WebGL context and does not soon give it
-// back, the page hears `scene-lost` and offers to start again; a context that does come back is heard too.
-export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
+// back, the page hears `scene-lost` and offers to start again; a context that does come back is heard too. Started
+// again while he was in a building (`room`), the world begins inside it.
+export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState, room?: InteriorKey) {
   const kept: {
     farm: FarmOut
     editing: boolean
@@ -36,7 +38,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     inset?: ViewInset
     skyGap?: SkyGap
   } = { farm, editing: start.editing, placing: start.placing, furnishing: null, arranging: false }
-  let state: SceneState = { kind: 'farm' }
+  let state: SceneState = room ? { kind: 'inside', at: room } : { kind: 'farm' }
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
   let losing = 0
@@ -51,7 +53,12 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     },
   })
   parent.append(canvas)
-  let stop = startFarm(theatre, farm, where, start)
+  const goIn = (at: InteriorKey) => {
+    const stopRoom = startInterior(theatre, at, kept.farm, where, { ...kept, season: start.season })
+    bridge.emit('place-changed', { kind: 'inside', key: at, name: INTERIORS[at].plan.name })
+    return stopRoom
+  }
+  let stop = room ? goIn(room) : startFarm(theatre, farm, where, start)
   let timer = 0
   let lifting = 0
   // The walk queued behind the fade, and after the swap the one about to begin.
@@ -91,10 +98,8 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
       return
     }
     stop()
-    if (state.kind === 'inside') {
-      stop = startInterior(theatre, state.at, kept.farm, where, { ...kept, season: start.season })
-      bridge.emit('place-changed', { kind: 'inside', key: state.at, name: INTERIORS[state.at].plan.name })
-    } else if (before.kind === 'leaving') {
+    if (state.kind === 'inside') stop = goIn(state.at)
+    else if (before.kind === 'leaving') {
       const at = pointOf(kept.farm.layout[before.from]?.door ?? kept.farm.layout.spawn)
       stop = startFarm(theatre, kept.farm, where, { ...start, editing: kept.editing, placing: kept.placing, at })
       bridge.emit('place-changed', { kind: 'farm' })

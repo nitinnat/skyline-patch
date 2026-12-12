@@ -59,6 +59,21 @@ test('the farm runs alone until he walks in; the fade covers the swap, then the 
   expect(veil().style.opacity).toBe('0')
 })
 
+test('started again while he was in the shop, the world begins inside it and walks out to its door', () => {
+  const places = vi.fn()
+  offs.push(bridge.on('place-changed', places))
+  stop = startWorld(document.createElement('div'), demoFarm, WHERE, START, 'shop')
+
+  expect(startFarm).not.toHaveBeenCalled()
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, 'shop', demoFarm, WHERE, expect.anything())
+  expect(places).toHaveBeenCalledExactlyOnceWith({ kind: 'inside', key: 'shop', name: 'Shop' })
+
+  bridge.emit('leave-building', null)
+  vi.advanceTimersByTime(FADE_MS)
+  expect(stopInterior).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenCalledWith(theatre, demoFarm, WHERE, expect.objectContaining({ at: expect.anything() }))
+})
+
 test('the page hears the veil is down from the start of a fade until it has lifted', () => {
   world()
   const veiled = vi.fn()

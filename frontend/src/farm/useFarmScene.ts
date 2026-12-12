@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, WeatherNow } from '../api/types'
+import type { InteriorKey } from '../interior/plan'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { SeasonNow } from '../world/season'
@@ -21,12 +22,14 @@ interface SceneState {
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
 // the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
-// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view. A
-// scene whose WebGL context is lost counts as failed until the context is back or Try again starts a new one.
+// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view, and
+// the building he was in. A scene whose WebGL context is lost counts as failed until the context is back or Try again
+// starts a new one.
 export function useFarmScene(where: { latitude: number; longitude: number; timezone: string }, state: SceneState) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(state)
   const view = useRef<CameraView>(undefined)
+  const room = useRef<InteriorKey>(undefined)
   const [game, setGame] = useState<Game>('loading')
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
@@ -40,7 +43,10 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     let stop: (() => void) | undefined
     let gone = false
-    const off = bridge.on('place-changed', setPlace)
+    const off = bridge.on('place-changed', (next) => {
+      room.current = next.kind === 'inside' ? next.key : undefined
+      setPlace(next)
+    })
     const offLost = bridge.on('scene-lost', (lost) => setGame(lost ? 'failed' : 'ready'))
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
     // for the shed, the shop, the cottage and the Shop's authored pieces, which would otherwise stand built in code until
@@ -55,7 +61,13 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
         if (gone || !holder.current) return
         const { farm: current, editing: arranging, placing: chosen, season } = latest.current
         setPlace({ kind: 'farm' })
-        stop = startWorld(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season, view })
+        stop = startWorld(
+          holder.current,
+          current,
+          { latitude, longitude, timezone },
+          { editing: arranging, placing: chosen, season, view },
+          room.current,
+        )
         setGame('ready')
         setGeneration((count) => count + 1)
       })
