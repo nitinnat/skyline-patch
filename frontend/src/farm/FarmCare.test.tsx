@@ -23,7 +23,8 @@ import { bridge } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
 vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
-vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
+const plantThumb = vi.hoisted(() => vi.fn((..._drawn: unknown[]) => null))
+vi.mock('../components/plantThumbs', () => ({ plantThumb, modelThumb: () => null }))
 
 const BASIL = 1
 const TOMATO = 2
@@ -96,6 +97,14 @@ test('a water quest holds the water answers, and the sheet says why it is there'
   expect(water.getByRole('button', { name: 'Watered' })).toBeInTheDocument()
   expect(water.getByRole('button', { name: 'Soil still wet' })).toBeInTheDocument()
   expect(sheet.queryByText('No need to water today.')).not.toBeInTheDocument()
+})
+
+test("a pot's picture is drawn in the farm's season, as its plant stands outside", async () => {
+  renderFarm()
+  await openPot(BASIL, 'Basil')
+
+  const season = seasonNow(demoGarden.latitude, demoGarden.timezone)
+  await waitFor(() => expect(plantThumb).toHaveBeenCalledWith([expect.objectContaining({ id: expect.any(Number), name: 'Basil' })], expect.any(String), BASIL, { season, snug: true }))
 })
 
 test('a resting pot says why and still takes a water answer', async () => {

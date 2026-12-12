@@ -43,10 +43,10 @@ export interface Sky {
 
 const FLASH = new THREE.Color(0xdfe6ff)
 const overcast = (hex: number, cloud: number, flash = 0, gloom = 0) => {
-  const c = new THREE.Color(hex)
+  const c = color.setHex(hex)
   const grey = c.r * 0.3 + c.g * 0.59 + c.b * 0.11
   return c
-    .lerp(new THREE.Color(grey * 0.9, grey * 0.92, grey * 0.97), cloud * 0.75)
+    .lerp(part.setRGB(grey * 0.9, grey * 0.92, grey * 0.97), cloud * 0.75)
     .multiplyScalar(1 - 0.45 * gloom)
     .lerp(FLASH, flash * 0.6)
     .getHex()

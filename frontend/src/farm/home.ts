@@ -133,7 +133,7 @@ export function playRaise(part: THREE.Object3D, done: () => void) {
   part.parent?.add(pivot)
   pivot.add(part)
   pivot.visible = false
-  play((t) => {
+  const stop = play((t) => {
     const k = Math.max(0, t - RAISE_DELAY)
     pivot.visible = t >= RAISE_DELAY
     if (k >= RAISE_S) {
@@ -146,4 +146,8 @@ export function playRaise(part: THREE.Object3D, done: () => void) {
     pivot.position.y = foot.y + (1 - s) * 0.4
     return true
   })
+  return () => {
+    stop()
+    pivot.removeFromParent()
+  }
 }

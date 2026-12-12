@@ -13,6 +13,7 @@ import { playLevelBurst, type Stage, type Theatre } from '../world'
 import { reducedMotion } from '../world/motion'
 import type { LightTone } from '../world/palette'
 import type { Season } from '../world/season'
+import { keep } from '../world/shared'
 import type { SunPhase } from '../world/sun'
 import { approach as ease, CLEAR, lookFor, type WeatherLook } from '../world/weatherModel'
 import { IndoorPlants } from './indoorPots'
@@ -66,6 +67,8 @@ const LABEL_S = 3
 const FLOOR_TOP = 0.1
 const IN_FRONT = 0.35
 const tinted = new THREE.Color()
+const dulled = new THREE.Color()
+const seen = new THREE.Vector3()
 
 const mixed = (out: THREE.Color, tones: typeof SKY, sun: SunPhase | undefined) =>
   sun
@@ -121,9 +124,9 @@ function doorGlow(plan: InteriorPlan) {
 export class InteriorScene {
   private readonly finishes = createFinishes()
   private readonly glows: Glows = {
-    shade: new THREE.MeshStandardMaterial({ color: 0xe9d6b4, emissive: 0xffa94d, emissiveIntensity: 0.2, roughness: 0.6, side: THREE.DoubleSide }),
-    ember: new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 }),
-    flame: new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+    shade: keep(new THREE.MeshStandardMaterial({ color: 0xe9d6b4, emissive: 0xffa94d, emissiveIntensity: 0.2, roughness: 0.6, side: THREE.DoubleSide })),
+    ember: keep(new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 })),
+    flame: keep(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
   }
   private readonly skyMaterial = new THREE.MeshBasicMaterial({ vertexColors: true })
   private readonly hedgeMaterial = new THREE.MeshBasicMaterial()
@@ -159,6 +162,7 @@ export class InteriorScene {
   private view: DOMRect
   private readonly resize: ResizeObserver
   private shot: { focus: Ground; distance: number; view: View } | null = null
+  private shotsKept: { shape: number; whole: ReturnType<typeof frameGround>; deep: ReturnType<typeof frameGround> }[] = []
   private time = 0
   private label = 0
   private readonly raycaster = new THREE.Raycaster()
@@ -248,7 +252,7 @@ export class InteriorScene {
       this.walker.stand(door.outside, FACING[door.facing])
       this.walker.walkTo([door.inside], null)
     }
-    this.aim(0)
+    this.aim(0, true)
   }
 
   private furnish() {
@@ -389,7 +393,7 @@ export class InteriorScene {
   // the door.
   private doorAt() {
     const { outside } = entrance(this.interior.plan)
-    const door = this.pixel(new THREE.Vector3(outside.x + 0.5, 0, outside.y + 0.3).project(this.stage.camera))
+    const door = this.pixel(seen.set(outside.x + 0.5, 0, outside.y + 0.3).project(this.stage.camera))
     if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null }
     const { x, y, w, h } = this.within(this.inset)
     const cx = x + w / 2
@@ -536,23 +540,39 @@ export class InteriorScene {
     return this.within({ ...(this.rest ?? this.inset), right: this.inset.right })
   }
 
+  private floorFrame() {
+    const { width, depth } = extent(this.interior.plan)
+    return { left: -0.3, right: width + 0.3, top: -0.3 - WALL_TALL * Math.tan(TILT), bottom: depth + 0.6 }
+  }
+
+  // The floor framed whole, and its depth alone, in a view of one shape. Framing is worked out by trial, and a frame
+  // asks for two shapes, the open view's and the resting one's, which change only as the view does: both are kept.
+  private shots(shape: number) {
+    const kept = this.shotsKept.find((shot) => shot.shape === shape)
+    if (kept) return kept
+    const floor = this.floorFrame()
+    const middle = (floor.left + floor.right) / 2
+    const shot = {
+      shape,
+      whole: frameGround(floor, shape, HERO_TALL, 0.94, FOV, TILT),
+      deep: frameGround({ ...floor, left: middle, right: middle }, shape, HERO_TALL, 0.94, FOV, TILT),
+    }
+    this.shotsKept = [shot, ...this.shotsKept.slice(0, 1)]
+    return shot
+  }
+
   // The whole floor where it fits the resting view at the angle the camera keeps, and still, smaller, beside a sheet;
   // on a narrow screen, unless the plan is framed whole, the floor's whole depth fills the view, which pans from side to
   // side with the gardener and stops at the walls. The back wall's top shows where the ground beyond it would, and only the gardener stands tall at the
   // front, where the walls are cut low. Whatever covers the view now pans it just enough to keep him clear of it.
   framing(hero: Ground) {
-    const { width, depth } = extent(this.interior.plan)
+    const { depth } = extent(this.interior.plan)
     const open = this.framed()
     const aspect = open.w / open.h
-    const floor = { left: -0.3, right: width + 0.3, top: -0.3 - WALL_TALL * Math.tan(TILT), bottom: depth + 0.6 }
-    const middle = (floor.left + floor.right) / 2
-    const shots = (shape: number) => ({
-      whole: frameGround(floor, shape, HERO_TALL, 0.94, FOV, TILT),
-      deep: frameGround({ ...floor, left: middle, right: middle }, shape, HERO_TALL, 0.94, FOV, TILT),
-    })
-    const { whole, deep } = shots(aspect)
+    const floor = this.floorFrame()
+    const { whole, deep } = this.shots(aspect)
     const resting = this.within(this.rest ?? this.inset)
-    const atRest = shots(resting.w / resting.h)
+    const atRest = this.shots(resting.w / resting.h)
     const fitted = this.interior.plan.whole || atRest.whole.distance <= atRest.deep.distance * WHOLE_REACH
     const { distance } = fitted ? whole : deep
     const z = (fitted ? whole : deep).focus.z
@@ -585,20 +605,20 @@ export class InteriorScene {
     if (this.look.cloud !== before.cloud || this.look.storm !== before.storm)
       this.stage.setSky({ cloud: this.look.cloud, fog: 0, flash: 0, gloom: this.look.storm * 0.6 })
     const sun: SunPhase | undefined = this.stage.scene.userData.sun
-    this.light(dt, sun)
-    this.aim(dt)
-    this.glow.material.opacity = reducedMotion() ? 0.5 : 0.42 + 0.16 * Math.sin(this.time * 2.2)
+    const still = reducedMotion()
+    this.light(dt, sun, still)
+    this.aim(dt, still)
+    this.glow.material.opacity = still ? 0.5 : 0.42 + 0.16 * Math.sin(this.time * 2.2)
     bridge.emit('door-at', this.placer.placing || this.arranging ? null : this.doorAt())
-    this.reach.show(this.walker.tile, this.walker.heading, (at) => this.pixel(at.clone().project(this.stage.camera)))
+    this.reach.show(this.walker.tile, this.walker.heading, (at) => this.pixel(seen.copy(at).project(this.stage.camera)))
     if (this.time < this.label) {
-      const top = this.walker.body.position.clone().setY(HERO_TALL + 0.3).project(this.stage.camera)
+      const top = seen.copy(this.walker.body.position).setY(HERO_TALL + 0.3).project(this.stage.camera)
       const { left, top: y0, width, height } = this.view
       bridge.emit('home-at', { x: left + ((top.x + 1) / 2) * width, y: y0 + ((1 - top.y) / 2) * height })
     }
   }
 
-  private light(dt: number, sun: SunPhase | undefined) {
-    const still = reducedMotion()
+  private light(dt: number, sun: SunPhase | undefined, still: boolean) {
     const glow = Number(this.stage.scene.userData.glow ?? 0)
     const lamps = THREE.MathUtils.clamp(glow + this.look.cloud * 0.45, 0, 1)
     this.glows.shade.emissiveIntensity = 0.1 + 0.9 * lamps
@@ -613,10 +633,10 @@ export class InteriorScene {
       flame.scale.y = (0.3 + 0.08 * k) * (still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2))
     })
     const sky = mixed(this.skyMaterial.color, SKY, sun)
-    sky.lerp(GREY.clone().multiplyScalar(0.35 + 0.65 * (sun?.day ?? 1)), this.look.cloud * 0.7)
-    sky.lerp(SNOW.clone().multiplyScalar(0.45 + 0.55 * (sun?.day ?? 1)), this.look.snow * 0.6)
+    sky.lerp(dulled.copy(GREY).multiplyScalar(0.35 + 0.65 * (sun?.day ?? 1)), this.look.cloud * 0.7)
+    sky.lerp(dulled.copy(SNOW).multiplyScalar(0.45 + 0.55 * (sun?.day ?? 1)), this.look.snow * 0.6)
     const hedgeColor = mixed(this.hedgeMaterial.color, HEDGE, sun)
-    hedgeColor.lerp(SNOW.clone().multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), this.look.snow * 0.75)
+    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), this.look.snow * 0.75)
     this.rainMaterial.opacity = Math.min(1, this.look.rain * 1.1)
     this.snowMaterial.opacity = this.look.snow
     if (still) return
@@ -626,13 +646,13 @@ export class InteriorScene {
     if (snow) snow.offset.set(Math.sin(this.time * 0.4) * 0.05, snow.offset.y + dt * 0.12)
   }
 
-  private aim(dt: number) {
+  private aim(dt: number, still: boolean) {
     const { camera } = this.stage
     const { x: heroX, z: heroZ } = this.walker.body.position
     const goal = this.framing({ x: heroX, z: heroZ })
     const view = this.framed()
     const was = this.shot
-    const to = (from: number | undefined, target: number) => (from === undefined || reducedMotion() ? target : approach(from, target, dt, 5))
+    const to = (from: number | undefined, target: number) => (from === undefined || still ? target : approach(from, target, dt, 5))
     this.shot = {
       focus: { x: to(was?.focus.x, goal.focus.x), z: to(was?.focus.z, goal.focus.z) },
       distance: to(was?.distance, goal.distance),
