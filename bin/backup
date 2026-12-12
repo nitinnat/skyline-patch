@@ -39,7 +39,10 @@ archive=$backup_dir/$project-$tag$stamp.tar
 [[ ! -e $archive ]] || die "$archive already exists. Nothing was written."
 
 stage=$(mktemp -d)
-trap 'rm -rf "$stage" "$archive.partial"' EXIT
+# bash 3.2 exits 0 from an unset variable once an EXIT trap is set, and bin/restore trusts this script's exit status
+# for the copy it takes before overwriting, so success is said outright, never assumed.
+written=""
+trap 'rm -rf "$stage" "$archive.partial"; [[ -n $written ]] || exit 1' EXIT
 
 read_garden_state || die "The garden's state could not be read. Nothing was written."
 revision=$revision_now plants=$plants_now care_logs=$care_logs_now
@@ -61,9 +64,9 @@ jq -n \
     sha256: {"garden.dump": $dump, "media.tar": $media}}' >"$stage/manifest.json"
 
 mkdir -p "$backup_dir"
-chmod 700 "$backup_dir"
 COPYFILE_DISABLE=1 tar -C "$stage" -cf "$archive.partial" manifest.json garden.dump media.tar
 mv "$archive.partial" "$archive"
+written=1
 size=$(du -h "$archive" | cut -f1 | tr -d ' ')
 echo "$archive ($size): $plants plants, $care_logs care log rows, $photos photos, revision $revision"
 

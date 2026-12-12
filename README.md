@@ -59,7 +59,7 @@ The garden lives in two Docker volumes on this laptop: the database and the phot
 
 Both act on the game's own Compose project, the one `docker compose up` starts from this folder, and say so first: `Target: Compose project ..., database garden, volumes ...`. They stop before doing anything if that project's containers do not hold the volumes of that name.
 
-`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git, and it and the archives are readable only by you. They sit on the same disk as the garden, so copy them somewhere else now and then.
+`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git. `bin/backup` makes it readable only by you, and every archive is readable only by you whatever the folder's mode. Set `GARDEN_BACKUP_DIR` to write somewhere else; give it a folder of its own, since `--keep` deletes from it, and note that the mode of a folder you made yourself is left as it is. The archives sit on the same disk as the garden unless you move them, so copy them somewhere else now and then.
 
 `bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted. For a nightly run, first run `bin/backup` once by hand, which makes `backups/` for the log below. Then add one line with `crontab -e`, at an hour the laptop is awake and with `docker` on the `PATH`:
 
@@ -82,19 +82,22 @@ To rehearse, add `--dev` to either command: it then acts on the development stac
 
 ### If a restore fails
 
-Before the swap, a failure changes nothing. After it, for example when the backend cannot start on the restored garden, `bin/restore` puts the garden from before back by itself and says "The garden is as it was before the restore".
+Before the swap, a failure changes nothing. After it, for example when the backend cannot start on the restored garden, `bin/restore` puts the garden from before back by itself. That step ignores Ctrl-C, so let it finish; it ends with "The garden is as it was before the restore".
 
-If that did not happen (the laptop went down mid-restore, or it says putting the garden back failed), the garden from before is still whole: in the database `garden_outgoing`, with its photos in the media volume. `bin/restore` refuses to run again while it is there. Start the stack with `docker compose up -d`, then choose one:
+If it could not finish (the laptop went down mid-restore, or it printed "PUTTING THE GARDEN BACK DID NOT FINISH"), nothing from before has been deleted, and the next `bin/restore` says which of these applies. Start Docker and run `docker compose up -d postgres` first.
 
-- Go back to the garden from before: `bin/restore --roll-back`.
-- Keep the restored garden. Do this only after `bin/restore` printed `Restored ...` and the game works, because it deletes the garden from before:
+- **The database `garden_outgoing` exists.** The garden from before is still set aside, whole. Run `bin/restore --roll-back`. It moves the photos back, then the database, then starts the backend, and it can be run again as often as needed until it succeeds. If the restored garden is up and running at that point, `--roll-back` backs it up to a `pre-restore` archive before replacing it.
+- **There is no `garden_outgoing`, but `bin/restore` says the photos an earlier restore replaced were not cleared away.** That restore finished and the garden in place is the live one. The leftover folder holds only the replaced garden's photos, which are also in that restore's `pre-restore` archive if it took one. `bin/restore` prints the one command that deletes the folder; nothing else is needed.
+- **Neither, and the game is down.** The garden in place is whole. `docker compose start backend` starts it, and `docker compose logs backend` says why it stopped.
 
-  ```
-  docker compose exec postgres dropdb -U garden --if-exists garden_outgoing
-  docker compose exec backend rm -rf /data/media/.outgoing
-  ```
+To keep the restored garden when `garden_outgoing` still exists, which can only happen if the very last clean-up step failed and `bin/restore` said the archive is restored but the garden from before could not be cleared away: this deletes the garden from before for good, so first check that the game works and that a `pre-restore` archive of the old garden is in `backups/`. Then:
 
-If neither works, the `pre-restore` archive is the last copy: fix what is wrong, then `bin/restore --replace` it.
+```
+docker compose exec postgres dropdb -U garden garden_outgoing
+docker compose exec backend rm -rf /data/media/.outgoing
+```
+
+If none of this works, the `pre-restore` archive is the last copy: fix what is wrong, then `bin/restore --replace` it.
 
 ## If the upgrade says two gardens exist
 

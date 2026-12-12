@@ -13,15 +13,15 @@ export COMPOSE_PROJECT_NAME=${BACKUP_TEST_PROJECT:-skyline-backup-test}
 # shellcheck source=bin/garden-stack.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../bin/garden-stack.sh"
 export COMPOSE_FILE=$root/docker-compose.yml:$root/tests/backup/compose.yml
-GARDEN_BACKUP_DIR=$(mktemp -d)
-export GARDEN_BACKUP_DIR
+scratch=$(mktemp -d)
+export GARDEN_BACKUP_DIR=$scratch/backups
 backup_dir=$GARDEN_BACKUP_DIR
 project=$COMPOSE_PROJECT_NAME
 compose=(docker compose -p "$project")
 work=$(mktemp -d)
 # bash 3.2 exits 0 from an unset variable once an EXIT trap is set, so passing is said outright, never assumed.
 passed=""
-trap 'dc stop backend postgres; rm -rf "$work" "$backup_dir"; [[ -n $passed ]] || exit 1' EXIT
+trap 'dc stop backend postgres; rm -rf "$work" "$scratch"; [[ -n $passed ]] || exit 1' EXIT
 
 step() {
   echo
@@ -101,6 +101,25 @@ link_among_photos() {
   set_manifest ".sha256[\"media.tar\"] = \"$(sha256 media.tar)\""
 }
 
+# The photos become one member of the given name, written by Python so that names tar would not pack get in.
+odd_member() {
+  dc exec -T backend python -c '
+import io, sys, tarfile
+
+with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as packed:
+    member = tarfile.TarInfo(sys.argv[1])
+    member.size = 3
+    packed.addfile(member, io.BytesIO(b"new"))' "$1" >media.tar
+  set_manifest ".sha256[\"media.tar\"] = \"$(sha256 media.tar)\""
+}
+
+# Sets a garden aside the way the swap does, leaving an empty one in its place and the backend stopped.
+set_garden_aside() {
+  dc stop backend
+  sql "ALTER DATABASE garden RENAME TO garden_outgoing" postgres
+  sql "CREATE DATABASE garden" postgres
+}
+
 # bin/restore must exit non-zero with the given words, and leave the garden and the backup folder as they were.
 expect_refusal() {
   local words=$1 before after output listing
@@ -141,7 +160,7 @@ step "Back up"
 "$root/bin/backup"
 archive=$(archives)
 [[ -n $(find "$archive" -perm 600) ]] || fail "$archive is not readable by its owner only"
-[[ -n $(find "$backup_dir" -maxdepth 0 -perm 700) ]] || fail "$backup_dir is not readable by its owner only"
+[[ -n $(find "$backup_dir" -maxdepth 0 -perm 700) ]] || fail "the folder bin/backup made is not readable by its owner only"
 tar -C "$work" -xf "$archive" manifest.json
 [[ $(jq -c '[.format, .alembic_revision, .counts.plants, .counts.care_logs, .counts.photo_files]' "$work/manifest.json") == "[1,\"$head\",$plants,1,1]" ]] ||
   fail "the manifest does not match the garden: $(cat "$work/manifest.json")"
@@ -178,6 +197,10 @@ expect_refusal "media.tar does not match its checksum" --replace \
 expect_refusal "photos do not match its manifest" --replace \
   "$(tampered "$archive" count.tar set_manifest '.counts.photo_files = 5')"
 expect_refusal "not a plain file" --replace "$(tampered "$archive" link.tar link_among_photos)"
+expect_refusal "/data/ca/evil.jpg is not a plain file" --replace "$(tampered "$archive" absolute.tar odd_member /data/ca/evil.jpg)"
+expect_refusal "../evil.jpg is not a plain file" --replace "$(tampered "$archive" climbing.tar odd_member ../evil.jpg)"
+expect_refusal ".outgoing.moving/evil.jpg is not a plain file" --replace \
+  "$(tampered "$archive" reserved.tar odd_member .outgoing.moving/evil.jpg)"
 expect_refusal "format 2 and this code reads format 1" --replace \
   "$(tampered "$archive" format.tar set_manifest '.format = 2')"
 echo "not an archive" >"$work/notes.tar"
@@ -185,14 +208,31 @@ expect_refusal "not a tar archive" --replace "$work/notes.tar"
 tar -C "$root" -cf "$work/other.tar" README.md
 expect_refusal "not a garden backup" --replace "$work/other.tar"
 
-step "What an earlier restore left behind is never dropped by the next one"
+step "A garden an earlier restore set aside is never dropped by the next one"
 sql "CREATE DATABASE garden_outgoing" postgres
-expect_refusal "an earlier restore left" --replace "$archive"
+expect_refusal "Run 'bin/restore --roll-back' to put it back" --replace "$archive"
 sql "DROP DATABASE garden_outgoing" postgres
-dc exec -T backend mkdir /data/media/.outgoing
-expect_refusal "an earlier restore left" --replace "$archive"
-dc exec -T backend rmdir /data/media/.outgoing
-expect_refusal "no restore is waiting to be rolled back" --roll-back
+expect_refusal "no garden is set aside" --roll-back
+
+step "A restore that finished but was not cleared away is resolved without losing the live garden"
+dc exec -T backend sh -c 'mkdir /data/media/.outgoing && echo old >/data/media/.outgoing/dddddddddddddddddddddddddddddddd.jpg'
+expect_refusal "no garden is set aside" --roll-back
+expect_refusal "exec backend rm -rf /data/media/.outgoing' deletes them" --replace "$archive"
+dc exec -T backend rm -rf /data/media/.outgoing
+expect_seeded "clearing the replaced photos away changed the live garden"
+earlier=$(newest "$project-pre-restore-*.tar")
+dc stop backend
+sql "CREATE DATABASE garden_outgoing TEMPLATE garden" postgres
+dc start backend
+wait_for_backend
+add_photo "$extra"
+dc exec -T backend sh -c "mkdir /data/media/.outgoing && cp /data/media/$photo /data/media/.outgoing/"
+"$root/bin/restore" --roll-back
+expect_seeded "--roll-back did not bring back the garden that was set aside"
+discarded=$(newest "$project-pre-restore-*.tar")
+[[ -n $discarded && $discarded != "$earlier" ]] || fail "--roll-back discarded a working garden without backing it up"
+tar -C "$work" -xf "$discarded" manifest.json
+[[ $(jq -c '[.counts.care_logs, .counts.photo_files]' "$work/manifest.json") == "[2,2]" ]] || fail "the backup --roll-back took is not of the garden it discarded"
 
 step "--dev is pinned to garden-dev whatever the shell says"
 COMPOSE_PROJECT_NAME=$dev_project expect_refusal "Use --dev" --replace "$archive"
@@ -200,10 +240,11 @@ if [[ -n $(docker ps -aq --filter "label=com.docker.compose.project=$dev_project
   echo "Skipped the rest: a $dev_project stack exists on this machine, and the rehearsal never acts on it."
 else
   expect_refusal "Compose project $dev_project" --dev --replace "$archive"
+  listing=$(archives)
   if "$root/bin/backup" --dev; then
     fail "backup --dev wrote an archive of $project"
   fi
-  [[ $(archives) == "$archive" ]] || fail "backup --dev wrote an archive"
+  [[ $(archives) == "$listing" ]] || fail "backup --dev wrote an archive"
 fi
 
 step "--replace backs up the garden it overwrites, and that backup restores"
@@ -238,12 +279,23 @@ expect_seeded "the failed restore did not put the garden back"
 rm "$unmigratable"
 
 step "--roll-back puts back a garden that an interrupted restore moved aside"
-dc stop backend
-sql "ALTER DATABASE garden RENAME TO garden_outgoing" postgres
-sql "CREATE DATABASE garden" postgres
+set_garden_aside
 dc run --rm --no-deps -T backend sh -c 'cd /data/media && mkdir .outgoing && mv ./*.jpg .outgoing && echo new >ffffffffffffffffffffffffffffffff.jpg'
 "$root/bin/restore" --roll-back
 expect_seeded "--roll-back did not put the garden back"
+
+step "--roll-back finishes a roll-back that was itself cut short"
+add_photo "$extra"
+both=$(snapshot)
+set_garden_aside
+dc run --rm --no-deps -T backend sh -c "cd /data/media && mkdir .outgoing.moving && mv $extra .outgoing.moving"
+"$root/bin/restore" --roll-back
+[[ $(snapshot) == "$both" ]] || fail "--roll-back did not finish moving the photos back"
+set_garden_aside
+"$root/bin/restore" --roll-back
+[[ $(snapshot) == "$both" ]] || fail "--roll-back did not finish with the photos back and the database still aside"
+remove_photo "$extra"
+expect_seeded "the garden was not put back for the next step"
 
 step "An older archive is brought up to date by the backend's start-up migration"
 dc exec -T backend poetry run alembic downgrade -1
@@ -262,7 +314,8 @@ sibling=$backup_dir/$project-2-20200101T000000Z.tar
 chmod 755 "$backup_dir"
 sleep 1
 "$root/bin/backup"
-[[ -n $(find "$backup_dir" -maxdepth 0 -perm 700) ]] || fail "a backup folder that was open to others was not closed"
+[[ -n $(find "$backup_dir" -maxdepth 0 -perm 755) ]] || fail "bin/backup changed the mode of a folder it did not make"
+[[ -n $(find "$(newest "$nightly")" -perm 600) ]] || fail "an archive in an open folder is not readable by its owner only"
 [[ $(find "$backup_dir" -name "$nightly" | wc -l) -eq 3 ]] || fail "expected three archives"
 sleep 1
 "$root/bin/backup" --keep 2

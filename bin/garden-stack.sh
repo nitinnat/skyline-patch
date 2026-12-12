@@ -69,15 +69,18 @@ read_photo_count() {
 }
 
 # Prints how many photos a media.tar holds. Fails if it cannot be read or holds anything but plain files and folders
-# that stay inside it: a link named like a photo would be followed when the game serves it.
+# that stay inside it: a link named like a photo would be followed when the game serves it. The names a restore
+# works under (.incoming, .outgoing) are refused too, since unpacking one would pass for an unfinished restore.
 media_tar_files() {
   dc exec -T backend python -c '
 import sys, tarfile
 
 files = 0
 for member in tarfile.open(fileobj=sys.stdin.buffer, mode="r|"):
-    if not (member.isreg() or member.isdir()) or member.name.startswith("/") or ".." in member.name.split("/"):
-        sys.exit(f"{member.name} is not a plain file or folder inside the archive")
+    parts = [part for part in member.name.split("/") if part not in ("", ".")]
+    plain = (member.isreg() or member.isdir()) and not member.name.startswith("/") and ".." not in parts
+    if not plain or parts[:1] and parts[0].startswith((".incoming", ".outgoing")):
+        sys.exit(f"{member.name} is not a plain file or folder the archive may hold")
     files += member.isreg()
 print(files)' <"$1"
 }
@@ -86,9 +89,13 @@ sha256() {
   shasum -a 256 "$1" | cut -d' ' -f1
 }
 
+backend_healthy() {
+  dc exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)" 2>/dev/null
+}
+
 wait_for_backend() {
   for _ in $(seq 60); do
-    if dc exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)" 2>/dev/null; then
+    if backend_healthy; then
       return
     fi
     sleep 2
