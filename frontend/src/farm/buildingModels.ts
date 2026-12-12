@@ -27,7 +27,7 @@ interface Asset {
 const LAMP = { peak: 9, reach: 9 }
 // A building's painted body, in the finish of the farm's small parts, with snow lying deep on its roof.
 export const PAINTED = keep(TINT.clone())
-PAINTED.userData.roof = true
+PAINTED.userData.buried = true
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const assets = new Map<string, Asset>()
 const loading = new Map<string, Promise<void>>()

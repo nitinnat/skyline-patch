@@ -12,6 +12,7 @@ import { drawnFreed, freedUnder } from '../test/resources'
 import { SHADOW_ONLY } from '../world/light'
 import { now, runMotion } from '../world/motion'
 import { plantModelReady } from '../world/plantModels'
+import { finishMaterial } from '../world/plants/kit'
 import { only } from '../world/season'
 import { BED_TRIANGLES, BedModels, bedGhost, bedShowcase, FRAME_H, MOONLIT, moonlightAt, moonlit, SOIL_Y } from './bedModel'
 
@@ -256,6 +257,17 @@ test('in snow the crops of a bed under its frost cover are drawn clear, and thos
   expect(leavesOf(open).length).toBeGreaterThan(0)
   expect(leavesOf(open).map((leaf) => snowOn(leaf, scene))).not.toContain(0)
   expect(leavesOf(covered).map((leaf) => snowOn(leaf, scene))).toEqual(leavesOf(covered).map(() => 0))
+  weather.dispose()
+})
+
+test("in snow an open bed's crops lie buried like the yard around them, deeper than a potted plant's dusting", () => {
+  const crops = build(plantedBeds(demoFarm)).getObjectByName('bed-crops')
+  assert(crops)
+  const potted = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte'))
+  const { scene, weather } = snowedOn(crops, potted)
+
+  expect(leavesOf(crops).map((leaf) => snowOn(leaf, scene) > 0.9)).not.toContain(false)
+  expect(snowOn(potted, scene)).toBeCloseTo(0.65)
   weather.dispose()
 })
 

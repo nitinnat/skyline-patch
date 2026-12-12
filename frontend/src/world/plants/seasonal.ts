@@ -9,11 +9,15 @@ function seasonFor({ mix, season: dominant }: SeasonNow, roll: number): Season {
   return dominant
 }
 
-// A plant's leaves this season. In the blend weeks each plant takes one side of the boundary, seeded by its id so it
-// keeps it after a reload, the way the meadow's trees turn one by one. A deciduous plant blossoms through early and
-// mid-spring, leafs out, colours in autumn and stands bare in winter; the rest only dull in winter.
+// In the blend weeks each plant takes one side of the boundary, seeded by its id so it keeps it after a reload, the way
+// the meadow's trees turn one by one. The backend's `plant_season` picks the same side, so a quest speaks of the plant
+// the farm draws.
+export const plantSeason = (id: number, now: SeasonNow) => seasonFor(now, rng(hash(`plant:${id}`))())
+
+// A plant's leaves this season. A deciduous plant blossoms through early and mid-spring, leafs out, colours in autumn
+// and stands bare in winter; the rest only dull in winter.
 export function foliageFor({ id, deciduous }: { id: number; deciduous: boolean }, now: SeasonNow): Foliage {
-  const season = seasonFor(now, rng(hash(`plant:${id}`))())
+  const season = plantSeason(id, now)
   if (!deciduous) return season === 'winter' ? 'chilled' : 'leaf'
   if (season === 'spring') return now.season === 'summer' || (now.season === 'spring' && now.progress >= 2 / 3) ? 'leaf' : 'blossom'
   return season === 'summer' ? 'leaf' : season === 'autumn' ? 'autumn' : 'bare'
