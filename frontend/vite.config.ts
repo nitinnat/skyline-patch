@@ -1,11 +1,15 @@
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { ingress } from './server/ingress'
 import { plantModels } from './server/plantModels'
 
+// Beside this file, wherever the build is started from.
+const PLANT_MODELS = fileURLToPath(new URL('public/models/plants', import.meta.url))
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), ingress({ laptopPort: 5173, networkPort: 5174, dir: '/secrets' }), plantModels('public/models/plants')],
+  plugins: [react(), tailwindcss(), ingress({ laptopPort: 5173, networkPort: 5174, dir: '/secrets' }), plantModels(PLANT_MODELS)],
   build: {
     // three.js is one large chunk that only the 3D views load, and the app shell is over the default limit too.
     chunkSizeWarningLimit: 750,

@@ -84,9 +84,10 @@ function PotCare({
   quests,
   day,
   timezone,
+  season,
   onToast,
   onPaid,
-}: CareEvents & { pot: TodayPot; quests: Quest[]; day: string; timezone: string }) {
+}: CareEvents & { pot: TodayPot; quests: Quest[]; day: string; timezone: string; season?: SeasonNow }) {
   const [draft, setDraft] = useState('')
   const [journalOf, setJournalOf] = useState<number>()
   const journal = pot.plants.find(({ id }) => id === journalOf)
@@ -176,7 +177,7 @@ function PotCare({
               </button>
             ))}
           </section>
-          {journal && <JournalSheet pot={pot} plant={journal} onClose={() => setJournalOf(undefined)} />}
+          {journal && <JournalSheet pot={pot} plant={journal} season={season} onClose={() => setJournalOf(undefined)} />}
         </>
       ) : (
         <p className="rounded-card bg-cream p-4 text-ink-soft ring-1 ring-line">
@@ -236,7 +237,7 @@ export function PotSheet({
       onLift={onLift}
       onClose={onClose}
     >
-      <PotCare {...care} />
+      <PotCare {...care} season={season} />
     </Sheet>
   )
 }

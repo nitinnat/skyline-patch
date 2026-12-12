@@ -107,6 +107,20 @@ test("a pot's picture is drawn in the farm's season, as its plant stands outside
   await waitFor(() => expect(plantThumb).toHaveBeenCalledWith([expect.objectContaining({ id: expect.any(Number), name: 'Basil' })], expect.any(String), BASIL, { season, snug: true }))
 })
 
+test("a journal's picture is drawn in the farm's season too, like its pot's", async () => {
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  const season = seasonNow(demoGarden.latitude, demoGarden.timezone)
+  const basil = [[expect.objectContaining({ name: 'Basil' })], expect.any(String), BASIL, { season, snug: true }]
+  await waitFor(() => expect(plantThumb).toHaveBeenLastCalledWith(...basil))
+  const drawn = plantThumb.mock.calls.length
+
+  await user.click(sheet.getByRole('button', { name: /^Journal/ }))
+
+  await waitFor(() => expect(plantThumb.mock.calls.length).toBeGreaterThan(drawn))
+  expect(plantThumb).toHaveBeenLastCalledWith(...basil)
+})
+
 test('a resting pot says why and still takes a water answer', async () => {
   renderFarm()
   const sheet = await openPot(ALOE, 'Aloe')
