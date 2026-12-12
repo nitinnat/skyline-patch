@@ -294,14 +294,18 @@ export function ErrorText({ error }: { error: Error | null }) {
   )
 }
 
+const ASKING = { danger: 'bg-berry/6 ring-berry/20', primary: 'bg-leaf/8 ring-leaf/25' }
+
 export function Confirm({
   label,
   question,
   choices,
+  look = 'danger',
 }: {
   label: string
   question: string
   choices: Record<string, () => Promise<void>>
+  look?: keyof typeof ASKING
 }) {
   const [asking, setAsking] = useState(false)
   const asked = useRef<HTMLDivElement>(null)
@@ -311,7 +315,7 @@ export function Confirm({
   }, [asking])
   if (!asking)
     return (
-      <Button look="danger" onClick={() => setAsking(true)}>
+      <Button look={look} onClick={() => setAsking(true)}>
         {label}
       </Button>
     )
@@ -320,14 +324,14 @@ export function Confirm({
       ref={asked}
       role="group"
       aria-label={label}
-      className="grid w-full gap-3 rounded-card bg-berry/6 p-3.5 ring-1 ring-berry/20"
+      className={`grid w-full gap-3 rounded-card p-3.5 ring-1 ${ASKING[look]}`}
     >
       <p className="font-semibold">{question}</p>
       <div className="flex flex-wrap gap-2">
         {Object.entries(choices).map(([choice, run]) => (
           <Button
             key={choice}
-            look="danger"
+            look={look}
             disabled={act.isPending}
             onClick={() => {
               play('remove')

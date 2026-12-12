@@ -330,7 +330,8 @@ export const demoToday: TodayOut = {
       rest_reason: restReasons[pot.id] ?? null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
-        return { ...plant, ...looks, profile_id: id, expected: expectations[plant.id] ?? null }
+        const harvest = looks.category === 'fruiting' ? ('pick' as const) : null
+        return { ...plant, ...looks, profile_id: id, expected: expectations[plant.id] ?? null, harvest }
       }),
     })),
   })),
@@ -963,7 +964,7 @@ export const handlers = [
   http.get('/api/plant-search', () => HttpResponse.json(demoOnline)),
   http.patch('/api/plants/:id', () => HttpResponse.json({ ...demoPlant, milestone: null })),
   http.post('/api/plants/:id/picked', () =>
-    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, message: 'Basil: 4 picked.' }),
+    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, finished: false, message: 'Tomato: 4 picked.' }),
   ),
   http.delete('/api/plants/:id', noContent),
   http.patch('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),

@@ -1,14 +1,27 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { invalidateCoinsAndQuests, invalidateHistory, keys, useJournal } from '../api/queries'
-import type { ActionOut, AnswerAllOut, CareAction, CompleteIn, Journal, Paid, Quest, QuestKind, TodayPlant } from '../api/types'
-import { CoinIcon, FruitIcon, MARK_TINTS, MarkIcon } from '../components/icons'
+import { invalidateCoinsAndQuests, invalidateGarden, invalidateHistory, keys, useGarden, useJournal } from '../api/queries'
+import type {
+  ActionOut,
+  AnswerAllOut,
+  CareAction,
+  CompleteIn,
+  Harvest,
+  Journal,
+  Paid,
+  Quest,
+  QuestKind,
+  TodayPlant,
+} from '../api/types'
+import { CoinIcon, FruitIcon, LeafIcon, MARK_TINTS, MarkIcon } from '../components/icons'
 import { useSheetDip } from '../components/Sheet'
 import { buzz, play } from '../components/sound'
-import { Button, ErrorText } from '../components/ui'
+import { Button, Confirm, ErrorText } from '../components/ui'
 import { bridge } from '../farm/bridge'
-import { milestones } from '../farm/milestones'
+import { milestoneLine, milestones } from '../farm/milestones'
+import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
+import { gardenDay, seasonNow } from '../world/season'
 
 export type Send = (note: string | null) => Promise<ActionOut>
 
@@ -150,17 +163,44 @@ export function useShelterAll(events: CareEvents) {
   })
 }
 
-// A harvest adds to the plant's count and pays nothing. The first is the plant's first fruit, which the farm celebrates
-// in place of the toast.
-export function usePick(potId: number, plant: TodayPlant, onToast: CareEvents['onToast']) {
+const HARVEST_WORDS: Record<Harvest, { done: string; count: string }> = {
+  pick: { done: 'Picked', count: 'picked' },
+  cut: { done: 'Harvested', count: 'harvested' },
+  lift: { done: 'Harvested', count: 'harvested' },
+}
+
+// A harvest adds to the plant's count and pays nothing. The first is the plant's first fruit or harvest, which the farm
+// celebrates in place of the toast. A harvest of the lot ends the plant, so the farm pictures it before it goes, and
+// a first harvest sends that picture to the Album.
+export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents['onToast']) {
   const client = useQueryClient()
+  const garden = useGarden().data
+  const { mutate: savePostcard } = useSavePostcard()
   return useMutation({
-    mutationFn: () => api.pickPlant(plant.id),
-    onMutate: () => {
-      play('pick')
+    mutationFn: async (lot: boolean) => {
+      let shot: HTMLCanvasElement | undefined
+      if (lot) bridge.emit('snap-moment', { potId, take: (taken) => (shot = taken) })
+      return { ...(await api.pickPlant(plant.id, lot)), shot }
+    },
+    onMutate: (lot) => {
+      if (!lot) play('pick')
       buzz(10)
     },
-    onSuccess: ({ picked, milestone, message }) => {
+    onSuccess: ({ picked, milestone, finished, message, shot }) => {
+      if (finished) {
+        if (milestone && shot && garden) {
+          const caption = milestoneLine({ name: plant.name, milestone })
+          savePostcard({
+            shot,
+            season: seasonNow(garden.latitude, garden.timezone).season,
+            year: Number(gardenDay(garden.timezone, new Date()).slice(0, 4)),
+            kind: 'moment',
+            caption,
+          })
+          onToast(`${caption}. A postcard for your Album.`)
+        } else onToast(message)
+        return Promise.all([invalidateGarden(client), invalidateHistory(client, potId)])
+      }
       client.setQueryData<Journal>(keys.journal(plant.id), (journal) =>
         journal && { ...journal, totals: { ...journal.totals, picked } },
       )
@@ -176,32 +216,63 @@ export function usePick(potId: number, plant: TodayPlant, onToast: CareEvents['o
   })
 }
 
-export function PickedCard({ potId, plant, onToast }: { potId: number; plant: TodayPlant; onToast: CareEvents['onToast'] }) {
+// A crop picked or cut again and again has its button. One lifted whole is harvested once, behind a confirm, and a bed
+// planting (`lot`) can be harvested to its end the same way.
+export function HarvestCard({
+  potId,
+  plant,
+  harvest,
+  lot = false,
+  onToast,
+}: {
+  potId: number
+  plant: TodayPlant
+  harvest: Harvest
+  lot?: boolean
+  onToast: CareEvents['onToast']
+}) {
   const picked = useJournal(plant.id).data?.totals.picked
-  const pick = usePick(potId, plant, onToast)
+  const take = useHarvest(potId, plant, onToast)
+  const words = HARVEST_WORDS[harvest]
+  const Icon = harvest === 'pick' ? FruitIcon : LeafIcon
+  const all = lot ? 'Harvested the lot' : 'Harvested'
   return (
     <section aria-label={`${plant.name} harvest`} className="grid gap-2">
       <div className="flex items-center gap-3 rounded-card bg-cream p-2.5 pr-3 shadow-chip ring-1 ring-line">
         <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-berry/10 text-berry">
-          <FruitIcon size={22} />
+          <Icon size={22} />
         </span>
         <p className="grid flex-1 leading-tight">
           <span className="font-bold">{plant.name}</span>
           <span className="tabular text-sm font-semibold text-ink-soft">
-            {picked === undefined ? 'Harvest' : picked ? (
+            {harvest === 'lift' ? 'Lifted whole, once' : picked === undefined ? 'Harvest' : picked ? (
               <span key={picked} className="inline-block animate-pop motion-reduce:animate-none">
-                {picked} picked
+                {picked} {words.count}
               </span>
             ) : (
-              'Nothing picked yet'
+              `Nothing ${words.count} yet`
             )}
           </span>
         </p>
-        <Button look="primary" size="sm" disabled={pick.isPending} onClick={() => pick.mutate()}>
-          Picked
-        </Button>
+        {harvest !== 'lift' && (
+          <Button look="primary" size="sm" disabled={take.isPending} onClick={() => take.mutate(false)}>
+            {words.done}
+          </Button>
+        )}
       </div>
-      <ErrorText error={pick.error} />
+      {(lot || harvest === 'lift') && (
+        <Confirm
+          look="primary"
+          label={all}
+          question={
+            lot
+              ? `Harvested all the ${plant.name}? That ends the planting and frees its squares.`
+              : `Harvested the ${plant.name}? Lifting it ends the plant.`
+          }
+          choices={{ [all]: () => take.mutateAsync(true).then(() => undefined) }}
+        />
+      )}
+      {harvest !== 'lift' && <ErrorText error={take.error} />}
     </section>
   )
 }

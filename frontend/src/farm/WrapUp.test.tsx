@@ -108,10 +108,10 @@ test("the wrap-up tallies the season's harvest per plant, and leaves it out when
   ]
   const { unmount } = render(<WrapUpCard wrap={{ ...demoWrapUp, show: true, picked }} onDone={() => {}} />)
 
-  expect(screen.getByText('Picked this season').parentElement).toHaveTextContent('Cherry tomato 12Banana pepper 7')
+  expect(screen.getByText('Harvested this season').parentElement).toHaveTextContent('Cherry tomato 12Banana pepper 7')
   unmount()
   render(<WrapUpCard wrap={{ ...demoWrapUp, show: true }} onDone={() => {}} />)
-  expect(screen.queryByText('Picked this season')).not.toBeInTheDocument()
+  expect(screen.queryByText('Harvested this season')).not.toBeInTheDocument()
 })
 
 test('the wrap-up keeps Tab on its card and hands focus back to where it was when it goes', async () => {

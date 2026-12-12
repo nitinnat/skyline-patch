@@ -1243,10 +1243,32 @@ test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and
   off()
 })
 
-test('a plant that is not fruiting has nothing to pick', async () => {
+test('a plant that gives no harvest has no harvest card', async () => {
   renderFarm()
   const sheet = await openPot(BASIL, 'Basil')
-  expect(sheet.queryByRole('button', { name: 'Picked' })).not.toBeInTheDocument()
+  expect(sheet.queryByRole('region', { name: 'Basil harvest' })).not.toBeInTheDocument()
+})
+
+test('a leaf crop takes Harvested, and its first harvest is celebrated as a first harvest', async () => {
+  const cut = structuredClone(demoToday)
+  for (const area of cut.areas) for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) plant.harvest = 'cut'
+  server.use(
+    http.get('/api/today', () => HttpResponse.json(cut)),
+    http.post('/api/plants/:id/picked', () =>
+      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_harvest', finished: false, message: 'Basil: 1 harvested.' }),
+    ),
+  )
+  const offered = vi.fn()
+  const off = bridge.on('offer-plant', offered)
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(within(sheet.getByRole('region', { name: 'Basil harvest' })).getByRole('button', { name: 'Harvested' }))
+  await waitFor(() => expect(offered).toHaveBeenCalledOnce())
+  act(() => bridge.emit('plant-grew', { ...offered.mock.calls[0][0], name: 'Basil', stage: 'growing' }))
+
+  expect(await screen.findByText("Basil's first harvest")).toBeInTheDocument()
+  off()
 })
 
 test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {

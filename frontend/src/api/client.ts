@@ -141,7 +141,7 @@ export const api = {
   getJournal: (plantId: number) => json<Journal>(`/plants/${plantId}/journal`),
   lookCloser: (plantId: number, symptom: Symptom) =>
     send<SymptomOut>('POST', `/plants/${plantId}/symptoms`, { symptom }),
-  pickPlant: (plantId: number) => json<PickedOut>(`/plants/${plantId}/picked`, { method: 'POST' }),
+  pickPlant: (plantId: number, lot: boolean) => send<PickedOut>('POST', `/plants/${plantId}/picked`, { lot }),
   markJournalSeen: (plantId: number) => request(`/plants/${plantId}/journal/seen`, { method: 'POST' }),
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),
