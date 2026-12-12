@@ -40,6 +40,8 @@ class PlantFacts:
     noticed: tuple[date, Symptom] | None = None
     outlook: Outlook | None = None
     sprouts_on: date | None = None
+    # Deciduous, out in winter and not marked Dormant: the farm draws it bare.
+    bare: bool = False
 
 
 @dataclass(frozen=True)
@@ -299,6 +301,16 @@ def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraf
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
 
+def water_reason(plant: PlantFacts) -> str:
+    """No stage changes by itself: a bare plant is told what Dormant would do, and the owner decides."""
+    if not plant.bare:
+        return f"The {plant.name} is due for water. Check the soil first."
+    return (
+        f"The {plant.name} is due for water. It rests bare through winter and drinks little then, so check the soil "
+        "first. Marked Dormant, it is asked for water less often."
+    )
+
+
 def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> list[QuestDraft]:
     drafts = []
     for pot in pots:
@@ -307,7 +319,7 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
         first = min(pot.plants, key=lambda plant: plant.id)
         if water_due(pot, weather, today):
             drafts.append(
-                draft(QuestKind.water, pot.id, first.id, f"The {first.name} is due for water. Check the soil first.")
+                draft(QuestKind.water, pot.id, first.id, water_reason(first))
             )
         if (protect := protect_reason(pot, weather, today)) is not None:
             drafts.append(draft(QuestKind.protect, pot.id, *protect))
