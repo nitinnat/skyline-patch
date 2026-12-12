@@ -40,14 +40,17 @@ async def claim_squares(
     session: AsyncSession, garden: Garden, decoration_id: int, entry: Entry, spot: Footprint
 ) -> tuple[Bed, list[BedPlanting], Spacing]:
     """The bed's live plantings and the crop's spacing, once `spot` is whole blocks of free squares inside it. Plantings
-    on one bed queue on its pot, so two never take the same square. A resize takes that lock too, so the bed's size is
-    read again under it."""
+    on one bed queue on its pot, so two never take the same square. A resize takes that lock too, and so does putting
+    the bed away, so the bed's size and its place on the farm are read again under it."""
     rule = spacing(entry)
     if spot.w % rule.span or spot.h % rule.span:
         raise HTTPException(409, f"Each {entry.name} needs a block of {rule.span} x {rule.span} squares.")
     bed = await get_bed(session, garden, decoration_id)
     await lock_pot(session, bed.pot_id)
     await session.refresh(bed.area)
+    await session.refresh(bed.decoration)
+    if bed.footprint is None:
+        raise HTTPException(409, "Put the bed on the farm before planting in it.")
     if not spot.inside(bed.area.width_ft, bed.area.depth_ft):
         raise HTTPException(409, "Those squares are outside the bed.")
     planted = [planting for planting, _ in await live_plantings(session, [bed.pot_id])]
@@ -116,3 +119,10 @@ async def keep_bed(session: AsyncSession, area: Area) -> None:
     """A bed is bought, like a decoration, so it is kept: put away in the shed rather than removed."""
     if await session.scalar(bed_areas().where(Pot.area_id == area.id)) is not None:
         raise HTTPException(409, "This is a vegetable bed. Put it away from Arrange instead.")
+
+
+async def keep_bed_pot(session: AsyncSession, pot: Pot) -> None:
+    """A bed's one pot is the bed: its plantings live in it, and it is sized with the bed's area and nowhere else.
+    Its shelter flag, the frost cover, is the one thing set on the pot itself."""
+    if await session.scalar(bed_areas().where(Pot.id == pot.id)) is not None:
+        raise HTTPException(409, "This pot is the whole vegetable bed. Resize the bed, or put it away from Arrange.")

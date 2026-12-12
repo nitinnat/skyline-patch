@@ -395,8 +395,8 @@ async def place_decoration(
 
 
 async def store_decoration(session: AsyncSession, garden: Garden, decoration_id: int) -> OwnedDecoration:
+    await require_empty_bed(session, decoration_id)
     decoration = await get_decoration(session, garden, decoration_id)
-    await require_empty_bed(session, decoration.id)
     decoration.x = decoration.y = None
     logger.info("[store] garden=%s decoration=%s item=%s", garden.id, decoration.id, decoration.item_key)
     return decoration

@@ -1,9 +1,12 @@
 import asyncio
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.garden import router
+from app.garden.service import commit_pot
 from app.models import Pot, PotSize
 from tests.conftest import DEFAULT_NOW
 
@@ -18,6 +21,27 @@ async def add(client, area, **footprint):
 async def footprints(session) -> list[tuple[int, int, int, int]]:
     rows = await session.execute(select(Pot.x, Pot.y, Pot.w, Pot.h).where(Pot.removed_at.is_(None)).order_by(Pot.id))
     return [tuple(row) for row in rows]
+
+
+async def test_only_a_taken_spot_is_reported_as_one_and_any_other_broken_rule_is_logged(session, garden, caplog):
+    session.add(Pot(area_id=0, x=0, y=0, size=PotSize.L, created_at=DEFAULT_NOW))
+
+    with pytest.raises(IntegrityError):
+        await commit_pot(session)
+    await session.rollback()
+
+    assert "[commit_pot] constraint=pots_area_id_fkey" in caplog.messages
+    assert "ForeignKeyViolationError" in caplog.text
+
+
+async def test_a_spot_taken_past_the_area_lock_is_still_reported_as_taken(session, area):
+    session.add_all(Pot(area_id=area.id, x=0, y=0, size=PotSize.L, created_at=DEFAULT_NOW) for _ in range(2))
+
+    with pytest.raises(HTTPException) as refused:
+        await commit_pot(session)
+    await session.rollback()
+
+    assert (refused.value.status_code, refused.value.detail) == (409, TAKEN["detail"])
 
 
 async def test_a_pot_covers_a_rectangle_of_cells(client, session, area):
