@@ -18,6 +18,7 @@ export const sceneModules = () =>
     import('./yardModels'),
     import('../interior/roomModels'),
     import('../world/catBody'),
+    import('./potModels'),
   ] as const
 
 interface SceneState {
@@ -60,9 +61,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     })
     const offLost = bridge.on('scene-lost', (lost) => setGame(lost ? 'failed' : 'ready'))
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
-    // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies, the cottage's fittings inside and
-    // the cat, which would otherwise stand built in code until their models arrived.
-    const [world, trees, buildings, decor, yards, rooms, cat] = sceneModules()
+    // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies, the cottage's fittings inside,
+    // the cat and the pots, which would otherwise stand built in code until their models arrived.
+    const [world, trees, buildings, decor, yards, rooms, cat, pots] = sceneModules()
     Promise.all([
       world,
       trees.then(({ loadTreeModels }) => loadTreeModels()),
@@ -71,6 +72,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
       yards.then(({ loadYardModels }) => loadYardModels()),
       rooms.then(({ loadRoomModels }) => loadRoomModels()),
       cat.then(({ loadCatModel }) => loadCatModel()),
+      pots.then(({ loadPotModels }) => loadPotModels()),
     ])
       .then(([{ startWorld }]) => {
         if (gone || !holder.current) return
