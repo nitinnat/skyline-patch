@@ -39,9 +39,15 @@ function freeMerged(model: THREE.Object3D) {
 // smallest bed.
 const BED_VIEW = { snug: true, aspect: 1.5, toward: new THREE.Vector3(0, 0.62, 0.8).normalize() }
 
+// A tall, slender piece is framed by its own shape, so it stands as large as the card lets it with room above it and
+// for its shadow below, where framing by its box would push its top to the card's edge and leave it small.
+const SLENDER = new Set(['birdhouse'])
+const SLENDER_VIEW = { snug: true, fill: 0.8 }
+
 function decorationThumb(key: string) {
   const bed = boughtBed(key)
   if (bed) return modelThumb(`decoration-${key}`, () => bedShowcase(bed), BED_VIEW)
+  if (SLENDER.has(key)) return modelThumb(`decoration-${key}`, () => living.preview(key), SLENDER_VIEW)
   if (isAnimated(key)) return modelThumb(`decoration-${key}`, () => living.preview(key))
   return modelThumb(`decoration-${key}`, () => decoration(key, glow), { free: freeMerged })
 }

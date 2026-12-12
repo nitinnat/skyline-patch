@@ -145,17 +145,35 @@ test('the preview of a bed being placed is its frame at its size', () => {
   expect(Math.round(size.x * 100) / 100).toBe(4)
 })
 
+// How far the outermost leaves of a sown bed may spill over its frame.
+const LEAF = 0.25
+
 test.each([
   [4, 4],
   [8, 4],
   [8, 8],
   [16, 16],
-])('the Shop pictures a %i by %i bed sown in its frame, its front row of blocks bare to show the soil', (w, h) => {
-  const [, ...crops] = bedShowcase({ w, h }).children
-  const block = Math.min(w, h) / 4
+])('the Shop pictures a %i by %i bed sown in its frame in a few meshes, its front row of blocks bare to show the soil', (w, h) => {
+  const [, crops] = bedShowcase({ w, h }).children
+  const block = Math.max(1, Math.min(w, h) / 4)
+  const box = new THREE.Box3().setFromObject(crops)
+  const meshes: THREE.Mesh[] = []
+  crops.traverse((child) => child instanceof THREE.Mesh && meshes.push(child))
+  const sown = meshes.reduce((sum, { geometry }) => sum + (geometry.index?.count ?? 0) / 3, 0)
 
-  expect(crops.length).toBeGreaterThanOrEqual((w * h) / 2)
-  expect(crops.every(({ position: { x, y, z } }) => Math.abs(x) < w / 2 && z > -h / 2 && z < h / 2 - block && y === SOIL_Y)).toBe(true)
+  expect(meshes.length).toBeLessThanOrEqual(3)
+  expect(sown).toBeLessThanOrEqual(BED_TRIANGLES)
+  expect(box.min.x).toBeGreaterThan(-w / 2 - LEAF)
+  expect(box.max.x).toBeLessThan(w / 2 + LEAF)
+  expect(box.min.z).toBeGreaterThan(-h / 2 - LEAF)
+  expect(box.max.z).toBeLessThan(h / 2 - block / 2)
+  expect(box.min.y).toBeGreaterThanOrEqual(SOIL_Y - 0.05)
+})
+
+test('the Shop shares one sown picture of each size of bed', () => {
+  const crops = (size: { w: number; h: number }) => bedShowcase(size).children[1].children.map((mesh) => mesh instanceof THREE.Mesh && mesh.geometry)
+
+  expect(crops({ w: 8, h: 4 })).toEqual(crops({ w: 8, h: 4 }))
 })
 
 test('after dark a bed lifts a little by its own colour, to read against the moonlit grass, in a material freed with the beds', () => {
