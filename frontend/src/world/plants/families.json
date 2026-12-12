@@ -47,6 +47,20 @@
   ],
   "brinjal": [
     {
+      "key": "brinjal",
+      "form": "low_fruiting_bush",
+      "look": {
+        "height_in": 30,
+        "spread_in": 24,
+        "leaf_color": "#5a7f4a",
+        "flower_color": "#9a6fc0",
+        "fruit_color": "#4b1f5c",
+        "fruit_unripe_color": "#8a6aa0",
+        "fruit_size": 1.2,
+        "fruit_shape": "oval"
+      }
+    },
+    {
       "key": "baby-brinjal",
       "form": "low_fruiting_bush",
       "look": {
@@ -329,6 +343,20 @@
       }
     },
     {
+      "key": "grape-tomato",
+      "form": "staked_vine",
+      "look": {
+        "height_in": 48,
+        "spread_in": 20,
+        "leaf_color": "#4f8a3c",
+        "flower_color": "#f2c230",
+        "fruit_color": "#d8322a",
+        "fruit_unripe_color": "#7fae4a",
+        "fruit_size": 0.3,
+        "fruit_shape": "oval"
+      }
+    },
+    {
       "key": "roma-tomato",
       "form": "staked_vine",
       "look": {
@@ -354,6 +382,20 @@
         "fruit_unripe_color": "#7fae4a",
         "fruit_size": 0.35,
         "fruit_shape": "round"
+      }
+    },
+    {
+      "key": "yellow-pear-tomato",
+      "form": "staked_vine",
+      "look": {
+        "height_in": 48,
+        "spread_in": 20,
+        "leaf_color": "#4f8a3c",
+        "flower_color": "#f2c230",
+        "fruit_color": "#f2c73a",
+        "fruit_unripe_color": "#7fae4a",
+        "fruit_size": 0.35,
+        "fruit_shape": "oval"
       }
     }
   ]

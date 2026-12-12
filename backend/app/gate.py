@@ -1,7 +1,7 @@
 import asyncio
 import re
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import update
 from starlette.datastructures import MutableHeaders
@@ -17,6 +17,7 @@ from app.pairing.access import (
     cross_site,
     from_laptop,
     paired_device,
+    set_device_cookie,
 )
 from app.quests.photos import MAX_PHOTO_BYTES
 
@@ -68,6 +69,8 @@ class Admission:
             return await refuse(scope, receive, send, 405, "Method not allowed.")
         access = Access.local if local else await device_access(request)
         scope.setdefault("state", {})["access"] = access
+        if access is Access.none and COOKIE in request.cookies:
+            send = forgetting(send)
         if path.startswith(PRIVATE) and not path.startswith(OPEN) and access is Access.none:
             return await refuse(scope, receive, send, 401, "Pair this device first.")
         if not path.startswith(PRIVATE):
@@ -79,6 +82,20 @@ class Admission:
             await send(message)
 
         await self.app(scope, receive, private)
+
+
+def forgetting(send: Send) -> Send:
+    """A refused device's 401 deletes its cookie, so the browser stops sending a token that will not be let in.
+    Only the 401: a pairing answers 201 and sets the new cookie, which a deletion after it would undo."""
+    deleted = Response()
+    set_device_cookie(deleted, "", 0)
+
+    async def send_forgetting(message: Message) -> None:
+        if message["type"] == "http.response.start" and message["status"] == 401:
+            MutableHeaders(scope=message).append("set-cookie", deleted.headers["set-cookie"])
+        await send(message)
+
+    return send_forgetting
 
 
 async def device_access(request: Request) -> Access:

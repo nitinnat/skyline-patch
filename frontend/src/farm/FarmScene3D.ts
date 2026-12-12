@@ -101,6 +101,7 @@ import { bedOfDecoration, bedOfPot } from '../beds/layout'
 import { POSTCARD } from './postcard'
 import type { Placed } from './tour'
 import { frontOf } from './wildLand'
+import { yardKit } from './yardModels'
 import {
   act,
   actionFor,
@@ -1685,12 +1686,14 @@ export class FarmScene3D implements Surface {
 
   private draw() {
     this.inReach.stale()
-    const key = JSON.stringify(this.farm.layout)
+    // The walkway and the farm path are both authored once the balcony kit arrives, so its arrival rebuilds them together.
+    const kit = Boolean(yardKit())
+    const key = JSON.stringify([this.farm.layout, kit])
     if (key !== this.landKey) {
       this.landKey = key
       this.rebuildLand()
     }
-    const laid = JSON.stringify([this.farm.landscape, this.farm.layout.rows])
+    const laid = JSON.stringify([this.farm.landscape, this.farm.layout.rows, kit])
     if (laid !== this.landscapeKey) {
       this.landscapeKey = laid
       this.landscape.set(this.farm)

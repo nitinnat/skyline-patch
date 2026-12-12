@@ -19,6 +19,7 @@ from app.models import (
 )
 from app.quests.rules import PlantFacts, PotFacts
 from app.quests.sync import load_pot_facts, sheltered_spans
+from app.season import Season, plant_season, season_on
 from app.weather.client import DayWeather
 
 D = date(2026, 1, 15)
@@ -376,3 +377,22 @@ async def test_a_deciduous_plant_out_in_winter_and_not_marked_dormant_is_bare(
     [facts] = await load_pot_facts(session, garden, day, {})
 
     assert [found.bare for found in facts.plants] == [bare]
+
+
+async def test_across_the_winter_boundary_each_plant_is_bare_on_the_days_the_farm_draws_it_bare(session, garden, pot, plant):
+    (await session.get(CareProfile, plant.care_profile_id)).catalogue_key = "sweet-cherry"
+    # The farm strips plant 12 a week before December and plant 10 days after it.
+    session.add_all(
+        Plant(id=plant_id, pot_id=pot.id, care_profile_id=plant.care_profile_id, name="cherry", stage=Stage.growing)
+        for plant_id in (10, 12)
+    )
+    await session.commit()
+    days = [date(2026, 11, 24) + timedelta(days=n) for n in range(15)]
+    calendar = [season_on(day, garden.latitude) is Season.winter for day in days]
+
+    facts = [(await load_pot_facts(session, garden, day, {}))[0].plants for day in days]
+
+    for plant_id in (plant.id, 10, 12):
+        drawn = [next(found.bare for found in plants if found.id == plant_id) for plants in facts]
+        assert drawn == [plant_season(day, garden.latitude, plant_id) is Season.winter for day in days]
+        assert drawn != calendar
