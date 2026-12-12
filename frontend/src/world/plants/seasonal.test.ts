@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { describe, expect, test } from 'vitest'
-import { only, SEASONS, type SeasonNow } from '../season'
+import CASES from '../plantSeasonCases.json'
+import { only, SEASONS, seasonOn, type SeasonNow } from '../season'
 import type { PlantLook } from '../types'
 import { buildPlant } from '.'
 import { MODEL_DEFAULTS } from './looks'
-import { type Foliage, foliageFor } from './seasonal'
+import { type Foliage, foliageFor, plantSeason } from './seasonal'
 
 const at = (season: SeasonNow['season'], progress = 0.5): SeasonNow => ({ season, progress, mix: only(season) })
 
@@ -94,4 +95,9 @@ describe('a plant in its season', () => {
     expect(saturation(winter)).toBeLessThan(saturation(summer))
     expect(saturation(winter)).toBeGreaterThan(saturation(summer) * 0.6)
   })
+})
+
+// The same cases as the backend's `tests/fixtures/plant_season_cases.json`, so a quest's winter is the one the farm draws.
+test.each(CASES)('on $date at latitude $latitude plant $plant is drawn in $season, as the backend says', ({ date, latitude, plant, season }) => {
+  expect(plantSeason(plant, seasonOn(date, latitude))).toBe(season)
 })
