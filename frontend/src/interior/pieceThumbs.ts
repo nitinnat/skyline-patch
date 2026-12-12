@@ -29,7 +29,8 @@ const glow = new Glow()
 const living = new LivingDecorations(glow)
 
 // A model merged for one picture is the picture's own to free, with the lamps it lit. A bed's frame and a living
-// decoration's preview are shared, and furniture is drawn from shared parts on these finishes.
+// decoration's preview are shared, a bed's crops are let go of, and furniture is drawn from shared parts on these
+// finishes.
 function freeMerged(model: THREE.Object3D) {
   disposeOwned(model)
   glow.forgetLights()

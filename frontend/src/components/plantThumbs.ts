@@ -5,6 +5,7 @@ import { plantModelReady } from '../world/plantModels'
 import { glazeOf } from '../world/pots'
 import type { Foliage, PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
+import { letGo } from '../world/shared'
 
 // A plant that is in the garden has its id, which its leaves turn by through the season.
 export interface ThumbPlant extends PlantInput {
@@ -75,7 +76,7 @@ export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, gla
     })
     return group
   }
-  return modelThumb(key, build, { snug })
+  return modelThumb(key, build, { snug, free: letGo })
 }
 
 const FRONT = new THREE.Vector3(0, 0.42, 0.9).normalize()

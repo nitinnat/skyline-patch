@@ -16,7 +16,6 @@ CHAR = rgb(0x2e241d)
 BARK = rgb(0x5e4230)
 GRAIN = rgb(0xdcbb8a)
 COALS = [rgb(c) for c in (0x8a2410, 0xb8401a, 0x6a1a0e, 0xd8601e)]
-FLAME = (rgb(0xe0441a), rgb(0xff8a2a), rgb(0xffd36a))
 RIM, TOP = .29, .6
 
 brazier = Piece(313)
@@ -66,8 +65,8 @@ for k, turn in enumerate((.3, 1.35, 2.4)):
                  lit(CHAR, 1 + .1 * k), sides=7)
 
 # The coals and the flames: a bed of glowing coals with a few lumps on it, and tongues of fire licking up from them,
-# orange at the root and yellow at the tip. Each flame is a part of its own, named from `Flame`, which the game sets licking
-# about its own foot.
+# orange at the root and yellow at the tip. Each flame is a part of its own, named from `Flame`, which the game sets
+# licking about its own foot.
 brazier.blob((0, .5, 0), (.22, .025, .22), COALS[0], sides=12, rings=3, lumps=.15, part="Ember")
 for k in range(10):
     a = pick.uniform(0, tau)
@@ -75,31 +74,11 @@ for k in range(10):
     size = pick.uniform(.025, .04)
     brazier.blob((cos(a) * d, .52, sin(a) * d), (size, size * .6, size * .9), pick.choice(COALS), sides=6, rings=2, lumps=.2, part="Ember")
 
-
-def flame(name, base, height, lean, width):
-    base = Vector(base)
-    vertices, colors, faces = [], [], []
-    for k in range(7):
-        t = k / 6
-        middle = base + Vector((lean[0] * t * t, height * t, lean[1] * t * t))
-        r = width * sin(pi * min(1, .25 + t)) ** .8 * (1 - t) ** .6 + .002
-        color = mix(FLAME[0], FLAME[1], min(1, t * 2.2)) if t < .45 else mix(FLAME[1], FLAME[2], (t - .45) / .55)
-        for i in range(6):
-            angle = tau * (i + .5 * (k % 2)) / 6
-            vertices.append(middle + Vector((r * cos(angle), 0, r * sin(angle))))
-            colors.append(color)
-            if k:
-                a, b = k * 6 + i, k * 6 + (i + 1) % 6
-                faces.append((a, b, b - 6, a - 6))
-    faces.append(tuple(reversed(range(36, 42))))
-    brazier.surface(vertices, faces, colors, name, smooth=True, weather=False)
-
-
-flame("Flame", (0, .5, 0), .4, (.03, -.01), .085)
+brazier.flame((0, .5, 0), .4, (.03, -.01), .085, part="Flame")
 for k in range(7):
     a = tau * k / 7 + pick.uniform(-.3, .3)
     d = pick.uniform(.07, .13)
-    flame(f"Flame{k}", (cos(a) * d, .5, sin(a) * d), pick.uniform(.16, .28), (cos(a) * .05, sin(a) * .05), pick.uniform(.05, .065))
+    brazier.flame((cos(a) * d, .5, sin(a) * d), pick.uniform(.16, .28), (cos(a) * .05, sin(a) * .05), pick.uniform(.05, .065), part=f"Flame{k}")
 
 # Split logs at the edge of the hearth, waiting their turn.
 for x, y, z, turn in ((.38, .045, .3, .7), (.33, .045, .37, .75), (.36, .12, .335, .72)):

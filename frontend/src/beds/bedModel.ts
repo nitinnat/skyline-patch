@@ -13,6 +13,7 @@ import { keep } from '../world/shared'
 import { plantModelFile, plantModelReady } from '../world/plantModels'
 import type { PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
+import { letGo } from '../world/shared'
 import { FrostCovers } from './frostCover'
 import { bedOfPot, type CropSpot, cropSpots } from './layout'
 
@@ -235,6 +236,7 @@ function buildCrop(plant: PlantInput, stage: Stage, foliage: ReturnType<typeof f
     }),
   )
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
+  letGo(model)
   return { parts, width: Math.max(size.x, size.z, 0.05) }
 }
 

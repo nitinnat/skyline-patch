@@ -95,14 +95,17 @@ test('a piece dragged in Arrange and let go on free floor is saved there, and Ar
   expect(await screen.findByRole('region', { name: 'Reading armchair' })).toBeInTheDocument()
 })
 
-test('a dragged piece whose drop is refused stays where it was, says so, and never asks for Place', async () => {
+test('a dragged piece whose drop is refused goes back where it was, says so, and never asks for Place', async () => {
   const { user } = mount()
+  const refused = vi.fn()
+  offs.push(bridge.on('furnish-refused', refused))
   server.use(http.post('/api/farm/furniture/:id/place', () => HttpResponse.json({ detail: 'That spot is taken.' }, { status: 409 })))
   await user.click(screen.getByRole('button', { name: 'Arrange' }))
 
   act(() => bridge.emit('furnish-drop', { id: 1, at: { x: 5, y: 3, turns: 1 } }))
 
   await waitFor(() => expect(ways.onFail).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('stayed where it was')))
+  expect(refused).toHaveBeenCalledExactlyOnceWith(1)
   expect(screen.queryByRole('region', { name: 'Move a piece' })).not.toBeInTheDocument()
   expect(screen.queryByText(/then Place/)).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Reading armchair' })).toBeInTheDocument()

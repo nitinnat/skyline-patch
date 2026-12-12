@@ -3,6 +3,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelFiles } from '../world/modelFiles'
 import { floats } from '../world/plantModels'
+import { keep } from '../world/shared'
 import { type Glow, type Sign, TINT } from './farmModels'
 import { shadowChild } from './slim'
 
@@ -48,6 +49,38 @@ export async function modelParts(file: string) {
     }
   })
   return { scene, parts }
+}
+
+// The models under `folder` by key, each read once with its parts kept for the page. A file with no `Body` or that
+// cannot be had is warned of under `tag` and asked for again by the next `ready`.
+export function partsLoader<K extends string>(folder: string, tag: string) {
+  const models = new Map<K, Map<string, THREE.BufferGeometry>>()
+  const loading = new Map<K, Promise<void>>()
+
+  async function fetchModel(key: K) {
+    try {
+      const found = await modelParts(`${folder}/${key}.glb`)
+      if (found?.parts.has('Body')) {
+        for (const geometry of found.parts.values()) keep(geometry)
+        models.set(key, found.parts)
+      }
+    } catch (error) {
+      console.warn(`[${tag}] Could not load ${key}`, error)
+    }
+    if (!models.has(key)) loading.delete(key)
+  }
+
+  return {
+    parts: (key: K) => models.get(key),
+    ready(key: K) {
+      let found = loading.get(key)
+      if (!found) {
+        found = fetchModel(key)
+        loading.set(key, found)
+      }
+      return found
+    },
+  }
 }
 
 async function fetchAsset(name: string): Promise<Asset | null> {

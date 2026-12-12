@@ -71,6 +71,12 @@ export const DIP_MS = 1700
 
 type Point = number | string | null
 
+// How tall a snap point stands, in pixels: a share of the screen, or a length such as a compact sheet's '17rem'.
+const pixelsOf = (point: number | string) =>
+  typeof point === 'number'
+    ? point * window.innerHeight
+    : parseFloat(point) * (point.endsWith('rem') ? parseFloat(getComputedStyle(document.documentElement).fontSize) : 1)
+
 // How much of the screen an open sheet covers: from the bottom on a phone, from the right on a wide screen.
 export type Cover = { bottom: number; right: number }
 const UNCOVERED: Cover = { bottom: 0, right: 0 }
@@ -208,7 +214,7 @@ export function Sheet({
     if (!onCover) return
     if (!open) return onCover(UNCOVERED)
     if (wide) return onCover({ bottom: 0, right: left && window.innerWidth - left })
-    onCover({ bottom: snapping && typeof point === 'number' ? Math.min(height, point * window.innerHeight) : height, right: 0 })
+    onCover({ bottom: snapping && point !== null ? Math.min(height, pixelsOf(point)) : height, right: 0 })
   }, [onCover, open, wide, snapping, point, height, left])
   useEffect(() => () => onCover?.(UNCOVERED), [onCover])
   const shut = useCallback(() => {
