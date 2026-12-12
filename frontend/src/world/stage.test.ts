@@ -69,6 +69,24 @@ test('the scenes of one theatre play on its one renderer, which a stage that end
   expect(renderers).toEqual([{ disposed: true, lost: true }])
 })
 
+test('a touch lifted from the canvas, on any of its scenes, sends no click on to what a tap opened under it', () => {
+  const canvas = document.createElement('canvas')
+  const theatre = createTheatre(canvas)
+  const lift = () => {
+    const end = new TouchEvent('touchend', { bubbles: true, cancelable: true })
+    canvas.dispatchEvent(end)
+    return end.defaultPrevented
+  }
+
+  theatre.stage(PLACE).dispose()
+  const cottage = theatre.stage(PLACE)
+  expect(lift()).toBe(true)
+
+  cottage.dispose()
+  theatre.dispose()
+  expect(lift()).toBe(false)
+})
+
 test('a stage that ends frees the shadow map its sun drew', () => {
   const theatre = createTheatre(document.createElement('canvas'))
   const stage = theatre.stage(PLACE)

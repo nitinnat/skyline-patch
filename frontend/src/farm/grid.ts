@@ -173,6 +173,9 @@ export function stepFrom(farm: FarmOut, blocked: Set<string>, from: Point, direc
 export const directionTo = (from: Point, to: Point): Direction =>
   to.y < from.y ? 'up' : to.y > from.y ? 'down' : to.x < from.x ? 'left' : 'right'
 
+// One tile apart, corner to corner included.
+export const nextTo = (a: Point, b: Point) => Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) === 1
+
 export const trapped = (farm: FarmOut, blocked: Set<string>, at: Point) =>
   findPath(farm, blocked, at, pointOf(farm.layout.spawn)) === null
 
@@ -248,6 +251,5 @@ export function tapAction(
 ): { open: number; route: Point[] | null } | { route: Point[] | null } {
   const pot = potAt(farm, at)
   if (!pot) return { route: tapRoute(farm, blocked, hero, at) }
-  const beside = Math.max(Math.abs(at.x - hero.x), Math.abs(at.y - hero.y)) === 1
-  return { open: pot.id, route: beside ? [] : tapRoute(farm, blocked, hero, at) }
+  return { open: pot.id, route: nextTo(hero, at) ? [] : tapRoute(farm, blocked, hero, at) }
 }
