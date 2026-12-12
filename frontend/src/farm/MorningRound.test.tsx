@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
+import { fakeClock, pass, settled } from '../test/clock'
+import { loadFarmScene } from '../test/farmScene'
 import { demoAction, demoToday, server } from '../test/handlers'
 import { bridge } from './bridge'
 
@@ -13,7 +15,12 @@ vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
 
 const offs: (() => void)[] = []
-afterEach(() => offs.splice(0).forEach((off) => off()))
+beforeAll(loadFarmScene)
+beforeEach(fakeClock)
+afterEach(() => {
+  vi.useRealTimers()
+  offs.splice(0).forEach((off) => off())
+})
 
 // Today as the server keeps it: each answer marks its quest done, and is counted once.
 function serveGarden(paid = demoAction) {
@@ -48,7 +55,7 @@ async function startRound() {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const user = userEvent.setup({ pointerEventsCheck: 0 })
+  const user = userEvent.setup({ pointerEventsCheck: 0, advanceTimers: vi.advanceTimersByTime })
   await screen.findByRole('button', { name: 'Zoom in' })
   await user.click(await screen.findByRole('button', { name: /^Today/ }))
   const today = within(await screen.findByRole('dialog', { name: 'Today' }))
@@ -101,11 +108,11 @@ test('every answer of the round pays once, then a finish counts them and the vie
   arrive(4)
   await user.click(await round.findByRole('button', { name: 'Brought it out' }))
 
-  expect(await screen.findByText('All 3 looked after', {}, { timeout: 6000 })).toBeInTheDocument()
+  expect(await settled(() => screen.getByText('All 3 looked after'))).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
   expect(answers.mock.calls).toEqual([[1], [3], [5], [4]])
-}, 10_000)
+})
 
 test('a pot can be passed by, and ending the round is free: the finish says the rest wait in Today', async () => {
   const answers = serveGarden({ ...demoAction, coins_earned: 0, message: 'Thanks.' })
@@ -120,13 +127,13 @@ test('a pot can be passed by, and ending the round is free: the finish says the 
   await round.findByText('On to the next plant')
   await user.click(round.getByRole('button', { name: 'End round' }))
 
-  expect(await screen.findByText('1 of 3 looked after', {}, { timeout: 6000 })).toBeInTheDocument()
+  expect(await settled(() => screen.getByText('1 of 3 looked after'))).toBeInTheDocument()
   expect(screen.getByText('The rest wait in Today.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Today/ })).toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
   expect(answers.mock.calls).toEqual([[1]])
-}, 10_000)
+})
 
 test('a round with nothing answered, passed by or ended at once, still ends on a kind word', async () => {
   serveGarden()
@@ -135,7 +142,7 @@ test('a round with nothing answered, passed by or ended at once, still ends on a
     arrive(potId)
     await user.click(await round.findByRole('button', { name: 'Not now, next plant' }))
   }
-  expect(await screen.findByText('Round ended')).toBeInTheDocument()
+  expect(await settled(() => screen.getByText('Round ended'))).toBeInTheDocument()
   expect(screen.getByText('Everything waits in Today. No rush.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
 })
@@ -144,7 +151,7 @@ test('ending the round before any stop still says so', async () => {
   serveGarden()
   const { user, round } = await startRound()
   await user.click(round.getByRole('button', { name: 'End round' }))
-  expect(await screen.findByText('Round ended')).toBeInTheDocument()
+  expect(await settled(() => screen.getByText('Round ended'))).toBeInTheDocument()
 })
 
 test('each stop of the round is announced from one live region that outlasts them', async () => {
@@ -163,8 +170,9 @@ test('the finish is a button that closes it, inside a status region that was the
   const { user, round } = await startRound()
   await user.click(round.getByRole('button', { name: 'End round' }))
 
-  const card = await screen.findByRole('button', { name: /Round ended/ })
+  const card = await settled(() => screen.getByRole('button', { name: /Round ended/ }))
   expect(card.closest('[role="status"]')).not.toBeNull()
   await user.click(card)
-  await waitFor(() => expect(screen.queryByText('Round ended')).not.toBeInTheDocument())
+  await pass(1000)
+  expect(screen.queryByText('Round ended')).not.toBeInTheDocument()
 })
