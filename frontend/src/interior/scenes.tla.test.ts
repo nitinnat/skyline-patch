@@ -12,6 +12,7 @@ import { type SceneEvent, type SceneState, sceneStep } from './scenes'
 // specs/scenes/Scenes.tla, replayed against the scene reducer and against the world that runs it on timers.
 vi.mock('../farm/FarmScene3D', () => ({ startFarm: vi.fn() }))
 vi.mock('./InteriorScene', () => ({ startInterior: vi.fn() }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 
 type Place = InteriorKey | 'farm'
 

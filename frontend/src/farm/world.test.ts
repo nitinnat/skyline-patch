@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { startInterior } from '../interior/InteriorScene'
 import { demoFarm, demoWeatherNow } from '../test/handlers'
 import { only } from '../world/season'
+import { createTheatre } from '../world/stage'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import { FADE_MS, startWorld } from './world'
@@ -10,6 +11,8 @@ const stopFarm = vi.fn()
 const stopInterior = vi.fn()
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stopFarm) }))
 vi.mock('../interior/InteriorScene', () => ({ startInterior: vi.fn(() => stopInterior) }))
+const theatre = { dispose: vi.fn() }
+vi.mock('../world/stage', () => ({ createTheatre: vi.fn(() => theatre) }))
 
 const WHERE = { latitude: 40, longitude: -100, timezone: 'America/Chicago' }
 const START = { editing: false, placing: null, season: { season: 'winter' as const, progress: 0.5, mix: only('winter') } }
@@ -40,8 +43,8 @@ const enter = () => {
 }
 
 test('the farm runs alone until he walks in; the fade covers the swap, then the cottage runs alone', () => {
-  const { parent, places, veil } = world()
-  expect(startFarm).toHaveBeenCalledExactlyOnceWith(parent, demoFarm, WHERE, START)
+  const { places, veil } = world()
+  expect(startFarm).toHaveBeenCalledExactlyOnceWith(theatre, demoFarm, WHERE, START)
 
   bridge.emit('enter-building', 'cottage')
   expect(veil().style.opacity).toBe('1')
@@ -49,7 +52,7 @@ test('the farm runs alone until he walks in; the fade covers the swap, then the 
 
   vi.advanceTimersByTime(FADE_MS)
   expect(stopFarm).toHaveBeenCalledOnce()
-  expect(startInterior).toHaveBeenCalledExactlyOnceWith(parent, 'cottage', demoFarm, WHERE, expect.objectContaining({ furnishing: null, arranging: false }))
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, 'cottage', demoFarm, WHERE, expect.objectContaining({ furnishing: null, arranging: false }))
   expect(places).toHaveBeenCalledExactlyOnceWith({ kind: 'inside', key: 'cottage', name: 'Cottage' })
 
   vi.advanceTimersByTime(100)
@@ -73,14 +76,14 @@ test('the page hears the veil is down from the start of a fade until it has lift
 })
 
 test('leaving the cottage starts the farm again with him on its doorstep, and the page hears he is back outside', () => {
-  const { parent, places } = world()
+  const { places } = world()
   enter()
 
   bridge.emit('leave-building', null)
   vi.advanceTimersByTime(FADE_MS)
 
   expect(stopInterior).toHaveBeenCalledOnce()
-  expect(startFarm).toHaveBeenLastCalledWith(parent, demoFarm, WHERE, { ...START, at: { x: 5, y: 5 } })
+  expect(startFarm).toHaveBeenLastCalledWith(theatre, demoFarm, WHERE, { ...START, at: { x: 5, y: 5 } })
   expect(places).toHaveBeenLastCalledWith({ kind: 'farm' })
 })
 
@@ -88,17 +91,17 @@ test.each([
   ['shed', 'Shed', { x: 11, y: 5 }],
   ['shop', 'Shop', { x: 27, y: 5 }],
 ] as const)('the %s is walked into and back out of like the cottage, coming out on its own doorstep', (to, name, door) => {
-  const { parent, places } = world()
+  const { places } = world()
 
   bridge.emit('enter-building', to)
   vi.advanceTimersByTime(FADE_MS)
-  expect(startInterior).toHaveBeenCalledExactlyOnceWith(parent, to, demoFarm, WHERE, expect.objectContaining({ season: 'winter' }))
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, to, demoFarm, WHERE, expect.objectContaining({ season: 'winter' }))
   expect(places).toHaveBeenLastCalledWith({ kind: 'inside', key: to, name })
 
   bridge.emit('leave-building', null)
   vi.advanceTimersByTime(FADE_MS)
   expect(stopInterior).toHaveBeenCalledOnce()
-  expect(startFarm).toHaveBeenLastCalledWith(parent, demoFarm, WHERE, { ...START, at: door })
+  expect(startFarm).toHaveBeenLastCalledWith(theatre, demoFarm, WHERE, { ...START, at: door })
   expect(places).toHaveBeenLastCalledWith({ kind: 'farm' })
 })
 
@@ -250,6 +253,23 @@ test('placing a piece of furniture from the farm walks him into the cottage with
   vi.advanceTimersByTime(FADE_MS)
 
   expect(startInterior).toHaveBeenCalledWith(expect.anything(), 'cottage', demoFarm, WHERE, expect.objectContaining({ furnishing: mode }))
+})
+
+test('every scene of a visit plays in the one theatre, on its one canvas, until the world stops', () => {
+  const { parent } = world()
+  enter()
+  bridge.emit('leave-building', null)
+  vi.advanceTimersByTime(FADE_MS)
+
+  expect(createTheatre).toHaveBeenCalledExactlyOnceWith(parent.querySelector('canvas'))
+  expect(vi.mocked(startFarm).mock.calls.map(([stage]) => stage)).toEqual([theatre, theatre])
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, 'cottage', demoFarm, WHERE, expect.anything())
+  expect(parent.querySelectorAll('canvas')).toHaveLength(1)
+  expect(theatre.dispose).not.toHaveBeenCalled()
+
+  stop()
+  stop = () => {}
+  expect(theatre.dispose).toHaveBeenCalledOnce()
 })
 
 test('stopping the world stops the running scene and removes the veil', () => {
