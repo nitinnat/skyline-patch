@@ -18,6 +18,7 @@ PINE = rgb(0xb4875a)
 WOOD = rgb(0x9a7048)
 DARK = rgb(0x6e4c30)
 SOIL = rgb(0x4a3426)
+COMPOST = rgb(0x6a4c34)
 SACKING = rgb(0xb79d70)
 TWINE = rgb(0xd8c08e)
 IRON = rgb(0x3c3834)
@@ -65,8 +66,8 @@ def seed_tray(x, y, z):
 
 
 # The workbench under the north window: a top of four planks on square legs with stretchers and a slatted shelf below,
-# a splash board behind; on top a heap of potting compost with a trowel in it, a seed tray of seedlings, stacked pots
-# and a can, and below sacks, big pots and a bucket.
+# a splash board behind; on top a crumbly mound of potting compost with a trowel in it, a seed tray of seedlings,
+# stacked pots and a can, and below sacks, big pots and a bucket.
 def workbench():
     x0, x1 = 2.08, 5.92
     mid = (x0 + x1) / 2
@@ -83,12 +84,17 @@ def workbench():
     room.board((x1 - x0 - .2, .07, .04), (mid, .3, .1), DARK, wobble=.003, bevel=.008)
     for k in range(5):
         room.board((x1 - x0 - .14, .03, .11), (mid, .225, .17 + k * .12), lit(WOOD, 1 + .04 * (k % 2)), wobble=.006, bevel=.005)
-    room.blob((2.95, .94, .38), (.42, .16, .25), SOIL, sides=12, rings=4, lumps=.14)
-    for k in range(10):
+    room.blob((2.95, .88, .38), (.32, .34, .24), lit(COMPOST, .95), sides=14, rings=6, lumps=.1)
+    for k in range(16):
+        a = tau * k / 16 + pick.uniform(-.2, .2)
+        up = pick.uniform(.2, .8)
+        room.blob((2.95 + .3 * cos(a) * (1 - up * .5), .9 + .3 * up, .38 + .22 * sin(a) * (1 - up * .5)), (.04, .028, .035),
+                  lit(COMPOST, .92 + pick.uniform(0, .1)), sides=6, rings=2, lumps=.3)
+    for k in range(12):
         a = pick.uniform(0, tau)
-        r = pick.uniform(.42, .6)
-        room.blob((2.95 + r * cos(a), .945, .38 + r * .6 * sin(a)), (.02, .01, .02), lit(SOIL, 1.1), sides=5, rings=2, lumps=.2)
-    trowel((3.12, .98, .42), (.35, 1, .25), (0, 0, 1))
+        r = pick.uniform(.34, .48)
+        room.blob((2.95 + r * cos(a), .945, .38 + r * .7 * sin(a)), (.022, .014, .02), lit(COMPOST, 1.05), sides=5, rings=2, lumps=.2)
+    trowel((3.1, 1.06, .42), (.35, 1, .25), (0, 0, 1))
     seed_tray(4.55, .94, .4)
     room.terracotta((3.65, .94, .3), .11, stack=4)
     room.terracotta((3.88, .94, .58), .085, soil=SOIL)

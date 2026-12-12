@@ -159,15 +159,16 @@ test("each of the season's pieces in the shop stands on its display's cloth", ()
   }
 })
 
-test('a part in a role the game does not know is left out with a warning', () => {
+test('a part in a role the game does not know is left out, with one warning for its file however often and at whatever level its room is furnished', () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const parts = new Map([
     ['Body', new THREE.BoxGeometry()],
-    ['Mystery', new THREE.BoxGeometry()],
+    ['Ladder_Mystery', new THREE.BoxGeometry()],
     ['Hearth_Flame0', new THREE.BoxGeometry()],
   ])
 
   expect(authoredFittings(parts, ['', 'Hearth'], finishes, glows).map((mesh) => mesh.material)).toEqual([finishes.matte])
-  expect(warn).toHaveBeenCalledExactlyOnceWith('[roomModels] Skipped part Mystery')
+  expect(authoredFittings(parts, [''], finishes, glows).map((mesh) => mesh.material)).toEqual([finishes.matte])
+  expect(warn).toHaveBeenCalledExactlyOnceWith('[roomModels] Skipped part Ladder_Mystery')
   warn.mockRestore()
 })
