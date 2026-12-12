@@ -405,7 +405,7 @@ test('buying posts the item, reads the farm again and hands the item to the farm
   await user.click(panel('Shop').getByRole('button', { name: 'Confirm buying Fence' }))
 
   expect(await screen.findByRole('region', { name: 'Place a decoration' })).toHaveTextContent('Place the Fence')
-  expect(posted).toHaveBeenCalledExactlyOnceWith({ item_key: 'fence' })
+  expect(posted).toHaveBeenCalledExactlyOnceWith({ item_key: 'fence', request_id: expect.any(String) })
   expect(reads).toHaveBeenCalledTimes(2)
   expect(sent).toHaveBeenLastCalledWith(farm)
   expect(screen.queryByRole('dialog', { name: 'Shop' })).not.toBeInTheDocument()

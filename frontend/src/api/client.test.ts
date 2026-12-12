@@ -121,7 +121,7 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
   ['getHistory', 'GET', '/api/pots/2/history', () => api.getHistory(2), undefined, demoHistory],
   ['getHistory', 'GET', '/api/pots/2/history?limit=10', () => api.getHistory(2, 10), undefined, demoHistory],
   ['getFarm', 'GET', '/api/farm', () => api.getFarm(), undefined, demoFarm],
-  ['buyItem', 'POST', '/api/farm/buy', () => api.buyItem('fence'), { item_key: 'fence' }, demoBuy],
+  ['buyItem', 'POST', '/api/farm/buy', () => api.buyItem('fence'), { item_key: 'fence', request_id: expect.any(String) }, demoBuy],
   [
     'placeDecoration',
     'POST',
