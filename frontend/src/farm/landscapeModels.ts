@@ -304,8 +304,8 @@ function coniferGeometry() {
 }
 
 // A tile's run of three edging stones along its edge.
-function edgingGeometry() {
-  const random = rng(hash('edging'))
+function edgingGeometry(salt: string) {
+  const random = rng(hash(salt))
   return merged([-1, 0, 1].map((k) =>
     new RoundedBoxGeometry(0.3, 0.09, 0.11, 1, 0.03).rotateY((random() - 0.5) * 0.12).translate(k * 0.33, 0.04 + (random() - 0.5) * 0.02, 0),
   ))
@@ -320,12 +320,15 @@ const files = partsLoader<Authored>('models/landscaping', 'landscapeModels')
 // only when its file could not be had; one that could not be is asked for again next time.
 export const loadLandscapeModels = () => Promise.all(LANDSCAPING.map(files.ready)).then(() => undefined)
 
+// A few runs of edging stones, each its own order of shapes, one picked for each tile so a long edge never repeats.
+const RUNS = ['edging1', 'edging2', 'edging3']
+
 // Each part the landscaping draws: the file and the part in it that it is drawn from, and the build in code that
 // stands in for it when the file cannot be had. Every part is light and shade, multiplied by the colour the season
 // gives it.
 const PARTS: Record<string, [Authored, string, () => THREE.BufferGeometry]> = {
   hedge: ['hedge', 'Body', hedgeGeometry],
-  edging: ['edging', 'Body', edgingGeometry],
+  ...Object.fromEntries(RUNS.map((run, k) => [run, ['edging', `Run${k + 1}`, () => edgingGeometry(run)]])),
   clump: ['flower_border', 'Clump', () => mound(0.14, 0.7, 1, 1)],
   flower: ['flower_border', 'Flower', () => new THREE.IcosahedronGeometry(0.065, 1).scale(1, 0.6, 1)],
   box: ['box_shrub', 'Body', () => mound(0.36, 0.92, 1, 2).translate(0, 0.32, 0)],
@@ -348,7 +351,8 @@ function drawable([file, part, build]: (typeof PARTS)[string]) {
 }
 
 const shade = new THREE.Color()
-// The landscaping that casts a shadow, each through a simplified outline of itself.
+// The landscaping that casts a shadow, each from the coarse shape its file holds beside the part, `<part>Shadow`, or
+// from a simplified outline of itself when there is none.
 const CASTERS = ['hedge', 'box', 'shrub', 'conifer', 'crown', 'tuft']
 const turnOf = (tile: LandscapeTile, salt: string) => rng(hash(`${salt}:${tile.x},${tile.y}`))
 
@@ -370,7 +374,12 @@ export class Landscape {
     this.kerb = new THREE.MeshStandardMaterial({ color: LANDSCAPE.kerb, roughness: 1 })
     this.bark = new THREE.MeshStandardMaterial({ color: look.bark, roughness: 0.85, vertexColors: true })
     this.geometries = Object.fromEntries(Object.entries(PARTS).map(([key, part]) => [key, drawable(part)]))
-    this.outlines = new Map(CASTERS.map((key) => [key, outline(this.geometries[key])]))
+    this.outlines = new Map(
+      CASTERS.map((key) => {
+        const [file, part] = PARTS[key]
+        return [key, outline(files.parts(file)?.get(`${part}Shadow`) ?? this.geometries[key])]
+      }),
+    )
   }
 
   private surface(kind: string) {
@@ -428,11 +437,12 @@ export class Landscape {
     return mesh
   }
 
+  // The border's perennials die back in winter, leaves and flowers both.
   private border(tiles: LandscapeTile[]) {
-    if (!tiles.length) return
     const { border, hedge } = this.look
+    if (!tiles.length || !border.length) return
     const clumps = this.add('clump', this.leaves, tiles.length * 4)
-    const flowers = this.add('flower', this.matte, border.length ? tiles.length * 7 : 0)
+    const flowers = this.add('flower', this.matte, tiles.length * 7)
     tiles.forEach((tile, n) => {
       const random = turnOf(tile, 'border')
       for (let i = 0; i < 4; i++) {
@@ -441,7 +451,6 @@ export class Landscape {
         clumps.setMatrixAt(n * 4 + i, placed(x, 0.02, z, 0.9 + random() * 0.5, random() * 6))
         clumps.setColorAt(n * 4 + i, shade.copy(hedge[0]).lerp(hedge[1], random()).offsetHSL(0.02, 0.05, 0.04))
       }
-      if (!border.length) return
       for (let i = 0; i < 7; i++) {
         const [x, y, z] = [tile.x + 0.12 + random() * 0.76, 0.15 + random() * 0.07, tile.y + 0.12 + random() * 0.76]
         flowers.setMatrixAt(n * 7 + i, placed(x, y, z, 0.8 + random() * 0.5))
@@ -463,9 +472,11 @@ export class Landscape {
         mesh.setColorAt(i, shade.copy(hedge[0]).lerp(hedge[1], random()))
       })
     }
-    if (edging.length) {
-      const stones = this.add('edging', this.matte, edging.length)
-      edging.forEach((tile, i) => {
+    for (const run of RUNS) {
+      const tiles = edging.filter((tile) => pick(RUNS, turnOf(tile, 'run')()) === run)
+      if (!tiles.length) continue
+      const stones = this.add(run, this.matte, tiles.length)
+      tiles.forEach((tile, i) => {
         const { x, z, turn } = along(tile)
         const random = turnOf(tile, 'edging')
         stones.setMatrixAt(i, placed(x, 0, z, 0.95 + random() * 0.1, turn + (random() < 0.5 ? 0 : Math.PI)))
@@ -475,9 +486,7 @@ export class Landscape {
   }
 
   private plants(boxes: LandscapeTile[], shrubs: LandscapeTile[], conifers: LandscapeTile[], trees: LandscapeTile[]) {
-    const { hedge, shrub, pine, bloomShrub, ornamental } = this.look
-    // The flowering shrub is deciduous like the ornamental tree, and stands bare when it does.
-    const leafless = !ornamental
+    const { hedge, shrub, pine, bloomShrub, bareShrub, ornamental } = this.look
     const stand = (mesh: THREE.InstancedMesh, tiles: LandscapeTile[], size: (random: () => number) => number, salt: string) =>
       tiles.forEach((tile, i) => {
         const random = turnOf(tile, salt)
@@ -490,9 +499,9 @@ export class Landscape {
     }
     if (shrubs.length) {
       const grown = (random: () => number) => 0.9 + random() * 0.25
-      const mesh = this.add(leafless ? 'twigs' : 'shrub', leafless ? this.bark : this.leaves, shrubs.length, true)
+      const mesh = this.add(bareShrub ? 'twigs' : 'shrub', bareShrub ? this.bark : this.leaves, shrubs.length, true)
       stand(mesh, shrubs, grown, 'shrub')
-      if (!leafless) shrubs.forEach((tile, i) => mesh.setColorAt(i, shade.copy(shrub).offsetHSL(0, 0, (turnOf(tile, 'tone')() - 0.5) * 0.08)))
+      if (!bareShrub) shrubs.forEach((tile, i) => mesh.setColorAt(i, shade.copy(shrub).offsetHSL(0, 0, (turnOf(tile, 'tone')() - 0.5) * 0.08)))
       if (bloomShrub.length) {
         const blooms = this.add('bloom', this.matte, shrubs.length)
         stand(blooms, shrubs, grown, 'shrub')
@@ -507,7 +516,7 @@ export class Landscape {
     if (!trees.length) return
     const size = (random: () => number) => 0.62 + random() * 0.12
     stand(this.add('trunk', this.bark, trees.length, true), trees, size, 'tree')
-    if (leafless) return stand(this.add('bare', this.bark, trees.length, true), trees, size, 'tree')
+    if (!ornamental) return stand(this.add('bare', this.bark, trees.length, true), trees, size, 'tree')
     for (const [k, layer] of ['crown', 'tuft'].entries()) {
       const crown = this.add(layer, this.leaves, trees.length, true)
       stand(crown, trees, size, 'tree')

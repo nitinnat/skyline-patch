@@ -3,6 +3,7 @@ from kit import Plot, Vector, cos, sin, tau
 # A small ornamental garden tree, deciduous, like the woods' broadleaves: a `Trunk` that forks into three limbs, a
 # billowing `Crown` of leafy lobes over them with a lighter `Tuft` of new growth on its upper side, and the `Bare` twigs
 # that finish its winter outline. Wood is light and shade for the bark colour, leaves for the season's crown colours.
+# The crown and tuft cast their shadows from plain lobes.
 tree = Plot(452)
 pick = tree.random
 top = Vector((.05, 1.3, .02))
@@ -46,4 +47,6 @@ for k in range(3):
     a = tau * k / 3 + .9
     aim = Vector((cos(a) * .7, 1, sin(a) * .7)).normalized()
     tree.limb([leader[1], leader[1] + aim * pick.uniform(.22, .3)], [.012, 0], sides=3, part="Bare")
+tree.mass(crown, sides=5, rings=2, lumps=0, tufts=0, part="CrownShadow")
+tree.mass(tufts, sides=5, rings=2, lumps=0, tufts=0, part="TuftShadow")
 tree.export()

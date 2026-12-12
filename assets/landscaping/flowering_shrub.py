@@ -2,7 +2,7 @@ from kit import Plot, Vector, cos, sin, tau
 
 # A flowering shrub, deciduous: a loose mound of broad leaves on a few stems, its `Bloom` of domed flower heads held
 # over the leaves in season, and the bare `Twigs` it stands as in winter. Leaves, flowers and twigs are light and shade
-# for the season's leaf, bloom and bark colours.
+# for the season's leaf, bloom and bark colours. Its leaves cast their shadow from a plain mound.
 shrub = Plot(450)
 pick = shrub.random
 half = (.42, .3, .42)
@@ -26,4 +26,5 @@ for k in range(8):
         fork = stem[1].lerp(stem[2], share - .3)
         aim = (out.cross(Vector((0, 1, 0))) * pick.choice((-1, 1)) * .7 + out * .4 + Vector((0, .8, 0))).normalized()
         shrub.limb([fork, fork + aim * pick.uniform(.1, .16)], [.007, 0], sides=3, part="Twigs")
+shrub.tuft((0, .3, 0), (.44, .32, .44), sides=7, rings=3, lumps=0, part="BodyShadow")
 shrub.export()

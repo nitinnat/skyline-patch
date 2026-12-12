@@ -26,6 +26,7 @@ interface Look {
   hedge: Pair
   border: number[]
   bloomShrub: number[]
+  bareShrub: boolean
   ornamental: Trio | null
   path: Pair
   deck: Pair
@@ -66,6 +67,7 @@ const SUMMER: Look = {
   hedge: [0x3d7a3e, 0x4f8c45],
   border: [0xb48ad8, 0xf2d04a, 0xe8738a, 0xf6f1e4],
   bloomShrub: [0xa9c4ef, 0xf4f1fb, 0x8fb0e6],
+  bareShrub: false,
   ornamental: [0x4f8a3c, 0x62a046, 0x7bb455],
   path: [0xdcbc86, 0xe2c38f],
   deck: [0xc29462, 0xd8ab78],
@@ -134,6 +136,7 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     hedge: [0x2f5a40, 0x3c6a4a],
     border: [],
     bloomShrub: [],
+    bareShrub: true,
     ornamental: null,
     path: [0xd2c4a6, 0xd9cbae],
     soil: [0x5c4433, 0x634a38],
@@ -212,6 +215,7 @@ export function worldLook(mix: SeasonMix) {
     // Flowers and a tree in leaf or bare are one season's or another's, never a blend.
     border: main.border,
     bloomShrub: main.bloomShrub,
+    bareShrub: main.bareShrub,
     ornamental: main.ornamental,
     ground: { path: pair((look) => look.path), soil: pair((look) => look.soil) },
     deck: pair((look) => look.deck),
