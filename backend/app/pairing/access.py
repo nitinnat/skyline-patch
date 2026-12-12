@@ -21,6 +21,7 @@ from app.models import PairedDevice
 INGRESS_HEADER = "x-garden-ingress"
 COOKIE = "garden_device"
 DEVICE_LIFETIME = timedelta(days=400)
+IDLE_LIFETIME = timedelta(days=60)
 SEEN_EVERY = timedelta(hours=1)
 CODE_LIFETIME = timedelta(minutes=5)
 WRONG_GUESSES = 5
@@ -137,13 +138,15 @@ class PairingCodes:
 codes = PairingCodes()
 
 
+def expired(device: PairedDevice, now: datetime) -> bool:
+    """A device pairs for DEVICE_LIFETIME, and lapses sooner if it goes unseen for IDLE_LIFETIME, so a lost phone
+    does not keep its way in for a year."""
+    return now - device.created_at >= DEVICE_LIFETIME or now - device.last_seen >= IDLE_LIFETIME
+
+
 async def paired_device(session: AsyncSession, token: str, now: datetime) -> PairedDevice | None:
-    """A device pairs for DEVICE_LIFETIME; a token older than that is refused even if a browser still sends it."""
-    return await session.scalar(
-        select(PairedDevice).where(
-            PairedDevice.token_hash == token_hash(token), PairedDevice.created_at > now - DEVICE_LIFETIME
-        )
-    )
+    device = await session.scalar(select(PairedDevice).where(PairedDevice.token_hash == token_hash(token)))
+    return None if device is None or expired(device, now) else device
 
 
 def require_local(request: Request) -> None:
