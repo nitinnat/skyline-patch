@@ -304,7 +304,8 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     m.envMapIntensity = o.env + 1.4 * wet
   }
 
-  // Only materials still in the scene get wet; one that has left (land that was replaced) is let go.
+  // Only materials still in the scene get wet; one that has left (land that was replaced) is let go. Painted parts
+  // stay dry but for paving flagged `userData.ground`.
   function scan(snowing: boolean) {
     if (time - scanned < 2) return
     scanned = time
@@ -313,7 +314,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
       if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial) || o.material === pools.material) return
       const m = o.material
       if (snowing && m.type === 'MeshStandardMaterial' && (!m.transparent || m.userData.ground) && m.emissive.getHex() === 0 && !m.userData.sheltered) dust(m)
-      if (!o.receiveShadow || o.castShadow || m.transparent || m.vertexColors) return
+      if (!o.receiveShadow || o.castShadow || m.transparent || (m.vertexColors && !m.userData.ground)) return
       if (!originals.has(m)) originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
       found.add(m)
     })

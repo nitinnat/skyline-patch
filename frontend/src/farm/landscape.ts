@@ -88,9 +88,54 @@ export const swatchOf = ({ kind, group }: Tool) => (kind ? SWATCH[kind] : group 
 
 export type Links = { up: boolean; right: boolean; down: boolean; left: boolean }
 
-// Which sides of a path tile its path runs out of: to a path laid next to it, or to the farm's own path and doors.
-export function pathLinks(farm: FarmOut, { x, y }: Point): Links {
+const linksBy = (joins: (at: Point) => boolean, { x, y }: Point): Links => ({
+  up: joins({ x, y: y - 1 }),
+  right: joins({ x: x + 1, y }),
+  down: joins({ x, y: y + 1 }),
+  left: joins({ x: x - 1, y }),
+})
+
+function laidPath(farm: FarmOut) {
   const paths = new Set(farm.landscaping.filter(({ layer }) => layer === 'path').map(({ key }) => key))
-  const joins = (at: Point) => rowAt(farm, at) === 'p' || paths.has(laidOn(farm, { ...at, layer: 'ground' }) ?? '')
-  return { up: joins({ x, y: y - 1 }), right: joins({ x: x + 1, y }), down: joins({ x, y: y + 1 }), left: joins({ x: x - 1, y }) }
+  return (at: Point) => paths.has(laidOn(farm, { ...at, layer: 'ground' }) ?? '')
+}
+
+// Which sides of a path tile its path runs out of: to a path laid next to it, or to the farm's own path and doors.
+export function pathLinks(farm: FarmOut, at: Point): Links {
+  const laidAt = laidPath(farm)
+  return linksBy((side) => rowAt(farm, side) === 'p' || laidAt(side), at)
+}
+
+// Which sides of a tile of the farm's own path it runs out of: to more of it, a path laid beside it, a balcony's
+// walkway or a building's door. Every other side is kerbed.
+export function farmPathLinks(farm: FarmOut, at: Point): Links {
+  const laidAt = laidPath(farm)
+  return linksBy((side) => 'pyCSHG'.includes(rowAt(farm, side)) || laidAt(side), at)
+}
+
+export const PATH_PIECES = ['end', 'straight', 'corner', 'tee', 'cross'] as const
+export type PathPiece = (typeof PATH_PIECES)[number]
+// The sides each authored piece runs out of, laid unturned.
+export const PIECE_LINKS: Record<PathPiece, Links> = {
+  end: { up: true, right: false, down: false, left: false },
+  straight: { up: true, right: false, down: true, left: false },
+  corner: { up: true, right: true, down: false, left: false },
+  tee: { up: true, right: true, down: false, left: true },
+  cross: { up: true, right: true, down: true, left: true },
+}
+
+// The sides `links` runs out of once turned a quarter `turns` times about the up axis the way three.js turns, which
+// takes up to the left.
+const quarter = ({ up, right, down, left }: Links): Links => ({ up: right, right: down, down: left, left: up })
+export const turnLinks = (links: Links, turns: number): Links => (turns ? turnLinks(quarter(links), turns - 1) : links)
+
+// The authored piece a tile of the farm's path is laid with, and every quarter turn that fits it to `links`. A tile
+// that joins nothing is laid as an end.
+export function pathPiece(links: Links): { piece: PathPiece; turns: number[] } {
+  const fits = ({ up, right, down, left }: Links) => up === links.up && right === links.right && down === links.down && left === links.left
+  for (const piece of PATH_PIECES) {
+    const turns = [0, 1, 2, 3].filter((turn) => fits(turnLinks(PIECE_LINKS[piece], turn)))
+    if (turns.length) return { piece, turns }
+  }
+  return { piece: 'end', turns: [0] }
 }
