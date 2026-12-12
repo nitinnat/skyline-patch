@@ -68,8 +68,9 @@ def sheltered_spans(
 
 async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, weather: Weather) -> list[PotFacts]:
     """Every date is a garden date and none is after `today`. A plant's growth outlook runs from the day its stage
-    was last set, else the day it was planted; indoors the weather outside does not slow it. Outdoors, a day with
-    no weather grows as the garden's typical weather for it allows, once the garden has any weather to go on."""
+    was last set, else the day it was planted; indoors the weather outside does not slow it. Outdoors it grows
+    through every day of weather the garden has stored, and a day with none grows as the garden's typical weather
+    for it allows, once the garden has any weather to go on."""
 
     def day_of(at: datetime) -> date:
         return min(garden_today(garden.timezone, at), today)
@@ -111,11 +112,8 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
     }
 
     started = await planting_starts(session, garden)
-    typical = (
-        typical_means(await stored_days(session, garden, date.min, today) | weather, garden.latitude)
-        if weather
-        else None
-    )
+    recorded = await stored_days(session, garden, date.min, today) | weather
+    typical = typical_means(recorded, garden.latitude) if recorded else None
 
     def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
         entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
@@ -127,7 +125,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
             plant.stage,
             staged.get(plant.id) or emerged or day_of(plant.created_at or pot.created_at),
             today,
-            {} if indoor else weather,
+            {} if indoor else recorded,
             plant.care_profile.min_temp_f,
             garden.latitude < 0,
             None if indoor else typical,

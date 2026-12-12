@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.beds.store import load_beds
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
-from app.garden.growth_model import expected_line
+from app.garden.growth_model import expected_footing, expected_line
 from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, answer_all_protect, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
@@ -92,6 +92,7 @@ async def read_today(
                     plant.expected = expected_line(
                         outlooks[plant.id], plant.stage, plant.category is Category.fruiting, synced.today
                     )
+                    plant.expected_footing = expected_footing(outlooks[plant.id], plant.stage, synced.today)
     return payload
 
 

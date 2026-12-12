@@ -2,6 +2,7 @@ import calendar
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from enum import StrEnum
 
 from app.catalogue.schemas import Days, Growth
 from app.garden.climate import Typical, mean_f
@@ -13,16 +14,30 @@ DAY = timedelta(days=1)
 # A day whose mean sits this far above the plant's cold limit grows a full day; cooler days grow a share of one.
 FULL_DAY_ABOVE_F = 20
 HORIZON = timedelta(days=7300)
-# A date that waits out more slow days of typical weather than this is named by its part of the month only.
+# A date may wait out this many slow days of typical weather and still be named to the day.
 LEAN_DAYS = 14
 PARTS = ("early", "mid", "late")
+YEAR = timedelta(days=365)
+
+
+class Footing(StrEnum):
+    """What a date rests on beyond the plant's typical growing times, which sets how closely it may be named:
+    `times` to the day, `records` (slow days the garden has recorded in the same weeks of a year) to a part of the
+    month, `seasons` (slow days guessed from the normal for the latitude) to the month. `stalled` has no date: the
+    guessed seasons put a milestone the plant could reach within a year more than a year off."""
+
+    times = "times"
+    records = "records"
+    seasons = "seasons"
+    stalled = "stalled"
 
 
 @dataclass(frozen=True)
 class Outlook:
     """An estimate only: the gardener's confirmed stage always wins. `seasonal` outlooks come from the plant's
-    flowering and harvest months, so their dates are month starts and ends. A date on or after `rough_from` leans
-    on typical weather for the season, where the days before it had recorded or forecast weather."""
+    flowering and harvest months, so their dates are month starts and ends. A date on or after `rough_from` rests
+    on `Footing.records` and one on or after `guess_from` on `Footing.seasons`. `stalled` says a milestone has no
+    date because the cold puts it too far off to guess."""
 
     stage: Stage
     flowers_on: date | None
@@ -31,6 +46,8 @@ class Outlook:
     seasonal: bool = False
     all_year: bool = False
     rough_from: date | None = None
+    guess_from: date | None = None
+    stalled: bool = False
 
 
 def middle(days: Days | None) -> float | None:
@@ -45,10 +62,17 @@ def growth_rate(day: DayWeather | None, cold_limit_f: int) -> float:
     return 1.0 if day is None else share_of_day(mean_f(day), cold_limit_f)
 
 
-def pace(day: date, temps: Mapping[date, DayWeather], cold_limit_f: int, typical: Typical | None) -> float:
+def pace(
+    day: date, temps: Mapping[date, DayWeather], cold_limit_f: int, typical: Typical | None
+) -> tuple[float, Footing]:
+    """The share of a day's growth on `day`, and what a slow day rests on other than weather the garden has."""
     if day in temps or typical is None:
-        return growth_rate(temps.get(day), cold_limit_f)
-    return share_of_day(typical(day), cold_limit_f)
+        return growth_rate(temps.get(day), cold_limit_f), Footing.times
+    usual = typical(day)
+    grown = share_of_day(usual.mean_f, cold_limit_f)
+    if grown == 1:
+        return grown, Footing.times
+    return grown, Footing.records if usual.recorded else Footing.seasons
 
 
 def age_at_stage(growth: Growth, stage: Stage) -> float | None:
@@ -71,17 +95,21 @@ def reaching(
     temps: Mapping[date, DayWeather],
     cold_limit_f: int,
     typical: Typical | None,
-) -> tuple[date | None, bool]:
-    """The day `age` reaches `target`, and whether getting there leans on typical weather."""
-    day, leaned = since, 0
-    while age < target:
-        if day - since > HORIZON:
-            return None, False
-        grown = pace(day, temps, cold_limit_f, typical)
-        leaned += day not in temps and grown < 1
+) -> tuple[date | None, Footing]:
+    """The day `age` reaches `target`, None when it is beyond the horizon, and what the walk there rests on."""
+    day, slow = since, dict.fromkeys(Footing, 0)
+    while age < target and day - since <= HORIZON:
+        grown, footing = pace(day, temps, cold_limit_f, typical)
+        slow[footing] += 1
         age += grown
         day += DAY
-    return day, leaned > LEAN_DAYS
+    if slow[Footing.seasons] > LEAN_DAYS:
+        footing = Footing.seasons
+    elif slow[Footing.seasons] + slow[Footing.records] > LEAN_DAYS:
+        footing = Footing.records
+    else:
+        footing = Footing.times
+    return (day if age >= target else None), footing
 
 
 def expected_stage(growth: Growth, confirmed: Stage, age: float) -> Stage:
@@ -109,10 +137,18 @@ def by_days(
     if start is None or (flower is None and harvest is None):
         return None
 
-    def on(target: float | None) -> tuple[date | None, bool]:
-        return (None, False) if target is None else reaching(start, target, since, temps, cold_limit_f, typical)
+    def on(target: float | None) -> tuple[date | None, Footing]:
+        if target is None:
+            return None, Footing.times
+        day, footing = reaching(start, target, since, temps, cold_limit_f, typical)
+        if footing is Footing.seasons and target - start <= YEAR.days and (day is None or day - today > YEAR):
+            return None, Footing.stalled
+        return day, footing
 
-    age = start + sum(pace(since + n * DAY, temps, cold_limit_f, typical) for n in range((today - since).days))
+    def first(*footings: Footing) -> date | None:
+        return min((day for day, footing in reached if day and footing in footings), default=None)
+
+    age = start + sum(pace(since + n * DAY, temps, cold_limit_f, typical)[0] for n in range((today - since).days))
     reached = (flowers_on, _), (harvest_on, _) = on(flower), on(harvest)
     window = middle(growth.harvest_window_days)
     return Outlook(
@@ -120,7 +156,9 @@ def by_days(
         flowers_on,
         harvest_on,
         harvest_on + timedelta(days=window) if harvest_on and window is not None else None,
-        rough_from=min((day for day, rough in reached if rough), default=None),
+        rough_from=first(Footing.records, Footing.seasons),
+        guess_from=first(Footing.seasons),
+        stalled=any(footing is Footing.stalled for _, footing in reached),
     )
 
 
@@ -186,11 +224,43 @@ def outlook(
     return by_days(growth, stage, since, today, temps, cold_limit_f, typical)
 
 
+def footing_on(found: Outlook, day: date) -> Footing:
+    if found.guess_from and day >= found.guess_from:
+        return Footing.seasons
+    if found.rough_from and day >= found.rough_from:
+        return Footing.records
+    return Footing.times
+
+
+def milestone(found: Outlook, stage: Stage, today: date) -> tuple[str, date] | None:
+    """The next thing to tell the gardener about, and its date."""
+    if found.harvest_on and found.harvest_on > today:
+        return "harvest", found.harvest_on
+    if found.flowers_on and found.flowers_on > today and stage is not Stage.blooming:
+        return "flowers", found.flowers_on
+    if found.harvest_until and found.harvest_until >= today:
+        return "until", found.harvest_until
+    return None
+
+
+def expected_footing(found: Outlook, stage: Stage, today: date) -> Footing | None:
+    """What the date in `expected_line` rests on, or `stalled` where the cold leaves it no date to give."""
+    if found.all_year:
+        return Footing.times
+    named = milestone(found, stage, today)
+    if named is None:
+        return Footing.stalled if found.stalled else None
+    return footing_on(found, named[1])
+
+
 def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
     def around(day: date) -> str:
+        footing = footing_on(found, day)
         if found.seasonal:
             return f"{day:%B}"
-        if found.rough_from and day >= found.rough_from:
+        if footing is Footing.seasons:
+            named, year = f"{day:%B}", f" {day.year}"
+        elif footing is Footing.records:
             named, year = f"{PARTS[min((day.day - 1) // 10, 2)]} {day:%B}", f" {day.year}"
         else:
             named, year = f"{day:%B} {day.day}", f", {day.year}"
@@ -199,10 +269,12 @@ def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> 
     first, crop = "" if found.seasonal else "first ", "fruit" if fruiting else "harvest"
     if found.all_year:
         return f"{crop} through the year"
-    if found.harvest_on and found.harvest_on > today:
-        return f"{first}{crop} around {around(found.harvest_on)}"
-    if found.flowers_on and found.flowers_on > today and stage is not Stage.blooming:
-        return f"{first}flowers around {around(found.flowers_on)}"
-    if found.harvest_until and found.harvest_until >= today:
-        return f"{'picking' if fruiting else 'harvest'} time, until around {around(found.harvest_until)}"
-    return None
+    named = milestone(found, stage, today)
+    if named is None:
+        return None
+    what, day = named
+    if what == "harvest":
+        return f"{first}{crop} around {around(day)}"
+    if what == "flowers":
+        return f"{first}flowers around {around(day)}"
+    return f"{'picking' if fruiting else 'harvest'} time, until around {around(day)}"
