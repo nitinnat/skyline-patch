@@ -74,15 +74,15 @@ class Piece(buildings.Building):
 
     # A flat shape: the polygon `outline` in its own x and y, `depth` thick along its z, chamfered by `bevel`.
     def slab(self, outline, depth, at, color, spin=Matrix(), bevel=0, shade=(.85, 1.05), spread=.06, part="Body"):
+        if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1])) < 0:
+            outline = outline[::-1]
         mesh = bmesh.new()
-        verts = [mesh.verts.new((x, y, -depth / 2)) for x, y in outline]
-        face = mesh.faces.new(verts)
-        face.normal_update()
-        if face.normal.z > 0:
-            face.normal_flip()
-        grown = bmesh.ops.extrude_face_region(mesh, geom=[face])
-        bmesh.ops.translate(mesh, vec=Vector((0, 0, depth)), verts=[v for v in grown["geom"] if isinstance(v, bmesh.types.BMVert)])
-        bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+        back = [mesh.verts.new((x, y, -depth / 2)) for x, y in outline]
+        front = [mesh.verts.new((x, y, depth / 2)) for x, y in outline]
+        mesh.faces.new(front)
+        mesh.faces.new(back[::-1])
+        for k in range(len(outline)):
+            mesh.faces.new((back[k - 1], back[k], front[k], front[k - 1]))
         if bevel:
             bmesh.ops.bevel(mesh, geom=list(mesh.edges), offset=bevel, segments=1, affect="EDGES", profile=.5, clamp_overlap=True)
         mesh.verts.index_update()
