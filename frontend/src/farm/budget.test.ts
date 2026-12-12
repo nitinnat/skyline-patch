@@ -505,3 +505,24 @@ test.each(
     ).toBe(true)
   }
 })
+
+const heroDraws = (tally: Map<string, DrawCount>, pass: 'view' | 'shadow') =>
+  [...tally].reduce(
+    (sum, [key, { calls, triangles }]) => (key.startsWith(`${pass} hero`) ? { calls: sum.calls + calls, triangles: sum.triangles + triangles } : sum),
+    { calls: 0, triangles: 0 },
+  )
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('the gardener casts his shadow from a tenth of his triangles, in no more calls than he is drawn in, on a %s', async (_size, width, height) => {
+  for (const view of ['home', 'farthest'] as const) {
+    const { tally } = await measure(width, height, 'summer', fullFarm(), view, undefined, 'clear')
+    const [drawn, cast] = [heroDraws(tally, 'view'), heroDraws(tally, 'shadow')]
+    console.info(`[budget] the gardener (${view}) ${width}x${height}: drawn ${drawn.calls} calls ${drawn.triangles} triangles, shadow ${cast.calls} calls ${cast.triangles} triangles`)
+
+    expect(drawn.triangles).toBeGreaterThan(90_000)
+    expect(cast.triangles).toBeLessThan(drawn.triangles / 10)
+    expect(cast.calls).toBeLessThan(drawn.calls)
+  }
+})
