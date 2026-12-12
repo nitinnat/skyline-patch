@@ -6,7 +6,7 @@ import type { FarmPlant, PotSize, Stage } from '../api/types'
 import { demoFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { potFiles } from '../test/pots'
-import { plantModelReady } from '../world/plantModels'
+import { plantModelFile, plantModelReady } from '../world/plantModels'
 import { only } from '../world/season'
 import { potModel } from './farmLand'
 import { planFarm } from './farmPlan'
@@ -38,6 +38,7 @@ async function balcony(plantings: Planting[]) {
       const pot = { ...planned.pot, id: i + 1, w: 1, h: 1, tile_x: x, tile_y: y, size, sheltered, plants: [plant] }
       const model = potModel({ ...planned, pot, x: x + 0.5, z: y + 0.5, mark: null }, winter)
       model.position.set(x + 0.5, 0.05, y + 0.5)
+      model.userData.file = plantModelFile(plant, stage, 'leaf')
       model.userData.ground = new THREE.Box3(new THREE.Vector3(x, -Infinity, y), new THREE.Vector3(x + 1, Infinity, y + 1))
       return model
     }),
@@ -121,12 +122,13 @@ test.each<Planting>([
   ['chilli', 'L', 0, 0],
   ['banana-pepper', 'M', 0, 0],
   ['chilli', 'S', 0, 0],
-])('fleece over a sheltered %s in a %s pot draws the plant in, so no leaf, fruit or pod pokes out of it', async (...planting) => {
-  const [pot] = await balcony([planting])
-  const [open] = await balcony([[...planting.slice(0, 4), false] as Planting])
-  const spread = (model: THREE.Object3D) => boxOf(model.getObjectByName(`plant-${planting[0]}`)!)
+])('fleece over a sheltered fruiting %s in a %s pot draws the plant in, so no leaf, fruit or pod pokes out of it', async (key, size, x, y) => {
+  const [pot] = await balcony([[key, size, x, y]])
+  const [open] = await balcony([[key, size, x, y, false]])
+  const spread = (model: THREE.Object3D) => boxOf(model.getObjectByName(`plant-${key}`)!)
 
   expect(pot.getObjectByName('fleece')).toBeDefined()
+  expect(pot.userData.file).toMatch(/blooming-fruit\.glb$/)
   expect(poking([pot])).toEqual([])
   expect(spread(pot).max.y).toBeCloseTo(spread(open).max.y, 5)
 })
@@ -164,6 +166,16 @@ test.each<Planting>([
 
   expect(isGlass(cover)).toBe(true)
   expect(pot.userData.ground.containsBox(boxOf(cover))).toBe(true)
+  expect(all).toBeGreaterThan(100)
+  expect(out).toBe(0)
+})
+
+test('a sheltered garden pea in pod gets a bell inside its tile with every pod and leaf under it', async () => {
+  const [pot] = await balcony([['garden-pea', 'M', 0, 0]])
+  const { out, all } = uncovered([pot])
+
+  expect(pot.userData.file).toMatch(/blooming-fruit\.glb$/)
+  expect(isGlass(coverOf(pot)!)).toBe(true)
   expect(all).toBeGreaterThan(100)
   expect(out).toBe(0)
 })

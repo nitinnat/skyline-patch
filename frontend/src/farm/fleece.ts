@@ -23,9 +23,9 @@ const TIE = 0.05
 const CORD = 1.03
 const GATHER = 0.07
 const PLEATS = 18
-const SKIRT = [-0.1, -0.065, -0.03]
+const SKIRT = [-0.06, -0.035, -0.015]
 const ROOM = 0.95
-const AROUND = 48
+const AROUND = 96
 const UP = 24
 
 const cloth = keep(
@@ -39,7 +39,7 @@ const outline = ([hx, hz]: number[], power: number, angle: number) =>
 const tiePower = (round: boolean) => (round ? 2 : 6)
 const opening = (t: number) => 1 - (1 - Math.min(Math.max(t, 0) / OPEN, 1)) ** 2
 const crowning = (t: number) => (t <= CROWN ? 1 : Math.sqrt(Math.max(0, 1 - ((t - CROWN) / (1 - CROWN)) ** 2)))
-const bunching = (t: number) => (t < 0 ? 1 + 1.4 * (t / SKIRT[0]) : Math.min(1, Math.max(0, (t - TIE) / 0.04)) * (1 - opening(t)))
+const bunching = (t: number) => (t < 0 ? 0.6 : Math.min(1, Math.max(0, (t - TIE) / 0.04)) * (1 - opening(t)))
 // The least share of its reach the cloth comes in to at `t`, in the deepest of its creases and pleats.
 const least = (t: number) => (1 - 2 * FOLD * opening(t) * crowning(t)) * (1 - GATHER * bunching(t))
 
@@ -67,20 +67,17 @@ export function gatherUnder({ tie, round, tieAt, half, top }: Fleece, plants: TH
         points.push([x - cx, z - cz, t, least(t) * ROOM])
       }
     })
-    const fits = (s: number) =>
-      points.every(([dx, dz, t, inside]) => {
+    // How much further in, drawn in by `s`, the plant must come for its farthest-out point to sit inside the fleece.
+    const worst = (s: number) =>
+      points.reduce((most, [dx, dz, t, inside]) => {
         const [x, z] = [cx + s * dx, cz + s * dz]
-        return Math.hypot(x, z) <= reach(tie, power, half, t, Math.atan2(z, x)) * inside
-      })
-    if (fits(1)) continue
-    let [lo, hi] = [0, 1]
-    for (let i = 0; i < 14; i++) {
-      const mid = (lo + hi) / 2
-      if (fits(mid)) lo = mid
-      else hi = mid
-    }
-    plant.scale.x *= lo
-    plant.scale.z *= lo
+        return Math.min(most, (reach(tie, power, half, t, Math.atan2(z, x)) * inside) / Math.hypot(x, z))
+      }, 1)
+    let drawn = 1
+    for (let share = worst(drawn); share < 1; share = worst(drawn)) drawn *= share * 0.999
+    if (drawn === 1) continue
+    plant.scale.x *= drawn
+    plant.scale.z *= drawn
     plant.updateMatrixWorld(true)
   }
 }
@@ -116,10 +113,10 @@ function fleeceGeometry(tie: number[], power: number, half: number[]) {
       const bunched = bunching(t)
       const out = twine
         ? tied * CORD
-        : Math.min(reach(tie, power, half, t, angle) * (1 + (t < 0 ? 0.12 * (t / SKIRT[0]) : 0)) * (1 - FOLD * open * crown * (crease + 1)) * (1 + GATHER * bunched * pleat), full)
+        : Math.min(reach(tie, power, half, t, angle) * (1 + (t < 0 ? 0.04 * (t / SKIRT[0]) : 0)) * (1 - FOLD * open * crown * (crease + 1)) * (1 + GATHER * bunched * pleat), full)
       positions.push(out * Math.cos(angle), t, out * Math.sin(angle))
       color.copy(twine ? TWINE : CLOTH).multiplyScalar(twine ? 1 : 0.98 - 0.12 * Math.max(0, crease) * open - 0.1 * Math.max(0, -pleat) * bunched)
-      colors.push(color.r, color.g, color.b, twine ? 1 : SHEER)
+      colors.push(color.r, color.g, color.b, twine ? 1 : SHEER * (1 - 0.6 * Math.max(0, t / SKIRT[0])))
     }
   const index: number[] = []
   for (let j = 0; j < rows.length - 1; j++)
