@@ -53,12 +53,16 @@ in_media() {
 }
 
 # Holds a lock for as long as the script runs, so no two of bin/backup and bin/restore act on one project at once. The
-# kernel drops it when the script ends, however it ends. "inherited" takes the one the calling script holds on file
-# descriptor 9, for the backups bin/restore runs.
+# kernel drops it when the script ends, however it ends. It lives in the repository, not under GARDEN_BACKUP_DIR, so
+# runs that write their archives to different folders still exclude each other. "inherited" takes the one the calling
+# script holds on file descriptor 9, for the backups bin/restore runs.
 lock_stack() {
-  if [[ $1 != inherited ]]; then
-    mkdir -p "$backup_dir"
-    exec 9>>"$backup_dir/.$project.lock"
+  if [[ $1 == inherited ]]; then
+    { : >&9; } 2>/dev/null ||
+      die "Refused: --pre-restore and --roll-back are only for bin/restore, which runs bin/backup with them. Run bin/backup without them. Nothing was written."
+  else
+    mkdir -p "$root/backups"
+    exec 9>>"$root/backups/.$project.lock"
   fi
   perl -MFcntl=:flock -e 'open(LOCK, ">&=9") && flock(LOCK, LOCK_EX | LOCK_NB) or exit 1' 2>/dev/null ||
     die "Refused: another bin/backup or bin/restore is running on $project. Nothing was changed."
