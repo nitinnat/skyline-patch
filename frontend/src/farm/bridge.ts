@@ -123,7 +123,7 @@ type Events = {
   'clear-stroke': null
   'enter-building': InteriorKey
   'leave-building': null
-  'door-at': { x: number; y: number; angle: number | null } | null
+  'door-at': { x: number; y: number; angle: number | null; clear: ScreenBox } | null
   'doors-at': Point[]
   'yards-at': ScreenBox[]
   'walk-out': null
@@ -131,6 +131,7 @@ type Events = {
   'set-furnish-mode': FurnishMode | null
   'furnish-aim': { at: FurnishSpot; fits: boolean } | null
   'furnish-drop': { id: number; at: FurnishSpot }
+  'furnish-refused': number
   'furnish-piece': { id: number; turns: number }
   'set-arranging': boolean
   'piece-picked': number | null
@@ -221,6 +222,7 @@ const listeners: Listeners = {
   'set-furnish-mode': new Set(),
   'furnish-aim': new Set(),
   'furnish-drop': new Set(),
+  'furnish-refused': new Set(),
   'furnish-piece': new Set(),
   'set-arranging': new Set(),
   'piece-picked': new Set(),

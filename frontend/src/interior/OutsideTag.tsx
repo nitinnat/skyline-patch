@@ -7,9 +7,11 @@ const EDGE = 12
 
 // The way out of a building: a tag on its front doorstep that walks the gardener out through it. With the door out of
 // view the same tag waits at the edge of the view, its arrow turned toward the door. The scene places it every frame (`door-at`), and
-// hides it while something is being placed. It stays in the part of the view no sheet covers, so it stands above a phone
-// sheet's backdrop: one tap closes the sheet and walks him out. It acts on the press: while the camera settles after a
-// sheet closes it slides from under the finger, and the click that ends a tap lands on whatever is under it by then.
+// hides it while something is being placed. It is kept wholly inside the part of the view nothing covers (`clear`), so
+// it stands above a phone sheet's backdrop, where one tap closes the sheet and walks him out, and never over a sheet's
+// own controls; when a tall sheet leaves too little of the view for it, it hides. It acts on the press: while the camera
+// settles after a sheet closes it slides from under the finger, and the click that ends a tap lands on whatever is
+// under it by then.
 export function OutsideTag() {
   const node = useRef<HTMLButtonElement>(null)
   const turn = useRef<HTMLSpanElement>(null)
@@ -19,12 +21,16 @@ export function OutsideTag() {
         const tag = node.current
         const arrow = turn.current
         if (!tag || !arrow) return
-        tag.style.visibility = door ? 'visible' : 'hidden'
-        if (!door) return
+        const width = tag.offsetWidth + 2 * EDGE
+        const height = tag.offsetHeight + 2 * EDGE
+        const fits = door && door.clear.right - door.clear.left >= width && door.clear.bottom - door.clear.top >= height
+        tag.style.visibility = fits ? 'visible' : 'hidden'
+        if (!door || !fits) return
         arrow.style.rotate = `${door.angle ?? 90}deg`
-        const half = tag.offsetWidth / 2
-        const x = Math.min(Math.max(door.x, half + EDGE), window.innerWidth - half - EDGE)
-        tag.style.transform = `translate3d(${x}px, ${door.y}px, 0) translate(-50%, -50%)`
+        const { left, right, top, bottom } = door.clear
+        const x = Math.min(Math.max(door.x, left + width / 2), right - width / 2)
+        const y = Math.min(Math.max(door.y, top + height / 2), bottom - height / 2)
+        tag.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
       }),
     [],
   )

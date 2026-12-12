@@ -16,6 +16,7 @@ Two history variables exist only for the properties and are left out of the expo
 - The save itself. The page calls the server while the state is `save`. The spec only has the two answers, `placed` and `refused`.
 - Which spots are free and whether a piece fits. The scene decides that and reports it in `aim`, so the spec lets `aim` say anything.
 - `placingOf` and `startSpot`, which are plain functions with their own tests.
+- The scene's preview of the piece. A piece dragged in Arrange and dropped is saved through the same session (`start`, `aim`, `place`); a refused save is `refused` then `cancel`, back to arranging, and the page tells the room, whose preview glides back to the spot the farm still has. `furnishPlacer`'s tests cover that.
 
 ## Safety
 

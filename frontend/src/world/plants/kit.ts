@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clock, reducedMotion } from '../motion'
-import { keep } from '../shared'
+import { Bounded, hold, keep } from '../shared'
 
 export type Rand = () => number
 
@@ -207,11 +207,30 @@ export class Builder {
   }
 }
 
-// The parts come from a cache kept for the page, the recipes' or the authored models', so they are never a build's own.
-export function meshes(parts: [Finish, THREE.BufferGeometry][], soft = false, atlas: THREE.Texture | null = null) {
+export type Parts = [Finish, THREE.BufferGeometry][]
+
+// How many looks a parts cache keeps beyond those drawn: a farm draws a few dozen at once, and the picker passes
+// through hundreds.
+export const KEPT_LOOKS = 128
+
+// The parts plants are drawn with, by look: the recipes' and the authored models'. Each set is shared by every plant of
+// its look, and freed once no plant draws it and KEPT_LOOKS others were used since.
+export function partsCache() {
+  const cache = new Bounded<Parts>(KEPT_LOOKS, (parts) => parts.forEach(([, geometry]) => geometry.dispose()))
+  return (key: string, make: () => Parts) =>
+    cache.get(key, () => {
+      const parts = make()
+      parts.forEach(([, geometry]) => keep(geometry))
+      return parts
+    })
+}
+
+// The parts come from a parts cache, so they are never a build's own; each mesh holds them until it is let go of.
+export function meshes(parts: Parts, soft = false, atlas: THREE.Texture | null = null) {
   const group = new THREE.Group()
   for (const [finish, geometry] of parts) {
-    const mesh = new THREE.Mesh(keep(geometry), finishMaterial(finish, true, soft, atlas))
+    const mesh = new THREE.Mesh(geometry, finishMaterial(finish, true, soft, atlas))
+    hold(mesh, parts)
     mesh.castShadow = true
     mesh.receiveShadow = true
     group.add(mesh)

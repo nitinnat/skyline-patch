@@ -29,6 +29,7 @@ import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
+import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
 import { bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
@@ -1711,7 +1712,8 @@ export class FarmScene3D implements Surface {
     const before = new Map([...this.models].map(([id, model]) => [id, model.userData.marker as THREE.Object3D | undefined]))
     const held = this.lifted && this.models.get(this.lifted.potId)?.position.clone()
     const first = !this.stages.size && !this.models.size
-    this.stage.scene.remove(this.things)
+    const old = this.things
+    this.stage.scene.remove(old)
     this.things = new THREE.Group()
     this.settling.clear()
     this.models = new Map()
@@ -1731,6 +1733,7 @@ export class FarmScene3D implements Surface {
       return model
     })
     this.beds.sweep()
+    letGo(old)
     const stages = new Map<number, Growth>()
     for (const [potId, model] of this.models)
       for (const plant of model.children) {
@@ -2080,6 +2083,7 @@ export class FarmScene3D implements Surface {
     this.overgrowth.dispose()
     this.landscape.dispose()
     disposeOwned(this.land)
+    letGo(this.things)
     this.glow.dispose()
   }
 }

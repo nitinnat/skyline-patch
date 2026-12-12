@@ -80,3 +80,30 @@ test('the ladder up to the loft stands in the stairs corner only once the loft i
   expect(shown(3, finishes.matte).min.x).toBeGreaterThan(0.5)
   expect(shown(4, finishes.matte).min.x).toBeLessThan(0.3)
 })
+
+test('the hearth burns authored flames over its logs, orange at the root and yellow at the tip, each clump flickering about its own foot', () => {
+  for (const level of [0, 1, 2]) expect(furnish(level).flames).toBeNull()
+  const clumps = furnish(3).flames?.children ?? []
+  const firebox = new THREE.Box3(new THREE.Vector3(2.95, 0.05, 0.1), new THREE.Vector3(4.05, 0.95, 0.5))
+  const yellow = (geometry: THREE.BufferGeometry, end: 'min' | 'max') => {
+    const position = geometry.getAttribute('position')
+    const heights = Array.from({ length: position.count }, (_, i) => position.getY(i))
+    return geometry.getAttribute('color').getY(heights.indexOf(Math[end](...heights)))
+  }
+
+  expect(clumps).toHaveLength(3)
+  for (const clump of clumps) {
+    const [flame] = clump.children
+    if (!(flame instanceof THREE.Mesh)) throw new Error('a clump without its flame')
+    expect(flame.material).toBe(glows.flame)
+    expect(yellow(flame.geometry, 'max')).toBeGreaterThan(yellow(flame.geometry, 'min') + 0.2)
+    clump.updateMatrixWorld(true)
+    const still = new THREE.Box3().setFromObject(clump)
+    expect(firebox.containsBox(still)).toBe(true)
+    clump.scale.y = 0.85
+    clump.updateMatrixWorld(true)
+    const low = new THREE.Box3().setFromObject(clump)
+    expect(low.min.y).toBeCloseTo(still.min.y)
+    expect(low.max.y).toBeLessThan(still.max.y - 0.02)
+  }
+})

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { FarmOut, WeatherNow } from '../api/types'
-import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
+import { bridge, type FurnishMode, type ScreenBox, type ViewInset } from '../farm/bridge'
 import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { walkKeys } from '../farm/farmInput'
@@ -125,7 +125,7 @@ export class InteriorScene {
   private readonly glows: Glows = {
     shade: keep(new THREE.MeshStandardMaterial({ color: 0xe9d6b4, emissive: 0xffa94d, emissiveIntensity: 0.2, roughness: 0.6, side: THREE.DoubleSide })),
     ember: keep(new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 })),
-    flame: keep(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
+    flame: keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
   }
   private readonly sky: SkyBackdrop
   private readonly overhead = { ...CALM }
@@ -399,23 +399,28 @@ export class InteriorScene {
   private doorAt() {
     const { outside } = entrance(this.interior.plan)
     const door = this.pixel(seen.set(outside.x + 0.5, 0, outside.y + 0.3).project(this.stage.camera))
-    if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null }
+    const { clear } = this
+    if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null, clear }
     const { x, y, w, h } = this.within(this.inset)
     const cx = x + w / 2
     const cy = y + h / 2
     const dx = door.x - cx
     const dy = door.y - cy
     const reach = Math.min((w / 2 - ARROW_INSET) / Math.abs(dx), (h / 2 - ARROW_INSET) / Math.abs(dy))
-    return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI) }
+    return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI), clear }
+  }
+
+  // The part of the view nothing covers, on screen.
+  private get clear(): ScreenBox {
+    const { left, right, top, bottom } = this.inset
+    const { width, height } = this.view
+    return { left, right: width - right, top, bottom: height - bottom }
   }
 
   // A point on screen, if it is in the part of the view nothing covers, at least `margin` pixels inside it.
   private uncovered(spot: { x: number; y: number } | null, margin = 0) {
-    const { left, right, top, bottom } = this.inset
-    const { width, height } = this.view
-    return spot && spot.x > left + margin && spot.x < width - right - margin && spot.y > top + margin && spot.y < height - bottom - margin
-      ? spot
-      : null
+    const { left, right, top, bottom } = this.clear
+    return spot && spot.x > left + margin && spot.x < right - margin && spot.y > top + margin && spot.y < bottom - margin ? spot : null
   }
 
   private pixel(seen: THREE.Vector3) {
@@ -456,6 +461,10 @@ export class InteriorScene {
 
   drop(commit: boolean) {
     this.placer.drop(commit)
+  }
+
+  furnishRefused(id: number) {
+    this.placer.refused(id, this.roomNow())
   }
 
   setWeather(now: WeatherNow) {
@@ -677,7 +686,7 @@ export class InteriorScene {
     this.glows.ember.emissiveIntensity = this.fireOn * 1.8 * flicker
     this.glows.flame.opacity = this.fireOn * 0.85
     this.fixtures.flames?.children.forEach((flame, k) => {
-      flame.scale.y = (0.3 + 0.08 * k) * (still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2))
+      flame.scale.y = still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2)
     })
     this.overhead.cloud = this.look.cloud
     this.overhead.fog = this.look.fog
@@ -813,6 +822,7 @@ export function startInterior(
     bridge.on('retry-hero', () => scene.retryHero(latest)),
     bridge.on('set-furnish-mode', (mode) => scene.setFurnishMode(mode)),
     bridge.on('set-arranging', (on) => scene.setArranging(on)),
+    bridge.on('furnish-refused', (id) => scene.furnishRefused(id)),
     bridge.on('walk-out', () => scene.walkOut()),
     bridge.on('act', () => scene.act()),
   ]
