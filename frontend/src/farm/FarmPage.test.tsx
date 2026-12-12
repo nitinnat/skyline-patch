@@ -1194,7 +1194,7 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
   expect(rows('Shed')).toContain('FenceIn the shedPlace')
 })
 
-test('meeting a visitor saves it once, floats its name over it, and the guide shows it after a reload', async () => {
+function sightings() {
   const saved: { kind: string; first_seen_at: string }[] = []
   const posted = vi.fn()
   server.use(
@@ -1206,6 +1206,13 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
       return HttpResponse.json(sighting)
     }),
   )
+  return posted
+}
+
+test('meeting a visitor saves it once, floats its name over it, and the guide shows it after a reload', async () => {
+  window.history.replaceState(null, '', '/')
+  cleanups.push(() => window.history.replaceState(null, '', '/?season=winter'))
+  const posted = sightings()
   const { unmount } = await renderFarm()
   const shown = heard('show-visitor')
   const known = heard('set-sightings')
@@ -1225,6 +1232,17 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
   expect(guide.getByText('1 of 27')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
+})
+
+test('a visitor met in a previewed season is named but not saved', async () => {
+  const posted = sightings()
+  await renderFarm()
+
+  act(() => bridge.emit('visitor-met', { key: 'american_goldfinch', name: 'American goldfinch', slot: 5 }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('New visitor: American goldfinch')
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
 })
 
 test('a visitor not yet in the guide being about shows where to look above the dock, until it is gone', async () => {

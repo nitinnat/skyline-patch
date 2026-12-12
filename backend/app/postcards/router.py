@@ -3,14 +3,16 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
 from app.models import Garden, Postcard, PostcardKind, SeasonName
 from app.postcards.schemas import Caption, PostcardOut, SeasonSeenIn, Year
 from app.quests.photos import stored_photo
+from app.season import season_key
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -21,7 +23,10 @@ async def mark_season_seen(
     body: SeasonSeenIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
 ) -> None:
+    if body.season != season_key(garden_today(garden.timezone, now), garden.latitude):
+        raise HTTPException(409, "Only the season the garden is in can be marked seen.")
     await session.execute(update(Garden).where(Garden.id == garden.id).values(season_seen=body.season))
     await session.commit()
     logger.info("[season_seen] garden=%s season=%s", garden.id, body.season)
