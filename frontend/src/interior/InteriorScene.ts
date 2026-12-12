@@ -13,6 +13,7 @@ import { createStage, playLevelBurst, type Stage } from '../world'
 import { reducedMotion } from '../world/motion'
 import type { LightTone } from '../world/palette'
 import type { Season } from '../world/season'
+import { keep } from '../world/shared'
 import type { SunPhase } from '../world/sun'
 import { approach as ease, CLEAR, lookFor, type WeatherLook } from '../world/weatherModel'
 import { IndoorPlants } from './indoorPots'
@@ -121,9 +122,9 @@ function doorGlow(plan: InteriorPlan) {
 export class InteriorScene {
   private readonly finishes = createFinishes()
   private readonly glows: Glows = {
-    shade: new THREE.MeshStandardMaterial({ color: 0xe9d6b4, emissive: 0xffa94d, emissiveIntensity: 0.2, roughness: 0.6, side: THREE.DoubleSide }),
-    ember: new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 }),
-    flame: new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+    shade: keep(new THREE.MeshStandardMaterial({ color: 0xe9d6b4, emissive: 0xffa94d, emissiveIntensity: 0.2, roughness: 0.6, side: THREE.DoubleSide })),
+    ember: keep(new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 })),
+    flame: keep(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
   }
   private readonly skyMaterial = new THREE.MeshBasicMaterial({ vertexColors: true })
   private readonly hedgeMaterial = new THREE.MeshBasicMaterial()
