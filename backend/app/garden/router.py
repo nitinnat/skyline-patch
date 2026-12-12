@@ -48,6 +48,7 @@ from app.garden.service import (
     require_free,
 )
 from app.models import Area, CareLog, Garden, LogAction, Plant, Pot
+from app.outside import OPEN_METEO, Lookups, SearchText
 from app.profiles.service import get_or_create_profile
 from app.towns.lookup import PLACEHOLDER, Town, get_towns, nearest_town
 from app.weather.client import Place, search_places
@@ -55,6 +56,7 @@ from app.weather.service import forget_forecast, lock_weather
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+PLACES = Lookups[list[Place]](OPEN_METEO)
 
 
 @router.get("/garden", response_model=GardenOut)
@@ -115,9 +117,13 @@ async def create_garden(body: GardenCreate, session: AsyncSession = Depends(get_
 
 
 @router.get("/geocode")
-async def geocode(q: str, http: httpx.AsyncClient = Depends(get_http)) -> list[Place]:
+async def geocode(
+    q: SearchText, now: datetime = Depends(get_now), http: httpx.AsyncClient = Depends(get_http)
+) -> list[Place]:
+    if not q.strip():
+        return []
     try:
-        return await search_places(q, http)
+        return await PLACES.answer(q.strip().casefold(), now, lambda: search_places(q.strip(), http))
     except (httpx.HTTPError, ValueError, TimeoutError) as exc:
         logger.warning("[geocode] place search failed with %s", type(exc).__name__)
         raise HTTPException(502, "Place search is unavailable.") from None
