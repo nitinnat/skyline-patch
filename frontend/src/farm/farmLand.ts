@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { FarmOut, FarmPlant, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { bellWidth, buildBedPatch, buildCloche, buildColdFrame, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
+import { bellWidth, buildBedPatch, buildCloche, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
@@ -19,7 +19,7 @@ import {
   type Rail,
 } from './farmPlan'
 import { RIM } from './follow'
-import { frames, type Span } from './shelters'
+import { buildFleece } from './fleece'
 import { signMaker } from './lettering'
 import { meadowGround } from './meadow'
 import { shadowChild, shadowTwin } from './slim'
@@ -252,8 +252,9 @@ function holding(vessel: THREE.Object3D) {
 
 const RISES = [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
 const FACETED = 0.96
-const ROOM = 0.04
-const HEADROOM = 0.12
+const CLEAR = 0.015
+const EDGE = 0.02
+const FLEECE_ROOM = 0.04
 
 // The bell, at least `rim` wide and in its proportions, that holds every point of `plants` under its glass, `top` being
 // the highest of them: of the heights that do, the one that takes the least glass.
@@ -266,27 +267,6 @@ function bellOver(rim: number[], plants: THREE.Object3D[], top: number) {
     return { across: [rim[0] * grow, rim[1] * grow] as [number, number], high }
   })
   return fits.reduce((best, fit) => (fit.across[0] * fit.high < best.across[0] * best.high ? fit : best))
-}
-
-// Pots whose bells would cut into one another stand under one shared cold frame instead, each under its own section.
-export function shareCovers(pots: THREE.Object3D[]) {
-  const sheltered = pots.filter(({ userData }) => userData.shelter)
-  const moved = ([[x0, x1], [z0, z1]]: Span, x: number, z: number): Span => [
-    [x0 + x, x1 + x],
-    [z0 + z, z1 + z],
-  ]
-  const placed = sheltered.map(({ position: { x, z }, userData: { shelter } }) => ({
-    tile: moved(shelter.tile, x, z),
-    bell: moved(shelter.bell, x, z),
-    reach: moved(shelter.reach, x, z),
-    top: shelter.top,
-  }))
-  frames(placed).forEach((section, i) => {
-    if (!section) return
-    const pot = sheltered[i]
-    pot.userData.shelter.cloche.removeFromParent()
-    pot.add(buildColdFrame(moved(section.span, -pot.position.x, -pot.position.z), section.top, section.walled))
-  })
 }
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
@@ -325,21 +305,14 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     return model
   })
   if (pot.sheltered) {
-    const lip = radius * 1.12
-    const held = bed ? [0, 0] : holding(vessel).map((half) => half * 1.1)
-    const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [Math.max(lip * sx, held[0]), Math.max(lip * sz, held[1])]
+    const inside = [pot.w / 2 - EDGE, pot.h / 2 - EDGE]
     const top = leaves.isEmpty() ? base + 0.3 : leaves.max.y
-    const { across, high } = bellOver(rim, plants, top)
-    const cloche = buildCloche(pot.size, across, high)
-    group.add(cloche)
-    const around = (axis: 'x' | 'z', half: number): [number, number] =>
-      leaves.isEmpty() ? [-half - ROOM, half + ROOM] : [Math.min(leaves.min[axis], -half) - ROOM, Math.max(leaves.max[axis], half) + ROOM]
-    group.userData.shelter = {
-      cloche,
-      tile: [[-pot.w / 2, pot.w / 2], [-pot.h / 2, pot.h / 2]],
-      bell: [[-across[0], across[0]], [-across[1], across[1]]],
-      reach: [around('x', rim[0]), around('z', rim[1])],
-      top: top + HEADROOM,
+    const bell = bed ? null : bellOver(holding(vessel).map((half) => half + CLEAR), plants, top)
+    if (bell && bell.across.every((half, i) => half <= inside[i])) group.add(buildCloche(pot.size, bell.across, bell.high))
+    else {
+      const { max } = new THREE.Box3().setFromObject(vessel)
+      const tie = bed ? inside : [max.x * 1.04, max.z * 1.04]
+      group.add(buildFleece(tie, pot.w === pot.h, max.y - 0.03, inside, top + FLEECE_ROOM))
     }
   }
   if (mark) {
