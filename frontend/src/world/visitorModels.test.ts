@@ -3,12 +3,13 @@ import { http, HttpResponse } from 'msw'
 import { BufferGeometry, Material, Mesh } from 'three'
 import { expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
-import { acquireVisitor, poseVisitor, VISITOR_MODELS } from './visitorModels'
+import { acquireVisitor, poseVisitor } from './visitorModels'
+import { VISITORS } from './visitors'
 
 const files = (key: string) => new Uint8Array(readFileSync(`public/models/visitors/${key}.glb`)).buffer
 const pilots = ['great_horned_owl', 'northern_cardinal', 'monarch']
 
-test.each(VISITOR_MODELS)('%s loads a small meshopt asset with separate wing hinges', async (key) => {
+test.each(VISITORS.map(({ key }) => key))('%s loads a small meshopt asset with separate wing hinges', async (key) => {
   const bytes = files(key)
   expect(new TextDecoder().decode(bytes)).toContain('meshopt_compression')
   server.use(http.get(`*/models/visitors/${key}.glb`, () => HttpResponse.arrayBuffer(bytes)))
@@ -55,12 +56,9 @@ test('shares one request and disposes the asset after its last reader leaves', a
   }
 })
 
-test('skips unregistered visitors and falls back if a registered asset fails', async () => {
+test('a visitor whose asset fails to load has no model', async () => {
   const get = vi.fn(() => new HttpResponse(null, { status: 404 }))
   server.use(http.get('*/models/visitors/:key', get))
-  const legacy = acquireVisitor('unregistered_visitor')
-  expect(await legacy.ready).toBeNull()
-  expect(get).not.toHaveBeenCalled()
   const missing = acquireVisitor('monarch')
   expect(await missing.ready).toBeNull()
   expect(get).toHaveBeenCalledTimes(1)
