@@ -44,7 +44,8 @@ const build = (farm: FarmOut, season: (typeof SEASONS)[number] = 'summer') => {
   return landscape
 }
 
-const drawn = (group: THREE.Group) => group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh)
+const drawn = (group: THREE.Group) =>
+  group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name.startsWith('landscape-'))
 const meshes = (group: THREE.Group) => drawn(group).filter((mesh) => mesh.layers.isEnabled(0))
 const flat = (group: THREE.Group) => meshes(group).filter((mesh) => !(mesh instanceof THREE.InstancedMesh))
 const instancedCounts = (group: THREE.Group) =>
@@ -185,6 +186,15 @@ test('a rebuild frees what the last one made and dispose frees the rest', () => 
   landscape.set({ ...demoFarm, landscape: [] })
 
   expect(freed).toBe(true)
-  expect(landscape.group.children).toHaveLength(0)
+  expect(landscape.group.children.map(({ name }) => name)).toEqual(['ground-path'])
   landscape.dispose()
+})
+
+test("the farm's own path is laid in flat tiles with the landscaping while the yard kit cannot be had", () => {
+  const { group } = build(demoFarm)
+  const path = group.getObjectByName('ground-path')
+  const tiles = demoFarm.layout.rows.join('').split('').filter((kind) => kind === 'p')
+
+  expect(path).toBeInstanceOf(THREE.InstancedMesh)
+  expect(path).toHaveProperty('count', tiles.length)
 })

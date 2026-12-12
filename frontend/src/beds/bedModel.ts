@@ -379,7 +379,7 @@ export class BedModels {
     crops.name = 'bed-crops'
     const sown = shown.map(({ planting, plant, foliage }) => ({ crop: this.crop(plant, foliage, share), spots: cropSpots(planting) }))
     for (const [finish, geometry] of sow(sown, bed)) {
-      const mesh = new THREE.Mesh(geometry, finishMaterial(finish))
+      const mesh = new THREE.Mesh(geometry, finishMaterial(finish, { buried: true }))
       mesh.receiveShadow = true
       crops.add(mesh)
     }

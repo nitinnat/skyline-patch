@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.rules import emerged_on, with_beds
 from app.beds.store import bed_facts, planting_starts
+from app.catalogue import Entry
 from app.catalogue import get as catalogue_entry
 from app.clock import garden_today
 from app.garden.climate import typical_means
@@ -20,7 +21,7 @@ from app.garden.service import lock_quest_writes, lock_quests
 from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus, Stage
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
-from app.season import Season, season_on
+from app.season import Season, plant_season
 from app.weather.client import DayWeather
 from app.weather.service import get_weather, stored_days
 
@@ -32,6 +33,7 @@ MOVES = (LogAction.sheltered, LogAction.unsheltered)
 CHECKED_BACK = (LogAction.looked_better, LogAction.looked_same, LogAction.looked_worse)
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
 MOVE_QUESTS = (QuestKind.protect, QuestKind.bring_out)
+REWORDED = (QuestKind.protect, QuestKind.water)
 LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
 SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
@@ -126,8 +128,7 @@ async def load_pot_facts(
     )
     typical = typical_means(recorded, garden.latitude) if recorded or garden.moved_on else None
 
-    def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
-        entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
+    def growth_outlook(plant: Plant, pot: Pot, indoor: bool, entry: Entry | None) -> Outlook | None:
         growth = entry and entry.growth
         planting = started.get(plant.id)
         emerged = planting and min(emerged_on(planting, growth), today)
@@ -143,13 +144,30 @@ async def load_pot_facts(
         )
 
     sprouts = await expected_sprouts(session, garden, today)
-    winter = season_on(today, garden.latitude) is Season.winter
 
-    def bare(plant: Plant, indoor: bool) -> bool:
+    def plant_facts(plant: Plant, pot: Pot, indoor: bool) -> PlantFacts:
         key = plant.care_profile.catalogue_key
         entry = catalogue_entry(key) if key else None
-        deciduous = entry is not None and entry.deciduous is not None
-        return deciduous and winter and not indoor and plant.stage is not Stage.dormant
+        return PlantFacts(
+            id=plant.id,
+            name=plant.name,
+            stage=plant.stage,
+            water_interval_days=plant.care_profile.water_interval_days,
+            min_temp_f=plant.care_profile.min_temp_f,
+            max_temp_f=plant.care_profile.max_temp_f,
+            max_wind_mph=plant.care_profile.max_wind_mph,
+            last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
+            light=plant.care_profile.light,
+            noticed=noticed.get(plant.id),
+            outlook=growth_outlook(plant, pot, indoor, entry) if growth else None,
+            sprouts_on=sprouts.get(plant.id),
+            bare=entry is not None
+            and entry.deciduous is not None
+            and not indoor
+            and plant.stage is not Stage.dormant
+            and plant_season(today, garden.latitude, plant.id) is Season.winter,
+        )
+
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
@@ -165,24 +183,7 @@ async def load_pot_facts(
             interval_factor=pot.interval_factor,
             sun=sun,
             rain_reaches=rain_reaches,
-            plants=tuple(
-                PlantFacts(
-                    id=plant.id,
-                    name=plant.name,
-                    stage=plant.stage,
-                    water_interval_days=plant.care_profile.water_interval_days,
-                    min_temp_f=plant.care_profile.min_temp_f,
-                    max_temp_f=plant.care_profile.max_temp_f,
-                    max_wind_mph=plant.care_profile.max_wind_mph,
-                    last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
-                    light=plant.care_profile.light,
-                    noticed=noticed.get(plant.id),
-                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS) if growth else None,
-                    sprouts_on=sprouts.get(plant.id),
-                    bare=bare(plant, kind in UNDER_GLASS),
-                )
-                for plant in pot.plants
-            ),
+            plants=tuple(plant_facts(plant, pot, kind in UNDER_GLASS) for plant in pot.plants),
             last_watered_on=latest.get((pot.id, LogAction.watered)),
             last_soil_wet_on=latest.get((pot.id, LogAction.soil_wet)),
             created_on=day_of(pot.created_at),
@@ -204,8 +205,9 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
     asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has
     one row a day: the insert below never adds a second one beside a withdrawn or done quest, and reopening only
-    ever turns an expired row back to open, so a quest is paid at most once. An open Protect quest's reason is
-    rewritten from the latest forecast, so it never quotes the morning's figures beside the afternoon's. A quest that expired because its plant
+    ever turns an expired row back to open, so a quest is paid at most once. An open Protect or Water quest's reason
+    is rewritten from the latest facts, so it never quotes the morning's figures beside the afternoon's, and a quest
+    drafted before an update to the rules takes their new wording. A quest that expired because its plant
     was removed is retargeted to the plant the rules now pick, so the slot it holds is not lost for the day.
 
     An open Water quest stays payable all day, even when a forecast later in the day gives the pot a Rest marker:
@@ -256,7 +258,7 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                         and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
                         and_(
                             Quest.status == QuestStatus.open,
-                            Quest.kind == QuestKind.protect,
+                            Quest.kind.in_(REWORDED),
                             Quest.reason != upsert.excluded.reason,
                         ),
                     ),

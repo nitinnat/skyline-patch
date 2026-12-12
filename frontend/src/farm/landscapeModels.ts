@@ -5,10 +5,11 @@ import type { FarmOut, LandscapeTile } from '../api/types'
 import { LANDSCAPE, LITTER, PETALS, type WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { partsLoader } from './buildingModels'
-import { instanced, placed } from './farmLand'
+import { groundTiles, instanced, placed } from './farmLand'
 import { TREE } from './farmModels'
 import { type Links, pathLinks } from './landscape'
 import { outline, shadowTwin, slim } from './slim'
+import { farmPath, yardKit } from './yardModels'
 
 // Surfaces repeat every two tiles, so a pattern never lines up with the grid.
 const PERIOD = 2
@@ -360,6 +361,7 @@ export class Landscape {
   private readonly kerb: THREE.MeshStandardMaterial
   private readonly leaves = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true })
   private readonly matte = new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true })
+  private readonly flat = new THREE.MeshStandardMaterial({ roughness: 1 })
   private readonly bark: THREE.MeshStandardMaterial
   private readonly geometries: Record<string, THREE.BufferGeometry>
   private readonly outlines: Map<string, THREE.BufferGeometry>
@@ -401,9 +403,19 @@ export class Landscape {
       } else for (const { x, y } of tiles) flats.rect(x, y, x + 1, y + 1, PAINT_Y)
       this.group.add(flats.mesh(kind, this.surface(kind)))
     }
+    this.path(farm)
     this.border(of('flower_border'))
     this.edges(of('hedge'), of('edging'))
     this.plants(of('box_shrub'), of('flowering_shrub'), of('conifer'), of('ornamental_tree'))
+  }
+
+  // The farm's own path, built with the landscaping so it opens to each path laid beside it: authored pieces from the
+  // yard kit, or flat tiles while the kit cannot be had.
+  private path(farm: FarmOut) {
+    const tiles = farm.layout.rows.flatMap((row, y) => [...row].flatMap((kind, x) => (kind === 'p' ? [{ x, y }] : [])))
+    if (!tiles.length) return
+    const kit = yardKit()
+    this.group.add(kit ? farmPath(kit, farm, tiles) : groundTiles('path', tiles, 0.008, this.look.ground.path, this.flat))
   }
 
   // A caster with an outline hands its shadow to a twin drawn from it.
@@ -518,7 +530,7 @@ export class Landscape {
       material.map?.dispose()
       material.dispose()
     }
-    for (const material of [this.kerb, this.leaves, this.matte, this.bark]) material.dispose()
+    for (const material of [this.kerb, this.leaves, this.matte, this.flat, this.bark]) material.dispose()
     for (const geometry of [...Object.values(this.geometries), ...this.outlines.values()]) geometry.dispose()
   }
 }

@@ -24,7 +24,7 @@ function potWithPlant() {
   plant.userData.plantId = 7
   plant.position.y = 0.3
   const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6).translate(0, 0.3, 0), finishMaterial('waxy'))
-  const bud = new THREE.Mesh(new THREE.SphereGeometry(0.1), finishMaterial('petal', false))
+  const bud = new THREE.Mesh(new THREE.SphereGeometry(0.1), finishMaterial('petal', { sway: false }))
   plant.add(leaves, bud)
   pot.add(plant)
   return { pot, leaves, bud }
@@ -74,7 +74,7 @@ test.each<CareAction>(['watered', 'soil_wet', 'sheltered', 'unsheltered', 'looke
     expect(resources(pot)).toEqual(before)
     expect(freed.size).toBe(made.length)
     expect(leaves.material).toBe(finishMaterial('waxy'))
-    expect(bud.material).toBe(finishMaterial('petal', false))
+    expect(bud.material).toBe(finishMaterial('petal', { sway: false }))
   },
 )
 

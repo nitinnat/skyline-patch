@@ -5,6 +5,7 @@ import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
 import { ErrorText, Pill } from '../components/ui'
 import { LIGHT_LABELS, plantNames } from '../labels'
+import { foliageFor } from '../world/plants/seasonal'
 import type { SeasonNow } from '../world/season'
 import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, useWateredToday } from './History'
@@ -148,7 +149,8 @@ function PotCare({
           <ErrorText error={care.error} />
           {pot.plants.map(
             (plant) =>
-              plant.harvest && (
+              plant.harvest &&
+              !(season && foliageFor(plant, season) === 'bare') && (
                 <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={plant.harvest} onToast={onToast} />
               ),
           )}

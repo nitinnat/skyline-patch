@@ -301,14 +301,21 @@ def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraf
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
 
-def water_reason(plant: PlantFacts) -> str:
-    """No stage changes by itself: a bare plant is told what Dormant would do, and the owner decides."""
+def water_reason(pot: PotFacts, plant: PlantFacts, weather: Weather, today: date) -> str:
+    """No stage changes by itself: a bare plant is told what Dormant would do, and the owner decides. A pot follows its
+    thirstiest plant, so Dormant is offered only when it would space the pot's watering out."""
     if not plant.bare:
         return f"The {plant.name} is due for water. Check the soil first."
-    return (
+    reason = (
         f"The {plant.name} is due for water. It rests bare through winter and drinks little then, so check the soil "
-        "first. Marked Dormant, it is asked for water less often."
+        "first."
     )
+    resting = replace(
+        pot, plants=tuple(replace(other, stage=Stage.dormant) if other is plant else other for other in pot.plants)
+    )
+    if watering_interval_days(resting, weather, today) > watering_interval_days(pot, weather, today):
+        return f"{reason} Marked Dormant, it is asked for water less often."
+    return reason
 
 
 def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> list[QuestDraft]:
@@ -318,9 +325,7 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
             continue
         first = min(pot.plants, key=lambda plant: plant.id)
         if water_due(pot, weather, today):
-            drafts.append(
-                draft(QuestKind.water, pot.id, first.id, water_reason(first))
-            )
+            drafts.append(draft(QuestKind.water, pot.id, first.id, water_reason(pot, first, weather, today)))
         if (protect := protect_reason(pot, weather, today)) is not None:
             drafts.append(draft(QuestKind.protect, pot.id, *protect))
         elif bring_out_ready(pot, weather, today):
