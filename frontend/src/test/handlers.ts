@@ -38,6 +38,7 @@ import type {
   ProfileSummary,
   TodayOut,
   Town,
+  Outlook,
   WeatherNow,
   WrapUp,
   Yard,
@@ -924,6 +925,36 @@ export const demoOnline: OnlinePlant[] = [
 
 export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0 } }
 
+export const demoOutlook: Outlook = {
+  days: [
+    { day: '2026-06-16', temp_min_f: 61, temp_max_f: 86, precip_in: 0, wind_gust_mph: 12, sky: 'clear', notes: [] },
+    {
+      day: '2026-06-17',
+      temp_min_f: 64,
+      temp_max_f: 97,
+      precip_in: 0,
+      wind_gust_mph: 36,
+      sky: 'partly_cloudy',
+      notes: [
+        { kind: 'heat', text: 'High of about 97°F: Lettuce may want shade.' },
+        { kind: 'wind', text: 'Gusts of about 36 mph: Tomato and basil may want shelter.' },
+      ],
+    },
+    {
+      day: '2026-06-18',
+      temp_min_f: 58,
+      temp_max_f: 74,
+      precip_in: 0.5,
+      wind_gust_mph: 18,
+      sky: 'rain',
+      notes: [{ kind: 'rain', text: 'About 0.5 in of rain: pots the rain reaches can likely skip a watering.' }],
+    },
+    { day: '2026-06-19', temp_min_f: 55, temp_max_f: 72, precip_in: 0, wind_gust_mph: 9, sky: 'cloudy', notes: [] },
+    { day: '2026-06-20', temp_min_f: 57, temp_max_f: 78, precip_in: 0, wind_gust_mph: 8, sky: null, notes: [] },
+    { day: '2026-06-21', temp_min_f: 60, temp_max_f: 81, precip_in: 0, wind_gust_mph: 10, sky: 'clear', notes: [] },
+  ],
+}
+
 export const demoWeatherNow: WeatherNow = {
   condition: 'partly_cloudy',
   temperature_f: 71.6,
@@ -1029,6 +1060,7 @@ export const handlers = [
     HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
+  http.get('/api/outlook', () => HttpResponse.json(demoOutlook)),
   http.get('/api/pairing', () => HttpResponse.json({ access: 'local' } satisfies AccessOut)),
   http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' } satisfies AccessOut, { status: 201 })),
   http.post('/api/pairing/codes', () => HttpResponse.json(demoCode, { status: 201 })),

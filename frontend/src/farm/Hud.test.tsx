@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import { demoToday, demoWeatherNow } from '../test/handlers'
+import { demoOutlook, demoToday, demoWeatherNow, server } from '../test/handlers'
 import { seasonOn } from '../world/season'
 import { Dock, DockLink, GardenChip, WeatherSheet, YardSwitch } from './Hud'
 
@@ -57,9 +59,8 @@ test('the weather chip names the town for live weather and drops it for a chosen
   expect(screen.getByText('Not live')).toBeInTheDocument()
 })
 
-test('the weather sheet reports the cover it takes to the farm, and clears it once it closes', () => {
-  const onCover = vi.fn()
-  const { unmount } = render(
+const sheet = (choice: 'live' | 'snow', onCover?: () => void) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <WeatherSheet
       name="Garden"
       place={null}
@@ -67,14 +68,59 @@ test('the weather sheet reports the cover it takes to the farm, and clears it on
       longitude={-100}
       today={demoToday}
       now={demoWeatherNow}
-      choice="live"
+      choice={choice}
       season={seasonOn('2026-04-10', 40)}
       onChoose={() => {}}
       onLocation={() => {}}
       onClose={() => {}}
       onCover={onCover}
-    />,
-  )
+    />
+  </QueryClientProvider>
+)
+
+const daysAhead = async () =>
+  within(await screen.findByRole('list')).getAllByRole('listitem').map((day) => day.textContent)
+
+test('the weather sheet lists the six days ahead, each with its high and low and the notes it has', async () => {
+  render(sheet('live'))
+
+  expect(await daysAhead()).toEqual([
+    'TomorrowHigh 86°low 61°',
+    'WednesdayHigh 97°low 64°High of about 97°F: Lettuce may want shade.Gusts of about 36 mph: Tomato and basil may want shelter.',
+    'ThursdayHigh 74°low 58°About 0.5 in of rain: pots the rain reaches can likely skip a watering.',
+    'FridayHigh 72°low 55°',
+    'SaturdayHigh 78°low 57°',
+    'SundayHigh 81°low 60°',
+  ])
+  expect(screen.queryByText('The real forecast, not the chosen sky')).not.toBeInTheDocument()
+})
+
+test('a day whose sky the forecast did not give shows no sky icon', async () => {
+  render(sheet('live'))
+
+  const skies = (await screen.findAllByRole('listitem')).map((day) => day.querySelectorAll('svg').length > 0)
+
+  expect(skies).toEqual(demoOutlook.days.map(({ sky, notes }) => sky !== null || notes.length > 0))
+})
+
+test('under a chosen sky the days ahead are still listed, and say they are the real forecast', async () => {
+  render(sheet('snow'))
+
+  expect(await daysAhead()).toHaveLength(6)
+  expect(screen.getByText('The real forecast, not the chosen sky')).toBeInTheDocument()
+  expect(screen.queryByText('Gusts')).not.toBeInTheDocument()
+})
+
+test('the days ahead say so when there is no forecast', async () => {
+  server.use(http.get('/api/outlook', () => HttpResponse.json({ days: [] })))
+  render(sheet('live'))
+
+  expect(await screen.findByText('Forecast unavailable', { selector: 'p' })).toBeInTheDocument()
+})
+
+test('the weather sheet reports the cover it takes to the farm, and clears it once it closes', () => {
+  const onCover = vi.fn()
+  const { unmount } = render(sheet('live', onCover))
   expect(onCover).toHaveBeenCalled()
 
   unmount()

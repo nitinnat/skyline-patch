@@ -251,7 +251,7 @@ async def test_pot_with_no_plants(client, session, pot):
 async def test_weather_cache_is_kept_when_no_quest_is_written(client, session, garden):
     await today(client)
 
-    assert await session.scalar(select(func.count()).select_from(WeatherDay)) == 34
+    assert await session.scalar(select(func.count()).select_from(WeatherDay)) == 37
 
 
 async def test_two_devices_at_once_make_one_set_of_quests(client, session, pot, monkeypatch):
