@@ -81,14 +81,17 @@ const lookOf = ({ form, look }: PlantInput) => look ?? FORM_DEFAULTS[formOf(form
 const isForm = (url: string) => url.includes('/forms/')
 const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
 
-// The plant of its family a plant with no model of its own is drawn as: one of its form, nearest it in fruit shape and
-// then size, the family's namesake first.
+// How far apart in fruit size a fruit of another shape counts as.
+const RESHAPED = 0.5
+
+// The plant of its family a plant with no model of its own is drawn as: one of its form, nearest it in fruit size, a
+// fruit of another shape counting as RESHAPED further, the family's namesake first.
 function memberOf({ model, form, look }: PlantInput) {
-  const reshaped = (member: Member) => Number(member.look.fruit_shape !== look?.fruit_shape)
-  const apart = (member: Member) => Math.round(Math.abs((member.look.fruit_size ?? 1) - (look?.fruit_size ?? 1)) * 100)
+  const apart = (member: Member) =>
+    Math.round((Math.abs((member.look.fruit_size ?? 1) - (look?.fruit_size ?? 1)) + RESHAPED * Number(member.look.fruit_shape !== look?.fruit_shape)) * 100)
   return FAMILIES[model ?? '']
     ?.filter((member) => member.form === form)
-    .sort((a, b) => reshaped(a) - reshaped(b) || apart(a) - apart(b))[0]
+    .sort((a, b) => apart(a) - apart(b))[0]
 }
 
 function speciesOf(plant: PlantInput): { key?: string | null; member?: Member } {
@@ -269,9 +272,8 @@ function recolour(geometry: THREE.BufferGeometry, shifts: Shift[]) {
   }
 }
 
-// The vertices of each fruit in a piece: each run of connected faces, with any lesser run inside its bounds, such as a
-// strawberry's seeds.
-function fruitsIn(geometry: THREE.BufferGeometry) {
+// The vertices of each run of connected faces in a piece.
+function runsIn(geometry: THREE.BufferGeometry) {
   const position = geometry.getAttribute('position')
   const { index } = geometry
   const corner = (k: number) => (index ? index.getX(k) : k)
@@ -280,8 +282,15 @@ function fruitsIn(geometry: THREE.BufferGeometry) {
   for (let k = 0; k < (index?.count ?? position.count); k += 3) for (const j of [1, 2]) root[find(corner(k + j))] = find(corner(k))
   const runs = new Map<number, number[]>()
   for (let i = 0; i < position.count; i++) runs.set(find(i), [...(runs.get(find(i)) ?? []), i])
+  return [...runs.values()]
+}
+
+// The vertices of each fruit in a piece: each run of connected faces, with any lesser run inside its bounds, such as a
+// strawberry's seeds.
+function fruitsIn(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute('position')
   const fruits: { vertices: number[]; bounds: THREE.Box3 }[] = []
-  for (const vertices of [...runs.values()].sort((a, b) => b.length - a.length)) {
+  for (const vertices of runsIn(geometry).sort((a, b) => b.length - a.length)) {
     const bounds = new THREE.Box3().setFromPoints(vertices.map((i) => new THREE.Vector3().fromBufferAttribute(position, i)))
     const host = fruits.find((fruit) => fruit.vertices.length > vertices.length && fruit.bounds.containsPoint(bounds.getCenter(new THREE.Vector3())))
     if (host) host.vertices.push(...vertices)
@@ -293,19 +302,39 @@ function fruitsIn(geometry: THREE.BufferGeometry) {
 // The longest a fruit may hang against its plant's height, and how far past its leaves' reach.
 const LONGEST = 0.35
 const OVERHANG = 1.05
+// How near, against the plant's height, a calyx lies to the fruit it caps.
+const CAPPED = 0.02
 const pointsOf = (geometry: THREE.BufferGeometry, vertices = Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i)) =>
   vertices.map((i) => new THREE.Vector3().fromBufferAttribute(geometry.getAttribute('position'), i))
 const across = (point: THREE.Vector3) => Math.hypot(point.x, point.z)
+const gap = (a: THREE.Vector3[], b: THREE.Vector3[]) => Math.min(...a.flatMap((p) => b.map((q) => p.distanceTo(q))))
 
-// Sizes each fruit of a family model, as drawn at the plant's size, about the point it grows from: its nearest to a
+// The largest value from `low` to `high` that `holds`, given that it holds at `low`.
+function largest(low: number, high: number, holds: (value: number) => boolean) {
+  if (holds(high)) return high
+  for (let step = 0; step < 20; step++) {
+    const mid = (low + high) / 2
+    if (holds(mid)) low = mid
+    else high = mid
+  }
+  return low
+}
+
+// Sizes the fruit of a family model, as drawn at the plant's size, each about the point it grows from: its nearest to a
 // calyx, or on a model with none its top, as every such model's fruit hangs. Its longest fruit is drawn the plant's real
-// fruit length against its height where the catalogue has one, and otherwise never larger than the namesake's. No
-// fruit hangs longer than LONGEST of the plant, into the soil or past its leaves: one the model hangs from below the
-// soil, out of sight in its pot, shrinks away.
+// fruit length against its height where the catalogue has one, and otherwise never larger than the namesake's, and
+// every fruit shares that one size, never longer than LONGEST of the plant. A fruit that would reach past its leaves is
+// drawn in toward the stem with its calyx, and one that would reach into the soil is shrunk: one the model hangs from
+// below the soil, out of sight in its pot, shrinks away.
 function fit(pieces: Piece[], look: PlantLook, member: Member) {
   const height = Math.max(...pieces.flatMap(({ geometry }) => pointsOf(geometry).map(({ y }) => y)))
-  const calyx = pieces.filter(({ name }) => name.startsWith('calyx')).flatMap(({ geometry }) => pointsOf(geometry))
-  const leaves = Math.max(...pieces.filter(({ name }) => !isFruit(name) && !name.startsWith('calyx')).flatMap(({ geometry }) => pointsOf(geometry).map(across)))
+  const caps = pieces
+    .filter(({ name }) => name.startsWith('calyx'))
+    .flatMap(({ geometry }) => runsIn(geometry).map((vertices) => ({ geometry, vertices, points: pointsOf(geometry, vertices) })))
+  const calyx = caps.flatMap(({ points }) => points)
+  const foliage = pieces.filter(({ name }) => !isFruit(name) && !name.startsWith('calyx')).flatMap(({ geometry }) => pointsOf(geometry))
+  const bound = Math.max(...foliage.map(across)) * OVERHANG
+  const inside = (point: THREE.Vector3) => across(point) <= bound
   const reach = (point: THREE.Vector3) => (calyx.length ? -Math.min(...calyx.map((c) => c.distanceToSquared(point))) : point.y)
   const fruits = pieces
     .filter(({ name }) => isFruit(name))
@@ -322,23 +351,24 @@ function fit(pieces: Piece[], look: PlantLook, member: Member) {
   const scale = look.fruit_length_in
     ? ((look.fruit_length_in / look.height_in) * height) / longest
     : Math.min(1, (look.fruit_size ?? 1) / (member.look.fruit_size ?? 1))
-  for (const { geometry, vertices, points, from, length } of fruits) {
-    const bound = Math.max(leaves * OVERHANG, across(from))
-    const at = (ratio: number) => points.map((point) => point.clone().sub(from).multiplyScalar(ratio).add(from))
-    const fits = (ratio: number) => at(ratio).every((point) => point.y >= 0 && across(point) <= bound)
-    let ratio = Math.min(scale, (LONGEST * height) / length)
-    if (!fits(ratio)) {
-      let low = 0
-      for (let step = 0; step < 20; step++) {
-        const mid = (low + ratio) / 2
-        if (fits(mid)) low = mid
-        else ratio = mid
-      }
-      ratio = low
-    }
-    const { array } = geometry.getAttribute('position')
-    at(ratio).forEach((point, k) => point.toArray(array, vertices[k] * 3))
-  }
+  const size = Math.min(scale, (LONGEST * height) / longest)
+  const capping = caps.map(({ points }) => {
+    const gaps = fruits.map((fruit) => gap(points, fruit.points))
+    return gaps.indexOf(Math.min(...gaps.filter((apart) => apart <= CAPPED * height)))
+  })
+  const write = (geometry: THREE.BufferGeometry, vertices: number[], points: THREE.Vector3[]) =>
+    points.forEach((point, k) => point.toArray(geometry.getAttribute('position').array, vertices[k] * 3))
+  fruits.forEach(({ geometry, vertices, points, from }, k) => {
+    const inward = new THREE.Vector3(-from.x, 0, -from.z).normalize()
+    const at = (ratio: number, drawn = 0) =>
+      points.map((point) => point.clone().sub(from).multiplyScalar(ratio).add(from).addScaledVector(inward, drawn))
+    const most = across(from)
+    const grounded = largest(0, size, (ratio) => at(ratio).every(({ y }) => y >= 0))
+    const ratio = largest(0, grounded, (value) => at(value, most).every(inside))
+    const drawn = most - largest(0, most, (back) => at(ratio, most - back).every(inside))
+    write(geometry, vertices, at(ratio, drawn))
+    caps.forEach((cap, j) => capping[j] === k && write(cap.geometry, cap.vertices, cap.points.map((point) => point.clone().addScaledVector(inward, drawn))))
+  })
 }
 
 // The size a form model is authored at: one unit wide and about one tall, as its README sets. One that stands taller is
