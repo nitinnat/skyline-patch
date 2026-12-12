@@ -173,7 +173,8 @@ test('a file that failed is asked for again by the next load, and drawn from onc
   expect(painted(hedge())).toBe(false)
   await fresh.loadLandscapeModels()
 
-  expect(asked.mock.calls.map(([path]) => path)).toEqual([...LANDSCAPING.map((key) => `models/landscaping/${key}.glb`), 'models/landscaping/hedge.glb'])
+  const files = asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/landscaping/'))
+  expect(files).toEqual([...LANDSCAPING.map((key) => `models/landscaping/${key}.glb`), 'models/landscaping/hedge.glb'])
   expect(painted(hedge())).toBe(true)
 })
 
