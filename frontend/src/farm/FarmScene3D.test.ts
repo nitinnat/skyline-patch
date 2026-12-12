@@ -548,6 +548,26 @@ test.each([
   expect(heard.at(-1)).toBe(yard.area_id)
 })
 
+test('a yard picked before the HUD first says what it covers stays picked once it does', () => {
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+  const { scene, stage } = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  scene.frameHome()
+  const yard = demoFarm.layout.yards.find(({ area_id }) => area_id !== heard.at(-1))
+  if (!yard) throw new Error('the farm has one yard')
+  scene.focusYard(yard.area_id)
+  run(scene, 8)
+
+  scene.setInset({ left: 0, right: 0, top: 110, bottom: 160 })
+  run(scene, 8)
+
+  const chosen = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  chosen.scene.setInset({ left: 0, right: 0, top: 110, bottom: 160 })
+  chosen.scene.focusYard(yard.area_id)
+  run(chosen.scene, 8)
+  expect(viewAt(stage).distanceTo(viewAt(chosen.stage))).toBeLessThan(0.05)
+})
+
 test.each([
   ['Overview', (scene: FarmScene3D) => scene.overview()],
   ['Find me', (scene: FarmScene3D) => scene.findHero()],
