@@ -53,11 +53,57 @@ The CA lasts ten years, and the backend logs a warning six months before it ends
 3. Start the stack again with `docker compose up -d`. The backend makes a new CA and a new server certificate, and the frontend picks the certificate up.
 4. On each phone, remove the old Garden Game profile or certificate, then trust the new one as above.
 
+## Back up and restore
+
+The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. Both need the game running, and `jq` on the laptop. Nothing is uploaded anywhere.
+
+Both act on the game's own Compose project, the one `docker compose up` starts from this folder, and say so first: `Target: Compose project ..., database garden, volumes ...`. They stop before doing anything if that project's containers do not hold the volumes of that name.
+
+`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git. `bin/backup` makes it readable only by you, and every archive is readable only by you whatever the folder's mode. Set `GARDEN_BACKUP_DIR` to write somewhere else; give it a folder of its own, since `--keep` deletes from it, and note that the mode of a folder you made yourself is left as it is. The archives sit on the same disk as the garden unless you move them, so copy them somewhere else now and then.
+
+`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted. For a nightly run, first run `bin/backup` once by hand, which makes `backups/` for the log below. Then add one line with `crontab -e`, at an hour the laptop is awake and with `docker` on the `PATH`:
+
+```
+0 21 * * * cd /path/to/this/folder && PATH=/usr/local/bin:/opt/homebrew/bin:$PATH bin/backup --keep 14 >>backups/backup.log 2>&1
+```
+
+`bin/restore backups/<archive>.tar` puts an archive back:
+
+- It first checks the archive: its parts, their checksums, the format, that the photos are plain files, and that the code knows its schema revision. An archive made by a newer version of the game is refused; update the game first. It prints which project the archive came from, when it was made and what it holds.
+- It refuses a garden that holds any plant, care log row or photo, and one whose contents it cannot count. `--replace` is the only way past that, and it first backs that garden up to `backups/<project>-pre-restore-<UTC time>.tar`, which `--keep` never deletes.
+- "Empty" means only that: no plants, no care log rows, no photos. A garden with coins, pots, decorations or paired phones but none of those is overwritten without `--replace` and without a backup, so run `bin/backup` first if it matters.
+- Stay out of the game while it runs. Anything done in the game after the restore starts is lost.
+- The archive is loaded beside the live garden. The backend is then stopped for a few seconds, the live database and photos are moved aside, and the loaded ones take their place. When the backend starts again it migrates an older archive to the current schema. Only once it is healthy is the garden from before deleted.
+- The certificates are left alone, so phones stay paired to the same certificate. The list of paired phones comes from the archive.
+
+To rehearse, add `--dev` to either command: it then acts on the development stack below (always the project `garden-dev`, whatever `COMPOSE_PROJECT_NAME` says) instead of the game. `bin/restore --dev backups/<archive>.tar` restores an archive into the development garden, under the same rules, without touching the real one.
+
+`tests/backup/run.sh` rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, each refusal, and a restore that fails halfway.
+
+### If a restore fails
+
+Before the swap, a failure changes nothing. After it, for example when the backend cannot start on the restored garden, `bin/restore` puts the garden from before back by itself. That step ignores Ctrl-C, so let it finish; it ends with "The garden is as it was before the restore".
+
+If it could not finish (the laptop went down mid-restore, or it printed "PUTTING THE GARDEN BACK DID NOT FINISH"), nothing from before has been deleted, and the next `bin/restore` says which of these applies. Start Docker and run `docker compose up -d postgres` first.
+
+- **The database `garden_outgoing` exists.** The garden from before is still set aside, whole. Run `bin/restore --roll-back`. It moves the photos back, then the database, then starts the backend, and it can be run again as often as needed until it succeeds. If the restored garden is up and running at that point, `--roll-back` backs it up to a `pre-restore` archive before replacing it.
+- **There is no `garden_outgoing`, but `bin/restore` says the photos an earlier restore replaced were not cleared away.** That restore finished and the garden in place is the live one. The leftover folder holds only the replaced garden's photos, which are also in that restore's `pre-restore` archive if it took one. `bin/restore` prints the one command that deletes the folder; nothing else is needed.
+- **Neither, and the game is down.** The garden in place is whole. `docker compose start backend` starts it, and `docker compose logs backend` says why it stopped.
+
+To keep the restored garden when `garden_outgoing` still exists, which can only happen if the very last clean-up step failed and `bin/restore` said the archive is restored but the garden from before could not be cleared away: this deletes the garden from before for good, so first check that the game works and that a `pre-restore` archive of the old garden is in `backups/`. Then:
+
+```
+docker compose exec postgres dropdb -U garden garden_outgoing
+docker compose exec backend rm -rf /data/media/.outgoing
+```
+
+If none of this works, the `pre-restore` archive is the last copy: fix what is wrong, then `bin/restore --replace` it.
+
 ## If the upgrade says two gardens exist
 
 A save from before one garden was enforced may hold two (a double tap at first run). The upgrade keeps both, and the game uses the one with the lower id. To keep one:
 
-1. Back up: `docker exec stardew-garden-postgres-1 pg_dump -U garden garden > garden-backup.sql`.
+1. Back up: `bin/backup` (see Back up and restore).
 2. Look at both: `docker exec -it stardew-garden-postgres-1 psql -U garden garden -c "SELECT id, name, coins FROM gardens"`, then count each one's areas and care log rows by `garden_id`.
 3. Choose which to keep. Move anything worth keeping from the other by updating its `garden_id`, then delete the other garden's rows: quests, care logs, owned decorations, its areas' pots and plants, its areas, then the garden.
 4. Enforce one garden: `CREATE UNIQUE INDEX uq_gardens_one ON gardens ((true));`
@@ -80,7 +126,7 @@ These run in the development stack, which has the source and the test tools.
 
 - Backend: `docker exec backend flock /tmp/pytest.lock poetry run pytest -q`
 - Frontend: `docker exec frontend npx vitest run` and `docker exec frontend npx tsc`
-- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build`, the bundle budget and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. Both jobs run in parallel with npm and poetry caches, and need no secrets.
+- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build`, the bundle budget and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. The backup job runs `shellcheck` and `tests/backup/run.sh`. The jobs run in parallel and need no secrets.
 - Bundle budget: `npm run budget` fails when the built JavaScript, gzipped, passes a limit in `frontend/bundle-budget.json`. To raise the limits on purpose, run `npm run budget -- --update` after `npx vite build` and commit the file.
 
 More: `docs/superpowers/specs/2026-11-18-garden-game-design.md` (design) and `IMPLEMENTATION_LOG.md` (what was built, in order).

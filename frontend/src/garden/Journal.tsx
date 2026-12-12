@@ -9,6 +9,7 @@ import { PlantThumb } from '../components/PlantThumb'
 import { Sheet } from '../components/Sheet'
 import { ErrorText } from '../components/ui'
 import { count, STAGE_LABELS, SYMPTOM_LABELS } from '../labels'
+import type { SeasonNow } from '../world/season'
 import { checkBackWords } from './LookCloser'
 import { PhotoInput } from './PhotoInput'
 
@@ -246,7 +247,18 @@ function Threads({ threads }: { threads: CareThread[] }) {
   )
 }
 
-export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: TodayPlant; onClose: () => void }) {
+export function JournalSheet({
+  pot,
+  plant,
+  season,
+  onClose,
+}: {
+  pot: TodayPot
+  plant: TodayPlant
+  // The season on the farm, for a plant that stands out on it.
+  season?: SeasonNow
+  onClose: () => void
+}) {
   const client = useQueryClient()
   const journal = useJournal(plant.id)
   const { mutate: markSeen } = useMutation({
@@ -265,7 +277,7 @@ export function JournalSheet({ pot, plant, onClose }: { pot: TodayPot; plant: To
   return (
     <Sheet
       title={`${plant.name}'s journal`}
-      media={<PlantThumb plants={[plant]} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
+      media={<PlantThumb plants={[plant]} size={pot.size} glaze={pot.id} season={season} className="size-[5.5rem]" />}
       subtitle={
         facts && (
           <div className="grid gap-0.5">

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { CareAction, IndoorPot, QuestKind } from '../api/types'
 import type { Spot } from '../farm/beat'
 import { bridge } from '../farm/bridge'
-import { potModel } from '../farm/farmLand'
+import { drawnFrom, potModel } from '../farm/farmLand'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { markOf } from '../farm/farmPlan'
 import type { Point } from '../farm/grid'
@@ -10,6 +10,7 @@ import type { HeroWalker } from '../farm/heroWalker'
 import { act, actionFor, effectAt, type QuestVisit, stance, type VisitState } from '../farm/visits'
 import { playReaction, playWaterSplash } from '../world'
 import { reducedMotion } from '../world/motion'
+import { onPlantModel } from '../world/plantModels'
 import { only, type SeasonNow } from '../world/season'
 import { freeFloor, type InteriorInteraction, type InteriorPlan, interiorPath, type Opening, type Room, roomAt, roomOf, type Side } from './plan'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
@@ -149,6 +150,13 @@ export class IndoorPlants {
   private visits: QuestVisit[] = []
   private visiting: VisitState<QuestVisit> | null = null
   private pending = false
+  private shown: { pots: IndoorPot[]; taken: Point[] } = { pots: [], taken: [] }
+  // A plant model one of the pots waits on has settled, so the pots are drawn again on the next frame: once, however
+  // many settled since the last.
+  private modelsLoaded = false
+  private readonly stopModels = onPlantModel((url) => {
+    if (drawnFrom(this.placed, INDOORS, url)) this.modelsLoaded = true
+  })
 
   constructor(private readonly host: IndoorHost) {}
 
@@ -163,6 +171,13 @@ export class IndoorPlants {
     const drawn = JSON.stringify([own, taken])
     if (drawn === this.drawn) return false
     this.drawn = drawn
+    this.shown = { pots: own, taken }
+    this.draw()
+    return true
+  }
+
+  private draw() {
+    const { pots: own, taken } = this.shown
     const parent = this.group.parent
     this.group.removeFromParent()
     disposeOwned(this.group)
@@ -182,7 +197,6 @@ export class IndoorPlants {
     if (mounts.children.length) this.group.add(merged(mounts))
     parent?.add(this.group)
     this.blocked = new Set([...takenTiles, ...this.placed.map(({ at }) => key(at))])
-    return true
   }
 
   visit(potId: number, kind: QuestKind, care: CareAction) {
@@ -237,6 +251,10 @@ export class IndoorPlants {
   }
 
   tick(dt: number) {
+    if (this.modelsLoaded) {
+      this.modelsLoaded = false
+      this.draw()
+    }
     if (this.visiting?.phase !== 'acting') return
     const { visit } = this.visiting
     const { state, land } = act(this.visiting, dt)
@@ -265,6 +283,11 @@ export class IndoorPlants {
     this.host.walker().stop()
     unlanded.forEach((visit) => this.land(visit))
     this.announce()
+  }
+
+  dispose() {
+    this.resolve()
+    this.stopModels()
   }
 
   private announce() {
