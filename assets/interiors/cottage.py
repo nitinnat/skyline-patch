@@ -37,21 +37,24 @@ room = Room(338)
 pick = room.random
 
 
-# Rough stones laid in courses over the face z = `z` from x0 to x1 and y0 to y1, leaving out the `holes` (x0, y0, x1,
-# y1). Each stone is its own size, tone and depth, chamfered, over a dark mortar bed.
+# Fieldstone over the face z = `z` from x0 to x1 and y0 to y1, leaving out the `holes` (x0, y0, x1, y1), over a dark
+# mortar bed: courses of uneven height, each stone its own width, tone and depth, its corners knocked off unevenly and a
+# little out of level, and now and then a long stone standing up through two courses.
 def stonework(x0, x1, y0, y1, z, holes=(), course=.22):
     room.box((x1 - x0, y1 - y0, .02), ((x0 + x1) / 2, (y0 + y1) / 2, z - .01), MORTAR, spread=.02)
-    y, row = y0, 0
+    y, standing = y0, []
     while y < y1 - .03:
-        tall = min(course * pick.uniform(.8, 1.15), y1 - y)
-        x = x0 - (pick.uniform(0, .18) if row % 2 else 0)
+        tall = min(course * pick.uniform(.7, 1.3), y1 - y)
+        x, rising = x0 - pick.uniform(0, .16), []
         while x < x1 - .03:
-            wide = pick.uniform(.24, .42)
+            wide = pick.uniform(.16, .46)
             a, b = max(x, x0), min(x + wide, x1)
             x += wide
-            if b - a < .06:
+            if b - a < .06 or any(c < (a + b) / 2 < d for c, d in standing):
                 continue
-            cy = y + tall / 2
+            through = [h for h in holes if h[0] < b and a < h[2]]
+            high = tall + (course * .85 if not through and y + tall + course < y1 and pick.random() < .16 else 0)
+            cy = y + high / 2
             if any(h[0] < (a + b) / 2 < h[2] and h[1] < cy < h[3] for h in holes):
                 continue
             for h in holes:
@@ -62,11 +65,18 @@ def stonework(x0, x1, y0, y1, z, holes=(), course=.22):
                         a = h[2]
             if b - a < .06:
                 continue
-            proud = pick.uniform(.03, .055)
-            room.box((b - a - .022, tall - .022, proud), ((a + b) / 2, cy, z + proud / 2), pick.choice(STONES), bevel=.02,
-                     skip=("-z",), spread=.08, shade=(.9, 1.06))
+            if high > tall:
+                rising.append((a, b))
+            w, h = (b - a - .026) / 2, (high - .026) / 2
+            knock = [pick.uniform(.008, min(w, h) * .45) for _ in range(8)]
+            outline = [(-w + knock[0], -h), (w - knock[1], -h), (w, -h + knock[2]), (w, h - knock[3]), (w - knock[4], h), (-w + knock[5], h),
+                       (-w, h - knock[6]), (-w, -h + knock[7])]
+            outline = [(u + pick.uniform(-.008, .008), v + pick.uniform(-.008, .008)) for u, v in outline]
+            proud = pick.uniform(.03, .06)
+            room.slab(outline, proud, ((a + b) / 2, cy + pick.uniform(-.01, .01), z + proud / 2), pick.choice(STONES),
+                      spun(pick.uniform(-.06, .06), "Z"), shade=(.86, 1.08), spread=.09)
+        standing = rising
         y += tall
-        row += 1
 
 
 # A shade on an arm off the wall at x, y: a brass back plate and cup, and a flared shade the game lights at dusk.
@@ -169,7 +179,7 @@ def hearth(x):
     room.log((x - .42, .22, .34), (x + .4, .25, .38), .055, BARK, GRAIN)
     room.log((x - .36, .23, .23), (x + .44, .21, .25), .05, lit(BARK, 1.1), GRAIN)
     room.log((x - .2, .33, .3), (x + .28, .32, .3), .045, lit(BARK, .9), GRAIN)
-    for k, (a, b) in enumerate(((-1.25, -.05), (-.05, .55), (.55, 1.25))):
+    for k, (a, b) in enumerate(((-1.2, -.05), (-.05, .55), (.55, 1.2))):
         room.box((b - a - .015, .06, .58), (x + (a + b) / 2, FLOOR + .015, .79), STONES[(k * 2 + 1) % 6], bevel=.018, skip=("-y",),
                  spread=.05)
     for side in (-1, 1):
@@ -224,13 +234,13 @@ def tools(x, z):
 
 # A wicker basket of split logs by the hearth.
 def basket(x, z):
-    room.lathe([(.13, FLOOR, rgb(0x8a6a42)), (.16, .2, rgb(0xa88654)), (.17, .3, rgb(0xb8966a))], (x, 0, z), sides=12, smooth=False)
-    room.band([(.17, .3, rgb(0x8a6a42)), (.175, .33, rgb(0x9c7a4c))], (x, 0, z), sides=12, cap=False)
-    for k in range(7):
-        a = tau * k / 7 + pick.uniform(-.2, .2)
-        base = Vector((x + .07 * cos(a), .1, z + .07 * sin(a)))
-        lean = Vector((.05 * cos(a), .42, .05 * sin(a)))
-        room.log(base, base + lean, .035 + pick.uniform(0, .01), lit(BARK, pick.uniform(.9, 1.15)), GRAIN)
+    room.lathe([(.1, FLOOR, rgb(0x8a6a42)), (.125, .19, rgb(0xa88654)), (.13, .28, rgb(0xb8966a))], (x, 0, z), sides=12, smooth=False)
+    room.band([(.13, .28, rgb(0x8a6a42)), (.135, .31, rgb(0x9c7a4c))], (x, 0, z), sides=12, cap=False)
+    for k in range(6):
+        a = tau * k / 6 + pick.uniform(-.2, .2)
+        base = Vector((x + .05 * cos(a), .1, z + .05 * sin(a)))
+        lean = Vector((.03 * cos(a), .4, .03 * sin(a)))
+        room.log(base, base + lean, .03 + pick.uniform(0, .008), lit(BARK, pick.uniform(.9, 1.15)), GRAIN)
 
 
 # Base cabinets under an oak block worktop along the kitchen's north wall, a fireclay sink under the window with a
@@ -461,7 +471,7 @@ kitchen()
 window_seat(6.1)
 bookshelf()
 rugs()
-basket(2.06, .74)
+basket(2.14, .74)
 
 room.layer = "Stove"
 stove(HEARTH_X)

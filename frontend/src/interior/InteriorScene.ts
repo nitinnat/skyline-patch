@@ -59,8 +59,6 @@ const KEEP_CLEAR = 24
 // How far inside the edge of the uncovered view the way out's arrow sits, in pixels.
 const ARROW_INSET = 28
 const BACKDROP = 0x1b1512
-// How high an open hearth's fire burns on a warm day, when it is kept in rather than built up.
-const BANKED = 0.4
 const HEDGE = { day: new THREE.Color(0x6a9550), dusk: new THREE.Color(0x46573a), night: new THREE.Color(0x141e1a) }
 const SNOW = new THREE.Color(0xeef2f5)
 const LABEL_S = 3
@@ -659,8 +657,7 @@ export class InteriorScene {
     this.glows.shade.emissiveIntensity = 0.1 + 0.9 * lamps
     for (const lamp of this.lamps) lamp.intensity = lamps * 5
     const lit = this.fixtures.fire !== null && fireLit(sun, this.temperature)
-    const want = lit ? 1 : this.fixtures.flames ? BANKED : 0
-    this.fireOn = THREE.MathUtils.clamp(want, this.fireOn - dt / 2, this.fireOn + dt / 2)
+    this.fireOn = THREE.MathUtils.clamp(this.fireOn + (lit ? dt : -dt) / 2, 0, 1)
     const flicker = still ? 1 : 0.86 + 0.08 * Math.sin(this.time * 11.3) + 0.06 * Math.sin(this.time * 23.7 + 1.3)
     this.fire.intensity = this.fireOn * 4.5 * flicker
     this.glows.ember.emissiveIntensity = this.fireOn * 1.8 * flicker

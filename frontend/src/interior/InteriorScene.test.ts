@@ -17,6 +17,7 @@ import { SHADOW_ONLY } from './shell'
 import { extent, roomAt } from './plan'
 import { DIRECTIONS, type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING } from '../farm/heroWalker'
+import { fireLit } from '../farm/home'
 import { FOV, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
 import { BENCH_TOP } from '../greenhouse/interior'
@@ -239,18 +240,24 @@ test('the hearth and the loft ladder are built in as the home level reaches them
   expect(triangles()).toBeGreaterThan(before)
 })
 
+const NIGHT = { elevation: -30, azimuth: 0, phase: 'night' as const, day: 0, dusk: 0, night: 1 }
+
 test.each([
-  [0, false],
-  [2, false],
-  [3, true],
-  [4, true],
-])('on a warm day at home level %i, a fire burns in the hearth: %s', (level, burning) => {
+  [0, 'a warm day', 75, false, false],
+  [4, 'a warm day', 75, false, false],
+  [0, 'a cold day', 40, false, true],
+  [4, 'a cold day', 40, false, true],
+  [0, 'a warm night', 75, true, true],
+  [4, 'a warm night', 75, true, true],
+])('at home level %i on %s, the fire is lit as it is outside', (level, _when, temperature_f, night, burning) => {
   const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: level })
-  scene.setWeather({ ...demoWeatherNow, temperature_f: 75 })
+  if (night) stage.scene.userData.sun = NIGHT
+  scene.setWeather({ ...demoWeatherNow, temperature_f })
   run(scene, 3)
   const fire = stage.scene.children.find((part) => part instanceof THREE.PointLight && part.color.getHex() === 0xff8a3a)
 
   expect(fire instanceof THREE.PointLight && fire.intensity > 0).toBe(burning)
+  expect(fireLit(night ? NIGHT : undefined, temperature_f)).toBe(burning)
 })
 
 test('the front walls and the ceiling only cast shadows, and the sun sees them', () => {
