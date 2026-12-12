@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 import { demoLand } from '../test/handlers'
 import { bridge } from './bridge'
 import { LandTags } from './LandTags'
@@ -177,7 +177,8 @@ test("a tag in the grass beside a yard's far fence shows, though it sits inside 
   expect(tag.style.visibility).toBe('hidden')
 })
 
-test('a button that is hidden or faded out does not hide a tag, as a visible one does', () => {
+test('without checkVisibility, as on Safari before 17.4, a hidden or faded button does not hide a tag, as a visible one does', () => {
+  expect(Element.prototype).not.toHaveProperty('checkVisibility')
   render(<LandTags land={demoLand} level={2} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
@@ -194,6 +195,16 @@ test('a button that is hidden or faded out does not hide a tag, as a visible one
   expect(tag.style.visibility).toBe('visible')
 
   button.style.visibility = ''
+  hud.style.visibility = 'hidden'
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at }))
+  expect(tag.style.visibility).toBe('visible')
+
+  hud.style.visibility = ''
+  hud.style.display = 'none'
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at }))
+  expect(tag.style.visibility).toBe('visible')
+
+  hud.style.display = ''
   hud.style.opacity = '0'
   act(() => bridge.emit('land-at', { key: 'east_meadow', at }))
   expect(tag.style.visibility).toBe('visible')
@@ -202,6 +213,25 @@ test('a button that is hidden or faded out does not hide a tag, as a visible one
   act(() => bridge.emit('land-at', { key: 'east_meadow', at }))
   expect(tag.style.visibility).toBe('hidden')
   hud.remove()
+})
+
+test('where the browser has checkVisibility, a tag asks it whether a button shows', () => {
+  const checkVisibility = vi.fn(() => false)
+  Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value: checkVisibility })
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, 'checkVisibility')
+  })
+  render(<LandTags land={demoLand} level={2} />)
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
+  Object.defineProperty(tag, 'offsetWidth', { value: 200 })
+  Object.defineProperty(tag, 'offsetHeight', { value: 20 })
+  const button = document.createElement('button')
+  button.getBoundingClientRect = () => new DOMRect(330, 590, 44, 44)
+  document.body.append(button)
+
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 280, y: 640 } }))
+  expect(tag.style.visibility).toBe('visible')
+  expect(checkVisibility).toHaveBeenCalledWith({ opacityProperty: true, visibilityProperty: true })
 })
 
 test('a tag fades in and out rather than blinking, and switches at once under reduced motion', () => {
