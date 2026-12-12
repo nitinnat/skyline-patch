@@ -233,9 +233,9 @@ echo "Archive: from the project $from, made $made, with $plants plants, $care_lo
 packed=$(media_tar_files "$stage/media.tar") || refuse "the archive's photos hold something that is not a plain file, or cannot be read"
 [[ $packed == "$photos" ]] || refuse "the archive's photos do not match its manifest"
 
-head=$(dc exec -T backend poetry run alembic heads | cut -d' ' -f1) ||
-  refuse "the backend could not say which schema revision this code is at. If the game is stopped, '${compose[*]} start backend' starts it"
 if ! dc exec -T backend poetry run alembic show "$revision" >/dev/null 2>&1; then
+  head=$(dc exec -T backend poetry run alembic heads | cut -d' ' -f1) ||
+    refuse "the backend could not say which schema revision this code is at. If the game is stopped, '${compose[*]} start backend' starts it"
   refuse "the archive is at schema revision $revision, which this code (at revision ${head:-unknown}) does not know. Update the game first"
 fi
 
