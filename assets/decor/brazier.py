@@ -65,7 +65,8 @@ for k, turn in enumerate((.3, 1.35, 2.4)):
                  lit(CHAR, 1 + .1 * k), sides=7)
 
 # The coals and the flames: a bed of glowing coals with a few lumps on it, and tongues of fire licking up from them,
-# orange at the root and yellow at the tip.
+# orange at the root and yellow at the tip. Each flame is a part of its own, named from `Flame`, which the game sets
+# licking about its own foot.
 brazier.blob((0, .5, 0), (.22, .025, .22), COALS[0], sides=12, rings=3, lumps=.15, part="Ember")
 for k in range(10):
     a = pick.uniform(0, tau)
@@ -73,11 +74,11 @@ for k in range(10):
     size = pick.uniform(.025, .04)
     brazier.blob((cos(a) * d, .52, sin(a) * d), (size, size * .6, size * .9), pick.choice(COALS), sides=6, rings=2, lumps=.2, part="Ember")
 
-brazier.flame((0, .5, 0), .4, (.03, -.01), .085)
+brazier.flame((0, .5, 0), .4, (.03, -.01), .085, part="Flame")
 for k in range(7):
     a = tau * k / 7 + pick.uniform(-.3, .3)
     d = pick.uniform(.07, .13)
-    brazier.flame((cos(a) * d, .5, sin(a) * d), pick.uniform(.16, .28), (cos(a) * .05, sin(a) * .05), pick.uniform(.05, .065))
+    brazier.flame((cos(a) * d, .5, sin(a) * d), pick.uniform(.16, .28), (cos(a) * .05, sin(a) * .05), pick.uniform(.05, .065), part=f"Flame{k}")
 
 # Split logs at the edge of the hearth, waiting their turn.
 for x, y, z, turn in ((.38, .045, .3, .7), (.33, .045, .37, .75), (.36, .12, .335, .72)):

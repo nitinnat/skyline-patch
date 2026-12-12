@@ -89,6 +89,7 @@ import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeSte
 import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
 import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
+import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
@@ -177,7 +178,6 @@ const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
 const landAt = new THREE.Vector3()
 const doorAt = new THREE.Vector3()
-const boxAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
@@ -1047,12 +1047,12 @@ export class FarmScene3D implements Surface {
 
   // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
   // while the stake is off the canvas. Where each building's door and each yard are go with it, so the page keeps tags
-  // off them; a yard's box runs from its fence out to its gate sign, a tile beyond.
+  // off them; a yard's outline runs from its fence out to its gate sign, a tile beyond.
   private placeLandTags() {
     const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(doorAt.set(x + door, 0, z + d / 2)))
     bridge.emit('doors-at', doors)
     const yards = this.farm.layout.yards.map(({ x, y, w, h }) => ({ x: x - 1, y: y - 2, w: w + 2, h: h + 3 }))
-    bridge.emit('yards-at', yards.map((yard) => this.screenBox(yard, YARD_TOP)))
+    bridge.emit('yards-at', yards.map((yard) => screenOutline(yard, YARD_TOP, this.stage.camera, this.view)))
     for (const [key, { stake }] of this.wild) {
       const anchor = stake.getWorldPosition(landAt).setY(1.6)
       const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)
@@ -1672,20 +1672,8 @@ export class FarmScene3D implements Surface {
     return this.models.get(potId)?.children.find(({ userData }) => userData.plantId === plantId)
   }
 
-  // The screen box round a stretch of ground and everything on it up to `top`.
-  private screenBox({ x, y, w, h }: Box, top: number) {
-    const corners = [x, x + w].flatMap((cx) =>
-      [y, y + h].flatMap((cz) => [0, top].map((cy) => this.toClient(boxAt.set(cx, cy, cz)))),
-    )
-    const xs = corners.map((corner) => corner.x)
-    const ys = corners.map((corner) => corner.y)
-    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
-  }
-
   private toClient(point: THREE.Vector3) {
-    const ndc = growthNdc.copy(point).project(this.stage.camera)
-    const { left, top, width, height } = this.view
-    return { x: left + ((ndc.x + 1) / 2) * width, y: top + ((1 - ndc.y) / 2) * height }
+    return clientOf(growthNdc.copy(point).project(this.stage.camera), this.view)
   }
 
   // On the canvas and not under any sheet, card or HUD control.

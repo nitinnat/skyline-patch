@@ -125,7 +125,7 @@ type Events = {
   'leave-building': null
   'door-at': { x: number; y: number; angle: number | null; clear: ScreenBox } | null
   'doors-at': Point[]
-  'yards-at': ScreenBox[]
+  'yards-at': Point[][]
   'walk-out': null
   'place-changed': Place
   'set-furnish-mode': FurnishMode | null

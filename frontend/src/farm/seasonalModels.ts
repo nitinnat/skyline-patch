@@ -20,8 +20,6 @@ export const SEASONAL = [
 export type SeasonalKey = (typeof SEASONAL)[number]
 export const isSeasonal = (key: string): key is SeasonalKey => SEASONAL.some((seasonal) => seasonal === key)
 
-export const BRAZIER_FIRE = 0xff6a1a
-
 const DARK_WOOD = 0x6b4a2f
 const SOIL = 0x4a3426
 const SNOW = 0xf2f6f8

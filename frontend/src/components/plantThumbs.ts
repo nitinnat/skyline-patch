@@ -97,15 +97,15 @@ const right = new THREE.Vector3()
 const up = new THREE.Vector3()
 const point = new THREE.Vector3()
 
-// Stands the camera along `toward` from `centre`, as near as keeps the model within FILL of the picture: measured on
+// Stands the camera along `toward` from `centre`, as near as keeps the model within `fill` of the picture: measured on
 // its own points, as the box round a turned model is wider than the model.
-function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centre: THREE.Vector3, toward: THREE.Vector3) {
+function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centre: THREE.Vector3, toward: THREE.Vector3, fill: number) {
   camera.position.copy(centre).add(toward)
   camera.lookAt(centre)
   camera.updateMatrixWorld()
   right.setFromMatrixColumn(camera.matrixWorld, 0)
   up.setFromMatrixColumn(camera.matrixWorld, 1)
-  const spread = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * FILL
+  const spread = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * fill
   let distance = 0
   model.traverse((part) => {
     if (!(part instanceof THREE.Mesh)) return
@@ -127,6 +127,8 @@ interface ThumbOptions {
   aspect?: number
   // Which way the camera looks back at a snug model from, where the default looks a little down on it.
   toward?: THREE.Vector3
+  // How much of the picture a snug model spans, where the default all but fills it.
+  fill?: number
   // Lit as the farm is at a summer noon, for a plant to wear the leaf colour it has there, where the default is a warm
   // studio light from the side.
   noon?: boolean
@@ -153,7 +155,7 @@ export function modelThumb(key: string, build: () => THREE.Object3D, options: Th
   const box = new THREE.Box3().setFromObject(group, options.snug)
   const centre = box.getCenter(new THREE.Vector3())
   const radius = box.getSize(new THREE.Vector3()).length() / 2
-  if (options.snug) standSnug(r.camera, group, centre, options.toward ?? FRONT)
+  if (options.snug) standSnug(r.camera, group, centre, options.toward ?? FRONT, options.fill ?? FILL)
   else {
     const distance = (radius / Math.sin(THREE.MathUtils.degToRad(r.camera.fov / 2))) * 0.82
     r.camera.position.set(centre.x, centre.y + distance * 0.42, centre.z + distance * 0.9)
