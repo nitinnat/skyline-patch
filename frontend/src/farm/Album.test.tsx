@@ -37,11 +37,11 @@ test('the album button ring pulses only while a level-up is being celebrated', (
   expect(container.querySelector('[data-pulse]')).not.toBeNull()
 })
 
-test('the album opens on the tab asked for, and its tabs hold the level, field guide, postcards and collection', async () => {
+test('the album opens on the tab asked for, and its tabs hold the level, field guide, postcards, collection and harvests', async () => {
   album('postcards')
   const sheet = within(screen.getByRole('dialog', { name: 'Album' }))
 
-  expect(sheet.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Level', 'Field guide', 'Postcards', 'Collection'])
+  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Level', 'Field guide', 'Postcards', 'Collection', 'Harvests'])
   expect(sheet.getByRole('tab', { name: 'Postcards' })).toHaveAttribute('aria-selected', 'true')
   expect(sheet.getByRole('button', { name: 'Take a postcard' })).toBeInTheDocument()
 
@@ -52,8 +52,24 @@ test('the album opens on the tab asked for, and its tabs hold the level, field g
   await userEvent.click(sheet.getByRole('tab', { name: 'Collection' }))
   expect(sheet.getByRole('listitem', { name: 'Spring, 0 of 3' })).toBeInTheDocument()
 
+  await userEvent.click(sheet.getByRole('tab', { name: 'Harvests' }))
+  expect(await sheet.findByRole('region', { name: 'Spring 2026' })).toHaveTextContent('Grown in the 4 x 4 bed, cleared May 12')
+
   await userEvent.click(sheet.getByRole('tab', { name: 'Level' }))
   expect(sheet.getByRole('region', { name: 'New in the shop at level 3' })).toBeInTheDocument()
+})
+
+test('five tabs fit a phone by cutting the field guide to Guide, which a laptop spells out', () => {
+  const { unmount } = album('level')
+  expect(screen.getByRole('tab', { name: 'Field guide' })).toHaveTextContent(/^Guide$/)
+  unmount()
+
+  const narrow = window.matchMedia
+  window.matchMedia = (query) => Object.assign(narrow(query), { matches: true })
+  album('level')
+  window.matchMedia = narrow
+
+  expect(screen.getByRole('tab', { name: 'Field guide' })).toHaveTextContent(/^Field guide$/)
 })
 
 test('the album reports the cover it takes to the farm, and clears it once it closes', () => {

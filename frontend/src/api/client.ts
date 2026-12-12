@@ -19,6 +19,7 @@ import type {
   Garden,
   GardenCreate,
   GardenPatch,
+  Harvests,
   HistoryEntry,
   Journal,
   LandBought,
@@ -151,6 +152,7 @@ export const api = {
   getWrapUp: () => json<WrapUp>('/wrap-up'),
   markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
+  getHarvests: () => json<Harvests>('/harvests'),
   getPostcards: () => json<Postcard[]>('/postcards'),
   addPostcard: (image: Blob, card: Pick<Postcard, 'season' | 'year' | 'kind'> & { caption?: string }) => {
     const body = new FormData()
