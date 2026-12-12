@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Strips location and camera metadata from the photos the garden stored before uploads were cleaned. Without --write
+# it only counts what it would change. It prints counts only. Host: bash 3.2, Docker Compose and jq.
+set -euo pipefail
+umask 077
+
+usage() {
+  cat <<'USAGE' >&2
+Usage: bin/clean-photos [--dev] [--write]
+  --dev      act on the development stack (garden-dev) instead of the game
+  --write    clean the photos; without it nothing is changed
+USAGE
+  exit 1
+}
+
+# shellcheck source=bin/garden-stack.sh
+source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
+
+dev="" write=""
+while (($#)); do
+  case $1 in
+    --dev) dev=1 ;;
+    --write) write=--write ;;
+    *) usage ;;
+  esac
+  shift
+done
+target_stack "$dev"
+lock_stack
+
+in_media poetry run python -m app.dev.clean_photos ${write:+"$write"}
