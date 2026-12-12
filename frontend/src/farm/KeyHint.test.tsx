@@ -23,6 +23,13 @@ test('the hint names the interact key and what he faces, over it, and fades when
   expect(hint).not.toHaveAttribute('data-shown')
 })
 
+test('before anything is in reach there is no empty key hint', () => {
+  render(<KeyHint />)
+  reach(null)
+
+  expect(screen.queryByText('E')).toBeNull()
+})
+
 test('the interact key acts only while the hint is up', () => {
   const acted = vi.fn()
   const off = bridge.on('act', acted)
