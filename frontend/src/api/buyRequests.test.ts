@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { demoBuy, server } from '../test/handlers'
 import { api } from './client'
 
@@ -7,6 +7,8 @@ const SHOPS = [
   ['/api/farm/buy', (key: string) => api.buyItem(key)],
   ['/api/farm/furniture/buy', (key: string) => api.buyPiece(key)],
 ] as const
+
+afterEach(() => vi.useRealTimers())
 
 /** Records each buy the shop is sent, and answers them in turn: `lost` fails like a dropped connection. */
 function shop(path: string, ...answers: ('bought' | 'refused' | 'lost')[]) {
@@ -54,4 +56,31 @@ test.each(SHOPS)('%s: each buy after an answer, and each other piece, is a reque
   const [lantern, fence, another, lanternAgain] = sent.map(({ request_id }) => request_id)
   expect(new Set([lantern, fence, another]).size).toBe(3)
   expect(lanternAgain).toBe(lantern)
+})
+
+test.each(SHOPS)('%s: a buy left unanswered is retried as the same request only for a while', async (path, buy) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const sent = shop(path, 'lost', 'lost')
+
+  await expect(buy('fence')).rejects.toThrow()
+  vi.advanceTimersByTime(29_000)
+  await expect(buy('fence')).rejects.toThrow()
+  vi.advanceTimersByTime(29_000)
+  await buy('fence')
+
+  const [first, retry, laterRetry] = sent.map(({ request_id }) => request_id)
+  expect(retry).toBe(first)
+  expect(laterRetry).toBe(first)
+})
+
+test.each(SHOPS)('%s: a later buy of a piece whose answer was lost is a request of its own', async (path, buy) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  const sent = shop(path, 'lost')
+
+  await expect(buy('fence')).rejects.toThrow()
+  vi.advanceTimersByTime(31_000)
+  await expect(buy('fence')).resolves.toEqual(demoBuy)
+
+  expect(sent[1].request_id).toMatch(/^[0-9a-f-]{36}$/)
+  expect(sent[1].request_id).not.toBe(sent[0].request_id)
 })
