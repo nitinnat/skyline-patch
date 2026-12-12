@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
+import { potFiles } from '../test/pots'
 import { buildPlant } from '../world'
 import { only } from '../world/season'
 
@@ -96,6 +97,24 @@ test('a plant with its season is pictured as the farm draws it: the cherry bare 
   expect(summery).not.toBe(wintry)
   expect(leafy).not.toBeNull()
   expect(bare).not.toBeNull()
+})
+
+test('a pot pictured while its file could not be had is pictured again once the file comes', async () => {
+  serveModels('models/pots/')
+  server.use(http.get('*/models/pots/:file', () => new HttpResponse(null, { status: 404 })))
+  const finishOf = () => {
+    const [vessel] = shots[shots.length - 1].model.children
+    return vessel.children.some((part) => part instanceof THREE.Mesh && part.material.vertexColors)
+  }
+
+  const built = await plantThumb([], 'M')
+  expect(finishOf()).toBe(false)
+  server.use(potFiles())
+  const authored = await plantThumb([], 'M')
+
+  expect(finishOf()).toBe(true)
+  expect(authored).not.toBeNull()
+  expect(built).not.toBeNull()
 })
 
 const BED_VIEW = { aspect: 1.5, toward: new THREE.Vector3(0, 0.62, 0.8).normalize() }

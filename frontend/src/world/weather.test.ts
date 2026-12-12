@@ -149,3 +149,17 @@ test('a surface that snow dusts keeps its own render hook', () => {
   expect(hook.mock.calls[0][1]).toBe(stage.scene)
   weather.dispose()
 })
+
+test('a flake falling right by the camera is drawn no wider than 12 pixels, at any pixel ratio', () => {
+  vi.stubGlobal('devicePixelRatio', 2)
+  const { stage, run } = fakeStage()
+  const weather = createWeather(stage, BOUNDS)
+  weather.set({ condition: 'snow', cloud_cover: 100, precipitation_in: 0.3 })
+  run(2)
+
+  const flakes = stage.scene.getObjectByProperty('type', 'Points')
+  if (!(flakes instanceof THREE.Points) || !(flakes.material instanceof THREE.ShaderMaterial)) throw new Error('no snow')
+  expect(flakes.material.uniforms.uLargest?.value / 2).toBeLessThanOrEqual(12)
+  weather.dispose()
+  vi.unstubAllGlobals()
+})

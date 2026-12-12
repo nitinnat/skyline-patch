@@ -4,9 +4,11 @@ import * as THREE from 'three'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { demoFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
+import { snowedOn, snowOn } from '../test/snow'
 import { SHADOW_ONLY } from '../world/light'
-import { authoredBuilding, buildingModelReady } from './buildingModels'
-import { buildingModel, Glow, TINT } from './farmModels'
+import { finishMaterial } from '../world/plants/kit'
+import { authoredBuilding, buildingModelReady, PAINTED } from './buildingModels'
+import { buildingModel, Glow } from './farmModels'
 import { planFarm } from './farmPlan'
 
 const AUTHORED = ['shed', 'shop'] as const
@@ -60,8 +62,8 @@ test.each(AUTHORED)('the authored %s stands where the one built in code stood an
   expect(is.max.z, 'only what the old one hung over the grass in front may reach past its own tiles').toBeLessThan(Math.max(was.max.z, building.d / 2) + 0.05)
   expect(Math.abs(is.max.y - was.max.y)).toBeLessThan(0.1)
 
-  expect(painted(authored, TINT)).toHaveLength(2)
-  expect(painted(authored, TINT).filter((mesh) => mesh.castShadow && mesh.layers.isEnabled(SHADOW_ONLY))).toHaveLength(1)
+  expect(painted(authored, PAINTED)).toHaveLength(2)
+  expect(painted(authored, PAINTED).filter((mesh) => mesh.castShadow && mesh.layers.isEnabled(SHADOW_ONLY))).toHaveLength(1)
   expect(painted(authored, glow.window)).toHaveLength(1)
   expect(painted(authored, glow.lamp)).toHaveLength(1)
   expect(lights(authored), 'its lantern lights the ground by its door').toHaveLength(1)
@@ -93,4 +95,19 @@ test.each(AUTHORED)("the authored %s has its door where the plan puts the buildi
   expect(x).toBeCloseTo(building.door, 3)
   expect(y).toBeCloseTo(0, 3)
   expect(z).toBeCloseTo(building.d / 2 - 0.3, 3)
+})
+
+test.each(AUTHORED)('snow lies deeper on the authored %s than on the plants beside it, so its roof reads white', async (name) => {
+  const glow = new Glow()
+  await buildingModelReady(name)
+  const authored = authoredBuilding(name, glow, () => new THREE.Mesh())
+  if (!authored) throw new Error(`The ${name} did not load`)
+  const plant = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte'))
+  const { scene, weather } = snowedOn(authored, plant)
+
+  const [body] = painted(authored, PAINTED)
+  expect(snowOn(body, scene)).toBeGreaterThan(0.9)
+  expect(snowOn(plant, scene)).toBeCloseTo(0.65)
+  weather.dispose()
+  glow.dispose()
 })

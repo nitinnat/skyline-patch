@@ -26,7 +26,7 @@ void main() {
 
 const SNOW_VERTEX = `
 attribute vec4 aSeed;
-uniform float uTime, uFall, uDensity, uPoint, uOpacity;
+uniform float uTime, uFall, uDensity, uPoint, uLargest, uOpacity;
 uniform vec3 uOrigin, uSize;
 uniform vec2 uWind;
 varying float vAlpha;
@@ -41,8 +41,9 @@ void main() {
     fract(aSeed.z + (uWind.y * falling + cos(uTime * 0.7 + aSeed.w * 30.0) * 0.4) / uSize.z)
   ) * uSize + uOrigin;
   vec4 view = viewMatrix * vec4(p, 1.0);
-  gl_PointSize = min(uPoint * (0.6 + aSeed.w) / -view.z, 40.0);
-  vAlpha = uOpacity * smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.9, 1.0, y));
+  float size = uPoint * (0.6 + aSeed.w) / -view.z;
+  gl_PointSize = min(size, uLargest);
+  vAlpha = uOpacity * (1.0 - 0.5 * smoothstep(uLargest, 4.0 * uLargest, size)) * smoothstep(0.0, 0.05, y) * (1.0 - smoothstep(0.9, 1.0, y));
   gl_Position = projectionMatrix * view;
 }`
 
@@ -75,6 +76,10 @@ void main() {
   vec3 rim = vec3(0.62, 0.7, 0.82);
   gl_FragColor = vec4(mix(uColor, rim, smoothstep(0.12, 0.42, d)), vAlpha * (1.0 - smoothstep(0.28, 0.5, d)));
 }`
+
+// A flake drawn no wider than this many pixels, and fainter the nearer the camera it falls, so a flake close by never
+// reads as a soft white orb.
+const FLAKE_PX = 12
 
 const seeded = (i: number, salt: number) => {
   const n = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453
@@ -129,7 +134,13 @@ function snowPoints(count: number) {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4))
-  const uniforms = { ...shared(), uFall: { value: 1 }, uPoint: { value: 40 }, uColor: { value: new THREE.Color(0xffffff) } }
+  const uniforms = {
+    ...shared(),
+    uFall: { value: 1 },
+    uPoint: { value: 40 },
+    uLargest: { value: FLAKE_PX },
+    uColor: { value: new THREE.Color(0xffffff) },
+  }
   const points = new THREE.Points(geometry, material(SNOW_VERTEX, SNOW_FRAGMENT, uniforms))
   points.frustumCulled = false
   return { points, uniforms }
@@ -160,18 +171,23 @@ function ripples(count: number) {
 }
 
 const SNOW_COVER = `#include <normal_fragment_maps>
-vec3 snowUp = inverseTransformDirection(normal, viewMatrix);
-float snowCover = uSnowCover * smoothstep(0.3, 0.8, snowUp.y);
+vec3 snowUp = inverseTransformDirection(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), viewMatrix);
+float snowCover = uSnowCover * uSnowDepth * smoothstep(0.3, 0.8, snowUp.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), snowCover);
 roughnessFactor = mix(roughnessFactor, 0.9, snowCover);`
 
 const snowCover = { value: 0 }
+// Lying snow covers this share of a surface's colour, so a plant or a pot still reads under it. A roof, flagged
+// `userData.roof`, is buried deeper: its dark courses showed through as a bare roof beside a white yard.
 const DEEP = 0.65
+const ROOF = 0.92
 const dusted = new WeakSet<THREE.Material>()
 
 // Snow lies in the scene the weather falls on, as its `userData.snow`. A dusted material is shared with every other
 // picture of the same thing, a sheet's thumbnail or a room, and those draw it clear. Glass and water are left open,
-// but a see-through layer of ground, flagged `userData.ground`, takes snow like the ground under it.
+// but a see-through layer of ground, flagged `userData.ground`, takes snow like the ground under it. Snow lies on the
+// faces that look up at the sky, read from the triangles themselves: authored foliage carries normals that point out
+// of the plant's mass, and a bed of it read as bare.
 function dust(material: THREE.MeshStandardMaterial) {
   if (dusted.has(material)) return
   dusted.add(material)
@@ -185,8 +201,9 @@ function dust(material: THREE.MeshStandardMaterial) {
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
     shader.uniforms.uSnowCover = snowCover
+    shader.uniforms.uSnowDepth = { value: material.userData.roof ? ROOF / DEEP : 1 }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSnowCover;')
+      .replace('#include <common>', '#include <common>\nuniform float uSnowCover, uSnowDepth;')
       .replace('#include <normal_fragment_maps>', SNOW_COVER)
   }
   material.customProgramCacheKey = () => `${key.call(material)}-snow`
@@ -341,7 +358,9 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     snow.uniforms.uDensity.value = w.snow * Math.min(1, room * 1.5)
     snow.uniforms.uOpacity.value = 1
     snow.uniforms.uFall.value = 1.1 * scale
-    snow.uniforms.uPoint.value = 210 * scale * Math.min(window.devicePixelRatio, 2)
+    const dpr = Math.min(window.devicePixelRatio, 2)
+    snow.uniforms.uPoint.value = 210 * scale * dpr
+    snow.uniforms.uLargest.value = FLAKE_PX * dpr
     snow.uniforms.uWind.value.copy(drift).multiplyScalar(0.6)
     rings.mesh.visible = w.rain > 0.05 && w.wet > 0.3
     rings.uniforms.uOpacity.value = 0.5 * Math.min(w.rain * 1.5, 1) * w.wet

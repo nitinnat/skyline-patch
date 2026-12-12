@@ -8,14 +8,14 @@ import { decoration, loadDecorModels } from '../farm/decorModels'
 import { disposeOwned, Glow } from '../farm/farmModels'
 import { greenhouseLamps, greenhouseModel } from '../greenhouse/exterior'
 import { isAnimated, LivingDecorations } from '../farm/living'
-import { letGo } from '../world/shared'
 import { pieceModel } from './furnitureModels'
 import type { ThumbKind } from './PieceThumb'
+import { loadFurnitureModels, pieceParts } from './roomModels'
 import { createFinishes } from './shell'
 
-// The Shop's cards picture its authored pieces and the crops its beds are sown with, so they are drawn once those have
-// loaded or could not be.
-await Promise.all([loadDecorModels(), showcaseReady()])
+// The Shop's cards picture its authored pieces, indoors and out, and the crops its beds are sown with, so they are
+// drawn once those have loaded or could not be.
+await Promise.all([loadDecorModels(), loadFurnitureModels(), showcaseReady()])
 
 const finishes = createFinishes()
 const glows = {
@@ -24,7 +24,13 @@ const glows = {
   flame: new THREE.MeshBasicMaterial({ color: 0xffa040 }),
 }
 
-const pieceThumb = (key: string) => modelThumb(`piece-${key}`, () => pieceModel(key, finishes, glows, 1.6))
+// A piece is framed by its own shape, as large as the card lets it with a margin all round. A piece built in code while
+// its file could not be had is kept apart from its authored picture, which is drawn the next time the card is shown
+// once the file has loaded.
+const PIECE_VIEW = { snug: true, fill: 0.78 }
+
+const pieceThumb = (key: string) =>
+  modelThumb(`piece-${key}${pieceParts(key) ? '' : '-built'}`, () => pieceModel(key, finishes, glows, 1.6), PIECE_VIEW)
 
 const glow = new Glow()
 const living = new LivingDecorations(glow)
@@ -41,9 +47,15 @@ function freeMerged(model: THREE.Object3D) {
 // smallest bed.
 const BED_VIEW = { snug: true, aspect: 1.5, toward: new THREE.Vector3(0, 0.62, 0.8).normalize() }
 
+// A tall, slender piece is framed by its own shape, so it stands as large as the card lets it with room above it and
+// for its shadow below, where framing by its box would push its top to the card's edge and leave it small.
+const SLENDER = new Set(['birdhouse'])
+const SLENDER_VIEW = { snug: true, fill: 0.9, toward: new THREE.Vector3(-0.45, 0.3, 0.84).normalize() }
+
 function decorationThumb(key: string) {
   const bed = boughtBed(key)
-  if (bed) return modelThumb(`decoration-${key}`, () => bedShowcase(bed), { ...BED_VIEW, free: letGo })
+  if (bed) return modelThumb(`decoration-${key}`, () => bedShowcase(bed), BED_VIEW)
+  if (SLENDER.has(key)) return modelThumb(`decoration-${key}`, () => living.preview(key), SLENDER_VIEW)
   if (isAnimated(key)) return modelThumb(`decoration-${key}`, () => living.preview(key))
   return modelThumb(`decoration-${key}`, () => decoration(key, glow), { free: freeMerged })
 }

@@ -1,8 +1,10 @@
+import logging
 from datetime import timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import asyncio
 
@@ -14,7 +16,7 @@ import segno
 from app import gate as gate_module
 from app.pairing import access
 from app.pairing import router as pairing_router
-from app.pairing.access import INGRESS_HEADER, allowed_host, device_name
+from app.pairing.access import DEVICE_LIFETIME, IDLE_LIFETIME, INGRESS_HEADER, allowed_host, device_name
 from tests.conftest import DEFAULT_NOW, INGRESS_SECRET
 from tests.photos import PNG
 
@@ -146,7 +148,7 @@ async def test_the_laptop_lists_and_removes_paired_devices(client, phone, garden
 
     devices = (await client.get("/api/pairing/devices")).json()
     assert devices == [{"id": 1, "name": "Safari on iPhone", "created_at": "2026-01-15T18:00:00Z",
-                        "last_seen": "2026-01-15T18:00:00Z"}]
+                        "last_seen": "2026-01-15T18:00:00Z", "expired": False}]
 
     assert (await client.delete("/api/pairing/devices/1")).status_code == 204
     assert (await client.delete("/api/pairing/devices/1")).status_code == 404
@@ -334,6 +336,63 @@ async def test_a_device_paired_longer_ago_than_its_lifetime_is_refused(client, p
     set_now(DEFAULT_NOW + timedelta(days=401))
 
     assert (await phone.get("/api/garden")).status_code == 401
+
+
+async def test_a_device_unseen_for_its_idle_lifetime_is_refused_and_listed_as_expired(client, phone, garden, set_now):
+    await pair(phone, await new_code(client))
+
+    set_now(DEFAULT_NOW + IDLE_LIFETIME - timedelta(minutes=1))
+    assert (await phone.get("/api/garden")).status_code == 200
+
+    set_now(DEFAULT_NOW + 2 * IDLE_LIFETIME - timedelta(minutes=1))
+    assert (await phone.get("/api/garden")).status_code == 401
+    assert (await phone.get("/api/pairing")).json() == {"access": "none"}
+    assert [device["expired"] for device in (await client.get("/api/pairing/devices")).json()] == [True]
+
+    assert (await pair(phone, await new_code(client))).status_code == 201
+    assert (await phone.get("/api/garden")).status_code == 200
+
+
+async def test_a_device_last_seen_exactly_its_idle_lifetime_ago_is_refused(client, phone, garden, set_now):
+    await pair(phone, await new_code(client))
+
+    set_now(DEFAULT_NOW + IDLE_LIFETIME)
+
+    assert (await phone.get("/api/garden")).status_code == 401
+
+
+async def test_the_lifetime_limit_holds_for_a_device_seen_yesterday(client, phone, garden, set_now):
+    await pair(phone, await new_code(client))
+    for days in (50, 100, 150, 200, 250, 300, 350, 399):
+        set_now(DEFAULT_NOW + timedelta(days=days))
+        assert (await phone.get("/api/garden")).status_code == 200, days
+
+    set_now(DEFAULT_NOW + DEVICE_LIFETIME)
+
+    assert (await phone.get("/api/garden")).status_code == 401
+    assert [device["expired"] for device in (await client.get("/api/pairing/devices")).json()] == [True]
+
+
+async def test_a_device_removed_while_its_request_is_admitted_is_refused_without_an_error(
+    client, phone, session, garden, set_now, monkeypatch, caplog
+):
+    await pair(phone, await new_code(client))
+    set_now(DEFAULT_NOW + timedelta(hours=2))
+    read = gate_module.paired_device
+
+    async def removed_after_the_read(*args):
+        device = await read(*args)
+        async with AsyncSession(session.bind) as laptop:
+            await laptop.execute(delete(PairedDevice))
+            await laptop.commit()
+        return device
+
+    monkeypatch.setattr(gate_module, "paired_device", removed_after_the_read)
+
+    r = await phone.get("/api/garden")
+
+    assert r.status_code == 401 and r.json() == {"detail": "Pair this device first."}
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
 
 
 async def test_private_answers_are_never_cached(client, phone, garden, media_dir):

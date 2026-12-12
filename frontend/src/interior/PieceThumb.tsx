@@ -84,7 +84,7 @@ export function PieceThumb({
           <span
             data-shadow
             aria-hidden
-            className={`absolute rounded-full bg-ink/25 ${kind === 'decoration' && boughtBed(item) ? 'inset-x-[16%] bottom-[9%] h-[18%] blur-[6px]' : 'inset-x-[28%] bottom-[10%] h-[8%] blur-[2px]'}`}
+            className={`absolute rounded-full bg-ink/25 ${kind === 'decoration' && boughtBed(item) ? 'right-[12%] bottom-[17%] left-[16%] h-[26%] blur-[8px]' : 'inset-x-[28%] bottom-[10%] h-[8%] blur-[2px]'}`}
           />
           <img src={url} alt="" className="absolute inset-0 size-full object-contain transition-opacity duration-300 starting:opacity-0" />
         </>

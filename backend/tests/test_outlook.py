@@ -80,6 +80,14 @@ def test_a_low_below_a_plants_limit_names_that_plant_on_that_day():
     }
 
 
+def test_a_figure_is_rounded_half_up_as_the_days_ahead_show_it():
+    forecast = weather(day(3, low=30.5), day(4, low=28.5))
+    assert notes([pot(1, a_plant(1, "lemon"))], forecast) == {
+        3: [Note(NoteKind.cold, "Low of about 31°F: Lemon may want shelter.")],
+        4: [Note(NoteKind.cold, "Low of about 29°F: Lemon may want shelter.")],
+    }
+
+
 def test_the_plants_furthest_past_their_limit_are_named_first_and_the_rest_counted():
     pots = [
         pot(1, a_plant(1, "basil", min_temp_f=40), a_plant(2, "thyme", min_temp_f=20)),
@@ -306,7 +314,7 @@ async def test_the_fixtures_cold_is_said_once_for_every_day_and_its_snowy_day_sa
     tomorrow = outlook["days"][0]
 
     assert (tomorrow["day"], tomorrow["sky"], tomorrow["precip_in"]) == ("2026-01-16", "snow", 0.5)
-    assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 12 to 34°F every day ahead: Basil may want shelter."}]
+    assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 13 to 34°F every day ahead: Basil may want shelter."}]
     assert {found["day"]: found["notes"] for found in outlook["days"] if found["notes"]} == {
         "2026-01-20": [{"kind": "rain", "text": "About 0.1 in of rain: likely too little to skip a watering."}]
     }

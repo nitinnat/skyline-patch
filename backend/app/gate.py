@@ -3,9 +3,11 @@ import re
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import update
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.models import PairedDevice
 from app.pairing.access import (
     COOKIE,
     INGRESS_HEADER,
@@ -89,8 +91,11 @@ async def device_access(request: Request) -> Access:
         if device is None:
             return Access.none
         if now - device.last_seen >= SEEN_EVERY:
-            device.last_seen = now
+            # The laptop may remove the device after the read: the update then matches no row, and it is refused.
+            seen = await session.execute(update(PairedDevice).where(PairedDevice.id == device.id).values(last_seen=now))
             await session.commit()
+            if seen.rowcount == 0:
+                return Access.none
     return Access.paired
 
 

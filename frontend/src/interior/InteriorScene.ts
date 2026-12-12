@@ -10,8 +10,9 @@ import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
 import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { playLevelBurst, type Stage, type Theatre } from '../world'
+import { lies } from '../world/frost'
 import { reducedMotion } from '../world/motion'
-import { type LightTone, lightTone } from '../world/palette'
+import { type LightTone, lightTone, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { keep } from '../world/shared'
@@ -59,7 +60,7 @@ const KEEP_CLEAR = 24
 // How far inside the edge of the uncovered view the way out's arrow sits, in pixels.
 const ARROW_INSET = 28
 const BACKDROP = 0x1b1512
-const HEDGE = { day: new THREE.Color(0x6a9550), dusk: new THREE.Color(0x46573a), night: new THREE.Color(0x141e1a) }
+type Tones = Record<'day' | 'dusk' | 'night', THREE.Color>
 const SNOW = new THREE.Color(0xeef2f5)
 const LABEL_S = 3
 // Taps on anything standing above this height mean the floor in front of it, this far back toward the camera.
@@ -69,10 +70,16 @@ const tinted = new THREE.Color()
 const dulled = new THREE.Color()
 const seen = new THREE.Vector3()
 
-const mixed = (out: THREE.Color, tones: typeof HEDGE, sun: SunPhase | undefined) =>
+const mixed = (out: THREE.Color, tones: Tones, sun: SunPhase | undefined) =>
   sun
     ? out.setRGB(0, 0, 0).add(tinted.copy(tones.day).multiplyScalar(sun.day)).add(tinted.copy(tones.dusk).multiplyScalar(sun.dusk)).add(tinted.copy(tones.night).multiplyScalar(sun.night))
     : out.copy(tones.day)
+
+// The shrubs seen through the windows take the farm's shrub colour for the season, and turn white while snow lies.
+const hedgeTones = (season: SeasonNow): Tones => {
+  const day = worldLook(season.mix).shrub
+  return { day, dusk: day.clone().multiplyScalar(0.62), night: new THREE.Color(0x141e1a) }
+}
 
 // A row of rounded shrubs along the foot of a window, the garden seen through it.
 function hedge(panes: Pane[], material: THREE.Material) {
@@ -93,7 +100,9 @@ function hedge(panes: Pane[], material: THREE.Material) {
     })
   const group = new THREE.Group()
   for (const geometry of shapes) group.add(new THREE.Mesh(geometry, material))
-  return merged(group)
+  const garden = merged(group)
+  garden.name = 'window-garden'
+  return garden
 }
 
 // A soft warm pool of light across the front doorway, brightest on the threshold, fading into the room and out onto
@@ -130,6 +139,8 @@ export class InteriorScene {
   private readonly sky: SkyBackdrop
   private readonly overhead = { ...CALM }
   private readonly hedgeMaterial = new THREE.MeshBasicMaterial()
+  private readonly hedgeTones: Tones
+  private snowLies = false
   private readonly rainMaterial = new THREE.MeshBasicMaterial({ map: rainOnGlass(), transparent: true, opacity: 0, depthWrite: false })
   private readonly snowMaterial = new THREE.MeshBasicMaterial({ map: snowPast(), transparent: true, opacity: 0, depthWrite: false })
   private readonly room = new THREE.Group()
@@ -196,6 +207,7 @@ export class InteriorScene {
     this.resize.observe(canvas)
     const { plan } = interior
     this.sky = createSky(lightTone(season.mix))
+    this.hedgeTones = hedgeTones(season)
     const shell = buildShell(plan, this.finishes)
     this.walls = shell.seen
     this.glow = doorGlow(plan)
@@ -472,6 +484,10 @@ export class InteriorScene {
     this.temperature = now.temperature_f
   }
 
+  lie(snow: boolean) {
+    this.snowLies = snow
+  }
+
   // The camera fits the room to the view as it was first covered after the canvas took its size, and keeps that frame
   // through later changes in what covers it (cards, the Today panel, a phone's sheets, Arrange), panning only when he
   // would be hidden. A sheet open at the side, such as the Shop or the Shed on a laptop, slides the room clear of it.
@@ -692,8 +708,8 @@ export class InteriorScene {
     this.overhead.fog = this.look.fog
     this.overhead.gloom = this.look.storm * 0.6
     this.sky.tick(dt, sun, this.overhead, windEast(this.look), still)
-    const hedgeColor = mixed(this.hedgeMaterial.color, HEDGE, sun)
-    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), this.look.snow * 0.75)
+    const hedgeColor = mixed(this.hedgeMaterial.color, this.hedgeTones, sun)
+    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), (this.snowLies ? 1 : this.look.snow) * 0.75)
     this.rainMaterial.opacity = Math.min(1, this.look.rain * 1.1)
     this.snowMaterial.opacity = this.look.snow
     if (still) return
@@ -813,6 +829,7 @@ export function startInterior(
       scene.setFarm(next)
     }),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
+    bridge.on('set-ground', (ground) => scene.lie(lies(ground))),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.plants.visit(potId, kind, care)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => potIds.forEach((potId) => scene.plants.visit(potId, kind, care))),

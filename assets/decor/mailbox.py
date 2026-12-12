@@ -47,14 +47,14 @@ for k in range(14):
     outer = k % 2
     a = tau * k / 14 + pick.uniform(-.12, .12)
     base = Vector((cos(a) * .05, .005, sin(a) * .05))
-    rise = pick.uniform(.3, .45) if outer else pick.uniform(.7, .95)
+    rise = pick.uniform(.5, .7) if outer else pick.uniform(.75, .95)
     box.leaf(base, Vector((cos(a), rise, sin(a))), pick.uniform(.18, .21) if outer else pick.uniform(.14, .16), *LEAF, part="Sway",
              outline=species.BROAD, spokes=6, rings=2, width=1.2, droop=.12)
 for k in range(7):
     a = .35 + (pi - .7) * k / 6 + pick.uniform(-.15, .15)
     r = pick.uniform(.08, .12)
     foot = Vector((cos(a) * .05, .02, sin(a) * .05))
-    head = Vector((cos(a) * r, .14 + pick.uniform(0, .06), sin(a) * r))
+    head = Vector((cos(a) * r, .14 + pick.uniform(0, .06) + (.09 if k % 3 == 1 else 0), sin(a) * r))
     box.tube([foot, (foot + head) / 2, head], [.004, .0035, .003], STEM, sides=4, part="Sway")
     box.flower(head, Vector((cos(a) * .5, 1, sin(a) * .5)), .045, PETAL, HEART, part="Sway", petals=9, width=.45, cup=.1, detail=1)
 

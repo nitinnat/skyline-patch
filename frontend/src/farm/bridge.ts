@@ -106,7 +106,7 @@ type Events = {
   'set-view-inset': ViewInset
   'set-sky-gap': SkyGap
   veiled: boolean
-  'scene-lost': boolean
+  'scene-context': 'lost' | 'gone' | 'back'
   'pot-long-press': number
   'sheet-pot': number | null
   'sheet-today': boolean
@@ -125,7 +125,7 @@ type Events = {
   'leave-building': null
   'door-at': { x: number; y: number; angle: number | null; clear: ScreenBox } | null
   'doors-at': Point[]
-  'yards-at': ScreenBox[]
+  'yards-at': Point[][]
   'walk-out': null
   'place-changed': Place
   'set-furnish-mode': FurnishMode | null
@@ -197,7 +197,7 @@ const listeners: Listeners = {
   'set-view-inset': new Set(),
   'set-sky-gap': new Set(),
   veiled: new Set(),
-  'scene-lost': new Set(),
+  'scene-context': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
   'sheet-decoration': new Set(),

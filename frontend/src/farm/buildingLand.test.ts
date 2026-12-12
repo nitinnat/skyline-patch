@@ -9,9 +9,8 @@ import type { Stage } from '../world'
 import { modelFiles } from '../world/modelFiles'
 import { now, runMotion } from '../world/motion'
 import { only } from '../world/season'
-import { loadBuildingModels } from './buildingModels'
+import { loadBuildingModels, PAINTED } from './buildingModels'
 import { FarmScene3D } from './FarmScene3D'
-import { TINT } from './farmModels'
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -78,7 +77,7 @@ test('with the models failing to load, the farm goes on drawing the buildings bu
   await loadBuildingModels()
 
   expect(AUTHORED.map(standing)).toEqual(before)
-  expect(before.map((model) => painted(model, TINT))).toEqual([[], [], []])
+  expect(before.map((model) => painted(model, PAINTED))).toEqual([[], [], []])
   expect(before.every((model) => model.children.length > 3)).toBe(true)
   expect(warned.mock.calls.map(([message]) => message).sort()).toEqual(AUTHORED.map((name) => `[buildingModels] Could not load ${name}`).sort())
 })
@@ -100,7 +99,7 @@ test('a model that failed to load is asked for again by the next farm, and the f
 
   expect(asks()).toBe(asked + AUTHORED.length + 1)
   const { standing } = mount()
-  for (const name of AUTHORED) expect(painted(standing(name), TINT)).toHaveLength(2)
+  for (const name of AUTHORED) expect(painted(standing(name), PAINTED)).toHaveLength(2)
 })
 
 test('the first land of a page that waited for the models draws the authored buildings, and none built in code', async () => {
@@ -113,7 +112,7 @@ test('the first land of a page that waited for the models draws the authored bui
   expect(standing('shop').children).toHaveLength(5)
   expect(standing('cottage').children).toHaveLength(4)
   for (const name of AUTHORED) {
-    expect(painted(standing(name), TINT)).toHaveLength(2)
+    expect(painted(standing(name), PAINTED)).toHaveLength(2)
     expect(lights(standing(name))).toHaveLength(1)
   }
 })
@@ -128,10 +127,10 @@ test('tearing the farm down frees the authored buildings, and the next farm draw
   first.scene.dispose()
   scenes.length = 0
 
-  models.forEach((model, i) => expect([...resourcesOf(model)].filter((resource) => !freed[i].has(resource))).toEqual([TINT]))
+  models.forEach((model, i) => expect([...resourcesOf(model)].filter((resource) => !freed[i].has(resource))).toEqual([PAINTED]))
   const asked = asks()
   const second = mount()
-  for (const name of AUTHORED) expect(painted(second.standing(name), TINT)).toHaveLength(2)
+  for (const name of AUTHORED) expect(painted(second.standing(name), PAINTED)).toHaveLength(2)
   expect(asks()).toBe(asked)
 })
 
@@ -139,7 +138,7 @@ test('an upgrade to the authored cottage is raised on its own, then the cottage 
   serveBuildings()
   await loadBuildingModels()
   const { scene, stage, standing } = mount()
-  const body = (model: THREE.Object3D) => painted(model, TINT).filter((mesh) => mesh.layers.isEnabled(0))
+  const body = (model: THREE.Object3D) => painted(model, PAINTED).filter((mesh) => mesh.layers.isEnabled(0))
   const before = standing('cottage')
   const start = now()
 

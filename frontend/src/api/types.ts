@@ -775,6 +775,7 @@ export interface PairedDevice {
   name: string
   created_at: string
   last_seen: string
+  expired: boolean
 }
 
 export interface UpgradeHomeOut {
