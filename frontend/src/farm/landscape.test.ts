@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { FarmOut, LandscapeTile } from '../api/types'
 import { demoFarm, demoLandFarm } from '../test/handlers'
 import { blockedTiles, findPath, freeForDecoration, stepFrom, surfaceAt } from './grid'
-import { canLandscape, changes, edgesBetween, pathLinks, priceOf, tilesBetween } from './landscape'
+import { canLandscape, changes, edgesBetween, farmPathLinks, PATH_PIECES, PIECE_LINKS, pathLinks, pathPiece, priceOf, tilesBetween, turnLinks } from './landscape'
 
 const laidWith = (...landscape: LandscapeTile[]): FarmOut => ({ ...demoFarm, landscape })
 const tile = (x: number, y: number, kind: string, layer: LandscapeTile['layer'] = 'ground'): LandscapeTile => ({ x, y, layer, kind })
@@ -74,6 +74,32 @@ test('a path tile joins the paths laid beside it and the farm path, at corners a
   expect(pathLinks(farm, { x: 10, y: 7 })).toEqual({ up: true, right: false, down: true, left: false })
   expect(pathLinks(farm, { x: 10, y: 8 })).toEqual({ up: true, right: true, down: false, left: false })
   expect(pathLinks(farm, { x: 11, y: 8 })).toEqual({ up: false, right: false, down: false, left: true })
+})
+
+test.each(PATH_PIECES)('a farm path tile joined as the %s piece is laid with it, turned to fit, whichever way it faces', (piece) => {
+  for (const turn of [0, 1, 2, 3]) {
+    const links = turnLinks(PIECE_LINKS[piece], turn)
+    const laid = pathPiece(links)
+
+    expect(laid.piece).toBe(piece)
+    expect(laid.turns).toContain(turn)
+    for (const fit of laid.turns) expect(turnLinks(PIECE_LINKS[piece], fit)).toEqual(links)
+  }
+})
+
+test("the farm's path runs on through its doors, gates and the paths laid off it, and is kerbed on every other side", () => {
+  const at = (farm: FarmOut, x: number, y: number) => pathPiece(farmPathLinks(farm, { x, y }))
+
+  expect(at(demoFarm, 2, 6)).toEqual({ piece: 'end', turns: [3] })
+  expect(at(demoFarm, 3, 6)).toEqual({ piece: 'straight', turns: [1, 3] })
+  expect(at(demoFarm, 5, 5)).toEqual({ piece: 'straight', turns: [0, 2] })
+  expect(at(demoFarm, 5, 6)).toEqual({ piece: 'tee', turns: [0] })
+  expect(at(demoFarm, 8, 6)).toEqual({ piece: 'tee', turns: [2] })
+  expect(at(demoFarm, 27, 6)).toEqual({ piece: 'corner', turns: [1] })
+  expect(farmPathLinks(demoFarm, { x: 8, y: 7 })).toEqual({ up: true, right: false, down: true, left: false })
+  const offshoot = laidWith(tile(10, 7, 'stone_path'), tile(12, 7, 'gravel'))
+  expect(at(offshoot, 10, 6)).toEqual({ piece: 'tee', turns: [2] })
+  expect(at(offshoot, 12, 6)).toEqual({ piece: 'straight', turns: [1, 3] })
 })
 
 test('hedges and scenery plants stop the gardener; edging and painted ground do not', () => {

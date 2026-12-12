@@ -7,7 +7,8 @@ from kit import IRON, Piece, lit, mix, rgb
 # The balcony's pieces, each a node of its own that the game lays at the yard's real size. Every piece is in tiles, in
 # the game's frame, the middle of its tile at the origin: deck planks one to four tiles long and half a tile wide; the
 # fascia that shows the deck's thickness along an edge tile and its corner; three paver tiles for the walkway and the kerb
-# at its edge to the grass; the railing's post and its span one tile long; the gate; and the name board with its stand.
+# at its edge to the grass; the railing's post and its span one tile long; the gate; the name board with its stand; and
+# the farm path's pieces, laid in setts between the same kerbs.
 DECK = (rgb(0xc29462), rgb(0xd8ab78))
 FASCIA = rgb(0xa8794c)
 POST = rgb(0x8e6240)
@@ -16,6 +17,7 @@ SPINDLE = rgb(0xa77a50)
 DARK = rgb(0x6b4a2f)
 STONE = (rgb(0xb9a98e), rgb(0xa8987f), rgb(0xc4b49a), rgb(0xb0a18a))
 KERB = rgb(0xa89b87)
+SETT = (rgb(0x9c8e78), rgb(0x8f8270), rgb(0xa89983), rgb(0x958876))
 MOSS = (.4, .45, .3)
 
 TOP, GROOVE = .052, .02
@@ -87,10 +89,10 @@ kit.box((LIP, TOP + .016, LIP), (.5 + LIP / 2, (TOP - .004) / 2, .5 + LIP / 2), 
 
 # A walkway tile of stones laid in sand, each a little proud of the joints between them and not quite square or level,
 # each its own tone, the joints dark and a little mossy.
-def stone(x0, z0, x1, z1):
-    color = lit(pick.choice(STONE), pick.uniform(.92, 1.06))
+def stone(x0, z0, x1, z1, palette=STONE, gap=.026):
+    color = lit(pick.choice(palette), pick.uniform(.92, 1.06))
     seed = pick.uniform(0, 6)
-    gap, low = .026, .003
+    low = .003
     corners = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
     inner = [(x + (gap if x == x0 else -gap) + pick.uniform(-.008, .008), z + (gap if z == z0 else -gap) + pick.uniform(-.008, .008))
              for x, z in corners]
@@ -187,6 +189,75 @@ kit.box((W + .1, .05, DEEP + .1), (0, H / 2 + .025, 0), lit(POST, .9), bevel=.01
 plate = (W / 2 - .07, H / 2 - .07, DEEP / 2 + .002)
 kit.face([(-plate[0], -plate[1], plate[2]), (plate[0], -plate[1], plate[2]), (plate[0], plate[1], plate[2]), (-plate[0], plate[1], plate[2])],
          [(1, 1, 1)] * 4, part="Sign", weather=False)
+
+
+# The farm path's pieces, in setts between kerbs like the walkway's, two of each. A piece is named for the sides of its
+# tile the path runs out of, counted round from +z: 0 is +z, 1 is +x, 2 is -z and 3 is -x. Its other sides are kerbed,
+# and where it runs out of two sides that meet, a square end of kerb stands in the corner between them, so the kerbs
+# of the tiles beside it stop against something. A straight run is laid in courses across it, broken joint on broken
+# joint; a junction in a square of setts, with a band of them across each side it runs out of.
+EDGE = .5 - KERB_W
+SETT_GAP = .014
+PATHS = {"End": {2}, "Straight": {0, 2}, "Corner": {1, 2}, "Tee": {1, 2, 3}, "Cross": {0, 1, 2, 3}}
+
+
+def side(k):
+    return Matrix.Rotation(k * pi / 2, 3, "Y")
+
+
+def sett(k, x0, z0, x1, z1):
+    a, b = side(k) @ Vector((x0, 0, z0)), side(k) @ Vector((x1, 0, z1))
+    stone(*(round(v, 6) for v in (min(a.x, b.x), min(a.z, b.z), max(a.x, b.x), max(a.z, b.z))), SETT, SETT_GAP)
+
+
+def courses(z0, z1, rows):
+    depth = (z1 - z0) / rows
+    width = 2 * EDGE / 3
+    for row in range(rows):
+        joints = (1, 2) if row % 2 == 0 else (.5, 1.5, 2.5)
+        edges = [-EDGE, *(-EDGE + width * k + pick.uniform(-.015, .015) for k in joints), EDGE]
+        for x0, x1 in zip(edges, edges[1:]):
+            sett(0, x0, z0 + row * depth, x1, z0 + (row + 1) * depth)
+
+
+def lines(count):
+    return [-EDGE + 2 * EDGE * k / count + (pick.uniform(-.015, .015) if 0 < k < count else 0) for k in range(count + 1)]
+
+
+def nub(k):
+    at = side(k) @ Vector((EDGE + KERB_W / 2, .0085, EDGE + KERB_W / 2))
+    kit.box((KERB_W, .057, KERB_W), at, KERB, bevel=.01, skip=("-y",), shade=(.82, 1.06), weather=False)
+
+
+for name, open_sides in PATHS.items():
+    kerbed = {0, 1, 2, 3} - open_sides
+    for variant in range(2):
+        kit.layer = f"Path{name}{variant}"
+        if name == "Straight":
+            courses(-.5, .5, 4)
+        elif name == "End":
+            courses(-.5, EDGE, 4)
+        else:
+            xs, zs = lines(4), lines(4)
+            for x0, x1 in zip(xs, xs[1:]):
+                for z0, z1 in zip(zs, zs[1:]):
+                    sett(0, x0, z0, x1, z1)
+            for k in sorted(open_sides):
+                edges = lines(3)
+                for x0, x1 in zip(edges, edges[1:]):
+                    sett(k, x0, EDGE, x1, .5)
+        for k in sorted(kerbed):
+            start = -EDGE if (k - 1) % 4 in kerbed else -.5
+            extrude([start, (start + .5) / 2, .5], kerb_profile, kerb_paint, spin=side(k))
+        for k in sorted(open_sides):
+            if (k + 1) % 4 in open_sides:
+                nub(k)
+
+# Where the path comes through the railing, the walkway's kerb along its +z edge gives way to the path's, and only its
+# two square ends stand, against the kerbs either side.
+kit.layer = "KerbGap"
+nub(3)
+nub(0)
 
 kit.layer = None
 kit.export()
