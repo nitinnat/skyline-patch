@@ -4,7 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelFiles } from '../world/modelFiles'
 
 // The authored trees, built by `assets/trees/rebuild.sh`: a file a kind, holding a mesh for each variant in each look,
-// and a coarser `light` one of each, which stands in the woods off the map and casts the shadow of the full one on it.
+// a coarser `light` one of each, which stands in the woods off the map and casts the shadow of the full one on it, and
+// a `far` one, the full one less every face the camera never sees, which the map draws zoomed out.
 export const TREE_KINDS = {
   broadleaf: { variants: 3, looks: ['summer', 'spring', 'autumn', 'bare'] },
   conifer: { variants: 3, looks: ['evergreen'] },
@@ -19,7 +20,7 @@ export const treeKey = <K extends TreeKind>(kind: K, variant: number, look: Tree
 export const treeKeys = () =>
   Object.entries(TREE_KINDS).flatMap(([kind, { variants, looks }]) =>
     Array.from({ length: variants }, (_, variant) => variant).flatMap((variant) =>
-      looks.flatMap((look) => ['', '-light'].map((far) => `${kind}/${variant + 1}-${look}${far}`)),
+      looks.flatMap((look) => ['', '-light', '-far'].map((detail) => `${kind}/${variant + 1}-${look}${detail}`)),
     ),
   )
 
