@@ -15,7 +15,7 @@ const page = () =>
     </QueryClientProvider>,
   )
 
-test('the record is kept by year, newest first, and by season, each year with its totals', async () => {
+test('the record is kept by year, newest first, and by season, each year with its totals and every row with its place', async () => {
   page()
 
   const year = within(await screen.findByRole('region', { name: '2026' }))
@@ -26,10 +26,10 @@ test('the record is kept by year, newest first, and by season, each year with it
   expect(year.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent)).toEqual(['Summer', 'Spring'])
   const spring = within(year.getByRole('region', { name: 'Spring 2026' }))
   expect(spring.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
-    'BasilApr 28 to May 304harvests',
+    'BasilApr 28 to May 30Front yard4harvests',
     'RadishApr 30 to May 12Vegetable bed, harvested whole May 122harvests',
   ])
-  expect(within(year.getByRole('region', { name: 'Summer 2026' })).getByRole('listitem')).toHaveTextContent('TomatoJun 121harvest')
+  expect(within(year.getByRole('region', { name: 'Summer 2026' })).getByRole('listitem')).toHaveTextContent('TomatoJun 12Front yard1harvest')
 })
 
 test('a plant since removed stays, marked with where it grew and when it went, and opens nothing', async () => {

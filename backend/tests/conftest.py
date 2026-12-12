@@ -6,15 +6,19 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
+from app.catalogue.router import PLANTS
 from app.config import settings
 from app.db import Base, SessionLocal
 from app.deps import get_http, get_now, get_session
+from app.garden.router import PLACES
 from app.gate import REQUEST_HEADER
 from app.local_tls import ensure_local_tls
 from app.main import app
 from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
+from app.outside import INATURALIST, OPEN_METEO
 from app.pairing.access import INGRESS_HEADER, codes
 from app.towns.lookup import get_towns
+from app.weather.router import TIMEZONES
 from app.weather.service import current_cache, retry_at
 from tests.fakes import HANDLERS, TOWNS, WEATHER_HOST, forecast, open_meteo, refuse
 
@@ -50,6 +54,10 @@ def forget_process_state():
     retry_at.clear()
     current_cache.clear()
     codes.__init__()
+    for budget in (OPEN_METEO, INATURALIST):
+        budget.__init__()
+    for lookups in (PLACES, PLANTS, TIMEZONES):
+        lookups.kept.clear()
 
 
 @pytest.fixture(autouse=True)

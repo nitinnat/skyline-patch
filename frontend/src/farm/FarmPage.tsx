@@ -146,6 +146,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     (message: string, coins = 0) => add({ kind: 'toast', id: performance.now(), message, coins }),
     [add],
   )
+  const fail = useCallback(
+    (message: string) => add({ kind: 'toast', id: performance.now(), message, coins: 0, failed: true }),
+    [add],
+  )
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const editing = mode.kind === 'arranging'
@@ -171,6 +175,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'
   const furnish = useFurnish(farm, scene.place, {
     onToast: show,
+    onFail: fail,
     onShop: () => dispatch({ type: 'open', overlay: { kind: 'shop', tab: 'cottage' } }),
     onGarden: () => dispatch({ type: 'edit' }),
   })
@@ -314,7 +319,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       observer.disconnect()
       window.removeEventListener('resize', report)
     }
-  }, [scene.generation, panelShown, pillShown, editing, cover])
+  }, [scene.generation, panelShown, pillShown, editing, cover, inside])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()
@@ -714,7 +719,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               onSnap: () => {
                 play('tap')
                 bridge.emit('snap-postcard', (shot) =>
-                  shot ? snapPostcard(shot, 'manual') : show("Couldn't take the picture, try again in a moment."),
+                  shot ? snapPostcard(shot, 'manual') : fail("Couldn't take the picture, try again in a moment."),
                 )
               },
             }}
@@ -736,7 +741,16 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       )}
       <LookCloser />
-      {current?.kind === 'toast' && <Toast key={current.id} message={current.message} coins={current.coins} cover={cover} onDone={next} />}
+      {current?.kind === 'toast' && (
+        <Toast
+          key={current.id}
+          message={current.message}
+          coins={current.coins}
+          failed={current.failed}
+          cover={cover}
+          onDone={next}
+        />
+      )}
       {current?.kind === 'level' && (
         <LevelUpCard
           key={current.level}
@@ -746,7 +760,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
-      {!inside && !editing && <LandTags land={farm.land} />}
+      {!inside && !editing && <LandTags land={farm.land} level={farm.level} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}

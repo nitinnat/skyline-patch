@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, computed_field
 
@@ -7,6 +7,7 @@ from app.catalogue.harvest import Harvest, ends_with_harvest, growth_of, harvest
 from app.farm.catalogue import unlocked_between
 from app.garden.growth_model import Footing
 from app.garden.schemas import Note, Out, PlantLook, Progress
+from app.ids import RowId
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
 from app.quests.outlook import NoteKind
@@ -124,6 +125,12 @@ class TodayOut(Out):
 class WaterIn(BaseModel):
     answer: Literal["watered", "soil_wet"]
     note: Note | None = None
+
+
+class WaterAllIn(BaseModel):
+    """The water quests the gardener saw on the card, so a pot that came due since is not logged as watered."""
+
+    quest_ids: Annotated[list[RowId], Field(min_length=1, max_length=200)]
 
 
 class CompleteIn(BaseModel):

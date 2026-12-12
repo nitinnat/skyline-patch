@@ -99,13 +99,13 @@ export class FarmCamera {
   private beforeMode: (() => Placed) | null = null
   // The framing the game last aimed the view at, asked again for a new screen shape, until the player moves the view.
   private resting: (() => Placed) | null = null
+  // A passing framing, such as the opening shot's wide one, and the framing it gives way to, which is the view to come
+  // back to while that passing one rests.
+  private passing: { over: (() => Placed) | null; to: () => Placed } | null = null
   private size: { width: number; height: number } | null = null
   private map = { width: 1, depth: 1, yards: [] as Box[] }
 
-  constructor(
-    private readonly view: () => Viewport,
-    private readonly onFirstInset: () => void,
-  ) {}
+  constructor(private readonly view: () => Viewport) {}
 
   setMap(width: number, depth: number, yards: Box[]) {
     this.map = { width, depth, yards }
@@ -398,10 +398,16 @@ export class FarmCamera {
     this.resting = null
   }
 
-  // The view to come back to after a sheet or a run of visits: the framing the view rests on or is easing to, asked
-  // again then, or else the view as it is.
+  // The framing the one the view rests on now gives way to, so a sheet or Arrange opened over it comes back there.
+  givesWayTo(boxes: Boxes) {
+    this.passing = { over: this.resting, to: () => this.framing(boxesOf(boxes)) }
+  }
+
+  // The view to come back to after a sheet or a run of visits: the framing the view rests on or is easing to, or the
+  // one a passing framing gives way to, asked again then, or else the view as it is.
   private back(): () => Placed {
     const here = { focus: { ...this.focus }, distance: this.distance }
+    if (this.passing && this.passing.over === this.resting) return this.passing.to
     return this.resting ?? (() => here)
   }
 
@@ -460,12 +466,13 @@ export class FarmCamera {
   }
 
   // The inset is the whole of what covers the view, panels included. A view at rest stays where it is as a panel opens
-  // or closes, unless it would hide a sheet's pot; following and a glide use the new uncovered area.
+  // or closes, unless it would hide a sheet's pot; following and a glide use the new uncovered area. The first inset
+  // frames again, at once, whatever the view rests on, such as the home view or a yard picked before the HUD measured.
   private placeInset(inset: ViewInset) {
     const first = Object.values(this.inset).every((side) => !side)
     this.inset = inset
     if (this.sheetPot) return this.showSheetPot()
-    if (first && this.mode.kind !== 'follow' && this.mode.kind !== 'pan') this.onFirstInset()
+    if (first && this.mode.kind === 'free' && this.resting) this.aim(this.resting, true)
   }
 
   // One frame. Returns true while the view is where the player or the gardener holds it: at rest, coasting or

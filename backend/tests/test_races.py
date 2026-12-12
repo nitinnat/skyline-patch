@@ -1,5 +1,5 @@
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 import threading
@@ -8,7 +8,8 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.farm import service as farm_service
-from app.garden import router
+from app.garden import router, service
+from app.garden.service import lock_quest_writes
 from app.models import (
     Area,
     CareLog,
@@ -21,6 +22,7 @@ from app.models import (
     Quest,
     QuestKind,
     QuestStatus,
+    Stage,
     Sun,
     WeatherDay,
 )
@@ -29,6 +31,7 @@ from app.quests import router as quests_router
 from app.weather import service as weather_service
 from tests.conftest import DEFAULT_NOW
 from tests.fakes import forecast_body
+from tests.test_beds import bed, plant as plant_bed  # noqa: F401
 
 TODAY = date(2026, 1, 15)
 GARDEN = {"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
@@ -52,16 +55,16 @@ class Held:
         monkeypatch.setattr(module, name, hold)
 
 
-async def waiting_on_a_lock(session) -> bool:
+async def waiting_on_a_lock(session, waiters: int = 1) -> bool:
     """A fresh connection each time: inside one transaction PostgreSQL keeps showing the first look at its activity."""
     waiting = text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
     async with session.bind.connect() as connection:
-        return await connection.scalar(waiting) > 0
+        return await connection.scalar(waiting) >= waiters
 
 
-async def blocked_or_done(session, task: asyncio.Task) -> None:
+async def blocked_or_done(session, task: asyncio.Task, waiters: int = 1) -> None:
     async with asyncio.timeout(5):
-        while not task.done() and not await waiting_on_a_lock(session):
+        while not task.done() and not await waiting_on_a_lock(session, waiters):
             await asyncio.sleep(0.02)
 
 
@@ -290,6 +293,105 @@ async def test_two_sheltering_them_all_at_once_pay_once(client, session, tender_
     assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in protects)
 
 
+async def todays_waters(client) -> list[dict]:
+    return [q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "water"]
+
+
+def water_all(client, waters: list[dict]):
+    return client.post("/api/quests/water/answer-all", json={"quest_ids": [q["id"] for q in waters]})
+
+
+async def test_one_watering_before_watering_them_all_is_paid_once(client, session, tender_pots, monkeypatch):
+    waters = await todays_waters(client)
+
+    one, every = await in_order(
+        session, Held(monkeypatch, "close_and_pay", actions),
+        client.post(f"/api/pots/{waters[1]['pot_id']}/water", json={"answer": "watered"}),
+        water_all(client, waters),
+    )
+
+    assert one.status_code == every.status_code == 200
+    assert one.json()["coins_earned"] == waters[1]["reward_coins"]
+    assert [row["quest_id"] for row in every.json()["answered"]] == [waters[0]["id"], waters[2]["id"]]
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in waters)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_one_watering_after_watering_them_all_is_logged_once_and_paid_nothing(
+    client, session, tender_pots, monkeypatch
+):
+    waters = await todays_waters(client)
+
+    every, one = await in_order(
+        session, Held(monkeypatch, "lock_pots", actions),
+        water_all(client, waters),
+        client.post(f"/api/pots/{waters[1]['pot_id']}/water", json={"answer": "watered"}),
+    )
+
+    assert (every.status_code, one.status_code) == (200, 200)
+    assert len(every.json()["answered"]) == 3
+    assert one.json()["coins_earned"] == 0 and one.json()["message"] == "Logged."
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in waters)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_two_waterings_of_them_all_at_once_pay_once(client, session, tender_pots):
+    waters = await todays_waters(client)
+
+    first, second = await asyncio.gather(water_all(client, waters), water_all(client, waters))
+
+    assert len(first.json()["answered"]) + len(second.json()["answered"]) == 3
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in waters)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_watering_them_all_leaves_out_a_pot_whose_last_plant_was_removed_while_it_waited(
+    client, session, tender_pots, monkeypatch
+):
+    waters = await todays_waters(client)
+    plant_id = await session.scalar(select(Plant.id).where(Plant.pot_id == waters[2]["pot_id"]))
+
+    removed, every = await in_order(
+        session, Held(monkeypatch, "lock_pot"),
+        client.delete(f"/api/plants/{plant_id}", params={"reason": "died"}),
+        water_all(client, waters),
+    )
+
+    assert (removed.status_code, every.status_code) == (204, 200)
+    assert [row["quest_id"] for row in every.json()["answered"]] == [waters[0]["id"], waters[1]["id"]]
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 2
+
+
+async def test_watering_them_all_with_a_bed_while_today_syncs_never_deadlocks(
+    client, session, bed, pot, plant, other_pot, monkeypatch
+):
+    session.add(Plant(pot_id=other_pot.id, care_profile_id=plant.care_profile_id, name="basil", stage=Stage.growing))
+    await session.commit()
+    await plant_bed(client, bed, "tomato", start="plant_out", on=TODAY - timedelta(days=30))
+    waters = sorted(await todays_waters(client), key=lambda quest: quest["pot_id"])
+    assert len(waters) == 3 and waters[0]["title"] == "Water the Vegetable bed"
+    held, start = Held(monkeypatch, "lock_pots", actions), await session.scalar(select(Garden.coins))
+
+    # The bulk answer pauses after its own sync, holding the bed's pot and the first pot. Meanwhile a sync from another
+    # tab takes quest rows until it waits on the last pot's, which an outside transaction holds. Let go, the bulk
+    # answer then waits on the sync for the bed's quest or the first pot's, and the sync goes on through the rest.
+    every = asyncio.create_task(water_all(client, waters[:2]))
+    async with asyncio.timeout(5):
+        await held.taken.wait()
+    async with AsyncSession(session.bind) as other:
+        await other.execute(select(Quest.id).where(Quest.id == waters[2]["id"]).with_for_update())
+        syncing = asyncio.create_task(client.get("/api/today"))
+        await blocked_or_done(session, syncing)
+        held.release.set()
+        await blocked_or_done(session, every, waiters=2)
+    async with asyncio.timeout(10):
+        synced, every = await syncing, await every
+
+    assert (synced.status_code, every.status_code) == (200, 200)
+    assert [row["quest_id"] for row in every.json()["answered"]] == [quest["id"] for quest in waters[:2]]
+    assert await session.scalar(select(Garden.coins)) == start + sum(quest["reward_coins"] for quest in waters[:2])
+
+
 async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
     client, session, garden, pot, plant, frosty_http, monkeypatch
 ):
@@ -314,6 +416,42 @@ async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
 
     assert (removed.status_code, completed.status_code) == (204, 409)
     assert await session.scalar(select(Garden.coins)) == 0
+
+
+async def test_removing_a_pot_while_a_sync_reopens_its_quest_never_deadlocks(
+    client, session, garden, pot, plant, frosty_http, monkeypatch
+):
+    protect = next(q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "protect")
+    await session.execute(update(Quest).where(Quest.kind != QuestKind.water).values(status=QuestStatus.expired))
+    await session.commit()
+    held = Held(monkeypatch, "lock_quests", service)
+
+    # Only Water is open. A sync holds the pot's quests and reopens its Protect. The removal takes the pot and waits for
+    # that sync, then pauses with the quests it locked. A second sync, which locks Protect before Water, starts until
+    # it waits, and then the removal expires the pot's open quests, the reopened Protect among them.
+    async with AsyncSession(session.bind) as first_sync:
+        await lock_quest_writes(first_sync, garden.id)
+        await first_sync.execute(
+            select(Quest.id).where(Quest.pot_id == pot.id).order_by(Quest.kind, Quest.id).with_for_update()
+        )
+        await first_sync.execute(update(Quest).where(Quest.id == protect["id"]).values(status=QuestStatus.open))
+        removing = asyncio.create_task(client.delete(f"/api/pots/{pot.id}"))
+        await blocked_or_done(session, removing)
+        await first_sync.commit()
+    try:
+        async with asyncio.timeout(5):
+            await held.taken.wait()
+        syncing = asyncio.create_task(client.get("/api/today"))
+        await blocked_or_done(session, syncing)
+    finally:
+        held.release.set()
+    async with asyncio.timeout(10):
+        removed, synced = await removing, await syncing
+
+    assert (removed.status_code, synced.status_code) == (204, 200)
+    await client.get("/api/today")
+    open_quests = select(func.count()).select_from(Quest).where(Quest.status == QuestStatus.open)
+    assert await session.scalar(open_quests.where(Quest.pot_id == pot.id)) == 0
 
 
 async def test_watering_a_pot_removed_while_it_waited_is_a_404(client, session, garden, pot, plant, monkeypatch):

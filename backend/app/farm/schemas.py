@@ -125,9 +125,13 @@ class Spot(BaseModel):
     layer: Layer
 
 
+# Every tile edge of a farm with all its land bought is about 4,200 spots; one stroke covers far less.
+MAX_SPOTS = 8192
+
+
 class LandscapeIn(BaseModel):
     kind: str | None
-    spots: list[Spot]
+    spots: list[Spot] = Field(max_length=MAX_SPOTS)
 
 
 class Landscaped(BaseModel):

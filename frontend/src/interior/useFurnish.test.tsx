@@ -16,7 +16,7 @@ afterEach(() => {
 })
 
 const COTTAGE: Place = { kind: 'inside', key: 'cottage', name: 'Cottage' }
-const ways = { onToast: vi.fn(), onShop: vi.fn(), onGarden: vi.fn() }
+const ways = { onToast: vi.fn(), onFail: vi.fn(), onShop: vi.fn(), onGarden: vi.fn() }
 
 function Harness({ farm, place }: { farm: FarmOut; place: Place }) {
   const furnish = useFurnish(farm, place, ways)
@@ -95,6 +95,19 @@ test('a piece dragged in Arrange and let go on free floor is saved there, and Ar
   expect(await screen.findByRole('region', { name: 'Reading armchair' })).toBeInTheDocument()
 })
 
+test('a dragged piece whose drop is refused stays where it was, says so, and never asks for Place', async () => {
+  const { user } = mount()
+  server.use(http.post('/api/farm/furniture/:id/place', () => HttpResponse.json({ detail: 'That spot is taken.' }, { status: 409 })))
+  await user.click(screen.getByRole('button', { name: 'Arrange' }))
+
+  act(() => bridge.emit('furnish-drop', { id: 1, at: { x: 5, y: 3, turns: 1 } }))
+
+  await waitFor(() => expect(ways.onFail).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('stayed where it was')))
+  expect(screen.queryByRole('region', { name: 'Move a piece' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/then Place/)).not.toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Reading armchair' })).toBeInTheDocument()
+})
+
 test('stored pieces are listed inside Arrange and come out from there without the shop', async () => {
   const { modes, user } = mount()
   await user.click(screen.getByRole('button', { name: 'Arrange' }))
@@ -119,7 +132,7 @@ test('a piece bought or brought out says Cancel, like a move, and nowhere to go 
   expect(bar.getByText('No free floor for it right now.')).toBeInTheDocument()
 })
 
-test('a piece missing from the farm cancels its placing and says so, leaving no bar and no placing behind', () => {
+test('a piece missing from the farm cancels its placing and says so as a failure, leaving no bar and no placing behind', () => {
   const { modes } = mount()
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
@@ -127,7 +140,8 @@ test('a piece missing from the farm cancels its placing and says so, leaving no 
 
   expect(screen.queryByRole('region', { name: 'Place a piece' })).not.toBeInTheDocument()
   expect(modes).toHaveBeenLastCalledWith(null)
-  expect(ways.onToast).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Arrange'))
+  expect(ways.onFail).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Arrange'))
+  expect(ways.onToast).not.toHaveBeenCalled()
   warn.mockRestore()
 })
 

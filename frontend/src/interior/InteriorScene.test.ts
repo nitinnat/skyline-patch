@@ -18,7 +18,7 @@ import { extent, roomAt } from './plan'
 import { DIRECTIONS, type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
-import { FOV, screenOf as shownAt } from '../farm/follow'
+import { FOV, HERO_TALL, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
 import { BENCH_TOP } from '../greenhouse/interior'
 
@@ -314,7 +314,8 @@ test.each(['cottage', 'shed', 'shop'] as const)('on a phone held upright the %s 
 
   expect(top).toBeGreaterThan(PHONE_INSET.top)
   expect(bottom).toBeLessThan(844 - PHONE_INSET.bottom)
-  expect((bottom - top) / (844 - PHONE_INSET.top - PHONE_INSET.bottom)).toBeGreaterThan(0.75)
+  expect((bottom - top) / (844 - PHONE_INSET.top - PHONE_INSET.bottom)).toBeGreaterThan(0.85)
+  expect(pixelOf(framing, PHONE, { x: width / 2, y: HERO_TALL, z: 0.5 }).y).toBeGreaterThan(PHONE_INSET.top)
 })
 
 test.each([

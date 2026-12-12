@@ -169,11 +169,14 @@ const nearPot = ({ x, z }: THREE.Vector3) => ({
 })
 const HOME_LABEL = 3
 const ROOF_TOP = 4.4
+// The top of a yard's gate sign, the tallest thing on its fence line.
+const YARD_TOP = 1.35
 const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
 const landAt = new THREE.Vector3()
 const doorAt = new THREE.Vector3()
+const boxAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
@@ -312,12 +315,7 @@ export class FarmScene3D implements Surface {
     this.view = canvas.getBoundingClientRect()
     this.resize = new ResizeObserver(() => (this.view = canvas.getBoundingClientRect()))
     this.resize.observe(canvas)
-    this.camera = new FarmCamera(
-      () => this.view,
-      () => {
-        if (!this.shot) this.frameHome()
-      },
-    )
+    this.camera = new FarmCamera(() => this.view)
     this.walker = new HeroWalker(
       farmGround(farm, this.blocked),
       pointOf(farm.layout.spawn),
@@ -1047,10 +1045,13 @@ export class FarmScene3D implements Surface {
   }
 
   // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
-  // while the stake is off the canvas. Where each building's door is goes with it, so the page keeps tags off the doors.
+  // while the stake is off the canvas. Where each building's door and each yard are go with it, so the page keeps tags
+  // off them; a yard's box runs from its fence out to its gate sign, a tile beyond.
   private placeLandTags() {
     const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(doorAt.set(x + door, 0, z + d / 2)))
     bridge.emit('doors-at', doors)
+    const yards = this.farm.layout.yards.map(({ x, y, w, h }) => ({ x: x - 1, y: y - 2, w: w + 2, h: h + 3 }))
+    bridge.emit('yards-at', yards.map((yard) => this.screenBox(yard, YARD_TOP)))
     for (const [key, { stake }] of this.wild) {
       const anchor = stake.getWorldPosition(landAt).setY(1.6)
       const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)
@@ -1667,6 +1668,16 @@ export class FarmScene3D implements Surface {
 
   private plantOf(potId: number, plantId: number) {
     return this.models.get(potId)?.children.find(({ userData }) => userData.plantId === plantId)
+  }
+
+  // The screen box round a stretch of ground and everything on it up to `top`.
+  private screenBox({ x, y, w, h }: Box, top: number) {
+    const corners = [x, x + w].flatMap((cx) =>
+      [y, y + h].flatMap((cz) => [0, top].map((cy) => this.toClient(boxAt.set(cx, cy, cz)))),
+    )
+    const xs = corners.map((corner) => corner.x)
+    const ys = corners.map((corner) => corner.y)
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
   }
 
   private toClient(point: THREE.Vector3) {
