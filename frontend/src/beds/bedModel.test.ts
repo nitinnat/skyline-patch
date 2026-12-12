@@ -217,3 +217,24 @@ test('in snow the crops of a bed under its frost cover are drawn clear, and thos
   expect(leavesOf(covered).map((leaf) => snowOn(leaf, scene))).toEqual(leavesOf(covered).map(() => 0))
   weather.dispose()
 })
+
+test('in snow the soil and frame of a bed under its frost cover stay clear, in one finish however often it is covered', () => {
+  const farm = plantedBeds(demoFarm)
+  const frame = (sheltered: boolean, models = new BedModels()) => {
+    const found = build({ ...farm, pots: farm.pots.map((pot) => ({ ...pot, sheltered })) }, models).getObjectByName('bed-frame')
+    assert(found instanceof THREE.Mesh)
+    return found
+  }
+  const open = frame(false)
+  const covered = frame(true)
+  const { scene, weather } = snowedOn(open, covered)
+
+  expect(snowOn(open, scene)).toBeGreaterThan(0.5)
+  expect(snowOn(covered, scene)).toBe(0)
+  weather.dispose()
+
+  const models = new BedModels()
+  const finishes = [true, false, true, false, true].map((sheltered) => frame(sheltered, models).material)
+  expect(new Set(finishes).size).toBe(2)
+  models.dispose()
+})

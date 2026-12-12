@@ -233,12 +233,17 @@ const shareOf = (plants: number) => 2 ** Math.round(Math.log2(THREE.MathUtils.cl
 // from are unchanged.
 export class BedModels {
   private readonly moonlight = { value: 0 }
-  private readonly frameMaterial = Object.assign(TINT.clone(), {
-    onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
-      shader.uniforms.uMoonlight = this.moonlight
-      shader.fragmentShader = moonlit(shader.fragmentShader)
-    },
-    customProgramCacheKey: () => 'bed-moonlit',
+  // The frame with its soil, open to the snow, and its twin for a bed under its frost cover, which snow never dusts.
+  private readonly frames = [false, true].map((sheltered) => {
+    const material = Object.assign(TINT.clone(), {
+      onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
+        shader.uniforms.uMoonlight = this.moonlight
+        shader.fragmentShader = moonlit(shader.fragmentShader)
+      },
+      customProgramCacheKey: () => 'bed-moonlit',
+    })
+    material.userData.sheltered = sheltered
+    return material
   })
   private bodies = new Map<number, { key: string; body: THREE.Group }>()
   private crops = new Map<string, Crop>()
@@ -257,6 +262,7 @@ export class BedModels {
     const tunnel = { length: Math.max(bed.w, bed.h), span: Math.min(bed.w, bed.h), across: bed.w > bed.h }
     this.covers.place(pot.id, body, pot.sheltered, { ...tunnel, rim: FRAME_H, soil: SOIL_Y, top: body.userData.top })
     shelterPlant(body.userData.crops, pot.sheltered)
+    body.userData.frame.material = this.frames[Number(pot.sheltered)]
     group.add(body)
     if (mark) {
       const marker = buildMarker(mark)
@@ -287,12 +293,13 @@ export class BedModels {
     if (kept?.key === key) return kept.body
     if (kept) this.free(kept.body)
     const body = new THREE.Group()
-    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frameMaterial)
+    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frames[0])
     frame.receiveShadow = true
     shadowChild(frame, outlineOf(frame.geometry))
     frame.name = 'bed-frame'
     frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)
+    body.userData.frame = frame
     const lists = new Map<Finish, THREE.BufferGeometry[]>()
     const matrix = new THREE.Matrix4()
     const turn = new THREE.Quaternion()
@@ -360,7 +367,7 @@ export class BedModels {
   dispose() {
     this.bodies.forEach(({ body }) => this.free(body))
     this.crops.forEach((crop) => crop.parts.forEach((geometry) => geometry.dispose()))
-    this.frameMaterial.dispose()
+    this.frames.forEach((material) => material.dispose())
     this.covers.dispose()
     this.bodies.clear()
     this.crops.clear()
