@@ -12,7 +12,7 @@ import { nextWaterDay } from '../farm/comingUp'
 import { LIGHT_LABELS, plantNames } from '../labels'
 import { reducedMotion } from '../world/motion'
 import type { SeasonNow } from '../world/season'
-import { type Answer, type CareEvents, HarvestCard, harvestNow, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
+import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
 import { PhotoInput } from './PhotoInput'
@@ -200,10 +200,12 @@ function PotCare({
             />
           </div>
           <ErrorText error={care.error} />
-          {pot.plants.map((plant) => {
-            const harvest = harvestNow(plant, season)
-            return harvest && <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={harvest} onToast={onToast} />
-          })}
+          {pot.plants.map(
+            (plant) =>
+              plant.harvest_now && (
+                <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={plant.harvest_now} onToast={onToast} />
+              ),
+          )}
           <div className="grid grid-cols-2 gap-x-2">
             <NoteField potId={pot.id} value={draft} onChange={setDraft} onToast={onToast} />
             <PhotoInput potId={pot.id} />

@@ -62,6 +62,8 @@ class PlantToday(PlantLook):
     profile_id: int = Field(validation_alias="care_profile_id")
     expected: str | None = None
     expected_footing: Footing | None = None
+    # The harvest there is to take today, as `harvest_now` decides it.
+    harvest_now: Harvest | None = None
 
     @computed_field
     def harvest(self) -> Harvest | None:

@@ -774,7 +774,7 @@ test('a refused harvest of the lot shows its message once, in the confirm', asyn
 test('a crop with nothing to harvest keeps a plain card', async () => {
   const farm = plantedBeds(demoFarm)
   const pot = todayPot(farm, farm.beds[0])
-  open(farm, farm.beds[0], vi.fn(), { ...pot, plants: pot.plants.map((plant) => ({ ...plant, harvest: null })) })
+  open(farm, farm.beds[0], vi.fn(), { ...pot, plants: pot.plants.map((plant) => ({ ...plant, harvest: null, harvest_now: null })) })
 
   await userEvent.setup().click(square(5, 1))
 

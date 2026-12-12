@@ -151,6 +151,9 @@ export interface TodayPlant extends PlantLooks {
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null
+  // The harvest there is to take today: none from a seedling or a plant standing bare out of season, and fruit once it
+  // flowers unless the plant has harvest months.
+  harvest_now: Harvest | null
   // Whether harvesting the lot ends the plant: never a perennial, or a plant the catalogue does not know.
   harvest_ends: boolean
   // The months a perennial crops in, as the northern hemisphere has them.

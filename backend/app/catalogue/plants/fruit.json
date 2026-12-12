@@ -295,10 +295,12 @@
     },
     "growth": {
       "life": "perennial",
+      "harvest_months": [10, 11],
       "sources": [
-        "https://hort.purdue.edu/newcrop/morton/lemon.html"
+        "https://hort.purdue.edu/newcrop/morton/lemon.html",
+        "https://citrusvariety.ucr.edu/crc2544"
       ],
-      "note": "No timing figures found in reputable sources"
+      "note": "Indian rough lemon ripens Oct-Nov at Riverside, California (UCR)"
     }
   },
   {
@@ -850,11 +852,14 @@
       "life": "perennial",
       "harvest_days": [1095, 1095],
       "flower_months": [2, 3, 4],
+      "harvest_months": [11, 12, 1],
       "sources": [
         "https://hort.purdue.edu/newcrop/morton/citron.html",
-        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/"
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/",
+        "https://citrusvariety.ucr.edu/crc3530",
+        "https://icar.org.in/sites/default/files/2022-06/IH-May-June-2021.pdf"
       ],
-      "note": "Blooms nearly all year, mostly spring (mapped to UF citrus bloom months); trees bear at 3 years old"
+      "note": "Blooms nearly all year, mostly spring; bears at 3 years. Ripe Nov-Jan at Riverside (UCR), Dec-Jan in northeast India (ICAR)"
     }
   },
   {
@@ -3407,10 +3412,12 @@
     "growth": {
       "life": "perennial",
       "germinate_days": [15, 15],
+      "harvest_months": [4, 5],
       "sources": [
-        "https://hort.purdue.edu/newcrop/morton/phalsa.html"
+        "https://hort.purdue.edu/newcrop/morton/phalsa.html",
+        "https://icar.org.in/sites/default/files/2022-06/IH-May-June-2021.pdf"
       ],
-      "note": "Morton gives the fruiting season only as summer; no month-level source found"
+      "note": "Flowers Feb-Mar and the fruit is harvested in Apr-May in India (ICAR)"
     }
   },
   {
@@ -3526,10 +3533,12 @@
     },
     "growth": {
       "life": "perennial",
+      "harvest_months": [9, 10, 2, 3],
       "sources": [
-        "https://gardeningsolutions.ifas.ufl.edu/?p=9279"
+        "https://gardeningsolutions.ifas.ufl.edu/?p=9279",
+        "https://icar.org.in/sites/default/files/2022-06/IH-May-June-2021.pdf"
       ],
-      "note": "UF: fruit from about 3 yr old, peaks ~5 yr; no month-level season found"
+      "note": "UF: fruit from about 3 yr old, peaks ~5 yr. Two fruiting seasons in India, Sep-Oct and Feb-Mar (ICAR)"
     }
   },
   {
@@ -3750,10 +3759,12 @@
     },
     "growth": {
       "life": "perennial",
+      "harvest_months": [7, 8, 9, 10],
       "sources": [
-        "https://extension.usu.edu/yardandgarden/research/goji-in-the-garden.php"
+        "https://extension.usu.edu/yardandgarden/research/goji-in-the-garden.php",
+        "https://www.rhs.org.uk/fruit/goji-berries/grow-your-own"
       ],
-      "note": "USU: blooms late spring, ripe ~35 d after full bloom, fruits mid-summer to late fall; no month-level source"
+      "note": "USU: blooms late spring, ripe ~35 d after full bloom, mid-summer to late fall. RHS: late summer until the first frosts"
     },
     "deciduous": {
       "sources": [

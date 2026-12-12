@@ -13,6 +13,7 @@ from app.beds.rules import emerged_on, with_beds
 from app.beds.store import bed_facts, planting_starts
 from app.catalogue import Entry
 from app.catalogue import get as catalogue_entry
+from app.catalogue.harvest import harvest_now, leafless
 from app.clock import garden_today
 from app.garden.climate import typical_means
 from app.garden.deps import LIVE_PLANTS
@@ -21,7 +22,6 @@ from app.garden.service import lock_quest_writes, lock_quests
 from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus, Stage
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
-from app.season import Season, plant_season
 from app.weather.client import DayWeather
 from app.weather.service import get_weather, stored_days
 
@@ -148,6 +148,7 @@ async def load_pot_facts(
     def plant_facts(plant: Plant, pot: Pot, indoor: bool) -> PlantFacts:
         key = plant.care_profile.catalogue_key
         entry = catalogue_entry(key) if key else None
+        winter = leafless(key, indoor, today, garden.latitude, plant.id)
         return PlantFacts(
             id=plant.id,
             name=plant.name,
@@ -161,11 +162,8 @@ async def load_pot_facts(
             noticed=noticed.get(plant.id),
             outlook=growth_outlook(plant, pot, indoor, entry) if growth else None,
             sprouts_on=sprouts.get(plant.id),
-            bare=entry is not None
-            and entry.deciduous is not None
-            and not indoor
-            and plant.stage is not Stage.dormant
-            and plant_season(today, garden.latitude, plant.id) is Season.winter,
+            bare=winter and plant.stage is not Stage.dormant,
+            harvest=harvest_now(plant, indoor, today, garden.latitude),
         )
 
     pots = await session.execute(
