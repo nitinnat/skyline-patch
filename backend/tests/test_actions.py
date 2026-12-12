@@ -287,6 +287,12 @@ async def test_water_needs_a_known_answer(client, session, plant):
     assert await logs(session) == [] and await coins(session) == 0
 
 
+@pytest.mark.parametrize("note", ["a\x00b", "a\x07b"], ids=["NUL", "BEL"])
+async def test_a_note_with_a_control_character_is_refused(client, session, plant, note):
+    assert (await water(client, note=note)).status_code == 422
+    assert await logs(session) == [] and await coins(session) == 0
+
+
 async def test_completing_twice_pays_once(client, plant):
     q = next(q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "look_in")
     await client.post(f"/api/quests/{q['id']}/complete", json={"answer": "looks_good"})

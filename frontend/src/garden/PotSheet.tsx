@@ -66,6 +66,7 @@ export function NoteField({
             Note (optional)
             <textarea
               rows={2}
+              maxLength={1000}
               value={value}
               onChange={(event) => onChange(event.target.value)}
               placeholder="Yellow lower leaves, new buds..."

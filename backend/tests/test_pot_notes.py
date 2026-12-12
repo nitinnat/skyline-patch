@@ -37,7 +37,7 @@ async def test_a_note_names_no_plant_in_a_pot_of_several(client, session, pot, p
     session.add(Plant(pot_id=pot.id, care_profile_id=plant.care_profile_id, name="mint", stage=plant.stage))
     await session.commit()
 
-    await note(client, pot.id)
+    assert (await note(client, pot.id)).status_code == 201
 
     assert await session.scalar(select(CareLog.plant_id)) is None
 
@@ -45,7 +45,7 @@ async def test_a_note_names_no_plant_in_a_pot_of_several(client, session, pot, p
 async def test_the_note_heads_the_pots_history(client, session, pot, plant):
     await add_log(session, pot, LogAction.watered, timedelta(hours=1))
 
-    await note(client, pot.id)
+    assert (await note(client, pot.id)).status_code == 201
     history = (await client.get(f"/api/pots/{pot.id}/history")).json()
 
     assert [(entry["action"], entry["note"], entry["plant_name"]) for entry in history] == [
@@ -59,7 +59,7 @@ async def test_a_note_pays_nothing_and_leaves_quests_and_watering_alone(client, 
     await session.commit()
     before = await open_quests(client)
 
-    await note(client, pot.id)
+    assert (await note(client, pot.id)).status_code == 201
 
     assert (await session.execute(select(Garden.coins, Garden.xp))).one() == (0, 0)
     assert await session.scalar(select(Quest.status).where(Quest.kind == QuestKind.water)) is QuestStatus.open
@@ -73,13 +73,13 @@ async def test_a_note_pays_nothing_and_leaves_quests_and_watering_alone(client, 
 async def test_a_note_is_not_the_pots_last_care(client, session, pot):
     await add_log(session, pot, LogAction.watered, timedelta(hours=1))
 
-    await note(client, pot.id)
+    assert (await note(client, pot.id)).status_code == 201
     [farm_pot] = (await client.get("/api/farm")).json()["pots"]
 
     assert farm_pot["last_care"] == {"action": "watered", "created_at": "2026-01-15T17:00:00Z"}
 
 
-@pytest.mark.parametrize("body", [{"note": ""}, {"note": " \n\t "}, {"note": "a" * 1001}, {"note": None}, {}, {"note": 7}])
+@pytest.mark.parametrize("body", [{"note": ""}, {"note": " \n\t "}, {"note": "a" * 1001}, {"note": "a\x00b"}, {"note": "a\x07b"}, {"note": None}, {}, {"note": 7}])
 async def test_a_bad_note_is_refused(client, session, pot, body):
     assert (await client.post(f"/api/pots/{pot.id}/note", json=body)).status_code == 422
     assert await session.scalar(select(func.count()).select_from(CareLog)) == 0

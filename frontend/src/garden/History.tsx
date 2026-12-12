@@ -93,7 +93,7 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
                 </p>
                 <p className="text-xs font-semibold text-ink-soft">{dayLabel(entry.created_at, day, timezone)}</p>
               </div>
-              {entry.action !== 'stage_changed' && entry.action !== 'grew' && entry.note && <p className="text-ink-soft">{entry.note}</p>}
+              {entry.action !== 'stage_changed' && entry.action !== 'grew' && entry.note && <p className="break-words text-ink-soft">{entry.note}</p>}
               {entry.photo_url && (
                 <a href={entry.photo_url} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
                   <img
