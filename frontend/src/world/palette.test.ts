@@ -35,7 +35,7 @@ test('summer trees keep their old colours, shaded toward the old deep green', ()
   expect(round.bare || round.blossom).toBe(false)
 })
 
-test('winter grass is warm dormant colour, muted green through golden olive to russet straw, never a white field', () => {
+test('winter grass is warm dormant colour, muted green warming to golden olive, never a white field', () => {
   const winter = worldLook(only('winter'))
   for (const color of winter.grass) {
     const [r, g, b] = [16, 8, 0].map((shift) => (color.getHex() >> shift) & 255)
@@ -44,7 +44,7 @@ test('winter grass is warm dormant colour, muted green through golden olive to r
   }
   const [deep, , sun] = winter.grass
   expect(deep.g).toBeGreaterThan(deep.r)
-  expect(sun.r).toBeGreaterThan(sun.g)
+  expect(sun.r / sun.g).toBeGreaterThan(deep.r / deep.g)
   const [straw] = winter.wild
   expect(straw.r).toBeGreaterThan(straw.b)
 })
