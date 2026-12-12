@@ -2,7 +2,7 @@ import logging
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.beds.models import BedPlanting, RaisedBed
 from app.beds.rules import BedFacts, Start, bed_water_due, emerged_on, keeping_moist, with_beds
@@ -17,6 +17,7 @@ from tests.test_farm_api import LEVEL_FOUR_XP, coins, farm, give, place, store
 
 TODAY = date(2026, 1, 15)
 SPOT = (10, 20)
+BED_POT = "This pot is the whole vegetable bed. Resize the bed, or put it away from Arrange."
 
 
 async def buy_bed(client, session, key: str = "veg_bed_4x4") -> OwnedDecoration:
@@ -451,6 +452,37 @@ async def test_a_bed_stays_a_bed_and_is_never_removed_in_setup(client, session, 
     assert kind.status_code == 422 and kind.json() == {"detail": "A vegetable bed stays a bed."}
     assert removed.status_code == 409
     assert await session.scalar(select(Area.removed_at).where(Area.id == area_id)) is None
+
+
+async def test_a_beds_pot_is_never_removed_or_changed_so_the_bed_can_always_be_planted(client, session, bed):
+    pot_id = (await bed_of(client, bed))["pot_id"]
+
+    removed = await client.delete(f"/api/pots/{pot_id}")
+    cut = await client.patch(f"/api/pots/{pot_id}", json={"w": 1, "h": 1})
+
+    assert removed.status_code == 409 and removed.json() == {"detail": BED_POT}
+    assert cut.status_code == 409 and cut.json() == {"detail": BED_POT}
+    pot = await session.get(Pot, pot_id)
+    assert (pot.removed_at, pot.w, pot.h) == (None, 4, 4)
+    assert (await plant(client, bed, "lettuce")).status_code == 201
+
+
+async def test_a_bed_whose_pot_is_gone_is_not_offered_for_planting(client, session, bed):
+    pot_id = (await bed_of(client, bed))["pot_id"]
+    await session.execute(update(Pot).where(Pot.id == pot_id).values(removed_at=DEFAULT_NOW))
+    await session.commit()
+
+    assert (await farm(client))["beds"] == []
+    assert (await plant(client, bed, "lettuce")).status_code == 404
+
+
+async def test_a_bed_in_the_shed_is_not_planted(client, session, bed):
+    assert (await store(client, bed)).status_code == 200
+
+    refused = await plant(client, bed, "lettuce")
+
+    assert refused.status_code == 409 and refused.json() == {"detail": "Put the bed on the farm before planting in it."}
+    assert await session.scalar(select(func.count()).select_from(BedPlanting)) == 0
 
 
 async def test_arrange_moves_a_planted_bed_with_its_plantings(client, session, bed):
