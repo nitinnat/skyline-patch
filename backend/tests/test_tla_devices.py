@@ -18,18 +18,21 @@ from tests.tla_requests import follow, whole_requests
 GRAPH = Path(__file__).parent / "devices.tla.json"
 IDLE, LIFE = 2, 3
 TICK = SEEN_EVERY
+ANSWERS = {200: "admitted", 401: "refused"}
 
 
 class Phone:
     def __init__(self, laptop, phone, session, set_now) -> None:
         self.laptop, self.phone, self.session, self.set_now = laptop, phone, session, set_now
         self.now = DEFAULT_NOW
+        self.answer = "none"
 
     async def reset(self, _start: dict) -> None:
         await self.session.execute(delete(PairedDevice))
         await self.session.commit()
         self.phone.cookies.clear()
         self.now = DEFAULT_NOW
+        self.answer = "none"
         self.set_now(self.now)
 
     async def step(self, action: dict) -> None:
@@ -42,17 +45,17 @@ class Phone:
             self.now += TICK
             self.set_now(self.now)
         else:
-            assert (await self.phone.get("/api/pairing/devices")).status_code in (200, 401)
+            self.answer = ANSWERS[(await self.phone.get("/api/pairing/devices")).status_code]
 
     async def view(self) -> dict:
         token = self.phone.cookies.get(COOKIE)
         seen = select(PairedDevice.created_at, PairedDevice.last_seen)
         row = token and (await self.session.execute(seen.where(PairedDevice.token_hash == token_hash(token)))).one_or_none()
         if not row:
-            return {"paired": False, "age": 0, "since": 0}
+            return {"paired": False, "age": 0, "since": 0, "answer": self.answer}
         created_at, last_seen = row
         age, since = (self.now - created_at) // TICK, (self.now - last_seen) // TICK
-        return {"paired": True, "age": min(age, LIFE), "since": min(since, IDLE)}
+        return {"paired": True, "age": min(age, LIFE), "since": min(since, IDLE), "answer": self.answer}
 
 
 @pytest.fixture
@@ -66,4 +69,4 @@ async def test_a_paired_device_follows_the_spec(client, phone, session, set_now,
 
     replayed = await follow(whole_requests(load(GRAPH)), device.reset, device.step, device.view)
 
-    assert replayed["states"] >= 9 and replayed["transitions"] >= 25 and replayed["replays"] >= 36 and replayed["ignored"] >= 11
+    assert replayed["states"] >= 19 and replayed["transitions"] >= 60 and replayed["replays"] >= 76 and replayed["ignored"] >= 16
