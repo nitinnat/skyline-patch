@@ -1,6 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from enum import StrEnum
 
 from app.models import PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
@@ -180,12 +181,24 @@ def protect_reason(pot: PotFacts, weather: Weather, today: date) -> tuple[int, s
     return plant_id, found[plant_id][1]
 
 
+class Limit(StrEnum):
+    cold = "cold"
+    heat = "heat"
+    wind = "wind"
+
+
+def exceeded(plant: PlantFacts, day: DayWeather) -> dict[Limit, float]:
+    """Each of the plant's limits the day goes past, and by how much."""
+    over = {
+        Limit.cold: plant.min_temp_f - day.temp_min_f,
+        Limit.heat: day.temp_max_f - plant.max_temp_f,
+        Limit.wind: day.wind_gust_mph - plant.max_wind_mph,
+    }
+    return {limit: by for limit, by in over.items() if by > 0}
+
+
 def within_limits(plant: PlantFacts, day: DayWeather) -> bool:
-    return (
-        day.temp_min_f >= plant.min_temp_f
-        and day.temp_max_f <= plant.max_temp_f
-        and day.wind_gust_mph <= plant.max_wind_mph
-    )
+    return not exceeded(plant, day)
 
 
 def bring_out_ready(pot: PotFacts, weather: Weather, today: date) -> bool:

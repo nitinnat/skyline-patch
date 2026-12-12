@@ -9,6 +9,7 @@ import { arrowKeys, tabStop } from '../components/ui'
 import { keysOf } from '../labels'
 import { type SeasonNow, seasonLabel } from '../world/season'
 import { sunPhase } from '../world/sun'
+import { DaysAhead } from './DaysAhead'
 import { type Choice, CHOICE_LABELS } from './weatherChoice'
 
 const CONDITION_LABELS: Record<Condition, string> = {
@@ -251,6 +252,7 @@ export function WeatherSheet({
         <Row label="Season" value={seasonLabel(season)} />
       </dl>
       {isLive && today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
+      <DaysAhead today={today?.day} live={isLive} />
       <button
         type="button"
         className="pressable flex min-h-11 items-center gap-3 rounded-card bg-cream p-3 text-left shadow-chip ring-1 ring-line"

@@ -189,6 +189,18 @@ export type Condition =
   | 'storm'
   | 'unknown'
 
+export type OutlookNoteKind = 'cold' | 'heat' | 'wind' | 'rain'
+
+export interface OutlookDay extends Weather {
+  day: string
+  sky: Condition | null
+  notes: { kind: OutlookNoteKind; text: string }[]
+}
+
+export interface Outlook {
+  days: OutlookDay[]
+}
+
 export interface WeatherNow {
   condition: Condition
   temperature_f: number | null

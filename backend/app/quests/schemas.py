@@ -9,6 +9,8 @@ from app.garden.growth_model import Footing
 from app.garden.schemas import Note, Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
+from app.quests.outlook import NoteKind
+from app.weather.conditions import Condition
 
 
 class GardenToday(Out):
@@ -21,6 +23,23 @@ class WeatherToday(Out):
     temp_max_f: float
     precip_in: float
     wind_gust_mph: float
+
+
+class OutlookNote(Out):
+    kind: NoteKind
+    text: str
+
+
+class OutlookDay(WeatherToday):
+    """`sky` is null when the forecast did not say."""
+
+    day: date
+    sky: Condition | None
+    notes: list[OutlookNote]
+
+
+class OutlookOut(BaseModel):
+    days: list[OutlookDay]
 
 
 class PlantToday(PlantLook):
