@@ -215,6 +215,23 @@ test("the game does not start until the Shop's authored pieces have answered for
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
 })
 
+test('the game does not start until the balcony kit has answered for its model', async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/yards/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/yards/balcony.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
 test('a game that fails to load says so, and Try again loads it', async () => {
   loadGame(() => {
     throw new Error('offline')
@@ -659,9 +676,9 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
 
   expect(screen.getByRole('heading', { name: 'Shed' })).toBeInTheDocument()
   expect(rows('Shed')).toEqual([
-    expect.stringMatching(/^BenchBy the .+MovePut away$/),
     'LanternIn the shedPlace',
     'SofaIn the shed, for the cottagePlace',
+    expect.stringMatching(/^BenchBy the .+MovePut away$/),
   ])
 })
 

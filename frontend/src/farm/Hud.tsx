@@ -51,7 +51,7 @@ const TILE_CONDITIONS: Record<Exclude<Choice, 'live'>, string> = {
   windy: 'windy',
 }
 
-// Tall enough for the header and the row of skies, so the farm stays in view while the sky changes.
+// Tall enough for the header and the way back from a chosen sky, so the farm stays in view under it.
 const WEATHER_COMPACT = '17rem'
 
 const skyTile = (night: boolean) =>
@@ -152,8 +152,10 @@ export function WeatherSheet({
   onLocation,
   onClose,
   onCover,
+  live,
   ...props
 }: ChipProps & {
+  live: WeatherNow | undefined
   season: SeasonNow
   onChoose: (choice: Choice) => void
   onLocation: () => void
@@ -198,8 +200,58 @@ export function WeatherSheet({
       onClose={onClose}
       onCover={onCover}
     >
+      {!isLive && (
+        <div className="flex items-center justify-between gap-3 rounded-card bg-coin-soft py-1.5 pr-1.5 pl-3.5 ring-1 ring-coin/40">
+          <p className="min-w-0 text-sm font-bold">
+            Sky preview: <span className="font-extrabold">{CHOICE_LABELS[choice]}</span>
+          </p>
+          <button
+            type="button"
+            className="pressable min-h-11 shrink-0 rounded-[0.8rem] bg-cream px-3.5 text-sm font-extrabold shadow-chip ring-1 ring-line"
+            onClick={() => onChoose('live')}
+          >
+            Back to live weather
+          </button>
+        </div>
+      )}
+      <section aria-labelledby="weather-today" aria-describedby="weather-today-note" className="grid gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
+          <h3 id="weather-today" className="text-sm font-extrabold">
+            Today
+          </h3>
+          <p id="weather-today-note" className="text-xs font-bold whitespace-nowrap text-ink-soft">
+            {isLive ? 'Live, in °F' : 'The real weather, not the chosen sky'}
+          </p>
+        </div>
+        <dl className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
+          {live?.wind_mph != null && <Row label="Wind" value={`${Math.round(live.wind_mph)} mph`} />}
+          {forecast ? (
+            <>
+              <Row
+                label="Temperature"
+                value={`High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`}
+              />
+              <Row label="Rain" value={`${forecast.precip_in.toFixed(2)} in`} />
+              <Row label="Gusts" value={`${Math.round(forecast.wind_gust_mph)} mph`} />
+            </>
+          ) : (
+            <Row label="Forecast" value="Unavailable" />
+          )}
+          <Row label="Season" value={seasonLabel(season)} />
+        </dl>
+        {today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
+      </section>
+      <DaysAhead today={today?.day} live={isLive} />
       {/* A scrolling row as a grid item of its own collapses while the compact sheet clips the content. */}
-      <div role="group" aria-label="Weather on the farm" className="min-w-0">
+      <div role="group" aria-labelledby="weather-sky" aria-describedby="weather-sky-note" className="min-w-0">
+        <div className="mb-2 grid gap-0.5 px-1">
+          <h3 id="weather-sky" className="text-sm font-extrabold">
+            Sky on the farm
+          </h3>
+          <p id="weather-sky-note" className="text-xs font-bold text-ink-soft">
+            Only changes how the farm looks and records nothing. Your quests still follow the real weather.
+          </p>
+        </div>
         <div
           className={
             '-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pt-0.5 pb-1 [scrollbar-width:none] ' +
@@ -222,7 +274,7 @@ export function WeatherSheet({
             >
               <span className={`size-11 rounded-[0.8rem] ${skyTile(option === 'live' && night)}`}>
                 {option === 'live' ? (
-                  <ConditionIcon condition={now?.condition ?? 'clear'} night={night} size={32} />
+                  <ConditionIcon condition={live?.condition ?? 'clear'} night={night} size={32} />
                 ) : (
                   <Sky choice={option} condition={TILE_CONDITIONS[option]} night={false} size={32} />
                 )}
@@ -234,25 +286,6 @@ export function WeatherSheet({
           ))}
         </div>
       </div>
-      <dl className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
-        {now?.wind_mph != null && <Row label="Wind" value={`${Math.round(now.wind_mph)} mph`} />}
-        {isLive &&
-          (forecast ? (
-            <>
-              <Row
-                label="Today"
-                value={`High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`}
-              />
-              <Row label="Rain" value={`${forecast.precip_in.toFixed(2)} in`} />
-              <Row label="Gusts" value={`${Math.round(forecast.wind_gust_mph)} mph`} />
-            </>
-          ) : (
-            <Row label="Today" value="Forecast unavailable" />
-          ))}
-        <Row label="Season" value={seasonLabel(season)} />
-      </dl>
-      {isLive && today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
-      <DaysAhead today={today?.day} live={isLive} />
       <button
         type="button"
         className="pressable flex min-h-11 items-center gap-3 rounded-card bg-cream p-3 text-left shadow-chip ring-1 ring-line"

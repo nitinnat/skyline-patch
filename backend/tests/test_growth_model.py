@@ -143,10 +143,12 @@ def test_a_date_in_a_later_year_names_the_year():
     )
 
 
-def test_a_seasonal_line_names_only_the_month():
+def test_a_seasonal_line_names_the_month_and_a_later_year_as_the_other_lines_do():
     found = outlook(LEMON, Stage.growing, SOWN, date(2026, 3, 10), {}, 40)
-
     assert expected_line(found, Stage.blooming, True, date(2026, 3, 10)) == "fruit around November"
+
+    found = outlook(LEMON, Stage.growing, SOWN, date(2026, 12, 10), {}, 40)
+    assert expected_line(found, Stage.blooming, True, date(2026, 12, 10)) == "picking time, until around February 2027"
 
 
 def test_a_pepper_in_a_cold_december_is_not_promised_fruit_before_the_spring_warmth():

@@ -17,7 +17,8 @@ vi.mock('../world/motion', () => ({
 
 const FULL = 2
 const POT = 1
-const TUNNEL: Tunnel = { length: 8, span: 4, rim: 1, soil: 0.8, top: 2, across: false }
+// The spec reads only how far a cover is unrolled, so the tunnel is as small as one gets: each replay builds its cloth.
+const TUNNEL: Tunnel = { length: 1, span: 1, rim: 1, soil: 0.8, top: 2, across: false }
 const EARLY_S = 0.1
 const MID_S = 0.001
 const LATE_S = 10
@@ -38,7 +39,7 @@ function view({ reduced, path }: Run): State {
   }
   // A build draws every bed still there, then sweeps the covers of the ones that are gone.
   const build = (sheltered?: boolean) => {
-    if (sheltered !== undefined) covers.place(POT, body, sheltered, TUNNEL)
+    if (sheltered !== undefined) covers.place(POT, body, sheltered, TUNNEL, () => {})
     covers.sweep()
   }
   const cover = () => body.getObjectByName('bed-cover')

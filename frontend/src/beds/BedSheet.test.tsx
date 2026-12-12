@@ -800,7 +800,7 @@ test('a bed of sixteen plantings opens its journals under the bed’s name and s
   expect(panel.getByText('16 plantings · 200 plants')).toBeInTheDocument()
   const rows = within(panel.getByRole('region', { name: 'Plants' })).getAllByRole('button')
   expect(rows).toHaveLength(16)
-  expect(rows[0]).toHaveAccessibleName('Tomato Growing · 2 plants · Jan 10')
+  expect(rows[0]).toHaveAccessibleName('Tomato Growing · 2 plants · Jan 10, Rows 1 to 2, column 1')
   expect(rows[0]).toHaveAttribute('aria-expanded', 'false')
   expect(stagePickers()).toHaveLength(0)
   expect(panel.queryByRole('region', { name: /harvest$/ })).toBeNull()
@@ -812,13 +812,28 @@ test('a bed of sixteen plantings opens its journals under the bed’s name and s
 
   await user.click(rows[6])
   expect(rows[0]).toHaveAttribute('aria-expanded', 'false')
-  expect(rows[6]).toHaveAccessibleName('Radish 32 plants over 2 squares · Sown Jan 10')
+  expect(rows[6]).toHaveAccessibleName('Radish 32 plants over 2 squares · Sown Jan 10, Rows 1 to 2, column 7')
   expect(stagePickers()).toHaveLength(1)
   expect(panel.getByRole('radiogroup', { name: 'Radish stage' })).toBeInTheDocument()
   expect(panel.getByRole('region', { name: 'Radish harvest' })).toBeInTheDocument()
 
   await user.click(rows[6])
   expect(stagePickers()).toHaveLength(0)
+})
+
+test('plantings of one crop alike in all else are told apart by the squares each covers', async () => {
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[0])
+  const panel = await journals(userEvent.setup())
+  const tomatoes = within(panel.getByRole('region', { name: 'Plants' }))
+    .getAllByRole('button')
+    .filter((row) => row.textContent?.startsWith('Tomato'))
+
+  expect(tomatoes.map((row) => row.textContent)).toEqual(
+    ['Rows 1 to 2, column 1', 'Rows 1 to 2, column 2', 'Rows 3 to 4, column 1', 'Rows 3 to 4, column 2'].map(
+      (squares) => `Tomato Growing · 2 plants · Jan 10, ${squares}`,
+    ),
+  )
 })
 
 test('the bed’s watering and its shelter switch sit above the plants, and the switch shelters the bed’s pot', async () => {
@@ -834,7 +849,8 @@ test('the bed’s watering and its shelter switch sit above the plants, and the 
   open(farm, bed)
   const user = userEvent.setup()
   const panel = await journals(user)
-  const shelter = panel.getByRole('switch', { name: 'Sheltered' })
+  const shelter = panel.getByRole('switch', { name: 'Frost cover' })
+  expect(shelter).toHaveAccessibleDescription('Laid over the whole bed.')
   const plants = panel.getByRole('region', { name: 'Plants' })
 
   for (const above of [panel.getByRole('group', { name: 'Water the Vegetable bed' }), shelter])
@@ -895,7 +911,7 @@ test('a planting cleared from its row leaves the list, and a bed cleared of its 
 
   await clear()
   await waitFor(() => expect(rows()).toHaveLength(1))
-  expect(rows()[0]).toHaveAccessibleName('Tomato Growing · 2 plants · Jan 10')
+  expect(rows()[0]).toHaveAccessibleName('Tomato Growing · 2 plants · Jan 10, Rows 1 to 2, column 2')
   expect(rows()[0]).toHaveFocus()
   await clear()
 
@@ -965,7 +981,7 @@ test('the bed’s history shows its latest two entries, and a key press shows al
   const entries = () => within(list).queryAllByRole('listitem').map((item) => within(item).getByText(/^Entry/).textContent)
 
   await waitFor(() => expect(entries()).toEqual(['Entry 10', 'Entry 9']))
-  const more = panel.getByRole('button', { name: 'Show all 10' })
+  const more = panel.getByRole('button', { name: 'Show 8 more' })
   expect(more).toHaveAttribute('aria-expanded', 'false')
   expect(more).toHaveAttribute('aria-controls', list.id)
 

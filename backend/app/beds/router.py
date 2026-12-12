@@ -9,6 +9,7 @@ from app.beds.schemas import BedOut, CropOut, PlantingIn
 from app.beds.service import plant_squares
 from app.beds.spacing import crops, spacing
 from app.deps import current_garden, get_now, get_session
+from app.ids import RowId
 from app.models import Garden
 
 router = APIRouter(prefix="/beds")
@@ -21,7 +22,7 @@ def list_crops() -> list[dict[str, Any]]:
 
 @router.post("/{decoration_id}/plantings", response_model=BedOut, status_code=201)
 async def plant(
-    decoration_id: int,
+    decoration_id: RowId,
     body: PlantingIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),

@@ -18,6 +18,7 @@ export function claimShot(timezone: string, now = new Date()) {
 
 // The wide framing holds for a moment, then the camera glides on to the home framing, which keeps re-aiming as the HUD
 // around it changes. `step` says once the shot is over: landed home, or ended the moment anything else aims the camera.
+// The wide framing gives way to home, so a sheet or Arrange opened during the hold comes back home, not to the wide shot.
 export class OpeningShot {
   private hold = HOLD_SECONDS
   private goal: FarmCamera['goal']
@@ -27,6 +28,7 @@ export class OpeningShot {
     private readonly home: Boxes,
   ) {
     this.goal = camera.goal
+    camera.givesWayTo(home)
   }
 
   step(dt: number) {

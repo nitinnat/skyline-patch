@@ -548,6 +548,26 @@ test.each([
   expect(heard.at(-1)).toBe(yard.area_id)
 })
 
+test('a yard picked before the HUD first says what it covers stays picked once it does', () => {
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+  const { scene, stage } = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  scene.frameHome()
+  const yard = demoFarm.layout.yards.find(({ area_id }) => area_id !== heard.at(-1))
+  if (!yard) throw new Error('the farm has one yard')
+  scene.focusYard(yard.area_id)
+  run(scene, 8)
+
+  scene.setInset({ left: 0, right: 0, top: 110, bottom: 160 })
+  run(scene, 8)
+
+  const chosen = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  chosen.scene.setInset({ left: 0, right: 0, top: 110, bottom: 160 })
+  chosen.scene.focusYard(yard.area_id)
+  run(chosen.scene, 8)
+  expect(viewAt(stage).distanceTo(viewAt(chosen.stage))).toBeLessThan(0.05)
+})
+
 test.each([
   ['Overview', (scene: FarmScene3D) => scene.overview()],
   ['Find me', (scene: FarmScene3D) => scene.findHero()],
@@ -1150,6 +1170,21 @@ test('a bought pond hovers over a free two by two near the view, lands where it 
   expect(play.mock.calls.filter(([name]) => name === 'place')).toHaveLength(1)
   expect(ghost.parent).toBeNull()
   expect(water()).toHaveLength(1)
+})
+
+test('a decoration placed from inside a building is previewed in the view he walks back out to', () => {
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  const theatre = { canvas, stage: fakeStage, dispose() {} }
+  const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
+  const aim = listen('place-aim')
+  const door = pointOf(demoFarm.layout.shop.door)
+  const where = { latitude: 40, longitude: -100, timezone: 'America/Chicago' }
+  const view = { current: { focus: { x: door.x + 0.5, z: door.y + 2 }, distance: 14, inset: { left: 0, right: 0, top: 0, bottom: 0 } } }
+  offs.push(startFarm(theatre, structuredClone(demoFarm), where, { editing: false, placing: { id: 2, at: null, turns: 0 }, season, at: door, view }))
+
+  const [[{ at }]] = aim.mock.calls
+  expect(Math.hypot(at.x - door.x, at.y - door.y)).toBeLessThan(6)
 })
 
 test('a tap moves the ghost to that spot and says whether it fits there; it never walks and never saves', () => {

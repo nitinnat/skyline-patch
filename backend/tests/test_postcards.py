@@ -8,9 +8,7 @@ from sqlalchemy import func, select
 from app.config import settings
 from app.models import Garden, Postcard
 from tests.conftest import DEFAULT_NOW
-
-JPEG = b"\xff\xd8\xff\xe0" + bytes(64)
-WEBP = b"RIFF" + (36).to_bytes(4, "little") + b"WEBP" + bytes(28)
+from tests.photos import JPEG, WEBP
 
 
 async def send(client, body: bytes = WEBP, content_type: str = "image/webp", **fields: str):

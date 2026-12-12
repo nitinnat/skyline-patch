@@ -37,13 +37,14 @@ type Trip = 'idle' | 'asking' | 'going'
 
 interface Ways {
   onToast: (message: string) => void
+  onFail: (message: string) => void
   onShop: () => void
   onGarden: () => void
 }
 
 // The furniture's side of the page: placing a bought or stored piece inside the cottage, and arranging what is there.
 // It talks to the cottage over the bridge and hands the page one bar for the space above the dock.
-export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGarden }: Ways) {
+export function useFurnish(farm: FarmOut, here: Place, { onToast, onFail, onShop, onGarden }: Ways) {
   const client = useQueryClient()
   const [state, send] = useReducer(placementStep<Spot>, IDLE)
   const [storedOpen, setStoredOpen] = useState(false)
@@ -51,15 +52,21 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGard
   const inside = here.kind === 'inside' && here.key === 'cottage'
   const where = here.kind === 'inside' ? here.key : 'farm'
   const settled = () => client.invalidateQueries({ queryKey: keys.farm })
+  // A piece dropped from a drag saves at once, so one refused stays where it was rather than waiting for Place.
   const place = useMutation({
-    mutationFn: ({ id, at }: { id: number; at: Spot }) => api.placePiece(id, { interior: 'cottage', ...at }),
+    mutationFn: ({ id, at }: { id: number; at: Spot; dropped?: boolean }) =>
+      api.placePiece(id, { interior: 'cottage', ...at }),
     onSuccess: async () => {
       await settled()
       send({ type: 'placed' })
     },
-    onError: () => {
+    onError: (_, { dropped }) => {
       play('deny')
       send({ type: 'refused' })
+      if (dropped) {
+        send({ type: 'cancel' })
+        onFail("Couldn't set it down there, so it stayed where it was.")
+      }
       settled()
     },
   })
@@ -99,7 +106,7 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGard
         send({ type: 'start', id, turns: at.turns })
         send({ type: 'aim', at, fits: true })
         send({ type: 'place' })
-        save({ id, at })
+        save({ id, at, dropped: true })
       }),
     ]
     return () => offs.forEach((off) => off())
@@ -112,8 +119,8 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGard
     if (state.kind !== 'aim' || pieceOf(farm, state.id)) return
     console.warn(`[useFurnish] piece ${state.id} is missing from the farm, so placing it is cancelled`)
     send({ type: 'cancel' })
-    onToast("Couldn't find that piece just now. Look for it in Arrange or the shop's Cottage tab.")
-  }, [state, farm, onToast])
+    onFail("Couldn't find that piece just now. Look for it in Arrange or the shop's Cottage tab.")
+  }, [state, farm, onFail])
   useEffect(() => bridge.emit('set-arranging', state.kind === 'arranging'), [state.kind])
   useEffect(() => bridge.emit('piece-shown', picked), [picked])
   useEffect(() => {

@@ -6,11 +6,17 @@ import { SHADOW_ONLY } from '../world/light'
 import { DECOR, decoration, loadDecorModels } from './decorModels'
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel, isFurniture } from './furnitureModels'
-import type { Baked } from './livingModels'
+import { type Baked, MOVE } from './livingModels'
+import { builtSeasonal, isSeasonal, SEASONAL, seasonalModel } from './seasonalModels'
 
 beforeEach(serveDecor)
 
 const FURNISHED: FurnitureKey[] = ['mailbox', 'garden_chair', 'watering_can_stand']
+// The authored pieces drawn in the living decorations' shared layers, beside the code-built model each replaces.
+const LIVING = [
+  ...FURNISHED.map((key) => ({ key, built: () => builtFurniture(key), drawn: () => furnitureModel(key) })),
+  ...SEASONAL.filter((key) => DECOR.some((decor) => decor === key)).map((key) => ({ key, built: () => builtSeasonal(key), drawn: () => seasonalModel(key) })),
+]
 
 // How far each face of a piece's box may move from the code-built one's, so a placed piece stays on its tile.
 const REACH = 0.1
@@ -33,7 +39,10 @@ function cost(model: THREE.Object3D) {
 }
 
 // The same for a piece of furniture, which draws in the living decorations' shared layers.
-const bakedCost = ({ solid, detail, shadow }: Baked) => ({ view: triangles(solid) + triangles(detail), triangles: triangles(solid) + triangles(detail) + triangles(shadow) })
+function bakedCost({ solid, detail, shadow, glass, ember }: Baked) {
+  const view = triangles(solid) + triangles(detail) + triangles(glass) + triangles(ember)
+  return { view, triangles: view + triangles(shadow) }
+}
 
 function bakedBox({ solid, detail }: Baked) {
   const box = new THREE.Box3()
@@ -50,7 +59,7 @@ function expectSameFootprint(was: THREE.Box3, is: THREE.Box3) {
     for (const axis of ['x', 'y', 'z'] as const) expect(Math.abs(is[corner][axis] - was[corner][axis]), `${corner}.${axis}`).toBeLessThan(REACH)
 }
 
-test.each(DECOR.filter((key) => !isFurniture(key)))('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
+test.each(DECOR.filter((key) => !isFurniture(key) && !isSeasonal(key)))('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
   expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
   const glow = new Glow()
   const built = builtDecoration(key, glow)
@@ -70,20 +79,32 @@ test.each(DECOR.filter((key) => !isFurniture(key)))('the authored %s stands wher
   else expect(shadows.map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
 
-test.each(FURNISHED)('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
-  const built = builtFurniture(key)
+test.each(LIVING)('the authored $key stands where the code-built one did and costs no more to draw', async ({ key, built: build, drawn }) => {
+  const built = build()
   await loadDecorModels()
-  const authored = furnitureModel(key)
+  const authored = drawn()
 
   const [before, after] = [bakedCost(built), bakedCost(authored)]
   console.info(`[budget] ${key}: ${before.view} + ${before.triangles - before.view} triangles built in code; ${after.view} + ${after.triangles - after.view} authored`)
   expect(authored).not.toBe(built)
-  expect(furnitureModel(key), 'every placement shares the one model').toBe(authored)
+  expect(drawn(), 'every placement shares the one model').toBe(authored)
   expect(after.triangles).toBeLessThanOrEqual(before.triangles)
   expect(after.view).toBeLessThanOrEqual(before.view + 1500)
+  expect(Math.abs(authored.height - built.height), 'the tap target stands as tall').toBeLessThan(REACH)
   expectSameFootprint(bakedBox(built), bakedBox(authored))
-  for (const layer of [authored.solid, authored.detail])
+  for (const layer of ['detail', 'glass', 'ember', 'pool'] as const) if (authored[layer]) expect(built[layer], `the built ${key} draws a ${layer} layer`).not.toBeNull()
+  for (const layer of [authored.solid, authored.detail, authored.glass, authored.ember])
     if (layer) expect(Object.keys(layer.attributes).sort()).toEqual(Object.keys(built.solid.attributes).sort())
+})
+
+test('the authored brazier burns in the fire layer and lights a pool, and the evergreen hangs lamp glass', async () => {
+  await loadDecorModels()
+  const { ember, pool, glass } = seasonalModel('brazier')
+
+  expect(ember?.getAttribute('aMove').getW(0)).toBe(MOVE.flame)
+  expect(pool).not.toBeNull()
+  expect(glass).toBeNull()
+  expect(seasonalModel('frosted_evergreen').glass).not.toBeNull()
 })
 
 test('two fence sections laid end to end meet with no gap and no overlap', async () => {

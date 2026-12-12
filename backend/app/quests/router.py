@@ -16,14 +16,16 @@ from app.clock import garden_today
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
-from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestStatus
-from app.quests.actions import add_pot_photo, answer_all_protect, complete_quest, pot_history, water_pot
+from app.ids import RowId
+from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.quests.actions import add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, TodayOut, WaterIn, WrapUpOut,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn, WaterIn,
+    WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
 from app.quests.titles import quest_title
@@ -147,7 +149,7 @@ async def read_outlook(
 
 @router.post("/pots/{pot_id}/water", response_model=ActionOut)
 async def water(
-    pot_id: int,
+    pot_id: RowId,
     body: WaterIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
@@ -162,7 +164,7 @@ async def water(
 
 
 @router.post("/quests/protect/answer-all", response_model=AnswerAllOut)
-async def answer_all(
+async def shelter_all(
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
@@ -170,14 +172,29 @@ async def answer_all(
 ) -> AnswerAllOut:
     synced = await sync_quests(session, garden, now, http)
     await session.commit()
-    result = await answer_all_protect(session, garden, synced, now)
+    result = await answer_all(session, garden, synced, QuestKind.protect, now)
+    await session.commit()
+    return result
+
+
+@router.post("/quests/water/answer-all", response_model=AnswerAllOut)
+async def water_all(
+    body: WaterAllIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
+) -> AnswerAllOut:
+    synced = await sync_quests(session, garden, now, http)
+    await session.commit()
+    result = await answer_all_water(session, garden, synced, body, now)
     await session.commit()
     return result
 
 
 @router.post("/quests/{quest_id}/complete", response_model=ActionOut)
 async def complete(
-    quest_id: int,
+    quest_id: RowId,
     body: CompleteIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),

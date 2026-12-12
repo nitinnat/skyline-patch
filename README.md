@@ -102,6 +102,16 @@ docker compose exec backend rm -rf /data/media/.outgoing
 
 If none of this works, the `pre-restore` archive is the last copy: fix what is wrong, then `bin/restore --replace` it.
 
+## Photo locations
+
+Phones write where a photo was taken, the camera and its serial number into the file. The game strips all of that from every photo before storing it, keeping only which way up it goes; a photo it cannot read is refused. Photos stored before that, and photos put back by restoring an older archive, may still carry it. To clean them, once the game runs this version:
+
+1. Back up: `bin/backup`.
+2. See what would change: `bin/clean-photos`. It changes nothing and prints counts only: photos checked, already clean, would clean, could not be read, deleted while it ran, and temporary files an earlier run left behind.
+3. Clean them: `bin/clean-photos --write`. Each photo is written beside itself, read back and checked, then renamed over the original, so a photo is never lost or half written. Running it again changes nothing. A photo deleted while it runs is skipped, and it removes temporary files a stopped run left.
+
+Photos that could not be read are left as they are. Add `--dev` to act on the development stack instead. The archives in `backups/` still hold the old photos; once a fresh `bin/backup` has the cleaned ones, delete or move the older archives if they are kept somewhere that matters.
+
 ## If the upgrade says two gardens exist
 
 A save from before one garden was enforced may hold two (a double tap at first run). The upgrade keeps both, and the game uses the one with the lower id. To keep one:

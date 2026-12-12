@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { boughtBed } from '../beds/layout'
 import { ArmchairIcon, DecorationIcon, GreenhouseIcon, HomeIcon } from '../components/icons'
 
 export type ThumbKind = 'furniture' | 'decoration' | 'home' | 'greenhouse'
@@ -80,7 +81,11 @@ export function PieceThumb({
     >
       {url ? (
         <>
-          <span data-shadow aria-hidden className="absolute inset-x-[28%] bottom-[10%] h-[8%] rounded-full bg-ink/25 blur-[2px]" />
+          <span
+            data-shadow
+            aria-hidden
+            className={`absolute rounded-full bg-ink/25 ${kind === 'decoration' && boughtBed(item) ? 'inset-x-[16%] bottom-[9%] h-[18%] blur-[6px]' : 'inset-x-[28%] bottom-[10%] h-[8%] blur-[2px]'}`}
+          />
           <img src={url} alt="" className="absolute inset-0 size-full object-contain transition-opacity duration-300 starting:opacity-0" />
         </>
       ) : (

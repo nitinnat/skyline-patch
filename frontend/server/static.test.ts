@@ -347,10 +347,11 @@ test('a body sent after "Expect: 100-continue" still reaches the backend', async
   expect(seen.map((received) => received.body)).toEqual(['{"code":"123456"}'])
 })
 
-test('a backend that is down is a 502', async () => {
+test('a backend that is down is a 502, logged without the query', async () => {
   const home = mkdtempSync(`${tmpdir()}/static-down-`)
   writeFileSync(`${home}/index.html`, SHELL)
   const port = await freePort()
+  const warnings: string[] = []
   const lonely = serve({
     root: home,
     dir: home,
@@ -359,14 +360,16 @@ test('a backend that is down is a 502', async () => {
     networkPort: await freePort(),
     host: '127.0.0.1',
     plainNetwork: true,
-    log: quiet,
+    log: { info: () => {}, warn: (message) => warnings.push(message) },
   })
   await lonely.listening
 
-  const answer = await send(port, '/api/garden')
+  const answer = await send(port, '/api/timezone?lat=40.0&lon=-100.0')
   await lonely.close()
 
   expect(answer).toMatchObject({ status: 502, headers: SAME_ORIGIN_ONLY })
+  expect(warnings.filter((warning) => warning.includes('GET /api/timezone did not reach the backend'))).toHaveLength(1)
+  expect(warnings.join('\n')).not.toMatch(/40\.0|100\.0|lat=|lon=/)
 })
 
 test('refuses to start without a build', () => {
