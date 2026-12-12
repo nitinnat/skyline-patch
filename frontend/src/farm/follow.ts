@@ -122,6 +122,9 @@ export function footprint(distance: number, aspect: number, top = 1, fov = FOV, 
 export const RIM = 13
 export const SLACK = 1.5
 export const GIVE = 1
+// Where the ground ends to the north, behind the far woods, and how many tiles before that it lies under a haze that
+// thickens to the colour of the horizon.
+export const HORIZON = { edge: -RIM, haze: 7 }
 
 // Where the view's centre may rest at this distance, so the whole screen shows the world. What lies past the far woods
 // shows under the haze, so the HUD across the top of the screen, down to the row `top` (ndc), may cover it: every part

@@ -328,18 +328,14 @@ export function buildShell(plan: InteriorPlan, finishes: Finishes) {
 }
 
 // One mesh of a quad per pane, `inset` in front of the glass, for the sky, the rain and the snow seen through it.
-export function paneQuads(panes: Pane[], inset: number, material: THREE.Material, shade?: (y: number) => THREE.Color) {
+export function paneQuads(panes: Pane[], inset: number, material: THREE.Material) {
   const quads = panes
     .filter(({ shown }) => shown)
-    .map(({ centre, width, height, turn }) => {
-      const quad = new THREE.PlaneGeometry(width, height, 1, 4)
-      if (shade) {
-        const position = quad.attributes.position
-        const colors = Array.from({ length: position.count }, (_, i) => shade(position.getY(i) / height + 0.5).toArray()).flat()
-        quad.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-      }
-      return quad.applyMatrix4(new THREE.Matrix4().makeRotationY(turn).setPosition(centre).multiply(new THREE.Matrix4().makeTranslation(0, 0, inset)))
-    })
+    .map(({ centre, width, height, turn }) =>
+      new THREE.PlaneGeometry(width, height).applyMatrix4(
+        new THREE.Matrix4().makeRotationY(turn).setPosition(centre).multiply(new THREE.Matrix4().makeTranslation(0, 0, inset)),
+      ),
+    )
   const mesh = new THREE.Mesh(quads.length ? mergeGeometries(quads) : new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)), material)
   mesh.visible = quads.length > 0
   quads.forEach((quad) => quad.dispose())

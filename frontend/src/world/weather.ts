@@ -372,6 +372,9 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     get look() {
       return look.now
     },
+    get sky() {
+      return sky
+    },
     dispose() {
       stopTick?.()
       stage.scene.remove(group)
