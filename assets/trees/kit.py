@@ -155,7 +155,7 @@ class Tree:
 
     # A lobe of leaves: a lumpy ball of `detail` squashed to `radii`, a few of its points pulled out into tufts that
     # catch the light. Its paint and its normals are settled in `shade`, once every lobe is known.
-    def puff(self, centre, radii, detail=1, tone=0, hue=(1, 1, 1), lump=.1, tufts=.3):
+    def puff(self, centre, radii, detail=1, tone=0, hue=(1, 1, 1), lump=.07, tufts=.3):
         ball, faces = BALLS[detail]
         spin = Matrix.Rotation(self.random.random() * tau, 3, "Z") @ Matrix.Rotation(self.random.random() * .5, 3, "X")
         size = Vector(radii) if hasattr(radii, "__len__") else Vector((radii, radii, radii * .82))
@@ -164,9 +164,9 @@ class Tree:
         for p in ball:
             out = spin @ p
             tuft = self.random.random() < tufts
-            reach = 1 + lump * (self.random.random() * 2 - 1) + (.16 if tuft else 0)
+            reach = 1 + lump * (self.random.random() * 2 - 1) + (.1 if tuft else 0)
             points.append(centre + Vector((out.x * size.x, out.y * size.y, out.z * size.z)) * reach)
-            tones.append(tone + (.1 if tuft else -.03))
+            tones.append(tone + (.07 if tuft else -.02))
         offset = self._add(points, faces, [None] * len(points), False)
         lobe = len(self.lobes)
         self.lobes.append((centre, size))
@@ -217,7 +217,7 @@ class Tree:
         for index, lobe, tone, hue in self.leaves:
             point = self.points[index]
             sheet = isinstance(lobe, Vector)
-            normal = lobe if sheet else ((point - self.lobes[lobe][0]).normalized() * .65 + (point - middle).normalized() * .35).normalized()
+            normal = lobe if sheet else ((point - self.lobes[lobe][0]).normalized() * .5 + (point - middle).normalized() * .5).normalized()
             normals[index] = tuple(normal)
             crease = 0
             for other, (at, size) in enumerate(self.lobes):
@@ -226,7 +226,7 @@ class Tree:
                     near = Vector((away.x / size.x, away.y / size.y, away.z / size.z)).length
                     crease = max(crease, min(1, max(0, (1.45 - near) / .6)))
             rise = (point.z - low) / max(high - low, .01)
-            light = .52 + .62 * rise ** .9 + .2 * normal.z - .36 * crease + tone + .05 * (self.random.random() - .5)
+            light = .52 + .62 * rise ** .9 + .2 * normal.z - .24 * crease + tone + .05 * (self.random.random() - .5)
             warm = min(1, max(0, (light - .55) / .75))
             wash = mix((.8, .98, 1.2), (1.16, 1.03, .7), warm)
             self.paint[index] = (*(min(1, max(0, light * w * h / 2)) for w, h in zip(wash, hue)), 1)

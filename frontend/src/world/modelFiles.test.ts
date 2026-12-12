@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
+import { loadTreeModels } from '../farm/treeModels'
 import { loadHeroParts } from './hero'
 import { authoredParts, plantModelReady } from './plantModels'
 import { acquireVisitor } from './visitorModels'
@@ -24,6 +25,7 @@ test('a test that serves no models asks nothing of the network for them, and not
   expect(await robin.ready).toBeNull()
   robin.release()
   await expect(loadHeroParts()).rejects.toThrow('404')
+  expect(await loadTreeModels()).toBeNull()
 
   stop()
   expect(authoredParts(basil, 'growing', 'leaf')).toBeNull()

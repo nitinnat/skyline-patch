@@ -13,8 +13,8 @@ VARIANTS = {
 # branches show through.
 LOOKS = {
     "summer": dict(size=1, keep=1, seconds=False),
-    "spring": dict(size=.76, keep=.7, seconds=True),
-    "autumn": dict(size=.88, keep=.8, seconds=True),
+    "spring": dict(size=.9, keep=1, seconds=False),
+    "autumn": dict(size=.92, keep=.8, seconds=True),
 }
 AUTUMN_HUES = [(1.1, 1.02, .8), (1.04, .84, .78), (1, 1, 1), (1.12, .96, .7)]
 

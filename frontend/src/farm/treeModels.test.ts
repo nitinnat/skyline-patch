@@ -1,8 +1,8 @@
-import { afterEach, expect, test } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import { serveTrees } from '../test/trees'
-import { disposeTreeModels, loadTreeModels, treeKeys, treeModels } from './treeModels'
+import { loadTreeModels, treeKeys } from './treeModels'
 
-afterEach(disposeTreeModels)
+beforeEach(serveTrees)
 
 // The most triangles a tree may have. The code-built trees these replace drew 1,096 for a round tree, 124 for a pine
 // and 352 for a bare one on the map, and 294, 66 and 336 in the woods off it, and cast 674, 118 and 352 as shadow; an
@@ -14,15 +14,13 @@ const CAPS: [RegExp, number][] = [
   [/^broadleaf\/\d-bare$/, 420],
   [/^broadleaf\//, 1096],
   [/^conifer\/\d-evergreen-light$/, 140],
-  [/^conifer\//, 420],
+  [/^conifer\//, 700],
   [/^fruit_tree\/\d-\w+-light$/, 320],
   [/^fruit_tree\/\d-bare$/, 460],
   [/^fruit_tree\//, 1740],
 ]
 
 test('every variant of every tree loads in each of its looks, near and far, under its triangle cap', async () => {
-  serveTrees()
-
   const models = await loadTreeModels()
 
   expect(treeKeys()).toHaveLength((3 * 4 + 3 + 2 * 4) * 2)
@@ -36,8 +34,6 @@ test('every variant of every tree loads in each of its looks, near and far, unde
 })
 
 test('a tree paints its wood as it is and marks its foliage for the season to tint', async () => {
-  serveTrees()
-
   const models = await loadTreeModels()
   const marks = (key: string) => {
     const paint = models?.get(key)?.getAttribute('paint')
@@ -47,25 +43,4 @@ test('a tree paints its wood as it is and marks its foliage for the season to ti
   expect(marks('broadleaf/1-bare')).toEqual(new Set([0]))
   expect(marks('broadleaf/1-summer')).toEqual(new Set([0, 1]))
   expect(marks('conifer/2-evergreen-light')).toEqual(new Set([0, 1]))
-})
-
-test('the trees are unknown while they load and null when one of their files cannot be had', async () => {
-  serveTrees('conifer.glb')
-
-  expect(treeModels()).toBeUndefined()
-  expect(await loadTreeModels()).toBeNull()
-  expect(treeModels()).toBeNull()
-})
-
-test('letting go of the trees frees their geometry and lets the next farm load them again', async () => {
-  serveTrees()
-  const models = await loadTreeModels()
-  let freed = 0
-  for (const geometry of models?.values() ?? []) geometry.addEventListener('dispose', () => freed++)
-
-  disposeTreeModels()
-
-  expect(freed).toBe(treeKeys().length)
-  expect(treeModels()).toBeUndefined()
-  expect(await loadTreeModels()).not.toBe(models)
 })

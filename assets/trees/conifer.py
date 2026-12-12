@@ -11,7 +11,8 @@ VARIANTS = {
 
 
 # A whorl of drooping boughs: a ring close to the trunk, a shoulder farther out and a little lower, and an edge of
-# tips with notches between them, each bough its own length so the outline is uneven.
+# tips with notches between them, each bough its own length so the outline is uneven. With a shoulder it is also
+# closed underneath by a dark ring hanging below the trunk end of the boughs, so each tier is a thick skirt.
 def whorl(tree, rand, centre, radius, droop, boughs, tone, shoulder, missing=None):
     points, normals, tones, faces = [], [], [], []
     turn = rand.random() * tau
@@ -41,6 +42,16 @@ def whorl(tree, rand, centre, radius, droop, boughs, tone, shoulder, missing=Non
         tones.append(tone + (.3 if tip else -.1))
     edge = sum(rings)
     if shoulder:
+        under = len(points)
+        for k in range(boughs):
+            angle = turn + tau * k / boughs
+            out = Vector((cos(angle), sin(angle), 0))
+            points.append(centre + out * radius * .3 - Vector((0, 0, droop * .62)))
+            normals.append((out * .5 - Vector((0, 0, 1))).normalized())
+            tones.append(tone - .34)
+        for k in range(boughs):
+            a, b = under + k, under + (k + 1) % boughs
+            faces += [(a, edge + 2 * k + 1, edge + 2 * k), (a, b, edge + 2 * k + 1), (b, edge + (2 * k + 2) % (2 * boughs), edge + 2 * k + 1)]
         for k in range(boughs):
             a, b, s, before = k, (k + 1) % boughs, boughs + k, boughs + (k - 1) % boughs
             faces += [(a, s, b), (a, before, s)]

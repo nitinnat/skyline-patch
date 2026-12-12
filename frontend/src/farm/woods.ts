@@ -3,10 +3,10 @@ import { clock } from '../world/motion'
 import { treeLook, type WorldLook } from '../world/palette'
 import { swayAmp } from '../world/plants/kit'
 import { type Season, type SeasonMix, SEASONS } from '../world/season'
-import { disposeOwned, outlineOf, paint, TREE } from './farmModels'
+import { outlineOf, paint, TREE } from './farmModels'
 import type { FarmPlan, Tree } from './farmPlan'
 import { shadowTwin } from './slim'
-import { loadTreeModels, TREE_KINDS, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
+import { TREE_KINDS, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
 
 const SWAY = `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -43,22 +43,6 @@ export function treeMaterial() {
   return material
 }
 
-const inScene = (object: THREE.Object3D): boolean => object instanceof THREE.Scene || (!!object.parent && inScene(object.parent))
-
-// Fills `group` with code-built trees at once and, when the authored ones arrive while its land still stands, with
-// those in their place. `fill` is handed the trees, or null to build them in code.
-export function whenAuthored(group: THREE.Group, fill: (models: TreeModels | null) => void) {
-  const models = treeModels()
-  fill(models ?? null)
-  if (models !== undefined) return
-  void loadTreeModels().then((arrived) => {
-    if (!arrived || !inScene(group)) return
-    disposeOwned(group)
-    group.clear()
-    fill(arrived)
-  })
-}
-
 const matrix = new THREE.Matrix4()
 const quaternion = new THREE.Quaternion()
 const up = new THREE.Vector3(0, 1, 0)
@@ -82,8 +66,8 @@ function instances(geometry: THREE.BufferGeometry, material: THREE.Material, cou
 type Standing = Tree & ReturnType<typeof treeLook>
 
 const mainSeason = (mix: SeasonMix) => SEASONS.reduce((best, season) => (mix[season] > mix[best] ? season : best))
-// A broadleaf still in leaf through the winter keeps the thin crown it had in autumn.
-const LEAFY: Record<Season, TreeLook<'broadleaf'>> = { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'autumn' }
+// A broadleaf still in leaf through the winter keeps its full crown, in the lightest of its winter greens.
+const LEAFY: Record<Season, TreeLook<'broadleaf'>> = { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'summer' }
 
 // Which of its kind's variants a tree is, and how far it is stretched off the model's own shape, from where it stands.
 export const variantOf = ({ x, z }: Pick<Tree, 'x' | 'z'>, variants: number) => Math.floor(noise(x * 5.3, z * 9.1) * variants)
@@ -112,7 +96,7 @@ function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light:
     const mesh = instances(light ? far : geometry, material, standing.length, `${light ? 'woods' : 'tree'}-${key}`)
     standing.forEach((tree, i) => {
       mesh.setMatrixAt(i, placed(tree))
-      mesh.setColorAt(i, tree.crown(1, shade))
+      mesh.setColorAt(i, tree.crown(season === 'winter' && !tree.pine ? 2 : 1, shade))
     })
     group.add(mesh)
     if (light) mesh.castShadow = false
@@ -121,7 +105,7 @@ function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light:
   })
 }
 
-// The trees built in code, which stand until the authored ones load and for good if they cannot be had.
+// The trees built in code, which stand only when the authored ones cannot be had.
 function codeBuilt(group: THREE.Group, trees: Standing[], look: WorldLook, light: boolean) {
   const prefix = light ? 'woods' : 'tree'
   const bark = paint(look.bark)
@@ -152,19 +136,17 @@ function codeBuilt(group: THREE.Group, trees: Standing[], look: WorldLook, light
 
 // The trees on the map and the woods round it, coloured for the season. The woods are `light`: coarser trees, which
 // read the same from the distance the camera keeps from them, and no shadow, since the sun's shadow camera covers only
-// the map. `meshes` always holds the trees now standing, for the clearing of bought land to move.
+// the map. The farm waits for the authored trees before its first land is built, so these are them unless their files
+// could not be had.
 export function plantTrees(land: THREE.Group, plan: Pick<FarmPlan, 'trees' | 'woods'>, look: WorldLook) {
   const group = Object.assign(new THREE.Group(), { name: 'trees' })
   land.add(group)
   const looked = (planned: Tree[]) =>
     planned.map((tree) => ({ ...tree, ...treeLook(look.mix, tree, noise(tree.x * 3, tree.z * 7) * 0.35) }))
   const [trees, woods] = [looked(plan.trees), looked(plan.woods)]
-  const meshes: THREE.InstancedMesh[] = []
-  whenAuthored(group, (models) => {
-    const material = treeMaterial()
-    const stand = (standing: Standing[], light: boolean) =>
-      models ? authored(group, standing, look, light, models, material) : codeBuilt(group, standing, look, light)
-    meshes.splice(0, meshes.length, ...stand(trees, false), ...stand(woods, true))
-  })
-  return { trees, meshes }
+  const models = treeModels()
+  const material = treeMaterial()
+  const stand = (standing: Standing[], light: boolean) =>
+    models ? authored(group, standing, look, light, models, material) : codeBuilt(group, standing, look, light)
+  return { trees, meshes: [...stand(trees, false), ...stand(woods, true)] }
 }

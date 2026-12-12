@@ -23,7 +23,7 @@ import { isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
-import { serveTrees } from '../test/trees'
+import { treeFiles } from '../test/trees'
 import { loadTreeModels } from './treeModels'
 
 beforeEach(() => serveModels())
@@ -158,7 +158,7 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  serveTrees()
+  server.use(treeFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   const leases = VISITORS.map(({ key }) => acquireVisitor(key))
   await Promise.all([

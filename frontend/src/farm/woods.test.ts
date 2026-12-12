@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { afterEach, expect, test } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import { demoLandFarm } from '../test/handlers'
 import { serveTrees } from '../test/trees'
 import { SHADOW_ONLY } from '../world/light'
@@ -7,11 +7,9 @@ import { worldLook } from '../world/palette'
 import { only, SEASONS, type Season } from '../world/season'
 import { disposeOwned } from './farmModels'
 import { planFarm } from './farmPlan'
-import { disposeTreeModels, loadTreeModels } from './treeModels'
+import { loadTreeModels } from './treeModels'
 import { buildScenery } from './wildLand'
 import { plantTrees, variantOf } from './woods'
-
-afterEach(disposeTreeModels)
 
 const plan = planFarm(demoLandFarm)
 
@@ -40,49 +38,24 @@ const cost = (land: THREE.Object3D) => ({
 })
 const names = (land: THREE.Object3D) => drawn(land).map(({ name }) => name)
 
-test('the woods stand in code-built trees at once, and in the authored ones as soon as those load', async () => {
+// The woods as the code builds them, measured before the authored trees are asked for.
+const built = SEASONS.map((season) => cost(planted(season).land))
+
+beforeEach(async () => {
   serveTrees()
-  const { land, meshes } = planted('summer')
-  const before = [...meshes]
-
-  expect(names(land)).toContain('tree-trunk')
-  expect(names(land)).toContain('fruit-crown-0')
-
   await loadTreeModels()
-  await Promise.resolve()
-
-  expect(names(land).filter((name) => /trunk|crown|pine-\d|limbs/.test(name))).toEqual([])
-  expect(names(land)).toEqual(expect.arrayContaining(['tree-broadleaf/1-summer', 'woods-conifer/3-evergreen', 'fruit-tree-1-fruit']))
-  expect(meshes.every((mesh) => mesh.parent && !before.includes(mesh))).toBe(true)
 })
 
-test('the code-built trees stay when the authored ones cannot be had, and on land that has gone', async () => {
-  serveTrees('broadleaf.glb')
-  const failed = planted('summer')
-  await loadTreeModels()
-  await Promise.resolve()
+test.each(SEASONS.map((season, k) => [season, built[k]] as const))(
+  'in %s the authored trees cost no more triangles than the code-built ones, and at most three calls more',
+  (season, before) => {
+    const authored = cost(planted(season).land)
 
-  expect(names(failed.land)).toContain('tree-crown-0')
-
-  disposeTreeModels()
-  serveTrees()
-  const gone = planted('summer', new THREE.Group())
-  await loadTreeModels()
-  await Promise.resolve()
-
-  expect(names(gone.land)).toContain('tree-crown-0')
-})
-
-test.each(SEASONS)('in %s the authored trees cost no more triangles than the code-built ones, and at most three calls more', async (season) => {
-  serveTrees()
-  const built = cost(planted(season).land)
-  await loadTreeModels()
-
-  const authored = cost(planted(season).land)
-
-  expect(authored.triangles).toBeLessThanOrEqual(built.triangles)
-  expect(authored.calls).toBeLessThanOrEqual(built.calls + 3)
-})
+    expect(names(planted(season).land).filter((name) => /trunk|crown|pine-\d|limbs/.test(name))).toEqual([])
+    expect(authored.triangles).toBeLessThanOrEqual(before.triangles)
+    expect(authored.calls).toBeLessThanOrEqual(before.calls + 3)
+  },
+)
 
 test('the woods mix three broadleaves and three conifers, and no two neighbouring trees are the same', () => {
   const all = [...plan.trees, ...plan.woods]
@@ -104,13 +77,10 @@ test('the woods mix three broadleaves and three conifers, and no two neighbourin
   expect(same).toEqual([])
 })
 
-test.each(SEASONS)('in %s every tree stands once, in the look the season gives it', async (season) => {
-  serveTrees()
-  await loadTreeModels()
-
+test.each(SEASONS)('in %s every tree stands once, in the look the season gives it', (season) => {
   const { land, trees, meshes } = planted(season)
   const count = (pattern: RegExp) => meshes.filter(({ name }) => pattern.test(name)).reduce((sum, mesh) => sum + mesh.count, 0)
-  const leafy = { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'autumn' }[season]
+  const leafy = { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'summer' }[season]
 
   expect(count(/^tree-/)).toBe(plan.trees.length)
   expect(count(/^woods-/)).toBe(plan.woods.length)
@@ -123,10 +93,7 @@ test.each(SEASONS)('in %s every tree stands once, in the look the season gives i
   )
 })
 
-test('the trees on the map cast their shadows from their far versions and the woods off it cast nothing', async () => {
-  serveTrees()
-  await loadTreeModels()
-
+test('the trees on the map cast their shadows from their far versions and the woods off it cast nothing', () => {
   const { land } = planted('summer')
   const casting = drawn(land).filter(({ castShadow }) => castShadow)
 
@@ -138,9 +105,7 @@ test('the trees on the map cast their shadows from their far versions and the wo
   }
 })
 
-test('freeing the land frees its trees, their instances and their materials', async () => {
-  serveTrees()
-  await loadTreeModels()
+test('freeing the land frees its trees, their instances and their materials', () => {
   const { land } = planted('autumn')
   const freed = { geometries: new Set<THREE.BufferGeometry>(), materials: new Set<THREE.Material>(), instances: 0 }
   for (const mesh of drawn(land)) {

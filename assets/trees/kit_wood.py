@@ -28,7 +28,7 @@ def grow(seed, top, lean, girth, limbs, spread, lift=(.3, .95), first=.36, last=
     def twig(start, heading, size=1):
         for _ in range(twigs):
             aim = (heading + Vector((rand.uniform(-1, 1), rand.uniform(-1, 1), rand.uniform(-.2, .9))) * .8).normalized()
-            wood["twigs"].append((bough(start, aim, size * rand.uniform(.24, .4), 1), [.017 * size, 0]))
+            wood["twigs"].append((bough(start, aim, size * rand.uniform(.24, .4), 1), [.022 * size, 0]))
 
     for i in range(limbs):
         share = first + (last - first) * i / max(limbs - 1, 1)
@@ -36,12 +36,12 @@ def grow(seed, top, lean, girth, limbs, spread, lift=(.3, .95), first=.36, last=
         rise = lift[0] + (lift[1] - lift[0]) * i / max(limbs - 1, 1) + rand.uniform(-.1, .1)
         length = spread * (1.05 - .45 * i / max(limbs - 1, 1)) * rand.uniform(.88, 1.12)
         path = bough(along(trunk, share), direction(turn, rise), length, 3, UP, .32)
-        thick = thickness(girth, share) * .7
+        thick = thickness(girth, share) * .95
         wood["limbs"].append((path, [thick, thick * .7, thick * .42, 0]))
         for at, side in ((.45, 1), (.78, -1)):
             aim = direction(turn + side * rand.uniform(.75, 1.2), rise + rand.uniform(.05, .35))
             second = bough(along(path, at), aim, length * rand.uniform(.42, .58), 2, UP, .3)
-            wood["seconds"].append((second, [thick * .4, thick * .26, 0]))
+            wood["seconds"].append((second, [thick * .5, thick * .3, 0]))
             twig(second[-1] - heading_at(second, .9) * .05, heading_at(second, .9))
         twig(path[-1] - heading_at(path, .9) * .06, heading_at(path, .9))
     twig(trunk[-2], UP)

@@ -7,8 +7,8 @@ import { cylinder, geo, outlineOf, paint, part, rounded, TREE } from './farmMode
 import type { FarmPlan, Wild } from './farmPlan'
 import type { Point } from './grid'
 import { shadowTwin } from './slim'
-import { TREE_KINDS, treeKey, type TreeLook, type TreeModels } from './treeModels'
-import { treeMaterial, variantOf, whenAuthored } from './woods'
+import { TREE_KINDS, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
+import { treeMaterial, variantOf } from './woods'
 
 type Sign = (text: string, w: number, h: number) => THREE.Mesh
 
@@ -166,7 +166,7 @@ function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, 
   }
 }
 
-// The fruit trees built in code, which stand until the authored ones load: a short leaning trunk under a broad low
+// The fruit trees built in code, for when the authored ones cannot be had: a short leaning trunk under a broad low
 // crown.
 function codeBuiltFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, bark: number) {
   const matrix = new THREE.Matrix4()
@@ -218,8 +218,10 @@ function codeBuiltFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix,
 // midsummer into autumn, and bare in winter.
 function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
   const group = Object.assign(new THREE.Group(), { name: 'fruit-trees' })
-  if (spots.length)
-    whenAuthored(group, (models) => (models ? authoredFruitTrees(group, spots, mix, models) : codeBuiltFruitTrees(group, spots, mix, bark)))
+  if (!spots.length) return group
+  const models = treeModels()
+  if (models) authoredFruitTrees(group, spots, mix, models)
+  else codeBuiltFruitTrees(group, spots, mix, bark)
   return group
 }
 

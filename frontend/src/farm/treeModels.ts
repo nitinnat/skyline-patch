@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { modelFiles } from '../world/modelFiles'
 
 // The authored trees, built by `assets/trees/rebuild.sh`: a file a kind, holding a mesh for each variant in each look,
 // and a coarser `light` one of each, which stands in the woods off the map and casts the shadow of the full one on it.
@@ -34,7 +35,7 @@ const floats = (from: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) 
   )
 
 async function fetchKind(kind: string, models: TreeModels) {
-  const response = await fetch(new URL(`${import.meta.env.BASE_URL}models/trees/${kind}.glb`, location.href))
+  const response = await modelFiles.fetch(`models/trees/${kind}.glb`)
   if (!response.ok) return false
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
   scene.updateMatrixWorld(true)
@@ -67,17 +68,12 @@ async function fetchTrees(): Promise<TreeModels | null> {
 let loading: Promise<TreeModels | null> | undefined
 let loaded: TreeModels | null | undefined
 
-// Settles with every tree once all three files have loaded, or with null when any of them cannot be had.
+// Settles with every tree once all three files have loaded, or with null when any of them cannot be had. The trees
+// are kept for the life of the page: each land frees the buffers it drew them from, and the next draws them again.
 export function loadTreeModels() {
   loading ??= fetchTrees().then((models) => (loaded = models))
   return loading
 }
 
-// The trees if they have loaded, null if they cannot be had and undefined while they are still on their way.
+// The trees if they have loaded, null if they cannot be had and undefined until they have been asked for and answered.
 export const treeModels = () => loaded
-
-// Lets go of the trees, for the next farm to fetch again.
-export function disposeTreeModels() {
-  for (const geometry of loaded?.values() ?? []) geometry.dispose()
-  loaded = loading = undefined
-}
