@@ -814,6 +814,107 @@ test('doing them one by one folds the card away and leaves the usual list', asyn
   expect(today.getAllByRole('button', { name: 'Sheltered it' })).toHaveLength(2)
 })
 
+function dryDay(potIds: number[]) {
+  const served = serveToday()
+  const water = demoToday.quests[0]
+  served.today.quests = [
+    ...served.today.quests.filter(({ kind }) => kind !== 'water'),
+    ...potIds.map((potId, index) => ({ ...water, id: 100 + index, pot_id: potId, plant_id: potId, title: `Water pot ${potId}` })),
+  ]
+  return served
+}
+
+test('three pots due for water offer one card above the list, for their summed pay', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: 'Water all 3 pots' }))
+  expect(card.getByText('+30')).toBeInTheDocument()
+  expect(card.getByText(/Found one still wet\? Open it from its chip\./)).toBeInTheDocument()
+  expect(card.getByRole('button', { name: 'Watered them all' })).toBeInTheDocument()
+  expect(card.getByRole('button', { name: "I'll do them one by one" })).toBeInTheDocument()
+  expect(
+    within(card.getByRole('list', { name: 'Pots to water' })).getAllByRole('button').map((chip) => chip.textContent),
+  ).toEqual(['Basil', 'Tomato, Marigold', 'Rosemary'])
+  expect(today.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+  expect(today.queryByRole('button', { name: 'Soil still wet' })).not.toBeInTheDocument()
+})
+
+test('two pots due for water keep their own cards', async () => {
+  dryDay([BASIL, TOMATO])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  expect(await today.findAllByRole('button', { name: 'Watered' })).toHaveLength(2)
+  expect(today.queryByRole('button', { name: 'Watered them all' })).not.toBeInTheDocument()
+})
+
+test('watering them all answers the shown quests in one request, sends the farm each pot and the coins once', async () => {
+  const { today: served } = dryDay([BASIL, TOMATO, ROSEMARY])
+  const posted = vi.fn()
+  const answered = vi.fn()
+  offs.push(bridge.on('quests-answered', answered))
+  server.use(
+    http.post('/api/quests/water/answer-all', async ({ request }) => {
+      posted(await request.json())
+      const paid = served.quests.filter(({ kind }) => kind === 'water')
+      served.quests = served.quests.map((quest) => (quest.kind === 'water' ? { ...quest, status: 'done' } : quest))
+      return HttpResponse.json({
+        ...demoAction,
+        coins_earned: 30,
+        coins: 150,
+        xp_earned: 30,
+        message: 'Nice work. +30 coins.',
+        answered: paid.map(({ id, pot_id }) => ({ quest_id: id, pot_id, result: demoAction })),
+      })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: 'Watered them all' }))
+
+  await waitFor(() =>
+    expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [BASIL, TOMATO, ROSEMARY], kind: 'water', care: 'watered' }),
+  )
+  expect(posted).toHaveBeenCalledExactlyOnceWith({ quest_ids: [100, 101, 102] })
+  expect(await screen.findByText('Nice work. +30 coins.')).toBeInTheDocument()
+  act(() => bridge.emit('visits-pending', true))
+  act(() => bridge.emit('visit-landed', { potId: BASIL, at: { x: 120, y: 340 } }))
+  act(() => bridge.emit('visit-landed', { potId: TOMATO, at: { x: 160, y: 320 } }))
+  expect(coins()).toHaveLength(0)
+  act(() => bridge.emit('visit-landed', { potId: ROSEMARY, at: { x: 220, y: 300 } }))
+  expect(coins()).toHaveLength(5)
+  await waitFor(() => expect(today.queryByRole('group', { name: 'Water all 3 pots' })).not.toBeInTheDocument())
+  expect(['Water pot 1', 'Water pot 2', 'Water pot 4'].map((title) => today.getByText(title))).toHaveLength(3)
+  expect(today.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+})
+
+test('watering one by one folds the card away and brings back each pot with its own Soil still wet', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: "I'll do them one by one" }))
+
+  expect(today.queryByRole('group', { name: 'Water all 3 pots' })).not.toBeInTheDocument()
+  expect(today.getAllByRole('button', { name: 'Watered' })).toHaveLength(3)
+  expect(today.getAllByRole('button', { name: 'Soil still wet' })).toHaveLength(3)
+})
+
+test('a chip on the water card opens its pot, where Soil still wet is answered', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const chips = within(await today.findByRole('list', { name: 'Pots to water' }))
+  await user.click(chips.getByRole('button', { name: 'Basil' }))
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'Basil' }))
+  expect(sheet.getByRole('button', { name: 'Soil still wet' })).toBeInTheDocument()
+})
+
 test('the card never speaks of loss, streaks or guilt', async () => {
   frostNight()
   const user = renderFarm()
