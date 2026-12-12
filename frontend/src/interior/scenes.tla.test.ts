@@ -12,6 +12,7 @@ import { type SceneEvent, type SceneState, sceneStep } from './scenes'
 // specs/scenes/Scenes.tla, replayed against the scene reducer and against the world that runs it on timers.
 vi.mock('../farm/FarmScene3D', () => ({ startFarm: vi.fn() }))
 vi.mock('./InteriorScene', () => ({ startInterior: vi.fn() }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 
 type Place = InteriorKey | 'farm'
 
@@ -21,11 +22,11 @@ type State = {
   live: Place[]
   dark: boolean
   fading: boolean
-  settle: 'none' | 'lift' | 'cottage'
-  then: 'none' | 'cottage'
+  settle: 'none' | 'lift' | 'cottage' | 'farm'
+  then: 'none' | 'cottage' | 'farm'
 }
 
-type Action = { type: 'leave' | 'furnish' | 'timer' } | { type: 'enter'; to: InteriorKey }
+type Action = { type: 'leave' | 'stay' | 'furnish' | 'timer' } | { type: 'enter'; to: InteriorKey }
 
 const graph = loadGraph<State, Action>('src/interior/scenes.tla.json')
 
@@ -86,7 +87,8 @@ function view(path: Action[]): State {
 
   for (const action of path) {
     if (action.type === 'enter') bridge.emit('enter-building', action.to)
-    else if (action.type === 'leave') bridge.emit('leave-building', null)
+    else if (action.type === 'leave') bridge.emit('set-edit-mode', true)
+    else if (action.type === 'stay') bridge.emit('set-edit-mode', false)
     else if (action.type === 'furnish') bridge.emit('set-furnish-mode', { id: 1, turns: 0, at: null })
     else vi.advanceTimersToNextTimer()
   }
@@ -98,28 +100,38 @@ function view(path: Action[]): State {
   const swapped = at().join() !== now.live.join()
   const arrived = at()[0]
   const lifted = !dark()
-  vi.advanceTimersToNextTimer()
-  const walksOn = swapped && dark()
-
-  stop()
-  vi.clearAllTimers()
-  if (swapped)
+  // A walk on from the farm goes into the cottage. One from inside goes back out, and then into the cottage or no
+  // further.
+  const walk = (from: Place) => {
+    if (from === 'farm') return 'cottage'
+    vi.advanceTimersToNextTimer()
+    vi.advanceTimersToNextTimer()
+    return dark() ? 'cottage' : 'farm'
+  }
+  const state = (): State => {
+    if (!swapped)
+      return {
+        ...now,
+        then: 'none',
+        scene: outside ? 'farm' : 'inside',
+        where: here,
+        fading: false,
+        settle: !now.dark ? 'none' : lifted ? 'lift' : walk(here),
+      }
+    vi.advanceTimersToNextTimer()
     return {
       ...now,
       settle: 'none',
-      then: walksOn ? 'cottage' : 'none',
+      then: dark() ? walk(arrived) : 'none',
       scene: outside ? 'entering' : 'leaving',
       where: outside ? arrived : here,
       fading: true,
     }
-  return {
-    ...now,
-    then: 'none',
-    scene: outside ? 'farm' : 'inside',
-    where: here,
-    fading: false,
-    settle: !now.dark ? 'none' : lifted ? 'lift' : 'cottage',
   }
+  const read = state()
+  stop()
+  vi.clearAllTimers()
+  return read
 }
 
 test('the world takes every step the spec allows, to the same state, and ignores every step it leaves out', () => {
@@ -130,7 +142,7 @@ test('the world takes every step the spec allows, to the same state, and ignores
     routes: 3,
   })
 
-  expect(replayed.states).toBe(22)
+  expect(replayed.states).toBe(28)
   expect(replayed.replayed).toBeGreaterThan(50)
   expect(replayed.transitions).toBeGreaterThan(40)
   expect(replayed.ignored).toBeGreaterThan(40)

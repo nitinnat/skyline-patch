@@ -15,7 +15,7 @@ from app.quests.economy import MAX_INTERVAL_DAYS
 from app.quests.rules import PotFacts, rained_on
 from app.weather import client
 from app.weather.client import DayWeather, fetch_daily
-from app.weather.service import OUTLOOK_DAYS, get_weather, retry_at
+from app.weather.service import OUTLOOK_DAYS, QUEST_DAYS_AHEAD, get_weather, retry_at
 from tests.fakes import forecast_body
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "open_meteo.json").read_text())
@@ -199,6 +199,50 @@ async def test_get_weather_reads_as_far_ahead_as_it_is_asked_to(session, garden,
 
     assert week == MILD
     assert len(meteo.requests) == 1
+
+
+async def test_the_default_reads_three_days_ahead_though_a_week_is_stored(session, garden, meteo):
+    meteo.answer = forecast_body(TODAY)
+    await get_weather(session, garden, NOW, meteo.http, OUTLOOK_DAYS)
+
+    weather = await get_weather(session, garden, NOW + timedelta(hours=1), meteo.http)
+
+    assert list(weather) == WINDOW
+    assert max(weather) == TODAY + timedelta(days=QUEST_DAYS_AHEAD) == TODAY + timedelta(days=3)
+    assert len(meteo.requests) == 1
+
+
+async def store_three_days_ahead(session, garden, fetched_at: datetime) -> None:
+    for day in WINDOW:
+        session.add(WeatherDay(garden_id=garden.id, day=day, temp_min_f=50.0, temp_max_f=75.0, precip_in=0.0,
+                               wind_gust_mph=5.0, fetched_at=fetched_at))
+    await session.flush()
+
+
+async def test_a_forecast_cached_three_days_ahead_is_fetched_again_for_the_week(session, garden, meteo):
+    meteo.answer = forecast_body(TODAY)
+    await store_three_days_ahead(session, garden, NOW - timedelta(hours=1))
+
+    quest_days = await get_weather(session, garden, NOW, meteo.http)
+    assert list(quest_days) == WINDOW and meteo.requests == []
+
+    week = await get_weather(session, garden, NOW, meteo.http, OUTLOOK_DAYS)
+
+    assert list(week) == FETCHED
+    assert len(meteo.requests) == 1
+
+
+async def test_a_forecast_that_stays_short_is_asked_for_no_more_than_every_ten_minutes(session, garden, meteo):
+    meteo.answer = forecast_body(TODAY, temp_min_f={6: None})
+    await store_three_days_ahead(session, garden, NOW - timedelta(hours=1))
+
+    for minutes in (0, 5, 10):
+        week = await get_weather(session, garden, NOW + timedelta(minutes=minutes), meteo.http, OUTLOOK_DAYS)
+        assert list(week) == FETCHED[:-1]
+    assert len(meteo.requests) == 1
+
+    await get_weather(session, garden, NOW + timedelta(minutes=10, seconds=1), meteo.http, OUTLOOK_DAYS)
+    assert len(meteo.requests) == 2
 
 
 async def test_cache_is_stale_only_past_three_hours(session, garden, meteo):

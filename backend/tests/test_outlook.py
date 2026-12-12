@@ -1,13 +1,20 @@
+import json
 import logging
 from dataclasses import replace
 from datetime import date, timedelta
+from pathlib import Path
 
+import httpx
 from sqlalchemy import func, select
 
 from app.models import Area, AreaKind, CareLog, Garden, Plant, Pot, PotSize, Quest, Room, Stage, Sun, WeatherDay
 from app.quests.outlook import Note, NoteKind, days_ahead
 from app.quests.rules import PlantFacts, PotFacts
+from app.quests.sync import load_pot_facts
 from app.weather.client import DayWeather
+from tests.fakes import HANDLERS, WEATHER_HOST
+
+FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "open_meteo.json").read_text())
 
 TODAY = date(2026, 1, 15)
 
@@ -191,3 +198,29 @@ async def test_todays_quests_still_read_only_three_days_ahead(client, session, p
 
 async def test_the_outlook_is_empty_when_the_forecast_cannot_be_fetched(client, plant, failing_http):
     assert (await client.get("/api/outlook")).json() == {"days": []}
+
+
+def test_a_snowy_day_carries_no_rain_note_though_the_forecast_counts_its_snow_as_precipitation():
+    pots = [pot(1, a_plant(1, "kale", min_temp_f=10))]
+    snowy, rainy = (replace(day(offset, rain=0.5), weather_code=code) for offset, code in ((1, 73), (2, 63)))
+
+    assert notes(pots, weather(snowy, rainy)) == {
+        2: [Note(NoteKind.rain, "About 0.5 in of rain: pots the rain reaches can likely skip a watering.")]
+    }
+
+
+async def test_the_fixtures_snowy_day_asks_for_shelter_and_says_nothing_of_rain(client, plant, monkeypatch):
+    monkeypatch.setitem(HANDLERS, WEATHER_HOST, lambda request: httpx.Response(200, json=FIXTURE))
+
+    tomorrow = (await client.get("/api/outlook")).json()["days"][0]
+
+    assert (tomorrow["day"], tomorrow["sky"], tomorrow["precip_in"]) == ("2026-01-16", "snow", 0.5)
+    assert tomorrow["notes"] == [{"kind": "cold", "text": "Low of about 12°F: Basil may want shelter."}]
+
+
+async def test_pot_facts_read_without_growth_differ_only_in_having_no_growth_outlook(session, garden, plant):
+    with_growth = await load_pot_facts(session, garden, TODAY, weather())
+    without = await load_pot_facts(session, garden, TODAY, weather(), growth=False)
+
+    assert [found.outlook for facts in without for found in facts.plants] == [None]
+    assert [replace(facts, plants=()) for facts in with_growth] == [replace(facts, plants=()) for facts in without]

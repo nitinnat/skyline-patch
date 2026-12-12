@@ -2,7 +2,21 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.models import Area, AreaKind, CareLog, CareProfile, Category, LogAction, Plant, Pot, PotSize, Room, Stage, Sun
+from app.models import (
+    Area,
+    AreaKind,
+    CareLog,
+    CareProfile,
+    Category,
+    LogAction,
+    Plant,
+    Pot,
+    PotSize,
+    Room,
+    Stage,
+    Sun,
+    WeatherDay,
+)
 from app.quests.rules import PlantFacts, PotFacts
 from app.quests.sync import load_pot_facts, sheltered_spans
 from app.weather.client import DayWeather
@@ -243,3 +257,51 @@ async def test_an_indoor_plant_grows_on_whatever_the_weather_outside(session, ga
     [inside] = await load_pot_facts(session, garden, D, cold)
 
     assert inside.plants[0].outlook.harvest_on < outside.plants[0].outlook.harvest_on
+    assert inside.plants[0].outlook.rough_from is None
+
+
+async def test_outdoors_a_cold_spell_is_not_expected_to_end_with_the_forecast(session, garden, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.seedling,
+                      created_at=noon(ago(10))))
+    await session.commit()
+    cold = {ago(n): DayWeather(ago(n), 20, 30, 0, 5) for n in range(1, 11)}
+
+    [before] = await load_pot_facts(session, garden, D, cold)
+    # The garden's own record of a warm spring a year ago comes before the normal for its latitude.
+    session.add_all(
+        WeatherDay(garden_id=garden.id, day=date(2025, 1, 1) + timedelta(days=n), temp_min_f=70, temp_max_f=90,
+                   precip_in=0, wind_gust_mph=5, fetched_at=noon(D))
+        for n in range(180)
+    )
+    await session.commit()
+    [after] = await load_pot_facts(session, garden, D, cold)
+
+    assert before.plants[0].outlook.harvest_on > date(2026, 5, 1)
+    assert before.plants[0].outlook.guess_from is not None
+    assert after.plants[0].outlook.harvest_on < date(2026, 4, 1)
+    assert after.plants[0].outlook.guess_from is None
+
+
+async def test_a_plant_grows_through_every_stored_day_since_its_stage_was_set(session, garden, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.seedling,
+                      created_at=noon(ago(75))))
+    await session.commit()
+    [warm] = await load_pot_facts(session, garden, D, {})
+    # Fifteen frozen days and then warm ones, all older than the month of weather the sync is handed.
+    session.add_all(
+        WeatherDay(garden_id=garden.id, day=ago(n), temp_min_f=low, temp_max_f=low + 20, precip_in=0, wind_gust_mph=5,
+                   fetched_at=noon(D))
+        for days, low in ((range(61, 76), 20), (range(35, 61), 70))
+        for n in days
+    )
+    await session.commit()
+    last_month = {ago(n): DayWeather(ago(n), 70, 90, 0, 5) for n in range(-3, 35)}
+
+    [frozen] = await load_pot_facts(session, garden, D, last_month)
+
+    assert frozen.plants[0].outlook.harvest_on == warm.plants[0].outlook.harvest_on + timedelta(days=15) < D
+    assert frozen.plants[0].outlook.rough_from is None

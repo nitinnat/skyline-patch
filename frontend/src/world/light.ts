@@ -107,5 +107,9 @@ export function createLightRig(scene: THREE.Scene) {
       scene.environmentIntensity = light.env
       if (scene.fog) scene.fog.color.setHex(light.fog)
     },
+    dispose() {
+      hemi.dispose()
+      sun.dispose()
+    },
   }
 }

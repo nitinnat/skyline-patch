@@ -96,7 +96,7 @@ export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   if (!pot) throw new Error('The bed has no pot on this farm.')
   return {
     id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null,
-    plants: pot.plants.map((plant) => ({ ...plant, variety: null, profile_id: plant.id, expected: null })),
+    plants: pot.plants.map((plant) => ({ ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null })),
   }
 }
 

@@ -5,6 +5,7 @@ from enum import StrEnum
 
 from app.quests.rules import DAY, Limit, PlantFacts, PotFacts, Weather, exceeded, rained_on
 from app.weather.client import DayWeather
+from app.weather.conditions import Condition, condition_for
 from app.weather.service import OUTLOOK_DAYS
 
 
@@ -62,6 +63,9 @@ def limit_notes(pots: Sequence[PotFacts], day: DayWeather) -> list[Note]:
 
 
 def rain_note(pots: Sequence[PotFacts], beds: Collection[int], weather: Weather, day: DayWeather) -> Note | None:
+    """The forecast counts snow in a day's precipitation, and snow is no watering, so a snowy day has no note."""
+    if day.weather_code is not None and condition_for(day.weather_code) is Condition.snow:
+        return None
     reached = {pot.id in beds for pot in pots if pot.plants and rained_on(pot, weather, day.day)}
     if not reached:
         return None

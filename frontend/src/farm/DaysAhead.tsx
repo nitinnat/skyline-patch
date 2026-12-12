@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { api } from '../api/client'
+import { keys } from '../api/queries'
 import type { OutlookDay, OutlookNoteKind } from '../api/types'
 import { ConditionIcon, RainIcon, ShelterIcon, SunIcon, WindIcon } from '../components/icons'
 
@@ -20,12 +21,18 @@ const dayName = (day: string, today: string | undefined) =>
     : noon(day).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
 
 function Day({ day, today }: { day: OutlookDay; today: string | undefined }) {
+  const sky = day.sky === 'unknown' ? null : day.sky
   return (
     <li className="grid gap-1.5 py-2.5">
       <div className="flex items-center gap-2.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-[0.6rem] bg-linear-to-b from-[#8cc7ee] to-[#d4ebf8]">
-          {/* A day whose sky the forecast did not give shows the empty tile, never a guess. */}
-          {day.sky && day.sky !== 'unknown' && <ConditionIcon condition={day.sky} size={24} />}
+        {/* A day whose sky the forecast did not give has a plain tile, never a guess and never a blue sky. */}
+        <span
+          className={
+            'grid size-8 shrink-0 place-items-center rounded-[0.6rem] ' +
+            (sky ? 'bg-linear-to-b from-[#8cc7ee] to-[#d4ebf8]' : 'bg-floor')
+          }
+        >
+          {sky && <ConditionIcon condition={sky} size={24} />}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-extrabold">{dayName(day.day, today)}</span>
         <span className="tabular shrink-0 text-sm font-extrabold">
@@ -51,15 +58,15 @@ function Day({ day, today }: { day: OutlookDay; today: string | undefined }) {
 
 /** The forecast days after today. It is always the real forecast, so under a chosen sky it says so. */
 export function DaysAhead({ today, live }: { today: string | undefined; live: boolean }) {
-  const outlook = useQuery({ queryKey: ['outlook'], queryFn: api.outlook })
+  const outlook = useQuery({ queryKey: keys.outlook, queryFn: api.outlook })
   const days = outlook.data?.days
   return (
     <section aria-labelledby="days-ahead" className="grid gap-2">
-      <div className="flex items-baseline justify-between gap-3 px-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
         <h3 id="days-ahead" className="text-sm font-extrabold">
           The days ahead
         </h3>
-        <p className="text-xs font-bold text-ink-soft">
+        <p className="text-xs font-bold whitespace-nowrap text-ink-soft">
           {live ? 'Forecast, in °F' : 'The real forecast, not the chosen sky'}
         </p>
       </div>

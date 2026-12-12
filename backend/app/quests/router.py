@@ -14,7 +14,7 @@ from app.beds.store import bed_facts, load_beds
 from app.clock import garden_today
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
-from app.garden.growth_model import expected_line
+from app.garden.growth_model import expected_footing, expected_line
 from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, answer_all_protect, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
@@ -101,6 +101,7 @@ async def read_today(
                     plant.expected = expected_line(
                         outlooks[plant.id], plant.stage, plant.category is Category.fruiting, synced.today
                     )
+                    plant.expected_footing = expected_footing(outlooks[plant.id], plant.stage, synced.today)
     logger.info(
         "[read_today] garden=%s day=%s pots=%s quests=%s ms=%.0f",
         garden.id, synced.today, len(synced.pots), len(payload.quests), (time.perf_counter() - started) * 1000,
@@ -120,7 +121,7 @@ async def read_outlook(
     today = garden_today(garden.timezone, now)
     weather = await get_weather(session, garden, now, http, OUTLOOK_DAYS)
     await session.commit()
-    pots = await load_pot_facts(session, garden, today, weather)
+    pots = await load_pot_facts(session, garden, today, weather, growth=False)
     days = days_ahead(pots, await bed_facts(session, garden), weather, today)
     logger.info(
         "[read_outlook] garden=%s day=%s days=%s notes=%s",

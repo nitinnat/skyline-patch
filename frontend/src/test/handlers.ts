@@ -344,7 +344,8 @@ export const demoToday: TodayOut = {
       rest_reason: restReasons[pot.id] ?? null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
-        return { ...plant, ...looks, profile_id: id, expected: expectations[plant.id] ?? null }
+        const expected = expectations[plant.id] ?? null
+        return { ...plant, ...looks, profile_id: id, expected, expected_footing: expected ? ('times' as const) : null }
       }),
     })),
   })),
