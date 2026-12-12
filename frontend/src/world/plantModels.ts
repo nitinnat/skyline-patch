@@ -133,16 +133,15 @@ async function fetchModel(url: string): Promise<Model | null> {
 function load(url: string) {
   let found = loading.get(url)
   if (!found) {
-    found = fetchModel(url).then(
-      (model) => {
-        files.set(url, model)
-        if (model) for (const listener of listeners) listener(url)
-      },
-      (error: unknown) => {
+    found = fetchModel(url)
+      .catch((error: unknown) => {
         console.warn(`[plantModels] Could not load ${url}`, error)
-        files.set(url, null)
-      },
-    )
+        return null
+      })
+      .then((model) => {
+        files.set(url, model)
+        for (const listener of listeners) listener(url)
+      })
     loading.set(url, found)
   }
   return found
@@ -190,18 +189,34 @@ function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, 
   return found
 }
 
-// The authored model for a plant at a stage, from its species or else its form: undefined while a file it may come
-// from is still loading, which starts it, and null when neither has one.
-export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage): Authored | null | undefined {
+// The file a plant's model is drawn from, its species' or else its form's: undefined while one it may come from has yet
+// to settle, and null when none has a model.
+export function plantModelFile(plant: PlantInput, stage: Stage, foliage: Foliage) {
   for (const url of plantModelFiles(plant, stage, foliage)) {
-    if (!files.has(url)) {
-      void plantModelReady(plant, stage, foliage)
-      return undefined
-    }
-    const model = files.get(url)
-    if (model) return { parts: partsOf(url, model, lookOf(plant), stage, stage === 'seedling' ? 'leaf' : foliage), atlas: model.atlas }
+    if (!files.has(url)) return undefined
+    if (files.get(url)) return url
   }
   return null
+}
+
+// Whether the file at `url`, in settling, gave a plant drawn without its model the model: the file loaded, or it failed
+// and the one tried after it had loaded already.
+export function modelArrived(plant: PlantInput, stage: Stage, foliage: Foliage, url: string) {
+  const tried = plantModelFiles(plant, stage, foliage)
+  const from = plantModelFile(plant, stage, foliage)
+  return !!from && tried.slice(0, tried.indexOf(from) + 1).includes(url)
+}
+
+// The authored model for a plant at a stage: undefined while a file it may come from is still loading, which starts
+// it, and null when neither its species nor its form has one.
+export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage): Authored | null | undefined {
+  const url = plantModelFile(plant, stage, foliage)
+  if (url === undefined) {
+    void plantModelReady(plant, stage, foliage)
+    return undefined
+  }
+  const model = url && files.get(url)
+  return url && model ? { parts: partsOf(url, model, lookOf(plant), stage, stage === 'seedling' ? 'leaf' : foliage), atlas: model.atlas } : null
 }
 
 // Settles once every file the plant's model may come from has loaded or is known to be missing.
@@ -212,7 +227,7 @@ export async function plantModelReady(plant: PlantInput, stage: Stage, foliage: 
   }
 }
 
-// Tells `listener` the file of each model as it loads.
+// Tells `listener` each model file as it settles, loaded or not.
 export function onPlantModel(listener: (url: string) => void) {
   listeners.add(listener)
   return () => {

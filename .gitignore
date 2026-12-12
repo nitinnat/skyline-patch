@@ -10,3 +10,4 @@ __pycache__/
 .factory/logs/
 .factory/state/
 .factory/local.env
+backups/
