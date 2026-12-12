@@ -621,6 +621,11 @@
       "flower_color": "#a08ad0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/wisteria-sinensis/"
+      ]
     }
   },
   {
@@ -649,6 +654,11 @@
       "flower_color": "#f05a1e",
       "flower_shape": "trumpet",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/campsis-radicans/"
+      ]
     }
   },
   {
@@ -1045,6 +1055,11 @@
       "density": 0.8,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/parthenocissus-tricuspidata/"
+      ]
     }
   },
   {

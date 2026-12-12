@@ -4,7 +4,7 @@ import { only, SEASONS, type SeasonNow } from '../season'
 import type { PlantLook } from '../types'
 import { buildPlant } from '.'
 import { MODEL_DEFAULTS } from './looks'
-import { deciduous, type Foliage, foliageFor } from './seasonal'
+import { type Foliage, foliageFor } from './seasonal'
 
 const at = (season: SeasonNow['season'], progress = 0.5): SeasonNow => ({ season, progress, mix: only(season) })
 
@@ -35,20 +35,9 @@ const finishes = (object: THREE.Object3D) =>
   meshesOf(object).flatMap((m) => (m.material instanceof THREE.MeshStandardMaterial ? [m.material.userData.finish] : []))
 const vertices = (object: THREE.Object3D) => meshesOf(object).reduce((n, m) => n + m.geometry.attributes.position.count, 0)
 
-describe('which species follow the season', () => {
-  test('the cherry and other temperate trees, shrubs and vines are deciduous', () => {
-    for (const key of ['sweet-cherry', 'apple', 'peach', 'japanese-maple', 'grapes', 'wisteria', 'hydrangea']) expect(deciduous(key)).toBe(true)
-  })
-
-  test('citrus, evergreens, the annual vegetables and unknown plants are not', () => {
-    for (const key of ['lemon', 'banana-pepper', 'capsicum', 'okra', 'brinjal', 'basil', 'monstera', 'jasmine']) expect(deciduous(key)).toBe(false)
-    expect(deciduous(null)).toBe(false)
-  })
-})
-
 describe('foliageFor', () => {
-  const tree = { id: 8, catalogue_key: 'sweet-cherry' }
-  const lemon = { id: 9, catalogue_key: 'lemon' }
+  const tree = { id: 8, deciduous: true }
+  const lemon = { id: 9, deciduous: false }
 
   test('a deciduous plant blossoms, leafs out, colours and goes bare through the year', () => {
     expect(foliageFor(tree, at('spring', 0.2))).toBe('blossom')
@@ -64,7 +53,7 @@ describe('foliageFor', () => {
 
   test('in a blend week plants split between the two seasons, each the same after a reload', () => {
     const blend: SeasonNow = { season: 'autumn', progress: 0.98, mix: { spring: 0, summer: 0, autumn: 0.5, winter: 0.5 } }
-    const trees = () => Array.from({ length: 40 }, (_, id) => foliageFor({ id, catalogue_key: 'sweet-cherry' }, blend))
+    const trees = () => Array.from({ length: 40 }, (_, id) => foliageFor({ id, deciduous: true }, blend))
     expect(new Set(trees())).toEqual(new Set(['autumn', 'bare']))
     expect(trees()).toEqual(trees())
   })

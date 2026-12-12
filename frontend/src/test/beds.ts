@@ -49,7 +49,7 @@ const crop = (key: string) => CROPS.find((one) => one.key === key) ?? CROPS[0]
 
 export function plantOf(id: number, key: string, stage: Stage = 'growing'): FarmPlant {
   const { name, category, model, form, look } = crop(key)
-  return { id, name, stage, category, catalogue_key: key, model, form, look, light: 'full_sun', notes: null, estimated: false }
+  return { id, name, stage, category, catalogue_key: key, model, form, look, light: 'full_sun', notes: null, estimated: false, deciduous: false }
 }
 
 export const planting = (plant_id: number, key: string, x: number, y: number, w = 1, h = 1): BedPlanting => {
@@ -107,7 +107,7 @@ export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   return {
     id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null,
     plants: pot.plants.map((plant) => ({
-      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_ends: true,
+      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_ends: true, harvest_months: null,
     })),
   }
 }

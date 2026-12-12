@@ -10,6 +10,7 @@ import type { SeasonNow } from '../world/season'
 export interface ThumbPlant extends PlantInput {
   id?: number
   stage: Stage
+  deciduous?: boolean
 }
 
 // How much of the picture a snug model spans, along the side it fills.
@@ -58,7 +59,7 @@ export interface PlantThumbOptions {
 
 // The plants in their pot, or on their own with no `size`.
 export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0, { season, snug }: PlantThumbOptions = {}): Promise<string | null> {
-  const foliage = plants.map(({ id, catalogue_key = null }): Foliage => (season && id !== undefined ? foliageFor({ id, catalogue_key }, season) : 'leaf'))
+  const foliage = plants.map(({ id, deciduous = false }): Foliage => (season && id !== undefined ? foliageFor({ id, deciduous }, season) : 'leaf'))
   const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }, k) => [catalogue_key, model, form, look, stage, foliage[k]]), size, glazeOf(glaze), snug])
   await Promise.all(plants.map((plant, k) => plantModelReady(plant, plant.stage, foliage[k])))
   const build = () => {
