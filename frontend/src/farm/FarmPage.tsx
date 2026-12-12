@@ -188,22 +188,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     (shot: HTMLCanvasElement, caption: string) => saveCard({ shot, season: season.season, year, kind: 'moment', caption }),
     [saveCard, season.season, year],
   )
+  const blocked = round.active || mode.kind !== 'idle' || overlay.kind !== 'none'
   const turning = useSeasonTurn(
     garden,
     season.season,
     scene.game === 'ready' && !inside,
-    round.active || mode.kind !== 'idle' || overlay.kind !== 'none',
+    blocked,
     useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
   )
   useWrapUpCard(
     !!today.data,
-    turning ||
-      round.active ||
-      rewards.queue.length > 0 ||
-      beat.beats.length > 0 ||
-      mode.kind !== 'idle' ||
-      overlay.kind !== 'none' ||
-      scene.game !== 'ready',
+    turning || blocked || rewards.queue.length > 0 || beat.beats.length > 0 || scene.game !== 'ready',
     useCallback((wrap: WrapUp) => add({ kind: 'wrap', wrap }), [add]),
   )
 

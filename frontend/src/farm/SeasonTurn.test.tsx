@@ -283,6 +283,7 @@ test('a season answered during the morning round waits for the round to end', as
 
   await user.click(screen.getByRole('button', { name: 'End round' }))
   await waitFor(() => expect(moment()).toBeInTheDocument(), SETTLED)
+  expect(tour).toHaveBeenCalledOnce()
 }, SLOW)
 
 test('the first visit ever only records the season', async () => {
@@ -306,19 +307,25 @@ test('a season already seen plays nothing and sends nothing', async () => {
   expect(tour).not.toHaveBeenCalled()
 })
 
-test('a season the server will not mark seen yet plays nothing, says why in the log, and leaves it for a later visit', async () => {
+test.each([
+  ['refuses the mark', () => HttpResponse.json({ detail: 'Not that season' }, { status: 409 })],
+  ['cannot be reached', () => HttpResponse.error()],
+])('when the server %s, nothing plays, the log says why and the day’s wrap-up still shows', async (_, answer) => {
   serve('2001-spring')
-  server.use(http.post('/api/season/seen', () => HttpResponse.json({ detail: 'Not that season' }, { status: 409 })))
+  server.use(
+    http.post('/api/season/seen', answer),
+    http.get('/api/wrap-up', () => HttpResponse.json({ ...demoWrapUp, show: true })),
+  )
   const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
   const tour = heard('season-tour')
   await renderFarm()
 
   await waitFor(() => expect(logged).toHaveBeenCalledWith(`[season] ${KEY} was not marked seen`, expect.anything()))
-  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
   expect(moment()).not.toBeInTheDocument()
   expect(tour).not.toHaveBeenCalled()
   logged.mockRestore()
-})
+}, SLOW)
 
 test('the album’s Postcards tab shows every postcard by year, takes one by hand and confirms a save', async () => {
   const { posted } = serve(KEY)
