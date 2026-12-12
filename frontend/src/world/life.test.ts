@@ -149,6 +149,7 @@ test.each([
 
   expect(life.creatures.filter(({ shown }) => shown > 0)).toHaveLength(9)
   expect(meshes).toEqual([])
+  await modelsSettled()
   life.dispose()
 })
 
