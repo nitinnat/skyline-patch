@@ -7,7 +7,7 @@ import { disposeOwned } from '../farm/farmModels'
 import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { freedUnder } from '../test/resources'
-import { authoredParts, onPlantModel, plantModelFiles, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
+import { authoredParts, modelArrived, onPlantModel, plantModelFile, plantModelFiles, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
 import { buildPlant } from './plants'
 import { FORM_DEFAULTS } from './plants/looks'
 import { plantSize } from './plants/stage'
@@ -129,6 +129,39 @@ describe('authoredParts', () => {
     expect(meshes(tinted)[0].material).toBe(meshes(plain)[0].material)
     expect(meshes(frond)[0].material).toBe(meshes(plain)[0].material)
     expect(meshes(plain)[0].material.map).toBe(atlas)
+  })
+
+  test('a species file that fails tells the listeners too, so a plant whose form had already loaded is drawn from it', async () => {
+    serve('forms/upright_shrub/growing.glb')
+    server.use(http.get('*/models/plants/oregano/growing.glb', () => new HttpResponse(null, { status: 500 })))
+    await plantModelReady({ model: null, form: 'upright_shrub' }, 'growing')
+    const oregano = { model: null, form: 'upright_shrub', catalogue_key: 'oregano' }
+    const heard = vi.fn()
+    const stop = onPlantModel(heard)
+
+    expect(authoredParts(oregano, 'growing', 'leaf')).toBeUndefined()
+    await plantModelReady(oregano, 'growing')
+    stop()
+
+    expect(heard).toHaveBeenCalledExactlyOnceWith('models/plants/oregano/growing.glb')
+    expect(modelArrived(oregano, 'growing', 'leaf', 'models/plants/oregano/growing.glb')).toBe(true)
+    expect(meshes(buildPlant(oregano, 'growing'))).toHaveLength(1)
+  })
+
+  test('a file that settles gives a plant its model only when the plant is then drawn from it or from a later one', async () => {
+    serve('mint/growing.glb', 'forms/trailing_vine/growing.glb')
+    const mint = { model: null, form: 'trailing_vine', catalogue_key: 'mint' }
+    const [species, form] = plantModelFiles(mint, 'growing', 'leaf')
+
+    expect(plantModelFile(mint, 'growing', 'leaf')).toBeUndefined()
+    await plantModelReady({ model: null, form: 'trailing_vine' }, 'growing')
+    expect(modelArrived(mint, 'growing', 'leaf', form)).toBe(false)
+    await plantModelReady(mint, 'growing')
+
+    expect(plantModelFile(mint, 'growing', 'leaf')).toBe(species)
+    expect(modelArrived(mint, 'growing', 'leaf', species)).toBe(true)
+    expect(modelArrived(mint, 'growing', 'leaf', form)).toBe(false)
+    expect(modelArrived(mint, 'growing', 'leaf', 'models/plants/lemon/dormant.glb')).toBe(false)
   })
 
   test('freeing a plant frees only what is its own, never the model or the atlas every plant shares', async () => {
