@@ -6,7 +6,7 @@ export type Block = Square & { w: number; h: number }
 
 // Planning a bed: nothing chosen, a drag across squares under way (`again` when it changes a block already chosen,
 // so the planting form stays), a block of free squares chosen to plant (`keyed` when it is one square picked from the
-// keyboard, which cannot drag), or a planting looked at.
+// keyboard, which grows to fit the crop), or a planting looked at.
 export type Plan =
   | { kind: 'idle' }
   | { kind: 'dragging'; from: Square; to: Square; again: boolean }
@@ -33,8 +33,9 @@ export const blockOf = (from: Square, to: Square): Block => ({
 
 const squaresOf = ({ x, y, w, h }: Block) => Array.from({ length: w * h }, (_, i) => `${x + (i % w)},${y + Math.floor(i / w)}`)
 
-export const plantingAt = (bed: FarmBed, { x, y }: Square) =>
-  bed.plantings.find((planting) => x >= planting.x && x < planting.x + planting.w && y >= planting.y && y < planting.y + planting.h)
+export const covers = (block: Block, { x, y }: Square) => x >= block.x && x < block.x + block.w && y >= block.y && y < block.y + block.h
+
+export const plantingAt = (bed: FarmBed, square: Square) => bed.plantings.find((planting) => covers(planting, square))
 
 export const isFree = (bed: FarmBed, block: Block) => {
   const planted = plantedSquares(bed)
@@ -70,7 +71,8 @@ export function planStep(bed: FarmBed, plan: Plan, event: PlanEvent): Plan {
     case 'pick': {
       const planting = plantingAt(bed, event.square)
       if (planting) return plan.kind === 'chosen' ? plan : { kind: 'viewing', plantId: planting.plant_id }
-      if (event.type === 'pick') return { kind: 'chosen', block: blockOf(event.square, event.square), keyed: true }
+      if (event.type === 'pick')
+        return plan.kind === 'chosen' && covers(plan.block, event.square) ? plan : { kind: 'chosen', block: blockOf(event.square, event.square), keyed: true }
       return { kind: 'dragging', from: event.square, to: event.square, again: plan.kind === 'chosen' }
     }
     case 'move':
@@ -80,6 +82,27 @@ export function planStep(bed: FarmBed, plan: Plan, event: PlanEvent): Plan {
     case 'clear':
       return IDLE
   }
+}
+
+// Where a key, named as `Control+Home` with Ctrl down, takes the keyboard in a bed's squares, as a grid does: the
+// arrows a square at a time, Home and End to the ends of the row, Page Up and Page Down to the ends of the column,
+// Ctrl with Home or End to the first or last square. Null for any other key.
+export function keyStep(bed: Pick<FarmBed, 'w' | 'h'>, { x, y }: Square, key: string): Square | null {
+  const right = bed.w - 1
+  const bottom = bed.h - 1
+  const to: Record<string, Square> = {
+    ArrowLeft: { x: Math.max(x - 1, 0), y },
+    ArrowRight: { x: Math.min(x + 1, right), y },
+    ArrowUp: { x, y: Math.max(y - 1, 0) },
+    ArrowDown: { x, y: Math.min(y + 1, bottom) },
+    Home: { x: 0, y },
+    End: { x: right, y },
+    PageUp: { x, y: 0 },
+    PageDown: { x, y: bottom },
+    'Control+Home': { x: 0, y: 0 },
+    'Control+End': { x: right, y: bottom },
+  }
+  return to[key] ?? null
 }
 
 // Why `crop` cannot go on `block`, or null when it can.

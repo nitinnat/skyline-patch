@@ -185,7 +185,7 @@ const lettuceTrays = demoGreenhouseFarm.greenhouse.trays.map((tray) => ({
 }))
 const withBeds = (...beds: FarmBed[]) => ({ ...demoGreenhouseFarm, greenhouse: { ...demoGreenhouseFarm.greenhouse, trays: lettuceTrays }, beds })
 const square = (region: ReturnType<typeof within>, x: number, y: number) =>
-  region.getByRole('button', { name: new RegExp(`^Square ${x}, ${y}\\b`) })
+  region.getByRole('button', { name: new RegExp(`^Row ${y}, column ${x}\\b`) })
 
 test('a bed crop plants out into a bed it picks, then the free squares it takes, and what does not fit stays in the tray', async () => {
   const user = userEvent.setup()

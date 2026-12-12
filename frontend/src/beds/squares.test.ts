@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FarmBed } from '../api/types'
 import { planting } from '../test/beds'
-import { blockIn, blockOf, findCrops, IDLE, type Plan, planStep, plantsIn, refusal, shrinkRefusal, spacingLabel } from './squares'
+import { blockIn, blockOf, findCrops, IDLE, keyStep, type Plan, planStep, plantsIn, refusal, shrinkRefusal, spacingLabel } from './squares'
 
 const bed: FarmBed = {
   decoration_id: 1, pot_id: 2, area_id: 3, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4,
@@ -37,6 +37,45 @@ test('a square chosen from the keyboard grows to the block one plant of the crop
   expect(plan).toEqual({ kind: 'chosen', block: { x: 2, y: 2, w: 1, h: 1 }, keyed: true })
   expect(blockIn(bed, plan, 1)).toEqual({ x: 2, y: 2, w: 1, h: 1 })
   expect(blockIn(bed, plan, 2)).toEqual({ x: 2, y: 2, w: 2, h: 2 })
+})
+
+test('a key on a square of the block already chosen keeps the block, and one outside it starts again there', () => {
+  const dragged = run({ type: 'press', square: { x: 2, y: 2 } }, { type: 'move', square: { x: 3, y: 3 } }, { type: 'release' })
+
+  expect(planStep(bed, dragged, { type: 'pick', square: { x: 3, y: 2 } })).toBe(dragged)
+  expect(planStep(bed, dragged, { type: 'pick', square: { x: 0, y: 3 } })).toEqual({
+    kind: 'chosen',
+    block: { x: 0, y: 3, w: 1, h: 1 },
+    keyed: true,
+  })
+})
+
+test('keys move through the squares as through a grid, stopping at the edges', () => {
+  const step = (key: string, x = 1, y = 2) => keyStep({ w: 4, h: 8 }, { x, y }, key)
+
+  expect([step('ArrowRight'), step('ArrowLeft'), step('ArrowDown'), step('ArrowUp')]).toEqual([
+    { x: 2, y: 2 },
+    { x: 0, y: 2 },
+    { x: 1, y: 3 },
+    { x: 1, y: 1 },
+  ])
+  expect([step('ArrowLeft', 0, 0), step('ArrowUp', 0, 0), step('ArrowRight', 3, 7), step('ArrowDown', 3, 7)]).toEqual([
+    { x: 0, y: 0 },
+    { x: 0, y: 0 },
+    { x: 3, y: 7 },
+    { x: 3, y: 7 },
+  ])
+  expect([step('Home'), step('End'), step('PageUp'), step('PageDown')]).toEqual([
+    { x: 0, y: 2 },
+    { x: 3, y: 2 },
+    { x: 1, y: 0 },
+    { x: 1, y: 7 },
+  ])
+  expect([step('Control+Home'), step('Control+End')]).toEqual([
+    { x: 0, y: 0 },
+    { x: 3, y: 7 },
+  ])
+  expect([step('Control+ArrowDown'), step('Enter'), step('w')]).toEqual([null, null, null])
 })
 
 test('the grown block slides back from the bed edge, and stays one square where no free block holds it', () => {
