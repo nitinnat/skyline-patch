@@ -239,7 +239,7 @@ function shed({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow) 
   return group
 }
 
-type Sign = (text: string, w: number, h: number) => THREE.Mesh
+export type Sign = (text: string, w: number, h: number) => THREE.Mesh
 
 function shop({ w: width, d: depth, door: doorX }: PlannedBuilding, glow: Glow, sign: Sign) {
   const group = new THREE.Group()
@@ -313,6 +313,7 @@ export function merged(model: THREE.Group) {
   return out
 }
 
+// The shed or the shop built here in code, which stands only when its authored model could not be had.
 export function buildingModel(building: PlannedBuilding, glow: Glow, sign: Sign) {
   if (building.name === 'shed') return merged(shed(building, glow))
   return merged(shop(building, glow, sign))
