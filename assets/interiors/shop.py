@@ -1,4 +1,4 @@
-from math import cos, pi, sin, tau
+from math import cos, pi, sin, sqrt, tau
 
 from mathutils import Vector
 
@@ -241,8 +241,9 @@ def chalkboard():
             room.box((.003, .018, .12), (9.973, y, 2.0), CHALK, spread=.06)
 
 
-# A woven runner from the door to the displays, a coir mat inside the door, a lemon tree in a big pot by the east
-# window, and crates stacked by the west wall with a basket of bulbs on top.
+# A woven runner from the door to the displays, a coir mat inside the door, a lemon tree in flower and fruit in a big
+# pot by the east window, its crown filled out with leaves, and crates stacked by the west wall with a basket of bulbs
+# on top.
 def floor_things():
     cx, cz, w, d = 5.5, 4.2, 1.1, 2.2
     room.box((w, .014, d), (cx, FLOOR + .007, cz), rgb(0xb7765a), bevel=.005, skip=("-y",), spread=.03)
@@ -268,7 +269,13 @@ def floor_things():
     for k in range(6):
         a = tau * k / 6 + .3
         room.blob((px + .2 * cos(a), .525, pz + .15 * sin(a)), (.03, .012, .03), rgb(0xd8c7a0), sides=5, rings=2, lumps=.2)
-    room.grown(lambda plant: species.lemon_tree(plant, "growing", "fruit", seed=409, height=1.45), (px, .52, pz), turn=.6)
+    room.grown(lambda plant: species.lemon_tree(plant, "blooming", "fruit", seed=409, height=1.45), (px, .52, pz), turn=.6)
+    for k in range(34):
+        up = .85 - 1.4 * (k + .5) / 34
+        a = k * 2.4
+        out = Vector((sqrt(1 - up * up) * cos(a), up, sqrt(1 - up * up) * sin(a)))
+        room.leaf(Vector((px, 1.52, pz)) + Vector((out.x * .34, out.y * .28, out.z * .34)), out + UP * .4, .15 + pick.uniform(0, .03), rgb(0x1f4d24),
+                  rgb(0x5a9a3c), outline=species.CITRUS, spokes=6, rings=2, width=.9, droop=.2)
     room.crate((.45, FLOOR, 5.45), (.62, .26, .5), WOOD)
     room.crate((.44, FLOOR + .27, 5.44), (.56, .24, .46), lit(WOOD, 1.08))
 

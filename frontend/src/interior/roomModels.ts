@@ -51,6 +51,9 @@ export function pieceParts(key: string) {
   return parts
 }
 
+// The room files whose parts in roles the game does not know have been warned of, so each file warns once.
+const warned = new WeakSet<Map<string, THREE.BufferGeometry>>()
+
 // A room's authored fittings at the levels `layers` shows ('' for what stands at every level), each part drawn in the
 // finish or glow its role names: the matte `Body`, the glazed `Gloss`, the `Lamp` shades lit at dusk and the `Ember` of a
 // fire. The hearth's `Flame<n>` clumps flicker apart and are left to it; a part in any other role is left out.
@@ -61,16 +64,19 @@ export function authoredFittings(parts: Map<string, THREE.BufferGeometry>, layer
     Lamp: [glows.shade, false],
     Ember: [glows.ember, true],
   }
-  return [...parts].flatMap(([name, geometry]) => {
+  const fittings = [...parts].flatMap(([name, geometry]) => {
     const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
-    if (!layers.includes(layer) || role.startsWith('Flame')) return []
+    if (role.startsWith('Flame')) return []
     if (!Object.hasOwn(paints, role)) {
-      console.warn(`[roomModels] Skipped part ${name}`)
+      if (!warned.has(parts)) console.warn(`[roomModels] Skipped part ${name}`)
       return []
     }
+    if (!layers.includes(layer)) return []
     const [paint, shadow] = paints[role]
     const mesh = new THREE.Mesh(geometry, paint)
     mesh.castShadow = shadow
     return [mesh]
   })
+  warned.add(parts)
+  return fittings
 }
