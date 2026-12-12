@@ -319,7 +319,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       observer.disconnect()
       window.removeEventListener('resize', report)
     }
-  }, [scene.generation, panelShown, pillShown, editing, cover])
+  }, [scene.generation, panelShown, pillShown, editing, cover, inside])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()

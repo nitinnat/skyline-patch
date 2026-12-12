@@ -181,7 +181,7 @@ test('a second walk in during the fade, or a leave from the farm, does nothing',
   expect(startFarm).toHaveBeenCalledOnce()
 })
 
-test('the scene started after a fade hears the latest weather and view inset, and the latest farm', () => {
+test('the scene started after a fade hears the latest weather and the latest farm, and a building waits for the page to say what covers it', () => {
   world()
   const farm = { ...structuredClone(demoFarm), coins: 999 }
   bridge.emit('set-farm', farm)
@@ -195,6 +195,9 @@ test('the scene started after a fade hears the latest weather and view inset, an
 
   expect(startInterior).toHaveBeenCalledWith(expect.anything(), 'cottage', farm, WHERE, expect.anything())
   expect(weather).toHaveBeenCalledExactlyOnceWith(demoWeatherNow)
+  expect(inset).not.toHaveBeenCalled()
+  bridge.emit('leave-building', null)
+  vi.advanceTimersByTime(FADE_MS)
   expect(inset).toHaveBeenCalledExactlyOnceWith({ left: 10, right: 0, top: 20, bottom: 30 })
 })
 

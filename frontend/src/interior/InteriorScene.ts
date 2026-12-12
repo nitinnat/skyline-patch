@@ -4,7 +4,7 @@ import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
 import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { walkKeys } from '../farm/farmInput'
-import { approach, eyeFor, FOV, frameGround, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
+import { approach, eyeFor, FOV, frameGround, framePoints, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
 import { type Direction, directionTo, nextTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
@@ -53,7 +53,7 @@ type InteriorAct = { at: Point } | { pot: number }
 
 const TILT = 0.84
 // How much farther than the floor's depth needs the camera may stand to show the whole floor at once.
-const WHOLE_REACH = 1.7
+const WHOLE_REACH = 1.9
 // How far inside a cover's edge the gardener is kept, in pixels.
 const KEEP_CLEAR = 24
 // How far inside the edge of the uncovered view the way out's arrow sits, in pixels.
@@ -468,7 +468,9 @@ export class InteriorScene {
   // would be hidden. A sheet open at the side, such as the Shop or the Shed on a laptop, slides the room clear of it.
   setInset(inset: ViewInset) {
     this.inset = inset
-    this.rest ??= inset
+    if (this.rest) return
+    this.rest = inset
+    this.shot = null
   }
 
   retryHero(farm: FarmOut) {
@@ -580,6 +582,8 @@ export class InteriorScene {
 
   // The floor framed whole, and its depth alone, in a view of one shape. Framing is worked out by trial, and a frame
   // asks for two shapes, the open view's and the resting one's, which change only as the view does: both are kept.
+  // The depth alone runs from the back wall's top to the gardener standing at the front, and no higher, which would
+  // leave a band of nothing above the wall.
   private shots(shape: number) {
     const kept = this.shotsKept.find((shot) => shot.shape === shape)
     if (kept) return kept
@@ -588,7 +592,17 @@ export class InteriorScene {
     const shot = {
       shape,
       whole: frameGround(floor, shape, HERO_TALL, 0.94, FOV, TILT),
-      deep: frameGround({ ...floor, left: middle, right: middle }, shape, HERO_TALL, 0.94, FOV, TILT),
+      deep: framePoints(
+        [
+          { x: middle, y: WALL_TALL, z: floor.top + WALL_TALL * Math.tan(TILT) },
+          { x: middle, z: floor.bottom },
+          { x: middle, y: HERO_TALL, z: floor.bottom },
+        ],
+        shape,
+        0.94,
+        FOV,
+        TILT,
+      ),
     }
     this.shotsKept = [shot, ...this.shotsKept.slice(0, 1)]
     return shot

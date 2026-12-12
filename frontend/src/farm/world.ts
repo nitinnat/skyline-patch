@@ -68,13 +68,15 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   }
   fade(false)
   parent.append(veil)
-  const replay = () => {
+  // A building takes what covers its view from the page's own report once he is inside, as the header drops the
+  // farm's yard switch there; framed under the farm's covers it would keep a band of nothing below the header.
+  const replay = (inside: boolean) => {
     if (kept.weather) bridge.emit('set-weather', kept.weather)
     if (kept.ground) bridge.emit('set-ground', kept.ground)
     if (kept.sightings) bridge.emit('set-sightings', kept.sightings)
     if (kept.sheetPot !== undefined) bridge.emit('sheet-pot', kept.sheetPot)
     if (kept.sheetToday !== undefined) bridge.emit('sheet-today', kept.sheetToday)
-    if (kept.inset) bridge.emit('set-view-inset', kept.inset)
+    if (kept.inset && !inside) bridge.emit('set-view-inset', kept.inset)
     if (kept.skyGap) bridge.emit('set-sky-gap', kept.skyGap)
   }
   const send = (event: SceneEvent) => {
@@ -98,7 +100,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
       bridge.emit('place-changed', { kind: 'farm' })
     }
     parent.append(veil)
-    replay()
+    replay(state.kind === 'inside')
     due = then
     then = null
     timer = window.setTimeout(() => {

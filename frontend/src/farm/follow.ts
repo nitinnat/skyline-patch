@@ -63,10 +63,18 @@ export function frameGround(
     { x: box.left, z: box.bottom },
     { x: box.right, z: box.bottom },
   ].flatMap((corner) => [corner, { ...corner, y: tall }])
-  let focus = { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }
-  let distance = fitDistance(box.right - box.left, box.bottom - box.top, fov, aspect, tilt)
+  return framePoints(corners, aspect, margin, fov, tilt)
+}
+
+// The same for any points, each at its own height.
+export function framePoints(points: (Ground & { y?: number })[], aspect: number, margin = 0.94, fov = FOV, tilt = TILT) {
+  const xs = points.map(({ x }) => x)
+  const zs = points.map(({ z }) => z)
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+  let focus = { x: (left + right) / 2, z: (top + bottom) / 2 }
+  let distance = fitDistance(right - left, bottom - top, fov, aspect, tilt)
   for (let pass = 0; pass < 40; pass++) {
-    const shown = corners.map((corner) => screenOf(corner, focus, distance, aspect, fov, tilt))
+    const shown = points.map((point) => screenOf(point, focus, distance, aspect, fov, tilt))
     const worst = Math.max(...shown.flat().map(Math.abs))
     const ys = shown.map(([, y]) => y)
     const middle = (Math.max(...ys) + Math.min(...ys)) / 2
