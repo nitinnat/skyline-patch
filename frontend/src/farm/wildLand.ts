@@ -111,6 +111,7 @@ export function buildDecal({ tiles }: Wild, look: WorldLook) {
     roughness: 1,
     polygonOffset: true,
     polygonOffsetFactor: -2,
+    userData: { ground: true },
   })
   const decal = new THREE.Mesh(geometry, material)
   decal.position.y = 0.004

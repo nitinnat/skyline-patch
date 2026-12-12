@@ -170,3 +170,18 @@ test('in snow the soil and pot under a cloche stay clear in finishes of their ow
   expect(finishes(model(loose, false))).toEqual(finishes(open[0]))
   weather.dispose()
 })
+
+test('in snow the land for sale lies as white as the farm, and the brook through it stays open water', () => {
+  const winter = worldLook(only('winter'))
+  const built = buildLand(planFarm(demoFarm), demoFarm, new Glow(), winter, { level: 0, season: 'winter' })
+  const brook = built.land.getObjectByName('brook')
+  const water: THREE.Mesh[] = []
+  brook?.traverse((part) => part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial && part.material.transparent && water.push(part))
+  const { scene, weather } = snowedOn(built.land)
+
+  expect(built.wild.size).toBeGreaterThan(0)
+  for (const { decal } of built.wild.values()) expect(snowOn(decal, scene)).toBeGreaterThan(0.5)
+  expect(water.length).toBeGreaterThan(0)
+  expect(water.map((mesh) => snowOn(mesh, scene))).toEqual(water.map(() => 0))
+  weather.dispose()
+})
