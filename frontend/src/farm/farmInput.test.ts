@@ -342,6 +342,31 @@ test('a finger that lifts out of a three-finger pinch and comes back does not ma
   ])
 })
 
+test('a short spread from fingers close together zooms in a step, not across the whole range', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.down(pointer('pointerdown', { x: 155, y: 430 }))
+  input.down(pointer('pointerdown', { x: 235, y: 430 }, { pointerId: 2 }))
+  for (let half = 40 + 7.5; half <= 130; half += 7.5) {
+    input.move(pointer('pointermove', { x: 195 - half, y: 430 }))
+    input.move(pointer('pointermove', { x: 195 + half, y: 430 }, { pointerId: 2 }))
+  }
+
+  const zoom = surface.zoomAt.mock.calls.reduce((total, [, , ratio]) => total * ratio, 1)
+  expect(zoom).toBeGreaterThan(0.45)
+  expect(zoom).toBeLessThan(0.6)
+})
+
+test('one jumpy reading of the fingers zooms a bounded step', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.down(pointer('pointerdown', { x: 180, y: 430 }))
+  input.down(pointer('pointerdown', { x: 210, y: 430 }, { pointerId: 2 }))
+  input.move(pointer('pointermove', { x: 400, y: 430 }, { pointerId: 2 }))
+
+  expect(surface.zoomAt).toHaveBeenCalledExactlyOnceWith(expect.any(Number), 430, 0.85)
+})
+
 test('the last two fingers of a pinch end it one at a time, and the one left neither pans nor taps', () => {
   const surface = fakeSurface()
   const input = createInput(surface)

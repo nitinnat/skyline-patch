@@ -6,6 +6,9 @@ import type { Direction, Point } from './grid'
 import type { Stroke } from './landscape'
 
 export const LONG_PRESS_MS = 400
+// A pinch zooms by the fingers' spread ratio softened by `gain`, so a short spread from fingers close together is a
+// step in, not the whole range; one move zooms by `step` at most, so a jumpy reading never leaps.
+const PINCH = { gain: 0.6, step: 0.15 }
 
 // What a press can pick up: a pot anywhere, and a placed decoration in Arrange.
 export type Thing = { kind: 'pot' | 'decoration'; id: number }
@@ -236,7 +239,8 @@ export function createInput(surface: Surface, editing = false) {
     if (gesture.kind === 'pinch') {
       if (touches.size < 2) return
       const centre = middle()
-      surface.zoomAt(centre.x, centre.y, gesture.spread / Math.max(centre.spread, 1))
+      const ratio = (gesture.spread / Math.max(centre.spread, 1)) ** PINCH.gain
+      surface.zoomAt(centre.x, centre.y, Math.min(Math.max(ratio, 1 - PINCH.step), 1 + PINCH.step))
       surface.panMove(centre.x, centre.y)
       gesture.spread = centre.spread
       return
