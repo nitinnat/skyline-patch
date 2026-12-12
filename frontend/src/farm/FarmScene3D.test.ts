@@ -1112,6 +1112,21 @@ test('a bought pond hovers over a free two by two near the view, lands where it 
   expect(water()).toHaveLength(1)
 })
 
+test('a decoration placed from inside a building is previewed in the view he walks back out to', () => {
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  const theatre = { canvas, stage: fakeStage, dispose() {} }
+  const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
+  const aim = listen('place-aim')
+  const door = pointOf(demoFarm.layout.shop.door)
+  const where = { latitude: 40, longitude: -100, timezone: 'America/Chicago' }
+  const view = { current: { focus: { x: door.x + 0.5, z: door.y + 2 }, distance: 14, inset: { left: 0, right: 0, top: 0, bottom: 0 } } }
+  offs.push(startFarm(theatre, structuredClone(demoFarm), where, { editing: false, placing: { id: 2, at: null, turns: 0 }, season, at: door, view }))
+
+  const [[{ at }]] = aim.mock.calls
+  expect(Math.hypot(at.x - door.x, at.y - door.y)).toBeLessThan(6)
+})
+
 test('a tap moves the ghost to that spot and says whether it fits there; it never walks and never saves', () => {
   const { scene } = mount()
   const aim = listen('place-aim')
