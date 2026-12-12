@@ -32,7 +32,7 @@ function grid(perSquare: number) {
 // Where each plant of a planting stands, from the bed's corner in its unturned frame, with a little give so the rows
 // look sown by hand. Fewer plants than squares, a sprawler's or seedlings planted out over more squares than they need,
 // stand in rows spread evenly over the block, each in the middle of a square of its own.
-export function cropSpots({ plant_id, x, y, w, h, count }: BedPlanting): CropSpot[] {
+export function cropSpots({ plant_id, x, y, w, h, count }: Pick<BedPlanting, 'plant_id' | 'x' | 'y' | 'w' | 'h' | 'count'>): CropSpot[] {
   const random = rng(plant_id)
   const jitter = (room: number) => (random() - 0.5) * room * 0.16
   if (count < w * h) {

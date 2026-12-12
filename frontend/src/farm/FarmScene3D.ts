@@ -2118,11 +2118,11 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   const input = createInput(scene, editing)
   scene.onLost = input.lost
   if (editing) scene.setEditMode(true)
-  scene.setPlaceMode(placing)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
   if (at) scene.arriveAt(at, view?.current)
   else if (view?.current) scene.camera.resume(view.current)
   else scene.open(where.timezone)
+  scene.setPlaceMode(placing)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
   const menu = (event: Event) => event.preventDefault()

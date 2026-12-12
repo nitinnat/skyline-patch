@@ -21,7 +21,7 @@ vi.mock('three', async (actual) => ({
   },
 }))
 vi.mock('./visitorModels', () => ({
-  acquireVisitor: () => ({ ready: Promise.resolve({ create: () => ({ body: new THREE.Group(), wings: [] }), dispose() {} }), release() {} }),
+  visitorAsset: async () => ({ create: () => ({ body: new THREE.Group(), wings: [] }) }),
   poseVisitor() {},
 }))
 

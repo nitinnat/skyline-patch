@@ -145,6 +145,7 @@ test('a surface that snow dusts keeps its own render hook', () => {
 
   expect(snowOn(floor, stage.scene)).toBeGreaterThan(0.5)
   expect(hook).toHaveBeenCalledOnce()
+  expect(hook.mock.contexts[0]).toBe(floor.material)
   expect(hook.mock.calls[0][1]).toBe(stage.scene)
   weather.dispose()
 })

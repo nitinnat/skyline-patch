@@ -3,9 +3,11 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { WrapUp } from '../api/types'
 import App from '../App'
+import { fakeClock, pass, settled } from '../test/clock'
+import { loadFarmScene } from '../test/farmScene'
 import { demoWrapUp, server } from '../test/handlers'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
@@ -14,26 +16,30 @@ import { WrapUpCard } from './WrapUp'
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
 vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 
-const SETTLED = { timeout: 5000 }
-const SLOW = 15_000
-
+beforeAll(loadFarmScene)
+beforeEach(fakeClock)
 afterEach(() => {
+  vi.useRealTimers()
   vi.clearAllMocks()
   window.history.replaceState(null, '', '/')
 })
 
 function serveWrapUp(change: Partial<WrapUp> = {}) {
   let wrap = { ...demoWrapUp, show: true, ...change }
+  const asked = vi.fn()
   const seen = vi.fn()
   server.use(
-    http.get('/api/wrap-up', () => HttpResponse.json(wrap)),
+    http.get('/api/wrap-up', () => {
+      asked()
+      return HttpResponse.json(wrap)
+    }),
     http.post('/api/wrap-up/seen', () => {
       seen()
       wrap = { ...wrap, show: false }
       return new HttpResponse(null, { status: 204 })
     }),
   )
-  return seen
+  return { asked, seen }
 }
 
 async function renderFarm() {
@@ -46,65 +52,70 @@ async function renderFarm() {
   )
   await waitFor(() => expect(startFarm).toHaveBeenCalled())
   await screen.findByRole('navigation', { name: 'Game' })
-  return userEvent.setup()
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 }
 
 const card = () => screen.queryByRole('dialog', { name: /day in the garden/ })
+const goodDay = () => screen.getByRole('dialog', { name: 'A good day in the garden' })
 
 test('the wrap-up sums up the day once the farm settles, and one tap puts it away for the day', async () => {
-  const seen = serveWrapUp()
+  const { seen } = serveWrapUp()
   const user = await renderFarm()
 
-  const dialog = await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)
+  const dialog = await settled(goodDay)
+  await pass(2000)
 
   expect(dialog).toHaveTextContent('Basil started flowering')
   expect(dialog).toHaveTextContent('Tomorrow: dry, 75°F high and 50°F low.')
-  await waitFor(() => expect(dialog).toHaveTextContent(/3\s*Quests/), SETTLED)
-  await waitFor(() => expect(dialog).toHaveTextContent(/25\s*Coins/), SETTLED)
+  expect(dialog).toHaveTextContent(/3\s*Quests/)
+  expect(dialog).toHaveTextContent(/25\s*Coins/)
   expect(dialog).not.toHaveTextContent(/miss|streak|left|still/i)
   await waitFor(() => expect(seen).toHaveBeenCalledOnce())
 
   await user.click(screen.getByRole('button', { name: /A good day/ }))
+  await pass(1000)
+  expect(card()).not.toBeInTheDocument()
 
-  await waitFor(() => expect(card()).not.toBeInTheDocument())
-  await act(() => new Promise((resolve) => setTimeout(resolve, 1500)))
+  await pass(10_000)
   expect(card()).not.toBeInTheDocument()
   expect(seen).toHaveBeenCalledOnce()
-}, SLOW)
+})
 
 test('the wrap-up waits for the level-up card to leave', async () => {
-  serveWrapUp()
+  const { asked } = serveWrapUp()
   const user = await renderFarm()
 
   act(() => bridge.emit('level-up', { level: 3, unlocked: [] }))
-  await act(() => new Promise((resolve) => setTimeout(resolve, 1500)))
+  await waitFor(() => expect(asked).toHaveBeenCalled())
+  await pass(4000)
 
   expect(card()).not.toBeInTheDocument()
   await user.click(screen.getByRole('dialog', { name: 'Level 3' }))
 
-  expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
+  expect(await settled(goodDay)).toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Level 3' })).not.toBeInTheDocument()
-}, SLOW)
+})
 
 test('a season preview shows the wrap-up without using up the day’s', async () => {
   window.history.replaceState(null, '', '/?season=winter')
-  const seen = serveWrapUp()
+  const { seen } = serveWrapUp()
   await renderFarm()
 
-  expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
-  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(await settled(goodDay)).toBeInTheDocument()
+  await pass(1000)
   expect(seen).not.toHaveBeenCalled()
-}, SLOW)
+})
 
 test('a wrap-up that is not due never shows', async () => {
-  const seen = serveWrapUp({ show: false })
+  const { asked, seen } = serveWrapUp({ show: false })
   await renderFarm()
 
-  await act(() => new Promise((resolve) => setTimeout(resolve, 1500)))
+  await waitFor(() => expect(asked).toHaveBeenCalled())
+  await pass(10_000)
 
   expect(card()).not.toBeInTheDocument()
   expect(seen).not.toHaveBeenCalled()
-}, SLOW)
+})
 
 test('a quiet day shows no zero tallies, only the evening and tomorrow', () => {
   render(<WrapUpCard wrap={{ ...demoWrapUp, show: true, answered: 0, coins_earned: 0, xp_earned: 0, grew: [] }} onDone={() => {}} />)

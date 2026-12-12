@@ -9,10 +9,11 @@ import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor, shelterPlant } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
-import { plantModelFile } from '../world/plantModels'
+import { plantModelFile, plantModelReady } from '../world/plantModels'
+import type { PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
 import { FrostCovers } from './frostCover'
-import { bedOfPot, cropSpots } from './layout'
+import { bedOfPot, type CropSpot, cropSpots } from './layout'
 
 await MeshoptSimplifier.ready
 
@@ -156,6 +157,42 @@ export function bedGhost({ w, h }: Size) {
   return group
 }
 
+const turn = new THREE.Quaternion()
+const UP = new THREE.Vector3(0, 1, 0)
+
+// Where one plant of a crop `width` across stands in a bed of `size`, from the bed's centre at soil level: turned, and
+// as large as the room it has lets it grow.
+function cropAt({ x, z, room, yaw }: CropSpot, width: number, { w, h }: Size, matrix: THREE.Matrix4) {
+  const scale = Math.min(Math.max(room * FILL, NARROWEST) / width, LARGEST)
+  const edge = room * FILL < NARROWEST ? INSIDE : 0
+  const at = new THREE.Vector3(THREE.MathUtils.clamp(x, edge, w - edge) - w / 2, 0, THREE.MathUtils.clamp(z, edge, h - edge) - h / 2)
+  return matrix.compose(at, turn.setFromAxisAngle(UP, yaw), new THREE.Vector3(scale, scale, scale))
+}
+
+// The leafy crops the Shop pictures its beds sown with, one plant to a square.
+const SHOWN: PlantInput[] = ['lettuce', 'kale', 'swiss-chard', 'beetroot'].map((catalogue_key) => ({ catalogue_key, model: null, form: 'bushy_herb' }))
+export const showcaseReady = () => Promise.all(SHOWN.map((plant) => plantModelReady(plant, 'growing')))
+
+// A bed as the Shop pictures it: its frame sown in blocks of one crop each, a quarter of its shorter side a block, with
+// the front row of blocks left bare to show the soil and lattice. Its crops are drawn from shared parts.
+export function bedShowcase(size: Size) {
+  const group = bedGhost(size)
+  const block = Math.max(1, Math.min(size.w, size.h) / 4)
+  const widths = SHOWN.map((plant) => new THREE.Box3().setFromObject(buildPlant(plant, 'growing')).getSize(new THREE.Vector3()))
+  for (let j = 0; j < size.h / block - 1; j++)
+    for (let i = 0; i < size.w / block; i++) {
+      const k = (i + 2 * j) % SHOWN.length
+      const planting = { plant_id: k * 97 + i * 13 + j, x: i * block, y: j * block, w: block, h: block, count: block * block }
+      for (const spot of cropSpots(planting)) {
+        const plant = buildPlant(SHOWN[k], 'growing')
+        plant.applyMatrix4(cropAt(spot, Math.max(widths[k].x, widths[k].z), size, new THREE.Matrix4()))
+        plant.position.y += SOIL_Y
+        group.add(plant)
+      }
+    }
+  return group
+}
+
 interface Crop {
   parts: Map<Finish, THREE.BufferGeometry>
   width: number
@@ -233,18 +270,24 @@ const shareOf = (plants: number) => 2 ** Math.round(Math.log2(THREE.MathUtils.cl
 // from are unchanged.
 export class BedModels {
   private readonly moonlight = { value: 0 }
-  private readonly frameMaterial = Object.assign(TINT.clone(), {
-    onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
-      shader.uniforms.uMoonlight = this.moonlight
-      shader.fragmentShader = moonlit(shader.fragmentShader)
-    },
-    customProgramCacheKey: () => 'bed-moonlit',
+  // The frame with its soil, open to the snow, and its twin for a bed under its frost cover, which snow never dusts.
+  private readonly frames = [false, true].map((sheltered) => {
+    const material = Object.assign(TINT.clone(), {
+      onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
+        shader.uniforms.uMoonlight = this.moonlight
+        shader.fragmentShader = moonlit(shader.fragmentShader)
+      },
+      customProgramCacheKey: () => 'bed-moonlit',
+    })
+    material.userData.sheltered = sheltered
+    return material
   })
   private bodies = new Map<number, { key: string; body: THREE.Group }>()
   private crops = new Map<string, Crop>()
   private usedBodies = new Set<number>()
   private usedCrops = new Set<string>()
   private readonly covers = new FrostCovers()
+  private warmed = false
 
   // The model for a planned pot that is a bed's, or null for any other pot.
   model({ pot, mark }: PlannedPot, farm: FarmOut, season: SeasonNow) {
@@ -255,7 +298,8 @@ export class BedModels {
     const body = this.body(bed, pot.plants, season)
     body.rotation.y = yawOf(decoration.turns)
     const tunnel = { length: Math.max(bed.w, bed.h), span: Math.min(bed.w, bed.h), across: bed.w > bed.h }
-    this.covers.place(pot.id, body, pot.sheltered, { ...tunnel, rim: FRAME_H, soil: SOIL_Y, top: body.userData.top })
+    const covered = (whole: boolean) => (body.userData.frame.material = this.frames[Number(whole)])
+    this.covers.place(pot.id, body, pot.sheltered, { ...tunnel, rim: FRAME_H, soil: SOIL_Y, top: body.userData.top }, covered)
     shelterPlant(body.userData.crops, pot.sheltered)
     group.add(body)
     if (mark) {
@@ -287,23 +331,20 @@ export class BedModels {
     if (kept?.key === key) return kept.body
     if (kept) this.free(kept.body)
     const body = new THREE.Group()
-    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frameMaterial)
+    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frames[0])
     frame.receiveShadow = true
     shadowChild(frame, outlineOf(frame.geometry))
     frame.name = 'bed-frame'
     frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)
+    body.userData.frame = frame
+    if (!this.warmed) body.add(this.speck(frame))
     const lists = new Map<Finish, THREE.BufferGeometry[]>()
     const matrix = new THREE.Matrix4()
-    const turn = new THREE.Quaternion()
-    const up = new THREE.Vector3(0, 1, 0)
     for (const { planting, plant, foliage } of shown) {
       const crop = this.crop(plant, foliage, share)
-      for (const { x, z, room, yaw } of cropSpots(planting)) {
-        const scale = Math.min(Math.max(room * FILL, NARROWEST) / crop.width, LARGEST)
-        const edge = room * FILL < NARROWEST ? INSIDE : 0
-        const at = new THREE.Vector3(THREE.MathUtils.clamp(x, edge, bed.w - edge) - bed.w / 2, 0, THREE.MathUtils.clamp(z, edge, bed.h - edge) - bed.h / 2)
-        matrix.compose(at, turn.setFromAxisAngle(up, yaw), new THREE.Vector3(scale, scale, scale))
+      for (const spot of cropSpots(planting)) {
+        cropAt(spot, crop.width, bed, matrix)
         for (const [finish, geometry] of crop.parts) lists.set(finish, [...(lists.get(finish) ?? []), geometry.clone().applyMatrix4(matrix)])
       }
     }
@@ -321,6 +362,18 @@ export class BedModels {
     body.userData.top = new THREE.Box3().setFromObject(crops).max.y
     this.bodies.set(bed.pot_id, { key, body })
     return body
+  }
+
+  // A speck of the frame in its sheltered finish, drawn once, so the first bed sheltered in snow does not stall a frame
+  // compiling that finish.
+  private speck(frame: THREE.Mesh) {
+    const speck = Object.assign(new THREE.Mesh(frame.geometry, this.frames[1]), { receiveShadow: true, frustumCulled: false })
+    speck.scale.setScalar(1e-4)
+    speck.onAfterRender = () => {
+      this.warmed = true
+      speck.removeFromParent()
+    }
+    return speck
   }
 
   private crop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, share: number) {
@@ -360,7 +413,7 @@ export class BedModels {
   dispose() {
     this.bodies.forEach(({ body }) => this.free(body))
     this.crops.forEach((crop) => crop.parts.forEach((geometry) => geometry.dispose()))
-    this.frameMaterial.dispose()
+    this.frames.forEach((material) => material.dispose())
     this.covers.dispose()
     this.bodies.clear()
     this.crops.clear()

@@ -170,7 +170,8 @@ const DEEP = 0.65
 const dusted = new WeakSet<THREE.Material>()
 
 // Snow lies in the scene the weather falls on, as its `userData.snow`. A dusted material is shared with every other
-// picture of the same thing, a sheet's thumbnail or a room, and those draw it clear.
+// picture of the same thing, a sheet's thumbnail or a room, and those draw it clear. Glass and water are left open,
+// but a see-through layer of ground, flagged `userData.ground`, takes snow like the ground under it.
 function dust(material: THREE.MeshStandardMaterial) {
   if (dusted.has(material)) return
   dusted.add(material)
@@ -294,7 +295,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     stage.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial) || o.material === pools.material) return
       const m = o.material
-      if (snowing && m.type === 'MeshStandardMaterial' && !m.transparent && m.emissive.getHex() === 0 && !m.userData.sheltered) dust(m)
+      if (snowing && m.type === 'MeshStandardMaterial' && (!m.transparent || m.userData.ground) && m.emissive.getHex() === 0 && !m.userData.sheltered) dust(m)
       if (!o.receiveShadow || o.castShadow || m.transparent || m.vertexColors) return
       if (!originals.has(m)) originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
       found.add(m)

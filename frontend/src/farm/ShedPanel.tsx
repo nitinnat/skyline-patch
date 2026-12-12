@@ -13,7 +13,7 @@ import { bridge } from './bridge'
 import { Collection } from './Collection'
 import { type Owned, owned } from './grid'
 import { PostcardsLink } from './Postcards'
-import { shedNames, whereIs } from './shedLabels'
+import { whereIs } from './shedLabels'
 
 export function ShedPanel({
   farm,
@@ -40,9 +40,57 @@ export function ShedPanel({
   })
   const [view, setView] = useState<'stored' | 'collection'>('stored')
   const items = owned(farm)
-  const names = shedNames(items)
   const stored = farm.furniture.filter(({ interior }) => interior === null)
   const pieceNames = new Map(farm.pieces.map(({ key, name }) => [key, name]))
+  const decorationRow = (entry: Owned) => (
+    <li
+      key={entry.decoration.id}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-cream/90 p-2 pr-2.5 shadow-chip ring-1 ring-line"
+    >
+      <span className="grid size-12 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
+        <DecorationIcon item={entry.item.key} size={34} />
+      </span>
+      <span className="grid flex-1 leading-tight">
+        <span className="font-extrabold">{entry.item.name}</span>
+        <span className="text-xs font-bold text-ink-soft">
+          {entry.decoration.x === null || entry.decoration.y === null
+            ? 'In the shed'
+            : whereIs(farm.layout, entry.decoration.x, entry.decoration.y)}
+        </span>
+      </span>
+      {entry.decoration.x === null ? (
+        <Button
+          look="primary"
+          size="sm"
+          aria-label={`Place ${entry.item.name}`}
+          disabled={store.isPending}
+          onClick={() => onPlace(entry)}
+        >
+          Place
+        </Button>
+      ) : (
+        <div className="flex gap-1.5">
+          <Button
+            size="sm"
+            aria-label={`Move ${entry.item.name}`}
+            disabled={store.isPending}
+            onClick={() => onPlace(entry)}
+          >
+            Move
+          </Button>
+          <Button
+            size="sm"
+            look="ghost"
+            aria-label={`Put away ${entry.item.name}`}
+            disabled={store.isPending}
+            onClick={() => store.mutate(entry.decoration.id)}
+          >
+            Put away
+          </Button>
+        </div>
+      )}
+    </li>
+  )
   return (
     <Sheet
       title="Shed"
@@ -65,55 +113,7 @@ export function ShedPanel({
         <Collection farm={farm} now={season} />
       ) : items.length || stored.length ? (
         <ul className="grid gap-2">
-          {items.map((entry, index) => (
-            <li
-              key={entry.decoration.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-cream/90 p-2 pr-2.5 shadow-chip ring-1 ring-line"
-            >
-              <span className="grid size-12 place-items-center rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
-                <DecorationIcon item={entry.item.key} size={34} />
-              </span>
-              <span className="grid flex-1 leading-tight">
-                <span className="font-extrabold">{names[index]}</span>
-                <span className="text-xs font-bold text-ink-soft">
-                  {entry.decoration.x === null || entry.decoration.y === null
-                    ? 'In the shed'
-                    : whereIs(farm.layout, entry.decoration.x, entry.decoration.y)}
-                </span>
-              </span>
-              {entry.decoration.x === null ? (
-                <Button
-                  look="primary"
-                  size="sm"
-                  aria-label={`Place ${names[index]}`}
-                  disabled={store.isPending}
-                  onClick={() => onPlace(entry)}
-                >
-                  Place
-                </Button>
-              ) : (
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    aria-label={`Move ${names[index]}`}
-                    disabled={store.isPending}
-                    onClick={() => onPlace(entry)}
-                  >
-                    Move
-                  </Button>
-                  <Button
-                    size="sm"
-                    look="ghost"
-                    aria-label={`Put away ${names[index]}`}
-                    disabled={store.isPending}
-                    onClick={() => store.mutate(entry.decoration.id)}
-                  >
-                    Put away
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
+          {items.filter(({ decoration }) => decoration.x === null).map(decorationRow)}
           {stored.map((piece) => (
             <li
               key={`piece-${piece.id}`}
@@ -138,6 +138,7 @@ export function ShedPanel({
               </Button>
             </li>
           ))}
+          {items.filter(({ decoration }) => decoration.x !== null).map(decorationRow)}
         </ul>
       ) : (
         <p className="rounded-card bg-cream/80 p-4 text-center font-semibold text-ink-soft">

@@ -676,9 +676,9 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
 
   expect(screen.getByRole('heading', { name: 'Shed' })).toBeInTheDocument()
   expect(rows('Shed')).toEqual([
-    expect.stringMatching(/^BenchBy the .+MovePut away$/),
     'LanternIn the shedPlace',
     'SofaIn the shed, for the cottagePlace',
+    expect.stringMatching(/^BenchBy the .+MovePut away$/),
   ])
 })
 
