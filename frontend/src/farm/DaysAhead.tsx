@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
-import type { OutlookDay, OutlookNoteKind } from '../api/types'
+import type { OutlookDay, OutlookNote, OutlookNoteKind } from '../api/types'
 import { ConditionIcon, RainIcon, ShelterIcon, SunIcon, WindIcon } from '../components/icons'
 
 const NOTE_MARKS: Record<OutlookNoteKind, { tint: string; icon: ReactNode }> = {
@@ -19,6 +19,17 @@ const dayName = (day: string, today: string | undefined) =>
   today && noon(day).getTime() - noon(today).getTime() === DAY_MS
     ? 'Tomorrow'
     : noon(day).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+
+function Note({ note }: { note: OutlookNote }) {
+  return (
+    <p className="flex items-start gap-2.5 text-[0.8125rem] leading-snug font-semibold text-ink-soft">
+      <span className={`mx-1 mt-px grid size-6 shrink-0 place-items-center rounded-full ${NOTE_MARKS[note.kind].tint}`}>
+        {NOTE_MARKS[note.kind].icon}
+      </span>
+      <span className="min-w-0 pt-0.5">{note.text}</span>
+    </p>
+  )
+}
 
 function Day({ day, today }: { day: OutlookDay; today: string | undefined }) {
   const sky = day.sky === 'unknown' ? null : day.sky
@@ -45,12 +56,7 @@ function Day({ day, today }: { day: OutlookDay; today: string | undefined }) {
         </span>
       </div>
       {day.notes.map((note) => (
-        <p key={note.kind} className="flex items-start gap-2.5 text-[0.8125rem] leading-snug font-semibold text-ink-soft">
-          <span className={`mx-1 mt-px grid size-6 shrink-0 place-items-center rounded-full ${NOTE_MARKS[note.kind].tint}`}>
-            {NOTE_MARKS[note.kind].icon}
-          </span>
-          <span className="min-w-0 pt-0.5">{note.text}</span>
-        </p>
+        <Note key={note.kind} note={note} />
       ))}
     </li>
   )
@@ -59,7 +65,6 @@ function Day({ day, today }: { day: OutlookDay; today: string | undefined }) {
 /** The forecast days after today. It is always the real forecast, so under a chosen sky it says so. */
 export function DaysAhead({ today, live }: { today: string | undefined; live: boolean }) {
   const outlook = useQuery({ queryKey: keys.outlook, queryFn: api.outlook })
-  const days = outlook.data?.days
   return (
     <section aria-labelledby="days-ahead" className="grid gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-1">
@@ -70,12 +75,21 @@ export function DaysAhead({ today, live }: { today: string | undefined; live: bo
           {live ? 'Forecast, in °F' : 'The real forecast, not the chosen sky'}
         </p>
       </div>
-      {days?.length ? (
-        <ol className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
-          {days.map((day) => (
-            <Day key={day.day} day={day} today={today} />
-          ))}
-        </ol>
+      {outlook.data?.days.length ? (
+        <div className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
+          {outlook.data.week?.length ? (
+            <div className="grid gap-1.5 py-2.5">
+              {outlook.data.week.map((note) => (
+                <Note key={note.text} note={note} />
+              ))}
+            </div>
+          ) : null}
+          <ol className="divide-y divide-line">
+            {outlook.data.days.map((day) => (
+              <Day key={day.day} day={day} today={today} />
+            ))}
+          </ol>
+        </div>
       ) : outlook.isPending ? (
         <div aria-hidden className="skeleton h-78 rounded-card" />
       ) : (

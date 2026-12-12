@@ -122,21 +122,22 @@ async def read_outlook(
     weather = await get_weather(session, garden, now, http, OUTLOOK_DAYS)
     await session.commit()
     pots = await load_pot_facts(session, garden, today, weather, growth=False)
-    days = days_ahead(pots, await bed_facts(session, garden), weather, today)
+    ahead = days_ahead(pots, await bed_facts(session, garden), weather, today)
     logger.info(
-        "[read_outlook] garden=%s day=%s days=%s notes=%s",
-        garden.id, today, len(days), sum(len(day.notes) for day in days),
+        "[read_outlook] garden=%s day=%s days=%s week_notes=%s notes=%s",
+        garden.id, today, len(ahead.days), len(ahead.week), sum(len(day.notes) for day in ahead.days),
     )
     return OutlookOut.model_validate(
         {
+            "week": ahead.week,
             "days": [
                 {
                     **asdict(day.weather),
                     "sky": None if day.weather.weather_code is None else condition_for(day.weather.weather_code),
                     "notes": day.notes,
                 }
-                for day in days
-            ]
+                for day in ahead.days
+            ],
         }
     )
 

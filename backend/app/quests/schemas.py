@@ -39,6 +39,9 @@ class OutlookDay(WeatherToday):
 
 
 class OutlookOut(BaseModel):
+    """`week` is what holds on most of the days, said once and left out of each day's notes."""
+
+    week: list[OutlookNote]
     days: list[OutlookDay]
 
 
