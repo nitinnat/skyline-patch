@@ -715,6 +715,12 @@
       "flower_color": "#8a5ac0",
       "flower_shape": "star",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://www.rhs.org.uk/plants/95071/clematis-hagley-hybrid-ll/details",
+        "https://plants.ces.ncsu.edu/plants/clematis-x-jackmanii/"
+      ]
     }
   },
   {
