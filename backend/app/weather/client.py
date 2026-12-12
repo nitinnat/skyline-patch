@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from zoneinfo import available_timezones
 
 import httpx
-from pydantic import AfterValidator, BaseModel, Field, FiniteFloat, field_validator
+from pydantic import AfterValidator, BaseModel, Field, FiniteFloat, NaiveDatetime, field_validator
 
 from app.config import settings
 from app.outside import fetch
@@ -75,7 +75,7 @@ class Daily(BaseModel):
 
 
 class Hourly(BaseModel):
-    time: list[datetime]
+    time: list[NaiveDatetime]
     temperature_2m: list[FiniteFloat | None]
     wind_gusts_10m: list[FiniteFloat | None]
 

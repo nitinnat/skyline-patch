@@ -9,7 +9,9 @@ from app.quests.router import headline
 from app.quests.rules import PlantFacts, PotFacts, generate_quests
 from app.weather.client import DayWeather, HourWeather, fetch_forecast
 from app.weather.figures import Coming, Reading, coming
-from tests.fakes import forecast_body
+from app.weather import service as weather_service
+from tests.conftest import DEFAULT_NOW
+from tests.fakes import HANDLERS, WEATHER_HOST, forecast_body, refuse
 
 D = date(2026, 1, 15)
 MILD = {D + timedelta(days=n): DayWeather(D + timedelta(days=n), 50, 75, 0.0, 5) for n in range(-1, 4)}
@@ -20,8 +22,8 @@ def at(day: int, hour: int) -> datetime:
 
 
 def hours(temp=50.0, gust=5.0, **changes: tuple[float, float]) -> list[HourWeather]:
-    """Three days of hours from the start of today; a change maps "d<day>h<hour>" to (temp, gust)."""
-    found = {at(day, hour): (temp, gust) for day in range(3) for hour in range(24)}
+    """Four days of hours from the start of today, as a fetch stores; a change maps "d<day>h<hour>" to (temp, gust)."""
+    found = {at(day, hour): (temp, gust) for day in range(4) for hour in range(24)}
     for key, figures in changes.items():
         day, hour = key[1:].split("h")
         found[at(int(day), int(hour))] = figures
@@ -109,6 +111,20 @@ def test_a_half_degree_rounds_up_as_the_weather_sheet_does():
     ]
 
 
+def test_just_after_midnight_tomorrow_night_is_still_whole():
+    found = coming(hours(d3h4=(36.0, 5.0)), datetime.combine(D + timedelta(days=1), time(0, 30)))
+
+    assert found.nights == (Reading(50.0, "tonight"), Reading(36.0, "tomorrow night"))
+
+
+def test_hours_that_stop_before_tomorrow_night_ends_are_not_used():
+    through_day_after_tomorrow = [hour for hour in hours() if hour.at < at(3, 0)]
+
+    assert coming(through_day_after_tomorrow, at(0, 15)) is not None
+    assert coming(through_day_after_tomorrow, at(1, 0)) is None
+    assert coming(hours(), at(2, 15)) is None
+
+
 def test_without_hours_ahead_the_days_stand_in():
     assert coming([], at(0, 15)) is None
     assert coming(hours(), at(3, 0)) is None
@@ -149,13 +165,26 @@ async def test_the_today_panel_keeps_the_daily_wording_without_hours(client, pla
     ]
 
 
-async def test_only_the_hours_from_today_to_the_day_after_tomorrow_are_kept(client, session, plant, set_weather):
-    set_weather(hours=[HourWeather(at(-1, 23), 50.0, 5.0), *hours(), HourWeather(at(3, 0), 50.0, 5.0)])
+async def test_only_four_days_of_hours_from_today_are_kept(client, session, plant, set_weather):
+    set_weather(hours=[HourWeather(at(-1, 23), 50.0, 5.0), *hours(), HourWeather(at(4, 0), 50.0, 5.0)])
 
     await today(client)
 
     kept = (await session.execute(select(func.min(WeatherHour.at), func.max(WeatherHour.at), func.count()))).one()
-    assert tuple(kept) == (at(0, 0), at(2, 23), 72)
+    assert tuple(kept) == (at(0, 0), at(3, 23), 96)
+
+
+async def test_after_two_days_of_failed_fetches_the_days_stand_in(client, plant, set_weather, set_now, monkeypatch):
+    set_weather(hours=hours(), temp_min_f={3: 35.0})
+    await today(client)
+    monkeypatch.setitem(HANDLERS, WEATHER_HOST, refuse)
+    set_now(DEFAULT_NOW + timedelta(days=2))
+
+    found = await today(client)
+
+    assert [q["reason"] for q in found["quests"] if q["kind"] == "protect"] == [
+        "Low of 35°F coming, it suffers below 40°F."
+    ]
 
 
 async def test_moving_the_garden_forgets_the_hours(client, session, plant, set_weather):
@@ -182,6 +211,31 @@ async def test_an_hour_with_a_null_is_left_out_and_a_repeated_hour_kept_once():
         _, found = await fetch_forecast(40.0, -100.0, "UTC", http)
 
     assert found == [HourWeather(at(0, 1), 41.0, 6.0)]
+
+
+@pytest.mark.parametrize("time_", ["2026-01-15T06:00Z", "2026-01-15T06:00+02:00", 1768456800])
+async def test_an_hour_with_a_timezone_is_not_a_forecast(time_):
+    body = forecast_body(D, hours=[HourWeather(at(0, 6), 38.0, 5.0)])
+    body["hourly"]["time"] = [time_]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body))) as http:
+        with pytest.raises(ValueError):
+            await fetch_forecast(40.0, -100.0, "UTC", http)
+
+
+async def test_an_hour_with_a_timezone_is_a_failed_fetch(client, garden, plant, set_weather, monkeypatch):
+    set_weather(hours=hours())
+    answer = HANDLERS[WEATHER_HOST]
+
+    def with_an_offset(request: httpx.Request) -> httpx.Response:
+        body = answer(request).json()
+        body["hourly"]["time"] = [f"{hour}Z" for hour in body["hourly"]["time"]]
+        return httpx.Response(200, json=body)
+
+    monkeypatch.setitem(HANDLERS, WEATHER_HOST, with_an_offset)
+
+    await today(client)
+
+    assert garden.id in weather_service.retry_at
 
 
 async def test_hours_of_unequal_length_are_not_a_forecast():

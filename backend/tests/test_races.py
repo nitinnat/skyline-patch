@@ -1,5 +1,5 @@
 import asyncio
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 
 import httpx
 import threading
@@ -25,10 +25,12 @@ from app.models import (
     Stage,
     Sun,
     WeatherDay,
+    WeatherHour,
 )
 from app.quests import actions
 from app.quests import router as quests_router
 from app.weather import service as weather_service
+from app.weather.client import HourWeather
 from tests.conftest import DEFAULT_NOW
 from tests.fakes import forecast_body
 from tests.test_beds import bed, plant as plant_bed  # noqa: F401
@@ -178,7 +180,10 @@ async def test_the_farm_is_read_from_one_snapshot(client, session, garden, area,
     assert len(r.json()["layout"]["yards"]) == 1
 
 
-async def test_a_forecast_fetched_for_the_old_place_is_not_kept_after_a_move(client, session, garden, plant, monkeypatch):
+async def test_a_forecast_fetched_for_the_old_place_is_not_kept_after_a_move(
+    client, session, garden, plant, set_weather, monkeypatch
+):
+    set_weather(hours=[HourWeather(datetime.combine(TODAY, time(hour)), 35.0, 5.0) for hour in range(24)])
     fetch_forecast = weather_service.fetch_forecast
     moved = asyncio.Event()
 
@@ -199,6 +204,7 @@ async def test_a_forecast_fetched_for_the_old_place_is_not_kept_after_a_move(cli
         assert (await reading).status_code == 200 and (await moving).status_code == 200
     future = select(func.count()).select_from(WeatherDay).where(WeatherDay.day >= TODAY)
     assert await session.scalar(future) == 0
+    assert await session.scalar(select(func.count()).select_from(WeatherHour)) == 0
 
 
 async def test_current_conditions_for_the_old_place_are_not_served_after_a_move(garden, monkeypatch):

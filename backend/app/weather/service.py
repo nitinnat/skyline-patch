@@ -24,8 +24,9 @@ REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_
 # The quests and the growth model read this far ahead; only the days ahead read the whole forecast.
 QUEST_DAYS_AHEAD = 3
 OUTLOOK_DAYS = FORECAST_DAYS - 1
-# Hours are kept from the start of today to the end of the day after tomorrow, where tomorrow night ends.
-HOURLY_FOR = timedelta(days=3)
+# Hours are kept from the start of today for four days, so tomorrow night is still whole after midnight and
+# through a day of failed fetches.
+HOURLY_FOR = timedelta(days=4)
 
 # Garden id to the earliest next attempt after a failed fetch. Process memory only: a restart allows one attempt.
 retry_at: dict[int, datetime] = {}

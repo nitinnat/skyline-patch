@@ -57,7 +57,10 @@ def headline(weather: Mapping[date, DayWeather], today: date, coming: Coming | N
         return "Rain today"
     if now.temp_max_f >= HEAT_F:
         return "Heat today"
-    gust = now.wind_gust_mph if coming is None else None if coming.gust is None else coming.gust.value
+    if coming is None:
+        gust = now.wind_gust_mph
+    else:
+        gust = None if coming.gust is None else coming.gust.value
     if gust is not None and gust >= WINDY_MPH:
         return "Windy today"
     return None
