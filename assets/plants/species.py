@@ -344,7 +344,7 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
     tip = mix(light, rgb("cfe27e"), .45)
     turn = s.rng.uniform(0, tau)
     for p, d, level, end, _ in nodes:
-        if level == 0 and not end:
+        if level == 0 and (dormant or not end):
             continue
         young = level == deepest
         for i in range(per_node + (1 if end else 0) + (1 if end and young else 0)):
