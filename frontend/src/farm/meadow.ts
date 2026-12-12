@@ -4,6 +4,7 @@ import { frosted } from '../world/frost'
 import { MEADOW, type WorldLook } from '../world/palette'
 import { at, blob, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
 import { freeForDecoration, laid, type Point, spotKey, within } from './grid'
+import { grassDetailed } from './groundDetail'
 import { slim, VIEW_ERROR } from './slim'
 
 export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell' | 'tall' | 'shrub'
@@ -48,8 +49,8 @@ export function grassAt(x: number, y: number, [deep, mid, sun]: THREE.Color[], t
 
 const TEXELS = 4
 
-// One mesh for every grass tile, coloured by a small texture of the drifting greens, lightly worn where it meets a path
-// or a yard's walkway and softly shaded where it runs in under the trees.
+// One mesh for every grass tile, coloured by a small texture of the drifting greens under the grass-scale detail,
+// lightly worn where it meets a path or a yard's walkway and softly shaded where it runs in under the trees.
 export function meadowGround(width: number, depth: number, grass: Point[], rows: string[], look: WorldLook) {
   const w = width * TEXELS
   const h = depth * TEXELS
@@ -105,7 +106,7 @@ export function meadowGround(width: number, depth: number, grass: Point[], rows:
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(index)
-  const mesh = new THREE.Mesh(geometry, frosted(new THREE.MeshStandardMaterial({ map: texture, roughness: 1 })))
+  const mesh = new THREE.Mesh(geometry, frosted(grassDetailed(new THREE.MeshStandardMaterial({ map: texture, roughness: 1 }))))
   mesh.name = 'meadow-ground'
   mesh.receiveShadow = true
   return mesh

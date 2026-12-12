@@ -36,7 +36,7 @@ import { potFiles } from '../test/pots'
 import { catFiles } from '../test/cat'
 import { loadCatModel } from '../world/catBody'
 import { loadTreeModels } from './treeModels'
-import { loadYardModels } from './yardModels'
+import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
 
 beforeEach(() => serveModels())
@@ -50,7 +50,7 @@ const SKIES: Record<'storm' | 'clear' | 'clearNight', { sun: SunPhase; weather: 
 }
 
 // The species with authored models, grown in every pot, as the heaviest plants a pot can hold.
-const AUTHORED = ['sweet-cherry', 'lemon', 'okra', 'capsicum', 'chilli', 'banana-pepper', 'baby-brinjal', 'marble-queen-pothos']
+const AUTHORED = ['sweet-cherry', 'lemon', 'okra', 'capsicum', 'chilli', 'banana-pepper', 'baby-brinjal', 'grape-tomato', 'marble-queen-pothos']
 
 // Every decoration placed, each on the same tile whichever of them `placed` keeps, and every cottage upgrade built.
 function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm, homeLevel = base.home.length): FarmOut {
@@ -198,8 +198,10 @@ async function measure(
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   for (const name of ['shed', 'shop', 'cottage'])
     expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', PAINTED)
-  for (const name of ['balcony-floor', 'railing', 'railing-post'])
+  for (const name of ['railing', 'railing-post'])
     expect(stage.scene.getObjectByName(name), `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
+  for (const name of ['balcony-floor', 'farm-path'])
+    expect(stage.scene.getObjectByName(name), `the ${name} measured is the authored one`).toHaveProperty('material', PAVED)
   const vessels: THREE.Object3D[] = []
   stage.scene.traverse((part) => part.name === 'vessel' && vessels.push(part))
   expect(vessels.length).toBeGreaterThan(0)

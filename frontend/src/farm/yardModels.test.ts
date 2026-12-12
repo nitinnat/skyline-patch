@@ -43,7 +43,12 @@ async function fresh() {
   vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) =>
     files.open && path.startsWith('models/yards/') ? new Response(new Uint8Array(readFileSync(`public/${path}`))) : new Response(null, { status: 404 }),
   )
-  const [{ buildLand }, yards, { disposeOwned, Glow, TINT }] = await Promise.all([import('./farmLand'), import('./yardModels'), import('./farmModels')])
+  const [{ buildLand }, yards, { disposeOwned, Glow, TINT }, { Landscape }] = await Promise.all([
+    import('./farmLand'),
+    import('./yardModels'),
+    import('./farmModels'),
+    import('./landscapeModels'),
+  ])
   const land = (farm: FarmOut) => {
     const plan = planFarm(farm)
     return { plan, ...buildLand(plan, farm, new Glow(), summer, { level: 0, season: 'summer' }) }
@@ -52,7 +57,12 @@ async function fresh() {
     await yards.loadYardModels()
     assert(yards.yardKit(), 'the balcony kit loaded')
   }
-  return { files, land, authored, settle: () => yards.loadYardModels(), disposeOwned, TINT }
+  const landscape = (farm: FarmOut) => {
+    const built = new Landscape(summer)
+    built.set(farm)
+    return built
+  }
+  return { files, land, landscape, authored, settle: () => yards.loadYardModels(), disposeOwned, TINT, PAVED: yards.PAVED }
 }
 
 const ray = new THREE.Raycaster()
@@ -75,14 +85,14 @@ test('the kit ships packed with meshopt', () => {
 })
 
 test.each(SIZES)('balconies of %j are decked edge to edge in authored planks, and walked round on pavers', async (...sizes) => {
-  const { land, authored, disposeOwned, TINT } = await fresh()
+  const { land, authored, disposeOwned, PAVED } = await fresh()
   await authored()
   const farm = withYards(sizes)
   const { land: built } = land(farm)
   const floor = built.getObjectByName('balcony-floor')
   assert(floor instanceof THREE.Mesh)
 
-  expect(floor.material).toBe(TINT)
+  expect(floor.material).toBe(PAVED)
   expect(built.getObjectByName('decking')).toBeUndefined()
   for (const { x, y, w, h } of farm.layout.yards) {
     const inset = 0.03
@@ -138,6 +148,42 @@ test.each(SIZES)('balconies of %j are railed on every side but at the gate, wher
     expect(painted).toHaveLength(1)
   })
   disposeOwned(built)
+})
+
+const KERB_TOP = 0.037
+const kerbed = (height: number) => expect(height).toBeCloseTo(KERB_TOP, 2)
+const paved = (height: number) => {
+  expect(height).toBeGreaterThan(0.01)
+  expect(height).toBeLessThan(0.025)
+}
+
+test.each(SIZES)("the farm's path for balconies of %j is laid in authored setts between kerbs, and runs on into each walkway", async (...sizes) => {
+  const { land, landscape, authored, disposeOwned, PAVED } = await fresh()
+  await authored()
+  const farm = withYards(sizes)
+  const { land: built, plan } = land(farm)
+  const laid = landscape(farm)
+  const [floor, path] = [built.getObjectByName('balcony-floor'), laid.group.getObjectByName('farm-path')]
+  assert(floor instanceof THREE.Mesh && path instanceof THREE.Mesh)
+
+  expect(path.material).toBe(PAVED)
+  expect(laid.group.getObjectByName('ground-path')).toBeUndefined()
+  for (const at of [3.5, 15.5]) {
+    paved(heightAt(path, at + 0.12, 6.57))
+    kerbed(heightAt(path, at, 6.04))
+  }
+  for (const { x, z } of plan.gates) {
+    paved(heightAt(path, x + 0.07, z + 0.12))
+    kerbed(heightAt(path, x - 0.46, z))
+    kerbed(heightAt(path, x + 0.46, z))
+    paved(heightAt(path, x + 0.07, z + 0.4))
+    paved(heightAt(floor, x + 0.2, z + 0.54))
+    kerbed(heightAt(floor, x - 0.46, z + 0.54))
+    kerbed(heightAt(floor, x + 0.46, z + 0.54))
+    kerbed(heightAt(floor, x + 1, z + 0.54))
+  }
+  disposeOwned(built)
+  laid.dispose()
 })
 
 test("the yard's name is painted on plates filling the authored board, front and back, lit by the evening glow", async () => {

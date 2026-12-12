@@ -1896,7 +1896,8 @@
       "fruit_color": "#4b1f5c",
       "fruit_unripe_color": "#8a6aa0",
       "fruit_shape": "round",
-      "fruit_size": 0.5
+      "fruit_size": 0.5,
+      "fruit_length_in": 2.6
     },
     "growth": {
       "life": "annual",

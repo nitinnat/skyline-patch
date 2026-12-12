@@ -1,16 +1,19 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Yard } from '../api/types'
+import type { FarmOut, Yard } from '../api/types'
+import { frosted } from '../world/frost'
 import { hash, rng } from '../world/plants/kit'
 import { keep } from '../world/shared'
 import { modelParts } from './buildingModels'
 import { merged, type Sign, TINT } from './farmModels'
+import type { Point } from './grid'
+import { farmPathLinks, type PathPiece, pathPiece } from './landscape'
 import { loadLettering } from './lettering'
 
 // The balcony's pieces authored in Blender by `assets/yards/rebuild.sh`, each under a node of its own in one file, kept
 // for the life of the page: planks one to four tiles long, the deck's fascia and its corner, three walkway pavers, the
-// kerb and its corner, the railing's post and span, the gate, and the name board, its stand and the plate its name is
-// painted on.
+// kerb and its corner, the railing's post and span, the gate, the name board, its stand and the plate its name is
+// painted on, and the farm path's pieces, two of each, with the gap the path leaves in the walkway's kerb.
 export interface YardKit {
   planks: THREE.BufferGeometry[]
   fascia: THREE.BufferGeometry
@@ -24,6 +27,8 @@ export interface YardKit {
   stand: THREE.BufferGeometry
   board: THREE.BufferGeometry
   plate: THREE.Box3
+  path: Record<PathPiece, THREE.BufferGeometry[]>
+  kerbGap: THREE.BufferGeometry
 }
 
 const FILE = 'models/yards/balcony.glb'
@@ -39,6 +44,7 @@ async function fetchKit(): Promise<YardKit | undefined> {
     return keep(geometry)
   }
   const body = (name: string) => piece(`${name}_Body`)
+  const paving = (name: string) => [0, 1].map((variant) => body(`Path${name}${variant}`))
   return {
     planks: [1, 2, 3, 4].map((length) => body(`Plank${length}`)),
     fascia: body('Fascia'),
@@ -52,6 +58,8 @@ async function fetchKit(): Promise<YardKit | undefined> {
     stand: body('Stand'),
     board: body('Board'),
     plate: new THREE.Box3().setFromObject(new THREE.Mesh(piece('Board_Sign'))),
+    path: { end: paving('End'), straight: paving('Straight'), corner: paving('Corner'), tee: paving('Tee'), cross: paving('Cross') },
+    kerbGap: body('KerbGap'),
   }
 }
 
@@ -108,8 +116,8 @@ function rim({ x, y, w, h }: Rect) {
 const inside = ({ x, y, w, h }: Rect, tileX: number, tileY: number) => tileX >= x && tileX < x + w && tileY >= y && tileY < y + h
 
 // The deck over a balcony at its real size, two planks to a cell in rows of whole-tile lengths staggered from row to
-// row, its fascia round the edge, and the paved walkway round it with a kerb to the grass.
-function balconyPieces(kit: YardKit, yard: Yard) {
+// row, its fascia round the edge, and the paved walkway round it with a kerb to the grass, open where the path comes in.
+function balconyPieces(kit: YardKit, yard: Yard, path: (at: Point) => boolean) {
   const pieces: THREE.BufferGeometry[] = []
   for (let row = 0; row < yard.h * 2; row++) {
     const random = rng(hash(`deck:${yard.area_id}:${row}`))
@@ -133,18 +141,39 @@ function balconyPieces(kit: YardKit, yard: Yard) {
     }
   const walk = rim(ring)
   const corner = ([x, z]: Tile) => walk.corners.some(([cx, cz]) => cx === x && cz === z)
-  for (const tile of walk.edges) if (!corner(tile)) pieces.push(laid(kit.kerb, ...tile))
+  const outside = ([x, z, angle]: Tile) => ({ x: Math.floor(x + Math.round(Math.sin(angle))), y: Math.floor(z + Math.round(Math.cos(angle))) })
+  for (const tile of walk.edges) if (!corner(tile)) pieces.push(laid(path(outside(tile)) ? kit.kerbGap : kit.kerb, ...tile))
   for (const tile of walk.corners) pieces.push(laid(kit.kerbCorner, ...tile))
   return pieces
 }
 
-// Every balcony's deck and walkway as one mesh, drawn in one call.
-export function balconyFloor(kit: YardKit, yards: Yard[]) {
-  const pieces = yards.flatMap((yard) => balconyPieces(kit, yard))
-  const floor = new THREE.Mesh(mergeGeometries(pieces), TINT)
+// The paving's finish: the farm's matte paint, rimed by frost and darkened by rain like the ground.
+export const PAVED = keep(frosted(TINT.clone()))
+PAVED.userData.ground = true
+
+// Every balcony's deck and walkway as one mesh, drawn in one call. `path` tells the tiles of the farm's path.
+export function balconyFloor(kit: YardKit, yards: Yard[], path: (at: Point) => boolean) {
+  const pieces = yards.flatMap((yard) => balconyPieces(kit, yard, path))
+  const floor = new THREE.Mesh(mergeGeometries(pieces), PAVED)
   floor.name = 'balcony-floor'
   floor.receiveShadow = true
   return floor
+}
+
+// The farm's own path on `tiles`, each laid with the piece that fits the sides it runs out of, turned and toned its
+// own way, as one mesh drawn in one call.
+export function farmPath(kit: YardKit, farm: FarmOut, tiles: Point[]) {
+  const pieces = tiles.map(({ x, y }) => {
+    const { piece, turns } = pathPiece(farmPathLinks(farm, { x, y }))
+    const random = rng(hash(`path:${x},${y}`))
+    const variants = kit.path[piece]
+    const turn = turns[Math.floor(random() * turns.length)]
+    return laid(variants[Math.floor(random() * variants.length)], x + 0.5, y + 0.5, (turn * Math.PI) / 2, 0.95 + random() * 0.08)
+  })
+  const path = new THREE.Mesh(mergeGeometries(pieces), PAVED)
+  path.name = 'farm-path'
+  path.receiveShadow = true
+  return path
 }
 
 // The authored gate, and the yard's name painted by `sign` on the board beside the path, on the side away from any door.

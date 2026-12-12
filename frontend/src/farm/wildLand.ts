@@ -6,6 +6,8 @@ import { Builder, IDENTITY } from '../world/plants/kit'
 import { cylinder, geo, outlineOf, paint, part, rounded, TREE } from './farmModels'
 import type { FarmPlan, Wild } from './farmPlan'
 import type { Point } from './grid'
+import { grassDetailed } from './groundDetail'
+import { grassAt } from './meadow'
 import { shadowTwin } from './slim'
 import { TREE_KINDS, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
 import { treeMaterial, variantOf } from './woods'
@@ -74,15 +76,15 @@ export function saleMarker(wild: Wild, sign: Sign) {
   return { group, stake }
 }
 
-// The meadow's own ground under overgrown land, fading out at its edges: each corner of a tile is as covered as the
-// share of the four tiles round it that are wild.
+// Dry stubble and earth under overgrown land, in the wild meadow's drifting colours under the grass-scale detail,
+// fading out at its edges: each corner of a tile is as covered as the share of the four tiles round it that are wild.
 export function buildDecal({ tiles }: Wild, look: WorldLook) {
   const wild = new Set(tiles.map(key))
   const corners = new Map<string, number>()
   const positions: number[] = []
   const colors: number[] = []
   const index: number[] = []
-  const deep = look.wild[0].clone().multiplyScalar(0.85)
+  const colour = new THREE.Color()
   const corner = (x: number, y: number) => {
     const found = corners.get(`${x},${y}`)
     if (found !== undefined) return found
@@ -91,7 +93,8 @@ export function buildDecal({ tiles }: Wild, look: WorldLook) {
     ).length
     const n = positions.length / 3
     positions.push(x, 0, y)
-    colors.push(deep.r, deep.g, deep.b, (share / 4) ** 1.2 * 0.7)
+    const { r, g, b } = grassAt(x + 50, y + 50, look.wild, colour).multiplyScalar(0.85)
+    colors.push(r, g, b, (share / 4) ** 1.2 * 0.7)
     corners.set(`${x},${y}`, n)
     return n
   }
@@ -104,15 +107,17 @@ export function buildDecal({ tiles }: Wild, look: WorldLook) {
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4))
   geometry.setIndex(index)
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    roughness: 1,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    userData: { ground: true },
-  })
+  const material = grassDetailed(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      roughness: 1,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      userData: { ground: true },
+    }),
+  )
   const decal = new THREE.Mesh(geometry, material)
   decal.position.y = 0.004
   decal.receiveShadow = true
