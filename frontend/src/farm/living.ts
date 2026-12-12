@@ -13,7 +13,7 @@ import { FURNITURE_FOOTPRINTS, furnitureModel, isFurniture } from './furnitureMo
 import { owned, type Point } from './grid'
 import { yawOf } from './turns'
 import { birdGeometry, CHIME, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
-import { BRAZIER_FIRE, isSeasonal, seasonalModel } from './seasonalModels'
+import { isSeasonal, seasonalModel } from './seasonalModels'
 
 const HEARING = 14
 export const RIM = { radius: 0.34, height: 0.776 }
@@ -268,6 +268,7 @@ function livingMaterial(uniforms: Record<string, THREE.IUniform>, emissive = 0x0
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vRough;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRough;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;')
   }
   material.customProgramCacheKey = () => 'living'
   return material
@@ -330,7 +331,7 @@ export class LivingDecorations {
     uFlame: { value: 0 },
   }
   private readonly solid = livingMaterial(this.uniforms)
-  private readonly ember = livingMaterial(this.uniforms, BRAZIER_FIRE)
+  private readonly ember = livingMaterial(this.uniforms, 0xffffff)
   private readonly water = waterMaterial(this.uniforms)
   private readonly glass: THREE.MeshStandardMaterial
   private readonly pool = new THREE.MeshBasicMaterial({
@@ -456,7 +457,7 @@ export class LivingDecorations {
     const pool = this.meshes.find(({ material }) => material === this.pool)
     if (pool) pool.visible = glow > 0.02
     u.uFlame.value = 0.45 + 0.55 * glow
-    this.ember.emissiveIntensity = 0.5 + 2.5 * glow
+    this.ember.emissiveIntensity = 0.35 + 1.15 * glow
     this.stir(dt, hero, still)
     this.crackle(dt, hero, glow)
     this.chime(dt, hero, look.wind)
