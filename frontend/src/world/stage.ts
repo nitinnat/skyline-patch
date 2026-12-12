@@ -84,14 +84,19 @@ export function createTheatre(canvas: HTMLCanvasElement, { lost, restored }: Con
     house.playing.forEach((stage) => stage.wake())
     restored?.()
   }
+  // Scenes read a tap from its pointer events. The click the browser sends after a touch is aimed at whatever is under
+  // the finger by then, such as a row of the sheet the tap just opened, so it is never sent.
+  const noClick = (event: TouchEvent) => event.preventDefault()
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onRestored)
+  canvas.addEventListener('touchend', noClick)
   return {
     canvas,
     stage: (place: Place, options?: StageOptions) => stageOn(house, place, options),
     dispose() {
       canvas.removeEventListener('webglcontextlost', onLost)
       canvas.removeEventListener('webglcontextrestored', onRestored)
+      canvas.removeEventListener('touchend', noClick)
       baked.dispose()
       renderer.dispose()
       renderer.forceContextLoss()

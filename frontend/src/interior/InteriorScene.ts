@@ -5,7 +5,7 @@ import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { walkKeys } from '../farm/farmInput'
 import { approach, eyeFor, FOV, frameGround, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
-import { type Direction, directionTo, type Point } from '../farm/grid'
+import { type Direction, directionTo, nextTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
 import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
@@ -65,7 +65,6 @@ const LABEL_S = 3
 // Taps on anything standing above this height mean the floor in front of it, this far back toward the camera.
 const FLOOR_TOP = 0.1
 const IN_FRONT = 0.35
-const beside = (tile: Point, to: Point) => Math.max(Math.abs(to.x - tile.x), Math.abs(to.y - tile.y)) === 1
 const tinted = new THREE.Color()
 const dulled = new THREE.Color()
 const seen = new THREE.Vector3()
@@ -513,13 +512,13 @@ export class InteriorScene {
     this.tapped = null
     if (!pot) return
     const { tile } = this.walker
-    if (beside(tile, pot)) this.walker.turn(directionTo(tile, pot))
+    if (nextTo(tile, pot)) this.walker.turn(directionTo(tile, pot))
   }
 
   // Standing still beside the pot, turned to it, as the walk a tap on it began leaves him.
   private faces(pot: Point) {
     const { tile, moving, destination, heading } = this.walker
-    return !moving && !destination && beside(tile, pot) && heading === directionTo(tile, pot)
+    return !moving && !destination && nextTo(tile, pot) && heading === directionTo(tile, pot)
   }
 
   private goTo(at: Point) {

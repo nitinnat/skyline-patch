@@ -1117,9 +1117,11 @@ test('arranging, a piece dragged and let go over an indoor pot he faces opens no
   run(6)
 
   bridge.emit('set-arranging', true)
+  const drops = dropsHeard()
   finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
   finger('pointermove', pot)
   finger('pointerup', pot)
 
+  expect(drops).toHaveBeenCalledOnce()
   expect(opened).not.toHaveBeenCalled()
 })
