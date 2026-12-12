@@ -179,15 +179,15 @@ async def test_the_farm_is_read_from_one_snapshot(client, session, garden, area,
 
 
 async def test_a_forecast_fetched_for_the_old_place_is_not_kept_after_a_move(client, session, garden, plant, monkeypatch):
-    fetch_daily = weather_service.fetch_daily
+    fetch_forecast = weather_service.fetch_forecast
     moved = asyncio.Event()
 
     async def slow_fetch(*args):
-        days = await fetch_daily(*args)
+        forecast = await fetch_forecast(*args)
         await moved.wait()
-        return days
+        return forecast
 
-    monkeypatch.setattr(weather_service, "fetch_daily", slow_fetch)
+    monkeypatch.setattr(weather_service, "fetch_forecast", slow_fetch)
 
     reading = asyncio.create_task(client.get("/api/today"))
     await asyncio.sleep(0.1)
@@ -219,13 +219,13 @@ async def test_current_conditions_for_the_old_place_are_not_served_after_a_move(
 
 async def test_two_stale_reads_at_once_fetch_the_forecast_once(client, session, garden, plant, monkeypatch):
     fetches = []
-    fetch_daily = weather_service.fetch_daily
+    fetch_forecast = weather_service.fetch_forecast
 
     async def counted(*args):
         fetches.append(args[:2])
-        return await fetch_daily(*args)
+        return await fetch_forecast(*args)
 
-    monkeypatch.setattr(weather_service, "fetch_daily", counted)
+    monkeypatch.setattr(weather_service, "fetch_forecast", counted)
 
     async with asyncio.timeout(10):
         first, second = await asyncio.gather(client.get("/api/today"), client.get("/api/today"))
