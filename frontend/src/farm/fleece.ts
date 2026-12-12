@@ -1,59 +1,124 @@
 import * as THREE from 'three'
-import { moonlitCloth } from '../beds/frostCover'
 import { keep } from '../world/shared'
 
-// Horticultural fleece drawn down over a plant too big for a bell on its tile: tied round the pot's rim, it billows out
-// to just inside the tile's edges and is gathered over the top of the plant. Leaves that reach past the tile press out
-// against it rather than the fleece growing over the next tile.
+// Horticultural fleece drawn down over a plant too big for a bell on its tile: tied with twine round the pot's rim, where
+// it gathers in folds, it billows out to just inside the tile's edges and is drawn over the top of the plant. Like real
+// fleece it gathers the plant's branches in, so nothing pokes through it.
+
+export interface Fleece {
+  tie: number[]
+  round: boolean
+  tieAt: number
+  half: number[]
+  top: number
+}
 
 const CLOTH = new THREE.Color(0xf1f3ec)
-const TWINE = new THREE.Color(0x9c8a64)
-const SHEER = 0.94
+const TWINE = new THREE.Color(0x6e5a3a)
+const SHEER = 0.68
 const OPEN = 0.3
 const CROWN = 0.72
 const FOLD = 0.05
-const TIE = 0.035
+const TIE = 0.05
+const CORD = 1.03
+const GATHER = 0.07
+const PLEATS = 18
+const SKIRT = [-0.1, -0.065, -0.03]
+const ROOM = 0.95
 const AROUND = 48
 const UP = 24
 
-const moonlight = { value: 0 }
 const cloth = keep(
   new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.9 }),
 )
-cloth.onBeforeCompile = (shader) => {
-  shader.uniforms.uMoonlight = moonlight
-  shader.fragmentShader = moonlitCloth(shader.fragmentShader)
-}
-cloth.customProgramCacheKey = () => 'pot-fleece'
 
 // How far out at `angle` the rounded rectangle `half` wide in x and z reaches, squarer as `power` grows.
 const outline = ([hx, hz]: number[], power: number, angle: number) =>
   (Math.abs(Math.cos(angle) / hx) ** power + Math.abs(Math.sin(angle) / hz) ** power) ** (-1 / power)
 
+const tiePower = (round: boolean) => (round ? 2 : 6)
+const opening = (t: number) => 1 - (1 - Math.min(Math.max(t, 0) / OPEN, 1)) ** 2
+const crowning = (t: number) => (t <= CROWN ? 1 : Math.sqrt(Math.max(0, 1 - ((t - CROWN) / (1 - CROWN)) ** 2)))
+const bunching = (t: number) => (t < 0 ? 1 + 1.4 * (t / SKIRT[0]) : Math.min(1, Math.max(0, (t - TIE) / 0.04)) * (1 - opening(t)))
+// The least share of its reach the cloth comes in to at `t`, in the deepest of its creases and pleats.
+const least = (t: number) => (1 - 2 * FOLD * opening(t) * crowning(t)) * (1 - GATHER * bunching(t))
+
+// How far out the fleece reaches at height `t` of its rise and `angle` round it, before its creases.
+function reach(tie: number[], power: number, half: number[], t: number, angle: number) {
+  const full = outline(half, 4, angle)
+  const tied = Math.min(outline(tie, power, angle), full)
+  return (tied + (full - tied) * opening(t)) * crowning(t)
+}
+
+// Draws each plant's spread in toward its stem until every point of it sits inside the fleece, its height kept.
+export function gatherUnder({ tie, round, tieAt, half, top }: Fleece, plants: THREE.Object3D[]) {
+  const power = tiePower(round)
+  for (const plant of plants) {
+    plant.updateMatrixWorld(true)
+    const { x: cx, z: cz } = plant.position
+    const points: number[][] = []
+    const point = new THREE.Vector3()
+    plant.traverse((mesh) => {
+      if (!(mesh instanceof THREE.Mesh)) return
+      const position = mesh.geometry.getAttribute('position')
+      for (let i = 0; i < position.count; i++) {
+        const { x, y, z } = point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
+        const t = Math.max(0, (y - tieAt) / (top - tieAt))
+        points.push([x - cx, z - cz, t, least(t) * ROOM])
+      }
+    })
+    const fits = (s: number) =>
+      points.every(([dx, dz, t, inside]) => {
+        const [x, z] = [cx + s * dx, cz + s * dz]
+        return Math.hypot(x, z) <= reach(tie, power, half, t, Math.atan2(z, x)) * inside
+      })
+    if (fits(1)) continue
+    let [lo, hi] = [0, 1]
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2
+      if (fits(mid)) lo = mid
+      else hi = mid
+    }
+    plant.scale.x *= lo
+    plant.scale.z *= lo
+    plant.updateMatrixWorld(true)
+  }
+}
+
 const geometries = new Map<string, THREE.BufferGeometry>()
 
-// A fleece one unit tall from its tie round a rim `tie` wide to its crown, `half` wide where it billows.
-function fleeceGeometry(tie: number[], tiePower: number, half: number[]) {
-  const key = [...tie, tiePower, ...half].map((value) => value.toFixed(3)).join(',')
+// A fleece one unit tall from its tie round a rim `tie` wide to its crown, `half` wide where it billows: a gathered frill
+// below the twine, pleats bunched just above it that ease out as the cloth opens, and soft creases down to the crown.
+function fleeceGeometry(tie: number[], power: number, half: number[]) {
+  const key = [...tie, power, ...half].map((value) => value.toFixed(3)).join(',')
   const found = geometries.get(key)
   if (found) return found
   const positions: number[] = []
   const colors: number[] = []
   const color = new THREE.Color()
-  const rows = [-0.04, ...Array.from({ length: UP + 1 }, (_, j) => j / UP)]
-  for (const t of rows)
+  const rows: [number, boolean][] = [
+    ...SKIRT.map((t): [number, boolean] => [t, false]),
+    [-0.012, false],
+    [-0.01, true],
+    [TIE + 0.01, true],
+    [TIE + 0.012, false],
+    ...Array.from({ length: UP }, (_, j): [number, boolean] => [TIE + 0.02 + ((j + 1) / UP) * (1 - TIE - 0.02), false]),
+  ]
+  for (const [t, twine] of rows)
     for (let i = 0; i < AROUND; i++) {
       const angle = (i / AROUND) * Math.PI * 2
       const full = outline(half, 4, angle)
-      const tied = Math.min(outline(tie, tiePower, angle) * (t < 0 ? 1.1 : 1), full)
-      const open = 1 - (1 - Math.min(Math.max(t, 0) / OPEN, 1)) ** 2
-      const crown = t <= CROWN ? 1 : Math.sqrt(1 - ((t - CROWN) / (1 - CROWN)) ** 2)
+      const tied = Math.min(outline(tie, power, angle), full)
+      const pleat = Math.sin(angle * PLEATS + Math.sin(angle * 5) * 1.5)
+      const open = opening(t)
+      const crown = crowning(t)
       const crease = Math.sin(angle * 9 + t * 6 + Math.sin(angle * 4) * 2)
-      const k = crown * (1 - FOLD * open * crown * (crease + 1))
-      const out = (tied + (full - tied) * open) * k
+      const bunched = bunching(t)
+      const out = twine
+        ? tied * CORD
+        : Math.min(reach(tie, power, half, t, angle) * (1 + (t < 0 ? 0.12 * (t / SKIRT[0]) : 0)) * (1 - FOLD * open * crown * (crease + 1)) * (1 + GATHER * bunched * pleat), full)
       positions.push(out * Math.cos(angle), t, out * Math.sin(angle))
-      const twine = t >= 0 && t <= TIE
-      color.copy(twine ? TWINE : CLOTH).multiplyScalar(0.98 - 0.12 * Math.max(0, crease) * open)
+      color.copy(twine ? TWINE : CLOTH).multiplyScalar(twine ? 1 : 0.98 - 0.12 * Math.max(0, crease) * open - 0.1 * Math.max(0, -pleat) * bunched)
       colors.push(color.r, color.g, color.b, twine ? 1 : SHEER)
     }
   const index: number[] = []
@@ -73,13 +138,12 @@ function fleeceGeometry(tie: number[], tiePower: number, half: number[]) {
 
 // Fleece tied round a rim `tie` wide at height `tieAt`, round if `round` and squared off for a trough, billowing out to
 // `half` and drawn over to `top`.
-export function buildFleece(tie: number[], round: boolean, tieAt: number, half: number[], top: number) {
-  const fleece = new THREE.Mesh(fleeceGeometry(tie, round ? 2 : 6, half), cloth)
+export function buildFleece({ tie, round, tieAt, half, top }: Fleece) {
+  const fleece = new THREE.Mesh(fleeceGeometry(tie, tiePower(round), half), cloth)
   fleece.name = 'fleece'
   fleece.position.y = tieAt
   fleece.scale.y = top - tieAt
   fleece.receiveShadow = true
   fleece.renderOrder = 2
-  fleece.onBeforeRender = (_renderer, scene) => (moonlight.value = Number(scene.userData.glow ?? 0))
   return Object.assign(new THREE.Group().add(fleece), { name: 'cloche' })
 }

@@ -19,7 +19,7 @@ import {
   type Rail,
 } from './farmPlan'
 import { RIM } from './follow'
-import { buildFleece } from './fleece'
+import { buildFleece, gatherUnder } from './fleece'
 import { signMaker } from './lettering'
 import { meadowGround } from './meadow'
 import { shadowChild, shadowTwin } from './slim'
@@ -311,8 +311,9 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     if (bell && bell.across.every((half, i) => half <= inside[i])) group.add(buildCloche(pot.size, bell.across, bell.high))
     else {
       const { max } = new THREE.Box3().setFromObject(vessel)
-      const tie = bed ? inside : [max.x * 1.04, max.z * 1.04]
-      group.add(buildFleece(tie, pot.w === pot.h, max.y - 0.03, inside, top + FLEECE_ROOM))
+      const fleece = { tie: bed ? inside : [max.x * 1.04, max.z * 1.04], round: pot.w === pot.h, tieAt: max.y - 0.03, half: inside, top: top + FLEECE_ROOM }
+      gatherUnder(fleece, plants)
+      group.add(buildFleece(fleece))
     }
   }
   if (mark) {

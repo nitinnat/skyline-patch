@@ -81,6 +81,25 @@ function uncovered(pots: THREE.Object3D[]) {
   return { out: points.filter((point) => !under(point)).length, all: points.length }
 }
 
+// Every point of every plant under fleece has cloth round it: looking out level from the pot's axis through the point
+// meets the fleece, or the point sits below the fleece in the pot.
+function poking(pots: THREE.Object3D[]) {
+  const ray = new THREE.Raycaster()
+  return pots.flatMap((pot) => {
+    const fleece = pot.getObjectByName('fleece')!
+    const below = boxOf(fleece).min.y
+    const vessel = boxOf(pot.getObjectByName('vessel')!)
+    const axis = new THREE.Vector3().setFromMatrixPosition(pot.matrixWorld)
+    const points = pot.children.filter(({ name }) => name.startsWith('plant-')).flatMap(pointsOf)
+    return points.filter((point) => {
+      if (point.y < below) return !vessel.containsPoint(point)
+      const out = new THREE.Vector3(point.x - axis.x, 0, point.z - axis.z)
+      ray.set(point, out.lengthSq() > 1e-8 ? out.normalize() : new THREE.Vector3(1, 0, 0))
+      return ray.intersectObject(fleece, false).length === 0
+    })
+  })
+}
+
 test('four sheltered peppers, brinjal and okra in a row each stand under fleece inside their own tile, none touching the next', async () => {
   const pots = await balcony([
     ['baby-brinjal', 'M', 0, 0],
@@ -94,6 +113,22 @@ test('four sheltered peppers, brinjal and okra in a row each stand under fleece 
   expect(covers.some(isGlass)).toBe(false)
   pots.forEach((pot) => expect(pot.userData.ground.containsBox(boxOf(coverOf(pot)!))).toBe(true))
   covers.forEach((a, i) => covers.slice(i + 1).forEach((b) => expect(boxOf(a).intersectsBox(boxOf(b))).toBe(false)))
+})
+
+test.each<Planting>([
+  ['baby-brinjal', 'M', 0, 0],
+  ['okra', 'M', 0, 0],
+  ['chilli', 'L', 0, 0],
+  ['banana-pepper', 'M', 0, 0],
+  ['chilli', 'S', 0, 0],
+])('fleece over a sheltered %s in a %s pot draws the plant in, so no leaf, fruit or pod pokes out of it', async (...planting) => {
+  const [pot] = await balcony([planting])
+  const [open] = await balcony([[...planting.slice(0, 4), false] as Planting])
+  const spread = (model: THREE.Object3D) => boxOf(model.getObjectByName(`plant-${planting[0]}`)!)
+
+  expect(pot.getObjectByName('fleece')).toBeDefined()
+  expect(poking([pot])).toEqual([])
+  expect(spread(pot).max.y).toBeCloseTo(spread(open).max.y, 5)
 })
 
 test.each<[string, Planting[]]>([

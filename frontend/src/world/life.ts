@@ -124,6 +124,23 @@ export function liftCloche(scene: THREE.Object3D, cloche: THREE.Object3D) {
   })
 }
 
+// The plants of a pot redrawn as fleece goes on or comes off ease from the spread they had to the one they now have.
+export function easeSpread(was: THREE.Object3D, redrawn: THREE.Object3D) {
+  if (reducedMotion()) return
+  const plants = redrawn.children.flatMap((plant) => {
+    const before = plant.name.startsWith('plant-') && was.getObjectByName(plant.name)
+    return before && !before.scale.equals(plant.scale) ? [{ plant, from: before.scale.clone(), to: plant.scale.clone() }] : []
+  })
+  if (!plants.length) return
+  const ease = (t: number) => {
+    const k = 1 - (1 - Math.min(t / 0.7, 1)) ** 3
+    plants.forEach(({ plant, from, to }) => plant.scale.lerpVectors(from, to, k))
+    return t < 0.7
+  }
+  ease(0)
+  play(ease)
+}
+
 export function playLevelBurst(parent: THREE.Object3D, height = 1.7) {
   const reduced = reducedMotion()
   const count = reduced ? 10 : 36
