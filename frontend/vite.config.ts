@@ -11,6 +11,8 @@ import { redactQueries } from './server/redact'
 const PLANT_MODELS = fileURLToPath(new URL('public/models/plants', import.meta.url))
 
 export default defineConfig({
+  // Not VITE_-prefixed, which would hand the path to the browser in import.meta.env.
+  cacheDir: process.env.FRONTEND_CACHE_DIR,
   customLogger: redactQueries(createLogger()),
   plugins: [react(), tailwindcss(), ingress({ laptopPort: 5173, networkPort: 5174, dir: '/secrets' }), plantModels(PLANT_MODELS)],
   build: {

@@ -102,12 +102,13 @@ test('the level-up card leaves after about five seconds, or at once on a tap any
   vi.useRealTimers()
 })
 
-test('the level-up card keeps Tab on its own buttons and stays up while one of them holds focus', () => {
+test('the level-up card keeps Tab on its own buttons and stays up while one of them holds focus', async () => {
   vi.useFakeTimers()
   const done = vi.fn()
   render(<LevelUpCard level={3} unlocked={unlocks} onShop={() => {}} onDone={done} />)
   const card = screen.getByRole('dialog', { name: 'Level 3' })
   const shop = within(card).getByRole('button', { name: 'See it in the shop' })
+  await act(async () => {})
   expect(card).toHaveFocus()
 
   act(() => shop.focus())
@@ -123,11 +124,11 @@ test('the level-up card keeps Tab on its own buttons and stays up while one of t
   vi.useRealTimers()
 })
 
-test('the level-up card hands focus back to where it was when it goes', () => {
+test('the level-up card hands focus back to where it was when it goes', async () => {
   render(<button type="button">Today</button>)
   screen.getByRole('button', { name: 'Today' }).focus()
   const { unmount } = render(<LevelUpCard level={3} unlocked={[]} onShop={() => {}} onDone={() => {}} />)
-  expect(screen.getByRole('dialog', { name: 'Level 3' })).toHaveFocus()
+  await waitFor(() => expect(screen.getByRole('dialog', { name: 'Level 3' })).toHaveFocus())
 
   unmount()
 
