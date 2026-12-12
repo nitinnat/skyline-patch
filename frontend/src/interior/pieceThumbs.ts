@@ -10,11 +10,12 @@ import { greenhouseLamps, greenhouseModel } from '../greenhouse/exterior'
 import { isAnimated, LivingDecorations } from '../farm/living'
 import { pieceModel } from './furnitureModels'
 import type { ThumbKind } from './PieceThumb'
+import { loadFurnitureModels } from './roomModels'
 import { createFinishes } from './shell'
 
-// The Shop's cards picture its authored pieces and the crops its beds are sown with, so they are drawn once those have
-// loaded or could not be.
-await Promise.all([loadDecorModels(), showcaseReady()])
+// The Shop's cards picture its authored pieces, indoors and out, and the crops its beds are sown with, so they are
+// drawn once those have loaded or could not be.
+await Promise.all([loadDecorModels(), loadFurnitureModels(), showcaseReady()])
 
 const finishes = createFinishes()
 const glows = {
@@ -23,7 +24,11 @@ const glows = {
   flame: new THREE.MeshBasicMaterial({ color: 0xffa040 }),
 }
 
-const pieceThumb = (key: string) => modelThumb(`piece-${key}`, () => pieceModel(key, finishes, glows, 1.6))
+// A piece that stands taller than it is wide is framed by its own shape, so its top stays on the card.
+const TALL = new Set(['floor_lamp', 'dining_chair'])
+
+const pieceThumb = (key: string) =>
+  modelThumb(`piece-${key}`, () => pieceModel(key, finishes, glows, 1.6), TALL.has(key) ? { snug: true, fill: 0.9 } : {})
 
 const glow = new Glow()
 const living = new LivingDecorations(glow)

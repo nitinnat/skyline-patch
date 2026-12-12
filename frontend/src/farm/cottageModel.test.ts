@@ -8,9 +8,9 @@ import { serveModels } from '../test/models'
 import { freedUnder, resourcesOf } from '../test/resources'
 import { modelFiles } from '../world/modelFiles'
 import { SEASONS } from '../world/season'
-import { buildingAsset, buildingModelReady } from './buildingModels'
+import { buildingAsset, buildingModelReady, PAINTED } from './buildingModels'
 import { BOXES, builtCottage, chimneyTop, cottage, porchNook, UPGRADE_NODES, upgradeModel } from './cottage'
-import { disposeOwned, Glow, TINT } from './farmModels'
+import { disposeOwned, Glow } from './farmModels'
 import { planFarm } from './farmPlan'
 
 vi.mock('three/addons/utils/BufferGeometryUtils.js', async (actual) => {
@@ -44,7 +44,7 @@ const meshes = (root: THREE.Object3D) => {
 }
 const triangles = (mesh: THREE.Mesh) => (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3
 const painted = (model: THREE.Object3D, material: THREE.Material) => meshes(model).filter((mesh) => mesh.material === material)
-const body = (model: THREE.Object3D) => painted(model, TINT).filter((mesh) => mesh.layers.isEnabled(0))
+const body = (model: THREE.Object3D) => painted(model, PAINTED).filter((mesh) => mesh.layers.isEnabled(0))
 const bodyTriangles = (model: THREE.Object3D) => body(model).reduce((sum, mesh) => sum + triangles(mesh), 0)
 const lights = (model: THREE.Object3D) => model.children.filter((child) => child instanceof THREE.PointLight)
 
@@ -172,7 +172,7 @@ test('freeing a drawn cottage frees what it drew and keeps the model, so the nex
 
   disposeOwned(first)
 
-  expect(new Set([...resourcesOf(first)].filter((resource) => !freed.has(resource)))).toEqual(new Set([TINT, glow.hearth, glow.lamp, glow.lantern]))
+  expect(new Set([...resourcesOf(first)].filter((resource) => !freed.has(resource)))).toEqual(new Set([PAINTED, glow.hearth, glow.lamp, glow.lantern]))
   const second = cottage(building, glow, { level: 4, season: 'winter' })
   expect(bodyTriangles(second)).toBe(bodyTriangles(first))
   expect(vi.mocked(modelFiles.fetch).mock.calls.length).toBe(asked)

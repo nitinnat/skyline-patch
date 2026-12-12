@@ -18,8 +18,9 @@ from app.garden.deps import LIVE_PLANTS
 from app.garden.growth_model import Outlook, outlook
 from app.garden.service import lock_quest_writes, lock_quests
 from app.greenhouse.view import expected_sprouts
-from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus, Stage
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
+from app.season import Season, season_on
 from app.weather.client import DayWeather
 from app.weather.service import get_weather, stored_days
 
@@ -142,6 +143,13 @@ async def load_pot_facts(
         )
 
     sprouts = await expected_sprouts(session, garden, today)
+    winter = season_on(today, garden.latitude) is Season.winter
+
+    def bare(plant: Plant, indoor: bool) -> bool:
+        key = plant.care_profile.catalogue_key
+        entry = catalogue_entry(key) if key else None
+        deciduous = entry is not None and entry.deciduous is not None
+        return deciduous and winter and not indoor and plant.stage is not Stage.dormant
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
@@ -171,6 +179,7 @@ async def load_pot_facts(
                     noticed=noticed.get(plant.id),
                     outlook=growth_outlook(plant, pot, kind in UNDER_GLASS) if growth else None,
                     sprouts_on=sprouts.get(plant.id),
+                    bare=bare(plant, kind in UNDER_GLASS),
                 )
                 for plant in pot.plants
             ),

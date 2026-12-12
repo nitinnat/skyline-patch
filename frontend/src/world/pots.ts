@@ -112,6 +112,7 @@ export function buildPot(size: Size, glaze: number, sheltered = false) {
   group.add(mesh(potBody(size), standard(look.body, look.roughness, cover)))
   group.add(mesh(rimBand(size), standard(look.rim, look.roughness, cover)))
   const ground = mesh(soil(size), standard(0x4a3426, 1, cover))
+  ground.name = 'soil'
   ground.position.y = soilHeight(size) - 0.015
   group.add(ground)
   return group
@@ -289,10 +290,27 @@ const MAKERS: Record<QuestKind | 'rest' | 'milestone', () => THREE.Group> = {
   milestone: () => leafMark('#f2c14e', 0x9a6a00, 0.4),
 }
 
-export function buildMarker(kind: QuestKind | 'rest' | 'milestone') {
+const MARKER_FULL = 1
+// The least a marker is drawn at, so it still reads over a seedling at the closest zoom: about 28 px tall on a laptop
+// and 21 on a phone. Over a plant that small it covers nothing.
+const MARKER_LEAST = 0.6
+const MARKER_GAP = 0.12
+const BOB = 0.06
+
+// A quest marker floating just over `top`, for what fills `under`. At the closest zoom it is no more than a third as
+// tall and as deep as that, or half its full size if that is more; as the view draws back it grows to its full size.
+// A scene with no `zoom` shows it full.
+export function buildMarker(kind: QuestKind | 'rest' | 'milestone', under?: THREE.Box3, top = under?.max.y ?? 0) {
   const holder = new THREE.Group()
   const pivot = MAKERS[kind]()
   holder.add(pivot)
+  holder.position.y = top
+  const own = new THREE.Box3().setFromObject(pivot)
+  const size = own.getSize(new THREE.Vector3())
+  const room = under?.getSize(new THREE.Vector3())
+  holder.userData.closest = room ? Math.max(MARKER_LEAST, Math.min(room.y / size.y, room.z / Math.hypot(size.x, size.z)) / 3) : MARKER_FULL
+  holder.userData.bottom = own.min.y
+  sizeMarker(holder, Infinity)
   const phase = Math.random() * 6
   const glows: { material: THREE.MeshStandardMaterial; base: number }[] = []
   pivot.traverse((o) => {
@@ -302,11 +320,19 @@ export function buildMarker(kind: QuestKind | 'rest' | 'milestone') {
   if (first instanceof THREE.Mesh)
     first.onBeforeRender = (_renderer, scene) => {
       const t = performance.now() / 1000
-      pivot.position.y = Math.sin(t * 2.2 + phase) * 0.06
+      sizeMarker(holder, Number(scene.userData.zoom ?? Infinity), BOB * (1 + Math.sin(t * 2.2 + phase)))
       pivot.rotation.y = t * 1.4 + phase
       pivot.updateMatrixWorld(true)
       const night = Number(scene.userData.glow ?? 0)
       for (const { material, base } of glows) material.emissiveIntensity = base + 1.3 * night
     }
   return holder
+}
+
+// Sizes a marker for the view: `zoom` is the camera's distance over its closest, and `bob` how far it has risen.
+export function sizeMarker(marker: THREE.Object3D, zoom: number, bob = 0) {
+  const [pivot] = marker.children
+  const scale = Math.min(MARKER_FULL, Number(marker.userData.closest) * zoom)
+  pivot.scale.setScalar(scale)
+  pivot.position.y = scale * (MARKER_GAP - Number(marker.userData.bottom) + bob)
 }

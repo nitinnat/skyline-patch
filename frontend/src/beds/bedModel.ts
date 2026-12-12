@@ -40,7 +40,6 @@ const INSIDE = 0.35
 export const BED_TRIANGLES = 60_000
 const FEWEST = 48
 const MOST = 1536
-const MARKER_SCALE = 1.25
 const HIT = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
 
@@ -341,9 +340,7 @@ export class BedModels {
     shelterPlant(body.userData.crops, pot.sheltered)
     group.add(body)
     if (mark) {
-      const marker = buildMarker(mark)
-      marker.scale.setScalar(MARKER_SCALE)
-      marker.position.y = new THREE.Box3().setFromObject(body).max.y + 0.4
+      const marker = buildMarker(mark, new THREE.Box3().setFromObject(body))
       group.add(marker)
       group.userData.marker = marker
     }

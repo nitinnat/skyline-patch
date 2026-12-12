@@ -1,14 +1,15 @@
 import * as THREE from 'three'
-import type { FarmOut, Yard } from '../api/types'
+import type { FarmOut, FarmPlant, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
+import { buildBedPatch, buildCloche, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
 import { authoredBuilding } from './buildingModels'
 import { cottage, type HomeLook } from './cottage'
 import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING, TINT } from './farmModels'
+import { potVessel } from './potModels'
 import {
   type FarmPlan,
   footprintScale,
@@ -25,7 +26,6 @@ import { buildDecal, buildScenery, saleMarker } from './wildLand'
 import { plantTrees } from './woods'
 import { authoredGate, balconyFloor, yardKit } from './yardModels'
 
-const MARKER_SCALE = 1.25
 const POT_FILL = 1.22
 const HIT = keep(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8))
 const HIDDEN = keep(new THREE.MeshBasicMaterial({ visible: false }))
@@ -213,18 +213,52 @@ export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D
 export const drawnFrom = (pots: Pick<PlannedPot, 'pot'>[], season: SeasonNow, url: string) =>
   pots.some(({ pot }) => pot.plants.some((plant) => modelArrived(plant, plant.stage, foliageFor(plant, season), url)))
 
+// A lone trailing vine in a long pot has its runners trained along it: until a model lays them that way, it stands in as
+// a cutting for each square of the pot's length, each turned its own way. Every other plant is drawn once, as it is.
+// `reach` is how far from the middle the soil runs, in the plant's own scale.
+function planted(plant: FarmPlant, season: SeasonNow, { w, h }: { w: number; h: number }, lone: boolean, reach: number) {
+  const foliage = foliageFor(plant, season)
+  const count = lone && plant.form === 'trailing_vine' ? Math.round(Math.max(w, h) / Math.min(w, h)) : 1
+  if (count < 2) return buildPlant(plant, plant.stage, foliage)
+  const row = new THREE.Group()
+  for (let k = 0; k < count; k++) {
+    const copy = buildPlant(plant, plant.stage, foliage)
+    const along = ((2 * k + 1) / count - 1) * reach
+    copy.position.set(w > h ? along : 0, 0, w > h ? 0 : along)
+    copy.rotation.y = k * 2.4
+    row.add(copy)
+  }
+  return row
+}
+
+// The half widths of the ellipse, in the proportions of `vessel`'s box, that holds every point of it: a trough's corners
+// stand outside the ellipse through its sides.
+function holding(vessel: THREE.Object3D) {
+  const { max } = new THREE.Box3().setFromObject(vessel)
+  const point = new THREE.Vector3()
+  let reach = 0
+  vessel.traverse((mesh) => {
+    if (!(mesh instanceof THREE.Mesh)) return
+    const position = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
+      reach = Math.max(reach, Math.hypot(point.x / max.x, point.z / max.z))
+    }
+  })
+  return [max.x * reach, max.z * reach]
+}
+
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const group = Object.assign(new THREE.Group(), { name: `pot-${pot.id}` })
   const { radius } = POT_DIMS[pot.size]
   const fill = Math.min(POT_FILL, 0.46 / (radius * 1.1))
   const { pot: footprint, plant: grown } = footprintScale(pot)
   const [sx, sy, sz] = footprint.map((share) => share * fill)
-  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : buildPot(pot.size, pot.id, pot.sheltered)
+  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : potVessel(pot.size, pot.id, pot.sheltered, [sx, sy, sz])
   const across = radius * 2.5
   if (bed) vessel.scale.set((pot.w * 0.96) / across, 1, (pot.h * 0.96) / across)
   else {
     vessel.name = 'vessel'
-    vessel.scale.set(sx, sy, sz)
     group.userData.shadow = { w: radius * 3 * sx, d: radius * 3 * sz }
   }
   group.add(vessel)
@@ -232,8 +266,9 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const spread = bed ? 0.42 : radius * 1.1
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
+  const reach = (spread * (bed ? Math.max(pot.w, pot.h) : Math.max(sx, sz))) / grown
   pot.plants.forEach((plant, i) => {
-    const model = buildPlant(plant, plant.stage, foliageFor(plant, season))
+    const model = planted(plant, season, pot, pot.plants.length === 1, reach)
     model.name = `plant-${plant.catalogue_key}`
     const casters: THREE.Mesh[] = []
     model.traverse((part) => part instanceof THREE.Mesh && part.castShadow && casters.push(part))
@@ -251,7 +286,8 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     const cloche = buildCloche(pot.size)
     const bell = new THREE.Box3().setFromObject(cloche)
     const lip = radius * 1.12
-    const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [lip * sx, lip * sz]
+    const held = bed ? [0, 0] : holding(vessel).map((half) => half * 1.1)
+    const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [Math.max(lip * sx, held[0]), Math.max(lip * sz, held[1])]
     const core = (low: number, high: number) => Math.max(-low, high) * 0.72
     const reach = leaves.isEmpty() ? [0, 0] : [core(leaves.min.x, leaves.max.x), core(leaves.min.z, leaves.max.z)]
     const top = leaves.isEmpty() ? base + 0.3 : leaves.max.y
@@ -263,9 +299,8 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     group.add(cloche)
   }
   if (mark) {
-    const marker = buildMarker(mark)
-    marker.scale.setScalar(MARKER_SCALE)
-    marker.position.y = new THREE.Box3().setFromObject(group).max.y + 0.4
+    const whole = new THREE.Box3().setFromObject(group)
+    const marker = buildMarker(mark, leaves.isEmpty() ? whole : leaves, whole.max.y)
     group.add(marker)
     group.userData.marker = marker
   }

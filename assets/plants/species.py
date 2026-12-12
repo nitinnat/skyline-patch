@@ -318,10 +318,11 @@ DRIED = rgb("8a6a3c")
 
 
 # A pepper or brinjal plant: a forked stem with alternate leaves, flowers nodding at the forks and fruit hanging below
-# the leaves. `fruit(sculptor, node, ripe)` draws one fruit hanging from a node.
+# the leaves. `fruit(sculptor, node, ripe)` draws one fruit hanging from a node. `lengths` are the stem's and each
+# level of shoots', and `rise` tilts the leaves up, in degrees.
 def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width, dark, light, rib, stem_colors,
             fruit, fruit_count, flower, finish="waxy", wave=0., spokes=8, kids=(4, 2), droop=.32, angle=34,
-            per_node=2, rings=2, apart=1.1, fruit_reach=.55):
+            per_node=2, rings=2, apart=1.1, fruit_reach=.55, lengths=(.07, .3, .16), rise=0):
     s = Sculptor(plant, seed)
     if stage == "seedling":
         seedling(s, outline, (dark, light), stem_colors, width=leaf_width, finish=finish, spokes=spokes)
@@ -331,8 +332,8 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
     dormant = stage == "dormant"
     levels = kids if stage == "blooming" else kids[:1]
     grown = 1 if stage == "blooming" else .8
-    shoots = fork_bush(s, lengths=(.07, .3 * grown, .16), kids=levels, angles=(radians(angle), radians(30)),
-                       radius=.015, stem_colors=stem_colors, lift=.2)
+    shoots = fork_bush(s, lengths=(lengths[0], lengths[1] * grown, lengths[2]), kids=levels,
+                       angles=(radians(angle), radians(30)), radius=.015, stem_colors=stem_colors, lift=.2)
     deepest = len(levels)
     nodes = []
     for path, level in shoots:
@@ -357,7 +358,8 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
                     continue
                 yaw += pi * .6
             size = leaf_size * (.72 if young and end else 1) * (1 + s.jitter(.18)) * (.85 if dormant else 1)
-            pitch = radians(38 if young and end else -4 + 10 * p.z) + s.jitter(.3) - (radians(25) if dormant else 0)
+            pitch = radians((38 if young and end else -4 + 10 * p.z) + rise) + s.jitter(.3)
+            pitch -= radians(25) if dormant else 0
             withered = dormant and s.rng.random() < .25
             colors = (DRIED, rgb("b89a5c")) if withered else (dark, light)
             base = p + d.normalized() * s.jitter(.02)
@@ -493,7 +495,7 @@ def okra(plant, stage, look, *, seed, height):
     dormant = stage == "dormant"
     if dormant:
         dark, light = mix(dark, FADED, .5), mix(light, FADED, .55)
-    tall = {"growing": .55, "blooming": .8, "dormant": .62}[stage]
+    tall = {"growing": 1.05, "blooming": .8, "dormant": .62}[stage]
     stem = bend(Vector((0, 0, 0)), Vector((s.jitter(.05), s.jitter(.05), 1)), tall, 7, rng=s.rng, wobble=.04)
     s.stem(stem, .022, .009, stem_colors, sides=7)
     count = {"growing": 14, "blooming": 19, "dormant": 11}[stage]

@@ -457,12 +457,18 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     <div className="fixed inset-0 overflow-hidden bg-[#9cc58f]">
       <div ref={scene.holder} className="size-full touch-none [&_canvas]:block [&_canvas]:touch-none" />
       {scene.game !== 'ready' && (
-        <Splash className="absolute inset-0">
+        <Splash
+          className={`absolute inset-0 ${scene.game === 'recovering' ? 'animate-[fade-in_400ms_var(--ease-out)_both] motion-reduce:animate-none' : ''}`}
+        >
           {scene.game === 'loading' ? (
             <>
               <Spinner />
               <p className="font-display text-xl font-semibold">Loading the farm...</p>
             </>
+          ) : scene.game === 'recovering' ? (
+            <p role="status" className="font-display text-xl font-semibold">
+              One moment...
+            </p>
           ) : scene.game === 'no-webgl' ? (
             <p role="alert" className="max-w-xs font-bold">
               This device cannot show the 3D farm.
