@@ -202,3 +202,26 @@ test('the wild meadow takes its own colours, not the lawn\'s, and winter buries 
   expect(straw.filter(({ colour }) => colour.r <= colour.g * 0.95)).toEqual([])
   expect(height(worldLook(only('winter')))).toBeLessThan(height(summer) * 0.6)
 })
+
+test('through winter some of the lawn tufts wither to straw and russet, and through summer none do', () => {
+  const details = meadowPlan(demoFarm)
+  const hues = (look: ReturnType<typeof worldLook>) => {
+    const meadow = buildMeadow(details, look, 1)
+    const tufts = meadow.meshes.find(({ name }) => name === 'meadow-tuft')
+    assert(tufts, 'the meadow draws no tufts')
+    const found = Array.from({ length: tufts.count }, (_, i) => {
+      const colour = new THREE.Color()
+      tufts.getColorAt(i, colour)
+      return colour.getHSL({ h: 0, s: 0, l: 0 }).h * 360
+    })
+    meadow.dispose()
+    return found
+  }
+  const winter = hues(worldLook(only('winter')))
+  const warm = winter.filter((hue) => hue < 50)
+
+  expect(hues(summer).filter((hue) => hue < 50)).toEqual([])
+  expect(warm.length).toBeGreaterThan(winter.length * 0.3)
+  expect(warm.filter((hue) => hue < 32).length).toBeGreaterThan(0)
+  expect(warm.length).toBeLessThan(winter.length * 0.65)
+})

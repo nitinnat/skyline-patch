@@ -72,27 +72,73 @@ function paint(u: number, v: number): Rgb {
   return [channel(0), channel(1), channel(2)]
 }
 
-// The texels, each channel scaled so it averages 1 and stored as half its value.
-export function paintGrassDetail() {
-  const texels = Array.from({ length: SIZE * SIZE }, (_, n) => paint(((n % SIZE) + 0.5) / SIZE, (Math.floor(n / SIZE) + 0.5) / SIZE))
-  const means = [0, 1, 2].map((c) => texels.reduce((sum, texel) => sum + texel[c], 0) / texels.length)
-  const data = new Uint8Array(SIZE * SIZE * 4)
-  texels.forEach((texel, n) => data.set([...texel.map((value, c) => Math.min(255, Math.round((value / means[c]) * 127.5))), 255], n * 4))
+const BAND = 16
+
+// The texels, painted a band of rows at a time with a pause after each, then each channel scaled so it averages 1 and
+// stored as half its value.
+function* painting(): Generator<void, Uint8Array> {
+  const texels = new Float64Array(SIZE * SIZE * 3)
+  for (let row = 0; row < SIZE; row++) {
+    for (let i = 0; i < SIZE; i++) texels.set(paint((i + 0.5) / SIZE, (row + 0.5) / SIZE), (row * SIZE + i) * 3)
+    if (row % BAND === BAND - 1) yield
+  }
+  const means = [0, 0, 0]
+  texels.forEach((value, n) => (means[n % 3] += value / (SIZE * SIZE)))
+  const data = new Uint8Array(SIZE * SIZE * 4).fill(255)
+  texels.forEach((value, n) => (data[Math.floor(n / 3) * 4 + (n % 3)] = Math.min(255, Math.round((value / means[n % 3]) * 127.5))))
   return data
 }
 
-let detail: THREE.DataTexture | undefined
-const grassDetail = () => {
-  if (detail) return detail
-  detail = new THREE.DataTexture(paintGrassDetail(), SIZE, SIZE)
-  detail.wrapS = detail.wrapT = THREE.RepeatWrapping
-  detail.magFilter = THREE.LinearFilter
-  detail.minFilter = THREE.LinearMipmapLinearFilter
-  detail.generateMipmaps = true
-  detail.anisotropy = 4
-  detail.needsUpdate = true
-  return detail
+export function paintGrassDetail() {
+  const steps = painting()
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
 }
+
+function textureOf(data: Uint8Array) {
+  const texture = new THREE.DataTexture(data, SIZE, SIZE)
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return texture
+}
+
+let detail: THREE.DataTexture | undefined
+let painted: Promise<void> | undefined
+
+// A message yields to the next task without the clamping a hidden tab puts on timers.
+const nextTask = () =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
+  })
+
+// Paints the detail while the farm loads, a band between tasks, so neither the loading page nor the first frame stalls
+// on it. A ground drawn before it is done paints it there and then.
+export function paintGrassDetailSoon() {
+  painted ??= (async () => {
+    const steps = painting()
+    for (let step = steps.next(); ; step = steps.next()) {
+      if (step.done) {
+        detail ??= textureOf(step.value)
+        return
+      }
+      await nextTask()
+    }
+  })()
+  return painted
+}
+
+const grassDetail = () => (detail ??= textureOf(paintGrassDetail()))
 
 // Lays the detail over a ground material's colour by where each point lies in the world, so neighbouring meshes run
 // on seamlessly. The texture is shared for the page.

@@ -5,9 +5,10 @@ import { MEADOW, type WorldLook } from '../world/palette'
 import { at, blob, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
 import { freeForDecoration, laid, type Point, spotKey, within } from './grid'
 import { grassDetailed } from './groundDetail'
+import { authoredDetail, DETAIL_KINDS, type DetailKind } from './meadowModels'
 import { slim, VIEW_ERROR } from './slim'
 
-export type DetailKind = 'tuft' | 'clover' | 'pebble' | 'daisy' | 'buttercup' | 'bluebell' | 'tall' | 'shrub'
+export type { DetailKind }
 
 export interface Detail {
   kind: DetailKind
@@ -17,7 +18,6 @@ export interface Detail {
   scale: number
 }
 
-const KINDS: DetailKind[] = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell', 'tall', 'shrub']
 const FLOWERS: DetailKind[] = ['daisy', 'buttercup', 'bluebell']
 const OPEN = 'gt'
 const DENSITY = [0, 0.15, 0.55, 0.85, 1]
@@ -213,11 +213,11 @@ function domed(geometry: THREE.BufferGeometry, lift: number) {
   return geometry
 }
 
-function bake(draw: (b: Builder, random: () => number) => void, seed: string, lift: number) {
+function bake(draw: (b: Builder, random: () => number) => void, seed: string) {
   const b = new Builder()
   draw(b, rng(hash(seed)))
   const [[, geometry]] = b.geometries()
-  return lift ? domed(geometry, lift) : geometry
+  return geometry
 }
 
 const BLADE: LeafSpec = { color: MEADOW.blade, profile: 'linear', aspect: 0.22, curl: 0.15, fold: 0, vein: 0, tip: 0.12, segs: [3, 1] }
@@ -254,7 +254,6 @@ function flower(kind: keyof typeof PETAL_COUNTS) {
       b.add(sphereGeo(5), at(top.clone().setY(top.y + 0.03), v3(0.14, 0.08, 0.14)), 'matte', heart)
     },
     kind,
-    1.4,
   )
 }
 
@@ -265,7 +264,6 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
         blades(b, random, 10, 1.5, 0.5)
       },
       'tuft',
-      1.4,
     ),
   clover: () =>
     bake(
@@ -283,7 +281,6 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
         }
       },
       'clover',
-      0.5,
     ),
   pebble: () =>
     bake(
@@ -295,7 +292,6 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
         }
       },
       'pebble',
-      0,
     ),
   daisy: () => flower('daisy'),
   buttercup: () => flower('buttercup'),
@@ -314,7 +310,6 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
         }
       },
       'tall',
-      1.6,
     ),
   shrub: () =>
     bake(
@@ -328,7 +323,6 @@ const GEOMETRIES: Record<DetailKind, () => THREE.BufferGeometry> = {
         }
       },
       'shrub',
-      0,
     ),
 }
 
@@ -342,11 +336,24 @@ const SIZES: Record<DetailKind, number> = {
   tall: 0.44,
   shrub: 1,
 }
-const made = new Map<DetailKind, THREE.BufferGeometry>()
-const geometryOf = (kind: DetailKind) => {
+// How tall each soft kind's dome is, in its own units; the stones and the shrub keep their own shading.
+const LIFTS: Record<DetailKind, number> = { tuft: 1.4, clover: 0.5, pebble: 0, daisy: 1.4, buttercup: 1.4, bluebell: 1.4, tall: 1.6, shrub: 0 }
+const shaped = (kind: DetailKind, geometry: THREE.BufferGeometry) => (LIFTS[kind] ? domed(geometry, LIFTS[kind]) : geometry)
+
+const authored = new Map<DetailKind, THREE.BufferGeometry>()
+const built = new Map<DetailKind, THREE.BufferGeometry>()
+const once = (made: Map<DetailKind, THREE.BufferGeometry>, kind: DetailKind, make: () => THREE.BufferGeometry) => {
   let found = made.get(kind)
-  if (!found) made.set(kind, (found = slim(GEOMETRIES[kind](), VIEW_ERROR / SIZES[kind])))
+  if (!found) made.set(kind, (found = make()))
   return found
+}
+
+// The kind's authored model once its file has loaded, and its code build while it has none.
+const geometryOf = (kind: DetailKind) => {
+  const body = authoredDetail(kind)
+  return body
+    ? once(authored, kind, () => shaped(kind, body.clone()))
+    : once(built, kind, () => slim(shaped(kind, GEOMETRIES[kind]()), VIEW_ERROR / SIZES[kind]))
 }
 
 // The detail's own swaying material, so rain can darken it with the ground it stands in without darkening the plants.
@@ -361,17 +368,24 @@ const spin = new THREE.Quaternion()
 const where = new THREE.Vector3()
 const size = new THREE.Vector3()
 const tint = new THREE.Color()
+const STRAW = new THREE.Color(MEADOW.straw)
+const RUSSET = new THREE.Color(MEADOW.russet)
 
 // One instanced mesh per kind present in each of `parts` and in the rest, swaying with the plants, so the wind and
 // reduced motion drive it the same way; a part the camera cannot see is not drawn. Tufts and clover take the colour of
-// the grass they stand in, lying low through winter, tall grass the drifting colours of the wild meadow and shrubs
-// the season's leaf, all lit by `sun`, and only the season's share of flower drifts is in bloom, whole drifts at a
-// time. The geometry is shared for the page; dispose frees only the instances.
+// the grass they stand in, lying low and part withered through winter, tall grass the drifting colours of the wild
+// meadow and shrubs the season's leaf, all lit by `sun`, and only the season's share of flower drifts is in bloom,
+// whole drifts at a time. The geometry is shared for the page; dispose frees only the instances.
 export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, parts: Tiles[] = []) {
   const group = new THREE.Group()
   const blooming = ({ kind, x, z }: Detail) =>
     !FLOWERS.includes(kind) || lattice(Math.floor(x) + 101, Math.floor(z) + 57) < look.bloom
-  const lawn = (x: number, z: number) => grassAt(x, z, look.grass, tint)
+  // Through winter about half the lawn's tufts and clover die back to straw or russet, a few at a time.
+  const lawn = (x: number, z: number) => {
+    const fade = lattice(Math.floor(x * 3) + 13, Math.floor(z * 3) + 29)
+    grassAt(x, z, look.grass, tint)
+    return fade < 0.5 ? tint : tint.lerp(fade < 0.8 ? STRAW : RUSSET, 0.65 * look.mix.winter)
+  }
   const buried: Partial<Record<DetailKind, number>> = {
     tuft: 1 - 0.5 * look.mix.winter,
     clover: 1 - 0.5 * look.mix.winter,
@@ -385,7 +399,7 @@ export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, part
   }
   const partOf = ({ x, z }: Detail) => parts.findIndex((part) => within(part, { x, y: z }))
   const meshes = [...parts.keys(), -1].flatMap((part) =>
-    KINDS.flatMap((kind) => {
+    DETAIL_KINDS.flatMap((kind) => {
       const mine = details.filter((detail) => detail.kind === kind && partOf(detail) === part && blooming(detail))
       if (!mine.length) return []
       const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, mine.length)
