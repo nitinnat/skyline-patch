@@ -11,7 +11,7 @@ from app.quests import sync
 from app.quests.router import headline
 from app.quests.titles import quest_title
 from app.weather.client import DayWeather
-from tests.conftest import DEFAULT_NOW
+from tests.conftest import DEFAULT_NOW, add_log
 from tests.fakes import HERB_LOOK, OWNERS_PLANTS
 
 D = date(2026, 1, 15)
@@ -98,7 +98,7 @@ async def test_today_payload(client, plant):
                 "kind": "balcony",
                 "room": None,
                 "pots": [
-                    {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "plants": [BASIL]}
+                    {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": "2026-01-16", "plants": [BASIL]}
                 ],
             }
         ],
@@ -190,6 +190,16 @@ async def test_rest_reason_in_payload(client, session, pot, plant):
     assert kinds(payload) == {"look_in"}
 
 
+async def test_next_water_reads_the_whole_stored_forecast(client, session, pot, plant, set_weather):
+    set_weather(precip_in={2: 0.5})
+    await add_log(session, pot, LogAction.watered, timedelta(hours=2))
+
+    payload = await today(client)
+
+    assert payload["areas"][0]["pots"][0]["next_water_on"] == "2026-01-20"
+    assert kinds(payload) == {"look_in"}
+
+
 async def test_headline_frost(client, plant, frosty_http):
     payload = await today(client)
 
@@ -243,7 +253,7 @@ async def test_pot_with_no_plants(client, session, pot):
     payload = await today(client)
 
     assert payload["areas"][0]["pots"] == [
-        {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "plants": []}
+        {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": None, "plants": []}
     ]
     assert payload["quests"] == []
     assert await session.scalar(select(func.count()).select_from(Quest)) == 0

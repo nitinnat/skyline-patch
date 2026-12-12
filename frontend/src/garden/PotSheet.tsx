@@ -4,6 +4,7 @@ import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
 import { ErrorText, Pill } from '../components/ui'
+import { nextWaterDay } from '../farm/comingUp'
 import { LIGHT_LABELS, plantNames } from '../labels'
 import { foliageFor } from '../world/plants/seasonal'
 import type { SeasonNow } from '../world/season'
@@ -12,6 +13,8 @@ import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
+
+const LOG_IT = 'Log it whenever you water.'
 
 export function NoteField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -137,7 +140,10 @@ function PotCare({
             <QuestCard
               mark="water"
               title={water ? water.title : 'Watering'}
-              reason={water ? water.reason : 'Log it whenever you water.'}
+              reason={
+                water?.reason ??
+                (pot.next_water_on ? `Next water about ${nextWaterDay(pot.next_water_on, day)}. ${LOG_IT}` : LOG_IT)
+              }
               note={wateredToday ? 'Watered today.' : undefined}
               reward={water?.reward_coins}
               answers={waterAnswers(pot.id)}
