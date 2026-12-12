@@ -1,5 +1,5 @@
 import type { Action } from '../controls/bindings'
-import { actionFor } from '../controls'
+import { actionFor, reachedByTab } from '../controls'
 import { bridge, type CellRect } from './bridge'
 import { HOLD_MS, isTap, TAP_SLOP } from './edit'
 import type { Direction, Point } from './grid'
@@ -76,14 +76,19 @@ export const forHero = (event: KeyboardEvent) =>
   !event.altKey &&
   !(event.target instanceof Element && event.target.closest(TAKEN))
 
-// Space and Enter on a focused button press the button; any other interact key, or one pressed over the game, acts on
-// what the gardener faces.
+// Space and Enter on a button he went to with Tab press the button; any other interact key, one pressed over the
+// game, or one on a button a click or a closing sheet left focused, acts on what the gardener faces.
 const PRESSABLE = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]'
 export const forInteract = (event: KeyboardEvent) =>
   !event.repeat &&
   actionFor(event) === 'interact' &&
   forHero(event) &&
-  !((event.key === ' ' || event.key === 'Enter') && event.target instanceof Element && event.target.closest(PRESSABLE))
+  !(
+    (event.key === ' ' || event.key === 'Enter') &&
+    event.target instanceof Element &&
+    event.target.closest(PRESSABLE) &&
+    reachedByTab(event.target)
+  )
 
 export function createInput(surface: Surface, editing = false) {
   let gesture: Gesture = IDLE

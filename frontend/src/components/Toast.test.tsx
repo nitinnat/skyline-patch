@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Toast } from './Toast'
 
@@ -34,4 +34,17 @@ test('beside a sheet open at the side, the toast is centred over the farm left u
 
   expect(shown).not.toHaveAttribute('data-low')
   expect(shown.style.right).toBe('calc(444px + 1rem)')
+})
+
+test('the toast is a live region before its words arrive, so a screen reader announces them', async () => {
+  const shown = toast()
+  const spoken = () =>
+    [...shown.childNodes]
+      .filter((node) => !(node instanceof Element && node.matches('[aria-hidden]')))
+      .map((node) => node.textContent)
+      .join('')
+
+  expect(shown).toHaveTextContent('6 tomato seedlings planted out in the Kitchen bed.')
+  expect(spoken()).toBe('')
+  await waitFor(() => expect(spoken()).toBe('6 tomato seedlings planted out in the Kitchen bed.'))
 })
