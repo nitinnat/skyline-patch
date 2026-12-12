@@ -1452,6 +1452,26 @@ test('with reduced motion the closing view crossfades in over the old one instea
   }
 })
 
+test('with no picture to take, a reduced-motion turn lays no veil and its tour ends handing over no postcard', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
+  try {
+    const { scene, stage, canvas, ended, run } = touring()
+    vi.mocked(stage.snapshot).mockReturnValue(null)
+    const holder = document.createElement('div')
+    holder.append(canvas)
+
+    scene.seasonTour()
+    run(0.05)
+    expect(holder.querySelectorAll('canvas')).toHaveLength(1)
+    run(1.3)
+
+    expect(ended).toHaveBeenCalledExactlyOnceWith(null)
+  } finally {
+    window.matchMedia = original
+  }
+})
+
 test('a postcard frames the cottage and every yard whole and filling the picture, on any screen and from any view', () => {
   const sizes: [number, number][] = [[800, 600], [390, 844], [1400, 500]]
   const views = sizes.map((size) => {

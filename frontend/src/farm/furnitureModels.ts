@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { authoredFurniture } from './decorModels'
 import { cylinder, geo, lathe, paint, part, rounded } from './farmModels'
 import {
   type Baked,
@@ -1439,7 +1440,7 @@ const builders: Record<FurnitureKey, () => Baked> = {
 const built = new Map<FurnitureKey, Baked>()
 
 // Built once per page and shared by every placement; nothing here is ever disposed.
-export function furnitureModel(key: FurnitureKey) {
+export function builtFurniture(key: FurnitureKey) {
   let found = built.get(key)
   if (!found) {
     found = builders[key]()
@@ -1447,3 +1448,6 @@ export function furnitureModel(key: FurnitureKey) {
   }
   return found
 }
+
+// The authored piece once its model has loaded, otherwise the one built in code.
+export const furnitureModel = (key: FurnitureKey) => authoredFurniture(key) ?? builtFurniture(key)

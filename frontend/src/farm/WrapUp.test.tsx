@@ -17,7 +17,10 @@ vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 const SETTLED = { timeout: 5000 }
 const SLOW = 15_000
 
-afterEach(() => vi.clearAllMocks())
+afterEach(() => {
+  vi.clearAllMocks()
+  window.history.replaceState(null, '', '/')
+})
 
 function serveWrapUp(change: Partial<WrapUp> = {}) {
   let wrap = { ...demoWrapUp, show: true, ...change }
@@ -81,6 +84,16 @@ test('the wrap-up waits for the level-up card to leave', async () => {
 
   expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
   expect(screen.queryByRole('dialog', { name: 'Level 3' })).not.toBeInTheDocument()
+}, SLOW)
+
+test('a season preview shows the wrap-up without using up the day’s', async () => {
+  window.history.replaceState(null, '', '/?season=winter')
+  const seen = serveWrapUp()
+  await renderFarm()
+
+  expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(seen).not.toHaveBeenCalled()
 }, SLOW)
 
 test('a wrap-up that is not due never shows', async () => {

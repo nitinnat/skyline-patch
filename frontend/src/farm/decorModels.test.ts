@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs'
+import * as THREE from 'three'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { serveDecor } from '../test/decor'
+import { SHADOW_ONLY } from '../world/light'
+import { DECOR, decoration, loadDecorModels } from './decorModels'
+import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
+import { builtFurniture, type FurnitureKey, furnitureModel, isFurniture } from './furnitureModels'
+import type { Baked } from './livingModels'
+
+beforeEach(serveDecor)
+
+const FURNISHED: FurnitureKey[] = ['mailbox', 'garden_chair', 'watering_can_stand']
+
+// How far each face of a piece's box may move from the code-built one's, so a placed piece stays on its tile.
+const REACH = 0.1
+
+const triangles = (geometry: THREE.BufferGeometry | null) => (geometry ? (geometry.index?.count ?? geometry.attributes.position.count) / 3 : 0)
+
+const meshes = (root: THREE.Object3D) => {
+  const found: THREE.Mesh[] = []
+  root.traverse((part) => part instanceof THREE.Mesh && found.push(part))
+  return found
+}
+
+// A decoration's cost each frame: the meshes the view draws, one per material, and the triangles of those and of what
+// the sun's shadow pass draws.
+function cost(model: THREE.Object3D) {
+  const seen = meshes(model).filter((mesh) => mesh.layers.isEnabled(0))
+  const cast = meshes(model).filter((mesh) => mesh.castShadow)
+  const view = seen.reduce((sum, { geometry }) => sum + triangles(geometry), 0)
+  return { materials: seen.length, calls: seen.length + cast.length, view, triangles: view + cast.reduce((sum, { geometry }) => sum + triangles(geometry), 0) }
+}
+
+// The same for a piece of furniture, which draws in the living decorations' shared layers.
+const bakedCost = ({ solid, detail, shadow }: Baked) => ({ view: triangles(solid) + triangles(detail), triangles: triangles(solid) + triangles(detail) + triangles(shadow) })
+
+function bakedBox({ solid, detail }: Baked) {
+  const box = new THREE.Box3()
+  for (const layer of [solid, detail]) {
+    if (!layer) continue
+    layer.computeBoundingBox()
+    if (layer.boundingBox) box.union(layer.boundingBox)
+  }
+  return box
+}
+
+function expectSameFootprint(was: THREE.Box3, is: THREE.Box3) {
+  for (const corner of ['min', 'max'] as const)
+    for (const axis of ['x', 'y', 'z'] as const) expect(Math.abs(is[corner][axis] - was[corner][axis]), `${corner}.${axis}`).toBeLessThan(REACH)
+}
+
+test.each(DECOR.filter((key) => !isFurniture(key)))('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
+  expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
+  const glow = new Glow()
+  const built = builtDecoration(key, glow)
+  await loadDecorModels()
+  const authored = decoration(key, glow)
+
+  const [before, after] = [cost(built), cost(authored)]
+  console.info(`[budget] ${key}: ${before.calls} calls, ${before.view} + ${before.triangles - before.view} triangles built in code; ${after.calls} calls, ${after.view} + ${after.triangles - after.view} authored`)
+  expect(meshes(authored)[0].material).toBe(TINT)
+  expect(after.materials).toBeLessThanOrEqual(before.materials)
+  expect(after.calls).toBeLessThanOrEqual(before.calls)
+  expect(after.triangles).toBeLessThanOrEqual(before.triangles)
+  expect(after.view).toBeLessThanOrEqual(before.view + 1500)
+  expectSameFootprint(new THREE.Box3().setFromObject(built), new THREE.Box3().setFromObject(authored))
+  const shadows = meshes(authored).filter((mesh) => mesh.castShadow)
+  if (key === 'stepping_stone') expect(shadows).toEqual([])
+  else expect(shadows.map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
+})
+
+test.each(FURNISHED)('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
+  const built = builtFurniture(key)
+  await loadDecorModels()
+  const authored = furnitureModel(key)
+
+  const [before, after] = [bakedCost(built), bakedCost(authored)]
+  console.info(`[budget] ${key}: ${before.view} + ${before.triangles - before.view} triangles built in code; ${after.view} + ${after.triangles - after.view} authored`)
+  expect(authored).not.toBe(built)
+  expect(furnitureModel(key), 'every placement shares the one model').toBe(authored)
+  expect(after.triangles).toBeLessThanOrEqual(before.triangles)
+  expect(after.view).toBeLessThanOrEqual(before.view + 1500)
+  expectSameFootprint(bakedBox(built), bakedBox(authored))
+  for (const layer of [authored.solid, authored.detail])
+    if (layer) expect(Object.keys(layer.attributes).sort()).toEqual(Object.keys(built.solid.attributes).sort())
+})
+
+test('two fence sections laid end to end meet with no gap and no overlap', async () => {
+  await loadDecorModels()
+  const glow = new Glow()
+  const [left, right] = [decoration('fence', glow), decoration('fence', glow)]
+  right.position.x = 1
+  const [a, b] = [new THREE.Box3().setFromObject(left), new THREE.Box3().setFromObject(right)]
+
+  expect(a.max.x).toBeCloseTo(0.5, 3)
+  expect(b.min.x).toBeCloseTo(a.max.x, 3)
+})
+
+test('the lantern lights its glass with the lamp material', async () => {
+  await loadDecorModels()
+  const glow = new Glow()
+
+  expect(meshes(decoration('lantern', glow)).some((mesh) => mesh.material === glow.lamp)).toBe(true)
+})
+
+test('every placed copy shares the authored geometry, which clearing the farm leaves for the next draw', async () => {
+  await loadDecorModels()
+  const glow = new Glow()
+  const farm = new THREE.Group().add(decoration('barrel', glow), decoration('barrel', glow))
+  const [first, second] = farm.children.map((model) => meshes(model)[0].geometry)
+  const freed = vi.fn()
+  first.addEventListener('dispose', freed)
+
+  disposeOwned(farm)
+
+  expect(second).toBe(first)
+  expect(freed).not.toHaveBeenCalled()
+})
+
+test('a piece whose file cannot be had stays built in code, and frees what it built', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  vi.spyOn(modelFiles, 'fetch').mockRejectedValue(new TypeError('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await import('./decorModels')
+  const models = await import('./farmModels')
+  const furniture = await import('./furnitureModels')
+  await fresh.loadDecorModels()
+  const glow = new models.Glow()
+  const barrel = fresh.decoration('barrel', glow)
+  const freed = vi.fn()
+  meshes(barrel)[0].geometry.addEventListener('dispose', freed)
+
+  expect(meshes(barrel).some((mesh) => mesh.material === models.TINT)).toBe(false)
+  expect(furniture.furnitureModel('mailbox').detail).not.toBeNull()
+  models.disposeOwned(barrel)
+  expect(freed).toHaveBeenCalled()
+})
+
+test('a piece whose file failed is asked for again by the next load, and is authored once it arrives', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  const asked = vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) => new Response(new Uint8Array(readFileSync(`public/${path}`))))
+  asked.mockRejectedValueOnce(new TypeError('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await import('./decorModels')
+  const models = await import('./farmModels')
+  const glow = new models.Glow()
+  const [first] = fresh.DECOR
+  const authored = () => meshes(fresh.decoration(first, glow)).some((mesh) => mesh.material === models.TINT)
+
+  await fresh.loadDecorModels()
+  expect(authored()).toBe(false)
+  await fresh.loadDecorModels()
+
+  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR.map((key) => `models/decor/${key}.glb`), `models/decor/${first}.glb`])
+  expect(authored()).toBe(true)
+})

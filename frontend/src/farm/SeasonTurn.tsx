@@ -19,26 +19,46 @@ const LEAVE_MS = 450
 const TOUR_WAIT_MS = 12000
 const SKIP_WAIT_MS = 1500
 
+type TurnPhase = 'waiting' | 'marking' | 'due' | 'settled'
+
 // Once the farm is showing, decides whether this visit turns the season: the first visit only records it, a new one
-// hands the moment to the reward queue. Either way the server remembers the season at once, so it never plays twice.
-// A previewed season is not the garden's, so it neither plays nor is remembered.
-export function useSeasonTurn(garden: Garden, season: Season, ready: boolean, play: (season: Season) => void) {
+// hands the moment to the reward queue. A new season plays only once the server has remembered it, so it never plays
+// twice; when the device's day and the server's fall in different seasons the server refuses, and the turn waits for
+// the visit where they agree. The pan waits for the farm to be free of sheets and rounds, and until it is handed over
+// the turn is pending, so the day's other moments can wait behind it. A previewed season is not the garden's, so it
+// neither plays nor is remembered.
+export function useSeasonTurn(
+  garden: Garden,
+  season: Season,
+  ready: boolean,
+  busy: boolean,
+  play: (season: Season) => void,
+) {
   const client = useQueryClient()
-  const decided = useRef(false)
+  const [phase, setPhase] = useState<TurnPhase>('waiting')
   const { mutate } = useMutation({
     mutationFn: api.markSeasonSeen,
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.garden }),
+    // Not returned, so the turn waits for the mark alone and not the refetch after it.
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: keys.garden })
+    },
+    onError: (error, key) => console.error(`[season] ${key} was not marked seen`, error),
   })
   const { season_seen: seen, timezone } = garden
   useEffect(() => {
-    if (!ready || decided.current || previewSeason()) return
-    decided.current = true
+    if (!ready || phase !== 'waiting') return
     const key = seasonKey(gardenDay(timezone, new Date()), season)
-    const turn = turnFor(seen, key)
+    const turn = previewSeason() ? 'none' : turnFor(seen, key)
+    setPhase(turn === 'play' ? 'marking' : 'settled')
     if (turn === 'none') return
-    mutate(key)
-    if (turn === 'play') play(season)
-  }, [ready, seen, timezone, season, mutate, play])
+    mutate(key, { onSuccess: () => turn === 'play' && setPhase('due'), onError: () => setPhase('settled') })
+  }, [ready, phase, seen, timezone, season, mutate])
+  useEffect(() => {
+    if (phase !== 'due' || !ready || busy) return
+    setPhase('settled')
+    play(season)
+  }, [phase, ready, busy, season, play])
+  return phase === 'marking' || phase === 'due'
 }
 
 type Phase =
@@ -53,7 +73,8 @@ const leave = (toAlbum: boolean) => (phase: Phase): Phase =>
 // Escape, Enter, Space and the Close key. The pan itself plays in the scene; when it ends (or is skipped) the scene
 // hands over the postcard, which flips in with the keyboard on its album button and stays until a tap or one of those
 // keys carries on. The scene may never answer (rebuilt, lost or gone), so the pan counts as skipped once it has run
-// long past its length, and a skip the scene leaves unanswered closes the moment without a postcard.
+// long past its length. A skip the scene leaves unanswered, or a pan that ends with no picture, closes the moment
+// without a postcard.
 export function SeasonTurnMoment({
   season,
   year,
@@ -94,6 +115,7 @@ export function SeasonTurnMoment({
     if (!touring) return
     const off = bridge.on('tour-ended', (shot) => {
       off()
+      if (!shot) return setPhase({ kind: 'leaving', shot: null, toAlbum: false })
       latest.current.onPostcard(shot)
       setPhase({ kind: 'revealing', shot })
     })

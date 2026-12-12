@@ -174,12 +174,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     onShop: () => dispatch({ type: 'open', overlay: { kind: 'shop', tab: 'cottage' } }),
     onGarden: () => dispatch({ type: 'edit' }),
   })
-  useSeasonTurn(
-    garden,
-    season.season,
-    scene.game === 'ready' && !inside,
-    useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
-  )
   const savePostcard = useSavePostcard()
   const year = Number(gardenDay(timezone, new Date()).slice(0, 4))
   const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
@@ -194,14 +188,17 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     (shot: HTMLCanvasElement, caption: string) => saveCard({ shot, season: season.season, year, kind: 'moment', caption }),
     [saveCard, season.season, year],
   )
+  const blocked = round.active || mode.kind !== 'idle' || overlay.kind !== 'none'
+  const turning = useSeasonTurn(
+    garden,
+    season.season,
+    scene.game === 'ready' && !inside,
+    blocked,
+    useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
+  )
   useWrapUpCard(
     !!today.data,
-    round.active ||
-      rewards.queue.length > 0 ||
-      beat.beats.length > 0 ||
-      mode.kind !== 'idle' ||
-      overlay.kind !== 'none' ||
-      scene.game !== 'ready',
+    turning || blocked || rewards.queue.length > 0 || beat.beats.length > 0 || scene.game !== 'ready',
     useCallback((wrap: WrapUp) => add({ kind: 'wrap', wrap }), [add]),
   )
 
@@ -588,6 +585,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               quests={today.data.quests}
               day={today.data.day}
               timezone={garden.timezone}
+              greenhouse={farm.layout.greenhouse !== null}
               {...held}
               {...events}
               onClose={() => dispatch({ type: 'close', kind: 'pot' })}
@@ -714,7 +712,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               snapping: savePostcard.isPending,
               onSnap: () => {
                 play('tap')
-                bridge.emit('snap-postcard', (shot) => snapPostcard(shot, 'manual'))
+                bridge.emit('snap-postcard', (shot) =>
+                  shot ? snapPostcard(shot, 'manual') : show("Couldn't take the picture, try again in a moment."),
+                )
               },
             }}
             onItem={(key) => openShop([key])}

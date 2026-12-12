@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rehearses bin/backup and bin/restore end to end on a throwaway Compose project with its own volumes: a full round
-# trip, each refusal, and a restore that fails after the swap. It wipes that project's garden, so it only ever runs on
+# trip, each refusal, a restore that fails after the swap, and real signals sent to running ones. It wipes that project's garden, so it only ever runs on
 # a project whose name ends in "-test", and it writes archives to a temporary folder. It stops the containers it
 # started and leaves the volumes. After the first three steps, every step starts and ends on the seeded garden.
 set -euo pipefail
@@ -47,12 +47,12 @@ wipe() {
 snapshot() {
   sql "SELECT format('SELECT %L, t::text FROM %I t ORDER BY 2;', tablename, tablename) FROM pg_tables WHERE schemaname = 'public' ORDER BY 1" |
     dc exec -T postgres psql -U garden -d garden -v ON_ERROR_STOP=1 -Atq
-  dc exec -T backend sh -c 'cd /data/media && find . -type f | sort | xargs -r sha256sum && find . -mindepth 1 -type d | sort'
+  in_media sh -c 'cd /data/media && find . -type f | sort | xargs -r sha256sum && find . -mindepth 1 -type d | sort'
   sql "SELECT datname FROM pg_database WHERE datname LIKE 'garden%' ORDER BY 1" postgres
 }
 
 archives() {
-  find "$backup_dir" -type f | sort
+  find "$backup_dir" -name '*.tar' | sort
 }
 
 newest() {
@@ -113,11 +113,44 @@ with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as packed:
   set_manifest ".sha256[\"media.tar\"] = \"$(sha256 media.tar)\""
 }
 
-# Sets a garden aside the way the swap does, leaving an empty one in its place and the backend stopped.
+# Sets a garden aside the way the swap does, leaving the backend stopped and in its place a copy without its care log.
 set_garden_aside() {
   dc stop backend
   sql "ALTER DATABASE garden RENAME TO garden_outgoing" postgres
-  sql "CREATE DATABASE garden" postgres
+  sql "CREATE DATABASE garden TEMPLATE garden_outgoing" postgres
+  sql "DELETE FROM care_logs"
+}
+
+# The newest pre-restore archive must be new since the given one and hold this many care log rows and photos.
+expect_new_safety_copy() {
+  local copy
+  copy=$(newest "$project-pre-restore-*.tar")
+  [[ -n $copy && $copy != "$1" ]] || fail "$2: no backup was taken of the garden it replaced"
+  tar -C "$work" -xf "$copy" manifest.json
+  [[ $(jq -c '[.counts.care_logs, .counts.photo_files]' "$work/manifest.json") == "$3" ]] ||
+    fail "$2: the backup is not of the garden it replaced: $(cat "$work/manifest.json")"
+}
+
+# Starts bin/restore with the given arguments in a process group of its own, as a terminal would, logging to $log.
+start_restore() {
+  log=$work/restore.log
+  set -m
+  "$root/bin/restore" "$@" </dev/null >"$log" 2>&1 &
+  running=$!
+  set +m
+}
+
+wait_for_line() {
+  until grep -q "$1" "$log"; do
+    kill -0 "$running" 2>/dev/null || fail "bin/restore ended before saying '$1': $(cat "$log")"
+    sleep 0.1
+  done
+}
+
+wait_for_one_offs() {
+  while [[ -n $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.oneoff=True) ]]; do
+    sleep 1
+  done
 }
 
 # bin/restore must exit non-zero with the given words, and leave the garden and the backup folder as they were.
@@ -208,11 +241,16 @@ expect_refusal "not a tar archive" --replace "$work/notes.tar"
 tar -C "$root" -cf "$work/other.tar" README.md
 expect_refusal "not a garden backup" --replace "$work/other.tar"
 
-step "A garden an earlier restore set aside is never dropped by the next one"
+step "A garden an earlier restore set aside is never dropped by the next one, which says so with the backend stopped too"
 sql "CREATE DATABASE garden_outgoing" postgres
+expect_refusal "Run 'bin/restore --roll-back' to put it back" --replace "$archive"
+dc stop backend
 expect_refusal "Run 'bin/restore --roll-back' to put it back" --replace "$archive"
 sql "DROP DATABASE garden_outgoing" postgres
 expect_refusal "no garden is set aside" --roll-back
+expect_refusal "could not say which schema revision this code is at. If the game is stopped" --replace "$archive"
+dc start backend
+wait_for_backend
 
 step "A restore that finished but was not cleared away is resolved without losing the live garden"
 dc exec -T backend sh -c 'mkdir /data/media/.outgoing && echo old >/data/media/.outgoing/dddddddddddddddddddddddddddddddd.jpg'
@@ -227,12 +265,10 @@ dc start backend
 wait_for_backend
 add_photo "$extra"
 dc exec -T backend sh -c "mkdir /data/media/.outgoing && cp /data/media/$photo /data/media/.outgoing/"
+expect_refusal "an earlier restore went through and the backend is running on the garden it restored" --replace "$archive"
 "$root/bin/restore" --roll-back
 expect_seeded "--roll-back did not bring back the garden that was set aside"
-discarded=$(newest "$project-pre-restore-*.tar")
-[[ -n $discarded && $discarded != "$earlier" ]] || fail "--roll-back discarded a working garden without backing it up"
-tar -C "$work" -xf "$discarded" manifest.json
-[[ $(jq -c '[.counts.care_logs, .counts.photo_files]' "$work/manifest.json") == "[2,2]" ]] || fail "the backup --roll-back took is not of the garden it discarded"
+expect_new_safety_copy "$earlier" "--roll-back from a working garden" "[2,2]"
 
 step "--dev is pinned to garden-dev whatever the shell says"
 COMPOSE_PROJECT_NAME=$dev_project expect_refusal "Use --dev" --replace "$archive"
@@ -250,12 +286,12 @@ fi
 step "--replace backs up the garden it overwrites, and that backup restores"
 add_photo "$extra"
 changed=$(snapshot)
+earlier=$(newest "$project-pre-restore-*.tar")
 "$root/bin/restore" --replace "$archive"
 expect_seeded "the replaced garden differs from the one backed up"
+expect_new_safety_copy "$earlier" "--replace" "[2,2]"
 safety=$(newest "$project-pre-restore-*.tar")
-[[ -n $(find "$safety" -perm 600) ]] || fail "no owner-only backup was taken before replacing"
-tar -C "$work" -xf "$safety" manifest.json
-[[ $(jq -c '[.counts.care_logs, .counts.photo_files]' "$work/manifest.json") == "[2,2]" ]] || fail "the backup taken before replacing is not of the replaced garden"
+[[ -n $(find "$safety" -perm 600) ]] || fail "the backup taken before replacing is not readable by its owner only"
 "$root/bin/restore" --replace "$safety"
 [[ $(snapshot) == "$changed" ]] || fail "the backup taken before replacing does not bring that garden back"
 "$root/bin/restore" --replace "$archive"
@@ -278,11 +314,39 @@ echo "$output"
 expect_seeded "the failed restore did not put the garden back"
 rm "$unmigratable"
 
-step "--roll-back puts back a garden that an interrupted restore moved aside"
+step "A restore that stops before the swap says nothing was changed, even when what it loaded cannot be cleared away"
+dc exec -T postgres sh -c 'until psql -U garden -d postgres -Atqc "SELECT datname FROM pg_database" | grep -qx garden_incoming; do sleep 0.1; done
+  psql -U garden -d garden_incoming -qc "SELECT pg_sleep(120)"' >/dev/null 2>&1 &
+holder=$!
+if output=$("$root/bin/restore" --replace "$(tampered "$archive" rows.tar set_manifest '.counts.plants = 99')" 2>&1); then
+  fail "an archive whose database does not match its manifest was restored: $output"
+fi
+echo "$output"
+[[ $output == *"Nothing was changed"*"could not be cleared away"* ]] || fail "the stopped restore did not say what it left behind"
+sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'garden_incoming'" postgres >/dev/null
+wait "$holder" || true
+"$root/bin/restore" --replace "$archive"
+expect_seeded "the next restore did not clear away what the stopped one left"
+
+step "--roll-back puts back a garden that an interrupted restore moved aside, and backs up the one in place first"
 set_garden_aside
 dc run --rm --no-deps -T backend sh -c 'cd /data/media && mkdir .outgoing && mv ./*.jpg .outgoing && echo new >ffffffffffffffffffffffffffffffff.jpg'
+expect_refusal "Run 'bin/restore --roll-back' to put it back" --replace "$archive"
+earlier=$(newest "$project-pre-restore-*.tar")
 "$root/bin/restore" --roll-back
 expect_seeded "--roll-back did not put the garden back"
+expect_new_safety_copy "$earlier" "--roll-back with the backend stopped" "[0,1]"
+
+step "--roll-back refuses, changing nothing, when the garden in place cannot be backed up"
+dc stop backend
+sql "ALTER DATABASE garden RENAME TO garden_outgoing" postgres
+sql "CREATE DATABASE garden" postgres
+expect_refusal "the garden in place could not be backed up" --roll-back
+sql "DROP DATABASE garden" postgres
+sql "ALTER DATABASE garden_outgoing RENAME TO garden" postgres
+dc start backend
+wait_for_backend
+expect_seeded "the garden was not put back for the next step"
 
 step "--roll-back finishes a roll-back that was itself cut short"
 add_photo "$extra"
@@ -294,6 +358,60 @@ dc run --rm --no-deps -T backend sh -c "cd /data/media && mkdir .outgoing.moving
 set_garden_aside
 "$root/bin/restore" --roll-back
 [[ $(snapshot) == "$both" ]] || fail "--roll-back did not finish with the photos back and the database still aside"
+remove_photo "$extra"
+expect_seeded "the garden was not put back for the next step"
+
+step "--roll-back waits for a photo step that outlived its client"
+set_garden_aside
+dc run -d --rm --no-deps backend sh -c 'sleep 15 && cd /data/media && mkdir .outgoing.moving &&
+  find . -mindepth 1 -maxdepth 1 ! -name .outgoing.moving -exec mv -t .outgoing.moving {} + && mv .outgoing.moving .outgoing' >/dev/null
+"$root/bin/restore" --roll-back
+wait_for_one_offs
+expect_seeded "--roll-back did not wait for the photo step, which then moved the garden's photos aside"
+
+step "--roll-back goes on through real signals, and no other run starts while it works"
+set_garden_aside
+start_restore --roll-back
+# A signal that lands between two Docker calls cuts nothing, so Ctrl-C is pressed until one has cut a step short.
+(
+  wait_for_line "Putting the garden from before back"
+  until grep -q "Interrupted: carrying on" "$log"; do
+    kill -INT -- "-$running" || fail "the roll-back ended before a signal cut one of its steps short: $(cat "$log")"
+    sleep 0.5
+  done
+  kill -TERM -- "-$running" || true
+  sleep 0.5
+  kill -HUP -- "-$running" || true
+) &
+signaller=$!
+wait_for_line "backed up first"
+if output=$("$root/bin/backup" 2>&1); then
+  fail "bin/backup ran beside a roll-back"
+fi
+[[ $output == *"another bin/backup or bin/restore is running"* ]] || fail "bin/backup did not refuse beside a roll-back: $output"
+if output=$("$root/bin/restore" --replace "$archive" 2>&1); then
+  fail "bin/restore ran beside a roll-back"
+fi
+[[ $output == *"another bin/backup or bin/restore is running"* ]] || fail "bin/restore did not refuse beside a roll-back: $output"
+wait "$signaller"
+status=0
+wait "$running" || status=$?
+cat "$log"
+((status == 0)) || fail "the roll-back did not finish through the signals: it exited $status"
+expect_seeded "the roll-back cut by signals did not put the garden back"
+
+step "A restore cut short by a closed terminal puts the garden back"
+add_photo "$extra"
+changed=$(snapshot)
+start_restore --replace "$archive"
+wait_for_line "Waiting for the backend to start"
+kill -HUP -- "-$running"
+status=0
+wait "$running" || status=$?
+cat "$log"
+((status == 130)) || fail "the restore did not stop on the hang-up through its own trap: it exited $status"
+grep -q "The garden is as it was before the restore" "$log" || fail "the restore cut short did not say it put the garden back"
+[[ $(snapshot) == "$changed" ]] || fail "the restore cut short did not put the garden back"
 remove_photo "$extra"
 expect_seeded "the garden was not put back for the next step"
 

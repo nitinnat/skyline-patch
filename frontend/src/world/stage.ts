@@ -84,14 +84,19 @@ export function createTheatre(canvas: HTMLCanvasElement, { lost, restored }: Con
     house.playing.forEach((stage) => stage.wake())
     restored?.()
   }
+  // Scenes read a tap from its pointer events. The click the browser sends after a touch is aimed at whatever is under
+  // the finger by then, such as a row of the sheet the tap just opened, so it is never sent.
+  const noClick = (event: TouchEvent) => event.preventDefault()
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onRestored)
+  canvas.addEventListener('touchend', noClick)
   return {
     canvas,
     stage: (place: Place, options?: StageOptions) => stageOn(house, place, options),
     dispose() {
       canvas.removeEventListener('webglcontextlost', onLost)
       canvas.removeEventListener('webglcontextrestored', onRestored)
+      canvas.removeEventListener('touchend', noClick)
       baked.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
@@ -112,6 +117,11 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, options?: S
       theatre.dispose()
     },
   }
+}
+
+const painted = (pixels: Uint8ClampedArray) => {
+  for (let alpha = 3; alpha < pixels.length; alpha += 4) if (pixels[alpha]) return true
+  return false
 }
 
 function stageOn(house: House, place: Place, { when = () => new Date(), tone = SUMMER_LIGHT }: StageOptions = {}) {
@@ -255,8 +265,14 @@ function stageOn(house: House, place: Place, { when = () => new Date(), tone = S
       else invalidate()
     },
     // One frame from `view` at a fixed size, copied off the canvas before the browser can show or clear it, then the
-    // canvas is drawn again at its own size, all in one task, so the screen never sees the snapshot frame.
+    // canvas is drawn again at its own size, all in one task, so the screen never sees the snapshot frame. Null when
+    // there is nothing to draw with (the stage has ended, the context is lost) or the copy came out without a single
+    // drawn pixel, as a context lost mid-frame leaves it.
     snapshot(view: THREE.Camera, width: number, height: number, { hide = [], fogFrom }: Snapshot = {}) {
+      if (ended || house.down) {
+        console.info('[stage] no snapshot:', ended ? 'the stage has ended' : 'the WebGL context is lost')
+        return null
+      }
       const shown = renderer.getSize(new THREE.Vector2())
       const ratio = renderer.getPixelRatio()
       const { near, far } = fog
@@ -277,7 +293,9 @@ function stageOn(house: House, place: Place, { when = () => new Date(), tone = S
       renderer.setPixelRatio(ratio)
       renderer.setSize(shown.x, shown.y, false)
       draw()
-      return shot
+      if (painted(context.getImageData(0, 0, width, height).data)) return shot
+      console.info(`[stage] no snapshot: the ${width}x${height} frame came out blank`)
+      return null
     },
     drawn: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     dispose() {

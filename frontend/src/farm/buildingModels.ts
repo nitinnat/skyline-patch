@@ -9,10 +9,8 @@ import { shadowChild } from './slim'
 // The buildings authored in Blender by `assets/buildings/rebuild.sh`, each a file under `models/buildings`.
 const AUTHORED = ['shed', 'shop', 'cottage']
 
-// The parts of a model that light up in the evening, each named for the node it is in, and what draws it.
-const LIT = ['Window', 'Lamp'] as const
-type Lit = (typeof LIT)[number]
-const litBy = (glow: Glow): Record<Lit, THREE.Material> => ({ Window: glow.window, Lamp: glow.lamp })
+// The parts of a model that light up in the evening, each named for the node it is in.
+const LIT = ['Window', 'Lamp', 'Lantern'] as const
 
 // A building as its file names it: the painted `Body`, the plain `Shadow` hull it casts its shadow from, every part by
 // its node's name (those two, its lit glass and the cottage's upgrades), the `Sign` plate its name is painted over and
@@ -25,19 +23,19 @@ interface Asset {
   light: THREE.Vector3 | null
 }
 
-export const LAMP = { peak: 9, reach: 9 }
+const LAMP = { peak: 9, reach: 9 }
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const assets = new Map<string, Asset>()
 const loading = new Map<string, Promise<void>>()
 
-async function fetchAsset(name: string): Promise<Asset | null> {
-  const file = `models/buildings/${name}.glb`
+// The parts of an authored model file by the name of the node each hangs under, unnamed, in the model's own space, and
+// the scene they were read from for its anchors; null when the file cannot be had.
+export async function modelParts(file: string) {
   const response = await modelFiles.fetch(file)
   if (!response.ok) return null
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
   scene.updateMatrixWorld(true)
   const parts = new Map<string, THREE.BufferGeometry>()
-  // Each part's mesh hangs unnamed under the node named for it.
   scene.traverse((part) => {
     for (const node of part.children) {
       if (!(node instanceof THREE.Mesh)) continue
@@ -49,6 +47,14 @@ async function fetchAsset(name: string): Promise<Asset | null> {
       for (const material of [node.material].flat()) material.dispose()
     }
   })
+  return { scene, parts }
+}
+
+async function fetchAsset(name: string): Promise<Asset | null> {
+  const file = `models/buildings/${name}.glb`
+  const found = await modelParts(file)
+  if (!found) return null
+  const { scene, parts } = found
   const body = parts.get('Body')
   const shadow = parts.get('Shadow')
   if (!body || !shadow) throw new Error(`${file} has no Body or no Shadow`)
@@ -94,25 +100,33 @@ export function buildingAsset(name: string) {
   return asset
 }
 
+// A building drawn from its parts: the painted body casting its shadow from the plain hull, its glass lit in the
+// evening, its windows by `windows`, and its lamp's light thrown from `light`.
+export function assembleBuilding({ body, shadow, parts, light }: Pick<Asset, 'body' | 'shadow' | 'parts' | 'light'>, glow: Glow, windows = glow.window) {
+  const group = new THREE.Group()
+  const painted = new THREE.Mesh(body, TINT)
+  shadowChild(painted, shadow)
+  const lit = { Window: windows, Lamp: glow.lamp, Lantern: glow.lantern }
+  group.add(painted, ...LIT.flatMap((role) => {
+    const glass = parts.get(role)
+    return glass ? [new THREE.Mesh(glass, lit[role])] : []
+  }))
+  for (const mesh of group.children) mesh.receiveShadow = true
+  if (light) glow.light(group, light.x, light.y, light.z, LAMP.peak, LAMP.reach)
+  return group
+}
+
 // The authored model of the building `name`, its sign painted by `sign`, or undefined when it has none to draw.
 export function authoredBuilding(name: string, glow: Glow, sign: Sign) {
   const asset = buildingAsset(name)
   if (!asset) return undefined
-  const group = new THREE.Group()
-  const body = new THREE.Mesh(asset.body, TINT)
-  shadowChild(body, asset.shadow)
-  const lit = litBy(glow)
-  group.add(body, ...LIT.flatMap((part) => {
-    const glass = asset.parts.get(part)
-    return glass ? [new THREE.Mesh(glass, lit[part])] : []
-  }))
+  const group = assembleBuilding(asset, glow)
   if (asset.sign) {
     const { x, y } = asset.sign.getSize(new THREE.Vector3())
     const plate = sign(name[0].toUpperCase() + name.slice(1), x, y)
     asset.sign.getCenter(plate.position)
+    plate.receiveShadow = true
     group.add(plate)
   }
-  for (const mesh of group.children) mesh.receiveShadow = true
-  if (asset.light) glow.light(group, asset.light.x, asset.light.y, asset.light.z, LAMP.peak, LAMP.reach)
   return group
 }

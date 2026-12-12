@@ -19,13 +19,15 @@ import { foliageFor } from '../world/plants'
 import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { buildingModelReady } from './buildingModels'
+import { DECOR, loadDecorModels } from './decorModels'
 import { FarmScene3D } from './FarmScene3D'
 import { TINT } from './farmModels'
-import { isFurniture } from './furnitureModels'
+import { builtFurniture, furnitureModel, isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
 import { treeFiles } from '../test/trees'
+import { decorFiles } from '../test/decor'
 import { loadTreeModels } from './treeModels'
 
 beforeEach(() => serveModels())
@@ -163,11 +165,12 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(treeFiles())
+  server.use(treeFiles(), decorFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
     loadHeroParts(),
     loadTreeModels(),
+    loadDecorModels(),
     ...VISITORS.map(({ key }) => visitorAsset(key)),
     ...['shed', 'shop', 'cottage'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
@@ -183,6 +186,9 @@ async function measure(
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   for (const name of ['shed', 'shop', 'cottage'])
     expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
+  for (const key of DECOR)
+    if (isFurniture(key)) expect(furnitureModel(key), `the ${key} measured is the authored one`).not.toBe(builtFurniture(key))
+    else expect(stage.scene.getObjectByName(key)?.children[0], `the ${key} measured is the authored one`).toHaveProperty('material', TINT)
   run(20)
   if (react) {
     react(scene)

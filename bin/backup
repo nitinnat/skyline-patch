@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes the running garden to one archive under backups/: a pg_dump of the database, the photos, and a manifest with
-# the schema revision, the counts and a checksum of each part. Host: bash 3.2, Docker Compose, jq and shasum. The
+# the schema revision, the counts and a checksum of each part. Host: bash 3.2, Docker Compose, jq, perl and shasum. The
 # archive holds the owner's garden, so it and its folder are readable by the owner only. Nothing leaves the laptop.
 set -euo pipefail
 umask 077
@@ -33,6 +33,7 @@ while (($#)); do
   shift
 done
 target_stack "$dev"
+lock_stack "${tag:+inherited}"
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 archive=$backup_dir/$project-$tag$stamp.tar
@@ -47,7 +48,7 @@ trap 'rm -rf "$stage" "$archive.partial"; [[ -n $written ]] || exit 1' EXIT
 read_garden_state garden || die "The garden's state could not be read. Nothing was written."
 revision=$revision_now plants=$plants_now care_logs=$care_logs_now
 dc exec -T postgres pg_dump -U garden -Fc garden >"$stage/garden.dump"
-dc exec -T backend tar -C /data/media --exclude=./.incoming --exclude='./.outgoing*' -cf - . >"$stage/media.tar"
+in_media tar -C /data/media --exclude=./.incoming --exclude='./.outgoing*' -cf - . >"$stage/media.tar"
 if ! read_garden_state garden || [[ "$revision_now $plants_now $care_logs_now" != "$revision $plants $care_logs" ]]; then
   die "The garden changed while it was being backed up. Nothing was written; run it again."
 fi
@@ -63,7 +64,6 @@ jq -n \
     counts: {plants: $plants, care_logs: $care_logs, photo_files: $photo_files},
     sha256: {"garden.dump": $dump, "media.tar": $media}}' >"$stage/manifest.json"
 
-mkdir -p "$backup_dir"
 COPYFILE_DISABLE=1 tar -C "$stage" -cf "$archive.partial" manifest.json garden.dump media.tar
 mv "$archive.partial" "$archive"
 written=1

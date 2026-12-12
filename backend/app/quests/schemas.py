@@ -38,11 +38,19 @@ class OutlookDay(WeatherToday):
     notes: list[OutlookNote]
 
 
+class ColdCropOut(Out):
+    key: str
+    day: date
+    temp_min_f: float
+
+
 class OutlookOut(BaseModel):
-    """`week` is what holds on most of the days, said once and left out of each day's notes."""
+    """`week` is what holds on most of the days, said once and left out of each day's notes. `cold` names each bed
+    crop the coldest night from tonight on goes below the limit of, for the planting form."""
 
     week: list[OutlookNote]
     days: list[OutlookDay]
+    cold: list[ColdCropOut]
 
 
 class PlantToday(PlantLook):

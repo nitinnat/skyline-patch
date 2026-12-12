@@ -204,9 +204,17 @@ export interface OutlookDay extends Weather {
   notes: OutlookNote[]
 }
 
+// A bed crop the coldest night from tonight on goes below the cold limit of.
+export interface ColdCrop {
+  key: string
+  day: string
+  temp_min_f: number
+}
+
 export interface Outlook {
   week?: OutlookNote[]
   days: OutlookDay[]
+  cold: ColdCrop[]
 }
 
 export interface WeatherNow {
@@ -650,6 +658,7 @@ export interface Crop {
   look: PlantLook
   per_square: number
   span: number
+  min_temp_f: number
 }
 
 export interface PlantOutIn {

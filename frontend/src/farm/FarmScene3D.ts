@@ -54,7 +54,8 @@ import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } f
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
-import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
+import { decoration } from './decorModels'
+import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON } from './follow'
@@ -409,8 +410,9 @@ export class FarmScene3D implements Surface {
 
   private ghostModel({ decoration: { id }, item }: Owned) {
     const { key } = item
-    const model = bedOfDecoration(this.farm, id) ? bedGhost(item) : isAnimated(key) ? this.living.preview(key) : decoration(key, this.glow)
-    model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
+    const shown = bedOfDecoration(this.farm, id) ? bedGhost(item) : isAnimated(key) ? this.living.preview(key) : null
+    shown?.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
+    const model = shown ?? decoration(key, this.glow)
     this.stage.scene.add(model)
     return model
   }
@@ -730,7 +732,7 @@ export class FarmScene3D implements Surface {
 
   // The season's turn: a slow pan from high over the farm past each yard to the opening view, under the season's
   // flourish. With reduced motion the opening view crossfades in instead. The page hears `tour-ended`, with the
-  // postcard, when it is over or skipped.
+  // postcard, or null when no picture could be taken, when it is over or skipped.
   seasonTour() {
     this.shot = null
     this.overviewing = false
@@ -762,10 +764,11 @@ export class FarmScene3D implements Surface {
   // Holds the opening view while a picture of the view before it fades away over it.
   private crossfade(end: Placed) {
     const veil = this.stage.snapshot(this.stage.camera, this.canvas.width, this.canvas.height)
+    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
+    if (!veil) return
     veil.className = 'pointer-events-none absolute inset-0 size-full transition-opacity duration-[1200ms] ease-(--ease-in-out)'
     this.canvas.after(veil)
     this.veil = veil
-    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
     requestAnimationFrame(() => (veil.style.opacity = '0'))
   }
 
@@ -1767,9 +1770,6 @@ export class FarmScene3D implements Surface {
       model.name = planned.key
       model.position.set(planned.x, 0, planned.z)
       model.rotation.y = yawOf(planned.turns)
-      model.traverse((child) => {
-        child.castShadow = planned.key !== 'stepping_stone'
-      })
       model.userData.tile = planned.tile
       model.userData.decorationId = planned.id
       return model

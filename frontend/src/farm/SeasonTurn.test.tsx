@@ -8,7 +8,7 @@ import type { Postcard } from '../api/types'
 import App from '../App'
 import { keyBindings } from '../controls'
 import { DEFAULT_BINDINGS } from '../controls/bindings'
-import { demoGarden, demoPostcards, server } from '../test/handlers'
+import { demoGarden, demoPostcards, demoWrapUp, server } from '../test/handlers'
 import { gardenDay, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
@@ -85,7 +85,26 @@ async function renderFarm() {
   return userEvent.setup()
 }
 
+function held() {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  offs.push(release)
+  return { gate, release }
+}
+
+function slowAnswer() {
+  const answer = held()
+  server.use(
+    http.post('/api/season/seen', async () => {
+      await answer.gate
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  return answer.release
+}
+
 const moment = () => screen.queryByRole('dialog', { name: `${seasonName(SEASON)} has come` })
+const playing = () => waitFor(() => expect(moment()).toHaveFocus())
 const reveal = () => within(screen.getByRole('dialog', { name: `${seasonName(SEASON)} has come` }))
 
 test('a new season plays its moment once, then reveals the postcard of the closing view and keeps it', async () => {
@@ -93,7 +112,7 @@ test('a new season plays its moment once, then reveals the postcard of the closi
   const tour = heard('season-tour')
   await renderFarm()
 
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
   expect(tour).toHaveBeenCalledOnce()
   await waitFor(() => expect(marked).toHaveBeenCalledExactlyOnceWith({ season: KEY }))
   expect(await screen.findByRole('heading', { name: TITLE }, SETTLED)).toBeInTheDocument()
@@ -124,7 +143,7 @@ test('a new season plays its moment once, then reveals the postcard of the closi
 test('the postcard reveal leads to the album', async () => {
   serve('2001-spring')
   const user = await renderFarm()
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
   act(() => bridge.emit('tour-ended', document.createElement('canvas')))
 
   await user.click(reveal().getByRole('button', { name: 'See the album' }))
@@ -139,7 +158,7 @@ test('the postcard reveal leads to the album', async () => {
 test('the album button takes focus on the postcard, Tab stays on it and Enter opens the album', async () => {
   serve('2001-spring')
   const user = await renderFarm()
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
   act(() => bridge.emit('tour-ended', document.createElement('canvas')))
 
   const album = reveal().getByRole('button', { name: 'See the album' })
@@ -157,7 +176,7 @@ test('only Escape, Enter, Space and the Close key skip the pan, and no browser s
   serve('2001-spring')
   const skip = heard('skip-tour')
   await renderFarm()
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
   const card = screen.getByRole('dialog', { name: `${seasonName(SEASON)} has come` })
   expect(card).toHaveFocus()
 
@@ -175,7 +194,7 @@ test('a key bound to Close carries on from the postcard, and other keys leave it
   serve('2001-spring')
   act(() => keyBindings.set({ ...DEFAULT_BINDINGS, back: ['q'] }))
   await renderFarm()
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
   act(() => bridge.emit('tour-ended', document.createElement('canvas')))
   const album = reveal().getByRole('button', { name: 'See the album' })
 
@@ -193,7 +212,7 @@ test('a tap or Escape skips the pan, and the postcard still comes from the closi
   const { posted } = serve('2001-spring')
   const skip = heard('skip-tour')
   await renderFarm()
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
 
   fireEvent.pointerDown(document.body)
   fireEvent.keyDown(window, { key: 'Escape' })
@@ -204,6 +223,67 @@ test('a tap or Escape skips the pan, and the postcard still comes from the closi
   expect(reveal().getByRole('button', { name: 'See the album' })).toBeInTheDocument()
   fireEvent.keyDown(window, { key: 'Escape' })
   await waitFor(() => expect(moment()).not.toBeInTheDocument(), { timeout: 1000 })
+}, SLOW)
+
+test('on a slow link the season turns on its one answer, before the day’s wrap-up', async () => {
+  serve('2001-spring')
+  const answer = slowAnswer()
+  const refetch = held()
+  let looks = 0
+  server.use(
+    http.get('/api/garden', async () => {
+      if (looks++) await refetch.gate
+      return HttpResponse.json({ ...demoGarden, season_seen: '2001-spring' })
+    }),
+    http.get('/api/wrap-up', () => HttpResponse.json({ ...demoWrapUp, show: true })),
+  )
+  await renderFarm()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 1500)))
+
+  expect(screen.queryByRole('dialog', { name: /day in the garden/ })).not.toBeInTheDocument()
+  answer()
+  await playing()
+  expect(screen.queryByRole('dialog', { name: /day in the garden/ })).not.toBeInTheDocument()
+
+  act(() => bridge.emit('tour-ended', null))
+  expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
+}, SLOW)
+
+test('a season answered while a sheet is open waits for the sheet to close', async () => {
+  serve('2001-spring')
+  const answer = slowAnswer()
+  const tour = heard('season-tour')
+  const user = await renderFarm()
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+
+  answer()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+
+  await user.click(within(sheet).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(moment()).toBeInTheDocument(), SETTLED)
+  expect(tour).toHaveBeenCalledOnce()
+}, SLOW)
+
+test('a season answered during the morning round waits for the round to end', async () => {
+  serve('2001-spring')
+  const answer = slowAnswer()
+  const tour = heard('season-tour')
+  const user = await renderFarm()
+  await user.click(await screen.findByRole('button', { name: /^Today/ }))
+  await user.click(await screen.findByRole('button', { name: /Start my round/ }))
+  expect(await screen.findByRole('region', { name: 'Morning round' })).toBeInTheDocument()
+
+  answer()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'End round' }))
+  await waitFor(() => expect(moment()).toBeInTheDocument(), SETTLED)
+  expect(tour).toHaveBeenCalledOnce()
 }, SLOW)
 
 test('the first visit ever only records the season', async () => {
@@ -226,6 +306,26 @@ test('a season already seen plays nothing and sends nothing', async () => {
   expect(moment()).not.toBeInTheDocument()
   expect(tour).not.toHaveBeenCalled()
 })
+
+test.each([
+  ['refuses the mark', () => HttpResponse.json({ detail: 'Not that season' }, { status: 409 })],
+  ['cannot be reached', () => HttpResponse.error()],
+])('when the server %s, nothing plays, the log says why and the day’s wrap-up still shows', async (_, answer) => {
+  serve('2001-spring')
+  server.use(
+    http.post('/api/season/seen', answer),
+    http.get('/api/wrap-up', () => HttpResponse.json({ ...demoWrapUp, show: true })),
+  )
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const tour = heard('season-tour')
+  await renderFarm()
+
+  await waitFor(() => expect(logged).toHaveBeenCalledWith(`[season] ${KEY} was not marked seen`, expect.anything()))
+  expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+  logged.mockRestore()
+}, SLOW)
 
 test('the album’s Postcards tab shows every postcard by year, takes one by hand and confirms a save', async () => {
   const { posted } = serve(KEY)
@@ -258,6 +358,34 @@ test('the album’s Postcards tab shows every postcard by year, takes one by han
   await waitFor(() => expect(within(large).getByRole('status')).toBeEmptyDOMElement(), SETTLED)
 }, SLOW)
 
+test('a pan that ends with no picture, its context lost, closes the moment and keeps no postcard', async () => {
+  const { posted } = serve('2001-spring')
+  await renderFarm()
+  await playing()
+
+  act(() => bridge.emit('tour-ended', null))
+
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+}, SLOW)
+
+test('a postcard taken by hand with no picture to take says so gently and keeps nothing', async () => {
+  const { posted } = serve(KEY)
+  offs.push(bridge.on('snap-postcard', (take) => take(null)))
+  const user = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+  await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Take a postcard' }))
+
+  expect(await screen.findByText("Couldn't take the picture, try again in a moment.")).toBeInTheDocument()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+  expect(within(sheet).getByText('2 pictures of your farm')).toBeInTheDocument()
+}, SLOW)
+
 function preview(season: string) {
   window.history.replaceState(null, '', `/?season=${season}`)
   offs.push(() => window.history.replaceState(null, '', '/'))
@@ -279,11 +407,15 @@ test('a previewed season keeps no postcard, and the album cannot take one', asyn
   preview('summer')
   const { posted } = serve(KEY)
   const user = await renderFarm()
-  const { result } = renderHook(() => useSavePostcard(), {
+  const { result, rerender } = renderHook(() => useSavePostcard(), {
     wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
   })
 
+  const first = result.current.mutate
   act(() => result.current.mutate({ shot: document.createElement('canvas'), season: 'summer', year: 2026, kind: 'moment' }))
+  rerender()
+  expect(result.current.mutate).toBe(first)
+  expect(result.current).not.toHaveProperty('mutateAsync')
   await user.click(screen.getByRole('button', { name: /^Album/ }))
   const sheet = await screen.findByRole('dialog', { name: 'Album' })
   await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
@@ -297,7 +429,7 @@ test('a skip the scene never answers still closes the moment, without a postcard
   const { posted } = serve('2001-spring')
   const skip = heard('skip-tour')
   const user = await renderFarm()
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
 
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(skip).toHaveBeenCalledOnce()
@@ -317,7 +449,7 @@ test('a pan the scene never ends counts as skipped once it has run well past its
   const { posted } = serve('2001-spring')
   const skip = heard('skip-tour')
   await renderFarm()
-  await waitFor(() => expect(moment()).toBeInTheDocument())
+  await playing()
 
   act(() => vi.advanceTimersByTime(9000))
   expect(skip).not.toHaveBeenCalled()

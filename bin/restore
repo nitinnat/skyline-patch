@@ -50,6 +50,17 @@ database_count() {
   count=$(sql "SELECT count(*) FROM pg_database WHERE datname = '$1'" postgres) && [[ $count =~ ^[01]$ ]] && echo "$count"
 }
 
+# A Docker client cut short by a signal leaves its one-off container running to the end, so nothing is moved while one
+# of this project's is still at work.
+wait_for_one_offs() {
+  local running
+  while running=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.oneoff=True); do
+    [[ -n $running ]] || return 0
+    sleep 1
+  done
+  return 1
+}
+
 # Works from what is there, not from how far the swap got, and every step can be run again, so it also finishes a
 # roll-back that was itself cut short. The photos go back first and the database is renamed back last: while
 # garden_outgoing exists the photos from before are whole (in place, in .outgoing.moving or in .outgoing) and
@@ -57,9 +68,10 @@ database_count() {
 # shellcheck disable=SC2016
 put_garden_back() {
   local outgoing
-  dc stop backend &&
+  wait_for_one_offs &&
+    dc stop backend &&
     outgoing=$(database_count garden_outgoing) &&
-    dc run --rm --no-deps -T backend sh -c '
+    in_media sh -c '
       cd /data/media &&
       if [ "$1" = 1 ] && [ -d .outgoing ]; then
         find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing -exec rm -rf {} + &&
@@ -78,6 +90,18 @@ put_garden_back() {
     fi &&
     dc start backend &&
     wait_for_backend
+}
+
+# INT, TERM and HUP reach the Docker clients however bash treats them, so a step they cut short is run again from the
+# top, which put_garden_back allows. Only a failure of its own ends it.
+put_garden_back_through_signals() {
+  local interrupted=""
+  trap 'interrupted=1' INT TERM HUP
+  until put_garden_back; do
+    [[ -n $interrupted ]] || return 1
+    interrupted=""
+    echo "Interrupted: carrying on, since stopping now would leave the garden half put back." >&2
+  done
 }
 
 # After a roll-back that did not finish: says where the garden from before is and names the command that works.
@@ -102,19 +126,20 @@ stage=$(mktemp -d)
 finish() {
   local status=$?
   trap - EXIT
+  trap '' INT TERM HUP
   set +e
   [[ -n $completed ]] || ((status)) || status=1
   rm -rf "$stage"
   case $phase in
     staging)
-      if sql "DROP DATABASE IF EXISTS garden_incoming" postgres && dc exec -T backend rm -rf /data/media/.incoming; then
-        echo "The restore stopped before the swap. Nothing was changed." >&2
+      echo "The restore stopped before the swap. Nothing was changed." >&2
+      if ! { sql "DROP DATABASE IF EXISTS garden_incoming" postgres && dc exec -T backend rm -rf /data/media/.incoming; }; then
+        echo "The copy it was loading beside the garden (the database garden_incoming, the folder .incoming) could not be cleared away. It is not part of the garden, and the next bin/restore clears it." >&2
       fi
       ;;
     swapping)
-      trap '' INT TERM
-      echo "The restore failed after the swap began. Putting the garden back as it was: please wait, this cannot be interrupted and takes up to a few minutes." >&2
-      if put_garden_back; then
+      echo "The restore failed after the swap began. Putting the garden back as it was: please wait, this takes up to a few minutes and goes on through Ctrl-C." >&2
+      if put_garden_back_through_signals; then
         echo "The garden is as it was before the restore, and the backend is running on it again." >&2
       else
         echo "PUTTING THE GARDEN BACK DID NOT FINISH." >&2
@@ -127,21 +152,19 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
-trap 'exit 130' INT TERM
+trap 'exit 130' INT TERM HUP
 
 target_stack "$dev"
+lock_stack new
 
 if [[ -n $roll_back ]]; then
   outgoing=$(database_count garden_outgoing) || refuse "the database could not be asked whether a garden is set aside"
   [[ $outgoing == 1 ]] ||
     refuse "there is no database garden_outgoing, so no garden is set aside and the one in place is the live one. If the game is stopped, '${compose[*]} start backend' starts it"
-  if backend_healthy; then
-    echo "The backend is running on the restored garden, so that garden is backed up before the one from before replaces it:"
-    "$root/bin/backup" --pre-restore ${dev:+--dev} || refuse "the restored garden could not be backed up"
-  fi
-  trap '' INT TERM
-  echo "Putting the garden from before back: please wait, this cannot be interrupted and takes up to a few minutes."
-  if ! put_garden_back; then
+  echo "The garden in place is backed up first, in case the game was played on it since the restore:"
+  "$root/bin/backup" --pre-restore ${dev:+--dev} || refuse "the garden in place could not be backed up, so it is not replaced"
+  echo "Putting the garden from before back: please wait, this takes up to a few minutes and goes on through Ctrl-C."
+  if ! put_garden_back_through_signals; then
     echo "PUTTING THE GARDEN BACK DID NOT FINISH." >&2
     explain_unfinished
     exit 1
@@ -150,6 +173,18 @@ if [[ -n $roll_back ]]; then
   completed=1
   exit
 fi
+
+# What an earlier restore left behind, read without the backend, which such a restore may have left stopped.
+outgoing=$(database_count garden_outgoing) || refuse "the database could not be asked whether an earlier restore left a garden set aside"
+folders=$(in_media find /data/media -mindepth 1 -maxdepth 1 \( -name .incoming -o -name '.outgoing*' \) -printf '%f\n' | sort | tr '\n' ' ') ||
+  refuse "the photos could not be searched for what an earlier restore left behind"
+if [[ $outgoing == 1 && $folders == ".outgoing " ]] && backend_healthy; then
+  refuse "an earlier restore went through and the backend is running on the garden it restored, but the garden from before it was never cleared away: it is in the database garden_outgoing and the folder .outgoing. To keep the restored garden, clear that away as 'Keeping a restored garden' in the README says; to go back to the garden from before, run 'bin/restore --roll-back', which backs up the restored one first"
+fi
+[[ $outgoing == 0 ]] ||
+  refuse "an earlier restore did not finish, and the garden from before it is still set aside in the database garden_outgoing. Run 'bin/restore --roll-back' to put it back; see 'If a restore fails' in the README"
+[[ $folders != *.outgoing* ]] ||
+  refuse "an earlier restore finished, but the photos it replaced were not cleared away. They are no longer part of any garden; '${compose[*]} exec backend rm -rf /data/media/.outgoing' deletes them"
 
 [[ -f $archive ]] || refuse "$archive is not a file"
 members=$(tar -tf "$archive" 2>/dev/null | sort | tr '\n' ' ') || refuse "$archive is not a tar archive"
@@ -173,18 +208,11 @@ echo "Archive: from the project $from, made $made, with $plants plants, $care_lo
 packed=$(media_tar_files "$stage/media.tar") || refuse "the archive's photos hold something that is not a plain file, or cannot be read"
 [[ $packed == "$photos" ]] || refuse "the archive's photos do not match its manifest"
 
-head=$(dc exec -T backend poetry run alembic heads | cut -d' ' -f1)
+head=$(dc exec -T backend poetry run alembic heads | cut -d' ' -f1) ||
+  refuse "the backend could not say which schema revision this code is at. If the game is stopped, '${compose[*]} start backend' starts it"
 if ! dc exec -T backend poetry run alembic show "$revision" >/dev/null 2>&1; then
   refuse "the archive is at schema revision $revision, which this code (at revision ${head:-unknown}) does not know. Update the game first"
 fi
-
-outgoing=$(database_count garden_outgoing) || refuse "the database could not be asked whether an earlier restore left a garden set aside"
-leftovers=$(dc exec -T backend find /data/media -maxdepth 1 -name '.outgoing*' | wc -l | tr -d ' ') ||
-  refuse "the photos could not be searched for what an earlier restore left behind"
-[[ $outgoing == 0 ]] ||
-  refuse "an earlier restore did not finish, and the garden from before it is still set aside in the database garden_outgoing. Run 'bin/restore --roll-back' to put it back; see 'If a restore fails' in the README"
-[[ $leftovers == 0 ]] ||
-  refuse "an earlier restore finished, but the photos it replaced were not cleared away. They are no longer part of any garden; '${compose[*]} exec backend rm -rf /data/media/.outgoing' deletes them"
 
 if ! read_garden_state garden || ! read_photo_count; then
   refuse "this garden's plants, care log rows and photos could not be counted, so it is not taken to be empty"
@@ -212,7 +240,7 @@ phase=swapping
 dc stop backend
 sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'garden' AND pid <> pg_backend_pid()" postgres >/dev/null
 sql "ALTER DATABASE garden RENAME TO garden_outgoing; ALTER DATABASE garden_incoming RENAME TO garden" postgres
-dc run --rm --no-deps -T backend sh -c '
+in_media sh -c '
   cd /data/media &&
   mkdir .outgoing.moving &&
   find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing.moving -exec mv -t .outgoing.moving {} + &&
