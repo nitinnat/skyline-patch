@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut, LandscapeTile, WeatherNow } from '../api/types'
 import { countDraws, type DrawCount } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
@@ -47,6 +47,7 @@ function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = 
   farm.decorations = farm.catalogue
     .map(({ key }, i) => ({ id: i + 1, item_key: key, turns: 0, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
     .filter((_, i) => placed(farm.catalogue[i]))
+  for (const { item_key, x, y } of farm.decorations) assert(typeof x === 'number' && typeof y === 'number', `${item_key} has no free tile to stand on`)
   return farm
 }
 
@@ -114,6 +115,23 @@ vi.setConfig({ testTimeout: 30_000 })
 vi.spyOn(textureDecoder, 'decode').mockResolvedValue(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
 
 const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
+
+type Measured = DrawCount & { tally: Map<string, DrawCount> }
+
+// The triangles drawn in the view, shadow passes left out, under parts whose names match.
+const seen = ({ tally }: Measured, part: RegExp) =>
+  [...tally].reduce((sum, [key, { triangles }]) => (key.startsWith('view ') && part.test(key) ? sum + triangles : sum), 0)
+
+const LANDSCAPE = /landscape-/
+const GREENHOUSE = /greenhouse/
+const COTTAGE = /land\/cottage/
+const SMOKE = /chimney-smoke/
+const DECORATIONS = /living-/
+const BEDS = /bed-crops/
+
+// A ceiling on what something adds says nothing unless it was drawn: a thing that was never built adds no calls at all.
+const drawsMore = (after: Measured, before: Measured, part: RegExp, what: string) =>
+  expect(seen(after, part), `${what} should be drawn in the view`).toBeGreaterThan(seen(before, part))
 
 async function measure(
   width: number,
@@ -254,6 +272,7 @@ test.each(
   )
 
   expect(farm.landscape.length).toBeGreaterThan(900)
+  drawsMore(after, before, LANDSCAPE, 'the landscaping')
   expect(after.calls - before.calls).toBeLessThanOrEqual(40)
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
   expect(after.triangles, 'the worst case keeps a tenth of the triangle budget spare').toBeLessThanOrEqual(FARM_BUDGET.triangles * 0.9)
@@ -264,10 +283,11 @@ test.each([
   ['laptop', 1440, 900],
   ['phone', 390, 844],
 ] as const)('the glass greenhouse, every bench full, adds no more than eight draw calls to the worst farm on a %s', async (_size, width, height) => {
-  const before = await measure(width, height, 'summer', landscaped(fullFarm(undefined, demoLandFarm)))
-  const after = await measure(width, height, 'summer', landscaped(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays))))
+  const before = await measure(width, height, 'summer', landscaped(fullFarm(undefined, demoLandFarm)), 'whole')
+  const after = await measure(width, height, 'summer', landscaped(fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays))), 'whole')
   console.info(`[budget] greenhouse: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
 
+  drawsMore(after, before, GREENHOUSE, 'the greenhouse')
   expect(after.calls - before.calls).toBeLessThanOrEqual(8)
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
   expect(after.unnamed).toEqual([])
@@ -282,6 +302,8 @@ test('the fully upgraded cottage, its chimney smoking at night, adds no more tha
   const after = await measure(1440, 900, 'winter', fullFarm())
   console.info(`[budget] cottage: ${before.calls} calls and ${before.triangles} triangles plain, ${after.calls} and ${after.triangles} upgraded`)
 
+  drawsMore(after, before, COTTAGE, 'the upgraded cottage')
+  drawsMore(after, before, SMOKE, 'the chimney smoke')
   expect(after.calls - before.calls).toBeLessThanOrEqual(8)
 })
 
@@ -293,6 +315,7 @@ test.each([
   const after = await measure(width, height, 'summer', fullFarm(), 'above')
   console.info(`[budget] furniture: ${before.calls} calls and ${before.triangles} triangles before, ${after.calls} and ${after.triangles} with every piece`)
 
+  drawsMore(after, before, DECORATIONS, 'the furniture')
   expect(after.calls).toBeLessThanOrEqual(before.calls)
 })
 
@@ -301,6 +324,7 @@ test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, 
   const after = await measure(1440, 900, season, fullFarm((item) => !item.season || item.season === season), 'above')
   console.info(`[budget] ${season}: ${before.calls} calls before, ${after.calls} with its three pieces`)
 
+  drawsMore(after, before, DECORATIONS, `${season}'s pieces`)
   expect(after.calls - before.calls).toBeLessThanOrEqual(6)
 })
 
@@ -309,10 +333,11 @@ test.each([
   ['phone', 390, 844],
 ] as const)('two vegetable beds planted in every square beside a full greenhouse, on the worst farm, stay inside the draw budget on a %s', async (_size, width, height) => {
   const worst = fullFarm(undefined, withGreenhouse(demoLandFarm, fullTrays))
-  const before = await measure(width, height, 'summer', landscaped(worst))
-  const after = await measure(width, height, 'summer', landscaped(plantedBeds(worst, 'blooming')))
+  const before = await measure(width, height, 'summer', landscaped(worst), 'whole')
+  const after = await measure(width, height, 'summer', landscaped(plantedBeds(worst, 'blooming')), 'whole')
   console.info(`[budget] beds ${width}x${height}: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
 
+  drawsMore(after, before, BEDS, 'the planted beds')
   expect(after.calls - before.calls).toBeLessThanOrEqual(12)
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
   expect(after.unnamed).toEqual([])
@@ -370,6 +395,7 @@ test.each([
   const [open, under] = [await measure(width, height, 'summer', worst, 'above'), await measure(width, height, 'summer', covered, 'above')]
   console.info(`[budget] covered beds ${width}x${height}: ${after.calls} calls, ${after.triangles} triangles; whole farm ${open.calls} -> ${under.calls} calls`)
 
+  expect(covered.beds.length).toBeGreaterThan(0)
   expect(under.calls - open.calls).toBe(covered.beds.length)
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles * 0.9, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
   expect(after.unnamed).toEqual([])

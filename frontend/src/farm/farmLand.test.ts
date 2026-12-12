@@ -59,11 +59,17 @@ test('each balcony is decked at its real size, two boards to a cell, in staggere
   disposeOwned(built)
 })
 
+// One span between every two fence tiles that stand side by side on the map.
+const spansOn = ({ layout: { rows } }: FarmOut) =>
+  rows.flatMap((row, y) => [...row].flatMap((cell, x) => (cell === 'f' ? [row[x + 1], rows[y + 1]?.[x]] : []))).filter((next) => next === 'f').length
+
 test('a balcony has a railing round it and a bed keeps its garden fence', () => {
   const balconies = land(demoFarm)
+  const spans = spansOn(demoFarm)
 
+  expect(spans).toBeGreaterThan(40)
   expect(balconies.built.getObjectByName('fence')).toBeUndefined()
-  expect(balconies.instances('railing').count).toBe(balconies.plan.rails.length)
+  expect(balconies.instances('railing').count).toBe(spans)
 
   const mixed = land(withBed)
   const railing = mixed.instances('railing').count
@@ -71,7 +77,7 @@ test('a balcony has a railing round it and a bed keeps its garden fence', () => 
 
   expect(railing).toBeGreaterThan(0)
   expect(fence).toBeGreaterThan(0)
-  expect(railing + fence).toBe(mixed.plan.rails.length)
+  expect(railing + fence).toBe(spans)
   disposeOwned(balconies.built)
   disposeOwned(mixed.built)
 })
