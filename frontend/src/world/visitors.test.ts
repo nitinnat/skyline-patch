@@ -131,7 +131,7 @@ test('owls come only after dark, and the day birds only by day', () => {
 })
 
 test('every visitor can be met in a year, by its seasons and its weather alone, with no special dates', () => {
-  const rules = ['key', 'name', 'body', 'seasons', 'lure', 'rarity', 'size', 'rain', 'night', 'hardy', 'speed', 'paint']
+  const rules = ['key', 'name', 'body', 'seasons', 'lure', 'rarity', 'size', 'rain', 'night', 'hardy', 'speed']
   for (const visitor of VISITORS) {
     expect(Object.keys(visitor).every((field) => rules.includes(field))).toBe(true)
     const met = SEASONS.some((season) => {

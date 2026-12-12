@@ -15,7 +15,7 @@ import * as wildlife from '../world/flock'
 import { VISITORS } from '../world/visitors'
 import { plantModelReady, textureDecoder } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
-import { acquireVisitor, VISITOR_MODELS } from '../world/visitorModels'
+import { acquireVisitor } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { FarmScene3D } from './FarmScene3D'
 import { isFurniture } from './furnitureModels'
@@ -136,7 +136,7 @@ async function measure(
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
   const plants = farm.pots.flatMap(({ plants }) => plants)
-  const leases = VISITOR_MODELS.map(acquireVisitor)
+  const leases = VISITORS.map(({ key }) => acquireVisitor(key))
   await Promise.all([
     loadHeroParts(),
     ...leases.map(({ ready }) => ready),
@@ -172,20 +172,16 @@ async function measure(
     stage.camera.far = 400
     stage.camera.updateProjectionMatrix()
   }
-  let visitors = 0
   const authored: string[] = []
   const unnamed = new Set<string>()
-  stage.scene.traverse((part) => {
-    if (part instanceof THREE.InstancedMesh && part.visible && part.material.customProgramCacheKey() === 'creature-paint') visitors += part.count
-  })
   stage.scene.traverseVisible((part) => {
-    if (VISITOR_MODELS.includes(part.name)) authored.push(part.name)
+    if (VISITORS.some(({ key }) => key === part.name)) authored.push(part.name)
     let named: THREE.Object3D | null = part
     while (named && named !== stage.scene && !named.name) named = named.parent
     if (part instanceof THREE.Mesh && named === stage.scene) unnamed.add(`${part.geometry.type} ${part.geometry.index?.count ?? 0}`)
   })
   const tally = new Map<string, DrawCount>()
-  return { ...countDraws(stage.scene, stage.camera, tally), visitors: visitors + authored.length, authored: authored.sort(), unnamed: [...unnamed].sort(), tally }
+  return { ...countDraws(stage.scene, stage.camera, tally), visitors: authored.length, authored: authored.sort(), unnamed: [...unnamed].sort(), tally }
 }
 
 test.each(
