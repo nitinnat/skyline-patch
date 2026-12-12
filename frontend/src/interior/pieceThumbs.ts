@@ -34,7 +34,7 @@ function decorationThumb(key: string) {
   const bed = boughtBed(key)
   if (bed) return modelThumb(`decoration-${key}`, () => bedGhost(bed))
   if (isAnimated(key)) return modelThumb(`decoration-${key}`, () => living.preview(key))
-  return modelThumb(`decoration-${key}`, () => decoration(key, glow), freeMerged)
+  return modelThumb(`decoration-${key}`, () => decoration(key, glow), { free: freeMerged })
 }
 
 // The cottage as it stands once an upgrade is built, on the farm's own five by three footprint.
@@ -42,12 +42,12 @@ const UPGRADES = ['window_boxes', 'porch', 'chimney', 'loft']
 const COTTAGE = { name: 'cottage' as const, x: 0, z: 0, w: 5, d: 3, door: 0 }
 
 const homeThumb = (key: string) =>
-  modelThumb(`home-${key}`, () => cottage(COTTAGE, glow, { level: UPGRADES.indexOf(key) + 1, season: 'summer' }), freeMerged)
+  modelThumb(`home-${key}`, () => cottage(COTTAGE, glow, { level: UPGRADES.indexOf(key) + 1, season: 'summer' }), { free: freeMerged })
 
 // The glass greenhouse on a plot of its own, its benches bare.
 const PLOT: Building = { x: 0, y: 0, w: 4, h: 3, door: [2, 3] }
 const lamps = greenhouseLamps(glow)
-const greenhouseThumb = () => modelThumb('greenhouse', () => greenhouseModel(PLOT, { trays: [], cells: 0, columns: 0 }, lamps), freeMerged)
+const greenhouseThumb = () => modelThumb('greenhouse', () => greenhouseModel(PLOT, { trays: [], cells: 0, columns: 0 }, lamps), { free: freeMerged })
 
 export const thumbOf = (kind: ThumbKind, key: string) =>
   ({ furniture: pieceThumb, decoration: decorationThumb, home: homeThumb, greenhouse: greenhouseThumb })[kind](key)
