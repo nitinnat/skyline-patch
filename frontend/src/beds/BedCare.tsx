@@ -230,7 +230,7 @@ export function BedCareSheet({
         <BedQuests {...care} note={draft} onNoted={() => setDraft('')} wateredToday={wateredToday} />
         <ShelterSwitch pot={pot} quests={quests} bed />
         <div className="grid grid-cols-2 gap-x-2">
-          <NoteField value={draft} onChange={setDraft} />
+          <NoteField potId={pot.id} value={draft} onChange={setDraft} onToast={care.onToast} />
           <PhotoInput potId={pot.id} />
         </div>
         <section aria-labelledby={heading} className="grid gap-2">

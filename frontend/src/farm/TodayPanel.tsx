@@ -12,6 +12,7 @@ import {
   useCare,
 } from '../garden/care'
 import { count, plantNames } from '../labels'
+import { comingUp } from './comingUp'
 import { isDone, isOpen, todayJobs } from './jobs'
 
 const enter = (index: number) => ({
@@ -225,7 +226,7 @@ function Row({
   )
 }
 
-function AllDone({ earned }: { earned: number }) {
+function AllDone({ earned, ahead }: { earned: number; ahead: string }) {
   return (
     <div className="relative grid justify-items-center gap-2 overflow-hidden rounded-card bg-linear-to-b from-coin-soft to-cream px-4 py-6 text-center ring-1 ring-coin/30 animate-[card-in_520ms_var(--ease-out)_both] motion-reduce:animate-none">
       <span aria-hidden className="pointer-events-none absolute inset-0">
@@ -242,6 +243,7 @@ function AllDone({ earned }: { earned: number }) {
       <p className="text-sm text-ink-soft">
         {earned ? `You earned ${count(earned, 'coin')}. ` : ''}The garden is happy. Enjoy the rest of the day.
       </p>
+      <p className="text-sm text-ink-soft">{ahead}</p>
     </div>
   )
 }
@@ -330,7 +332,7 @@ export function TodayPanel({
           <span className="text-sm font-semibold text-white/80">{tally(covered(open, beds))}</span>
         </Button>
       )}
-      {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
+      {open.length === 0 && done.length > 0 && <AllDone earned={earned} ahead={comingUp(pots, beds, today.day)} />}
       {groups.map(({ kind, quests }) => (
         <AnswerAll
           key={kind}
@@ -382,6 +384,7 @@ export function TodayPanel({
           <LeafIcon size={36} />
           <p className="font-bold">Nothing needs doing today.</p>
           <p className="text-sm text-ink-soft">Enjoy the garden.</p>
+          <p className="text-sm text-ink-soft">{comingUp(pots, beds, today.day)}</p>
         </div>
       )}
     </section>

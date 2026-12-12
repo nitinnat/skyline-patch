@@ -26,9 +26,10 @@ export type LogAction =
   | 'sprouted'
   | 'potted_up'
   | 'planted_out'
+  | 'noted'
 export type CareAction = Exclude<
   LogAction,
-  'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out'
+  'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out' | 'noted'
 >
 export type Symptom = 'yellow_leaves' | 'drooping' | 'spots' | 'pests' | 'crispy_edges' | 'not_growing'
 export type Outcome = 'better' | 'same' | 'worse'
@@ -167,6 +168,7 @@ export interface TodayPot {
   size: PotSize
   sheltered: boolean
   rest_reason: string | null
+  next_water_on: string | null
   plants: TodayPlant[]
 }
 

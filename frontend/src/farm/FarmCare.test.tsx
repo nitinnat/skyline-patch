@@ -292,7 +292,7 @@ test("the note opens from Add a note, goes with Something's off and clears after
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
 
   await user.click(sheet.getByRole('button', { name: 'Add a note' }))
-  expect(sheet.getByText('Goes with the next thing you log.')).toBeInTheDocument()
+  expect(sheet.getByText('Save it on its own, or it goes with the next thing you log.')).toBeInTheDocument()
   await user.type(sheet.getByLabelText('Note (optional)'), ' Yellow lower leaves ')
   await user.click(
     within(sheet.getByRole('group', { name: 'Look in on the Marigold' })).getByRole('button', {
@@ -303,6 +303,37 @@ test("the note opens from Add a note, goes with Something's off and clears after
   expect(await screen.findByRole('status')).toHaveTextContent(answer.message)
   expect(posted).toHaveBeenCalledExactlyOnceWith('5', { answer: 'something_off', note: 'Yellow lower leaves' })
   expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
+})
+
+test('a note saves on its own, clears and closes the box, and heads the history', async () => {
+  const noted = vi.fn()
+  const saved: HistoryEntry = {
+    id: 9, action: 'noted', note: 'New buds on the lower stems', photo_url: null, plant_name: null, created_at: '2026-06-15T14:00:00Z',
+  }
+  server.use(
+    http.post('/api/pots/:id/note', async ({ params, request }) => {
+      noted(params.id, await request.json())
+      server.use(http.get('/api/pots/:id/history', () => HttpResponse.json([saved, ...demoHistory])))
+      return HttpResponse.json({ log_id: saved.id }, { status: 201 })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(sheet.getByRole('button', { name: 'Add a note' }))
+  const save = sheet.getByRole('button', { name: 'Save note' })
+  expect(save).toBeDisabled()
+  await user.type(sheet.getByLabelText('Note (optional)'), '   ')
+  expect(save).toBeDisabled()
+  await user.type(sheet.getByLabelText('Note (optional)'), 'New buds on the lower stems ')
+  await user.click(save)
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Note saved.')
+  expect(noted).toHaveBeenCalledExactlyOnceWith(String(TOMATO), { note: 'New buds on the lower stems' })
+  expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
+  expect(sheet.getByRole('button', { name: 'Add a note' })).toHaveAttribute('aria-expanded', 'false')
+  const history = within(await sheet.findByRole('list', { name: 'History' }))
+  await waitFor(() => expect(history.getAllByRole('listitem')[0]).toHaveTextContent(/^Note.*New buds on the lower stems$/))
 })
 
 test("something's off asks what the plant shows over the pot sheet, which stays open", async () => {
@@ -1032,6 +1063,63 @@ test('says so kindly when today asks for nothing', async () => {
   const panel = await openToday(user)
 
   expect(panel.getByText('Nothing needs doing today.')).toBeInTheDocument()
+})
+
+function nextWater(today: typeof demoToday, days: Partial<Record<number, string>>) {
+  for (const pot of today.areas.flatMap(({ pots }) => pots)) pot.next_water_on = days[pot.id] ?? null
+}
+
+test('an answered day says when the pots will next want water, naming the next two days', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  nextWater(today, { [BASIL]: '2026-06-16', [ALOE]: '2026-06-16', [ROSEMARY]: '2026-06-18', [TOMATO]: '2026-06-19' })
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('Coming up, if the forecast holds: water the Basil and Aloe tomorrow, the Rosemary on Thursday.')).toBeInTheDocument()
+})
+
+test('an answered day with no watering in the forecast says so', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('No watering expected in the days ahead.')).toBeInTheDocument()
+})
+
+test('a day that asks for nothing still says what is coming up', async () => {
+  const { today } = serveToday()
+  today.quests = []
+  today.areas[0].pots[2].rest_reason = null
+  nextWater(today, { [ROSEMARY]: '2026-06-17' })
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('Nothing asked of you')).toBeInTheDocument()
+  expect(panel.getByText('Coming up, if the forecast holds: water the Rosemary on Wednesday.')).toBeInTheDocument()
+})
+
+test('a pot with no Water quest says about when it will next want water', async () => {
+  const { today } = serveToday()
+  nextWater(today, { [ALOE]: '2026-06-16' })
+  renderFarm()
+
+  const sheet = await openPot(ALOE, 'Aloe')
+
+  expect(sheet.getByText('Next water about tomorrow. Log it whenever you water.')).toBeInTheDocument()
+})
+
+test('a pot with no next water in the forecast keeps the plain wording', async () => {
+  serveToday()
+  renderFarm()
+
+  const sheet = await openPot(ALOE, 'Aloe')
+
+  expect(sheet.getByText('Log it whenever you water.')).toBeInTheDocument()
 })
 
 function laptop(width: number) {
