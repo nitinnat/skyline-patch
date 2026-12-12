@@ -3,7 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { api } from '../api/client'
 import type { PairedDevice } from '../api/types'
 import { CheckIcon, PlusIcon } from '../components/icons'
-import { Button, ErrorText } from '../components/ui'
+import { Button, ErrorText, Pill } from '../components/ui'
 import { PhoneSetupSheet } from './PhoneSetupSheet'
 import { pairingKeys, useAccess, usePairedDevices, usePhoneSetup } from './queries'
 
@@ -35,7 +35,10 @@ function Devices({
         {devices.map((device) => (
           <li key={device.id} className="flex items-center gap-3 rounded-card bg-paper p-3 ring-1 ring-line">
             <span className="grid min-w-0 flex-1">
-              <span className="font-bold">{device.name}</span>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-bold">{device.name}</span>
+                {device.expired && <Pill className="bg-ink/[0.06] text-ink-soft">Expired</Pill>}
+              </span>
               <span className="text-sm text-ink-soft">
                 Paired {day(device.created_at)}, last seen {day(device.last_seen)}
               </span>
