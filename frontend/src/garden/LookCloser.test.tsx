@@ -37,7 +37,7 @@ function serve(today: TodayOut) {
 function renderPanel(today: TodayOut) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TodayPanel today={today} onOpen={vi.fn()} onToast={vi.fn()} onPaid={vi.fn()} />
+      <TodayPanel today={today} folded={[]} onFold={vi.fn()} onOpen={vi.fn()} onToast={vi.fn()} onPaid={vi.fn()} />
       <LookCloser />
     </QueryClientProvider>,
   )

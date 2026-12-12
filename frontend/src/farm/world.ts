@@ -20,8 +20,8 @@ type Walk = 'cottage' | 'farm' | null
 // starts after a fade begins in step with the page, and says when the veil is down (`veiled`), from the start of a
 // fade until it has lifted. Arranging the farm or placing a decoration from inside walks the gardener back out, and
 // placing furniture walks him into the cottage, out of the shed or the shop first. Asked for mid-fade, either walk
-// waits for the swap, and the one asked for last wins. If the browser takes the WebGL context and does not soon give it
-// back, the page hears `scene-lost` and offers to start again; a context that does come back is heard too. Started
+// waits for the swap, and the one asked for last wins. The page hears `scene-context` when the browser takes the WebGL
+// context, again if it does not soon give it back, so the page offers to start again, and when it does come back. Started
 // again while he was in a building (`room`), the world begins inside it.
 export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState, room?: InteriorKey) {
   const kept: {
@@ -45,11 +45,12 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   const theatre = createTheatre(canvas, {
     lost() {
       window.clearTimeout(losing)
-      losing = window.setTimeout(() => bridge.emit('scene-lost', true), RESTORE_MS)
+      bridge.emit('scene-context', 'lost')
+      losing = window.setTimeout(() => bridge.emit('scene-context', 'gone'), RESTORE_MS)
     },
     restored() {
       window.clearTimeout(losing)
-      bridge.emit('scene-lost', false)
+      bridge.emit('scene-context', 'back')
     },
   })
   parent.append(canvas)

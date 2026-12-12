@@ -6,7 +6,7 @@ from typing import Annotated, Self
 
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, StringConstraints, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +16,7 @@ from app.ids import RowId
 from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
 from app.models import PairedDevice
 from app.pairing.access import (
-    COOKIE, DEVICE_LIFETIME, Access, codes, device_name, require_local, require_paired, token_hash,
+    COOKIE, DEVICE_LIFETIME, Access, codes, device_name, expired, require_local, require_paired, token_hash,
 )
 
 NETWORK_PORT = 5181
@@ -59,12 +59,11 @@ class PhoneSetup(BaseModel):
 
 
 class DeviceOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     name: str
     created_at: datetime
     last_seen: datetime
+    expired: bool
 
 
 @router.get("", response_model=AccessOut)
@@ -156,8 +155,13 @@ async def ca_mobileconfig() -> Response:
 
 
 @router.get("/devices", response_model=list[DeviceOut], dependencies=[Depends(require_paired)])
-async def read_devices(session: AsyncSession = Depends(get_session)) -> list[PairedDevice]:
-    return list(await session.scalars(select(PairedDevice).order_by(PairedDevice.created_at, PairedDevice.id)))
+async def read_devices(
+    session: AsyncSession = Depends(get_session), now: datetime = Depends(get_now)
+) -> list[DeviceOut]:
+    return [
+        DeviceOut(id=d.id, name=d.name, created_at=d.created_at, last_seen=d.last_seen, expired=expired(d, now))
+        for d in await session.scalars(select(PairedDevice).order_by(PairedDevice.created_at, PairedDevice.id))
+    ]
 
 
 @router.delete("/devices/{device_id}", status_code=204, dependencies=[Depends(require_local)])
