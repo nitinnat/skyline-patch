@@ -525,6 +525,34 @@ test('a plant with a growth estimate says when to expect it, gently and as an es
   )
 })
 
+test('an estimate that leans on guessed seasons says so, and one the cold holds back gives no date', async () => {
+  const { today } = serveToday()
+  const [tomato, marigold] = today.areas[0].pots[1].plants
+  Object.assign(tomato, { expected: 'first fruit around May 2027', expected_footing: 'seasons' })
+  Object.assign(marigold, { expected: null, expected_footing: 'stalled' })
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+  const plants = within(sheet.getByRole('region', { name: 'Plants' }))
+
+  expect(plants.getByText('first fruit around May 2027').parentElement).toHaveTextContent(
+    'Expected: first fruit around May 2027Growth is slow in the cold. This is a rough guess from typical seasons for this latitude, and it will sharpen as the garden records its own weather.',
+  )
+  expect(plants.getByText('Growth has stalled in the cold. An estimate will come when it warms up.')).toBeInTheDocument()
+  expect(plants.queryByText('No growth estimate for this plant')).not.toBeInTheDocument()
+})
+
+test('an estimate that leans on the weather the garden has recorded says so', async () => {
+  const { today } = serveToday()
+  const [tomato] = today.areas[0].pots[1].plants
+  Object.assign(tomato, { expected: 'first fruit around late May', expected_footing: 'records' })
+  renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  expect(sheet.getByText('first fruit around late May').parentElement).toHaveTextContent(
+    'An estimate from typical growing times and the weather this garden has recorded at this time of year. Every plant keeps its own pace.',
+  )
+})
+
 test('the plants sit above the quests, and a plant with no estimate says what to expect instead', async () => {
   renderFarm()
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
