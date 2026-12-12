@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckIcon, CoinIcon } from './icons'
+import { useLiveBeat } from './liveRegion'
 import type { Cover } from './Sheet'
 
 const SHOWN_MS = 4000
@@ -14,6 +15,7 @@ export function Toast({ message, coins, cover, onDone }: { message: string; coin
   const [leaving, setLeaving] = useState(false)
   const [low, setLow] = useState(false)
   const node = useRef<HTMLParagraphElement>(null)
+  const spoken = useLiveBeat()
   useEffect(() => {
     const timers = [setTimeout(() => setLeaving(true), SHOWN_MS - LEAVE_MS), setTimeout(onDone, SHOWN_MS)]
     return () => timers.forEach(clearTimeout)
@@ -47,7 +49,8 @@ export function Toast({ message, coins, cover, onDone }: { message: string; coin
       >
         {coins ? <CoinIcon size={26} /> : <CheckIcon size={20} />}
       </span>
-      {message}
+      <span aria-hidden>{message}</span>
+      <span className="sr-only">{spoken && message}</span>
     </p>,
     document.body,
   )

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
@@ -124,7 +124,8 @@ test('a square chosen with the keyboard grows to the block a sprawling crop need
   open(farm, bed)
   const user = userEvent.setup()
 
-  square(2, 2).focus()
+  await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement))
+  act(() => square(2, 2).focus())
   await user.keyboard('{Enter}')
   expect(screen.getByText('Plant 1 square (1 x 1 ft)')).toBeInTheDocument()
   await user.click(await screen.findByRole('radio', { name: /Zucchini/ }))

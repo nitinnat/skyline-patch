@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useId, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateGarden, useFarm } from '../api/queries'
 import { CheckIcon, CoinIcon, LeafIcon } from '../components/icons'
 import { play } from '../components/sound'
-import { Button } from '../components/ui'
+import { arrowKeys, Button, tabStop } from '../components/ui'
 import { bridge } from './bridge'
 import { type Group, type Stroke, SWATCH, type Tool } from './landscape'
 
@@ -99,6 +99,7 @@ function Swatch({
 export function LandscapeTray({ scene, onDone }: { scene: number; onDone: () => void }) {
   const client = useQueryClient()
   const farm = useFarm().data
+  const id = useId()
   const [tab, setTab] = useState(0)
   const [tool, setTool] = useState<Tool>({ kind: 'gravel', group: 'ground' })
   const [preview, setPreview] = useState<{ count: number; cost: number } | null>(null)
@@ -166,7 +167,12 @@ export function LandscapeTray({ scene, onDone }: { scene: number; onDone: () => 
           <CheckIcon size={16} /> Done
         </Button>
       </div>
-      <div role="tablist" aria-label="Landscaping" className="relative grid grid-cols-4 rounded-full bg-ink/6 p-1">
+      <div
+        role="tablist"
+        aria-label="Landscaping"
+        className="relative grid grid-cols-4 rounded-full bg-ink/6 p-1"
+        onKeyDown={arrowKeys('tab')}
+      >
         <span
           aria-hidden
           className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-full bg-cream shadow-chip transition-transform duration-200 ease-(--ease-out)"
@@ -177,7 +183,9 @@ export function LandscapeTray({ scene, onDone }: { scene: number; onDone: () => 
             key={label}
             type="button"
             role="tab"
+            id={`${id}-${i}`}
             aria-selected={tab === i}
+            tabIndex={tabStop(tab, i)}
             onClick={() => {
               play('tap')
               setTab(i)
@@ -191,7 +199,7 @@ export function LandscapeTray({ scene, onDone }: { scene: number; onDone: () => 
         ))}
       </div>
       {/* Every sample shows whole, wrapping to a second row on a narrow phone rather than hiding past the tray's edge. */}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5">
+      <div role="tabpanel" aria-labelledby={`${id}-${tab}`} className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5">
         {materials.map(({ key, name, layer, price }) => (
           <Swatch key={key} label={name} price={price} chosen={tool.kind === key} onPick={() => pick({ kind: key, group: layer })}>
             <Chip kind={key} clear={false} />

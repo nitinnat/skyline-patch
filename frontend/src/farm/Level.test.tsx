@@ -117,7 +117,8 @@ test('the level-up card keeps Tab on its own buttons and stays up while one of t
   expect(done).not.toHaveBeenCalled()
 
   act(() => card.focus())
-  act(() => vi.advanceTimersByTime(5100))
+  act(() => vi.advanceTimersByTime(4900))
+  act(() => vi.advanceTimersByTime(200))
   expect(done).toHaveBeenCalledOnce()
   vi.useRealTimers()
 })

@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import type { Condition, TodayOut, WeatherNow } from '../api/types'
 import { CheckIcon, ChevronIcon, ConditionIcon, PinIcon, WindIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
+import { arrowKeys, tabStop } from '../components/ui'
 import { keysOf } from '../labels'
 import { type SeasonNow, seasonLabel } from '../world/season'
 import { sunPhase } from '../world/sun'
@@ -337,19 +338,22 @@ export function YardSwitch({
   current: number | undefined
   onFocus: (areaId: number) => void
 }) {
+  const chosen = yards.findIndex(({ areaId }) => areaId === current)
   return (
     <div
       role="radiogroup"
       aria-label="Yards"
       className="glass flex w-fit max-w-full gap-1 overflow-x-auto rounded-full p-1 lg:hidden"
       data-base-ui-swipe-ignore="x"
+      onKeyDown={arrowKeys('radio')}
     >
-      {yards.map(({ areaId, name }) => (
+      {yards.map(({ areaId, name }, at) => (
         <button
           key={areaId}
           type="button"
           role="radio"
           aria-checked={areaId === current}
+          tabIndex={tabStop(chosen, at)}
           className={
             'pressable min-h-11 shrink-0 rounded-full px-3.5 text-[0.8125rem] font-extrabold whitespace-nowrap ' +
             (areaId === current ? 'bg-leaf text-white shadow-chip' : 'text-ink-soft hover:bg-white/60')
