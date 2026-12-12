@@ -137,3 +137,23 @@ test('a piece whose file cannot be had stays built in code, and frees what it bu
   models.disposeOwned(barrel)
   expect(freed).toHaveBeenCalled()
 })
+
+test('a piece whose file failed is asked for again by the next load, and is authored once it arrives', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  const asked = vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) => new Response(new Uint8Array(readFileSync(`public/${path}`))))
+  asked.mockRejectedValueOnce(new TypeError('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await import('./decorModels')
+  const models = await import('./farmModels')
+  const glow = new models.Glow()
+  const [first] = fresh.DECOR
+  const authored = () => meshes(fresh.decoration(first, glow)).some((mesh) => mesh.material === models.TINT)
+
+  await fresh.loadDecorModels()
+  expect(authored()).toBe(false)
+  await fresh.loadDecorModels()
+
+  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR.map((key) => `models/decor/${key}.glb`), `models/decor/${first}.glb`])
+  expect(authored()).toBe(true)
+})

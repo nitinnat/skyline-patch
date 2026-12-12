@@ -113,6 +113,10 @@ test.each(LEVELS)('at level %i the authored cottage shows its first upgrades and
   expect(painted(authored, glow.lantern)).toHaveLength(level >= 2 ? 1 : 0)
   expect(painted(authored, level >= 3 ? glow.hearth : glow.window)).toHaveLength(1)
   expect(painted(authored, level >= 3 ? glow.window : glow.hearth)).toHaveLength(0)
+  const [lit] = painted(authored, level >= 3 ? glow.hearth : glow.window)
+  const glass = lit.geometry.getAttribute('position')
+  const roofLight = Array.from({ length: glass.count }, (_, i) => i).some((i) => glass.getX(i) < -1.2 && glass.getY(i) > 2.6)
+  expect(roofLight, 'the roof light glows once there is a loft under it').toBe(level === 4)
   expect(lights(authored), 'the lamp by the door lights the step').toHaveLength(1)
   expect(upgrades.flatMap(lights)).toEqual([])
 

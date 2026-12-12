@@ -19,10 +19,10 @@ import { foliageFor } from '../world/plants'
 import { acquireVisitor } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { buildingModelReady } from './buildingModels'
-import { loadDecorModels } from './decorModels'
+import { DECOR, loadDecorModels } from './decorModels'
 import { FarmScene3D } from './FarmScene3D'
 import { TINT } from './farmModels'
-import { isFurniture } from './furnitureModels'
+import { builtFurniture, furnitureModel, isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
@@ -188,7 +188,9 @@ async function measure(
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   for (const name of ['shed', 'shop', 'cottage'])
     expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
-  expect(stage.scene.getObjectByName('bench')?.children[0], 'the decorations measured are the authored ones').toHaveProperty('material', TINT)
+  for (const key of DECOR)
+    if (isFurniture(key)) expect(furnitureModel(key), `the ${key} measured is the authored one`).not.toBe(builtFurniture(key))
+    else expect(stage.scene.getObjectByName(key)?.children[0], `the ${key} measured is the authored one`).toHaveProperty('material', TINT)
   run(20)
   if (react) {
     react(scene)

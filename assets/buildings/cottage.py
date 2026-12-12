@@ -24,7 +24,8 @@ POST = rgb(0x6b4a2f)
 CLAY = rgb(0xb4603f)
 SOIL = rgb(0x4a3426)
 BARK = (rgb(0x6b4a2f), rgb(0x7d5a3a))
-GRAIN = rgb(0xd8b98c)
+GRAIN = rgb(0xe6cc9e)
+GLASS = rgb(0x4a5a66)
 STONES = [rgb(c) for c in (0xa39d92, 0x8f8a80, 0xb7b1a5, 0x827d74)]
 SHINGLES = [rgb(c) for c in (0xa9553e, 0x9c4d39, 0xb4614a, 0x974c3b)]
 # The window boxes' greens and blooms are painted by the game in the season's colours over these shades.
@@ -112,20 +113,25 @@ for x in (-HW - GABLE - .01, HW + GABLE + .01):
 cottage.lathe([(.09, 0, lit(IRON, 1.4)), (.045, .05, IRON), (.045, .3, IRON), (.11, .32, IRON), (.014, .42, lit(IRON, 1.3))], (-1, slope_at(.38) - .04, .38))
 cottage.box((W - .04, EAVE, D - .04), (0, EAVE / 2, 0), WALL, part="Shadow", skip=("-y",))
 
-# A roof light on the front slope, lit from the attic at night, so the long slope is broken before the dormer and the
-# chimney come.
-down = Vector((0, -sin(PITCH), cos(PITCH)))
-out = Vector((0, cos(PITCH), sin(PITCH)))
-on_roof = Matrix((Vector((1, 0, 0)), out, Vector((1, 0, 0)).cross(out))).transposed()
+# A roof light on the front slope, so the long slope is broken before the dormer and the chimney come. It is dark glass
+# until the loft is built under it.
+SKY_DOWN = Vector((0, -sin(PITCH), cos(PITCH)))
+SKY_OUT = Vector((0, cos(PITCH), sin(PITCH)))
+on_roof = Matrix((Vector((1, 0, 0)), SKY_OUT, Vector((1, 0, 0)).cross(SKY_OUT))).transposed()
 SKY, LONG, WIDE = Vector((-1.75, slope_at(.62) - .02, .62)), .62, .5
 cottage.box((WIDE + .12, .03, LONG + .12), SKY, lit(IRON, 1.5), on_roof, bevel=.01)
 for x in (-1, 1):
-    cottage.box((.06, .1, LONG), SKY + Vector((x * (WIDE - .06) / 2, 0, 0)) + out * .05, TRIM, on_roof, bevel=.012, skip=("-y",))
+    cottage.box((.06, .1, LONG), SKY + Vector((x * (WIDE - .06) / 2, 0, 0)) + SKY_OUT * .05, TRIM, on_roof, bevel=.012, skip=("-y",))
 for z in (-1, 1):
-    cottage.box((WIDE, .1, .06), SKY + down * (z * (LONG - .06) / 2) + out * .05, TRIM, on_roof, bevel=.012, skip=("-y",))
-cottage.box((WIDE - .1, .03, .03), SKY + out * .07, TRIM, on_roof)
-glass = [SKY + out * .06 + Vector((x * (WIDE - .1) / 2, 0, 0)) + down * (z * (LONG - .1) / 2) for x, z in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
-cottage.face(glass, [TRIM] * 4, "Window")
+    cottage.box((WIDE, .1, .06), SKY + SKY_DOWN * (z * (LONG - .06) / 2) + SKY_OUT * .05, TRIM, on_roof, bevel=.012, skip=("-y",))
+cottage.box((WIDE - .1, .03, .03), SKY + SKY_OUT * .07, TRIM, on_roof)
+
+
+def skylight(lift):
+    return [SKY + SKY_OUT * lift + Vector((x * (WIDE - .1) / 2, 0, 0)) + SKY_DOWN * (z * (LONG - .1) / 2) for x, z in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+
+
+cottage.face(skylight(.06), [GLASS] * 4, weather=False)
 
 cottage.anchor("Door", front.at(middle, 0, 0))
 cottage.anchor("Light", front.at(LAMP[0], LAMP[1] + .1, .7))
@@ -267,15 +273,36 @@ cottage.box((.68, .05, .04), STACK + Vector((0, slope_at(STACK.z + SIZE[1] / 2),
 cottage.box((SIZE[0], CAP - low, SIZE[1]), STACK + UP * ((CAP + low) / 2), WALL, part="Shadow")
 cottage.anchor("Smoke", settle(STACK + UP * (CAP + .38)))
 
+
+# A quarter of a split log lying out from the wall from `at`, its bark turned to `turn`: the round of bark behind, the
+# two pale faces the axe left and the end grain facing out. The top row lies bark down, so the stack reads as split wood
+# from above.
+def split(at, r, reach, turn, bark):
+    arc = [turn + k * pi / 6 for k in range(4)]
+    ring = [Vector()] + [(front.right * cos(a) + UP * sin(a)) * r for a in arc]
+    middle = at + sum(ring, Vector()) / len(ring) + front.out * reach / 2
+    sides = [(ring[k], ring[(k + 1) % len(ring)], GRAIN if k in (0, len(ring) - 1) else bark) for k in range(len(ring))]
+    for a, b, color in sides:
+        corners = [at + a, at + b, at + b + front.out * reach, at + a + front.out * reach]
+        shades = [lit(color, .82)] * 2 + [color] * 2
+        if (corners[1] - corners[0]).cross(corners[2] - corners[0]).dot(sum(corners, Vector()) / 4 - middle) < 0:
+            corners.reverse()
+            shades.reverse()
+        cottage.face(corners, shades)
+    end = [at + p + front.out * reach for p in ring]
+    if (end[1] - end[0]).cross(end[2] - end[0]).dot(front.out) < 0:
+        end.reverse()
+    cottage.face(end, [lit(GRAIN, .78)] + [GRAIN] * (len(ring) - 1))
+
+
 WOOD = HW + 1.9
-for level, logs in enumerate(((-.27, -.09, .09, .27), (-.18, 0, .18), (-.09, .09))):
-    for k, dx in enumerate(logs):
-        r = .075 + pick.uniform(-.008, .008)
-        at = front.at(WOOD + dx + pick.uniform(-.01, .01), .075 + level * .135, .04)
-        reach = .34 + pick.uniform(-.03, .03)
-        color = cottage.tone(BARK[(level + k) % 2], .08)
-        cottage.tube([at, at + front.out * reach], [r, r], color, sides=7, flat=UP)
-        cottage.lathe([(r * .9, 0, GRAIN), (r * .5, .004, lit(GRAIN, .85)), (.01, .006, lit(GRAIN, .75))], at + front.out * (reach + .002), sides=7, smooth=False)
+for row, pieces in enumerate((4, 4, 3)):
+    for k in range(pieces):
+        r = .1 + pick.uniform(-.01, .01)
+        turn = ((2, 3, 0, 1)[(row + k) % 4] if row < 2 else 2 + k % 2) * pi / 2 + pick.uniform(-.15, .15)
+        slot = front.at(WOOD + (k - (pieces - 1) / 2) * .17 + pick.uniform(-.01, .01), .065 + row * .1, .04)
+        bisector = front.right * cos(turn + pi / 4) + UP * sin(turn + pi / 4)
+        split(slot - bisector * .42 * r, r, .34 + pick.uniform(-.03, .03), turn, cottage.tone(BARK[(row + k) % 2], .08))
 cottage.box((.82, .42, .34), front.at(WOOD, .21, .21), WALL, part="Shadow")
 
 # Level four: a dormer in the front of the roof over the door, with a window to the loft.
@@ -301,6 +328,20 @@ for side in (-1, 1):
 cottage.roof((0, TOP + PEAK, FACE + .2), (0, 0, -1), FACE + .2 - .05, HALF + .14, atan2(PEAK, HALF), SHINGLES, TRIM, widths=(.22, .22),
              exposure=.19, rakes=(True, False), fascia=.1, lift=.04, butts=True)
 loft.box((.14, .14, .05), HALF, TOP + PEAK - .14, .2, TRIM, tilt=pi / 4, bevel=.012)
+
+# A cap of two boards over the dormer's ridge, and a board over the shingle ends along each rake, so its outline still
+# shows under snow.
+DORMER_PITCH, RIDGE_AT = atan2(PEAK, HALF), Vector((0, TOP + PEAK, FACE + .2))
+DORMER_SLOPE = (HALF + .14) / cos(DORMER_PITCH)
+for side in (-1, 1):
+    slope_down = Vector((side * cos(DORMER_PITCH), -sin(DORMER_PITCH), 0))
+    slope_out = Vector((side * sin(DORMER_PITCH), cos(DORMER_PITCH), 0))
+    lie = Matrix((Vector((0, 0, 1)), slope_out, Vector((0, 0, 1)).cross(slope_out))).transposed()
+    cottage.box((FACE + .17, .03, .13), RIDGE_AT - Vector((0, 0, (FACE + .17) / 2 - .01)) + slope_down * .045 + slope_out * .065, lit(SHINGLES[1], .75), lie, bevel=.01)
+    rake = Matrix((slope_down, slope_out, slope_down.cross(slope_out))).transposed()
+    cottage.box((DORMER_SLOPE + .03, .07, .05), RIDGE_AT + slope_down * (DORMER_SLOPE / 2 + .015) + slope_out * .035 - Vector((0, 0, .015)), TRIM, rake, bevel=.012, shade=(.85, 1))
+# The roof light, lit now from the loft under it.
+cottage.face(skylight(.065), [TRIM] * 4, "Window")
 cottage.box((HALF * 2, TOP - foot, .5), (0, (TOP + foot) / 2, FACE - .25), WALL, part="Shadow")
 
 cottage.export()
