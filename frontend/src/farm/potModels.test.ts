@@ -74,10 +74,10 @@ test.each(['S', 'M', 'L'] as const)('a square %s pot is the authored round pot i
   expect(Math.max(across.x, across.z)).toBeLessThanOrEqual(0.95)
 })
 
-test('a 3 x 1 pot is a trough three times as long as it is deep, unstretched, its rim as thick on its long sides as its ends', async () => {
+test('a 4 x 1 pot is a trough four times as long as it is deep, unstretched, its rim as thick on its long sides as its ends', async () => {
   const { pot, pots } = await fresh()
   await pots.loadPotModels()
-  const vessel = vesselOf(pot('M', 3, 1))
+  const vessel = vesselOf(pot('M', 4, 1))
   const [body] = meshes(vessel)
   const points = pointsOf(body)
   const rim = Math.max(...points.map(({ y }) => y)) * 0.93
@@ -91,8 +91,39 @@ test('a 3 x 1 pot is a trough three times as long as it is deep, unstretched, it
   expect(vessel.scale.z).toBe(vessel.scale.y)
   expect(long).toBeGreaterThan(0.03)
   expect(short).toBeCloseTo(long, 4)
-  expect(size.x / size.z).toBeCloseTo(3, 1)
-  expect(size.x).toBeLessThanOrEqual(3 * 0.95)
+  expect(size.x / size.z).toBeCloseTo(4, 1)
+  expect(size.x).toBeLessThanOrEqual(4 * 0.95)
+})
+
+test('a 1 x 3 pot is the 3 x 1 trough turned a quarter turn', async () => {
+  const { pot, pots } = await fresh()
+  await pots.loadPotModels()
+  const along = meshes(vesselOf(pot('M', 3, 1))).flatMap(pointsOf)
+  const across = meshes(vesselOf(pot('M', 1, 3))).flatMap(pointsOf)
+
+  expect(across).toHaveLength(along.length)
+  across.forEach((p, i) => {
+    expect(Math.abs(p.x)).toBeCloseTo(Math.abs(along[i].z), 5)
+    expect(p.y).toBeCloseTo(along[i].y, 5)
+    expect(Math.abs(p.z)).toBeCloseTo(Math.abs(along[i].x), 5)
+  })
+})
+
+test.each([[1, 1], [2, 1], [3, 1], [4, 2], [1, 3]] as const)('the cloche over a sheltered %s x %s pot holds all of it inside its glass', async (w, h) => {
+  const { pot, pots } = await fresh()
+  await pots.loadPotModels()
+  const model = pot('M', w, h, true)
+  const vessel = vesselOf(model)
+  const cloche = model.getObjectByName('cloche')
+  assert(cloche, 'a cloche')
+  const glass = new THREE.Box3().setFromObject(cloche)
+  const wall = new THREE.Box3().setFromObject(meshes(cloche).find(({ geometry }) => geometry instanceof THREE.CylinderGeometry) ?? cloche)
+  const outside = meshes(vessel)
+    .flatMap(pointsOf)
+    .filter(({ x, z }) => (x / wall.max.x) ** 2 + (z / wall.max.z) ** 2 > 1)
+
+  expect(glass.containsBox(new THREE.Box3().setFromObject(vessel))).toBe(true)
+  expect(outside.length).toBe(0)
 })
 
 test("a trough laid to one pot leaves the file's trough as it was for the next", async () => {

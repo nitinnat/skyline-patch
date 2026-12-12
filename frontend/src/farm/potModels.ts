@@ -22,7 +22,7 @@ const FILE = 'models/pots/pots.glb'
 // Fired clay is matte and the glazes satin, so none of them reads as plastic.
 const ROUGHNESS: Record<Glaze, number> = { terracotta: 0.92, indigo: 0.42, cream: 0.5 }
 let kit: PotKit | undefined
-let loading: Promise<void> | undefined
+let loading: Promise<boolean> | undefined
 
 async function fetchKit(): Promise<PotKit | undefined> {
   const found = await modelParts(FILE)
@@ -39,19 +39,22 @@ async function fetchKit(): Promise<PotKit | undefined> {
   const core = found.scene.getObjectByName('TroughCore')
   if (!core) throw new Error(`${FILE} has no TroughCore`)
   const trough = vessel('Trough')
-  trough.finishes.terracotta.computeBoundingBox()
-  const { max } = trough.finishes.terracotta.boundingBox ?? new THREE.Box3()
-  return { round: { S: vessel('PotS'), M: vessel('PotM'), L: vessel('PotL') }, trough: { ...trough, core: core.position.clone(), half: max.clone() } }
+  const { max } = new THREE.Box3().setFromObject(new THREE.Mesh(trough.finishes.terracotta))
+  return { round: { S: vessel('PotS'), M: vessel('PotM'), L: vessel('PotL') }, trough: { ...trough, core: core.position.clone(), half: max } }
 }
 
-// Settles once the pots have loaded or could not be. The farm waits for it before its first land, so a pot built in code
-// shows only when the file could not be had; then the next land asks again.
+// Settles, true when the pots have loaded and false when they could not be. The farm waits for it before its first land,
+// so a pot built in code shows only when the file could not be had; then the next land asks again.
 export function loadPotModels() {
   loading ??= fetchKit()
     .then((found) => {
       kit = found
+      return found !== undefined
     })
-    .catch((error: unknown) => console.warn('[potModels] Could not load the pots', error))
+    .catch((error: unknown) => {
+      console.warn('[potModels] Could not load the pots', error)
+      return false
+    })
     .finally(() => {
       if (!kit) loading = undefined
     })
@@ -95,8 +98,8 @@ function laid(source: THREE.BufferGeometry, core: THREE.Vector3, from: THREE.Vec
 }
 
 // A pot's vessel as `scale` would stretch a round pot over its footprint. With the authored pots loaded it is the round
-// pot on its saucer when the footprint is square and a trough laid to it when not, uniformly scaled to the pot's height;
-// until then, the pot built in code. Its soil, named `soil`, lies where a round pot's would.
+// pot on its saucer when the footprint is square and a trough laid along its longer side when not, uniformly scaled to the
+// pot's height; until then, the pot built in code. Its soil, named `soil`, lies where a round pot's would.
 export function potVessel(size: PotSize, glaze: number, sheltered = false, [sx, sy, sz]: readonly [number, number, number] = [1, 1, 1]) {
   if (!kit) {
     void loadPotModels()
@@ -116,8 +119,9 @@ export function potVessel(size: PotSize, glaze: number, sheltered = false, [sx, 
   const { finishes, soil: ground, core, half } = kit.trough
   const fit = (sy * POT_DIMS[size].height) / POT_DIMS.M.height
   const rim = (half.z * POT_DIMS[size].radius) / POT_DIMS.M.radius / fit
-  const to = new THREE.Vector3(rim * sx, 0, rim * sz)
+  const to = new THREE.Vector3(rim * Math.max(sx, sz), 0, rim * Math.min(sx, sz))
   group.add(part(laid(finishes[glazed], core, half, to), body), part(laid(ground, core, half, to), soil, 'soil'))
   group.scale.setScalar(fit)
+  if (sz > sx) group.rotation.y = Math.PI / 2
   return group
 }
