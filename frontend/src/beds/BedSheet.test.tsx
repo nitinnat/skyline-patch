@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { useFarm, useToday } from '../api/queries'
+import { keys, useFarm, useToday } from '../api/queries'
 import type { ColdCrop, FarmBed, FarmOut, PickedOut, PlantingIn, TodayPot } from '../api/types'
 import { bridge } from '../farm/bridge'
 import { bedQuests, CROPS, plantedBeds, planting as plantingOf, todayPot } from '../test/beds'
@@ -17,9 +17,16 @@ vi.mock('../farm/postcard', async (original) => ({
 
 const DAY = '2026-01-15'
 
-function open(farm: FarmOut, bed: FarmBed, onToast = vi.fn(), pot: TodayPot = todayPot(farm, bed), greenhouse = false) {
+function open(
+  farm: FarmOut,
+  bed: FarmBed,
+  onToast = vi.fn(),
+  pot: TodayPot = todayPot(farm, bed),
+  greenhouse = false,
+  client = new QueryClient(),
+) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <BedSheet
         bed={bed}
         pot={pot}
@@ -444,14 +451,17 @@ test('the search finds bed vegetables by the start of a word, best first', async
 })
 
 // Sunday's low of 39°F goes below the 50°F limit of tomato, basil and zucchini, as the outlook reads it.
-const COLD: ColdCrop[] = ['tomato', 'basil', 'zucchini'].map((key) => ({ key, day: '2026-01-18', temp_min_f: 39, below_f: 11 }))
+const COLD: ColdCrop[] = ['tomato', 'basil', 'zucchini'].map((key) => ({ key, day: '2026-01-18', temp_min_f: 39 }))
 const TOMATO_COLD = "Sunday may dip to about 39°F, 11°F below Tomato's 50°F limit."
 
+// The bed sheet reads the outlook as it opens, so it has arrived by the time a square is picked.
 async function plantingInTheCold({ sheltered = false, greenhouse = false } = {}) {
   const sent = planting()
   server.use(http.get('/api/outlook', () => HttpResponse.json({ ...demoOutlook, cold: COLD })))
   const { farm, bed } = emptyBed()
-  open(farm, bed, vi.fn(), { ...todayPot(farm, bed), sheltered }, greenhouse)
+  const client = new QueryClient()
+  open(farm, bed, vi.fn(), { ...todayPot(farm, bed), sheltered }, greenhouse, client)
+  await vi.waitFor(() => expect(client.getQueryState(keys.outlook)?.status).toBe('success'))
   const user = userEvent.setup()
   await user.click(square(1, 1))
   return { sent, user }
@@ -463,10 +473,10 @@ test('a crop the coldest night ahead is too cold for gets a heads-up, and can st
   const { sent, user } = await plantingInTheCold()
 
   await user.click(await screen.findByRole('radio', { name: /^Tomato/ }))
-  expect(await screen.findByText(`${TOMATO_COLD} The bed's frost cover may help.`)).toBeInTheDocument()
+  expect(await screen.findByText(`${TOMATO_COLD} Frost cover may help.`)).toBeInTheDocument()
   expect(screen.getByText(/^1 plant\./)).toBeInTheDocument()
   await user.click(screen.getByRole('radio', { name: 'Seedlings' }))
-  expect(screen.getByText(`${TOMATO_COLD} The bed's frost cover may help.`)).toBeInTheDocument()
+  expect(screen.getByText(`${TOMATO_COLD} Frost cover may help.`)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Plant Tomato' }))
 
   await vi.waitFor(() => expect(sent).toHaveLength(1))
@@ -485,18 +495,46 @@ test('a crop whose limit the coming nights stay above shows only its spacing', a
 test('the favourites the coming nights suit come first, and the rest carry a cold mark', async () => {
   await plantingInTheCold()
 
-  await vi.waitFor(() => expect(names()).toEqual(['Lettuce', 'Radish', 'Carrot', 'Spinach', 'Tomato', 'Basil', 'Zucchini']))
+  await vi.waitFor(() => expect(names()).toHaveLength(7))
+  expect(names()).toEqual(['Lettuce', 'Radish', 'Carrot', 'Spinach', 'Tomato', 'Basil', 'Zucchini'])
   expect(screen.getByRole('radio', { name: 'Tomato, 1 to a square, the coming nights may be too cold' })).toBeInTheDocument()
   expect(screen.getByRole('radio', { name: 'Lettuce, 4 to a square' })).toBeInTheDocument()
   expect(screen.getByRole('radiogroup', { name: 'Vegetable' }).querySelectorAll('[data-cold]')).toHaveLength(3)
 })
 
-test('with a greenhouse built, the heads-up offers starting the crop there', async () => {
+test('with a greenhouse built, the heads-up offers starting the crop in a greenhouse tray', async () => {
   const { user } = await plantingInTheCold({ greenhouse: true })
 
   await user.click(await screen.findByRole('radio', { name: /^Tomato/ }))
 
-  expect(await screen.findByText(`${TOMATO_COLD} The bed's frost cover or the greenhouse may help.`)).toBeInTheDocument()
+  expect(await screen.findByText(`${TOMATO_COLD} Frost cover may help, or start it in a greenhouse tray.`)).toBeInTheDocument()
+})
+
+test('an outlook that lands after the tiles show marks them but never moves them under the finger', async () => {
+  planting()
+  let land = () => {}
+  const landed = new Promise<void>((resolve) => (land = resolve))
+  server.use(
+    http.get('/api/outlook', async () => {
+      await landed
+      return HttpResponse.json({ ...demoOutlook, cold: COLD })
+    }),
+  )
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+  const fixed = ['Tomato', 'Lettuce', 'Radish', 'Carrot', 'Basil', 'Spinach', 'Zucchini']
+
+  await user.click(square(1, 1))
+  await vi.waitFor(() => expect(names()).toHaveLength(7))
+  expect(names()).toEqual(fixed)
+  land()
+  await vi.waitFor(() => expect(screen.getByRole('radiogroup', { name: 'Vegetable' }).querySelectorAll('[data-cold]')).toHaveLength(3))
+  expect(names()).toEqual(fixed)
+  await user.click(within(screen.getByRole('radiogroup', { name: 'Vegetable' })).getAllByRole('radio')[0])
+
+  expect(screen.getByRole('radio', { name: /^Tomato/ })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByText(`${TOMATO_COLD} Frost cover may help.`)).toBeInTheDocument()
 })
 
 test('a bed under its frost cover is told the cover is on', async () => {

@@ -42,7 +42,6 @@ class ColdCrop:
     key: str
     day: date
     temp_min_f: float
-    below_f: float
 
 
 @dataclass(frozen=True)
@@ -149,9 +148,10 @@ def days_ahead(pots: Sequence[PotFacts], beds: Collection[int], weather: Weather
     return Ahead(tuple(dict.fromkeys(note for notes in week.values() for note in notes.values())), tuple(found))
 
 
-def cold_crops(crops: Sequence[Entry], days: Sequence[DayWeather]) -> tuple[ColdCrop, ...]:
-    """The crops whose cold limit the coldest night ahead goes below, and by how much, read by the same rule as the
-    plants already growing."""
+def cold_crops(crops: Sequence[Entry], weather: Weather, today: date) -> tuple[ColdCrop, ...]:
+    """The crops whose cold limit the coldest night from tonight on goes below, read by the same rule as the plants
+    already growing, so a crop planted today that the Shelter quest would name is named here first."""
+    days = [weather[day] for offset in range(OUTLOOK_DAYS + 1) if (day := today + offset * DAY) in weather]
     if not days:
         return ()
     coldest = min(days, key=lambda day: day.temp_min_f)
@@ -161,6 +161,6 @@ def cold_crops(crops: Sequence[Entry], days: Sequence[DayWeather]) -> tuple[Cold
             0, crop.name, Stage.seedling, crop.water_interval_days, crop.min_temp_f, crop.max_temp_f,
             crop.max_wind_mph, None,
         )
-        if by := exceeded(facts, coldest).get(Limit.cold):
-            cold.append(ColdCrop(crop.key, coldest.day, coldest.temp_min_f, by))
+        if exceeded(facts, coldest).get(Limit.cold):
+            cold.append(ColdCrop(crop.key, coldest.day, coldest.temp_min_f))
     return tuple(cold)

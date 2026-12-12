@@ -320,19 +320,25 @@ async def test_pot_facts_read_without_growth_differ_only_in_having_no_growth_out
     assert [replace(facts, plants=()) for facts in with_growth] == [replace(facts, plants=()) for facts in without]
 
 
-def test_a_crop_is_cold_when_the_coldest_night_ahead_goes_below_its_limit_and_by_how_much():
+def test_a_crop_is_cold_when_the_coldest_night_from_tonight_on_goes_below_its_limit():
     crops = [crop("tomato"), crop("spinach"), crop("basil")]
-    days = [day(1, low=45.0), day(2, low=39.0), day(3, low=39.0), day(4, low=52.0)]
+    forecast = weather(day(-1, low=20.0), day(1, low=45.0), day(2, low=39.0), day(3, low=39.0), day(4, low=52.0))
 
-    assert cold_crops(crops, days) == (
-        ColdCrop("tomato", TODAY + timedelta(days=2), 39.0, 11.0),
-        ColdCrop("basil", TODAY + timedelta(days=2), 39.0, 11.0),
+    assert cold_crops(crops, forecast, TODAY) == (
+        ColdCrop("tomato", TODAY + timedelta(days=2), 39.0),
+        ColdCrop("basil", TODAY + timedelta(days=2), 39.0),
+    )
+
+
+def test_tonight_counts_as_the_shelter_quest_counts_it():
+    assert cold_crops([crop("tomato")], weather(day(0, low=44.0), *(day(n, low=52.0) for n in range(1, 7))), TODAY) == (
+        ColdCrop("tomato", TODAY, 44.0),
     )
 
 
 def test_a_crop_at_its_limit_or_a_missing_forecast_is_never_cold():
-    assert cold_crops([crop("tomato")], [day(1, low=50.0)]) == ()
-    assert cold_crops([crop("tomato")], []) == ()
+    assert cold_crops([crop("tomato")], weather(day(1, low=50.0)), TODAY) == ()
+    assert cold_crops([crop("tomato")], {}, TODAY) == ()
 
 
 async def test_the_outlook_names_each_bed_crop_the_coldest_night_ahead_is_too_cold_for(client, plant, set_weather):
@@ -340,5 +346,5 @@ async def test_the_outlook_names_each_bed_crop_the_coldest_night_ahead_is_too_co
 
     cold = {row["key"]: row for row in (await client.get("/api/outlook")).json()["cold"]}
 
-    assert cold["tomato"] == {"key": "tomato", "day": "2026-01-18", "temp_min_f": 39.0, "below_f": 11.0}
+    assert cold["tomato"] == {"key": "tomato", "day": "2026-01-18", "temp_min_f": 39.0}
     assert "spinach" not in cold and "lettuce" not in cold

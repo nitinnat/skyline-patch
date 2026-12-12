@@ -148,24 +148,30 @@ test('a Shift step never cuts a block below the size its crop needs, but may gro
 })
 
 const tomato = { name: 'Tomato', min_temp_f: 50 }
-const cold = { key: 'tomato', day: '2026-01-18', temp_min_f: 39.2, below_f: 10.8 }
+const cold = { key: 'tomato', day: '2026-01-18', temp_min_f: 39.2 }
 const out = { sheltered: false, greenhouse: false }
 
 test('a crop the coldest night ahead goes below the limit of is told which night, how cold and how far below', () => {
   expect(coldAdvice(tomato, cold, '2026-01-15', out)).toBe(
-    "Sunday may dip to about 39°F, 11°F below Tomato's 50°F limit. The bed's frost cover may help.",
+    "Sunday may dip to about 39°F, 11°F below Tomato's 50°F limit. Frost cover may help.",
   )
 })
 
-test('tomorrow is named as tomorrow, and a low only a fraction below the limit is just below it', () => {
-  expect(coldAdvice(tomato, { ...cold, day: '2026-01-16', temp_min_f: 49.7, below_f: 0.3 }, '2026-01-15', out)).toBe(
-    "Tomorrow may dip to about 50°F, just below Tomato's 50°F limit. The bed's frost cover may help.",
+test('tonight and tomorrow are named as such, as the Shelter quest reads them', () => {
+  expect(coldAdvice(tomato, { ...cold, day: '2026-01-15', temp_min_f: 44 }, '2026-01-15', out)).toBe(
+    "Tonight may dip to about 44°F, 6°F below Tomato's 50°F limit. Frost cover may help.",
   )
+  expect(coldAdvice(tomato, { ...cold, day: '2026-01-16' }, '2026-01-15', out)).toMatch(/^Tomorrow may dip/)
 })
 
-test('the greenhouse is offered only once it is built, and a bed under its cover is told the cover is on', () => {
+test('the gap is taken from the rounded low, so the two figures always add up to the limit', () => {
+  expect(coldAdvice(tomato, { ...cold, temp_min_f: 39.5 }, '2026-01-15', out)).toMatch(/about 40°F, 10°F below Tomato's 50°F limit/)
+  expect(coldAdvice(tomato, { ...cold, temp_min_f: 49.5 }, '2026-01-15', out)).toMatch(/about 50°F, just below Tomato's 50°F limit/)
+})
+
+test('a greenhouse tray is offered only once the greenhouse is built, and a bed under its cover is told the cover is on', () => {
   expect(coldAdvice(tomato, cold, '2026-01-15', { sheltered: false, greenhouse: true })).toMatch(
-    /limit\. The bed's frost cover or the greenhouse may help\.$/,
+    /limit\. Frost cover may help, or start it in a greenhouse tray\.$/,
   )
   expect(coldAdvice(tomato, cold, '2026-01-15', { sheltered: true, greenhouse: true })).toMatch(
     /limit\. The bed's frost cover is on, and may help\.$/,

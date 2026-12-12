@@ -301,6 +301,21 @@ async def test_three_plantings_get_one_water_quest_for_the_whole_bed(client, ses
     assert [quest["kind"] for quest in payload["quests"]] == ["water", "look_in"]
 
 
+async def test_a_crop_the_outlook_names_cold_tonight_is_the_one_the_shelter_quest_names_once_planted(
+    client, session, bed, set_weather
+):
+    set_weather(temp_min_f={0: 44.0} | {offset: 52.0 for offset in range(1, 7)})
+
+    cold = (await client.get("/api/outlook")).json()["cold"]
+    assert {"key": "tomato", "day": TODAY.isoformat(), "temp_min_f": 44.0} in cold
+    assert "spinach" not in {row["key"] for row in cold}
+
+    await plant(client, bed, "tomato")
+
+    titles = [quest["title"] for quest in (await client.get("/api/today")).json()["quests"] if quest["kind"] == "protect"]
+    assert titles == ["Shelter the Tomato"]
+
+
 async def test_watering_the_bed_answers_its_one_quest_and_pays_once(client, session, bed):
     await plant(client, bed, "tomato", start="plant_out", on=TODAY - timedelta(days=30))
     await client.get("/api/today")

@@ -124,7 +124,7 @@ async def read_outlook(
     await session.commit()
     pots = await load_pot_facts(session, garden, today, weather, growth=False)
     ahead = days_ahead(pots, await bed_facts(session, garden), weather, today)
-    cold = cold_crops(crops(), [day.weather for day in ahead.days])
+    cold = cold_crops(crops(), weather, today)
     logger.info(
         "[read_outlook] garden=%s day=%s days=%s week_notes=%s notes=%s cold_crops=%s",
         garden.id, today, len(ahead.days), len(ahead.week), sum(len(day.notes) for day in ahead.days), len(cold),

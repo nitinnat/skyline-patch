@@ -164,8 +164,9 @@ export function coldAdvice(
   { sheltered, greenhouse }: { sheltered: boolean; greenhouse: boolean },
 ) {
   if (!cold) return null
-  const below = Math.round(cold.below_f)
-  const night = `${dayName(cold.day, today)} may dip to about ${Math.round(cold.temp_min_f)}°F, ${below ? `${below}°F` : 'just'} below ${crop.name}'s ${crop.min_temp_f}°F limit.`
+  const low = Math.round(cold.temp_min_f)
+  const below = crop.min_temp_f - low
+  const night = `${cold.day === today ? 'Tonight' : dayName(cold.day, today)} may dip to about ${low}°F, ${below > 0 ? `${below}°F` : 'just'} below ${crop.name}'s ${crop.min_temp_f}°F limit.`
   if (sheltered) return `${night} The bed's frost cover is on, and may help.`
-  return `${night} The bed's frost cover${greenhouse ? ' or the greenhouse' : ''} may help.`
+  return `${night} Frost cover may help${greenhouse ? ', or start it in a greenhouse tray' : ''}.`
 }

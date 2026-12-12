@@ -3,7 +3,7 @@ import { type KeyboardEvent, type PointerEvent, type Ref, useEffect, useReducer,
 import { flushSync } from 'react-dom'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests, keys } from '../api/queries'
-import type { Crop, FarmBed, Quest, TodayPlant, TodayPot } from '../api/types'
+import type { ColdCrop, Crop, FarmBed, Quest, TodayPlant, TodayPot } from '../api/types'
 import { type Cover, Sheet, useSheetRaise } from '../components/Sheet'
 import { play } from '../components/sound'
 import { ShelterIcon } from '../components/icons'
@@ -176,6 +176,7 @@ function PlantForm({
   block,
   crop,
   day,
+  cold,
   sheltered,
   greenhouse,
   search,
@@ -188,6 +189,7 @@ function PlantForm({
   block: Block
   crop: Crop | undefined
   day: string
+  cold: Map<string, ColdCrop>
   sheltered: boolean
   greenhouse: boolean
   search: Ref<HTMLInputElement>
@@ -196,7 +198,7 @@ function PlantForm({
   onCancel: () => void
 } & Pick<CareEvents, 'onToast'>) {
   const crops = useQuery({ queryKey: cropsKey, queryFn: api.bedCrops, staleTime: Infinity })
-  const outlook = useQuery({ queryKey: keys.outlook, queryFn: api.outlook })
+  const [coldWhenOpened] = useState(cold)
   const client = useQueryClient()
   const [query, setQuery] = useState('')
   const [start, setStart] = useState<keyof typeof START_LABELS>('sow')
@@ -212,12 +214,12 @@ function PlantForm({
     },
   })
   const all = crops.data ?? []
-  const cold = new Map(outlook.data?.cold.map((one) => [one.key, one]))
   const favourites = FAVOURITES.flatMap((key) => all.filter((one) => one.key === key))
-  // Crops the coming nights suit are offered first.
+  // The favourites are ordered by the outlook as it stood when the form opened, so an outlook that lands later never
+  // moves a tile under the finger.
   const offered = query.trim()
     ? findCrops(all, query).slice(0, SHOWN)
-    : [...favourites.filter(({ key }) => !cold.has(key)), ...favourites.filter(({ key }) => cold.has(key))]
+    : [...favourites.filter(({ key }) => !coldWhenOpened.has(key)), ...favourites.filter(({ key }) => coldWhenOpened.has(key))]
   const problem = refusal(bed, block, crop)
   const advice = crop && coldAdvice(crop, cold.get(crop.key), day, { sheltered, greenhouse })
   const chosen = offered.findIndex((one) => one.key === crop?.key)
@@ -274,7 +276,7 @@ function PlantForm({
                 </span>
               )}
             </span>
-            <span className="line-clamp-2 min-w-0 text-[0.8125rem] leading-tight font-bold">{one.name}</span>
+            <span className="line-clamp-2 min-w-0 text-[0.8125rem] leading-tight font-bold hyphens-auto wrap-anywhere">{one.name}</span>
           </button>
         ))}
         {crops.isSuccess && !offered.length && <p className="col-span-3 py-2 text-sm text-ink-soft">No bed vegetable by that name.</p>}
@@ -293,15 +295,20 @@ function PlantForm({
       <p className="min-h-5 text-sm font-semibold text-ink-soft">
         {crop
           ? (problem ?? (
-              // The cold heads-up keeps the plant count and leaves the spacing to the crop's tile, so the form still fits.
               <>
-                {advice ? `${count(plantsIn(crop, block), 'plant')}.` : `${count(plantsIn(crop, block), 'plant')}, ${spacingLabel(crop)}.`}
+                {`${count(plantsIn(crop, block), 'plant')}${advice ? '' : `, ${spacingLabel(crop)}`}.`}
                 {advice && <span className="text-shield"> {advice}</span>}
               </>
             ))
           : 'Pick what goes in these squares.'}
       </p>
-      <Button look="primary" size="lg" disabled={!crop || problem !== null || plant.isPending || !on} onClick={() => crop && plant.mutate(crop)}>
+      <Button
+        look="primary"
+        size="lg"
+        className="whitespace-normal!"
+        disabled={!crop || problem !== null || plant.isPending || !on}
+        onClick={() => crop && plant.mutate(crop)}
+      >
         {crop ? `Plant ${crop.name}` : 'Choose a vegetable'}
       </Button>
       <ErrorText error={plant.error} />
@@ -375,6 +382,8 @@ export function BedSheet({
   onClose: () => void
 }) {
   const { pot, day, onToast } = care
+  const outlook = useQuery({ queryKey: keys.outlook, queryFn: api.outlook })
+  const cold = new Map(outlook.data?.cold.map((one) => [one.key, one]))
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
   const [more, setMore] = useState(false)
   const [sizing, setSizing] = useState(false)
@@ -439,6 +448,7 @@ export function BedSheet({
             block={block}
             crop={crop}
             day={day}
+            cold={cold}
             sheltered={pot.sheltered}
             greenhouse={greenhouse}
             search={search}
