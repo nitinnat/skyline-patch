@@ -17,7 +17,7 @@ def fruit_tree(variant, look, light):
     wood = grow(variant + 20, **VARIANTS[variant])
     tree = Tree(variant * 300 + light)
     bare = look == "bare"
-    tree.limb(*(coarse(*wood["trunk"]) if light else wood["trunk"]), sides=4 if light else 7, flare=.4)
+    tree.limb(*(coarse(*wood["trunk"]) if light else wood["trunk"]), sides=4 if light else 7, flare=.25)
     for path, radii in wood["limbs"]:
         tree.limb([path[0], path[-1]], [radii[0], 0], sides=3) if light else tree.limb(path, radii, sides=5 if bare else 4)
     if bare or look == "blossom" and not light:
@@ -42,12 +42,12 @@ def fruit_tree(variant, look, light):
         return tree
     # Blossom and fruit sit out on the crown's lobes, towards the light.
     lobes = list(tree.lobes)
-    count = 26 if look == "blossom" else 16 if look == "fruit" else 0
+    count = 26 if look == "blossom" else 18 if look == "fruit" else 0
     for k in range(count):
         centre, radii = lobes[(k * 7) % len(lobes)]
-        low, high = (-.75, .1) if look == "fruit" else (.05, 1)
+        low, high = (-.35, .6) if look == "fruit" else (.05, 1)
         out = Vector((tree.random.uniform(-1, 1), tree.random.uniform(-1, 1), tree.random.uniform(low, high))).normalized()
-        at = centre + Vector((out.x * radii.x, out.y * radii.y, out.z * radii.z)) * 1.08
+        at = centre + Vector((out.x * radii.x, out.y * radii.y, out.z * radii.z)) * 1.1
         if look == "blossom":
             tree.bead(at, tree.random.uniform(.12, .18), tree.random.choice(BLOSSOM))
         else:

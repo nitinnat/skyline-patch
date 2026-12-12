@@ -27,7 +27,7 @@ function planted(season: Season, scene: THREE.Object3D = new THREE.Scene()) {
 const drawn = (land: THREE.Object3D) => {
   const found: THREE.InstancedMesh[] = []
   land.traverse((part) => {
-    if (part instanceof THREE.InstancedMesh && /tree|woods|fruit/.test(part.name)) found.push(part)
+    if (part instanceof THREE.InstancedMesh && ['trees', 'fruit-trees'].includes(part.parent?.name ?? '')) found.push(part)
   })
   return found
 }
@@ -73,7 +73,7 @@ test('the code-built trees stay when the authored ones cannot be had, and on lan
   expect(names(gone.land)).toContain('tree-crown-0')
 })
 
-test.each(SEASONS)('in %s the authored trees cost no more triangles than the code-built ones, and at most four calls more', async (season) => {
+test.each(SEASONS)('in %s the authored trees cost no more triangles than the code-built ones, and at most three calls more', async (season) => {
   serveTrees()
   const built = cost(planted(season).land)
   await loadTreeModels()
@@ -81,7 +81,7 @@ test.each(SEASONS)('in %s the authored trees cost no more triangles than the cod
   const authored = cost(planted(season).land)
 
   expect(authored.triangles).toBeLessThanOrEqual(built.triangles)
-  expect(authored.calls).toBeLessThanOrEqual(built.calls + 4)
+  expect(authored.calls).toBeLessThanOrEqual(built.calls + 3)
 })
 
 test('the woods mix three broadleaves and three conifers, and no two neighbouring trees are the same', () => {

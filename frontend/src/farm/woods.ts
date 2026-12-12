@@ -70,7 +70,7 @@ const noise = (x: number, y: number) => {
   return n - Math.floor(n)
 }
 
-export function instances(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string) {
+function instances(geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string) {
   const mesh = new THREE.InstancedMesh(geometry, material, Math.max(count, 1))
   mesh.count = count
   mesh.name = name

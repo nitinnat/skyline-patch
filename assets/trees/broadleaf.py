@@ -21,7 +21,7 @@ AUTUMN_HUES = [(1.1, 1.02, .8), (1.04, .84, .78), (1, 1, 1), (1.12, .96, .7)]
 
 def wood_of(tree, wood, light, seconds, twigs):
     trunk = coarse(*wood["trunk"]) if light else wood["trunk"]
-    tree.limb(*trunk, sides=4 if light else 5 if twigs else 6, flare=.4)
+    tree.limb(*trunk, sides=4 if light else 5 if twigs else 6, flare=.22)
     for path, radii in wood["limbs"]:
         if light:
             tree.limb([path[0], path[-1]], [radii[0], 0], sides=3)
@@ -60,7 +60,9 @@ def leafy(variant, look, light):
         size = radius * (1.08 if k == 0 else tree.random.uniform(.9, 1.1))
         tone = tree.random.uniform(-spread, spread)
         if light:
-            tree.puff(end, size * .95, 1, tone, hue(), lump=.14)
+            tree.puff(end, size * .9, 1, tone, hue(), lump=.14)
+            if k < 9 - len(ends):
+                tree.puff(end + Vector((size * .45 * (k - 1), size * .3, size * .5)), size * .55, 0, tone + .05, hue(), lump=.14)
         else:
             tree.cloud(end, size * 1.12, lobes, 1, tone, hue(), spread)
     return tree

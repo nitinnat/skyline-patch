@@ -10,7 +10,7 @@ afterEach(disposeTreeModels)
 // spend more than the three cones they replace and the broadleaves less: "cost no more" in woods.test.ts holds the
 // whole woods to what it cost before.
 const CAPS: [RegExp, number][] = [
-  [/^broadleaf\/\d-\w+-light$/, 260],
+  [/^broadleaf\/\d-\w+-light$/, 294],
   [/^broadleaf\/\d-bare$/, 420],
   [/^broadleaf\//, 1096],
   [/^conifer\/\d-evergreen-light$/, 140],

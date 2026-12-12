@@ -93,8 +93,7 @@ def _octasphere():
 
 # Balls to shape leaf clusters from, by how many triangles they spend: 20, 32 and 80.
 BALLS = {0: _icosphere(0), 1: _octasphere(), 2: _icosphere(1)}
-BARK = [linear(rgb(c)) for c in ("4f3a29", "76583a", "96774f")]
-TWIG = linear(rgb("8a6248"))
+BARK = [linear(rgb(c)) for c in ("483a31", "6a5747", "8b7662")]
 
 
 # One tree: wood painted in its own colours and foliage painted as light and shade for the game to tint. A vertex's

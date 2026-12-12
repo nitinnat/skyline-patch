@@ -5,7 +5,7 @@ from kit import UP, Vector, along, bough, direction, heading_at, sin, tau
 
 # A trunk's radius `share` of the way up: broad at the foot, slim above its first limbs and gone at the top.
 def thickness(girth, share):
-    return girth * (.25 + .75 * (1 - share) ** 2.2) * (1 - share) ** .25
+    return girth * (.38 + .62 * (1 - share) ** 2) * (1 - share) ** .3
 
 
 # The wood of a tree as paths with a radius at each point: a trunk rising into a leader, limbs off it, two side

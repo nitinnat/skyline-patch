@@ -67,7 +67,7 @@ def conifer(variant, light):
     steps = 3 if light else 6
     path = [spine(.97 * k / steps) - Vector((0, 0, .06 if k == 0 else 0)) for k in range(steps + 1)]
     radii = [spec["girth"] * (1 - .96 * k / steps) ** .8 for k in range(steps)] + [0]
-    tree.limb(path, radii, sides=4 if light else 6, flare=.35)
+    tree.limb(path, radii, sides=4 if light else 6, flare=.2)
     low = spec["clear"] / top
     count = tiers - 1 if light else tiers
     gap = (.9 - low) * top / (count - 1)
