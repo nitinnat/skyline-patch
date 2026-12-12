@@ -236,6 +236,20 @@
     outline: 3px solid var(--color-coin);
     outline-offset: 2px;
   }
+
+  /* A bed square's focus sits inside it, ink against the chosen ring and the frame, cream against the soil. */
+  [data-square]:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
+
+  [data-square]:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border: 2px solid var(--color-cream);
+    border-radius: 0.2rem;
+  }
 }
 
 @utility font-display {

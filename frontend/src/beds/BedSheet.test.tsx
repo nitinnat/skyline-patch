@@ -42,7 +42,8 @@ function emptyBed() {
   return { farm, bed }
 }
 
-const square = (x: number, y: number) => screen.getByRole('button', { name: new RegExp(`^Square ${x}, ${y}\\b`) })
+const square = (x: number, y: number) => screen.getByRole('button', { name: new RegExp(`^Row ${y}, column ${x}\\b`) })
+const selected = (x: number, y: number) => square(x, y).closest('[role="gridcell"]')
 
 function planting() {
   const sent: PlantingIn[] = []
@@ -60,7 +61,7 @@ test('an empty bed shows a square for every square foot and asks for a tap or a 
   const { farm, bed } = emptyBed()
   open(farm, bed)
 
-  expect(within(screen.getByRole('group', { name: 'Bed squares' })).getAllByRole('button')).toHaveLength(16)
+  expect(within(screen.getByRole('grid', { name: 'Bed squares' })).getAllByRole('button')).toHaveLength(16)
   expect(screen.getByText('Tap a square, or drag across several, to plant it.')).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Bed size' })).toBeInTheDocument()
 })
@@ -68,7 +69,7 @@ test('an empty bed shows a square for every square foot and asks for a tap or a 
 test('planted squares show their crop, one to a square with how many grow in it, and one over a sprawling crop’s block', () => {
   const farm = plantedBeds(demoFarm)
   open(farm, farm.beds[1])
-  const marks = (name: string) => screen.getByRole('group', { name: 'Bed squares' }).querySelectorAll(`[data-crop="${name}"]`)
+  const marks = (name: string) => screen.getByRole('grid', { name: 'Bed squares' }).querySelectorAll(`[data-crop="${name}"]`)
 
   expect([marks('Zucchini').length, marks('Radish').length, marks('Carrot').length]).toEqual([1, 4, 3])
   expect(marks('Zucchini')[0].closest('[data-block]')).toHaveStyle({ gridColumn: '1 / span 3', gridRow: '1 / span 3' })
@@ -139,8 +140,8 @@ test('a square chosen with the keyboard grows to the block a sprawling crop need
   await user.click(await screen.findByRole('radio', { name: /Zucchini/ }))
 
   expect(screen.getByText('Plant 9 squares (3 x 3 ft)')).toBeInTheDocument()
-  expect(square(4, 4)).toHaveAttribute('aria-pressed', 'true')
-  expect(square(1, 1)).toHaveAttribute('aria-pressed', 'false')
+  expect(selected(4, 4)).toHaveAttribute('aria-selected', 'true')
+  expect(selected(1, 1)).toHaveAttribute('aria-selected', 'false')
   await user.click(screen.getByRole('radio', { name: /Lettuce/ }))
   expect(screen.getByText('Plant 1 square (1 x 1 ft)')).toBeInTheDocument()
   await user.click(screen.getByRole('radio', { name: /Zucchini/ }))
@@ -148,6 +149,151 @@ test('a square chosen with the keyboard grows to the block a sprawling crop need
 
   await vi.waitFor(() => expect(sent).toHaveLength(1))
   expect(sent[0]).toMatchObject({ catalogue_key: 'zucchini', x: 1, y: 1, w: 3, h: 3 })
+})
+
+async function tallBed() {
+  const { farm, bed } = emptyBed()
+  open(farm, { ...bed, h: 8, max_h: 8 })
+  const dialog = screen.getByRole('dialog')
+  await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
+  act(() => within(dialog).getAllByRole('button')[0].focus())
+  return userEvent.setup()
+}
+
+const inTabOrder = () => within(screen.getByRole('grid', { name: 'Bed squares' })).getAllByRole('button').filter((one) => one.tabIndex === 0)
+
+test('the squares are one Tab stop, and the arrow keys, Home, End and the page keys move through them', async () => {
+  const user = await tallBed()
+
+  await user.tab()
+  expect(square(1, 1)).toHaveFocus()
+  await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowRight}')
+  expect(square(2, 8)).toHaveFocus()
+  expect(inTabOrder()).toEqual([square(2, 8)])
+  await user.keyboard('{ArrowDown}{End}')
+  expect(square(4, 8)).toHaveFocus()
+  await user.keyboard('{PageUp}')
+  expect(square(4, 1)).toHaveFocus()
+  await user.keyboard('{Home}{PageDown}')
+  expect(square(1, 8)).toHaveFocus()
+  await user.keyboard('{Control>}{Home}{/Control}')
+  expect(square(1, 1)).toHaveFocus()
+  await user.keyboard('{Control>}{End}{/Control}')
+  expect(square(4, 8)).toHaveFocus()
+  await user.tab()
+  expect(screen.getByRole('grid', { name: 'Bed squares' })).not.toContainElement(document.activeElement as HTMLElement)
+  await user.tab({ shift: true })
+  expect(square(4, 8)).toHaveFocus()
+})
+
+test('Enter on a free square hands the keyboard to the crop search, and Esc gives it back to the square', async () => {
+  planting()
+  const user = await tallBed()
+
+  await user.tab()
+  await user.keyboard('{ArrowDown}{ArrowDown}{ArrowRight}{Enter}')
+  expect(screen.getByRole('searchbox', { name: 'Find a vegetable' })).toHaveFocus()
+  expect(screen.getByText('Plant 1 square (1 x 1 ft)')).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(square(2, 3)).toHaveFocus()
+})
+
+test('the first Esc in the crop search clears its text, and the second lets go of the squares', async () => {
+  planting()
+  const user = await tallBed()
+
+  await user.tab()
+  await user.keyboard('{Enter}zuc{Escape}')
+  const search = screen.getByRole('searchbox', { name: 'Find a vegetable' })
+  expect(search).toHaveValue('')
+  expect(search).toHaveFocus()
+  await user.keyboard('{Escape}')
+
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(square(1, 1)).toHaveFocus()
+})
+
+test('Shift with an arrow key on a planted square, with nothing chosen, does nothing', async () => {
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[1])
+  const user = userEvent.setup()
+  await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement))
+
+  act(() => square(1, 1).focus())
+  await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
+
+  expect(square(1, 1)).toHaveFocus()
+  expect(screen.queryByRole('region', { name: 'Zucchini' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+})
+
+test('Shift with an arrow key never cuts a block grown for a sprawling crop below the block it needs', async () => {
+  planting()
+  const user = await tallBed()
+
+  await user.tab()
+  await user.keyboard('{ArrowDown}{ArrowRight}{Enter}')
+  await user.click(await screen.findByRole('radio', { name: /Zucchini/ }))
+  expect(screen.getByText('Plant 9 squares (3 x 3 ft)')).toBeInTheDocument()
+  act(() => square(2, 2).focus())
+  await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
+
+  expect(screen.getByText('Plant 9 squares (3 x 3 ft)')).toBeInTheDocument()
+  expect(square(2, 2)).toHaveFocus()
+  await user.keyboard('{Shift>}{ArrowLeft}{/Shift}')
+  expect(screen.getByText('Plant 12 squares (4 x 3 ft)')).toBeInTheDocument()
+})
+
+test('Shift with the arrow keys grows the chosen block as a drag does, and a planting made from it returns to its square', async () => {
+  const sent = planting()
+  const user = await tallBed()
+
+  await user.tab()
+  await user.keyboard('{ArrowRight}{Shift>}{ArrowRight}{ArrowDown}{/Shift}')
+  expect(screen.getByText('Plant 4 squares (2 x 2 ft)')).toBeInTheDocument()
+  expect(square(3, 2)).toHaveFocus()
+  await user.keyboard('{Shift>}{ArrowLeft}{/Shift}')
+  expect(screen.getByText('Plant 2 squares (1 x 2 ft)')).toBeInTheDocument()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('searchbox', { name: 'Find a vegetable' })).toHaveFocus()
+  expect(screen.getByText('Plant 2 squares (1 x 2 ft)')).toBeInTheDocument()
+  await screen.findByRole('radio', { name: /Lettuce/ })
+  await user.tab()
+  await user.keyboard('{ArrowRight}')
+  await user.click(screen.getByRole('button', { name: 'Plant Lettuce' }))
+
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toMatchObject({ x: 1, y: 0, w: 1, h: 2 })
+  await vi.waitFor(() => expect(square(2, 2)).toHaveFocus())
+})
+
+test('Cancel lets go of the squares and gives the keyboard back to the square it came from', async () => {
+  planting()
+  const user = await tallBed()
+
+  await user.tab()
+  await user.keyboard('{End}{Enter}')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+  expect(square(4, 1)).toHaveFocus()
+})
+
+test('a form opened by a tap leaves the keyboard where it was when it closes', async () => {
+  planting()
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+
+  await user.click(square(3, 3))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+  expect(screen.getByRole('grid', { name: 'Bed squares' })).not.toContainElement(document.activeElement as HTMLElement)
 })
 
 test('the arrow keys move through the vegetables, choosing each, with one of them in the Tab order', async () => {
@@ -184,7 +330,7 @@ test('a planted bed shows its one water quest for the whole bed and each plantin
   const card = screen.getByRole('region', { name: 'Radish' })
   expect(card).toHaveTextContent('32 plants over 2 squares')
   expect(card).toHaveTextContent('Sown Jan 10')
-  expect(square(7, 1)).toHaveAttribute('aria-pressed', 'true')
+  expect(selected(7, 1)).toHaveAttribute('aria-selected', 'true')
 })
 
 test('seedlings planted out from a greenhouse tray show both their sowing and planting-out days', async () => {
@@ -352,7 +498,7 @@ test('a lettuce planting is harvested from its card, and Harvested the lot ends 
   const snapped = vi.fn()
   const off = bridge.on('snap-moment', snapped)
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Square 5, 1: Lettuce' }))
+  await user.click(await screen.findByRole('button', { name: 'Row 1, column 5, Lettuce' }))
   const lettuce = plantAt(4, 0)
   const harvest = within(within(screen.getByRole('region', { name: 'Lettuce' })).getByRole('region', { name: 'Lettuce harvest' }))
 
@@ -360,7 +506,7 @@ test('a lettuce planting is harvested from its card, and Harvested the lot ends 
   await user.click(harvest.getByRole('button', { name: 'Harvested' }))
 
   await waitFor(() => expect(onToast).toHaveBeenCalledWith('Lettuce: 1 harvested.'))
-  expect(screen.getByRole('button', { name: 'Square 5, 1: Lettuce' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Row 1, column 5, Lettuce' })).toBeInTheDocument()
 
   answer({ picked: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
   await user.click(harvest.getByRole('button', { name: 'Harvested the lot' }))
@@ -369,8 +515,8 @@ test('a lettuce planting is harvested from its card, and Harvested the lot ends 
   expect(sent).toEqual([[lettuce, false]])
   await user.click(within(asked).getByRole('button', { name: 'Harvested the lot' }))
 
-  expect(await screen.findByRole('button', { name: 'Square 5, 1' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Square 5, 2' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Row 1, column 5, free' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Row 2, column 5, free' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Lettuce' })).toBeNull()
   expect(sent).toEqual([[lettuce, false], [lettuce, true]])
   expect(removed).not.toHaveBeenCalled()
@@ -413,7 +559,7 @@ test('a bed of radishes is pulled a few at a time or all at once, and a first ha
     take(document.createElement('canvas'))
   })
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Square 7, 1: Radish' }))
+  await user.click(await screen.findByRole('button', { name: 'Row 1, column 7, Radish' }))
   const radish = plantAt(6, 0)
   const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
 
@@ -422,7 +568,7 @@ test('a bed of radishes is pulled a few at a time or all at once, and a first ha
   answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
   await theLot(user, harvest)
 
-  expect(await screen.findByRole('button', { name: 'Square 7, 1' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
   expect(sent).toEqual([[radish, true]])
   expect(snappedAfter).toEqual([0])
   expect(onToast).toHaveBeenLastCalledWith("Radish's first harvest. A postcard for your Album.")
@@ -436,7 +582,7 @@ test('a first cut still waiting for its moment gets its postcard when the lot en
   const cards = album()
   const off = bridge.on('snap-moment', ({ take }) => take(document.createElement('canvas')))
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Square 5, 1: Lettuce' }))
+  await user.click(await screen.findByRole('button', { name: 'Row 1, column 5, Lettuce' }))
   const harvest = within(screen.getByRole('region', { name: 'Lettuce harvest' }))
 
   answer({ picked: 1, milestone: 'first_harvest', message: 'Lettuce: 1 harvested.' })
@@ -456,14 +602,14 @@ test('with no farm to picture it, a first harvest that ends the planting is a pl
   neverHarvested()
   const cards = album()
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Square 7, 1: Radish' }))
+  await user.click(await screen.findByRole('button', { name: 'Row 1, column 7, Radish' }))
   const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
   await harvest.findByText('Nothing harvested yet')
 
   answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
   await theLot(user, harvest)
 
-  expect(await screen.findByRole('button', { name: 'Square 7, 1' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
   expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested.')
   expect(cards).toEqual([])
 })
@@ -472,7 +618,7 @@ test('a refused harvest of the lot shows its message once, in the confirm', asyn
   liveBed()
   server.use(http.post('/api/plants/:id/picked', () => HttpResponse.json({ detail: 'Plant not found.' }, { status: 404 })))
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Square 5, 1: Lettuce' }))
+  await user.click(await screen.findByRole('button', { name: 'Row 1, column 5, Lettuce' }))
   const harvest = within(screen.getByRole('region', { name: 'Lettuce harvest' }))
 
   await theLot(user, harvest)
@@ -593,7 +739,7 @@ test('tapping a crop’s square shows the same stage picker and journal as its r
 test('a planting cleared from its row leaves the list, and a bed cleared of its last one says it is empty', async () => {
   const { removed } = liveBed(2)
   const user = userEvent.setup()
-  await screen.findByRole('button', { name: 'Square 1, 1: Tomato' })
+  await screen.findByRole('button', { name: 'Row 1, column 1, Tomato' })
   const panel = await journals(user)
   const rows = () => within(panel.getByRole('region', { name: 'Plants' })).queryAllByRole('button', { expanded: false })
   const clear = async () => {

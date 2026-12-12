@@ -185,7 +185,7 @@ const lettuceTrays = demoGreenhouseFarm.greenhouse.trays.map((tray) => ({
 }))
 const withBeds = (...beds: FarmBed[]) => ({ ...demoGreenhouseFarm, greenhouse: { ...demoGreenhouseFarm.greenhouse, trays: lettuceTrays }, beds })
 const square = (region: ReturnType<typeof within>, x: number, y: number) =>
-  region.getByRole('button', { name: new RegExp(`^Square ${x}, ${y}\\b`) })
+  region.getByRole('button', { name: new RegExp(`^Row ${y}, column ${x}\\b`) })
 
 test('a bed crop plants out into a bed it picks, then the free squares it takes, and what does not fit stays in the tray', async () => {
   const user = userEvent.setup()
@@ -280,7 +280,7 @@ test('a square chosen with the keyboard grows to the block a sprawling seedling 
   square(squares, 4, 4).focus()
   await user.keyboard('{Enter}')
 
-  expect(square(squares, 3, 3)).toHaveAttribute('aria-pressed', 'true')
+  expect(square(squares, 3, 3).closest('[role="gridcell"]')).toHaveAttribute('aria-selected', 'true')
   await user.click(squares.getByRole('button', { name: 'Plant out 1 seedling' }))
   await waitFor(() =>
     expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/plant-out', body: { decoration_id: 7, x: 2, y: 2, w: 2, h: 2 } }]),
