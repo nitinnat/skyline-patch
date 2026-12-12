@@ -97,8 +97,12 @@ const cutout = (material: THREE.MeshStandardMaterial) =>
   })
 
 const materials = new Map<string, THREE.MeshStandardMaterial>()
+type FinishOptions = { sway?: boolean; soft?: boolean; atlas?: THREE.Texture | null; sheltered?: boolean; buried?: boolean }
 // `buried` takes snow as deep as a roof does, for a bed's crops lying low and close like the ground around them.
-export function finishMaterial(finish: Finish, sway = true, soft = false, atlas: THREE.Texture | null = null, sheltered = false, buried = false) {
+export function finishMaterial(
+  finish: Finish,
+  { sway = true, soft = false, atlas = null, sheltered = false, buried = false }: FinishOptions = {},
+) {
   const key = `${finish}${sway ? '-sway' : ''}${soft ? '-soft' : ''}${atlas ? `-${atlas.uuid}` : ''}${sheltered ? '-sheltered' : ''}${buried ? '-buried' : ''}`
   let found = materials.get(key)
   if (!found) {
@@ -124,7 +128,7 @@ export function finishMaterial(finish: Finish, sway = true, soft = false, atlas:
 function refinish(plant: THREE.Object3D, sway: boolean, sheltered: boolean) {
   plant.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.finish)
-      o.material = finishMaterial(o.material.userData.finish, sway, o.material.userData.soft, o.material.map, sheltered, o.material.userData.buried)
+      o.material = finishMaterial(o.material.userData.finish, { sway, soft: o.material.userData.soft, atlas: o.material.map, sheltered, buried: o.material.userData.buried })
   })
 }
 
@@ -137,7 +141,7 @@ export const shelterPlant = (plant: THREE.Object3D, sheltered: boolean) => refin
 export function posed(material: THREE.MeshStandardMaterial, pose: Pose) {
   const { finish, soft } = material.userData
   const copy = material.clone()
-  if (material === finishMaterial(finish, true, soft, material.map)) swaying(copy, pose)
+  if (material === finishMaterial(finish, { soft, atlas: material.map })) swaying(copy, pose)
   if (soft) softened(copy)
   return copy.map ? cutout(copy) : copy
 }
@@ -231,7 +235,7 @@ export function partsCache() {
 export function meshes(parts: Parts, soft = false, atlas: THREE.Texture | null = null) {
   const group = new THREE.Group()
   for (const [finish, geometry] of parts) {
-    const mesh = new THREE.Mesh(geometry, finishMaterial(finish, true, soft, atlas))
+    const mesh = new THREE.Mesh(geometry, finishMaterial(finish, { soft, atlas }))
     hold(mesh, parts)
     mesh.castShadow = true
     mesh.receiveShadow = true

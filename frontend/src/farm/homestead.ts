@@ -126,7 +126,7 @@ function planter(look: DoorLook) {
 function mesh(builder: Builder, sway: boolean) {
   const group = new THREE.Group()
   for (const [finish, geometry] of builder.geometries()) {
-    const part = new THREE.Mesh(geometry, finishMaterial(finish, sway))
+    const part = new THREE.Mesh(geometry, finishMaterial(finish, { sway }))
     part.castShadow = true
     part.receiveShadow = true
     group.add(part)
