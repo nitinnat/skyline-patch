@@ -2,7 +2,16 @@ import { useState } from 'react'
 import type { Quest, TodayOut, TodayPot } from '../api/types'
 import { CheckIcon, ChevronIcon, LeafIcon, QuestsIcon, SunIcon } from '../components/icons'
 import { Button, IconButton } from '../components/ui'
-import { type CareEvents, CoinPill, MarkBadge, QuestCard, questAnswers, useCare, useShelterAll } from '../garden/care'
+import {
+  type CareEvents,
+  CoinPill,
+  type Grouped,
+  MarkBadge,
+  QuestCard,
+  questAnswers,
+  useAnswerAll,
+  useCare,
+} from '../garden/care'
 import { count, plantNames } from '../labels'
 import { roundStops } from './round'
 
@@ -45,14 +54,45 @@ function OpenQuest({
   )
 }
 
-// The one answer for a night with several pots to shelter: the same pay as answering each, and skipping it is fine. The
-// pots it covers are listed in it, not again below, so it reads as one job.
 function chipLabel(plants: { name: string }[]) {
   const names = [...new Set(plants.map(({ name }) => name))]
   return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') || 'Pot'
 }
 
-function ShelterAll({
+// The one answer for several pots that want the same job: the same pay as answering each, and skipping it is fine. The
+// pots it covers are listed in it, not again below, so it reads as one job. Soil still wet stays an answer of the pot.
+interface Group {
+  least: number
+  title: (n: number, headline: string | null) => string
+  note: string
+  list: string
+  done: string
+}
+
+const GROUPS: Record<Grouped, Group> = {
+  protect: {
+    least: 2,
+    title: (n, headline) => {
+      const plants = `${n === 2 ? 'both' : `all ${n}`} tender plants`
+      return headline?.startsWith('Frost') ? `${headline}: shelter ${plants}` : `Shelter ${plants}`
+    },
+    note: 'Tap once when they are all covered.',
+    list: 'Pots to shelter',
+    done: 'Sheltered them all',
+  },
+  water: {
+    least: 3,
+    title: (n) => `Water all ${n} pots`,
+    note: 'Tap once when they are all watered. Found one still wet? Open it from its chip.',
+    list: 'Pots to water',
+    done: 'Watered them all',
+  },
+}
+
+const GROUPED: Grouped[] = ['protect', 'water']
+
+function AnswerAll({
+  kind,
   quests,
   headline,
   events,
@@ -60,6 +100,7 @@ function ShelterAll({
   onOpen,
   onFold,
 }: {
+  kind: Grouped
   quests: Quest[]
   headline: string | null
   events: CareEvents
@@ -67,9 +108,9 @@ function ShelterAll({
   onOpen: (potId: number) => void
   onFold: () => void
 }) {
-  const shelter = useShelterAll(events)
-  const plants = `${quests.length === 2 ? 'both' : `all ${quests.length}`} tender plants`
-  const title = headline?.startsWith('Frost') ? `${headline}: shelter ${plants}` : `Shelter ${plants}`
+  const all = useAnswerAll(kind, events)
+  const group = GROUPS[kind]
+  const title = group.title(quests.length, headline)
   return (
     <div
       role="group"
@@ -77,14 +118,14 @@ function ShelterAll({
       className="grid grid-cols-1 gap-3 rounded-card bg-cream p-3.5 shadow-card ring-1 ring-line animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none"
     >
       <div className="flex items-start gap-3">
-        <MarkBadge mark="protect" />
+        <MarkBadge mark={kind} />
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5 pt-0.5">
           <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
             {title}
             <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} />
           </p>
-          <p className="text-sm leading-snug text-ink-soft">Tap once when they are all covered.</p>
-          <ul aria-label="Pots to shelter" className="flex flex-wrap gap-1.5 pt-1.5">
+          <p className="text-sm leading-snug text-ink-soft">{group.note}</p>
+          <ul aria-label={group.list} className="flex flex-wrap gap-1.5 pt-1.5">
             {quests.map((quest) => {
               const pot = potOf(quest.pot_id)
               return (
@@ -101,9 +142,9 @@ function ShelterAll({
               )
             })}
           </ul>
-          {shelter.error && (
+          {all.error && (
             <p role="alert" className="text-sm leading-tight font-bold text-berry">
-              {shelter.error.message}
+              {all.error.message}
             </p>
           )}
         </div>
@@ -112,12 +153,12 @@ function ShelterAll({
         <Button
           look="primary"
           size="lg"
-          disabled={shelter.isPending}
-          onClick={(event) => shelter.mutate(event.currentTarget)}
+          disabled={all.isPending}
+          onClick={(event) => all.mutate({ questIds: quests.map(({ id }) => id), from: event.currentTarget })}
         >
-          Sheltered them all
+          {group.done}
         </Button>
-        <Button look="ghost" size="sm" disabled={shelter.isPending} onClick={onFold}>
+        <Button look="ghost" size="sm" disabled={all.isPending} onClick={onFold}>
           I'll do them one by one
         </Button>
       </div>
@@ -205,14 +246,14 @@ export function TodayPanel({
   onCollapse?: () => void
   onRound?: () => void
 }) {
-  const [folded, setFolded] = useState(false)
+  const [folded, setFolded] = useState<Grouped[]>([])
   const pots = today.areas.flatMap(({ pots }) => pots)
   const potOf = (id: number) => pots.find((pot) => pot.id === id)
   const open = today.quests.filter(({ status }) => status === 'open')
   const done = today.quests.filter(({ status }) => status === 'done')
-  const protects = open.filter(({ kind }) => kind === 'protect')
-  const together = protects.length > 1 && !folded
-  const listed = together ? open.filter(({ kind }) => kind !== 'protect') : open
+  const groups = GROUPED.map((kind) => ({ kind, quests: open.filter((quest) => quest.kind === kind) }))
+    .filter(({ kind, quests }) => quests.length >= GROUPS[kind].least && !folded.includes(kind))
+  const listed = open.filter((quest) => !groups.some(({ kind }) => kind === quest.kind))
   const resting = pots.filter(({ rest_reason }) => rest_reason)
   const earned = done.reduce((sum, quest) => sum + quest.reward_coins, 0)
   const total = today.quests.length
@@ -266,16 +307,18 @@ export function TodayPanel({
         </Button>
       )}
       {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
-      {together && (
-        <ShelterAll
-          quests={protects}
+      {groups.map(({ kind, quests }) => (
+        <AnswerAll
+          key={kind}
+          kind={kind}
+          quests={quests}
           headline={today.headline}
           events={events}
           potOf={potOf}
           onOpen={onOpen}
-          onFold={() => setFolded(true)}
+          onFold={() => setFolded((kinds) => [...kinds, kind])}
         />
-      )}
+      ))}
       {total + resting.length ? (
         <ul aria-label="Today's quests" className="grid gap-2">
           {listed.map((quest, index) => (

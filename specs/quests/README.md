@@ -26,7 +26,7 @@ Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then f
 
 - The rules. `sync` may ask for any set of slots at any time.
 - Water quests. They are answered from the pot by `water_pot`, which looks for today's open quest under the same quest lock and pays through the same `close_and_pay`.
-- Shelter all, `answer_all_protect`: several answers in one transaction.
+- Answering them all, `answer_all` (Shelter them all and Watered them all): several answers in one transaction. It locks the pots in id order, then each open quest, and answers each through `answer_quest` and `close_and_pay`, so each row takes the spec's `Answer` and `Pay` steps, and they all commit together. A second call finds the rows done and answers nothing.
 - A quest retargeted to another plant after its plant is removed.
 - The pot lock that `complete_quest` takes before the quest lock. It orders answers against removing the pot. The spec's quest lock stands for both.
 - `sync` as a transaction. It is one atomic step here, and only runs while no request holds a quest row.

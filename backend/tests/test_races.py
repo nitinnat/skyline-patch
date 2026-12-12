@@ -290,6 +290,75 @@ async def test_two_sheltering_them_all_at_once_pay_once(client, session, tender_
     assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in protects)
 
 
+async def todays_waters(client) -> list[dict]:
+    return [q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "water"]
+
+
+def water_all(client, waters: list[dict]):
+    return client.post("/api/quests/water/answer-all", json={"quest_ids": [q["id"] for q in waters]})
+
+
+async def test_one_watering_before_watering_them_all_is_paid_once(client, session, tender_pots, monkeypatch):
+    waters = await todays_waters(client)
+
+    one, every = await in_order(
+        session, Held(monkeypatch, "close_and_pay", actions),
+        client.post(f"/api/pots/{waters[1]['pot_id']}/water", json={"answer": "watered"}),
+        water_all(client, waters),
+    )
+
+    assert one.status_code == every.status_code == 200
+    assert one.json()["coins_earned"] == waters[1]["reward_coins"]
+    assert [row["quest_id"] for row in every.json()["answered"]] == [waters[0]["id"], waters[2]["id"]]
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in waters)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_one_watering_after_watering_them_all_is_logged_once_and_paid_nothing(
+    client, session, tender_pots, monkeypatch
+):
+    waters = await todays_waters(client)
+
+    every, one = await in_order(
+        session, Held(monkeypatch, "lock_pots", actions),
+        water_all(client, waters),
+        client.post(f"/api/pots/{waters[1]['pot_id']}/water", json={"answer": "watered"}),
+    )
+
+    assert (every.status_code, one.status_code) == (200, 200)
+    assert len(every.json()["answered"]) == 3
+    assert one.json()["coins_earned"] == 0 and one.json()["message"] == "Logged."
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in waters)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_two_waterings_of_them_all_at_once_pay_once(client, session, tender_pots):
+    waters = await todays_waters(client)
+
+    first, second = await asyncio.gather(water_all(client, waters), water_all(client, waters))
+
+    assert len(first.json()["answered"]) + len(second.json()["answered"]) == 3
+    assert await session.scalar(select(Garden.coins)) == sum(q["reward_coins"] for q in waters)
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 3
+
+
+async def test_watering_them_all_leaves_out_a_pot_whose_last_plant_was_removed_while_it_waited(
+    client, session, tender_pots, monkeypatch
+):
+    waters = await todays_waters(client)
+    plant_id = await session.scalar(select(Plant.id).where(Plant.pot_id == waters[2]["pot_id"]))
+
+    removed, every = await in_order(
+        session, Held(monkeypatch, "lock_pot"),
+        client.delete(f"/api/plants/{plant_id}", params={"reason": "died"}),
+        water_all(client, waters),
+    )
+
+    assert (removed.status_code, every.status_code) == (204, 200)
+    assert [row["quest_id"] for row in every.json()["answered"]] == [waters[0]["id"], waters[1]["id"]]
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 2
+
+
 async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
     client, session, garden, pot, plant, frosty_http, monkeypatch
 ):

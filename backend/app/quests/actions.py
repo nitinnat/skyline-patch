@@ -3,14 +3,14 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import Row, RowMapping, literal, select, update
+from sqlalchemy import ColumnElement, Row, RowMapping, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
 from app.quests.photos import MEDIA_URL, photo_url
 from app.quests.rules import DAY, rest_reason
-from app.quests.schemas import ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, PotPhotoOut, WaterIn
+from app.quests.schemas import ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, PotPhotoOut, WaterAllIn, WaterIn
 from app.quests.sync import WETTINGS, Synced
 
 logger = logging.getLogger(__name__)
@@ -28,11 +28,16 @@ NOTE_SAVED = "Thanks for looking. +{} coins. Your note is saved."
 LOGGED = "Logged."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."
-NOTHING_TO_SHELTER = "Nothing left to shelter."
 ANSWERS = {
+    QuestKind.water: {"watered": LogAction.watered},
     QuestKind.protect: {"done": LogAction.sheltered},
     QuestKind.bring_out: {"done": LogAction.unsheltered},
     QuestKind.look_in: {"looks_good": LogAction.looked_ok, "something_off": LogAction.looked_off},
+}
+# What answering them all says for each kind, and what it says when none is left open.
+ANSWER_ALL = {
+    QuestKind.protect: (CompleteIn(answer="done"), "Nothing left to shelter."),
+    QuestKind.water: (WaterIn(answer="watered"), "Nothing left to water."),
 }
 CHECK_BACK = {"better": LogAction.looked_better, "same": LogAction.looked_same, "worse": LogAction.looked_worse}
 
@@ -160,13 +165,16 @@ async def complete_quest(
     return await answer_quest(session, garden, synced, quest, body, now)
 
 
-async def answer_all_protect(session: AsyncSession, garden: Garden, synced: Synced, now: datetime) -> AnswerAllOut:
-    """Every open Protect quest of the day, each answered and paid as `complete_quest` would. The pots are locked
+async def answer_all(
+    session: AsyncSession, garden: Garden, synced: Synced, kind: QuestKind, now: datetime, *only: ColumnElement[bool]
+) -> AnswerAllOut:
+    """Every open quest of the kind today, each answered and paid as a single answer would be. The pots are locked
     before any quest, so a single answer that got its pot first has committed by the time its quest is read."""
+    body, nothing = ANSWER_ALL[kind]
     todays = (
         select(Quest)
         .where(Quest.garden_id == garden.id, Quest.day == synced.today)
-        .where(Quest.kind == QuestKind.protect, Quest.status == QuestStatus.open)
+        .where(Quest.kind == kind, Quest.status == QuestStatus.open, *only)
     )
     await lock_pots(session, list(await session.scalars(todays.with_only_columns(Quest.pot_id))))
     quests = await session.scalars(
@@ -174,9 +182,7 @@ async def answer_all_protect(session: AsyncSession, garden: Garden, synced: Sync
     )
     answered = [
         AnsweredOut(
-            quest_id=quest.id,
-            pot_id=quest.pot_id,
-            result=await answer_quest(session, garden, synced, quest, CompleteIn(answer="done"), now),
+            quest_id=quest.id, pot_id=quest.pot_id, result=await answer_quest(session, garden, synced, quest, body, now)
         )
         for quest in quests.all()
     ]
@@ -188,24 +194,33 @@ async def answer_all_protect(session: AsyncSession, garden: Garden, synced: Sync
         coins=coins,
         xp_earned=earned,
         xp=xp,
-        message=PAID.format(earned) if answered else NOTHING_TO_SHELTER,
+        message=PAID.format(earned) if answered else nothing,
     )
     logger.info(
-        "[answer_all] kind=protect quests=%s coins=%s xp=%s level=%s",
-        [row.quest_id for row in answered], earned, earned, result.level,
+        "[answer_all] kind=%s quests=%s coins=%s xp=%s level=%s",
+        kind, [row.quest_id for row in answered], earned, earned, result.level,
     )
     return result
 
 
+async def answer_all_water(
+    session: AsyncSession, garden: Garden, synced: Synced, body: WaterAllIn, now: datetime
+) -> AnswerAllOut:
+    """Only the quests asked for. A pot whose last plant has gone is left out, as `water_pot` refuses it; the check
+    runs after the pot locks, which removing a plant takes too."""
+    live = select(Plant.id).where(Plant.pot_id == Quest.pot_id, Plant.removed_at.is_(None)).exists()
+    return await answer_all(session, garden, synced, QuestKind.water, now, Quest.id.in_(body.quest_ids), live)
+
+
 async def answer_quest(
-    session: AsyncSession, garden: Garden, synced: Synced, quest: Quest, body: CompleteIn, now: datetime
+    session: AsyncSession, garden: Garden, synced: Synced, quest: Quest, body: CompleteIn | WaterIn, now: datetime
 ) -> ActionOut:
     action = answers_for(quest)[body.answer]
     plant_id = None
     if quest.kind is QuestKind.look_in:
         plant_id = quest.plant_id
         await session.execute(update(Plant).where(Plant.id == plant_id).values(last_looked_on=synced.today))
-    else:
+    elif quest.kind is not QuestKind.water:
         await session.execute(
             update(Pot).where(Pot.id == quest.pot_id).values(sheltered=action is LogAction.sheltered)
         )

@@ -427,6 +427,82 @@ async def test_sheltering_them_all_leaves_other_quests_open(client, session, ten
     assert {q["kind"] for q in quests if q["status"] == "open"} == {"water", "look_in"}
 
 
+async def open_waters(client) -> list[dict]:
+    quests = (await client.get("/api/today")).json()["quests"]
+    return [quest for quest in quests if quest["kind"] == "water" and quest["status"] == "open"]
+
+
+async def water_all(client, quests: list[dict]):
+    return await client.post("/api/quests/water/answer-all", json={"quest_ids": [quest["id"] for quest in quests]})
+
+
+async def test_watering_them_all_pays_what_each_watered_answer_would(client, session, tender_pots):
+    waters = await open_waters(client)
+    owed = sum(quest["reward_coins"] for quest in waters)
+
+    r = (await water_all(client, waters)).json()
+
+    assert len(waters) == 3
+    assert [(row["quest_id"], row["pot_id"]) for row in r["answered"]] == [(q["id"], q["pot_id"]) for q in waters]
+    assert [row["result"]["coins_earned"] for row in r["answered"]] == [q["reward_coins"] for q in waters]
+    assert r["coins_earned"] == r["xp_earned"] == owed == await coins(session)
+    assert r["message"] == f"Nice work. +{owed} coins."
+    assert sorted(await logs(session)) == sorted((LogAction.watered, q["pot_id"], None, q["id"], None) for q in waters)
+    assert list(await session.scalars(select(Pot.interval_factor))) == [1.0, 1.0, 1.0]
+    assert list(await session.scalars(select(Pot.sheltered))) == [False, False, False]
+    assert await open_waters(client) == []
+    assert {q["kind"] for q in (await client.get("/api/today")).json()["quests"] if q["status"] == "open"} == {
+        "protect", "look_in"
+    }
+
+
+async def test_watering_them_all_skips_a_pot_already_watered_on_its_own(client, session, tender_pots):
+    waters = await open_waters(client)
+    await water(client, pot_id=waters[1]["pot_id"])
+    one = await coins(session)
+
+    r = (await water_all(client, waters)).json()
+
+    assert [row["quest_id"] for row in r["answered"]] == [waters[0]["id"], waters[2]["id"]]
+    assert one + r["coins_earned"] == sum(q["reward_coins"] for q in waters) == await coins(session)
+    assert len(await logs(session)) == 3
+
+
+async def test_watering_them_all_again_answers_nothing_and_pays_nothing(client, session, tender_pots):
+    waters = await open_waters(client)
+    first = (await water_all(client, waters)).json()
+
+    r = await water_all(client, waters)
+
+    assert r.status_code == 200
+    assert r.json()["answered"] == [] and r.json()["coins_earned"] == 0 and r.json()["xp_earned"] == 0
+    assert r.json()["coins"] == first["coins"] == await coins(session)
+    assert r.json()["message"] == "Nothing left to water."
+    assert len(await logs(session)) == 3
+
+
+async def test_watering_them_all_answers_only_the_garden_s_open_water_quests_it_was_given(client, session, tender_pots):
+    waters = await open_waters(client)
+    protect = await open_quest(client, "protect")
+
+    r = (await water_all(client, [waters[0], protect, {"id": 999_999}])).json()
+
+    assert [row["quest_id"] for row in r["answered"]] == [waters[0]["id"]]
+    assert [q["id"] for q in await open_waters(client)] == [q["id"] for q in waters[1:]]
+    assert (await open_quest(client, "protect"))["id"] == protect["id"]
+    assert await coins(session) == waters[0]["reward_coins"]
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"quest_ids": []}, {"quest_ids": [0]}, {"quest_ids": ["one"]}, {"quest_ids": list(range(1, 202))}]
+)
+async def test_watering_them_all_refuses_a_malformed_list(client, session, tender_pots, body):
+    r = await client.post("/api/quests/water/answer-all", json=body)
+
+    assert r.status_code == 422
+    assert await coins(session) == 0 and await logs(session) == []
+
+
 async def test_protect_on_a_pot_already_sheltered_by_hand_is_closed(client, session, pot, plant, frosty_http):
     protect = await open_quest(client, "protect")
     await client.patch(f"/api/pots/{pot.id}", json={"sheltered": True})

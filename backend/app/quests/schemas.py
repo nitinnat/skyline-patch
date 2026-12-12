@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, computed_field
 
@@ -119,6 +119,12 @@ class TodayOut(Out):
 class WaterIn(BaseModel):
     answer: Literal["watered", "soil_wet"]
     note: Note | None = None
+
+
+class WaterAllIn(BaseModel):
+    """The water quests the gardener saw on the card, so a pot that came due since is not logged as watered."""
+
+    quest_ids: Annotated[list[Annotated[int, Field(gt=0)]], Field(min_length=1, max_length=200)]
 
 
 class CompleteIn(BaseModel):

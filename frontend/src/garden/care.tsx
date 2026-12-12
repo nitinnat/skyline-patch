@@ -139,21 +139,27 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
   })
 }
 
-// Every open Protect quest in one answer; each pot is still paid as its own quest.
-export function useShelterAll(events: CareEvents) {
+export type Grouped = 'protect' | 'water'
+
+const ANSWER_ALL: Record<Grouped, { send: (questIds: number[]) => Promise<AnswerAllOut>; care: CareAction }> = {
+  protect: { send: () => api.shelterAll(), care: 'sheltered' },
+  water: { send: api.waterAll, care: 'watered' },
+}
+
+// Every open quest of the kind in one answer; each pot is still paid as its own quest.
+export function useAnswerAll(kind: Grouped, events: CareEvents) {
   const client = useQueryClient()
   const dip = useSheetDip()
-  return useMutation<AnswerAllOut, Error, Element>({
-    mutationFn: api.shelterAll,
+  const { send, care } = ANSWER_ALL[kind]
+  return useMutation<AnswerAllOut, Error, { questIds: number[]; from: Element }>({
+    mutationFn: ({ questIds }) => send(questIds),
     onMutate: () => {
-      play('shelter')
+      play(SOUNDS[kind] ?? 'tap')
       buzz(10)
     },
-    onSuccess: (result, from) => {
+    onSuccess: (result, { from }) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
-      rewarded(result, potIds, from, events, dip, () =>
-        bridge.emit('quests-answered', { potIds, kind: 'protect', care: 'sheltered' }),
-      )
+      rewarded(result, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
       return Promise.all([
         invalidateCoinsAndQuests(client),
         ...potIds.map((potId) => invalidateHistory(client, potId)),
