@@ -148,13 +148,15 @@ export function balconyFloor(kit: YardKit, yards: Yard[]) {
 }
 
 // The authored gate, and the yard's name painted by `sign` on the board beside the path, on the side away from any door.
+// The board stands just outside the railing, so its legs do not read as the railing's posts.
 export function authoredGate(kit: YardKit, name: string, sign: Sign, side: 1 | -1) {
   const group = new THREE.Group()
   const x = side * 2.05
+  const back = -0.4
   const stand = new THREE.Mesh(kit.stand, TINT)
-  stand.position.x = x
+  stand.position.set(x, 0, back)
   const board = new THREE.Group()
-  board.position.set(x, 1.05, 0)
+  board.position.set(x, 1.05, back)
   board.rotation.x = -0.45
   board.add(new THREE.Mesh(kit.board, TINT))
   const { x: w, y: h } = kit.plate.getSize(new THREE.Vector3())

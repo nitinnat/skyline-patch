@@ -30,7 +30,7 @@ window.matchMedia = (query: string) =>
     removeListener() {},
   })
 Element.prototype.scrollIntoView = () => {}
-Object.defineProperty(document, 'fonts', { value: { load: async () => [] } })
+Object.defineProperty(document, 'fonts', { value: { load: async () => [], check: () => true } })
 Element.prototype.animate = vi.fn().mockReturnValue({ cancel() {} })
 
 let unhandled = 0

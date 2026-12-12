@@ -6,37 +6,51 @@ const FACE = '"Fraunces Variable", Georgia, serif'
 const WEIGHT = 600
 const WIDE = 1024
 
-// Settles once the game's display face is ready to paint signs with, so no sign is painted in a stand-in face.
-export const loadLettering = () => document.fonts.load(`${WEIGHT} 64px ${FACE}`).then(() => undefined)
-
 const fontOf = (size: number) => `${WEIGHT} ${size}px ${FACE}`
 
+type Measure = Pick<CanvasRenderingContext2D, 'font'> & { measureText: (text: string) => { width: number } }
+
+// Settles once the game's display face has its Latin letters, so the first signs are not painted in a stand-in face.
+export const loadLettering = () => document.fonts.load(fontOf(64)).then(() => undefined)
+
 // The largest size from `most` down to `least` at which every line fits `room`, or `least`.
-function fit(context: CanvasRenderingContext2D, lines: string[], room: number, most: number, least: number) {
+function fit(context: Measure, lines: string[], room: number, most: number, least: number) {
   let size = Math.round(most)
   context.font = fontOf(size)
   while (size > least && lines.some((line) => context.measureText(line).width > room)) context.font = fontOf((size -= 2))
   return size
 }
 
-// `text` cut short with an ellipsis where it would run past `room`.
-function clipped(context: CanvasRenderingContext2D, text: string, room: number) {
-  let line = text
-  while (line.length > 1 && context.measureText(`${line}…`).width > room) line = line.slice(0, -1).trimEnd()
-  return line === text ? text : `${line}…`
+const graphemes = (text: string) => Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), ({ segment }) => segment)
+
+// `text` cut short with an ellipsis where it would run past `room`, never inside a letter, accent or emoji.
+function clipped(context: Measure, text: string, room: number) {
+  if (context.measureText(text).width <= room) return text
+  const marks = graphemes(text)
+  const head = (n: number) => `${marks.slice(0, n).join('').trimEnd()}…`
+  let n = marks.length - 1
+  while (n > 1 && context.measureText(head(n)).width > room) n--
+  return head(n)
 }
 
-// A name on one line when it fits large, else on two broken at the space nearest its middle, and any line still too
-// long at the smallest size ends in an ellipsis.
-function layout(context: CanvasRenderingContext2D, text: string, room: number, tall: number) {
+// A name on one line when it fits large, else on two broken at the space that best balances them. When that still
+// runs past `room` at the smallest size, the first line takes as many whole words as fit, or as many letters when its
+// first word alone is too wide, and the rest goes on the second, which ends in an ellipsis if it is still too long.
+export function layout(context: Measure, text: string, room: number, tall: number) {
   const one = fit(context, [text], room, tall * 0.62, tall * 0.4)
-  if (context.measureText(text).width <= room) return { lines: [text], size: one }
-  const middle = text.length / 2
-  const spaces = [...text].flatMap((char, i) => (char === ' ' ? [i] : []))
-  const cut = spaces.length ? spaces.reduce((best, i) => (Math.abs(i - middle) < Math.abs(best - middle) ? i : best)) : Math.ceil(middle)
-  const halves = [text.slice(0, cut).trim(), text.slice(cut).trim()]
-  const size = fit(context, halves, room, tall * 0.4, tall * 0.3)
-  return { lines: halves.map((line) => clipped(context, line, room)), size }
+  const wide = (line: string) => context.measureText(line).width
+  if (wide(text) <= room) return { lines: [text], size: one }
+  const words = text.match(/\S+\s*/g) ?? [text]
+  const split = (pieces: string[], cut: number) => [pieces.slice(0, cut).join('').trim(), pieces.slice(cut).join('').trim()]
+  const cuts = words.slice(1).map((_, i) => split(words, i + 1))
+  const balanced = cuts.reduce<string[]>((best, cut) => (Math.max(...cut.map(wide)) < Math.max(...best.map(wide)) ? cut : best), [text])
+  const size = fit(context, balanced, room, tall * 0.4, tall * 0.3)
+  if (balanced.every((line) => wide(line) <= room)) return { lines: balanced, size }
+  const pieces = wide(words[0].trim()) <= room ? words : graphemes(text)
+  let cut = 1
+  while (wide(pieces.slice(0, cut + 1).join('').trim()) <= room) cut++
+  const [first, rest] = split(pieces, cut)
+  return { lines: [first, clipped(context, rest, room)], size }
 }
 
 function paint(context: CanvasRenderingContext2D, text: string, width: number, height: number) {
@@ -77,8 +91,16 @@ export function signMaker(boards: THREE.MeshStandardMaterial[]): Sign {
     canvas.width = WIDE
     canvas.height = Math.round((WIDE * h) / w)
     const context = canvas.getContext('2d')
-    if (context) paint(context, text, canvas.width, canvas.height)
     const texture = new THREE.CanvasTexture(canvas)
+    if (context) {
+      paint(context, text, canvas.width, canvas.height)
+      // A name with letters from another of the face's subsets is painted again once those letters arrive.
+      if (!document.fonts.check(fontOf(64), text))
+        void document.fonts.load(fontOf(64), text).then(() => {
+          paint(context, text, canvas.width, canvas.height)
+          texture.needsUpdate = true
+        })
+    }
     texture.colorSpace = THREE.SRGBColorSpace
     texture.anisotropy = 4
     const board = new THREE.MeshStandardMaterial({
