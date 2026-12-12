@@ -184,7 +184,7 @@ test('the way out is placed over the front door, and hidden while arranging', ()
   const door = vi.fn()
   offs.push(bridge.on('door-at', door))
   run(scene, 1)
-  expect(door).toHaveBeenLastCalledWith({ x: expect.any(Number), y: expect.any(Number), angle: null })
+  expect(door).toHaveBeenLastCalledWith({ x: expect.any(Number), y: expect.any(Number), angle: null, clear: { left: 0, right: 800, top: 0, bottom: 600 } })
 
   scene.setArranging(true)
   run(scene, 0.1)
@@ -203,7 +203,7 @@ test('with a sheet over the door, the way out is pinned to the edge of the view 
   run(scene, 1)
 
   const at = door.mock.lastCall?.[0]
-  expect(at).toEqual({ x: expect.any(Number), y: expect.any(Number), angle: expect.any(Number) })
+  expect(at).toEqual({ x: expect.any(Number), y: expect.any(Number), angle: expect.any(Number), clear: { left: 0, right: 800, top: 0, bottom: 120 } })
   expect(at?.y).toBeLessThanOrEqual(120)
 })
 
@@ -678,6 +678,24 @@ test('arranging, a piece dragged to free floor asks to be saved there, and one l
   run(scene, 2)
   expect(drops).toHaveBeenCalledOnce()
   expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(true)
+})
+
+test('arranging, a dropped piece whose save is refused glides back to where it stood, and the spot it was dropped on stays free', () => {
+  const { scene, stage } = mount()
+  run(scene, 1)
+  scene.setArranging(true)
+  expect(scene.grab(...screenOf(stage, 2.5, 0.4, 3.5))).toBe(true)
+  scene.drag(...screenOf(stage, 5.5, 0, 2.5))
+  scene.drop(true)
+  const at = { x: 5, y: 2, turns: 1 }
+  scene.setFurnishMode({ id: 1, turns: 1, at })
+
+  scene.furnishRefused(1)
+  scene.setFurnishMode(null)
+  run(scene, 2)
+
+  expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(false)
+  expect(scene.grab(...screenOf(stage, 2.5, 0.4, 3.5))).toBe(true)
 })
 
 test('arranging, a slim plant stand is picked by a tap a little beside it, as a chair would be', () => {

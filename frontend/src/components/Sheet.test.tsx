@@ -107,6 +107,19 @@ test('a reward inside a sheet dips that sheet for a moment, then it rises back',
   vi.useRealTimers()
 })
 
+test('a compact phone sheet tells the farm it covers only its compact height, so the farm stays in view above it', () => {
+  const cover = covers()
+  document.documentElement.style.fontSize = '16px'
+  render(
+    <Sheet title="Weather" snap compact="17rem" onCover={cover} onClose={() => {}}>
+      <p>Clear</p>
+    </Sheet>,
+  )
+
+  expect(cover).toHaveBeenLastCalledWith({ bottom: 272, right: 0 })
+  document.documentElement.style.fontSize = ''
+})
+
 function Step() {
   const raise = useSheetRaise()
   useEffect(raise, [raise])
