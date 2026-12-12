@@ -14,6 +14,14 @@ export interface ViewInset {
   bottom: number
 }
 
+// A box on screen, in client pixels.
+export interface ScreenBox {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
 // The gap the HUD leaves open at the top of the screen, from its top edge down to `bottom`, in client pixels.
 export interface SkyGap {
   left: number
@@ -117,6 +125,7 @@ type Events = {
   'leave-building': null
   'door-at': { x: number; y: number; angle: number | null } | null
   'doors-at': Point[]
+  'yards-at': ScreenBox[]
   'walk-out': null
   'place-changed': Place
   'set-furnish-mode': FurnishMode | null
@@ -206,6 +215,7 @@ const listeners: Listeners = {
   'leave-building': new Set(),
   'door-at': new Set(),
   'doors-at': new Set(),
+  'yards-at': new Set(),
   'walk-out': new Set(),
   'place-changed': new Set(),
   'set-furnish-mode': new Set(),
