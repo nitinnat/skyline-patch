@@ -1,3 +1,4 @@
+import logging
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import date, datetime
@@ -6,14 +7,19 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import Date, Row, cast, func, literal_column, or_, select
+from sqlalchemy import Date, Row, cast, func, literal_column, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.garden.growth import grows
 from app.garden.schemas import PlantLook
-from app.models import Area, CareLog, Garden, LogAction, Plant, Pot, Stage
+from app.journal.service import STAGE_LOGS
+from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Stage
 from app.quests.photos import photo_url
 from app.season import Season, season_on, season_start
+
+
+logger = logging.getLogger(__name__)
 
 
 class HarvestedPlant(PlantLook):
@@ -143,6 +149,7 @@ class AlbumPhoto(BaseModel):
     url: str
     thumb_url: str
     day: date
+    stage: Stage | None
     plant: Named | None
     area: Named | None
 
@@ -172,14 +179,31 @@ LONE_PLANT = (
 )
 
 
+def photo_stage(row: Row) -> Stage | None:
+    if row.before_action is LogAction.sown:
+        return Stage.seedling
+    if row.before_action is not None:
+        return Stage(row.before_note) if row.before_note in Stage else None
+    if row.after_note not in Stage:
+        return None
+
+    # Growth can skip stages. The next destination tells us the earlier stage only when one transition fits.
+    after = Stage(row.after_note)
+    grew = row.after_action is LogAction.grew
+    possible = [stage for stage in Stage if stage is not after and grows(stage, after) == grew]
+    return possible[0] if len(possible) == 1 else None
+
+
 # Every photo the gardener took in the garden, newest first, whether its plant still grows or not.
 async def read_photos(
     session: AsyncSession, garden: Garden, offset: int, limit: int, plant_id: int | None, area_id: int | None
 ) -> PhotosOut:
+    logger.debug("[read_photos] garden=%s offset=%s limit=%s plant=%s area=%s",
+                 garden.id, offset, limit, plant_id, area_id)
     zone = ZoneInfo(garden.timezone)
     shots = (
         select(
-            CareLog.id, CareLog.photo_path, CareLog.created_at,
+            CareLog.id, CareLog.photo_path, CareLog.created_at, CareLog.plant_id.label("named_plant_id"),
             func.coalesce(CareLog.plant_id, LONE_PLANT).label("plant_id"), Pot.area_id,
         )
         .outerjoin(Pot, Pot.id == CareLog.pot_id)
@@ -187,7 +211,10 @@ async def read_photos(
         .subquery()
     )
     page = (
-        select(shots, Plant.name.label("plant_name"), Area.name.label("area_name"))
+        select(
+            shots, Plant.name.label("plant_name"), Plant.created_at.label("plant_created_at"),
+            Area.name.label("area_name"), Area.kind.label("area_kind"),
+        )
         .outerjoin(Plant, Plant.id == shots.c.plant_id)
         .outerjoin(Area, Area.id == shots.c.area_id)
         .order_by(shots.c.created_at.desc(), shots.c.id.desc())
@@ -198,13 +225,57 @@ async def read_photos(
         page = page.where(shots.c.plant_id == plant_id)
     if area_id is not None:
         page = page.where(shots.c.area_id == area_id)
-    rows = (await session.execute(page)).all()
+    page = page.subquery()
+    shot_order = tuple_(page.c.created_at, page.c.id)
+    log_order = tuple_(CareLog.created_at, CareLog.id)
+    history = (
+        select(CareLog.action, CareLog.note)
+        .where(CareLog.garden_id == garden.id, CareLog.plant_id == page.c.plant_id)
+        .correlate(page)
+    )
+    moved_later = history.where(
+        CareLog.action.in_((LogAction.potted_up, LogAction.planted_out)), log_order > shot_order,
+    ).exists()
+    # A tray's past occupants can include plants that have moved out or been split. A destination pot's
+    # current occupant may have arrived after the photo. Keep the album's attribution, but don't infer a stage.
+    named_photo = page.c.named_plant_id.is_not(None)
+    stage_owner = or_(
+        named_photo,
+        (page.c.area_kind != AreaKind.nursery) & ~moved_later,
+    )
+    before = (
+        history.where(CareLog.action.in_((*STAGE_LOGS, LogAction.sown)), log_order < shot_order)
+        .order_by(CareLog.created_at.desc(), CareLog.id.desc())
+        .limit(1)
+        .lateral()
+    )
+    after = (
+        history.where(CareLog.action.in_(STAGE_LOGS), log_order > shot_order)
+        .order_by(CareLog.created_at, CareLog.id)
+        .limit(1)
+        .lateral()
+    )
+    rows = (
+        await session.execute(
+            select(
+                page, before.c.action.label("before_action"), before.c.note.label("before_note"),
+                after.c.action.label("after_action"), after.c.note.label("after_note"),
+            )
+            .select_from(
+                page.outerjoin(before, stage_owner).outerjoin(
+                    after, stage_owner & before.c.action.is_(None) & or_(named_photo, page.c.plant_created_at.is_not(None)),
+                )
+            )
+            .order_by(page.c.created_at.desc(), page.c.id.desc())
+        )
+    ).all()
     plants = await session.execute(
         select(Plant.id, Plant.name).where(Plant.id.in_(select(shots.c.plant_id))).order_by(func.lower(Plant.name), Plant.id)
     )
     areas = await session.execute(
         select(Area.id, Area.name).where(Area.id.in_(select(shots.c.area_id))).order_by(Area.sort_order, Area.id)
     )
+    logger.debug("[read_photos] garden=%s returned=%s more=%s", garden.id, min(len(rows), limit), len(rows) > limit)
     return PhotosOut(
         photos=[
             AlbumPhoto(
@@ -212,6 +283,7 @@ async def read_photos(
                 url=photo_url(row.photo_path),
                 thumb_url=f"{photo_url(row.photo_path)}?thumb=1",
                 day=row.created_at.astimezone(zone).date(),
+                stage=photo_stage(row),
                 plant=named(row.plant_id, row.plant_name),
                 area=named(row.area_id, row.area_name),
             )

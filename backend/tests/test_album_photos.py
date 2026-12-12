@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 from sqlalchemy import event
 
-from app.models import Area, CareLog, LogAction, Plant, Pot, PotSize, Stage, Sun
+from app.models import Area, AreaKind, CareLog, LogAction, Plant, Pot, PotSize, Stage, Sun
 from tests.conftest import DEFAULT_NOW
 from tests.photos import NONE, ORIENTATION, metadata, upright_size
 from tests.test_journal import at, log, photo
@@ -19,9 +19,9 @@ async def photos(client, **params) -> dict:
     return r.json()
 
 
-def shot(name: str, day: str, plant: dict | None, area: dict | None) -> dict:
+def shot(name: str, day: str, plant: dict | None, area: dict | None, stage: Stage | None = None) -> dict:
     url = f"/media/{photo(name)}"
-    return {"url": url, "thumb_url": f"{url}?thumb=1", "day": day, "plant": plant, "area": area}
+    return {"url": url, "thumb_url": f"{url}?thumb=1", "day": day, "plant": plant, "area": area, "stage": stage}
 
 
 def shown(body: dict) -> list[dict]:
@@ -42,10 +42,12 @@ async def test_every_photo_of_the_garden_newest_first_with_its_plant_and_area(
 ):
     plant.created_at = at(date(2025, 1, 1))
     await session.commit()
+    await log(session, pot, LogAction.stage_changed, at(date(2025, 3, 1)), plant, Stage.growing)
     await log(session, pot, LogAction.photo, at(date(2025, 3, 2)), plant, photo=photo("a"))
     await log(session, pot, LogAction.photo, at(date(2025, 5, 9)), photo=photo("b"))
     await log(session, other_pot, LogAction.photo, at(date(2025, 7, 4)), photo=photo("c"))
     await log(session, pot, LogAction.watered, at(date(2025, 7, 5)))
+    plant.stage = Stage.dormant
     plant.removed_at, plant.removed_reason = at(date(2025, 8, 1)), "removed"
     await session.commit()
 
@@ -54,8 +56,8 @@ async def test_every_photo_of_the_garden_newest_first_with_its_plant_and_area(
     basil, balcony = {"id": plant.id, "name": "basil"}, {"id": area.id, "name": "Balcony"}
     assert shown(body) == [
         shot("c", "2025-07-04", None, balcony),
-        shot("b", "2025-05-09", basil, balcony),
-        shot("a", "2025-03-02", basil, balcony),
+        shot("b", "2025-05-09", basil, balcony, Stage.growing),
+        shot("a", "2025-03-02", basil, balcony, Stage.growing),
     ]
     assert (body["next_offset"], body["plants"], body["areas"]) == (None, [basil], [balcony])
 
@@ -66,9 +68,60 @@ async def test_a_pot_photo_names_a_plant_only_when_it_was_the_one_plant_on_the_p
     plant.created_at = at(date(2025, 1, 1))
     await session.commit()
     await log(session, pot, LogAction.photo, at(date(2025, 5, 1)), photo=photo("a"))
+    await log(session, pot, LogAction.grew, at(date(2025, 6, 1)), plant, Stage.blooming)
     await log(session, pot, LogAction.photo, at(date(2025, 6, 2)), photo=photo("b"))
 
-    assert [p["plant"] for p in (await photos(client))["photos"]] == [None, {"id": plant.id, "name": "basil"}]
+    shots = (await photos(client))["photos"]
+    assert [(p["plant"], p["stage"]) for p in shots] == [(None, None), ({"id": plant.id, "name": "basil"}, None)]
+
+
+@pytest.mark.parametrize(
+    ("action", "destination", "earlier"),
+    [
+        (LogAction.grew, Stage.seedling, Stage.dormant),
+        (LogAction.grew, Stage.blooming, None),
+        (LogAction.stage_changed, Stage.growing, Stage.blooming),
+        (LogAction.stage_changed, Stage.dormant, None),
+    ],
+)
+async def test_stage_uses_log_order_and_only_reverses_unambiguous_changes(
+    client, session, garden, pot, plant, action, destination, earlier,
+):
+    when = at(date(2025, 6, 1))
+    await log(session, pot, LogAction.photo, when, plant, photo=photo("a"))
+    await log(session, pot, action, when, plant, destination)
+    await log(session, pot, LogAction.photo, when, plant, photo=photo("b"))
+    await log(session, pot, LogAction.stage_changed, when, plant, Stage.seedling)
+
+    first = await photos(client, limit=1)
+    second = await photos(client, limit=1, offset=first["next_offset"])
+    assert [(page["photos"][0]["url"], page["photos"][0]["stage"]) for page in (first, second)] == [
+        (f"/media/{photo('b')}", destination), (f"/media/{photo('a')}", earlier),
+    ]
+
+
+async def test_a_sown_plants_stage_follows_named_photos_but_not_ambiguous_pot_photos(
+    client, session, garden, pot, other_pot, plant,
+):
+    tray_area = Area(garden_id=garden.id, name="Nursery", width_ft=4, depth_ft=4, sun=Sun.S, rain_reaches=True,
+                     sort_order=1, kind=AreaKind.nursery)
+    session.add(tray_area)
+    await session.flush()
+    pot.area_id = tray_area.id
+    plant.created_at = at(date(2025, 5, 1))
+    await session.commit()
+    await log(session, pot, LogAction.sown, plant.created_at, plant)
+    await log(session, pot, LogAction.photo, at(date(2025, 5, 2)), plant, photo=photo("a"))
+    await log(session, pot, LogAction.photo, at(date(2025, 5, 2)), photo=photo("b"))
+    await log(session, other_pot, LogAction.photo, at(date(2025, 5, 3)), photo=photo("c"))
+    plant.pot_id = other_pot.id
+    await log(session, other_pot, LogAction.potted_up, at(date(2025, 5, 4)), plant)
+    await log(session, other_pot, LogAction.photo, at(date(2025, 5, 5)), photo=photo("d"))
+
+    assert [(p["url"], p["stage"]) for p in (await photos(client))["photos"]] == [
+        (f"/media/{photo('d')}", Stage.seedling), (f"/media/{photo('c')}", None),
+        (f"/media/{photo('b')}", None), (f"/media/{photo('a')}", Stage.seedling),
+    ]
 
 
 async def test_photos_page_by_a_bounded_limit(client, session, garden, pot, plant):
@@ -83,6 +136,7 @@ async def test_photos_page_by_a_bounded_limit(client, session, garden, pot, plan
         ["2025-01-05", "2025-01-04"], ["2025-01-03", "2025-01-02"], ["2025-01-01"],
     ]
     assert (first["next_offset"], second["next_offset"], last["next_offset"]) == (2, 4, None)
+    assert all(p["stage"] is None for page in (first, second, last) for p in page["photos"])
 
 
 @pytest.mark.parametrize(
