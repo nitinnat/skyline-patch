@@ -171,10 +171,12 @@ function ripples(count: number) {
 }
 
 const SNOW_COVER = `#include <normal_fragment_maps>
-vec3 snowUp = inverseTransformDirection(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), viewMatrix);
+vec3 snowFace = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+vec3 snowUp = inverseTransformDirection(snowFace, viewMatrix);
 float snowCover = uSnowCover * uSnowDepth * smoothstep(uSnowFloor, 0.8, snowUp.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), snowCover);
-roughnessFactor = mix(roughnessFactor, 0.9, snowCover);`
+roughnessFactor = mix(roughnessFactor, 0.9, snowCover);
+normal = normalize(mix(normal, snowFace, snowCover));`
 
 const snowCover = { value: 0 }
 // Lying snow covers this share of a surface's colour, so a plant or a pot still reads under it, on faces from FLOOR up
@@ -189,7 +191,8 @@ const dusted = new WeakSet<THREE.Material>()
 // picture of the same thing, a sheet's thumbnail or a room, and those draw it clear. Glass and water are left open,
 // but a see-through layer of ground, flagged `userData.ground`, takes snow like the ground under it. Snow lies on the
 // faces that look up at the sky, read from the triangles themselves: authored foliage carries normals that point out
-// of the plant's mass, and a bed of it read as bare.
+// of the plant's mass, and a bed of it read as bare. For the same reason the snow takes the light as the face it lies
+// on does: lit by those normals, a bed of upright leaves lay grey under it beside the white lettuce.
 function dust(material: THREE.MeshStandardMaterial) {
   if (dusted.has(material)) return
   dusted.add(material)
