@@ -6,7 +6,7 @@ import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
-import { acquireVisitor } from './visitorModels'
+import { visitorAsset } from './visitorModels'
 import { type Body, VISITORS } from './visitors'
 
 const after = (seconds: number) => runMotion(now() + seconds)
@@ -29,11 +29,7 @@ function visitorModels(found = true) {
   ))
 }
 
-async function modelsSettled() {
-  const leases = VISITORS.map(({ key }) => acquireVisitor(key))
-  await Promise.all(leases.map(({ ready }) => ready))
-  for (const lease of leases) lease.release()
-}
+const modelsSettled = () => Promise.all(VISITORS.map(({ key }) => visitorAsset(key)))
 
 const BODIES = new Map(VISITORS.map(({ key, body }) => [key, body]))
 
@@ -114,25 +110,10 @@ test('a level burst sparkles around the hero and then cleans up', () => {
   expect(hero.children).toEqual([body])
 })
 
-test('wildlife draws its creatures on the motion runner and leaves nothing behind when disposed', async () => {
-  visitorModels()
-  const scene = new THREE.Scene()
-  const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
-  const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
-    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
-  })
-  await modelsSettled()
-  for (let t = 0.1; t < 3; t += 0.1) after(t)
-  expect(drawn(life)).toEqual({ butterfly: 4, bee: 3, bird: 2 })
-  expect(after(0)).toBe(true)
-  life.dispose()
-  expect(after(0)).toBe(false)
-  expect(scene.children).toEqual([])
-})
-
+// The page keeps every model it loads, so these run before any test loads them, the failure first.
 test.each([
-  ['is still loading', true],
   ['failed to load', false],
+  ['is still loading', true],
 ])('a visitor whose model %s is on the farm but shows nothing', async (_why, found) => {
   visitorModels(found)
   const scene = new THREE.Scene()
@@ -151,6 +132,22 @@ test.each([
   expect(meshes).toEqual([])
   await modelsSettled()
   life.dispose()
+})
+
+test('wildlife draws its creatures on the motion runner and leaves nothing behind when disposed', async () => {
+  visitorModels()
+  const scene = new THREE.Scene()
+  const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
+  const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
+  })
+  await modelsSettled()
+  for (let t = 0.1; t < 3; t += 0.1) after(t)
+  expect(drawn(life)).toEqual({ butterfly: 4, bee: 3, bird: 2 })
+  expect(after(0)).toBe(true)
+  life.dispose()
+  expect(after(0)).toBe(false)
+  expect(scene.children).toEqual([])
 })
 
 test('on a day too cold for insects only the birds come out', async () => {

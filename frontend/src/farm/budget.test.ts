@@ -16,7 +16,7 @@ import * as wildlife from '../world/flock'
 import { VISITORS } from '../world/visitors'
 import { plantModelReady, textureDecoder } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
-import { acquireVisitor } from '../world/visitorModels'
+import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { buildingModelReady } from './buildingModels'
 import { FarmScene3D } from './FarmScene3D'
@@ -165,11 +165,10 @@ async function measure(
   }))
   server.use(treeFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
-  const leases = VISITORS.map(({ key }) => acquireVisitor(key))
   await Promise.all([
     loadHeroParts(),
     loadTreeModels(),
-    ...leases.map(({ ready }) => ready),
+    ...VISITORS.map(({ key }) => visitorAsset(key)),
     ...['shed', 'shop', 'cottage'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
   ])
@@ -178,7 +177,6 @@ async function measure(
   const { stage, run } = stageAt(width, height, SKIES[sky].sun)
   const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
   scenes.push(scene)
-  for (const lease of leases) lease.release()
   stage.onTick((dt) => scene.tick(dt))
   scene.setWeather(SKIES[sky].weather)
   scene.frameHome()
