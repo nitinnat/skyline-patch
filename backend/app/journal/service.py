@@ -2,10 +2,10 @@ import logging
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Row, and_, or_, select
+from sqlalchemy import ColumnElement, CompoundSelect, Row, and_, func, literal_column, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 WATERINGS = (50, 100)
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
+MOVES = (LogAction.sheltered, LogAction.unsheltered)
 CELEBRATED = ("first_flower", "first_fruit")
 OUTCOMES = {LogAction.looked_better: "better", LogAction.looked_same: "same", LogAction.looked_worse: "worse"}
 
@@ -31,6 +32,15 @@ class Story:
     milestones: list[Milestone]
     totals: CareTotals
     threads: list[CareThread]
+
+
+@dataclass(frozen=True)
+class Earlier:
+    """What today's milestones need from the log before the rows `tell` is given, counted and not replayed."""
+
+    since: date | None = None
+    watered: int = 0
+    picked: int = 0
 
 
 def stage_before(action: LogAction, stage: Stage) -> Stage:
@@ -62,12 +72,14 @@ def noticed(plant: Plant, symptom: str, day: date) -> CareThread:
     )
 
 
-def tell(plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone: ZoneInfo) -> Story:
+def tell(
+    plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone: ZoneInfo, earlier: Earlier = Earlier()
+) -> Story:
     stages = [log for log in logs if log.action in STAGE_LOGS]
     stage = stage_before(stages[0].action, Stage(stages[0].note)) if stages else plant.stage
     reached = {stage}
     photos, milestones, shelter, threads = [], [], [], []
-    watered = picked = 0
+    watered, picked = earlier.watered, earlier.picked
     for log in logs:
         day = log.created_at.astimezone(zone).date()
         match log.action:
@@ -97,8 +109,9 @@ def tell(plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone
                 threads and threads[-1].outcome is None
             ):
                 threads[-1].outcome, threads[-1].outcome_on = OUTCOMES[log.action], day
-    since = logs[0].created_at.astimezone(zone).date() if logs else None
-    if frost := frost_night(shelter, (day for day in frosts if day <= today)):
+    since = earlier.since or (logs[0].created_at.astimezone(zone).date() if logs else None)
+    # No frost before the first move can have been spent under shelter, and there may be years of them.
+    if shelter and (frost := frost_night(shelter, (day for day in frosts if shelter[0][0] <= day <= today))):
         milestones.append(Milestone(kind="frost", day=frost))
     if since and a_year_on(since) <= today:
         milestones.append(Milestone(kind="year", day=a_year_on(since)))
@@ -110,41 +123,116 @@ def tell(plant: Plant, logs: Sequence[Row], frosts: set[date], today: date, zone
 
 # A log is a plant's when it names the plant, or names no plant and was made on its pot since the plant arrived: a
 # removed plant's history stays with it, and a plant moved to another pot keeps the entries that name it.
-OWNS = or_(
-    CareLog.plant_id == Plant.id,
-    and_(
-        CareLog.plant_id.is_(None),
-        CareLog.pot_id == Plant.pot_id,
-        or_(Plant.created_at.is_(None), CareLog.created_at >= Plant.created_at),
-    ),
+NAMED = CareLog.plant_id == Plant.id
+ON_ITS_POT = and_(
+    CareLog.plant_id.is_(None),
+    CareLog.pot_id == Plant.pot_id,
+    # Not an OR with the missing date, so that the arrival bounds the index scan.
+    CareLog.created_at >= func.coalesce(Plant.created_at, literal_column("'-infinity'")),
 )
 
 
-async def stories(session: AsyncSession, garden: Garden, plants: Sequence[Plant], now: datetime) -> dict[int, Story]:
-    rows = await session.execute(
-        select(Plant.id.label("owner"), CareLog.id, CareLog.action, CareLog.note, CareLog.photo_path,
-               CareLog.created_at)
-        .join(Plant, OWNS)
-        .where(CareLog.garden_id == garden.id, Plant.id.in_([plant.id for plant in plants]))
-        .order_by(CareLog.created_at, CareLog.id)
+OWNS = (NAMED, ON_ITS_POT)
+
+
+def owned_logs(garden: Garden, plants: Iterable[Plant], *where: ColumnElement[bool]) -> CompoundSelect:
+    """One select for each way of owning a log, so each reads its own index: `or_(*OWNS)` as the join would compare
+    every log with every plant."""
+    ids = [plant.id for plant in plants]
+    return union_all(
+        *(
+            select(Plant.id.label("owner"), CareLog.id, CareLog.action, CareLog.note, CareLog.photo_path,
+                   CareLog.created_at)
+            .join(Plant, owns)
+            .where(CareLog.garden_id == garden.id, Plant.id.in_(ids), *where)
+            for owns in OWNS
+        )
+    ).order_by("created_at", "id")
+
+
+async def logged_before(
+    session: AsyncSession, plants: set[int], action: LogAction, start: datetime, most: int
+) -> dict[int, int]:
+    """How many logs of one kind each plant had before `start`, counting no more than `most` of each way of owning."""
+    if not plants:
+        return {}
+    named, on_its_pot = (
+        select(func.count())
+        .select_from(
+            select(CareLog.id)
+            .where(owns, CareLog.action == action, CareLog.created_at < start)
+            .limit(most)
+            .correlate(Plant)
+            .subquery()
+        )
+        .scalar_subquery()
+        for owns in OWNS
     )
-    logs = defaultdict(list)
-    for row in rows:
-        logs[row.owner].append(row)
-    frosts = set(
+    return dict((await session.execute(select(Plant.id, named + on_its_pot).where(Plant.id.in_(plants)))).all())
+
+
+async def frost_days(session: AsyncSession, garden: Garden) -> set[date]:
+    return set(
         await session.scalars(
             select(WeatherDay.day).where(WeatherDay.garden_id == garden.id, WeatherDay.temp_min_f <= FROST_F)
         )
     )
+
+
+async def stories(session: AsyncSession, garden: Garden, plants: Sequence[Plant], now: datetime) -> dict[int, Story]:
+    logs = defaultdict(list)
+    for row in await session.execute(owned_logs(garden, plants)):
+        logs[row.owner].append(row)
+    frosts = await frost_days(session, garden)
     today, zone = garden_today(garden.timezone, now), ZoneInfo(garden.timezone)
     return {plant.id: tell(plant, logs[plant.id], frosts, today, zone) for plant in plants}
 
 
 async def fresh_milestones(session: AsyncSession, garden: Garden, plants: Sequence[Plant], now: datetime) -> set[int]:
-    today = garden_today(garden.timezone, now)
-    told = await stories(session, garden, [plant for plant in plants if plant.journal_seen_on != today], now)
-    fresh = {plant_id for plant_id, story in told.items() if any(m.day == today for m in story.milestones)}
-    logger.info("[milestones] garden=%s day=%s plants=%s fresh=%s", garden.id, today, len(told), sorted(fresh))
+    """The plants `stories` would give a milestone dated today, told from today's rows. The log before today is
+    counted, and replayed only where a milestone needs its order: the stages of a plant that changed stage today,
+    and the shelter moves when today is a frost."""
+    today, zone = garden_today(garden.timezone, now), ZoneInfo(garden.timezone)
+    start = datetime.combine(today, time(), zone)
+    unseen = [plant for plant in plants if plant.journal_seen_on != today]
+    frosts = await frost_days(session, garden)
+    recent = (await session.execute(owned_logs(garden, unseen, CareLog.created_at >= start))).all()
+
+    def did(*actions: LogAction) -> set[int]:
+        return {row.owner for row in recent if row.action in actions}
+
+    replayed = [and_(CareLog.action.in_(STAGE_LOGS), Plant.id.in_(staged))] if (staged := did(*STAGE_LOGS)) else []
+    if today in frosts:
+        replayed.append(CareLog.action.in_(MOVES))
+    older = (
+        (await session.execute(owned_logs(garden, unseen, CareLog.created_at < start, or_(*replayed)))).all()
+        if replayed
+        else []
+    )
+    logs = defaultdict(list)
+    for row in (*older, *recent):
+        logs[row.owner].append(row)
+    watered = await logged_before(session, did(LogAction.watered), LogAction.watered, start, WATERINGS[-1])
+    picked = await logged_before(session, did(LogAction.picked), LogAction.picked, start, 1)
+    first_logs = await session.execute(
+        select(
+            Plant.id,
+            func.least(*(select(func.min(CareLog.created_at)).where(owns).scalar_subquery() for owns in OWNS)),
+        ).where(Plant.id.in_([plant.id for plant in unseen]))
+    )
+    since = {plant_id: first and first.astimezone(zone).date() for plant_id, first in first_logs}
+    fresh = {
+        plant.id
+        for plant in unseen
+        if any(
+            milestone.day == today
+            for milestone in tell(
+                plant, logs[plant.id], frosts, today, zone,
+                Earlier(since[plant.id], watered.get(plant.id, 0), picked.get(plant.id, 0)),
+            ).milestones
+        )
+    }
+    logger.info("[milestones] garden=%s day=%s plants=%s fresh=%s", garden.id, today, len(unseen), sorted(fresh))
     return fresh
 
 

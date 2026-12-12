@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.journal.service import a_year_on, frost_night, stage_before
-from app.models import CareLog, Garden, LogAction, Plant, Stage, WeatherDay
+from app.models import CareLog, Garden, LogAction, Plant, Pot, PotSize, Stage, WeatherDay
 from tests.conftest import DEFAULT_NOW
 from tests.test_pot_photo import PNG
 
@@ -191,6 +191,77 @@ async def test_an_older_milestone_does_not_badge_the_pot(client, session, pot, p
     [farm_pot] = (await client.get("/api/farm")).json()["pots"]
 
     assert farm_pot["new_milestone"] is False
+
+
+def ago(days: int, hour: int = 12) -> datetime:
+    return at(TODAY - timedelta(days=days), hour)
+
+
+def waterings(count: int, latest: int = 1) -> list[tuple]:
+    return [(LogAction.watered, ago(days)) for days in range(latest + count - 1, latest - 1, -1)]
+
+
+WATERED_TODAY = (LogAction.watered, ago(0, 9))
+# What each plant's log holds, whether that earns it a milestone today, and when it arrived if not with its pot.
+# Frost came ten days ago and again today.
+HISTORIES = {
+    "no care at all": ([], False),
+    "a first watering": ([WATERED_TODAY], True),
+    "a first watering late last night, already today by the server's clock": ([(LogAction.watered, ago(1, 23))], False),
+    "a second watering": ([*waterings(1), WATERED_TODAY], False),
+    "a 50th watering": ([*waterings(49), WATERED_TODAY], True),
+    "a 51st watering": ([*waterings(50), WATERED_TODAY], False),
+    "a 100th watering": ([*waterings(99), WATERED_TODAY], True),
+    "a 101st watering": ([*waterings(100), WATERED_TODAY], False),
+    "a first watering in a pot watered for months before it": ([*waterings(60, 4), WATERED_TODAY], True, ago(3)),
+    "a first pick": ([(LogAction.looked_ok, ago(30)), (LogAction.picked, ago(0, 9))], True),
+    "a second pick": ([(LogAction.picked, ago(30)), (LogAction.picked, ago(0, 9))], False),
+    "a first flower": ([(LogAction.grew, ago(40), "growing"), (LogAction.grew, ago(0, 9), "blooming")], True),
+    "a flower in its second year": (
+        [(LogAction.grew, ago(300), "blooming"), (LogAction.stage_changed, ago(100), "dormant"),
+         (LogAction.grew, ago(40), "growing"), (LogAction.grew, ago(0, 9), "blooming")],
+        False,
+    ),
+    "a year in the garden": ([(LogAction.looked_ok, ago(365))], True),
+    "a year and a day in the garden": ([(LogAction.looked_ok, ago(366))], False),
+    "a first frost under shelter": ([(LogAction.sheltered, ago(1))], True),
+    "a second frost under shelter": ([(LogAction.sheltered, ago(11))], False),
+    "a frost it was brought back out for": ([(LogAction.sheltered, ago(5)), (LogAction.unsheltered, ago(2))], False),
+}
+POT_LOGS = (LogAction.watered, LogAction.sheltered, LogAction.unsheltered)
+
+
+async def test_a_garden_with_history_badges_the_pots_whose_journal_has_a_milestone_today(
+    client, session, garden, area, plant
+):
+    for days in (10, 0):
+        await frost(session, garden, TODAY - timedelta(days=days))
+    plants = {}
+    for cell, (name, (logs, _, *arrived)) in enumerate(HISTORIES.items(), 1):
+        pot = Pot(area_id=area.id, x=cell % 10, y=cell // 10, size=PotSize.M, created_at=ago(400))
+        session.add(pot)
+        await session.flush()
+        plants[name] = Plant(pot_id=pot.id, care_profile_id=plant.care_profile_id, name=name, stage=Stage.growing,
+                             created_at=arrived[0] if arrived else None)
+        session.add(plants[name])
+        await session.flush()
+        session.add_all(
+            CareLog(garden_id=garden.id, pot_id=pot.id, plant_id=None if action in POT_LOGS else plants[name].id,
+                    action=action, note=note[0] if note else None, created_at=when)
+            for action, when, *note in logs
+        )
+    await session.commit()
+
+    farm = (await client.get("/api/farm")).json()
+    told_today = {
+        name: any(milestone["day"] == str(TODAY) for milestone in (await journal(client, plant))["milestones"])
+        for name, plant in plants.items()
+    }
+
+    badged = {pot["id"]: pot["new_milestone"] for pot in farm["pots"]}
+    earned = {name: earns for name, (_, earns, *_) in HISTORIES.items()}
+    assert {name: badged[plant.pot_id] for name, plant in plants.items()} == earned
+    assert told_today == earned
 
 
 @pytest.mark.parametrize(
