@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -26,7 +26,14 @@ const cherry = (stage: Stage = 'growing'): TodayPlant => ({
   harvest_months: [5, 6, 7, 8],
   deciduous: true,
 })
-const lemon: TodayPlant = { ...cherry(), id: 42, name: 'Lemon', catalogue_key: 'lemon', harvest_months: null, deciduous: false }
+const lemon: TodayPlant = {
+  ...cherry(),
+  id: 42,
+  name: 'Lemon',
+  catalogue_key: 'lemon',
+  harvest_months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  deciduous: false,
+}
 
 const potOf = (plant: TodayPlant): TodayPot => ({ ...basilPot, plants: [plant] })
 
@@ -62,7 +69,10 @@ function servePatches() {
 }
 
 beforeEach(() => window.localStorage.clear())
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 test('a deciduous plant growing in winter is offered Dormant, and taking it sends what the Dormant segment does', async () => {
   const patched = servePatches()
@@ -131,8 +141,69 @@ test.each([
   await waitFor(() => expect(picked).toHaveBeenCalledExactlyOnceWith('41'))
 })
 
+const okra = (stage: Stage): TodayPlant => ({
+  ...cherry(stage),
+  id: 43,
+  name: 'Okra',
+  catalogue_key: 'okra',
+  harvest_months: null,
+  harvest_ends: true,
+  deciduous: false,
+})
+const coriander = (stage: Stage): TodayPlant => ({
+  ...okra(stage),
+  id: 44,
+  name: 'Coriander',
+  catalogue_key: 'coriander',
+  category: 'leafy_herb',
+  harvest: 'cut',
+})
+
+test.each([
+  ['an okra seedling', false, okra('seedling')],
+  ['an okra growing towards its first flowers', false, okra('growing')],
+  ['a flowering okra', true, okra('blooming')],
+  ['a coriander seedling', false, coriander('seedling')],
+  ['a growing coriander', true, coriander('growing')],
+])('%s is offered a harvest: %s', (_name, offered, plant) => {
+  const pot = sheet(plant, 'winter', '2026-12-12')
+
+  expect(pot.queryByRole('button', { name: /^(Picked|Harvested)$/ }) !== null).toBe(offered)
+  expect(pot.queryByRole('button', { name: 'Harvested the lot' }) !== null).toBe(offered)
+})
+
 test('a cherry standing bare in winter is offered no harvest', () => {
   expect(sheet(cherry(), 'winter', '2026-12-12').queryByRole('region', { name: 'Sweet cherry harvest' })).toBeNull()
   cleanup()
   expect(sheet(lemon, 'winter', '2026-12-12').getByRole('button', { name: 'Picked' })).toBeVisible()
+})
+
+// Whether `pot`'s Save note sits in a box that has been scrolled into view.
+function saveShown(pot: ReturnType<typeof within>) {
+  const save = pot.getByRole('button', { name: 'Save note' })
+  return vi.mocked(Element.prototype.scrollIntoView).mock.contexts.some((box) => box instanceof Element && box.contains(save))
+}
+
+test('the note box is brought into view with its Save note once it has opened', async () => {
+  vi.spyOn(Element.prototype, 'scrollIntoView')
+  const user = userEvent.setup()
+  const pot = sheet(okra('growing'), 'winter', '2026-12-12')
+
+  await user.click(pot.getByRole('button', { name: 'Add a note' }))
+  expect(saveShown(pot)).toBe(false)
+  fireEvent.transitionEnd(pot.getByLabelText('Note (optional)'), { propertyName: 'grid-template-rows' })
+
+  expect(saveShown(pot)).toBe(true)
+})
+
+test('where motion is reduced the note box opens at once and is brought into view at once', async () => {
+  vi.spyOn(Element.prototype, 'scrollIntoView')
+  const media = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => Object.assign(media(query), { matches: query.includes('reduce') }))
+  const user = userEvent.setup()
+  const pot = sheet(okra('growing'), 'winter', '2026-12-12')
+
+  await user.click(pot.getByRole('button', { name: 'Add a note' }))
+
+  expect(saveShown(pot)).toBe(true)
 })
