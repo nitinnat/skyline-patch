@@ -135,6 +135,21 @@ test('a crop sown sixteen to a square grows into a clump, its plants about as bi
   expect(height(64)).toBeGreaterThan(height(16) * 0.9)
 })
 
+test('thickly sown crops at the edge of a bed keep their leaves inside its frame', () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  farm.beds[0] = { ...bed, plantings: [planting(1, 'carrot', 0, 0, bed.w, bed.h)] }
+  farm.pots = farm.pots.map((pot) => (pot.id === bed.pot_id ? { ...pot, plants: [plantOf(1, 'carrot')] } : pot))
+
+  const model = build(farm)
+
+  const [crops, frame] = ['bed-crops', 'bed-frame'].map((name) => new THREE.Box3().setFromObject(model.getObjectByName(name) ?? model))
+  expect(crops.min.x).toBeGreaterThanOrEqual(frame.min.x)
+  expect(crops.max.x).toBeLessThanOrEqual(frame.max.x)
+  expect(crops.min.z).toBeGreaterThanOrEqual(frame.min.z)
+  expect(crops.max.z).toBeLessThanOrEqual(frame.max.z)
+})
+
 test("a bed's frame casts its shadow from a simplified outline of itself, on the layer only the sun's shadow camera draws", () => {
   const frame = build(plantedBeds(demoFarm)).getObjectByName('bed-frame')
   if (!(frame instanceof THREE.Mesh)) throw new Error('no bed frame')

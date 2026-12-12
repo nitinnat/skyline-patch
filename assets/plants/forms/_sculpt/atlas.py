@@ -249,7 +249,8 @@ def paint():
     for name, (x, y, w, h) in CELLS.items():
         g, a = PAINTERS[name](name, w - 2 * PAD, h - 2 * PAD)
         if name != "solid":
-            g = g * LEVEL / np.clip(g, 0, 1)[a > .5].mean()
+            for _ in range(3):
+                g = np.clip(g * LEVEL / np.clip(g, 0, 1)[a > .5].mean(), 0, 1)
         if name in {"bark", "solid"}:
             value[y:y + h, x:x + w] = np.pad(g, PAD, mode="edge")
             alpha[y:y + h, x:x + w] = 1
