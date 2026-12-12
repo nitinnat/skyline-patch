@@ -10,6 +10,7 @@ import { serveModels } from '../test/models'
 import { leavesOf, snowedOn, snowOn } from '../test/snow'
 import { drawnFreed, freedUnder } from '../test/resources'
 import { SHADOW_ONLY } from '../world/light'
+import { now, runMotion } from '../world/motion'
 import { plantModelReady } from '../world/plantModels'
 import { only } from '../world/season'
 import { BED_TRIANGLES, BedModels, bedGhost, FRAME_H, MOONLIT, moonlightAt, moonlit } from './bedModel'
@@ -236,5 +237,25 @@ test('in snow the soil and frame of a bed under its frost cover stay clear, in o
   const models = new BedModels()
   const finishes = [true, false, true, false, true].map((sheltered) => frame(sheltered, models).material)
   expect(new Set(finishes).size).toBe(2)
+  models.dispose()
+})
+
+test('in snow a bed’s soil clears once its frost cover has unrolled, and is snowed on again once the cover has rolled off', () => {
+  const farm = plantedBeds(demoFarm)
+  const models = new BedModels()
+  const bed = (sheltered: boolean) => build({ ...farm, pots: farm.pots.map((pot) => ({ ...pot, sheltered })) }, models)
+  const { scene, weather } = snowedOn(bed(false))
+  const snowAfter = (sheltered: boolean, seconds: number) => {
+    const frame = scene.add(bed(sheltered)).getObjectByName('bed-frame')
+    assert(frame instanceof THREE.Mesh)
+    runMotion(now() + seconds)
+    return snowOn(frame, scene)
+  }
+
+  expect(snowAfter(true, 0.1)).toBeGreaterThan(0.5)
+  expect(snowAfter(true, 1)).toBe(0)
+  expect(snowAfter(false, 0.1)).toBe(0)
+  expect(snowAfter(false, 1)).toBeGreaterThan(0.5)
+  weather.dispose()
   models.dispose()
 })

@@ -3,6 +3,7 @@ import { bridge } from './bridge'
 import { keyBindings } from '../controls'
 import { rebind } from '../controls/bindings'
 import { createInput, type Drop, forInteract, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
+import { farthestFor, nearestFor } from './follow'
 
 const POT: Thing = { kind: 'pot', id: 7 }
 const BENCH: Thing = { kind: 'decoration', id: 4 }
@@ -342,19 +343,34 @@ test('a finger that lifts out of a three-finger pinch and comes back does not ma
   ])
 })
 
-test('a short spread from fingers close together zooms in a step, not across the whole range', () => {
+// Spreads two fingers on a 390x844 phone from `from` to `to` apart, a few pixels a move, and returns how far that
+// zoomed the camera's distance.
+function spreadOnPhone(from: number, to: number, step = 15) {
   const surface = fakeSurface()
   const input = createInput(surface)
-  input.down(pointer('pointerdown', { x: 155, y: 430 }))
-  input.down(pointer('pointerdown', { x: 235, y: 430 }, { pointerId: 2 }))
-  for (let half = 40 + 7.5; half <= 130; half += 7.5) {
-    input.move(pointer('pointermove', { x: 195 - half, y: 430 }))
-    input.move(pointer('pointermove', { x: 195 + half, y: 430 }, { pointerId: 2 }))
+  const finger = (half: number, pointerId: number, type: string) =>
+    pointer(type, { x: 195, y: 422 + (pointerId === 1 ? -half : half) }, { pointerId })
+  input.down(finger(from / 2, 1, 'pointerdown'))
+  input.down(finger(from / 2, 2, 'pointerdown'))
+  for (let half = from / 2 + step / 2; half <= to / 2; half += step / 2) {
+    input.move(finger(half, 1, 'pointermove'))
+    input.move(finger(half, 2, 'pointermove'))
   }
+  return surface.zoomAt.mock.calls.reduce((total, [, , ratio]) => total * ratio, 1)
+}
 
-  const zoom = surface.zoomAt.mock.calls.reduce((total, [, , ratio]) => total * ratio, 1)
-  expect(zoom).toBeGreaterThan(0.45)
-  expect(zoom).toBeLessThan(0.6)
+const PHONE = 390 / 844
+const WHOLE_RANGE = nearestFor(PHONE) / farthestFor(PHONE, 40, 30)
+
+test('a short spread from fingers close together zooms in a step, not across the whole range', () => {
+  const zoom = spreadOnPhone(80, 260)
+
+  expect(zoom).toBeLessThan(0.5)
+  expect(zoom).toBeGreaterThan(WHOLE_RANGE * 2)
+})
+
+test('one full spread across a phone zooms across the whole range of the smallest map', () => {
+  expect(spreadOnPhone(40, 400)).toBeLessThan(WHOLE_RANGE)
 })
 
 test('one jumpy reading of the fingers zooms a bounded step', () => {
@@ -364,7 +380,19 @@ test('one jumpy reading of the fingers zooms a bounded step', () => {
   input.down(pointer('pointerdown', { x: 210, y: 430 }, { pointerId: 2 }))
   input.move(pointer('pointermove', { x: 400, y: 430 }, { pointerId: 2 }))
 
-  expect(surface.zoomAt).toHaveBeenCalledExactlyOnceWith(expect.any(Number), 430, 0.85)
+  expect(surface.zoomAt).toHaveBeenCalledExactlyOnceWith(expect.any(Number), 430, expect.closeTo(1 / 1.15, 6))
+})
+
+test('fingers spread faster than a step and brought back together leave the zoom where it started', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.down(pointer('pointerdown', { x: 180, y: 430 }))
+  input.down(pointer('pointerdown', { x: 210, y: 430 }, { pointerId: 2 }))
+  for (const x of [300, 400]) input.move(pointer('pointermove', { x, y: 430 }, { pointerId: 2 }))
+  for (let x = 398; x >= 210; x -= 2) input.move(pointer('pointermove', { x, y: 430 }, { pointerId: 2 }))
+
+  const zoom = surface.zoomAt.mock.calls.reduce((total, [, , ratio]) => total * ratio, 1)
+  expect(zoom).toBeCloseTo(1, 6)
 })
 
 test('the last two fingers of a pinch end it one at a time, and the one left neither pans nor taps', () => {
