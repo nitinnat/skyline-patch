@@ -48,3 +48,18 @@ test('the toast is a live region before its words arrive, so a screen reader ann
   expect(spoken()).toBe('')
   await waitFor(() => expect(spoken()).toBe('6 tomato seedlings planted out in the Kitchen bed.'))
 })
+
+test('a failure shows its own mark, not the success check', () => {
+  render(<Toast message="Couldn't take the picture, try again in a moment." coins={0} failed onDone={() => {}} />)
+  const failed = screen.getByRole('status')
+
+  expect(failed).toHaveAttribute('data-failed')
+  expect(failed.querySelector('path')).not.toHaveAttribute('d', 'M5 12.5l4.5 4.5L19 7.5')
+})
+
+test('a done toast keeps the success check', () => {
+  const done = toast()
+
+  expect(done).not.toHaveAttribute('data-failed')
+  expect(done.querySelector('path')).toHaveAttribute('d', 'M5 12.5l4.5 4.5L19 7.5')
+})

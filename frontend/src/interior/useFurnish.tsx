@@ -37,13 +37,14 @@ type Trip = 'idle' | 'asking' | 'going'
 
 interface Ways {
   onToast: (message: string) => void
+  onFail: (message: string) => void
   onShop: () => void
   onGarden: () => void
 }
 
 // The furniture's side of the page: placing a bought or stored piece inside the cottage, and arranging what is there.
 // It talks to the cottage over the bridge and hands the page one bar for the space above the dock.
-export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGarden }: Ways) {
+export function useFurnish(farm: FarmOut, here: Place, { onToast, onFail, onShop, onGarden }: Ways) {
   const client = useQueryClient()
   const [state, send] = useReducer(placementStep<Spot>, IDLE)
   const [storedOpen, setStoredOpen] = useState(false)
@@ -112,8 +113,8 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onShop, onGard
     if (state.kind !== 'aim' || pieceOf(farm, state.id)) return
     console.warn(`[useFurnish] piece ${state.id} is missing from the farm, so placing it is cancelled`)
     send({ type: 'cancel' })
-    onToast("Couldn't find that piece just now. Look for it in Arrange or the shop's Cottage tab.")
-  }, [state, farm, onToast])
+    onFail("Couldn't find that piece just now. Look for it in Arrange or the shop's Cottage tab.")
+  }, [state, farm, onFail])
   useEffect(() => bridge.emit('set-arranging', state.kind === 'arranging'), [state.kind])
   useEffect(() => bridge.emit('piece-shown', picked), [picked])
   useEffect(() => {
