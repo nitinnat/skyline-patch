@@ -746,7 +746,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
-      {!inside && !editing && <LandTags land={farm.land} />}
+      {!inside && !editing && <LandTags land={farm.land} level={farm.level} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}

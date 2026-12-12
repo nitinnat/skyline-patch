@@ -494,13 +494,13 @@ test('standing at a stake opens its land, which reads its level while it is lock
   expect(screen.queryByRole('dialog', { name: 'East Meadow' })).not.toBeInTheDocument()
 })
 
-test('each plot for sale carries its price tag', async () => {
+test('each plot for sale carries a tag, with no price while it is above his level', async () => {
   await renderFarm()
 
   expect(screen.getByText('East Meadow · Level 5')).toBeInTheDocument()
   expect(screen.getByText('South Orchard Corner · Level 10')).toBeInTheDocument()
-  expect(screen.getByText('800')).toBeInTheDocument()
-  expect(screen.getByText('2000')).toBeInTheDocument()
+  expect(screen.queryByText('800')).not.toBeInTheDocument()
+  expect(screen.queryByText('2000')).not.toBeInTheDocument()
 })
 
 test('land he cannot afford yet says how many more coins it needs', async () => {
