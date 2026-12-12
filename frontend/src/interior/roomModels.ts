@@ -1,8 +1,11 @@
+import * as THREE from 'three'
 import { partsLoader } from '../farm/buildingModels'
+import type { Glows } from './registry'
+import type { Finishes } from './shell'
 
 // The rooms whose fittings are authored in Blender by `assets/interiors/rebuild.sh`, each a file under
 // `models/interiors`.
-const AUTHORED = ['cottage'] as const
+const AUTHORED = ['cottage', 'shed', 'shop'] as const
 type RoomKey = (typeof AUTHORED)[number]
 
 // The Shop's Cottage pieces authored in Blender by `assets/furniture/rebuild.sh`, each a file under `models/furniture`.
@@ -46,4 +49,28 @@ export function pieceParts(key: string) {
   const parts = pieces.parts(key)
   if (!parts && FURNITURE.has(key)) void pieces.ready(key)
   return parts
+}
+
+// A room's authored fittings at the levels `layers` shows ('' for what stands at every level), each part drawn in the
+// finish or glow its role names: the matte `Body`, the glazed `Gloss`, the `Lamp` shades lit at dusk and the `Ember` of a
+// fire. The hearth's `Flame<n>` clumps flicker apart and are left to it; a part in any other role is left out.
+export function authoredFittings(parts: Map<string, THREE.BufferGeometry>, layers: string[], f: Finishes, glows: Glows) {
+  const paints: Record<string, [THREE.Material, boolean]> = {
+    Body: [f.matte, true],
+    Gloss: [f.glossy, true],
+    Lamp: [glows.shade, false],
+    Ember: [glows.ember, true],
+  }
+  return [...parts].flatMap(([name, geometry]) => {
+    const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
+    if (!layers.includes(layer) || role.startsWith('Flame')) return []
+    if (!Object.hasOwn(paints, role)) {
+      console.warn(`[roomModels] Skipped part ${name}`)
+      return []
+    }
+    const [paint, shadow] = paints[role]
+    const mesh = new THREE.Mesh(geometry, paint)
+    mesh.castShadow = shadow
+    return [mesh]
+  })
 }
