@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import type { FarmOut, Yard } from '../api/types'
-import { treeLook, type WorldLook } from '../world/palette'
+import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
 import { cottage, type HomeLook } from './cottage'
-import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING, TREE } from './farmModels'
+import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING } from './farmModels'
 import {
   type FarmPlan,
   footprintScale,
@@ -15,12 +15,12 @@ import {
   type PlannedPot,
   plantSpots,
   type Rail,
-  type Tree,
 } from './farmPlan'
 import { RIM } from './follow'
 import { meadowGround } from './meadow'
 import { shadowChild, shadowTwin } from './slim'
 import { buildDecal, buildScenery, saleMarker } from './wildLand'
+import { plantTrees } from './woods'
 
 const MARKER_SCALE = 1.25
 const POT_FILL = 1.22
@@ -121,44 +121,6 @@ function decking(yards: Yard[], look: WorldLook) {
   return new THREE.Group().add(frame, planks)
 }
 
-// Trees in a few instanced meshes, coloured for the season. The woods off the map are `light`: coarser crowns, which
-// read the same from the distance the camera keeps from them, and no shadow, since the sun's shadow camera covers only
-// the map.
-function forest(land: THREE.Group, planned: Tree[], look: WorldLook, light: boolean) {
-  const shadow = !light
-  const bark = paint(look.bark)
-  const trunks = instanced(TREE.trunk(light), bark, planned.length, shadow)
-  trunks.name = `${light ? 'woods' : 'tree'}-trunk`
-  planned.forEach(({ x, z, scale: size, turn }, i) => trunks.setMatrixAt(i, placed(x, 0, z, size, turn)))
-  land.add(trunks)
-  const meshes = [trunks]
-  const trees = planned.map((tree) => ({ ...tree, ...treeLook(look.mix, tree, noise(tree.x * 3, tree.z * 7) * 0.35) }))
-  const bare = trees.filter((tree) => tree.bare)
-  if (bare.length) {
-    const limbs = instanced(TREE.bare(), bark, bare.length, shadow)
-    limbs.name = `${light ? 'woods' : 'tree'}-limbs`
-    bare.forEach(({ x, z, scale: size, turn }, i) => limbs.setMatrixAt(i, placed(x, 0, z, size, turn)))
-    land.add(limbs)
-    meshes.push(limbs)
-  }
-  for (const pine of [false, true]) {
-    const leafy = trees.filter((tree) => tree.pine === pine && !tree.bare)
-    const layers = pine ? TREE.pine(light) : TREE.round(light)
-    layers.forEach((layer, k) => {
-      const mesh = instanced(layer, new THREE.MeshStandardMaterial({ roughness: 0.85 }), leafy.length, shadow)
-      mesh.name = `${light ? 'woods' : 'tree'}-${pine ? 'pine' : 'crown'}-${k}`
-      leafy.forEach(({ x, z, scale: size, turn, crown }, i) => {
-        mesh.setMatrixAt(i, placed(x, 0, z, size, turn))
-        mesh.setColorAt(i, crown(k, shade))
-      })
-      land.add(mesh)
-      if (shadow) land.add(shadowTwin(mesh, outlineOf(layer)))
-      meshes.push(mesh)
-    })
-  }
-  return { trees, meshes }
-}
-
 // The ground, trees, fences, gates and buildings, coloured for the season. Everything built here belongs to this land
 // alone, except the shared geometries and paints from farmModels, so disposeOwned(land) frees it whole.
 export function standBuilding(model: THREE.Object3D, building: PlannedBuilding, farm: FarmOut) {
@@ -212,8 +174,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     for (const x of [yard.x - 0.03, yard.x + yard.w + 0.03]) part(land, short, edge, x, 0.06, yard.y + yard.h / 2)
   }
 
-  const { trees, meshes } = forest(land, plan.trees, look, false)
-  const woods = forest(land, plan.woods, look, true)
+  const { trees, meshes: forest } = plantTrees(land, plan, look)
   land.add(buildScenery(plan, look))
   const wild = new Map(
     plan.wilds.map((planned) => {
@@ -260,7 +221,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     standBuilding(building.name === 'cottage' ? cottage(building, glow, home) : buildingModel(building, glow, sign), building, farm),
   )
   land.add(...buildings)
-  return { land, buildings, boards, trees, wild, forest: [...meshes, ...woods.meshes] }
+  return { land, buildings, boards, trees, wild, forest }
 }
 
 // Keeps each pot's contact shadow on the floor under it, wherever it is lifted or settling to.

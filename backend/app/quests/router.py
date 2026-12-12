@@ -1,6 +1,7 @@
 import logging
 import time
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Annotated
 
@@ -9,22 +10,26 @@ from fastapi import APIRouter, Depends, Query, UploadFile
 from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.beds.store import load_beds
+from app.beds.store import bed_facts, load_beds
+from app.clock import garden_today
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
 from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, answer_all_protect, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
+from app.quests.outlook import days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, PotPhotoOut, TodayOut, WaterIn, WrapUpOut,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, TodayOut, WaterIn, WrapUpOut,
 )
-from app.quests.sync import sync_quests
+from app.quests.sync import load_pot_facts, sync_quests
 from app.quests.titles import quest_title
 from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
+from app.weather.conditions import condition_for
+from app.weather.service import OUTLOOK_DAYS, get_weather
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -102,6 +107,38 @@ async def read_today(
         garden.id, synced.today, len(synced.pots), len(payload.quests), (time.perf_counter() - started) * 1000,
     )
     return payload
+
+
+@router.get("/outlook", response_model=OutlookOut)
+async def read_outlook(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
+) -> OutlookOut:
+    """The forecast days after today and what each is likely to mean for the garden. It only informs: no quest is
+    made from it and nothing is paid."""
+    today = garden_today(garden.timezone, now)
+    weather = await get_weather(session, garden, now, http, OUTLOOK_DAYS)
+    await session.commit()
+    pots = await load_pot_facts(session, garden, today, weather, growth=False)
+    days = days_ahead(pots, await bed_facts(session, garden), weather, today)
+    logger.info(
+        "[read_outlook] garden=%s day=%s days=%s notes=%s",
+        garden.id, today, len(days), sum(len(day.notes) for day in days),
+    )
+    return OutlookOut.model_validate(
+        {
+            "days": [
+                {
+                    **asdict(day.weather),
+                    "sky": None if day.weather.weather_code is None else condition_for(day.weather.weather_code),
+                    "notes": day.notes,
+                }
+                for day in days
+            ]
+        }
+    )
 
 
 @router.post("/pots/{pot_id}/water", response_model=ActionOut)

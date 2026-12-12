@@ -7,6 +7,8 @@ import { cylinder, geo, outlineOf, paint, part, rounded, TREE } from './farmMode
 import type { FarmPlan, Wild } from './farmPlan'
 import type { Point } from './grid'
 import { shadowTwin } from './slim'
+import { TREE_KINDS, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
+import { treeMaterial, variantOf } from './woods'
 
 type Sign = (text: string, w: number, h: number) => THREE.Mesh
 
@@ -132,11 +134,41 @@ function instances(geometry: THREE.BufferGeometry, material: THREE.Material, cou
   return mesh
 }
 
-// Old fruit trees: a short leaning trunk under a broad low crown, white with blossom in spring, hung with red fruit
-// from midsummer into autumn, and bare in winter.
-function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
-  const group = Object.assign(new THREE.Group(), { name: 'fruit-trees' })
-  if (!spots.length) return group
+const FRUIT_LEAF = { spring: 0x6fae50, summer: 0x4f8f43, autumn: 0xa48a3a, winter: 0x5d7a5a }
+
+// The look the old fruit trees wear: bare through the winter, hung with red fruit from midsummer into autumn, white
+// with blossom in spring.
+export const fruitLook = (mix: SeasonMix): TreeLook<'fruit_tree'> =>
+  mix.winter >= 0.5 ? 'bare' : mix.summer * 0.6 + mix.autumn >= 0.3 ? 'fruit' : mix.spring >= 0.5 ? 'blossom' : 'leaf'
+
+// The authored fruit trees: a mesh a variant, each tree turned its own way and its leaves in the season's colour.
+function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, models: TreeModels) {
+  const look = fruitLook(mix)
+  const leaf = blend(mix, FRUIT_LEAF, new THREE.Color())
+  const material = treeMaterial()
+  const matrix = new THREE.Matrix4()
+  const turn = new THREE.Quaternion()
+  const tint = new THREE.Color()
+  const { variants } = TREE_KINDS.fruit_tree
+  for (let variant = 0; variant < variants; variant++) {
+    const mine = spots.filter(({ x, y }) => variantOf({ x, z: y }, variants) === variant)
+    const key = treeKey('fruit_tree', variant, look)
+    const [geometry, far] = [models.get(key), models.get(`${key}-light`)]
+    if (!geometry || !far || !mine.length) continue
+    const mesh = instances(geometry, material, mine.length)
+    mesh.name = `fruit-tree-${variant + 1}-${look}`
+    mine.forEach(({ x, y }, i) => {
+      turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, x * 2.4 + y * 1.3)
+      mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(x + 0.5, 0, y + 0.5), turn, new THREE.Vector3().setScalar(0.94 + 0.04 * ((x + y) % 4))))
+      mesh.setColorAt(i, tint.copy(leaf).multiplyScalar(0.94 + ((x + y) % 3) * 0.06))
+    })
+    group.add(mesh, shadowTwin(mesh, far))
+  }
+}
+
+// The fruit trees built in code, for when the authored ones cannot be had: a short leaning trunk under a broad low
+// crown.
+function codeBuiltFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, bark: number) {
   const matrix = new THREE.Matrix4()
   const turn = new THREE.Quaternion()
   const lean = new THREE.Euler()
@@ -152,7 +184,8 @@ function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
   if (mix.winter >= 0.5) {
     const limbs = instances(TREE.bare(), paint(bark), spots.length)
     spots.forEach((spot, i) => limbs.setMatrixAt(i, place(i, spot, 0.95, 1.35)))
-    return group.add(limbs)
+    group.add(limbs)
+    return
   }
   const crown = blend(mix, FRUIT_CROWN, new THREE.Color())
   const tint = new THREE.Color()
@@ -166,7 +199,7 @@ function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
     group.add(mesh, shadowTwin(mesh, outlineOf(layer)))
   })
   const ripe = mix.summer * 0.6 + mix.autumn
-  if (ripe < 0.3) return group
+  if (ripe < 0.3) return
   const per = 14
   const fruit = instances(new THREE.SphereGeometry(0.085, 7, 5), paint(0xc4412e, 0.5), spots.length * per)
   spots.forEach(({ x, y }, i) => {
@@ -178,7 +211,18 @@ function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
       fruit.setMatrixAt(i * per + k, matrix.compose(at, turn.identity(), size.setScalar(1)))
     }
   })
-  return group.add(fruit)
+  group.add(fruit)
+}
+
+// Old fruit trees: short and leaning under a broad low crown, white with blossom in spring, hung with red fruit from
+// midsummer into autumn, and bare in winter.
+function fruitTrees(spots: Point[], mix: SeasonMix, bark: number) {
+  const group = Object.assign(new THREE.Group(), { name: 'fruit-trees' })
+  if (!spots.length) return group
+  const models = treeModels()
+  if (models) authoredFruitTrees(group, spots, mix, models)
+  else codeBuiltFruitTrees(group, spots, mix, bark)
+  return group
 }
 
 // The brook's tiles in order from one end to the other, each sharing a side with the next.

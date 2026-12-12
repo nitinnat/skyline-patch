@@ -620,7 +620,7 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
   expect(rows('Shed')).toEqual([
     expect.stringMatching(/^BenchBy the .+MovePut away$/),
     'LanternIn the shedPlace',
-    'SofaIn the shed',
+    'SofaIn the shed, for the cottagePlace',
   ])
 })
 
@@ -789,7 +789,7 @@ test('Put away stores the decoration and reads the farm again', async () => {
 
   await user.click(panel('Shed').getByRole('button', { name: 'Put away Bench' }))
 
-  await waitFor(() => expect(rows('Shed')).toEqual(['BenchIn the shedPlace', 'LanternIn the shedPlace', 'SofaIn the shed']))
+  await waitFor(() => expect(rows('Shed')).toEqual(['BenchIn the shedPlace', 'LanternIn the shedPlace', 'SofaIn the shed, for the cottagePlace']))
   expect(posted).toHaveBeenCalledExactlyOnceWith(String(bench.id))
   expect(reads).toHaveBeenCalledTimes(2)
 })

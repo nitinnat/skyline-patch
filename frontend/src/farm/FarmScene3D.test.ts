@@ -6,12 +6,14 @@ import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
 import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
+import { serveTrees } from '../test/trees'
 import { drawnFreed, freedUnder } from '../test/resources'
 import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
+import { loadTreeModels } from './treeModels'
 import { FarmScene3D } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, type Point, pointOf, visitRoute } from './grid'
@@ -2155,4 +2157,24 @@ test('while arranging the farm the key does nothing', () => {
   scene.act()
 
   expect(opened).not.toHaveBeenCalled()
+})
+
+test('leaving the farm and coming back draws the authored trees at once, never the code-built ones', async () => {
+  serveTrees()
+  await loadTreeModels()
+  const trees = (stage: Stage) => {
+    const names: string[] = []
+    stage.scene.getObjectByName('trees')?.traverse(({ name }) => names.push(name))
+    return names
+  }
+
+  const first = mount()
+  const standing = trees(first.stage)
+  first.scene.dispose()
+  scenes.splice(0)
+  const back = mount()
+
+  expect(standing).toContain('tree-broadleaf/1-summer')
+  expect(trees(back.stage)).toEqual(standing)
+  expect(standing.filter((name) => /trunk|crown|pine-\d|limbs/.test(name))).toEqual([])
 })

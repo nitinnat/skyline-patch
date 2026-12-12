@@ -9,6 +9,7 @@ import { play } from '../components/sound'
 import { Button, ErrorText, Segmented } from '../components/ui'
 import { PieceThumb } from '../interior/PieceThumb'
 import type { Season } from '../world/season'
+import { bridge } from './bridge'
 import { Collection } from './Collection'
 import { type Owned, owned } from './grid'
 import { PostcardsLink } from './Postcards'
@@ -121,8 +122,20 @@ export function ShedPanel({
               <PieceThumb item={piece.item_key} className="size-12 rounded-[0.8rem]" />
               <span className="grid flex-1 leading-tight">
                 <span className="font-extrabold">{pieceNames.get(piece.item_key)}</span>
-                <span className="text-xs font-bold text-ink-soft">In the shed</span>
+                <span className="text-xs font-bold text-ink-soft">In the shed, for the cottage</span>
               </span>
+              <Button
+                look="primary"
+                size="sm"
+                aria-label={`Place ${pieceNames.get(piece.item_key)}`}
+                onClick={() => {
+                  play('tap')
+                  onClose()
+                  bridge.emit('furnish-piece', { id: piece.id, turns: piece.turns })
+                }}
+              >
+                Place
+              </Button>
             </li>
           ))}
         </ul>
