@@ -174,11 +174,15 @@ const dusted = new WeakSet<THREE.Material>()
 function dust(material: THREE.MeshStandardMaterial) {
   if (dusted.has(material)) return
   dusted.add(material)
-  const before = material.onBeforeCompile
+  const render = material.onBeforeRender
+  const compile = material.onBeforeCompile
   const key = material.customProgramCacheKey
-  material.onBeforeRender = (_renderer, scene) => (snowCover.value = Number(scene.userData.snow ?? 0))
+  material.onBeforeRender = (renderer, scene, camera, geometry, object, group) => {
+    render.call(material, renderer, scene, camera, geometry, object, group)
+    snowCover.value = Number(scene.userData.snow ?? 0)
+  }
   material.onBeforeCompile = (shader, renderer) => {
-    before.call(material, shader, renderer)
+    compile.call(material, shader, renderer)
     shader.uniforms.uSnowCover = snowCover
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSnowCover;')
@@ -374,6 +378,9 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     },
     get look() {
       return look.now
+    },
+    get sky() {
+      return sky
     },
     dispose() {
       stopTick?.()

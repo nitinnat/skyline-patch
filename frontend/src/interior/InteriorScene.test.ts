@@ -9,6 +9,7 @@ import { serveModels } from '../test/models'
 import { drawnFreed, freedUnder, resourcesOf } from '../test/resources'
 import type { Stage } from '../world'
 import { authoredParts, plantModelReady } from '../world/plantModels'
+import { only } from '../world/season'
 import { InteriorScene, startInterior } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
@@ -19,6 +20,8 @@ import { FACING } from '../farm/heroWalker'
 import { FOV, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
 import { BENCH_TOP } from '../greenhouse/interior'
+
+const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
 vi.mock('../world/hero', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../world/hero')>()),
@@ -57,7 +60,7 @@ function mount(farm: FarmOut = structuredClone(demoFarm), reduced = false, [widt
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const stage = fakeStage()
-  const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm, 'summer')
+  const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm, SUMMER)
   scenes.push(scene)
   return { scene, stage }
 }
@@ -929,7 +932,7 @@ function start(state: Partial<Parameters<typeof startInterior>[4]> = {}) {
   }
   const theatre = { canvas, stage: () => stage, dispose() {} }
   const where = { latitude: 40, longitude: -100 }
-  offs.push(startInterior(theatre, 'cottage', structuredClone(demoFarm), where, { furnishing: null, arranging: false, season: 'summer', ...state }))
+  offs.push(startInterior(theatre, 'cottage', structuredClone(demoFarm), where, { furnishing: null, arranging: false, season: SUMMER, ...state }))
   return {
     stage,
     finger: (type: string, [clientX, clientY]: readonly [number, number], pointerId = 1) =>
