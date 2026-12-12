@@ -29,30 +29,70 @@ export interface Snapshot {
   fogFrom?: [number, number]
 }
 
+// What a theatre's owner hears of its WebGL context.
+export interface ContextEvents {
+  lost?: () => void
+  restored?: () => void
+}
+
+// What the stages of one theatre share. While the context is `down` nothing draws. `playing` is each live stage's way
+// to stop and to start again under a new environment map.
+interface House {
+  canvas: HTMLCanvasElement
+  renderer: THREE.WebGLRenderer
+  environment: THREE.Texture
+  down: boolean
+  playing: Set<{ halt(): void; wake(): void }>
+}
+
 // A canvas with its renderer and environment map, which outlive the scenes shown on it. Each scene plays on a stage of
 // its own, with its own lights, camera and ticks, and one stage is live at a time. What a scene leaves undisposed
-// stays in the context until the theatre goes.
-export function createTheatre(canvas: HTMLCanvasElement) {
+// stays in the context until the theatre goes. The browser can take the context away. Drawing then stops, and if the
+// context comes back the environment map, which the context held, is baked again; three uploads the rest as it draws.
+export function createTheatre(canvas: HTMLCanvasElement, { lost, restored }: ContextEvents = {}) {
   let renderer: THREE.WebGLRenderer
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
   } catch {
     throw new NoWebGL()
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const room = new RoomEnvironment()
-  const environment = pmrem.fromScene(room, 0.04)
-  pmrem.dispose()
-  room.dispose()
+  const bake = () => {
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    const baked = pmrem.fromScene(room, 0.04)
+    pmrem.dispose()
+    room.dispose()
+    return baked
+  }
+  let baked = bake()
+  const house: House = { canvas, renderer, environment: baked.texture, down: false, playing: new Set() }
+  const onLost = (event: Event) => {
+    event.preventDefault()
+    console.info('[stage] the WebGL context was lost')
+    house.down = true
+    house.playing.forEach((stage) => stage.halt())
+    lost?.()
+  }
+  const onRestored = () => {
+    console.info('[stage] the WebGL context was restored')
+    baked = bake()
+    house.environment = baked.texture
+    house.down = false
+    house.playing.forEach((stage) => stage.wake())
+    restored?.()
+  }
+  canvas.addEventListener('webglcontextlost', onLost)
+  canvas.addEventListener('webglcontextrestored', onRestored)
   return {
     canvas,
-    stage: (place: Place, options?: StageOptions) => stageOn(canvas, renderer, environment.texture, place, options),
+    stage: (place: Place, options?: StageOptions) => stageOn(house, place, options),
     dispose() {
-      environment.dispose()
+      canvas.removeEventListener('webglcontextlost', onLost)
+      canvas.removeEventListener('webglcontextrestored', onRestored)
+      baked.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },
@@ -74,15 +114,10 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, options?: S
   }
 }
 
-function stageOn(
-  canvas: HTMLCanvasElement,
-  renderer: THREE.WebGLRenderer,
-  environment: THREE.Texture,
-  place: Place,
-  { when = () => new Date(), tone = SUMMER_LIGHT }: StageOptions = {},
-) {
+function stageOn(house: House, place: Place, { when = () => new Date(), tone = SUMMER_LIGHT }: StageOptions = {}) {
+  const { canvas, renderer } = house
   const scene = new THREE.Scene()
-  scene.environment = environment
+  scene.environment = house.environment
   const fog = new THREE.Fog(tone.day.fog, 60, 160)
   scene.fog = fog
 
@@ -109,6 +144,7 @@ function stageOn(
   let frameId = 0
   let dirty = true
   let paused = false
+  let ended = false
 
   const loop = () => {
     frameId = 0
@@ -122,7 +158,7 @@ function stageOn(
     if (tickers.size || moving) schedule()
   }
   const schedule = () => {
-    if (frameId || paused || document.hidden) return
+    if (frameId || paused || ended || house.down || document.hidden) return
     if (!tickers.size || performance.now() - last > 100) last = performance.now()
     frameId = requestAnimationFrame(loop)
   }
@@ -142,6 +178,7 @@ function stageOn(
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (!width || !height) return
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
@@ -150,6 +187,14 @@ function stageOn(
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
+  const playing = {
+    halt: stop,
+    wake() {
+      scene.environment = house.environment
+      invalidate()
+    },
+  }
+  house.playing.add(playing)
   const relightTimer = window.setInterval(() => {
     relight()
     invalidate()
@@ -236,6 +281,8 @@ function stageOn(
     },
     drawn: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
     dispose() {
+      ended = true
+      house.playing.delete(playing)
       observer.disconnect()
       stopMotion()
       window.clearInterval(relightTimer)

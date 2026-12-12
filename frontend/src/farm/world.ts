@@ -9,6 +9,8 @@ import { type StartState, startFarm, type Where } from './FarmScene3D'
 import { pointOf } from './grid'
 
 export const FADE_MS = 420
+// How long a lost WebGL context has to come back before the page is told the scene is gone.
+export const RESTORE_MS = 2000
 
 type Walk = 'cottage' | 'farm' | null
 
@@ -17,7 +19,8 @@ type Walk = 'cottage' | 'farm' | null
 // starts after a fade begins in step with the page, and says when the veil is down (`veiled`), from the start of a
 // fade until it has lifted. Arranging the farm or placing a decoration from inside walks the gardener back out, and
 // placing furniture walks him into the cottage, out of the shed or the shop first. Asked for mid-fade, either walk
-// waits for the swap, and the one asked for last wins.
+// waits for the swap, and the one asked for last wins. If the browser takes the WebGL context and does not soon give it
+// back, the page hears `scene-lost` and offers to start again; a context that does come back is heard too.
 export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
   const kept: {
     farm: FarmOut
@@ -35,7 +38,17 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   let state: SceneState = { kind: 'farm' }
   const canvas = document.createElement('canvas')
   canvas.className = 'size-full'
-  const theatre = createTheatre(canvas)
+  let losing = 0
+  const theatre = createTheatre(canvas, {
+    lost() {
+      window.clearTimeout(losing)
+      losing = window.setTimeout(() => bridge.emit('scene-lost', true), RESTORE_MS)
+    },
+    restored() {
+      window.clearTimeout(losing)
+      bridge.emit('scene-lost', false)
+    },
+  })
   parent.append(canvas)
   let stop = startFarm(theatre, farm, where, start)
   let timer = 0
@@ -106,16 +119,25 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     due = null
     send({ type: 'leave' })
   }
+  // Only Arrange and a decoration to place can ask him out before he is inside. Once neither does, a walk out that
+  // has not begun is called off.
+  const stay = () => {
+    if (kept.editing || kept.placing) return
+    if (then === 'farm') then = null
+    if (due === 'farm') due = null
+  }
 
   const offs = [
     bridge.on('set-farm', (next) => (kept.farm = next)),
     bridge.on('set-edit-mode', (on) => {
       kept.editing = on
       if (on) toFarm()
+      else stay()
     }),
     bridge.on('set-place-mode', (mode) => {
       kept.placing = mode
       if (mode) toFarm()
+      else stay()
     }),
     bridge.on('set-furnish-mode', (mode) => {
       kept.furnishing = mode
@@ -135,6 +157,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     offs.forEach((off) => off())
     window.clearTimeout(timer)
     window.clearTimeout(lifting)
+    window.clearTimeout(losing)
     stop()
     theatre.dispose()
     canvas.remove()
