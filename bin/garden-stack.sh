@@ -55,7 +55,7 @@ sql() {
 # a revision and two numbers, so a caller can never take an unreadable garden for an empty one.
 read_garden_state() {
   local state shape='^([A-Za-z0-9_]+) ([0-9]+) ([0-9]+)$'
-  state=$(sql "SELECT (SELECT version_num FROM alembic_version) || ' ' || (SELECT count(*) FROM plants) || ' ' || (SELECT count(*) FROM care_logs)" "${1:-garden}") || return 1
+  state=$(sql "SELECT (SELECT version_num FROM alembic_version) || ' ' || (SELECT count(*) FROM plants) || ' ' || (SELECT count(*) FROM care_logs)" "$1") || return 1
   [[ $state =~ $shape ]] || return 1
   revision_now=${BASH_REMATCH[1]} plants_now=${BASH_REMATCH[2]} care_logs_now=${BASH_REMATCH[3]}
 }

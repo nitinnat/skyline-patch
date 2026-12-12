@@ -152,7 +152,7 @@ photo=0123456789abcdef0123456789abcdef.jpg extra=fedcba9876543210fedcba987654321
 add_photo "$photo"
 seeded=$(snapshot)
 [[ $seeded == *Rosemary* && $seeded == *"$photo"* ]] || fail "the snapshot does not show the seeded garden"
-read_garden_state
+read_garden_state garden
 head=$revision_now plants=$plants_now
 ((plants > 0 && care_logs_now == 1)) || fail "the seed made $plants plants and $care_logs_now care log rows"
 
@@ -167,7 +167,7 @@ tar -C "$work" -xf "$archive" manifest.json
 
 step "Restore into an emptied garden and compare every row and photo"
 wipe
-read_garden_state && read_photo_count
+read_garden_state garden && read_photo_count
 [[ "$revision_now $plants_now $care_logs_now $photos_now" == "$head 0 0 0" ]] || fail "the wipe left something behind"
 expect_refusal "database does not match its manifest" "$(tampered "$archive" rows.tar set_manifest '.counts.plants = 99')"
 "$root/bin/restore" "$archive"
@@ -304,7 +304,7 @@ dc exec -T backend poetry run alembic downgrade -1
 old_archive=$(newest "$project-2*.tar")
 wipe
 "$root/bin/restore" "$old_archive"
-read_garden_state
+read_garden_state garden
 [[ "$revision_now $plants_now $care_logs_now" == "$head $plants 1" ]] || fail "the older archive was not migrated"
 
 step "Backups delete nothing without --keep, and --keep 2 leaves this project's newest two"

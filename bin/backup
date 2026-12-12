@@ -44,11 +44,11 @@ stage=$(mktemp -d)
 written=""
 trap 'rm -rf "$stage" "$archive.partial"; [[ -n $written ]] || exit 1' EXIT
 
-read_garden_state || die "The garden's state could not be read. Nothing was written."
+read_garden_state garden || die "The garden's state could not be read. Nothing was written."
 revision=$revision_now plants=$plants_now care_logs=$care_logs_now
 dc exec -T postgres pg_dump -U garden -Fc garden >"$stage/garden.dump"
 dc exec -T backend tar -C /data/media --exclude=./.incoming --exclude='./.outgoing*' -cf - . >"$stage/media.tar"
-if ! read_garden_state || [[ "$revision_now $plants_now $care_logs_now" != "$revision $plants $care_logs" ]]; then
+if ! read_garden_state garden || [[ "$revision_now $plants_now $care_logs_now" != "$revision $plants $care_logs" ]]; then
   die "The garden changed while it was being backed up. Nothing was written; run it again."
 fi
 photos=$(media_tar_files "$stage/media.tar")

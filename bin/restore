@@ -54,6 +54,7 @@ database_count() {
 # roll-back that was itself cut short. The photos go back first and the database is renamed back last: while
 # garden_outgoing exists the photos from before are whole (in place, in .outgoing.moving or in .outgoing) and
 # --roll-back still has work it can do; once it is gone, the garden in place is the one from before, photos included.
+# shellcheck disable=SC2016
 put_garden_back() {
   local outgoing
   dc stop backend &&
@@ -185,7 +186,7 @@ leftovers=$(dc exec -T backend find /data/media -maxdepth 1 -name '.outgoing*' |
 [[ $leftovers == 0 ]] ||
   refuse "an earlier restore finished, but the photos it replaced were not cleared away. They are no longer part of any garden; '${compose[*]} exec backend rm -rf /data/media/.outgoing' deletes them"
 
-if ! read_garden_state || ! read_photo_count; then
+if ! read_garden_state garden || ! read_photo_count; then
   refuse "this garden's plants, care log rows and photos could not be counted, so it is not taken to be empty"
 fi
 if ((plants_now + care_logs_now + photos_now > 0)); then
@@ -229,7 +230,7 @@ fi
 phase=restored
 sql "DROP DATABASE garden_outgoing" postgres
 dc exec -T backend rm -rf /data/media/.outgoing
-if read_garden_state && read_photo_count; then
+if read_garden_state garden && read_photo_count; then
   echo "Restored $archive: $plants_now plants, $care_logs_now care log rows, $photos_now photos, now at revision $revision_now"
 else
   echo "Restored $archive."
