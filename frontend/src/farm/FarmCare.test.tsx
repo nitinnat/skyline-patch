@@ -1359,6 +1359,59 @@ test('one plant taken whole has only a confirm, which harvests the lot', async (
   expect(await screen.findByText('Basil: the whole crop harvested.')).toBeInTheDocument()
 })
 
+test('a first fruit during a season preview plays on the pot but promises no postcard', async () => {
+  window.history.replaceState(null, '', '/?season=winter')
+  server.use(
+    http.post('/api/plants/:id/picked', () =>
+      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
+    ),
+  )
+  const offered = vi.fn()
+  const off = bridge.on('offer-plant', offered)
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Picked' }))
+  await waitFor(() => expect(offered).toHaveBeenCalledOnce())
+  act(() => bridge.emit('plant-grew', { potId: TOMATO, plantId: 2, name: 'Tomato', stage: 'blooming' }))
+
+  expect(await screen.findByText("Tomato's first fruit")).toBeInTheDocument()
+  expect(screen.queryByText(/postcard/i)).not.toBeInTheDocument()
+  off()
+  window.history.replaceState(null, '', '/')
+})
+
+test('a first harvest that ends the plant during a season preview names the milestone but promises no postcard', async () => {
+  window.history.replaceState(null, '', '/?season=winter')
+  const whole = structuredClone(demoToday)
+  for (const area of whole.areas)
+    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_ends: true })
+  const posted = vi.fn()
+  server.use(
+    http.get('/api/today', () => HttpResponse.json(whole)),
+    http.get('/api/plants/:id/journal', () => HttpResponse.json({ ...demoJournal, totals: { ...demoJournal.totals, picked: 0 } })),
+    http.post('/api/plants/:id/picked', () =>
+      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_harvest', finished: true, message: 'Basil: the whole crop harvested.' }),
+    ),
+    http.post('/api/postcards', () => {
+      posted()
+      return new HttpResponse(null, { status: 201 })
+    }),
+  )
+  const off = bridge.on('snap-moment', ({ take }) => take(document.createElement('canvas')))
+  const user = renderFarm()
+  const harvest = within((await openPot(BASIL, 'Basil')).getByRole('region', { name: 'Basil harvest' }))
+
+  await user.click(harvest.getByRole('button', { name: 'Harvested' }))
+  await user.click(within(harvest.getByRole('group', { name: 'Harvested' })).getByRole('button', { name: 'Harvested' }))
+
+  expect(await screen.findByText("Basil's first harvest.")).toBeInTheDocument()
+  expect(screen.queryByText(/postcard/i)).not.toBeInTheDocument()
+  expect(posted).not.toHaveBeenCalled()
+  off()
+  window.history.replaceState(null, '', '/')
+})
+
 test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {
   server.use(
     http.post('/api/plants/:id/picked', () =>

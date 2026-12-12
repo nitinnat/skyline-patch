@@ -11,13 +11,15 @@ import { useModalFocus } from '../components/modalFocus'
 import { CloseHint } from '../components/ui'
 import { play } from '../components/sound'
 import { GREW_WORDS } from '../labels'
+import { previewSeason } from '../world/season'
 
 const SETTLE_MS = 1200
 const LEAVE_MS = 200
 const COUNT_MS = 700
 
 // Waits for the farm to be free (no reward moment, coin flight, sheet or arranging), then hands the day's wrap-up to
-// the reward queue once and tells the server it was seen, so it never comes back the same day on any device.
+// the reward queue once and tells the server it was seen, so it never comes back the same day on any device. A season
+// preview is a look, not a visit, so it shows the card without using it up.
 export function useWrapUpCard(enabled: boolean, busy: boolean, show: (wrap: WrapUp) => void) {
   const client = useQueryClient()
   const wrap = useWrapUp(enabled).data
@@ -31,7 +33,7 @@ export function useWrapUpCard(enabled: boolean, busy: boolean, show: (wrap: Wrap
     const timer = setTimeout(() => {
       setHanded(true)
       show(wrap)
-      mutate()
+      if (!previewSeason()) mutate()
     }, SETTLE_MS)
     return () => clearTimeout(timer)
   }, [handed, busy, wrap, show, mutate])

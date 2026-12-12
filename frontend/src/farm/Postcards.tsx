@@ -18,16 +18,18 @@ export interface Snap {
   caption?: string
 }
 
+const keepNothing = () => {}
+
 // A previewed season is not the garden's, so no picture of it is kept.
 export function useSavePostcard() {
   const client = useQueryClient()
-  const save = useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: async ({ shot, season, year, kind, caption }: Snap) =>
       api.addPostcard(await composePostcard(shot, postcardTitle(season, year), caption), { season, year, kind, caption }),
     onSuccess: (card) => client.setQueryData<Postcard[]>(keys.postcards, (cards) => cards && [...cards, card]),
     onError: (error) => console.error('[postcard] could not save', error),
   })
-  return previewSeason() ? { ...save, mutate: () => {} } : save
+  return { mutate: previewSeason() ? keepNothing : mutate, isPending }
 }
 
 // A phone hands the picture to the share sheet, where "Save Image" puts it in Photos; a laptop downloads it. False
