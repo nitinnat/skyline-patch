@@ -41,25 +41,31 @@ export function inFront<T extends Standing>(chosen: Standing, others: T[], view:
 
 const bounds = new THREE.Box3()
 
+// How tall a pot stands with its plants and cover, its quest marker left to float above.
+export function heightOf(model: THREE.Object3D) {
+  const parts = model.children.filter((part) => part !== model.userData.marker)
+  return Math.max(0, ...parts.map((part) => bounds.setFromObject(part).max.y))
+}
+
 interface Faded {
   originals: Map<THREE.Mesh, THREE.Material>
   copies: THREE.Material[]
 }
 
 // While a pot's sheet is open, the pots standing in front of it are drawn see-through, so it and its ring show
-// through their plants and covers. Each part keeps its own material to go back to; the see-through copies are ours.
+// through their plants and covers, quest markers included. Each part keeps its own material to go back to; the
+// see-through copies are ours. A tap goes through a see-through pot to what shows behind it.
 export class Sightline {
   private readonly faded = new Map<THREE.Object3D, Faded>()
 
   tick(chosen: number | null, pots: FarmPot[], models: ReadonlyMap<number, THREE.Object3D>, view: View) {
-    const standing = pots.flatMap(({ id, tile_x, tile_y, w, h }) => {
-      const model = models.get(id)
-      return model ? [{ id, model, x: tile_x, y: tile_y, w, h, tall: bounds.setFromObject(model).max.y }] : []
-    })
-    const pick = standing.find(({ id }) => id === chosen)
-    const wanted = new Set(pick ? inFront(pick, standing, view).map(({ model }) => model) : [])
+    const wanted = new Set(chosen === null ? [] : blocking(chosen, pots, models, view))
     for (const [model, faded] of this.faded) if (!wanted.has(model)) this.restore(model, faded)
     for (const model of wanted) if (!this.faded.has(model)) this.fade(model)
+  }
+
+  seesThrough(model: THREE.Object3D) {
+    return this.faded.has(model)
   }
 
   private fade(model: THREE.Object3D) {
@@ -87,13 +93,24 @@ export class Sightline {
   }
 }
 
-// A see-through copy that keeps the shader changes the material carries, such as the wind and the snow.
+function blocking(chosen: number, pots: FarmPot[], models: ReadonlyMap<number, THREE.Object3D>, view: View) {
+  const standing = pots.flatMap(({ id, tile_x, tile_y, w, h }) => {
+    const model = models.get(id)
+    return model ? [{ id, model, x: tile_x, y: tile_y, w, h, tall: heightOf(model) }] : []
+  })
+  const pick = standing.find(({ id }) => id === chosen)
+  return pick ? inFront(pick, standing, view).map(({ model }) => model) : []
+}
+
+// A see-through copy that keeps the shader changes the material carries, such as the wind and the snow. It writes no
+// depth, so the chosen pot's cover, drawn after it, still shows whole behind it.
 function seeThrough(material: THREE.Material) {
   const copy = material.clone()
   copy.onBeforeCompile = material.onBeforeCompile
   copy.onBeforeRender = material.onBeforeRender
   copy.customProgramCacheKey = material.customProgramCacheKey
   copy.transparent = true
+  copy.depthWrite = false
   copy.opacity = material.opacity * SEE_THROUGH
   return copy
 }

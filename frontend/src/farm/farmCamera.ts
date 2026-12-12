@@ -373,8 +373,9 @@ export class FarmCamera {
   }
 
   // A sheet that leaves no open area has nowhere to show its piece, so the view holds still under it. On a phone the
-  // view comes in until the piece is big enough to pick out, or as close as still shows it whole, plant and cover
-  // included: where both do not fit, whole wins.
+  // view comes in until the piece is big enough to pick out, but no closer than shows it whole, plant and cover
+  // included. Where the open strip is too short to show it whole in its middle, the view comes in and `showing` backs
+  // it out to the nearest zoom that frames it whole.
   private showSheetPot() {
     if (!this.sheetPot || this.panning || this.closed) return
     const { box, tall } = this.sheetPot

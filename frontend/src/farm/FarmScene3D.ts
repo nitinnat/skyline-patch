@@ -94,7 +94,7 @@ import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
-import { Sightline } from './sightline'
+import { heightOf, Sightline } from './sightline'
 import { tierFor } from './slim'
 import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
@@ -654,11 +654,9 @@ export class FarmScene3D implements Surface {
     return this.potBox() ?? (this.todaySheet && yards.length ? spanning(yards) : null)
   }
 
-  // How tall the sheet's pot stands with its plants and cover, its quest marker left to float above.
   private sheetTall() {
     const model = this.sheeted === null ? undefined : this.models.get(this.sheeted)
-    const parts = model?.children.filter((part) => part !== model.userData.marker) ?? []
-    return Math.max(0, ...parts.map((part) => new THREE.Box3().setFromObject(part).max.y))
+    return model ? heightOf(model) : 0
   }
 
   noteDecorationSheet(id: number | null) {
@@ -875,7 +873,7 @@ export class FarmScene3D implements Surface {
   }
 
   private potUnder(clientX: number, clientY: number, tile: Point | null) {
-    const picked = this.stage.pick(clientX, clientY, [...this.models.values()])
+    const picked = this.stage.pick(clientX, clientY, [...this.models.values()].filter((model) => !this.sightline.seesThrough(model)))
     if (picked) return Number(picked.userData.potId)
     return (tile && this.farm.pots.find(({ tiles }) => tiles.some(([x, y]) => x === tile.x && y === tile.y))?.id) ?? null
   }

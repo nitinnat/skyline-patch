@@ -1264,6 +1264,24 @@ test.each([
   expect(across(cam, SMALL_PHONE, pot), 'close to the 64 px a sheet brings a pot to, as near as shows it whole').toBeGreaterThan(60)
 })
 
+test('a pot sheet leaving a strip too short to show its pot whole in its middle frames it whole, as close as fits', () => {
+  const okra = { x: 24, y: 12, w: 1, h: 1 }
+  const cam = garden(SMALL_PHONE)
+  cam.setInset(SWITCH_HUD, false)
+  cam.noteSheet(spanning([EAST, WEST]))
+  run(cam, 3)
+
+  cam.noteSheet(okra, FLEECED)
+  cam.setInset({ ...SWITCH_HUD, bottom: 844 - 170 - 100 }, false)
+  run(cam, 3)
+
+  for (const corner of cornersOf(okra)) {
+    expect(inOpen(cam, SMALL_PHONE, corner)).toBe(true)
+    expect(inOpen(cam, SMALL_PHONE, { ...corner, y: FLEECED })).toBe(true)
+  }
+  expect(across(cam, SMALL_PHONE, okra)).toBeGreaterThan(40)
+})
+
 test('a laptop pot sheet whose pot already shows whole leaves the view where it is', () => {
   const cam = garden(LAPTOP)
   cam.setInset({ left: 380, right: 420, top: 64, bottom: 84 }, false)

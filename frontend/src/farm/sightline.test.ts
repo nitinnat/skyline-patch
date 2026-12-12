@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { demoFarm } from '../test/handlers'
 import type { FarmPot } from '../api/types'
 import { FarmCamera, spanning } from './farmCamera'
-import { inFront, Sightline } from './sightline'
+import { heightOf, inFront, Sightline } from './sightline'
 
 // The owner's west yard: brinjal, chilli, okra and banana pepper in one north-south column under bells and fleece, the
 // capsicum under fleece beside the okra. The fleece stands taller than the bells.
@@ -83,6 +83,7 @@ test('while the chilli\'s sheet is open the pots in front of it are drawn see-th
 
   expect(look('okra')?.transparent).toBe(true)
   expect(look('okra')?.opacity).toBeLessThan(0.5)
+  expect(look('okra')?.depthWrite, 'so the chilli\'s bell, drawn after it, shows whole behind it').toBe(false)
   for (const name of ['chilli', 'brinjal', 'capsicum']) expect(look(name)).toBe(shared)
   const faded = look('okra')
 
@@ -91,5 +92,15 @@ test('while the chilli\'s sheet is open the pots in front of it are drawn see-th
   expect(look('okra')).toBe(shared)
   expect(shared.transparent).toBe(false)
   expect(shared.opacity).toBe(1)
+  expect(shared.depthWrite).toBe(true)
   expect(faded).not.toBe(shared)
+})
+
+test('a pot stands as tall as its plant and cover, its quest marker floating above left out', () => {
+  const okra = model(pot('okra'), new THREE.MeshStandardMaterial())
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(0.2).translate(0, 3, 0))
+  okra.add(marker)
+  okra.userData.marker = marker
+
+  expect(heightOf(okra)).toBeCloseTo(1.5)
 })
