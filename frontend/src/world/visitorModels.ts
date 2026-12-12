@@ -1,6 +1,7 @@
 import { Material, Mesh, type Object3D, Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { modelFiles } from './modelFiles'
 import type { Body } from './visitors'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -25,7 +26,7 @@ const cache = new Map<string, Entry>()
 
 async function load(key: string): Promise<VisitorAsset | null> {
   try {
-    const response = await fetch(`${import.meta.env.BASE_URL}models/visitors/${key}.glb`)
+    const response = await modelFiles.fetch(`models/visitors/${key}.glb`)
     if (!response.ok) return null
     const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
     return {

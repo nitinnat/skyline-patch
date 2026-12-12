@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { afterEach, assert, expect, test, vi } from 'vitest'
+import { afterEach, assert, beforeEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut, LandscapeTile, WeatherNow } from '../api/types'
 import { countDraws, type DrawCount } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
+import { serveModels } from '../test/models'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
@@ -22,6 +23,8 @@ import { isFurniture } from './furnitureModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
+
+beforeEach(() => serveModels())
 
 const NIGHT = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 } as const
 const NOON = { elevation: 60, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 } as const

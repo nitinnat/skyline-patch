@@ -1,9 +1,12 @@
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { beforeEach, expect, test } from 'vitest'
 import { server } from '../test/handlers'
+import { serveModels } from '../test/models'
 import { buildHero } from './hero'
 import { encodeParts } from './heroParts'
+
+beforeEach(() => serveModels('models/hero/'))
 
 const NAMES = ['face', 'hair', 'beard', 'brows', 'pelvis', 'arm', 'leg-0', 'leg--1', 'leg-1']
 NAMES.push('sneaker', 'sole', 'foot', 'sandal', 'boot', 'over-gardening')

@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import DateTime, Enum, ForeignKey, Index, UniqueConstraint, false, text, true
 from sqlalchemy.dialects.postgresql import JSONB
@@ -264,10 +265,12 @@ class WeatherDay(Base):
 
 class OwnedDecoration(Base):
     __tablename__ = "owned_decorations"
+    __table_args__ = (UniqueConstraint("garden_id", "request_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
     item_key: Mapped[str]
+    request_id: Mapped[UUID | None]
     x: Mapped[int | None]
     y: Mapped[int | None]
     turns: Mapped[int] = mapped_column(default=0, server_default="0")
