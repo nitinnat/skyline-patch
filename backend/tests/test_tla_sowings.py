@@ -11,7 +11,8 @@ from app.farm.catalogue import GREENHOUSE
 from app.greenhouse import service as greenhouse_service
 from app.greenhouse.models import Sowing
 from app.models import CareLog, Plant
-from tests.test_beds import buy_bed
+from tests.test_beds import SPOT, buy_bed
+from tests.test_farm_api import place
 from tests.test_greenhouse import give
 from tests.test_races import Held, in_order
 from tests.tla import load
@@ -89,6 +90,7 @@ async def tray(client, session, garden, pot, monkeypatch) -> Tray:
     assert (await client.post("/api/greenhouse/build")).status_code == 200
     tray_id = (await client.post("/api/greenhouse/trays")).json()["id"]
     bed = await buy_bed(client, session)
+    assert (await place(client, bed, SPOT)).status_code == 200
     bed_pot_id = await session.scalar(select(RaisedBed.pot_id).where(RaisedBed.decoration_id == bed.id))
     return Tray(client, session, tray_id, pot.id, bed.id, bed_pot_id)
 

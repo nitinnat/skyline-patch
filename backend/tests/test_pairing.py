@@ -504,6 +504,38 @@ async def test_every_spelling_of_an_upload_takes_an_upload_slot(client, pot, med
     assert third.status_code == 503
 
 
+async def test_a_pairing_request_never_takes_an_upload_slot(client, phone, pot, media_dir):
+    gate = asyncio.Event()
+
+    async def slow():
+        yield b"--x\r\n"
+        await gate.wait()
+        yield b"--x--\r\n"
+
+    headers = {"content-type": "multipart/form-data; boundary=x"}
+    holders = [asyncio.create_task(phone.post("/api/pairing", content=slow(), headers=headers)) for _ in range(2)]
+    await asyncio.sleep(0.2)
+
+    upload = await client.post(f"/api/pots/{pot.id}/photo", files={"file": ("a.png", PNG, "image/png")})
+    gate.set()
+    await asyncio.gather(*holders)
+
+    assert upload.status_code == 201
+
+
+async def test_a_multipart_pairing_body_must_arrive_as_quickly_as_any_other(phone, monkeypatch):
+    monkeypatch.setattr(gate_module, "BODY_SECONDS", 0.2)
+
+    async def slow():
+        yield b"--x\r\n"
+        await asyncio.sleep(2)
+        yield b"--x--\r\n"
+
+    r = await phone.post("/api/pairing", content=slow(), headers={"content-type": "multipart/form-data; boundary=x"})
+
+    assert r.status_code == 408
+
+
 async def test_an_upload_that_stalls_times_out_and_frees_its_slot(client, pot, media_dir, monkeypatch):
     monkeypatch.setattr(gate_module, "UPLOAD_SECONDS", 0.3)
 
