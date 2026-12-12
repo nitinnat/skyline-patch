@@ -111,10 +111,10 @@ test('a deciduous plant still Dormant in spring is offered Growing', async () =>
 })
 
 test.each([
-  ['2026-12-12T18:00:00Z', 40, 'quiet'],
-  ['2026-06-12T18:00:00Z', 40, 'primary'],
-  ['2026-12-12T18:00:00Z', -33, 'primary'],
-] as const)('on %s at latitude %d the cherry harvest button is %s, and still picks', async (now, latitude, look) => {
+  ['2026-10-12T18:00:00Z', 40, 'autumn', 'quiet'],
+  ['2026-06-12T18:00:00Z', 40, 'summer', 'primary'],
+  ['2026-12-12T18:00:00Z', -33, 'summer', 'primary'],
+] as const)('on %s at latitude %d in %s the cherry harvest button is %s, and still picks', async (now, latitude, season, look) => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(now))
   const picked = vi.fn()
@@ -123,10 +123,16 @@ test.each([
     return HttpResponse.json({ log_id: 30, picked: 1, milestone: null, finished: false, message: 'Sweet cherry: 1 picked.' })
   }))
   const user = userEvent.setup()
-  const harvest = within(sheet(cherry('dormant'), 'winter', now.slice(0, 10), latitude).getByRole('region', { name: 'Sweet cherry harvest' }))
+  const harvest = within(sheet(cherry(), season, now.slice(0, 10), latitude).getByRole('region', { name: 'Sweet cherry harvest' }))
   const button = harvest.getByRole('button', { name: 'Picked' })
 
   expect(button).toHaveClass(...looks[look].split(' '))
   await user.click(button)
   await waitFor(() => expect(picked).toHaveBeenCalledExactlyOnceWith('41'))
+})
+
+test('a cherry standing bare in winter is offered no harvest', () => {
+  expect(sheet(cherry(), 'winter', '2026-12-12').queryByRole('region', { name: 'Sweet cherry harvest' })).toBeNull()
+  cleanup()
+  expect(sheet(lemon, 'winter', '2026-12-12').getByRole('button', { name: 'Picked' })).toBeVisible()
 })

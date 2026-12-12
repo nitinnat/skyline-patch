@@ -32,6 +32,7 @@ MOVES = (LogAction.sheltered, LogAction.unsheltered)
 CHECKED_BACK = (LogAction.looked_better, LogAction.looked_same, LogAction.looked_worse)
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
 MOVE_QUESTS = (QuestKind.protect, QuestKind.bring_out)
+REWORDED = (QuestKind.protect, QuestKind.water)
 LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
 SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
@@ -204,8 +205,9 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
     asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has
     one row a day: the insert below never adds a second one beside a withdrawn or done quest, and reopening only
-    ever turns an expired row back to open, so a quest is paid at most once. An open Protect quest's reason is
-    rewritten from the latest forecast, so it never quotes the morning's figures beside the afternoon's. A quest that expired because its plant
+    ever turns an expired row back to open, so a quest is paid at most once. An open Protect or Water quest's reason
+    is rewritten from the latest facts, so it never quotes the morning's figures beside the afternoon's, and a quest
+    drafted before an update to the rules takes their new wording. A quest that expired because its plant
     was removed is retargeted to the plant the rules now pick, so the slot it holds is not lost for the day.
 
     An open Water quest stays payable all day, even when a forecast later in the day gives the pot a Rest marker:
@@ -256,7 +258,7 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                         and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
                         and_(
                             Quest.status == QuestStatus.open,
-                            Quest.kind == QuestKind.protect,
+                            Quest.kind.in_(REWORDED),
                             Quest.reason != upsert.excluded.reason,
                         ),
                     ),
