@@ -49,8 +49,7 @@ export function Toast({ message, coins, cover, onDone }: { message: string; coin
       >
         {coins ? <CoinIcon size={26} /> : <CheckIcon size={20} />}
       </span>
-      <span aria-hidden>{message}</span>
-      <span className="sr-only">{spoken && message}</span>
+      <span aria-hidden={spoken ? undefined : true}>{message}</span>
     </p>,
     document.body,
   )
