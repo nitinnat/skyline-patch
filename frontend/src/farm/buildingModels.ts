@@ -30,14 +30,14 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const assets = new Map<string, Asset>()
 const loading = new Map<string, Promise<void>>()
 
-async function fetchAsset(name: string): Promise<Asset | null> {
-  const file = `models/buildings/${name}.glb`
+// The parts of an authored model file by the name of the node each hangs under, unnamed, in the model's own space, and
+// the scene they were read from for its anchors; null when the file cannot be had.
+export async function modelParts(file: string) {
   const response = await modelFiles.fetch(file)
   if (!response.ok) return null
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
   scene.updateMatrixWorld(true)
   const parts = new Map<string, THREE.BufferGeometry>()
-  // Each part's mesh hangs unnamed under the node named for it.
   scene.traverse((part) => {
     for (const node of part.children) {
       if (!(node instanceof THREE.Mesh)) continue
@@ -49,6 +49,14 @@ async function fetchAsset(name: string): Promise<Asset | null> {
       for (const material of [node.material].flat()) material.dispose()
     }
   })
+  return { scene, parts }
+}
+
+async function fetchAsset(name: string): Promise<Asset | null> {
+  const file = `models/buildings/${name}.glb`
+  const found = await modelParts(file)
+  if (!found) return null
+  const { scene, parts } = found
   const body = parts.get('Body')
   const shadow = parts.get('Shadow')
   if (!body || !shadow) throw new Error(`${file} has no Body or no Shadow`)
