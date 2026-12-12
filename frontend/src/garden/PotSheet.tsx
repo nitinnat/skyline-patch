@@ -64,7 +64,7 @@ const RESTS_ON: Record<ExpectedFooting, string> = {
   stalled: 'Growth has stalled in the cold. An estimate will come when it warms up.',
 }
 
-function Expected({ plant }: { plant: TodayPlant }) {
+export function Expected({ plant }: { plant: TodayPlant }) {
   if (!plant.expected)
     return (
       <p className="px-0.5 text-[0.8125rem] text-ink-soft">

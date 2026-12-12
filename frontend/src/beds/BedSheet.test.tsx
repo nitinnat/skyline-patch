@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { useFarm, useToday } from '../api/queries'
 import type { FarmBed, FarmOut, PickedOut, PlantingIn, TodayPot } from '../api/types'
 import { bridge } from '../farm/bridge'
@@ -98,6 +98,7 @@ test('a drag across squares chooses the block between them, and seedlings carry 
   open(farm, bed)
   const user = userEvent.setup()
   document.elementFromPoint = () => square(2, 1)
+  onTestFinished(() => void Reflect.deleteProperty(document, 'elementFromPoint'))
 
   fireEvent.pointerDown(square(1, 1))
   fireEvent.pointerMove(square(1, 1), { buttons: 1 })
@@ -296,8 +297,9 @@ test('the search finds bed vegetables by the start of a word, best first', async
 })
 
 // The bed as the farm and Today serve it, so a harvest that ends a planting shows in the sheet once both are read again.
-function liveBed() {
+function liveBed(kept = 16) {
   const farm = plantedBeds(demoFarm)
+  farm.beds[0].plantings = farm.beds[0].plantings.slice(0, kept)
   const id = farm.beds[0].decoration_id
   const sent: [number, boolean][] = []
   const removed = vi.fn()
@@ -307,8 +309,10 @@ function liveBed() {
     http.get('/api/today', () =>
       HttpResponse.json({ ...demoToday, areas: [{ ...demoToday.areas[0], pots: [todayPot(farm, farm.beds[0])] }] }),
     ),
-    http.delete('/api/plants/:id', () => {
+    http.delete('/api/plants/:id', ({ params }) => {
       removed()
+      const [bed] = farm.beds
+      bed.plantings = bed.plantings.filter(({ plant_id }) => plant_id !== Number(params.id))
       return new HttpResponse(null, { status: 204 })
     }),
   )
@@ -486,4 +490,123 @@ test('a crop with nothing to harvest keeps a plain card', async () => {
   const card = within(screen.getByRole('region', { name: 'Lettuce' }))
   expect(card.queryByRole('region', { name: 'Lettuce harvest' })).toBeNull()
   expect(card.getByRole('button', { name: 'Clear these squares' })).toBeInTheDocument()
+})
+
+async function journals(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Journals, stages and history' }))
+  return within(await screen.findByRole('dialog', { name: 'Vegetable bed, 4 x 8 ft' }))
+}
+
+const stagePickers = () => screen.queryAllByRole('radiogroup', { name: / stage$/ })
+
+test('a bed of sixteen plantings opens its journals under the bed’s name and size, as a list with one plant open at a time', async () => {
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[0])
+  const user = userEvent.setup()
+  const panel = await journals(user)
+
+  expect(panel.getByRole('heading', { name: 'Vegetable bed, 4 x 8 ft' })).not.toHaveTextContent(/Tomato|Radish/)
+  expect(panel.getByText('16 plantings · 200 plants')).toBeInTheDocument()
+  const rows = within(panel.getByRole('region', { name: 'Plants' })).getAllByRole('button')
+  expect(rows).toHaveLength(16)
+  expect(rows[0]).toHaveAccessibleName('Tomato Growing · 2 plants')
+  expect(rows[0]).toHaveAttribute('aria-expanded', 'false')
+  expect(stagePickers()).toHaveLength(0)
+  expect(panel.queryByRole('region', { name: /harvest$/ })).toBeNull()
+
+  await user.click(rows[0])
+  expect(rows[0]).toHaveAttribute('aria-expanded', 'true')
+  expect(stagePickers()).toHaveLength(1)
+  expect(panel.getByRole('region', { name: 'Tomato harvest' })).toBeInTheDocument()
+
+  await user.click(rows[6])
+  expect(rows[0]).toHaveAttribute('aria-expanded', 'false')
+  expect(rows[6]).toHaveAccessibleName('Radish Growing · 32 plants')
+  expect(stagePickers()).toHaveLength(1)
+  expect(panel.getByRole('radiogroup', { name: 'Radish stage' })).toBeInTheDocument()
+  expect(panel.getByRole('region', { name: 'Radish harvest' })).toBeInTheDocument()
+
+  await user.click(rows[6])
+  expect(stagePickers()).toHaveLength(0)
+})
+
+test('the bed’s watering and its shelter switch sit above the plants, and the switch shelters the bed’s pot', async () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const sent: unknown[] = []
+  server.use(
+    http.patch('/api/pots/:id', async ({ params, request }) => {
+      sent.push([params.id, await request.json()])
+      return HttpResponse.json({})
+    }),
+  )
+  open(farm, bed)
+  const user = userEvent.setup()
+  const panel = await journals(user)
+  const shelter = panel.getByRole('switch', { name: 'Sheltered' })
+  const plants = panel.getByRole('region', { name: 'Plants' })
+
+  for (const above of [panel.getByRole('group', { name: 'Water the Vegetable bed' }), shelter])
+    expect(above.compareDocumentPosition(plants) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await user.click(shelter)
+
+  await vi.waitFor(() => expect(sent).toEqual([[String(bed.pot_id), { sheltered: true }]]))
+})
+
+test('a row opens from the keyboard, sets its plant’s stage and opens its journal', async () => {
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const staged: unknown[] = []
+  server.use(
+    http.patch('/api/plants/:id', async ({ params, request }) => {
+      staged.push([Number(params.id), await request.json()])
+      return HttpResponse.json({ milestone: null })
+    }),
+  )
+  open(farm, bed)
+  const user = userEvent.setup()
+  const panel = await journals(user)
+
+  act(() => within(panel.getByRole('region', { name: 'Plants' })).getAllByRole('button')[2].focus())
+  await user.keyboard('{Enter}')
+  await user.click(panel.getByRole('radio', { name: 'Flowering or fruiting' }))
+  await vi.waitFor(() => expect(staged).toEqual([[bed.plantings[2].plant_id, { stage: 'blooming' }]]))
+
+  await user.click(panel.getByRole('button', { name: /^Journal/ }))
+  expect(await screen.findByRole('dialog', { name: "Basil's journal" })).toBeInTheDocument()
+})
+
+test('tapping a crop’s square shows the same stage picker and journal as its row', async () => {
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[0])
+  const user = userEvent.setup()
+
+  await user.click(square(7, 1))
+  const card = within(screen.getByRole('region', { name: 'Radish' }))
+
+  expect(card.getByRole('radiogroup', { name: 'Radish stage' })).toBeInTheDocument()
+  expect(card.getByRole('region', { name: 'Radish harvest' })).toBeInTheDocument()
+  await user.click(card.getByRole('button', { name: /^Journal/ }))
+  expect(await screen.findByRole('dialog', { name: "Radish's journal" })).toBeInTheDocument()
+})
+
+test('a planting cleared from its row leaves the list, and a bed cleared of its last one says it is empty', async () => {
+  const { removed } = liveBed(2)
+  const user = userEvent.setup()
+  await screen.findByRole('button', { name: 'Square 1, 1: Tomato' })
+  const panel = await journals(user)
+  const rows = () => within(panel.getByRole('region', { name: 'Plants' })).queryAllByRole('button', { expanded: false })
+  const clear = async () => {
+    await user.click(rows()[0])
+    await user.click(panel.getByRole('button', { name: 'Clear these squares' }))
+    await user.click(within(panel.getByRole('group', { name: 'Clear these squares' })).getByRole('button', { name: 'Clear' }))
+  }
+
+  await clear()
+  await waitFor(() => expect(rows()).toHaveLength(1))
+  expect(rows()[0]).toHaveAccessibleName('Tomato Growing · 2 plants')
+  await clear()
+
+  expect(await panel.findByText('Nothing grows in this bed. Tap its squares to plant.')).toBeInTheDocument()
+  expect(removed).toHaveBeenCalledTimes(2)
 })

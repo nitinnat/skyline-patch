@@ -5,11 +5,11 @@ import { invalidateCoinsAndQuests } from '../api/queries'
 import type { Crop, FarmBed, Quest, TodayPlant, TodayPot } from '../api/types'
 import { type Cover, Sheet, useSheetRaise } from '../components/Sheet'
 import { play } from '../components/sound'
-import { arrowKeys, Button, Confirm, controlClass, ErrorText, Pill, Segmented, tabStop } from '../components/ui'
+import { arrowKeys, Button, controlClass, ErrorText, Pill, Segmented, tabStop } from '../components/ui'
 import { useGardenMutation } from '../setup/useGardenMutation'
-import { type Answer, type CareEvents, HarvestCard, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
-import { PotSheet } from '../garden/PotSheet'
-import { count, STAGE_LABELS } from '../labels'
+import type { CareEvents } from '../garden/care'
+import { count } from '../labels'
+import { BedCareSheet, BedQuests, bedSize, PlantingCard, plantingsLabel } from './BedCare'
 import { CropMark } from './CropMark'
 import {
   blockIn,
@@ -34,7 +34,6 @@ const START_LABELS = { sow: 'Seeds', plant_out: 'Seedlings' }
 const SHOWN = 12
 
 const cropsKey = ['bed-crops']
-const dateLabel = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 const squareOf = (target: EventTarget | null): Square | null => {
   const square = target instanceof Element ? target.closest<HTMLElement>('[data-square]') : null
@@ -243,31 +242,6 @@ function PlantForm({
   )
 }
 
-function PlantingCard({ bed, plant, onToast }: { bed: FarmBed; plant: TodayPlant } & Pick<CareEvents, 'onToast'>) {
-  const planting = bed.plantings.find(({ plant_id }) => plant_id === plant.id)
-  if (!planting) return null
-  const sown = planting.sown_on && `Sown ${dateLabel(planting.sown_on)}`
-  const out = planting.planted_out_on && dateLabel(planting.planted_out_on)
-  const started = sown && out ? `${sown}, planted out ${out}` : (sown ?? `Planted out ${out}`)
-  return (
-    <section aria-label={plant.name} className="grid gap-2 rounded-card bg-cream p-3.5 shadow-chip ring-1 ring-line">
-      <p className="font-extrabold">
-        {plant.name}
-        {plant.variety && <span className="font-semibold text-ink-soft">{` ${plant.variety}`}</span>}
-      </p>
-      <p className="text-sm text-ink-soft">
-        {count(planting.count, 'plant')} over {count(planting.w * planting.h, 'square')} · {started} · {STAGE_LABELS[plant.stage]}
-      </p>
-      {plant.harvest && <HarvestCard potId={bed.pot_id} plant={plant} harvest={plant.harvest} planting={planting.count} onToast={onToast} />}
-      <Confirm
-        label="Clear these squares"
-        question={`Clear the ${plant.name} from the bed?`}
-        choices={{ Clear: () => api.removePlant(plant.id, 'removed') }}
-      />
-    </section>
-  )
-}
-
 type BedFeet = { width_ft: number; depth_ft: number }
 
 // A bed shrinks only over empty squares, as the garden allows: a step that would cut a planting off says which and
@@ -313,44 +287,6 @@ function BedSize({ bed, plants }: { bed: FarmBed; plants: TodayPlant[] }) {
   )
 }
 
-function BedQuests({ pot, quests, ...events }: CareEvents & { pot: TodayPot; quests: Quest[] }) {
-  const care = useCare(pot.id, events)
-  const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
-  const water = open.find((quest) => quest.kind === 'water')
-  const answer = (quest: Pick<Quest, 'kind'>) => (choice: Answer, from: Element) => care.mutate({ answer: choice, note: null, from, kind: quest.kind })
-  return (
-    <section aria-label="Care" className="grid gap-3">
-      {open
-        .filter((quest) => quest.kind !== 'water')
-        .map((quest) => (
-          <QuestCard
-            key={quest.id}
-            compact
-            mark={quest.kind}
-            title={quest.title}
-            reason={quest.reason}
-            reward={quest.reward_coins}
-            answers={questAnswers(quest)}
-            pending={care.isPending}
-            onAnswer={answer(quest)}
-          />
-        ))}
-      <QuestCard
-        compact
-        mark="water"
-        title={water ? water.title : 'Watering'}
-        reason={water ? water.reason : 'The whole bed is watered as one. Log it whenever you water.'}
-        reward={water?.reward_coins}
-        answers={waterAnswers(pot.id)}
-        pending={care.isPending}
-        onAnswer={answer({ kind: 'water' })}
-        className={water ? '' : 'bg-transparent shadow-none'}
-      />
-      <ErrorText error={care.error} />
-    </section>
-  )
-}
-
 export function BedSheet({
   bed,
   hold,
@@ -375,7 +311,6 @@ export function BedSheet({
   const [sizing, setSizing] = useState(false)
   const [crop, setCrop] = useState<Crop>()
   const planted = bed.plantings.length > 0
-  const plants = bed.plantings.reduce((sum, planting) => sum + planting.count, 0)
   const planning = composing(plan)
   const block = blockIn(bed, plan, crop?.span ?? 1)
   const clear = () => {
@@ -385,13 +320,8 @@ export function BedSheet({
   const viewing = plan.kind === 'viewing' ? pot.plants.find(({ id }) => id === plan.plantId) : undefined
   const subtitle = (
     <div className="flex flex-wrap gap-1.5">
-      <Pill className="bg-coin-soft text-wood">
-        {Math.min(bed.w, bed.h)} x {Math.max(bed.w, bed.h)} ft
-      </Pill>
-      <Pill className="bg-leaf/12 text-leaf-deep">
-        {count(bed.plantings.length, 'planting')}
-        {planted && ` · ${count(plants, 'plant')}`}
-      </Pill>
+      <Pill className="bg-coin-soft text-wood">{bedSize(bed)}</Pill>
+      <Pill className="bg-leaf/12 text-leaf-deep">{plantingsLabel(bed)}</Pill>
     </div>
   )
   return (
@@ -411,7 +341,7 @@ export function BedSheet({
         {planning && block && (
           <PlantForm bed={bed} block={block} crop={crop} day={day} onCrop={setCrop} onPlanted={clear} onCancel={clear} onToast={onToast} />
         )}
-        {viewing && <PlantingCard bed={bed} plant={viewing} onToast={onToast} />}
+        {viewing && <PlantingCard bed={bed} pot={pot} plant={viewing} onToast={onToast} />}
         {!planning && planted && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" aria-expanded={sizing} onClick={() => setSizing(!sizing)}>
@@ -423,7 +353,7 @@ export function BedSheet({
           </div>
         )}
         {!planning && (sizing || !planted) && <BedSize bed={bed} plants={pot.plants} />}
-        {more && <PotSheet {...care} onClose={() => setMore(false)} />}
+        {more && <BedCareSheet bed={bed} {...care} onClose={() => setMore(false)} />}
       </div>
     </Sheet>
   )
