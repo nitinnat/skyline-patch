@@ -17,7 +17,6 @@ services:
 
   backend:
     build: ./backend
-    container_name: backend
     restart: unless-stopped
     env_file: .env
     # Not published: the frontend's proxy reaches it on the compose network. It keeps the local certificate
@@ -38,15 +37,19 @@ services:
         condition: service_healthy
 
   frontend:
+    # The built game and a small server for it: no source tree and no dev server. It writes nothing.
     build: ./frontend
-    container_name: frontend
     restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     # 5180 is the laptop's own browser over HTTP and needs no pairing; 5181 is HTTPS for phones on the home network,
     # which pair once. The laptop boundary relies on the loopback publish: use Docker Desktop, or Docker Engine 28 or
-    # later, where a 127.0.0.1 port is not reachable from other machines.
+    # later, where a 127.0.0.1 port is not reachable from other machines. 5181 is offered on every network the laptop
+    # joins unless LAN_BIND in .env names the laptop's own address at home (see the README).
     ports:
       - "127.0.0.1:5180:5173"
-      - "5181:5174"
+      - "${LAN_BIND:+${LAN_BIND}:}5181:5174"
     volumes:
       - local_tls:/secrets:ro
     depends_on:
@@ -58,4 +61,3 @@ volumes:
   media:
   local_ca:
   local_tls:
-  frontend_node_modules:

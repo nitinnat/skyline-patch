@@ -1,6 +1,7 @@
 .env
 node_modules/
 dist/
+dist-server/
 __pycache__/
 *.pyc
 .pytest_cache/
