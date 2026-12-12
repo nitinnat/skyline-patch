@@ -1,3 +1,4 @@
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -39,6 +40,8 @@ class PlantFacts:
     noticed: tuple[date, Symptom] | None = None
     outlook: Outlook | None = None
     sprouts_on: date | None = None
+    # Deciduous, out in winter and not marked Dormant: the farm draws it bare.
+    bare: bool = False
 
 
 @dataclass(frozen=True)
@@ -155,21 +158,26 @@ def water_due(pot: PotFacts, weather: Weather, today: date) -> bool:
     return wet is None or (today - wet).days >= watering_interval_days(pot, weather, today)
 
 
+def whole(value: float) -> int:
+    """Half up, as the Weather sheet rounds in the browser, so a quest quotes a figure the owner can see there."""
+    return math.floor(value + 0.5)
+
+
 def breach(plant: PlantFacts, weather: Weather, today: date) -> tuple[float, str] | None:
     """The size of the plant's first breached limit and the reason that names it."""
     now = weather.get(today)
     low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
     if low is not None and low < plant.min_temp_f:
         return plant.min_temp_f - low, (
-            f"Low of {round(low)}°F coming, it suffers below {plant.min_temp_f}°F."
+            f"Low of {whole(low)}°F coming, it suffers below {plant.min_temp_f}°F."
         )
     if now is not None and now.temp_max_f > plant.max_temp_f:
         return now.temp_max_f - plant.max_temp_f, (
-            f"High of {round(now.temp_max_f)}°F today, it suffers above {plant.max_temp_f}°F."
+            f"High of {whole(now.temp_max_f)}°F today, it suffers above {plant.max_temp_f}°F."
         )
     if now is not None and now.wind_gust_mph > plant.max_wind_mph:
         return now.wind_gust_mph - plant.max_wind_mph, (
-            f"Gusts of {round(now.wind_gust_mph)} mph today, "
+            f"Gusts of {whole(now.wind_gust_mph)} mph today, "
             f"it suffers above {plant.max_wind_mph} mph."
         )
     return None
@@ -293,6 +301,16 @@ def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraf
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
 
+def water_reason(plant: PlantFacts) -> str:
+    """No stage changes by itself: a bare plant is told what Dormant would do, and the owner decides."""
+    if not plant.bare:
+        return f"The {plant.name} is due for water. Check the soil first."
+    return (
+        f"The {plant.name} is due for water. It rests bare through winter and drinks little then, so check the soil "
+        "first. Marked Dormant, it is asked for water less often."
+    )
+
+
 def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> list[QuestDraft]:
     drafts = []
     for pot in pots:
@@ -301,7 +319,7 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
         first = min(pot.plants, key=lambda plant: plant.id)
         if water_due(pot, weather, today):
             drafts.append(
-                draft(QuestKind.water, pot.id, first.id, f"The {first.name} is due for water. Check the soil first.")
+                draft(QuestKind.water, pot.id, first.id, water_reason(first))
             )
         if (protect := protect_reason(pot, weather, today)) is not None:
             drafts.append(draft(QuestKind.protect, pot.id, *protect))

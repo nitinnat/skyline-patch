@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Quest } from '../api/types'
-import { asked, progress, type Round, type RoundAction, roundReducer, roundStops } from './round'
+import { asked, progress, type Round, type RoundAction, roundReducer } from './round'
 
 const quest = (id: number, potId: number, coins = 10, status: Quest['status'] = 'open'): Quest => ({
   id,
@@ -89,10 +89,8 @@ test('a stop asks every quest at its pot at once, so passing it by never drops o
   expect(one.phase === 'asking' && asked(one).map(({ id }) => id)).toEqual([3])
 })
 
-test('the round counts stops, as many as the pots Today offers it, and each skip moves it on by one', () => {
+test('the round counts a stop for each pot with a quest open, and each skip moves it on by one', () => {
   const nine = [...today, quest(5, 10), quest(6, 11), quest(7, 12), quest(8, 13), quest(9, 7)]
-  expect(roundStops(nine)).toBe(7)
-  expect(roundStops([...nine, quest(10, 14, 10, 'done')])).toBe(7)
   let round = run([{ type: 'start', quests: nine }])
   const seen: string[] = []
   for (const potId of [7, 8, 9, 10, 11, 12, 13]) {

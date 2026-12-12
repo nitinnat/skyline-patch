@@ -25,6 +25,9 @@ interface Asset {
 }
 
 const LAMP = { peak: 9, reach: 9 }
+// A building's painted body, in the finish of the farm's small parts, with snow lying deep on its roof.
+export const PAINTED = keep(TINT.clone())
+PAINTED.userData.roof = true
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const assets = new Map<string, Asset>()
 const loading = new Map<string, Promise<void>>()
@@ -137,7 +140,7 @@ export function buildingAsset(name: string) {
 // evening, its windows by `windows`, and its lamp's light thrown from `light`.
 export function assembleBuilding({ body, shadow, parts, light }: Pick<Asset, 'body' | 'shadow' | 'parts' | 'light'>, glow: Glow, windows = glow.window) {
   const group = new THREE.Group()
-  const painted = new THREE.Mesh(body, TINT)
+  const painted = new THREE.Mesh(body, PAINTED)
   shadowChild(painted, shadow)
   const lit = { Window: windows, Lamp: glow.lamp, Lantern: glow.lantern }
   group.add(painted, ...LIT.flatMap((role) => {

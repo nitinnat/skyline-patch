@@ -18,7 +18,7 @@ import { plantModelReady, textureDecoder } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
 import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
-import { buildingModelReady } from './buildingModels'
+import { buildingModelReady, PAINTED } from './buildingModels'
 import { DECOR, loadDecorModels } from './decorModels'
 import { FarmScene3D } from './FarmScene3D'
 import { TINT } from './farmModels'
@@ -194,7 +194,7 @@ async function measure(
   scene.frameHome()
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   for (const name of ['shed', 'shop', 'cottage'])
-    expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
+    expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', PAINTED)
   for (const name of ['balcony-floor', 'railing', 'railing-post'])
     expect(stage.scene.getObjectByName(name), `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
   for (const key of DECOR)

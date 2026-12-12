@@ -63,6 +63,7 @@ def test_the_wrap_up_is_due_in_the_evening_or_once_every_quest_is_answered(hour,
         (29.6, 45, 0.4, 5, "Tomorrow: frost overnight, 45°F high and 30°F low."),
         (70, 98, 0.0, 5, "Tomorrow: hot, 98°F high and 70°F low."),
         (50, 70, 0.0, 35, "Tomorrow: windy, 70°F high and 50°F low."),
+        (40.5, 62.5, 0.0, 5, "Tomorrow: dry, 63°F high and 41°F low."),
     ],
 )
 def test_tomorrow_reads_as_one_line(low, high, rain, gust, line):

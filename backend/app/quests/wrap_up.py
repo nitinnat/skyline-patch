@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CareLog, Garden, LogAction, Plant, Quest, QuestStatus, WeatherDay
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
-from app.quests.rules import DAY
+from app.quests.rules import DAY, whole
 from app.quests.schemas import GrewOut, PickedTally, WrapUpOut
 from app.season import season_start
 from app.weather.client import DayWeather
@@ -37,7 +37,7 @@ def forecast_line(day: DayWeather) -> str:
         sky = "windy"
     else:
         sky = "dry"
-    return f"Tomorrow: {sky}, {round(day.temp_max_f)}°F high and {round(day.temp_min_f)}°F low."
+    return f"Tomorrow: {sky}, {whole(day.temp_max_f)}°F high and {whole(day.temp_min_f)}°F low."
 
 
 async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> WrapUpOut:
