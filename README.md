@@ -5,10 +5,12 @@ A small cozy game that turns looking after real potted plants into daily quests.
 ## Run it
 
 1. Copy `.env.example` to `.env`. Add `LAN_HOSTS` with this laptop's name on the home network, then any private addresses phones use, for example `LAN_HOSTS=my-laptop.local,192.168.1.20`. On a Mac the name is in System Settings, General, Sharing, under Local hostname. Only `.local` names and private IPv4 addresses (10.x, 172.16-31.x, 192.168.x) are used; the first usable one is the phone address.
-2. `docker compose up -d`. The backend migrates the database on start.
+2. `docker compose up -d --build`. This builds the game and runs the built images: the frontend container holds only the built files and a small server for them, with no source tree and no dev server. The backend migrates the database on start. Run the same command again after pulling a newer version.
 3. Open `http://localhost:5180` on the laptop. No sign-in is needed there.
 
 After changing `LAN_HOSTS`, recreate both services so the backend reads the new value and remakes the certificate before the frontend starts: `docker compose up -d --force-recreate backend frontend`. (`docker compose restart` keeps the old environment.)
+
+Nothing in the running game follows the working tree. Changing a file or checking out another branch has no effect until the next `docker compose up -d --build`. For hot reload, see Development below.
 
 ## Phones
 
@@ -30,6 +32,18 @@ To play full screen, add the secure address to the home screen (iPhone: Share, A
 
 The laptop boundary relies on port 5180 being published on the laptop's loopback only. Use Docker Desktop, or Docker Engine 28 or later.
 
+### Which networks can reach port 5181
+
+By default Docker publishes 5181 on every network interface, so the game is offered to whatever network the laptop joins, a café's or an office's included. A device there still has to pair before it can read or change anything, and it gets only the built game's public files, but it can reach the pairing screen and try codes while a pairing challenge is open.
+
+To offer it at home only, set `LAN_BIND` in `.env` to the laptop's own private address on the home network, one of the addresses in `LAN_HOSTS`, for example `LAN_BIND=192.168.1.20`, then `docker compose up -d`. Phones keep using the same address or `.local` name.
+
+This is opt-in, not derived from `LAN_HOSTS`, for three reasons:
+
+- Docker binds addresses, not names. A `.local` name in `LAN_HOSTS` cannot be bound, and Compose cannot split the list.
+- The server runs inside Docker's network and never sees the laptop's addresses, so it cannot do the binding itself.
+- Docker refuses to start the frontend container when the address is not on the laptop at that moment. That takes `http://localhost:5180` down too, until the next `docker compose up -d` on the home network. So set `LAN_BIND` only if the router always gives the laptop the same address (a DHCP reservation), and expect the game to stay down if Docker starts while the laptop is elsewhere.
+
 ### Replacing the CA
 
 The CA lasts ten years, and the backend logs a warning six months before it ends.
@@ -47,12 +61,25 @@ A save from before one garden was enforced may hold two (a double tap at first r
 2. Look at both: `docker exec -it stardew-garden-postgres-1 psql -U garden garden -c "SELECT id, name, coins FROM gardens"`, then count each one's areas and care log rows by `garden_id`.
 3. Choose which to keep. Move anything worth keeping from the other by updating its `garden_id`, then delete the other garden's rows: quests, care logs, owned decorations, its areas' pots and plants, its areas, then the garden.
 4. Enforce one garden: `CREATE UNIQUE INDEX uq_gardens_one ON gardens ((true));`
-5. Check: `docker exec backend poetry run alembic check` reports no differences.
+5. Check: `docker compose exec backend poetry run alembic check` reports no differences.
+
+## Development
+
+`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` starts a second, separate stack for working on the code:
+
+- The source is mounted. The backend runs `uvicorn --reload` and the frontend is the Vite dev server with hot reload.
+- It is at `http://localhost:5190`, on the laptop only. Phones cannot reach it.
+- It is its own Compose project, `garden-dev`, with its own database, media and certificates. It runs beside the game and never reads or writes the real garden. `docker exec backend poetry run python -m app.dev.seed` fills it with a demo garden.
+- Its containers are named `backend` and `frontend`, and its database container is `garden-dev-postgres-1`. The game's own containers carry the project's name instead, so reach those with `docker compose exec <service>`.
+
+Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml stop`.
 
 ## Tests
 
+These run in the development stack, which has the source and the test tools.
+
 - Backend: `docker exec backend flock /tmp/pytest.lock poetry run pytest -q`
 - Frontend: `docker exec frontend npx vitest run` and `docker exec frontend npx tsc`
-- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests) and `vite build`. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. Both jobs run in parallel with npm and poetry caches, and need no secrets.
+- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build` and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. Both jobs run in parallel with npm and poetry caches, and need no secrets.
 
 More: `docs/superpowers/specs/2026-11-18-garden-game-design.md` (design) and `IMPLEMENTATION_LOG.md` (what was built, in order).
