@@ -280,7 +280,7 @@ test('a square chosen with the keyboard grows to the block a sprawling seedling 
   square(squares, 4, 4).focus()
   await user.keyboard('{Enter}')
 
-  expect(square(squares, 3, 3)).toHaveAttribute('aria-pressed', 'true')
+  expect(square(squares, 3, 3).closest('[role="gridcell"]')).toHaveAttribute('aria-selected', 'true')
   await user.click(squares.getByRole('button', { name: 'Plant out 1 seedling' }))
   await waitFor(() =>
     expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/plant-out', body: { decoration_id: 7, x: 2, y: 2, w: 2, h: 2 } }]),

@@ -195,7 +195,7 @@ function PlantOut({
   const left = sowing.cells - going
   return (
     <section aria-label={`Plant out in the ${bed.name}`} className="grid gap-2">
-      <Squares bed={bed} plants={plants} block={block} viewing={null} tall="10rem" onEvent={send} />
+      <Squares bed={bed} plants={plants} block={block} span={spacing.span} viewing={null} tall="10rem" onEvent={send} />
       <p className="min-h-5 text-sm font-semibold text-ink-soft">
         {!block
           ? `Tap a square, or drag across several: ${spacingLabel(spacing)}.`

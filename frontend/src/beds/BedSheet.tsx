@@ -26,6 +26,7 @@ import {
   plantingAt,
   plantsIn,
   refusal,
+  shiftAnchor,
   shrinkRefusal,
   type Square,
   spacingLabel,
@@ -47,6 +48,7 @@ export function Squares({
   bed,
   plants,
   block,
+  span,
   viewing,
   tall,
   onEvent,
@@ -54,6 +56,7 @@ export function Squares({
   bed: FarmBed
   plants: TodayPlant[]
   block: Block | null
+  span: number
   viewing: number | null
   // How tall the squares may stand, so they stay in view above the planting form.
   tall: string
@@ -71,17 +74,14 @@ export function Squares({
     const square = squareOf(document.elementFromPoint(event.clientX, event.clientY))
     if (square) onEvent({ type: 'move', square })
   }
-  // With Shift the keys drag: from the far corner of the chosen block the square is in, or from the square itself.
   const keys = (event: KeyboardEvent<HTMLElement>) => {
     const from = squareOf(event.target)
     const to = from && !event.metaKey && !event.altKey && keyStep(bed, from, `${event.ctrlKey ? 'Control+' : ''}${event.key}`)
     if (!to) return
     event.preventDefault()
     if (event.shiftKey) {
-      const anchor =
-        block && covers(block, from)
-          ? { x: from.x === block.x ? block.x + block.w - 1 : block.x, y: from.y === block.y ? block.y + block.h - 1 : block.y }
-          : from
+      const anchor = shiftAnchor(bed, block, from, to, span)
+      if (!anchor) return
       onEvent({ type: 'press', square: anchor })
       onEvent({ type: 'move', square: to })
       onEvent({ type: 'release' })
@@ -92,6 +92,7 @@ export function Squares({
     <div
       role="grid"
       aria-label="Bed squares"
+      aria-multiselectable
       className="grid w-full touch-none justify-self-center gap-[3px] rounded-[0.9rem] bg-[#b98d5c] p-[5px] shadow-[inset_0_0_0_2px_#8a5e36] transition-[max-width] duration-300 ease-(--ease-out) select-none motion-reduce:transition-none"
       style={{ gridTemplateColumns: `repeat(${bed.w}, minmax(0, 1fr))`, maxWidth: `calc(${tall} * ${bed.w / bed.h})` }}
       onPointerDown={press}
@@ -116,7 +117,7 @@ export function Squares({
             const looked = planting !== undefined && planting.plant_id === viewing
             const perSquare = planting ? planting.count / (planting.w * planting.h) : 0
             return (
-              <div key={x} role="gridcell" className="grid" style={{ gridColumn: x + 1, gridRow: y + 1 }}>
+              <div key={x} role="gridcell" aria-selected={chosen || looked} className="grid" style={{ gridColumn: x + 1, gridRow: y + 1 }}>
                 <button
                   type="button"
                   data-square
@@ -124,7 +125,6 @@ export function Squares({
                   data-y={y}
                   tabIndex={x === stop.x && y === stop.y ? 0 : -1}
                   aria-label={`Row ${y + 1}, column ${x + 1}, ${planting ? (plant?.name ?? 'planted') : 'free'}`}
-                  aria-pressed={chosen || looked}
                   className={
                     'pressable relative aspect-square overflow-hidden rounded-[0.3rem] bg-[#7a5638] bg-[radial-gradient(circle_at_30%_25%,#8d6646,transparent_70%)] ' +
                     (chosen ? 'ring-2 ring-sun ring-offset-1 ring-offset-[#b98d5c] brightness-125' : looked ? 'ring-2 ring-leaf' : '')
@@ -226,6 +226,12 @@ function PlantForm({
         value={query}
         placeholder="Find a vegetable: okra, methi..."
         onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !query) return
+          event.preventDefault()
+          event.stopPropagation()
+          setQuery('')
+        }}
       />
       <div
         role="radiogroup"
@@ -350,8 +356,9 @@ export function BedSheet({
   const block = blockIn(bed, plan, crop?.span ?? 1)
   const squares = useRef<HTMLElement>(null)
   const search = useRef<HTMLInputElement>(null)
-  // A free square picked from the keyboard hands it on to the crop search, and the form gives it back to the
-  // square it was on when it closes.
+  const fromKeys = useRef(false)
+  // A free square picked from the keyboard hands it on to the crop search, and a form opened from the keyboard gives
+  // it back to the square it was on when it closes.
   const choose = (event: PlanEvent) => {
     if (event.type !== 'pick' || plantingAt(bed, event.square)) return send(event)
     flushSync(() => send(event))
@@ -360,7 +367,7 @@ export function BedSheet({
   const clear = () => {
     send({ type: 'clear' })
     setCrop(undefined)
-    squares.current?.querySelector<HTMLElement>('[data-square][tabindex="0"]')?.focus()
+    if (fromKeys.current) squares.current?.querySelector<HTMLElement>('[data-square][tabindex="0"]')?.focus({ preventScroll: true })
   }
   const viewing = plan.kind === 'viewing' ? pot.plants.find(({ id }) => id === plan.plantId) : undefined
   const subtitle = (
@@ -384,8 +391,14 @@ export function BedSheet({
         }}
       >
         {!planning && pot.plants.length > 0 && <BedQuests pot={pot} quests={care.quests} onToast={onToast} onPaid={care.onPaid} />}
-        <section ref={squares} aria-label="Plan the bed" className="grid gap-2">
-          <Squares bed={bed} plants={pot.plants} block={block} viewing={viewing?.id ?? null} tall={planning ? '9rem' : '22rem'} onEvent={choose} />
+        <section
+          ref={squares}
+          aria-label="Plan the bed"
+          className="grid gap-2"
+          onKeyDown={() => (fromKeys.current = true)}
+          onPointerDown={() => (fromKeys.current = false)}
+        >
+          <Squares bed={bed} plants={pot.plants} block={block} span={crop?.span ?? 1} viewing={viewing?.id ?? null} tall={planning ? '9rem' : '22rem'} onEvent={choose} />
           {!planning && (
             <p className="text-sm text-ink-soft">
               {planted ? 'Tap a crop to see it, or drag over free squares to plant.' : 'Tap a square, or drag across several, to plant it.'}

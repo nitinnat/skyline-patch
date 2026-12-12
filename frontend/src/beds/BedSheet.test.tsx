@@ -43,6 +43,7 @@ function emptyBed() {
 }
 
 const square = (x: number, y: number) => screen.getByRole('button', { name: new RegExp(`^Row ${y}, column ${x}\\b`) })
+const selected = (x: number, y: number) => square(x, y).closest('[role="gridcell"]')
 
 function planting() {
   const sent: PlantingIn[] = []
@@ -139,8 +140,8 @@ test('a square chosen with the keyboard grows to the block a sprawling crop need
   await user.click(await screen.findByRole('radio', { name: /Zucchini/ }))
 
   expect(screen.getByText('Plant 9 squares (3 x 3 ft)')).toBeInTheDocument()
-  expect(square(4, 4)).toHaveAttribute('aria-pressed', 'true')
-  expect(square(1, 1)).toHaveAttribute('aria-pressed', 'false')
+  expect(selected(4, 4)).toHaveAttribute('aria-selected', 'true')
+  expect(selected(1, 1)).toHaveAttribute('aria-selected', 'false')
   await user.click(screen.getByRole('radio', { name: /Lettuce/ }))
   expect(screen.getByText('Plant 1 square (1 x 1 ft)')).toBeInTheDocument()
   await user.click(screen.getByRole('radio', { name: /Zucchini/ }))
@@ -150,7 +151,6 @@ test('a square chosen with the keyboard grows to the block a sprawling crop need
   expect(sent[0]).toMatchObject({ catalogue_key: 'zucchini', x: 1, y: 1, w: 3, h: 3 })
 })
 
-// A 4 x 8 ft bed with nothing planted, opened with the keyboard on the sheet's first control.
 async function tallBed() {
   const { farm, bed } = emptyBed()
   open(farm, { ...bed, h: 8, max_h: 8 })
@@ -201,6 +201,53 @@ test('Enter on a free square hands the keyboard to the crop search, and Esc give
   expect(square(2, 3)).toHaveFocus()
 })
 
+test('the first Esc in the crop search clears its text, and the second lets go of the squares', async () => {
+  planting()
+  const user = await tallBed()
+
+  await user.tab()
+  await user.keyboard('{Enter}zuc{Escape}')
+  const search = screen.getByRole('searchbox', { name: 'Find a vegetable' })
+  expect(search).toHaveValue('')
+  expect(search).toHaveFocus()
+  await user.keyboard('{Escape}')
+
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  expect(square(1, 1)).toHaveFocus()
+})
+
+test('Shift with an arrow key on a planted square, with nothing chosen, does nothing', async () => {
+  const farm = plantedBeds(demoFarm)
+  open(farm, farm.beds[1])
+  const user = userEvent.setup()
+  await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement))
+
+  act(() => square(1, 1).focus())
+  await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
+
+  expect(square(1, 1)).toHaveFocus()
+  expect(screen.queryByRole('region', { name: 'Zucchini' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+})
+
+test('Shift with an arrow key never cuts a block grown for a sprawling crop below the block it needs', async () => {
+  planting()
+  const user = await tallBed()
+
+  await user.tab()
+  await user.keyboard('{ArrowDown}{ArrowRight}{Enter}')
+  await user.click(await screen.findByRole('radio', { name: /Zucchini/ }))
+  expect(screen.getByText('Plant 9 squares (3 x 3 ft)')).toBeInTheDocument()
+  act(() => square(2, 2).focus())
+  await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
+
+  expect(screen.getByText('Plant 9 squares (3 x 3 ft)')).toBeInTheDocument()
+  expect(square(2, 2)).toHaveFocus()
+  await user.keyboard('{Shift>}{ArrowLeft}{/Shift}')
+  expect(screen.getByText('Plant 12 squares (4 x 3 ft)')).toBeInTheDocument()
+})
+
 test('Shift with the arrow keys grows the chosen block as a drag does, and a planting made from it returns to its square', async () => {
   const sent = planting()
   const user = await tallBed()
@@ -234,6 +281,19 @@ test('Cancel lets go of the squares and gives the keyboard back to the square it
 
   expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
   expect(square(4, 1)).toHaveFocus()
+})
+
+test('a form opened by a tap leaves the keyboard where it was when it closes', async () => {
+  planting()
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+
+  await user.click(square(3, 3))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  expect(screen.queryByRole('region', { name: 'Plant these squares' })).not.toBeInTheDocument()
+  expect(screen.getByRole('grid', { name: 'Bed squares' })).not.toContainElement(document.activeElement as HTMLElement)
 })
 
 test('the arrow keys move through the vegetables, choosing each, with one of them in the Tab order', async () => {
@@ -270,7 +330,7 @@ test('a planted bed shows its one water quest for the whole bed and each plantin
   const card = screen.getByRole('region', { name: 'Radish' })
   expect(card).toHaveTextContent('32 plants over 2 squares')
   expect(card).toHaveTextContent('Sown Jan 10')
-  expect(square(7, 1)).toHaveAttribute('aria-pressed', 'true')
+  expect(selected(7, 1)).toHaveAttribute('aria-selected', 'true')
 })
 
 test('seedlings planted out from a greenhouse tray show both their sowing and planting-out days', async () => {

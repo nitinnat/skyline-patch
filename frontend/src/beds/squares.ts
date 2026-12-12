@@ -84,6 +84,15 @@ export function planStep(bed: FarmBed, plan: Plan, event: PlanEvent): Plan {
   }
 }
 
+// Where a Shift step from `from` to `to` drags from: the far corner of the chosen block `from` is in, or `from` itself.
+// Null when the drag would start on a planting, or cut the block below the `span` squares a side its crop needs.
+export function shiftAnchor(bed: FarmBed, block: Block | null, from: Square, to: Square, span: number): Square | null {
+  if (!block || !covers(block, from)) return plantingAt(bed, from) ? null : from
+  const anchor = { x: from.x === block.x ? block.x + block.w - 1 : block.x, y: from.y === block.y ? block.y + block.h - 1 : block.y }
+  const next = blockOf(anchor, to)
+  return next.w < Math.min(block.w, span) || next.h < Math.min(block.h, span) ? null : anchor
+}
+
 // Where a key, named as `Control+Home` with Ctrl down, takes the keyboard in a bed's squares, as a grid does: the
 // arrows a square at a time, Home and End to the ends of the row, Page Up and Page Down to the ends of the column,
 // Ctrl with Home or End to the first or last square. Null for any other key.

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FarmBed } from '../api/types'
 import { planting } from '../test/beds'
-import { blockIn, blockOf, findCrops, IDLE, keyStep, type Plan, planStep, plantsIn, refusal, shrinkRefusal, spacingLabel } from './squares'
+import { blockIn, blockOf, findCrops, IDLE, keyStep, type Plan, planStep, plantsIn, refusal, shiftAnchor, shrinkRefusal, spacingLabel } from './squares'
 
 const bed: FarmBed = {
   decoration_id: 1, pot_id: 2, area_id: 3, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4,
@@ -126,4 +126,23 @@ test('finding a crop matches the start of a word, best match first, and never th
   expect(names('tomato')).toEqual(['Tomato', 'Cherry tomato', 'Yellow pear tomato'])
   expect(names('chi')).toEqual(['Chilli', 'Chickpea'])
   expect(names('cherry tom')).toEqual(['Cherry tomato'])
+})
+
+test('a Shift step drags from the far corner of the chosen block, or from a free square, and never from a planting', () => {
+  const block = { x: 2, y: 2, w: 2, h: 2 }
+
+  expect(shiftAnchor(bed, block, { x: 2, y: 2 }, { x: 1, y: 2 }, 1)).toEqual({ x: 3, y: 3 })
+  expect(shiftAnchor(bed, block, { x: 3, y: 2 }, { x: 3, y: 1 }, 1)).toEqual({ x: 2, y: 3 })
+  expect(shiftAnchor(bed, null, { x: 0, y: 0 }, { x: 1, y: 0 }, 1)).toEqual({ x: 0, y: 0 })
+  expect(shiftAnchor(bed, null, { x: 1, y: 1 }, { x: 2, y: 1 }, 1)).toBeNull()
+})
+
+test('a Shift step never cuts a block below the size its crop needs, but may grow one that is short of it', () => {
+  const grown = { x: 0, y: 0, w: 3, h: 3 }
+  const short = { x: 2, y: 0, w: 2, h: 2 }
+
+  expect(shiftAnchor(bed, grown, { x: 0, y: 0 }, { x: 1, y: 0 }, 3)).toBeNull()
+  expect(shiftAnchor(bed, grown, { x: 2, y: 2 }, { x: 2, y: 3 }, 3)).toEqual({ x: 0, y: 0 })
+  expect(shiftAnchor(bed, short, { x: 2, y: 1 }, { x: 2, y: 2 }, 3)).toEqual({ x: 3, y: 0 })
+  expect(shiftAnchor(bed, short, { x: 2, y: 1 }, { x: 2, y: 0 }, 3)).toBeNull()
 })
