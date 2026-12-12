@@ -494,10 +494,24 @@ async def test_watering_them_all_answers_only_the_garden_s_open_water_quests_it_
 
 
 @pytest.mark.parametrize(
-    "body", [{}, {"quest_ids": []}, {"quest_ids": [0]}, {"quest_ids": ["one"]}, {"quest_ids": list(range(1, 202))}]
+    "body",
+    [{}, {"quest_ids": []}, {"quest_ids": [0]}, {"quest_ids": [2**31]}, {"quest_ids": ["one"]},
+     {"quest_ids": list(range(1, 202))}],
 )
 async def test_watering_them_all_refuses_a_malformed_list(client, session, tender_pots, body):
     r = await client.post("/api/quests/water/answer-all", json=body)
+
+    assert r.status_code == 422
+    assert await coins(session) == 0 and await logs(session) == []
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [("/api/pots/{}/water", {"answer": "watered"}), ("/api/quests/{}/complete", {"answer": "done"})],
+)
+@pytest.mark.parametrize("row_id", [0, 2**31])
+async def test_an_id_outside_the_database_s_range_is_refused(client, session, pot, plant, path, body, row_id):
+    r = await client.post(path.format(row_id), json=body)
 
     assert r.status_code == 422
     assert await coins(session) == 0 and await logs(session) == []

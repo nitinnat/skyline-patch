@@ -6,7 +6,7 @@ from datetime import date, datetime
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, Query, UploadFile
+from fastapi import APIRouter, Depends, Path, Query, UploadFile
 from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,7 @@ from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn, WaterIn,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, RowId, TodayOut, WaterAllIn, WaterIn,
     WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
@@ -148,7 +148,7 @@ async def read_outlook(
 
 @router.post("/pots/{pot_id}/water", response_model=ActionOut)
 async def water(
-    pot_id: int,
+    pot_id: Annotated[RowId, Path()],
     body: WaterIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
@@ -193,7 +193,7 @@ async def water_all(
 
 @router.post("/quests/{quest_id}/complete", response_model=ActionOut)
 async def complete(
-    quest_id: int,
+    quest_id: Annotated[RowId, Path()],
     body: CompleteIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),

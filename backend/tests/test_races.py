@@ -1,5 +1,5 @@
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 import threading
@@ -21,6 +21,7 @@ from app.models import (
     Quest,
     QuestKind,
     QuestStatus,
+    Stage,
     Sun,
     WeatherDay,
 )
@@ -29,6 +30,7 @@ from app.quests import router as quests_router
 from app.weather import service as weather_service
 from tests.conftest import DEFAULT_NOW
 from tests.fakes import forecast_body
+from tests.test_beds import bed, plant as plant_bed  # noqa: F401
 
 TODAY = date(2026, 1, 15)
 GARDEN = {"name": "Home", "latitude": 40.0, "longitude": -100.0, "timezone": "America/Chicago"}
@@ -52,16 +54,16 @@ class Held:
         monkeypatch.setattr(module, name, hold)
 
 
-async def waiting_on_a_lock(session) -> bool:
+async def waiting_on_a_lock(session, waiters: int = 1) -> bool:
     """A fresh connection each time: inside one transaction PostgreSQL keeps showing the first look at its activity."""
     waiting = text("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
     async with session.bind.connect() as connection:
-        return await connection.scalar(waiting) > 0
+        return await connection.scalar(waiting) >= waiters
 
 
-async def blocked_or_done(session, task: asyncio.Task) -> None:
+async def blocked_or_done(session, task: asyncio.Task, waiters: int = 1) -> None:
     async with asyncio.timeout(5):
-        while not task.done() and not await waiting_on_a_lock(session):
+        while not task.done() and not await waiting_on_a_lock(session, waiters):
             await asyncio.sleep(0.02)
 
 
@@ -357,6 +359,36 @@ async def test_watering_them_all_leaves_out_a_pot_whose_last_plant_was_removed_w
     assert (removed.status_code, every.status_code) == (204, 200)
     assert [row["quest_id"] for row in every.json()["answered"]] == [waters[0]["id"], waters[1]["id"]]
     assert await session.scalar(select(func.count()).select_from(CareLog)) == 2
+
+
+async def test_watering_them_all_with_a_bed_while_today_syncs_never_deadlocks(
+    client, session, bed, pot, plant, other_pot, monkeypatch
+):
+    session.add(Plant(pot_id=other_pot.id, care_profile_id=plant.care_profile_id, name="basil", stage=Stage.growing))
+    await session.commit()
+    await plant_bed(client, bed, "tomato", start="plant_out", on=TODAY - timedelta(days=30))
+    waters = sorted(await todays_waters(client), key=lambda quest: quest["pot_id"])
+    assert len(waters) == 3 and waters[0]["title"] == "Water the Vegetable bed"
+    held, start = Held(monkeypatch, "lock_pots", actions), await session.scalar(select(Garden.coins))
+
+    # The bulk answer pauses after its own sync, holding the bed's pot and the first pot. Meanwhile a sync from another
+    # tab takes quest rows until it waits on the last pot's, which an outside transaction holds. Let go, the bulk
+    # answer then waits on the sync for the bed's quest or the first pot's, and the sync goes on through the rest.
+    every = asyncio.create_task(water_all(client, waters[:2]))
+    async with asyncio.timeout(5):
+        await held.taken.wait()
+    async with AsyncSession(session.bind) as other:
+        await other.execute(select(Quest.id).where(Quest.id == waters[2]["id"]).with_for_update())
+        syncing = asyncio.create_task(client.get("/api/today"))
+        await blocked_or_done(session, syncing)
+        held.release.set()
+        await blocked_or_done(session, every, waiters=2)
+    async with asyncio.timeout(10):
+        synced, every = await syncing, await every
+
+    assert (synced.status_code, every.status_code) == (200, 200)
+    assert [row["quest_id"] for row in every.json()["answered"]] == [quest["id"] for quest in waters[:2]]
+    assert await session.scalar(select(Garden.coins)) == start + sum(quest["reward_coins"] for quest in waters[:2])
 
 
 async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(

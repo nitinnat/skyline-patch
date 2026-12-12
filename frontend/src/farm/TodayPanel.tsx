@@ -59,8 +59,6 @@ function chipLabel(plants: { name: string }[]) {
   return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') || 'Pot'
 }
 
-// The one answer for several pots that want the same job: the same pay as answering each, and skipping it is fine. The
-// pots it covers are listed in it, not again below, so it reads as one job. Soil still wet stays an answer of the pot.
 interface Group {
   least: number
   title: (n: number, headline: string | null) => string
@@ -91,6 +89,8 @@ const GROUPS: Record<Grouped, Group> = {
 
 const GROUPED: Grouped[] = ['protect', 'water']
 
+// The one answer for several pots that want the same job: the same pay as answering each, and skipping it is fine. The
+// pots it covers are listed in it, not again below, so it reads as one job. Soil still wet stays an answer of the pot.
 function AnswerAll({
   kind,
   quests,

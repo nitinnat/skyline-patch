@@ -12,6 +12,8 @@ from app.quests.economy import level_progress
 from app.quests.outlook import NoteKind
 from app.weather.conditions import Condition
 
+RowId = Annotated[int, Field(gt=0, le=2**31 - 1)]
+
 
 class GardenToday(Out):
     name: str
@@ -129,7 +131,7 @@ class WaterIn(BaseModel):
 class WaterAllIn(BaseModel):
     """The water quests the gardener saw on the card, so a pot that came due since is not logged as watered."""
 
-    quest_ids: Annotated[list[Annotated[int, Field(gt=0)]], Field(min_length=1, max_length=200)]
+    quest_ids: Annotated[list[RowId], Field(min_length=1, max_length=200)]
 
 
 class CompleteIn(BaseModel):
