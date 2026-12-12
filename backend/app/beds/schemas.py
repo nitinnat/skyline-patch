@@ -43,6 +43,7 @@ class CropOut(BaseModel):
     look: Look
     per_square: int
     span: int
+    min_temp_f: int
 
 
 class PlantingIn(BaseModel):

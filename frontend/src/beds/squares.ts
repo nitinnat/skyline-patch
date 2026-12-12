@@ -1,4 +1,5 @@
-import type { Crop, FarmBed } from '../api/types'
+import type { ColdCrop, Crop, FarmBed } from '../api/types'
+import { dayName } from '../farm/DaysAhead'
 import { plantedSquares } from './layout'
 
 export type Square = { x: number; y: number }
@@ -153,4 +154,19 @@ export function findCrops<T extends Pick<Crop, 'name'>>(crops: T[], query: strin
     })
     .sort((a, b) => a.at - b.at || a.crop.name.length - b.crop.name.length)
     .map(({ crop }) => crop)
+}
+
+// A heads-up only: planting stays open whatever the forecast, and a crop the forecast is not too cold for gets nothing.
+export function coldAdvice(
+  crop: Pick<Crop, 'name' | 'min_temp_f'>,
+  cold: ColdCrop | undefined,
+  today: string,
+  { sheltered, greenhouse }: { sheltered: boolean; greenhouse: boolean },
+) {
+  if (!cold) return null
+  const low = Math.round(cold.temp_min_f)
+  const below = crop.min_temp_f - low
+  const night = `${cold.day === today ? 'Tonight' : dayName(cold.day, today)} may dip to about ${low}°F, ${below > 0 ? `${below}°F` : 'just'} below ${crop.name}'s ${crop.min_temp_f}°F limit.`
+  if (sheltered) return `${night} The bed's frost cover is on, and may help.`
+  return `${night} Frost cover may help${greenhouse ? ', or start it in a greenhouse tray' : ''}.`
 }
