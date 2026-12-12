@@ -50,32 +50,26 @@ function reach(tie: number[], power: number, half: number[], t: number, angle: n
   return (tied + (full - tied) * opening(t)) * crowning(t)
 }
 
-// Draws each plant's spread in toward its stem until every point of it sits inside the fleece, its height kept.
+// Gathers each plant in toward the middle of the pot, its stem and its spread alike, until every point of it sits inside
+// the fleece, its height kept. Drawn in about the fleece's own axis, a point keeps its bearing, so one pass finds how far.
 export function gatherUnder({ tie, round, tieAt, half, top }: Fleece, plants: THREE.Object3D[]) {
   const power = tiePower(round)
+  const point = new THREE.Vector3()
   for (const plant of plants) {
     plant.updateMatrixWorld(true)
-    const { x: cx, z: cz } = plant.position
-    const points: number[][] = []
-    const point = new THREE.Vector3()
+    let drawn = 1
     plant.traverse((mesh) => {
       if (!(mesh instanceof THREE.Mesh)) return
       const position = mesh.geometry.getAttribute('position')
       for (let i = 0; i < position.count; i++) {
         const { x, y, z } = point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
         const t = Math.max(0, (y - tieAt) / (top - tieAt))
-        points.push([x - cx, z - cz, t, least(t) * ROOM])
+        drawn = Math.min(drawn, (reach(tie, power, half, t, Math.atan2(z, x)) * least(t) * ROOM) / Math.hypot(x, z))
       }
     })
-    // How much further in, drawn in by `s`, the plant must come for its farthest-out point to sit inside the fleece.
-    const worst = (s: number) =>
-      points.reduce((most, [dx, dz, t, inside]) => {
-        const [x, z] = [cx + s * dx, cz + s * dz]
-        return Math.min(most, (reach(tie, power, half, t, Math.atan2(z, x)) * inside) / Math.hypot(x, z))
-      }, 1)
-    let drawn = 1
-    for (let share = worst(drawn); share < 1; share = worst(drawn)) drawn *= share * 0.999
     if (drawn === 1) continue
+    plant.position.x *= drawn
+    plant.position.z *= drawn
     plant.scale.x *= drawn
     plant.scale.z *= drawn
     plant.updateMatrixWorld(true)

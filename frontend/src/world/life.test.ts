@@ -60,10 +60,11 @@ test('a plant pops in from small and ends at its own scale', () => {
   expect(plant.scale.toArray()).toEqual([1.5, 1.5, 1.5])
 })
 
-test('a plant let out from under fleece eases back to its full spread', () => {
+test('a plant let out from under fleece eases back to its full spread and its place in the pot', () => {
   const pot = (spread: number) => {
-    const plant = Object.assign(new THREE.Group(), { name: 'plant-chilli' })
+    const plant = Object.assign(new THREE.Group(), { name: 'plant-chilli', userData: { plantId: 7 } })
     plant.scale.set(spread, 1, spread)
+    plant.position.set(0.2 * spread, 0.1, 0)
     return new THREE.Group().add(plant)
   }
   const redrawn = pot(1)
@@ -71,11 +72,13 @@ test('a plant let out from under fleece eases back to its full spread', () => {
 
   easeSpread(pot(0.6), redrawn)
   expect(plant.scale.x).toBeCloseTo(0.6)
+  expect(plant.position.x).toBeCloseTo(0.12)
   after(0.2)
   expect(plant.scale.x).toBeGreaterThan(0.6)
   expect(plant.scale.x).toBeLessThan(1)
   after(1)
   expect(plant.scale.toArray()).toEqual([1, 1, 1])
+  expect(plant.position.toArray()).toEqual([0.2, 0.1, 0])
 })
 
 test('a splash adds droplets for a moment and then cleans up', () => {

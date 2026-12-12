@@ -124,17 +124,21 @@ export function liftCloche(scene: THREE.Object3D, cloche: THREE.Object3D) {
   })
 }
 
-// The plants of a pot redrawn as fleece goes on or comes off ease from the spread they had to the one they now have.
+// The plants of a pot redrawn as fleece goes on or comes off ease from where and how widely they stood to where they now do.
 export function easeSpread(was: THREE.Object3D, redrawn: THREE.Object3D) {
   if (reducedMotion()) return
   const plants = redrawn.children.flatMap((plant) => {
-    const before = plant.name.startsWith('plant-') && was.getObjectByName(plant.name)
-    return before && !before.scale.equals(plant.scale) ? [{ plant, from: before.scale.clone(), to: plant.scale.clone() }] : []
+    const before = plant.name.startsWith('plant-') && was.children.find(({ userData }) => userData.plantId === plant.userData.plantId)
+    if (!before || (before.scale.equals(plant.scale) && before.position.equals(plant.position))) return []
+    return [{ plant, from: [before.position.clone(), before.scale.clone()], to: [plant.position.clone(), plant.scale.clone()] }]
   })
   if (!plants.length) return
   const ease = (t: number) => {
     const k = 1 - (1 - Math.min(t / 0.7, 1)) ** 3
-    plants.forEach(({ plant, from, to }) => plant.scale.lerpVectors(from, to, k))
+    plants.forEach(({ plant, from, to }) => {
+      plant.position.lerpVectors(from[0], to[0], k)
+      plant.scale.lerpVectors(from[1], to[1], k)
+    })
     return t < 0.7
   }
   ease(0)
