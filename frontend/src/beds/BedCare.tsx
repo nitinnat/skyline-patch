@@ -13,6 +13,7 @@ import { Expected, NoteField } from '../garden/PotSheet'
 import { count, STAGE_LABELS } from '../labels'
 import { reducedMotion } from '../world/motion'
 import { CropMark } from './CropMark'
+import { covers } from './squares'
 
 const dateLabel = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
@@ -72,11 +73,39 @@ export function BedQuests({
 
 type Grown = { plant: TodayPlant; planting: BedPlanting }
 
+// Named as the bed's squares are: rows down, columns across, from 1.
+export function squaresLabel({ x, y, w, h }: Pick<BedPlanting, 'x' | 'y' | 'w' | 'h'>) {
+  const span = (word: string, from: number, n: number) => (n === 1 ? `${word} ${from + 1}` : `${word}s ${from + 1} to ${from + n}`)
+  return `${span('Row', y, h)}, ${span('column', x, w)}`
+}
+
 function plantingLine(planting: BedPlanting) {
   const sown = planting.sown_on && `Sown ${dateLabel(planting.sown_on)}`
   const out = planting.planted_out_on && dateLabel(planting.planted_out_on)
   const started = sown && out ? `${sown}, planted out ${out}` : (sown ?? `Planted out ${out}`)
   return `${count(planting.count, 'plant')} over ${count(planting.w * planting.h, 'square')} · ${started}`
+}
+
+// The bed in small, with the planting's squares lit, so plantings of one crop tell apart at a glance.
+function BedMap({ bed, planting }: { bed: Pick<FarmBed, 'w' | 'h'>; planting: BedPlanting }) {
+  return (
+    <svg aria-hidden viewBox={`-0.15 -0.15 ${bed.w + 0.3} ${bed.h + 0.3}`} className="h-9 w-auto shrink-0">
+      {Array.from({ length: bed.w * bed.h }, (_, at) => {
+        const square = { x: at % bed.w, y: Math.floor(at / bed.w) }
+        return (
+          <rect
+            key={at}
+            x={square.x + 0.08}
+            y={square.y + 0.08}
+            width={0.84}
+            height={0.84}
+            rx={0.18}
+            className={covers(planting, square) ? 'fill-leaf' : 'fill-ink/12'}
+          />
+        )
+      })}
+    </svg>
+  )
 }
 
 function PlantingDetail({ pot, plant, planting, onToast }: Grown & { pot: TodayPot } & Pick<CareEvents, 'onToast'>) {
@@ -117,7 +146,15 @@ export function PlantingCard({ bed, pot, plant, onToast }: { bed: FarmBed; pot: 
   )
 }
 
-function PlantRow({ pot, plant, planting, open, onToggle, onToast }: Grown & { pot: TodayPot; open: boolean; onToggle: () => void } & Pick<CareEvents, 'onToast'>) {
+function PlantRow({
+  bed,
+  pot,
+  plant,
+  planting,
+  open,
+  onToggle,
+  onToast,
+}: Grown & { bed: FarmBed; pot: TodayPot; open: boolean; onToggle: () => void } & Pick<CareEvents, 'onToast'>) {
   const row = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (open) row.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' })
@@ -142,7 +179,9 @@ function PlantRow({ pot, plant, planting, open, onToggle, onToast }: Grown & { p
           <span className="tabular truncate text-sm font-semibold text-ink-soft">
             {open ? plantingLine(planting) : `${STAGE_LABELS[plant.stage]} · ${count(planting.count, 'plant')}${started ? ` · ${dateLabel(started)}` : ''}`}
           </span>
+          <span className="sr-only">{`, ${squaresLabel(planting)}`}</span>
         </span>
+        <BedMap bed={bed} planting={planting} />
         <ChevronIcon
           size={18}
           className={'shrink-0 text-ink-soft transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none ' + (open ? 'rotate-90' : '')}
@@ -182,14 +221,14 @@ export function BedCareSheet({
   const subtitle = (
     <div className="flex flex-wrap gap-1.5">
       <Pill className="bg-leaf/12 text-leaf-deep">{plantingsLabel(bed)}</Pill>
-      {pot.sheltered && <Pill className="bg-shield-soft text-shield">Sheltered</Pill>}
+      {pot.sheltered && <Pill className="bg-shield-soft text-shield">Frost cover on</Pill>}
     </div>
   )
   return (
     <Sheet title={`${bed.name}, ${bedSize(bed)}`} subtitle={subtitle} snap onClose={onClose}>
       <div className="grid content-start gap-4">
         <BedQuests {...care} note={draft} onNoted={() => setDraft('')} wateredToday={wateredToday} />
-        <ShelterSwitch pot={pot} quests={quests} />
+        <ShelterSwitch pot={pot} quests={quests} bed />
         <div className="grid grid-cols-2 gap-x-2">
           <NoteField value={draft} onChange={setDraft} />
           <PhotoInput potId={pot.id} />
@@ -203,6 +242,7 @@ export function BedCareSheet({
               {grown.map(({ plant, planting }, at) => (
                 <PlantRow
                   key={plant.id}
+                  bed={bed}
                   pot={pot}
                   plant={plant}
                   planting={planting}
