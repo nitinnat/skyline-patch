@@ -10,7 +10,7 @@ from app.clock import garden_today
 from app.deps import get_now
 from app.main import app
 from app.towns.lookup import Town
-from app.weather.client import PAST_DAYS
+from app.weather.client import FORECAST_DAYS, PAST_DAYS
 
 # How a leafy herb profile with no catalogue link is drawn: the category default.
 HERB_LOOK = {
@@ -35,13 +35,13 @@ PLACE = {"id": 1, "name": "Plainview", "admin1": "Nebraska", "country": "United 
          "latitude": 40.0, "longitude": -100.0, "elevation": 800.0, "timezone": "America/Chicago"}
 
 
-FORECAST_DAYS = 4
 FORECAST_FIELDS = {"temp_min_f": ("temperature_2m_min", 50.0), "temp_max_f": ("temperature_2m_max", 75.0),
-                   "precip_in": ("precipitation_sum", 0.0), "wind_gust_mph": ("wind_gusts_10m_max", 5.0)}
+                   "precip_in": ("precipitation_sum", 0.0), "wind_gust_mph": ("wind_gusts_10m_max", 5.0),
+                   "weather_code": ("weather_code", 1)}
 
 
 def forecast_body(today: date, past_days: int = PAST_DAYS, **overrides: dict[int, float | None]) -> dict:
-    """An Open-Meteo forecast answer for `past_days` before `today` through three days after, mild and dry.
+    """An Open-Meteo forecast answer for `past_days` before `today` through six days after, mild, dry and clear.
     An override maps a DayWeather field to {days from today: value}, e.g. temp_min_f={0: 28.0, 1: None}."""
     offsets = range(-past_days, FORECAST_DAYS)
     daily = {"time": [(today + timedelta(days=offset)).isoformat() for offset in offsets]}

@@ -9,13 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.models import Garden, WeatherDay
-from app.weather.client import PAST_DAYS, Current, DayWeather, fetch_current, fetch_daily
+from app.weather.client import FORECAST_DAYS, PAST_DAYS, Current, DayWeather, fetch_current, fetch_daily
 
 logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(hours=3)
 RETRY_AFTER = timedelta(minutes=10)
-REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "fetched_at")
+REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "fetched_at")
+# The quests and the growth model read this far ahead; only the days ahead read the whole forecast.
+QUEST_DAYS_AHEAD = 3
+OUTLOOK_DAYS = FORECAST_DAYS - 1
 
 # Garden id to the earliest next attempt after a failed fetch. Process memory only: a restart allows one attempt.
 retry_at: dict[int, datetime] = {}
@@ -68,7 +71,7 @@ async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: ht
 
 
 async def get_weather(
-    session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient
+    session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient, ahead: int = QUEST_DAYS_AHEAD
 ) -> dict[date, DayWeather]:
     today = garden_today(garden.timezone, now)
 
@@ -85,10 +88,11 @@ async def get_weather(
             await refresh(session, garden, now, http)
     rows = await session.execute(
         select(
-            WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph
+            WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph,
+            WeatherDay.weather_code,
         )
         .where(WeatherDay.garden_id == garden.id)
-        .where(WeatherDay.day.between(today - timedelta(days=PAST_DAYS), today + timedelta(days=3)))
+        .where(WeatherDay.day.between(today - timedelta(days=PAST_DAYS), today + timedelta(days=ahead)))
         .order_by(WeatherDay.day)
     )
     return {row.day: DayWeather(*row) for row in rows}

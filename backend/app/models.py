@@ -258,6 +258,7 @@ class WeatherDay(Base):
     temp_max_f: Mapped[float]
     precip_in: Mapped[float]
     wind_gust_mph: Mapped[float]
+    weather_code: Mapped[int | None]
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
