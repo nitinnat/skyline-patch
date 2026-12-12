@@ -121,13 +121,20 @@ test('at level 2 a plot he can buy shows its price, and a level-5 plot only a qu
   expect(quiet.querySelector('svg')).toBeNull()
 })
 
+const outline = (left: number, right: number, top: number, bottom: number) => [
+  { x: left, y: top },
+  { x: right, y: top },
+  { x: right, y: bottom },
+  { x: left, y: bottom },
+]
+
 test('a tag whose box would overlap a yard on screen is hidden', () => {
   render(<LandTags land={demoLand} level={2} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
   Object.defineProperty(tag, 'offsetHeight', { value: 30 })
 
-  act(() => bridge.emit('yards-at', [{ left: 100, right: 400, top: 200, bottom: 400 }]))
+  act(() => bridge.emit('yards-at', [outline(100, 400, 200, 400)]))
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 450, y: 215 } }))
   expect(tag.style.visibility).toBe('hidden')
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 450, y: 200 } }))
@@ -149,4 +156,62 @@ test('a tag is kept off a button floating over the farm, as the find-me button i
   expect(tag.style.visibility).toBe('hidden')
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 200, y: 640 } }))
   expect(tag.style.visibility).toBe('visible')
+})
+
+test("a tag in the grass beside a yard's far fence shows, though it sits inside the yard's bounding box", () => {
+  render(<LandTags land={demoLand} level={2} />)
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
+  Object.defineProperty(tag, 'offsetWidth', { value: 100 })
+  Object.defineProperty(tag, 'offsetHeight', { value: 30 })
+  const trapezoid = [
+    { x: 400, y: 200 },
+    { x: 600, y: 200 },
+    { x: 800, y: 500 },
+    { x: 200, y: 500 },
+  ]
+
+  act(() => bridge.emit('yards-at', [trapezoid]))
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 300, y: 250 } }))
+  expect(tag.style.visibility).toBe('visible')
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 500, y: 250 } }))
+  expect(tag.style.visibility).toBe('hidden')
+})
+
+test('a button that is hidden or faded out does not hide a tag, as a visible one does', () => {
+  render(<LandTags land={demoLand} level={2} />)
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
+  Object.defineProperty(tag, 'offsetWidth', { value: 200 })
+  Object.defineProperty(tag, 'offsetHeight', { value: 20 })
+  const hud = document.createElement('div')
+  const button = document.createElement('button')
+  button.getBoundingClientRect = () => new DOMRect(330, 590, 44, 44)
+  hud.append(button)
+  document.body.append(hud)
+  const at = { x: 280, y: 640 }
+
+  button.style.visibility = 'hidden'
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at }))
+  expect(tag.style.visibility).toBe('visible')
+
+  button.style.visibility = ''
+  hud.style.opacity = '0'
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at }))
+  expect(tag.style.visibility).toBe('visible')
+
+  hud.style.opacity = ''
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at }))
+  expect(tag.style.visibility).toBe('hidden')
+  hud.remove()
+})
+
+test('a tag fades in and out rather than blinking, and switches at once under reduced motion', () => {
+  render(<LandTags land={demoLand} level={5} />)
+  const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
+  expect(tag).toHaveClass('opacity-0', 'transition-[opacity,visibility]', 'motion-reduce:transition-none')
+
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 300, y: 300 } }))
+  expect(tag.style.opacity).toBe('1')
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: null }))
+  expect(tag.style.opacity).toBe('0')
+  expect(tag.style.visibility).toBe('hidden')
 })
