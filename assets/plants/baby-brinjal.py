@@ -9,7 +9,7 @@ egg = pepper(PURPLE, PURPLE, .048, sides=9, stalk=.3, cap=CALYX, profile=[
     (0, 0), (.06, .26), (.2, .4), (.45, .45), (.7, .41), (.9, .28), (1, 0)])
 
 
-# Baby brinjal bears its small fruit in clusters: three to five from each node, splayed round it.
+# Baby brinjal bears its small fruit in clusters, drawn as three to five from each node, splayed round it.
 def bunch(s, node, ripe):
     count = s.rng.randint(3, 5)
     turn = s.rng.uniform(0, tau)

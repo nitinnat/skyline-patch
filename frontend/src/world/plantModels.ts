@@ -302,9 +302,6 @@ function fruitsIn(geometry: THREE.BufferGeometry) {
 // The longest a fruit may hang against its plant's height, and how far past its leaves' reach.
 const LONGEST = 0.35
 const OVERHANG = 1.05
-// A cloche is sized to a share of its plant's reach on each side and stands about as tall, so under one the fruit hangs
-// within a dome of this share of the leaves' reach on their narrower side, and of the plant's height.
-const CLOCHED = { across: 0.66, up: 0.9 }
 // How near, against the plant's height, a calyx lies to the fruit it caps.
 const CAPPED = 0.02
 const pointsOf = (geometry: THREE.BufferGeometry, vertices = Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i)) =>
@@ -323,14 +320,13 @@ function largest(low: number, high: number, holds: (value: number) => boolean) {
   return low
 }
 
-// Sizes the fruit of a family model, as drawn at the plant's size, or of any model under a cloche, each about the point
-// it grows from: its nearest to a calyx, or on a model with none its top, as every such model's fruit hangs. A family
-// model's longest fruit is drawn the plant's real fruit length against its height where the catalogue has one, and
-// otherwise never larger than the namesake's, and every fruit shares that one size, never longer than LONGEST of the
-// plant. A fruit that would reach past its leaves or out of its cloche is drawn in toward the stem with its calyx, and
-// one that would reach into the soil is shrunk: one the model hangs from below the soil, out of sight in its pot,
-// shrinks away.
-function fit(pieces: Piece[], look: PlantLook, member: Member | undefined, sheltered: boolean) {
+// Sizes the fruit of a family model, as drawn at the plant's size, each about the point it grows from: its nearest to a
+// calyx, or on a model with none its top, as every such model's fruit hangs. Its longest fruit is drawn the plant's real
+// fruit length against its height where the catalogue has one, and otherwise never larger than the namesake's, and
+// every fruit shares that one size, never longer than LONGEST of the plant. A fruit that would reach past its leaves is
+// drawn in toward the stem with its calyx, and one that would reach into the soil is shrunk: one the model hangs from
+// below the soil, out of sight in its pot, shrinks away.
+function fit(pieces: Piece[], look: PlantLook, member: Member) {
   const height = Math.max(...pieces.flatMap(({ geometry }) => pointsOf(geometry).map(({ y }) => y)))
   const caps = pieces
     .filter(({ name }) => name.startsWith('calyx'))
@@ -338,8 +334,7 @@ function fit(pieces: Piece[], look: PlantLook, member: Member | undefined, shelt
   const calyx = caps.flatMap(({ points }) => points)
   const foliage = pieces.filter(({ name }) => !isFruit(name) && !name.startsWith('calyx')).flatMap(({ geometry }) => pointsOf(geometry))
   const bound = Math.max(...foliage.map(across)) * OVERHANG
-  const dome = CLOCHED.across * Math.min(...(['x', 'z'] as const).map((axis) => Math.max(...foliage.map((point) => Math.abs(point[axis])))))
-  const inside = (point: THREE.Vector3) => across(point) <= bound && (!sheltered || (across(point) / dome) ** 2 + (point.y / (CLOCHED.up * height)) ** 2 <= 1)
+  const inside = (point: THREE.Vector3) => across(point) <= bound
   const reach = (point: THREE.Vector3) => (calyx.length ? -Math.min(...calyx.map((c) => c.distanceToSquared(point))) : point.y)
   const fruits = pieces
     .filter(({ name }) => isFruit(name))
@@ -353,11 +348,9 @@ function fit(pieces: Piece[], look: PlantLook, member: Member | undefined, shelt
     )
   if (!fruits.length) return
   const longest = Math.max(...fruits.map(({ length }) => length))
-  const scale = !member
-    ? 1
-    : look.fruit_length_in
-      ? ((look.fruit_length_in / look.height_in) * height) / longest
-      : Math.min(1, (look.fruit_size ?? 1) / (member.look.fruit_size ?? 1))
+  const scale = look.fruit_length_in
+    ? ((look.fruit_length_in / look.height_in) * height) / longest
+    : Math.min(1, (look.fruit_size ?? 1) / (member.look.fruit_size ?? 1))
   const size = Math.min(scale, (LONGEST * height) / longest)
   const capping = caps.map(({ points }) => {
     const gaps = fruits.map((fruit) => gap(points, fruit.points))
@@ -385,21 +378,20 @@ function unitOf(pieces: Piece[]) {
 }
 
 // A species model is drawn as authored, one mesh per finish, or for a plant of its family with no model of its own,
-// sized and coloured from its namesake's look to the plant's, and under a cloche with its fruit fitted inside. A form model is tinted per material, sized to the plant
+// sized and coloured from its namesake's look to the plant's. A form model is tinted per material, sized to the plant
 // and merged into one mesh, with the tint baked into its vertex colours so every plant shares the one material.
-function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, foliage: Foliage, sheltered: boolean, member?: Member) {
+function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, foliage: Foliage, member?: Member) {
   const form = isForm(url)
-  const fitted = !form && (member || sheltered)
-  const key = form ? `${url}|${foliage}|${JSON.stringify(look)}` : `${url}${member ? `|${JSON.stringify(look)}` : ''}${sheltered ? '|cloche' : ''}`
+  const key = form ? `${url}|${foliage}|${JSON.stringify(look)}` : member ? `${url}|${JSON.stringify(look)}` : url
   return tinted(key, () => {
     const { height, spread } = plantSize(look, stage)
-    const authored = member ? plantSize(member.look, stage) : form ? unitOf(pieces) : { height, spread }
+    const authored = member ? plantSize(member.look, stage) : form ? unitOf(pieces) : { height: 1, spread: 1 }
     sized.makeScale(spread / authored.spread, height / authored.height, spread / authored.spread)
     const parts = pieces.flatMap(({ name, geometry }) => {
       const shade = form ? formTint(name, look, foliage) : 0xffffff
-      return shade === null ? [] : [{ name, shade, geometry: form || fitted ? geometry.clone().applyMatrix4(sized) : geometry }]
+      return shade === null ? [] : [{ name, shade, geometry: form || member ? geometry.clone().applyMatrix4(sized) : geometry }]
     })
-    if (fitted) fit(parts, look, member, sheltered)
+    if (member) fit(parts, look, member)
     const byFinish = new Map<Finish, THREE.BufferGeometry[]>()
     for (const { name, shade, geometry: shown } of parts) {
       if (form) {
@@ -436,7 +428,7 @@ export function modelArrived(plant: PlantInput, stage: Stage, foliage: Foliage, 
 
 // The authored model for a plant at a stage: undefined while a file it may come from is still loading, which starts
 // it, and null when neither its species nor its form has one.
-export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage, sheltered = false): Authored | null | undefined {
+export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage): Authored | null | undefined {
   const url = plantModelFile(plant, stage, foliage)
   if (url === undefined) {
     void plantModelReady(plant, stage, foliage)
@@ -447,7 +439,7 @@ export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage,
   const { key, member } = speciesOf(plant)
   const family = plant.look && url.startsWith(`models/plants/${key}/`) ? member : undefined
   const look = family ? { ...lookOf(plant), fruit_length_in: FRUIT_LENGTHS[plant.catalogue_key ?? ''] } : lookOf(plant)
-  return { parts: partsOf(url, model, look, stage, stage === 'seedling' ? 'leaf' : foliage, sheltered, family), atlas: model.atlas }
+  return { parts: partsOf(url, model, look, stage, stage === 'seedling' ? 'leaf' : foliage, family), atlas: model.atlas }
 }
 
 // Settles once every file the plant's model may come from has loaded or is known to be missing.

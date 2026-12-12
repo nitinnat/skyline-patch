@@ -1,15 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
-import { Box3, Color, DataTexture, MathUtils, Matrix4, Mesh, Raycaster, Vector3, type BufferGeometry } from 'three'
+import { Box3, Color, DataTexture, MathUtils, Mesh, Vector3, type BufferGeometry } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import listed from 'virtual:plant-models'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { potModel } from '../farm/farmLand'
 import { disposeOwned } from '../farm/farmModels'
-import { planFarm } from '../farm/farmPlan'
 import familyPlants from '../test/familyPlants.json'
-import { demoFarm, server } from '../test/handlers'
+import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { freedUnder } from '../test/resources'
 import { authoredParts, modelArrived, onPlantModel, plantModelFile, plantModelFiles, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
@@ -19,8 +17,7 @@ import fruitLengths from './plants/fruitLengths.json'
 import { KEPT_LOOKS } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
 import { fruitColor, plantSize } from './plants/stage'
-import { only } from './season'
-import { FORMS, FRUIT_SHAPES, MODEL_IDS, type PlantLook } from './types'
+import { FORMS, FRUIT_SHAPES, type PlantLook } from './types'
 
 beforeEach(() => serveModels('models/plants/'))
 
@@ -376,7 +373,7 @@ describe('a plant with no model of its own', () => {
     expect(pairs.some(([mine]) => share(mine).distanceTo(shareOf(fruitColor(pepper.look, 1))) < 0.05)).toBe(true)
   })
 
-  const drawn = (plant: PlantInput, sheltered = false) => authoredParts(plant, 'blooming', 'leaf', sheltered)?.parts ?? []
+  const drawn = (plant: PlantInput) => authoredParts(plant, 'blooming', 'leaf')?.parts ?? []
 
   test.each(peppers)('%s draws its fruit green or its own ripe colour, at the catalogue’s lightness and never clipped', async (key) => {
     serveAll()
@@ -404,22 +401,22 @@ describe('a plant with no model of its own', () => {
     const finishOf = (name: string) => ['matte', 'waxy', 'gloss', 'petal'].find((finish) => finish === name.split('-')[1]) ?? 'matte'
     // Each mesh of the plant's model file as authored and as drawn, found in the drawn parts, which merge the meshes per
     // finish in the file's order.
-    const piecesOf = async (plant: PlantInput, sheltered = false) => {
+    const piecesOf = async (plant: PlantInput) => {
       const file = plantModelFile(plant, 'blooming', 'leaf') ?? ''
       const offsets = new Map<string, number>()
       return (await authoredMeshes(file.split('models/plants/')[1])).map(({ name, geometry }) => {
         const count = geometry.getAttribute('position').count
         const at = offsets.get(finishOf(name)) ?? 0
         offsets.set(finishOf(name), at + count)
-        const [[, merged]] = drawn(plant, sheltered).filter(([finish]) => finish === finishOf(name))
+        const [[, merged]] = drawn(plant).filter(([finish]) => finish === finishOf(name))
         return { name, geometry, shown: points(merged, Array.from({ length: count }, (_, i) => at + i)) }
       })
     }
     const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
     // The plant as drawn: its height, its leaves' reach and each fruit, with each fruit as authored.
-    const shapeOf = async (plant: PlantInput, sheltered = false) => {
+    const shapeOf = async (plant: PlantInput) => {
       const shape = { height: 0, leaves: 0, fruits: [] as Vector3[][], authored: [] as Vector3[][] }
-      for (const { name, geometry, shown } of await piecesOf(plant, sheltered)) {
+      for (const { name, geometry, shown } of await piecesOf(plant)) {
         shape.height = Math.max(shape.height, ...shown.map(({ y }) => y))
         if (isFruit(name)) {
           const found = runs(geometry).filter((run) => run.length > 8)
@@ -518,36 +515,6 @@ describe('a plant with no model of its own', () => {
       for (const run of fruits) expect(diameter(run.map((i) => grown[fruit].shown[i]))).not.toBeCloseTo(diameter(run.map((i) => authored[fruit].shown[i])), 3)
       calyxGaps(grown).forEach((apart, k) => expect(apart).toBeLessThanOrEqual(calyxGaps(authored)[k] + 1e-4))
     })
-
-    const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
-    const [planned] = planFarm(demoFarm).pots
-    test.each([...fruiting, ...fruitingOwn].map((plant) => [plant.key, plant] as const))(
-      '%s under a cloche hangs every fruit inside its glass, on its calyx',
-      async (_, plant) => {
-        serveAll()
-        const input = inputOf(plant)
-        await plantModelReady(input, 'blooming')
-        const { fruits } = await shapeOf(input, true)
-        const open = calyxGaps(await piecesOf(input))
-        calyxGaps(await piecesOf(input, true)).forEach((apart, k) => expect(apart).toBeLessThanOrEqual(open[k] + 1e-4))
-        for (const size of ['S', 'M', 'L'] as const) {
-          const pot = potModel({ ...planned, pot: { ...planned.pot, size, sheltered: true, plants: [{ ...planned.pot.plants[0], ...input, model: MODEL_IDS.find((id) => id === input.model) ?? null, form: FORMS.find((id) => id === input.form) ?? 'bushy_herb', stage: 'blooming' }] } }, season)
-          pot.updateMatrixWorld(true)
-          const model = pot.getObjectByName(`plant-${plant.key}`)
-          const glass: Mesh[] = []
-          pot.getObjectByName('cloche')?.traverse((part) => part instanceof Mesh && glass.push(part))
-          const ray = new Raycaster()
-          const outside = fruits.flat().filter((point) => {
-            const at = point.clone().applyMatrix4(model?.matrixWorld ?? new Matrix4())
-            const flat = new Vector3(at.x, 0, at.z)
-            ray.set(new Vector3(0, at.y, 0), flat.clone().normalize())
-            return flat.length() > (ray.intersectObjects(glass)[0]?.distance ?? 0) + 1e-4
-          })
-          expect(outside).toEqual([])
-          disposeOwned(pot)
-        }
-      },
-    )
 
     test('baby brinjal bears small fruit in clusters, and grape and yellow pear tomatoes full trusses', async () => {
       serveAll()
