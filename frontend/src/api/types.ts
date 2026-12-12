@@ -292,12 +292,17 @@ export interface HarvestedPlant extends PlantLooks {
   stage: Stage
 }
 
-// One plant's harvests in one season. `place` reads after "Grown in" for a bed, and is the area's name otherwise.
+// `harvested` is a plant ended by its last harvest, as "Harvested the lot" does.
+export interface Removal {
+  on: string
+  how: 'harvested' | 'cleared' | 'died'
+}
+
+// One plant's harvests in one season, and the area it grew in.
 export interface Harvested {
   plant: HarvestedPlant
   place: string
-  bed: boolean
-  removed_on: string | null
+  removed: Removal | null
   count: number
   first_on: string
   last_on: string

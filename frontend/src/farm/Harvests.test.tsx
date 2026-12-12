@@ -27,18 +27,30 @@ test('the record is kept by year, newest first, and by season, each year with it
   const spring = within(year.getByRole('region', { name: 'Spring 2026' }))
   expect(spring.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
     'BasilApr 28 to May 304harvests',
-    'RadishApr 30 to May 12Grown in the 4 x 4 bed, cleared May 122harvests',
+    'RadishApr 30 to May 12Vegetable bed, harvested whole May 122harvests',
   ])
   expect(within(year.getByRole('region', { name: 'Summer 2026' })).getByRole('listitem')).toHaveTextContent('TomatoJun 121harvest')
 })
 
-test('a plant since removed stays, marked with where it grew, and opens nothing', async () => {
+test('a plant since removed stays, marked with where it grew and when it went, and opens nothing', async () => {
   page()
 
   const autumn = within(await screen.findByRole('region', { name: 'Autumn 2025' }))
-  expect(autumn.getByRole('listitem')).toHaveTextContent('Sweet basilSep 20 to Oct 12Balcony, removed Oct 123harvests')
+  expect(autumn.getByRole('listitem')).toHaveTextContent('Sweet basilSep 20 to Oct 12Balcony, cleared Jan 8, 20263harvests')
   expect(autumn.queryByRole('button')).not.toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: 'Spring 2026' })).getAllByRole('button')).toHaveLength(1)
+})
+
+test('a plant that died reads as removed', async () => {
+  const [, autumn] = demoHarvests.years
+  const [season] = autumn.seasons
+  const died = { ...season.plants[0], removed: { on: '2025-10-12', how: 'died' as const } }
+  server.use(
+    http.get('/api/harvests', () => HttpResponse.json({ years: [{ ...autumn, seasons: [{ ...season, plants: [died] }] }] })),
+  )
+  page()
+
+  expect(await screen.findByRole('listitem')).toHaveTextContent('Balcony, removed Oct 12')
 })
 
 test('a plant still growing opens its journal', async () => {

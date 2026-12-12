@@ -1,7 +1,8 @@
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from itertools import groupby
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.garden.schemas import PlantLook
-from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Stage
+from app.models import Area, CareLog, Garden, LogAction, Plant, Pot, Stage
 from app.season import Season, season_on, season_start
 
 
@@ -21,11 +22,16 @@ class HarvestedPlant(PlantLook):
     stage: Stage
 
 
+# `harvested` is a plant ended by its last harvest, as "Harvested the lot" does.
+class Removal(BaseModel):
+    on: date
+    how: Literal["harvested", "cleared", "died"]
+
+
 class Harvested(BaseModel):
     plant: HarvestedPlant
     place: str
-    bed: bool
-    removed_on: date | None
+    removed: Removal | None
     count: int
     first_on: date
     last_on: date
@@ -54,14 +60,18 @@ class HarvestsOut(BaseModel):
     years: list[YearHarvests]
 
 
-def harvested(plant: Plant, area: Area, days: Sequence[Row], zone: ZoneInfo) -> Harvested:
-    bed = area.kind is AreaKind.bed
-    sides = sorted((area.width_ft, area.depth_ft))
+def removal(plant: Plant, last_harvest: datetime, zone: ZoneInfo) -> Removal | None:
+    if plant.removed_at is None:
+        return None
+    how = "died" if plant.removed_reason == "died" else "harvested" if plant.removed_at == last_harvest else "cleared"
+    return Removal(on=plant.removed_at.astimezone(zone).date(), how=how)
+
+
+def harvested(plant: Plant, area: Area, days: Sequence[Row], last_harvest: datetime, zone: ZoneInfo) -> Harvested:
     return Harvested(
         plant=HarvestedPlant.model_validate(plant),
-        place=f"the {sides[0]} x {sides[1]} bed" if bed else area.name,
-        bed=bed,
-        removed_on=plant.removed_at and plant.removed_at.astimezone(zone).date(),
+        place=area.name,
+        removed=removal(plant, last_harvest, zone),
         count=sum(day.count for day in days),
         first_on=days[0].day,
         last_on=days[-1].day,
@@ -75,7 +85,10 @@ async def read_harvests(session: AsyncSession, garden: Garden) -> HarvestsOut:
     day = cast(func.timezone(garden.timezone, CareLog.created_at), Date).label("day")
     days = (
         await session.execute(
-            select(CareLog.plant_id, day, func.count().label("count"), func.min(CareLog.id).label("first_log"))
+            select(
+                CareLog.plant_id, day, func.count().label("count"), func.min(CareLog.id).label("first_log"),
+                func.max(CareLog.created_at).label("last_at"),
+            )
             .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.picked, CareLog.plant_id.is_not(None))
             .group_by(CareLog.plant_id, "day")
             .order_by("day", "first_log")
@@ -91,6 +104,7 @@ async def read_harvests(session: AsyncSession, garden: Garden) -> HarvestsOut:
             .options(selectinload(Plant.care_profile))
         )
     }
+    last_harvest = {row.plant_id: row.last_at for row in days}
     years = []
     for year, in_year in groupby(days, lambda row: row.day.year):
         in_year = list(in_year)
@@ -103,7 +117,7 @@ async def read_harvests(session: AsyncSession, garden: Garden) -> HarvestsOut:
                 SeasonHarvests(
                     season=season_on(start, garden.latitude),
                     start=start,
-                    plants=[harvested(*grown[plant_id], rows, zone) for plant_id, rows in by_plant.items()],
+                    plants=[harvested(*grown[plant_id], rows, last_harvest[plant_id], zone) for plant_id, rows in by_plant.items()],
                 )
             )
         years.append(

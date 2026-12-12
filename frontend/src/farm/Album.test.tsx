@@ -53,7 +53,7 @@ test('the album opens on the tab asked for, and its tabs hold the level, field g
   expect(sheet.getByRole('listitem', { name: 'Spring, 0 of 3' })).toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Harvests' }))
-  expect(await sheet.findByRole('region', { name: 'Spring 2026' })).toHaveTextContent('Grown in the 4 x 4 bed, cleared May 12')
+  expect(await sheet.findByRole('region', { name: 'Spring 2026' })).toHaveTextContent('Vegetable bed, harvested whole May 12')
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Level' }))
   expect(sheet.getByRole('region', { name: 'New in the shop at level 3' })).toBeInTheDocument()

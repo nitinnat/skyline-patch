@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.db import Base
 from app.models import Garden, LogAction, Plant
-from tests.test_beds import bed, bed_of, plant as plant_bed  # noqa: F401
+from tests.test_beds import bed, bed_of, plant as plant_bed, resize  # noqa: F401
 from tests.test_harvests import grow, harvest, pepper  # noqa: F401
 from tests.test_journal import at, log
 
@@ -18,7 +18,7 @@ async def record(client) -> list[dict]:
 
 def rows(season: dict) -> list[tuple]:
     return [
-        (row["plant"]["name"], row["count"], row["first_on"], row["last_on"], row["place"], row["removed_on"])
+        (row["plant"]["name"], row["count"], row["first_on"], row["last_on"], row["place"], row["removed"])
         for row in season["plants"]
     ]
 
@@ -61,9 +61,8 @@ async def test_the_record_keeps_every_harvest_by_year_and_season_with_plants_sin
     )
     assert rows(summer) == [
         ("Banana pepper", 2, "2026-06-02", "2026-07-01", "Balcony", None),
-        ("Radish", 2, "2026-06-20", "2026-07-04", "the 4 x 4 bed", "2026-07-04"),
+        ("Radish", 2, "2026-06-20", "2026-07-04", "Vegetable bed", {"on": "2026-07-04", "how": "harvested"}),
     ]
-    assert [row["bed"] for row in summer["plants"]] == [False, True]
     assert rows(spring) == [("Banana pepper", 1, "2026-05-30", "2026-05-30", "Balcony", None)]
     assert {key: last_year[key] for key in ("year", "plants", "harvests", "first")} == {
         "year": 2025, "plants": 1, "harvests": 1, "first": {"name": "Lettuce", "day": "2025-12-31"},
@@ -77,13 +76,32 @@ async def test_the_record_keeps_every_harvest_by_year_and_season_with_plants_sin
     assert {"model", "form", "look"} <= pictured.keys()
 
 
-async def test_a_plant_removed_with_its_pot_stays_in_the_record(client, session, pot, pepper):
+async def test_resizing_a_bed_after_its_harvest_leaves_the_record_as_logged(client, session, bed):
+    assert (await plant_bed(client, bed, "radish")).status_code == 201
+    planted = await bed_of(client, bed)
+    assert (await harvest(client, planted["plantings"][0]["plant_id"], lot=True)).status_code == 200
+    before = await record(client)
+
+    assert (await resize(client, planted["area_id"], 2, 3)).status_code == 200
+
+    assert await record(client) == before
+    assert rows(before[0]["seasons"][0])[0][4:] == ("Vegetable bed", {"on": "2026-01-15", "how": "harvested"})
+
+
+async def test_a_plant_removed_after_its_harvests_reads_cleared_or_died(client, session, pot, pepper):
+    lettuce = await session.get(Plant, await grow(client, pot, "lettuce"))
     await log(session, pot, LogAction.picked, at(date(2026, 1, 10)), pepper)
+    await log(session, pot, LogAction.picked, at(date(2026, 1, 11)), lettuce)
+    assert (await client.delete(f"/api/plants/{lettuce.id}", params={"reason": "died"})).status_code == 204
     assert (await client.delete(f"/api/pots/{pot.id}")).status_code == 204
 
     (year,) = await record(client)
 
-    assert rows(year["seasons"][0]) == [("Banana pepper", 1, "2026-01-10", "2026-01-10", "Balcony", "2026-01-15")]
+    assert rows(year["seasons"][0]) == [
+        ("Banana pepper", 1, "2026-01-10", "2026-01-10", "Balcony", {"on": "2026-01-15", "how": "cleared"}),
+        ("Lettuce", 1, "2026-01-11", "2026-01-11", "Balcony", {"on": "2026-01-15", "how": "died"}),
+    ]
+
 
 
 async def test_reading_the_record_writes_nothing_and_pays_nothing(client, session, pot, pepper):

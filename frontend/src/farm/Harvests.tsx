@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useHarvests, useToday } from '../api/queries'
-import type { Harvested } from '../api/types'
+import type { Harvested, Removal } from '../api/types'
 import { ChevronIcon, FruitIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { ErrorText, Pill } from '../components/ui'
@@ -10,6 +10,10 @@ import type { Season } from '../world/season'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
 
 const day = (on: string) => onDay(on, { month: 'short', day: 'numeric' })
+const dayIn = (on: string, year: number) =>
+  on.startsWith(String(year)) ? day(on) : onDay(on, { month: 'short', day: 'numeric', year: 'numeric' })
+
+const REMOVED: Record<Removal['how'], string> = { harvested: 'harvested whole', cleared: 'cleared', died: 'removed' }
 
 // The season that spans New Year falls in two calendar years, so a year can hold its tail and its head.
 const seasonName = (season: Season, start: string, year: number) =>
@@ -17,22 +21,23 @@ const seasonName = (season: Season, start: string, year: number) =>
     ? `${SEASON_NAMES[season]}, ${start.startsWith(String(year)) ? 'December' : 'January and February'}`
     : SEASON_NAMES[season]
 
-const card ='flex min-h-[4.5rem] w-full items-center gap-3 rounded-card p-2 text-left ring-1 ring-line'
+const card = 'flex min-h-[4.5rem] w-full items-center gap-3 rounded-card p-2 text-left ring-1 ring-line'
 
-// A plant that still grows opens its journal. One since removed stays as it was logged, and says where it grew.
-function Row({ row, onOpen }: { row: Harvested; onOpen?: () => void }) {
-  const { plant, place, bed, removed_on, first_on, last_on } = row
+// A plant that still grows opens its journal. One since removed opens nothing, so it shows its whole name, and says
+// where it grew and how it ended.
+function Row({ row, year, onOpen }: { row: Harvested; year: number; onOpen?: () => void }) {
+  const { plant, place, removed, first_on, last_on } = row
   const facts = (
     <>
       <PlantThumb plants={[plant]} className="size-14" />
       <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
-        <span className="line-clamp-2 font-bold">{plant.name}</span>
+        <span className={removed ? 'font-bold' : 'line-clamp-2 font-bold'}>{plant.name}</span>
         <span className="text-xs font-bold text-ink-soft">
           {first_on === last_on ? day(first_on) : `${day(first_on)} to ${day(last_on)}`}
         </span>
-        {removed_on && (
+        {removed && (
           <span className="text-xs text-pretty text-ink-soft">
-            {bed ? `Grown in ${place}, cleared ${day(removed_on)}` : `${place}, removed ${day(removed_on)}`}
+            {place}, {REMOVED[removed.how]} {dayIn(removed.on, year)}
           </span>
         )}
       </span>
@@ -112,6 +117,7 @@ export function HarvestsPage() {
                   <Row
                     key={row.plant.id}
                     row={row}
+                    year={year}
                     onOpen={growing.has(row.plant.id) ? () => setJournalOf(row.plant.id) : undefined}
                   />
                 ))}

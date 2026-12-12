@@ -976,7 +976,8 @@ export const demoPostcards: Postcard[] = [
 
 const harvested = (profile: ProfileSummary, id: number, name: string, stage: Stage) => ({ ...profile, id, name, variety: null, stage })
 
-// Two years of harvests: a bed of radishes since cleared and a pot of basil since removed, among plants still growing.
+// Two years of harvests: a bed of radishes harvested whole and a pot of basil cleared the next year, among plants
+// still growing.
 export const demoHarvests: Harvests = {
   years: [
     {
@@ -989,15 +990,15 @@ export const demoHarvests: Harvests = {
           season: 'summer',
           start: '2026-06-01',
           plants: [
-            { plant: harvested(tomato, 2, 'Tomato', 'blooming'), place: 'Front yard', bed: false, removed_on: null, count: 1, first_on: '2026-06-12', last_on: '2026-06-12' },
+            { plant: harvested(tomato, 2, 'Tomato', 'blooming'), place: 'Front yard', removed: null, count: 1, first_on: '2026-06-12', last_on: '2026-06-12' },
           ],
         },
         {
           season: 'spring',
           start: '2026-03-01',
           plants: [
-            { plant: harvested(basil, 1, 'Basil', 'growing'), place: 'Front yard', bed: false, removed_on: null, count: 4, first_on: '2026-04-28', last_on: '2026-05-30' },
-            { plant: harvested(basil, 90, 'Radish', 'growing'), place: 'the 4 x 4 bed', bed: true, removed_on: '2026-05-12', count: 2, first_on: '2026-04-30', last_on: '2026-05-12' },
+            { plant: harvested(basil, 1, 'Basil', 'growing'), place: 'Front yard', removed: null, count: 4, first_on: '2026-04-28', last_on: '2026-05-30' },
+            { plant: harvested(basil, 90, 'Radish', 'growing'), place: 'Vegetable bed', removed: { on: '2026-05-12', how: 'harvested' }, count: 2, first_on: '2026-04-30', last_on: '2026-05-12' },
           ],
         },
       ],
@@ -1012,7 +1013,7 @@ export const demoHarvests: Harvests = {
           season: 'autumn',
           start: '2025-09-01',
           plants: [
-            { plant: harvested(basil, 91, 'Sweet basil', 'growing'), place: 'Balcony', bed: false, removed_on: '2025-10-12', count: 3, first_on: '2025-09-20', last_on: '2025-10-12' },
+            { plant: harvested(basil, 91, 'Sweet basil', 'growing'), place: 'Balcony', removed: { on: '2026-01-08', how: 'cleared' }, count: 3, first_on: '2025-09-20', last_on: '2025-10-12' },
           ],
         },
       ],
