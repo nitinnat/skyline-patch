@@ -169,11 +169,14 @@ const snowCover = { value: 0 }
 const DEEP = 0.65
 const dusted = new WeakSet<THREE.Material>()
 
+// Snow lies in the scene the weather falls on, as its `userData.snow`. A dusted material is shared with every other
+// picture of the same thing, a sheet's thumbnail or a room, and those draw it clear.
 function dust(material: THREE.MeshStandardMaterial) {
   if (dusted.has(material)) return
   dusted.add(material)
   const before = material.onBeforeCompile
   const key = material.customProgramCacheKey
+  material.onBeforeRender = (_renderer, scene) => (snowCover.value = Number(scene.userData.snow ?? 0))
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
     shader.uniforms.uSnowCover = snowCover
@@ -287,7 +290,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     stage.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial) || o.material === pools.material) return
       const m = o.material
-      if (snowing && m.type === 'MeshStandardMaterial' && !m.transparent && m.emissive.getHex() === 0) dust(m)
+      if (snowing && m.type === 'MeshStandardMaterial' && !m.transparent && m.emissive.getHex() === 0 && !m.userData.sheltered) dust(m)
       if (!o.receiveShadow || o.castShadow || m.transparent || m.vertexColors) return
       if (!originals.has(m)) originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
       found.add(m)
@@ -341,7 +344,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     scan(look.target.snow > 0.05 || lying)
     wetten(w.wet)
     cover = Math.min(DEEP, Math.max(0, cover + dt * (w.snow > 0.05 ? w.snow / 20 : lying ? 0 : -1 / 30)))
-    snowCover.value = cover
+    stage.scene.userData.snow = cover
     stage.scene.userData.precip = Math.max(w.rain, w.snow)
     setWind(w.wind)
     const next = { cloud: w.cloud, fog: w.fog, flash: flash(), gloom: Math.max(w.storm, w.rain * 0.3) }
@@ -378,7 +381,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
       wettable.forEach(restore)
       stage.setSky({ cloud: 0, fog: 0, flash: 0, gloom: 0 })
       stage.scene.userData.precip = 0
-      snowCover.value = 0
+      stage.scene.userData.snow = 0
       setWind()
       for (const o of [rain.mesh, snow.points, rings.mesh, pools.mesh]) {
         o.geometry.dispose()
