@@ -33,11 +33,13 @@ import { treeFiles } from '../test/trees'
 import { decorFiles } from '../test/decor'
 import { yardFiles } from '../test/yards'
 import { potFiles } from '../test/pots'
+import { meadowFiles } from '../test/meadow'
 import { catFiles } from '../test/cat'
 import { loadCatModel } from '../world/catBody'
 import { loadTreeModels } from './treeModels'
 import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
+import { authoredDetail, DETAIL_KINDS, loadMeadowModels } from './meadowModels'
 
 beforeEach(() => serveModels())
 
@@ -174,7 +176,7 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles())
+  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles(), meadowFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
     loadHeroParts(),
@@ -182,6 +184,7 @@ async function measure(
     loadDecorModels(),
     loadYardModels(),
     loadPotModels(),
+    loadMeadowModels(),
     loadCatModel(),
     ...VISITORS.map(({ key }) => visitorAsset(key)),
     ...['shed', 'shop', 'cottage'].map(buildingModelReady),
@@ -206,6 +209,7 @@ async function measure(
   stage.scene.traverse((part) => part.name === 'vessel' && vessels.push(part))
   expect(vessels.length).toBeGreaterThan(0)
   for (const vessel of vessels) expect(vessel.getObjectByName('soil'), 'the pots measured are the authored ones').toHaveProperty('material.vertexColors', true)
+  for (const kind of DETAIL_KINDS) expect(authoredDetail(kind), `the ${kind} measured is the authored one`).toBeDefined()
   for (const key of DECOR)
     if (isFurniture(key)) expect(furnitureModel(key), `the ${key} measured is the authored one`).not.toBe(builtFurniture(key))
     else if (isSeasonal(key)) expect(seasonalModel(key), `the ${key} measured is the authored one`).not.toBe(builtSeasonal(key))

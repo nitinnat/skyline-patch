@@ -292,4 +292,6 @@ export const MEADOW = {
   bluebell: [0xa996dc, 0xf2e4a6],
   seed: 0xf4ead0,
   leafy: [0xe6eedc, 0xd4dec8],
+  straw: 0xc9b26e,
+  russet: 0xa8643c,
 } as const
