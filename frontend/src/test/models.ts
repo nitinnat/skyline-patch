@@ -10,7 +10,8 @@ export function withoutModels() {
   vi.spyOn(modelFiles, 'fetch').mockImplementation(missing)
 }
 
-// For a test that serves model files from its own handlers: requests for the files under `folder` reach them again.
-export function serveModels(folder = 'models/') {
-  vi.mocked(modelFiles.fetch).mockImplementation((path) => (path.startsWith(folder) ? ask(path) : missing()))
+// For a test that serves model files from its own handlers: requests for the files under `folders` reach them again.
+export function serveModels(...folders: string[]) {
+  const served = folders.length ? folders : ['models/']
+  vi.mocked(modelFiles.fetch).mockImplementation((path) => (served.some((folder) => path.startsWith(folder)) ? ask(path) : missing()))
 }

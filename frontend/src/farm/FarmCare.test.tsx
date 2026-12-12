@@ -41,6 +41,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
 })
 
 function serveToday() {
@@ -1120,7 +1121,6 @@ test('a garden with no areas points to Setup from the farm', async () => {
 })
 
 test('the weather can be set by hand: it drives the farm, shows a Not live badge and is remembered', async () => {
-  window.localStorage.clear()
   const sent = vi.fn()
   const off = bridge.on('set-weather', sent)
   const user = renderFarm()
@@ -1145,11 +1145,9 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   await waitFor(() => expect(sent).toHaveBeenLastCalledWith(demoWeatherNow))
   expect(screen.queryByText('Not live')).not.toBeInTheDocument()
   off()
-  window.localStorage.clear()
 })
 
 test("a chosen sky keeps today's real figures on the weather sheet, and the preview's way back brings Live back", async () => {
-  window.localStorage.clear()
   const user = renderFarm()
 
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
@@ -1158,11 +1156,13 @@ test("a chosen sky keeps today's real figures on the weather sheet, and the prev
 
   const today = popover.getByRole('region', { name: 'Today' })
   expect(today).toHaveAccessibleDescription('The real weather, not the chosen sky')
-  expect(within(today).getByText('Gusts')).toBeInTheDocument()
+  expect(within(today).getByText('Wind now').nextSibling).toHaveTextContent('8 mph')
+  expect(within(today).getByText('Forecast gusts')).toBeInTheDocument()
   await user.click(popover.getByRole('button', { name: 'Back to live weather' }))
-  expect(popover.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
+  const live = popover.getByRole('button', { name: /^Live weather/ })
+  expect(live).toHaveAttribute('aria-pressed', 'true')
+  expect(live).toHaveFocus()
   expect(popover.queryByRole('button', { name: 'Back to live weather' })).not.toBeInTheDocument()
-  window.localStorage.clear()
 })
 
 test('the yard switch lists the yards the farm reports, focuses the one chosen and follows the yard in view', async () => {

@@ -125,7 +125,8 @@ class Spot(BaseModel):
     layer: Layer
 
 
-# Every tile edge of a farm with all its land bought is about 4,200 spots; one stroke covers far less.
+# Not every spot of a large farm: two 60x60 areas and all the land have about 9,400 edges. One stroke is one drag,
+# and every spot it lays costs coins, so no real stroke comes near this.
 MAX_SPOTS = 8192
 
 

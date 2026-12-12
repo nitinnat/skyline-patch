@@ -2,9 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { decoration } from '../farm/decorModels'
 import { Glow } from '../farm/farmModels'
-import { furnitureModel, isFurniture } from '../farm/furnitureModels'
-import { isLiving, livingModel } from '../farm/livingModels'
-import { isSeasonal, seasonalModel } from '../farm/seasonalModels'
+import { animatedModel, isAnimated } from '../farm/living'
 
 let glow: Glow | null = null
 
@@ -24,7 +22,7 @@ function plain(source: THREE.BufferGeometry, matrix?: THREE.Matrix4, color?: THR
 }
 
 function shapes(key: string) {
-  const baked = isSeasonal(key) ? seasonalModel(key) : isFurniture(key) ? furnitureModel(key) : isLiving(key) ? livingModel(key) : null
+  const baked = isAnimated(key) ? animatedModel(key) : null
   if (baked) return [baked.solid, baked.detail, baked.glass, baked.water, baked.ember].flatMap((layer) => (layer ? [plain(layer)] : []))
   glow ??= new Glow()
   const model = decoration(key, glow)

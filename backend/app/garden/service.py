@@ -135,7 +135,7 @@ async def garden_tree(session: AsyncSession, garden: Garden) -> Garden:
     return (await session.execute(select(Garden).where(Garden.id == garden.id).options(areas))).scalar_one()
 
 
-async def plant_source(body: PlantCreate, http: httpx.AsyncClient) -> Entry | OnlinePlant | str:
+async def plant_source(body: PlantCreate, http: httpx.AsyncClient, now: datetime) -> Entry | OnlinePlant | str:
     if body.catalogue_key is not None:
         return catalogue_entry(body.catalogue_key)
     if body.scientific_name is None:
@@ -143,7 +143,7 @@ async def plant_source(body: PlantCreate, http: httpx.AsyncClient) -> Entry | On
     entry = match_scientific_name(body.scientific_name, body.common_name)
     if entry is not None:
         return entry
-    plant = await look_up(body.scientific_name, body.common_name, http)
+    plant = await look_up(body.scientific_name, body.common_name, http, now)
     logger.info(
         "[create_plant] online pick inat_id=%s species=%s matched=%s notes=%s",
         body.inat_id, plant.scientific_name, plant.estimate.matched, plant.notes is not None,
