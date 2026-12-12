@@ -42,6 +42,17 @@ async def newest_fetch(session: AsyncSession, garden: Garden, today: date) -> da
     )
 
 
+async def stored_days(session: AsyncSession, garden: Garden, since: date, until: date) -> dict[date, DayWeather]:
+    rows = await session.execute(
+        select(
+            WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph
+        )
+        .where(WeatherDay.garden_id == garden.id, WeatherDay.day.between(since, until))
+        .order_by(WeatherDay.day)
+    )
+    return {row.day: DayWeather(*row) for row in rows}
+
+
 async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> None:
     try:
         days = await fetch_daily(garden.latitude, garden.longitude, garden.timezone, http)
@@ -83,15 +94,7 @@ async def get_weather(
         )
         if not moved and stale(await newest_fetch(session, garden, today)):
             await refresh(session, garden, now, http)
-    rows = await session.execute(
-        select(
-            WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph
-        )
-        .where(WeatherDay.garden_id == garden.id)
-        .where(WeatherDay.day.between(today - timedelta(days=PAST_DAYS), today + timedelta(days=3)))
-        .order_by(WeatherDay.day)
-    )
-    return {row.day: DayWeather(*row) for row in rows}
+    return await stored_days(session, garden, today - timedelta(days=PAST_DAYS), today + timedelta(days=3))
 
 
 async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, old_timezone: str) -> None:

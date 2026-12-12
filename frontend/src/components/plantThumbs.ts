@@ -1,13 +1,19 @@
 import * as THREE from 'three'
 import type { PotSize, Stage } from '../api/types'
-import { buildPlant, buildPot, soilHeight } from '../world'
+import { buildPlant, buildPot, foliageFor, soilHeight } from '../world'
 import { plantModelReady } from '../world/plantModels'
 import { glazeOf } from '../world/pots'
-import type { PlantInput } from '../world/plants'
+import type { Foliage, PlantInput } from '../world/plants'
+import type { SeasonNow } from '../world/season'
 
+// A plant that is in the garden has its id, which its leaves turn by through the season.
 export interface ThumbPlant extends PlantInput {
+  id?: number
   stage: Stage
 }
+
+// How much of the picture a snug model spans, along the side it fills.
+const FILL = 0.92
 
 const SIZE = 256
 const KEEP = 96
@@ -42,27 +48,71 @@ function setUp() {
   return rig
 }
 
-export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0): Promise<string | null> {
-  const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }) => [catalogue_key, model, form, look, stage]), size, glazeOf(glaze)])
-  await Promise.all(plants.map((plant) => plantModelReady(plant, plant.stage)))
-  return modelThumb(key, () => {
+export interface PlantThumbOptions {
+  // The season on the farm, for plants of the garden to wear the leaves they have there. Without it, as for a plant
+  // not yet planted, they are in summer leaf.
+  season?: SeasonNow
+  // Frames the plants by their own shape, to fill a picture that stands on its own card.
+  snug?: boolean
+}
+
+// The plants in their pot, or on their own with no `size`.
+export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, glaze = 0, { season, snug }: PlantThumbOptions = {}): Promise<string | null> {
+  const foliage = plants.map(({ id, catalogue_key = null }): Foliage => (season && id !== undefined ? foliageFor({ id, catalogue_key }, season) : 'leaf'))
+  const key = JSON.stringify([plants.map(({ catalogue_key, model, form, look, stage }, k) => [catalogue_key, model, form, look, stage, foliage[k]]), size, glazeOf(glaze), snug])
+  await Promise.all(plants.map((plant, k) => plantModelReady(plant, plant.stage, foliage[k])))
+  const build = () => {
     const group = new THREE.Group()
     const base = size ? soilHeight(size) : 0
     if (size) group.add(buildPot(size, glaze))
     plants.forEach((plant, index) => {
-      const model = buildPlant(plant, plant.stage)
+      const model = buildPlant(plant, plant.stage, foliage[index])
       const spread = plants.length > 1 ? (index / (plants.length - 1) - 0.5) * 0.36 : 0
       model.position.set(spread, base, 0)
       model.scale.setScalar(plants.length > 1 ? 0.8 : 1)
       group.add(model)
     })
     return group
+  }
+  return modelThumb(key, build, { snug })
+}
+
+const toward = new THREE.Vector3(0, 0.42, 0.9).normalize()
+const right = new THREE.Vector3()
+const up = new THREE.Vector3()
+const point = new THREE.Vector3()
+
+// Stands the camera along `toward` from `centre`, as near as keeps the model within FILL of the picture: measured on
+// its own points, as the box round a turned model is wider than the model.
+function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centre: THREE.Vector3) {
+  camera.position.copy(centre).add(toward)
+  camera.lookAt(centre)
+  camera.updateMatrixWorld()
+  right.setFromMatrixColumn(camera.matrixWorld, 0)
+  up.setFromMatrixColumn(camera.matrixWorld, 1)
+  const spread = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * FILL
+  let distance = 0
+  model.traverse((part) => {
+    if (!(part instanceof THREE.Mesh)) return
+    const positions = part.geometry.getAttribute('position')
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld).sub(centre)
+      distance = Math.max(distance, point.dot(toward) + Math.max(Math.abs(point.dot(right)), Math.abs(point.dot(up))) / spread)
+    }
   })
+  camera.position.copy(centre).addScaledVector(toward, distance)
+}
+
+interface ThumbOptions {
+  // Frees what the model owns, once it is drawn.
+  free?: (model: THREE.Object3D) => void
+  // Frames the model by its own shape so it fills the picture, where the default leaves room for a shadow under it.
+  snug?: boolean
 }
 
 // A model drawn once, turned a little and lit from the front, as a picture kept by `key`. A picture the lost context
 // left blank is drawn once more on a fresh one, and never kept.
-export function modelThumb(key: string, build: () => THREE.Object3D, again = true): string | null {
+export function modelThumb(key: string, build: () => THREE.Object3D, options: ThumbOptions = {}, again = true): string | null {
   const known = cache.get(key)
   if (known) {
     cache.delete(key)
@@ -74,16 +124,20 @@ export function modelThumb(key: string, build: () => THREE.Object3D, again = tru
   const group = build()
   group.rotation.y = -0.5
   r.scene.add(group)
-  const box = new THREE.Box3().setFromObject(group)
+  const box = new THREE.Box3().setFromObject(group, options.snug)
   const centre = box.getCenter(new THREE.Vector3())
-  const radius = box.getSize(new THREE.Vector3()).length() / 2
-  const distance = (radius / Math.sin(THREE.MathUtils.degToRad(r.camera.fov / 2))) * 0.82
-  r.camera.position.set(centre.x, centre.y + distance * 0.42, centre.z + distance * 0.9)
+  if (options.snug) standSnug(r.camera, group, centre)
+  else {
+    const radius = box.getSize(new THREE.Vector3()).length() / 2
+    const distance = (radius / Math.sin(THREE.MathUtils.degToRad(r.camera.fov / 2))) * 0.82
+    r.camera.position.set(centre.x, centre.y + distance * 0.42, centre.z + distance * 0.9)
+  }
   r.camera.lookAt(centre)
   r.renderer.render(r.scene, r.camera)
   const url = r.renderer.domElement.toDataURL('image/png')
   r.scene.remove(group)
-  if (r.renderer.getContext().isContextLost()) return again ? modelThumb(key, build, false) : null
+  options.free?.(group)
+  if (r.renderer.getContext().isContextLost()) return again ? modelThumb(key, build, options, false) : null
   cache.set(key, url)
   const [oldest] = cache.keys()
   if (cache.size > KEEP) cache.delete(oldest)

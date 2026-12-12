@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clock, reducedMotion } from '../motion'
+import { keep } from '../shared'
 
 export type Rand = () => number
 
@@ -102,7 +103,7 @@ export function finishMaterial(finish: Finish, sway = true, soft = false, atlas:
   if (!found) {
     found = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      map: atlas,
+      map: atlas && keep(atlas),
       roughness: FINISHES[finish],
       side: THREE.DoubleSide,
       envMapIntensity: finish === 'gloss' ? 1 : 0.6,
@@ -112,7 +113,7 @@ export function finishMaterial(finish: Finish, sway = true, soft = false, atlas:
     if (sway) swaying(found)
     if (soft) softened(found)
     if (atlas) cutout(found)
-    materials.set(key, found)
+    materials.set(key, keep(found))
   }
   return found
 }
@@ -200,10 +201,11 @@ export class Builder {
   }
 }
 
+// The parts come from a cache kept for the page, the recipes' or the authored models', so they are never a build's own.
 export function meshes(parts: [Finish, THREE.BufferGeometry][], soft = false, atlas: THREE.Texture | null = null) {
   const group = new THREE.Group()
   for (const [finish, geometry] of parts) {
-    const mesh = new THREE.Mesh(geometry, finishMaterial(finish, true, soft, atlas))
+    const mesh = new THREE.Mesh(keep(geometry), finishMaterial(finish, true, soft, atlas))
     mesh.castShadow = true
     mesh.receiveShadow = true
     group.add(mesh)
@@ -252,7 +254,7 @@ const cache = new Map<string, THREE.BufferGeometry>()
 function memo(key: string, make: () => THREE.BufferGeometry) {
   let found = cache.get(key)
   if (!found) {
-    found = make()
+    found = keep(make())
     cache.set(key, found)
   }
   return found

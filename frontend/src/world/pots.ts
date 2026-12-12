@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { PotSize as Size, QuestKind } from '../api/types'
 import { leaf } from './plants/kit'
+import { keep } from './shared'
 import type { Glaze } from './types'
 
 export const POT_DIMS: Record<Size, { radius: number; height: number }> = {
@@ -24,7 +25,7 @@ const materials = new Map<string, THREE.Material>()
 function material(key: string, make: () => THREE.Material) {
   let found = materials.get(key)
   if (!found) {
-    found = make()
+    found = keep(make())
     materials.set(key, found)
   }
   return found
@@ -36,7 +37,7 @@ const geometries = new Map<string, THREE.BufferGeometry>()
 function geometry(key: string, make: () => THREE.BufferGeometry) {
   let found = geometries.get(key)
   if (!found) {
-    found = make()
+    found = keep(make())
     geometries.set(key, found)
   }
   return found

@@ -250,6 +250,9 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
   const ray = new THREE.Ray()
   const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -ground)
   const aim = new THREE.Vector3()
+  const origin = new THREE.Vector3()
+  const drift = new THREE.Vector2()
+  const falling = [rain.uniforms, snow.uniforms, rings.uniforms]
   function place() {
     const { camera } = stage
     ray.origin.copy(camera.position)
@@ -258,8 +261,8 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     else if (ray.intersectPlane(floor, aim)) aim.lerp(camera.position, 0.35).clamp(bounds.min, bounds.max)
     else bounds.getCenter(aim)
     const height = Math.min(Math.max(camera.position.y - ground, 4 * scale), 12 * scale)
-    const origin = new THREE.Vector3(aim.x - box.x / 2, ground, aim.z - box.z / 2)
-    for (const uniforms of [rain.uniforms, snow.uniforms, rings.uniforms]) {
+    origin.set(aim.x - box.x / 2, ground, aim.z - box.z / 2)
+    for (const uniforms of falling) {
       uniforms.uOrigin.value.copy(origin)
       uniforms.uSize.value.set(box.x, height, box.z)
       uniforms.uTime.value = time
@@ -314,7 +317,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     look.now = approach(look.now, look.target, dt)
     const w = look.now
     const wind = windVector(w)
-    const drift = new THREE.Vector2(wind.x, wind.z).multiplyScalar(0.35 * scale)
+    drift.set(wind.x, wind.z).multiplyScalar(0.35 * scale)
     place()
     rain.mesh.visible = w.rain > 0.01
     const room = Math.min(1, (box.x * box.z * rain.uniforms.uSize.value.y) / (400 * scale ** 3))
@@ -381,6 +384,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
         o.geometry.dispose()
         if (o.material instanceof THREE.Material) o.material.dispose()
       }
+      pools.mesh.dispose()
     },
   }
 }

@@ -31,7 +31,8 @@ Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then f
 - The pot lock that `complete_quest` takes before the quest lock. It orders answers against removing the pot. The spec's quest lock stands for both.
 - `sync` as a transaction. It is one atomic step here, and only runs while no request holds a quest row.
 - Rollbacks. A request that takes a lock commits.
-- Experience, which is paid with the coins by the same statement, and the other things coins buy. They lower the balance with the same guarded `UPDATE`.
+- Experience, which is paid with the coins by the same statement, and the other things coins buy. They lower the balance with the same guarded `UPDATE`, `spend` in `backend/app/farm/purchases.py`.
+- One buy delivered twice. Here every buy is wanted; `specs/purchases` models the repeats.
 
 ## Invariants
 

@@ -9,6 +9,7 @@ import App from '../App'
 import { demoCode, demoGarden, server } from '../test/handlers'
 
 vi.mock('../farm/FarmScene3D', () => ({ startFarm: () => () => {} }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('../setup/HeroPreview', () => ({ HeroPreview: () => null }))
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })

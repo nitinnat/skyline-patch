@@ -26,6 +26,12 @@ const LATH = { w: 0.035, h: 0.022 }
 // Each plant fills this share of the room it has, so neighbours just touch, and grows no larger than this.
 const FILL = 1.05
 const LARGEST = 1.7
+// Sown thickly, a crop's plants grow into each other: none is drawn narrower than this share of a square, or a square
+// of sixteen carrots is sixteen specks instead of one clump of carrot tops.
+const NARROWEST = 0.5
+// A plant widened so stands at least this far inside the bed's outer face: its leaves stay within the frame, and under
+// the frost cover, which clears the tallest crop this far in.
+const INSIDE = 0.35
 // The triangles every crop in one bed may share; each plant is simplified to its share, within these bounds.
 export const BED_TRIANGLES = 60_000
 const FEWEST = 48
@@ -289,8 +295,10 @@ export class BedModels {
     for (const { planting, plant, foliage } of shown) {
       const crop = this.crop(plant, foliage, share)
       for (const { x, z, room, yaw } of cropSpots(planting)) {
-        const scale = Math.min((room * FILL) / crop.width, LARGEST)
-        matrix.compose(new THREE.Vector3(x - bed.w / 2, 0, z - bed.h / 2), turn.setFromAxisAngle(up, yaw), new THREE.Vector3(scale, scale, scale))
+        const scale = Math.min(Math.max(room * FILL, NARROWEST) / crop.width, LARGEST)
+        const edge = room * FILL < NARROWEST ? INSIDE : 0
+        const at = new THREE.Vector3(THREE.MathUtils.clamp(x, edge, bed.w - edge) - bed.w / 2, 0, THREE.MathUtils.clamp(z, edge, bed.h - edge) - bed.h / 2)
+        matrix.compose(at, turn.setFromAxisAngle(up, yaw), new THREE.Vector3(scale, scale, scale))
         for (const [finish, geometry] of crop.parts) lists.set(finish, [...(lists.get(finish) ?? []), geometry.clone().applyMatrix4(matrix)])
       }
     }

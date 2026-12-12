@@ -590,6 +590,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               quests={today.data.quests}
               day={today.data.day}
               timezone={garden.timezone}
+              season={farm.indoor_pots.some(({ id }) => id === pot.id) ? undefined : season}
               {...held}
               {...events}
               onClose={() => dispatch({ type: 'close', kind: 'pot' })}

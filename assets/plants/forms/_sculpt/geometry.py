@@ -2,7 +2,7 @@ import os
 import random
 import sys
 import zlib
-from math import cos, pi, sin, tau
+from math import cos, exp, pi, sin, tau
 from pathlib import Path
 
 import bpy
@@ -10,7 +10,7 @@ from mathutils import Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from atlas import uv, write_png
+from atlas import LEVEL, uv, write_png
 from kit import STAGES, UP, direction, mix, rgb
 
 ORIGIN = Vector((0, 0, 0))
@@ -27,6 +27,36 @@ FINISH = {
 }
 FOLIAGE = {"leaf", "autumn", "flower"}
 VIEW = Vector((0, 0, 1))
+# Colours are stored at half their linear value and the loader doubles them, so a painted value of 1 shows the
+# species colour as it is and lighter leaf tips and highlights have room above it.
+GAIN = 2
+# What the loader tints. Each one's shading is scaled to average MEAN in linear light, a little over 1 because the
+# atlas takes some back, and its highlights are eased under PEAK from KNEE up, so none reaches the stored ceiling.
+TINTED = {"leaf", "flower", "fruit", "stem"}
+MEAN, KNEE, PEAK = 1.08, 1.2, 1.7
+
+
+def linear(value):
+    return value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4
+
+
+def eased(value):
+    return value if value <= KNEE else KNEE + (PEAK - KNEE) * (1 - exp((KNEE - value) / (PEAK - KNEE)))
+
+
+# The painted colours in linear light, each tinted material settled on its mean with its highlights under the peak.
+def settled(pigments, tinted):
+    colours = [tuple(map(linear, pigment)) for pigment in pigments]
+    for _ in range(4 if tinted else 1):
+        level = sum(map(max, colours)) / len(colours) if tinted else MEAN
+        colours = [tuple(c * eased(max(colour) * MEAN / level) / max(max(colour), 1e-6) for c in colour)
+                   for colour in colours]
+    return colours
+
+
+# A painted cell of the atlas averages LEVEL, which its vertices make up for.
+def unpainted(cell):
+    return 1 if cell == "solid" else 1 / LEVEL
 
 
 def gray(value):
@@ -106,7 +136,7 @@ class Sculpt:
     def leaf_tone(self):
         if self.season == "autumn":
             return self.rng.choice(AUTUMN)
-        return gray(self.rng.uniform(.88, 1))
+        return gray(self.rng.uniform(.93, 1.09))
 
     def card(self, base, forward, normal, length, width, cell, *, segs=(3, 2), fold=.2, curl=.3, twist=0,
              tone=gray(1), channel=None, bend=.55, light=None, droop=0, cup=0):
@@ -135,7 +165,7 @@ class Sculpt:
                 u = -1 + 2 * j / nw
                 verts.append(centre + si * (u * width / 2) + ni * ((fold * abs(u) + cup * u * u) * width / 2))
                 uvs.append(uv(cell, (u + 1) / 2, t))
-                colors.append(tuple(c * (.88 + .12 * t) for c in tone))
+                colors.append(tuple(c * (.92 + .2 * t) * unpainted(cell) for c in tone))
                 normals.append(ni)
         faces = [(i * (nw + 1) + j, i * (nw + 1) + j + 1, (i + 1) * (nw + 1) + j + 1, (i + 1) * (nw + 1) + j)
                  for i in range(nl) for j in range(nw)]
@@ -165,7 +195,7 @@ class Sculpt:
                 uvs.append(uv(cell, i / sides, k / (len(path) - 1)))
                 light = .5 + .5 * ring.dot(Vector((.4, -.5, .75)).normalized())
                 value = palette[0] + (palette[1] - palette[0]) * (.55 * light + .45 * k / (len(path) - 1))
-                colors.append(tuple(c * value for c in color))
+                colors.append(tuple(c * value * unpainted(cell) for c in color))
                 normals.append(ring)
                 if k and i < sides:
                     a0, b0 = (k - 1) * (sides + 1) + i, (k - 1) * (sides + 1) + i + 1
@@ -175,7 +205,7 @@ class Sculpt:
             end = path[-1] + (path[-1] - path[-2]).normalized() * radii[-1] * .6
             verts.append(end)
             uvs.append(uv(cell, .5, 1))
-            colors.append(tuple(c * palette[1] for c in color))
+            colors.append(tuple(c * palette[1] * unpainted(cell) for c in color))
             normals.append((path[-1] - path[-2]).normalized())
             last = (len(path) - 1) * (sides + 1)
             faces.extend((last + i + 1, last + i, tip) for i in range(sides))
@@ -195,7 +225,7 @@ class Sculpt:
                 r = width * radius(t, a)
                 verts.append(Vector(base) + axis * height + ring * r)
                 uvs.append(uv(cell, i / sides, t))
-                colors.append(tone(t, a))
+                colors.append(tuple(c * unpainted(cell) for c in tone(t, a)))
                 prev = profile[max(k - 1, 0)]
                 nxt = profile[min(k + 1, rings - 1)]
                 slope = (nxt[1] - prev[1]) / max(nxt[0] - prev[0], 1e-4)
@@ -231,7 +261,7 @@ class Sculpt:
                 lift = top if sin(a) > 0 else bottom
                 verts.append(spine + s * (cos(a) * w) + n * (sin(a) * lift))
                 uvs.append(uv("solid", i / sides, t))
-                colors.append(tuple(c * (1 - .28 * t ** 2.5) * (.86 + .14 * sin(a) ** 2 * (sin(a) > 0)) for c in tone))
+                colors.append(tuple(c * (1.1 - .3 * t ** 2.5) * (.88 + .16 * sin(a) ** 2 * (sin(a) > 0)) for c in tone))
                 normals.append((s * (cos(a) / max(w, 1e-4)) + n * (sin(a) / max(lift, 1e-4))).normalized())
                 if k and i < sides:
                     a0 = (k - 1) * (sides + 1) + i
@@ -239,7 +269,7 @@ class Sculpt:
         end = len(verts)
         verts.append(Vector(base) + d * length + n * (length * rise))
         uvs.append(uv("solid", .5, 1))
-        colors.append(tuple(c * .7 for c in tone))
+        colors.append(tuple(c * .8 for c in tone))
         normals.append(d)
         last = (rings - 1) * (sides + 1)
         faces.extend((last + i + 1, last + i, end) for i in range(sides))
@@ -278,7 +308,7 @@ class Sculpt:
         def shade(t, a):
             p = (side * cos(a) + up * sin(a)) * sin(pi * t) - axis * cos(pi * t)
             lit = max(0, p.dot(light))
-            return gray(tone[0] + (tone[1] - tone[0]) * (.35 * t + .65 * lit ** 1.4))
+            return gray(1.12 * (tone[0] + (tone[1] - tone[0]) * (.35 * t + .65 * lit ** 1.4)))
 
         self.lathe(centre, axis, profile, sides=sides, channel=channel, tone=shade)
 
@@ -317,8 +347,8 @@ class Sculpt:
                 for k, p in enumerate(part.vertices):
                     depth = smooth(self.outward(p).length ** 1.2)
                     lift = smooth((p.z - centre.z * .2) / max(centre.z * 1.8, .2))
-                    floor = self.shade + .1
-                    value = floor + (1 - floor) * (.7 * depth + .3 * lift)
+                    floor = min(self.shade + .2, .95)
+                    value = floor + (1.14 - floor) * (.7 * depth + .3 * lift)
                     part.pigments[k] = tuple(c * value for c in part.pigments[k])
             mesh = bpy.data.meshes.new(name)
             mesh.from_pydata(part.vertices, [], part.faces)
@@ -327,8 +357,8 @@ class Sculpt:
             for loop in mesh.loops:
                 layer.data[loop.index].uv = part.uvs[loop.vertex_index]
             colors = mesh.color_attributes.new(name="Pigment", type="BYTE_COLOR", domain="POINT")
-            for swatch, pigment in zip(colors.data, part.pigments):
-                swatch.color_srgb = (*[min(max(c, 0), 1) for c in pigment], 1)
+            for swatch, colour in zip(colors.data, settled(part.pigments, name in TINTED)):
+                swatch.color = (*[c / GAIN for c in colour], 1)
             for face in mesh.polygons:
                 face.use_smooth = True
             mesh.normals_split_custom_set_from_vertices([n.normalized() for n in part.normals])

@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import { BufferGeometry, Material, Mesh } from 'three'
-import { expect, test, vi } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
+import { serveModels } from '../test/models'
 import { acquireVisitor, poseVisitor } from './visitorModels'
 import { VISITORS } from './visitors'
+
+beforeEach(() => serveModels('models/visitors/'))
 
 const files = (key: string) => new Uint8Array(readFileSync(`public/models/visitors/${key}.glb`)).buffer
 const pilots = ['great_horned_owl', 'northern_cardinal', 'monarch']

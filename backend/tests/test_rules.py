@@ -985,6 +985,10 @@ def test_a_milestone_still_ahead_or_long_past_is_never_chased():
     assert growth_reason(growing(looked=ago(90), outlook=late), D) is None
 
 
+def test_a_stalled_outlook_asks_for_nothing():
+    assert growth_reason(growing(outlook=Outlook(Stage.growing, None, None, None, stalled=True)), D) is None
+
+
 def test_no_outlook_keeps_the_usual_look_in():
     assert look_ins([pot(plants=(growing(),))])[0].reason == "How does the okra look today?"
 
