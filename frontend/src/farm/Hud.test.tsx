@@ -97,6 +97,14 @@ test('the weather sheet lists the six days ahead, each with its high and low and
   expect(screen.queryByText('The real forecast, not the chosen sky')).not.toBeInTheDocument()
 })
 
+test('a low of 40.5°F reads 41° on the days ahead, as the Shelter quest for that night quotes it', async () => {
+  const tomorrow = { ...demoOutlook.days[0], temp_min_f: 40.5 }
+  server.use(http.get('/api/outlook', () => HttpResponse.json({ week: [], days: [tomorrow] })))
+  render(sheet('live'))
+
+  expect(await daysAhead()).toEqual(['TomorrowHigh 86°low 41°'])
+})
+
 test('what holds every day ahead is said once above the days, and no day repeats it', async () => {
   render(sheet('live'))
 
