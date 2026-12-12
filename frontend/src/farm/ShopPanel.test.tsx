@@ -82,6 +82,19 @@ test('each section lists the items it can afford first, then the rest', () => {
   expect(buyLabels('This season', page)).toEqual(['Buy Basket of bulbs', 'Buy Blossom planter', 'Buy Birdhouse'])
 })
 
+test('a tinted shelf keeps its name stuck over all its pieces, painted in its own tint so none show through', () => {
+  const page = shop(1000, { farm: { ...demoFarm, catalogue: [...demoFarm.catalogue, ...BED_ITEMS], coins: 1000, level: 10 } })
+
+  for (const name of ['This season', 'Vegetable beds']) {
+    const shelf = page.getByRole('region', { name })
+    const title = page.getByRole('heading', { name })
+    const tint = [...shelf.classList].find((token) => token.startsWith('bg-'))
+    expect(title.parentElement).toBe(shelf)
+    expect(tint).toMatch(/^bg-/)
+    expect([...title.classList]).toContain(tint)
+  }
+})
+
 test('vegetable beds have their own section, told apart from the decorative raised bed', () => {
   const page = shop(1000, { farm: { ...demoFarm, catalogue: [...demoFarm.catalogue, ...BED_ITEMS], coins: 1000, level: 10 } })
 
