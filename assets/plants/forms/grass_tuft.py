@@ -16,7 +16,8 @@ def blades(s, count, scale, flop=0):
         keep, tone = s.keep(max(s.leafiness, .6)), s.leaf_tone()
         if keep:
             s.card(direction(a) * (.045 * (1 - inner)), direction(a, lift), UP, length, .045 * scale, "grass",
-                   segs=(6, 1), fold=0, curl=.7 + 1.1 * (1 - inner) + flop, twist=s.jitter(1.2), tone=tone, bend=.45)
+                   segs=(6, 1), fold=0, curl=.7 + 1.1 * (1 - inner) + flop, twist=s.jitter(1.2),
+                   tone=tuple(c * .88 for c in tone), bend=.45)
 
 
 def build(s):

@@ -27,7 +27,7 @@ def build(crop, stage, fruiting):
     dormant = stage == "dormant"
     size = .8 if stage == "growing" else 1
     frondy(crop, 9 if dormant else 11, (.45 if dormant else .62) * size, WITHERED if dormant else LEAF,
-           lift=(1.0, .35) if dormant else (1.45, .75), droop=1.3 if dormant else 1.0, pairs=5, width=.3, teeth=.6,
+           lift=(1.0, .35) if dormant else (1.45, .75), droop=1.3 if dormant else 1.0, pairs=5, width=.46, teeth=.5,
            rachis=.006)
     root(crop, .05 * size + (.01 if dormant else 0), .6 if dormant else .35)
 

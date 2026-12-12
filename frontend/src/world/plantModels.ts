@@ -30,6 +30,8 @@ const FINISHES: Finish[] = ['matte', 'waxy', 'gloss', 'petal']
 // A form model is drawn as one mesh in the finish nearest its foliage's authored roughness, as the farm's draw budget
 // has no room for a mesh per part.
 const FORM_FINISH: Finish = 'petal'
+// A form model stores its colours at half their value, so its painted highlights can rise above the species tint.
+const FORM_GAIN = 2
 
 // The decoder for the form models' atlas, the one image any plant model carries, kept apart so tests can stand in for
 // the browser's image decoding.
@@ -166,7 +168,7 @@ function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, 
       const shown = form ? geometry.clone().applyMatrix4(sized) : geometry
       if (form) {
         const colors = shown.getAttribute('color')
-        tint.set(shade)
+        tint.set(shade).multiplyScalar(FORM_GAIN)
         for (let i = 0; i < colors.count; i++) color.fromBufferAttribute(colors, i).multiply(tint).toArray(colors.array, i * 3)
       }
       const finish = name.split('-')[1]

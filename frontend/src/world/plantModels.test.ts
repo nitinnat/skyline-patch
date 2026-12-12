@@ -108,6 +108,18 @@ describe('authoredParts', () => {
     expect(colours(high)[0]).toBeCloseTo(colours(short)[0] * ratio, 4)
   })
 
+  test.each(['fern', 'broadleaf_tropical', 'grass_tuft', 'palm'])('a %s form model is as bright as its species leaf colour', async (form) => {
+    serve(`forms/${form}/growing.glb`)
+    const plant = { model: null, form, look: { ...FORM_DEFAULTS.fern.look, leaf_color: '#1f5a2a' } }
+    await plantModelReady(plant, 'growing')
+    const baked = colours(authoredParts(plant, 'growing', 'leaf')!.parts[0][1])
+    const green = baked.filter((_, i) => i % 3 === 1)
+    const mean = green.reduce((sum, value) => sum + value, 0) / green.length
+    const leaf = new Color('#1f5a2a').g
+    expect(mean).toBeGreaterThan(leaf * 0.8)
+    expect(mean).toBeLessThan(leaf * 1.3)
+  })
+
   test('a species with no flowers hides them on its form model', async () => {
     serve('forms/small_tree/blooming-fruit.glb')
     const look: PlantLook = { ...FORM_DEFAULTS.small_tree.look, flower_shape: 'star', flower_color: '#ffffff' }
