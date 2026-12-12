@@ -33,6 +33,8 @@ function milestoneLook(milestone: Milestone): { title: string; tint: string; ico
       return { title: 'First flower', tint: 'bg-coin-soft text-berry', icon: <StageIcon stage="blooming" size={22} /> }
     case 'first_fruit':
       return { title: 'First fruit', tint: 'bg-berry/10 text-berry', icon: <FruitIcon size={22} /> }
+    case 'first_harvest':
+      return { title: 'First harvest', tint: 'bg-leaf-soft text-leaf-deep', icon: <LeafIcon size={22} /> }
     case 'stage':
       return {
         title: REACHED[milestone.stage],

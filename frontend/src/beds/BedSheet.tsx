@@ -7,7 +7,7 @@ import { type Cover, Sheet, useSheetRaise } from '../components/Sheet'
 import { play } from '../components/sound'
 import { arrowKeys, Button, Confirm, controlClass, ErrorText, Pill, Segmented, tabStop } from '../components/ui'
 import { useGardenMutation } from '../setup/useGardenMutation'
-import { type Answer, type CareEvents, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
+import { type Answer, type CareEvents, HarvestCard, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
 import { PotSheet } from '../garden/PotSheet'
 import { count, STAGE_LABELS } from '../labels'
 import { CropMark } from './CropMark'
@@ -243,7 +243,7 @@ function PlantForm({
   )
 }
 
-function PlantingCard({ bed, plant }: { bed: FarmBed; plant: TodayPlant }) {
+function PlantingCard({ bed, plant, onToast }: { bed: FarmBed; plant: TodayPlant } & Pick<CareEvents, 'onToast'>) {
   const planting = bed.plantings.find(({ plant_id }) => plant_id === plant.id)
   if (!planting) return null
   const sown = planting.sown_on && `Sown ${dateLabel(planting.sown_on)}`
@@ -258,6 +258,7 @@ function PlantingCard({ bed, plant }: { bed: FarmBed; plant: TodayPlant }) {
       <p className="text-sm text-ink-soft">
         {count(planting.count, 'plant')} over {count(planting.w * planting.h, 'square')} · {started} · {STAGE_LABELS[plant.stage]}
       </p>
+      {plant.harvest && <HarvestCard potId={bed.pot_id} plant={plant} harvest={plant.harvest} planting={planting.count} onToast={onToast} />}
       <Confirm
         label="Clear these squares"
         question={`Clear the ${plant.name} from the bed?`}
@@ -410,7 +411,7 @@ export function BedSheet({
         {planning && block && (
           <PlantForm bed={bed} block={block} crop={crop} day={day} onCrop={setCrop} onPlanted={clear} onCancel={clear} onToast={onToast} />
         )}
-        {viewing && <PlantingCard bed={bed} plant={viewing} />}
+        {viewing && <PlantingCard bed={bed} plant={viewing} onToast={onToast} />}
         {!planning && planted && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" aria-expanded={sizing} onClick={() => setSizing(!sizing)}>

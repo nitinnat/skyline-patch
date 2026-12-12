@@ -42,8 +42,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     let gone = false
     const off = bridge.on('place-changed', setPlace)
     const offLost = bridge.on('scene-lost', (lost) => setGame(lost ? 'failed' : 'ready'))
-    import('./world')
-      .then(({ startWorld }) => {
+    // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code.
+    Promise.all([import('./world'), import('./treeModels').then(({ loadTreeModels }) => loadTreeModels())])
+      .then(([{ startWorld }]) => {
         if (gone || !holder.current) return
         const { farm: current, editing: arranging, placing: chosen, season } = latest.current
         setPlace({ kind: 'farm' })

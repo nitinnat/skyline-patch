@@ -43,6 +43,7 @@ from app.garden.service import (
     lock_pot,
     new_plant,
     plant_source,
+    remove_plant,
     remove_pots,
     require_free,
 )
@@ -324,20 +325,13 @@ async def update_plant(
 
 
 @router.delete("/plants/{plant_id}", status_code=204)
-async def remove_plant(
+async def delete_plant(
     reason: Literal["died", "removed"],
     plant: Plant = Depends(get_plant),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> None:
     await lock_pot(session, plant.pot_id)
-    removed = await session.scalar(
-        update(Plant)
-        .where(Plant.id == plant.id, Plant.removed_at.is_(None))
-        .values(removed_at=now, removed_reason=reason)
-        .returning(Plant.id)
-    )
-    if removed is None:
-        raise HTTPException(404, "Plant not found.")
+    await remove_plant(session, plant, reason, now)
     await session.commit()
     logger.info("[remove_plant] plant=%s reason=%s", plant.id, reason)

@@ -30,6 +30,8 @@ jobs:
       - run: npx tsc -b --noEmit
       - run: npx vitest run
       - run: npx vite build
+      - run: npm run budget
+      - run: npm run build:compress
       - run: npm run build:server
 
   specs:

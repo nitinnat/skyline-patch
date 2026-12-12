@@ -2,10 +2,17 @@ import { createReadStream, readdirSync, statSync } from 'node:fs'
 import { createServer, request as forward, STATUS_CODES, type IncomingMessage, type ServerResponse } from 'node:http'
 import { extname } from 'node:path'
 import { follow, type IngressOptions, type Log, networkServer, readSecret, stamp } from './ingress'
+import { ENCODINGS, encodingsFor } from './precompress.mjs'
 
 const PROXIED = ['/api/', '/media/']
 const HASHED = '/assets/'
-const NOSNIFF = { 'x-content-type-options': 'nosniff' }
+// On every answer this server writes itself: no type sniffing, and no page but the game's own may put it in a
+// frame. The laptop listener gets no exemption, since a click inside a frame there would act as the owner.
+const GUARDS = {
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "frame-ancestors 'self'",
+  'x-frame-options': 'SAMEORIGIN',
+}
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -30,16 +37,29 @@ export interface ServeOptions extends IngressOptions {
   log?: Log
 }
 
-interface Asset {
+interface Found {
+  file: string
+  size: number
+  mtimeMs: number
+}
+
+interface Variant {
   file: string
   headers: Record<string, string>
 }
 
+// One served path: the file as the build wrote it, and its precompressed copies in the order the server prefers.
+interface Asset {
+  plain: Variant
+  copies: (Variant & { coding: string })[]
+}
+
 // Every file this server will ever open, listed once at start-up by the path it is served at. A request is looked
 // up here and never turned into a file path, so no request can name a file outside the build. Dotfiles and links
-// are left out.
+// are left out. A precompressed copy is sent in place of its file and has no path of its own; one older than its
+// file was made from other bytes and is not sent at all.
 function indexBuild(root: string) {
-  const build = new Map<string, Asset>()
+  const files = new Map<string, Found>()
   const walk = (dir: string, path: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith('.')) continue
@@ -48,29 +68,63 @@ function indexBuild(root: string) {
       if (entry.isDirectory()) walk(file, served)
       if (!entry.isFile()) continue
       const { size, mtimeMs } = statSync(file)
-      build.set(served, {
-        file,
-        headers: {
-          ...NOSNIFF,
-          'content-type': TYPES[extname(entry.name)] ?? 'application/octet-stream',
-          'content-length': String(size),
-          'cache-control': served.startsWith(HASHED) ? 'public, max-age=31536000, immutable' : 'no-cache',
-          etag: `"${size.toString(16)}-${Math.floor(mtimeMs).toString(16)}"`,
-        },
-      })
+      files.set(served, { file, size, mtimeMs })
     }
   }
   walk(root, '')
+
+  const copyOf = (served: string) =>
+    ENCODINGS.some(({ suffix, types }) => {
+      const original = served.slice(0, -suffix.length)
+      return served.endsWith(suffix) && files.has(original) && types.has(extname(original))
+    })
+  const build = new Map<string, Asset>()
+  for (const [served, plain] of files) {
+    if (copyOf(served)) continue
+    const type = extname(served)
+    const encodings = encodingsFor(type)
+    const variant = ({ file, size, mtimeMs }: Found, coding?: string) => ({
+      file,
+      headers: {
+        ...GUARDS,
+        'content-type': TYPES[type] ?? 'application/octet-stream',
+        'cache-control': served.startsWith(HASHED) ? 'public, max-age=31536000, immutable' : 'no-cache',
+        ...(encodings.length > 0 && { vary: 'accept-encoding' }),
+        ...(coding && { 'content-encoding': coding }),
+        'content-length': String(size),
+        etag: `"${size.toString(16)}-${Math.floor(mtimeMs).toString(16)}${coding ? `-${coding}` : ''}"`,
+      },
+    })
+    const copies = encodings.flatMap(({ coding, suffix }) => {
+      const copy = files.get(served + suffix)
+      return copy && copy.mtimeMs >= plain.mtimeMs ? [{ coding, ...variant(copy, coding) }] : []
+    })
+    build.set(served, { plain: variant(plain), copies })
+  }
   return build
 }
 
 function refuse(response: ServerResponse, status: number) {
   response
-    .writeHead(status, { ...NOSNIFF, 'content-type': 'application/json', 'cache-control': 'no-store' })
+    .writeHead(status, { ...GUARDS, 'content-type': 'application/json', 'cache-control': 'no-store' })
     .end(JSON.stringify({ detail: STATUS_CODES[status] }))
 }
 
-function sendAsset(request: IncomingMessage, response: ServerResponse, { file, headers }: Asset) {
+// The codings an Accept-Encoding header allows; "q=0" refuses one.
+function accepted(header = '') {
+  return new Set(
+    header
+      .toLowerCase()
+      .split(',')
+      .map((part) => part.trim().split(/\s*;\s*/))
+      .filter(([, ...params]) => !params.some((param) => /^q=0(\.0*)?$/.test(param)))
+      .map(([coding]) => coding),
+  )
+}
+
+function sendAsset(request: IncomingMessage, response: ServerResponse, asset: Asset) {
+  const codings = accepted(request.headers['accept-encoding'])
+  const { file, headers } = asset.copies.find(({ coding }) => codings.has(coding)) ?? asset.plain
   if (request.headers['if-none-match'] === headers.etag) {
     const { 'content-length': _length, ...unchanged } = headers
     response.writeHead(304, unchanged).end()

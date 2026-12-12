@@ -8,9 +8,10 @@ from app.models import Stage
 
 Outcome = Literal["better", "same", "worse"]
 MilestoneKind = Literal[
-    "first_watered", "first_flower", "first_fruit", "stage", "frost", "waterings_50", "waterings_100", "year"
+    "first_watered", "first_flower", "first_fruit", "first_harvest", "stage", "frost", "waterings_50", "waterings_100",
+    "year",
 ]
-Celebrated = Literal["first_flower", "first_fruit"]
+Celebrated = Literal["first_flower", "first_fruit", "first_harvest"]
 
 
 class JournalPlant(BaseModel):
@@ -62,10 +63,17 @@ class SymptomOut(CareThread):
     log_id: int
 
 
+class PickIn(BaseModel):
+    """`lot` harvests all that is left of the plant or planting, which ends it."""
+
+    lot: bool = False
+
+
 class PickedOut(BaseModel):
     log_id: int
     picked: int
     milestone: Celebrated | None
+    finished: bool
     message: str
 
 

@@ -23,7 +23,7 @@ export function hash(text: string) {
 
 export type Finish = 'matte' | 'waxy' | 'gloss' | 'petal'
 const FINISHES: Record<Finish, number> = { matte: 0.8, waxy: 0.55, gloss: 0.3, petal: 0.65 }
-const swayAmp = { value: 0 }
+export const swayAmp = { value: 0 }
 const SWAY = `#include <begin_vertex>
 float swayH = max(position.y, 0.0);
 transformed.y *= uLift;
