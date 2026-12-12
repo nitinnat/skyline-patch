@@ -13,7 +13,7 @@ One raised bed's squares, its place on the farm and its pot: `plant_squares`, `c
   - A resize locks the bed's area, locks the bed's pot, checks that every planting lies inside the new size, and writes the size.
   - Storing locks the bed's pot, checks that the bed has no live planting, and puts it in the shed.
 - Placing a stored bed back on the farm.
-- Removing the bed's pot and patching it, the two pot routes of Setup. Both are refused in every state.
+- Removing the bed's pot, and patching its position, footprint or size. Both are refused in every state.
 - Clearing a planting, which is removing its plant. It queues on the pot like a planting.
 
 Two configs check it:
@@ -40,7 +40,7 @@ The fix is two lines in `backend/app/beds/service.py`. `fit_bed` locks the pot b
 
 A code review found two more ways to a bed that is lost, and the spec had no step for either. `Guarded = TRUE` models the code with both closed. Setting it to `FALSE` in `Beds.race.cfg` brings back the old code.
 
-- **The pot could go.** `DELETE /api/pots/{id}` removed a bed's pot and `PATCH` could cut it down. The bed stayed bought and listed, and no planting could lock its pot again. `PotCoversBed` fails in two steps. Both routes now refuse a bed's pot.
+- **The pot could go.** `DELETE /api/pots/{id}` removed a bed's pot and `PATCH` could cut it down. The bed stayed bought and listed, and no planting could lock its pot again. `PotCoversBed` fails in two steps. Removing a bed's pot is now refused, and so is any patch that moves or reshapes it.
 - **A stored bed could be planted.** A planting never asked whether the bed stood on the farm, and storing read the plantings without the pot lock. `StoredBedIsEmpty` fails in six steps:
   1. A planting takes the pot lock. It has not committed.
   2. Storing reads the plantings, sees none, and commits. The bed is in the shed.
@@ -50,6 +50,7 @@ A code review found two more ways to a bed that is lost, and the spec had no ste
 
 ## What is abstracted away
 
+- The pot's shelter flag, which is the bed's frost cover. A patch that sets only that flag is accepted and changes nothing here.
 - Crops, their spacing and how many plants a block of squares takes. A planting is its rectangle.
 - Whether the resized bed still fits where it stands on the farm, and where a placed bed goes. Those checks queue on the garden row and have no part in what the plantings may do. Storing takes the pot before the garden row, the order a resize takes them in.
 - Plantings that arrive from a greenhouse tray. They claim their squares through the same `claim_squares`.

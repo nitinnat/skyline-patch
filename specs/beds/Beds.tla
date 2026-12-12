@@ -136,7 +136,8 @@ Place ==
     /\ act' = [type |-> "place"]
     /\ UNCHANGED <<size, plantings, pot, potLock, areaLock, tx>>
 
-(* delete_pot and update_pot on the bed's pot: both are refused.              *)
+(* delete_pot on the bed's pot, and update_pot where it would move or reshape *)
+(* the pot: both are refused.                                                 *)
 StartUnpot(t, op) ==
     /\ tx[t].pc = "idle"
     /\ tx' = [tx EXCEPT ![t] = [pc |-> "read", op |-> op, arg |-> Zero, seen |-> Zero]]

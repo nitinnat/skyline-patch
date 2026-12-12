@@ -122,6 +122,7 @@ async def keep_bed(session: AsyncSession, area: Area) -> None:
 
 
 async def keep_bed_pot(session: AsyncSession, pot: Pot) -> None:
-    """A bed's one pot is the bed: its plantings live in it, and it is sized with the bed's area and nowhere else."""
+    """A bed's one pot is the bed: its plantings live in it, and it is sized with the bed's area and nowhere else.
+    Its shelter flag, the frost cover, is the one thing set on the pot itself."""
     if await session.scalar(bed_areas().where(Pot.id == pot.id)) is not None:
         raise HTTPException(409, "This pot is the whole vegetable bed. Resize the bed, or put it away from Arrange.")

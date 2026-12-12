@@ -211,12 +211,14 @@ async def update_pot(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> Pot:
-    await keep_bed_pot(session, pot)
+    changes = body.changes()
+    # A bed is covered by hand through its pot's shelter flag; anything else would move or reshape the pot.
+    if changes.keys() - {"sheltered"}:
+        await keep_bed_pot(session, pot)
     area = await session.get_one(Area, pot.area_id)
     others = await lock_area(session, area)
     await lock_pot(session, pot.id)
     del others[pot.id]
-    changes = body.changes()
     moved = changes.get("sheltered", pot.sheltered) != pot.sheltered
     for field, value in changes.items():
         setattr(pot, field, value)

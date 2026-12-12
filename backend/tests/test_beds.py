@@ -467,6 +467,29 @@ async def test_a_beds_pot_is_never_removed_or_changed_so_the_bed_can_always_be_p
     assert (await plant(client, bed, "lettuce")).status_code == 201
 
 
+@pytest.mark.parametrize("change", [{"x": 1}, {"y": 1}, {"w": 2}, {"h": 2}, {"size": "S"}, {"sheltered": True, "x": 1}])
+async def test_a_beds_pot_is_never_moved_or_reshaped(client, session, bed, change):
+    pot_id = (await bed_of(client, bed))["pot_id"]
+
+    moved = await client.patch(f"/api/pots/{pot_id}", json=change)
+
+    assert moved.status_code == 409 and moved.json() == {"detail": BED_POT}
+    pot = await session.get(Pot, pot_id)
+    assert (pot.x, pot.y, pot.w, pot.h, pot.size, pot.sheltered) == (0, 0, 4, 4, PotSize.L, False)
+
+
+async def test_a_beds_pot_is_still_covered_and_uncovered_by_hand(client, session, bed):
+    pot_id = (await bed_of(client, bed))["pot_id"]
+
+    covered = await client.patch(f"/api/pots/{pot_id}", json={"sheltered": True})
+    uncovered = await client.patch(f"/api/pots/{pot_id}", json={"sheltered": False})
+
+    assert (covered.status_code, covered.json()["sheltered"]) == (200, True)
+    assert (uncovered.status_code, uncovered.json()["sheltered"]) == (200, False)
+    actions = await session.scalars(select(CareLog.action).where(CareLog.pot_id == pot_id).order_by(CareLog.id))
+    assert list(actions) == [LogAction.sheltered, LogAction.unsheltered]
+
+
 async def test_a_bed_whose_pot_is_gone_is_not_offered_for_planting(client, session, bed):
     pot_id = (await bed_of(client, bed))["pot_id"]
     await session.execute(update(Pot).where(Pot.id == pot_id).values(removed_at=DEFAULT_NOW))
