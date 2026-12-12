@@ -32,6 +32,8 @@ import { plantedBeds } from '../test/beds'
 import { treeFiles } from '../test/trees'
 import { decorFiles } from '../test/decor'
 import { yardFiles } from '../test/yards'
+import { catFiles } from '../test/cat'
+import { loadCatModel } from '../world/catBody'
 import { loadTreeModels } from './treeModels'
 import { loadYardModels } from './yardModels'
 
@@ -170,13 +172,14 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(treeFiles(), decorFiles(), yardFiles())
+  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
     loadHeroParts(),
     loadTreeModels(),
     loadDecorModels(),
     loadYardModels(),
+    loadCatModel(),
     ...VISITORS.map(({ key }) => visitorAsset(key)),
     ...['shed', 'shop', 'cottage'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
