@@ -285,6 +285,47 @@ export interface WrapUp {
   tomorrow: string | null
 }
 
+export interface HarvestedPlant extends PlantLooks {
+  id: number
+  name: string
+  variety: string | null
+  stage: Stage
+}
+
+// `harvested` is a plant ended by its last harvest, as "Harvested the lot" does.
+export interface Removal {
+  on: string
+  how: 'harvested' | 'cleared' | 'died'
+}
+
+// One plant's harvests in one season, and the area it grew in.
+export interface Harvested {
+  plant: HarvestedPlant
+  place: string
+  removed: Removal | null
+  count: number
+  first_on: string
+  last_on: string
+}
+
+export interface SeasonHarvests {
+  season: Season
+  start: string
+  plants: Harvested[]
+}
+
+export interface YearHarvests {
+  year: number
+  plants: number
+  harvests: number
+  first: { name: string; day: string }
+  seasons: SeasonHarvests[]
+}
+
+export interface Harvests {
+  years: YearHarvests[]
+}
+
 export type PostcardKind = 'season' | 'manual' | 'moment'
 
 export interface Postcard {

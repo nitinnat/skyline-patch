@@ -8,6 +8,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
 import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
+import { modelFiles } from '../world/modelFiles'
 import { SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
@@ -171,6 +172,27 @@ test('says Loading the farm... until the game has loaded', async () => {
 
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
   expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
+})
+
+test('the game does not start until the shed and the shop have answered for their models', async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/buildings/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() =>
+    expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toEqual(
+      expect.arrayContaining(['models/buildings/shed.glb', 'models/buildings/shop.glb']),
+    ),
+  )
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
 })
 
 test('a game that fails to load says so, and Try again loads it', async () => {

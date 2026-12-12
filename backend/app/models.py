@@ -116,6 +116,7 @@ class Garden(Base):
     wrap_up_on: Mapped[date | None]
     home_level: Mapped[int] = mapped_column(default=0, server_default="0")
     season_seen: Mapped[str | None]
+    moved_on: Mapped[date | None]
 
     areas: Mapped[list["Area"]] = relationship(order_by="Area.sort_order, Area.id")
 

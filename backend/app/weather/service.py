@@ -111,8 +111,10 @@ async def get_weather(
 
 async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, old_timezone: str) -> None:
     """For a garden that moved: a day that is past for either the old place or the new one stays, as the rain that
-    fell then is still in the pots. With every future day gone, the next read fetches the new place."""
+    fell then is still in the pots. With every future day gone, the next read fetches the new place. The growth
+    estimates read no day before `moved_on`: the kept days are another place's weather."""
     since = max(garden_today(old_timezone, now), garden_today(garden.timezone, now))
+    garden.moved_on = since
     await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= since))
     retry_at.pop(garden.id, None)
     current_cache.pop(garden.id, None)

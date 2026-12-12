@@ -305,3 +305,50 @@ async def test_a_plant_grows_through_every_stored_day_since_its_stage_was_set(se
 
     assert frozen.plants[0].outlook.harvest_on == warm.plants[0].outlook.harvest_on + timedelta(days=15) < D
     assert frozen.plants[0].outlook.rough_from is None
+
+
+async def test_a_moved_garden_grows_only_through_the_weather_since_its_move(session, garden, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.seedling,
+                      created_at=noon(ago(60))))
+    garden.moved_on = ago(30)
+    await session.commit()
+    since = {ago(n): DayWeather(ago(n), 70, 90, 0, 5) for n in range(-3, 31)}
+    [alone] = await load_pot_facts(session, garden, D, since)
+    # A frozen month at the old place: stored days, the last few of them also in the weather the sync is handed.
+    session.add_all(
+        WeatherDay(garden_id=garden.id, day=ago(n), temp_min_f=20, temp_max_f=40, precip_in=0, wind_gust_mph=5,
+                   fetched_at=noon(D))
+        for n in range(31, 61)
+    )
+    await session.commit()
+    handed = since | {ago(n): DayWeather(ago(n), 20, 40, 0, 5) for n in range(31, 35)}
+
+    [moved] = await load_pot_facts(session, garden, D, handed)
+    garden.moved_on = ago(45)
+    [earlier] = await load_pot_facts(session, garden, D, handed)
+    garden.moved_on = None
+    [never] = await load_pot_facts(session, garden, D, handed)
+
+    assert moved.plants[0].outlook == alone.plants[0].outlook
+    assert moved.plants[0].outlook.harvest_on < earlier.plants[0].outlook.harvest_on < never.plants[0].outlook.harvest_on
+
+
+async def test_a_moved_garden_whose_first_fetch_failed_names_its_dates_only_roughly(session, garden, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.seedling,
+                      created_at=noon(ago(10))))
+    garden.moved_on = D
+    old_place = {ago(n): DayWeather(ago(n), 20, 40, 0, 5) for n in range(1, 31)}
+    session.add_all(
+        WeatherDay(garden_id=garden.id, day=day, temp_min_f=20, temp_max_f=40, precip_in=0, wind_gust_mph=5,
+                   fetched_at=noon(D))
+        for day in old_place
+    )
+    await session.commit()
+
+    [facts] = await load_pot_facts(session, garden, D, old_place)
+
+    assert facts.plants[0].outlook.guess_from is not None
