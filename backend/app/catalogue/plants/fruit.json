@@ -852,14 +852,11 @@
       "life": "perennial",
       "harvest_days": [1095, 1095],
       "flower_months": [2, 3, 4],
-      "harvest_months": [11, 12, 1],
       "sources": [
         "https://hort.purdue.edu/newcrop/morton/citron.html",
-        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/",
-        "https://citrusvariety.ucr.edu/crc3530",
-        "https://icar.org.in/sites/default/files/2022-06/IH-May-June-2021.pdf"
+        "https://citrusresearch.ifas.ufl.edu/flower-bud-induction/flower-bud-induction-overview/"
       ],
-      "note": "Blooms nearly all year, mostly spring; bears at 3 years. Ripe Nov-Jan at Riverside (UCR), Dec-Jan in northeast India (ICAR)"
+      "note": "Blooms nearly all year, mostly spring (mapped to UF citrus bloom months); trees bear at 3 years old"
     }
   },
   {
