@@ -631,14 +631,14 @@ def water_reason_of(pot, weather=MILD):
 def test_a_water_reason_says_when_the_pot_was_last_wet_and_how_long_it_goes_in_this_weather():
     """D is a Thursday."""
     assert water_reason_of(pot(size=PotSize.L, watered=ago(8))) == (
-        "Last watered 8 days ago. In this weather it dries in about 4 days. Check the soil first."
+        "Last watered 8 days ago. In this weather it usually goes about 4 days between waterings. Check the soil first."
     )
     assert water_reason_of(pot(watered=ago(5)), {**MILD, ago(3): wx(-3, rain=0.4)}) == (
-        "Rain reached it on Monday. In this weather it dries in about 3 days. Check the soil first."
+        "Rain reached it on Monday. In this weather it usually goes about 3 days between waterings. Check the soil first."
     )
     assert water_reason_of(pot()) == "No watering logged yet. Check the soil first."
     assert water_reason_of(pot(plants=(plant(interval=1),), watered=ago(1))) == (
-        "Last watered yesterday. In this weather it dries in about a day. Check the soil first."
+        "Last watered yesterday. In this weather it usually goes about a day between waterings. Check the soil first."
     )
     assert water_reason_of(pot(watered=ago(7))).startswith("Last watered 7 days ago.")
 
@@ -649,10 +649,10 @@ def test_the_usual_interval_follows_the_same_rules_as_water_due():
     dormant = pot(plants=(plant(stage=Stage.dormant),), watered=ago(9))
     indoor = pot(indoor=True, watered=ago(20))
 
-    assert "dries in about 2 days" in water_reason_of(thirsty)
-    assert "dries in about 2 days" in water_reason_of(pot(watered=ago(2)), hot)
-    assert "dries in about 9 days" in water_reason_of(dormant)
-    assert water_reason_of(indoor) == "Last watered 20 days ago. Indoors it dries in about 4 days. Check the soil first."
+    assert "usually goes about 2 days between waterings" in water_reason_of(thirsty)
+    assert "usually goes about 2 days between waterings" in water_reason_of(pot(watered=ago(2)), hot)
+    assert "usually goes about 9 days between waterings" in water_reason_of(dormant)
+    assert water_reason_of(indoor) == "Last watered 20 days ago. Indoors it usually goes about 4 days between waterings. Check the soil first."
 
 
 def test_rain_a_shelter_kept_off_is_not_named_as_the_last_wet():

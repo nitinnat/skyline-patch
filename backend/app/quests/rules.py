@@ -310,8 +310,8 @@ def last_wet_note(pot: PotFacts, weather: Weather, today: date) -> str:
     interval = watering_interval_days(pot, weather, today)
     return (
         f"{'Last watered' if wet == pot.last_watered_on else 'Rain reached it'} {when}. "
-        f"{'Indoors' if pot.indoor else 'In this weather'} it dries in about "
-        f"{'a day' if interval == 1 else f'{interval} days'}."
+        f"{'Indoors' if pot.indoor else 'In this weather'} it usually goes about "
+        f"{'a day' if interval == 1 else f'{interval} days'} between waterings."
     )
 
 

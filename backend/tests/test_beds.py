@@ -421,8 +421,8 @@ def test_a_beds_water_reason_says_when_it_was_last_wet_and_how_long_it_goes():
     [water] = with_beds([], [bed_pot(watered=TODAY - timedelta(days=8))], {7: BedFacts("Kitchen bed")}, {}, TODAY)
 
     assert water.reason == (
-        "Last watered 8 days ago. In this weather it dries in about 4 days. Check the soil first, then water the whole "
-        "bed."
+        "Last watered 8 days ago. In this weather it usually goes about 4 days between waterings. "
+        "Check the soil first, then water the whole bed."
     )
 
 
