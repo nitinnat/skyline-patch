@@ -5,10 +5,12 @@ import { serveDecor } from '../test/decor'
 import { SHADOW_ONLY } from '../world/light'
 import { DECOR, decoration, loadDecorModels } from './decorModels'
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
-import { builtFurniture, furnitureModel, isFurniture } from './furnitureModels'
+import { builtFurniture, type FurnitureKey, furnitureModel, isFurniture } from './furnitureModels'
 import type { Baked } from './livingModels'
 
 beforeEach(serveDecor)
+
+const FURNISHED: FurnitureKey[] = ['mailbox', 'garden_chair', 'watering_can_stand']
 
 // How far each face of a piece's box may move from the code-built one's, so a placed piece stays on its tile.
 const REACH = 0.1
@@ -68,7 +70,7 @@ test.each(DECOR.filter((key) => !isFurniture(key)))('the authored %s stands wher
   else expect(shadows.map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
 
-test.each(DECOR.filter(isFurniture))('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
+test.each(FURNISHED)('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
   const built = builtFurniture(key)
   await loadDecorModels()
   const authored = furnitureModel(key)

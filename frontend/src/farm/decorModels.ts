@@ -26,22 +26,33 @@ export const DECOR = [
 type Parts = Map<string, THREE.BufferGeometry>
 const pieces = new Map<string, Parts>()
 const furniture = new Map<string, Baked>()
-let loading: Promise<void> | undefined
+const loading = new Map<string, Promise<void>>()
 
 async function fetchPiece(key: string) {
   try {
     const found = await modelParts(`models/decor/${key}.glb`)
-    if (!found?.parts.has('Body')) return
-    for (const geometry of found.parts.values()) keep(geometry)
-    pieces.set(key, found.parts)
+    if (found?.parts.has('Body')) {
+      for (const geometry of found.parts.values()) keep(geometry)
+      pieces.set(key, found.parts)
+    }
   } catch (error) {
     console.warn(`[decorModels] Could not load ${key}`, error)
   }
+  if (!pieces.has(key)) loading.delete(key)
+}
+
+function pieceReady(key: string) {
+  let found = loading.get(key)
+  if (!found) {
+    found = fetchPiece(key)
+    loading.set(key, found)
+  }
+  return found
 }
 
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
-// piece built in code shows only when its file could not be had.
-export const loadDecorModels = () => (loading ??= Promise.all(DECOR.map(fetchPiece)).then(() => undefined))
+// piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
+export const loadDecorModels = () => Promise.all(DECOR.map(pieceReady)).then(() => undefined)
 
 // The decoration `key`, authored when its model has loaded and built in code when it has not. The stepping stone
 // casts no shadow; every other piece casts its outline's.
