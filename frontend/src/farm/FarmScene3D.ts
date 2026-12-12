@@ -54,7 +54,7 @@ import { claimShot, OpeningShot } from './establishing'
 import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
-import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
+import { buildLand, drawnFrom, groundShadows, potModel, shareCovers, standBuilding } from './farmLand'
 import { decoration } from './decorModels'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
@@ -1720,6 +1720,7 @@ export class FarmScene3D implements Surface {
       }
       return model
     })
+    shareCovers(pots)
     this.beds.sweep()
     letGo(old)
     const stages = new Map<number, Growth>()

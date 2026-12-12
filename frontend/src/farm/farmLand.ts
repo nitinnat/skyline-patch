@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { FarmOut, FarmPlant, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
+import { bellWidth, buildBedPatch, buildCloche, buildColdFrame, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
@@ -19,6 +19,7 @@ import {
   type Rail,
 } from './farmPlan'
 import { RIM } from './follow'
+import { frames, type Span } from './shelters'
 import { signMaker } from './lettering'
 import { meadowGround } from './meadow'
 import { shadowChild, shadowTwin } from './slim'
@@ -231,21 +232,61 @@ function planted(plant: FarmPlant, season: SeasonNow, { w, h }: { w: number; h: 
   return row
 }
 
+function eachPoint(root: THREE.Object3D, visit: (point: THREE.Vector3) => void) {
+  const point = new THREE.Vector3()
+  root.traverse((mesh) => {
+    if (!(mesh instanceof THREE.Mesh)) return
+    const position = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < position.count; i++) visit(point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld))
+  })
+}
+
 // The half widths of the ellipse, in the proportions of `vessel`'s box, that holds every point of it: a trough's corners
 // stand outside the ellipse through its sides.
 function holding(vessel: THREE.Object3D) {
   const { max } = new THREE.Box3().setFromObject(vessel)
-  const point = new THREE.Vector3()
   let reach = 0
-  vessel.traverse((mesh) => {
-    if (!(mesh instanceof THREE.Mesh)) return
-    const position = mesh.geometry.getAttribute('position')
-    for (let i = 0; i < position.count; i++) {
-      point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
-      reach = Math.max(reach, Math.hypot(point.x / max.x, point.z / max.z))
-    }
-  })
+  eachPoint(vessel, ({ x, z }) => (reach = Math.max(reach, Math.hypot(x / max.x, z / max.z))))
   return [max.x * reach, max.z * reach]
+}
+
+const RISES = [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
+const FACETED = 0.96
+const ROOM = 0.04
+const HEADROOM = 0.12
+
+// The bell, at least `rim` wide and in its proportions, that holds every point of `plants` under its glass, `top` being
+// the highest of them: of the heights that do, the one that takes the least glass.
+function bellOver(rim: number[], plants: THREE.Object3D[], top: number) {
+  const points: number[][] = []
+  for (const plant of plants) eachPoint(plant, ({ x, y, z }) => points.push([Math.hypot(x / rim[0], z / rim[1]), y]))
+  const fits = RISES.map((rise) => {
+    const high = top / rise
+    const grow = points.reduce((most, [out, y]) => Math.max(most, out / (bellWidth(y / high) * FACETED)), 1)
+    return { across: [rim[0] * grow, rim[1] * grow] as [number, number], high }
+  })
+  return fits.reduce((best, fit) => (fit.across[0] * fit.high < best.across[0] * best.high ? fit : best))
+}
+
+// Pots whose bells would cut into one another stand under one shared cold frame instead, each under its own section.
+export function shareCovers(pots: THREE.Object3D[]) {
+  const sheltered = pots.filter(({ userData }) => userData.shelter)
+  const moved = ([[x0, x1], [z0, z1]]: Span, x: number, z: number): Span => [
+    [x0 + x, x1 + x],
+    [z0 + z, z1 + z],
+  ]
+  const placed = sheltered.map(({ position: { x, z }, userData: { shelter } }) => ({
+    tile: moved(shelter.tile, x, z),
+    bell: moved(shelter.bell, x, z),
+    reach: moved(shelter.reach, x, z),
+    top: shelter.top,
+  }))
+  frames(placed).forEach((section, i) => {
+    if (!section) return
+    const pot = sheltered[i]
+    pot.userData.shelter.cloche.removeFromParent()
+    pot.add(buildColdFrame(moved(section.span, -pot.position.x, -pot.position.z), section.top, section.walled))
+  })
 }
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
@@ -267,7 +308,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
   const reach = (spread * (bed ? Math.max(pot.w, pot.h) : Math.max(sx, sz))) / grown
-  pot.plants.forEach((plant, i) => {
+  const plants = pot.plants.map((plant, i) => {
     const model = planted(plant, season, pot, pot.plants.length === 1, reach)
     model.name = `plant-${plant.catalogue_key}`
     const casters: THREE.Mesh[] = []
@@ -281,22 +322,25 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     model.userData.stage = plant.stage
     group.add(model)
     leaves.expandByObject(model)
+    return model
   })
   if (pot.sheltered) {
-    const cloche = buildCloche(pot.size)
-    const bell = new THREE.Box3().setFromObject(cloche)
     const lip = radius * 1.12
     const held = bed ? [0, 0] : holding(vessel).map((half) => half * 1.1)
     const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [Math.max(lip * sx, held[0]), Math.max(lip * sz, held[1])]
-    const core = (low: number, high: number) => Math.max(-low, high) * 0.72
-    const reach = leaves.isEmpty() ? [0, 0] : [core(leaves.min.x, leaves.max.x), core(leaves.min.z, leaves.max.z)]
     const top = leaves.isEmpty() ? base + 0.3 : leaves.max.y
-    cloche.scale.set(
-      Math.max(rim[0], reach[0]) / bell.max.x,
-      (top + 0.08) / bell.max.y,
-      Math.max(rim[1], reach[1]) / bell.max.z,
-    )
+    const { across, high } = bellOver(rim, plants, top)
+    const cloche = buildCloche(pot.size, across, high)
     group.add(cloche)
+    const around = (axis: 'x' | 'z', half: number): [number, number] =>
+      leaves.isEmpty() ? [-half - ROOM, half + ROOM] : [Math.min(leaves.min[axis], -half) - ROOM, Math.max(leaves.max[axis], half) + ROOM]
+    group.userData.shelter = {
+      cloche,
+      tile: [[-pot.w / 2, pot.w / 2], [-pot.h / 2, pot.h / 2]],
+      bell: [[-across[0], across[0]], [-across[1], across[1]]],
+      reach: [around('x', rim[0]), around('z', rim[1])],
+      top: top + HEADROOM,
+    }
   }
   if (mark) {
     const whole = new THREE.Box3().setFromObject(group)

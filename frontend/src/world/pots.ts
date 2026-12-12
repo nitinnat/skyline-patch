@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { PotSize as Size, QuestKind } from '../api/types'
 import { leaf } from './plants/kit'
-import { keep } from './shared'
+import { Bounded, hold, keep } from './shared'
 import type { Glaze } from './types'
 
 export const POT_DIMS: Record<Size, { radius: number; height: number }> = {
@@ -157,38 +158,96 @@ const rim = () =>
   )
 
 const CLOCHE: Record<Size, number> = { S: 0.8, M: 1.05, L: 1.35 }
+const SHOULDER = 0.55
+const CROWN = 0.95
 
-export function buildCloche(size: Size) {
+// How wide the bell is `rise` of the way up to its crown, as a share of its width at the rim.
+export function bellWidth(rise: number) {
+  const dome = (rise * CROWN - SHOULDER) / (CROWN - SHOULDER)
+  return dome <= 0 ? 1 : dome >= 1 ? 0 : Math.cos(Math.asin(dome)) ** 0.8
+}
+
+// A glass bell `across` wide in x and z at the rim and `high` tall to its crown.
+export function buildCloche(size: Size, across?: [number, number], high = CLOCHE[size] * CROWN) {
   const radius = POT_DIMS[size].radius * 1.22
   const height = CLOCHE[size]
   const group = new THREE.Group()
   group.name = 'cloche'
+  const [wide, deep] = across ?? [radius, radius]
+  group.scale.set(wide / radius, high / (height * CROWN), deep / radius)
   const bell = geometry(`cloche-${radius.toFixed(3)}-${height.toFixed(3)}`, () => {
     const points: [number, number][] = [[radius, 0]]
     for (let i = 1; i <= 14; i++) {
       const a = (i / 14) * (Math.PI / 2)
-      points.push([radius * Math.cos(a) ** 0.8, height * 0.55 + height * 0.4 * Math.sin(a)])
+      points.push([radius * Math.cos(a) ** 0.8, height * SHOULDER + height * (CROWN - SHOULDER) * Math.sin(a)])
     }
-    points.push([0.001, height * 0.95])
+    points.push([0.001, height * CROWN])
     return lathe(points, 48)
   })
   const dome = mesh(bell, glass(), false)
   dome.renderOrder = 2
   group.add(dome)
   const wall = mesh(
-    geometry(`cloche-wall-${radius.toFixed(3)}-${height.toFixed(3)}`, () => new THREE.CylinderGeometry(radius, radius, height * 0.55, 48, 1, true).translate(0, height * 0.275, 0)),
+    geometry(`cloche-wall-${radius.toFixed(3)}-${height.toFixed(3)}`, () => new THREE.CylinderGeometry(radius, radius, height * SHOULDER, 48, 1, true).translate(0, (height * SHOULDER) / 2, 0)),
     glass(),
     false,
   )
   wall.renderOrder = 2
   group.add(wall)
   const knob = mesh(geometry('cloche-knob', () => new THREE.SphereGeometry(0.045, 16, 12)), rim(), false)
-  knob.position.y = height * 0.95 + 0.035
+  knob.position.y = height * CROWN + 0.035
   knob.renderOrder = 2
   group.add(knob)
   const lip = mesh(geometry(`cloche-lip-${radius.toFixed(3)}`, () => new THREE.TorusGeometry(radius, 0.02, 8, 48).rotateX(Math.PI / 2)), rim(), false)
   lip.renderOrder = 2
   group.add(lip)
+  return group
+}
+
+const FRAME_BAR = 0.025
+const frameParts = new Bounded<THREE.BufferGeometry[]>(32, (parts) => parts.forEach((part) => part.dispose()))
+
+// A section of a glass cold frame over `span` of the ground, given as its x then z range, `top` high, with a wall on
+// each side `walled` marks as low then high for x then z. The other sides are left open for the next section to carry on.
+export function buildColdFrame([[x0, x1], [z0, z1]]: number[][], top: number, walled: boolean[][]) {
+  const key = `${[x0, x1, z0, z1, top].map((value) => value.toFixed(3))}-${walled.flat()}`
+  const parts = frameParts.get(key, () => {
+    const [wide, deep, x, z] = [x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2]
+    const bar = ([sx, sy, sz]: number[], [bx, by, bz]: number[]) => new THREE.BoxGeometry(sx, sy, sz).translate(bx, by, bz)
+    const [xs, zs] = [[x0, x1], [z0, z1]].map(([low, high]) => [low + FRAME_BAR / 2, high - FRAME_BAR / 2])
+    const sides = walled.flatMap((ends, axis) =>
+      ends.map((shut, end) => {
+        const [sx, sz] = axis ? [x, zs[end]] : [xs[end], z]
+        const length = axis ? wide : deep
+        const run = (y: number) => bar(axis ? [length, FRAME_BAR, FRAME_BAR] : [FRAME_BAR, FRAME_BAR, length], [sx, y, sz])
+        const [px, pz] = axis ? [x, [z0, z1][end]] : [[x0, x1][end], z]
+        const pane = () => new THREE.PlaneGeometry(length, top).rotateY(axis ? 0 : Math.PI / 2).translate(px, top / 2, pz)
+        const corners = axis ? [[xs[0], sz], [xs[1], sz]] : [[sx, zs[0]], [sx, zs[1]]]
+        return { shut, run, pane, corners }
+      }),
+    )
+    const shut = sides.filter((side) => side.shut)
+    const posts = new Map(shut.flatMap(({ corners }) => corners.map(([px, pz]) => [`${px},${pz}`, [px, pz]])))
+    const panes = [new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2).translate(x, top, z), ...shut.map(({ pane }) => pane())]
+    const bars = [
+      ...sides.map(({ run }) => run(top - FRAME_BAR / 2)),
+      ...shut.map(({ run }) => run(FRAME_BAR / 2)),
+      ...[...posts.values()].map(([px, pz]) => bar([FRAME_BAR, top, FRAME_BAR], [px, top / 2, pz])),
+    ]
+    return [panes, bars].map((pieces) => {
+      const merged = keep(mergeGeometries(pieces))
+      pieces.forEach((piece) => piece.dispose())
+      return merged
+    })
+  })
+  const group = new THREE.Group()
+  group.name = 'cloche'
+  parts.forEach((part, i) => {
+    const piece = mesh(part, i ? standard(0xe9ede4, 0.55) : glass(), false)
+    piece.renderOrder = 2
+    hold(piece, parts)
+    group.add(piece)
+  })
   return group
 }
 
