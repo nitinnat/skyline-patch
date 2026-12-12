@@ -80,7 +80,7 @@ test('a bed with a quest open carries its marker above its tallest crop', () => 
   const model = build(farm)
 
   const marker = model.userData.marker as THREE.Object3D
-  expect(marker.position.y).toBeGreaterThan(new THREE.Box3().setFromObject(model.children[0]).max.y)
+  expect(new THREE.Box3().setFromObject(marker).min.y).toBeGreaterThan(new THREE.Box3().setFromObject(model.children[0]).max.y)
 })
 
 test('an unchanged bed keeps its body between builds, and a changed one is rebuilt and the old freed', () => {

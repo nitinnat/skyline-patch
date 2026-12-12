@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import type { PotSize, Stage } from '../api/types'
 import { buildPlant, buildPot, foliageFor, soilHeight } from '../world'
+import { createLightRig, lightFor } from '../world/light'
 import { plantModelReady } from '../world/plantModels'
 import { glazeOf } from '../world/pots'
 import type { Foliage, PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
+import type { SunPhase } from '../world/sun'
 
 // A plant that is in the garden has its id, which its leaves turn by through the season.
 export interface ThumbPlant extends PlantInput {
@@ -15,6 +17,13 @@ export interface ThumbPlant extends PlantInput {
 
 // How much of the picture a snug model spans, along the side it fills.
 const FILL = 0.92
+
+// Pictures are lit as the farm is at a summer noon, the sun behind the camera, so a plant's leaves are the colour they
+// are on the farm by day.
+const NOON: SunPhase = { elevation: 50, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
+// The farm's room environment lights a plant from all round; a picture has no environment, so it stands in as an even
+// light this many times the environment's strength.
+const ROOM = 3
 
 const SIZE = 256
 const KEEP = 96
@@ -35,13 +44,9 @@ function setUp() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.outputColorSpace = THREE.SRGBColorSpace
     const scene = new THREE.Scene()
-    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a48, 1.6))
-    const sun = new THREE.DirectionalLight(0xfff1d6, 2.4)
-    sun.position.set(2, 4, 3)
-    scene.add(sun)
-    const fill = new THREE.DirectionalLight(0xd8e6ff, 0.6)
-    fill.position.set(-3, 1.5, -1)
-    scene.add(fill)
+    const noon = lightFor(NOON)
+    createLightRig(scene).apply(noon)
+    scene.add(new THREE.AmbientLight(0xffffff, noon.env * ROOM))
     rig = { renderer, scene, camera: new THREE.PerspectiveCamera(28, 1, 0.01, 50) }
   } catch {
     rig = null
