@@ -14,6 +14,7 @@ import {
   demoHistory,
   demoJournal,
   demoPhoto,
+  demoPostcards,
   demoToday,
   demoWeatherNow,
   server,
@@ -23,6 +24,10 @@ import { bridge } from './bridge'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
 vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
+vi.mock('./postcard', async (original) => ({
+  ...(await original<typeof import('./postcard')>()),
+  composePostcard: vi.fn(async () => new Blob(['postcard'], { type: 'image/webp' })),
+}))
 const plantThumb = vi.hoisted(() => vi.fn((..._drawn: unknown[]) => null))
 vi.mock('../components/plantThumbs', () => ({ plantThumb, modelThumb: () => null }))
 
@@ -1376,6 +1381,35 @@ test('the first pick asks the farm for the plant, and its first fruit plays on t
   await waitFor(() => expect(shown).toHaveBeenCalledWith({ potId: TOMATO, plantId: 2, milestone: 'first_fruit' }))
   await waitFor(() => expect(snapped).toHaveBeenCalledWith(expect.objectContaining({ potId: TOMATO })))
   offs.forEach((off) => off())
+})
+
+test('a first fruit the farm cannot picture, its context lost, still plays and keeps no postcard', async () => {
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/plants/:id/picked', () =>
+      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
+    ),
+    http.post('/api/postcards', () => {
+      posted()
+      return HttpResponse.json(demoPostcards[0], { status: 201 })
+    }),
+  )
+  const snapped = vi.fn()
+  const off = bridge.on('snap-moment', ({ take }) => {
+    snapped()
+    take(null)
+  })
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Picked' }))
+  act(() => bridge.emit('plant-grew', { potId: TOMATO, plantId: 2, name: 'Tomato', stage: 'blooming' }))
+
+  expect(await screen.findByText("Tomato's first fruit")).toBeInTheDocument()
+  await waitFor(() => expect(snapped).toHaveBeenCalledOnce())
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+  off()
 })
 
 test('a stage change that brings the first flower plays it in place of the growth line', async () => {

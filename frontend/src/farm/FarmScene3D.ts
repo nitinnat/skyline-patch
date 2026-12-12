@@ -732,7 +732,7 @@ export class FarmScene3D implements Surface {
 
   // The season's turn: a slow pan from high over the farm past each yard to the opening view, under the season's
   // flourish. With reduced motion the opening view crossfades in instead. The page hears `tour-ended`, with the
-  // postcard, when it is over or skipped.
+  // postcard, or null when no picture could be taken, when it is over or skipped.
   seasonTour() {
     this.shot = null
     this.overviewing = false
@@ -764,10 +764,11 @@ export class FarmScene3D implements Surface {
   // Holds the opening view while a picture of the view before it fades away over it.
   private crossfade(end: Placed) {
     const veil = this.stage.snapshot(this.stage.camera, this.canvas.width, this.canvas.height)
+    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
+    if (!veil) return
     veil.className = 'pointer-events-none absolute inset-0 size-full transition-opacity duration-[1200ms] ease-(--ease-in-out)'
     this.canvas.after(veil)
     this.veil = veil
-    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
     requestAnimationFrame(() => (veil.style.opacity = '0'))
   }
 

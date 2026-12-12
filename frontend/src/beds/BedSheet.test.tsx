@@ -614,6 +614,30 @@ test('with no farm to picture it, a first harvest that ends the planting is a pl
   expect(cards).toEqual([])
 })
 
+test('a first harvest the farm cannot picture, its context lost, is a plain toast and no postcard', async () => {
+  const { answer, onToast } = liveBed()
+  neverHarvested()
+  const cards = album()
+  const snapped = vi.fn()
+  const off = bridge.on('snap-moment', ({ take }) => {
+    snapped()
+    take(null)
+  })
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Row 1, column 7, Radish' }))
+  const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
+  await harvest.findByText('Nothing harvested yet')
+
+  answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
+  await theLot(user, harvest)
+
+  expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
+  expect(snapped).toHaveBeenCalledOnce()
+  expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested.')
+  expect(cards).toEqual([])
+  off()
+})
+
 test('a refused harvest of the lot shows its message once, in the confirm', async () => {
   liveBed()
   server.use(http.post('/api/plants/:id/picked', () => HttpResponse.json({ detail: 'Plant not found.' }, { status: 404 })))

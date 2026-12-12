@@ -258,6 +258,34 @@ test('the album’s Postcards tab shows every postcard by year, takes one by han
   await waitFor(() => expect(within(large).getByRole('status')).toBeEmptyDOMElement(), SETTLED)
 }, SLOW)
 
+test('a pan that ends with no picture, its context lost, closes the moment and keeps no postcard', async () => {
+  const { posted } = serve('2001-spring')
+  await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+
+  act(() => bridge.emit('tour-ended', null))
+
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+}, SLOW)
+
+test('a postcard taken by hand with no picture to take says so gently and keeps nothing', async () => {
+  const { posted } = serve(KEY)
+  offs.push(bridge.on('snap-postcard', (take) => take(null)))
+  const user = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+  await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Take a postcard' }))
+
+  expect(await screen.findByText("Couldn't take the picture, try again in a moment.")).toBeInTheDocument()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+  expect(within(sheet).getByText('2 pictures of your farm')).toBeInTheDocument()
+}, SLOW)
+
 function preview(season: string) {
   window.history.replaceState(null, '', `/?season=${season}`)
   offs.push(() => window.history.replaceState(null, '', '/'))

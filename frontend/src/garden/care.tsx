@@ -179,7 +179,7 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
   const { mutate: savePostcard } = useSavePostcard()
   return useMutation({
     mutationFn: async (lot: boolean) => {
-      let shot: HTMLCanvasElement | undefined
+      let shot: HTMLCanvasElement | null | undefined
       if (lot && (!before || milestones.waiting(plant.id)))
         bridge.emit('snap-moment', { potId, take: (taken) => (shot = taken) })
       return { ...(await api.pickPlant(plant.id, lot)), shot }

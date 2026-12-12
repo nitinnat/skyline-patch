@@ -714,7 +714,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               snapping: savePostcard.isPending,
               onSnap: () => {
                 play('tap')
-                bridge.emit('snap-postcard', (shot) => snapPostcard(shot, 'manual'))
+                bridge.emit('snap-postcard', (shot) =>
+                  shot ? snapPostcard(shot, 'manual') : show("Couldn't take the picture, try again in a moment."),
+                )
               },
             }}
             onItem={(key) => openShop([key])}

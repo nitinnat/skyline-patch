@@ -76,9 +76,9 @@ type Events = {
   celebrate: null
   'season-tour': null
   'skip-tour': null
-  'tour-ended': HTMLCanvasElement
-  'snap-postcard': (shot: HTMLCanvasElement) => void
-  'snap-moment': { potId: number; take: (shot: HTMLCanvasElement) => void }
+  'tour-ended': HTMLCanvasElement | null
+  'snap-postcard': (shot: HTMLCanvasElement | null) => void
+  'snap-moment': { potId: number; take: (shot: HTMLCanvasElement | null) => void }
   'clear-land': string
   'land-cleared': string
   'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }

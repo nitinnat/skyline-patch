@@ -57,6 +57,7 @@ async def test_postcards_come_back_in_date_order(client, garden, set_now, media_
 
 async def test_a_postcard_is_checked_like_any_photo(client, session, garden, media_dir):
     assert (await send(client, b"just some text", "text/plain")).status_code == 415
+    assert (await send(client, b"")).status_code == 415
     assert (await send(client, WEBP + bytes(11 * 1024 * 1024))).status_code == 413
     assert (await send(client, season="monsoon")).status_code == 422
     assert (await send(client, kind="daily")).status_code == 422
