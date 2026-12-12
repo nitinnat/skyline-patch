@@ -9,6 +9,7 @@ import { serveModels } from '../test/models'
 import { drawnFreed, freedUnder, resourcesOf } from '../test/resources'
 import type { Stage } from '../world'
 import { authoredParts, plantModelReady } from '../world/plantModels'
+import { worldLook } from '../world/palette'
 import { only } from '../world/season'
 import { InteriorScene, startInterior } from './InteriorScene'
 import type { InteriorKey } from './plan'
@@ -258,6 +259,28 @@ test.each([
 
   expect(fire instanceof THREE.PointLight && fire.intensity > 0).toBe(burning)
   expect(fireLit(night ? NIGHT : undefined, temperature_f)).toBe(burning)
+})
+
+test('the garden through the windows takes the season, and turns white while snow lies outside', () => {
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  const winter = { season: 'winter' as const, progress: 0.5, mix: only('winter') }
+  const shrubs = (season: typeof SUMMER | typeof winter, snow: boolean) => {
+    const stage = fakeStage()
+    const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, structuredClone(demoFarm), season)
+    scenes.push(scene)
+    scene.lie(snow)
+    run(scene, 0.1)
+    const garden = stage.scene.getObjectByName('window-garden')?.children[0]
+    assert(garden instanceof THREE.Mesh && garden.material instanceof THREE.MeshBasicMaterial)
+    return garden.material.color
+  }
+  const snowy = shrubs(winter, true)
+  const bare = shrubs(winter, false)
+
+  expect(shrubs(SUMMER, false).getHex()).toBe(worldLook(SUMMER.mix).shrub.getHex())
+  expect(bare.getHex()).toBe(worldLook(winter.mix).shrub.getHex())
+  expect(Math.min(snowy.r, snowy.g, snowy.b)).toBeGreaterThan(Math.max(bare.r, bare.g, bare.b))
 })
 
 test('the front walls and the ceiling only cast shadows, and the sun sees them', () => {
