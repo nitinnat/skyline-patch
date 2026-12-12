@@ -158,6 +158,21 @@ photo_steps() {
   docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=garden.photo-step=1 | wc -l
 }
 
+# True once a photo step is waiting its turn on the photo lock: flock is its only process, having started nothing yet.
+queued_on_lock() {
+  local step processes
+  for step in $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=garden.photo-step=1); do
+    processes=$(docker top "$step" -o pid,args | sed 1d)
+    [[ $processes == *" flock /data/media "* && $processes != *$'\n'* ]] && return
+  done
+  return 1
+}
+
+# The one-off containers below hold until this lets them go, which stands for Docker starting or ending them late.
+let_go() {
+  docker exec "$1" touch /tmp/let-go
+}
+
 # bin/restore must exit non-zero with the given words, and leave the garden and the backup folder as they were.
 expect_refusal() {
   local words=$1 before after output listing
@@ -395,27 +410,47 @@ expect_seeded "the garden was not put back for the next step"
 
 step "--roll-back waits for a photo step that outlived its client"
 set_garden_aside
-dc run -d --rm --no-deps backend sh -c 'sleep 15 && cd /data/media && mkdir .outgoing.moving &&
+late=$project-late-swap
+dc run -d --rm --no-deps --name "$late" backend sh -c 'timeout 120 sh -c "until [ -e /tmp/let-go ]; do sleep 0.1; done";
+  cd /data/media && mkdir .outgoing.moving &&
   find . -mindepth 1 -maxdepth 1 ! -name .outgoing.moving -exec mv -t .outgoing.moving {} + && mv .outgoing.moving .outgoing' >/dev/null
-"$root/bin/restore" --roll-back
+start_restore --roll-back
+wait_for_line "Waiting for the one-off containers $late "
+let_go "$late"
+status=0
+wait "$running" || status=$?
+cat "$log"
+((status == 0)) || fail "the roll-back did not finish once the photo step it waited for had ended: it exited $status"
 wait_for_one_offs
 expect_seeded "--roll-back did not wait for the photo step, which then moved the garden's photos aside"
 
 step "--roll-back takes turns on the photo lock with a photo step it does not wait for, such as one a signal let start late"
 set_garden_aside
 dc run --rm --no-deps -T backend sh -c 'cd /data/media && mkdir .outgoing && mv ./*.jpg .outgoing && echo new >ffffffffffffffffffffffffffffffff.jpg'
-# A late copy of the roll-back's own photo step: it deletes the photos in place once the ones from before look back.
-# shellcheck disable=SC2016
-dc run -d --rm --no-deps --label garden.photo-step=1 backend flock /data/media sh -c 'cd /data/media &&
-  for _ in $(seq 100); do [ -d .outgoing ] || break; sleep 0.2; done &&
+# A late copy of the roll-back's own photo step: it deletes the photos in place once the ones from before look back,
+# or once let go after the roll-back's own photo step has queued behind it on the lock.
+late=$project-late-photo-step
+dc run -d --rm --no-deps --label garden.photo-step=1 --name "$late" backend flock /data/media sh -c 'cd /data/media &&
+  timeout 120 sh -c "until [ -e /tmp/let-go ] || [ ! -d .outgoing ]; do sleep 0.1; done";
   find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing ! -name .outgoing.discarding -exec rm -rf {} +' >/dev/null
-"$root/bin/restore" --roll-back
+start_restore --roll-back
+until queued_on_lock; do
+  kill -0 "$running" 2>/dev/null || fail "the roll-back ended before its photo step queued on the lock: $(cat "$log")"
+  sleep 0.2
+done
+let_go "$late"
+status=0
+wait "$running" || status=$?
+cat "$log"
+((status == 0)) || fail "the roll-back did not finish after taking its turn on the photo lock: it exited $status"
 wait_for_one_offs
 expect_seeded "--roll-back moved photos beside another photo step, which then deleted the ones it had put back"
 
 step "--roll-back cut short past its time limit, while its own photo step waits its turn, carries on"
 set_garden_aside
-dc run -d --rm --no-deps --label garden.photo-step=1 backend flock /data/media sleep 20 >/dev/null
+lock_holder=$project-lock-holder
+dc run -d --rm --no-deps --label garden.photo-step=1 --name "$lock_holder" backend flock /data/media \
+  timeout 120 sh -c 'until [ -e /tmp/let-go ]; do sleep 0.1; done' >/dev/null
 GARDEN_ONE_OFF_WAIT=2 start_restore --roll-back
 wait_for_line "Putting the garden from before back"
 until (($(photo_steps) >= 2)); do
@@ -426,6 +461,7 @@ sleep 3
 kill -INT -- "-$running"
 wait_for_line "Interrupted: carrying on"
 (($(photo_steps) >= 2)) || fail "the photo step the signal cut short did not outlive its client, so this proves nothing"
+let_go "$lock_holder"
 status=0
 wait "$running" || status=$?
 cat "$log"

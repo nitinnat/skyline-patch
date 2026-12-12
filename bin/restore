@@ -275,7 +275,7 @@ photo_step '
   find .incoming -mindepth 1 -maxdepth 1 -exec mv -t . {} + &&
   rmdir .incoming'
 dc start backend
-echo "Waiting for the backend to start on the restored garden, for up to two minutes."
+echo "Waiting for the backend to start on the restored garden, for up to two minutes or until it fails."
 if ! wait_for_backend; then
   echo "The backend did not come up on the restored garden; the last of its log:" >&2
   dc logs --tail 20 backend >&2 || true
