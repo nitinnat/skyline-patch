@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { type Box, FarmCamera, type Viewport, widened } from './farmCamera'
+import { type Box, FarmCamera, spanning, type Viewport, widened } from './farmCamera'
 import { demoFarm, demoLandFarm } from '../test/handlers'
 import { planFarm } from './farmPlan'
 import { type Ground, HERO_TALL, HORIZON, nearestFor, RIM, screenOf } from './follow'
@@ -134,13 +134,13 @@ test('a tall pot sheet slides its hidden pot into view at the same zoom, and clo
   const { cam } = camera()
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
   const earlier = at(cam)
-  const pot = { x: 12, y: 11, w: 1, h: 1 }
+  const pot = { x: 12, y: 11, w: 2, h: 2 }
   cam.noteSheet(pot)
 
   cam.setInset({ left: 0, right: 0, top: 60, bottom: 520 }, false)
   run(cam, 3)
   const centre = cam.centre()
-  expect(Math.hypot(centre.x - 12.5, centre.z - 11.5)).toBeLessThan(1)
+  expect(Math.hypot(centre.x - 13, centre.z - 12)).toBeLessThan(1)
   expect(cam.distance).toBeCloseTo(earlier.distance, 1)
 
   cam.noteSheet(null)
@@ -367,7 +367,7 @@ test('tapping a pot while following stops the chase, frames the pot above its sh
 
   expect(cam.mode.kind).not.toBe('follow')
   for (const corner of cornersOf(lemon)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
-  expect(cam.distance).toBeCloseTo(earlier.distance, 1)
+  expect(across(cam, TALL_PHONE, lemon)).toBeGreaterThanOrEqual(64)
 
   cam.noteSheet(null)
   cam.setInset(PHONE_HUD, false)
@@ -380,6 +380,7 @@ test('tapping a pot while following stops the chase, frames the pot above its sh
 test('walking while a sheet is open leaves the camera still; Find me takes it back', () => {
   const { cam } = camera()
   cam.noteSheet({ x: 20, y: 24, w: 1, h: 1 })
+  run(cam, 3)
   const rest = at(cam)
 
   cam.follow()
@@ -1150,6 +1151,57 @@ test('a round that the screen turns to phone width during comes back to the phon
   run(cam, 4)
 
   near(at(cam), cam.framing(home()))
+})
+
+const TODAY_SHEET = { ...PHONE_HUD, bottom: 0.62 * 932 }
+const ROUND_CARD = { ...PHONE_HUD, bottom: 0.34 * 932 }
+const across = (cam: FarmCamera, view: Viewport, { x, y, w }: Box) =>
+  pixel(cam, view, { x: x + w, z: y }).x - pixel(cam, view, { x, z: y }).x
+
+test('a round started from the phone\'s Today sheet follows him to a pot on the other yard and comes back after, though the sheet closes after it starts', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([widened(WEST)], true)
+  const home = at(cam)
+  cam.noteSheet(spanning([EAST, WEST]))
+  cam.setInset(TODAY_SHEET, false)
+  run(cam, 3)
+  const wide = at(cam)
+  const from = { x: 24.5, z: 12.5 }
+  const to = { x: 9.5, z: 11.5 }
+  const pothos = { x: 8, y: 9, w: 1, h: 1 }
+
+  cam.visit(pothos, HERO_TALL, from, false)
+  cam.noteSheet(null)
+  cam.setInset(ROUND_CARD, false)
+  walking(cam, 6, from, to)
+  run(cam, 2, { frozen: false, hero: to })
+
+  expect(cam.mode.kind).toBe('follow')
+  for (const corner of cornersOf(pothos)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+  expect(inOpen(cam, TALL_PHONE, { ...to, y: HERO_TALL })).toBe(true)
+  expect(cam.nearest([EAST, WEST])).toBe(EAST)
+  expect(cam.distance).toBeLessThan(wide.distance)
+  cam.endVisits(false)
+  cam.setInset(PHONE_HUD, false)
+  run(cam, 4, { frozen: false, hero: to })
+  near(at(cam), home)
+})
+
+test('a pot sheet opened over the phone\'s wide view of both yards brings its pot close enough to pick out', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.noteSheet(spanning([EAST, WEST]))
+  cam.setInset(TODAY_SHEET, false)
+  run(cam, 3)
+  const pepper = { x: 24, y: 12, w: 1, h: 1 }
+  expect(across(cam, TALL_PHONE, pepper)).toBeLessThan(40)
+
+  cam.noteSheet(pepper)
+  run(cam, 3)
+
+  expect(across(cam, TALL_PHONE, pepper)).toBeGreaterThanOrEqual(64)
+  for (const corner of cornersOf(pepper)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
 })
 
 const BED = { x: 14, y: 21, w: 8, h: 4 }
