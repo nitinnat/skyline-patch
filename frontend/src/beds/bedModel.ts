@@ -9,6 +9,7 @@ import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
+import { plantModelFile } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { FrostCovers } from './frostCover'
 import { bedOfPot, cropSpots } from './layout'
@@ -228,7 +229,8 @@ const shareOf = (plants: number) => 2 ** Math.round(Math.log2(THREE.MathUtils.cl
 
 // The farm's vegetable beds, each the model of its pot: frame, soil and lattice, and every planting as rows of its crop
 // at the stage it was last confirmed. A bed's crops are merged into one mesh per plant finish, so a bed is a handful of
-// draw calls however full. Bodies and crops are kept while the bed and season are unchanged.
+// draw calls however full. Bodies and crops are kept while the bed, the season and the model files its crops are drawn
+// from are unchanged.
 export class BedModels {
   private readonly moonlight = { value: 0 }
   private readonly frameMaterial = Object.assign(TINT.clone(), {
@@ -273,10 +275,12 @@ export class BedModels {
   private body(bed: FarmBed, plants: FarmPlant[], season: SeasonNow) {
     const shown = bed.plantings.flatMap((planting) => {
       const plant = plants.find(({ id }) => id === planting.plant_id)
-      return plant ? [{ planting, plant, foliage: foliageFor(plant, season) }] : []
+      if (!plant) return []
+      const foliage = foliageFor(plant, season)
+      return [{ planting, plant, foliage, file: plantModelFile(plant, plant.stage, foliage) ?? null }]
     })
     const share = shareOf(shown.reduce((sum, { planting }) => sum + planting.count, 0))
-    const key = JSON.stringify([bed.w, bed.h, share, shown.map(({ planting, plant, foliage }) => [planting, plant, foliage])])
+    const key = JSON.stringify([bed.w, bed.h, share, shown])
     this.usedBodies.add(bed.pot_id)
     const kept = this.bodies.get(bed.pot_id)
     if (kept?.key === key) return kept.body
@@ -318,7 +322,7 @@ export class BedModels {
   }
 
   private crop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, share: number) {
-    const key = JSON.stringify([plant.model, plant.form, plant.look, plant.stage, foliage, share])
+    const key = JSON.stringify([plant.model, plant.form, plant.look, plant.stage, foliage, share, plantModelFile(plant, plant.stage, foliage)])
     this.usedCrops.add(key)
     let crop = this.crops.get(key)
     if (!crop) {

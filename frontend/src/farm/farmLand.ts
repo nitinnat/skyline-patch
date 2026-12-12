@@ -3,7 +3,7 @@ import type { FarmOut, Yard } from '../api/types'
 import { treeLook, type WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
-import { plantModelFiles } from '../world/plantModels'
+import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
 import { cottage, type HomeLook } from './cottage'
@@ -272,9 +272,9 @@ export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D
   shadows.instanceMatrix.needsUpdate = true
 }
 
-// Whether a pot is drawn from the plant model in the file at `url`, so the farm is drawn again once it has loaded.
-export const drawnFrom = (pots: PlannedPot[], season: SeasonNow, url: string) =>
-  pots.some(({ pot }) => pot.plants.some((plant) => plantModelFiles(plant, plant.stage, foliageFor(plant, season)).includes(url)))
+// Whether the plant model file at `url`, now settled, gave a plant in one of the pots its model, so they are drawn again.
+export const drawnFrom = (pots: Pick<PlannedPot, 'pot'>[], season: SeasonNow, url: string) =>
+  pots.some(({ pot }) => pot.plants.some((plant) => modelArrived(plant, plant.stage, foliageFor(plant, season), url)))
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const group = Object.assign(new THREE.Group(), { name: `pot-${pot.id}` })

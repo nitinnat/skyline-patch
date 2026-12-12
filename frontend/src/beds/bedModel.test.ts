@@ -122,12 +122,13 @@ test("a bed drawn before its crop's model has loaded is rebuilt from the model o
   await plantModelReady(kale, 'growing')
   const loaded = build(farm, models)
   models.sweep()
+  const [body] = loaded.children
 
   expect(points(loaded)).toEqual(points(build(farm)))
   expect(points(loaded)).not.toEqual(standIn)
   expect(crops(cold).every(({ geometry }) => freed.has(geometry))).toBe(true)
   expect(drawnFreed(loaded, freed)).toEqual([])
-  expect(build(farm, models).children[0]).toBe(loaded.children[0])
+  expect(build(farm, models).children[0]).toBe(body)
 })
 
 test('any other pot is left to the pot models', () => {

@@ -117,6 +117,20 @@ describe('authoredParts', () => {
     expect(meshes(second)[0].geometry).toBe(meshes(first)[0].geometry)
   })
 
+  test('form models decode their shared atlas once and every plant of every look draws with the same materials', async () => {
+    serve('forms/small_tree/blooming-fruit.glb', 'forms/fern/growing.glb')
+    const tree = { model: null, form: 'small_tree', look: FORM_DEFAULTS.small_tree.look }
+    const red = { ...tree, look: { ...tree.look, leaf_color: '#c03020' } }
+    const fern = { model: null, form: 'fern' }
+    await Promise.all([plantModelReady(tree, 'blooming'), plantModelReady(fern, 'growing')])
+    expect(decode).toHaveBeenCalledOnce()
+    const [plain, tinted, frond] = [buildPlant(tree, 'blooming'), buildPlant(red, 'blooming'), buildPlant(fern, 'growing')]
+    expect(meshes(plain)).toHaveLength(1)
+    expect(meshes(tinted)[0].material).toBe(meshes(plain)[0].material)
+    expect(meshes(frond)[0].material).toBe(meshes(plain)[0].material)
+    expect(meshes(plain)[0].material.map).toBe(atlas)
+  })
+
   test('a species file that fails tells the listeners too, so a plant whose form had already loaded is drawn from it', async () => {
     serve('forms/upright_shrub/growing.glb')
     server.use(http.get('*/models/plants/oregano/growing.glb', () => new HttpResponse(null, { status: 500 })))
@@ -148,20 +162,6 @@ describe('authoredParts', () => {
     expect(modelArrived(mint, 'growing', 'leaf', species)).toBe(true)
     expect(modelArrived(mint, 'growing', 'leaf', form)).toBe(false)
     expect(modelArrived(mint, 'growing', 'leaf', 'models/plants/lemon/dormant.glb')).toBe(false)
-  })
-
-  test('form models decode their shared atlas once and every plant of every look draws with the same materials', async () => {
-    serve('forms/small_tree/blooming-fruit.glb', 'forms/fern/growing.glb')
-    const tree = { model: null, form: 'small_tree', look: FORM_DEFAULTS.small_tree.look }
-    const red = { ...tree, look: { ...tree.look, leaf_color: '#c03020' } }
-    const fern = { model: null, form: 'fern' }
-    await Promise.all([plantModelReady(tree, 'blooming'), plantModelReady(fern, 'growing')])
-    expect(decode).toHaveBeenCalledOnce()
-    const [plain, tinted, frond] = [buildPlant(tree, 'blooming'), buildPlant(red, 'blooming'), buildPlant(fern, 'growing')]
-    expect(meshes(plain)).toHaveLength(1)
-    expect(meshes(tinted)[0].material).toBe(meshes(plain)[0].material)
-    expect(meshes(frond)[0].material).toBe(meshes(plain)[0].material)
-    expect(meshes(plain)[0].material.map).toBe(atlas)
   })
 
   test('freeing a plant frees only what is its own, never the model or the atlas every plant shares', async () => {

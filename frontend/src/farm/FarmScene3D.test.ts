@@ -19,7 +19,7 @@ import { FACING, fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
-import { authoredParts, plantModelReady } from '../world/plantModels'
+import { authoredParts, plantModelReady, textureDecoder } from '../world/plantModels'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
@@ -1540,6 +1540,7 @@ test("a bed drawn before its crop's model has loaded is drawn from the model in 
 
 test('a pot whose species model fails to load is drawn from its form model, loaded before it, in one redraw', async () => {
   serve('forms/palm/growing.glb')
+  vi.spyOn(textureDecoder, 'decode').mockResolvedValue(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
   server.use(http.get('*/models/plants/okra/growing.glb', () => new HttpResponse(null, { status: 500 })))
   await plantModelReady({ model: null, form: 'palm' }, 'growing')
   const farm = structuredClone(demoFarm)
