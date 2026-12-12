@@ -8,20 +8,22 @@ import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { serveTrees } from '../test/trees'
 import { drawnFreed, freedUnder } from '../test/resources'
-import type { Stage } from '../world'
+import { buildPlant, type Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
 import { loadTreeModels } from './treeModels'
 import { FarmScene3D, startFarm } from './FarmScene3D'
-import { TREE } from './farmModels'
+import { disposeOwned, TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, type Point, pointOf, visitRoute } from './grid'
 import { FACING, fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
 import { authoredParts, plantModelReady, textureDecoder } from '../world/plantModels'
+import { KEPT_LOOKS } from '../world/plants/kit'
+import { MODEL_DEFAULTS } from '../world/plants/looks'
 import { buildCloche } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
@@ -1683,6 +1685,21 @@ test('a pot whose species model fails to load is drawn from its form model, load
   expect(redraws()).toBe(1)
   expect(drawn().map((part) => part instanceof THREE.Mesh && part.geometry)).toContain(authored())
 }, 30_000)
+
+test('the plants a redraw replaces are let go of, so their parts can be freed once unused, and the drawn ones never are', () => {
+  const { scene, stage } = mount()
+  const freed = everything(stage.scene)
+    .filter(({ userData }) => userData.plantId !== undefined)
+    .map((plant) => freedUnder(plant))
+
+  scene.setFarm(staged('blooming'))
+  const { form, look } = MODEL_DEFAULTS.basil
+  for (let k = 0; k <= KEPT_LOOKS; k++) disposeOwned(buildPlant({ model: 'basil', form, look: { ...look, height_in: 1 + k / 64 } }, 'growing'))
+
+  const all = new Set(freed.flatMap((set) => [...set]))
+  expect(all.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, all)).toEqual([])
+})
 
 test('walking onto the cottage door takes him inside instead of opening a panel', () => {
   const { scene } = mount()

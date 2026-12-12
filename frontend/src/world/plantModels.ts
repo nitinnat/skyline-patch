@@ -8,7 +8,7 @@ import { modelFiles } from './modelFiles'
 import families from './plants/families.json'
 import fruitLengths from './plants/fruitLengths.json'
 import { BARK } from './plants/forms'
-import type { Finish } from './plants/kit'
+import { type Finish, type Parts, partsCache } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
 import { flowerColor, leafColor } from './plants/recipe'
 import type { Foliage } from './plants/seasonal'
@@ -24,7 +24,6 @@ interface Model {
   pieces: Piece[]
   atlas: THREE.Texture | null
 }
-export type Parts = [Finish, THREE.BufferGeometry][]
 export interface Authored {
   parts: Parts
   atlas: THREE.Texture | null
@@ -69,7 +68,7 @@ const loader = new GLTFLoader()
   .register((parser) => ({ name: 'plant_atlas', loadTexture: (index: number) => (atlas ??= decodeAtlas(parser, index)) }))
 const files = new Map<string, Model | null>()
 const loading = new Map<string, Promise<void>>()
-const tinted = new Map<string, Parts>()
+const tinted = partsCache()
 const listeners = new Set<(url: string) => void>()
 const exists = new Set(listed.map((file) => `models/plants/${file}.glb`))
 const folders = new Set(listed.map((file) => file.split('/')[0]))
@@ -354,8 +353,7 @@ function unitOf(pieces: Piece[]) {
 function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, foliage: Foliage, member?: Member) {
   const form = isForm(url)
   const key = form ? `${url}|${foliage}|${JSON.stringify(look)}` : member ? `${url}|${JSON.stringify(look)}` : url
-  let found = tinted.get(key)
-  if (!found) {
+  return tinted(key, () => {
     const { height, spread } = plantSize(look, stage)
     const authored = member ? plantSize(member.look, stage) : form ? unitOf(pieces) : { height: 1, spread: 1 }
     sized.makeScale(spread / authored.spread, height / authored.height, spread / authored.spread)
@@ -376,10 +374,8 @@ function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, 
       const drawn = form ? FORM_FINISH : (FINISHES.find((known) => known === finish) ?? 'matte')
       byFinish.set(drawn, [...(byFinish.get(drawn) ?? []), shown])
     }
-    found = [...byFinish].map(([finish, list]): [Finish, THREE.BufferGeometry] => [finish, list.length > 1 ? mergeGeometries(list) : list[0]])
-    tinted.set(key, found)
-  }
-  return found
+    return [...byFinish].map(([finish, list]): [Finish, THREE.BufferGeometry] => [finish, list.length > 1 ? mergeGeometries(list) : list[0]])
+  })
 }
 
 // The file a plant's model is drawn from, its species' or else its form's: undefined while one it may come from has yet
