@@ -1,4 +1,4 @@
-import type { Action } from '../controls/bindings'
+import { type Action, keyName } from '../controls/bindings'
 import { actionFor, reachedByTab } from '../controls'
 import { bridge, type CellRect } from './bridge'
 import { HOLD_MS, isTap, TAP_SLOP } from './edit'
@@ -90,13 +90,49 @@ export const forInteract = (event: KeyboardEvent) =>
     reachedByTab(event.target)
   )
 
+// The walk keys held down, each remembered as the physical key it is: with Option or Shift down, a key's release
+// reports another character than its press did. He walks a direction until every key held for it is let go.
+export function walkKeys(hero: Pick<Surface, 'press' | 'release'>) {
+  const held = new Map<string, Direction>()
+  const idOf = (event: KeyboardEvent) => event.code || keyName(event.key)
+  return {
+    down(event: KeyboardEvent) {
+      const key = keyOf(event)
+      if (!key || !forHero(event)) return
+      event.preventDefault()
+      held.set(idOf(event), key)
+      hero.press(key)
+    },
+    up(event: KeyboardEvent) {
+      const key = held.get(idOf(event))
+      if (!key) return
+      held.delete(idOf(event))
+      if (![...held.values()].includes(key)) hero.release(key)
+    },
+    // A window that loses focus never hears its keys let go.
+    blur() {
+      held.clear()
+      hero.release()
+    },
+  }
+}
+
 export function createInput(surface: Surface, editing = false) {
   let gesture: Gesture = IDLE
+  const keys = walkKeys(surface)
   const touches = new Map<number, { x: number; y: number }>()
 
   const middle = () => {
     const [a, b] = [...touches.values()]
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) }
+  }
+  // A pinch is measured between the first two fingers down, so it starts over from them whenever that pair changes:
+  // the view stays where it is, and the next move zooms from their spread, not the old pair's.
+  const pinch = (): Gesture => {
+    surface.panEnd(false)
+    const centre = middle()
+    surface.panStart(centre.x, centre.y)
+    return { kind: 'pinch', spread: centre.spread }
   }
   const leave = () => {
     surface.hover(null)
@@ -156,10 +192,7 @@ export function createInput(surface: Surface, editing = false) {
     touches.set(id, { x, y })
     if (touches.size === 2) {
       cancelHeld()
-      if (gesture.kind === 'pan') surface.panEnd(false)
-      const centre = middle()
-      surface.panStart(centre.x, centre.y)
-      gesture = { kind: 'pinch', spread: centre.spread }
+      gesture = pinch()
       return
     }
     if (touches.size > 2) return
@@ -243,7 +276,8 @@ export function createInput(surface: Surface, editing = false) {
     if (!touches.delete(id)) return
     const current = gesture
     if (current.kind === 'pinch') {
-      if (touches.size < 2) {
+      if (touches.size >= 2) gesture = pinch()
+      else {
         gesture = IDLE
         surface.panEnd(false)
       }
@@ -283,16 +317,9 @@ export function createInput(surface: Surface, editing = false) {
       event.preventDefault()
       surface.zoomAt(event.clientX, event.clientY, Math.exp(event.deltaY * 0.0015))
     },
-    keyDown(event: KeyboardEvent) {
-      const key = keyOf(event)
-      if (!key || !forHero(event)) return
-      event.preventDefault()
-      surface.press(key)
-    },
-    keyUp(event: KeyboardEvent) {
-      const key = keyOf(event)
-      if (key) surface.release(key)
-    },
+    keyDown: keys.down,
+    keyUp: keys.up,
+    blur: keys.blur,
     setEditing(on: boolean) {
       if (on === editing) return
       cancelHeld()

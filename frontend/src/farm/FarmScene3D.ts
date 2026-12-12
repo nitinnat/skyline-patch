@@ -2121,7 +2121,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   else scene.open(where.timezone)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
-  const blur = () => scene.release()
+  const { blur } = input
   const menu = (event: Event) => event.preventDefault()
   const listening = new AbortController()
   const { signal } = listening
