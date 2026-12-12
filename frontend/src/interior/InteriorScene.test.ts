@@ -239,6 +239,20 @@ test('the hearth and the loft ladder are built in as the home level reaches them
   expect(triangles()).toBeGreaterThan(before)
 })
 
+test.each([
+  [0, false],
+  [2, false],
+  [3, true],
+  [4, true],
+])('on a warm day at home level %i, a fire burns in the hearth: %s', (level, burning) => {
+  const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: level })
+  scene.setWeather({ ...demoWeatherNow, temperature_f: 75 })
+  run(scene, 3)
+  const fire = stage.scene.children.find((part) => part instanceof THREE.PointLight && part.color.getHex() === 0xff8a3a)
+
+  expect(fire instanceof THREE.PointLight && fire.intensity > 0).toBe(burning)
+})
+
 test('the front walls and the ceiling only cast shadows, and the sun sees them', () => {
   const { stage } = mount()
   const sun = stage.scene.children.find((part) => part instanceof THREE.DirectionalLight)
