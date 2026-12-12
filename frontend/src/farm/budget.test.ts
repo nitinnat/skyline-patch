@@ -28,9 +28,11 @@ import { isLiving, livingModel } from './livingModels'
 import { builtSeasonal, isSeasonal, seasonalModel } from './seasonalModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
+import { loadLandscapeModels } from './landscapeModels'
 import { plantedBeds } from '../test/beds'
 import { treeFiles } from '../test/trees'
 import { decorFiles } from '../test/decor'
+import { landscapingFiles } from '../test/landscaping'
 import { yardFiles } from '../test/yards'
 import { potFiles } from '../test/pots'
 import { catFiles } from '../test/cat'
@@ -174,12 +176,13 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles())
+  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles(), landscapingFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
     loadHeroParts(),
     loadTreeModels(),
     loadDecorModels(),
+    loadLandscapeModels(),
     loadYardModels(),
     loadPotModels(),
     loadCatModel(),
@@ -209,6 +212,10 @@ async function measure(
     else if (isSeasonal(key)) expect(seasonalModel(key), `the ${key} measured is the authored one`).not.toBe(builtSeasonal(key))
     else if (isLiving(key)) expect(animatedModel(key), `the ${key} measured is the authored one`).not.toBe(livingModel(key))
     else expect(stage.scene.getObjectByName(key)?.children[0], `the ${key} measured is the authored one`).toHaveProperty('material', TINT)
+  stage.scene.traverse((part) => {
+    if (part instanceof THREE.InstancedMesh && part.name.startsWith('landscape-') && part.layers.isEnabled(0))
+      expect(Math.min(...part.geometry.getAttribute('color').array), `the ${part.name} measured is the authored one`).toBeLessThan(1)
+  })
   run(20)
   if (react) {
     react(scene)

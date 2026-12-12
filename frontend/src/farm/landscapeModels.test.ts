@@ -1,11 +1,18 @@
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import type { FarmOut, LandscapeTile } from '../api/types'
 import { demoFarm } from '../test/handlers'
+import { serveLandscaping } from '../test/landscaping'
 import { worldLook } from '../world/palette'
 import { only, SEASONS } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
-import { Landscape } from './landscapeModels'
+import { Landscape, LANDSCAPING, loadLandscapeModels } from './landscapeModels'
+
+beforeEach(async () => {
+  serveLandscaping()
+  await loadLandscapeModels()
+})
 
 const tile = (x: number, y: number, kind: string, layer: LandscapeTile['layer'] = 'ground'): LandscapeTile => ({ x, y, layer, kind })
 const row = (kind: string, y: number, from = 20, to = 30, layer: LandscapeTile['layer'] = 'ground') =>
@@ -70,7 +77,7 @@ test('hedges, edging stones, border flowers and scenery plants are instanced, on
       40, // border clumps
       70, // border flowers
       10, // hedges
-      30, // edging stones
+      10, // runs of edging stones
       3, // box balls
       2, // flowering shrubs
       2, // their blossoms
@@ -104,10 +111,69 @@ test('every season dresses it: winter strips the border and the ornamental tree,
   const winter = build(landscaped, 'winter')
   const summer = build(landscaped, 'summer')
 
-  expect(instancedCounts(winter.group).filter((count) => count === 10)).toHaveLength(1)
+  expect(instancedCounts(winter.group).filter((count) => count === 10)).toHaveLength(2)
   expect(instancedCounts(winter.group)).not.toContain(70)
   expect(instancedCounts(summer.group)).toContain(70)
-  expect(instancedCounts(summer.group).filter((count) => count === 10)).toHaveLength(1)
+  expect(instancedCounts(summer.group).filter((count) => count === 10)).toHaveLength(2)
+})
+
+const parts = (group: THREE.Group) => meshes(group).flatMap((mesh) => (mesh instanceof THREE.InstancedMesh && mesh.count ? [mesh] : []))
+const names = (group: THREE.Group) => parts(group).map(({ name }) => name.replace('landscape-', '')).sort()
+const painted = ({ geometry }: THREE.Mesh) => Math.min(...geometry.getAttribute('color').array) < 1
+
+test('each piece is drawn from its file, in the light and shade painted on it', () => {
+  const summer = build(landscaped, 'summer')
+  const winter = build(landscaped, 'winter')
+
+  expect(names(summer.group)).toEqual(['bloom', 'box', 'clump', 'conifer', 'crown', 'edging', 'flower', 'hedge', 'shrub', 'trunk', 'tuft'])
+  expect(names(winter.group)).toEqual(['bare', 'box', 'clump', 'conifer', 'edging', 'hedge', 'trunk', 'twigs'])
+  for (const mesh of [...parts(summer.group), ...parts(winter.group)]) expect(painted(mesh), mesh.name).toBe(true)
+})
+
+test('the evergreens keep their leaves through winter, and the flowering shrub and the ornamental tree stand bare', () => {
+  const autumn = names(build(landscaped, 'autumn').group)
+  const winter = names(build(landscaped, 'winter').group)
+
+  expect(autumn).toEqual(expect.arrayContaining(['shrub', 'crown', 'tuft']))
+  expect(autumn).not.toContain('twigs')
+  expect(winter).toEqual(expect.arrayContaining(['hedge', 'box', 'conifer', 'twigs', 'bare']))
+  expect(winter.filter((name) => ['shrub', 'bloom', 'crown', 'tuft', 'flower'].includes(name))).toEqual([])
+})
+
+test('a landscape whose files cannot be had is built in code, every part still drawn and taking the season as it is', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  vi.spyOn(modelFiles, 'fetch').mockRejectedValue(new TypeError('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await import('./landscapeModels')
+  await fresh.loadLandscapeModels()
+  const landscape = new fresh.Landscape(worldLook(only('summer')))
+  landscape.set(landscaped)
+
+  expect(names(landscape.group)).toEqual(names(build(landscaped).group))
+  for (const mesh of parts(landscape.group)) expect(painted(mesh), mesh.name).toBe(false)
+  landscape.dispose()
+})
+
+test('a file that failed is asked for again by the next load, and drawn from once it arrives', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  const asked = vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) => new Response(new Uint8Array(readFileSync(`public/${path}`))))
+  asked.mockRejectedValueOnce(new TypeError('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await import('./landscapeModels')
+  const hedge = () => {
+    const landscape = new fresh.Landscape(worldLook(only('summer')))
+    landscape.set({ ...demoFarm, landscape: row('hedge', 24, 20, 22, 'edge_n') })
+    return parts(landscape.group)[0]
+  }
+
+  await fresh.loadLandscapeModels()
+  expect(painted(hedge())).toBe(false)
+  await fresh.loadLandscapeModels()
+
+  expect(asked.mock.calls.map(([path]) => path)).toEqual([...LANDSCAPING.map((key) => `models/landscaping/${key}.glb`), 'models/landscaping/hedge.glb'])
+  expect(painted(hedge())).toBe(true)
 })
 
 test('a rebuild frees what the last one made and dispose frees the rest', () => {
