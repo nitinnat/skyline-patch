@@ -68,7 +68,7 @@ function ShelterAll({
   onFold: () => void
 }) {
   const shelter = useShelterAll(events)
-  const plants = `${quests.length === 2 ? 'both' : `all ${quests.length}`} tender plants`
+  const plants = `${quests.length === 2 ? 'both' : `all ${quests.length}`} pots`
   const title = headline?.startsWith('Frost') ? `${headline}: shelter ${plants}` : `Shelter ${plants}`
   return (
     <div

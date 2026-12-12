@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { LogAction } from '../api/types'
@@ -40,13 +40,23 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
   const heading = useId()
   const list = useId()
   const history = usePotHistory(potId)
-  const [all, setAll] = useState(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  // The entries a press revealed, which alone fade in: one that a new entry later pushes past the fold does not.
+  const [revealed, setRevealed] = useState<ReadonlySet<number> | null>(null)
   const entries = history.data ?? []
-  const folds = fold !== undefined && entries.length > fold
-  const shown = folds && !all ? entries.slice(0, fold) : entries
+  const folded = fold === undefined ? 0 : entries.length - fold
+  if (revealed && folded <= 0) setRevealed(null)
+  const shown = folded > 0 && !revealed ? entries.slice(0, fold) : entries
+  // A disclosure that goes while it has focus leaves it on the heading, not lost to the page.
+  const disclosure = useCallback(
+    (node: HTMLButtonElement | null) => () => {
+      if (node === document.activeElement) title.current?.focus()
+    },
+    [],
+  )
   return (
     <section className="grid gap-3 pt-1">
-      <h4 id={heading} className="text-lg font-semibold">
+      <h4 ref={title} id={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
         History
       </h4>
       <ErrorText error={history.error} />
@@ -64,7 +74,7 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
             key={entry.id}
             className={
               'relative grid grid-cols-[1.25rem_1fr] gap-x-3 ' +
-              (fold !== undefined && index >= fold ? 'animate-[fade-in_200ms_var(--ease-out)_both] motion-reduce:animate-none' : '')
+              (revealed?.has(entry.id) ? 'animate-[fade-in_200ms_var(--ease-out)_both] motion-reduce:animate-none' : '')
             }
           >
             {index < shown.length - 1 && (
@@ -96,12 +106,20 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
           </li>
         ))}
       </ol>
-      {folds && (
-        <Button look="ghost" size="sm" aria-expanded={all} aria-controls={list} className="-ml-3 justify-self-start" onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `Show all ${entries.length}`}
+      {folded > 0 && (
+        <Button
+          ref={disclosure}
+          look="ghost"
+          size="sm"
+          aria-expanded={!!revealed}
+          aria-controls={list}
+          className="-ml-3 justify-self-start"
+          onClick={() => setRevealed(revealed ? null : new Set(entries.slice(fold).map(({ id }) => id)))}
+        >
+          {revealed ? 'Show fewer' : `Show ${folded} more`}
           <ChevronIcon
             size={16}
-            className={'transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none ' + (all ? '-rotate-90' : 'rotate-90')}
+            className={'transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none ' + (revealed ? '-rotate-90' : 'rotate-90')}
           />
         </Button>
       )}
