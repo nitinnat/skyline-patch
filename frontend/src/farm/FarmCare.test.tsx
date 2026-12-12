@@ -712,7 +712,7 @@ function frostNight(headline = 'Frost tonight') {
   return served
 }
 
-const allShelter = (headline: string) => `${headline}: shelter both tender plants`
+const allShelter = (headline: string) => `${headline}: shelter both pots`
 
 test('a frost night with two pots to shelter offers one card above the list, for their summed pay', async () => {
   frostNight()
