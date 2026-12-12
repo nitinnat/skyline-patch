@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs'
+import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { planFarm } from '../farm/farmPlan'
-import { demoFarm } from '../test/handlers'
+import { demoFarm, server } from '../test/handlers'
 import { plantedBeds, plantOf, planting } from '../test/beds'
+import { serveModels } from '../test/models'
+import { drawnFreed, freedUnder } from '../test/resources'
 import { SHADOW_ONLY } from '../world/light'
+import { plantModelReady } from '../world/plantModels'
 import { only } from '../world/season'
 import { BED_TRIANGLES, BedModels, bedGhost, FRAME_H, MOONLIT, moonlightAt, moonlit } from './bedModel'
 
@@ -94,6 +99,35 @@ test('an unchanged bed keeps its body between builds, and a changed one is rebui
   expect(again).toBe(first)
   expect(rebuilt).not.toBe(first)
   expect(freed).toBe(true)
+})
+
+test("a bed drawn before its crop's model has loaded is rebuilt from the model once it has, and the stand-in crops freed", async () => {
+  serveModels('models/plants/')
+  server.use(
+    http.get('*/models/plants/kale/growing.glb', () => HttpResponse.arrayBuffer(new Uint8Array(readFileSync('public/models/plants/kale/growing.glb')).buffer)),
+  )
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const kale = { ...plantOf(1, 'lettuce'), name: 'Kale', catalogue_key: 'kale' }
+  farm.beds[0] = { ...bed, plantings: [planting(1, 'lettuce', 0, 0, 8, 4)] }
+  farm.pots = farm.pots.map((pot) => (pot.id === bed.pot_id ? { ...pot, plants: [kale] } : pot))
+  const models = new BedModels()
+  const crops = (model: THREE.Object3D) => model.getObjectByName('bed-crops')?.children.filter((child) => child instanceof THREE.Mesh) ?? []
+  const points = (model: THREE.Object3D) => crops(model).map(({ geometry }) => geometry.attributes.position.count)
+
+  const cold = build(farm, models)
+  models.sweep()
+  const standIn = points(cold)
+  const freed = freedUnder(cold.children[0])
+  await plantModelReady(kale, 'growing')
+  const loaded = build(farm, models)
+  models.sweep()
+
+  expect(points(loaded)).toEqual(points(build(farm)))
+  expect(points(loaded)).not.toEqual(standIn)
+  expect(crops(cold).every(({ geometry }) => freed.has(geometry))).toBe(true)
+  expect(drawnFreed(loaded, freed)).toEqual([])
+  expect(build(farm, models).children[0]).toBe(loaded.children[0])
 })
 
 test('any other pot is left to the pot models', () => {
