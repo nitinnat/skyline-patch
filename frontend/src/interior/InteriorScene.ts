@@ -125,7 +125,7 @@ export class InteriorScene {
   private readonly glows: Glows = {
     shade: keep(new THREE.MeshStandardMaterial({ color: 0xe9d6b4, emissive: 0xffa94d, emissiveIntensity: 0.2, roughness: 0.6, side: THREE.DoubleSide })),
     ember: keep(new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 })),
-    flame: keep(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
+    flame: keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
   }
   private readonly sky: SkyBackdrop
   private readonly overhead = { ...CALM }
@@ -677,7 +677,7 @@ export class InteriorScene {
     this.glows.ember.emissiveIntensity = this.fireOn * 1.8 * flicker
     this.glows.flame.opacity = this.fireOn * 0.85
     this.fixtures.flames?.children.forEach((flame, k) => {
-      flame.scale.y = (0.3 + 0.08 * k) * (still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2))
+      flame.scale.y = still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2)
     })
     this.overhead.cloud = this.look.cloud
     this.overhead.fog = this.look.fog

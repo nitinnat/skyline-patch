@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { geo, tinted } from '../farm/farmModels'
+import { tinted } from '../farm/farmModels'
 import type { Hung } from './furniture'
 import { type InteriorPlan, type Opening, roomOf } from './plan'
 import type { Fixtures, Glows } from './registry'
@@ -49,15 +49,37 @@ const CURTAIN = { living: 0xd9c4a3, kitchen: 0xcbd5c0 }
 
 const hash = (k: number) => Math.abs(Math.sin(k * 127.1) * 43758.5) % 1
 
-// Three tongues of flame over the logs, each scaled about its foot as it flickers.
+// A clump of flame standing on `foot`, which the room scales about it as it flickers.
+function clump(flame: THREE.Mesh, foot: THREE.Vector3) {
+  const pivot = new THREE.Group()
+  pivot.position.copy(foot)
+  pivot.add(flame)
+  return pivot
+}
+
+// Three tongues of flame over the logs.
 function flames(glows: Glows, x: number) {
   const group = new THREE.Group()
-  const cone = geo('flame', () => new THREE.ConeGeometry(0.075, 1, 8).translate(0, 0.5, 0))
-  for (const [dx, h] of [[-0.1, 0.36], [0.08, 0.44], [0.2, 0.28]] as const) {
+  const cone = tinted('flame', 0xffa040, () => new THREE.ConeGeometry(0.075, 1, 8).translate(0, 0.5, 0))
+  for (const [dx, h] of [[-0.1, 0.3], [0.08, 0.38], [0.2, 0.46]] as const) {
     const flame = new THREE.Mesh(cone, glows.flame)
-    flame.position.set(x + dx, 0.24, 0.44)
-    flame.scale.set(1, h, 1)
-    group.add(flame)
+    flame.scale.y = h
+    group.add(clump(flame, new THREE.Vector3(x + dx, 0.24, 0.44)))
+  }
+  return group
+}
+
+// The hearth's authored flames, each clump standing on the middle of its lowest point.
+function authoredFlames(parts: Map<string, THREE.BufferGeometry>, glows: Glows) {
+  const group = new THREE.Group()
+  for (const [name, geometry] of parts) {
+    if (!name.startsWith('Hearth_Flame')) continue
+    geometry.computeBoundingBox()
+    const box = geometry.boundingBox ?? new THREE.Box3()
+    const foot = box.getCenter(new THREE.Vector3()).setY(box.min.y)
+    const flame = new THREE.Mesh(geometry, glows.flame)
+    flame.position.copy(foot).negate()
+    group.add(clump(flame, foot))
   }
   return group
 }
@@ -247,7 +269,7 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed
     if (opening.kind === 'window' && opening.side !== 'south' && !dressed.includes(opening)) curtains(group, f, opening)
   return {
     group,
-    flames: level >= 3 ? flames(glows, 3.5) : null,
+    flames: level < 3 ? null : parts ? authoredFlames(parts, glows) : flames(glows, 3.5),
     lamps: [new THREE.Vector3(3.5, 2.1, 0.9), new THREE.Vector3(10.9, 2.2, 1.0)],
     fire: new THREE.Vector3(3.5, 0.5, level >= 3 ? 0.9 : 1.0),
     blocked: [

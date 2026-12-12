@@ -36,8 +36,8 @@ def handled(color, p):
 
 # The fittings built into a room, in the room's own frame: x along its north wall, y up from the floor, z out from that
 # wall towards the camera, with the plan's origin at its north-west corner. `Body` is drawn matte, `Gloss` glazed, `Lamp`
-# is a shade the game lights at dusk and `Ember` the bed of a fire. Parts made while a `layer` is set are the fittings of
-# one home level, which the game shows or hides whole.
+# is a shade the game lights at dusk, `Ember` the bed of a fire and each `Flame<n>` a clump of its flames that flickers
+# on its own. Parts made while a `layer` is set are the fittings of one home level, which the game shows or hides whole.
 class Room(decor.Piece):
     def surface(self, vertices, faces, colors, part="Body", smooth=False, weather=True):
         if weather and part in ("Body", "Gloss"):
