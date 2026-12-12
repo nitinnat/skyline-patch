@@ -66,11 +66,14 @@ def sheltered_spans(
     return tuple(spans)
 
 
-async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, weather: Weather) -> list[PotFacts]:
+async def load_pot_facts(
+    session: AsyncSession, garden: Garden, today: date, weather: Weather, growth: bool = True
+) -> list[PotFacts]:
     """Every date is a garden date and none is after `today`. A plant's growth outlook runs from the day its stage
     was last set, else the day it was planted; indoors the weather outside does not slow it. Outdoors it grows
     through every day of weather the garden has stored, and a day with none grows as the garden's typical weather
-    for it allows, once the garden has any weather to go on."""
+    for it allows, once the garden has any weather to go on. A reader with no use for the growth outlooks leaves
+    them out with `growth`."""
 
     def day_of(at: datetime) -> date:
         return min(garden_today(garden.timezone, at), today)
@@ -112,7 +115,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
     }
 
     started = await planting_starts(session, garden)
-    recorded = await stored_days(session, garden, date.min, today) | weather
+    recorded = await stored_days(session, garden, date.min, today) | weather if growth else {}
     typical = typical_means(recorded, garden.latitude) if recorded else None
 
     def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
@@ -159,7 +162,7 @@ async def load_pot_facts(session: AsyncSession, garden: Garden, today: date, wea
                     last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
                     light=plant.care_profile.light,
                     noticed=noticed.get(plant.id),
-                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS),
+                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS) if growth else None,
                     sprouts_on=sprouts.get(plant.id),
                 )
                 for plant in pot.plants

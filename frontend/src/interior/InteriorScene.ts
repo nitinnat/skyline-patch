@@ -675,7 +675,7 @@ export class InteriorScene {
   }
 
   dispose() {
-    this.plants.resolve()
+    this.plants.dispose()
     this.resize.disconnect()
     this.walker.dispose()
     this.walker.body.removeFromParent()

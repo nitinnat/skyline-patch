@@ -17,7 +17,7 @@ from tests.fakes import HERB_LOOK, OWNERS_PLANTS
 D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
-         "expected": None, "expected_footing": None, **HERB_LOOK}
+         "expected": None, "expected_footing": None, "harvest": None, "harvest_ends": False, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
          "check_back": False}
@@ -251,7 +251,7 @@ async def test_pot_with_no_plants(client, session, pot):
 async def test_weather_cache_is_kept_when_no_quest_is_written(client, session, garden):
     await today(client)
 
-    assert await session.scalar(select(func.count()).select_from(WeatherDay)) == 34
+    assert await session.scalar(select(func.count()).select_from(WeatherDay)) == 37
 
 
 async def test_two_devices_at_once_make_one_set_of_quests(client, session, pot, monkeypatch):

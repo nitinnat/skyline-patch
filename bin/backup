@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Writes the running garden to one archive under backups/: a pg_dump of the database, the photos, and a manifest with
+# the schema revision, the counts and a checksum of each part. Host: bash 3.2, Docker Compose, jq and shasum. The
+# archive holds the owner's garden, so it and its folder are readable by the owner only. Nothing leaves the laptop.
+set -euo pipefail
+umask 077
+
+usage() {
+  cat <<'USAGE' >&2
+Usage: bin/backup [--dev] [--keep N]
+  --dev      back up the development stack (garden-dev) instead of the game
+  --keep N   afterwards, delete this stack's own archives beyond the newest N; without it nothing is deleted
+USAGE
+  exit 1
+}
+
+# shellcheck source=bin/garden-stack.sh
+source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
+
+keep="" tag="" dev=""
+while (($#)); do
+  case $1 in
+    --dev) dev=1 ;;
+    --keep)
+      keep=${2:-}
+      [[ $keep =~ ^[1-9][0-9]*$ ]] || usage
+      shift
+      ;;
+    # bin/restore --replace: kept apart from the nightly archives, so --keep never counts or deletes it.
+    --pre-restore) tag=pre-restore- ;;
+    *) usage ;;
+  esac
+  shift
+done
+target_stack "$dev"
+
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+archive=$backup_dir/$project-$tag$stamp.tar
+[[ ! -e $archive ]] || die "$archive already exists. Nothing was written."
+
+stage=$(mktemp -d)
+# bash 3.2 exits 0 from an unset variable once an EXIT trap is set, and bin/restore trusts this script's exit status
+# for the copy it takes before overwriting, so success is said outright, never assumed.
+written=""
+trap 'rm -rf "$stage" "$archive.partial"; [[ -n $written ]] || exit 1' EXIT
+
+read_garden_state garden || die "The garden's state could not be read. Nothing was written."
+revision=$revision_now plants=$plants_now care_logs=$care_logs_now
+dc exec -T postgres pg_dump -U garden -Fc garden >"$stage/garden.dump"
+dc exec -T backend tar -C /data/media --exclude=./.incoming --exclude='./.outgoing*' -cf - . >"$stage/media.tar"
+if ! read_garden_state garden || [[ "$revision_now $plants_now $care_logs_now" != "$revision $plants $care_logs" ]]; then
+  die "The garden changed while it was being backed up. Nothing was written; run it again."
+fi
+photos=$(media_tar_files "$stage/media.tar")
+dump_sum=$(sha256 "$stage/garden.dump")
+media_sum=$(sha256 "$stage/media.tar")
+
+jq -n \
+  --argjson format "$archive_format" --arg project "$project" --arg created_at "$stamp" --arg revision "$revision" \
+  --argjson plants "$plants" --argjson care_logs "$care_logs" --argjson photo_files "$photos" \
+  --arg dump "$dump_sum" --arg media "$media_sum" \
+  '{format: $format, project: $project, created_at: $created_at, alembic_revision: $revision,
+    counts: {plants: $plants, care_logs: $care_logs, photo_files: $photo_files},
+    sha256: {"garden.dump": $dump, "media.tar": $media}}' >"$stage/manifest.json"
+
+mkdir -p "$backup_dir"
+COPYFILE_DISABLE=1 tar -C "$stage" -cf "$archive.partial" manifest.json garden.dump media.tar
+mv "$archive.partial" "$archive"
+written=1
+size=$(du -h "$archive" | cut -f1 | tr -d ' ')
+echo "$archive ($size): $plants plants, $care_logs care log rows, $photos photos, revision $revision"
+
+if [[ -n $keep ]]; then
+  archives=("$backup_dir/$project"-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.tar)
+  for ((i = 0; i < ${#archives[@]} - keep; i++)); do
+    rm -- "${archives[i]}"
+    echo "Removed ${archives[i]}"
+  done
+fi

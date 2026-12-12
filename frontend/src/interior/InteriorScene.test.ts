@@ -1,10 +1,14 @@
+import { readFileSync } from 'node:fs'
+import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { bridge } from '../farm/bridge'
-import { demoFarm, demoGreenhouseFarm, demoWeatherNow } from '../test/handlers'
-import { drawnFreed, freedUnder } from '../test/resources'
+import { demoFarm, demoGreenhouseFarm, demoWeatherNow, server } from '../test/handlers'
+import { serveModels } from '../test/models'
+import { drawnFreed, freedUnder, resourcesOf } from '../test/resources'
 import type { Stage } from '../world'
+import { authoredParts, plantModelReady } from '../world/plantModels'
 import { InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
@@ -406,6 +410,36 @@ test('the cottage rooms show their indoor pots on the sill, on a stand or on the
 
   expect(potAt(stage, 101)).toEqual(new THREE.Vector3(0.24, 1.1, 2.5))
   expect(potAt(stage, 102)).toEqual(new THREE.Vector3(1.5, 0.05, 5.5))
+  expect(potAt(stage, 103)).toEqual(new THREE.Vector3(14 - 0.24, 1.1, 2.5))
+})
+
+test('a houseplant drawn before its model has loaded is drawn from the model on the next frame, once, and its stand-in is freed', async () => {
+  const file = 'models/plants/marble-queen-pothos/growing.glb'
+  serveModels(file)
+  server.use(http.get(`*/${file}`, () => HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/${file}`)).buffer)))
+  const farm = structuredClone(demoFarm)
+  farm.indoor_pots = farm.indoor_pots.slice(2)
+  const [plant] = farm.indoor_pots[0].plants
+  plant.catalogue_key = 'marble-queen-pothos'
+  const { scene, stage } = mount(farm)
+  const cold = scene.plants.group
+  const freed = freedUnder(cold)
+  const drawn = () => [...resourcesOf(stage.scene.getObjectByName('plant-marble-queen-pothos') ?? stage.scene)]
+  const authored = () => authoredParts(plant, plant.stage, 'leaf')?.parts[0][1]
+  expect(authored()).toBeUndefined()
+
+  await plantModelReady(plant, plant.stage)
+  expect(scene.plants.group).toBe(cold)
+  scene.tick(1 / 30)
+  const loaded = scene.plants.group
+  scene.tick(1 / 30)
+
+  expect(loaded).not.toBe(cold)
+  expect(scene.plants.group).toBe(loaded)
+  expect(cold.parent).toBeNull()
+  expect(drawn()).toContain(authored())
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, freed)).toEqual([])
   expect(potAt(stage, 103)).toEqual(new THREE.Vector3(14 - 0.24, 1.1, 2.5))
 })
 

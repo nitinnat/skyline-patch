@@ -51,6 +51,7 @@ import type {
   Town,
   UpgradeHomeOut,
   WaterIn,
+  Outlook,
   WeatherNow,
   WrapUp,
 } from './types'
@@ -119,6 +120,7 @@ export const api = {
   townAt: (lat: number, lon: number) =>
     json<Town | null>(`/town?${new URLSearchParams({ lat: String(lat), lon: String(lon) })}`),
   weatherNow: () => json<WeatherNow>('/weather/now'),
+  outlook: () => json<Outlook>('/outlook'),
   createArea: (body: AreaCreate) => send<Area>('POST', '/areas', body),
   updateArea: (id: number, body: AreaPatch) => send<Area>('PATCH', `/areas/${id}`, body),
   deleteArea: (id: number) => remove(`/areas/${id}`),
@@ -142,7 +144,7 @@ export const api = {
   getJournal: (plantId: number) => json<Journal>(`/plants/${plantId}/journal`),
   lookCloser: (plantId: number, symptom: Symptom) =>
     send<SymptomOut>('POST', `/plants/${plantId}/symptoms`, { symptom }),
-  pickPlant: (plantId: number) => json<PickedOut>(`/plants/${plantId}/picked`, { method: 'POST' }),
+  pickPlant: (plantId: number, lot: boolean) => send<PickedOut>('POST', `/plants/${plantId}/picked`, { lot }),
   markJournalSeen: (plantId: number) => request(`/plants/${plantId}/journal/seen`, { method: 'POST' }),
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),

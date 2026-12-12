@@ -3,11 +3,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
 
+from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_of
 from app.farm.catalogue import unlocked_between
 from app.garden.growth_model import Footing
 from app.garden.schemas import Note, Out, PlantLook, Progress
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
+from app.quests.outlook import NoteKind
+from app.weather.conditions import Condition
 
 
 class GardenToday(Out):
@@ -22,6 +25,23 @@ class WeatherToday(Out):
     wind_gust_mph: float
 
 
+class OutlookNote(Out):
+    kind: NoteKind
+    text: str
+
+
+class OutlookDay(WeatherToday):
+    """`sky` is null when the forecast did not say."""
+
+    day: date
+    sky: Condition | None
+    notes: list[OutlookNote]
+
+
+class OutlookOut(BaseModel):
+    days: list[OutlookDay]
+
+
 class PlantToday(PlantLook):
     id: int
     name: str
@@ -30,6 +50,14 @@ class PlantToday(PlantLook):
     profile_id: int = Field(validation_alias="care_profile_id")
     expected: str | None = None
     expected_footing: Footing | None = None
+
+    @computed_field
+    def harvest(self) -> Harvest | None:
+        return harvest_of(self.category, self.catalogue_key)
+
+    @computed_field
+    def harvest_ends(self) -> bool:
+        return ends_with_harvest(self.category, self.catalogue_key)
 
 
 class PotToday(Out):
