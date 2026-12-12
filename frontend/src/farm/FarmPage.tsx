@@ -588,6 +588,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               quests={today.data.quests}
               day={today.data.day}
               timezone={garden.timezone}
+              greenhouse={farm.layout.greenhouse !== null}
               {...held}
               {...events}
               onClose={() => dispatch({ type: 'close', kind: 'pot' })}

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FarmBed } from '../api/types'
 import { planting } from '../test/beds'
-import { blockIn, blockOf, findCrops, IDLE, keyStep, type Plan, planStep, plantsIn, refusal, shiftAnchor, shrinkRefusal, spacingLabel } from './squares'
+import { blockIn, blockOf, coldAdvice, findCrops, IDLE, keyStep, type Plan, planStep, plantsIn, refusal, shiftAnchor, shrinkRefusal, spacingLabel } from './squares'
 
 const bed: FarmBed = {
   decoration_id: 1, pot_id: 2, area_id: 3, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4,
@@ -145,4 +145,39 @@ test('a Shift step never cuts a block below the size its crop needs, but may gro
   expect(shiftAnchor(bed, grown, { x: 2, y: 2 }, { x: 2, y: 3 }, 3)).toEqual({ x: 0, y: 0 })
   expect(shiftAnchor(bed, short, { x: 2, y: 1 }, { x: 2, y: 2 }, 3)).toEqual({ x: 3, y: 0 })
   expect(shiftAnchor(bed, short, { x: 2, y: 1 }, { x: 2, y: 0 }, 3)).toBeNull()
+})
+
+const tomato = { name: 'Tomato', min_temp_f: 50 }
+const cold = { key: 'tomato', day: '2026-01-18', temp_min_f: 39.2 }
+const out = { sheltered: false, greenhouse: false }
+
+test('a crop the coldest night ahead goes below the limit of is told which night, how cold and how far below', () => {
+  expect(coldAdvice(tomato, cold, '2026-01-15', out)).toBe(
+    "Sunday may dip to about 39°F, 11°F below Tomato's 50°F limit. Frost cover may help.",
+  )
+})
+
+test('tonight and tomorrow are named as such, as the Shelter quest reads them', () => {
+  expect(coldAdvice(tomato, { ...cold, day: '2026-01-15', temp_min_f: 44 }, '2026-01-15', out)).toBe(
+    "Tonight may dip to about 44°F, 6°F below Tomato's 50°F limit. Frost cover may help.",
+  )
+  expect(coldAdvice(tomato, { ...cold, day: '2026-01-16' }, '2026-01-15', out)).toMatch(/^Tomorrow may dip/)
+})
+
+test('the gap is taken from the rounded low, so the two figures always add up to the limit', () => {
+  expect(coldAdvice(tomato, { ...cold, temp_min_f: 39.5 }, '2026-01-15', out)).toMatch(/about 40°F, 10°F below Tomato's 50°F limit/)
+  expect(coldAdvice(tomato, { ...cold, temp_min_f: 49.5 }, '2026-01-15', out)).toMatch(/about 50°F, just below Tomato's 50°F limit/)
+})
+
+test('a greenhouse tray is offered only once the greenhouse is built, and a bed under its cover is told the cover is on', () => {
+  expect(coldAdvice(tomato, cold, '2026-01-15', { sheltered: false, greenhouse: true })).toMatch(
+    /limit\. Frost cover may help, or start it in a greenhouse tray\.$/,
+  )
+  expect(coldAdvice(tomato, cold, '2026-01-15', { sheltered: true, greenhouse: true })).toMatch(
+    /limit\. The bed's frost cover is on, and may help\.$/,
+  )
+})
+
+test('a crop the outlook does not name, from a missing forecast or nights above its limit, gets no advice', () => {
+  expect(coldAdvice(tomato, undefined, '2026-01-15', out)).toBeNull()
 })
