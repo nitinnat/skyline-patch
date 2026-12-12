@@ -60,6 +60,15 @@ Leave ==
   /\ called' = (scene # "farm")
   /\ act' = [type |-> "leave"]
 
+\* The page takes back what asked him out: Arrange is switched off again, or the decoration is put down, before the
+\* walk out has begun. He stays where he is going.
+Stay ==
+  /\ \/ scene = "entering" /\ then = "farm" /\ then' = "none" /\ UNCHANGED settle
+     \/ settle = "farm" /\ settle' = "lift" /\ UNCHANGED then
+  /\ called' = FALSE
+  /\ UNCHANGED <<scene, where, live, dark, fading, errand>>
+  /\ act' = [type |-> "stay"]
+
 \* The page says a piece of furniture is to be placed. It says so again whenever the piece turns, which can be
 \* mid-fade. While he is walking into another building, or out of any, the walk to the cottage waits for the swap.
 \* In the cottage, or on his way into it, it calls off a walk out that has not begun.
@@ -97,7 +106,7 @@ Settle ==
      ELSE Fade("leaving", where) /\ then' = (IF settle = "cottage" THEN "cottage" ELSE "none")
   /\ act' = [type |-> "timer"]
 
-Next == Leave \/ Furnish \/ Faded \/ Settle \/ \E building \in Buildings : Enter(building)
+Next == Leave \/ Stay \/ Furnish \/ Faded \/ Settle \/ \E building \in Buildings : Enter(building)
 
 Spec == Init /\ [][Next]_vars
 

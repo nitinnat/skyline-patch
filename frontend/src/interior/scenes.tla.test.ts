@@ -26,7 +26,7 @@ type State = {
   then: 'none' | 'cottage' | 'farm'
 }
 
-type Action = { type: 'leave' | 'furnish' | 'timer' } | { type: 'enter'; to: InteriorKey }
+type Action = { type: 'leave' | 'stay' | 'furnish' | 'timer' } | { type: 'enter'; to: InteriorKey }
 
 const graph = loadGraph<State, Action>('src/interior/scenes.tla.json')
 
@@ -87,7 +87,8 @@ function view(path: Action[]): State {
 
   for (const action of path) {
     if (action.type === 'enter') bridge.emit('enter-building', action.to)
-    else if (action.type === 'leave') bridge.emit('leave-building', null)
+    else if (action.type === 'leave') bridge.emit('set-edit-mode', true)
+    else if (action.type === 'stay') bridge.emit('set-edit-mode', false)
     else if (action.type === 'furnish') bridge.emit('set-furnish-mode', { id: 1, turns: 0, at: null })
     else vi.advanceTimersToNextTimer()
   }

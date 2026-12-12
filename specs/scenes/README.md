@@ -1,6 +1,6 @@
 # Scenes
 
-Models where the game is: `sceneStep` in `frontend/src/interior/scenes.ts`, and `startWorld` in `frontend/src/farm/world.ts`, which runs one scene at a time and fades between them. Checked with three buildings (cottage, shed, shop): 40 states.
+Models where the game is: `sceneStep` in `frontend/src/interior/scenes.ts`, and `startWorld` in `frontend/src/farm/world.ts`, which runs one scene at a time and fades between them. Checked with three buildings (cottage, shed, shop): 46 states.
 
 ## What is modelled
 
@@ -12,11 +12,13 @@ Models where the game is: `sceneStep` in `frontend/src/interior/scenes.ts`, and 
   - `settle`: the short timer after a swap, which lifts the veil or takes the queued walk on.
   - `then`: the walk queued for after the swap, to the cottage or back out to the farm. Placing furniture from the shed or the shop walks him out and then on into the cottage. If he is still walking into the shed or the shop, he arrives first and then does the same. A walk out asked for while he is walking in waits until he has arrived.
 - What the owner and the page can do at any moment, mid-fade included: walk in, walk out (also Arrange and placing a decoration, which send the same event), and ask to place furniture. The page repeats that last one whenever the piece turns. Of a walk out and furniture to place, the one asked for last wins: each calls off the other's queued walk.
+- The page taking a walk out back before it has begun: Arrange switched off again, or the decoration put down, while he is still walking in. He then stays inside.
 
 Two history variables serve the properties and are left out of the exported graph. `errand`: furniture is to be placed and he is not in the cottage yet. `called`: he was asked out to the farm and is not there yet.
 
 ## What is left out
 
+- A lost WebGL context. The world tells the page when one is not restored in time, and the page starts a new world.
 - The clock. A timer is pending or it is not. The world never has both timers pending, which the spec checks as `OneTimer`.
 - The scenes themselves, the doorstep he comes out on, and what the world replays to a new scene (weather, ground, view inset).
 - The `veiled` message to the page and its own timer.

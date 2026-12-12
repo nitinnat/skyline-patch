@@ -1,8 +1,10 @@
 import * as THREE from 'three'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-// Renderers that draw nothing and say what became of them.
+// Renderers that draw nothing and say what became of them, what they were asked to draw, and at what pixel ratio.
 const renderers: { disposed: boolean; lost: boolean }[] = []
+const draws: unknown[][] = []
+const ratios: number[] = []
 vi.mock('three', async (actual) => {
   const three = await actual<typeof THREE>()
   return {
@@ -14,9 +16,13 @@ vi.mock('three', async (actual) => {
       constructor() {
         renderers.push(this.state)
       }
-      setPixelRatio() {}
+      setPixelRatio(ratio: number) {
+        ratios.push(ratio)
+      }
       setSize() {}
-      render() {}
+      render(...drawn: unknown[]) {
+        draws.push(drawn)
+      }
       dispose() {
         this.state.disposed = true
       }
@@ -33,6 +39,14 @@ vi.mock('three', async (actual) => {
 
 const { createStage, createTheatre } = await import('./stage')
 const PLACE = { latitude: 40, longitude: -100 }
+const sized = () => {
+  const canvas = document.createElement('canvas')
+  Object.defineProperties(canvas, { clientWidth: { value: 400 }, clientHeight: { value: 300 } })
+  return canvas
+}
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
 
 test('the scenes of one theatre play on its one renderer, which a stage that ends leaves running', () => {
   const theatre = createTheatre(document.createElement('canvas'))
@@ -71,4 +85,84 @@ test('a stage made on its own takes its renderer with it', () => {
   stage.dispose()
 
   expect(renderers.slice(made)).toEqual([{ disposed: true, lost: true }])
+})
+
+test('a lost context stops the drawing; restored, the scene has a fresh environment map and is drawn as before', () => {
+  const canvas = sized()
+  const heard = { lost: vi.fn(), restored: vi.fn() }
+  const theatre = createTheatre(canvas, heard)
+  const stage = theatre.stage(PLACE)
+  vi.advanceTimersToNextFrame()
+  const shown = draws.at(-1)
+  const baked = stage.scene.environment
+
+  const lost = new Event('webglcontextlost', { cancelable: true })
+  canvas.dispatchEvent(lost)
+  const drawn = draws.length
+  stage.invalidate()
+  vi.advanceTimersToNextFrame()
+  expect(lost.defaultPrevented).toBe(true)
+  expect(heard.lost).toHaveBeenCalledOnce()
+  expect(draws).toHaveLength(drawn)
+
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  vi.advanceTimersToNextFrame()
+  expect(heard.restored).toHaveBeenCalledOnce()
+  expect(stage.scene.environment).toBeInstanceOf(THREE.Texture)
+  expect(stage.scene.environment).not.toBe(baked)
+  expect(draws).toHaveLength(drawn + 1)
+  expect(draws.at(-1)).toEqual(shown)
+
+  stage.dispose()
+  theatre.dispose()
+})
+
+test('a context that is not restored leaves the theatre dark: nothing is drawn, on this stage or the next', () => {
+  const canvas = sized()
+  const lost = vi.fn()
+  const theatre = createTheatre(canvas, { lost })
+  const farm = theatre.stage(PLACE)
+  vi.advanceTimersToNextFrame()
+  canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+  const drawn = draws.length
+
+  farm.dispose()
+  const cottage = theatre.stage(PLACE)
+  cottage.onTick(() => {})
+  vi.advanceTimersToNextFrame()
+
+  expect(lost).toHaveBeenCalledOnce()
+  expect(draws).toHaveLength(drawn)
+  cottage.dispose()
+  theatre.dispose()
+})
+
+test('a stage that has ended draws nothing more, whatever still asks it to', () => {
+  const theatre = createTheatre(sized())
+  const stage = theatre.stage(PLACE)
+  vi.advanceTimersToNextFrame()
+  stage.dispose()
+  const drawn = draws.length
+
+  stage.invalidate()
+  stage.onTick(() => {})
+  stage.setSky({ cloud: 1, fog: 0, flash: 0 })
+  vi.advanceTimersToNextFrame()
+
+  expect(draws).toHaveLength(drawn)
+  theatre.dispose()
+})
+
+test('each stage takes the pixel ratio the window has when it starts, not the one the page loaded with', () => {
+  const theatre = createTheatre(sized())
+  vi.stubGlobal('devicePixelRatio', 1)
+  theatre.stage(PLACE).dispose()
+  expect(ratios.at(-1)).toBe(1)
+
+  vi.stubGlobal('devicePixelRatio', 3)
+  theatre.stage(PLACE).dispose()
+  expect(ratios.at(-1)).toBe(2)
+
+  vi.unstubAllGlobals()
+  theatre.dispose()
 })

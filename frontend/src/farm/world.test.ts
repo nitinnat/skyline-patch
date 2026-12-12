@@ -5,7 +5,7 @@ import { only } from '../world/season'
 import { createTheatre } from '../world/stage'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
-import { FADE_MS, startWorld } from './world'
+import { FADE_MS, RESTORE_MS, startWorld } from './world'
 
 const stopFarm = vi.fn()
 const stopInterior = vi.fn()
@@ -261,7 +261,7 @@ test('every scene of a visit plays in the one theatre, on its one canvas, until 
   bridge.emit('leave-building', null)
   vi.advanceTimersByTime(FADE_MS)
 
-  expect(createTheatre).toHaveBeenCalledExactlyOnceWith(parent.querySelector('canvas'))
+  expect(createTheatre).toHaveBeenCalledExactlyOnceWith(parent.querySelector('canvas'), expect.anything())
   expect(vi.mocked(startFarm).mock.calls.map(([stage]) => stage)).toEqual([theatre, theatre])
   expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, 'cottage', demoFarm, WHERE, expect.anything())
   expect(parent.querySelectorAll('canvas')).toHaveLength(1)
@@ -270,6 +270,70 @@ test('every scene of a visit plays in the one theatre, on its one canvas, until 
   stop()
   stop = () => {}
   expect(theatre.dispose).toHaveBeenCalledOnce()
+})
+
+test('a context lost and not soon restored is told to the page, and a restore, however late, is told too', () => {
+  world()
+  const lost = vi.fn()
+  offs.push(bridge.on('scene-lost', lost))
+  const [, context] = vi.mocked(createTheatre).mock.calls[0]
+
+  context?.lost?.()
+  vi.advanceTimersByTime(RESTORE_MS - 1)
+  expect(lost).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(lost).toHaveBeenCalledExactlyOnceWith(true)
+
+  context?.restored?.()
+  expect(lost).toHaveBeenLastCalledWith(false)
+})
+
+test('a context restored in time, or a world stopped while it waits, never tells the page it was lost', () => {
+  world()
+  const lost = vi.fn()
+  offs.push(bridge.on('scene-lost', lost))
+  const [, context] = vi.mocked(createTheatre).mock.calls[0]
+
+  context?.lost?.()
+  vi.advanceTimersByTime(RESTORE_MS - 1)
+  context?.restored?.()
+  context?.lost?.()
+  stop()
+  stop = () => {}
+  vi.advanceTimersByTime(RESTORE_MS * 2)
+
+  expect(lost.mock.calls).toEqual([[false]])
+})
+
+test.each([
+  ['Arrange', (on: boolean) => bridge.emit('set-edit-mode', on)],
+  ['A decoration to place', (on: boolean) => bridge.emit('set-place-mode', on ? { id: 4, at: null, turns: 0 } : null)],
+])('%s switched on and off again while he is walking in leaves him inside', (_, set) => {
+  const { veil } = world()
+  bridge.emit('enter-building', 'shed')
+  vi.advanceTimersByTime(100)
+
+  set(true)
+  set(false)
+  vi.advanceTimersByTime(FADE_MS - 100 + 30)
+
+  expect(veil().style.opacity).toBe('0')
+  vi.advanceTimersByTime(FADE_MS * 2)
+  expect(stopInterior).not.toHaveBeenCalled()
+  expect(startFarm).toHaveBeenCalledOnce()
+})
+
+test('Arrange switched off while a decoration is still to be placed keeps the walk out', () => {
+  world()
+  bridge.emit('enter-building', 'shed')
+  vi.advanceTimersByTime(100)
+
+  bridge.emit('set-edit-mode', true)
+  bridge.emit('set-place-mode', { id: 4, at: null, turns: 0 })
+  bridge.emit('set-edit-mode', false)
+  vi.advanceTimersByTime(FADE_MS + 30 + FADE_MS)
+
+  expect(startFarm).toHaveBeenCalledTimes(2)
 })
 
 test('stopping the world stops the running scene and removes the veil', () => {
