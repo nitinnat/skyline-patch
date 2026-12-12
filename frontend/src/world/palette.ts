@@ -127,9 +127,9 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
   },
   winter: {
     ...SUMMER,
-    grass: [0x6f8a4a, 0xa89a52, 0xc89a5a],
+    grass: [0x5e8452, 0x7a8e5a, 0x92a064],
     worn: 0xb8a272,
-    wild: [0x9a6e3e, 0xb48a4e, 0xcfae6e],
+    wild: [0x8c7648, 0xa68e56, 0xc0a66e],
     shrub: 0x5e8068,
     hedge: [0x2f5a40, 0x3c6a4a],
     border: [],
