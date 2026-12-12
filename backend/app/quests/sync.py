@@ -16,7 +16,7 @@ from app.clock import garden_today
 from app.garden.climate import typical_means
 from app.garden.deps import LIVE_PLANTS
 from app.garden.growth_model import Outlook, outlook
-from app.garden.service import lock_quests
+from app.garden.service import lock_quest_writes, lock_quests
 from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
@@ -37,7 +37,6 @@ SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN
 RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back")
 # Pots out of the weather: in a cottage room, or in a greenhouse seed tray.
 UNDER_GLASS = (AreaKind.indoor, AreaKind.nursery)
-QUESTS_LOCK = 2
 
 
 @dataclass(frozen=True)
@@ -206,7 +205,7 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     weather = await get_weather(session, garden, now, http)
     pots = await load_pot_facts(session, garden, today, weather)
     drafts = with_beds(generate_quests(pots, weather, today), pots, await bed_facts(session, garden), weather, today)
-    await session.execute(select(func.pg_advisory_xact_lock(QUESTS_LOCK, garden.id)))
+    await lock_quest_writes(session, garden.id)
     await lock_quests(session, Quest.garden_id == garden.id, or_(Quest.status == QuestStatus.open, Quest.day == today))
     removed = select(Plant.id).where(Plant.removed_at.is_not(None))
     expired = await session.execute(

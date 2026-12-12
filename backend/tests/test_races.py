@@ -8,7 +8,8 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.farm import service as farm_service
-from app.garden import router
+from app.garden import router, service
+from app.garden.service import lock_quest_writes
 from app.models import (
     Area,
     CareLog,
@@ -415,6 +416,42 @@ async def test_finishing_a_quest_while_its_pot_is_removed_never_deadlocks(
 
     assert (removed.status_code, completed.status_code) == (204, 409)
     assert await session.scalar(select(Garden.coins)) == 0
+
+
+async def test_removing_a_pot_while_a_sync_reopens_its_quest_never_deadlocks(
+    client, session, garden, pot, plant, frosty_http, monkeypatch
+):
+    protect = next(q for q in (await client.get("/api/today")).json()["quests"] if q["kind"] == "protect")
+    await session.execute(update(Quest).where(Quest.kind != QuestKind.water).values(status=QuestStatus.expired))
+    await session.commit()
+    held = Held(monkeypatch, "lock_quests", service)
+
+    # Only Water is open. A sync holds the pot's quests and reopens its Protect. The removal takes the pot and waits for
+    # that sync, then pauses with the quests it locked. A second sync, which locks Protect before Water, starts until
+    # it waits, and then the removal expires the pot's open quests, the reopened Protect among them.
+    async with AsyncSession(session.bind) as first_sync:
+        await lock_quest_writes(first_sync, garden.id)
+        await first_sync.execute(
+            select(Quest.id).where(Quest.pot_id == pot.id).order_by(Quest.kind, Quest.id).with_for_update()
+        )
+        await first_sync.execute(update(Quest).where(Quest.id == protect["id"]).values(status=QuestStatus.open))
+        removing = asyncio.create_task(client.delete(f"/api/pots/{pot.id}"))
+        await blocked_or_done(session, removing)
+        await first_sync.commit()
+    try:
+        async with asyncio.timeout(5):
+            await held.taken.wait()
+        syncing = asyncio.create_task(client.get("/api/today"))
+        await blocked_or_done(session, syncing)
+    finally:
+        held.release.set()
+    async with asyncio.timeout(10):
+        removed, synced = await removing, await syncing
+
+    assert (removed.status_code, synced.status_code) == (204, 200)
+    await client.get("/api/today")
+    open_quests = select(func.count()).select_from(Quest).where(Quest.status == QuestStatus.open)
+    assert await session.scalar(open_quests.where(Quest.pot_id == pot.id)) == 0
 
 
 async def test_watering_a_pot_removed_while_it_waited_is_a_404(client, session, garden, pot, plant, monkeypatch):

@@ -29,10 +29,29 @@ Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then f
 - Answering them all, `answer_all` (Shelter them all and Watered them all): several answers in one transaction. It locks the pots in id order, then each open quest, and answers each through `answer_quest` and `close_and_pay`, so each row takes the spec's `Answer` and `Pay` steps, and they all commit together. A second call finds the rows done and answers nothing.
 - A quest retargeted to another plant after its plant is removed.
 - The pot lock that `complete_quest` takes before the quest lock. It orders answers against removing the pot. The spec's quest lock stands for both.
-- `sync` as a transaction. It is one atomic step here. In the app it reads first, then syncs write one at a time behind an advisory lock, and a request answering a quest may hold its row while a sync waits for it. The model's single quest lock leaves out the order in which one transaction takes several rows, so the app keeps one order instead: every statement that locks several quest rows takes them by pot, kind and id. `sync` locks every row it may write that way before writing (`lock_quests`), answering them all locks the pots by id and then their quests by pot, and removing pots does the same. `test_races.py` plays a sync against Watered them all with a bed as the lowest pot, which deadlocked while the sync locked rows in the order the rules listed them.
+- `sync` as a transaction. It is one atomic step here. In the app it reads first, then syncs write one at a time behind an advisory lock, and a request answering a quest may hold its row while a sync waits for it. The model's single quest lock leaves out the order in which one transaction takes several rows, so the app keeps the lock order below instead.
 - Rollbacks. A request that takes a lock commits.
 - Experience, which is paid with the coins by the same statement, and the other things coins buy. They lower the balance with the same guarded `UPDATE`, `spend` in `backend/app/farm/purchases.py`.
 - One buy delivered twice. Here every buy is wanted; `specs/purchases` models the repeats.
+
+## Lock order
+
+Every transaction takes its locks in this order, skipping the ones it does not need, so no two transactions wait on each other.
+
+| # | Lock | Taken by |
+|---|---|---|
+| 1 | Weather advisory lock `(1, garden)` | a forecast refresh, and moving the garden |
+| 2 | Area row | removing an area, placing a pot in it |
+| 3 | Pot rows, by id | every action on a pot, answering them all, removing pots |
+| 4 | Plant rows | planting, removing plants, removing pots |
+| 5 | Quest write advisory lock `(2, garden)` | `sync`, and removing pots |
+| 6 | Quest rows, by pot, kind and id (`lock_quests`) | `sync`, answering quests, removing pots |
+| 7 | Garden row | paying, spending, moving the garden |
+
+- **Several quest rows are locked in one statement, then written.** `sync` locks every row it may write (open, or today's) and answering them all locks one kind's open quests by pot. A statement that then writes by a predicate can find a row that a sync opened or added after the lock, and lock it out of order. So whoever does that holds the quest write lock (5) from before its lock until its commit: `sync`, and `remove_pots`, which expires its pots' open quests. Answering them all writes exactly the rows it locked, so it needs no such lock.
+- **The quest write lock comes after the pots.** `sync` takes no pot, plant or area lock: its inserts take only KEY SHARE on the pots, plants and garden they reference, which no writer of those rows conflicts with. So a sync holding (5) waits only on quest rows, and their holders wait only on the garden row.
+- **Paths that never touch quest rows.** Pot moves, bed resizes and plantings, putting a bed away, sowing trays, potting up and the store lock an area, pots, plants or the garden row, in the order above, and no quest row.
+- **Checks.** `test_races.py` plays a sync against Watered them all with a bed as the lowest pot, which deadlocked while the sync locked rows in the order the rules listed them, and a pot removal against two syncs that reopen its Protect, which deadlocked while `remove_pots` expired its quests without the quest write lock.
 
 ## Invariants
 

@@ -7,12 +7,11 @@ from app.catalogue.harvest import Harvest, ends_with_harvest, growth_of, harvest
 from app.farm.catalogue import unlocked_between
 from app.garden.growth_model import Footing
 from app.garden.schemas import Note, Out, PlantLook, Progress
+from app.ids import RowId
 from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
 from app.quests.outlook import NoteKind
 from app.weather.conditions import Condition
-
-RowId = Annotated[int, Field(gt=0, le=2**31 - 1)]
 
 
 class GardenToday(Out):

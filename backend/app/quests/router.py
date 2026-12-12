@@ -6,7 +6,7 @@ from datetime import date, datetime
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, Path, Query, UploadFile
+from fastapi import APIRouter, Depends, Query, UploadFile
 from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,7 @@ from app.clock import garden_today
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
+from app.ids import RowId
 from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.actions import add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
@@ -23,7 +24,7 @@ from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, RowId, TodayOut, WaterAllIn, WaterIn,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn, WaterIn,
     WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
@@ -148,7 +149,7 @@ async def read_outlook(
 
 @router.post("/pots/{pot_id}/water", response_model=ActionOut)
 async def water(
-    pot_id: Annotated[RowId, Path()],
+    pot_id: RowId,
     body: WaterIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
@@ -193,7 +194,7 @@ async def water_all(
 
 @router.post("/quests/{quest_id}/complete", response_model=ActionOut)
 async def complete(
-    quest_id: Annotated[RowId, Path()],
+    quest_id: RowId,
     body: CompleteIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),

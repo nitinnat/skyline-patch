@@ -178,7 +178,7 @@ async def delete_area(
     await keep_bed(session, area)
     area.removed_at = now
     logger.info("[remove_area] area=%s", area.id)
-    await remove_pots(session, Pot.area_id == area.id, now)
+    await remove_pots(session, garden, Pot.area_id == area.id, now)
     await reconcile_decorations(session, garden)
     await session.commit()
 
@@ -269,11 +269,14 @@ async def create_plantings(
 
 @router.delete("/pots/{pot_id}", status_code=204)
 async def delete_pot(
-    pot: Pot = Depends(get_pot), session: AsyncSession = Depends(get_session), now: datetime = Depends(get_now)
+    pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
 ) -> None:
     await keep_bed_pot(session, pot)
     await lock_pot(session, pot.id)
-    await remove_pots(session, Pot.id == pot.id, now)
+    await remove_pots(session, garden, Pot.id == pot.id, now)
     await session.commit()
 
 
