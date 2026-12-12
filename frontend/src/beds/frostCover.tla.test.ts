@@ -19,6 +19,7 @@ const FULL = 2
 const POT = 1
 const TUNNEL: Tunnel = { length: 8, span: 4, rim: 1, soil: 0.8, top: 2, across: false }
 const EARLY_S = 0.1
+const MID_S = 0.001
 const LATE_S = 10
 
 type State = { mode: 'unseen' | 'off' | 'covering' | 'on' | 'uncovering'; shown: number; reduced: boolean }
@@ -50,8 +51,9 @@ function view({ reduced, path }: Run): State {
     else if (action.type === 'sweep') build()
     else if (action.type === 'motion') motion.reduced = action.reduced
     else if (action.type === 'finish') frame(LATE_S)
-    // The spec has no clock: part way along, a frame either moves nothing it can see or is the finish.
-    else if (shown() !== 1) frame(EARLY_S)
+    // The spec has no clock: part way along, a frame either moves nothing it can see or is the finish. So a frame
+    // part way along comes too soon after the roll began to end it, however short a roll turned round has become.
+    else frame(shown() === 1 ? MID_S : EARLY_S)
   }
   const state = { shown: shown(), reduced: motion.reduced }
   const rolling = motion.steps.size
@@ -77,9 +79,11 @@ test('a frost cover takes every step the spec allows, to the same state, and ign
     start: ({ reduced }): Run => ({ reduced, path: [] }),
     step: (run, action) => ({ ...run, path: [...run.path, action] }),
     view,
+    routes: 3,
   })
 
   expect(replayed.states).toBe(18)
+  expect(replayed.replayed).toBeGreaterThan(40)
   expect(replayed.transitions).toBeGreaterThan(70)
   expect(replayed.ignored).toBeGreaterThan(20)
 })

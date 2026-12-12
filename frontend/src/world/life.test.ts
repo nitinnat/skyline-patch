@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { expect, test, vi } from 'vitest'
+import { assert, expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
 import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
@@ -9,6 +9,15 @@ import { acquireVisitor } from './visitorModels'
 import { type Body, VISITORS } from './visitors'
 
 const after = (seconds: number) => runMotion(now() + seconds)
+
+// Everything under `root` that a frame would draw.
+const drawable = (root: THREE.Object3D) => {
+  const found: THREE.Mesh[] = []
+  root.traverseVisible((part) => {
+    if (part instanceof THREE.Mesh) found.push(part)
+  })
+  return found
+}
 
 const visitorModels = (found = true) =>
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
@@ -54,22 +63,23 @@ test('a plant pops in from small and ends at its own scale', () => {
 test('a splash adds droplets for a moment and then cleans up', () => {
   const scene = new THREE.Scene()
   playWaterSplash(scene, new THREE.Vector3(1, 0.4, 2))
-  expect(scene.children.length).toBe(3)
+  expect(drawable(scene).some((part) => part instanceof THREE.InstancedMesh)).toBe(true)
   after(0.3)
-  expect(scene.children.length).toBe(3)
+  expect(drawable(scene).length).toBeGreaterThan(1)
   after(2)
-  expect(scene.children.length).toBe(0)
+  expect(scene.children).toEqual([])
 })
 
 test('a splash throws drops big and bright enough to read at the zoom of a laptop', () => {
   const scene = new THREE.Scene()
   playWaterSplash(scene, new THREE.Vector3(1, 0.4, 2))
   after(0.3)
-  const drops = scene.children.find((child): child is THREE.InstancedMesh => child instanceof THREE.InstancedMesh)
+  const drops = drawable(scene).find((part): part is THREE.InstancedMesh => part instanceof THREE.InstancedMesh)
+  assert(drops, 'the splash has no drops')
   const shape = new THREE.Matrix4()
-  drops?.getMatrixAt(0, shape)
+  drops.getMatrixAt(0, shape)
   const scale = new THREE.Vector3().setFromMatrixScale(shape)
-  const material = drops?.material
+  const material = drops.material
   expect(scale.x).toBeGreaterThan(0.09)
   expect(material instanceof THREE.MeshStandardMaterial && material.emissiveIntensity).toBeGreaterThan(0.5)
 })
@@ -80,7 +90,7 @@ test('a popped marker sparkles, then leaves its parent', async () => {
   marker.scale.setScalar(1.4)
   pot.add(marker)
   const done = popMarker(marker)
-  expect(pot.children.length).toBe(2)
+  expect(drawable(pot)).toHaveLength(1)
   after(0.1)
   expect(marker.scale.x).toBeGreaterThan(1.4)
   after(1)
@@ -91,13 +101,14 @@ test('a popped marker sparkles, then leaves its parent', async () => {
 
 test('a level burst sparkles around the hero and then cleans up', () => {
   const hero = new THREE.Group()
-  hero.add(new THREE.Group())
+  const body = new THREE.Group()
+  hero.add(body)
   playLevelBurst(hero)
-  expect(hero.children.length).toBe(2)
+  expect(drawable(hero).length).toBeGreaterThan(0)
   after(0.5)
-  expect(hero.children.length).toBe(2)
+  expect(drawable(hero).length).toBeGreaterThan(0)
   after(2)
-  expect(hero.children.length).toBe(1)
+  expect(hero.children).toEqual([body])
 })
 
 test('wildlife draws its creatures on the motion runner and leaves nothing behind when disposed', async () => {

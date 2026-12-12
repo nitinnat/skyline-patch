@@ -268,30 +268,34 @@ test('with reduced motion the view jumps back to where it was after the last vis
 })
 
 test('a pan, a zoom or Find me during a visit makes the view the player\'s: nothing is restored after it', () => {
-  const interrupts: [string, (cam: FarmCamera) => void][] = [
+  const hero = { x: 10, z: 28 }
+  // A pan leaves the view where the player put it; a zoom and Find me keep it on the hero.
+  const interrupts: [string, (cam: FarmCamera) => void, FarmCamera['mode']['kind']][] = [
     ['pan', (cam) => {
       cam.panStart(195, 300)
       cam.panMove(195, 400)
       cam.panEnd(false)
-    }],
-    ['zoom', (cam) => cam.zoomAt(195, 422, 0.8, false)],
-    ['find me', (cam) => cam.findHero()],
+    }, 'free'],
+    ['zoom', (cam) => cam.zoomAt(195, 422, 0.8, false), 'follow'],
+    ['find me', (cam) => cam.findHero(), 'follow'],
   ]
-  for (const [, interrupt] of interrupts) {
+  for (const [name, interrupt, kind] of interrupts) {
     const { cam } = camera()
     const before = at(cam)
     cam.visit(POT, HERO_TALL, HERO, false)
-    walking(cam, 2, HERO, { x: 10, z: 28 })
+    walking(cam, 2, HERO, hero)
     interrupt(cam)
-    run(cam, 1, { frozen: false, hero: { x: 10, z: 28 } })
+    run(cam, 1, { frozen: false, hero })
     const mine = at(cam)
 
     cam.endVisits(false)
-    run(cam, 4, { frozen: false, hero: { x: 10, z: 28 } })
+    run(cam, 4, { frozen: false, hero })
 
-    expect(cam.mode.kind).not.toBe('glide')
-    expect(Math.hypot(cam.focus.x - before.focus.x, cam.focus.z - before.focus.z)).toBeGreaterThan(1)
-    if (cam.mode.kind === 'free') expect(at(cam)).toEqual(mine)
+    expect(cam.mode.kind, name).toBe(kind)
+    expect(Math.hypot(cam.focus.x - before.focus.x, cam.focus.z - before.focus.z), name).toBeGreaterThan(1)
+    const ends = kind === 'free' ? mine.focus : hero
+    expect(Math.hypot(cam.focus.x - ends.x, cam.focus.z - ends.z), name).toBeLessThan(0.001)
+    if (kind === 'free') expect(cam.distance, name).toBe(mine.distance)
   }
 })
 

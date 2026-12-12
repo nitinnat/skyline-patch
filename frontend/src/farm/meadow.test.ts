@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { freeForDecoration } from './grid'
@@ -128,15 +128,23 @@ test('land for sale grows a wild meadow: tall grass everywhere, flowers in drift
 
 test('the wild meadow takes its own colours, not the lawn\'s, and winter buries the lawn tufts', () => {
   const tiles = Array.from({ length: 100 }, (_, i) => ({ x: i % 10, y: Math.floor(i / 10) }))
-  const colours = (look: ReturnType<typeof worldLook>) => {
+  // Each blade of tall grass: its colour, and the colour the lawn would have on the same spot.
+  const blades = (look: ReturnType<typeof worldLook>) => {
     const meadow = buildMeadow(overgrowthPlan(tiles), look, 1)
-    const tall = meadow.meshes.find((mesh) => mesh.count === tiles.length * 3)
-    const colour = new THREE.Color()
-    tall?.getColorAt(0, colour)
+    const tall = meadow.meshes.find(({ name }) => name === 'meadow-tall')
+    assert(tall, 'the overgrowth draws no tall grass')
+    const matrix = new THREE.Matrix4()
+    const found = Array.from({ length: tall.count }, (_, i) => {
+      const colour = new THREE.Color()
+      tall.getColorAt(i, colour)
+      tall.getMatrixAt(i, matrix)
+      const { x, z } = new THREE.Vector3().setFromMatrixPosition(matrix)
+      return { colour, lawn: grassAt(x, z, look.grass, new THREE.Color()) }
+    })
     meadow.dispose()
-    return colour
+    return found
   }
-  const lawn = grassAt(0, 0, summer.grass, new THREE.Color())
+  const apart = (a: THREE.Color, b: THREE.Color) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b)
   const height = (look: ReturnType<typeof worldLook>) => {
     const meadow = buildMeadow(meadowPlan(demoFarm), look)
     const matrix = new THREE.Matrix4()
@@ -145,8 +153,10 @@ test('the wild meadow takes its own colours, not the lawn\'s, and winter buries 
     return new THREE.Vector3().setFromMatrixScale(matrix).y
   }
 
-  expect(colours(summer).equals(lawn)).toBe(false)
-  const straw = colours(worldLook(only('winter')))
-  expect(straw.r).toBeGreaterThan(straw.g * 0.95)
+  const grown = blades(summer)
+  expect(grown).toHaveLength(tiles.length * 3)
+  expect(grown.filter(({ colour, lawn }) => apart(colour, lawn) < 0.02)).toEqual([])
+  const straw = blades(worldLook(only('winter')))
+  expect(straw.filter(({ colour }) => colour.r <= colour.g * 0.95)).toEqual([])
   expect(height(worldLook(only('winter')))).toBeLessThan(height(summer) * 0.6)
 })

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fakeAudioContext } from '../test/audioContext'
 import { createEngine } from './engine'
 import { createSettings } from './settings'
 
@@ -16,7 +17,21 @@ const settingsWith = (saved: object = {}) => {
 
 const gesture = () => window.dispatchEvent(new Event('pointerdown'))
 
+const tab = (hidden: boolean) => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden)
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+function playing(saved: object = {}) {
+  vi.useFakeTimers()
+  const audio = fakeAudioContext()
+  const settings = settingsWith(saved)
+  return { ...audio, settings, engine: createEngine(settings, () => audio.ctx) }
+}
+
 afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -64,5 +79,92 @@ describe('audio engine', () => {
     createEngine(settings, make)
     settings.set({ volume: 0.3 })
     expect(make).not.toHaveBeenCalled()
+  })
+
+  it('the first gesture resumes the new context', () => {
+    const { fake } = playing()
+    gesture()
+    expect(fake.state).toBe('running')
+  })
+
+  it('a sound starts a source at the present moment', () => {
+    const { engine, fake, started } = playing()
+    gesture()
+    fake.currentTime = 12
+    const before = started.length
+    engine.play('coin')
+    const sources = started.slice(before)
+    expect(sources.length).toBeGreaterThan(0)
+    expect(Math.min(...sources)).toBeGreaterThanOrEqual(12)
+    expect(Math.min(...sources)).toBeLessThan(12.1)
+  })
+
+  it('a sound asked for twice within a few milliseconds plays once', () => {
+    const { engine, started } = playing()
+    gesture()
+    engine.play('tap')
+    const once = started.length
+    engine.play('tap')
+    expect(started.length).toBe(once)
+    vi.advanceTimersByTime(40)
+    engine.play('tap')
+    expect(started.length).toBeGreaterThan(once)
+  })
+
+  it('a muted player hears nothing, and no sound starts while the tab is hidden', () => {
+    const { engine, settings, started } = playing()
+    gesture()
+    settings.set({ muted: true })
+    const before = started.length
+    engine.play('coin')
+    expect(started.length).toBe(before)
+
+    settings.set({ muted: false })
+    tab(true)
+    engine.play('coin')
+    expect(started.length).toBe(before)
+  })
+
+  it('muting suspends the context after its fade, and unmuting resumes it', () => {
+    const { fake, settings } = playing()
+    gesture()
+    settings.set({ muted: true })
+    expect(fake.state).toBe('running')
+    vi.advanceTimersByTime(250)
+    expect(fake.state).toBe('suspended')
+
+    settings.set({ muted: false })
+    expect(fake.state).toBe('running')
+  })
+
+  it('a mute taken back during its fade never suspends the context', () => {
+    const { fake, settings } = playing()
+    gesture()
+    settings.set({ muted: true })
+    settings.set({ muted: false })
+    vi.advanceTimersByTime(250)
+    expect(fake.suspended).toBe(0)
+  })
+
+  it('hiding the tab suspends the context after the music fades, and coming back resumes it', () => {
+    const { fake } = playing()
+    gesture()
+    tab(true)
+    expect(fake.state).toBe('running')
+    vi.advanceTimersByTime(1100)
+    expect(fake.state).toBe('suspended')
+
+    tab(false)
+    expect(fake.state).toBe('running')
+  })
+
+  it('coming back to the tab while muted leaves the context suspended', () => {
+    const { fake, settings } = playing()
+    gesture()
+    settings.set({ muted: true })
+    tab(true)
+    vi.advanceTimersByTime(1100)
+    tab(false)
+    expect(fake.state).toBe('suspended')
   })
 })

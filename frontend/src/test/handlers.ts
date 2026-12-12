@@ -1,6 +1,19 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
+  AccessOut,
+  Area,
+  CodeLeft,
+  Decoration,
+  Furniture,
+  LandBought,
+  Landscaped,
+  PickedOut,
+  PlantChanged,
+  Pot,
+  Sighting,
+  UpgradeHomeOut,
+  BuyPieceOut,
   Postcard,
   ActionOut,
   BuyOut,
@@ -943,8 +956,17 @@ const [demoPlant] = demoPot.plants
 const [placed, stored] = demoFarm.decorations
 const [placedPiece, , , storedPiece] = demoFarm.furniture
 const noContent = () => new HttpResponse(null, { status: 204 })
+const idOf = ({ id }: { id?: string | readonly string[] }) => Number(id)
 
+// As the backend's gate does, the default answers refuse an API request the game's own client did not make. A thing
+// asked for by id comes back under that id, and one placed comes back where the request put it, so a test sees what
+// the client sent.
 export const handlers = [
+  http.all('/api/*', ({ request }) =>
+    request.headers.get('X-Garden-Request') === '1'
+      ? undefined
+      : HttpResponse.json({ detail: 'Requests must come from the game.' }, { status: 403 }),
+  ),
   http.get('*/models/visitors/:file', () => new HttpResponse(null, { status: 404 })),
   http.get(/\/models\/plants\//, () => new HttpResponse(null, { status: 404 })),
   http.get('/api/garden', () => HttpResponse.json(demoGarden)),
@@ -952,21 +974,23 @@ export const handlers = [
   http.patch('/api/garden', () => HttpResponse.json(demoGarden)),
   http.get('/api/geocode', () => HttpResponse.json(demoPlaces)),
   http.post('/api/areas', () => HttpResponse.json(demoArea, { status: 201 })),
-  http.patch('/api/areas/:id', () => HttpResponse.json(demoArea)),
+  http.patch('/api/areas/:id', ({ params }) => HttpResponse.json({ ...demoArea, id: idOf(params) } satisfies Area)),
   http.delete('/api/areas/:id', noContent),
   http.post('/api/areas/:id/pots', () => HttpResponse.json(demoPot, { status: 201 })),
-  http.patch('/api/pots/:id', () => HttpResponse.json(demoPot)),
+  http.patch('/api/pots/:id', ({ params }) => HttpResponse.json({ ...demoPot, id: idOf(params) } satisfies Pot)),
   http.delete('/api/pots/:id', noContent),
   http.post('/api/pots/:id/plants', () => HttpResponse.json(demoPlant, { status: 201 })),
   http.post('/api/areas/:id/plantings', () => HttpResponse.json([demoPot], { status: 201 })),
   http.get('/api/catalogue', () => HttpResponse.json(demoCatalogue)),
   http.get('/api/plant-search', () => HttpResponse.json(demoOnline)),
-  http.patch('/api/plants/:id', () => HttpResponse.json({ ...demoPlant, milestone: null })),
+  http.patch('/api/plants/:id', ({ params }) =>
+    HttpResponse.json({ ...demoPlant, id: idOf(params), milestone: null } satisfies PlantChanged),
+  ),
   http.post('/api/plants/:id/picked', () =>
-    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, message: 'Basil: 4 picked.' }),
+    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, message: 'Basil: 4 picked.' } satisfies PickedOut),
   ),
   http.delete('/api/plants/:id', noContent),
-  http.patch('/api/care-profiles/:id', () => HttpResponse.json(demoProfile)),
+  http.patch('/api/care-profiles/:id', ({ params }) => HttpResponse.json({ ...demoProfile, id: idOf(params) } satisfies CareProfile)),
   http.get('/api/today', () => HttpResponse.json(demoToday)),
   http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction)),
   http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)),
@@ -981,23 +1005,33 @@ export const handlers = [
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
-  http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 })),
-  http.post('/api/farm/land/:key', ({ params }) => HttpResponse.json({ coins: 100, key: params.key })),
-  http.post('/api/farm/landscape', () => HttpResponse.json({ coins: 90, spent: 10 })),
-  http.post('/api/farm/decorations/:id/place', () => HttpResponse.json(placed)),
-  http.post('/api/farm/decorations/:id/store', () => HttpResponse.json(stored)),
-  http.post('/api/farm/furniture/buy', () => HttpResponse.json({ coins: 20, furniture: storedPiece })),
-  http.post('/api/farm/furniture/:id/place', () => HttpResponse.json(placedPiece)),
-  http.post('/api/farm/furniture/:id/store', () => HttpResponse.json(storedPiece)),
-  http.get('/api/farm/sightings', () => HttpResponse.json([])),
+  http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 } satisfies UpgradeHomeOut)),
+  http.post('/api/farm/land/:key', ({ params }) => HttpResponse.json({ coins: 100, key: String(params.key) } satisfies LandBought)),
+  http.post('/api/farm/landscape', () => HttpResponse.json({ coins: 90, spent: 10 } satisfies Landscaped)),
+  http.post<{ id: string }, Pick<Decoration, 'x' | 'y' | 'turns'>>('/api/farm/decorations/:id/place', async ({ params, request }) => {
+    const { x, y, turns } = await request.json()
+    return HttpResponse.json({ ...placed, id: idOf(params), x, y, turns } satisfies Decoration)
+  }),
+  http.post('/api/farm/decorations/:id/store', ({ params }) =>
+    HttpResponse.json({ ...stored, id: idOf(params), x: null, y: null } satisfies Decoration),
+  ),
+  http.post('/api/farm/furniture/buy', () => HttpResponse.json({ coins: 20, furniture: storedPiece } satisfies BuyPieceOut)),
+  http.post<{ id: string }, Pick<Furniture, 'interior' | 'x' | 'y' | 'turns'>>('/api/farm/furniture/:id/place', async ({ params, request }) => {
+    const { interior, x, y, turns } = await request.json()
+    return HttpResponse.json({ ...placedPiece, id: idOf(params), interior, x, y, turns } satisfies Furniture)
+  }),
+  http.post('/api/farm/furniture/:id/store', ({ params }) =>
+    HttpResponse.json({ ...storedPiece, id: idOf(params), interior: null, x: null, y: null } satisfies Furniture),
+  ),
+  http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
-    HttpResponse.json({ kind: params.kind, first_seen_at: '2026-01-15T18:00:00Z' }),
+    HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
-  http.get('/api/pairing', () => HttpResponse.json({ access: 'local' })),
-  http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' }, { status: 201 })),
+  http.get('/api/pairing', () => HttpResponse.json({ access: 'local' } satisfies AccessOut)),
+  http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' } satisfies AccessOut, { status: 201 })),
   http.post('/api/pairing/codes', () => HttpResponse.json(demoCode, { status: 201 })),
-  http.get('/api/pairing/codes/:id', () => HttpResponse.json({ expires_in: 300, code_works: true })),
+  http.get('/api/pairing/codes/:id', () => HttpResponse.json({ expires_in: 300, code_works: true } satisfies CodeLeft)),
   http.get('/api/pairing/phone', () => HttpResponse.json(demoPhoneSetup)),
   http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
   http.delete('/api/pairing/devices/:id', noContent),

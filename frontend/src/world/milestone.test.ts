@@ -11,7 +11,14 @@ test.each(['first_flower', 'first_fruit'] as const)('a %s hops the plant, shower
   plant.scale.setScalar(1.2)
   pot.add(plant)
   playMilestone(plant, kind)
-  expect(pot.children.length).toBe(2)
+  const shower = () => {
+    const pieces: THREE.Object3D[] = []
+    pot.traverseVisible((part) => {
+      if (part instanceof THREE.InstancedMesh) pieces.push(part)
+    })
+    return pieces
+  }
+  expect(shower()).toHaveLength(1)
   after(0.1)
   expect(plant.scale.y).not.toBeCloseTo(1.2)
   after(2)
