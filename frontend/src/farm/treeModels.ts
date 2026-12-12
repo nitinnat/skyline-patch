@@ -5,11 +5,12 @@ import { modelFiles } from '../world/modelFiles'
 
 // The authored trees, built by `assets/trees/rebuild.sh`: a file a kind, holding a mesh for each variant in each look,
 // a coarser `light` one of each, which stands in the woods off the map and casts the shadow of the full one on it, and
-// a `far` one, the full one less every face the camera never sees, which the map draws zoomed out.
+// for each look with a crown of leaves a `far` one, the full one less every face the crown hides from the camera, which
+// the map draws zoomed out.
 export const TREE_KINDS = {
-  broadleaf: { variants: 3, looks: ['summer', 'spring', 'autumn', 'bare'] },
-  conifer: { variants: 3, looks: ['evergreen'] },
-  fruit_tree: { variants: 2, looks: ['leaf', 'blossom', 'fruit', 'bare'] },
+  broadleaf: { variants: 3, looks: ['summer', 'spring', 'autumn', 'bare'], crowns: ['summer', 'spring', 'autumn'] },
+  conifer: { variants: 3, looks: ['evergreen'], crowns: [] },
+  fruit_tree: { variants: 2, looks: ['leaf', 'blossom', 'fruit', 'bare'], crowns: ['leaf', 'blossom', 'fruit'] },
 } as const
 
 export type TreeKind = keyof typeof TREE_KINDS
@@ -18,9 +19,11 @@ export type TreeLook<K extends TreeKind> = (typeof TREE_KINDS)[K]['looks'][numbe
 export const treeKey = <K extends TreeKind>(kind: K, variant: number, look: TreeLook<K>) => `${kind}/${variant + 1}-${look}`
 
 export const treeKeys = () =>
-  Object.entries(TREE_KINDS).flatMap(([kind, { variants, looks }]) =>
+  Object.entries(TREE_KINDS).flatMap(([kind, { variants, looks, crowns }]) =>
     Array.from({ length: variants }, (_, variant) => variant).flatMap((variant) =>
-      looks.flatMap((look) => ['', '-light', '-far'].map((detail) => `${kind}/${variant + 1}-${look}${detail}`)),
+      looks.flatMap((look) =>
+        ['', '-light', ...(new Set<string>(crowns).has(look) ? ['-far'] : [])].map((detail) => `${kind}/${variant + 1}-${look}${detail}`),
+      ),
     ),
   )
 

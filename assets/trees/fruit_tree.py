@@ -57,4 +57,4 @@ def fruit_tree(variant, look, light, far=False):
 
 export("fruit_tree", [(f"{variant}-{look}{'-light' if light else ''}", fruit_tree(variant, look, light))
                       for variant in VARIANTS for look in LOOKS for light in (False, True)]
-       + [(f"{variant}-{look}-far", fruit_tree(variant, look, False, True)) for variant in VARIANTS for look in LOOKS])
+       + [(f"{variant}-{look}-far", fruit_tree(variant, look, False, True)) for variant in VARIANTS for look in LOOKS if look != "bare"])

@@ -106,16 +106,18 @@ test('the trees on the map cast their shadows from their light versions and the 
   }
 })
 
-test.each(SEASONS)('in %s every tree on the map has a far version in its place and the woods off it have none', (season) => {
+test.each(SEASONS)('in %s every crowned tree on the map has a far version in its place and no other tree has one', (season) => {
   const { land } = planted(season)
   const shown = drawn(land).filter(({ layers }) => layers.mask === 1 << NEAR_ONLY)
+  const trees = drawn(land).filter(({ name }) => /^(tree|fruit-tree)-/.test(name) && !/-(shadow|far)$/.test(name))
 
   expect(shown.map(({ name }) => name).sort()).toEqual(
-    drawn(land)
-      .filter(({ name }) => /^(tree|fruit-tree)-/.test(name) && !name.endsWith('-shadow') && !name.endsWith('-far'))
+    trees
       .map(({ name }) => name)
+      .filter((name) => !/conifer|bare/.test(name))
       .sort(),
   )
+  expect(trees.filter((mesh) => !shown.includes(mesh)).every(({ layers }) => layers.mask === 1)).toBe(true)
   for (const mesh of shown) {
     const far = land.getObjectByName(`${mesh.name}-far`)
     if (!(far instanceof THREE.InstancedMesh)) throw new Error(`${mesh.name} has no far version`)
@@ -123,7 +125,7 @@ test.each(SEASONS)('in %s every tree on the map has a far version in its place a
     for (const part of ['instanceMatrix', 'instanceColor', 'count', 'material'] as const) expect(far[part], `${mesh.name} ${part}`).toBe(mesh[part])
     expect(far.castShadow).toBe(false)
   }
-  expect(drawn(land).filter(({ name }) => name.startsWith('woods-') && name.endsWith('-far'))).toEqual([])
+  expect(drawn(land).filter(({ name }) => name.endsWith('-far')).length).toBe(shown.length)
 })
 
 test('freeing the land frees its trees, their instances and their materials', () => {

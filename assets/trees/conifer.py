@@ -64,10 +64,10 @@ def whorl(tree, rand, centre, radius, droop, boughs, tone, shoulder, missing=Non
     tree.sheet(points, faces, normals, tones)
 
 
-def conifer(variant, light, far=False):
+def conifer(variant, light):
     spec = VARIANTS[variant]
     rand = random.Random(variant * 7)
-    tree = Tree(variant * 50 + light, far)
+    tree = Tree(variant * 50 + light)
     top, tiers = spec["top"], spec["tiers"]
     crook = spec.get("crook", 0)
 
@@ -98,7 +98,6 @@ def trees():
     for variant in VARIANTS:
         yield f"{variant}-evergreen", conifer(variant, False)
         yield f"{variant}-evergreen-light", conifer(variant, True)
-        yield f"{variant}-evergreen-far", conifer(variant, False, True)
 
 
 export("conifer", trees())

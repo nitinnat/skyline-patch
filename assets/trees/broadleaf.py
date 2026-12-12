@@ -35,10 +35,10 @@ def wood_of(tree, wood, light, seconds, twigs):
             tree.limb(path, radii, sides=3)
 
 
-def bare(variant, light, far=False):
+def bare(variant, light):
     spec = VARIANTS[variant]
     wood = grow(variant, **{k: v for k, v in spec.items() if k != "puff"})
-    tree = Tree(variant * 100 + light, far)
+    tree = Tree(variant * 100 + light)
     wood_of(tree, wood, light, True, True)
     return tree
 
@@ -77,7 +77,6 @@ def trees():
             yield f"{variant}-bare{suffix}", bare(variant, light)
         for look in LOOKS:
             yield f"{variant}-{look}-far", leafy(variant, look, False, True)
-        yield f"{variant}-bare-far", bare(variant, False, True)
 
 
 export("broadleaf", trees())

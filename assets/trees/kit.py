@@ -1,6 +1,6 @@
 import os
 import random
-from math import acos, cos, pi, sin, sqrt, tau
+from math import acos, ceil, cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy
@@ -99,12 +99,15 @@ BARK = [linear(rgb(c)) for c in ("483a31", "6a5747", "8b7662")]
 # bring it to the surface.
 BURIED = .97
 # The farm camera looks down from a fixed tilt and the trees stand turned every way, so it sees a tree from every side
-# and, at the corners of the widest screen, from 28 to 70 degrees above the ground. These directions go wider, for the
+# and, at the corners of screens up to 21:9, from 28 to 70 degrees above the ground. These directions go wider, for the
 # stretch each tree is given, every 5 degrees up and 7.5 round.
 SIGHTS = numpy.array([tuple(direction(tau * k / 48, pi / 180 * lift)) for lift in range(20, 80, 5) for k in range(48)])
 # The share of a lobe's size its lumpy faces always cover: a ball's faces come no nearer its centre than .816 of its
-# points, and a lobe's points no nearer than .93 of its size.
-SOLID = .76
+# points, and a lobe's points no nearer than .93 of its size, so .759 of it.
+SOLID = .75
+# The farthest any point of a face lies from the nearest point `hidden` tries on it, in metres: under a pixel at the
+# zoom the far trees show from.
+CLEAR = .02
 
 
 # One tree: wood painted in its own colours and foliage painted as light and shade for the game to tint. A vertex's
@@ -271,22 +274,35 @@ class Tree:
         middles = [(a + b) / 2 for a, b in zip(corners, corners[1:] + corners[:1])]
         return corners + middles + [sum(corners, Vector()) / len(corners)]
 
-    # The faces the crown hides from every direction the camera looks from: no ray from any point sampled on them
-    # towards the camera gets out without passing through the solid core of a lobe.
+    # Points spread over a face so that every point of it lies within CLEAR of one: a triangle's points all lie within
+    # its longest side over sqrt(3) of a corner, so each triangle of the face is cut into triangles that small.
+    def grid(self, face):
+        corners = [self.points[i] for i in face]
+        for a, b, c in ((corners[0], p, q) for p, q in zip(corners[1:], corners[2:])):
+            parts = ceil(max((b - a).length, (c - b).length, (a - c).length) / (CLEAR * sqrt(3)))
+            yield from (a + (b - a) * i / parts + (c - a) * j / parts for i in range(parts + 1) for j in range(parts + 1 - i))
+
+    # The faces the crown hides from every direction the camera looks from: every ray towards the camera from a point
+    # of their grid passes through the solid core of a lobe shrunk to stay CLEAR inside it, so the ray from any point of them, a ray
+    # within CLEAR of one of those, passes through the core itself. The points `samples` gives rule most faces out before
+    # their grids are tried.
     def hidden(self):
-        sampled = [self.samples(face) for face in self.faces]
-        points = numpy.array([tuple(p) for samples in sampled for p in samples])
-        owner = numpy.repeat(numpy.arange(len(sampled)), [len(samples) for samples in sampled])
-        blocked = numpy.zeros((len(points), len(SIGHTS)), dtype=bool)
+        cores = []
         for centre, size in self.lobes:
-            size = numpy.array(tuple(size)) * SOLID
-            start, way = (points - numpy.array(tuple(centre))) / size, SIGHTS / size
-            a, b, c = (way * way).sum(1), start @ way.T, (start * start).sum(1)[:, None] - 1
-            room = b * b - a * c
-            blocked |= (room > 0) & (numpy.sqrt(numpy.maximum(room, 0)) > b)
-        seen = numpy.zeros(len(sampled), dtype=bool)
-        numpy.logical_or.at(seen, owner, (~blocked).any(axis=1))
-        return set(numpy.flatnonzero(~seen).tolist())
+            core = numpy.array(tuple(size)) * SOLID
+            cores.append((numpy.array(tuple(centre)), core * (1 - CLEAR / core.min())))
+
+        def blind(points):
+            points = numpy.array([tuple(p) for p in points])
+            blocked = numpy.zeros((len(points), len(SIGHTS)), dtype=bool)
+            for centre, core in cores:
+                start, way = (points - centre) / core, SIGHTS / core
+                a, b, c = (way * way).sum(1), start @ way.T, (start * start).sum(1)[:, None] - 1
+                room = b * b - a * c
+                blocked |= (room > 0) & (numpy.sqrt(numpy.maximum(room, 0)) > b)
+            return blocked.all(axis=1)
+
+        return {k for k, face in enumerate(self.faces) if blind(self.samples(face)).all() and blind(self.grid(face)).all()}
 
     def link(self, name):
         normals = self.shade()

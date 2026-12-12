@@ -82,8 +82,8 @@ const keyOf = (tree: Standing, season: Season) =>
     : treeKey('broadleaf', variantOf(tree, TREE_KINDS.broadleaf.variants), tree.bare ? 'bare' : LEAFY[season])
 
 // The authored trees: an instanced mesh for each variant and look standing, each tree turned and stretched its own
-// way and its foliage in its own colour for the season. A tree on the map casts its shadow from its light version and
-// is drawn from its far one zoomed out.
+// way and its foliage in its own colour for the season. A tree on the map casts its shadow from its light version and,
+// if it has a crown, is drawn from its far one zoomed out.
 function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light: boolean, models: TreeModels, material: THREE.Material) {
   const season = mainSeason(look.mix)
   const stands = new Map<string, Standing[]>()
@@ -93,7 +93,7 @@ function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light:
   }
   return [...stands].flatMap(([key, standing]) => {
     const [geometry, coarse, far] = [models.get(key), models.get(`${key}-light`), models.get(`${key}-far`)]
-    if (!geometry || !coarse || !far) return []
+    if (!geometry || !coarse) return []
     const mesh = instances(light ? coarse : geometry, material, standing.length, `${light ? 'woods' : 'tree'}-${key}`)
     standing.forEach((tree, i) => {
       mesh.setMatrixAt(i, placed(tree))
@@ -101,7 +101,7 @@ function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light:
     })
     group.add(mesh)
     if (light) mesh.castShadow = false
-    else group.add(shadowTwin(mesh, coarse), farTwin(mesh, far))
+    else group.add(shadowTwin(mesh, coarse), ...(far ? [farTwin(mesh, far)] : []))
     return [mesh]
   })
 }
