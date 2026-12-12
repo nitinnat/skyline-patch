@@ -6,19 +6,21 @@ import { bridge } from './bridge'
 import { type Direction, houses, type Point, pointOf } from './grid'
 
 // Something the gardener can act on with the interact key: the tiles it stands on, the hint's words, and what acting
-// on it does, which each scene reads its own way.
-export type Target<A> = { tiles: Point[]; label: string; act: A }
+// on it does, which each scene reads its own way. A door's `doorstep` reaches him while he stands on it, whichever way
+// he faces, as he does on coming back out.
+export type Target<A> = { tiles: Point[]; label: string; act: A; doorstep?: Point }
 
 // About one tile, diagonals included, and only ahead of him.
 export const REACH = 1.5
 const AHEAD: Record<Direction, Point> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
 
 // What he faces: of the targets with a tile in reach ahead of him, the one most squarely in front, then the nearest,
-// then the first listed.
+// then the first listed. The doorstep he stands on is reached when nothing ahead is.
 export function pickTarget<A>(hero: Point, facing: Direction, targets: Target<A>[]): Target<A> | null {
   const ahead = AHEAD[facing]
   let best: { target: Target<A>; aim: number; distance: number } | null = null
-  for (const target of targets)
+  for (const target of targets) {
+    if (!best && target.doorstep?.x === hero.x && target.doorstep.y === hero.y) best = { target, aim: 0, distance: 0 }
     for (const { x, y } of target.tiles) {
       const dx = x - hero.x
       const dy = y - hero.y
@@ -28,6 +30,7 @@ export function pickTarget<A>(hero: Point, facing: Direction, targets: Target<A>
       const aim = forward / distance
       if (!best || aim > best.aim || (aim === best.aim && distance < best.distance)) best = { target, aim, distance }
     }
+  }
   return best?.target ?? null
 }
 
@@ -52,7 +55,12 @@ export function opensLabel({ greenhouse }: FarmOut, opens: Opens) {
 // Each tile of a pot is its own target, so the tap lands on the tile he faces and never walks him along a wide one.
 export const farmTargets = (farm: FarmOut): Target<Point>[] => [
   ...farm.pots.flatMap((pot) => pot.tiles.map(pointOf).map((tile) => ({ tiles: [tile], label: potLabel(farm, pot), act: tile }))),
-  ...houses(farm).map(({ door, ...body }) => ({ tiles: [pointOf(door), ...tilesOf(body)], label: 'Go inside', act: { x: body.x, y: body.y } })),
+  ...houses(farm).map(({ door, ...body }) => ({
+    tiles: [pointOf(door), ...tilesOf(body)],
+    label: 'Go inside',
+    act: { x: body.x, y: body.y },
+    doorstep: pointOf(door),
+  })),
 ]
 
 // The target he faces, worked out again only when he turns, steps or the targets change, and where its hint floats.
