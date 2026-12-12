@@ -28,7 +28,9 @@ import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
 import { treeFiles } from '../test/trees'
 import { decorFiles } from '../test/decor'
+import { yardFiles } from '../test/yards'
 import { loadTreeModels } from './treeModels'
+import { loadYardModels } from './yardModels'
 
 beforeEach(() => serveModels())
 
@@ -165,13 +167,14 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(treeFiles(), decorFiles())
+  server.use(treeFiles(), decorFiles(), yardFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   const leases = VISITORS.map(({ key }) => acquireVisitor(key))
   await Promise.all([
     loadHeroParts(),
     loadTreeModels(),
     loadDecorModels(),
+    loadYardModels(),
     ...leases.map(({ ready }) => ready),
     ...['shed', 'shop', 'cottage'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
@@ -188,6 +191,8 @@ async function measure(
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   for (const name of ['shed', 'shop', 'cottage'])
     expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
+  for (const name of ['balcony-floor', 'railing', 'railing-post'])
+    expect(stage.scene.getObjectByName(name), `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
   for (const key of DECOR)
     if (isFurniture(key)) expect(furnitureModel(key), `the ${key} measured is the authored one`).not.toBe(builtFurniture(key))
     else expect(stage.scene.getObjectByName(key)?.children[0], `the ${key} measured is the authored one`).toHaveProperty('material', TINT)
