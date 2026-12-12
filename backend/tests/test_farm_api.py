@@ -260,7 +260,8 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     assert payload["pots"][0]["plants"][0]["name"] == "basil"
     assert payload["pots"] == [
         {"id": 1, "tile_x": 5, "tile_y": 9, "w": 1, "h": 1, "tiles": [[5, 9]], "size": "M", "sheltered": False,
-         "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb", **HERB_LOOK}],
+         "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb", **HERB_LOOK,
+                     "deciduous": False}],
          "last_care": None, "open_quests": [], "open_quest_kinds": [], "new_milestone": False}
     ]
     assert payload["coins"] == 0 and payload["decorations"] == []
@@ -348,7 +349,9 @@ async def test_pot_without_a_live_plant_is_still_listed(client, session, pot, ot
 
     assert [p["id"] for p in pots] == [1, 2, 3]
     assert pots[0]["plants"] == [] and pots[2]["plants"] == []
-    assert pots[1]["plants"] == [{"id": 2, "name": "mint", "stage": "seedling", "category": "leafy_herb", **HERB_LOOK}]
+    assert pots[1]["plants"] == [
+        {"id": 2, "name": "mint", "stage": "seedling", "category": "leafy_herb", **HERB_LOOK, "deciduous": False}
+    ]
 
 
 async def test_farm_does_not_sync_quests(client, session, plant):

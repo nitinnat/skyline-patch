@@ -1047,6 +1047,11 @@
       "flower_color": "#6a8ad8",
       "flower_shape": "pom",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/hydrangea-macrophylla/"
+      ]
     }
   },
   {
@@ -1190,6 +1195,11 @@
       "flower_color": "#8a5ac0",
       "flower_shape": "spike",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/buddleja-davidii/"
+      ]
     }
   },
   {
@@ -1218,6 +1228,11 @@
       "flower_color": "#a080d0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/syringa-vulgaris/"
+      ]
     }
   },
   {
@@ -2207,6 +2222,11 @@
       "flower_color": "#d070b0",
       "flower_shape": "cluster",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/lagerstroemia-indica/"
+      ]
     }
   },
   {
@@ -2264,6 +2284,11 @@
       "density": 0.7,
       "flower_shape": "none",
       "fruit_shape": "none"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/acer-palmatum/"
+      ]
     }
   },
   {

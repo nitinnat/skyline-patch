@@ -396,6 +396,25 @@ def test_tender_perennials_grown_as_annuals_end_at_harvest():
             assert entry.growth.life is Life.annual and not entry.growth.harvest_months, entry.key
 
 
+DECIDUOUS = {
+    "apple", "apricot", "blackberry", "blueberry", "boston-ivy", "butterfly-bush", "confederate-rose", "crepe-myrtle",
+    "dwarf-pomegranate", "goji-berry", "gooseberry", "grapes", "green-grapes", "hardy-hibiscus", "hydrangea",
+    "japanese-maple", "jujube", "lilac", "low-chill-apple", "peach", "pear", "persimmon", "plum", "pomegranate",
+    "raspberry", "rose-of-sharon", "sweet-cherry", "trumpet-vine", "winter-jasmine", "wisteria",
+}
+
+
+def test_the_plants_that_drop_their_leaves_for_winter_are_the_sourced_ones():
+    assert {entry.key for entry in catalogue().entries if entry.deciduous} == DECIDUOUS
+    assert get("lemon").deciduous is None
+
+
+@pytest.mark.parametrize("bad", [{}, {"sources": []}, {"sources": ["a book"]}, {"sources": ["https://a.example"], "when": "autumn"}])
+def test_a_deciduous_mark_outside_the_contract_is_rejected(bad):
+    with pytest.raises(ValueError):
+        validate_entries([{**TOMATO, "deciduous": bad}])
+
+
 def test_a_valid_growth_entry():
     [plant] = validate_entries([{**TOMATO, "growth": GROWTH}])
     assert plant.growth.harvest_days == (55, 65) and plant.growth.flower_months is None

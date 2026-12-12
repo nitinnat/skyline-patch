@@ -348,7 +348,17 @@ export const demoToday: TodayOut = {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null
         const harvest = looks.category === 'fruiting' ? ('pick' as const) : null
-        return { ...plant, ...looks, profile_id: id, expected, expected_footing: expected ? ('times' as const) : null, harvest, harvest_ends: false }
+        return {
+          ...plant,
+          ...looks,
+          profile_id: id,
+          expected,
+          expected_footing: expected ? ('times' as const) : null,
+          harvest,
+          harvest_ends: false,
+          harvest_months: null,
+          deciduous: false,
+        }
       }),
     })),
   })),
@@ -508,7 +518,7 @@ const indoorPot = (id: number, room: IndoorPot['room'], size: IndoorPot['size'],
     tiles: [[0, 0]],
     size,
     sheltered: false,
-    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated }],
+    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false }],
     last_care: null,
     open_quests: water ? [`Water the ${name}`] : [],
     open_quest_kinds: water ? ['water'] : [],
@@ -669,7 +679,7 @@ export const demoFarm: FarmOut = {
       sheltered: pot.sheltered,
       plants: pot.plants.map(({ id, name, stage, profile }) => {
         const { category, catalogue_key, model, form, look, light, notes, estimated } = profile
-        return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated }
+        return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false }
       }),
       last_care: lastCare[pot.id] ?? null,
       ...openQuests(pot.id),
