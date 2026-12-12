@@ -23,6 +23,10 @@ const backend = createServer((incoming, response) => {
     response.writeHead(incoming.url === '/api/missing' ? 404 : 200, {
       'set-cookie': ['a=1', 'b=2'],
       'cache-control': 'private, no-store',
+      ...(incoming.url === '/media/own-headers.jpg' && {
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-site',
+      }),
     })
     response.end('{"from":"backend"}')
   })
@@ -217,26 +221,55 @@ test('a copy older than its file is never sent, as the file or at its own addres
   expect(await send(networkPort, '/assets/edited-a9b8c7.js.br')).toMatchObject({ status: 404 })
 })
 
-const SAME_ORIGIN_ONLY = { 'content-security-policy': "frame-ancestors 'self'", 'x-frame-options': 'SAMEORIGIN' }
+const GUARDED = {
+  'content-security-policy':
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; " +
+    "img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; font-src 'self'; " +
+    "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+  'permissions-policy':
+    'geolocation=(self), autoplay=(self), camera=(), microphone=(), display-capture=(), ' +
+    'payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), ' +
+    'magnetometer=(), browsing-topics=()',
+  'referrer-policy': 'no-referrer',
+  'cross-origin-opener-policy': 'same-origin',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'SAMEORIGIN',
+}
 
-test('only the game itself may frame a page or an asset, on the laptop as on the network', async () => {
+test('every page and asset carries the content policy and its companions, on the laptop as on the network', async () => {
   for (const port of [laptopPort, networkPort]) {
     for (const path of ['/', '/farm', '/assets/world-def456.js', '/models/hero.bin']) {
-      expect((await send(port, path)).headers).toMatchObject(SAME_ORIGIN_ONLY)
+      expect((await send(port, path)).headers).toMatchObject(GUARDED)
     }
     const shell = await send(port, '/')
     const unchanged = await send(port, '/', { headers: { 'if-none-match': String(shell.headers.etag) } })
 
-    expect(unchanged).toMatchObject({ status: 304, headers: SAME_ORIGIN_ONLY })
+    expect(unchanged).toMatchObject({ status: 304, headers: GUARDED })
   }
 })
 
-test('an answer that refuses a request cannot be framed either, and a proxied one is left alone', async () => {
+test('an answer that refuses a request carries them too', async () => {
   for (const port of [laptopPort, networkPort]) {
-    expect(await send(port, '/%')).toMatchObject({ status: 400, headers: SAME_ORIGIN_ONLY })
-    expect(await send(port, '/assets/gone.js')).toMatchObject({ status: 404, headers: SAME_ORIGIN_ONLY })
-    expect(await send(port, '/', { method: 'POST' })).toMatchObject({ status: 405, headers: SAME_ORIGIN_ONLY })
-    expect((await send(port, '/api/garden')).headers).not.toHaveProperty('content-security-policy')
+    expect(await send(port, '/%')).toMatchObject({ status: 400, headers: GUARDED })
+    expect(await send(port, '/assets/gone.js')).toMatchObject({ status: 404, headers: GUARDED })
+    expect(await send(port, '/', { method: 'POST' })).toMatchObject({ status: 405, headers: GUARDED })
+  }
+})
+
+test('a proxied answer gains nosniff and same-origin reads, and keeps what the backend set', async () => {
+  for (const port of [laptopPort, networkPort]) {
+    const health = await send(port, '/api/health')
+    const photo = await send(port, '/media/own-headers.jpg')
+
+    expect(health.headers).toMatchObject({
+      'x-content-type-options': 'nosniff',
+      'cross-origin-resource-policy': 'same-origin',
+    })
+    expect(health.headers).not.toHaveProperty('content-security-policy')
+    expect(photo.headers).toMatchObject({
+      'x-content-type-options': 'nosniff',
+      'cross-origin-resource-policy': 'same-site',
+    })
   }
 })
 
@@ -366,7 +399,7 @@ test('a backend that is down is a 502', async () => {
   const answer = await send(port, '/api/garden')
   await lonely.close()
 
-  expect(answer).toMatchObject({ status: 502, headers: SAME_ORIGIN_ONLY })
+  expect(answer).toMatchObject({ status: 502, headers: GUARDED })
 })
 
 test('refuses to start without a build', () => {
