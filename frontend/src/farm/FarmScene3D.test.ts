@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
 import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
+import { serveModels } from '../test/models'
 import { freedUnder } from '../test/resources'
 import type { Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
@@ -1485,8 +1486,10 @@ test('leaving while an upgrade is raised frees it, and the cottage is never rebu
 })
 
 const glb = (path: string) => new Uint8Array(readFileSync(`public/models/plants/${path}`)).buffer
-const serve = (...paths: string[]) =>
+const serve = (...paths: string[]) => {
+  serveModels('models/plants/')
   server.use(...paths.map((path) => http.get(`*/models/plants/${path}`, () => HttpResponse.arrayBuffer(glb(path)))))
+}
 
 test('plant models that load redraw the farm once, on the next frame, and only when a pot on it is drawn from one', async () => {
   serve('lemon/dormant.glb', 'sweet-cherry/growing.glb', 'pumpkin/growing.glb')

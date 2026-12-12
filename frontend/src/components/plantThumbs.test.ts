@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
+import { serveModels } from '../test/models'
 import { buildPlant } from '../world'
 import { only } from '../world/season'
 
@@ -79,6 +80,7 @@ const geometriesOf = (root: THREE.Object3D) => {
 
 test('a plant with its season is pictured as the farm draws it: the cherry bare in winter, in leaf in summer', async () => {
   const file = (name: string) => new Uint8Array(readFileSync(`public/models/plants/sweet-cherry/${name}.glb`)).buffer
+  serveModels('models/plants/sweet-cherry/')
   server.use(...['dormant', 'growing'].map((name) => http.get(`*/models/plants/sweet-cherry/${name}.glb`, () => HttpResponse.arrayBuffer(file(name)))))
   const cherry = { id: 7, model: null, form: 'small_tree', catalogue_key: 'sweet-cherry', stage: 'growing' as const }
   const winter = { season: 'winter' as const, progress: 0.5, mix: only('winter') }

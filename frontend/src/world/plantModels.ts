@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import listed from 'virtual:plant-models'
 import type { Stage } from '../api/types'
+import { modelFiles } from './modelFiles'
 import { BARK } from './plants/forms'
 import type { Finish } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
@@ -121,7 +122,7 @@ function piecesOf(scene: THREE.Object3D): Piece[] {
 }
 
 async function fetchModel(url: string): Promise<Model | null> {
-  const response = await fetch(new URL(`${import.meta.env.BASE_URL}${url}`, location.href))
+  const response = await modelFiles.fetch(url)
   if (!response.ok) return null
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
   const pieces = piecesOf(scene)

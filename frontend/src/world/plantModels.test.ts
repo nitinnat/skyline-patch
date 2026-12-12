@@ -2,15 +2,18 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import { Box3, Color, DataTexture, Mesh, type BufferGeometry } from 'three'
 import listed from 'virtual:plant-models'
-import { describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { disposeOwned } from '../farm/farmModels'
 import { server } from '../test/handlers'
+import { serveModels } from '../test/models'
 import { freedUnder } from '../test/resources'
 import { authoredParts, onPlantModel, plantModelFiles, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
 import { buildPlant } from './plants'
 import { FORM_DEFAULTS } from './plants/looks'
 import { plantSize } from './plants/stage'
 import { FORMS, type PlantLook } from './types'
+
+beforeEach(() => serveModels('models/plants/'))
 
 const atlas = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
 const decode = vi.spyOn(textureDecoder, 'decode').mockResolvedValue(atlas)

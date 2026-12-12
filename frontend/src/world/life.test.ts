@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { assert, expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
+import { serveModels } from '../test/models'
 import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
 import { acquireVisitor } from './visitorModels'
@@ -19,12 +20,14 @@ const drawable = (root: THREE.Object3D) => {
   return found
 }
 
-const visitorModels = (found = true) =>
+function visitorModels(found = true) {
+  serveModels('models/visitors/')
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
     found
       ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer)
       : new HttpResponse(null, { status: 404 }),
   ))
+}
 
 async function modelsSettled() {
   const leases = VISITORS.map(({ key }) => acquireVisitor(key))
