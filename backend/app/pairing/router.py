@@ -16,7 +16,8 @@ from app.ids import RowId
 from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
 from app.models import PairedDevice
 from app.pairing.access import (
-    COOKIE, DEVICE_LIFETIME, Access, codes, device_name, expired, require_local, require_paired, token_hash,
+    DEVICE_LIFETIME, Access, codes, device_name, expired, require_local, require_paired, set_device_cookie,
+    token_hash,
 )
 
 NETWORK_PORT = 5181
@@ -90,9 +91,7 @@ async def pair(
     )
     session.add(device)
     await session.commit()
-    response.set_cookie(
-        COOKIE, token, max_age=int(DEVICE_LIFETIME.total_seconds()), httponly=True, samesite="strict", secure=True
-    )
+    set_device_cookie(response, token, int(DEVICE_LIFETIME.total_seconds()))
     logger.info("[pair] device=%s name=%s", device.id, device.name)
     return AccessOut(access=Access.paired)
 
