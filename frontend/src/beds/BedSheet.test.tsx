@@ -654,3 +654,48 @@ test('the bed’s watering says when it was watered today', async () => {
 
   expect(await within(panel.getByRole('group', { name: 'Water the Vegetable bed' })).findByText('Watered today.')).toBeInTheDocument()
 })
+
+const tenEntries = Array.from({ length: 10 }, (_, i) => ({
+  id: 10 - i,
+  action: 'watered',
+  note: `Entry ${10 - i}`,
+  photo_url: null,
+  plant_name: null,
+  created_at: `2026-01-${String(15 - i).padStart(2, '0')}T15:00:00Z`,
+}))
+
+test('the bed’s history shows its latest two entries, and a key press shows all of them without moving focus', async () => {
+  const farm = plantedBeds(demoFarm)
+  server.use(http.get('/api/pots/:id/history', () => HttpResponse.json(tenEntries)))
+  open(farm, farm.beds[0])
+  const user = userEvent.setup()
+  const panel = await journals(user)
+  const list = await panel.findByRole('list', { name: 'History' })
+  const entries = () => within(list).queryAllByRole('listitem').map((item) => within(item).getByText(/^Entry/).textContent)
+
+  await waitFor(() => expect(entries()).toEqual(['Entry 10', 'Entry 9']))
+  const more = panel.getByRole('button', { name: 'Show all 10' })
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  expect(more).toHaveAttribute('aria-controls', list.id)
+
+  more.focus()
+  await user.keyboard('{Enter}')
+  expect(entries()).toHaveLength(10)
+  expect(more).toHaveAttribute('aria-expanded', 'true')
+  expect(more).toHaveAccessibleName('Show fewer')
+  expect(more).toHaveFocus()
+
+  await user.keyboard(' ')
+  expect(entries()).toEqual(['Entry 10', 'Entry 9'])
+  expect(more).toHaveFocus()
+})
+
+test('a bed with two entries or fewer shows its whole history and no disclosure', async () => {
+  const farm = plantedBeds(demoFarm)
+  server.use(http.get('/api/pots/:id/history', () => HttpResponse.json(tenEntries.slice(0, 2))))
+  open(farm, farm.beds[0])
+  const panel = await journals(userEvent.setup())
+
+  await waitFor(() => expect(within(panel.getByRole('list', { name: 'History' })).getAllByRole('listitem')).toHaveLength(2))
+  expect(panel.queryByRole('button', { name: /^Show / })).toBeNull()
+})
