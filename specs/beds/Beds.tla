@@ -150,6 +150,30 @@ UnpotCheck(t) ==
                   ELSE pot' = (IF tx[t].op = "removePot" THEN "removed" ELSE "cut") /\ Step(t, "done")
     /\ UNCHANGED <<size, plantings, placed, potLock, areaLock>>
 
+(* pick, of a crop lifted whole or of the lot: the plant is read live, the     *)
+(* bed's pot is locked, and the harvest is logged and the planting ended only *)
+(* if it is still live under the lock.                                        *)
+StartHarvest(t, r) ==
+    /\ tx[t].pc = "idle"
+    /\ r \in plantings
+    /\ tx' = [tx EXCEPT ![t] = [pc |-> "read", op |-> "harvest", arg |-> r, seen |-> Zero]]
+    /\ act' = [type |-> "harvest", tx |-> t, at |-> r]
+    /\ UNCHANGED <<size, plantings, placed, pot, potLock, areaLock>>
+
+HarvestCheck(t) ==
+    /\ tx[t].pc = "read" /\ tx[t].op = "harvest"
+    /\ potLock = None
+    /\ IF tx[t].arg \in plantings THEN potLock' = t /\ Step(t, "write")
+                                  ELSE potLock' = potLock /\ Step(t, "refused")
+    /\ UNCHANGED <<size, plantings, placed, pot, areaLock>>
+
+HarvestCommit(t) ==
+    /\ tx[t].pc = "write" /\ tx[t].op = "harvest"
+    /\ plantings' = plantings \ {tx[t].arg}
+    /\ potLock' = None
+    /\ Step(t, "done")
+    /\ UNCHANGED <<size, placed, pot, areaLock>>
+
 Finish(t) ==
     /\ tx[t].pc \in {"done", "refused"}
     /\ tx' = [tx EXCEPT ![t] = Idle]
@@ -173,6 +197,8 @@ Next ==
         \/ StartStore(t) \/ StoreCheck(t) \/ StoreCommit(t)
         \/ \E op \in {"removePot", "patchPot"} : StartUnpot(t, op)
         \/ UnpotCheck(t)
+        \/ \E r \in Rects : StartHarvest(t, r)
+        \/ HarvestCheck(t) \/ HarvestCommit(t)
         \/ Finish(t)
     \/ \E r \in Rects : Clear(r)
     \/ Place
@@ -189,7 +215,7 @@ TypeOK ==
     /\ areaLock \in Txs \cup {None}
     /\ \A t \in Txs :
         /\ tx[t].pc \in {"idle", "read", "checked", "write", "done", "refused"}
-        /\ tx[t].op \in {None, "plant", "resize", "store", "removePot", "patchPot"}
+        /\ tx[t].op \in {None, "plant", "resize", "store", "removePot", "patchPot", "harvest"}
 
 NoOverlap == \A a, b \in plantings : a # b => ~Overlap(a, b)
 InsideBed == \A p \in plantings : Inside(p, size)
@@ -204,15 +230,22 @@ LocksHeldByWriters ==
 (* A resize changes the bed and leaves every planting as it was.              *)
 ResizeKeepsPlantings == [][size' # size => plantings' = plantings]_vars
 
+(* A harvest that ends a planting ends a live one and frees its squares, so   *)
+(* no planting is harvested to its end twice.                                 *)
+HarvestFreesOnce ==
+    [][\A t \in Txs :
+        (tx[t].op = "harvest" /\ tx[t].pc = "write" /\ tx'[t].pc = "done")
+            => (tx[t].arg \in plantings /\ plantings' = plantings \ {tx[t].arg})]_vars
+
 (* A request that holds what it needs goes on (weak fairness). One that waits *)
 (* for a row lock gets it in the end, however often others take it first      *)
 (* (strong fairness): PostgreSQL queues lock waiters in order.                *)
 RequestsRun ==
     \A t \in Txs :
         /\ WF_vars(PlantCommit(t)) /\ WF_vars(ResizeCommit(t)) /\ WF_vars(Finish(t))
-        /\ WF_vars(StoreCommit(t)) /\ WF_vars(UnpotCheck(t))
+        /\ WF_vars(StoreCommit(t)) /\ WF_vars(UnpotCheck(t)) /\ WF_vars(HarvestCommit(t))
         /\ SF_vars(PlantCheck(t)) /\ SF_vars(ResizeCheck(t)) /\ SF_vars(ResizeWrite(t))
-        /\ SF_vars(StoreCheck(t))
+        /\ SF_vars(StoreCheck(t)) /\ SF_vars(HarvestCheck(t))
 
 EveryRequestEnds == RequestsRun => \A t \in Txs : tx[t].pc # "idle" ~> tx[t].pc = "idle"
 =============================================================================

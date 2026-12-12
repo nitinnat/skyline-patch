@@ -1,6 +1,6 @@
 # Beds
 
-One raised bed's squares, its place on the farm and its pot: `plant_squares`, `claim_squares`, `fit_bed` and `keep_bed_pot` in `backend/app/beds/service.py`, `require_empty_bed` in `backend/app/beds/store.py`, with `update_area`, `update_pot` and `delete_pot` in `backend/app/garden/router.py` and `store_decoration` in `backend/app/farm/service.py`.
+One raised bed's squares, its place on the farm and its pot: `plant_squares`, `claim_squares`, `fit_bed` and `keep_bed_pot` in `backend/app/beds/service.py`, `require_empty_bed` in `backend/app/beds/store.py`, with `update_area`, `update_pot` and `delete_pot` in `backend/app/garden/router.py`, `store_decoration` in `backend/app/farm/service.py` and `pick` in `backend/app/journal/router.py`.
 
 ## What is modelled
 
@@ -15,13 +15,14 @@ One raised bed's squares, its place on the farm and its pot: `plant_squares`, `c
 - Placing a stored bed back on the farm.
 - Removing the bed's pot, and patching its position, footprint or size. Both are refused in every state.
 - Clearing a planting, which is removing its plant. It queues on the pot like a planting.
+- Harvesting a planting to its end, which is lifting a root crop or harvesting the lot of any other. It reads the planting live, locks the bed's pot, and logs the harvest and removes the plant only if the planting is still live under the lock.
 
 Two configs check it:
 
 | Config | Checks | Distinct states |
 |---|---|---|
-| `Beds.cfg` | one request at a time, a 2 x 2 bed | 4,973 |
-| `Beds.race.cfg` | two requests at once, a 2 x 1 bed | 20,208 |
+| `Beds.cfg` | one request at a time, a 2 x 2 bed | 5,757 |
+| `Beds.race.cfg` | two requests at once, a 2 x 1 bed | 29,794 |
 
 ## The race TLC found
 
@@ -53,6 +54,9 @@ A code review found two more ways to a bed that is lost, and the spec had no ste
 - The pot's shelter flag, which is the bed's frost cover. A patch that sets only that flag is accepted and changes nothing here.
 - Crops, their spacing and how many plants a block of squares takes. A planting is its rectangle.
 - Whether the resized bed still fits where it stands on the farm, and where a placed bed goes. Those checks queue on the garden row and have no part in what the plantings may do. Storing takes the pot before the garden row, the order a resize takes them in.
+- A planting's plant. A planting is its rectangle, so a harvest that waited while its planting was cleared and the same squares planted again ends the new planting here. The code refuses it, because it removes the plant by its id.
+- The harvest log and the tally. The log is written in the transaction that removes the plant, so a harvest that ends a planting is counted exactly when `HarvestFreesOnce` lets it commit.
+- Harvests that leave the plant growing. They change nothing here.
 - Plantings that arrive from a greenhouse tray. They claim their squares through the same `claim_squares`.
 - Rollbacks. A request that passes its check commits.
 
@@ -65,6 +69,7 @@ A code review found two more ways to a bed that is lost, and the spec had no ste
 - **PotCoversBed**: the bed keeps the one whole pot its plantings live in, so it can always be planted again.
 - **LocksHeldByWriters**: a row lock is only held by a request that is between taking it and committing.
 - **ResizeKeepsPlantings** (a property of steps): a resize changes the size and leaves every planting as it was.
+- **HarvestFreesOnce** (a property of steps): a harvest that ends a planting commits only on a planting that is still live, and frees exactly its squares. Two such harvests of one planting at once free it once: the second finds it gone under the pot lock and is refused.
 
 TLC also checks for deadlock: a resize takes the area and then the pot, a planting and storing take only the pot, so they never wait on each other.
 
@@ -76,6 +81,6 @@ Fairness is written into the property. The spec itself assumes none.
 
 ## Conformance
 
-`backend/tests/test_tla_beds.py` replays `beds.tla.json` against the real routes for planting, resizing, removing a plant, storing, placing, and removing and patching the pot, on a test database. The exported graph has one request, so the test folds its steps into one call (`whole_requests` in `backend/tests/tla_requests.py`). The two pot requests are refused everywhere, so the folded graph keeps each as a step from every state to itself, and the replay tries both in all of them. The shop's smallest bed is 4 x 4, so the test plays the model's 2 x 2 bed in its corner.
+`backend/tests/test_tla_beds.py` replays `beds.tla.json` against the real routes for planting, resizing, removing a plant, harvesting the lot, storing, placing, and removing and patching the pot, on a test database. The exported graph has one request, so the test folds its steps into one call (`whole_requests` in `backend/tests/tla_requests.py`). The two pot requests are refused everywhere, so the folded graph keeps each as a step from every state to itself, and the replay tries both in all of them. The shop's smallest bed is 4 x 4, so the test plays the model's 2 x 2 bed in its corner.
 
-Four more tests play the races with two real requests: the two orders of a planting and a resize, and the two orders of a planting and storing. They are the regression tests for the fixes.
+Four more tests play the races with two real requests: the two orders of a planting and a resize, and the two orders of a planting and storing. They are the regression tests for the fixes. `backend/tests/test_harvests.py` plays two harvests of the lot of one planting at once: one ends it, the other is refused, and one harvest is logged.
