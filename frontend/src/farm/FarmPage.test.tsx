@@ -1400,7 +1400,7 @@ async function laptopToday() {
   vi.stubGlobal('innerWidth', 1280)
   cleanups.push(() => vi.unstubAllGlobals())
   const rendered = await renderFarm()
-  await rendered.user.click(await screen.findByRole('button', { name: 'Today, 4 to do' }))
+  await rendered.user.click(await screen.findByRole('button', { name: 'Today, 4 jobs' }))
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
   return rendered
 }
@@ -1424,7 +1424,7 @@ test('on a laptop Today collapses to its pill while another side panel is open a
   await stand(SHOP)
 
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Today, 4 to do' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Today, 4 jobs' })).toBeInTheDocument()
 
   await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
 
@@ -1436,7 +1436,7 @@ test('on a laptop the collapsed Today pill closes the side panel over it and ope
   await user.click(screen.getByRole('button', { name: 'Weather' }))
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
 
-  await user.click(screen.getByRole('button', { name: 'Today, 4 to do' }))
+  await user.click(screen.getByRole('button', { name: 'Today, 4 jobs' }))
 
   expect(screen.queryByRole('dialog', { name: /Weather/ })).not.toBeInTheDocument()
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
