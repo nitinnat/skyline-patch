@@ -81,6 +81,19 @@ test.each(SIZES)('the shot keeps the view over the world at %s size', (_, view) 
   }
 })
 
+test.each(SIZES)('another framing chosen during the shot ends it there at %s size', (_, view) => {
+  const cam = camera(view)
+  const shot = openingShot(cam)
+  run(cam, 0.5, shot)
+  cam.lookAt([YARDS[1]], false)
+  run(cam, 5, shot)
+  const chosen = camera(view)
+  chosen.lookAt([YARDS[1]], true)
+  expect(cam.focus.x).toBeCloseTo(chosen.focus.x, 2)
+  expect(cam.focus.z).toBeCloseTo(chosen.focus.z, 2)
+  expect(shot.step(1 / 60)).toBe(true)
+})
+
 test.each(SIZES)('the shot ends exactly on the home view at %s size', (_, view) => {
   const cam = camera(view)
   const shot = openingShot(cam)
