@@ -13,9 +13,9 @@ AXES = {
     "+z": Vector((0, 0, 1)), "-z": Vector((0, 0, -1)),
 }
 # The parts the game draws with its own materials, or uses and never draws: glass that lights at dusk, lamp and lantern
-# glass, the plate its sign is painted on, and the plain hull that casts the building's shadow. Everything else is the
-# Body, or painted by the game in colours of its choosing.
-DRIVEN = ("Window", "Lamp", "Lantern", "Sign", "Shadow")
+# glass, the plate its sign is painted on, a glasshouse's clear glass, and the plain hull that casts the building's
+# shadow. Everything else is the Body, or painted by the game in colours of its choosing.
+DRIVEN = ("Window", "Lamp", "Lantern", "Sign", "Glass", "Shadow")
 
 
 def rgb(color):
