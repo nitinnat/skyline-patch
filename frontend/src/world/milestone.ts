@@ -5,6 +5,7 @@ import { play, reducedMotion, spring } from './motion'
 const PIECES: Record<Celebrated, number[]> = {
   first_flower: [0xffb3c7, 0xfff1d6, 0xff8fb0, 0xf7d36b],
   first_fruit: [0xe8533a, 0xf5a33b, 0xffcf4d, 0x8fd14f],
+  first_harvest: [0x8fd14f, 0x5fae3f, 0xffcf4d, 0xd98a3a],
 }
 
 const petalGeo = new THREE.SphereGeometry(1, 8, 6).scale(1, 0.32, 0.62)

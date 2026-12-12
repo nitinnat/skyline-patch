@@ -107,6 +107,20 @@ test("a pot's picture is drawn in the farm's season, as its plant stands outside
   await waitFor(() => expect(plantThumb).toHaveBeenCalledWith([expect.objectContaining({ id: expect.any(Number), name: 'Basil' })], expect.any(String), BASIL, { season, snug: true }))
 })
 
+test("a journal's picture is drawn in the farm's season too, like its pot's", async () => {
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  const season = seasonNow(demoGarden.latitude, demoGarden.timezone)
+  const basil = [[expect.objectContaining({ name: 'Basil' })], expect.any(String), BASIL, { season, snug: true }]
+  await waitFor(() => expect(plantThumb).toHaveBeenLastCalledWith(...basil))
+  const drawn = plantThumb.mock.calls.length
+
+  await user.click(sheet.getByRole('button', { name: /^Journal/ }))
+
+  await waitFor(() => expect(plantThumb.mock.calls.length).toBeGreaterThan(drawn))
+  expect(plantThumb).toHaveBeenLastCalledWith(...basil)
+})
+
 test('a resting pot says why and still takes a water answer', async () => {
   renderFarm()
   const sheet = await openPot(ALOE, 'Aloe')
@@ -1286,10 +1300,57 @@ test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and
   off()
 })
 
-test('a plant that is not fruiting has nothing to pick', async () => {
+test('a plant that gives no harvest has no harvest card', async () => {
   renderFarm()
   const sheet = await openPot(BASIL, 'Basil')
-  expect(sheet.queryByRole('button', { name: 'Picked' })).not.toBeInTheDocument()
+  expect(sheet.queryByRole('region', { name: 'Basil harvest' })).not.toBeInTheDocument()
+})
+
+test('a leaf crop takes Harvested, and its first harvest is celebrated as a first harvest', async () => {
+  const cut = structuredClone(demoToday)
+  for (const area of cut.areas) for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) plant.harvest = 'cut'
+  server.use(
+    http.get('/api/today', () => HttpResponse.json(cut)),
+    http.post('/api/plants/:id/picked', () =>
+      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_harvest', finished: false, message: 'Basil: 1 harvested.' }),
+    ),
+  )
+  const offered = vi.fn()
+  const off = bridge.on('offer-plant', offered)
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(within(sheet.getByRole('region', { name: 'Basil harvest' })).getByRole('button', { name: 'Harvested' }))
+  await waitFor(() => expect(offered).toHaveBeenCalledOnce())
+  act(() => bridge.emit('plant-grew', { ...offered.mock.calls[0][0], name: 'Basil', stage: 'growing' }))
+
+  expect(await screen.findByText("Basil's first harvest")).toBeInTheDocument()
+  off()
+})
+
+test('one plant taken whole has only a confirm, which harvests the lot', async () => {
+  const whole = structuredClone(demoToday)
+  for (const area of whole.areas)
+    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_ends: true })
+  const sent = vi.fn()
+  server.use(
+    http.get('/api/today', () => HttpResponse.json(whole)),
+    http.post('/api/plants/:id/picked', async ({ request }) => {
+      sent(await request.json())
+      return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, finished: true, message: 'Basil: the whole crop harvested.' })
+    }),
+  )
+  const user = renderFarm()
+  const harvest = within((await openPot(BASIL, 'Basil')).getByRole('region', { name: 'Basil harvest' }))
+
+  expect(harvest.getByText('Taken whole, once')).toBeInTheDocument()
+  expect(harvest.getAllByRole('button').map((button) => button.textContent)).toEqual(['Harvested'])
+  await user.click(harvest.getByRole('button', { name: 'Harvested' }))
+  expect(harvest.getByRole('group', { name: 'Harvested' })).toHaveTextContent('Harvested the Basil? That ends the plant.')
+  await user.click(within(harvest.getByRole('group', { name: 'Harvested' })).getByRole('button', { name: 'Harvested' }))
+
+  await waitFor(() => expect(sent).toHaveBeenCalledExactlyOnceWith({ lot: true }))
+  expect(await screen.findByText('Basil: the whole crop harvested.')).toBeInTheDocument()
 })
 
 test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {

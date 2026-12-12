@@ -7,10 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
+from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_of
 from app.garden.deps import get_plant
-from app.journal.schemas import JournalOut, PickedOut, SymptomIn, SymptomOut
+from app.garden.service import lock_pot, remove_plant
+from app.journal.schemas import JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, noticed, stories
-from app.models import Area, Category, Garden, LogAction, Plant, Pot
+from app.models import Area, Garden, LogAction, Plant, Pot
 from app.quests.actions import add_log
 
 logger = logging.getLogger(__name__)
@@ -64,26 +66,42 @@ async def look_closer(
     return result
 
 
-# A harvest is counted, never paid: coins come only from quests.
+# A harvest is counted, never paid: coins come only from quests. Every harvest queues on the pot and reads the plant
+# again under its lock, so none is logged for a plant that has gone. Harvesting the lot ends the plant in the same
+# transaction as its log, so the planting is counted and its squares freed once.
 @router.post("/plants/{plant_id}/picked", response_model=PickedOut)
 async def pick(
+    body: PickIn = PickIn(),
     plant: Plant = Depends(get_plant),
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> PickedOut:
-    if plant.care_profile.category is not Category.fruiting:
-        raise HTTPException(409, "Only a fruiting plant is picked.")
+    kind = harvest_of(plant.care_profile.category, plant.care_profile.catalogue_key)
+    if kind is None:
+        raise HTTPException(409, "Nothing is harvested from this plant.")
+    if body.lot and not ends_with_harvest(plant.care_profile.category, plant.care_profile.catalogue_key):
+        raise HTTPException(409, "This plant grows on after its harvest.")
+    await lock_pot(session, plant.pot_id)
+    if body.lot:
+        await remove_plant(session, plant, "removed", now)
+    elif await session.scalar(select(Plant.removed_at).where(Plant.id == plant.id)) is not None:
+        raise HTTPException(404, "Plant not found.")
     log_id = await add_log(session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.picked)
     story = (await stories(session, garden, [plant], now))[plant.id]
+    count = f"{story.totals.picked} {'picked' if kind is Harvest.pick else 'harvested'}"
     result = PickedOut(
         log_id=log_id,
         picked=story.totals.picked,
         milestone=celebrated_by(story, log_id),
-        message=f"{plant.name}: {story.totals.picked} picked.",
+        finished=body.lot,
+        message=f"{plant.name}: {'the whole crop harvested' if body.lot else count}.",
     )
     await session.commit()
-    logger.info("[picked] plant=%s log=%s picked=%s milestone=%s", plant.id, log_id, result.picked, result.milestone)
+    logger.info(
+        "[picked] plant=%s log=%s picked=%s milestone=%s finished=%s",
+        plant.id, log_id, result.picked, result.milestone, body.lot,
+    )
     return result
 
 

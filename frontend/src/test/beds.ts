@@ -1,4 +1,4 @@
-import type { BedPlanting, CatalogueItem, Crop, FarmBed, FarmOut, FarmPlant, FarmPot, Quest, Stage, TodayPot } from '../api/types'
+import type { BedPlanting, CatalogueItem, Crop, FarmBed, FarmOut, FarmPlant, FarmPot, Harvest, Quest, Stage, TodayPot } from '../api/types'
 import { freeForDecoration } from '../farm/grid'
 import { footprint } from '../farm/turns'
 
@@ -90,13 +90,21 @@ export function plantedBeds(base: FarmOut, stage: Stage = 'growing'): FarmOut {
   return farm
 }
 
+const LIFTED = ['radish', 'carrot']
+
+// As the catalogue has it for the crops these tests grow, all annuals: roots lifted whole, fruit picked, leaves cut.
+export const harvestOf = ({ category, catalogue_key }: Pick<FarmPlant, 'category' | 'catalogue_key'>): Harvest | null =>
+  catalogue_key && LIFTED.includes(catalogue_key) ? 'whole' : category === 'fruiting' ? 'pick' : category === 'leafy_herb' ? 'cut' : null
+
 // The same bed as Today lists it, its plants with their care profiles.
 export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   const pot = farm.pots.find(({ id }) => id === bed.pot_id)
   if (!pot) throw new Error('The bed has no pot on this farm.')
   return {
     id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null,
-    plants: pot.plants.map((plant) => ({ ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null })),
+    plants: pot.plants.map((plant) => ({
+      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_ends: true,
+    })),
   }
 }
 

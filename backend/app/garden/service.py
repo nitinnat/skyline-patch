@@ -45,6 +45,19 @@ async def lock_area(session: AsyncSession, area: Area) -> dict[int, Footprint]:
     return {pot_id: Footprint(x, y, w, h) for pot_id, x, y, w, h in rows}
 
 
+async def remove_plant(session: AsyncSession, plant: Plant, reason: str, now: datetime) -> None:
+    """The caller holds the pot's lock. A plant another request removed while this one waited for it is refused, so
+    a plant is removed once."""
+    removed = await session.scalar(
+        update(Plant)
+        .where(Plant.id == plant.id, Plant.removed_at.is_(None))
+        .values(removed_at=now, removed_reason=reason)
+        .returning(Plant.id)
+    )
+    if removed is None:
+        raise HTTPException(404, "Plant not found.")
+
+
 async def lock_pot(session: AsyncSession, pot_id: int) -> None:
     """FOR NO KEY UPDATE, so care log rows that reference the pot can still be inserted. The pot is re-read under the
     lock, so a request that waited acts on what the request before it committed."""
