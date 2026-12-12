@@ -309,7 +309,7 @@ async def test_a_forecast_for_a_day_now_past_is_replaced_by_the_measured_value(s
 
 async def test_a_moved_garden_still_waters_by_the_rain_that_fell_before_the_move(session, garden, meteo):
     yesterday = TODAY - timedelta(days=1)
-    pot = PotFacts(1, PotSize.M, False, 1.0, Sun.SE, True, (), None, None, TODAY, ())
+    pot = PotFacts(1, PotSize.M, False, 1.0, Sun.SE, True, (), None, None, yesterday, ())
     meteo.answer = forecast_body(TODAY, precip_in={-1: 0.6})
     await get_weather(session, garden, NOW, meteo.http)
     garden.latitude = 41.0
