@@ -111,6 +111,17 @@ function textureOf(data: Uint8Array) {
 let detail: THREE.DataTexture | undefined
 let painted: Promise<void> | undefined
 
+// A message yields to the next task without the clamping a hidden tab puts on timers.
+const nextTask = () =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
+  })
+
 // Paints the detail while the farm loads, a band between tasks, so neither the loading page nor the first frame stalls
 // on it. A ground drawn before it is done paints it there and then.
 export function paintGrassDetailSoon() {
@@ -121,7 +132,7 @@ export function paintGrassDetailSoon() {
         detail ??= textureOf(step.value)
         return
       }
-      await new Promise((resolve) => setTimeout(resolve))
+      await nextTask()
     }
   })()
   return painted

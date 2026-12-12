@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { paintGrassDetail } from './groundDetail'
+import { expect, test, vi } from 'vitest'
+import { paintGrassDetail, paintGrassDetailSoon } from './groundDetail'
 
 const SIZE = 256
 const texel = (data: Uint8Array, i: number, j: number, c: number) => data[(j * SIZE + i) * 4 + c]
@@ -25,4 +25,10 @@ test('the detail runs on across its own edges, so it tiles without a seam', () =
   const inside = average(Array.from({ length: 32 }, (_, k) => [...across(k * 7 + 3), ...down(k * 7 + 3)]).flat())
 
   expect(average([...across(SIZE - 1), ...down(SIZE - 1)])).toBeLessThan(inside * 1.5)
+})
+
+test('the detail paints between tasks without waiting on timers, which a hidden tab holds back', async () => {
+  vi.useFakeTimers()
+  await expect(paintGrassDetailSoon()).resolves.toBeUndefined()
+  vi.useRealTimers()
 })
