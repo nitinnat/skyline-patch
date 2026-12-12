@@ -116,13 +116,13 @@ async def load_pot_facts(
     }
 
     started = await planting_starts(session, garden)
-    recorded = {}
-    if growth:
-        since = garden.moved_on or date.min
-        recorded = await stored_days(session, garden, since, today) | {
-            day: weather[day] for day in weather if day >= since
-        }
-    typical = typical_means(recorded, garden.latitude) if recorded else None
+    since = garden.moved_on or date.min
+    recorded = (
+        await stored_days(session, garden, since, today) | {day: weather[day] for day in weather if day >= since}
+        if growth
+        else {}
+    )
+    typical = typical_means(recorded, garden.latitude) if recorded or garden.moved_on else None
 
     def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
         entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
