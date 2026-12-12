@@ -33,7 +33,7 @@ function framed({ model, camera }: (typeof shots)[number]) {
   return corners
 }
 
-test.each([...FURNITURE])("the Shop's Cottage card of the %s pictures its authored model whole", async (key) => {
+test.each([...FURNITURE])("the Shop's Cottage card of the %s pictures its authored model whole, framed by its own shape with a margin all round", async (key) => {
   serveModels('models/furniture/')
   server.use(furnitureFiles())
   const { thumbOf } = await import('./pieceThumbs')
@@ -46,8 +46,7 @@ test.each([...FURNITURE])("the Shop's Cottage card of the %s pictures its author
 
   expect(drawn.length).toBeGreaterThan(0)
   expect(drawn.every((geometry) => parts.has(geometry))).toBe(true)
-  for (const { x, y } of framed(shot)) {
-    expect(Math.abs(x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(y)).toBeLessThanOrEqual(1)
-  }
+  const reach = Math.max(...framed(shot).map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y))))
+  expect(reach).toBeGreaterThan(0.7)
+  expect(reach).toBeLessThanOrEqual(0.8)
 })

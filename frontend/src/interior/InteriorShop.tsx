@@ -117,14 +117,12 @@ export function InteriorShop({ farm, onPlace }: { farm: FarmOut; onPlace: () => 
         </section>
       )}
       {SHELVES.map(({ spot, title, line }) => (
-        <section key={spot} aria-labelledby={`shop-${spot}`} className="grid gap-2.5">
-          <div className="grid gap-0.5 px-1">
-            <ShelfTitle id={`shop-${spot}`} className="-mx-6 bg-paper px-6 pt-2">
-              {title}
-            </ShelfTitle>
-            <p className="text-sm font-semibold text-ink-soft">{line}</p>
-          </div>
-          <ul className="grid grid-cols-2 gap-2.5">{farm.pieces.filter((piece) => piece.spot === spot).sort(order).map(card)}</ul>
+        <section key={spot} aria-labelledby={`shop-${spot}`} className="grid gap-0.5">
+          <ShelfTitle id={`shop-${spot}`} className="-mx-5 bg-paper px-6 pt-2">
+            {title}
+          </ShelfTitle>
+          <p className="px-1 text-sm font-semibold text-ink-soft">{line}</p>
+          <ul className="mt-2 grid grid-cols-2 gap-2.5">{farm.pieces.filter((piece) => piece.spot === spot).sort(order).map(card)}</ul>
         </section>
       ))}
     </>

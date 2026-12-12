@@ -1,0 +1,69 @@
+"""Conformance with specs/devices: a paired phone's life after pairing, replayed against the real gate with its
+lifetimes shrunk to a few clock ticks of SEEN_EVERY. The laptop removing the device between the gate's read and its
+write is played in tests/test_pairing.py."""
+
+from pathlib import Path
+
+import pytest
+from sqlalchemy import delete, select
+
+from app.models import PairedDevice
+from app.pairing import access
+from app.pairing.access import COOKIE, SEEN_EVERY, token_hash
+from tests.conftest import DEFAULT_NOW
+from tests.test_pairing import new_code, pair, phone  # noqa: F401
+from tests.tla import load
+from tests.tla_requests import follow, whole_requests
+
+GRAPH = Path(__file__).parent / "devices.tla.json"
+IDLE, LIFE = 2, 3
+TICK = SEEN_EVERY
+
+
+class Phone:
+    def __init__(self, laptop, phone, session, set_now) -> None:
+        self.laptop, self.phone, self.session, self.set_now = laptop, phone, session, set_now
+        self.now = DEFAULT_NOW
+
+    async def reset(self, _start: dict) -> None:
+        await self.session.execute(delete(PairedDevice))
+        await self.session.commit()
+        self.phone.cookies.clear()
+        self.now = DEFAULT_NOW
+        self.set_now(self.now)
+
+    async def step(self, action: dict) -> None:
+        if action["type"] == "pair":
+            assert (await pair(self.phone, await new_code(self.laptop))).status_code == 201
+        elif action["type"] == "remove":
+            for device in (await self.laptop.get("/api/pairing/devices")).json():
+                assert (await self.laptop.delete(f"/api/pairing/devices/{device['id']}")).status_code == 204
+        elif action["type"] == "tick":
+            self.now += TICK
+            self.set_now(self.now)
+        else:
+            assert (await self.phone.get("/api/pairing/devices")).status_code in (200, 401)
+
+    async def view(self) -> dict:
+        token = self.phone.cookies.get(COOKIE)
+        seen = select(PairedDevice.created_at, PairedDevice.last_seen)
+        row = token and (await self.session.execute(seen.where(PairedDevice.token_hash == token_hash(token)))).one_or_none()
+        if not row:
+            return {"paired": False, "age": 0, "since": 0}
+        created_at, last_seen = row
+        age, since = (self.now - created_at) // TICK, (self.now - last_seen) // TICK
+        return {"paired": True, "age": min(age, LIFE), "since": min(since, IDLE)}
+
+
+@pytest.fixture
+def shrunk_lifetimes(monkeypatch):
+    monkeypatch.setattr(access, "IDLE_LIFETIME", IDLE * TICK)
+    monkeypatch.setattr(access, "DEVICE_LIFETIME", LIFE * TICK)
+
+
+async def test_a_paired_device_follows_the_spec(client, phone, session, set_now, shrunk_lifetimes):
+    device = Phone(client, phone, session, set_now)
+
+    replayed = await follow(whole_requests(load(GRAPH)), device.reset, device.step, device.view)
+
+    assert replayed["states"] >= 9 and replayed["transitions"] >= 25 and replayed["replays"] >= 36 and replayed["ignored"] >= 11

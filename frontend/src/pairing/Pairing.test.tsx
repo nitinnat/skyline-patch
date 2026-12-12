@@ -108,7 +108,13 @@ async function openPairStep() {
   return { user, sheet }
 }
 
-const iphone = { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' }
+const iphone = {
+  id: 1,
+  name: 'Safari on iPhone',
+  created_at: '2026-06-10T18:00:00Z',
+  last_seen: '2026-06-15T08:30:00Z',
+  expired: false,
+}
 
 test('Setup on the laptop lists paired devices with Remove and offers to set up a new phone', async () => {
   const devices = [iphone]
@@ -132,6 +138,27 @@ test('Setup on the laptop lists paired devices with Remove and offers to set up 
 
   await waitFor(() => expect(within(phones).queryByRole('list', { name: 'Paired devices' })).not.toBeInTheDocument())
   expect(removed).toEqual(['1'])
+})
+
+test('a device unseen too long shows as expired on the laptop and can still be removed', async () => {
+  const devices = [iphone, { ...iphone, id: 2, name: 'Chrome on Android', expired: true }]
+  server.use(
+    http.get('/api/pairing/devices', () => HttpResponse.json(devices)),
+    http.delete('/api/pairing/devices/2', () => {
+      devices.splice(1, 1)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = renderApp('/setup')
+
+  const list = await screen.findByRole('list', { name: 'Paired devices' })
+  const [live, expired] = within(list).getAllByRole('listitem')
+  expect(within(live).queryByText('Expired')).not.toBeInTheDocument()
+  expect(within(expired).getByText('Expired')).toBeInTheDocument()
+  await user.click(within(expired).getByRole('button', { name: 'Remove Chrome on Android' }))
+
+  await waitFor(() => expect(within(list).queryByText('Chrome on Android')).not.toBeInTheDocument())
+  expect(within(list).getByText('Safari on iPhone')).toBeInTheDocument()
 })
 
 test('the laptop walks a new phone through the certificate, the fingerprint and the QR code, a step at a time', async () => {

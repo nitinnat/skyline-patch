@@ -12,7 +12,7 @@ import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
-import { grewLine, withArticle } from '../labels'
+import { count, grewLine, withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
@@ -47,6 +47,7 @@ import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { RoundCard, RoundFinish, useRound } from './MorningRound'
 import { useFarmScene } from './useFarmScene'
+import { isOpen, todayJobs, useFolded } from './jobs'
 import { useFurnish } from '../interior/useFurnish'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
@@ -346,7 +347,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
   const bed = pot && bedOfPot(farm, pot.id)
-  const open = today.data?.quests.filter(({ status }) => status === 'open').length
+  const { folded, fold } = useFolded(today.data?.day)
+  const open = today.data && todayJobs(today.data.quests, folded).filter(isOpen).length
   const events = {
     onToast: show,
     onPaid: (pots: number[], from: Element | null) => {
@@ -430,7 +432,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       <ErrorBoundary label="Today">
         <TodayPanel
           today={today.data}
+          folded={folded}
           inSheet={inSheet}
+          onFold={fold}
           onOpen={(id) => {
             play('open')
             dispatch({ type: 'open', overlay: { kind: 'pot', id } })
@@ -510,7 +514,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           ref={pill}
           type="button"
           aria-expanded={false}
-          aria-label={open ? `Today, ${open} to do` : 'Today, all done'}
+          aria-label={open ? `Today, ${count(open, 'job')}` : 'Today, all done'}
           className={`glass pressable absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none ${hud}`}
           onClick={() => {
             play('open')
@@ -523,7 +527,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           </span>
           Today
           {open ? (
-            <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
+            <span className="tabular rounded-full bg-leaf-soft px-2 py-0.5 text-xs text-ink">{open}</span>
           ) : (
             <span className="grid size-6 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
               <CheckIcon size={14} strokeWidth={3} />
