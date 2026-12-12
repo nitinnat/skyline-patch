@@ -1,16 +1,22 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { demoFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { freedUnder, resourcesOf } from '../test/resources'
 import { modelFiles } from '../world/modelFiles'
 import { SEASONS } from '../world/season'
-import { buildingModelReady } from './buildingModels'
+import { buildingAsset, buildingModelReady } from './buildingModels'
 import { BOXES, builtCottage, chimneyTop, cottage, porchNook, UPGRADE_NODES, upgradeModel } from './cottage'
 import { disposeOwned, Glow, TINT } from './farmModels'
 import { planFarm } from './farmPlan'
+
+vi.mock('three/addons/utils/BufferGeometryUtils.js', async (actual) => {
+  const utils = await actual<typeof import('three/addons/utils/BufferGeometryUtils.js')>()
+  return { ...utils, mergeGeometries: vi.fn(utils.mergeGeometries) }
+})
 
 const LEVELS = [0, 1, 2, 3, 4]
 const bytes = () => new Uint8Array(readFileSync('public/models/buildings/cottage.glb'))
@@ -171,5 +177,22 @@ test('freeing a drawn cottage frees what it drew and keeps the model, so the nex
   expect(bodyTriangles(second)).toBe(bodyTriangles(first))
   expect(vi.mocked(modelFiles.fetch).mock.calls.length).toBe(asked)
   disposeOwned(second)
+  glow.dispose()
+})
+
+test('a part of the model the cottage does not draw is never merged, so freeing the drawn cottage frees all it made', async () => {
+  await buildingModelReady('cottage')
+  const parts = buildingAsset('cottage')?.parts
+  if (!parts) throw new Error('no cottage model')
+  parts.set('Vent', new THREE.BoxGeometry())
+  vi.mocked(mergeGeometries).mockClear()
+  const glow = new Glow()
+
+  const model = cottage(building, glow, { level: 4, season: 'summer' })
+
+  const drawn = resourcesOf(model)
+  expect(vi.mocked(mergeGeometries).mock.results.filter(({ value }) => !drawn.has(value))).toEqual([])
+  parts.delete('Vent')
+  disposeOwned(model)
   glow.dispose()
 })
