@@ -8,6 +8,7 @@ import { decoration, loadDecorModels } from '../farm/decorModels'
 import { disposeOwned, Glow } from '../farm/farmModels'
 import { greenhouseLamps, greenhouseModel } from '../greenhouse/exterior'
 import { isAnimated, LivingDecorations } from '../farm/living'
+import { letGo } from '../world/shared'
 import { pieceModel } from './furnitureModels'
 import type { ThumbKind } from './PieceThumb'
 import { createFinishes } from './shell'
@@ -29,7 +30,8 @@ const glow = new Glow()
 const living = new LivingDecorations(glow)
 
 // A model merged for one picture is the picture's own to free, with the lamps it lit. A bed's frame and a living
-// decoration's preview are shared, and furniture is drawn from shared parts on these finishes.
+// decoration's preview are shared, a bed's crops are let go of, and furniture is drawn from shared parts on these
+// finishes.
 function freeMerged(model: THREE.Object3D) {
   disposeOwned(model)
   glow.forgetLights()
@@ -41,7 +43,7 @@ const BED_VIEW = { snug: true, aspect: 1.5, toward: new THREE.Vector3(0, 0.62, 0
 
 function decorationThumb(key: string) {
   const bed = boughtBed(key)
-  if (bed) return modelThumb(`decoration-${key}`, () => bedShowcase(bed), BED_VIEW)
+  if (bed) return modelThumb(`decoration-${key}`, () => bedShowcase(bed), { ...BED_VIEW, free: letGo })
   if (isAnimated(key)) return modelThumb(`decoration-${key}`, () => living.preview(key))
   return modelThumb(`decoration-${key}`, () => decoration(key, glow), { free: freeMerged })
 }

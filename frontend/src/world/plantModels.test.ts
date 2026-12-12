@@ -14,6 +14,7 @@ import { authoredParts, modelArrived, onPlantModel, plantModelFile, plantModelFi
 import { buildPlant, type PlantInput } from './plants'
 import families from './plants/families.json'
 import fruitLengths from './plants/fruitLengths.json'
+import { KEPT_LOOKS } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
 import { fruitColor, plantSize } from './plants/stage'
 import { FORMS, FRUIT_SHAPES, type PlantLook } from './types'
@@ -195,6 +196,23 @@ describe('authoredParts', () => {
 
     expect(own.map).toBe(atlas)
     expect([...freed]).toEqual([own])
+  })
+
+  test('past KEPT_LOOKS tints no plant draws, the one used longest ago is freed, never one a plant draws', async () => {
+    serve('forms/fern/growing.glb')
+    const fern = (k: number) => ({ model: null, form: 'fern', look: { ...FORM_DEFAULTS.fern.look, leaf_color: `#${(0x305020 + k).toString(16)}` } })
+    await plantModelReady(fern(0), 'growing')
+    const drawn = buildPlant(fern(0), 'growing')
+    const kept = freedUnder(drawn)
+    const first = buildPlant(fern(1), 'growing')
+    const freed = freedUnder(first)
+    disposeOwned(first)
+
+    for (let k = 2; k < KEPT_LOOKS + 3; k++) disposeOwned(buildPlant(fern(k), 'growing'))
+
+    expect(freed).toEqual(new Set(meshes(first).map(({ geometry }) => geometry)))
+    expect(kept.size).toBe(0)
+    expect(meshes(buildPlant(fern(0), 'growing'))[0].geometry).toBe(meshes(drawn)[0].geometry)
   })
 
   test('a form model is sized to the plant and its leaves tinted by the species leaf colour', async () => {

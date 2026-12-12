@@ -1,8 +1,11 @@
 import * as THREE from 'three'
 import { describe, expect, test } from 'vitest'
 import type { Stage } from '../../api/types'
+import { disposeOwned, outlineOf } from '../../farm/farmModels'
+import { freedUnder } from '../../test/resources'
 import { FORMS, MODEL_IDS } from '../types'
 import { buildPlant } from '.'
+import { KEPT_LOOKS } from './kit'
 import { FORM_DEFAULTS, MODEL_DEFAULTS } from './looks'
 import { blendHex, countFor, fruitColor, grows, plantSize, ripeness } from './stage'
 
@@ -43,6 +46,25 @@ describe('buildPlant', () => {
     const fern = buildPlant({ model: null, form: 'fern', look }, 'growing')
     expect(meshesOf(buildPlant({ model: 'no-such-model', form: 'fern', look }, 'growing'))[0].geometry).toBe(meshesOf(fern)[0].geometry)
     expect(vertices(buildPlant({ model: null, form: 'no-such-form', look: null }, 'growing'))).toBeGreaterThan(50)
+  })
+
+  test('past KEPT_LOOKS looks no plant draws, the parts used longest ago are freed with their outline, never those a plant draws', () => {
+    const { form, look } = MODEL_DEFAULTS.basil
+    const basil = (k: number) => buildPlant({ model: 'basil', form, look: { ...look, height_in: look.height_in + k / 64 } }, 'growing')
+    const drawn = basil(0)
+    const kept = freedUnder(drawn)
+    const first = basil(1)
+    const shadow = outlineOf(meshesOf(first)[0].geometry)
+    const freed = freedUnder(first.add(new THREE.Mesh(shadow, meshesOf(first)[0].material)))
+    disposeOwned(first)
+
+    for (let k = 2; k <= KEPT_LOOKS; k++) disposeOwned(basil(k))
+    expect(freed.size).toBe(0)
+    disposeOwned(basil(KEPT_LOOKS + 1))
+
+    expect(freed).toEqual(new Set([...meshesOf(first).map(({ geometry }) => geometry), shadow]))
+    expect(kept.size).toBe(0)
+    expect(meshesOf(basil(0))[0].geometry).toBe(meshesOf(drawn)[0].geometry)
   })
 
   test('fruiting stage adds fruit to a tomato', () => {

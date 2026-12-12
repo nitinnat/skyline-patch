@@ -12,6 +12,7 @@ import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
 import { plantModelFile, plantModelReady } from '../world/plantModels'
 import type { PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
+import { letGo } from '../world/shared'
 import { FrostCovers } from './frostCover'
 import { bedOfPot, type CropSpot, cropSpots } from './layout'
 
@@ -178,7 +179,12 @@ export const showcaseReady = () => Promise.all(SHOWN.map((plant) => plantModelRe
 export function bedShowcase(size: Size) {
   const group = bedGhost(size)
   const block = Math.max(1, Math.min(size.w, size.h) / 4)
-  const widths = SHOWN.map((plant) => new THREE.Box3().setFromObject(buildPlant(plant, 'growing')).getSize(new THREE.Vector3()))
+  const widths = SHOWN.map((plant) => {
+    const model = buildPlant(plant, 'growing')
+    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
+    letGo(model)
+    return size
+  })
   for (let j = 0; j < size.h / block - 1; j++)
     for (let i = 0; i < size.w / block; i++) {
       const k = (i + 2 * j) % SHOWN.length
@@ -258,6 +264,7 @@ function buildCrop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, tri
     }),
   )
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
+  letGo(model)
   return { parts, width: Math.max(size.x, size.z, 0.05) }
 }
 

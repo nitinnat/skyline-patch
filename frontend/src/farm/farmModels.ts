@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Builder, finishMaterial } from '../world/plants/kit'
-import { isShared, keep } from '../world/shared'
+import { isShared, keep, letGo } from '../world/shared'
 import type { PlannedBuilding } from './farmPlan'
 import { outline, shadowChild, slim } from './slim'
 
@@ -18,13 +18,14 @@ export function geo(key: string, make: () => THREE.BufferGeometry) {
 }
 
 const outlines = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>()
-// The shape a shared geometry casts into the shadow map, kept for the page like it.
+// The shape a shared geometry casts into the shadow map, kept for the page like it and freed with it.
 export function outlineOf(geometry: THREE.BufferGeometry) {
   let found = outlines.get(geometry)
   if (!found) {
-    found = outline(geometry)
-    outlines.set(geometry, found)
-    keep(found)
+    const made = keep(outline(geometry))
+    geometry.addEventListener('dispose', () => made.dispose())
+    outlines.set(geometry, made)
+    found = made
   }
   return found
 }
@@ -45,6 +46,7 @@ export { isShared }
 
 // Frees what one build made for itself: its geometries, materials, textures and instance buffers.
 export function disposeOwned(root: THREE.Object3D) {
+  letGo(root)
   const owned = new Set<{ dispose(): void }>()
   root.traverse((object) => {
     if (object instanceof THREE.InstancedMesh) owned.add(object)
