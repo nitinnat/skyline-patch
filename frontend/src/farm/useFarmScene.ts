@@ -9,6 +9,17 @@ import type { CameraView } from './farmCamera'
 
 export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
 
+export const sceneModules = () =>
+  [
+    import('./world'),
+    import('./treeModels'),
+    import('./buildingModels'),
+    import('./decorModels'),
+    import('./yardModels'),
+    import('../interior/roomModels'),
+    import('../world/catBody'),
+  ] as const
+
 interface SceneState {
   farm: FarmOut
   editing: boolean
@@ -51,14 +62,15 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
     // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies, the cottage's fittings inside and
     // the cat, which would otherwise stand built in code until their models arrived.
+    const [world, trees, buildings, decor, yards, rooms, cat] = sceneModules()
     Promise.all([
-      import('./world'),
-      import('./treeModels').then(({ loadTreeModels }) => loadTreeModels()),
-      import('./buildingModels').then(({ loadBuildingModels }) => loadBuildingModels()),
-      import('./decorModels').then(({ loadDecorModels }) => loadDecorModels()),
-      import('./yardModels').then(({ loadYardModels }) => loadYardModels()),
-      import('../interior/roomModels').then(({ loadRoomModels }) => loadRoomModels()),
-      import('../world/catBody').then(({ loadCatModel }) => loadCatModel()),
+      world,
+      trees.then(({ loadTreeModels }) => loadTreeModels()),
+      buildings.then(({ loadBuildingModels }) => loadBuildingModels()),
+      decor.then(({ loadDecorModels }) => loadDecorModels()),
+      yards.then(({ loadYardModels }) => loadYardModels()),
+      rooms.then(({ loadRoomModels }) => loadRoomModels()),
+      cat.then(({ loadCatModel }) => loadCatModel()),
     ])
       .then(([{ startWorld }]) => {
         if (gone || !holder.current) return

@@ -19,7 +19,7 @@ HERB_LOOK = {
     "form": "bushy_herb",
     "look": {"leaf": "oval", "leaf_color": "#5a9a40", "leaf_size": 1.0, "height_in": 12.0, "spread_in": 12.0,
              "density": 0.7, "flower_shape": "none", "flower_color": None, "fruit_shape": "none", "fruit_color": None,
-             "fruit_unripe_color": None, "fruit_size": None},
+             "fruit_unripe_color": None, "fruit_size": None, "fruit_length_in": None},
     "light": None,
     "notes": None,
     "estimated": False,
