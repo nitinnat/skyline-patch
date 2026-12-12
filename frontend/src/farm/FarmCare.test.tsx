@@ -1046,7 +1046,7 @@ test('an answered day says when the pots will next want water, naming the next t
 
   const panel = await openToday(user)
 
-  expect(panel.getByText('Coming up: water the Basil and Aloe tomorrow, the Rosemary on Thursday.')).toBeInTheDocument()
+  expect(panel.getByText('Coming up, if the forecast holds: water the Basil and Aloe tomorrow, the Rosemary on Thursday.')).toBeInTheDocument()
 })
 
 test('an answered day with no watering in the forecast says so', async () => {
@@ -1069,7 +1069,7 @@ test('a day that asks for nothing still says what is coming up', async () => {
   const panel = await openToday(user)
 
   expect(panel.getByText('Nothing asked of you')).toBeInTheDocument()
-  expect(panel.getByText('Coming up: water the Rosemary on Wednesday.')).toBeInTheDocument()
+  expect(panel.getByText('Coming up, if the forecast holds: water the Rosemary on Wednesday.')).toBeInTheDocument()
 })
 
 test('a pot with no Water quest says about when it will next want water', async () => {

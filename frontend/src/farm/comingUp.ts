@@ -9,7 +9,6 @@ export const nextWaterDay = (day: string, today: string) => {
   return name === 'Tomorrow' ? 'tomorrow' : name
 }
 
-// The next two days the rules expect to ask for water, each with the pots and beds they will ask it of. Never a job.
 export function comingUp(pots: TodayPot[], beds: Map<number, string>, today: string) {
   const days = [...new Set(pots.flatMap(({ next_water_on }) => next_water_on ?? []))].sort().slice(0, 2)
   if (!days.length) return 'No watering expected in the days ahead.'
@@ -18,5 +17,5 @@ export function comingUp(pots: TodayPot[], beds: Map<number, string>, today: str
     const when = nextWaterDay(day, today)
     return `${listed.format(new Set(names))} ${when === 'tomorrow' ? when : `on ${when}`}`
   })
-  return `Coming up: water the ${named.join(', the ')}.`
+  return `Coming up, if the forecast holds: water the ${named.join(', the ')}.`
 }
