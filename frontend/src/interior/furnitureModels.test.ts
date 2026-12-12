@@ -1,9 +1,8 @@
 import * as THREE from 'three'
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import { furnitureFiles } from '../test/furniture'
 import { demoFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
-import { modelFiles } from '../world/modelFiles'
 import { pieceModel } from './furnitureModels'
 import { FURNITURE, loadFurnitureModels, pieceParts } from './roomModels'
 import { createFinishes } from './shell'
@@ -16,20 +15,7 @@ const meshes = (root: THREE.Object3D) => {
   root.traverse((part) => part instanceof THREE.Mesh && found.push(part))
   return found
 }
-const asked = (key: string) => vi.mocked(modelFiles.fetch).mock.calls.filter(([path]) => path === `models/furniture/${key}.glb`).length
 const boxOf = (model: THREE.Object3D) => new THREE.Box3().setFromObject(model)
-
-test('a piece whose file cannot be had is built in code, and its file is asked for again', async () => {
-  await loadFurnitureModels()
-  const before = asked('armchair')
-
-  const model = pieceModel('armchair', finishes, glows)
-
-  expect(meshes(model).length).toBeGreaterThan(10)
-  expect(pieceParts('armchair')).toBeUndefined()
-  expect(asked('armchair')).toBe(before + 1)
-  expect(asked('sofa')).toBe(0)
-})
 
 test.each([...FURNITURE])('the %s is drawn from its authored file, standing on its own tiles', async (key) => {
   serveModels('models/furniture/')

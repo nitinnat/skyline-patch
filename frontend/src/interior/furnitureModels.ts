@@ -693,7 +693,8 @@ export const hasModel = (key: string) => key in BUILDS
 
 // An authored piece's parts by the role its file names: the matte `Body`, the glazed `Gloss`, the `Flat` of a rug or
 // a canvas, painted matte but casting no shadow, and the `Lamp` shade on the shared glow. Curtains draw each drape
-// under `Left` or `Right` about its own edge of the window, and the pole between the edges under `Rail`, one long.
+// under `Left` or `Right` about its own edge of the window, and the pole between the edges under `Rail`, one long. A
+// part in any other role is left out.
 function authored(group: THREE.Group, parts: Map<string, THREE.BufferGeometry>, f: Finishes, glows: Glows, span: number) {
   const paints: Record<string, [THREE.Material, boolean]> = {
     Body: [f.matte, true],
@@ -703,6 +704,7 @@ function authored(group: THREE.Group, parts: Map<string, THREE.BufferGeometry>, 
   }
   for (const [name, geometry] of parts) {
     const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
+    if (!Object.hasOwn(paints, role)) continue
     const [paint, shadow] = paints[role]
     const part = new THREE.Mesh(geometry, paint)
     part.castShadow = shadow

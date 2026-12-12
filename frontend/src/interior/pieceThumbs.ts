@@ -10,7 +10,7 @@ import { greenhouseLamps, greenhouseModel } from '../greenhouse/exterior'
 import { isAnimated, LivingDecorations } from '../farm/living'
 import { pieceModel } from './furnitureModels'
 import type { ThumbKind } from './PieceThumb'
-import { loadFurnitureModels } from './roomModels'
+import { loadFurnitureModels, pieceParts } from './roomModels'
 import { createFinishes } from './shell'
 
 // The Shop's cards picture its authored pieces, indoors and out, and the crops its beds are sown with, so they are
@@ -24,11 +24,13 @@ const glows = {
   flame: new THREE.MeshBasicMaterial({ color: 0xffa040 }),
 }
 
-// A piece that stands taller than it is wide is framed by its own shape, so its top stays on the card.
-const TALL = new Set(['floor_lamp', 'dining_chair'])
+// A piece is framed by its own shape, as large as the card lets it with a margin all round. A piece built in code while
+// its file could not be had is kept apart from its authored picture, which is drawn the next time the card is shown
+// once the file has loaded.
+const PIECE_VIEW = { snug: true, fill: 0.78 }
 
 const pieceThumb = (key: string) =>
-  modelThumb(`piece-${key}`, () => pieceModel(key, finishes, glows, 1.6), TALL.has(key) ? { snug: true, fill: 0.9 } : {})
+  modelThumb(`piece-${key}${pieceParts(key) ? '' : '-built'}`, () => pieceModel(key, finishes, glows, 1.6), PIECE_VIEW)
 
 const glow = new Glow()
 const living = new LivingDecorations(glow)
