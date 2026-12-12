@@ -150,9 +150,9 @@ UnpotCheck(t) ==
                   ELSE pot' = (IF tx[t].op = "removePot" THEN "removed" ELSE "cut") /\ Step(t, "done")
     /\ UNCHANGED <<size, plantings, placed, potLock, areaLock>>
 
-(* pick, of a crop lifted whole or of the lot: the plant is read live, the     *)
-(* bed's pot is locked, and the harvest is logged and the planting ended only *)
-(* if it is still live under the lock.                                        *)
+(* pick of the lot: the plant is read live, the bed's pot is locked, and the   *)
+(* harvest is logged and the planting ended only if it is still live under    *)
+(* the lock.                                                                  *)
 StartHarvest(t, r) ==
     /\ tx[t].pc = "idle"
     /\ r \in plantings
@@ -230,22 +230,24 @@ LocksHeldByWriters ==
 (* A resize changes the bed and leaves every planting as it was.              *)
 ResizeKeepsPlantings == [][size' # size => plantings' = plantings]_vars
 
-(* A harvest that ends a planting ends a live one and frees its squares, so   *)
-(* no planting is harvested to its end twice.                                 *)
+(* A harvest that ends a planting ends a live one, so no planting is         *)
+(* harvested to its end twice.                                                *)
 HarvestFreesOnce ==
     [][\A t \in Txs :
         (tx[t].op = "harvest" /\ tx[t].pc = "write" /\ tx'[t].pc = "done")
-            => (tx[t].arg \in plantings /\ plantings' = plantings \ {tx[t].arg})]_vars
+            => tx[t].arg \in plantings]_vars
 
 (* A request that holds what it needs goes on (weak fairness). One that waits *)
 (* for a row lock gets it in the end, however often others take it first      *)
-(* (strong fairness): PostgreSQL queues lock waiters in order.                *)
-RequestsRun ==
-    \A t \in Txs :
-        /\ WF_vars(PlantCommit(t)) /\ WF_vars(ResizeCommit(t)) /\ WF_vars(Finish(t))
-        /\ WF_vars(StoreCommit(t)) /\ WF_vars(UnpotCheck(t)) /\ WF_vars(HarvestCommit(t))
-        /\ SF_vars(PlantCheck(t)) /\ SF_vars(ResizeCheck(t)) /\ SF_vars(ResizeWrite(t))
-        /\ SF_vars(StoreCheck(t)) /\ SF_vars(HarvestCheck(t))
+(* (strong fairness): PostgreSQL queues lock waiters in order. A request has  *)
+(* one op, so its steps are never enabled together and each kind of step is   *)
+(* one fairness condition: TLC's liveness check doubles with every condition. *)
+Goes(t) ==
+    \/ PlantCommit(t) \/ ResizeCommit(t) \/ StoreCommit(t) \/ HarvestCommit(t)
+    \/ UnpotCheck(t) \/ Finish(t)
+Waits(t) ==
+    \/ PlantCheck(t) \/ ResizeCheck(t) \/ ResizeWrite(t) \/ StoreCheck(t) \/ HarvestCheck(t)
+RequestsRun == \A t \in Txs : WF_vars(Goes(t)) /\ SF_vars(Waits(t))
 
 EveryRequestEnds == RequestsRun => \A t \in Txs : tx[t].pc # "idle" ~> tx[t].pc = "idle"
 =============================================================================

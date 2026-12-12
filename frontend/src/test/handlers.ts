@@ -346,7 +346,7 @@ export const demoToday: TodayOut = {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null
         const harvest = looks.category === 'fruiting' ? ('pick' as const) : null
-        return { ...plant, ...looks, profile_id: id, expected, expected_footing: expected ? ('times' as const) : null, harvest }
+        return { ...plant, ...looks, profile_id: id, expected, expected_footing: expected ? ('times' as const) : null, harvest, harvest_ends: false }
       }),
     })),
   })),

@@ -64,7 +64,7 @@ class SymptomOut(CareThread):
 
 
 class PickIn(BaseModel):
-    """`lot` harvests all of a crop that could have been cut again, which ends it as lifting a root crop does."""
+    """`lot` harvests all that is left of the plant or planting, which ends it."""
 
     lot: bool = False
 

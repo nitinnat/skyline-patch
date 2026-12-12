@@ -18,6 +18,7 @@ export const milestones = {
     due.set(moment.plantId, moment)
     if (moment.milestone !== 'first_flower') bridge.emit('offer-plant', { potId: moment.potId, plantId: moment.plantId })
   },
+  waiting: (plantId: number) => due.has(plantId),
   take(plantId: number) {
     const found = due.get(plantId)
     due.delete(plantId)

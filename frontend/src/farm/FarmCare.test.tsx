@@ -1314,6 +1314,31 @@ test('a leaf crop takes Harvested, and its first harvest is celebrated as a firs
   off()
 })
 
+test('one plant taken whole has only a confirm, which harvests the lot', async () => {
+  const whole = structuredClone(demoToday)
+  for (const area of whole.areas)
+    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_ends: true })
+  const sent = vi.fn()
+  server.use(
+    http.get('/api/today', () => HttpResponse.json(whole)),
+    http.post('/api/plants/:id/picked', async ({ request }) => {
+      sent(await request.json())
+      return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, finished: true, message: 'Basil: the whole crop harvested.' })
+    }),
+  )
+  const user = renderFarm()
+  const harvest = within((await openPot(BASIL, 'Basil')).getByRole('region', { name: 'Basil harvest' }))
+
+  expect(harvest.getByText('Taken whole, once')).toBeInTheDocument()
+  expect(harvest.getAllByRole('button').map((button) => button.textContent)).toEqual(['Harvested'])
+  await user.click(harvest.getByRole('button', { name: 'Harvested' }))
+  expect(harvest.getByRole('group', { name: 'Harvested' })).toHaveTextContent('Harvested the Basil? That ends the plant.')
+  await user.click(within(harvest.getByRole('group', { name: 'Harvested' })).getByRole('button', { name: 'Harvested' }))
+
+  await waitFor(() => expect(sent).toHaveBeenCalledExactlyOnceWith({ lot: true }))
+  expect(await screen.findByText('Basil: the whole crop harvested.')).toBeInTheDocument()
+})
+
 test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {
   server.use(
     http.post('/api/plants/:id/picked', () =>

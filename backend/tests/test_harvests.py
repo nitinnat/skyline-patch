@@ -96,21 +96,33 @@ async def test_a_leaf_crop_is_cut_again_and_again_and_goes_on_growing(client, se
     ]
 
 
-async def test_a_root_crop_is_lifted_once_which_ends_it(client, session, pot, caplog):
+async def test_a_root_crop_is_lifted_one_at_a_time_until_the_lot_ends_it(client, session, pot, caplog):
     caplog.set_level(logging.INFO, logger="app")
     radish = await grow(client, pot, "radish")
 
-    lifted = await harvest(client, radish)
+    some = await harvest(client, radish)
+    lot = await harvest(client, radish, lot=True)
 
-    assert lifted.json() == {
-        "log_id": 1, "picked": 1, "milestone": "first_harvest", "finished": True,
-        "message": "Radish: the whole crop harvested.",
+    assert (some.json()["picked"], some.json()["milestone"], some.json()["finished"]) == (1, "first_harvest", False)
+    assert lot.json() == {
+        "log_id": 2, "picked": 2, "milestone": None, "finished": True, "message": "Radish: the whole crop harvested.",
     }
     assert tuple((await session.execute(select(Plant.removed_at, Plant.removed_reason))).one()) == (DEFAULT_NOW, "removed")
     assert (await harvest(client, radish)).status_code == 404
-    assert await harvests(session) == 1
+    assert await harvests(session) == 2
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
-    assert "[picked] plant=1 log=1 picked=1 milestone=first_harvest finished=True" in caplog.messages
+    assert "[picked] plant=1 log=2 picked=2 milestone=None finished=True" in caplog.messages
+
+
+async def test_the_lot_never_ends_a_perennial_or_a_plant_the_catalogue_does_not_know(client, session, pot, pepper):
+    mint = await grow(client, pot, "mint")
+
+    refused = [await harvest(client, plant_id, lot=True) for plant_id in (mint, pepper.id)]
+
+    assert [(r.status_code, r.json()["detail"]) for r in refused] == [(409, "This plant grows on after its harvest.")] * 2
+    assert await harvests(session) == 0
+    assert (await harvest(client, mint)).json()["picked"] == 1
+    assert await session.scalar(select(func.count()).select_from(Plant).where(Plant.removed_at.is_not(None))) == 0
 
 
 async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(client, session, bed):
@@ -143,13 +155,33 @@ async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(c
     assert await harvests(session) == 1
 
 
-async def test_today_says_how_each_plant_is_harvested(client, other_pot, pepper):
-    for key in ("lettuce", "radish", "money-plant"):
+async def test_a_harvest_that_waited_for_the_lot_finds_the_planting_gone_and_counts_nothing(client, session, bed, monkeypatch):
+    assert (await plant_bed(client, bed, "lettuce")).status_code == 201
+    lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
+
+    lot, some = await in_order(
+        session, Held(monkeypatch, "lock_pot", journal_router),
+        harvest(client, lettuce, lot=True),
+        harvest(client, lettuce),
+    )
+
+    assert (lot.status_code, some.status_code) == (200, 404)
+    assert await harvests(session) == 1
+
+
+async def test_today_says_how_each_plant_is_harvested_and_whether_the_lot_ends_it(client, other_pot, pepper):
+    for key in ("lettuce", "radish", "cabbage", "mint", "money-plant"):
         await grow(client, other_pot, key)
 
-    plants = {p["name"]: p["harvest"] for area in (await today(client))["areas"] for pot in area["pots"] for p in pot["plants"]}
+    plants = {
+        p["name"]: (p["harvest"], p["harvest_ends"])
+        for area in (await today(client))["areas"] for pot in area["pots"] for p in pot["plants"]
+    }
 
-    assert plants == {"Banana pepper": "pick", "Lettuce": "cut", "Radish": "lift", "Money plant": None}
+    assert plants == {
+        "Banana pepper": ("pick", False), "Lettuce": ("cut", True), "Radish": ("whole", True), "Cabbage": ("whole", True),
+        "Mint": ("cut", False), "Money plant": (None, False),
+    }
 
 
 async def test_the_journal_counts_picks_and_dates_the_first_fruit(client, session, pot, pepper):

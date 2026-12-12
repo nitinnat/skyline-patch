@@ -335,7 +335,7 @@ export function Confirm({
             look={look === 'quiet' ? 'primary' : look}
             disabled={act.isPending}
             onClick={() => {
-              play('remove')
+              if (look === 'danger') play('remove')
               act.mutate(run)
             }}
           >

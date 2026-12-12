@@ -15,7 +15,7 @@ One raised bed's squares, its place on the farm and its pot: `plant_squares`, `c
 - Placing a stored bed back on the farm.
 - Removing the bed's pot, and patching its position, footprint or size. Both are refused in every state.
 - Clearing a planting, which is removing its plant. It queues on the pot like a planting.
-- Harvesting a planting to its end, which is lifting a root crop or harvesting the lot of any other. It reads the planting live, locks the bed's pot, and logs the harvest and removes the plant only if the planting is still live under the lock.
+- Harvesting the lot of a planting, which ends it. It reads the planting live, locks the bed's pot, and logs the harvest and removes the plant only if the planting is still live under the lock.
 
 Two configs check it:
 
@@ -56,7 +56,7 @@ A code review found two more ways to a bed that is lost, and the spec had no ste
 - Whether the resized bed still fits where it stands on the farm, and where a placed bed goes. Those checks queue on the garden row and have no part in what the plantings may do. Storing takes the pot before the garden row, the order a resize takes them in.
 - A planting's plant. A planting is its rectangle, so a harvest that waited while its planting was cleared and the same squares planted again ends the new planting here. The code refuses it, because it removes the plant by its id.
 - The harvest log and the tally. The log is written in the transaction that removes the plant, so a harvest that ends a planting is counted exactly when `HarvestFreesOnce` lets it commit.
-- Harvests that leave the plant growing. They change nothing here.
+- Harvests of some of a planting, which leave it standing. They queue on the pot and read the plant again under its lock, and change nothing here.
 - Plantings that arrive from a greenhouse tray. They claim their squares through the same `claim_squares`.
 - Rollbacks. A request that passes its check commits.
 
@@ -69,7 +69,7 @@ A code review found two more ways to a bed that is lost, and the spec had no ste
 - **PotCoversBed**: the bed keeps the one whole pot its plantings live in, so it can always be planted again.
 - **LocksHeldByWriters**: a row lock is only held by a request that is between taking it and committing.
 - **ResizeKeepsPlantings** (a property of steps): a resize changes the size and leaves every planting as it was.
-- **HarvestFreesOnce** (a property of steps): a harvest that ends a planting commits only on a planting that is still live, and frees exactly its squares. Two such harvests of one planting at once free it once: the second finds it gone under the pot lock and is refused.
+- **HarvestFreesOnce** (a property of steps): a harvest that ends a planting commits only on a planting that is still live. Two such harvests of one planting at once free it once: the second finds it gone under the pot lock and is refused.
 
 TLC also checks for deadlock: a resize takes the area and then the pot, a planting and storing take only the pot, so they never wait on each other.
 
@@ -77,7 +77,7 @@ TLC also checks for deadlock: a resize takes the area and then the pot, a planti
 
 Fairness is written into the property. The spec itself assumes none.
 
-- **EveryRequestEnds**: a request that has started ends, done or refused. It assumes that a request holding what it needs goes on to commit, and that a request waiting for a row lock gets it in the end, however often others take it first. PostgreSQL queues lock waiters in order.
+- **EveryRequestEnds**: a request that has started ends, done or refused. It assumes that a request holding what it needs goes on to commit, and that a request waiting for a row lock gets it in the end, however often others take it first. PostgreSQL queues lock waiters in order. A request has one kind, so its steps are never enabled together, and the property names two fairness conditions a request (its steps that go on, and its steps that wait for a lock) instead of one a step. TLC's liveness check doubles with each condition: with one a step, the two-request config took minutes; folded, it takes seconds.
 
 ## Conformance
 

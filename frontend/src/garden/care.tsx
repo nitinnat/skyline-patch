@@ -166,30 +166,33 @@ export function useShelterAll(events: CareEvents) {
 const HARVEST_WORDS: Record<Harvest, { done: string; count: string }> = {
   pick: { done: 'Picked', count: 'picked' },
   cut: { done: 'Harvested', count: 'harvested' },
-  lift: { done: 'Harvested', count: 'harvested' },
+  whole: { done: 'Harvested', count: 'harvested' },
 }
 
 // A harvest adds to the plant's count and pays nothing. The first is the plant's first fruit or harvest, which the farm
-// celebrates in place of the toast. A harvest of the lot ends the plant, so the farm pictures it before it goes, and
-// a first harvest sends that picture to the Album.
+// celebrates in place of the toast. A harvest of the lot ends the plant, so a first harvest, this one or one still
+// waiting for its moment, is pictured before the plant goes and sent to the Album.
 export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents['onToast']) {
   const client = useQueryClient()
   const garden = useGarden().data
+  const before = useJournal(plant.id).data?.totals.picked
   const { mutate: savePostcard } = useSavePostcard()
   return useMutation({
     mutationFn: async (lot: boolean) => {
       let shot: HTMLCanvasElement | undefined
-      if (lot) bridge.emit('snap-moment', { potId, take: (taken) => (shot = taken) })
+      if (lot && (!before || milestones.waiting(plant.id)))
+        bridge.emit('snap-moment', { potId, take: (taken) => (shot = taken) })
       return { ...(await api.pickPlant(plant.id, lot)), shot }
     },
-    onMutate: (lot) => {
-      if (!lot) play('pick')
+    onMutate: () => {
+      play('pick')
       buzz(10)
     },
     onSuccess: ({ picked, milestone, finished, message, shot }) => {
       if (finished) {
-        if (milestone && shot && garden) {
-          const caption = milestoneLine({ name: plant.name, milestone })
+        const first = milestone ?? milestones.take(plant.id)?.milestone
+        if (first && shot && garden) {
+          const caption = milestoneLine({ name: plant.name, milestone: first })
           savePostcard({
             shot,
             season: seasonNow(garden.latitude, garden.timezone).season,
@@ -216,26 +219,29 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
   })
 }
 
-// A crop picked or cut again and again has its button. One lifted whole is harvested once, behind a confirm, and a bed
-// planting (`lot`) can be harvested to its end the same way.
+// Some of a crop is harvested with its button, again and again. Where harvesting can end the plant, the lot is
+// harvested behind a confirm. One plant taken whole, a potted radish or a bed's single cabbage, has only that.
+// `planting` is how many plants a bed planting holds.
 export function HarvestCard({
   potId,
   plant,
   harvest,
-  lot = false,
+  planting,
   onToast,
 }: {
   potId: number
   plant: TodayPlant
   harvest: Harvest
-  lot?: boolean
+  planting?: number
   onToast: CareEvents['onToast']
 }) {
   const picked = useJournal(plant.id).data?.totals.picked
   const take = useHarvest(potId, plant, onToast)
   const words = HARVEST_WORDS[harvest]
   const Icon = harvest === 'pick' ? FruitIcon : LeafIcon
-  const all = lot ? 'Harvested the lot' : 'Harvested'
+  const one = harvest === 'whole' && (planting ?? 1) === 1
+  const all = one ? 'Harvested' : 'Harvested the lot'
+  const ends = planting === undefined ? 'That ends the plant.' : 'That ends the planting and frees its squares.'
   return (
     <section aria-label={`${plant.name} harvest`} className="grid gap-2">
       <div className="flex items-center gap-3 rounded-card bg-cream p-2.5 pr-3 shadow-chip ring-1 ring-line">
@@ -251,7 +257,7 @@ export function HarvestCard({
         <p className="grid flex-1 leading-tight">
           <span className="font-bold">{plant.name}</span>
           <span className="tabular text-sm font-semibold text-ink-soft">
-            {harvest === 'lift' ? 'Lifted whole, once' : picked === undefined ? 'Harvest' : picked ? (
+            {one ? 'Taken whole, once' : picked === undefined ? 'Harvest' : picked ? (
               <span key={picked} className="inline-block animate-pop motion-reduce:animate-none">
                 {picked} {words.count}
               </span>
@@ -260,25 +266,21 @@ export function HarvestCard({
             )}
           </span>
         </p>
-        {harvest !== 'lift' && (
+        {!one && (
           <Button look="primary" size="sm" disabled={take.isPending} onClick={() => take.mutate(false)}>
             {words.done}
           </Button>
         )}
       </div>
-      {(lot || harvest === 'lift') && (
+      {plant.harvest_ends && (
         <Confirm
-          look={harvest === 'lift' ? 'primary' : 'quiet'}
+          look={one ? 'primary' : 'quiet'}
           label={all}
-          question={
-            lot
-              ? `Harvested all the ${plant.name}? That ends the planting and frees its squares.`
-              : `Harvested the ${plant.name}? Lifting it ends the plant.`
-          }
+          question={`Harvested ${one ? 'the' : 'all the'} ${plant.name}? ${ends}`}
           choices={{ [all]: () => take.mutateAsync(true).then(() => undefined) }}
         />
       )}
-      {harvest !== 'lift' && <ErrorText error={take.error} />}
+      {take.variables === false && <ErrorText error={take.error} />}
     </section>
   )
 }

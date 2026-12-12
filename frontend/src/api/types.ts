@@ -133,9 +133,9 @@ export type ProfilePatch = Partial<
   Pick<ProfileSummary, 'category' | 'water_interval_days' | 'min_temp_f' | 'max_temp_f' | 'max_wind_mph'>
 >
 
-// How a crop is taken: fruit picked as it ripens, leaves cut while the plant grows on, or the whole plant lifted, which
-// ends it. Null for a plant that gives no harvest.
-export type Harvest = 'pick' | 'cut' | 'lift'
+// How a crop is taken: fruit picked as it ripens, leaves cut while the plant grows on, or the whole plant, lifted or
+// cut at its base. Null for a plant that gives no harvest.
+export type Harvest = 'pick' | 'cut' | 'whole'
 
 // What a growth estimate rests on beyond the plant's typical growing times: the garden's own weather records,
 // or seasons guessed from its latitude. Stalled has no date, because that guess puts it more than a year off.
@@ -150,6 +150,8 @@ export interface TodayPlant extends PlantLooks {
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null
+  // Whether harvesting the lot ends the plant: never a perennial, or a plant the catalogue does not know.
+  harvest_ends: boolean
 }
 
 export interface TodayPot {

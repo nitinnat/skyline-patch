@@ -92,9 +92,9 @@ export function plantedBeds(base: FarmOut, stage: Stage = 'growing'): FarmOut {
 
 const LIFTED = ['radish', 'carrot']
 
-// As the catalogue has it for the crops these tests grow: roots lifted whole, fruit picked, leaves cut.
+// As the catalogue has it for the crops these tests grow, all annuals: roots lifted whole, fruit picked, leaves cut.
 export const harvestOf = ({ category, catalogue_key }: Pick<FarmPlant, 'category' | 'catalogue_key'>): Harvest | null =>
-  catalogue_key && LIFTED.includes(catalogue_key) ? 'lift' : category === 'fruiting' ? 'pick' : category === 'leafy_herb' ? 'cut' : null
+  catalogue_key && LIFTED.includes(catalogue_key) ? 'whole' : category === 'fruiting' ? 'pick' : category === 'leafy_herb' ? 'cut' : null
 
 // The same bed as Today lists it, its plants with their care profiles.
 export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
@@ -103,7 +103,7 @@ export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   return {
     id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null,
     plants: pot.plants.map((plant) => ({
-      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant),
+      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_ends: true,
     })),
   }
 }

@@ -258,7 +258,7 @@ function PlantingCard({ bed, plant, onToast }: { bed: FarmBed; plant: TodayPlant
       <p className="text-sm text-ink-soft">
         {count(planting.count, 'plant')} over {count(planting.w * planting.h, 'square')} · {started} · {STAGE_LABELS[plant.stage]}
       </p>
-      {plant.harvest && <HarvestCard potId={bed.pot_id} plant={plant} harvest={plant.harvest} lot onToast={onToast} />}
+      {plant.harvest && <HarvestCard potId={bed.pot_id} plant={plant} harvest={plant.harvest} planting={planting.count} onToast={onToast} />}
       <Confirm
         label="Clear these squares"
         question={`Clear the ${plant.name} from the bed?`}
