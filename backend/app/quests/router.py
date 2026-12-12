@@ -16,6 +16,7 @@ from app.clock import garden_today
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
+from app.ids import RowId
 from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, answer_all_protect, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
@@ -147,7 +148,7 @@ async def read_outlook(
 
 @router.post("/pots/{pot_id}/water", response_model=ActionOut)
 async def water(
-    pot_id: int,
+    pot_id: RowId,
     body: WaterIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
@@ -177,7 +178,7 @@ async def answer_all(
 
 @router.post("/quests/{quest_id}/complete", response_model=ActionOut)
 async def complete(
-    quest_id: int,
+    quest_id: RowId,
     body: CompleteIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
