@@ -42,7 +42,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
   let lifting = 0
   // The walk queued behind the fade, and after the swap the one about to begin.
   let then: Walk = null
-  let next: Walk = null
+  let due: Walk = null
   const veil = document.createElement('div')
   veil.className = 'absolute inset-0 bg-[#1b1512] transition-opacity duration-[420ms] ease-(--ease-in-out)'
   const fade = (dark: boolean) => {
@@ -84,11 +84,11 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }
     parent.append(veil)
     replay()
-    next = then
+    due = then
     then = null
     timer = window.setTimeout(() => {
-      if (next === 'cottage') toCottage()
-      else if (next === 'farm') toFarm()
+      if (due === 'cottage') toCottage()
+      else if (due === 'farm') toFarm()
       else fade(false)
     }, 30)
   }
@@ -97,13 +97,13 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     const elsewhere = state.kind === 'inside' && state.at !== 'cottage'
     const waits = elsewhere || state.kind === 'leaving' || (state.kind === 'entering' && state.to !== 'cottage')
     then = waits ? 'cottage' : null
-    next = null
+    due = null
     send(elsewhere ? { type: 'leave' } : { type: 'enter', to: 'cottage' })
   }
   // While he is walking in, the walk back out waits for the swap.
   const toFarm = () => {
     then = state.kind === 'entering' ? 'farm' : null
-    next = null
+    due = null
     send({ type: 'leave' })
   }
 

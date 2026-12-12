@@ -14,6 +14,7 @@ import { seasonName } from './postcard'
 import { seasonKey } from './seasonChange'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('./postcard', async (original) => ({
   ...(await original<typeof import('./postcard')>()),
   composePostcard: vi.fn(async () => new Blob(['postcard'], { type: 'image/webp' })),

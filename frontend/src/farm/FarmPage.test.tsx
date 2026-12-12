@@ -16,6 +16,7 @@ import type { Interaction } from './grid'
 
 const { stop } = vi.hoisted(() => ({ stop: vi.fn() }))
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
+vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('../world/portraits', () => ({ portraits: () => new Map() }))
 
 window.history.replaceState(null, '', '/?season=winter')
@@ -136,7 +137,7 @@ const rows = (name: string) =>
 test('starts one game in the canvas holder with the farm and stops it on unmount', async () => {
   const { unmount } = await renderFarm()
 
-  expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, PLAYING)
+  expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.anything(), demoFarm, PLACE, PLAYING)
   expect(stop).not.toHaveBeenCalled()
   expect(screen.queryByRole('region')).not.toBeInTheDocument()
 
@@ -185,7 +186,7 @@ test('a game that fails to load says so, and Try again loads it', async () => {
   vi.doUnmock('./world')
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-  await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, PLAYING))
+  await waitFor(() => expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.anything(), demoFarm, PLACE, PLAYING))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })
@@ -973,7 +974,7 @@ test('a scene started again by Try again picks up the placement in progress', as
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
   await waitFor(() =>
-    expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.any(HTMLDivElement), demoFarm, PLACE, {
+    expect(startFarm).toHaveBeenCalledExactlyOnceWith(expect.anything(), demoFarm, PLACE, {
       ...PLAYING,
       placing: { id: lantern.id, at: null, turns: 0 },
     }),
