@@ -1248,6 +1248,11 @@
         "https://ucanr.edu/site/uc-master-gardeners-placer-county/article/pomegranates"
       ],
       "note": "May bear 1 yr after planting out, 2.5-3 yr more common; ripens 6-7 months after spring flowering"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/punica-granatum/"
+      ]
     }
   },
   {
@@ -1290,6 +1295,11 @@
         "https://ucanr.edu/site/uc-master-gardeners-placer-county/article/pomegranates"
       ],
       "note": "Uses pomegranate data; var. nana fruit small but borne abundantly (Morton)"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/punica-granatum/"
+      ]
     }
   },
   {
@@ -2828,6 +2838,11 @@
         "https://extension.msstate.edu/publications/fruit-and-nut-review-oriental-persimmons?display=full"
       ],
       "note": "Harvest fall to early winter by cultivar; Jan only for late cultivars such as 'Ormond'"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/diospyros-kaki/"
+      ]
     }
   },
   {
@@ -2872,6 +2887,11 @@
         "https://extension.usu.edu/yardandgarden/research/peaches-in-the-garden.php"
       ],
       "note": "Bloom late Mar-Apr in New Mexico; RHS: early spring, sometimes Feb"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/prunus-persica/"
+      ]
     }
   },
   {
@@ -2913,6 +2933,11 @@
       "sources": [
         "https://www.rhs.org.uk/fruit/plums/grow-your-own",
         "https://extension.umd.edu/resource/growing-stone-fruits-home-garden/"
+      ]
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/prunus-domestica/"
       ]
     }
   },
@@ -2959,6 +2984,11 @@
         "https://extension.umd.edu/resource/growing-stone-fruits-home-garden/"
       ],
       "note": "Among the earliest blooms (Mar in New Mexico); harvest Jul-Aug, 'Harcot' from Jun"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/prunus-armeniaca/"
+      ]
     }
   },
   {
@@ -3005,6 +3035,11 @@
         "https://www.rhs.org.uk/fruit/apples/grow-your-own"
       ],
       "note": "Bloom mid-Apr in the south to mid-May in Minnesota"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/malus-domestica/"
+      ]
     }
   },
   {
@@ -3048,6 +3083,11 @@
         "https://gardeningsolutions.ifas.ufl.edu/?p=2889"
       ],
       "note": "UF/IFAS: prolonged bloom from late Feb; 'Anna', 'Dorsett Golden', 'TropicSweet' ripen late May-Jun (UF Gardening: Jun-Jul)"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/malus-domestica/"
+      ]
     }
   },
   {
@@ -3091,6 +3131,11 @@
         "https://pubs.nmsu.edu/_circulars/CR701/index.html",
         "https://extension.umn.edu/fruit/growing-pears-home-garden",
         "https://www.rhs.org.uk/fruit/pears/grow-your-own"
+      ]
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/pyrus-communis/"
       ]
     }
   },
@@ -3138,6 +3183,11 @@
         "https://www.rhs.org.uk/fruit/cherries/grow-your-own"
       ],
       "note": "Bloom Mar-early Apr (UC), later in cold areas; harvest May-Jun CA, Jun-mid Jul VA/MD/PNW, Jun-Aug UK"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/prunus-avium/"
+      ]
     }
   },
   {
@@ -3315,6 +3365,11 @@
         "https://aggie-horticulture.tamu.edu/fruit-nut/fact-sheets/jujube/"
       ],
       "note": "NMSU: blooms May-Jul, matures Aug-Oct; Texas A&M: usually ripens Jul-Aug"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/ziziphus-jujuba/"
+      ]
     }
   },
   {
@@ -3518,6 +3573,11 @@
         "https://www.rhs.org.uk/fruit/blueberries/grow-your-own"
       ],
       "note": "Harvest Jun (early cultivars) to mid-Sep (late cultivars)"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/vaccinium-corymbosum/"
+      ]
     }
   },
   {
@@ -3559,6 +3619,11 @@
         "https://www.rhs.org.uk/fruit/raspberries/grow-your-own"
       ],
       "note": "Summer-bearing crop Jun-Aug; fall-bearing (primocane) types Aug-Oct"
+    },
+    "deciduous": {
+      "sources": [
+        "https://pfaf.org/user/Plant.aspx?LatinName=Rubus+idaeus"
+      ]
     }
   },
   {
@@ -3600,6 +3665,11 @@
         "https://www.rhs.org.uk/fruit/blackberries/grow-your-own"
       ],
       "note": "Florida ripens May-Jun; UK Jul-Sep"
+    },
+    "deciduous": {
+      "sources": [
+        "https://gardeningsolutions.ifas.ufl.edu/plants/edibles/fruits/blackberries/"
+      ]
     }
   },
   {
@@ -3641,6 +3711,11 @@
         "https://extension.usu.edu/yardandgarden/research/gooseberries-in-the-garden.php"
       ],
       "note": "Blooms very early in the season (no month given)"
+    },
+    "deciduous": {
+      "sources": [
+        "https://pfaf.org/user/Plant.aspx?LatinName=Ribes+uva-crispa"
+      ]
     }
   },
   {
@@ -3679,6 +3754,11 @@
         "https://extension.usu.edu/yardandgarden/research/goji-in-the-garden.php"
       ],
       "note": "USU: blooms late spring, ripe ~35 d after full bloom, fruits mid-summer to late fall; no month-level source"
+    },
+    "deciduous": {
+      "sources": [
+        "https://pfaf.org/user/Plant.aspx?LatinName=Lycium+barbarum"
+      ]
     }
   },
   {
@@ -3855,6 +3935,11 @@
         "https://extension.umn.edu/fruit/growing-grapes-home-garden"
       ],
       "note": "NMSU: average bloom Apr 15 (Las Cruces) to May 17 (Farmington), as late as early Jun"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/vitis-vinifera/"
+      ]
     }
   },
   {
@@ -3898,6 +3983,11 @@
         "https://extension.umn.edu/fruit/growing-grapes-home-garden"
       ],
       "note": "Same species as grapes; species-level timing"
+    },
+    "deciduous": {
+      "sources": [
+        "https://plants.ces.ncsu.edu/plants/vitis-vinifera/"
+      ]
     }
   },
   {

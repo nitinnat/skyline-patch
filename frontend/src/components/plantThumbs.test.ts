@@ -82,7 +82,7 @@ test('a plant with its season is pictured as the farm draws it: the cherry bare 
   const file = (name: string) => new Uint8Array(readFileSync(`public/models/plants/sweet-cherry/${name}.glb`)).buffer
   serveModels('models/plants/sweet-cherry/')
   server.use(...['dormant', 'growing'].map((name) => http.get(`*/models/plants/sweet-cherry/${name}.glb`, () => HttpResponse.arrayBuffer(file(name)))))
-  const cherry = { id: 7, model: null, form: 'small_tree', catalogue_key: 'sweet-cherry', stage: 'growing' as const }
+  const cherry = { id: 7, model: null, form: 'small_tree', catalogue_key: 'sweet-cherry', deciduous: true, stage: 'growing' as const }
   const winter = { season: 'winter' as const, progress: 0.5, mix: only('winter') }
 
   const bare = await plantThumb([cherry], null, 0, { season: winter })

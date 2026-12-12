@@ -525,6 +525,46 @@ test('a drag during the opening shot lands on the home view at once', () => {
   expect(viewAt(stage).distanceTo(home)).toBeLessThan(0.01)
 })
 
+test.each([
+  ['laptop', [800, 600]],
+  ['phone', [390, 844]],
+] as const)('a yard chosen during the opening shot stays in view after it at %s size', (_, size) => {
+  localStorage.clear()
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+  const { scene, stage } = mount(structuredClone(demoFarm), 'summer', [...size])
+  scene.open(CHICAGO)
+  const yard = demoFarm.layout.yards.find(({ area_id }) => area_id !== heard.at(-1))
+  if (!yard) throw new Error('the farm has one yard')
+  run(scene, 0.5)
+
+  scene.focusYard(yard.area_id)
+  run(scene, 8)
+
+  const chosen = mount(structuredClone(demoFarm), 'summer', [...size])
+  chosen.scene.focusYard(yard.area_id)
+  run(chosen.scene, 8)
+  expect(viewAt(stage).distanceTo(viewAt(chosen.stage))).toBeLessThan(0.05)
+  expect(heard.at(-1)).toBe(yard.area_id)
+})
+
+test.each([
+  ['Overview', (scene: FarmScene3D) => scene.overview()],
+  ['Find me', (scene: FarmScene3D) => scene.findHero()],
+])('%s during the opening shot is not undone by it', (_, choose) => {
+  localStorage.clear()
+  const { scene, stage } = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  scene.open(CHICAGO)
+  run(scene, 0.5)
+  choose(scene)
+  run(scene, 8)
+
+  const chosen = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  choose(chosen.scene)
+  run(chosen.scene, 8)
+  expect(viewAt(stage).distanceTo(viewAt(chosen.stage))).toBeLessThan(0.05)
+})
+
 test('the opening shot plays once a garden day', () => {
   localStorage.clear()
   const first = mount()

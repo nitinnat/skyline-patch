@@ -11,6 +11,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.catalogue import get as catalogue_entry
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
 from app.journal.schemas import Celebrated
 from app.models import AreaKind, Category, Outfit, PotSize, Room, Stage, Sun
@@ -92,6 +93,11 @@ class PlantLook(Out):
     light: ShownLight = on_profile("light")
     notes: ShownNotes = on_profile("notes")
     estimated: bool = on_profile("needs_review")
+
+    @computed_field
+    def deciduous(self) -> bool:
+        entry = catalogue_entry(self.catalogue_key) if self.catalogue_key else None
+        return entry is not None and entry.deciduous is not None
 
 
 class ProfileOut(ProfileSummary):

@@ -49,8 +49,8 @@ class Plant:
         self.coats = []
         self.normals = {}
 
-    # A part is what a species tint recolours (leaf, flower, fruit, or plant for none) and a finish is its sheen in
-    # the game: matte, waxy, gloss or petal.
+    # A part is what a species tint recolours (leaf, flower, fruit, calyx, or plant for none) and a finish is its sheen
+    # in the game: matte, waxy, gloss or petal.
     def surface(self, vertices, faces, pigments, part="plant", finish="matte"):
         offset = len(self.vertices)
         self.vertices.extend(vertices)

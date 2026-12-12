@@ -613,6 +613,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             longitude={longitude}
             today={today.data}
             now={weather}
+            live={live}
             choice={choice}
             season={season}
             place={gardenPlace(garden)}

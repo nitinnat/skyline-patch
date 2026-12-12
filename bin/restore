@@ -39,6 +39,9 @@ while (($#)); do
   shift
 done
 [[ -n $roll_back && -z $archive$replace || -z $roll_back && -n $archive ]] || usage
+# How long putting a garden back waits for other one-off containers of the project; the rehearsal shortens it.
+one_off_wait=${GARDEN_ONE_OFF_WAIT:-180}
+[[ $one_off_wait =~ ^[1-9][0-9]*$ ]] || die "GARDEN_ONE_OFF_WAIT must be a whole number of seconds. Nothing was changed."
 
 refuse() {
   die "Refused: $*. Nothing was changed."
@@ -51,11 +54,18 @@ database_count() {
 }
 
 # A Docker client cut short by a signal leaves its one-off container running to the end, so nothing is moved while one
-# of this project's is still at work.
+# of this project's is still at work. Another `docker compose run` on the project counts too, so the wait ends at the
+# given time (in SECONDS), naming what it waited for. Giving up exits 75, which no step it guards exits with.
 wait_for_one_offs() {
-  local running
-  while running=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.oneoff=True); do
+  local running said=""
+  while running=$(docker ps --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.oneoff=True --format '{{.Names}}' | tr '\n' ' '); do
     [[ -n $running ]] || return 0
+    if ((SECONDS >= $1)); then
+      echo "Gave up waiting for the one-off containers ${running}of $project, which are still running; nothing was moved while they ran. Stop them with 'docker stop ${running% }'." >&2
+      return 75
+    fi
+    [[ -n $said ]] || echo "Waiting for the one-off containers ${running}of $project to end, for up to $(($1 - SECONDS)) seconds, since the garden is not moved while one runs." >&2
+    said=1
     sleep 1
   done
   return 1
@@ -65,23 +75,26 @@ wait_for_one_offs() {
 # roll-back that was itself cut short. The photos go back first and the database is renamed back last: while
 # garden_outgoing exists the photos from before are whole (in place, in .outgoing.moving or in .outgoing) and
 # --roll-back still has work it can do; once it is gone, the garden in place is the one from before, photos included.
+# The folder .outgoing.discarding marks the delete of the photos in place until the ones from before are back, so a
+# garden that lost some of its photos is never read as a restore that went through.
 # shellcheck disable=SC2016
 put_garden_back() {
   local outgoing
-  wait_for_one_offs &&
+  wait_for_one_offs "$1" &&
     dc stop backend &&
     outgoing=$(database_count garden_outgoing) &&
     in_media sh -c '
       cd /data/media &&
       if [ "$1" = 1 ] && [ -d .outgoing ]; then
-        find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing -exec rm -rf {} + &&
+        mkdir -p .outgoing.discarding &&
+        find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing ! -name .outgoing.discarding -exec rm -rf {} + &&
         mv .outgoing .outgoing.moving
       fi &&
       if [ "$1" = 1 ] && [ -d .outgoing.moving ]; then
         find .outgoing.moving -mindepth 1 -maxdepth 1 -exec mv -t . {} + &&
         rmdir .outgoing.moving
       fi &&
-      rm -rf .incoming' sh "$outgoing" &&
+      rm -rf .incoming .outgoing.discarding' sh "$outgoing" &&
     sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('garden', 'garden_incoming') AND pid <> pg_backend_pid()" postgres >/dev/null &&
     sql "DROP DATABASE IF EXISTS garden_incoming" postgres &&
     if [[ $outgoing == 1 ]]; then
@@ -93,12 +106,14 @@ put_garden_back() {
 }
 
 # INT, TERM and HUP reach the Docker clients however bash treats them, so a step they cut short is run again from the
-# top, which put_garden_back allows. Only a failure of its own ends it.
+# top, which put_garden_back allows. Only a failure of its own ends it, and giving up on one-off containers is final:
+# their wait has one time limit across the tries, so signals cannot stretch it.
 put_garden_back_through_signals() {
-  local interrupted=""
+  local interrupted="" deadline=$((SECONDS + one_off_wait)) status
   trap 'interrupted=1' INT TERM HUP
-  until put_garden_back; do
-    [[ -n $interrupted ]] || return 1
+  until put_garden_back "$deadline"; do
+    status=$?
+    [[ -n $interrupted && $status != 75 ]] || return 1
     interrupted=""
     echo "Interrupted: carrying on, since stopping now would leave the garden half put back." >&2
   done
@@ -161,8 +176,9 @@ if [[ -n $roll_back ]]; then
   outgoing=$(database_count garden_outgoing) || refuse "the database could not be asked whether a garden is set aside"
   [[ $outgoing == 1 ]] ||
     refuse "there is no database garden_outgoing, so no garden is set aside and the one in place is the live one. If the game is stopped, '${compose[*]} start backend' starts it"
-  echo "The garden in place is backed up first, in case the game was played on it since the restore:"
-  "$root/bin/backup" --pre-restore ${dev:+--dev} || refuse "the garden in place could not be backed up, so it is not replaced"
+  echo "The garden in place is backed up first, as found, in case the game was played on it since the restore:"
+  "$root/bin/backup" --roll-back ${dev:+--dev} ||
+    refuse "the garden in place could not be backed up, so it is not replaced, and the garden set aside in garden_outgoing is untouched. bin/backup says why above; the usual cause is a full disk, so free some space and run 'bin/restore --roll-back' again"
   echo "Putting the garden from before back: please wait, this takes up to a few minutes and goes on through Ctrl-C."
   if ! put_garden_back_through_signals; then
     echo "PUTTING THE GARDEN BACK DID NOT FINISH." >&2
