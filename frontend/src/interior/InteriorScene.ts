@@ -3,7 +3,7 @@ import type { FarmOut, WeatherNow } from '../api/types'
 import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
 import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
-import { forHero, keyOf } from '../farm/farmInput'
+import { walkKeys } from '../farm/farmInput'
 import { approach, eyeFor, FOV, frameGround, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
 import { type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
@@ -141,6 +141,7 @@ export class InteriorScene {
   private goodsKeys = ''
   private goodsStations: Station[] = []
   private opened = false
+  private tapped: Point | null = null
   private level: number
   private farm: FarmOut
   private placed: Placed[] = []
@@ -234,7 +235,9 @@ export class InteriorScene {
       interiorGround(plan, this.plants.blocked, this.stations()),
       door.inside,
       (rested) => {
-        if (rested) this.plants.reach()
+        if (!rested) return
+        this.faceTapped()
+        this.plants.reach()
       },
       (interaction) => {
         if (interaction?.kind === 'leave') return bridge.emit('leave-building', null)
@@ -449,8 +452,8 @@ export class InteriorScene {
     if (hit) this.placer.follow({ x: hit.x, y: hit.z })
   }
 
-  drop() {
-    this.placer.drop()
+  drop(commit: boolean) {
+    this.placer.drop(commit)
   }
 
   setWeather(now: WeatherNow) {
@@ -480,6 +483,7 @@ export class InteriorScene {
   }
 
   press(key: Direction) {
+    this.tapped = null
     this.walker.press(key)
   }
 
@@ -491,8 +495,21 @@ export class InteriorScene {
     const hit = this.floorPoint(clientX, clientY)
     if (this.placer.placing) return hit && this.placer.follow({ x: hit.x, y: hit.z })
     if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
-    const at = hit && this.meant(hit)
-    if (at) this.goTo(at)
+    if (!hit) return
+    const { at, pot } = this.meant(hit)
+    this.goTo(at)
+    this.tapped = pot
+    if (!this.walker.moving && !this.walker.destination) this.faceTapped()
+  }
+
+  // The walk a tap on a pot began has ended, or there was none to make: beside the pot he turns to it, so the key hint
+  // shows over it.
+  private faceTapped() {
+    const pot = this.tapped
+    this.tapped = null
+    if (!pot) return
+    const { tile } = this.walker
+    if (Math.max(Math.abs(pot.x - tile.x), Math.abs(pot.y - tile.y)) === 1) this.walker.turn(directionTo(tile, pot))
   }
 
   private goTo(at: Point) {
@@ -514,12 +531,19 @@ export class InteriorScene {
   }
 
   // The floor tile a tap means, along the ray `floorPoint` has just cast: the one under it, or for a tap on a wall or
-  // on something standing in the room, the floor just in front of it on the side the camera sees.
-  private meant(floor: THREE.Vector3): Point {
+  // on something standing in the room, the floor just in front of it on the side the camera sees. With it, the tile
+  // of the indoor pot the tap landed on, if it landed on one.
+  private meant(floor: THREE.Vector3): { at: Point; pot: Point | null } {
+    const tileOf = ({ x, z }: THREE.Vector3) => ({ x: Math.floor(x), y: Math.floor(z) })
     const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.plants.group])
+    if (!first || first.point.y <= FLOOR_TOP) return { at: tileOf(floor), pot: null }
+    const { x, z } = first.point
+    const apart = (from: { x: number; z: number }) => Math.hypot(from.x - x, from.z - z)
+    const pot = this.plants.group.getObjectById(first.object.id)
+      ? this.plants.pots.reduce((near, placed) => (apart(placed.position) < apart(near.position) ? placed : near)).at
+      : null
     const back = this.raycaster.ray.direction.clone().setY(0).normalize()
-    const at = first && first.point.y > FLOOR_TOP ? first.point.addScaledVector(back, -IN_FRONT) : floor
-    return { x: Math.floor(at.x), y: Math.floor(at.z) }
+    return { at: tileOf(first.point.addScaledVector(back, -IN_FRONT)), pot }
   }
 
   private floorPoint(clientX: number, clientY: number) {
@@ -692,6 +716,11 @@ export class InteriorScene {
   }
 }
 
+// What a pointer on the room is doing: pressed and not yet moved, which may still be a tap, or dragging a piece.
+type Gesture = { kind: 'idle' } | { kind: 'press'; id: number; x: number; y: number; at: number } | { kind: 'drag'; id: number }
+
+const IDLE: Gesture = { kind: 'idle' }
+
 export function startInterior(
   theatre: Theatre,
   building: InteriorKey,
@@ -706,44 +735,44 @@ export function startInterior(
   scene.setArranging(start.arranging)
   let latest = farm
   const stopTick = stage.onTick((dt) => scene.tick(dt))
-  let press: { id: number; x: number; y: number; at: number; dragging: boolean } | null = null
+  let gesture: Gesture = IDLE
+  // A drag belongs to the pointer that began it until that pointer ends it; a press not yet moved gives way to a newer one.
   const down = (event: PointerEvent) => {
-    if (event.button === 0) press = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, dragging: false }
-  }
-  const up = (event: PointerEvent) => {
-    if (press?.dragging) scene.drop()
-    else if (press?.id === event.pointerId && isTap(event.clientX - press.x, event.clientY - press.y, event.timeStamp - press.at))
-      scene.tap(event.clientX, event.clientY)
-    press = null
-  }
-  const keyDown = (event: KeyboardEvent) => {
-    const direction = keyOf(event)
-    if (!direction || !forHero(event)) return
-    event.preventDefault()
-    scene.press(direction)
-  }
-  const keyUp = (event: KeyboardEvent) => {
-    const direction = keyOf(event)
-    if (direction) scene.release(direction)
+    if (event.button !== 0 || gesture.kind === 'drag') return
+    gesture = { kind: 'press', id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp }
   }
   const move = (event: PointerEvent) => {
-    if (press?.id === event.pointerId && !press.dragging && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= TAP_SLOP) {
-      press.dragging = scene.grab(press.x, press.y)
-      if (press.dragging) canvas.setPointerCapture(event.pointerId)
+    if (gesture.kind === 'idle' || gesture.id !== event.pointerId) return
+    if (gesture.kind === 'press') {
+      const { id, x, y } = gesture
+      if (Math.hypot(event.clientX - x, event.clientY - y) < TAP_SLOP || !scene.grab(x, y)) return
+      canvas.setPointerCapture(id)
+      gesture = { kind: 'drag', id }
     }
-    if (press?.dragging) scene.drag(event.clientX, event.clientY)
+    scene.drag(event.clientX, event.clientY)
   }
-  const blur = () => scene.release()
+  // A lifted pointer taps or puts down what it dragged. A cancelled one, or one whose capture was lost without an end,
+  // never taps, and what it dragged goes back.
+  const end = (event: PointerEvent, lifted: boolean) => {
+    const current = gesture
+    if (current.kind === 'idle' || current.id !== event.pointerId) return
+    gesture = IDLE
+    if (current.kind === 'drag') return scene.drop(lifted)
+    if (lifted && isTap(event.clientX - current.x, event.clientY - current.y, event.timeStamp - current.at)) scene.tap(event.clientX, event.clientY)
+  }
+  const keys = walkKeys(scene)
   const menu = (event: Event) => event.preventDefault()
   const listening = new AbortController()
   const { signal } = listening
   canvas.addEventListener('pointerdown', down, { signal })
-  canvas.addEventListener('pointerup', up, { signal })
   canvas.addEventListener('pointermove', move, { signal })
+  canvas.addEventListener('pointerup', (event) => end(event, true), { signal })
+  canvas.addEventListener('pointercancel', (event) => end(event, false), { signal })
+  canvas.addEventListener('lostpointercapture', (event) => end(event, false), { signal })
   canvas.addEventListener('contextmenu', menu, { signal })
-  window.addEventListener('keydown', keyDown)
-  window.addEventListener('keyup', keyUp)
-  window.addEventListener('blur', blur)
+  window.addEventListener('keydown', keys.down)
+  window.addEventListener('keyup', keys.up)
+  window.addEventListener('blur', keys.blur)
   const offs = [
     bridge.on('set-farm', (next) => {
       latest = next
@@ -764,9 +793,9 @@ export function startInterior(
   ]
   return () => {
     offs.forEach((off) => off())
-    window.removeEventListener('keydown', keyDown)
-    window.removeEventListener('keyup', keyUp)
-    window.removeEventListener('blur', blur)
+    window.removeEventListener('keydown', keys.down)
+    window.removeEventListener('keyup', keys.up)
+    window.removeEventListener('blur', keys.blur)
     stopTick()
     scene.dispose()
     stage.dispose()

@@ -309,6 +309,55 @@ test('a second finger puts a held pot back and starts a pinch', () => {
   expect(surface.zoomAt).toHaveBeenCalledOnce()
 })
 
+test('when a finger lifts out of a three-finger pinch, the pinch carries on from the two left without a zoom step', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.down(pointer('pointerdown', { x: 100, y: 300 }))
+  input.down(pointer('pointerdown', { x: 200, y: 300 }, { pointerId: 2 }))
+  input.down(pointer('pointerdown', { x: 500, y: 300 }, { pointerId: 3 }))
+
+  input.up(pointer('pointerup', { x: 100, y: 300 }))
+  input.move(pointer('pointermove', { x: 501, y: 300 }, { pointerId: 3 }))
+
+  expect(input.gesture.kind).toBe('pinch')
+  expect(surface.panStart).toHaveBeenLastCalledWith(350, 300)
+  expect(surface.zoomAt).toHaveBeenCalledExactlyOnceWith(350.5, 300, expect.closeTo(1, 2))
+})
+
+test('a finger that lifts out of a three-finger pinch and comes back does not make the view jump', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.down(pointer('pointerdown', { x: 100, y: 300 }))
+  input.down(pointer('pointerdown', { x: 200, y: 300 }, { pointerId: 2 }))
+  input.down(pointer('pointerdown', { x: 500, y: 300 }, { pointerId: 3 }))
+
+  input.up(pointer('pointerup', { x: 100, y: 300 }))
+  input.down(pointer('pointerdown', { x: 100, y: 300 }, { pointerId: 4 }))
+  input.move(pointer('pointermove', { x: 201, y: 300 }, { pointerId: 2 }))
+  input.move(pointer('pointermove', { x: 101, y: 300 }, { pointerId: 4 }))
+
+  expect(surface.zoomAt.mock.calls).toEqual([
+    [350.5, 300, expect.closeTo(1, 2)],
+    [350.5, 300, 1],
+  ])
+})
+
+test('the last two fingers of a pinch end it one at a time, and the one left neither pans nor taps', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.down(pointer('pointerdown', { x: 100, y: 300 }))
+  input.down(pointer('pointerdown', { x: 200, y: 300 }, { pointerId: 2 }))
+
+  input.up(pointer('pointerup', { x: 200, y: 300 }, { pointerId: 2 }))
+  input.move(pointer('pointermove', { x: 160, y: 300 }))
+  input.up(pointer('pointerup', { x: 160, y: 300 }))
+
+  expect(input.gesture.kind).toBe('idle')
+  expect(surface.panEnd).toHaveBeenLastCalledWith(false)
+  expect(surface.panMove).not.toHaveBeenCalled()
+  expect(surface.tap).not.toHaveBeenCalled()
+})
+
 test('a pot the scene let go of during a refresh is no longer dragged or dropped', () => {
   const surface = fakeSurface()
   const input = createInput(surface, true)
@@ -397,6 +446,77 @@ test('movement follows the key bindings: a rebound key walks, the key it replace
   keyBindings.reset()
 
   expect(surface.press.mock.calls).toEqual([['up'], ['up']])
+})
+
+const walkKey = (type: 'keydown' | 'keyup', key: string, code: string) => new KeyboardEvent(type, { key, code, cancelable: true })
+
+test('a walk key is let go by the key it is, whatever character its release reports', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+
+  input.keyDown(walkKey('keydown', 'w', 'KeyW'))
+  input.keyUp(walkKey('keyup', '\u2211', 'KeyW'))
+
+  expect(surface.release).toHaveBeenCalledExactlyOnceWith('up')
+})
+
+test('a walk key rebound to a digit is let go even when Shift has changed its character', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  const result = rebind(keyBindings.get(), 'left', 0, '1')
+  if (result.kind !== 'bound') throw new Error(result.reason)
+  keyBindings.set(result.bindings)
+
+  input.keyDown(walkKey('keydown', '1', 'Digit1'))
+  input.keyUp(walkKey('keyup', '!', 'Digit1'))
+  keyBindings.reset()
+
+  expect(surface.release).toHaveBeenCalledExactlyOnceWith('left')
+})
+
+test('with two keys for one direction held, he walks on until both are let go', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.keyDown(walkKey('keydown', 'w', 'KeyW'))
+  input.keyDown(walkKey('keydown', 'ArrowUp', 'ArrowUp'))
+
+  input.keyUp(walkKey('keyup', 'w', 'KeyW'))
+  expect(surface.release).not.toHaveBeenCalled()
+
+  input.keyUp(walkKey('keyup', 'ArrowUp', 'ArrowUp'))
+  expect(surface.release).toHaveBeenCalledExactlyOnceWith('up')
+})
+
+test('a walk key let go while Cmd is down, whose release the Mac never sends, stops him when Cmd is let go', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  input.keyDown(walkKey('keydown', 'w', 'KeyW'))
+  input.keyDown(new KeyboardEvent('keydown', { key: 'Meta', code: 'MetaLeft', metaKey: true, cancelable: true }))
+
+  input.keyUp(new KeyboardEvent('keyup', { key: 'Meta', code: 'MetaLeft' }))
+  expect(surface.release).toHaveBeenCalledExactlyOnceWith()
+
+  input.keyDown(walkKey('keydown', 'ArrowUp', 'ArrowUp'))
+  input.keyUp(walkKey('keyup', 'ArrowUp', 'ArrowUp'))
+  expect(surface.release).toHaveBeenLastCalledWith('up')
+})
+
+test('a held key whose Shift character walks another way turns him, and letting it go stops him both ways', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  for (const [action, key] of [['up', '1'], ['down', '!']] as const) {
+    const result = rebind(keyBindings.get(), action, 0, key)
+    if (result.kind !== 'bound') throw new Error(result.reason)
+    keyBindings.set(result.bindings)
+  }
+
+  input.keyDown(walkKey('keydown', '1', 'Digit1'))
+  input.keyDown(new KeyboardEvent('keydown', { key: '!', code: 'Digit1', shiftKey: true, repeat: true, cancelable: true }))
+  input.keyUp(walkKey('keyup', '!', 'Digit1'))
+  keyBindings.reset()
+
+  expect(surface.press.mock.calls).toEqual([['up'], ['down']])
+  expect(surface.release.mock.calls).toEqual([['up'], ['down']])
 })
 
 test('the interact keys act over the game, but not in a field, with a modifier, held down, or as Space or Enter on a button reached with Tab', () => {

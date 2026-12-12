@@ -2121,7 +2121,6 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   else scene.open(where.timezone)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
-  const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()
   const listening = new AbortController()
   const { signal } = listening
@@ -2134,7 +2133,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   canvas.addEventListener('contextmenu', menu, { signal })
   window.addEventListener('keydown', input.keyDown)
   window.addEventListener('keyup', input.keyUp)
-  window.addEventListener('blur', blur)
+  window.addEventListener('blur', input.blur)
 
   const offs = [
     bridge.on('set-farm', (next) => scene.setFarm(next)),
@@ -2184,7 +2183,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     offs.forEach((off) => off())
     window.removeEventListener('keydown', input.keyDown)
     window.removeEventListener('keyup', input.keyUp)
-    window.removeEventListener('blur', blur)
+    window.removeEventListener('blur', input.blur)
     input.dispose()
     stopTick()
     stopRate()
