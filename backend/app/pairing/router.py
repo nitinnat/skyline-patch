@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.deps import get_now, get_session
+from app.ids import RowId
 from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
 from app.models import PairedDevice
 from app.pairing.access import (
@@ -160,7 +161,7 @@ async def read_devices(session: AsyncSession = Depends(get_session)) -> list[Pai
 
 
 @router.delete("/devices/{device_id}", status_code=204, dependencies=[Depends(require_local)])
-async def remove_device(device_id: int, session: AsyncSession = Depends(get_session)) -> None:
+async def remove_device(device_id: RowId, session: AsyncSession = Depends(get_session)) -> None:
     removed = await session.execute(delete(PairedDevice).where(PairedDevice.id == device_id))
     if removed.rowcount == 0:
         raise HTTPException(404, "Device not found.")

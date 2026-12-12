@@ -5,13 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import get_session
 from app.garden.schemas import ProfileOut, ProfilePatch
+from app.ids import RowId
 from app.models import CareProfile
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-async def get_profile(profile_id: int, session: AsyncSession = Depends(get_session)) -> CareProfile:
+async def get_profile(profile_id: RowId, session: AsyncSession = Depends(get_session)) -> CareProfile:
     profile = await session.get(CareProfile, profile_id)
     if profile is None:
         raise HTTPException(404, "Care profile not found.")
