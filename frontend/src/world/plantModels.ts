@@ -6,6 +6,7 @@ import listed from 'virtual:plant-models'
 import type { Stage } from '../api/types'
 import { modelFiles } from './modelFiles'
 import families from './plants/families.json'
+import fruitLengths from './plants/fruitLengths.json'
 import { BARK } from './plants/forms'
 import type { Finish } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
@@ -73,10 +74,13 @@ const listeners = new Set<(url: string) => void>()
 const exists = new Set(listed.map((file) => `models/plants/${file}.glb`))
 const folders = new Set(listed.map((file) => file.split('/')[0]))
 const FAMILIES: Partial<Record<string, Member[]>> = families
+// Each plant's real fruit length in inches, from the catalogue, as a plant's own look may predate the field.
+const FRUIT_LENGTHS: Partial<Record<string, number>> = fruitLengths
 
 const formOf = (form: string) => FORMS.find((id) => id === form) ?? 'bushy_herb'
 const lookOf = ({ form, look }: PlantInput) => look ?? FORM_DEFAULTS[formOf(form)].look
 const isForm = (url: string) => url.includes('/forms/')
+const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
 
 // The plant of its family a plant with no model of its own is drawn as: one of its form, nearest it in fruit shape and
 // then size, the family's namesake first.
@@ -204,8 +208,9 @@ interface Shift {
 // how far before it takes none.
 const NEAR = 0.2
 const REACH = 0.4
-// Below this distance from unripe to ripe, a fruit's ripeness is read as its distance from unripe, so a fruit whose
-// catalogue colours are alike still tells its ripe fruit from its green.
+// Below this distance from unripe to ripe, a namesake's catalogue colours cannot tell its ripe fruit from its green, so
+// the ripe end is read from the model's own fruit: the middle in lightness of its colours nearer its farthest from
+// unripe than unripe.
 const RIPENING = 0.15
 const SKINS = ['Fruit', 'fruit-gloss', 'fruit-waxy']
 const linear = (hex: string) => new THREE.Vector3(...color.set(hex).toArray())
@@ -213,13 +218,25 @@ const ends = (from: string, to: string): [THREE.Vector3, THREE.Vector3] => [line
 const lightness = (c: THREE.Vector3) => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z
 const share = (c: THREE.Vector3) => c.clone().divideScalar(c.x + c.y + c.z || 1)
 const floor = new THREE.Vector3(1e-3, 1e-3, 1e-3)
+// A colour brought down, keeping its hue, until no channel passes full.
+const unclipped = (c: THREE.Vector3) => c.divideScalar(Math.max(1, c.x, c.y, c.z))
+
+function ripening(geometry: THREE.BufferGeometry, [unripe, ripe]: [THREE.Vector3, THREE.Vector3]): [THREE.Vector3, THREE.Vector3] {
+  if (share(unripe).distanceTo(share(ripe)) >= RIPENING) return [unripe, ripe]
+  const colors = geometry.getAttribute('color')
+  const tones = Array.from({ length: colors.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(colors, i))
+  const apart = (tone: THREE.Vector3) => share(tone).distanceTo(share(unripe))
+  const farthest = Math.max(...tones.map(apart))
+  const ripened = tones.filter((tone) => apart(tone) > farthest / 2).sort((a, b) => lightness(a) - lightness(b))
+  return [unripe, ripened[Math.floor(ripened.length / 2)]]
+}
 
 // What a family model's material is shifted by, from its namesake's catalogue colours to the plant's: fruit from unripe
 // to ripe, anything else by leaf or flower. A colour the plant shares with its namesake is left as authored.
-function shiftsOf(name: string, from: Member['look'], to: Member['look']): Shift[] {
+function shiftsOf(name: string, geometry: THREE.BufferGeometry, from: Member['look'], to: Member['look']): Shift[] {
   const kind = SKINS.includes(name) ? 'skin' : 'fruit'
-  const shifts: Shift[] = name.toLowerCase().startsWith('fruit')
-    ? [{ from: ends(fruitColor(from, 0), fruitColor(from, 1)), to: ends(fruitColor(to, 0), fruitColor(to, 1)), kind }]
+  const shifts: Shift[] = isFruit(name)
+    ? [{ from: ripening(geometry, ends(fruitColor(from, 0), fruitColor(from, 1))), to: ends(fruitColor(to, 0), fruitColor(to, 1)), kind }]
     : [
         { from: ends(from.leaf_color, from.leaf_color), to: ends(to.leaf_color, to.leaf_color), kind: 'tint' },
         ...(from.flower_color && to.flower_color
@@ -239,11 +256,8 @@ function recolour(geometry: THREE.BufferGeometry, shifts: Shift[]) {
     here.fromBufferAttribute(colors, i)
     const tone = share(here)
     const fits = lines.map(({ start, run }) => {
-      const across = THREE.MathUtils.clamp(tone.clone().sub(start).dot(run) / (run.lengthSq() || 1), 0, 1)
-      return {
-        along: run.length() < RIPENING ? THREE.MathUtils.clamp(tone.distanceTo(start) / RIPENING, 0, 1) : across,
-        weight: 1 - THREE.MathUtils.smoothstep(tone.distanceTo(start.clone().addScaledVector(run, across)), NEAR, REACH),
-      }
+      const along = THREE.MathUtils.clamp(tone.clone().sub(start).dot(run) / (run.lengthSq() || 1), 0, 1)
+      return { along, weight: 1 - THREE.MathUtils.smoothstep(tone.distanceTo(start.clone().addScaledVector(run, along)), NEAR, REACH) }
     })
     const k = fits.reduce((best, fit, j) => (fit.weight > fits[best].weight ? j : best), 0)
     const { from, to, kind } = shifts[k]
@@ -251,8 +265,80 @@ function recolour(geometry: THREE.BufferGeometry, shifts: Shift[]) {
     const was = from[0].clone().lerp(from[1], along)
     const now = to[0].clone().lerp(to[1], along)
     const painted =
-      kind === 'tint' ? now.divide(was.max(floor)).multiply(here) : now.multiplyScalar(lightness(here) / Math.max(lightness(was), 1e-4))
+      kind === 'tint' ? now.divide(was.max(floor)).multiply(here) : unclipped(now.multiplyScalar(lightness(here) / Math.max(lightness(was), 1e-4)))
     here.lerp(painted, kind === 'skin' ? 1 : weight).toArray(colors.array, i * 3)
+  }
+}
+
+// The vertices of each fruit in a piece: each run of connected faces, with any lesser run inside its bounds, such as a
+// strawberry's seeds.
+function fruitsIn(geometry: THREE.BufferGeometry) {
+  const position = geometry.getAttribute('position')
+  const { index } = geometry
+  const corner = (k: number) => (index ? index.getX(k) : k)
+  const root = Array.from({ length: position.count }, (_, i) => i)
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])))
+  for (let k = 0; k < (index?.count ?? position.count); k += 3) for (const j of [1, 2]) root[find(corner(k + j))] = find(corner(k))
+  const runs = new Map<number, number[]>()
+  for (let i = 0; i < position.count; i++) runs.set(find(i), [...(runs.get(find(i)) ?? []), i])
+  const fruits: { vertices: number[]; bounds: THREE.Box3 }[] = []
+  for (const vertices of [...runs.values()].sort((a, b) => b.length - a.length)) {
+    const bounds = new THREE.Box3().setFromPoints(vertices.map((i) => new THREE.Vector3().fromBufferAttribute(position, i)))
+    const host = fruits.find((fruit) => fruit.vertices.length > vertices.length && fruit.bounds.containsPoint(bounds.getCenter(new THREE.Vector3())))
+    if (host) host.vertices.push(...vertices)
+    else fruits.push({ vertices, bounds })
+  }
+  return fruits.map(({ vertices }) => vertices)
+}
+
+// The longest a fruit may hang against its plant's height, and how far past its leaves' reach.
+const LONGEST = 0.35
+const OVERHANG = 1.05
+const pointsOf = (geometry: THREE.BufferGeometry, vertices = Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i)) =>
+  vertices.map((i) => new THREE.Vector3().fromBufferAttribute(geometry.getAttribute('position'), i))
+const across = (point: THREE.Vector3) => Math.hypot(point.x, point.z)
+
+// Sizes each fruit of a family model, as drawn at the plant's size, about the point it grows from: its nearest to a
+// calyx, or on a model with none its top, as every such model's fruit hangs. Its longest fruit is drawn the plant's real
+// fruit length against its height where the catalogue has one, and otherwise never larger than the namesake's. No
+// fruit hangs longer than LONGEST of the plant, into the soil or past its leaves: one the model hangs from below the
+// soil, out of sight in its pot, shrinks away.
+function fit(pieces: Piece[], look: PlantLook, member: Member) {
+  const height = Math.max(...pieces.flatMap(({ geometry }) => pointsOf(geometry).map(({ y }) => y)))
+  const calyx = pieces.filter(({ name }) => name.startsWith('calyx')).flatMap(({ geometry }) => pointsOf(geometry))
+  const leaves = Math.max(...pieces.filter(({ name }) => !isFruit(name) && !name.startsWith('calyx')).flatMap(({ geometry }) => pointsOf(geometry).map(across)))
+  const reach = (point: THREE.Vector3) => (calyx.length ? -Math.min(...calyx.map((c) => c.distanceToSquared(point))) : point.y)
+  const fruits = pieces
+    .filter(({ name }) => isFruit(name))
+    .flatMap(({ geometry }) =>
+      fruitsIn(geometry).map((vertices) => {
+        const points = pointsOf(geometry, vertices)
+        const reaches = points.map(reach)
+        const from = points[reaches.indexOf(Math.max(...reaches))].clone()
+        return { geometry, vertices, points, from, length: Math.max(...points.flatMap((a) => points.map((b) => a.distanceTo(b)))) }
+      }),
+    )
+  if (!fruits.length) return
+  const longest = Math.max(...fruits.map(({ length }) => length))
+  const scale = look.fruit_length_in
+    ? ((look.fruit_length_in / look.height_in) * height) / longest
+    : Math.min(1, (look.fruit_size ?? 1) / (member.look.fruit_size ?? 1))
+  for (const { geometry, vertices, points, from, length } of fruits) {
+    const bound = Math.max(leaves * OVERHANG, across(from))
+    const at = (ratio: number) => points.map((point) => point.clone().sub(from).multiplyScalar(ratio).add(from))
+    const fits = (ratio: number) => at(ratio).every((point) => point.y >= 0 && across(point) <= bound)
+    let ratio = Math.min(scale, (LONGEST * height) / length)
+    if (!fits(ratio)) {
+      let low = 0
+      for (let step = 0; step < 20; step++) {
+        const mid = (low + ratio) / 2
+        if (fits(mid)) low = mid
+        else ratio = mid
+      }
+      ratio = low
+    }
+    const { array } = geometry.getAttribute('position')
+    at(ratio).forEach((point, k) => point.toArray(array, vertices[k] * 3))
   }
 }
 
@@ -273,17 +359,19 @@ function partsOf(url: string, { pieces }: Model, look: PlantLook, stage: Stage, 
     const { height, spread } = plantSize(look, stage)
     const authored = member ? plantSize(member.look, stage) : form ? unitOf(pieces) : { height: 1, spread: 1 }
     sized.makeScale(spread / authored.spread, height / authored.height, spread / authored.spread)
-    const byFinish = new Map<Finish, THREE.BufferGeometry[]>()
-    for (const { name, geometry } of pieces) {
+    const parts = pieces.flatMap(({ name, geometry }) => {
       const shade = form ? formTint(name, look, foliage) : 0xffffff
-      if (shade === null) continue
-      const shown = form || member ? geometry.clone().applyMatrix4(sized) : geometry
+      return shade === null ? [] : [{ name, shade, geometry: form || member ? geometry.clone().applyMatrix4(sized) : geometry }]
+    })
+    if (member) fit(parts, look, member)
+    const byFinish = new Map<Finish, THREE.BufferGeometry[]>()
+    for (const { name, shade, geometry: shown } of parts) {
       if (form) {
         const colors = shown.getAttribute('color')
         tint.set(shade).multiplyScalar(FORM_GAIN)
         for (let i = 0; i < colors.count; i++) color.fromBufferAttribute(colors, i).multiply(tint).toArray(colors.array, i * 3)
       }
-      if (member) recolour(shown, shiftsOf(name, member.look, look))
+      if (member) recolour(shown, shiftsOf(name, shown, member.look, look))
       const finish = name.split('-')[1]
       const drawn = form ? FORM_FINISH : (FINISHES.find((known) => known === finish) ?? 'matte')
       byFinish.set(drawn, [...(byFinish.get(drawn) ?? []), shown])
@@ -324,7 +412,8 @@ export function authoredParts(plant: PlantInput, stage: Stage, foliage: Foliage)
   if (!url || !model) return null
   const { key, member } = speciesOf(plant)
   const family = plant.look && url.startsWith(`models/plants/${key}/`) ? member : undefined
-  return { parts: partsOf(url, model, lookOf(plant), stage, stage === 'seedling' ? 'leaf' : foliage, family), atlas: model.atlas }
+  const look = family ? { ...lookOf(plant), fruit_length_in: FRUIT_LENGTHS[plant.catalogue_key ?? ''] } : lookOf(plant)
+  return { parts: partsOf(url, model, look, stage, stage === 'seedling' ? 'leaf' : foliage, family), atlas: model.atlas }
 }
 
 // Settles once every file the plant's model may come from has loaded or is known to be missing.

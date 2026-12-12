@@ -246,7 +246,7 @@ def catalogue_profile(key: str) -> dict:
         "display_name": entry.name, "category": entry.category, "water_interval_days": entry.water_interval_days,
         "min_temp_f": entry.min_temp_f, "max_temp_f": entry.max_temp_f, "max_wind_mph": entry.max_wind_mph,
         "catalogue_key": entry.key, "model": entry.model, "form": entry.form,
-        "look": {**dict.fromkeys(["flower_color", "fruit_color", "fruit_unripe_color", "fruit_size"]),
+        "look": {**dict.fromkeys(["flower_color", "fruit_color", "fruit_unripe_color", "fruit_size", "fruit_length_in"]),
                  **entry.look.model_dump(mode="json", exclude_none=True)},
         "light": entry.light, "notes": entry.notes, "estimated": False,
     }

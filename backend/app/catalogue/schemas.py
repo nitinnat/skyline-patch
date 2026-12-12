@@ -103,6 +103,7 @@ class Look(BaseModel):
     fruit_color: Colour | None = None
     fruit_unripe_color: Colour | None = None
     fruit_size: Multiplier | None = None
+    fruit_length_in: Inches | None = None
 
     @model_validator(mode="after")
     def colours_follow_shapes(self) -> Self:
@@ -110,8 +111,8 @@ class Look(BaseModel):
             raise ValueError("flower_color is given exactly when flower_shape is not none")
         if (self.fruit_shape is FruitShape.none) != (self.fruit_color is None):
             raise ValueError("fruit_color is given exactly when fruit_shape is not none")
-        if self.fruit_shape is FruitShape.none and (self.fruit_unripe_color or self.fruit_size):
-            raise ValueError("a plant without fruit has no fruit_unripe_color or fruit_size")
+        if self.fruit_shape is FruitShape.none and (self.fruit_unripe_color or self.fruit_size or self.fruit_length_in):
+            raise ValueError("a plant without fruit has no fruit_unripe_color, fruit_size or fruit_length_in")
         return self
 
 
