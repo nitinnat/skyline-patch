@@ -34,7 +34,6 @@ test('every variant of every tree loads in each of its looks, near and far, unde
   }
 })
 
-// A crown of leaves hides much of itself, so a leafy far tree has shed at least a sixth of its triangles.
 test('a far tree is its near tree less the faces the camera never sees, every point painted and shaded the same', async () => {
   const models = await loadTreeModels()
   const points = (geometry: THREE.BufferGeometry) => {
@@ -56,13 +55,13 @@ test('a far tree is its near tree less the faces the camera never sees, every po
     for (const { at, look } of points(shown)) looks.set(at, [...(looks.get(at) ?? []), look])
     const unlike = points(far).filter(({ at, look }) => !looks.get(at)?.some((kept) => kept.every((v, k) => Math.abs(v - look[k]) < 0.01)))
     expect(unlike, key).toEqual([])
-    expect(triangles(key), key).toBeLessThanOrEqual(triangles(near) * 0.85)
+    expect(triangles(key), key).toBeLessThanOrEqual(triangles(near) * 0.95)
   }
 })
 
 // The farm camera sees a tree from every side and from 28 to 70 degrees above the ground on screens up to 21:9, each
-// tree stretched 0.92 to 1.08 wide and 0.9 to 1.1 tall. Drawn 160 pixels across from such views, at the two stretches
-// furthest apart, the face in front at each pixel of a near tree is one its far version keeps.
+// tree stretched 0.92 to 1.08 wide and 0.9 to 1.1 tall. Also check shallow and steep views and azimuths between
+// the generator's samples. The front face at each pixel of a near tree must be one its far version keeps.
 test('a far tree leaves out no face the camera can see', async () => {
   const models = await loadTreeModels()
   const SIZE = 160
@@ -90,8 +89,8 @@ test('a far tree leaves out no face the camera can see', async () => {
     const { position, index } = loaded(near)
     const [x, y, z] = [new Float64Array(position.count), new Float64Array(position.count), new Float64Array(position.count)]
     for (const stretch of [new THREE.Vector3(0.836, 1, 0.836), new THREE.Vector3(1.2, 1, 1.2)])
-      for (let lift = 28; lift <= 70; lift += 6)
-        for (let turn = 0; turn < 360; turn += 15) {
+      for (const lift of [1, 17, 28, 34, 40, 46, 52, 58, 64, 70, 82])
+        for (let turn = lift < 28 || lift > 70 ? 3.75 : 0; turn < 360; turn += 15) {
           const [up, round] = [(lift * Math.PI) / 180, (turn * Math.PI) / 180]
           const toward = new THREE.Vector3(Math.cos(up) * Math.sin(round), Math.sin(up), Math.cos(up) * Math.cos(round))
           const right = new THREE.Vector3(0, 1, 0).cross(toward).normalize()

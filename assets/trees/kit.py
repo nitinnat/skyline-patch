@@ -95,24 +95,20 @@ def _octasphere():
 # Balls to shape leaf clusters from, by how many triangles they spend: 20, 32 and 80.
 BALLS = {0: _icosphere(0), 1: _octasphere(), 2: _icosphere(1)}
 BARK = [linear(rgb(c)) for c in ("483a31", "6a5747", "8b7662")]
-# How deep inside a lobe a face must lie for the far version to leave it out: the lobe's lumps and the wind never
-# bring it to the surface.
-BURIED = .97
-# The farm camera looks down from a fixed tilt and the trees stand turned every way, so it sees a tree from every side
-# and, at the corners of screens up to 21:9, from 28 to 70 degrees above the ground. These directions go wider, for the
-# stretch each tree is given, every 5 degrees up and 7.5 round.
-SIGHTS = numpy.array([tuple(direction(tau * k / 48, pi / 180 * lift)) for lift in range(20, 80, 5) for k in range(48)])
-# The share of a lobe's size its lumpy faces always cover: a ball's faces come no nearer its centre than .816 of its
-# points, and a lobe's points no nearer than .93 of its size, so .759 of it.
-SOLID = .75
-# The farthest any point of a face lies from the nearest point `hidden` tries on it, in metres: under a pixel at the
-# zoom the far trees show from.
+# The fixed-tilt farm camera looks at trees from above, and the trees stand turned every way.
+SIGHTS = numpy.array([tuple(direction(tau * k / 48, pi / 180 * lift)) for lift in range(0, 91, 5) for k in range(48)])
+# A direction is at most 2.5 degrees up and 3.75 degrees round from its nearest sample.
+SIGHT_STEP = 2 * sqrt(sin(pi / 144) ** 2 + sin(pi / 96) ** 2)
+# The tree shader bends all vertices above this height by the same shear (woods.ts). Its inverse maps
+# upward rays to upward rays, so use only faces and lobes entirely above the bend.
+BEND_START = .8
+# Every point of a triangle lies within CLEAR of one of its grid samples.
 CLEAR = .02
 
 
 # One tree: wood painted in its own colours and foliage painted as light and shade for the game to tint. A vertex's
 # colour alpha says which it is: 0 keeps the colour as painted, 1 is multiplied by twice the tree's leaf colour. A `far`
-# tree is built exactly as its near twin from the same seed, and leaves out every face the camera can never see.
+# tree is built exactly as its near twin from the same seed, and leaves out faces the camera can never see.
 class Tree:
     def __init__(self, seed, far=False):
         self.random = random.Random(seed)
@@ -185,7 +181,7 @@ class Tree:
             points.append(centre + Vector((out.x * size.x, out.y * size.y, out.z * size.z)) * reach)
             tones.append(tone + (.07 if tuft else -.02))
         offset = self._add(points, faces, [None] * len(points), False)
-        self.solids.append((centre, len(self.faces) - len(faces), len(faces)))
+        self.solids.append(range(len(self.faces) - len(faces), len(self.faces)))
         lobe = len(self.lobes)
         self.lobes.append((centre, size))
         self.leaves += [(offset + i, lobe, tones[i], hue) for i in range(len(points))]
@@ -250,59 +246,56 @@ class Tree:
             self.paint[index] = (*(min(1, max(0, light * w * h / 2)) for w, h in zip(wash, hue)), 1)
         return normals
 
-    # The faces buried in a lobe of leaves: every corner, every edge's middle and the middle of the face deep inside
-    # the same lobe. A lobe's faces stand round its centre, so a point is inside it when the face it lies towards,
-    # taken as weights of that face's corners, builds it with weights adding to less than one.
-    def buried(self):
-        lobes = []
-        for centre, first, count in self.solids:
-            corners = [[self.points[i] - centre for i in self.faces[k]] for k in range(first, first + count)]
-            reach = max(corner.length for face in corners for corner in face)
-            lobes.append((centre, reach, [Matrix(face).transposed().inverted() for face in corners]))
-
-        def inside(point, lobe):
-            centre, reach, faces = lobe
-            away = point - centre
-            if away.length > reach * BURIED:
-                return False
-            return any(min(weights) > -1e-6 and sum(weights) < BURIED for weights in (face @ away for face in faces))
-
-        return {k for k, face in enumerate(self.faces) if any(all(inside(p, lobe) for p in self.samples(face)) for lobe in lobes)}
-
     def samples(self, face):
         corners = [self.points[i] for i in face]
         middles = [(a + b) / 2 for a, b in zip(corners, corners[1:] + corners[:1])]
         return corners + middles + [sum(corners, Vector()) / len(corners)]
 
-    # Points spread over a face so that every point of it lies within CLEAR of one: a triangle's points all lie within
-    # its longest side over sqrt(3) of a corner, so each triangle of the face is cut into triangles that small.
-    def grid(self, face):
-        corners = [self.points[i] for i in face]
-        for a, b, c in ((corners[0], p, q) for p, q in zip(corners[1:], corners[2:])):
-            parts = ceil(max((b - a).length, (c - b).length, (a - c).length) / (CLEAR * sqrt(3)))
+    # Subdivide each triangle until its longest side is at most CLEAR * sqrt(3).
+    def grid(self, triangles):
+        for triangle in triangles:
+            a, b, c = (self.points[i] for i in triangle)
+            parts = max(1, ceil(max((b - a).length, (c - b).length, (a - c).length) / (CLEAR * sqrt(3))))
             yield from (a + (b - a) * i / parts + (c - a) * j / parts for i in range(parts + 1) for j in range(parts + 1 - i))
 
-    # The faces the crown hides from every direction the camera looks from: every ray towards the camera from a point
-    # of their grid passes through the solid core of a lobe shrunk to stay CLEAR inside it, so the ray from any point of them, a ray
-    # within CLEAR of one of those, passes through the core itself. The points `samples` gives rule most faces out before
-    # their grids are tried.
-    def hidden(self):
+    def hidden(self, data):
         cores = []
-        for centre, size in self.lobes:
-            core = numpy.array(tuple(size)) * SOLID
-            cores.append((numpy.array(tuple(centre)), core * (1 - CLEAR / core.min())))
+        for (centre, size), solid in zip(self.lobes, self.solids):
+            faces = [[self.points[i] for i in self.faces[k]] for k in solid]
+            if any(p.z <= BEND_START for face in faces for p in face):
+                continue
+            origin, radii = numpy.array(tuple(centre)), numpy.array(tuple(size))
+            # The smallest face-plane distance in scaled coordinates bounds an ellipsoid inside the closed lobe.
+            a, b, c = ((numpy.array(faces) - origin) / radii).transpose(1, 0, 2)
+            normals = numpy.cross(b - a, c - a)
+            reach = ((normals * a).sum(1) / numpy.linalg.norm(normals, axis=1)).min()
+            core = radii * (reach - 1e-5)
+            if core.min() > CLEAR:
+                way = SIGHTS / core
+                cores.append((origin, core, way, (way * way).sum(1)))
 
         def blind(points):
             points = numpy.array([tuple(p) for p in points])
             blocked = numpy.zeros((len(points), len(SIGHTS)), dtype=bool)
-            for centre, core in cores:
-                start, way = (points - centre) / core, SIGHTS / core
-                a, b, c = (way * way).sum(1), start @ way.T, (start * start).sum(1)[:, None] - 1
-                room = b * b - a * c
-                blocked |= (room > 0) & (numpy.sqrt(numpy.maximum(room, 0)) > b)
-            return blocked.all(axis=1)
+            for origin, core, way, a in cores:
+                start = (points - origin) / core
+                b = start @ way.T
+                travel = numpy.maximum(-b / a, 0)
+                gap = (start * start).sum(1)[:, None] + travel * (2 * b + travel * a)
+                # At this distance along the sampled ray, a neighboring ray can move by at most
+                # CLEAR + travel * SIGHT_STEP. Reserve that much room inside the same lobe.
+                limit = 1 - (CLEAR + travel * SIGHT_STEP) / core.min()
+                blocked |= (limit > 0) & (gap < limit ** 2)
+                if blocked.all():
+                    return True
+            return False
 
-        return {k for k, face in enumerate(self.faces) if blind(self.samples(face)).all() and blind(self.grid(face)).all()}
+        data.calc_loop_triangles()
+        triangles = [[] for _ in self.faces]
+        for triangle in data.loop_triangles:
+            triangles[triangle.polygon_index].append(tuple(triangle.vertices))
+        return {k for k, face in enumerate(self.faces) if all(self.points[i].z > BEND_START for i in face)
+                and blind(self.samples(face)) and blind(self.grid(triangles[k]))}
 
     def link(self, name):
         normals = self.shade()
@@ -313,8 +306,8 @@ class Tree:
             # Each corner of the faces kept takes the normal it has in the whole tree, wood and blossom included,
             # whose normals Blender works out from the faces round them.
             corners = [[tuple(data.corner_normals[loop].vector) for loop in face.loop_indices] for face in data.polygons]
+            hidden = self.hidden(data)
             bpy.data.meshes.remove(data)
-            hidden = self.buried() | self.hidden()
             kept = [k for k in range(len(faces)) if k not in hidden]
             used = sorted({i for k in kept for i in faces[k]})
             renumber = {old: new for new, old in enumerate(used)}
