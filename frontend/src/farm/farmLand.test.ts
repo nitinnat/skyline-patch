@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { assert, expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
+import { leavesOf, snowedOn, snowOn } from '../test/snow'
 import { worldLook } from '../world/palette'
 import { SHADOW_ONLY } from '../world/light'
 import { only } from '../world/season'
@@ -128,4 +129,17 @@ test('a pot fills more of its cell and stays inside it, and every pot shares one
   expect(spot(1).x).toBeCloseTo(2)
   expect(spot(2).y).toBeLessThan(0.06)
   shadows.dispose()
+})
+
+test('in snow the plants under a cloche are drawn clear, while those in the open pot beside them are snowed on', () => {
+  const season = { season: 'winter' as const, progress: 0.5, mix: only('winter') }
+  const [planned] = planFarm(demoFarm).pots
+  const open = potModel({ ...planned, pot: { ...planned.pot, sheltered: false } }, season)
+  const covered = potModel({ ...planned, pot: { ...planned.pot, sheltered: true } }, season)
+  const { scene, weather } = snowedOn(open, covered)
+
+  expect(leavesOf(open).length).toBeGreaterThan(0)
+  expect(leavesOf(open).map((leaf) => snowOn(leaf, scene))).not.toContain(0)
+  expect(leavesOf(covered).map((leaf) => snowOn(leaf, scene))).toEqual(leavesOf(covered).map(() => 0))
+  weather.dispose()
 })
