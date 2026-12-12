@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Writes the running garden to one archive under backups/: a pg_dump of the database, the photos, and a manifest with
+# the schema revision, the counts and a checksum of each part. Host: bash 3.2, Docker Compose, jq and shasum. The
+# archive holds the owner's garden, so it and its folder are readable by the owner only. Nothing leaves the laptop.
+set -euo pipefail
+umask 077
+
+usage() {
+  cat <<'USAGE' >&2
+Usage: bin/backup [--dev] [--keep N]
+  --dev      back up the development stack (garden-dev) instead of the game
+  --keep N   afterwards, delete this stack's own archives beyond the newest N; without it nothing is deleted
+USAGE
+  exit 1
+}
+
+# shellcheck source=bin/garden-stack.sh
+source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
+
+keep="" tag=""
+while (($#)); do
+  case $1 in
+    --dev) use_dev_stack ;;
+    --keep)
+      keep=${2:-}
+      [[ $keep =~ ^[1-9][0-9]*$ ]] || usage
+      shift
+      ;;
+    # bin/restore --replace: kept apart from the nightly archives, so --keep never counts or deletes it.
+    --pre-restore) tag=pre-restore- ;;
+    *) usage ;;
+  esac
+  shift
+done
+
+project=$(project_name)
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+archive=$backup_dir/$project-$tag$stamp.tar
+[[ ! -e $archive ]] || die "$archive already exists. Nothing was written."
+
+stage=$(mktemp -d)
+trap 'rm -rf "$stage" "$archive.partial"' EXIT
+
+before=$(garden_state)
+dc exec -T postgres pg_dump -U garden -Fc garden >"$stage/garden.dump"
+dc exec -T backend tar -C /data/media --exclude=./.incoming -cf - . >"$stage/media.tar"
+[[ $(garden_state) == "$before" ]] || die "The garden changed while it was being backed up. Nothing was written; run it again."
+read -r revision plants care_logs <<<"$before"
+
+jq -n \
+  --argjson format "$archive_format" --arg project "$project" --arg created_at "$stamp" --arg revision "$revision" \
+  --argjson plants "$plants" --argjson care_logs "$care_logs" \
+  --argjson photo_files "$(tar -tf "$stage/media.tar" | grep -cv '/$' || true)" \
+  --arg dump "$(sha256 "$stage/garden.dump")" --arg media "$(sha256 "$stage/media.tar")" \
+  '{format: $format, project: $project, created_at: $created_at, alembic_revision: $revision,
+    counts: {plants: $plants, care_logs: $care_logs, photo_files: $photo_files},
+    sha256: {"garden.dump": $dump, "media.tar": $media}}' >"$stage/manifest.json"
+
+mkdir -p "$backup_dir"
+COPYFILE_DISABLE=1 tar -C "$stage" -cf "$archive.partial" manifest.json garden.dump media.tar
+mv "$archive.partial" "$archive"
+echo "$archive ($(du -h "$archive" | cut -f1 | tr -d ' ')): $plants plants, $care_logs care log rows, $(jq -r .counts.photo_files "$stage/manifest.json") photos, revision $revision"
+
+if [[ -n $keep ]]; then
+  archives=("$backup_dir/$project"-[0-9]*T[0-9]*Z.tar)
+  for ((i = 0; i < ${#archives[@]} - keep; i++)); do
+    rm -- "${archives[i]}"
+    echo "Removed ${archives[i]}"
+  done
+fi

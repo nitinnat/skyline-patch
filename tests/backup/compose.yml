@@ -1,0 +1,9 @@
+# The rehearsal's throwaway stack. It needs no .env, and only postgres and the backend are started, so it publishes
+# no port and can run beside the game.
+services:
+  backend:
+    env_file: !reset []
+    environment:
+      DATABASE_URL: postgresql+asyncpg://garden:garden@postgres:5432/garden
+      TEST_DATABASE_URL: postgresql+asyncpg://garden:garden@postgres:5432/garden_test
+      LAN_HOSTS: garden-laptop.local

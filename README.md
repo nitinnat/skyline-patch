@@ -53,11 +53,34 @@ The CA lasts ten years, and the backend logs a warning six months before it ends
 3. Start the stack again with `docker compose up -d`. The backend makes a new CA and a new server certificate, and the frontend picks the certificate up.
 4. On each phone, remove the old Garden Game profile or certificate, then trust the new one as above.
 
+## Back up and restore
+
+The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. Both need the game running, and `jq` on the laptop. Nothing is uploaded anywhere.
+
+`bin/backup` writes `backups/<project>-<UTC time>.tar`, where the project is the Compose project's name (the repository folder's, unless you set one), and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git, and it and the archives are readable only by you. They sit on the same disk as the garden, so copy them somewhere else now and then.
+
+`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted. For a nightly run, add one line with `crontab -e`, at an hour the laptop is awake and with `docker` on the `PATH`:
+
+```
+0 21 * * * cd /path/to/this/folder && PATH=/usr/local/bin:/opt/homebrew/bin:$PATH bin/backup --keep 14 >>backups/backup.log 2>&1
+```
+
+`bin/restore backups/<archive>.tar` puts an archive back:
+
+- It first checks the archive: its parts, their checksums, the format, and that the code knows its schema revision. An archive made by a newer version of the game is refused; update the game first.
+- It refuses a garden that holds any plant, care log row or photo. `--replace` is the only way past that, and it first backs that garden up to `backups/<project>-pre-restore-<UTC time>.tar`, which `--keep` never deletes.
+- The archive is loaded beside the live garden and swapped in while the backend is stopped for a few seconds. When the backend starts again it migrates an older archive to the current schema.
+- The certificates are left alone, so phones stay paired to the same certificate. The list of paired phones comes from the archive.
+
+To rehearse, add `--dev` to either command: it acts on the development stack below instead of the game. `bin/restore --dev backups/<archive>.tar` shows what an archive holds without touching the real garden.
+
+`tests/backup/run.sh` rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, then each refusal.
+
 ## If the upgrade says two gardens exist
 
 A save from before one garden was enforced may hold two (a double tap at first run). The upgrade keeps both, and the game uses the one with the lower id. To keep one:
 
-1. Back up: `docker exec stardew-garden-postgres-1 pg_dump -U garden garden > garden-backup.sql`.
+1. Back up: `bin/backup` (see Back up and restore).
 2. Look at both: `docker exec -it stardew-garden-postgres-1 psql -U garden garden -c "SELECT id, name, coins FROM gardens"`, then count each one's areas and care log rows by `garden_id`.
 3. Choose which to keep. Move anything worth keeping from the other by updating its `garden_id`, then delete the other garden's rows: quests, care logs, owned decorations, its areas' pots and plants, its areas, then the garden.
 4. Enforce one garden: `CREATE UNIQUE INDEX uq_gardens_one ON gardens ((true));`
@@ -80,6 +103,6 @@ These run in the development stack, which has the source and the test tools.
 
 - Backend: `docker exec backend flock /tmp/pytest.lock poetry run pytest -q`
 - Frontend: `docker exec frontend npx vitest run` and `docker exec frontend npx tsc`
-- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build` and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. Both jobs run in parallel with npm and poetry caches, and need no secrets.
+- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build` and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. The backup job runs `shellcheck` and `tests/backup/run.sh`. The jobs run in parallel and need no secrets.
 
 More: `docs/superpowers/specs/2026-11-18-garden-game-design.md` (design) and `IMPLEMENTATION_LOG.md` (what was built, in order).
