@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { keep } from '../world/shared'
 import { modelParts } from './buildingModels'
 import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
@@ -25,11 +26,19 @@ export const DECOR = [
   'blossom_planter',
   'birdhouse',
   'bulb_basket',
+  'garden_table',
+  'picnic_blanket',
+  'large_planter',
+  'bird_feeder',
+  'raised_bed',
+  'adirondack_chair',
+  'wind_chime',
 ] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
-// and flowers that move in the wind, and the `Ember` of a fire that flickers and brightens as the evening comes. Every
-// geometry is shared by every placed copy and kept for the page.
+// and flowers that move in the wind, the `Ember` of a fire that flickers and brightens as the evening comes, and each
+// part named from `Hang`, a chime or feeder that swings whole from its hook. Every geometry is shared by every placed
+// copy and kept for the page.
 type Parts = Map<string, THREE.BufferGeometry>
 const pieces = new Map<string, Parts>()
 const living = new Map<string, Baked>()
@@ -77,13 +86,13 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
   return group
 }
 
-// One of the living layers from an authored part: every vertex of `code`, moving about the ground under it at `foot`.
+// One of the living layers from an authored part: every vertex of `code`, moving about the point `pivot` gives it.
 // Lamp glass carries no colour of its own; it is given the lamp's, which only a Shop picture reads.
-function layer(source: THREE.BufferGeometry, code: number, foot = 0) {
+function layer(source: THREE.BufferGeometry, code: number, pivot: (x: number, z: number) => number[]) {
   const geometry = source.clone()
   const position = geometry.getAttribute('position')
   const moves = new Float32Array(position.count * 4)
-  for (let i = 0; i < position.count; i++) moves.set([position.getX(i), foot, position.getZ(i), code], i * 4)
+  for (let i = 0; i < position.count; i++) moves.set([...pivot(position.getX(i), position.getZ(i)), code], i * 4)
   if (!geometry.hasAttribute('color')) {
     const lamp = new THREE.Color(LAMP[0]).toArray()
     geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: position.count * 3 }, (_, i) => lamp[i % 3]), 3))
@@ -92,11 +101,17 @@ function layer(source: THREE.BufferGeometry, code: number, foot = 0) {
   geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
   geometry.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3))
   geometry.computeBoundingBox()
-  return keep(geometry)
+  return geometry
 }
 
-// The authored piece `key` as the living decorations draw it, or undefined while it has none. A piece with a fire
-// casts a pool of light round it at night.
+function boxOf(source: THREE.BufferGeometry) {
+  source.computeBoundingBox()
+  return source.boundingBox ?? new THREE.Box3()
+}
+
+// The authored piece `key` as the living decorations draw it, or undefined while it has none. Leaves and flowers bend
+// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire casts a pool
+// of light round it at night.
 export function authoredLiving(key: string): Baked | undefined {
   const parts = pieces.get(key)
   const body = parts?.get('Body')
@@ -105,10 +120,18 @@ export function authoredLiving(key: string): Baked | undefined {
   if (!found) {
     const footed = (name: string, code: number) => {
       const source = parts.get(name)
-      source?.computeBoundingBox()
-      return source ? layer(source, code, source.boundingBox?.min.y) : null
+      if (!source) return null
+      const foot = boxOf(source).min.y
+      return keep(layer(source, code, (x, z) => [x, foot, z]))
     }
-    const solid = layer(body, MOVE.still)
+    const hung = [...parts].flatMap(([name, source]) => {
+      if (!name.startsWith('Hang')) return []
+      const { min, max } = boxOf(source)
+      return [layer(source, MOVE.hang, () => [(min.x + max.x) / 2, max.y, (min.z + max.z) / 2])]
+    })
+    const still = layer(body, MOVE.still, (x, z) => [x, 0, z])
+    const solid = keep(hung.length ? mergeGeometries([still, ...hung]) : still)
+    solid.computeBoundingBox()
     const detail = footed('Sway', MOVE.stalk)
     const ember = footed('Ember', MOVE.flame)
     found = {

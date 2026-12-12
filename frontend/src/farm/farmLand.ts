@@ -8,7 +8,7 @@ import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
 import { authoredBuilding } from './buildingModels'
 import { cottage, type HomeLook } from './cottage'
-import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING } from './farmModels'
+import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING, TINT } from './farmModels'
 import {
   type FarmPlan,
   footprintScale,
@@ -18,10 +18,12 @@ import {
   type Rail,
 } from './farmPlan'
 import { RIM } from './follow'
+import { signMaker } from './lettering'
 import { meadowGround } from './meadow'
 import { shadowChild, shadowTwin } from './slim'
 import { buildDecal, buildScenery, saleMarker } from './wildLand'
 import { plantTrees } from './woods'
+import { authoredGate, balconyFloor, yardKit } from './yardModels'
 
 const MARKER_SCALE = 1.25
 const POT_FILL = 1.22
@@ -48,43 +50,6 @@ export function instanced(geometry: THREE.BufferGeometry, material: THREE.Materi
   mesh.castShadow = shadow
   mesh.receiveShadow = true
   return mesh
-}
-
-// Painted boards for names: a pale board with dark, bold lettering, and the face lit from within as the evening
-// glow rises, so it reads by day and by night.
-function signMaker(boards: THREE.MeshStandardMaterial[]) {
-  return (text: string, w: number, h: number) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = Math.round((512 * h) / w)
-    const context = canvas.getContext('2d')
-    if (context) {
-      context.fillStyle = '#fbf3e1'
-      context.fillRect(0, 0, canvas.width, canvas.height)
-      let size = Math.round(canvas.height * 0.68)
-      context.font = `800 ${size}px system-ui, sans-serif`
-      while (context.measureText(text).width > canvas.width * 0.9 && size > 12) {
-        size -= 2
-        context.font = `800 ${size}px system-ui, sans-serif`
-      }
-      context.fillStyle = '#2b1d14'
-      context.textAlign = 'center'
-      context.textBaseline = 'middle'
-      context.fillText(text, canvas.width / 2, canvas.height * 0.54)
-    }
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.anisotropy = 4
-    const board = new THREE.MeshStandardMaterial({
-      map: texture,
-      roughness: 0.9,
-      emissive: 0xffffff,
-      emissiveMap: texture,
-      emissiveIntensity: 0.12,
-    })
-    boards.push(board)
-    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), board)
-  }
 }
 
 const LIP = 0.06
@@ -136,6 +101,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   const land = Object.assign(new THREE.Group(), { name: 'land' })
   const boards: THREE.MeshStandardMaterial[] = []
   const sign = signMaker(boards)
+  const kit = yardKit()
   const { width, depth } = plan
   part(land, new THREE.BoxGeometry(width, 1.2, depth), paint(look.earth, 1), width / 2, -0.61, depth / 2)
   part(land, new THREE.BoxGeometry(width - 4, 1.4, depth - 4), paint(look.bedrock, 1), width / 2, -1.8, depth / 2, false)
@@ -152,9 +118,10 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     const bottom = Math.max(...beyond.map(({ y }) => y)) + 1
     land.add(meadowGround(right, bottom, beyond, farm.layout.rows, look))
   }
-  // The walkway round each yard is laid like the paths, so the decking shows the balcony's own size.
+  // Without the authored walkway, the one round each yard is laid like the paths, so the decking shows the balcony's
+  // own size.
   for (const kind of ['path', 'soil'] as const) {
-    const tiles = kind === 'path' ? [...plan.ground.path, ...plan.ground.yard] : plan.ground.soil
+    const tiles = kind === 'path' ? [...plan.ground.path, ...(kit ? [] : plan.ground.yard)] : plan.ground.soil
     const material = new THREE.MeshStandardMaterial({ roughness: 1 })
     const mesh = instanced(tile, material, tiles.length, false)
     mesh.name = `ground-${kind}`
@@ -166,7 +133,8 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     land.add(mesh)
   }
   const balconies = farm.layout.yards.filter(({ kind }) => kind !== 'bed')
-  land.add(decking(balconies, look))
+  if (!kit) land.add(decking(balconies, look))
+  else if (balconies.length) land.add(balconyFloor(kit, balconies))
   for (const yard of farm.layout.yards.filter(({ kind }) => kind === 'bed')) {
     const edge = paint(0x8f6238)
     const long = new THREE.BoxGeometry(yard.w + 0.12, 0.12, 0.08)
@@ -204,17 +172,20 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   fence.rails.forEach(({ x, z, along }, i) =>
     [0.3, 0.58].forEach((y, k) => rails.setMatrixAt(i * 2 + k, placed(x, y, z, 1, turned(along)))),
   )
-  const newels = instanced(RAILING.post(), FENCE.material(), railing.posts.length)
+  const rail = kit
+    ? { post: kit.post, postPaint: TINT, foot: 0, span: kit.span, spanPaint: TINT }
+    : { post: RAILING.post(), postPaint: FENCE.material(), foot: 0.4, span: RAILING.span(), spanPaint: RAILING.material }
+  const newels = instanced(rail.post, rail.postPaint, railing.posts.length)
   newels.name = 'railing-post'
-  railing.posts.forEach(({ x, y }, i) => newels.setMatrixAt(i, placed(x + 0.5, 0.4, y + 0.5)))
-  const spans = instanced(RAILING.span(), RAILING.material, railing.rails.length)
+  railing.posts.forEach(({ x, y }, i) => newels.setMatrixAt(i, placed(x + 0.5, rail.foot, y + 0.5)))
+  const spans = instanced(rail.span, rail.spanPaint, railing.rails.length)
   spans.name = 'railing'
   railing.rails.forEach(({ x, z, along }, i) => spans.setMatrixAt(i, placed(x, 0, z, 1, turned(along))))
   const fences = [posts, rails, newels, spans].filter(({ count }) => count)
   land.add(...fences, ...fences.map((mesh) => shadowTwin(mesh, outlineOf(mesh.geometry))))
 
   for (const { x, z, name, side } of plan.gates) {
-    const arch = gate(name, sign, side)
+    const arch = kit ? authoredGate(kit, name, sign, side) : gate(name, sign, side)
     arch.position.set(x, 0, z)
     land.add(arch)
   }

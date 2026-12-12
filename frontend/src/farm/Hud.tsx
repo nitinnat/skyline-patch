@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ComponentProps, MouseEvent, ReactNode } from 'react'
+import { type ComponentProps, type MouseEvent, type ReactNode, useRef } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import type { Condition, TodayOut, WeatherNow } from '../api/types'
@@ -168,6 +168,7 @@ export function WeatherSheet({
   const condition = now?.condition ?? 'unknown'
   const forecast = today?.weather
   const temperature = now?.temperature_f
+  const liveTile = useRef<HTMLButtonElement>(null)
   return (
     <Sheet
       title={temperature != null ? `${Math.round(temperature)}°F` : 'Weather'}
@@ -208,7 +209,10 @@ export function WeatherSheet({
           <button
             type="button"
             className="pressable min-h-11 shrink-0 rounded-[0.8rem] bg-cream px-3.5 text-sm font-extrabold shadow-chip ring-1 ring-line"
-            onClick={() => onChoose('live')}
+            onClick={() => {
+              onChoose('live')
+              liveTile.current?.focus()
+            }}
           >
             Back to live weather
           </button>
@@ -220,19 +224,19 @@ export function WeatherSheet({
             Today
           </h3>
           <p id="weather-today-note" className="text-xs font-bold whitespace-nowrap text-ink-soft">
-            {isLive ? 'Live, in °F' : 'The real weather, not the chosen sky'}
+            {isLive ? 'The real weather' : 'The real weather, not the chosen sky'}
           </p>
         </div>
         <dl className="divide-y divide-line rounded-card bg-cream px-3.5 ring-1 ring-line">
-          {live?.wind_mph != null && <Row label="Wind" value={`${Math.round(live.wind_mph)} mph`} />}
+          {live?.wind_mph != null && <Row label="Wind now" value={`${Math.round(live.wind_mph)} mph`} />}
           {forecast ? (
             <>
               <Row
-                label="Temperature"
+                label="Forecast high and low"
                 value={`High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`}
               />
-              <Row label="Rain" value={`${forecast.precip_in.toFixed(2)} in`} />
-              <Row label="Gusts" value={`${Math.round(forecast.wind_gust_mph)} mph`} />
+              <Row label="Forecast rain" value={`${forecast.precip_in.toFixed(2)} in`} />
+              <Row label="Forecast gusts" value={`${Math.round(forecast.wind_gust_mph)} mph`} />
             </>
           ) : (
             <Row label="Forecast" value="Unavailable" />
@@ -261,6 +265,7 @@ export function WeatherSheet({
           {keysOf(CHOICE_LABELS).map((option) => (
             <button
               key={option}
+              ref={option === 'live' ? liveTile : undefined}
               type="button"
               aria-pressed={option === choice}
               aria-label={option === 'live' ? 'Live weather' : undefined}

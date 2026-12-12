@@ -15,11 +15,12 @@ import { INTERIOR_BUDGET } from './budget'
 import { INDOOR_LIGHT, InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
+import { loadRoomModels } from './roomModels'
 import { SHELF_SLOTS } from './shed'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
-beforeEach(() => serveModels('models/hero/'))
+beforeEach(() => serveModels('models/hero/', 'models/interiors/'))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
@@ -50,8 +51,9 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
+    http.get('*/models/interiors/:file', ({ params }) => HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/interiors/${params.file}`)).buffer)),
   )
-  await loadHeroParts()
+  await Promise.all([loadHeroParts(), loadRoomModels()])
   const scene3 = new THREE.Scene()
   scene3.userData.sun = sun
   const rig = createLightRig(scene3)

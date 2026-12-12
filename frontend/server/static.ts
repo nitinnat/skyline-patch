@@ -7,13 +7,51 @@ import { withoutQueries } from './redact'
 
 const PROXIED = ['/api/', '/media/']
 const HASHED = '/assets/'
-// On every answer this server writes itself: no type sniffing, and no page but the game's own may put it in a
-// frame. The laptop listener gets no exemption, since a click inside a frame there would act as the owner.
+// The game loads nothing from another origin and has no inline script or style. The meshopt decoder compiles
+// WebAssembly, and glTF textures, thumbnails, postcards and photo previews are blob: or data: URLs.
+const POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' data: blob:",
+  "worker-src 'self' blob:",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ')
+// The place finder asks for the location and the game plays sound; nothing else is granted.
+const PERMISSIONS = [
+  'geolocation=(self)',
+  'autoplay=(self)',
+  'camera=()',
+  'microphone=()',
+  'display-capture=()',
+  'payment=()',
+  'usb=()',
+  'serial=()',
+  'hid=()',
+  'bluetooth=()',
+  'midi=()',
+  'accelerometer=()',
+  'gyroscope=()',
+  'magnetometer=()',
+  'browsing-topics=()',
+].join(', ')
+// On every answer this server writes itself. No page but the game's own may put it in a frame: the laptop listener
+// gets no exemption, since a click inside a frame there would act as the owner.
 const GUARDS = {
+  'content-security-policy': POLICY,
+  'permissions-policy': PERMISSIONS,
+  'referrer-policy': 'no-referrer',
+  'cross-origin-opener-policy': 'same-origin',
   'x-content-type-options': 'nosniff',
-  'content-security-policy': "frame-ancestors 'self'",
   'x-frame-options': 'SAMEORIGIN',
 }
+// Added to a proxied answer where the backend set none, so no other site can read it as a script or an image.
+const PROXY_GUARDS = { 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' }
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -144,7 +182,7 @@ function proxy(request: IncomingMessage, response: ServerResponse, backend: URL,
     { host: backend.hostname, port: backend.port, method: request.method, path: request.url, headers },
     (answer) => {
       const { connection: _hop, 'keep-alive': _alive, ...answered } = answer.headers
-      response.writeHead(answer.statusCode ?? 502, answered)
+      response.writeHead(answer.statusCode ?? 502, { ...PROXY_GUARDS, ...answered })
       answer.on('error', () => response.destroy()).pipe(response)
     },
   )
