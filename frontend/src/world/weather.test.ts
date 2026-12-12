@@ -1,35 +1,8 @@
 import * as THREE from 'three'
 import { expect, test, vi } from 'vitest'
-import { snowOn } from '../test/snow'
+import { fakeStage, snowOn } from '../test/snow'
 import { finishMaterial } from './plants/kit'
-import type { Stage } from './stage'
 import { createWeather } from './weather'
-
-function fakeStage() {
-  const tickers = new Set<(dt: number) => void>()
-  const stage: Stage = {
-    scene: new THREE.Scene(),
-    camera: new THREE.PerspectiveCamera(35, 1, 0.05, 400),
-    frame() {},
-    pick: () => null,
-    onTick(tick) {
-      tickers.add(tick)
-      return () => void tickers.delete(tick)
-    },
-    invalidate() {},
-    setSky: vi.fn(),
-    pause() {},
-    drawn: () => ({ calls: 0, triangles: 0 }),
-    snapshot: () => document.createElement('canvas'),
-    dispose() {},
-  }
-  stage.camera.position.set(10, 12, 24)
-  stage.camera.lookAt(10, 0, 10)
-  const run = (seconds: number) => {
-    for (let t = 0; t < seconds; t += 0.05) for (const tick of [...tickers]) tick(0.05)
-  }
-  return { stage, tickers, run }
-}
 
 function ground(roughness = 0.9) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ roughness, color: 0x88cc73 }))
@@ -157,5 +130,21 @@ test('a plant under cover stays clear of the snow that lies on open plants and s
   expect(snowOn(open, stage.scene)).toBeGreaterThan(0.5)
   expect(snowOn(fence, stage.scene)).toBeGreaterThan(0.5)
   expect(snowOn(covered, stage.scene)).toBe(0)
+  weather.dispose()
+})
+
+test('a surface that snow dusts keeps its own render hook', () => {
+  const { stage, run } = fakeStage()
+  const floor = ground()
+  const hook = vi.fn()
+  floor.material.onBeforeRender = hook
+  stage.scene.add(floor)
+  const weather = createWeather(stage, BOUNDS)
+  weather.lie(true)
+  run(1)
+
+  expect(snowOn(floor, stage.scene)).toBeGreaterThan(0.5)
+  expect(hook).toHaveBeenCalledOnce()
+  expect(hook.mock.calls[0][1]).toBe(stage.scene)
   weather.dispose()
 })

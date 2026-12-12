@@ -248,7 +248,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const fill = Math.min(POT_FILL, 0.46 / (radius * 1.1))
   const { pot: footprint, plant: grown } = footprintScale(pot)
   const [sx, sy, sz] = footprint.map((share) => share * fill)
-  const vessel = bed ? buildBedPatch(pot.size) : buildPot(pot.size, pot.id)
+  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : buildPot(pot.size, pot.id, pot.sheltered)
   const across = radius * 2.5
   if (bed) vessel.scale.set((pot.w * 0.96) / across, 1, (pot.h * 0.96) / across)
   else {

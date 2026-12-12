@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { vi } from 'vitest'
 import type { Stage } from '../world/stage'
 import { createWeather } from '../world/weather'
 
@@ -16,29 +17,40 @@ export function snowOn(mesh: THREE.Mesh, scene: THREE.Scene) {
   return shader.uniforms.uSnowCover?.value ?? 0
 }
 
-// A farm scene holding `parts`, with deep snow lying on it.
-export function snowedOn(...parts: THREE.Object3D[]) {
-  const ticks = new Set<(dt: number) => void>()
+// A stage that draws nothing, whose ticks `run` steps through by hand.
+export function fakeStage() {
+  const tickers = new Set<(dt: number) => void>()
   const stage: Stage = {
     scene: new THREE.Scene(),
     camera: new THREE.PerspectiveCamera(35, 1, 0.05, 400),
     frame() {},
     pick: () => null,
     onTick(tick) {
-      ticks.add(tick)
-      return () => void ticks.delete(tick)
+      tickers.add(tick)
+      return () => void tickers.delete(tick)
     },
     invalidate() {},
-    setSky() {},
+    setSky: vi.fn(),
     pause() {},
     drawn: () => ({ calls: 0, triangles: 0 }),
     snapshot: () => document.createElement('canvas'),
     dispose() {},
   }
+  stage.camera.position.set(10, 12, 24)
+  stage.camera.lookAt(10, 0, 10)
+  const run = (seconds: number) => {
+    for (let t = 0; t < seconds; t += 0.05) for (const tick of [...tickers]) tick(0.05)
+  }
+  return { stage, tickers, run }
+}
+
+// A farm scene holding `parts`, with deep snow lying on it.
+export function snowedOn(...parts: THREE.Object3D[]) {
+  const { stage, run } = fakeStage()
   stage.scene.add(...parts)
   const weather = createWeather(stage, new THREE.Box3(new THREE.Vector3(-10, 0, -10), new THREE.Vector3(10, 5, 10)))
   weather.lie(true)
-  for (let t = 0; t < 1; t += 0.05) ticks.forEach((tick) => tick(0.05))
+  run(1)
   return { scene: stage.scene, weather }
 }
 
