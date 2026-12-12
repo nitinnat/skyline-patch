@@ -5,11 +5,15 @@ import type { Plugin } from 'vite'
 const ID = 'virtual:plant-models'
 const LOADED = `\0${ID}`
 
-// Every plant model under `dir`, as its path without the extension.
-export const listPlantModels = (dir: string) =>
-  readdirSync(dir, { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.glb'))
-    .map((file) => file.slice(0, -'.glb'.length))
+// Every plant model under `dir`, as its path without the extension: only what the static server serves, which leaves
+// out dotfiles and links.
+export const listPlantModels = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true })
+    .filter(({ name }) => !name.startsWith('.'))
+    .flatMap((entry) => {
+      if (entry.isDirectory()) return listPlantModels(`${dir}/${entry.name}`).map((file) => `${entry.name}/${file}`)
+      return entry.isFile() && entry.name.endsWith('.glb') ? [entry.name.slice(0, -'.glb'.length)] : []
+    })
     .sort()
 
 // The list of plant models as a module, read from the folder whenever it is built, so the loader asks only for files
