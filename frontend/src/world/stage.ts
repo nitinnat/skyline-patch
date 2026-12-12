@@ -29,7 +29,10 @@ export interface Snapshot {
   fogFrom?: [number, number]
 }
 
-export function createStage(canvas: HTMLCanvasElement, place: Place, { when = () => new Date(), tone = SUMMER_LIGHT }: StageOptions = {}) {
+// A canvas with its renderer and environment map, which outlive the scenes shown on it. Each scene plays on a stage of
+// its own, with its own lights, camera and ticks, and one stage is live at a time. What a scene leaves undisposed
+// stays in the context until the theatre goes.
+export function createTheatre(canvas: HTMLCanvasElement) {
   let renderer: THREE.WebGLRenderer
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
@@ -40,14 +43,46 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-
-  const scene = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   const environment = pmrem.fromScene(room, 0.04)
   pmrem.dispose()
   room.dispose()
-  scene.environment = environment.texture
+  return {
+    canvas,
+    stage: (place: Place, options?: StageOptions) => stageOn(canvas, renderer, environment.texture, place, options),
+    dispose() {
+      environment.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+    },
+  }
+}
+
+export type Theatre = ReturnType<typeof createTheatre>
+
+// A stage on a theatre of its own, for a view that shows one scene.
+export function createStage(canvas: HTMLCanvasElement, place: Place, options?: StageOptions): Stage {
+  const theatre = createTheatre(canvas)
+  const stage = theatre.stage(place, options)
+  return {
+    ...stage,
+    dispose() {
+      stage.dispose()
+      theatre.dispose()
+    },
+  }
+}
+
+function stageOn(
+  canvas: HTMLCanvasElement,
+  renderer: THREE.WebGLRenderer,
+  environment: THREE.Texture,
+  place: Place,
+  { when = () => new Date(), tone = SUMMER_LIGHT }: StageOptions = {},
+) {
+  const scene = new THREE.Scene()
+  scene.environment = environment
   const fog = new THREE.Fog(tone.day.fog, 60, 160)
   scene.fog = fog
 
@@ -207,11 +242,9 @@ export function createStage(canvas: HTMLCanvasElement, place: Place, { when = ()
       document.removeEventListener('visibilitychange', onVisibility)
       stop()
       tickers.clear()
-      environment.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
+      rig.dispose()
     },
   }
 }
 
-export type Stage = ReturnType<typeof createStage>
+export type Stage = ReturnType<typeof stageOn>

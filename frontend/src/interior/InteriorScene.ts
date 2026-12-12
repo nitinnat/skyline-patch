@@ -9,7 +9,7 @@ import { type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
 import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
-import { createStage, playLevelBurst, type Stage } from '../world'
+import { playLevelBurst, type Stage, type Theatre } from '../world'
 import { reducedMotion } from '../world/motion'
 import type { LightTone } from '../world/palette'
 import type { Season } from '../world/season'
@@ -673,16 +673,14 @@ export class InteriorScene {
 }
 
 export function startInterior(
-  parent: HTMLElement,
+  theatre: Theatre,
   building: InteriorKey,
   farm: FarmOut,
   where: { latitude: number; longitude: number },
   start: { furnishing: FurnishMode | null; arranging: boolean; season: Season },
 ) {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'size-full'
-  const stage = createStage(canvas, where, { tone: INDOOR_LIGHT })
-  parent.append(canvas)
+  const { canvas } = theatre
+  const stage = theatre.stage(where, { tone: INDOOR_LIGHT })
   const scene = new InteriorScene(stage, canvas, INTERIORS[building], farm, start.season)
   scene.setFurnishMode(start.furnishing)
   scene.setArranging(start.arranging)
@@ -717,10 +715,12 @@ export function startInterior(
   }
   const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()
-  canvas.addEventListener('pointerdown', down)
-  canvas.addEventListener('pointerup', up)
-  canvas.addEventListener('pointermove', move)
-  canvas.addEventListener('contextmenu', menu)
+  const listening = new AbortController()
+  const { signal } = listening
+  canvas.addEventListener('pointerdown', down, { signal })
+  canvas.addEventListener('pointerup', up, { signal })
+  canvas.addEventListener('pointermove', move, { signal })
+  canvas.addEventListener('contextmenu', menu, { signal })
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', blur)
@@ -750,6 +750,6 @@ export function startInterior(
     stopTick()
     scene.dispose()
     stage.dispose()
-    canvas.remove()
+    listening.abort()
   }
 }

@@ -3,17 +3,21 @@ import { startInterior } from '../interior/InteriorScene'
 import { INTERIORS } from '../interior/registry'
 import { type SceneEvent, type SceneState, sceneStep } from '../interior/scenes'
 import type { Ground } from '../world/frost'
+import { createTheatre } from '../world/stage'
 import { bridge, type FurnishMode, type PlaceMode, type ViewInset } from './bridge'
 import { type StartState, startFarm, type Where } from './FarmScene3D'
 import { pointOf } from './grid'
 
 export const FADE_MS = 420
 
-// The game's one running scene, the farm or a building's inside, and the fade between them. It keeps what the page last
-// sent, so the scene it starts after a fade begins in step with the page, and says when the veil is down (`veiled`),
-// from the start of a fade until it has lifted. Arranging the farm or placing a decoration from inside walks the
-// gardener back out, and placing furniture walks him into the cottage, out of the shed or the shop first. Asked for
-// mid-fade, either walk waits for the swap, and the one asked for last wins.
+type Walk = 'cottage' | 'farm' | null
+
+// The game's one running scene, the farm or a building's inside, and the fade between them. Every scene plays in the
+// one theatre, so walking through a door makes no new WebGL context. It keeps what the page last sent, so the scene it
+// starts after a fade begins in step with the page, and says when the veil is down (`veiled`), from the start of a
+// fade until it has lifted. Arranging the farm or placing a decoration from inside walks the gardener back out, and
+// placing furniture walks him into the cottage, out of the shed or the shop first. Asked for mid-fade, either walk
+// waits for the swap, and the one asked for last wins.
 export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, start: StartState) {
   const kept: {
     farm: FarmOut
@@ -29,12 +33,16 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     inset?: ViewInset
   } = { farm, editing: start.editing, placing: start.placing, furnishing: null, arranging: false }
   let state: SceneState = { kind: 'farm' }
-  let stop = startFarm(parent, farm, where, start)
+  const canvas = document.createElement('canvas')
+  canvas.className = 'size-full'
+  const theatre = createTheatre(canvas)
+  parent.append(canvas)
+  let stop = startFarm(theatre, farm, where, start)
   let timer = 0
   let lifting = 0
   // The walk queued behind the fade, and after the swap the one about to begin.
-  let then: 'cottage' | 'farm' | null = null
-  let next: typeof then = null
+  let then: Walk = null
+  let next: Walk = null
   const veil = document.createElement('div')
   veil.className = 'absolute inset-0 bg-[#1b1512] transition-opacity duration-[420ms] ease-(--ease-in-out)'
   const fade = (dark: boolean) => {
@@ -67,11 +75,11 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     }
     stop()
     if (state.kind === 'inside') {
-      stop = startInterior(parent, state.at, kept.farm, where, { ...kept, season: start.season.season })
+      stop = startInterior(theatre, state.at, kept.farm, where, { ...kept, season: start.season.season })
       bridge.emit('place-changed', { kind: 'inside', key: state.at, name: INTERIORS[state.at].plan.name })
     } else if (before.kind === 'leaving') {
       const at = pointOf(kept.farm.layout[before.from]?.door ?? kept.farm.layout.spawn)
-      stop = startFarm(parent, kept.farm, where, { ...start, editing: kept.editing, placing: kept.placing, at })
+      stop = startFarm(theatre, kept.farm, where, { ...start, editing: kept.editing, placing: kept.placing, at })
       bridge.emit('place-changed', { kind: 'farm' })
     }
     parent.append(veil)
@@ -128,6 +136,8 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     window.clearTimeout(timer)
     window.clearTimeout(lifting)
     stop()
+    theatre.dispose()
+    canvas.remove()
     veil.remove()
   }
 }

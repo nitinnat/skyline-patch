@@ -6,7 +6,6 @@ import { interiorFor } from '../interior/scenes'
 import {
   addAmbientLife,
   animatePlantIn,
-  createStage,
   createWeather,
   liftCloche,
   playGrowth,
@@ -16,6 +15,7 @@ import {
   popMarker,
   settleCloche,
   type Stage,
+  type Theatre,
   type Weather,
 } from '../world'
 import type { CatHome } from '../world/cat'
@@ -2045,10 +2045,10 @@ export class FarmScene3D implements Surface {
   }
 }
 
-function frameRate(parent: HTMLElement, stage: Stage) {
+function frameRate(canvas: HTMLCanvasElement, stage: Stage) {
   const readout = document.createElement('p')
   readout.className = 'pointer-events-none absolute top-40 left-1/2 -translate-x-1/2 whitespace-nowrap rounded lg:top-2 bg-ink/60 px-2 py-1 text-xs text-paper tabular-nums'
-  parent.append(readout)
+  canvas.after(readout)
   let frames = 0
   let since = performance.now()
   const stop = stage.onTick(() => {
@@ -2083,12 +2083,10 @@ export interface StartState {
   view?: { current: CameraView | undefined }
 }
 
-export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { editing, placing, season, at, view }: StartState) {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'size-full'
+export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editing, placing, season, at, view }: StartState) {
+  const { canvas } = theatre
   canvas.style.cursor = 'grab'
-  const stage = createStage(canvas, where, { tone: lightTone(season.mix) })
-  parent.append(canvas)
+  const stage = theatre.stage(where, { tone: lightTone(season.mix) })
   const scene = new FarmScene3D(stage, canvas, farm, season)
   const input = createInput(scene, editing)
   scene.onLost = input.lost
@@ -2098,17 +2096,19 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
   if (at) scene.arriveAt(at, view?.current)
   else if (view?.current) scene.camera.resume(view.current)
   else scene.open(where.timezone)
-  const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(parent, stage) : () => {}
+  const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
   const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()
-  canvas.addEventListener('pointerdown', input.down)
-  canvas.addEventListener('pointermove', input.move)
-  canvas.addEventListener('pointerup', input.up)
-  canvas.addEventListener('pointercancel', input.cancel)
-  canvas.addEventListener('pointerleave', input.leave)
-  canvas.addEventListener('wheel', input.wheel, { passive: false })
-  canvas.addEventListener('contextmenu', menu)
+  const listening = new AbortController()
+  const { signal } = listening
+  canvas.addEventListener('pointerdown', input.down, { signal })
+  canvas.addEventListener('pointermove', input.move, { signal })
+  canvas.addEventListener('pointerup', input.up, { signal })
+  canvas.addEventListener('pointercancel', input.cancel, { signal })
+  canvas.addEventListener('pointerleave', input.leave, { signal })
+  canvas.addEventListener('wheel', input.wheel, { passive: false, signal })
+  canvas.addEventListener('contextmenu', menu, { signal })
   window.addEventListener('keydown', input.keyDown)
   window.addEventListener('keyup', input.keyUp)
   window.addEventListener('blur', blur)
@@ -2168,6 +2168,7 @@ export function startFarm(parent: HTMLElement, farm: FarmOut, where: Where, { ed
     if (view) view.current = scene.camera.snapshot()
     scene.dispose()
     stage.dispose()
-    canvas.remove()
+    listening.abort()
+    canvas.style.cursor = ''
   }
 }
