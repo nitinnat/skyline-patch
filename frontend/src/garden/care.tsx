@@ -239,7 +239,13 @@ export function HarvestCard({
   return (
     <section aria-label={`${plant.name} harvest`} className="grid gap-2">
       <div className="flex items-center gap-3 rounded-card bg-cream p-2.5 pr-3 shadow-chip ring-1 ring-line">
-        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[0.8rem] bg-berry/10 text-berry">
+        <span
+          aria-hidden
+          className={
+            'grid size-10 shrink-0 place-items-center rounded-[0.8rem] ' +
+            (harvest === 'pick' ? 'bg-berry/10 text-berry' : 'bg-leaf/12 text-leaf-deep')
+          }
+        >
           <Icon size={22} />
         </span>
         <p className="grid flex-1 leading-tight">
@@ -262,7 +268,7 @@ export function HarvestCard({
       </div>
       {(lot || harvest === 'lift') && (
         <Confirm
-          look="primary"
+          look={harvest === 'lift' ? 'primary' : 'quiet'}
           label={all}
           question={
             lot

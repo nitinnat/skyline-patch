@@ -294,7 +294,8 @@ export function ErrorText({ error }: { error: Error | null }) {
   )
 }
 
-const ASKING = { danger: 'bg-berry/6 ring-berry/20', primary: 'bg-leaf/8 ring-leaf/25' }
+// `quiet` asks as `primary` does, from a button that does not compete with the one beside it.
+const ASKING = { danger: 'bg-berry/6 ring-berry/20', primary: 'bg-leaf/8 ring-leaf/25', quiet: 'bg-leaf/8 ring-leaf/25' }
 
 export function Confirm({
   label,
@@ -331,7 +332,7 @@ export function Confirm({
         {Object.entries(choices).map(([choice, run]) => (
           <Button
             key={choice}
-            look={look}
+            look={look === 'quiet' ? 'primary' : look}
             disabled={act.isPending}
             onClick={() => {
               play('remove')
