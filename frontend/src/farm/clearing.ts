@@ -32,6 +32,7 @@ const span = (t: number, start: number, length: number) => Math.min(1, Math.max(
 const matrix = new THREE.Matrix4()
 const at = new THREE.Vector3()
 const size = new THREE.Vector3()
+const lean = new THREE.Vector3()
 
 // The instances standing on the land, with how long each waits: the farther from where he bought it, the later.
 function held(meshes: THREE.InstancedMesh[], { x, y, w, h }: Tiles, from: THREE.Vector3, wait: number) {
@@ -100,11 +101,12 @@ export function playClearing(clearing: Clearing, reduced: boolean, done: () => v
   const { scene, rect, from, out, marker, decal, trees, overgrowth } = clearing
   const growth = held(overgrowth, rect, from, 1.3)
   const standing = held(trees, rect, from, 0.9)
+  const moved = [...trees, ...overgrowth]
   const hide = () => {
     marker.visible = false
     decal.visible = false
     for (const { mesh, index } of [...growth, ...standing]) mesh.setMatrixAt(index, matrix.makeScale(0, 0, 0))
-    for (const mesh of [...trees, ...overgrowth]) mesh.instanceMatrix.needsUpdate = true
+    for (const mesh of moved) mesh.instanceMatrix.needsUpdate = true
   }
   if (reduced) {
     hide()
@@ -134,10 +136,10 @@ export function playClearing(clearing: Clearing, reduced: boolean, done: () => v
     for (const { mesh, index, at: spot, turn, size: scale, delay } of standing) {
       const k = ease(span(t, 0.9 + delay, 1.4))
       at.copy(spot).addScaledVector(out, 2.2 * k).setY(spot.y - 0.5 * k)
-      sway.setFromAxisAngle(new THREE.Vector3(out.z, 0, -out.x), -0.25 * Math.sin(k * Math.PI)).multiply(turn)
+      sway.setFromAxisAngle(lean.set(out.z, 0, -out.x), -0.25 * Math.sin(k * Math.PI)).multiply(turn)
       mesh.setMatrixAt(index, matrix.compose(at, sway, size.copy(scale).multiplyScalar(1 - k)))
     }
-    for (const mesh of [...trees, ...overgrowth]) mesh.instanceMatrix.needsUpdate = true
+    for (const mesh of moved) mesh.instanceMatrix.needsUpdate = true
     storm.step(t)
     return true
   })

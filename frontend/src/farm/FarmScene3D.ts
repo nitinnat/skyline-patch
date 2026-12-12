@@ -171,6 +171,7 @@ const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
 const landAt = new THREE.Vector3()
+const doorAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
@@ -1040,7 +1041,7 @@ export class FarmScene3D implements Surface {
   // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
   // while the stake is off the canvas. Where each building's door is goes with it, so the page keeps tags off the doors.
   private placeLandTags() {
-    const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(new THREE.Vector3(x + door, 0, z + d / 2)))
+    const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(doorAt.set(x + door, 0, z + d / 2)))
     bridge.emit('doors-at', doors)
     for (const [key, { stake }] of this.wild) {
       const anchor = stake.getWorldPosition(landAt).setY(1.6)
