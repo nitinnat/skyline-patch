@@ -143,3 +143,30 @@ test('in snow the plants under a cloche are drawn clear, while those in the open
   expect(leavesOf(covered).map((leaf) => snowOn(leaf, scene))).toEqual(leavesOf(covered).map(() => 0))
   weather.dispose()
 })
+
+test('in snow the soil and pot under a cloche stay clear in finishes of their own, the same ones each time it goes on', () => {
+  const season = { season: 'winter' as const, progress: 0.5, mix: only('winter') }
+  const plans = planFarm(withBed).pots
+  const loose = plans.find(({ bed }) => !bed)
+  const inBed = plans.find(({ bed }) => bed)
+  assert(loose && inBed)
+  const model = (planned: (typeof plans)[number], sheltered: boolean) => potModel({ ...planned, pot: { ...planned.pot, sheltered } }, season)
+  const surfaces = (root: THREE.Object3D) => {
+    const found: THREE.Mesh[] = []
+    root.traverse((part) => part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial && !part.material.transparent && part.material.emissive.getHex() === 0 && found.push(part))
+    return found.filter((mesh) => !leavesOf(root).includes(mesh))
+  }
+  const open = [model(loose, false), model(inBed, false)]
+  const covered = [model(loose, true), model(inBed, true)]
+  const { scene, weather } = snowedOn(...open, ...covered)
+
+  for (const root of open) expect(surfaces(root).map((mesh) => snowOn(mesh, scene))).not.toContain(0)
+  for (const root of covered) {
+    expect(surfaces(root).length).toBeGreaterThan(0)
+    expect(surfaces(root).map((mesh) => snowOn(mesh, scene))).toEqual(surfaces(root).map(() => 0))
+  }
+  const finishes = (root: THREE.Object3D) => surfaces(root).map((mesh) => mesh.material)
+  expect(finishes(model(loose, true))).toEqual(finishes(covered[0]))
+  expect(finishes(model(loose, false))).toEqual(finishes(open[0]))
+  weather.dispose()
+})

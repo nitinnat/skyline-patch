@@ -85,6 +85,13 @@ export function FarmHeader({
   )
 }
 
+// The gap between the header's two clusters, open from the top of the screen down to the yard switch under them, when
+// it shows.
+export function headerGap(header: HTMLElement) {
+  const [west, east, below] = Array.from(header.children, (child) => child.getBoundingClientRect())
+  return { left: west.right, right: east.left, bottom: below?.height ? below.top : window.innerHeight }
+}
+
 export function FarmDock({
   wide,
   open,
