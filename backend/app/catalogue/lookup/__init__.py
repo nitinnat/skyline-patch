@@ -9,7 +9,6 @@ from starlette.concurrency import run_in_threadpool
 from app.catalogue.lookup.estimate import Estimate, estimate
 from app.catalogue.lookup.online import Candidate, fetch_summary, search_online
 from app.outside import WIKIPEDIA, Lookups
-from app.profiles.data import species_key
 
 __all__ = ["NOTES", "Candidate", "Estimate", "OnlinePlant", "estimate", "look_up", "search_online"]
 
@@ -40,11 +39,11 @@ async def look_up(
 async def notes(scientific_name: str, client: httpx.AsyncClient, now: datetime) -> str | None:
     """The species' summary, or None when Wikipedia fails or its budget is spent: notes never stop a plant being
     added."""
-    key = species_key(scientific_name)
+    title = " ".join(scientific_name.split())
     try:
-        return await NOTES.answer(key, now, lambda: fetch_summary(scientific_name, client))
+        return await NOTES.answer(title, now, lambda: fetch_summary(title, client))
     except HTTPException:
-        logger.info("[lookup] Wikipedia budget spent, species=%s added without notes", key)
+        logger.info("[lookup] Wikipedia budget spent, species=%s added without notes", title)
     except (httpx.HTTPError, ValueError, TimeoutError) as exc:
-        logger.warning("[lookup] Wikipedia failed with %s, species=%s added without notes", type(exc).__name__, key)
+        logger.warning("[lookup] Wikipedia failed with %s, species=%s added without notes", type(exc).__name__, title)
     return None
