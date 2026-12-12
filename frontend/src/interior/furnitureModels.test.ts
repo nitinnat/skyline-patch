@@ -30,7 +30,7 @@ test.each([...FURNITURE])('the %s is drawn from its authored file, standing on i
   const { min, max } = boxOf(model)
 
   expect(drawn.length).toBeGreaterThan(0)
-  expect(drawn.every(({ geometry }) => parts.has(geometry))).toBe(true)
+  expect(new Set(drawn.map(({ geometry }) => geometry))).toEqual(parts)
   if (piece.spot === 'floor' || piece.spot === 'rug') {
     expect(Math.max(-min.x, max.x)).toBeLessThanOrEqual(piece.w / 2 + 0.02)
     expect(Math.max(-min.z, max.z)).toBeLessThanOrEqual(piece.h / 2 + 0.02)

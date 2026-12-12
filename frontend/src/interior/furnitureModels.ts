@@ -704,7 +704,10 @@ function authored(group: THREE.Group, parts: Map<string, THREE.BufferGeometry>, 
   }
   for (const [name, geometry] of parts) {
     const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
-    if (!Object.hasOwn(paints, role)) continue
+    if (!Object.hasOwn(paints, role)) {
+      console.warn(`[furnitureModels] Skipped part ${name}`)
+      continue
+    }
     const [paint, shadow] = paints[role]
     const part = new THREE.Mesh(geometry, paint)
     part.castShadow = shadow
