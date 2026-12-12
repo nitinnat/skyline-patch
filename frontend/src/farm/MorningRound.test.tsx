@@ -173,6 +173,6 @@ test('the finish is a button that closes it, inside a status region that was the
   const card = await settled(() => screen.getByRole('button', { name: /Round ended/ }))
   expect(card.closest('[role="status"]')).not.toBeNull()
   await user.click(card)
-  await pass(1000)
+  await pass(300)
   expect(screen.queryByText('Round ended')).not.toBeInTheDocument()
 })

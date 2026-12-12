@@ -9,6 +9,9 @@ import type { CameraView } from './farmCamera'
 
 export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
 
+export const sceneModules = () =>
+  [import('./world'), import('./treeModels'), import('./buildingModels'), import('./decorModels')] as const
+
 interface SceneState {
   farm: FarmOut
   editing: boolean
@@ -51,11 +54,12 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
     // for the shed, the shop, the cottage and the Shop's authored pieces, which would otherwise stand built in code until
     // their models arrived.
+    const [world, trees, buildings, decor] = sceneModules()
     Promise.all([
-      import('./world'),
-      import('./treeModels').then(({ loadTreeModels }) => loadTreeModels()),
-      import('./buildingModels').then(({ loadBuildingModels }) => loadBuildingModels()),
-      import('./decorModels').then(({ loadDecorModels }) => loadDecorModels()),
+      world,
+      trees.then(({ loadTreeModels }) => loadTreeModels()),
+      buildings.then(({ loadBuildingModels }) => loadBuildingModels()),
+      decor.then(({ loadDecorModels }) => loadDecorModels()),
     ])
       .then(([{ startWorld }]) => {
         if (gone || !holder.current) return
