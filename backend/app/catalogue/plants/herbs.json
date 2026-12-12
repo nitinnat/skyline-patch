@@ -1801,6 +1801,7 @@
       "life": "annual",
       "transplant_days": [28, 42],
       "harvest_days": [75, 90],
+      "whole_plant": "cut",
       "sources": [
         "https://www.johnnyseeds.com/vegetables/fennel/orazio-f1-fennel-seed-3273.html",
         "https://www.johnnyseeds.com/vegetables/fennel/dragon-f1-fennel-seed-4613.html",
