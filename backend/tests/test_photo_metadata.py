@@ -4,7 +4,9 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
+import app.dev.clean_photos
 from app.dev.clean_photos import main as clean_photos
+from app.quests.metadata import clean
 from tests.photos import (
     JPEG, NONE, PNG, SIZE, STAND_IN_GPS, WEBP, metadata, opened, photo, tagged_exif, upright_size
 )
@@ -108,6 +110,36 @@ async def test_anything_after_the_picture_is_dropped(client, pot, plant, media_d
     assert kept in (JPEG, PNG)
 
 
+def segment(marker: int, payload: bytes) -> bytes:
+    return bytes([0xFF, marker]) + (len(payload) + 2).to_bytes(2, "big") + payload
+
+
+def after_start(*segments: bytes) -> bytes:
+    return JPEG[:2] + b"".join(segments) + JPEG[2:]
+
+
+def test_kept_jpeg_segments_carry_only_what_they_declare():
+    jfif = b"JFIF\x00\x01\x01\x00\x00\x01\x00\x01"
+    adobe = b"Adobe\x00\x64\x00\x00\x00\x00\x01"
+    profile = (20).to_bytes(4, "big") + bytes(16)
+    sent = after_start(
+        segment(0xE0, jfif + b"\x02\x01" + b"\xaa" * 6),
+        segment(0xEE, adobe + b"Stand-in"),
+        segment(0xE2, b"ICC_PROFILE\x00\x01\x02" + profile[:12]),
+        segment(0xE2, b"ICC_PROFILE\x00\x02\x02" + profile[12:] + b"Stand-in"),
+    )
+
+    kept = clean("image/jpeg", sent)
+
+    assert kept == after_start(
+        segment(0xE0, jfif + b"\x00\x00"),
+        segment(0xEE, adobe),
+        segment(0xE2, b"ICC_PROFILE\x00\x01\x02" + profile[:12]),
+        segment(0xE2, b"ICC_PROFILE\x00\x02\x02" + profile[12:]),
+    )
+    assert opened(kept).info["icc_profile"] == profile and clean("image/jpeg", kept) == kept
+
+
 def corrupt_crc(data: bytes) -> bytes:
     return data[:29] + bytes([data[29] ^ 0xFF]) + data[30:]
 
@@ -119,6 +151,8 @@ def corrupt_crc(data: bytes) -> bytes:
         pytest.param(b"\xff\xd8\xff\xe1\xff\xff" + bytes(64), "image/jpeg", id="jpeg segment longer than the file"),
         pytest.param(b"\xff\xd8\xff\xd9", "image/jpeg", id="jpeg with no picture"),
         pytest.param(b"\xff\xd8\xff\xe0" + bytes(32), "image/jpeg", id="jpeg of zeros"),
+        pytest.param(after_start(segment(0xF0, b"Stand-in")), "image/jpeg", id="jpeg with an unknown marker"),
+        pytest.param(after_start(segment(0xC8, b"Stand-in")), "image/jpeg", id="jpeg with a reserved frame"),
         pytest.param(photo("PNG", tagged=True)[:-12], "image/png", id="png without its end"),
         pytest.param(corrupt_crc(PNG), "image/png", id="png with a damaged chunk"),
         pytest.param(photo("WEBP", tagged=True)[:-20], "image/webp", id="truncated webp"),
@@ -160,11 +194,56 @@ def test_the_cleanup_cleans_stored_photos_once_and_says_only_how_many(media_dir,
     assert metadata((media_dir / ".incoming" / f"{'e' * 32}.jpg").read_bytes())["gps"] == STAND_IN_GPS
     assert dry.splitlines() == [
         "Photos checked: 5", "Already clean: 1", "Would clean: 3", "Could not be read, left as they are: 1",
+        "Deleted while this ran, skipped: 0", "Would remove temporary files an earlier run left: 0",
         "Nothing was changed. Run again with --write to clean them.",
     ]
     assert first.splitlines() == [
         "Photos checked: 5", "Already clean: 1", "Cleaned: 3", "Could not be read, left as they are: 1",
+        "Deleted while this ran, skipped: 0", "Removed temporary files an earlier run left: 0",
     ]
     assert second.splitlines() == [
         "Photos checked: 5", "Already clean: 4", "Cleaned: 0", "Could not be read, left as they are: 1",
+        "Deleted while this ran, skipped: 0", "Removed temporary files an earlier run left: 0",
+    ]
+
+
+def test_the_cleanup_removes_its_leftovers_and_never_writes_through_a_link(media_dir, tmp_path_factory, capsys):
+    outside = tmp_path_factory.mktemp("outside") / "elsewhere.txt"
+    outside.write_bytes(b"not a photo")
+    os.chmod(outside, 0o600)
+    first, second = f"{'0' * 32}.jpg", f"{'1' * 32}.jpg"
+    for name in (first, second):
+        (media_dir / name).write_bytes(photo("JPEG", tagged=True))
+    (media_dir / f".{first}.cleaning").write_bytes(b"half a photo")
+    (media_dir / f".{second}.cleaning").symlink_to(outside)
+
+    with pytest.raises(SystemExit):
+        clean_photos(["--write"])
+
+    assert metadata((media_dir / first).read_bytes()) == NONE
+    assert not (media_dir / f".{first}.cleaning").exists()
+    assert metadata((media_dir / second).read_bytes())["gps"] == STAND_IN_GPS
+    assert (media_dir / f".{second}.cleaning").is_symlink()
+    assert outside.read_bytes() == b"not a photo" and outside.stat().st_mode & 0o777 == 0o600
+
+
+def test_the_cleanup_skips_a_photo_deleted_while_it_runs(media_dir, monkeypatch, capsys):
+    names = [f"{index:032x}.jpg" for index in range(3)]
+    for name in names:
+        (media_dir / name).write_bytes(photo("JPEG", tagged=True))
+    original = app.dev.clean_photos.clean
+
+    def clean_while_deleting(kind, data):
+        for name in names[:2]:
+            (media_dir / name).unlink(missing_ok=True)
+        return original(kind, data)
+
+    monkeypatch.setattr(app.dev.clean_photos, "clean", clean_while_deleting)
+    clean_photos(["--write"])
+
+    assert sorted(path.name for path in media_dir.iterdir()) == names[2:]
+    assert metadata((media_dir / names[2]).read_bytes()) == NONE
+    assert capsys.readouterr().out.splitlines() == [
+        "Photos checked: 2", "Already clean: 0", "Cleaned: 1", "Could not be read, left as they are: 0",
+        "Deleted while this ran, skipped: 1", "Removed temporary files an earlier run left: 0",
     ]
