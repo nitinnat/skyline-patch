@@ -18,9 +18,10 @@ import { plantModelReady, textureDecoder } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
 import { acquireVisitor } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
+import { buildingModelReady } from './buildingModels'
 import { FarmScene3D } from './FarmScene3D'
 import { isFurniture } from './furnitureModels'
-import { freeForDecoration } from './grid'
+import { BUILDINGS, freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
 import { plantedBeds } from '../test/beds'
 
@@ -152,6 +153,9 @@ async function measure(
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer),
   ))
+  server.use(http.get('*/models/buildings/:file', ({ params }) =>
+    HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/buildings/${params.file}`)).buffer),
+  ))
   server.use(http.get('*/models/plants/*', ({ request }) => {
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
@@ -161,6 +165,7 @@ async function measure(
   await Promise.all([
     loadHeroParts(),
     ...leases.map(({ ready }) => ready),
+    ...BUILDINGS.map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
   ])
   const canvas = document.createElement('canvas')

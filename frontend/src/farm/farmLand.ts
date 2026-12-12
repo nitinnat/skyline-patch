@@ -51,7 +51,7 @@ export function instanced(geometry: THREE.BufferGeometry, material: THREE.Materi
 
 // Painted boards for names: a pale board with dark, bold lettering, and the face lit from within as the evening
 // glow rises, so it reads by day and by night.
-function signMaker(boards: THREE.MeshStandardMaterial[]) {
+export function signMaker(boards: THREE.MeshStandardMaterial[]) {
   return (text: string, w: number, h: number) => {
     const canvas = document.createElement('canvas')
     canvas.width = 512

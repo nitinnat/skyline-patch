@@ -95,7 +95,7 @@ export function plantModelUrls(plant: PlantInput, stage: Stage, foliage: Foliage
 export const plantModelFiles = (plant: PlantInput, stage: Stage, foliage: Foliage) =>
   plantModelUrls(plant, stage, foliage).filter((url) => exists.has(url))
 
-const floats = (from: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number) =>
+export const floats = (from: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number) =>
   new THREE.BufferAttribute(Float32Array.from({ length: from.count * size }, (_, k) => from.getComponent(Math.floor(k / size), k % size)), size)
 
 // Each mesh is named by its material. A form model's uvs are moved into the atlas by its material's texture transform,

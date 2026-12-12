@@ -46,14 +46,15 @@ import {
   throwOf,
   yardAt,
 } from './edit'
+import { watchBuildingModels } from './buildingModels'
 import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
 import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
 import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } from './farmCamera'
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
-import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
-import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
+import { buildLand, drawnFrom, groundShadows, potModel, signMaker, standBuilding } from './farmLand'
+import { buildingModel, contactShadows, decoration, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor, FOV, frameGround, HERO_TALL } from './follow'
@@ -200,6 +201,14 @@ export class FarmScene3D implements Surface {
   private modelsLoaded = false
   private readonly stopModels = onPlantModel((url) => {
     if (drawnFrom(this.plan.pots, this.season, url)) this.modelsLoaded = true
+  })
+  // An authored building has loaded, so it takes the place of the one built in code.
+  private readonly stopBuildings = watchBuildingModels((name) => {
+    const index = this.plan.buildings.findIndex((building) => building.name === name)
+    const building = this.plan.buildings[index]
+    this.restand(index, standBuilding(buildingModel(building, this.glow, signMaker(this.boards)), building, this.farm))
+    this.setGlow(this.glow.level)
+    this.stage.invalidate()
   })
   // Stops the land clearing while `clearing`, and the upgrade being raised while it is.
   private stopClearing = () => {}
@@ -548,16 +557,23 @@ export class FarmScene3D implements Surface {
     }
   }
 
-  private rebuildCottage() {
-    const old = this.buildings[COTTAGE]
+  // Puts `model` where a building stands, in its place on the land and among what can be tapped.
+  private restand(index: number, model: THREE.Object3D) {
+    const old = this.buildings[index]
+    const gone = new Set<unknown>()
+    old.traverse((part) => part instanceof THREE.Mesh && gone.add(part.material))
+    this.boards = this.boards.filter((board) => !gone.has(board))
     this.glow.forgetLights(old)
     old.removeFromParent()
     disposeOwned(old)
-    const building = this.plan.buildings[COTTAGE]
-    const model = standBuilding(cottage(building, this.glow, this.homeLook()), building, this.farm)
     this.land.add(model)
-    this.buildings[COTTAGE] = model
+    this.buildings[index] = model
     this.targets = this.targets.map((target) => (target === old ? model : target))
+  }
+
+  private rebuildCottage() {
+    const building = this.plan.buildings[COTTAGE]
+    this.restand(COTTAGE, standBuilding(cottage(building, this.glow, this.homeLook()), building, this.farm))
     this.settleHome()
   }
 
@@ -2033,6 +2049,7 @@ export class FarmScene3D implements Surface {
 
   dispose() {
     this.stopModels()
+    this.stopBuildings()
     this.stopRaise()
     if (this.clearing) {
       this.stopClearing()
