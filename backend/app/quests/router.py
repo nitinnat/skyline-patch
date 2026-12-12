@@ -18,14 +18,14 @@ from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
 from app.ids import RowId
 from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestKind, QuestStatus
-from app.quests.actions import add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
+from app.quests.actions import add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn, WaterIn,
-    WrapUpOut,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn,
+    WaterIn, WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
 from app.quests.titles import quest_title
@@ -219,6 +219,19 @@ async def add_pot_photo_route(
     async with stored_photo(file) as photo_path:
         result = await add_pot_photo(session, garden, pot.id, photo_path, file.size, now)
         await session.commit()
+    return result
+
+
+@router.post("/pots/{pot_id}/note", response_model=NotedOut, status_code=201)
+async def add_pot_note_route(
+    body: NoteIn,
+    pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> NotedOut:
+    result = await add_pot_note(session, garden, pot, body.note, now)
+    await session.commit()
     return result
 
 
