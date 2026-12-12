@@ -238,14 +238,16 @@ export function decorationDrop(farm: FarmOut, hero: Point, { id, x, y, turns }: 
 }
 
 // A tap on a tile under a pot opens it at once and walks beside it; a pot the hero cannot get next to, such as one
-// with pots on every side, has no route. A tap on any other tile only walks.
+// with pots on every side, has no route. He stays put at a tile he already stands at, corner to corner included, so
+// he still faces it when its sheet closes. A tap on any other tile only walks.
 export function tapAction(
   farm: FarmOut,
   blocked: Set<string>,
   hero: Point,
   at: Point,
 ): { open: number; route: Point[] | null } | { route: Point[] | null } {
-  const route = tapRoute(farm, blocked, hero, at)
   const pot = potAt(farm, at)
-  return pot ? { open: pot.id, route } : { route }
+  if (!pot) return { route: tapRoute(farm, blocked, hero, at) }
+  const beside = Math.max(Math.abs(at.x - hero.x), Math.abs(at.y - hero.y)) === 1
+  return { open: pot.id, route: beside ? [] : tapRoute(farm, blocked, hero, at) }
 }
