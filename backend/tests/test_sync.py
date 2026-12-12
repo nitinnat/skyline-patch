@@ -2,7 +2,21 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.models import Area, AreaKind, CareLog, CareProfile, Category, LogAction, Plant, Pot, PotSize, Room, Stage, Sun
+from app.models import (
+    Area,
+    AreaKind,
+    CareLog,
+    CareProfile,
+    Category,
+    LogAction,
+    Plant,
+    Pot,
+    PotSize,
+    Room,
+    Stage,
+    Sun,
+    WeatherDay,
+)
 from app.quests.rules import PlantFacts, PotFacts
 from app.quests.sync import load_pot_facts, sheltered_spans
 from app.weather.client import DayWeather
@@ -243,3 +257,27 @@ async def test_an_indoor_plant_grows_on_whatever_the_weather_outside(session, ga
     [inside] = await load_pot_facts(session, garden, D, cold)
 
     assert inside.plants[0].outlook.harvest_on < outside.plants[0].outlook.harvest_on
+    assert inside.plants[0].outlook.rough_from is None
+
+
+async def test_outdoors_a_cold_spell_is_not_expected_to_end_with_the_forecast(session, garden, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.seedling,
+                      created_at=noon(ago(10))))
+    await session.commit()
+    cold = {ago(n): DayWeather(ago(n), 20, 30, 0, 5) for n in range(1, 11)}
+
+    [before] = await load_pot_facts(session, garden, D, cold)
+    # The garden's own record of a warm spring a year ago comes before the normal for its latitude.
+    session.add_all(
+        WeatherDay(garden_id=garden.id, day=date(2025, 2, 1) + timedelta(days=n), temp_min_f=70, temp_max_f=90,
+                   precip_in=0, wind_gust_mph=5, fetched_at=noon(D))
+        for n in range(150)
+    )
+    await session.commit()
+    [after] = await load_pot_facts(session, garden, D, cold)
+
+    assert before.plants[0].outlook.harvest_on > date(2026, 5, 1)
+    assert before.plants[0].outlook.rough_from is not None
+    assert after.plants[0].outlook.harvest_on < date(2026, 4, 1)

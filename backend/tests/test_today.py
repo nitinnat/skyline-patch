@@ -562,7 +562,8 @@ async def test_the_owners_real_plants_carry_an_expected_harvest(client, pot, key
     [plant] = (await today(client))["areas"][0]["pots"][0]["plants"]
 
     assert re.fullmatch(
-        r"fruit through the year|((first )?fruit|picking time, until) around [A-Z][a-z]+( \d{1,2})?(, \d{4})?",
+        r"fruit through the year|((first )?fruit|picking time, until) around "
+        r"([A-Z][a-z]+( \d{1,2})?(, \d{4})?|(early|mid|late) [A-Z][a-z]+( \d{4})?)",
         plant["expected"],
     )
 

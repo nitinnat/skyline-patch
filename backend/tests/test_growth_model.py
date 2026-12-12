@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from app.catalogue.schemas import Growth
+from app.garden.climate import typical_means
 from app.garden.growth_model import Outlook, expected_line, growth_rate, outlook, season
 from app.models import Stage
 from app.weather.client import DayWeather
@@ -11,8 +12,11 @@ OKRA = Growth(life="annual", germinate_days=(6, 12), flower_days=(50, 60), harve
 TOMATO = Growth(life="annual", germinate_days=(5, 11), transplant_days=(42, 56), flower_days=(70, 90),
                 harvest_days=(100, 120), harvest_window_days=(56, 84), sources=SOURCE)
 LEMON = Growth(life="perennial", flower_months=[2, 3, 4], harvest_months=[11, 12, 1, 2], sources=SOURCE)
+PEPPER = Growth(life="annual", germinate_days=(8, 14), transplant_days=(49, 63), flower_days=(80, 100),
+                harvest_days=(110, 130), harvest_window_days=(60, 90), sources=SOURCE)
 SOWN = date(2026, 5, 1)
 LIMIT = 55
+LATITUDE = 40.0
 
 
 def day(mean: float, on: date = SOWN) -> DayWeather:
@@ -135,3 +139,37 @@ def test_a_seasonal_line_names_only_the_month():
     found = outlook(LEMON, Stage.growing, SOWN, date(2026, 3, 10), {}, 40)
 
     assert expected_line(found, Stage.blooming, True, date(2026, 3, 10)) == "fruit around November"
+
+
+def test_a_pepper_in_a_cold_december_is_not_promised_fruit_before_the_spring_warmth():
+    # Potted on as a growing plant on December 1, with 64 growing days to go and a month of 45F days behind it.
+    potted, today = date(2026, 12, 1), date(2026, 12, 11)
+    cold = spell(date(2026, 11, 11), 34, 45)
+
+    as_if_every_day_grew = outlook(PEPPER, Stage.growing, potted, today, {}, 50)
+    found = outlook(PEPPER, Stage.growing, potted, today, cold, 50, typical=typical_means(cold, LATITUDE))
+
+    assert as_if_every_day_grew.harvest_on == date(2027, 2, 3)
+    assert found.harvest_on > date(2027, 5, 1)
+    assert expected_line(found, Stage.growing, True, today) == "first fruit around mid July 2027"
+
+
+def test_a_summer_estimate_is_the_same_with_typical_weather_as_without():
+    sown, today = date(2026, 6, 15), date(2026, 6, 18)
+    warm = spell(date(2026, 5, 16), 34, 78)
+
+    found = outlook(OKRA, Stage.seedling, sown, today, warm, 50, typical=typical_means(warm, LATITUDE))
+
+    assert found == outlook(OKRA, Stage.seedling, sown, today, {}, 50)
+    assert expected_line(found, Stage.seedling, True, today) == "first fruit around August 5"
+
+
+def test_a_date_that_leans_on_typical_weather_names_only_its_part_of_the_month():
+    rough = Outlook(Stage.growing, date(2027, 3, 8), date(2027, 3, 24), None, rough_from=date(2027, 3, 24))
+
+    assert expected_line(rough, Stage.blooming, True, date(2027, 1, 5)) == "first fruit around late March"
+    assert expected_line(rough, Stage.growing, False, date(2027, 3, 20)) == "first harvest around late March"
+    assert expected_line(
+        Outlook(Stage.growing, date(2027, 3, 8), None, None, rough_from=date(2027, 3, 8)), Stage.growing, False,
+        date(2026, 12, 11),
+    ) == "first flowers around early March 2027"
