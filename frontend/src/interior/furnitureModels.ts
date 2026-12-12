@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import { tinted } from '../farm/farmModels'
 import type { Glows } from './registry'
+import { pieceParts } from './roomModels'
 import { block, type Finishes } from './shell'
 
-// Every indoor piece, built once in the interior's kit: rounded blocks and turned parts in vertex colour on the matte
-// and glossy finishes, lamp shades on the shared glow. A piece faces +z with its footprint centred on the origin; a
-// picture or curtains has its back on the wall at z = 0, and curtains span a window `span` wide.
+// Every indoor piece, drawn from its authored file once that has loaded and otherwise built here in the interior's
+// kit: rounded blocks and turned parts in vertex colour on the matte and glossy finishes, lamp shades on the shared
+// glow. A piece faces +z with its footprint centred on the origin; a picture or curtains has its back on the wall at
+// z = 0, and curtains span a window `span` wide.
 type Build = (g: THREE.Group, f: Finishes, glows: Glows, span: number) => void
 
 const OAK = 0xa87b52
@@ -689,8 +691,32 @@ const BUILDS: Record<string, Build> = {
 
 export const hasModel = (key: string) => key in BUILDS
 
+// An authored piece's parts by the role its file names: the matte `Body`, the glazed `Gloss`, the `Flat` of a rug or
+// a canvas, painted matte but casting no shadow, and the `Lamp` shade on the shared glow. Curtains draw each drape
+// under `Left` or `Right` about its own edge of the window, and the pole between the edges under `Rail`, one long.
+function authored(group: THREE.Group, parts: Map<string, THREE.BufferGeometry>, f: Finishes, glows: Glows, span: number) {
+  const paints: Record<string, [THREE.Material, boolean]> = {
+    Body: [f.matte, true],
+    Gloss: [f.glossy, true],
+    Flat: [f.matte, false],
+    Lamp: [glows.shade, false],
+  }
+  for (const [name, geometry] of parts) {
+    const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
+    const [paint, shadow] = paints[role]
+    const part = new THREE.Mesh(geometry, paint)
+    part.castShadow = shadow
+    part.receiveShadow = true
+    if (layer === 'Left' || layer === 'Right') part.position.x = ((layer === 'Left' ? -1 : 1) * span) / 2
+    if (layer === 'Rail') part.scale.x = span
+    group.add(part)
+  }
+}
+
 export function pieceModel(key: string, f: Finishes, glows: Glows, span = 1) {
   const group = new THREE.Group()
-  BUILDS[key]?.(group, f, glows, span)
+  const parts = pieceParts(key)
+  if (parts) authored(group, parts, f, glows, span)
+  else BUILDS[key]?.(group, f, glows, span)
   return group
 }

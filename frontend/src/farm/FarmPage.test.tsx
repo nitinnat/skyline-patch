@@ -215,6 +215,23 @@ test("the game does not start until the Shop's authored pieces have answered for
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
 })
 
+test("the game does not start until the cottage's authored furniture has answered for its models", async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/furniture/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/furniture/armchair.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
 test('the game does not start until the balcony kit has answered for its model', async () => {
   const { gate, release } = held()
   vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {

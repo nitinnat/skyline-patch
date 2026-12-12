@@ -51,7 +51,7 @@ export async function modelParts(file: string) {
   return { scene, parts }
 }
 
-// The models under `folder` by key, each read once with its parts kept for the page. A file with no `Body` or that
+// The models under `folder` by key, each read once with its parts kept for the page. A file with no parts or that
 // cannot be had is warned of under `tag` and asked for again by the next `ready`.
 export function partsLoader<K extends string>(folder: string, tag: string) {
   const models = new Map<K, Map<string, THREE.BufferGeometry>>()
@@ -60,7 +60,7 @@ export function partsLoader<K extends string>(folder: string, tag: string) {
   async function fetchModel(key: K) {
     try {
       const found = await modelParts(`${folder}/${key}.glb`)
-      if (found?.parts.has('Body')) {
+      if (found?.parts.size) {
         for (const geometry of found.parts.values()) keep(geometry)
         models.set(key, found.parts)
       }

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
+import { furnitureFiles } from '../test/furniture'
 import { demoFarm, demoWeatherNow, fullTrays, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
@@ -20,7 +21,7 @@ import { SHELF_SLOTS } from './shed'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
-beforeEach(() => serveModels('models/hero/', 'models/interiors/'))
+beforeEach(() => serveModels('models/hero/', 'models/interiors/', 'models/furniture/'))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
@@ -52,6 +53,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
     http.get('*/models/interiors/:file', ({ params }) => HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/interiors/${params.file}`)).buffer)),
+    furnitureFiles(),
   )
   await Promise.all([loadHeroParts(), loadRoomModels()])
   const scene3 = new THREE.Scene()
@@ -107,11 +109,15 @@ test.each([
 })
 
 test.each([
-  ['laptop', 1440, 900],
-  ['phone', 390, 844],
-] as const)('the cottage furnished in every room stays inside its draw budget on a %s, at night in a storm', async (_size, width, height) => {
-  const { calls, triangles } = await measure(width, height, 4, NIGHT, STORM, true)
-  console.info(`[budget] cottage furnished, ${width}x${height}: ${calls} calls and ${triangles} triangles`)
+  ['laptop', 0, 1440, 900],
+  ['laptop', 1, 1440, 900],
+  ['laptop', 2, 1440, 900],
+  ['laptop', 3, 1440, 900],
+  ['laptop', 4, 1440, 900],
+  ['phone', 4, 390, 844],
+] as const)('the cottage furnished in every room stays inside its draw budget on a %s at home level %i, at night in a storm', async (_size, level, width, height) => {
+  const { calls, triangles } = await measure(width, height, level, NIGHT, STORM, true)
+  console.info(`[budget] cottage furnished, ${width}x${height}, level ${level}: ${calls} calls and ${triangles} triangles`)
 
   expect(
     calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,
