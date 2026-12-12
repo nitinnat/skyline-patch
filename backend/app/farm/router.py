@@ -55,7 +55,7 @@ async def buy(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> dict[str, Any]:
-    bought = await buy_item(session, garden, body.item_key, now)
+    bought = await buy_item(session, garden, body.item_key, body.request_id, now)
     await session.commit()
     return bought
 
@@ -113,7 +113,7 @@ async def store(
 async def buy_furniture(
     body: BuyIn, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> dict[str, Any]:
-    bought = await buy_piece(session, garden, body.item_key)
+    bought = await buy_piece(session, garden, body.item_key, body.request_id)
     await session.commit()
     return bought
 

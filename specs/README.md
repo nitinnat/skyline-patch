@@ -11,6 +11,7 @@ TLA+ models of the app's state machines, checked by TLC, and tied to the code by
 | [sheet](sheet/README.md) | a phone sheet's snap points, `frontend/src/components/Sheet.tsx` | `frontend/src/components/sheet.tla.test.ts` |
 | [frost_cover](frost_cover/README.md) | the frost cloth on a raised bed, `frontend/src/beds/frostCover.ts` | `frontend/src/beds/frostCover.tla.test.ts` |
 | [quests](quests/README.md) | the quest lifecycle and the coins, `backend/app/quests` and `buy_item` in `backend/app/farm/service.py` | `backend/tests/test_tla_quests.py` |
+| [purchases](purchases/README.md) | a buy delivered more than once, `backend/app/farm/purchases.py` | `backend/tests/test_tla_purchases.py` |
 | [sowings](sowings/README.md) | a greenhouse tray's sowings, `backend/app/greenhouse/service.py` | `backend/tests/test_tla_sowings.py` |
 | [beds](beds/README.md) | a raised bed's squares, `backend/app/beds/service.py` | `backend/tests/test_tla_beds.py` |
 | [pairing](pairing/README.md) | the device pairing challenge, `backend/app/pairing/access.py` | `backend/tests/test_tla_pairing.py` |
