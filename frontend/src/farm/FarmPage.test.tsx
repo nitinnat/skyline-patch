@@ -174,7 +174,7 @@ test('says Loading the farm... until the game has loaded', async () => {
   expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
 })
 
-test('the game does not start until the shed and the shop have answered for their models', async () => {
+test('the game does not start until the shed, the shop and the cottage have answered for their models', async () => {
   const { gate, release } = held()
   vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
     if (path.startsWith('models/buildings/')) await gate
@@ -184,7 +184,7 @@ test('the game does not start until the shed and the shop have answered for thei
 
   await waitFor(() =>
     expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toEqual(
-      expect.arrayContaining(['models/buildings/shed.glb', 'models/buildings/shop.glb']),
+      expect.arrayContaining(['models/buildings/shed.glb', 'models/buildings/shop.glb', 'models/buildings/cottage.glb']),
     ),
   )
   expect(screen.getByText('Loading the farm...')).toBeInTheDocument()

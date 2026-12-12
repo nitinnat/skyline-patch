@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { at, Builder, leaf, sphereGeo, tube, v3 } from '../world/plants/kit'
 import type { Season } from '../world/season'
+import { buildingAsset, LAMP } from './buildingModels'
 import {
   cylinder,
   DARK_WOOD,
@@ -20,6 +22,7 @@ import {
   window,
 } from './farmModels'
 import type { PlannedBuilding } from './farmPlan'
+import { shadowChild } from './slim'
 
 export interface HomeLook {
   level: number
@@ -50,7 +53,7 @@ const STONES = [0xa39d92, 0x8f8a80, 0xb7b1a5, 0x827d74]
 const LAMP_AT = { x: 0.62, y: 2.05 }
 const CHIMNEY = { x: 1.6, z: 0.15, top: 4.25 }
 
-const BOXES: Record<Season, { leaves: number[]; blooms: number[] }> = {
+export const BOXES: Record<Season, { leaves: number[]; blooms: number[] }> = {
   spring: { leaves: [0x6fa84a, 0x86bc58], blooms: [0xf4a6c0, 0xfaf4ea, 0xf6d04d] },
   summer: { leaves: [0x4f8f3e, 0x62a24a], blooms: [0xd9473f, 0xe8645a, 0xfaf4ea] },
   autumn: { leaves: [0x5f7a34, 0x748a3a], blooms: [0xe8892e, 0xd9a23a, 0xb8462a] },
@@ -238,7 +241,50 @@ function loft(group: THREE.Group, frame: Frame, glow: Glow) {
 
 const UPGRADES: ((group: THREE.Group, frame: Frame, glow: Glow, season: Season) => void)[] = [windowBoxes, porch, chimney, loft]
 
-export function cottage(building: PlannedBuilding, glow: Glow, { level, season }: HomeLook) {
+// The upgrades as the authored model names them, each a node over its parts, which are named `<upgrade>_<part>`.
+export const UPGRADE_NODES = ['WindowBoxes', 'Porch', 'Chimney', 'Loft']
+const FLOWERS = /^WindowBoxes_(Leaves|Blooms)(\d)$/
+
+// A window box's greens or blooms in one of the season's colours, over the shading the model gives them.
+function inFlower(geometry: THREE.BufferGeometry, color: number) {
+  const tinted = geometry.clone()
+  const { r, g, b } = new THREE.Color(color)
+  const colors = tinted.getAttribute('color')
+  for (let i = 0; i < colors.count; i++) colors.setXYZ(i, colors.getX(i) * r, colors.getY(i) * g, colors.getZ(i) * b)
+  return tinted
+}
+
+// The authored cottage's parts under the nodes named in `layers` ('' for the cottage itself), merged into one painted
+// body casting one shadow and one mesh for each glow, or undefined while its model is not loaded. From the chimney on,
+// the windows glow with the hearth.
+function authored(glow: Glow, layers: string[], level: number, season: Season) {
+  const asset = buildingAsset('cottage')
+  if (!asset) return undefined
+  const roles = new Map<string, THREE.BufferGeometry[]>()
+  const add = (role: string, geometry: THREE.BufferGeometry) => roles.set(role, [...(roles.get(role) ?? []), geometry])
+  for (const [name, geometry] of asset.parts) {
+    const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
+    if (!layers.includes(layer)) continue
+    const flower = FLOWERS.exec(name)
+    if (!flower) add(role, geometry)
+    else {
+      const colors = BOXES[season][flower[1] === 'Leaves' ? 'leaves' : 'blooms']
+      add('Body', inFlower(geometry, colors[Number(flower[2]) % colors.length]))
+    }
+  }
+  const join = (role: string) => mergeGeometries(roles.get(role) ?? [])
+  const group = new THREE.Group()
+  const body = new THREE.Mesh(join('Body'), TINT)
+  shadowChild(body, join('Shadow'))
+  const lit = { Window: level >= 3 ? glow.hearth : glow.window, Lamp: glow.lamp, Lantern: glow.lantern }
+  group.add(body, ...Object.entries(lit).flatMap(([role, material]) => (roles.has(role) ? [new THREE.Mesh(join(role), material)] : [])))
+  for (const mesh of group.children) mesh.receiveShadow = true
+  if (asset.light && layers.includes('')) glow.light(group, asset.light.x, asset.light.y, asset.light.z, LAMP.peak, LAMP.reach)
+  return group
+}
+
+// The cottage built here in code, which stands only when its authored model could not be had.
+export function builtCottage(building: PlannedBuilding, glow: Glow, { level, season }: HomeLook) {
   const group = new THREE.Group()
   const frame = frameOf(building)
   base(group, frame, glow, level)
@@ -246,14 +292,19 @@ export function cottage(building: PlannedBuilding, glow: Glow, { level, season }
   return merged(group)
 }
 
+export const cottage = (building: PlannedBuilding, glow: Glow, look: HomeLook) =>
+  authored(glow, ['', ...UPGRADE_NODES.slice(0, look.level)], look.level, look.season) ?? builtCottage(building, glow, look)
+
 // One upgrade alone, for the moment it is built; the cottage is drawn whole with it once it has settled.
 export function upgradeModel(building: PlannedBuilding, glow: Glow, { level, season }: HomeLook) {
+  const model = authored(glow, [UPGRADE_NODES[level - 1]], level, season)
+  if (model) return model
   const group = new THREE.Group()
   UPGRADES[level - 1](group, frameOf(building), glow, season)
   return merged(group)
 }
 
-export const chimneyTop = (building: PlannedBuilding) => new THREE.Vector3(CHIMNEY.x, CHIMNEY.top + 0.34, CHIMNEY.z).add(new THREE.Vector3(building.x, 0, building.z))
+export const chimneyTop = (building: PlannedBuilding) => new THREE.Vector3(CHIMNEY.x, CHIMNEY.top + 0.3, CHIMNEY.z).add(new THREE.Vector3(building.x, 0, building.z))
 
 // Where the cat naps on the porch once there is one, at the right of the door.
 export const porchNook = (building: PlannedBuilding) => ({ x: building.x + building.door + 1.25, y: 0, z: building.z + frameOf(building).front + 0.24 })
