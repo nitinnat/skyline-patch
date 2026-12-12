@@ -59,7 +59,7 @@ import { decoration } from './decorModels'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON } from './follow'
+import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON, nearestFor } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -1609,6 +1609,7 @@ export class FarmScene3D implements Surface {
     camera.near = 0.3
     camera.far = distance * 6
     camera.updateProjectionMatrix()
+    scene.userData.zoom = distance / nearestFor(this.camera.aspect())
     if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)

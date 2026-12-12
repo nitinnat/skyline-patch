@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { FarmOut, Yard } from '../api/types'
+import type { FarmOut, FarmPlant, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
@@ -25,7 +25,6 @@ import { buildDecal, buildScenery, saleMarker } from './wildLand'
 import { plantTrees } from './woods'
 import { authoredGate, balconyFloor, yardKit } from './yardModels'
 
-const MARKER_SCALE = 1.25
 const POT_FILL = 1.22
 const HIT = keep(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8))
 const HIDDEN = keep(new THREE.MeshBasicMaterial({ visible: false }))
@@ -213,6 +212,24 @@ export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D
 export const drawnFrom = (pots: Pick<PlannedPot, 'pot'>[], season: SeasonNow, url: string) =>
   pots.some(({ pot }) => pot.plants.some((plant) => modelArrived(plant, plant.stage, foliageFor(plant, season), url)))
 
+// A lone trailing vine in a long pot has its runners trained along it: until a model lays them that way, it stands in as
+// a cutting for each square of the pot's length, each turned its own way. Every other plant is drawn once, as it is.
+// `reach` is how far from the middle the soil runs, in the plant's own scale.
+function planted(plant: FarmPlant, season: SeasonNow, { w, h }: { w: number; h: number }, lone: boolean, reach: number) {
+  const foliage = foliageFor(plant, season)
+  const count = lone && plant.form === 'trailing_vine' ? Math.round(Math.max(w, h) / Math.min(w, h)) : 1
+  if (count < 2) return buildPlant(plant, plant.stage, foliage)
+  const row = new THREE.Group()
+  for (let k = 0; k < count; k++) {
+    const copy = buildPlant(plant, plant.stage, foliage)
+    const along = ((2 * k + 1) / count - 1) * reach
+    copy.position.set(w > h ? along : 0, 0, w > h ? 0 : along)
+    copy.rotation.y = k * 2.4
+    row.add(copy)
+  }
+  return row
+}
+
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const group = Object.assign(new THREE.Group(), { name: `pot-${pot.id}` })
   const { radius } = POT_DIMS[pot.size]
@@ -232,8 +249,9 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const spread = bed ? 0.42 : radius * 1.1
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
+  const reach = (spread * (bed ? Math.max(pot.w, pot.h) : Math.max(sx, sz))) / grown
   pot.plants.forEach((plant, i) => {
-    const model = buildPlant(plant, plant.stage, foliageFor(plant, season))
+    const model = planted(plant, season, pot, pot.plants.length === 1, reach)
     model.name = `plant-${plant.catalogue_key}`
     const casters: THREE.Mesh[] = []
     model.traverse((part) => part instanceof THREE.Mesh && part.castShadow && casters.push(part))
@@ -263,9 +281,8 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     group.add(cloche)
   }
   if (mark) {
-    const marker = buildMarker(mark)
-    marker.scale.setScalar(MARKER_SCALE)
-    marker.position.y = new THREE.Box3().setFromObject(group).max.y + 0.4
+    const whole = new THREE.Box3().setFromObject(group)
+    const marker = buildMarker(mark, leaves.isEmpty() ? whole : leaves, whole.max.y)
     group.add(marker)
     group.userData.marker = marker
   }
