@@ -1234,6 +1234,48 @@ test('a pot sheet opened over the phone\'s wide view of both yards brings its po
   for (const corner of cornersOf(pepper)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
 })
 
+// The west yard's column of sheltered pots on a 390 by 844 phone, the yard switch under the header and a pot sheet
+// open to half the screen.
+const SMALL_PHONE = { left: 0, top: 0, width: 390, height: 844 }
+const SWITCH_HUD = { left: 0, right: 0, top: 170, bottom: 175 }
+const POT_SHEET = { ...SWITCH_HUD, bottom: 844 - 320 }
+const FLEECED = 1.9
+
+test.each([
+  ['brinjal', { x: 24, y: 10, w: 1, h: 1 }],
+  ['chilli', { x: 24, y: 11, w: 1, h: 1 }],
+  ['okra', { x: 24, y: 12, w: 1, h: 1 }],
+  ['banana pepper', { x: 24, y: 13, w: 1, h: 1 }],
+])('a pot sheet opened from Today on a phone shows the whole %s under its cover, clear of the yard switch', (_, pot) => {
+  const cam = garden(SMALL_PHONE)
+  cam.setInset(SWITCH_HUD, false)
+  cam.noteSheet(spanning([EAST, WEST]))
+  cam.setInset({ ...SWITCH_HUD, bottom: 0.62 * 844 }, false)
+  run(cam, 3)
+
+  cam.noteSheet(pot, FLEECED)
+  cam.setInset(POT_SHEET, false)
+  run(cam, 3)
+
+  for (const corner of cornersOf(pot)) {
+    expect(inOpen(cam, SMALL_PHONE, corner)).toBe(true)
+    expect(inOpen(cam, SMALL_PHONE, { ...corner, y: FLEECED })).toBe(true)
+  }
+  expect(across(cam, SMALL_PHONE, pot), 'close to the 64 px a sheet brings a pot to, as near as shows it whole').toBeGreaterThan(60)
+})
+
+test('a laptop pot sheet whose pot already shows whole leaves the view where it is', () => {
+  const cam = garden(LAPTOP)
+  cam.setInset({ left: 380, right: 420, top: 64, bottom: 84 }, false)
+  cam.lookAt([WEST], true)
+  const before = at(cam)
+
+  cam.noteSheet({ x: 24, y: 12, w: 1, h: 1 }, FLEECED)
+  run(cam, 2)
+
+  expect(at(cam)).toEqual(before)
+})
+
 const BED = { x: 14, y: 21, w: 8, h: 4 }
 // A phone sheet raised to full height: nothing of the farm is left open under the HUD.
 const FULL_SHEET = { ...PHONE_HUD, bottom: 932 - 48 }

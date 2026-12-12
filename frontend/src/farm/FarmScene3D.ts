@@ -94,6 +94,7 @@ import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
+import { Sightline } from './sightline'
 import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
 import { BedFlash } from '../beds/bedFlash'
@@ -237,6 +238,7 @@ export class FarmScene3D implements Surface {
   private readonly living = new LivingDecorations(this.glow)
   private readonly beds = new BedModels()
   private readonly bedFlash = new BedFlash()
+  private readonly sightline = new Sightline()
   private readonly greenhouse = new GreenhouseOnFarm(this.glow)
   private readonly inReach = new Reach(() => farmTargets(this.farm), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
@@ -635,7 +637,7 @@ export class FarmScene3D implements Surface {
 
   noteSheet(potId: number | null) {
     this.sheeted = potId
-    this.camera.noteSheet(this.sheetSubject())
+    this.camera.noteSheet(this.sheetSubject(), this.sheetTall())
     this.overlay.select(this.selectedBox())
   }
 
@@ -643,12 +645,19 @@ export class FarmScene3D implements Surface {
   // takes over, keeping the view from before Today to come back to.
   noteToday(open: boolean) {
     this.todaySheet = open
-    this.camera.noteSheet(this.sheetSubject())
+    this.camera.noteSheet(this.sheetSubject(), this.sheetTall())
   }
 
   private sheetSubject() {
     const yards = chipYards(this.farm)
     return this.potBox() ?? (this.todaySheet && yards.length ? spanning(yards) : null)
+  }
+
+  // How tall the sheet's pot stands with its plants and cover, its quest marker left to float above.
+  private sheetTall() {
+    const model = this.sheeted === null ? undefined : this.models.get(this.sheeted)
+    const parts = model?.children.filter((part) => part !== model.userData.marker) ?? []
+    return Math.max(0, ...parts.map((part) => new THREE.Box3().setFromObject(part).max.y))
   }
 
   noteDecorationSheet(id: number | null) {
@@ -1618,6 +1627,7 @@ export class FarmScene3D implements Surface {
     if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)
+    this.sightline.tick(this.sheeted, this.farm.pots, this.models, this.camera)
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()
@@ -2057,6 +2067,7 @@ export class FarmScene3D implements Surface {
     this.living.dispose()
     this.beds.dispose()
     this.bedFlash.dispose()
+    this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
     this.cat?.dispose()

@@ -1,0 +1,99 @@
+import * as THREE from 'three'
+import type { FarmPot } from '../api/types'
+import type { Box } from './farmCamera'
+import { type Ground, screenOf } from './follow'
+
+export interface Standing extends Box {
+  tall: number
+}
+
+interface View {
+  focus: Ground
+  distance: number
+  aspect(): number
+}
+
+// How much of a pot standing in front still shows.
+const SEE_THROUGH = 0.3
+
+// The part of the screen (ndc) this ground and anything up to `tall` on it cover.
+function cover({ x, y, w, h, tall }: Standing, view: View) {
+  const shown = [x, x + w].flatMap((across) =>
+    [y, y + h].flatMap((z) => [0, tall].map((up) => screenOf({ x: across, y: up, z }, view.focus, view.distance, view.aspect()))),
+  )
+  const xs = shown.map(([across]) => across)
+  const ys = shown.map(([, up]) => up)
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) }
+}
+
+// Of `others`, those that stand between the camera and `chosen` over a good part of it, hiding its plant or the ring
+// round its foot. The camera looks north, so only what stands south of it comes between; one diagonally in front
+// that covers a sliver of its side does not.
+export function inFront<T extends Standing>(chosen: Standing, others: T[], view: View): T[] {
+  const mine = cover(chosen, view)
+  return others.filter((other) => {
+    if (other.y + other.h / 2 <= chosen.y + chosen.h / 2) return false
+    const theirs = cover(other, view)
+    const across = Math.min(mine.right, theirs.right) - Math.max(mine.left, theirs.left)
+    return across > (mine.right - mine.left) / 4 && theirs.top > mine.bottom
+  })
+}
+
+const bounds = new THREE.Box3()
+
+interface Faded {
+  originals: Map<THREE.Mesh, THREE.Material>
+  copies: THREE.Material[]
+}
+
+// While a pot's sheet is open, the pots standing in front of it are drawn see-through, so it and its ring show
+// through their plants and covers. Each part keeps its own material to go back to; the see-through copies are ours.
+export class Sightline {
+  private readonly faded = new Map<THREE.Object3D, Faded>()
+
+  tick(chosen: number | null, pots: FarmPot[], models: ReadonlyMap<number, THREE.Object3D>, view: View) {
+    const standing = pots.flatMap(({ id, tile_x, tile_y, w, h }) => {
+      const model = models.get(id)
+      return model ? [{ id, model, x: tile_x, y: tile_y, w, h, tall: bounds.setFromObject(model).max.y }] : []
+    })
+    const pick = standing.find(({ id }) => id === chosen)
+    const wanted = new Set(pick ? inFront(pick, standing, view).map(({ model }) => model) : [])
+    for (const [model, faded] of this.faded) if (!wanted.has(model)) this.restore(model, faded)
+    for (const model of wanted) if (!this.faded.has(model)) this.fade(model)
+  }
+
+  private fade(model: THREE.Object3D) {
+    const originals = new Map<THREE.Mesh, THREE.Material>()
+    const copies = new Map<THREE.Material, THREE.Material>()
+    model.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || !(part.material instanceof THREE.Material)) return
+      const material = part.material
+      const copy = copies.get(material) ?? seeThrough(material)
+      copies.set(material, copy)
+      originals.set(part, material)
+      part.material = copy
+    })
+    this.faded.set(model, { originals, copies: [...copies.values()] })
+  }
+
+  private restore(model: THREE.Object3D, { originals, copies }: Faded) {
+    this.faded.delete(model)
+    originals.forEach((material, part) => (part.material = material))
+    copies.forEach((copy) => copy.dispose())
+  }
+
+  dispose() {
+    for (const [model, faded] of this.faded) this.restore(model, faded)
+  }
+}
+
+// A see-through copy that keeps the shader changes the material carries, such as the wind and the snow.
+function seeThrough(material: THREE.Material) {
+  const copy = material.clone()
+  copy.onBeforeCompile = material.onBeforeCompile
+  copy.onBeforeRender = material.onBeforeRender
+  copy.customProgramCacheKey = material.customProgramCacheKey
+  copy.transparent = true
+  copy.opacity = material.opacity * SEE_THROUGH
+  return copy
+}

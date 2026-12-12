@@ -95,7 +95,7 @@ export class FarmCamera {
   // The zoom following keeps when no visit asks for more.
   private wanted = 20
   private waiting: ViewInset | null = null
-  private sheetPot: Box | null = null
+  private sheetPot: { box: Box; tall: number } | null = null
   private beforeSheet: (() => Placed) | null = null
   private beforeVisit: (() => Placed) | null = null
   private heldVisit = false
@@ -351,13 +351,14 @@ export class FarmCamera {
     this.giveToPlayer()
   }
 
-  // The pot or piece a sheet is open for, or null once it closes. Opening one stops following. While it is hidden behind
-  // the sheet or the HUD, or on a phone too small to pick out, the view slides to show it in the uncovered area. Closing
-  // the sheet slides back to the earlier view, zoom included. A visit the sheet held back, as a round started from the
-  // phone's Today sheet, then follows on at that view's zoom and comes back to it after the last visit.
-  noteSheet(pot: Box | null) {
+  // The pot or piece a sheet is open for, and how tall it stands, or null once it closes. Opening one stops following.
+  // While it or its top is hidden behind the sheet or the HUD, or on a phone too small to pick out, the view slides to
+  // show it whole in the uncovered area. Closing the sheet slides back to the earlier view, zoom included. A visit the
+  // sheet held back, as a round started from the phone's Today sheet, then follows on at that view's zoom and comes
+  // back to it after the last visit.
+  noteSheet(pot: Box | null, tall = 0) {
     const [before, open] = [this.beforeSheet, this.sheetPot]
-    this.sheetPot = pot
+    this.sheetPot = pot && { box: pot, tall }
     if (pot) {
       this.stopFollowing()
       return this.showSheetPot()
@@ -371,14 +372,33 @@ export class FarmCamera {
     this.alongside.distance = this.wanted
   }
 
-  // A sheet that leaves no open area has nowhere to show its piece, so the view holds still under it.
+  // A sheet that leaves no open area has nowhere to show its piece, so the view holds still under it. On a phone the
+  // view comes in until the piece is big enough to pick out, or as close as still shows it whole, plant and cover
+  // included: where both do not fit, whole wins.
   private showSheetPot() {
-    const pot = this.sheetPot
-    if (!pot || this.panning || this.closed || (this.shows(pot) && !this.small(pot))) return
+    if (!this.sheetPot || this.panning || this.closed) return
+    const { box, tall } = this.sheetPot
+    if (this.shows(box, this, tall) && !this.small(box)) return
     this.beforeSheet ??= this.back()
+    const whole = (at: number) => this.shows(box, this.standing(box, tall, at), tall)
     let zoom = this.distance
-    while (zoom > this.clamp(0) && this.small(pot, this.showing(pot, zoom))) zoom = this.clamp(zoom * 0.95)
-    this.aim(() => this.showing(pot, zoom), false)
+    const closer = () => this.clamp(zoom * 0.95)
+    while (zoom > this.clamp(0) && this.small(box, this.standing(box, tall, zoom)) && (whole(closer()) || !whole(zoom))) zoom = closer()
+    this.aim(() => (whole(zoom) ? this.standing(box, tall, zoom) : this.showing(box, zoom, tall)), false)
+  }
+
+  // Where the view goes, at this distance, to show this ground and anything up to `tall` on it in the middle of the
+  // uncovered area: the middle of the screen rows between its near edge and its far top.
+  private standing({ x, y, w, h }: Box, tall: number, distance: number): Placed {
+    let { placed } = this.placeAt({ x: x + w / 2, z: y + h / 2 }, distance)
+    for (let pass = 0; pass < 3; pass++) {
+      const row = (point: Ground & { y?: number }) => screenOf(point, placed.focus, distance, this.aspect())[1]
+      const middle = (row({ x, z: y + h }) + row({ x, y: tall, z: y })) / 2
+      const under = groundAt(placed.focus, distance, this.aspect(), [0, middle])
+      if (!under) break
+      placed = this.placeAt({ x: x + w / 2, z: under.z }, distance).placed
+    }
+    return placed
   }
 
   // Whether a sheet's pot shows too small to pick out from the pots beside it, as on a phone framing both yards.
@@ -431,8 +451,8 @@ export class FarmCamera {
     return this.resting ?? (() => here)
   }
 
-  // Whether this ground shows whole in the uncovered area, now or from another view.
-  private shows({ x, y, w, h }: Box, { focus, distance }: Placed = this) {
+  // Whether this ground, and anything up to `tall` on it, shows whole in the uncovered area, now or from another view.
+  private shows({ x, y, w, h }: Box, { focus, distance }: Placed = this, tall = 0) {
     const { width, height } = this.view()
     const { left, right, top, bottom } = this.inset
     return [
@@ -440,7 +460,7 @@ export class FarmCamera {
       { x: x + w, z: y },
       { x, z: y + h },
       { x: x + w, z: y + h },
-    ].every((corner) => {
+    ].flatMap((corner) => [corner, { ...corner, y: tall }]).every((corner) => {
       const [across, up] = screenOf(corner, focus, distance, this.aspect())
       const [px, py] = [((across + 1) / 2) * width, ((1 - up) / 2) * height]
       return px >= left && px <= width - right && py >= top && py <= height - bottom
