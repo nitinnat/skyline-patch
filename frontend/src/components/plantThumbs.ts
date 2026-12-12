@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import type { PotSize, Stage } from '../api/types'
 import { buildPlant, buildPot, foliageFor, soilHeight } from '../world'
+import { createLightRig, lightFor } from '../world/light'
 import { plantModelReady } from '../world/plantModels'
 import { glazeOf } from '../world/pots'
 import type { Foliage, PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
+import type { SunPhase } from '../world/sun'
 
 // A plant that is in the garden has its id, which its leaves turn by through the season.
 export interface ThumbPlant extends PlantInput {
@@ -17,10 +19,17 @@ export interface ThumbPlant extends PlantInput {
 // How much of the picture a snug model spans, along the side it fills.
 const FILL = 0.92
 
+// Pictures are lit as the farm is at a summer noon, the sun behind the camera, so a plant's leaves are the colour they
+// are on the farm by day.
+const NOON: SunPhase = { elevation: 50, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
+// The farm's room environment lights a plant from all round; a picture has no environment, so it stands in as an even
+// light this many times the environment's strength.
+const ROOM = 3
+
 const SIZE = 256
 const KEEP = 96
 const cache = new Map<string, string>()
-let rig: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null | undefined
+let rig: { renderer: THREE.WebGLRenderer; studio: THREE.Scene; noon: THREE.Scene; camera: THREE.PerspectiveCamera } | null | undefined
 
 // The browser may take the context away at any time, for one thing when a page holds too many, and a picture drawn
 // before the renderer hears of it comes out blank. A lost context is dropped and the next picture gets a fresh one.
@@ -35,15 +44,19 @@ function setUp() {
     renderer.setSize(SIZE, SIZE)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    const scene = new THREE.Scene()
-    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a48, 1.6))
+    const studio = new THREE.Scene()
+    studio.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a48, 1.6))
     const sun = new THREE.DirectionalLight(0xfff1d6, 2.4)
     sun.position.set(2, 4, 3)
-    scene.add(sun)
+    studio.add(sun)
     const fill = new THREE.DirectionalLight(0xd8e6ff, 0.6)
     fill.position.set(-3, 1.5, -1)
-    scene.add(fill)
-    rig = { renderer, scene, camera: new THREE.PerspectiveCamera(28, 1, 0.01, 50) }
+    studio.add(fill)
+    const noon = new THREE.Scene()
+    const light = lightFor(NOON)
+    createLightRig(noon).apply(light)
+    noon.add(new THREE.AmbientLight(0xffffff, light.env * ROOM))
+    rig = { renderer, studio, noon, camera: new THREE.PerspectiveCamera(28, 1, 0.01, 50) }
   } catch {
     rig = null
   }
@@ -76,7 +89,7 @@ export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, gla
     })
     return group
   }
-  return modelThumb(key, build, { snug, free: letGo })
+  return modelThumb(key, build, { snug, noon: true, free: letGo })
 }
 
 const FRONT = new THREE.Vector3(0, 0.42, 0.9).normalize()
@@ -116,6 +129,9 @@ interface ThumbOptions {
   toward?: THREE.Vector3
   // How much of the picture a snug model spans, where the default all but fills it.
   fill?: number
+  // Lit as the farm is at a summer noon, for a plant to wear the leaf colour it has there, where the default is a warm
+  // studio light from the side.
+  noon?: boolean
 }
 
 // A model drawn once, turned a little and lit from the front, as a picture kept by `key`. A picture the lost context
@@ -134,7 +150,8 @@ export function modelThumb(key: string, build: () => THREE.Object3D, options: Th
   r.camera.aspect = aspect
   const group = build()
   group.rotation.y = -0.5
-  r.scene.add(group)
+  const scene = options.noon ? r.noon : r.studio
+  scene.add(group)
   const box = new THREE.Box3().setFromObject(group, options.snug)
   const centre = box.getCenter(new THREE.Vector3())
   const radius = box.getSize(new THREE.Vector3()).length() / 2
@@ -146,9 +163,9 @@ export function modelThumb(key: string, build: () => THREE.Object3D, options: Th
   r.camera.lookAt(centre)
   r.camera.far = r.camera.position.distanceTo(centre) + radius
   r.camera.updateProjectionMatrix()
-  r.renderer.render(r.scene, r.camera)
+  r.renderer.render(scene, r.camera)
   const url = r.renderer.domElement.toDataURL('image/png')
-  r.scene.remove(group)
+  scene.remove(group)
   options.free?.(group)
   if (r.renderer.getContext().isContextLost()) return again ? modelThumb(key, build, options, false) : null
   cache.set(key, url)
