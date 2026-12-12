@@ -49,14 +49,15 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     })
     const offLost = bridge.on('scene-lost', (lost) => setGame(lost ? 'failed' : 'ready'))
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
-    // for the shed, the shop, the cottage, the Shop's authored pieces and the balconies, which would otherwise stand built
-    // in code until their models arrived.
+    // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies and the cottage's fittings inside,
+    // which would otherwise stand built in code until their models arrived.
     Promise.all([
       import('./world'),
       import('./treeModels').then(({ loadTreeModels }) => loadTreeModels()),
       import('./buildingModels').then(({ loadBuildingModels }) => loadBuildingModels()),
       import('./decorModels').then(({ loadDecorModels }) => loadDecorModels()),
       import('./yardModels').then(({ loadYardModels }) => loadYardModels()),
+      import('../interior/roomModels').then(({ loadRoomModels }) => loadRoomModels()),
     ])
       .then(([{ startWorld }]) => {
         if (gone || !holder.current) return
