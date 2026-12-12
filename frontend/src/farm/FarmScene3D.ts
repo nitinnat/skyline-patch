@@ -7,6 +7,7 @@ import {
   addAmbientLife,
   animatePlantIn,
   createWeather,
+  easeSpread,
   liftCloche,
   playGrowth,
   playLevelBurst,
@@ -1191,11 +1192,14 @@ export class FarmScene3D implements Surface {
     this.landed(potId)
     if (kind === 'water') this.splash(potId)
     if (!this.showCloche(visit)) return this.react(visit)
-    const off = kind === 'bring_out' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    const was = this.models.get(potId)
+    const off = kind === 'bring_out' ? was?.getObjectByName('cloche') : undefined
     this.draw()
-    const on = kind === 'protect' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    const redrawn = this.models.get(potId)
+    const on = kind === 'protect' ? redrawn?.getObjectByName('cloche') : undefined
     if (off) liftCloche(this.stage.scene, off)
     if (on) settleCloche(on)
+    if (was && redrawn) easeSpread(was, redrawn)
     this.react(visit)
   }
 
