@@ -640,6 +640,7 @@ test('history entries render as a timeline with their words and day', async () =
   const items = within(await sheet.findByRole('list', { name: 'History' })).getAllByRole('listitem')
 
   expect(items).toHaveLength(entries.length)
+  expect(sheet.queryByRole('button', { name: /^Show / })).toBeNull()
   expect(within(items[0]).getByText('Soil was still wet')).toBeInTheDocument()
   expect(within(items[0]).getByText('Today')).toBeInTheDocument()
   expect(within(items[1]).getByText('Yellow lower leaves.')).toBeInTheDocument()

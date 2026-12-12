@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { LogAction } from '../api/types'
-import { ErrorText } from '../components/ui'
+import { ChevronIcon } from '../components/icons'
+import { Button, ErrorText } from '../components/ui'
 import { careWords, dayLabel } from '../labels'
 
 const SHOWN = 10
@@ -35,9 +36,14 @@ export const usePotHistory = (potId: number) =>
 export const useWateredToday = (potId: number, day: string, timezone: string) =>
   usePotHistory(potId).data?.some(({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today')
 
-export function History({ potId, day, timezone }: { potId: number; day: string; timezone: string }) {
+export function History({ potId, day, timezone, fold }: { potId: number; day: string; timezone: string; fold?: number }) {
   const heading = useId()
+  const list = useId()
   const history = usePotHistory(potId)
+  const [all, setAll] = useState(false)
+  const entries = history.data ?? []
+  const folds = fold !== undefined && entries.length > fold
+  const shown = folds && !all ? entries.slice(0, fold) : entries
   return (
     <section className="grid gap-3 pt-1">
       <h4 id={heading} className="text-lg font-semibold">
@@ -52,10 +58,16 @@ export function History({ potId, day, timezone }: { potId: number; day: string; 
         </div>
       )}
       {history.data?.length === 0 && <p className="text-sm text-ink-soft">Nothing logged for this pot yet.</p>}
-      <ol aria-labelledby={heading} className="relative grid gap-4 text-sm">
-        {history.data?.map((entry, index) => (
-          <li key={entry.id} className="relative grid grid-cols-[1.25rem_1fr] gap-x-3">
-            {index < history.data.length - 1 && (
+      <ol id={list} aria-labelledby={heading} className="relative grid gap-4 text-sm">
+        {shown.map((entry, index) => (
+          <li
+            key={entry.id}
+            className={
+              'relative grid grid-cols-[1.25rem_1fr] gap-x-3 ' +
+              (fold !== undefined && index >= fold ? 'animate-[fade-in_200ms_var(--ease-out)_both] motion-reduce:animate-none' : '')
+            }
+          >
+            {index < shown.length - 1 && (
               <span aria-hidden className="absolute top-4 bottom-[-1rem] left-[0.56rem] w-px bg-ink/12" />
             )}
             <span
@@ -84,6 +96,15 @@ export function History({ potId, day, timezone }: { potId: number; day: string; 
           </li>
         ))}
       </ol>
+      {folds && (
+        <Button look="ghost" size="sm" aria-expanded={all} aria-controls={list} className="-ml-3 justify-self-start" onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : `Show all ${entries.length}`}
+          <ChevronIcon
+            size={16}
+            className={'transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none ' + (all ? '-rotate-90' : 'rotate-90')}
+          />
+        </Button>
+      )}
     </section>
   )
 }
