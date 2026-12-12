@@ -161,12 +161,15 @@ function ripples(count: number) {
 
 const SNOW_COVER = `#include <normal_fragment_maps>
 vec3 snowUp = inverseTransformDirection(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), viewMatrix);
-float snowCover = uSnowCover * smoothstep(0.3, 0.8, snowUp.y);
+float snowCover = uSnowCover * uSnowDepth * smoothstep(0.3, 0.8, snowUp.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), snowCover);
 roughnessFactor = mix(roughnessFactor, 0.9, snowCover);`
 
 const snowCover = { value: 0 }
+// Lying snow covers this share of a surface's colour, so a plant or a pot still reads under it. A roof, flagged
+// `userData.roof`, is buried deeper: its dark courses showed through as a bare roof beside a white yard.
 const DEEP = 0.65
+const ROOF = 0.92
 const dusted = new WeakSet<THREE.Material>()
 
 // Snow lies in the scene the weather falls on, as its `userData.snow`. A dusted material is shared with every other
@@ -187,8 +190,9 @@ function dust(material: THREE.MeshStandardMaterial) {
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
     shader.uniforms.uSnowCover = snowCover
+    shader.uniforms.uSnowDepth = { value: material.userData.roof ? ROOF / DEEP : 1 }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSnowCover;')
+      .replace('#include <common>', '#include <common>\nuniform float uSnowCover, uSnowDepth;')
       .replace('#include <normal_fragment_maps>', SNOW_COVER)
   }
   material.customProgramCacheKey = () => `${key.call(material)}-snow`
