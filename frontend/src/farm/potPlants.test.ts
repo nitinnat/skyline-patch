@@ -63,7 +63,7 @@ function screenTall(meshes: THREE.Mesh[], camera: THREE.Camera) {
 test('growing, the five balcony fruiting plants stand in outlines of their own, each at least 15% apart in height to width', async () => {
   const ratios = await Promise.all(
     BALCONY.map(async (key) => {
-      const pot = await potOf(key, { w: 1, h: 1, sheltered: true, water: false })
+      const pot = await potOf(key, { w: 1, h: 1, sheltered: false, water: false })
       const plant = pot.getObjectByName(`plant-${key}`)
       assert(plant)
       const size = sizeOf(plant)
@@ -93,7 +93,7 @@ test.each([
   ['phone', 390 / 844],
 ])('on a %s at the closest zoom, a marker stands no more than a third as tall on screen as the plant it marks', async (_, aspect) => {
   for (const key of BALCONY) {
-    const pot = await potOf(key, { w: 1, h: 1, sheltered: true, water: true })
+    const pot = await potOf(key, { w: 1, h: 1, sheltered: false, water: true })
     const camera = new THREE.PerspectiveCamera(FOV, aspect, 0.3, 100)
     const eye = eyeFor({ x: 0, z: 0 }, nearestFor(aspect))
     camera.position.set(eye.x, eye.y, eye.z)

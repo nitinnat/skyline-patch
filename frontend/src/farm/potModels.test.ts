@@ -109,10 +109,12 @@ test('a 1 x 3 pot is the 3 x 1 trough turned a quarter turn', async () => {
   })
 })
 
-test.each([[1, 1], [2, 1], [3, 1], [4, 2], [1, 3]] as const)('the cloche over a sheltered %s x %s pot holds all of it inside its glass', async (w, h) => {
+const tileOf = (w: number, h: number) => new THREE.Box3(new THREE.Vector3(-w / 2, -Infinity, -h / 2), new THREE.Vector3(w / 2, Infinity, h / 2))
+
+test.each(['S', 'M', 'L'] as const)('the cloche over a sheltered empty %s pot holds all of it inside its glass, within its tile', async (size) => {
   const { pot, pots } = await fresh()
   await pots.loadPotModels()
-  const model = pot('M', w, h, true)
+  const model = pot(size, 1, 1, true)
   const vessel = vesselOf(model)
   const cloche = model.getObjectByName('cloche')
   assert(cloche, 'a cloche')
@@ -123,7 +125,23 @@ test.each([[1, 1], [2, 1], [3, 1], [4, 2], [1, 3]] as const)('the cloche over a 
     .filter(({ x, z }) => (x / wall.max.x) ** 2 + (z / wall.max.z) ** 2 > 1)
 
   expect(glass.containsBox(new THREE.Box3().setFromObject(vessel))).toBe(true)
+  expect(tileOf(1, 1).containsBox(glass)).toBe(true)
   expect(outside.length).toBe(0)
+})
+
+test.each([[2, 1], [3, 1], [4, 2], [1, 3]] as const)('a sheltered %s x %s trough, too long for a bell, is under fleece tied round its rim, within its tiles', async (w, h) => {
+  const { pot, pots } = await fresh()
+  await pots.loadPotModels()
+  const model = pot('M', w, h, true)
+  const vessel = new THREE.Box3().setFromObject(vesselOf(model))
+  const cover = model.getObjectByName('cloche')
+  assert(cover, 'a cover')
+  const fleece = new THREE.Box3().setFromObject(cover)
+
+  expect(meshes(cover).map(({ name }) => name)).toEqual(['fleece'])
+  expect(tileOf(w, h).containsBox(fleece)).toBe(true)
+  expect(fleece.min.y).toBeLessThan(vessel.max.y)
+  expect(fleece.min.y).toBeGreaterThan(vessel.min.y)
 })
 
 test("a trough laid to one pot leaves the file's trough as it was for the next", async () => {
