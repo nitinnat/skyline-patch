@@ -1,25 +1,29 @@
 import { useEffect, useState } from 'react'
 import type { PotSize } from '../api/types'
 import { StageIcon } from './icons'
+import type { SeasonNow } from '../world/season'
 import type { ThumbPlant } from './plantThumbs'
 
+// With the `season`, plants of the garden are pictured in the leaves they wear on the farm.
 export function PlantThumb({
   plants,
   size = null,
   glaze,
+  season,
   className = 'size-20',
 }: {
   plants: ThumbPlant[]
   size?: PotSize | null
   glaze?: number
+  season?: SeasonNow
   className?: string
 }) {
   const [url, setUrl] = useState<string | null>()
-  const key = JSON.stringify([plants, size, glaze])
+  const key = JSON.stringify([plants, size, glaze, season])
   useEffect(() => {
     let gone = false
     import('./plantThumbs')
-      .then(({ plantThumb }) => (plants.length ? plantThumb(plants, size, glaze) : null))
+      .then(({ plantThumb }) => (plants.length ? plantThumb(plants, size, glaze, { season, snug: true }) : null))
       .then((url) => gone || setUrl(url), () => gone || setUrl(null))
     return () => {
       gone = true

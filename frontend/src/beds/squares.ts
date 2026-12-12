@@ -5,15 +5,17 @@ export type Square = { x: number; y: number }
 export type Block = Square & { w: number; h: number }
 
 // Planning a bed: nothing chosen, a drag across squares under way (`again` when it changes a block already chosen,
-// so the planting form stays), a block of free squares chosen to plant, or a planting looked at.
+// so the planting form stays), a block of free squares chosen to plant (`keyed` when it is one square picked from the
+// keyboard, which cannot drag), or a planting looked at.
 export type Plan =
   | { kind: 'idle' }
   | { kind: 'dragging'; from: Square; to: Square; again: boolean }
-  | { kind: 'chosen'; block: Block }
+  | { kind: 'chosen'; block: Block; keyed?: true }
   | { kind: 'viewing'; plantId: number }
 
 export type PlanEvent =
   | { type: 'press'; square: Square }
+  | { type: 'pick'; square: Square }
   | { type: 'move'; square: Square }
   | { type: 'release' }
   | { type: 'clear' }
@@ -41,17 +43,34 @@ export const isFree = (bed: FarmBed, block: Block) => {
 
 export const freeSquares = (bed: FarmBed) => bed.w * bed.h - plantedSquares(bed).size
 
+const holds = (bed: FarmBed, block: Block) =>
+  block.x >= 0 && block.y >= 0 && block.x + block.w <= bed.w && block.y + block.h <= bed.h && isFree(bed, block)
+
 // Whether a free block `span` squares a side, the room one plant of a crop takes, is left anywhere in the bed.
 export const hasRoom = (bed: FarmBed, span: number) =>
-  Array.from({ length: bed.w * bed.h }, (_, i): Block => ({ x: i % bed.w, y: Math.floor(i / bed.w), w: span, h: span })).some(
-    (block) => block.x + span <= bed.w && block.y + span <= bed.h && isFree(bed, block),
+  Array.from({ length: bed.w * bed.h }, (_, i): Block => ({ x: i % bed.w, y: Math.floor(i / bed.w), w: span, h: span })).some((block) =>
+    holds(bed, block),
   )
+
+// The squares a plan holds for a crop that takes `span` squares a side. A keyed square grows to the first free block
+// of that size it is part of, down and right of it before up and left.
+export function blockIn(bed: FarmBed, plan: Plan, span: number): Block | null {
+  if (plan.kind === 'dragging') return blockOf(plan.from, plan.to)
+  if (plan.kind !== 'chosen') return null
+  const { x, y } = plan.block
+  const grown = plan.keyed
+    ? Array.from({ length: span * span }, (_, i): Block => ({ x: x - (i % span), y: y - Math.floor(i / span), w: span, h: span }))
+    : []
+  return grown.find((block) => holds(bed, block)) ?? plan.block
+}
 
 export function planStep(bed: FarmBed, plan: Plan, event: PlanEvent): Plan {
   switch (event.type) {
-    case 'press': {
+    case 'press':
+    case 'pick': {
       const planting = plantingAt(bed, event.square)
       if (planting) return plan.kind === 'chosen' ? plan : { kind: 'viewing', plantId: planting.plant_id }
+      if (event.type === 'pick') return { kind: 'chosen', block: blockOf(event.square, event.square), keyed: true }
       return { kind: 'dragging', from: event.square, to: event.square, again: plan.kind === 'chosen' }
     }
     case 'move':

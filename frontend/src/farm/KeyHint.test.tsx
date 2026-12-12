@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { keyBindings } from '../controls'
 import { rebind } from '../controls/bindings'
@@ -49,6 +50,55 @@ test('a key typed into a field never acts', () => {
   reach('Okra')
 
   fireEvent.keyDown(screen.getByLabelText('Name'), { key: 'e' })
+  expect(acted).not.toHaveBeenCalled()
+  off()
+})
+
+test('Space on a button a closing sheet left focused acts on what he faces, and focus goes back to the game', async () => {
+  const acted = vi.fn()
+  const pressed = vi.fn()
+  const off = bridge.on('act', acted)
+  render(
+    <>
+      <KeyHint />
+      <button type="button" onClick={pressed}>
+        Weather
+      </button>
+    </>,
+  )
+  reach('Go inside')
+  const chip = screen.getByRole('button', { name: 'Weather' })
+  const user = userEvent.setup()
+
+  act(() => chip.focus())
+  await user.keyboard(' ')
+
+  expect(acted).toHaveBeenCalledOnce()
+  expect(pressed).not.toHaveBeenCalled()
+  expect(document.body).toHaveFocus()
+  off()
+})
+
+test('a button reached with Tab is still pressed by Space and Enter, hint or no hint', async () => {
+  const acted = vi.fn()
+  const pressed = vi.fn()
+  const off = bridge.on('act', acted)
+  render(
+    <>
+      <KeyHint />
+      <button type="button" onClick={pressed}>
+        Weather
+      </button>
+    </>,
+  )
+  reach('Okra')
+  const user = userEvent.setup()
+
+  await user.tab()
+  await user.keyboard(' {Enter}')
+
+  expect(screen.getByRole('button', { name: 'Weather' })).toHaveFocus()
+  expect(pressed).toHaveBeenCalledTimes(2)
   expect(acted).not.toHaveBeenCalled()
   off()
 })

@@ -5,6 +5,7 @@ import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
 import { ErrorText, Pill } from '../components/ui'
 import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
+import type { SeasonNow } from '../world/season'
 import { type Answer, type CareEvents, MarkBadge, PickedCard, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, usePotHistory } from './History'
 import { JournalSheet } from './Journal'
@@ -195,6 +196,7 @@ function PotCare({
 }
 
 export function PotSheet({
+  season,
   hold,
   onCover,
   onLift,
@@ -205,6 +207,8 @@ export function PotSheet({
   quests: Quest[]
   day: string
   timezone: string
+  // The season on the farm, for a pot that stands out on it.
+  season?: SeasonNow
   hold?: boolean
   onCover?: (cover: Cover) => void
   onLift?: () => void
@@ -224,7 +228,7 @@ export function PotSheet({
   return (
     <Sheet
       title={plantNames(pot.plants) || 'Empty pot'}
-      media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} className="size-[5.5rem]" />}
+      media={<PlantThumb plants={pot.plants} size={pot.size} glaze={pot.id} season={season} className="size-[5.5rem]" />}
       subtitle={subtitle}
       snap
       hold={hold}

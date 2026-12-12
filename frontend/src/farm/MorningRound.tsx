@@ -4,6 +4,7 @@ import { useToday } from '../api/queries'
 import type { Quest } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { CoinIcon, LeafIcon, MARK_TINTS, MarkIcon, SunIcon } from '../components/icons'
+import { useLiveBeat } from '../components/liveRegion'
 import { buzz, play } from '../components/sound'
 import { Button } from '../components/ui'
 import { type CareEvents, QuestCard, questAnswers, useCare } from '../garden/care'
@@ -139,23 +140,24 @@ export function RoundCard({
           End round
         </Button>
       </div>
-      <div
-        key={round.phase === 'asking' ? round.potId : `to-${round.next}`}
-        aria-live="polite"
-        className="grid gap-1.5 transition-[opacity,translate] duration-250 ease-(--ease-out) starting:translate-y-1.5 starting:opacity-0 motion-reduce:starting:translate-y-0"
-      >
-        {round.phase === 'asking' ? (
-          <>
-            {asked(round).map((quest) => (
-              <RoundQuest key={quest.id} quest={quest} events={events} />
-            ))}
-            <Button look="ghost" size="sm" className="justify-self-center" onClick={onSkip}>
-              Not now, next plant
-            </Button>
-          </>
-        ) : (
-          <Heading round={round} />
-        )}
+      <div aria-live="polite" className="grid">
+        <div
+          key={round.phase === 'asking' ? round.potId : `to-${round.next}`}
+          className="grid gap-1.5 transition-[opacity,translate] duration-250 ease-(--ease-out) starting:translate-y-1.5 starting:opacity-0 motion-reduce:starting:translate-y-0"
+        >
+          {round.phase === 'asking' ? (
+            <>
+              {asked(round).map((quest) => (
+                <RoundQuest key={quest.id} quest={quest} events={events} />
+              ))}
+              <Button look="ghost" size="sm" className="justify-self-center" onClick={onSkip}>
+                Not now, next plant
+              </Button>
+            </>
+          ) : (
+            <Heading round={round} />
+          )}
+        </div>
       </div>
     </section>
   )
@@ -181,6 +183,7 @@ export function RoundFinish({
   const [target, setTarget] = useState(0)
   const shown = Math.round(useEased(target, 700))
   const none = looked === 0
+  const there = useLiveBeat()
   useEffect(() => {
     const count = setTimeout(() => setTarget(coins), 280)
     const hold = setTimeout(() => setLeaving(true), HOLD_MS)
@@ -202,58 +205,59 @@ export function RoundFinish({
           className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgb(255_238_186/0.7),rgb(255_222_140/0.32)_50%,transparent_80%)] mix-blend-screen animate-[brighten_1900ms_var(--ease-out)_both]"
         />
       )}
-      <div className="absolute inset-x-4 top-[calc(var(--hud-bottom,6rem)+1.75rem)] flex justify-center">
-        <button
-          type="button"
-          role="status"
-          onClick={() => setLeaving(true)}
-          className={
-            'glass pressable pointer-events-auto flex items-center gap-3.5 rounded-panel bg-paper/94! py-3.5 pr-6 pl-3.5 text-left ' +
-            'transition-[opacity,transform] duration-500 ease-(--ease-spring) starting:translate-y-3 starting:scale-[0.96] ' +
-            'starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100 ' +
-            (leaving ? 'scale-[0.98] opacity-0 duration-200 ease-(--ease-out)' : '')
-          }
-        >
-          <span
+      <div role="status" className="absolute inset-x-4 top-[calc(var(--hud-bottom,6rem)+1.75rem)] flex justify-center">
+        {there && (
+          <button
+            type="button"
+            onClick={() => setLeaving(true)}
             className={
-              'relative grid size-13 shrink-0 animate-pop place-items-center rounded-full ring-4 [animation-delay:140ms] motion-reduce:animate-none ' +
-              (none ? 'bg-leaf-soft ring-leaf/15' : 'bg-coin-soft ring-coin/15')
+              'glass pressable pointer-events-auto flex items-center gap-3.5 rounded-panel bg-paper/94! py-3.5 pr-6 pl-3.5 text-left ' +
+              'transition-[opacity,transform] duration-500 ease-(--ease-spring) starting:translate-y-3 starting:scale-[0.96] ' +
+              'starting:opacity-0 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100 ' +
+              (leaving ? 'scale-[0.98] opacity-0 duration-200 ease-(--ease-out)' : '')
             }
           >
-            {none ? <LeafIcon size={30} /> : <SunIcon size={34} />}
-            {!none && (
-              <span aria-hidden className="absolute inset-0">
-                {[0, 1, 2, 3, 4].map((k) => (
-                  <span
-                    key={k}
-                    className="absolute size-1.5 rounded-full bg-coin animate-[sparkle_1400ms_var(--ease-out)_both] motion-reduce:hidden"
-                    style={{
-                      left: `${[8, 78, 44, 92, 0][k]}%`,
-                      top: `${[18, 8, 88, 60, 66][k]}%`,
-                      animationDelay: `${[260, 300, 360, 410, 470][k]}ms`,
-                    }}
-                  />
-                ))}
-              </span>
-            )}
-          </span>
-          <span className="grid gap-0.5">
-            <span className="font-display text-[1.375rem] leading-tight font-semibold">
-              {none ? 'Round ended' : looked === of ? `All ${of} looked after` : `${looked} of ${of} looked after`}
+            <span
+              className={
+                'relative grid size-13 shrink-0 animate-pop place-items-center rounded-full ring-4 [animation-delay:140ms] motion-reduce:animate-none ' +
+                (none ? 'bg-leaf-soft ring-leaf/15' : 'bg-coin-soft ring-coin/15')
+              }
+            >
+              {none ? <LeafIcon size={30} /> : <SunIcon size={34} />}
+              {!none && (
+                <span aria-hidden className="absolute inset-0">
+                  {[0, 1, 2, 3, 4].map((k) => (
+                    <span
+                      key={k}
+                      className="absolute size-1.5 rounded-full bg-coin animate-[sparkle_1400ms_var(--ease-out)_both] motion-reduce:hidden"
+                      style={{
+                        left: `${[8, 78, 44, 92, 0][k]}%`,
+                        top: `${[18, 8, 88, 60, 66][k]}%`,
+                        animationDelay: `${[260, 300, 360, 410, 470][k]}ms`,
+                      }}
+                    />
+                  ))}
+                </span>
+              )}
             </span>
-            {looked < of && (
-              <span className="text-sm font-semibold text-ink-soft">
-                {none ? 'Everything waits in Today. No rush.' : 'The rest wait in Today.'}
+            <span className="grid gap-0.5">
+              <span className="font-display text-[1.375rem] leading-tight font-semibold">
+                {none ? 'Round ended' : looked === of ? `All ${of} looked after` : `${looked} of ${of} looked after`}
               </span>
-            )}
-            {coins > 0 && (
-              <span className="tabular flex items-center gap-1 font-extrabold text-[#7a5408]">
-                <CoinIcon size={18} />
-                {`+${shown} coins`}
-              </span>
-            )}
-          </span>
-        </button>
+              {looked < of && (
+                <span className="text-sm font-semibold text-ink-soft">
+                  {none ? 'Everything waits in Today. No rush.' : 'The rest wait in Today.'}
+                </span>
+              )}
+              {coins > 0 && (
+                <span className="tabular flex items-center gap-1 font-extrabold text-[#7a5408]">
+                  <CoinIcon size={18} />
+                  {`+${shown} coins`}
+                </span>
+              )}
+            </span>
+          </button>
+        )}
       </div>
     </div>,
     document.body,

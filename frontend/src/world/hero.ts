@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { advance, type AnimState, blendPose, initialAnim, play, type Pose, weights } from './heroAnim'
 import { decodeParts, type Manifest } from './heroParts'
+import { modelFiles } from './modelFiles'
 import type { Outfit } from './types'
 
 const mats = new Map<string, THREE.MeshPhysicalMaterial>()
@@ -47,7 +48,7 @@ let loading: Promise<Parts> | undefined
 export function loadHeroParts() {
   loading ??= Promise.all(
     ['hero.json', 'hero.bin'].map((file) =>
-      fetch(`${import.meta.env.BASE_URL}models/hero/${file}`).then((response) => {
+      modelFiles.fetch(`models/hero/${file}`).then((response) => {
         if (!response.ok) throw new Error(`Could not load the hero (${response.status}).`)
         return response
       }),
