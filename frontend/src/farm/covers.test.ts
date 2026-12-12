@@ -118,10 +118,13 @@ test('four sheltered peppers, brinjal and okra in a row each stand under fleece 
 
 test.each<Planting>([
   ['baby-brinjal', 'M', 0, 0],
+  ['brinjal', 'M', 0, 0],
   ['okra', 'M', 0, 0],
   ['chilli', 'L', 0, 0],
   ['banana-pepper', 'M', 0, 0],
   ['chilli', 'S', 0, 0],
+  ['grape-tomato', 'L', 0, 0],
+  ['yellow-pear-tomato', 'M', 0, 0],
 ])('fleece over a sheltered fruiting %s in a %s pot draws the plant in, so no leaf, fruit or pod pokes out of it', async (key, size, x, y) => {
   const [pot] = await balcony([[key, size, x, y]])
   const [open] = await balcony([[key, size, x, y, false]])
