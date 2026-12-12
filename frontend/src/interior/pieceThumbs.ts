@@ -4,12 +4,16 @@ import { bedGhost } from '../beds/bedModel'
 import { boughtBed } from '../beds/layout'
 import { modelThumb } from '../components/plantThumbs'
 import { cottage } from '../farm/cottage'
-import { decoration, disposeOwned, Glow } from '../farm/farmModels'
+import { decoration, loadDecorModels } from '../farm/decorModels'
+import { disposeOwned, Glow } from '../farm/farmModels'
 import { greenhouseLamps, greenhouseModel } from '../greenhouse/exterior'
 import { isAnimated, LivingDecorations } from '../farm/living'
 import { pieceModel } from './furnitureModels'
 import type { ThumbKind } from './PieceThumb'
 import { createFinishes } from './shell'
+
+// The Shop's cards picture its authored pieces, so they are drawn once those have loaded or could not be.
+await loadDecorModels()
 
 const finishes = createFinishes()
 const glows = {

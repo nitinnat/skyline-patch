@@ -621,8 +621,9 @@ function built(key: string, glow: Glow) {
   return well()
 }
 
-// Every part but a stepping stone's casts a shadow, so the decoration draws once a material in each pass.
-export function decoration(key: string, glow: Glow): THREE.Object3D {
+// A decoration built here in code, which stands only when its authored model could not be had. Every part but a
+// stepping stone's casts a shadow, so the decoration draws once a material in each pass.
+export function builtDecoration(key: string, glow: Glow): THREE.Object3D {
   const model = built(key, glow)
   model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
   return merged(model)
