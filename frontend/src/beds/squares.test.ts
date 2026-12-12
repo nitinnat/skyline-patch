@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { FarmBed } from '../api/types'
 import { planting } from '../test/beds'
-import { blockOf, findCrops, IDLE, type Plan, planStep, plantsIn, refusal, shrinkRefusal, spacingLabel } from './squares'
+import { blockIn, blockOf, findCrops, IDLE, type Plan, planStep, plantsIn, refusal, shrinkRefusal, spacingLabel } from './squares'
 
 const bed: FarmBed = {
   decoration_id: 1, pot_id: 2, area_id: 3, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4,
@@ -29,6 +29,32 @@ test('a tap on a planted square looks at its planting', () => {
 
 test('moving without a drag, or letting go when nothing is held, changes nothing', () => {
   expect(run({ type: 'move', square: { x: 2, y: 2 } }, { type: 'release' })).toBe(IDLE)
+})
+
+test('a square chosen from the keyboard grows to the block one plant of the crop needs', () => {
+  const plan = run({ type: 'pick', square: { x: 2, y: 2 } })
+
+  expect(plan).toEqual({ kind: 'chosen', block: { x: 2, y: 2, w: 1, h: 1 }, keyed: true })
+  expect(blockIn(bed, plan, 1)).toEqual({ x: 2, y: 2, w: 1, h: 1 })
+  expect(blockIn(bed, plan, 2)).toEqual({ x: 2, y: 2, w: 2, h: 2 })
+})
+
+test('the grown block slides back from the bed edge, and stays one square where no free block holds it', () => {
+  const grown = (x: number, y: number, span: number) => blockIn(bed, run({ type: 'pick', square: { x, y } }), span)
+
+  expect(grown(3, 3, 2)).toEqual({ x: 2, y: 2, w: 2, h: 2 })
+  expect(grown(0, 2, 2)).toEqual({ x: 0, y: 2, w: 2, h: 2 })
+  expect(grown(0, 0, 2)).toEqual({ x: 0, y: 0, w: 1, h: 1 })
+  expect(grown(3, 0, 3)).toEqual({ x: 3, y: 0, w: 1, h: 1 })
+})
+
+test('a dragged block is never grown, and a key on a planted square looks at its planting', () => {
+  const pressed = run({ type: 'press', square: { x: 2, y: 2 } })
+
+  expect(blockIn(bed, planStep(bed, pressed, { type: 'release' }), 2)).toEqual({ x: 2, y: 2, w: 1, h: 1 })
+  expect(blockIn(bed, planStep(bed, pressed, { type: 'move', square: { x: 3, y: 2 } }), 2)).toEqual({ x: 2, y: 2, w: 2, h: 1 })
+  expect(run({ type: 'pick', square: { x: 1, y: 1 } })).toEqual({ kind: 'viewing', plantId: 10 })
+  expect(blockIn(bed, IDLE, 2)).toBeNull()
 })
 
 test('a block over a planted square, or the wrong size for a sprawling crop, is refused with the reason', () => {

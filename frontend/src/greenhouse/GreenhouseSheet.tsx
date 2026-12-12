@@ -6,7 +6,7 @@ import { invalidateCoinsAndQuests } from '../api/queries'
 import type { CataloguePlant, Crop, FarmBed, Greenhouse, Sowing, SowingPhase, TodayOut, TodayPlant, Tray } from '../api/types'
 import { flashBed } from '../beds/bedFlash'
 import { Squares } from '../beds/BedSheet'
-import { type Block, blockOf, IDLE, type Plan, type PlanEvent, planStep, plantsIn, refusal, spacingLabel } from '../beds/squares'
+import { type Block, blockIn, IDLE, type Plan, type PlanEvent, planStep, plantsIn, refusal, spacingLabel } from '../beds/squares'
 import { DropIcon, GreenhouseIcon, MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon, useSheetRaise } from '../components/Sheet'
 import { play } from '../components/sound'
@@ -98,7 +98,7 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
   if (!chosen)
     return (
       <div className="grid gap-2">
-        <label className="flex items-center gap-2 rounded-full bg-white px-3 ring-1 ring-line">
+        <label className="flex items-center gap-2 rounded-full bg-white px-3 ring-1 ring-line focus-within:ring-2 focus-within:ring-leaf/60">
           <SearchIcon size={18} className="text-ink-soft" />
           <input
             autoFocus
@@ -178,7 +178,7 @@ function PlantOut({
 }: { sowing: Sowing; spacing: Spacing; bed: FarmBed; plants: TodayPlant[]; onBack: () => void; onOut: (out: PlantedOut) => void }) {
   const client = useQueryClient()
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
-  const block = plan.kind === 'dragging' ? blockOf(plan.from, plan.to) : plan.kind === 'chosen' ? plan.block : null
+  const block = blockIn(bed, plan, spacing.span)
   const raise = useSheetRaise()
   useEffect(raise, [raise])
   const plantOut = useMutation({

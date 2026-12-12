@@ -5,7 +5,9 @@ import { api } from '../api/client'
 import { keys } from '../api/queries'
 import type { Garden } from '../api/types'
 import { PostcardIcon } from '../components/icons'
+import { useModalFocus } from '../components/modalFocus'
 import { Button } from '../components/ui'
+import { actionFor } from '../controls'
 import { gardenDay, type Season } from '../world/season'
 import { bridge } from './bridge'
 import { postcardTitle, seasonName } from './postcard'
@@ -44,9 +46,10 @@ type Phase =
 const leave = (toAlbum: boolean) => (phase: Phase): Phase =>
   phase.kind === 'revealing' ? { kind: 'leaving', shot: phase.shot, toAlbum } : phase
 
-// What the page draws over the season's pan: a title card, a summer haze, and a hint that any tap or key skips it.
-// The pan itself plays in the scene; when it ends (or is skipped) the scene hands over the postcard, which flips in
-// and stays until a tap or key carries on.
+// What the page draws over the season's pan: a title card, a summer haze, and a hint that a tap skips it, as do
+// Escape, Enter, Space and the Close key. The pan itself plays in the scene; when it ends (or is skipped) the scene
+// hands over the postcard, which flips in with the keyboard on its album button and stays until a tap or one of those
+// keys carries on.
 export function SeasonTurnMoment({
   season,
   year,
@@ -90,8 +93,9 @@ export function SeasonTurnMoment({
       return () => clearTimeout(timer)
     }
     const revealing = phase.kind === 'revealing'
-    const handle = (event: Event) => {
-      if (revealing && event.target instanceof Node && album.current?.contains(event.target)) return
+    if (revealing) album.current?.focus()
+    const onAlbum = (event: Event) => revealing && event.target instanceof Node && album.current?.contains(event.target)
+    const carryOn = (event: Event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
       if (revealing) return setPhase(leave(false))
@@ -100,22 +104,36 @@ export function SeasonTurnMoment({
       setTitled(true)
       bridge.emit('skip-tour', null)
     }
-    window.addEventListener('keydown', handle, { capture: true })
-    window.addEventListener('pointerdown', handle, { capture: true })
+    const tap = (event: PointerEvent) => {
+      if (!onAlbum(event)) carryOn(event)
+    }
+    // Every other key, and any key with a modifier, is the browser's or the screen reader's. Enter and Space on the
+    // album button press it.
+    const key = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const presses = event.key === 'Enter' || event.key === ' '
+      if (event.key === 'Escape' || actionFor(event) === 'back' || (presses && !onAlbum(event))) carryOn(event)
+    }
+    window.addEventListener('keydown', key, { capture: true })
+    window.addEventListener('pointerdown', tap, { capture: true })
     return () => {
-      window.removeEventListener('keydown', handle, { capture: true })
-      window.removeEventListener('pointerdown', handle, { capture: true })
+      window.removeEventListener('keydown', key, { capture: true })
+      window.removeEventListener('pointerdown', tap, { capture: true })
     }
   }, [phase])
+  const dialog = useRef<HTMLDivElement>(null)
+  useModalFocus(dialog)
 
   const touring = phase.kind === 'touring'
   return createPortal(
     <div
+      ref={dialog}
       role="dialog"
       aria-modal
+      tabIndex={-1}
       aria-label={`${seasonName(season)} has come`}
       className={
-        'fixed inset-0 z-50 cursor-pointer select-none transition-opacity duration-[450ms] ease-(--ease-out) ' +
+        'fixed inset-0 z-50 cursor-pointer outline-none select-none transition-opacity duration-[450ms] ease-(--ease-out) ' +
         (phase.kind === 'leaving' ? 'opacity-0' : '')
       }
     >

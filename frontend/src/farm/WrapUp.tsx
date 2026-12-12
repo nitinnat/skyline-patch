@@ -7,6 +7,7 @@ import { keys, useWrapUp } from '../api/queries'
 import type { WrapUp } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { CoinIcon, FruitIcon, LeafIcon, SkyIcon, StageIcon } from '../components/icons'
+import { useModalFocus } from '../components/modalFocus'
 import { CloseHint } from '../components/ui'
 import { play } from '../components/sound'
 import { GREW_WORDS } from '../labels'
@@ -68,8 +69,8 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
     const timer = setTimeout(onDone, LEAVE_MS)
     return () => clearTimeout(timer)
   }, [leaving, onDone])
+  useModalFocus(dialog)
   useEffect(() => {
-    dialog.current?.focus()
     const key = (event: KeyboardEvent) => (event.key === 'Escape' || actionFor(event) === 'back') && setLeaving(true)
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)

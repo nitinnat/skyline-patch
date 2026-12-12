@@ -1,0 +1,27 @@
+# Development, only when this file is named: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d`.
+# The source is mounted, the backend reloads on change and the frontend is the Vite dev server, published on the
+# laptop only at http://localhost:5190. It is a project of its own with its own database, media and certificates,
+# so it runs beside the game and never touches the real garden. Its containers are `backend` and `frontend`.
+name: garden-dev
+
+services:
+  backend:
+    container_name: backend
+    command: ["sh", "-c", "poetry run alembic upgrade head && exec poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    container_name: frontend
+    build:
+      target: dev
+    read_only: false
+    cap_drop: !reset []
+    ports: !override
+      - "127.0.0.1:5190:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+
+volumes:
+  frontend_node_modules:

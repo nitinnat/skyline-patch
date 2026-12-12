@@ -5,14 +5,14 @@ import { invalidateCoinsAndQuests } from '../api/queries'
 import type { Crop, FarmBed, Quest, TodayPlant, TodayPot } from '../api/types'
 import { type Cover, Sheet, useSheetRaise } from '../components/Sheet'
 import { play } from '../components/sound'
-import { Button, Confirm, controlClass, ErrorText, Pill, Segmented } from '../components/ui'
+import { arrowKeys, Button, Confirm, controlClass, ErrorText, Pill, Segmented, tabStop } from '../components/ui'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { type Answer, type CareEvents, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
 import { PotSheet } from '../garden/PotSheet'
 import { count, STAGE_LABELS } from '../labels'
 import { CropMark } from './CropMark'
 import {
-  blockOf,
+  blockIn,
   type Block,
   composing,
   findCrops,
@@ -101,11 +101,7 @@ export function Squares({
               (chosen ? 'ring-2 ring-sun ring-offset-1 ring-offset-[#b98d5c] brightness-125' : looked ? 'ring-2 ring-leaf' : '')
             }
             style={{ gridColumn: square.x + 1, gridRow: square.y + 1 }}
-            onClick={(event) => {
-              if (event.detail !== 0) return
-              onEvent({ type: 'press', square })
-              onEvent({ type: 'release' })
-            }}
+            onClick={(event) => event.detail === 0 && onEvent({ type: 'pick', square })}
           >
             {plant && perSquare >= 1 && <CropMark crop={plant} className="absolute inset-0 size-full scale-[1.3]" />}
             {perSquare > 1 && (
@@ -145,15 +141,24 @@ export function Squares({
 function PlantForm({
   bed,
   block,
+  crop,
   day,
+  onCrop,
   onPlanted,
   onCancel,
   onToast,
-}: { bed: FarmBed; block: Block; day: string; onPlanted: () => void; onCancel: () => void } & Pick<CareEvents, 'onToast'>) {
+}: {
+  bed: FarmBed
+  block: Block
+  crop: Crop | undefined
+  day: string
+  onCrop: (crop: Crop) => void
+  onPlanted: () => void
+  onCancel: () => void
+} & Pick<CareEvents, 'onToast'>) {
   const crops = useQuery({ queryKey: cropsKey, queryFn: api.bedCrops, staleTime: Infinity })
   const client = useQueryClient()
   const [query, setQuery] = useState('')
-  const [crop, setCrop] = useState<Crop>()
   const [start, setStart] = useState<keyof typeof START_LABELS>('sow')
   const [on, setOn] = useState(day)
   const raise = useSheetRaise()
@@ -169,6 +174,7 @@ function PlantForm({
   const all = crops.data ?? []
   const offered = query.trim() ? findCrops(all, query).slice(0, SHOWN) : FAVOURITES.flatMap((key) => all.filter((one) => one.key === key))
   const problem = refusal(bed, block, crop)
+  const chosen = offered.findIndex((one) => one.key === crop?.key)
   return (
     <section aria-label="Plant these squares" className="grid gap-2.5 rounded-card bg-cream p-3 shadow-chip ring-1 ring-line">
       <div className="flex min-h-9 items-center justify-between gap-2">
@@ -187,19 +193,25 @@ function PlantForm({
         placeholder="Find a vegetable: okra, methi..."
         onChange={(event) => setQuery(event.target.value)}
       />
-      <div role="radiogroup" aria-label="Vegetable" className="grid min-h-[12.125rem] grid-cols-3 content-start gap-1.5">
-        {offered.map((one) => (
+      <div
+        role="radiogroup"
+        aria-label="Vegetable"
+        className="grid min-h-[12.125rem] grid-cols-3 content-start gap-1.5"
+        onKeyDown={arrowKeys('radio')}
+      >
+        {offered.map((one, at) => (
           <button
             key={one.key}
             type="button"
             role="radio"
             aria-checked={crop?.key === one.key}
+            tabIndex={tabStop(chosen, at)}
             aria-label={`${one.name}, ${spacingLabel(one)}`}
             className={
               'pressable flex min-h-11 items-center gap-1.5 rounded-[0.7rem] px-1.5 text-left ring-1 ' +
               (crop?.key === one.key ? 'bg-leaf/12 ring-2 ring-leaf' : 'bg-paper ring-line')
             }
-            onClick={() => setCrop(one)}
+            onClick={() => onCrop(one)}
           >
             <span className="relative size-8 shrink-0 overflow-hidden rounded-[0.4rem] bg-[#7a5638]">
               <CropMark crop={one} className="absolute inset-0 size-full scale-[1.3]" />
@@ -360,10 +372,15 @@ export function BedSheet({
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
   const [more, setMore] = useState(false)
   const [sizing, setSizing] = useState(false)
+  const [crop, setCrop] = useState<Crop>()
   const planted = bed.plantings.length > 0
   const plants = bed.plantings.reduce((sum, planting) => sum + planting.count, 0)
   const planning = composing(plan)
-  const block = plan.kind === 'dragging' ? blockOf(plan.from, plan.to) : plan.kind === 'chosen' ? plan.block : null
+  const block = blockIn(bed, plan, crop?.span ?? 1)
+  const clear = () => {
+    send({ type: 'clear' })
+    setCrop(undefined)
+  }
   const viewing = plan.kind === 'viewing' ? pot.plants.find(({ id }) => id === plan.plantId) : undefined
   const subtitle = (
     <div className="flex flex-wrap gap-1.5">
@@ -391,7 +408,7 @@ export function BedSheet({
           )}
         </section>
         {planning && block && (
-          <PlantForm bed={bed} block={block} day={day} onPlanted={() => send({ type: 'clear' })} onCancel={() => send({ type: 'clear' })} onToast={onToast} />
+          <PlantForm bed={bed} block={block} crop={crop} day={day} onCrop={setCrop} onPlanted={clear} onCancel={clear} onToast={onToast} />
         )}
         {viewing && <PlantingCard bed={bed} plant={viewing} />}
         {!planning && planted && (
