@@ -10,12 +10,11 @@ const HERO = { x: 20, z: 20 }
 const still = { frozen: false, hero: HERO }
 
 function camera(view = PHONE) {
-  const first = vi.fn()
-  const cam = new FarmCamera(() => view, first)
+  const cam = new FarmCamera(() => view)
   cam.setMap(40, 40, [YARD])
   cam.focus = { x: 20, z: 24 }
   cam.distance = 30
-  return { cam, first }
+  return { cam }
 }
 
 const run = (cam: FarmCamera, seconds: number, input = still) => {
@@ -100,13 +99,35 @@ test('nothing in a held frame moves the camera: steps leave it where it is and a
   expect(cam.inset.bottom).toBe(300)
 })
 
-test('the first inset frames the opening view, later ones do not', () => {
-  const { cam, first } = camera()
+test('the first inset frames the view it rests on again in the uncovered area, later ones leave it where it is', () => {
+  const { cam } = camera()
+  cam.lookAt([YARD], true)
+  const uncovered = at(cam)
 
-  cam.setInset({ left: 0, right: 0, top: 60, bottom: 120 }, false)
-  cam.setInset({ left: 0, right: 0, top: 60, bottom: 140 }, false)
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 320 }, false)
+  const framed = at(cam)
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 340 }, false)
 
-  expect(first).toHaveBeenCalledOnce()
+  expect(framed).not.toEqual(uncovered)
+  expect(at(cam)).toEqual(framed)
+  const fresh = camera().cam
+  fresh.setInset({ left: 0, right: 0, top: 60, bottom: 320 }, false)
+  fresh.lookAt([YARD], true)
+  expect(framed).toEqual(at(fresh))
+})
+
+test('a yard picked before the first inset stays picked through it, framed in the uncovered area', () => {
+  const { cam } = camera()
+  const HOME = { x: 26, y: 26, w: 6, h: 4 }
+  cam.lookAt([HOME], true)
+  cam.lookAt([YARD], true)
+
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: 320 }, false)
+
+  const picked = camera().cam
+  picked.setInset({ left: 0, right: 0, top: 60, bottom: 320 }, false)
+  picked.lookAt([YARD], true)
+  expect(at(cam)).toEqual(at(picked))
 })
 
 test('a tall pot sheet slides its hidden pot into view at the same zoom, and closing it glides back to the earlier view', () => {
@@ -642,7 +663,7 @@ const TALL_PHONE = { left: 0, top: 0, width: 430, height: 932 }
 const PHONE_HUD = { left: 0, right: 0, top: 160, bottom: 175 }
 
 function garden(view: Viewport) {
-  const cam = new FarmCamera(() => view, vi.fn())
+  const cam = new FarmCamera(() => view)
   cam.setMap(42, 30, [EAST, WEST])
   cam.focus = { x: 21, z: 16 }
   cam.distance = 25
@@ -692,7 +713,7 @@ test.each([
 })
 
 test('Overview on a portrait phone fits both yards and the cottage, showing past the world only into the distance', () => {
-  const cam = new FarmCamera(() => TALL_PHONE, vi.fn())
+  const cam = new FarmCamera(() => TALL_PHONE)
   cam.setMap(54, 40, [EAST, WEST])
   cam.setInset(PHONE_HUD, false)
 
@@ -935,14 +956,12 @@ test('a view resumed in a new scene stays exactly where it was through the first
   cam.lookAt([EAST], true)
   const saved = cam.snapshot()
 
-  const first = vi.fn()
-  const next = new FarmCamera(() => TALL_PHONE, first)
+  const next = new FarmCamera(() => TALL_PHONE)
   next.setMap(42, 30, [EAST, WEST])
   next.resume(saved)
   next.setInset(PHONE_HUD, false)
   run(next, 1)
 
-  expect(first).not.toHaveBeenCalled()
   expect(at(next)).toEqual({ focus: saved.focus, distance: saved.distance })
 })
 
@@ -954,7 +973,7 @@ const TODAY_PANEL = { ...LAPTOP_HUD, left: 388 }
 const R7_PHONE_HUD = { left: 0, right: 0, top: 168, bottom: 84 }
 
 function roundSeven(view: Viewport) {
-  const cam = new FarmCamera(() => view, vi.fn())
+  const cam = new FarmCamera(() => view)
   cam.setMap(54, 40, [EAST, WEST])
   return cam
 }
@@ -1236,7 +1255,7 @@ test.each([
 ])('zoomed all the way out and over the whole farm, the ground ends only at the horizon on %s', (_screen, width, height, hud, farm) => {
   const { world } = planFarm(farm)
   const { yards, cottage, shop } = farm.layout
-  const cam = new FarmCamera(() => ({ left: 0, top: 0, width, height }), vi.fn())
+  const cam = new FarmCamera(() => ({ left: 0, top: 0, width, height }))
   cam.setMap(world.right, world.bottom, yards)
   cam.setInset({ left: 0, right: 0, top: hud, bottom: 0 }, false)
   const corners = () =>

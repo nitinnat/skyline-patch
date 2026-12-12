@@ -50,7 +50,8 @@ export function StageSelect({ potId, plant, caption, offer }: { potId: number; p
   )
 }
 
-export function ShelterSwitch({ pot, quests }: { pot: TodayPot; quests: Quest[] }) {
+// A vegetable bed stays where it is and is sheltered under its frost cover.
+export function ShelterSwitch({ pot, quests, bed = false }: { pot: TodayPot; quests: Quest[]; bed?: boolean }) {
   const shelter = usePotChange(pot.id, (sheltered: boolean) => api.updatePot(pot.id, { sheltered }))
   const asked = quests.some(
     ({ pot_id, status, kind }) => pot_id === pot.id && status === 'open' && (kind === 'protect' || kind === 'bring_out'),
@@ -58,8 +59,8 @@ export function ShelterSwitch({ pot, quests }: { pot: TodayPot; quests: Quest[] 
   return (
     <>
       <Toggle
-        label="Sheltered"
-        hint={asked ? 'Answer the quest above instead.' : 'Moved indoors or under cover.'}
+        label={bed ? 'Frost cover' : 'Sheltered'}
+        hint={asked ? 'Answer the quest above instead.' : bed ? 'Laid over the whole bed.' : 'Moved indoors or under cover.'}
         icon={
           <span className="grid size-10 place-items-center rounded-[0.8rem] bg-shield-soft text-shield">
             <ShelterIcon size={22} />

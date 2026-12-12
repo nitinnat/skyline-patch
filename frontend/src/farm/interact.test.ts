@@ -54,6 +54,22 @@ test('on the farm every pot is a target, and every building by its walls and its
   expect(pickTarget(door, 'up', targets)).toBe(home)
 })
 
+test('just back out of a building, on its doorstep facing away, the interact key still reaches its door', () => {
+  const targets = farmTargets(demoFarm)
+  const door = pointOf(demoFarm.layout.cottage.door)
+  const home = targets.find(({ doorstep }) => doorstep?.x === door.x && doorstep.y === door.y)
+
+  expect(home?.act).toEqual({ x: demoFarm.layout.cottage.x, y: demoFarm.layout.cottage.y })
+  for (const facing of ['down', 'left', 'right'] as const) expect(pickTarget(door, facing, targets)).toBe(home)
+})
+
+test('something squarely ahead wins over the doorstep underfoot', () => {
+  const step = { tiles: [{ x: 5, y: 4 }], label: 'door', act: 'door', doorstep: hero }
+
+  expect(pickTarget(hero, 'down', [step, at('pot', [5, 6])])?.label).toBe('pot')
+  expect(pickTarget(hero, 'left', [step, at('pot', [5, 6])])?.label).toBe('door')
+})
+
 test('stations are named for the sheet they open, a tray for what is sown in it', () => {
   const [tray] = demoGreenhouseFarm.greenhouse.trays
   expect(opensLabel(demoFarm, { kind: 'shop' })).toBe('Shop')
