@@ -26,6 +26,6 @@ while (($#)); do
   shift
 done
 target_stack "$dev"
-lock_stack
+lock_stack ""
 
 in_media poetry run python -m app.dev.clean_photos ${write:+"$write"}
