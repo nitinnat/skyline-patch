@@ -356,6 +356,7 @@ export const demoToday: TodayOut = {
           expected,
           expected_footing: expected ? ('times' as const) : null,
           harvest,
+          harvest_now: plant.stage === 'blooming' ? harvest : null,
           harvest_ends: false,
           harvest_months: null,
           deciduous: false,

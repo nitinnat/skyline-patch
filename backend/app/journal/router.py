@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
-from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_of
+from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_now, harvest_of
 from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
 from app.journal.record import HarvestsOut, read_harvests
@@ -15,6 +15,7 @@ from app.journal.schemas import JournalOut, PickedOut, PickIn, SymptomIn, Sympto
 from app.journal.service import celebrated_by, noticed, stories
 from app.models import Area, Garden, LogAction, Plant, Pot
 from app.quests.actions import add_log
+from app.quests.sync import UNDER_GLASS
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -88,6 +89,9 @@ async def pick(
     kind = harvest_of(plant.care_profile.category, plant.care_profile.catalogue_key)
     if kind is None:
         raise HTTPException(409, "Nothing is harvested from this plant.")
+    area = await session.scalar(select(Area.kind).join(Pot).where(Pot.id == plant.pot_id))
+    if harvest_now(plant, area in UNDER_GLASS, garden_today(garden.timezone, now), garden.latitude) is None:
+        raise HTTPException(409, f"There is nothing to harvest from the {plant.name} today.")
     if body.lot and not ends_with_harvest(plant.care_profile.category, plant.care_profile.catalogue_key):
         raise HTTPException(409, "This plant grows on after its harvest.")
     await lock_pot(session, plant.pot_id)

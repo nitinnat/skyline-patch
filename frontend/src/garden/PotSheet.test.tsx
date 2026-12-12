@@ -23,6 +23,7 @@ const cherry = (stage: Stage = 'growing'): TodayPlant => ({
   category: 'fruiting',
   catalogue_key: 'sweet-cherry',
   harvest: 'pick',
+  harvest_now: 'pick',
   harvest_months: [5, 6, 7, 8],
   deciduous: true,
 })
@@ -146,6 +147,7 @@ const okra = (stage: Stage): TodayPlant => ({
   id: 43,
   name: 'Okra',
   catalogue_key: 'okra',
+  harvest_now: null,
   harvest_months: null,
   harvest_ends: true,
   deciduous: false,
@@ -160,22 +162,15 @@ const coriander = (stage: Stage): TodayPlant => ({
 })
 
 test.each([
-  ['an okra seedling', false, okra('seedling')],
-  ['an okra growing towards its first flowers', false, okra('growing')],
-  ['a flowering okra', true, okra('blooming')],
-  ['a coriander seedling', false, coriander('seedling')],
-  ['a growing coriander', true, coriander('growing')],
+  ['an okra Today has nothing to harvest from', false, okra('growing')],
+  ['a flowering okra', true, { ...okra('blooming'), harvest_now: 'pick' as const }],
+  ['a coriander seedling', false, { ...coriander('seedling'), harvest_now: null }],
+  ['a growing coriander', true, { ...coriander('growing'), harvest_now: 'cut' as const }],
 ])('%s is offered a harvest: %s', (_name, offered, plant) => {
   const pot = sheet(plant, 'winter', '2026-12-12')
 
   expect(pot.queryByRole('button', { name: /^(Picked|Harvested)$/ }) !== null).toBe(offered)
   expect(pot.queryByRole('button', { name: 'Harvested the lot' }) !== null).toBe(offered)
-})
-
-test('a cherry standing bare in winter is offered no harvest', () => {
-  expect(sheet(cherry(), 'winter', '2026-12-12').queryByRole('region', { name: 'Sweet cherry harvest' })).toBeNull()
-  cleanup()
-  expect(sheet(lemon, 'winter', '2026-12-12').getByRole('button', { name: 'Picked' })).toBeVisible()
 })
 
 // Whether `pot`'s Save note sits in a box that has been scrolled into view.
