@@ -55,14 +55,14 @@ in_media() {
 # Holds a lock for as long as the script runs, so no two of bin/backup and bin/restore act on one project at once. The
 # kernel drops it when the script ends, however it ends. It is named after the project in a folder of the user's, not
 # in a checkout or under GARDEN_BACKUP_DIR, so runs from two checkouts, or that write their archives to different
-# folders, still exclude each other. "inherited" takes the one the calling script holds on file descriptor 9, for the
+# folders, still exclude each other. The folder ignores XDG_STATE_HOME, which cron and launchd would not see. "inherited" takes the one the calling script holds on file descriptor 9, for the
 # backups bin/restore runs.
 lock_stack() {
   if [[ $1 == inherited ]]; then
     { : >&9; } 2>/dev/null ||
       die "Refused: --pre-restore and --roll-back are only for bin/restore, which runs bin/backup with them. Run bin/backup without them. Nothing was written."
   else
-    local locks=${XDG_STATE_HOME:-$HOME/.local/state}/skyline-patch
+    local locks=$HOME/.local/state/skyline-patch
     mkdir -p "$locks"
     exec 9>>"$locks/$project.lock"
   fi

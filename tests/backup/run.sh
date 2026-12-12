@@ -484,10 +484,11 @@ if output=$(GARDEN_BACKUP_DIR=$work/elsewhere "$root/bin/backup" 2>&1); then
   fail "bin/backup writing to another folder ran beside a roll-back"
 fi
 [[ $output == *"another bin/backup or bin/restore is running"* ]] || fail "bin/backup writing to another folder did not refuse beside a roll-back: $output"
-if output=$("$work/checkout/bin/backup" 2>&1); then
-  fail "bin/backup from another checkout ran beside a roll-back"
+if output=$(XDG_STATE_HOME=$work/state "$work/checkout/bin/backup" 2>&1); then
+  fail "bin/backup from another checkout, with XDG_STATE_HOME set, ran beside a roll-back"
 fi
-[[ $output == *"another bin/backup or bin/restore is running"* ]] || fail "bin/backup from another checkout did not refuse beside a roll-back: $output"
+[[ $output == *"another bin/backup or bin/restore is running"* ]] ||
+  fail "bin/backup from another checkout, with XDG_STATE_HOME set, did not refuse beside a roll-back: $output"
 wait "$signaller"
 status=0
 wait "$running" || status=$?
@@ -507,6 +508,37 @@ cat "$log"
 ((status == 130)) || fail "the restore did not stop on the hang-up through its own trap: it exited $status"
 grep -q "The garden is as it was before the restore" "$log" || fail "the restore cut short did not say it put the garden back"
 [[ $(snapshot) == "$changed" ]] || fail "the restore cut short did not put the garden back"
+remove_photo "$extra"
+expect_seeded "the garden was not put back for the next step"
+
+step "A swap step that Docker starts only after the garden was put back moves nothing"
+add_photo "$extra"
+changed=$(snapshot)
+holder=$project-photo-holder
+dc run -d --rm --no-deps --label garden.photo-step=1 --name "$holder" backend flock /data/media sleep 600 >/dev/null
+start_restore --replace "$archive"
+until (($(photo_steps) >= 2)); do
+  kill -0 "$running" 2>/dev/null || fail "the restore ended before its swap step started: $(cat "$log")"
+  sleep 0.2
+done
+swap=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=garden.photo-step=1 | grep -v "$(docker ps -q --filter name="^$holder\$")")
+kill -HUP -- "-$running"
+until (($(photo_steps) >= 3)); do
+  kill -0 "$running" 2>/dev/null || fail "the restore ended before putting the photos back: $(cat "$log")"
+  sleep 0.2
+done
+# The swap step, still queued on the lock after its client is gone, is frozen so that it runs only once the garden is back.
+docker pause "$swap" >/dev/null
+docker kill "$holder" >/dev/null
+status=0
+wait "$running" || status=$?
+cat "$log"
+((status == 130)) || fail "the restore cut short during its swap did not stop through its own trap: it exited $status"
+grep -q "The garden is as it was before the restore" "$log" || fail "the restore cut short during its swap did not say it put the garden back"
+docker unpause "$swap" >/dev/null
+wait_for_one_offs
+[[ $(snapshot) == "$changed" ]] || fail "the late swap step moved the photos of the garden that was put back"
+expect_refusal "Pass --replace" "$archive"
 remove_photo "$extra"
 expect_seeded "the garden was not put back for the next step"
 

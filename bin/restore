@@ -265,8 +265,10 @@ phase=swapping
 dc stop backend
 sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'garden' AND pid <> pg_backend_pid()" postgres >/dev/null
 sql "ALTER DATABASE garden RENAME TO garden_outgoing; ALTER DATABASE garden_incoming RENAME TO garden" postgres
+# Without .incoming a putting back has already run, and this step starting late must move nothing.
 photo_step '
   cd /data/media &&
+  [ -d .incoming ] &&
   mkdir .outgoing.moving &&
   find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing.moving -exec mv -t .outgoing.moving {} + &&
   mv .outgoing.moving .outgoing &&
