@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
@@ -144,4 +144,26 @@ test('ending the round before any stop still says so', async () => {
   const { user, round } = await startRound()
   await user.click(round.getByRole('button', { name: 'End round' }))
   expect(await screen.findByText('Round ended')).toBeInTheDocument()
+})
+
+test('each stop of the round is announced from one live region that outlasts them', async () => {
+  serveGarden()
+  const { round } = await startRound()
+  const live = round.getByText('On to the next plant').closest('[aria-live]')
+
+  arrive(2)
+
+  expect(live).toBeInTheDocument()
+  expect(live).toContainElement(round.getByRole('group', { name: 'Shelter the Tomato' }))
+})
+
+test('the finish is a button that closes it, inside a status region that was there before its words', async () => {
+  serveGarden()
+  const { user, round } = await startRound()
+  await user.click(round.getByRole('button', { name: 'End round' }))
+
+  const card = await screen.findByRole('button', { name: /Round ended/ })
+  expect(card.closest('[role="status"]')).not.toBeNull()
+  await user.click(card)
+  await waitFor(() => expect(screen.queryByText('Round ended')).not.toBeInTheDocument())
 })

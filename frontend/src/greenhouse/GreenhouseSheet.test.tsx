@@ -254,3 +254,35 @@ test('seedlings that are no bed crop only pot up', async () => {
   expect(first.queryByRole('list', { name: 'Beds to plant it out in' })).not.toBeInTheDocument()
   expect(first.getByText('Up into a pot. Empty pots with the room and light it likes come first.')).toBeInTheDocument()
 })
+
+test('the seed search shows a ring while the keyboard is in it', async () => {
+  const user = userEvent.setup()
+  const { page } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 1' }))
+
+  await user.click(tray.getByRole('button', { name: 'Sow seeds' }))
+
+  expect(tray.getByRole('textbox', { name: 'Search for the seeds you sowed' }).closest('label')).toHaveClass('focus-within:ring-2')
+})
+
+test('a square chosen with the keyboard grows to the block a sprawling seedling needs', async () => {
+  const trays = lettuceTrays.map((tray) => ({
+    ...tray,
+    sowings: tray.sowings.map((sowing) => (sowing.name === 'Lettuce' ? { ...sowing, spacing: { per_square: 1, span: 2 } } : sowing)),
+  }))
+  const user = userEvent.setup()
+  const { page, posted } = open({ farm: { ...demoGreenhouseFarm, greenhouse: { ...demoGreenhouseFarm.greenhouse, trays }, beds: [bed] } })
+  const tray = within(page.getByRole('region', { name: 'Tray 6' }))
+  await user.click(tray.getByRole('button', { name: 'Plant out' }))
+  await user.click(within(tray.getByRole('list', { name: 'Beds to plant it out in' })).getByRole('button', { name: /Vegetable bed/ }))
+  const squares = within(tray.getByRole('region', { name: 'Plant out in the Vegetable bed' }))
+
+  square(squares, 4, 4).focus()
+  await user.keyboard('{Enter}')
+
+  expect(square(squares, 3, 3)).toHaveAttribute('aria-pressed', 'true')
+  await user.click(squares.getByRole('button', { name: 'Plant out 1 seedling' }))
+  await waitFor(() =>
+    expect(posted).toEqual([{ path: '/api/greenhouse/sowings/404/plant-out', body: { decoration_id: 7, x: 2, y: 2, w: 2, h: 2 } }]),
+  )
+})

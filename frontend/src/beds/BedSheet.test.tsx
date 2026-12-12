@@ -118,6 +118,50 @@ test('a sprawling crop on too few squares is refused before it is sent', async (
   expect(screen.getByRole('button', { name: 'Plant Zucchini' })).toBeDisabled()
 })
 
+test('a square chosen with the keyboard grows to the block a sprawling crop needs, and plants it', async () => {
+  const sent = planting()
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+
+  square(2, 2).focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByText('Plant 1 square (1 x 1 ft)')).toBeInTheDocument()
+  await user.click(await screen.findByRole('radio', { name: /Zucchini/ }))
+
+  expect(screen.getByText('Plant 9 squares (3 x 3 ft)')).toBeInTheDocument()
+  expect(square(4, 4)).toHaveAttribute('aria-pressed', 'true')
+  expect(square(1, 1)).toHaveAttribute('aria-pressed', 'false')
+  await user.click(screen.getByRole('radio', { name: /Lettuce/ }))
+  expect(screen.getByText('Plant 1 square (1 x 1 ft)')).toBeInTheDocument()
+  await user.click(screen.getByRole('radio', { name: /Zucchini/ }))
+  await user.click(screen.getByRole('button', { name: 'Plant Zucchini' }))
+
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toMatchObject({ catalogue_key: 'zucchini', x: 1, y: 1, w: 3, h: 3 })
+})
+
+test('the arrow keys move through the vegetables, choosing each, with one of them in the Tab order', async () => {
+  planting()
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+  const user = userEvent.setup()
+  await user.click(square(1, 1))
+  const crops = within(await screen.findByRole('radiogroup', { name: 'Vegetable' }))
+  await crops.findByRole('radio', { name: /Lettuce/ })
+  const [first, second] = crops.getAllByRole('radio')
+
+  expect(crops.getAllByRole('radio').filter((radio) => radio.tabIndex === 0)).toEqual([first])
+  first.focus()
+  await user.keyboard('{ArrowRight}')
+
+  expect(second).toHaveFocus()
+  expect(second).toBeChecked()
+  expect(crops.getAllByRole('radio').filter((radio) => radio.tabIndex === 0)).toEqual([second])
+  await user.keyboard('{ArrowLeft}{ArrowLeft}')
+  expect(crops.getAllByRole('radio').at(-1)).toBeChecked()
+})
+
 test('a planted bed shows its one water quest for the whole bed and each planting when tapped', async () => {
   const farm = plantedBeds(demoFarm)
   const [bed] = farm.beds

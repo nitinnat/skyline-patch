@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { demoToday, demoWeatherNow } from '../test/handlers'
 import { seasonOn } from '../world/season'
-import { Dock, DockLink, GardenChip, WeatherSheet } from './Hud'
+import { Dock, DockLink, GardenChip, WeatherSheet, YardSwitch } from './Hud'
 
 test('a dock tab tints on hover only where a fine pointer can hover, so a tap does not leave it tinted', () => {
   render(
@@ -80,4 +80,26 @@ test('the weather sheet reports the cover it takes to the farm, and clears it on
   unmount()
 
   expect(onCover).toHaveBeenLastCalledWith({ bottom: 0, right: 0 })
+})
+
+test('the arrow keys move through the yards, choosing each, with one of them in the Tab order', async () => {
+  const user = userEvent.setup()
+  const onFocus = vi.fn()
+  const yards = [
+    { areaId: 1, name: 'Front yard' },
+    { areaId: 2, name: 'Back yard' },
+    { areaId: 3, name: 'Balcony' },
+  ]
+  render(<YardSwitch yards={yards} current={1} onFocus={onFocus} />)
+  const yard = (name: string) => screen.getByRole('radio', { name })
+  expect(screen.getAllByRole('radio').filter(({ tabIndex }) => tabIndex === 0)).toEqual([yard('Front yard')])
+
+  yard('Front yard').focus()
+  await user.keyboard('{ArrowRight}')
+  expect(yard('Back yard')).toHaveFocus()
+  expect(onFocus).toHaveBeenLastCalledWith(2)
+  await user.keyboard('{End}')
+  expect(onFocus).toHaveBeenLastCalledWith(3)
+  await user.keyboard('{ArrowDown}')
+  expect(onFocus).toHaveBeenLastCalledWith(1)
 })
