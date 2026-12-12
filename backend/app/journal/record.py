@@ -6,12 +6,13 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import Date, Row, cast, func, select
+from sqlalchemy import Date, Row, cast, func, literal_column, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.garden.schemas import PlantLook
 from app.models import Area, CareLog, Garden, LogAction, Plant, Pot, Stage
+from app.quests.photos import photo_url
 from app.season import Season, season_on, season_start
 
 
@@ -130,3 +131,93 @@ async def read_harvests(session: AsyncSession, garden: Garden) -> HarvestsOut:
             )
         )
     return HarvestsOut(years=years[::-1])
+
+
+class Named(BaseModel):
+    id: int
+    name: str
+
+
+class AlbumPhoto(BaseModel):
+    id: int
+    url: str
+    thumb_url: str
+    day: date
+    plant: Named | None
+    area: Named | None
+
+
+class PhotosOut(BaseModel):
+    photos: list[AlbumPhoto]
+    next_offset: int | None
+    plants: list[Named]
+    areas: list[Named]
+
+
+def named(id: int | None, name: str | None) -> Named | None:
+    return None if id is None else Named(id=id, name=name)
+
+
+# A photo is a plant's when it names the plant, or was taken of a pot that held that plant and no other at the time.
+LONE_PLANT = (
+    select(func.min(Plant.id))
+    .where(
+        Plant.pot_id == CareLog.pot_id,
+        func.coalesce(Plant.created_at, literal_column("'-infinity'")) <= CareLog.created_at,
+        or_(Plant.removed_at.is_(None), Plant.removed_at > CareLog.created_at),
+    )
+    .having(func.count() == 1)
+    .correlate(CareLog)
+    .scalar_subquery()
+)
+
+
+# Every photo the gardener took in the garden, newest first, whether its plant still grows or not.
+async def read_photos(
+    session: AsyncSession, garden: Garden, offset: int, limit: int, plant_id: int | None, area_id: int | None
+) -> PhotosOut:
+    zone = ZoneInfo(garden.timezone)
+    shots = (
+        select(
+            CareLog.id, CareLog.photo_path, CareLog.created_at,
+            func.coalesce(CareLog.plant_id, LONE_PLANT).label("plant_id"), Pot.area_id,
+        )
+        .outerjoin(Pot, Pot.id == CareLog.pot_id)
+        .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.photo)
+        .subquery()
+    )
+    page = (
+        select(shots, Plant.name.label("plant_name"), Area.name.label("area_name"))
+        .outerjoin(Plant, Plant.id == shots.c.plant_id)
+        .outerjoin(Area, Area.id == shots.c.area_id)
+        .order_by(shots.c.created_at.desc(), shots.c.id.desc())
+        .offset(offset)
+        .limit(limit + 1)
+    )
+    if plant_id is not None:
+        page = page.where(shots.c.plant_id == plant_id)
+    if area_id is not None:
+        page = page.where(shots.c.area_id == area_id)
+    rows = (await session.execute(page)).all()
+    plants = await session.execute(
+        select(Plant.id, Plant.name).where(Plant.id.in_(select(shots.c.plant_id))).order_by(func.lower(Plant.name), Plant.id)
+    )
+    areas = await session.execute(
+        select(Area.id, Area.name).where(Area.id.in_(select(shots.c.area_id))).order_by(Area.sort_order, Area.id)
+    )
+    return PhotosOut(
+        photos=[
+            AlbumPhoto(
+                id=row.id,
+                url=photo_url(row.photo_path),
+                thumb_url=f"{photo_url(row.photo_path)}?thumb=1",
+                day=row.created_at.astimezone(zone).date(),
+                plant=named(row.plant_id, row.plant_name),
+                area=named(row.area_id, row.area_name),
+            )
+            for row in rows[:limit]
+        ],
+        next_offset=offset + limit if len(rows) > limit else None,
+        plants=[Named(id=id, name=name) for id, name in plants],
+        areas=[Named(id=id, name=name) for id, name in areas],
+    )

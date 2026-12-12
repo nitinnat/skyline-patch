@@ -7,6 +7,7 @@ import type {
   Decoration,
   Furniture,
   Harvests,
+  PhotosPage,
   LandBought,
   Landscaped,
   PickedOut,
@@ -991,6 +992,31 @@ export const demoPostcards: Postcard[] = [
 
 const harvested = (profile: ProfileSummary, id: number, name: string, stage: Stage) => ({ ...profile, id, name, variety: null, stage })
 
+const albumPhoto = (id: number, day: string, plant: { id: number; name: string } | null) => ({
+  id,
+  url: `/media/${String(id).repeat(32).slice(0, 32)}.jpg`,
+  thumb_url: `/media/${String(id).repeat(32).slice(0, 32)}.jpg?thumb=1`,
+  day,
+  plant,
+  area: { id: 1, name: 'Front yard' },
+})
+
+// Photos across two months: the Tomato still grows, the Sweet basil was cleared, and one pot photo names no plant.
+export const demoPhotos: PhotosPage = {
+  photos: [
+    albumPhoto(14, '2026-06-12', { id: 2, name: 'Tomato' }),
+    albumPhoto(12, '2026-06-03', null),
+    albumPhoto(9, '2026-05-30', { id: 2, name: 'Tomato' }),
+    albumPhoto(7, '2026-05-02', { id: 9, name: 'Sweet basil' }),
+  ],
+  next_offset: null,
+  plants: [
+    { id: 9, name: 'Sweet basil' },
+    { id: 2, name: 'Tomato' },
+  ],
+  areas: [{ id: 1, name: 'Front yard' }],
+}
+
 // Two years of harvests: a bed of radishes harvested whole and a pot of basil cleared the next year, among plants
 // still growing.
 export const demoHarvests: Harvests = {
@@ -1101,6 +1127,7 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
+  http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 } satisfies UpgradeHomeOut)),
