@@ -8,7 +8,7 @@ pod = pepper(RED, GREEN, .2, curl=.3, sides=7, stalk=.16, profile=[
 
 
 # Growing, a chilli is narrow and upright: long shoots held close to the stem, their leaves angled up.
-GROWING = {"lengths": (.12, .4, .16), "angle": 17, "rise": 15}
+GROWING = {"lengths": (.12, .4, .16), "angle": 16, "rise": 16}
 
 
 def build(plant, stage, look):

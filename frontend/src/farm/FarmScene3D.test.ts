@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
 import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
@@ -24,7 +24,7 @@ import { now, runMotion } from '../world/motion'
 import { authoredParts, plantModelReady, textureDecoder } from '../world/plantModels'
 import { KEPT_LOOKS } from '../world/plants/kit'
 import { MODEL_DEFAULTS } from '../world/plants/looks'
-import { buildCloche } from '../world/pots'
+import { buildCloche, sizeMarker } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
 import { plantedBeds, plantOf, planting } from '../test/beds'
@@ -1062,6 +1062,22 @@ test('zooming during a visit keeps the player\'s view after it instead of going 
   run(scene, 35)
 
   expect(before.distanceTo(stage.camera.position)).toBeGreaterThan(1)
+})
+
+test('the scene tells its quest markers how far the view has drawn back, so they are smaller zoomed in than zoomed out', () => {
+  const { scene, stage } = mount()
+  const markers: THREE.Object3D[] = []
+  stage.scene.traverse((part) => part.userData.marker && markers.push(part.userData.marker))
+  const [marker] = markers
+  assert(marker)
+  const drawnTall = (ratio: number) => {
+    for (let k = 0; k < 40; k++) scene.zoomAt(400, 300, ratio)
+    run(scene, 5)
+    sizeMarker(marker, Number(stage.scene.userData.zoom))
+    return new THREE.Box3().setFromObject(marker).getSize(new THREE.Vector3()).y
+  }
+
+  expect(drawnTall(0.8)).toBeLessThan(drawnTall(1.25) * 0.8)
 })
 
 const instanced = (root: THREE.Object3D) =>

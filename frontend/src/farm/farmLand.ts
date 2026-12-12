@@ -212,11 +212,12 @@ export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D
 export const drawnFrom = (pots: Pick<PlannedPot, 'pot'>[], season: SeasonNow, url: string) =>
   pots.some(({ pot }) => pot.plants.some((plant) => modelArrived(plant, plant.stage, foliageFor(plant, season), url)))
 
-// A lone plant in a long pot is planted along it, once for each square of its length and each turned its own way, so it
-// fills the pot. `reach` is how far from the middle the soil runs, in the plant's own scale.
+// A lone trailing vine in a long pot has its runners trained along it: until a model lays them that way, it stands in as
+// a cutting for each square of the pot's length, each turned its own way. Every other plant is drawn once, as it is.
+// `reach` is how far from the middle the soil runs, in the plant's own scale.
 function planted(plant: FarmPlant, season: SeasonNow, { w, h }: { w: number; h: number }, lone: boolean, reach: number) {
   const foliage = foliageFor(plant, season)
-  const count = lone ? Math.round(Math.max(w, h) / Math.min(w, h)) : 1
+  const count = lone && plant.form === 'trailing_vine' ? Math.round(Math.max(w, h) / Math.min(w, h)) : 1
   if (count < 2) return buildPlant(plant, plant.stage, foliage)
   const row = new THREE.Group()
   for (let k = 0; k < count; k++) {

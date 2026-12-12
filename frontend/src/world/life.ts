@@ -271,13 +271,15 @@ export function popMarker(marker: THREE.Object3D) {
     return Promise.resolve()
   }
   const base = marker.scale.clone()
+  const [pivot] = marker.children
+  const drawn = base.x * pivot.scale.x
   const material = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, depthWrite: false })
   const count = 14
   const sparks = new THREE.InstancedMesh(sparkGeo, material, count)
   sparks.frustumCulled = false
-  sparks.position.copy(marker.position)
+  sparks.position.copy(marker.position).addScaledVector(pivot.position, base.y)
   parent.add(sparks)
-  const reach = 0.5 * base.x
+  const reach = 0.5 * drawn
   return new Promise<void>((resolve) => {
     play((t) => {
       if (t >= 0.7) {
@@ -294,8 +296,8 @@ export function popMarker(marker: THREE.Object3D) {
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2
         const r = reach * Math.sin(Math.min(1, t / 0.5) * Math.PI * 0.5)
-        at.set(Math.cos(a) * r, Math.sin(a * 3) * r * 0.4 + t * 0.3 * base.y, Math.sin(a) * r)
-        const s = 0.035 * base.x * (1 - t / 0.7)
+        at.set(Math.cos(a) * r, Math.sin(a * 3) * r * 0.4 + t * 0.3 * drawn, Math.sin(a) * r)
+        const s = 0.035 * drawn * (1 - t / 0.7)
         sparks.setMatrixAt(i, matrix.compose(at, spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 8 + i), size.set(s, s * 1.6, s)))
       }
       sparks.instanceMatrix.needsUpdate = true

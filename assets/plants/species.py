@@ -495,7 +495,7 @@ def okra(plant, stage, look, *, seed, height):
     dormant = stage == "dormant"
     if dormant:
         dark, light = mix(dark, FADED, .5), mix(light, FADED, .55)
-    tall = {"growing": .95, "blooming": .8, "dormant": .62}[stage]
+    tall = {"growing": 1.05, "blooming": .8, "dormant": .62}[stage]
     stem = bend(Vector((0, 0, 0)), Vector((s.jitter(.05), s.jitter(.05), 1)), tall, 7, rng=s.rng, wobble=.04)
     s.stem(stem, .022, .009, stem_colors, sides=7)
     count = {"growing": 14, "blooming": 19, "dormant": 11}[stage]
