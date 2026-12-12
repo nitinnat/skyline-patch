@@ -50,7 +50,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -x bin/backup bin/restore tests/backup/run.sh
+      - run: shellcheck -x bin/backup bin/restore bin/clean-photos tests/backup/run.sh
       - run: tests/backup/run.sh
 
   backend:
