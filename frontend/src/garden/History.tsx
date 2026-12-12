@@ -32,6 +32,9 @@ const DOTS: Record<LogAction, string> = {
 export const usePotHistory = (potId: number) =>
   useQuery({ queryKey: keys.history(potId), queryFn: () => api.getHistory(potId, SHOWN) })
 
+export const useWateredToday = (potId: number, day: string, timezone: string) =>
+  usePotHistory(potId).data?.some(({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today')
+
 export function History({ potId, day, timezone }: { potId: number; day: string; timezone: string }) {
   const heading = useId()
   const history = usePotHistory(potId)

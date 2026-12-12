@@ -367,6 +367,7 @@ export function QuestCard({
         {reason && (
           <div className="relative min-w-0">
             <p className="text-sm leading-tight break-words text-ink-soft">{reason}</p>
+            {note && <p className="mt-1 text-sm leading-tight font-bold text-leaf-deep">{note}</p>}
             {error && (
               <p role="alert" className="absolute inset-0 bg-cream text-sm leading-tight font-bold break-words text-berry">
                 {error}
