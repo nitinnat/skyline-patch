@@ -21,7 +21,7 @@ import { bridge } from '../farm/bridge'
 import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
-import { gardenDay, seasonNow } from '../world/season'
+import { gardenDay, previewSeason, seasonNow } from '../world/season'
 
 export type Send = (note: string | null) => Promise<ActionOut>
 
@@ -179,7 +179,7 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
   const { mutate: savePostcard } = useSavePostcard()
   return useMutation({
     mutationFn: async (lot: boolean) => {
-      let shot: HTMLCanvasElement | undefined
+      let shot: HTMLCanvasElement | null | undefined
       if (lot && (!before || milestones.waiting(plant.id)))
         bridge.emit('snap-moment', { potId, take: (taken) => (shot = taken) })
       return { ...(await api.pickPlant(plant.id, lot)), shot }
@@ -200,7 +200,7 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
             kind: 'moment',
             caption,
           })
-          onToast(`${caption}. A postcard for your Album.`)
+          onToast(previewSeason() ? `${caption}.` : `${caption}. A postcard for your Album.`)
         } else onToast(message)
         return Promise.all([invalidateGarden(client), invalidateHistory(client, potId)])
       }
@@ -367,6 +367,7 @@ export function QuestCard({
         {reason && (
           <div className="relative min-w-0">
             <p className="text-sm leading-tight break-words text-ink-soft">{reason}</p>
+            {note && <p className="mt-1 text-sm leading-tight font-bold text-leaf-deep">{note}</p>}
             {error && (
               <p role="alert" className="absolute inset-0 bg-cream text-sm leading-tight font-bold break-words text-berry">
                 {error}

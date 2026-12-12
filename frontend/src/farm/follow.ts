@@ -122,6 +122,21 @@ export function footprint(distance: number, aspect: number, top = 1, fov = FOV, 
 export const RIM = 13
 export const SLACK = 1.5
 export const GIVE = 1
+// Where the ground ends to the north, behind the far woods, and how many tiles before that it lies under a haze that
+// thickens to the colour of the horizon.
+export const HORIZON = { edge: -RIM, haze: 7 }
+// How many tiles of the far woods stand in the haze under a full cloud.
+const HAZED = 8
+
+// Where the fog begins and where it is whole, as depths from the eye: well past what the view looks at in clear air,
+// and under cloud near enough that the far woods fade into the haze the horizon is drawn in.
+export function fogFor(fog: { near: number; far: number }, focus: Ground, distance: number, cloud: number) {
+  const rim = distance + (focus.z - HORIZON.edge - HAZED) * Math.sin(TILT)
+  const near = distance * 1.5
+  const far = distance * 4
+  fog.near = near + (Math.min(near, rim) - near) * cloud
+  fog.far = far + (Math.min(far, rim + 2 * HAZED * Math.sin(TILT)) - far) * cloud
+}
 
 // Where the view's centre may rest at this distance, so the whole screen shows the world. What lies past the far woods
 // shows under the haze, so the HUD across the top of the screen, down to the row `top` (ndc), may cover it: every part

@@ -1,33 +1,8 @@
 import * as THREE from 'three'
 import { expect, test, vi } from 'vitest'
-import type { Stage } from './stage'
+import { fakeStage, snowOn } from '../test/snow'
+import { finishMaterial } from './plants/kit'
 import { createWeather } from './weather'
-
-function fakeStage() {
-  const tickers = new Set<(dt: number) => void>()
-  const stage: Stage = {
-    scene: new THREE.Scene(),
-    camera: new THREE.PerspectiveCamera(35, 1, 0.05, 400),
-    frame() {},
-    pick: () => null,
-    onTick(tick) {
-      tickers.add(tick)
-      return () => void tickers.delete(tick)
-    },
-    invalidate() {},
-    setSky: vi.fn(),
-    pause() {},
-    drawn: () => ({ calls: 0, triangles: 0 }),
-    snapshot: () => document.createElement('canvas'),
-    dispose() {},
-  }
-  stage.camera.position.set(10, 12, 24)
-  stage.camera.lookAt(10, 0, 10)
-  const run = (seconds: number) => {
-    for (let t = 0; t < seconds; t += 0.05) for (const tick of [...tickers]) tick(0.05)
-  }
-  return { stage, tickers, run }
-}
 
 function ground(roughness = 0.9) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ roughness, color: 0x88cc73 }))
@@ -121,4 +96,55 @@ test('disposing frees every instanced mesh it drew with, the puddles included', 
 
   expect(instanced.length).toBeGreaterThan(0)
   expect(freed).toEqual(instanced)
+})
+
+test('snow lies on the farm it falls on, and the same plant drawn in a sheet picture or a room is clear', () => {
+  const { stage, run } = fakeStage()
+  const floor = ground()
+  const plant = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte'))
+  stage.scene.add(floor, plant)
+  const weather = createWeather(stage, BOUNDS)
+  weather.set({ condition: 'snow', cloud_cover: 100, precipitation_in: 0.3 })
+  weather.lie(true)
+  run(1)
+
+  const picture = new THREE.Scene().add(new THREE.Mesh(plant.geometry, plant.material))
+  expect(snowOn(plant, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(floor, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(plant, picture)).toBe(0)
+  expect(snowOn(plant, stage.scene)).toBeGreaterThan(0.5)
+  weather.dispose()
+  expect(snowOn(plant, stage.scene)).toBe(0)
+})
+
+test('a plant under cover stays clear of the snow that lies on open plants and still structures beside it', () => {
+  const { stage, run } = fakeStage()
+  const open = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy'))
+  const fence = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte', false))
+  const covered = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy', false, false, null, true))
+  stage.scene.add(open, fence, covered)
+  const weather = createWeather(stage, BOUNDS)
+  weather.lie(true)
+  run(1)
+
+  expect(snowOn(open, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(fence, stage.scene)).toBeGreaterThan(0.5)
+  expect(snowOn(covered, stage.scene)).toBe(0)
+  weather.dispose()
+})
+
+test('a surface that snow dusts keeps its own render hook', () => {
+  const { stage, run } = fakeStage()
+  const floor = ground()
+  const hook = vi.fn()
+  floor.material.onBeforeRender = hook
+  stage.scene.add(floor)
+  const weather = createWeather(stage, BOUNDS)
+  weather.lie(true)
+  run(1)
+
+  expect(snowOn(floor, stage.scene)).toBeGreaterThan(0.5)
+  expect(hook).toHaveBeenCalledOnce()
+  expect(hook.mock.calls[0][1]).toBe(stage.scene)
+  weather.dispose()
 })

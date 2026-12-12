@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
@@ -8,7 +8,7 @@ import { PostcardIcon } from '../components/icons'
 import { useModalFocus } from '../components/modalFocus'
 import { Button } from '../components/ui'
 import { actionFor } from '../controls'
-import { gardenDay, type Season } from '../world/season'
+import { gardenDay, previewSeason, type Season } from '../world/season'
 import { bridge } from './bridge'
 import { postcardTitle, seasonName } from './postcard'
 import { seasonKey, turnFor } from './seasonChange'
@@ -16,32 +16,36 @@ import { seasonKey, turnFor } from './seasonChange'
 const TITLE_MS = 1600
 const HINT_MS = 900
 const LEAVE_MS = 450
+const TOUR_WAIT_MS = 12000
+const SKIP_WAIT_MS = 1500
 
 // Once the farm is showing, decides whether this visit turns the season: the first visit only records it, a new one
-// hands the moment to the reward queue. Either way the server remembers the season at once, so it never plays twice.
+// hands the moment to the reward queue. A new season plays only once the server has remembered it, so it never plays
+// twice; when the device's day and the server's fall in different seasons the server refuses, and the turn waits for
+// the visit where they agree. A previewed season is not the garden's, so it neither plays nor is remembered.
 export function useSeasonTurn(garden: Garden, season: Season, ready: boolean, play: (season: Season) => void) {
   const client = useQueryClient()
   const decided = useRef(false)
   const { mutate } = useMutation({
     mutationFn: api.markSeasonSeen,
     onSuccess: () => client.invalidateQueries({ queryKey: keys.garden }),
+    onError: (error, key) => console.error(`[season] ${key} was not marked seen`, error),
   })
   const { season_seen: seen, timezone } = garden
   useEffect(() => {
-    if (!ready || decided.current) return
+    if (!ready || decided.current || previewSeason()) return
     decided.current = true
     const key = seasonKey(gardenDay(timezone, new Date()), season)
     const turn = turnFor(seen, key)
     if (turn === 'none') return
-    mutate(key)
-    if (turn === 'play') play(season)
+    mutate(key, { onSuccess: () => turn === 'play' && play(season) })
   }, [ready, seen, timezone, season, mutate, play])
 }
 
 type Phase =
   | { kind: 'touring' }
   | { kind: 'revealing'; shot: HTMLCanvasElement }
-  | { kind: 'leaving'; shot: HTMLCanvasElement; toAlbum: boolean }
+  | { kind: 'leaving'; shot: HTMLCanvasElement | null; toAlbum: boolean }
 
 const leave = (toAlbum: boolean) => (phase: Phase): Phase =>
   phase.kind === 'revealing' ? { kind: 'leaving', shot: phase.shot, toAlbum } : phase
@@ -49,7 +53,9 @@ const leave = (toAlbum: boolean) => (phase: Phase): Phase =>
 // What the page draws over the season's pan: a title card, a summer haze, and a hint that a tap skips it, as do
 // Escape, Enter, Space and the Close key. The pan itself plays in the scene; when it ends (or is skipped) the scene
 // hands over the postcard, which flips in with the keyboard on its album button and stays until a tap or one of those
-// keys carries on.
+// keys carries on. The scene may never answer (rebuilt, lost or gone), so the pan counts as skipped once it has run
+// long past its length. A skip the scene leaves unanswered, or a pan that ends with no picture, closes the moment
+// without a postcard.
 export function SeasonTurnMoment({
   season,
   year,
@@ -67,23 +73,41 @@ export function SeasonTurnMoment({
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'touring' })
   const [titled, setTitled] = useState(false)
-  const skipped = useRef(false)
+  const [skipped, setSkipped] = useState(false)
+  const asked = useRef(false)
   const album = useRef<HTMLButtonElement>(null)
   const latest = useRef({ onPostcard, onAlbum, onDone })
   useEffect(() => {
     latest.current = { onPostcard, onAlbum, onDone }
   })
+  const touring = phase.kind === 'touring'
+  const skip = useCallback(() => {
+    if (asked.current) return
+    asked.current = true
+    setSkipped(true)
+    setTitled(true)
+    bridge.emit('skip-tour', null)
+  }, [])
   useEffect(() => {
     const timer = setTimeout(() => setTitled(true), TITLE_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  useEffect(() => {
+    if (!touring) return
     const off = bridge.on('tour-ended', (shot) => {
+      off()
+      if (!shot) return setPhase({ kind: 'leaving', shot: null, toAlbum: false })
       latest.current.onPostcard(shot)
       setPhase({ kind: 'revealing', shot })
     })
+    const timer = skipped
+      ? setTimeout(() => setPhase({ kind: 'leaving', shot: null, toAlbum: false }), SKIP_WAIT_MS)
+      : setTimeout(skip, TOUR_WAIT_MS)
     return () => {
-      clearTimeout(timer)
       off()
+      clearTimeout(timer)
     }
-  }, [])
+  }, [touring, skipped, skip])
   useEffect(() => {
     if (phase.kind === 'leaving') {
       const timer = setTimeout(() => {
@@ -99,10 +123,7 @@ export function SeasonTurnMoment({
       event.preventDefault()
       event.stopImmediatePropagation()
       if (revealing) return setPhase(leave(false))
-      if (skipped.current) return
-      skipped.current = true
-      setTitled(true)
-      bridge.emit('skip-tour', null)
+      skip()
     }
     const tap = (event: PointerEvent) => {
       if (!onAlbum(event)) carryOn(event)
@@ -120,11 +141,10 @@ export function SeasonTurnMoment({
       window.removeEventListener('keydown', key, { capture: true })
       window.removeEventListener('pointerdown', tap, { capture: true })
     }
-  }, [phase])
+  }, [phase, skip])
   const dialog = useRef<HTMLDivElement>(null)
   useModalFocus(dialog)
 
-  const touring = phase.kind === 'touring'
   return createPortal(
     <div
       ref={dialog}
@@ -179,7 +199,7 @@ export function SeasonTurnMoment({
       >
         Tap to skip
       </p>
-      {!touring && (
+      {!touring && phase.shot && (
         <Reveal
           shot={phase.shot}
           title={postcardTitle(season, year)}

@@ -155,13 +155,14 @@ export class FurnishPlacer {
     return this.ghost !== null
   }
 
-  // Lets go of a dragged piece: on a free spot it asks the page to save it there, and anywhere else it goes back.
-  drop() {
+  // Lets go of a dragged piece: put down on a free spot it asks the page to save it there; anywhere else, or taken
+  // away from the finger, it goes back.
+  drop(commit: boolean) {
     const carried = this.carried
     const ghosting = this.ghost
     if (!carried || !ghosting || carried.returning) return
     const { spot, ghost } = ghosting
-    const moved = this.spots.some((free) => sameSpot(free, spot)) && !sameSpot(spot, carried.start)
+    const moved = commit && this.spots.some((free) => sameSpot(free, spot)) && !sameSpot(spot, carried.start)
     if (moved) {
       ghost.send({ type: 'hold', at: spot })
       bridge.emit('furnish-drop', { id: ghost.id, at: spot })

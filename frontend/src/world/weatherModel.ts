@@ -83,8 +83,12 @@ export const settled = (a: WeatherLook, b: WeatherLook) =>
 
 export const busy = (look: WeatherLook) => look.rain > 0.01 || look.snow > 0.01 || look.storm > 0.01
 
+// Where the wind blows to, in radians from north, and how fast, in feet a second.
+const downwind = (look: WeatherLook) => ((look.windFrom + 180) * Math.PI) / 180
+const feetPerSecond = (look: WeatherLook) => look.wind * 1.47
+
+export const windEast = (look: WeatherLook) => Math.sin(downwind(look)) * feetPerSecond(look)
+
 export function windVector(look: WeatherLook) {
-  const toward = ((look.windFrom + 180) * Math.PI) / 180
-  const speed = look.wind * 1.47
-  return { x: Math.sin(toward) * speed, z: -Math.cos(toward) * speed }
+  return { x: windEast(look), z: -Math.cos(downwind(look)) * feetPerSecond(look) }
 }

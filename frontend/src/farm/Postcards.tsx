@@ -7,7 +7,7 @@ import type { Postcard, PostcardKind } from '../api/types'
 import { CameraIcon, CheckIcon, ChevronIcon, CloseIcon, PostcardIcon, SaveIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
-import type { Season } from '../world/season'
+import { previewSeason, type Season } from '../world/season'
 import { composePostcard, postcardTitle } from './postcard'
 
 export interface Snap {
@@ -18,14 +18,18 @@ export interface Snap {
   caption?: string
 }
 
+const keepNothing = () => {}
+
+// A previewed season is not the garden's, so no picture of it is kept.
 export function useSavePostcard() {
   const client = useQueryClient()
-  return useMutation({
+  const { mutate, isPending } = useMutation({
     mutationFn: async ({ shot, season, year, kind, caption }: Snap) =>
       api.addPostcard(await composePostcard(shot, postcardTitle(season, year), caption), { season, year, kind, caption }),
     onSuccess: (card) => client.setQueryData<Postcard[]>(keys.postcards, (cards) => cards && [...cards, card]),
     onError: (error) => console.error('[postcard] could not save', error),
   })
+  return { mutate: previewSeason() ? keepNothing : mutate, isPending }
 }
 
 // A phone hands the picture to the share sheet, where "Save Image" puts it in Photos; a laptop downloads it. False
@@ -160,7 +164,7 @@ export function PostcardAlbum({ canSnap, snapping, onSnap }: { canSnap: boolean;
       <p className="text-sm font-bold text-ink-soft">
         {cards.length ? `${cards.length} ${cards.length === 1 ? 'picture' : 'pictures'} of your farm` : 'A picture of your farm each season'}
       </p>
-      <Button look="primary" className="w-full" disabled={!canSnap || snapping} onClick={onSnap}>
+      <Button look="primary" className="w-full" disabled={!canSnap || snapping || !!previewSeason()} onClick={onSnap}>
         <CameraIcon size={20} />
         {snapping ? 'Developing...' : 'Take a postcard'}
       </Button>

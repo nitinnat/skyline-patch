@@ -14,7 +14,7 @@ import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
 import { loadTreeModels } from './treeModels'
-import { FarmScene3D } from './FarmScene3D'
+import { FarmScene3D, startFarm } from './FarmScene3D'
 import { TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, type Point, pointOf, visitRoute } from './grid'
 import { FACING, fadesIn } from './heroWalker'
@@ -290,6 +290,23 @@ test('a movement key pressed during a right-button pan does not take the camera 
   run(0.5)
 
   expect(stage.camera.position.x).toBeGreaterThan(start + 1)
+})
+
+test('a walk key held as the window loses focus is let go there, and its release is not waited for after', () => {
+  const release = vi.spyOn(FarmScene3D.prototype, 'release')
+  offs.push(() => release.mockRestore())
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  const theatre = { canvas, stage: fakeStage, dispose() {} }
+  const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
+  offs.push(startFarm(theatre, structuredClone(demoFarm), { latitude: 40, longitude: -100, timezone: 'America/Chicago' }, { editing: false, placing: null, season }))
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', cancelable: true }))
+  window.dispatchEvent(new Event('blur'))
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', cancelable: true }))
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: '\u2211', code: 'KeyW' }))
+
+  expect(release.mock.calls).toEqual([[], ['up']])
 })
 
 test('a new layout frees each resource the old land owned exactly once, textures and materials included', () => {
@@ -1388,6 +1405,16 @@ test('skipping the tour lands on the closing view at once and still takes the po
   expect(ended).toHaveBeenCalledOnce()
 })
 
+test('a scene built after the tour began still answers a skip with the postcard', () => {
+  const { scene, ended, run } = touring()
+
+  scene.skipTour()
+  run(10)
+
+  expect(ended).toHaveBeenCalledOnce()
+  expect([ended.mock.calls[0][0].width, ended.mock.calls[0][0].height]).toEqual([1440, 960])
+})
+
 test('with reduced motion the closing view crossfades in over the old one instead of a pan', () => {
   const original = window.matchMedia
   window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
@@ -1405,6 +1432,26 @@ test('with reduced motion the closing view crossfades in over the old one instea
     run(1.3)
     expect(ended).toHaveBeenCalledOnce()
     expect(holder.querySelectorAll('canvas')).toHaveLength(1)
+  } finally {
+    window.matchMedia = original
+  }
+})
+
+test('with no picture to take, a reduced-motion turn lays no veil and its tour ends handing over no postcard', () => {
+  const original = window.matchMedia
+  window.matchMedia = (query: string) => ({ ...original(query), matches: query.includes('reduce') })
+  try {
+    const { scene, stage, canvas, ended, run } = touring()
+    vi.mocked(stage.snapshot).mockReturnValue(null)
+    const holder = document.createElement('div')
+    holder.append(canvas)
+
+    scene.seasonTour()
+    run(0.05)
+    expect(holder.querySelectorAll('canvas')).toHaveLength(1)
+    run(1.3)
+
+    expect(ended).toHaveBeenCalledExactlyOnceWith(null)
   } finally {
     window.matchMedia = original
   }

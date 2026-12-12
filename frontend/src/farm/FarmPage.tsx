@@ -24,7 +24,7 @@ import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
 import { bridge, type PlaceMode } from './bridge'
-import { FarmDock, FarmHeader, MapControls } from './FarmControls'
+import { FarmDock, FarmHeader, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
@@ -250,7 +250,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         add(due ? { kind: 'milestone', ...due } : { kind: 'grow', ...grew })
       }),
       bridge.on('visitor-met', ({ key, name, slot }) => {
-        record(key)
+        if (!previewSeason()) record(key)
         add({ kind: 'visitor', slot, name })
       }),
       bridge.on('place-aim', (aim) => dispatch({ type: 'aim', at: aim?.at ?? null, fits: aim?.fits ?? false })),
@@ -290,16 +290,25 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const pillShown = wide && !!today.data && (!panelOpen || sidePanel) && !arranging && !round.active
   // The farm hears everything that covers it: the HUD, the Today pill and every notice above the dock, and any open
   // panel or sheet. The camera leaves a view at rest where it is as a panel opens; it frames the gardener, his visits
-  // and a pot sheet's pot in what is left open.
+  // and a pot sheet's pot in what is left open. The sun and the moon keep to the gap the header leaves at the top.
   useEffect(() => {
     if (!scene.generation) return
-    const report = () =>
+    const report = () => {
+      const left = aside.current?.getBoundingClientRect().right ?? 0
       bridge.emit('set-view-inset', {
-        left: aside.current?.getBoundingClientRect().right ?? 0,
+        left,
         right: cover.right,
         top: Math.max(header.current?.getBoundingClientRect().bottom ?? 0, pill.current?.getBoundingClientRect().bottom ?? 0),
         bottom: Math.max(cover.bottom, window.innerHeight - (base.current?.getBoundingClientRect().top ?? window.innerHeight)),
       })
+      if (!header.current) return
+      const gap = headerGap(header.current)
+      bridge.emit('set-sky-gap', {
+        left: Math.max(gap.left, left, pill.current?.getBoundingClientRect().right ?? 0),
+        right: Math.min(gap.right, window.innerWidth - cover.right),
+        bottom: gap.bottom,
+      })
+    }
     report()
     const observer = new ResizeObserver(report)
     for (const element of [header.current, aside.current, pill.current, base.current]) if (element) observer.observe(element)
@@ -705,7 +714,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               snapping: savePostcard.isPending,
               onSnap: () => {
                 play('tap')
-                bridge.emit('snap-postcard', (shot) => snapPostcard(shot, 'manual'))
+                bridge.emit('snap-postcard', (shot) =>
+                  shot ? snapPostcard(shot, 'manual') : show("Couldn't take the picture, try again in a moment."),
+                )
               },
             }}
             onItem={(key) => openShop([key])}

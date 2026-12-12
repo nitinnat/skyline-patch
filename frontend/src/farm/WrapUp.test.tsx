@@ -83,6 +83,17 @@ test('the wrap-up waits for the level-up card to leave', async () => {
   expect(screen.queryByRole('dialog', { name: 'Level 3' })).not.toBeInTheDocument()
 }, SLOW)
 
+test('a season preview shows the wrap-up without using up the day’s', async () => {
+  window.history.replaceState(null, '', '/?season=winter')
+  const seen = serveWrapUp()
+  await renderFarm()
+
+  expect(await screen.findByRole('dialog', { name: 'A good day in the garden' }, SETTLED)).toBeInTheDocument()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(seen).not.toHaveBeenCalled()
+  window.history.replaceState(null, '', '/')
+}, SLOW)
+
 test('a wrap-up that is not due never shows', async () => {
   const seen = serveWrapUp({ show: false })
   await renderFarm()

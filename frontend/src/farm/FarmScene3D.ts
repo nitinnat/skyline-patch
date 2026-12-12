@@ -29,8 +29,9 @@ import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
-import { CLEAR } from '../world/weatherModel'
-import { bridge, type CellRect, type PlaceMode, type ViewInset } from './bridge'
+import { CALM, createSky, type SkyBackdrop } from '../world/sky'
+import { CLEAR, windEast } from '../world/weatherModel'
+import { bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
   cellIn,
@@ -53,10 +54,11 @@ import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } f
 import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
-import { contactShadows, decoration, disposeOwned, Glow } from './farmModels'
+import { decoration } from './decorModels'
+import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, FOV, frameGround, HERO_TALL } from './follow'
+import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -241,6 +243,7 @@ export class FarmScene3D implements Surface {
   private lit = 0
   private homestead: ReturnType<typeof buildHomestead> | null = null
   private weather: Weather | null = null
+  private readonly sky: SkyBackdrop
   private weatherNow: WeatherNow | null = null
   private ground: Ground = 'mild'
   private land = new THREE.Group()
@@ -299,6 +302,7 @@ export class FarmScene3D implements Surface {
     private readonly season: SeasonNow,
   ) {
     this.look = worldLook(season.mix)
+    this.sky = createSky(lightTone(season.mix))
     this.meadow = buildMeadow([], this.look)
     this.overgrowth = buildMeadow([], this.look)
     this.landscape = new Landscape(this.look)
@@ -327,8 +331,8 @@ export class FarmScene3D implements Surface {
     )
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
-    if (scene.fog instanceof THREE.Fog) scene.background = scene.fog.color
-    scene.add(this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.greenhouse.group, this.bedFlash.mesh, this.walker.body, this.overlay.group)
+    this.sky.horizon(HORIZON.edge, HORIZON.haze)
+    scene.add(this.sky.backdrop, this.land, this.landscape.group, this.things, this.decorations, this.living.group, this.greenhouse.group, this.bedFlash.mesh, this.walker.body, this.overlay.group)
     this.overlay.group.add(this.asking.mesh)
     this.draw()
     this.walker.stand(this.walker.tile)
@@ -406,8 +410,9 @@ export class FarmScene3D implements Surface {
 
   private ghostModel({ decoration: { id }, item }: Owned) {
     const { key } = item
-    const model = bedOfDecoration(this.farm, id) ? bedGhost(item) : isAnimated(key) ? this.living.preview(key) : decoration(key, this.glow)
-    model.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
+    const shown = bedOfDecoration(this.farm, id) ? bedGhost(item) : isAnimated(key) ? this.living.preview(key) : null
+    shown?.traverse((part) => (part.castShadow = key !== 'stepping_stone'))
+    const model = shown ?? decoration(key, this.glow)
     this.stage.scene.add(model)
     return model
   }
@@ -624,6 +629,10 @@ export class FarmScene3D implements Surface {
     this.camera.setInset(inset, this.frozen)
   }
 
+  setSkyGap(gap: SkyGap) {
+    this.sky.gap(gap, this.view.width, this.view.height)
+  }
+
   noteSheet(potId: number | null) {
     this.sheeted = potId
     this.camera.noteSheet(this.sheetSubject())
@@ -723,7 +732,7 @@ export class FarmScene3D implements Surface {
 
   // The season's turn: a slow pan from high over the farm past each yard to the opening view, under the season's
   // flourish. With reduced motion the opening view crossfades in instead. The page hears `tour-ended`, with the
-  // postcard, when it is over or skipped.
+  // postcard, or null when no picture could be taken, when it is over or skipped.
   seasonTour() {
     this.shot = null
     this.overviewing = false
@@ -743,20 +752,23 @@ export class FarmScene3D implements Surface {
     this.camera.tour({ stops: [opening, ...sights, end], seconds: TOUR_SECONDS })
   }
 
+  // A scene built while the page's moment was up never started the pan, and answers a skip all the same.
   skipTour() {
-    if (!this.camera.touring) return
-    this.flourish?.end()
-    this.camera.endTour()
+    if (this.camera.touring) {
+      this.flourish?.end()
+      this.camera.endTour()
+    }
     this.tourEnded()
   }
 
   // Holds the opening view while a picture of the view before it fades away over it.
   private crossfade(end: Placed) {
     const veil = this.stage.snapshot(this.stage.camera, this.canvas.width, this.canvas.height)
+    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
+    if (!veil) return
     veil.className = 'pointer-events-none absolute inset-0 size-full transition-opacity duration-[1200ms] ease-(--ease-in-out)'
     this.canvas.after(veil)
     this.veil = veil
-    this.camera.tour({ stops: [end], seconds: CROSSFADE_SECONDS })
     requestAnimationFrame(() => (veil.style.opacity = '0'))
   }
 
@@ -1574,6 +1586,7 @@ export class FarmScene3D implements Surface {
       sun: this.stage.scene.userData.sun,
       glow: this.glow.level,
     })
+    this.sky.tick(dt, this.stage.scene.userData.sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion())
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -1598,10 +1611,7 @@ export class FarmScene3D implements Surface {
     camera.near = 0.3
     camera.far = distance * 6
     camera.updateProjectionMatrix()
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.near = distance * 1.5
-      scene.fog.far = distance * 4
-    }
+    if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)
     this.offerGrowth()
@@ -1760,9 +1770,6 @@ export class FarmScene3D implements Surface {
       model.name = planned.key
       model.position.set(planned.x, 0, planned.z)
       model.rotation.y = yawOf(planned.turns)
-      model.traverse((child) => {
-        child.castShadow = planned.key !== 'stepping_stone'
-      })
       model.userData.tile = planned.tile
       model.userData.decorationId = planned.id
       return model
@@ -2051,6 +2058,7 @@ export class FarmScene3D implements Surface {
     this.smoke?.dispose()
     this.drift?.dispose()
     this.weather?.dispose()
+    this.sky.dispose()
     this.dropGhost()
     if (this.carried) this.disposeGhost(this.carried.ghost)
     disposeOwned(this.decorations)
@@ -2121,7 +2129,6 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   else scene.open(where.timezone)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
-  const blur = () => scene.release()
   const menu = (event: Event) => event.preventDefault()
   const listening = new AbortController()
   const { signal } = listening
@@ -2134,7 +2141,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   canvas.addEventListener('contextmenu', menu, { signal })
   window.addEventListener('keydown', input.keyDown)
   window.addEventListener('keyup', input.keyUp)
-  window.addEventListener('blur', blur)
+  window.addEventListener('blur', input.blur)
 
   const offs = [
     bridge.on('set-farm', (next) => scene.setFarm(next)),
@@ -2142,6 +2149,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('set-weather', (now) => scene.setWeather(now)),
     bridge.on('set-ground', (ground) => scene.setGround(ground)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
+    bridge.on('set-sky-gap', (gap) => scene.setSkyGap(gap)),
     bridge.on('move-pot-result', ({ potId, ok }) => scene.moveResult(potId, ok)),
     bridge.on('move-decoration-result', ({ id, ok }) => scene.decorationResult(id, ok)),
     bridge.on('clear-selection', () => scene.clearSelection()),
@@ -2184,7 +2192,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     offs.forEach((off) => off())
     window.removeEventListener('keydown', input.keyDown)
     window.removeEventListener('keyup', input.keyUp)
-    window.removeEventListener('blur', blur)
+    window.removeEventListener('blur', input.blur)
     input.dispose()
     stopTick()
     stopRate()

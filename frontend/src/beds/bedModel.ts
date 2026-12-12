@@ -7,7 +7,7 @@ import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
 import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
-import { buildMarker, buildPlant, foliageFor } from '../world'
+import { buildMarker, buildPlant, foliageFor, shelterPlant } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
 import { plantModelFile } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
@@ -256,6 +256,7 @@ export class BedModels {
     body.rotation.y = yawOf(decoration.turns)
     const tunnel = { length: Math.max(bed.w, bed.h), span: Math.min(bed.w, bed.h), across: bed.w > bed.h }
     this.covers.place(pot.id, body, pot.sheltered, { ...tunnel, rim: FRAME_H, soil: SOIL_Y, top: body.userData.top })
+    shelterPlant(body.userData.crops, pot.sheltered)
     group.add(body)
     if (mark) {
       const marker = buildMarker(mark)
@@ -316,6 +317,7 @@ export class BedModels {
       crops.add(mesh)
     }
     body.add(crops)
+    body.userData.crops = crops
     body.userData.top = new THREE.Box3().setFromObject(crops).max.y
     this.bodies.set(bed.pot_id, { key, body })
     return body

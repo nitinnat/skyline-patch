@@ -4,15 +4,15 @@ import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
 import { ErrorText, Pill } from '../components/ui'
-import { dayLabel, LIGHT_LABELS, plantNames } from '../labels'
+import { LIGHT_LABELS, plantNames } from '../labels'
 import type { SeasonNow } from '../world/season'
 import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
-import { History, usePotHistory } from './History'
+import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
 
-function NoteField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function NoteField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="contents">
@@ -64,7 +64,7 @@ const RESTS_ON: Record<ExpectedFooting, string> = {
   stalled: 'Growth has stalled in the cold. An estimate will come when it warms up.',
 }
 
-function Expected({ plant }: { plant: TodayPlant }) {
+export function Expected({ plant }: { plant: TodayPlant }) {
   if (!plant.expected)
     return (
       <p className="px-0.5 text-[0.8125rem] text-ink-soft">
@@ -91,10 +91,7 @@ function PotCare({
   const [draft, setDraft] = useState('')
   const [journalOf, setJournalOf] = useState<number>()
   const journal = pot.plants.find(({ id }) => id === journalOf)
-  const history = usePotHistory(pot.id).data
-  const wateredToday = history?.some(
-    ({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today',
-  )
+  const wateredToday = useWateredToday(pot.id, day, timezone)
   const care = useCare(pot.id, { onToast, onPaid }, () => setDraft(''))
   const open = quests.filter((quest) => quest.pot_id === pot.id && quest.status === 'open')
   const water = open.find((quest) => quest.kind === 'water')
@@ -185,13 +182,7 @@ function PotCare({
           This pot is empty. Tap Arrange to add a plant.
         </p>
       )}
-      <ShelterSwitch
-        pot={pot}
-        asked={quests.some(
-          ({ pot_id, status, kind }) =>
-            pot_id === pot.id && status === 'open' && (kind === 'protect' || kind === 'bring_out'),
-        )}
-      />
+      <ShelterSwitch pot={pot} quests={quests} />
       <History potId={pot.id} day={day} timezone={timezone} />
     </>
   )

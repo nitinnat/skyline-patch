@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
@@ -13,6 +13,7 @@ import { gardenDay, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import { seasonName } from './postcard'
+import { useSavePostcard } from './Postcards'
 import { seasonKey } from './seasonChange'
 
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
@@ -226,6 +227,21 @@ test('a season already seen plays nothing and sends nothing', async () => {
   expect(tour).not.toHaveBeenCalled()
 })
 
+test('a season the server will not mark seen yet plays nothing, says why in the log, and leaves it for a later visit', async () => {
+  const { marked } = serve('2001-spring')
+  server.use(http.post('/api/season/seen', () => HttpResponse.json({ detail: 'Not that season' }, { status: 409 })))
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const tour = heard('season-tour')
+  await renderFarm()
+
+  await waitFor(() => expect(logged).toHaveBeenCalledWith(`[season] ${KEY} was not marked seen`, expect.anything()))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+  expect(marked).not.toHaveBeenCalled()
+  logged.mockRestore()
+})
+
 test('the album’s Postcards tab shows every postcard by year, takes one by hand and confirms a save', async () => {
   const { posted } = serve(KEY)
   server.use(http.get('/media/b.webp', () => new HttpResponse(new Blob(['b'], { type: 'image/webp' }))))
@@ -255,4 +271,108 @@ test('the album’s Postcards tab shows every postcard by year, takes one by han
   expect(await within(large).findByRole('status')).toHaveTextContent('Saved')
   expect(URL.createObjectURL).toHaveBeenCalledOnce()
   await waitFor(() => expect(within(large).getByRole('status')).toBeEmptyDOMElement(), SETTLED)
+}, SLOW)
+
+test('a pan that ends with no picture, its context lost, closes the moment and keeps no postcard', async () => {
+  const { posted } = serve('2001-spring')
+  await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+
+  act(() => bridge.emit('tour-ended', null))
+
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), SETTLED)
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+}, SLOW)
+
+test('a postcard taken by hand with no picture to take says so gently and keeps nothing', async () => {
+  const { posted } = serve(KEY)
+  offs.push(bridge.on('snap-postcard', (take) => take(null)))
+  const user = await renderFarm()
+
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+  await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
+  await user.click(within(sheet).getByRole('button', { name: 'Take a postcard' }))
+
+  expect(await screen.findByText("Couldn't take the picture, try again in a moment.")).toBeInTheDocument()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+  expect(within(sheet).getByText('2 pictures of your farm')).toBeInTheDocument()
+}, SLOW)
+
+function preview(season: string) {
+  window.history.replaceState(null, '', `/?season=${season}`)
+  offs.push(() => window.history.replaceState(null, '', '/'))
+}
+
+test.each([null, '2001-spring'])('a previewed season plays nothing and records nothing (season seen %s)', async (seen) => {
+  preview(SEASON === 'autumn' ? 'spring' : 'autumn')
+  const { marked } = serve(seen)
+  const tour = heard('season-tour')
+  await renderFarm()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+
+  expect(marked).not.toHaveBeenCalled()
+  expect(moment()).not.toBeInTheDocument()
+  expect(tour).not.toHaveBeenCalled()
+})
+
+test('a previewed season keeps no postcard, and the album cannot take one', async () => {
+  preview('summer')
+  const { posted } = serve(KEY)
+  const user = await renderFarm()
+  const { result, rerender } = renderHook(() => useSavePostcard(), {
+    wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+  })
+
+  const first = result.current.mutate
+  act(() => result.current.mutate({ shot: document.createElement('canvas'), season: 'summer', year: 2026, kind: 'moment' }))
+  rerender()
+  expect(result.current.mutate).toBe(first)
+  expect(result.current).not.toHaveProperty('mutateAsync')
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Album' })
+  await user.click(within(sheet).getByRole('tab', { name: 'Postcards' }))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+
+  expect(within(sheet).getByRole('button', { name: 'Take a postcard' })).toBeDisabled()
+  expect(posted).not.toHaveBeenCalled()
+}, SLOW)
+
+test('a skip the scene never answers still closes the moment, without a postcard, and gives focus back', async () => {
+  const { posted } = serve('2001-spring')
+  const skip = heard('skip-tour')
+  const user = await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(skip).toHaveBeenCalledOnce()
+
+  await waitFor(() => expect(moment()).not.toBeInTheDocument(), { timeout: 3000 })
+  expect(document.activeElement).toBe(document.body)
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: /^Album/ }))
+  expect(await screen.findByRole('dialog', { name: 'Album' })).toBeInTheDocument()
+}, SLOW)
+
+test('a pan the scene never ends counts as skipped once it has run well past its length', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  offs.push(() => vi.useRealTimers())
+  const { posted } = serve('2001-spring')
+  const skip = heard('skip-tour')
+  await renderFarm()
+  await waitFor(() => expect(moment()).toBeInTheDocument())
+
+  act(() => vi.advanceTimersByTime(9000))
+  expect(skip).not.toHaveBeenCalled()
+  expect(moment()).toBeInTheDocument()
+
+  act(() => vi.advanceTimersByTime(3000))
+  expect(skip).toHaveBeenCalledOnce()
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+  expect(reveal().getByRole('button', { name: 'See the album' })).toHaveFocus()
+  await waitFor(() => expect(posted).toHaveBeenCalledOnce())
 }, SLOW)

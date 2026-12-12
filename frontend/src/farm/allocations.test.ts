@@ -63,7 +63,7 @@ test('a frame of the farm at rest makes no vector or colour for its doors and ta
 })
 
 test('a frame of a room at rest makes no vector or colour, asks for reduced motion once and frames nothing afresh', () => {
-  const scene = new InteriorScene(fakeStage(), canvas(), INTERIORS.cottage, structuredClone(demoFarm), 'summer')
+  const scene = new InteriorScene(fakeStage(), canvas(), INTERIORS.cottage, structuredClone(demoFarm), { season: 'summer', progress: 0.5, mix: only('summer') })
   scenes.push(scene)
   const asked = vi.spyOn(window, 'matchMedia')
   const framed = vi.mocked(frameGround)

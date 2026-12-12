@@ -5,17 +5,27 @@ import { useEased } from '../components/CoinCounter'
 import { GuideIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
+import { useWide } from '../components/ui'
 import { keysOf } from '../labels'
 import type { Season } from '../world/season'
 import { Collection } from './Collection'
 import { FieldGuidePage } from './FieldGuide'
+import { HarvestsPage } from './Harvests'
 import { LevelPage, levelRing, progressValue, Ring, toGo } from './Level'
 import { PostcardAlbum } from './Postcards'
 
 const FILL_MS = 900
 
-export const ALBUM_TABS = { level: 'Level', guide: 'Field guide', postcards: 'Postcards', collection: 'Collection' }
+export const ALBUM_TABS = {
+  level: 'Level',
+  guide: 'Field guide',
+  postcards: 'Postcards',
+  collection: 'Collection',
+  harvests: 'Harvests',
+}
 export type AlbumTab = keyof typeof ALBUM_TABS
+// Five tabs share a phone's width with the close button, so there the longest name is cut to fit.
+const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide' }
 
 // The one way into everything collected: the level ring rides around the book, and the level sits on its corner.
 export function AlbumButton({
@@ -62,8 +72,9 @@ export function AlbumButton({
 }
 
 const tab =
-  'pressable relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-[0.8rem] px-1 text-[0.8125rem] ' +
-  'font-extrabold whitespace-nowrap text-ink-soft transition-colors duration-200 ease-out data-active:text-ink'
+  'pressable relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-[0.8rem] px-1 text-xs ' +
+  'font-extrabold whitespace-nowrap text-ink-soft transition-colors duration-200 ease-out data-active:text-ink ' +
+  'lg:text-[0.8125rem]'
 
 export function AlbumSheet({
   open,
@@ -87,6 +98,7 @@ export function AlbumSheet({
   onCover?: (cover: Cover) => void
 }) {
   const [shown, setShown] = useState(open)
+  const wide = useWide()
   return (
     <Tabs.Root
       value={shown}
@@ -112,8 +124,8 @@ export function AlbumSheet({
               }
             />
             {keysOf(ALBUM_TABS).map((key) => (
-              <Tabs.Tab key={key} value={key} className={tab}>
-                {ALBUM_TABS[key]}
+              <Tabs.Tab key={key} value={key} aria-label={ALBUM_TABS[key]} className={tab}>
+                {(!wide && SHORT_TABS[key]) || ALBUM_TABS[key]}
               </Tabs.Tab>
             ))}
           </Tabs.List>
@@ -133,6 +145,9 @@ export function AlbumSheet({
         </Tabs.Panel>
         <Tabs.Panel value="collection">
           <Collection farm={farm} now={season} />
+        </Tabs.Panel>
+        <Tabs.Panel value="harvests" className="grid gap-4">
+          <HarvestsPage />
         </Tabs.Panel>
       </Sheet>
     </Tabs.Root>

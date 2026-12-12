@@ -8,7 +8,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
 import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
-import { SEASONS, seasonNow } from '../world/season'
+import { modelFiles } from '../world/modelFiles'
+import { type Season, SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import { CONFIRM_MS } from './ShopPanel'
@@ -18,8 +19,6 @@ const { stop, theatre } = vi.hoisted(() => ({ stop: vi.fn(), theatre: { dispose(
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => stop) }))
 vi.mock('../world/stage', () => ({ createTheatre: () => theatre }))
 vi.mock('../world/portraits', () => ({ portraits: () => new Map() }))
-
-window.history.replaceState(null, '', '/?season=winter')
 
 const PLACE = { latitude: demoGarden.latitude, longitude: demoGarden.longitude, timezone: demoGarden.timezone }
 const SEASON = seasonNow(demoGarden.latitude, demoGarden.timezone)
@@ -38,6 +37,11 @@ afterEach(() => {
   cleanups.splice(0).forEach((off) => off())
   vi.clearAllMocks()
 })
+
+function previewing(season: Season) {
+  window.history.replaceState(null, '', `/?season=${season}`)
+  cleanups.push(() => window.history.replaceState(null, '', '/'))
+}
 
 function heard(
   event:
@@ -173,6 +177,44 @@ test('says Loading the farm... until the game has loaded', async () => {
   expect(screen.queryByText('Loading the farm...')).not.toBeInTheDocument()
 })
 
+test('the game does not start until the shed, the shop and the cottage have answered for their models', async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/buildings/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() =>
+    expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toEqual(
+      expect.arrayContaining(['models/buildings/shed.glb', 'models/buildings/shop.glb', 'models/buildings/cottage.glb']),
+    ),
+  )
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
+test("the game does not start until the Shop's authored pieces have answered for their models", async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/decor/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/decor/fence.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
 test('a game that fails to load says so, and Try again loads it', async () => {
   loadGame(() => {
     throw new Error('offline')
@@ -296,8 +338,7 @@ test('a shop interaction opens the shop', async () => {
 })
 
 test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces and no others", async (season) => {
-  window.history.replaceState(null, '', `/?season=${season}`)
-  cleanups.push(() => window.history.replaceState(null, '', '/?season=winter'))
+  previewing(season)
   await renderFarm()
 
   await stand(SHOP)
@@ -913,13 +954,13 @@ test('the weather chip and sheet say which town the weather is read for', async 
 
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Weather details' }).parentElement).toHaveTextContent(
-      '30°F, partly cloudy · Fernhollow',
+      '72°F, partly cloudy · Fernhollow',
     ),
   )
   await user.click(screen.getByRole('button', { name: 'Weather details' }))
 
   expect(
-    panel('30°F').getByText((_, node) => node?.tagName === 'SPAN' && node.textContent === 'Weather for Fernhollow, Lowmarsh'),
+    panel('72°F').getByText((_, node) => node?.tagName === 'SPAN' && node.textContent === 'Weather for Fernhollow, Lowmarsh'),
   ).toBeInTheDocument()
 })
 
@@ -1172,7 +1213,7 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
   expect(rows('Shed')).toContain('FenceIn the shedPlace')
 })
 
-test('meeting a visitor saves it once, floats its name over it, and the guide shows it after a reload', async () => {
+function sightings() {
   const saved: { kind: string; first_seen_at: string }[] = []
   const posted = vi.fn()
   server.use(
@@ -1184,6 +1225,11 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
       return HttpResponse.json(sighting)
     }),
   )
+  return posted
+}
+
+test('meeting a visitor saves it once, floats its name over it, and the guide shows it after a reload', async () => {
+  const posted = sightings()
   const { unmount } = await renderFarm()
   const shown = heard('show-visitor')
   const known = heard('set-sightings')
@@ -1203,6 +1249,33 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
   expect(guide.getByText('1 of 27')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
+})
+
+test('a farm in a season it has not seen plays the season turn and remembers it', async () => {
+  const marked = vi.fn()
+  server.use(
+    http.get('/api/garden', () => HttpResponse.json({ ...demoGarden, season_seen: '2001-spring' })),
+    http.post('/api/season/seen', async ({ request }) => {
+      marked(await request.json())
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  await renderFarm()
+
+  await waitFor(() => expect(marked).toHaveBeenCalledOnce())
+  expect(await screen.findByRole('dialog', { name: /has come$/ })).toBeInTheDocument()
+})
+
+test('a visitor met in a previewed season is named but not saved', async () => {
+  previewing('winter')
+  const posted = sightings()
+  await renderFarm()
+
+  act(() => bridge.emit('visitor-met', { key: 'american_goldfinch', name: 'American goldfinch', slot: 5 }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('New visitor: American goldfinch')
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(posted).not.toHaveBeenCalled()
 })
 
 test('a visitor not yet in the guide being about shows where to look above the dock, until it is gone', async () => {

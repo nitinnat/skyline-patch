@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { planFarm } from '../farm/farmPlan'
 import { demoFarm, server } from '../test/handlers'
 import { plantedBeds, plantOf, planting } from '../test/beds'
 import { serveModels } from '../test/models'
+import { leavesOf, snowedOn, snowOn } from '../test/snow'
 import { drawnFreed, freedUnder } from '../test/resources'
 import { SHADOW_ONLY } from '../world/light'
 import { plantModelReady } from '../world/plantModels'
@@ -194,4 +195,25 @@ test("a bed's frame casts its shadow from a simplified outline of itself, on the
   expect(twin).toBeInstanceOf(THREE.Mesh)
   expect(twin instanceof THREE.Mesh && twin.castShadow && twin.layers.mask).toBe(1 << SHADOW_ONLY)
   expect(twin instanceof THREE.Mesh && triangles(twin) < triangles(frame) / 4).toBe(true)
+})
+
+test('in snow the crops of a bed under its frost cover are drawn clear, and those of an open bed are snowed on', () => {
+  const farm = plantedBeds(demoFarm)
+  const shelter = (sheltered: boolean): FarmOut => ({
+    ...farm,
+    pots: farm.pots.map((pot) => (pot.id === farm.beds[0].pot_id ? { ...pot, sheltered } : pot)),
+  })
+  const crops = (sheltered: boolean) => {
+    const found = build(shelter(sheltered)).getObjectByName('bed-crops')
+    assert(found)
+    return found
+  }
+  const open = crops(false)
+  const covered = crops(true)
+  const { scene, weather } = snowedOn(open, covered)
+
+  expect(leavesOf(open).length).toBeGreaterThan(0)
+  expect(leavesOf(open).map((leaf) => snowOn(leaf, scene))).not.toContain(0)
+  expect(leavesOf(covered).map((leaf) => snowOn(leaf, scene))).toEqual(leavesOf(covered).map(() => 0))
+  weather.dispose()
 })

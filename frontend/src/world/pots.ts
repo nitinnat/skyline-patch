@@ -31,7 +31,9 @@ function material(key: string, make: () => THREE.Material) {
   return found
 }
 const standard = (color: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
-  material(`${color}-${roughness}-${JSON.stringify(extra)}`, () => new THREE.MeshStandardMaterial({ color, roughness, ...extra }))
+  material(`${color}-${roughness}-${JSON.stringify(extra)}`, () =>
+    new THREE.MeshStandardMaterial({ color, roughness, ...extra, userData: { ...extra.userData } }),
+  )
 
 const geometries = new Map<string, THREE.BufferGeometry>()
 function geometry(key: string, make: () => THREE.BufferGeometry) {
@@ -102,18 +104,20 @@ const mesh = (g: THREE.BufferGeometry, m: THREE.Material, shadow = true) => {
   return out
 }
 
-export function buildPot(size: Size, glaze: number) {
+// A sheltered pot, under a cloche, is drawn in its own finishes, which snow never dusts.
+export function buildPot(size: Size, glaze: number, sheltered = false) {
   const look = GLAZE_LOOK[glazeOf(glaze)]
+  const cover = { userData: { sheltered } }
   const group = new THREE.Group()
-  group.add(mesh(potBody(size), standard(look.body, look.roughness)))
-  group.add(mesh(rimBand(size), standard(look.rim, look.roughness)))
-  const ground = mesh(soil(size), standard(0x4a3426, 1))
+  group.add(mesh(potBody(size), standard(look.body, look.roughness, cover)))
+  group.add(mesh(rimBand(size), standard(look.rim, look.roughness, cover)))
+  const ground = mesh(soil(size), standard(0x4a3426, 1, cover))
   ground.position.y = soilHeight(size) - 0.015
   group.add(ground)
   return group
 }
 
-export function buildBedPatch(size: Size) {
+export function buildBedPatch(size: Size, sheltered = false) {
   const { radius } = POT_DIMS[size]
   const g = geometry(`mound-${size}`, () =>
     lathe(
@@ -126,7 +130,7 @@ export function buildBedPatch(size: Size) {
       32,
     ),
   )
-  return mesh(g, standard(0x5a3f2c, 1), false)
+  return mesh(g, standard(0x5a3f2c, 1, { userData: { sheltered } }), false)
 }
 
 const glass = () =>

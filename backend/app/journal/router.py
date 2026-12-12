@@ -10,6 +10,7 @@ from app.deps import current_garden, get_now, get_session
 from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_of
 from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
+from app.journal.record import HarvestsOut, read_harvests
 from app.journal.schemas import JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, noticed, stories
 from app.models import Area, Garden, LogAction, Plant, Pot
@@ -44,6 +45,13 @@ async def read_journal(
         totals=story.totals,
         threads=story.threads,
     )
+
+
+@router.get("/harvests", response_model=HarvestsOut)
+async def harvests(
+    garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+) -> HarvestsOut:
+    return await read_harvests(session, garden)
 
 
 @router.post("/plants/{plant_id}/symptoms", response_model=SymptomOut)

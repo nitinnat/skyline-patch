@@ -41,5 +41,5 @@ export function buildPlant(plant: PlantInput, stage: Stage, foliage: Foliage = '
   return make(FORM_RECIPES[form], look, stage, `form:${form}`, shown)
 }
 
-export { setPlantSway, setWind } from './kit'
+export { setPlantSway, setWind, shelterPlant } from './kit'
 export { deciduous, type Foliage, foliageFor } from './seasonal'

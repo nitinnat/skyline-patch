@@ -2,10 +2,11 @@ import * as THREE from 'three'
 import type { FarmOut, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
+import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
+import { authoredBuilding } from './buildingModels'
 import { cottage, type HomeLook } from './cottage'
 import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING } from './farmModels'
 import {
@@ -218,7 +219,11 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     land.add(arch)
   }
   const buildings = plan.buildings.map((building) =>
-    standBuilding(building.name === 'cottage' ? cottage(building, glow, home) : buildingModel(building, glow, sign), building, farm),
+    standBuilding(
+      building.name === 'cottage' ? cottage(building, glow, home) : (authoredBuilding(building.name, glow, sign) ?? buildingModel(building, glow, sign)),
+      building,
+      farm,
+    ),
   )
   land.add(...buildings)
   return { land, buildings, boards, trees, wild, forest }
@@ -243,7 +248,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const fill = Math.min(POT_FILL, 0.46 / (radius * 1.1))
   const { pot: footprint, plant: grown } = footprintScale(pot)
   const [sx, sy, sz] = footprint.map((share) => share * fill)
-  const vessel = bed ? buildBedPatch(pot.size) : buildPot(pot.size, pot.id)
+  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : buildPot(pot.size, pot.id, pot.sheltered)
   const across = radius * 2.5
   if (bed) vessel.scale.set((pot.w * 0.96) / across, 1, (pot.h * 0.96) / across)
   else {
@@ -265,7 +270,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     model.scale.setScalar(grown)
     const [dx, dz] = spots[i]
     model.position.set(dx * spread * (bed ? pot.w : sx), base, dz * spread * (bed ? pot.h : sz))
-    if (pot.sheltered) setPlantSway(model, false)
+    if (pot.sheltered) shelterPlant(model, true)
     model.userData.plantId = plant.id
     model.userData.stage = plant.stage
     group.add(model)

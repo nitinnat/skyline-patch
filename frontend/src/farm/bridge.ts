@@ -14,6 +14,13 @@ export interface ViewInset {
   bottom: number
 }
 
+// The gap the HUD leaves open at the top of the screen, from its top edge down to `bottom`, in client pixels.
+export interface SkyGap {
+  left: number
+  right: number
+  bottom: number
+}
+
 // The decoration being placed, and the spot it is held over while that saves.
 export interface PlaceMode {
   id: number
@@ -69,9 +76,9 @@ type Events = {
   celebrate: null
   'season-tour': null
   'skip-tour': null
-  'tour-ended': HTMLCanvasElement
-  'snap-postcard': (shot: HTMLCanvasElement) => void
-  'snap-moment': { potId: number; take: (shot: HTMLCanvasElement) => void }
+  'tour-ended': HTMLCanvasElement | null
+  'snap-postcard': (shot: HTMLCanvasElement | null) => void
+  'snap-moment': { potId: number; take: (shot: HTMLCanvasElement | null) => void }
   'clear-land': string
   'land-cleared': string
   'plant-grew': { potId: number; plantId: number; name: string; stage: Stage }
@@ -89,6 +96,7 @@ type Events = {
   'visitor-at': { x: number; y: number }
   'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
+  'set-sky-gap': SkyGap
   veiled: boolean
   'scene-lost': boolean
   'pot-long-press': number
@@ -177,6 +185,7 @@ const listeners: Listeners = {
   'visitor-at': new Set(),
   'land-at': new Set(),
   'set-view-inset': new Set(),
+  'set-sky-gap': new Set(),
   veiled: new Set(),
   'scene-lost': new Set(),
   'pot-long-press': new Set(),
