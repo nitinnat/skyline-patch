@@ -957,6 +957,7 @@ export const demoOutlook: Outlook = {
     { day: '2026-06-20', temp_min_f: 57, temp_max_f: 78, precip_in: 0, wind_gust_mph: 8, sky: null, notes: [] },
     { day: '2026-06-21', temp_min_f: 60, temp_max_f: 81, precip_in: 0, wind_gust_mph: 10, sky: 'clear', notes: [] },
   ],
+  cold: [],
 }
 
 export const demoWeatherNow: WeatherNow = {

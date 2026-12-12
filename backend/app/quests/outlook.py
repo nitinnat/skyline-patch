@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
+from app.catalogue import Entry
+from app.models import Stage
 from app.quests.economy import RAIN_RESET_IN
 from app.quests.rules import DAY, Limit, PlantFacts, PotFacts, Weather, exceeded, rain_reaches
 from app.weather.client import DayWeather
@@ -33,6 +35,14 @@ class DayAhead:
 class Ahead:
     week: tuple[Note, ...]
     days: tuple[DayAhead, ...]
+
+
+@dataclass(frozen=True)
+class ColdCrop:
+    key: str
+    day: date
+    temp_min_f: float
+    below_f: float
 
 
 @dataclass(frozen=True)
@@ -137,3 +147,20 @@ def days_ahead(pots: Sequence[PotFacts], beds: Collection[int], weather: Weather
             notes.append(rain)
         found.append(DayAhead(day, tuple(notes)))
     return Ahead(tuple(dict.fromkeys(note for notes in week.values() for note in notes.values())), tuple(found))
+
+
+def cold_crops(crops: Sequence[Entry], days: Sequence[DayWeather]) -> tuple[ColdCrop, ...]:
+    """The crops whose cold limit the coldest night ahead goes below, and by how much, read by the same rule as the
+    plants already growing."""
+    if not days:
+        return ()
+    coldest = min(days, key=lambda day: day.temp_min_f)
+    cold = []
+    for crop in crops:
+        facts = PlantFacts(
+            0, crop.name, Stage.seedling, crop.water_interval_days, crop.min_temp_f, crop.max_temp_f,
+            crop.max_wind_mph, None,
+        )
+        if by := exceeded(facts, coldest).get(Limit.cold):
+            cold.append(ColdCrop(crop.key, coldest.day, coldest.temp_min_f, by))
+    return tuple(cold)

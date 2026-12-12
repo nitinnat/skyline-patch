@@ -2,38 +2,42 @@ import type { BedPlanting, CatalogueItem, Crop, FarmBed, FarmOut, FarmPlant, Far
 import { freeForDecoration } from '../farm/grid'
 import { footprint } from '../farm/turns'
 
-type CropLook = Pick<Crop, 'key' | 'name' | 'category' | 'model' | 'form' | 'look' | 'per_square' | 'span'>
+type CropLook = Pick<Crop, 'key' | 'name' | 'category' | 'model' | 'form' | 'look' | 'per_square' | 'span' | 'min_temp_f'>
 
 export const CROPS: CropLook[] = [
   {
-    key: 'radish', name: 'Radish', category: 'leafy_herb', model: null, form: 'bushy_herb', per_square: 16, span: 1,
+    key: 'radish', name: 'Radish', category: 'leafy_herb', model: null, form: 'bushy_herb', per_square: 16, span: 1, min_temp_f: 30,
     look: { leaf: 'lobed', leaf_color: '#4f8f3a', leaf_size: 1, height_in: 12, spread_in: 10, density: 0.7, flower_shape: 'none', fruit_shape: 'none' },
   },
   {
-    key: 'lettuce', name: 'Lettuce', category: 'leafy_herb', model: null, form: 'bushy_herb', per_square: 4, span: 1,
+    key: 'lettuce', name: 'Lettuce', category: 'leafy_herb', model: null, form: 'bushy_herb', per_square: 4, span: 1, min_temp_f: 32,
     look: { leaf: 'round', leaf_color: '#7fbf5a', leaf_size: 1.4, height_in: 8, spread_in: 10, density: 0.9, flower_shape: 'none', fruit_shape: 'none' },
   },
   {
-    key: 'tomato', name: 'Tomato', category: 'fruiting', model: 'tomato', form: 'staked_vine', per_square: 1, span: 1,
+    key: 'tomato', name: 'Tomato', category: 'fruiting', model: 'tomato', form: 'staked_vine', per_square: 1, span: 1, min_temp_f: 50,
     look: {
       leaf: 'compound', leaf_color: '#4f8a3c', leaf_size: 1, height_in: 48, spread_in: 20, density: 0.7, flower_color: '#f2c230',
       flower_shape: 'star', fruit_color: '#d8322a', fruit_unripe_color: '#7fae4a', fruit_shape: 'round', fruit_size: 0.8,
     },
   },
   {
-    key: 'carrot', name: 'Carrot', category: 'leafy_herb', model: null, form: 'bushy_herb', per_square: 16, span: 1,
+    key: 'carrot', name: 'Carrot', category: 'leafy_herb', model: null, form: 'bushy_herb', per_square: 16, span: 1, min_temp_f: 30,
     look: { leaf: 'compound', leaf_color: '#4f8f3a', leaf_size: 0.6, height_in: 12, spread_in: 8, density: 0.7, flower_shape: 'none', fruit_shape: 'none' },
   },
   {
-    key: 'basil', name: 'Basil', category: 'leafy_herb', model: 'basil', form: 'bushy_herb', per_square: 4, span: 1,
+    key: 'basil', name: 'Basil', category: 'leafy_herb', model: 'basil', form: 'bushy_herb', per_square: 4, span: 1, min_temp_f: 50,
     look: { leaf: 'oval', leaf_color: '#4f9a3a', leaf_size: 1.3, height_in: 18, spread_in: 14, density: 0.8, flower_color: '#f2eef2', flower_shape: 'spike', fruit_shape: 'none' },
   },
   {
-    key: 'zucchini', name: 'Zucchini', category: 'fruiting', model: null, form: 'low_fruiting_bush', per_square: 1, span: 3,
+    key: 'zucchini', name: 'Zucchini', category: 'fruiting', model: null, form: 'low_fruiting_bush', per_square: 1, span: 3, min_temp_f: 50,
     look: {
       leaf: 'lobed', leaf_color: '#4f8a3c', leaf_size: 2, height_in: 24, spread_in: 36, density: 0.65, flower_color: '#f2d23a',
       flower_shape: 'trumpet', fruit_color: '#3f6a2a', fruit_unripe_color: '#5f8a3a', fruit_shape: 'long', fruit_size: 1.3,
     },
+  },
+  {
+    key: 'spinach', name: 'Spinach', category: 'leafy_herb', model: 'spinach', form: 'bushy_herb', per_square: 9, span: 1, min_temp_f: 30,
+    look: { leaf: 'oval', leaf_color: '#3f7f34', leaf_size: 1.2, height_in: 10, spread_in: 10, density: 0.85, flower_shape: 'none', fruit_shape: 'none' },
   },
 ]
 export const BED_ITEMS: CatalogueItem[] = [

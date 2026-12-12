@@ -110,6 +110,7 @@ async def test_the_crop_list_carries_each_crops_spacing(client):
     assert (rows["radish"]["per_square"], rows["radish"]["span"]) == (16, 1)
     assert (rows["zucchini"]["per_square"], rows["zucchini"]["span"]) == (1, 3)
     assert rows["tomato"]["form"] == "staked_vine"
+    assert (rows["tomato"]["min_temp_f"], rows["spinach"]["min_temp_f"]) == (50, 30)
 
 
 # Buying and placing

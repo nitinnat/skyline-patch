@@ -15,7 +15,7 @@ const NOTE_MARKS: Record<OutlookNoteKind, { tint: string; icon: ReactNode }> = {
 const DAY_MS = 86_400_000
 const noon = (day: string) => new Date(`${day}T12:00:00Z`)
 
-const dayName = (day: string, today: string | undefined) =>
+export const dayName = (day: string, today: string | undefined) =>
   today && noon(day).getTime() - noon(today).getTime() === DAY_MS
     ? 'Tomorrow'
     : noon(day).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })

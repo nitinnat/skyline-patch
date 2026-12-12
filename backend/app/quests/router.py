@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Query, UploadFile
 from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.beds.spacing import crops
 from app.beds.store import bed_facts, load_beds
 from app.clock import garden_today
 from app.deps import current_garden, get_http, get_now, get_session
@@ -18,7 +19,7 @@ from app.garden.growth_model import expected_footing, expected_line
 from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestStatus
 from app.quests.actions import add_pot_photo, answer_all_protect, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
-from app.quests.outlook import days_ahead
+from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
@@ -123,9 +124,10 @@ async def read_outlook(
     await session.commit()
     pots = await load_pot_facts(session, garden, today, weather, growth=False)
     ahead = days_ahead(pots, await bed_facts(session, garden), weather, today)
+    cold = cold_crops(crops(), [day.weather for day in ahead.days])
     logger.info(
-        "[read_outlook] garden=%s day=%s days=%s week_notes=%s notes=%s",
-        garden.id, today, len(ahead.days), len(ahead.week), sum(len(day.notes) for day in ahead.days),
+        "[read_outlook] garden=%s day=%s days=%s week_notes=%s notes=%s cold_crops=%s",
+        garden.id, today, len(ahead.days), len(ahead.week), sum(len(day.notes) for day in ahead.days), len(cold),
     )
     return OutlookOut.model_validate(
         {
@@ -138,6 +140,7 @@ async def read_outlook(
                 }
                 for day in ahead.days
             ],
+            "cold": cold,
         }
     )
 
