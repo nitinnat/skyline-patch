@@ -57,9 +57,11 @@ The CA lasts ten years, and the backend logs a warning six months before it ends
 
 The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. Both need the game running, and `jq` on the laptop. Nothing is uploaded anywhere.
 
-`bin/backup` writes `backups/<project>-<UTC time>.tar`, where the project is the Compose project's name (the repository folder's, unless you set one), and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git, and it and the archives are readable only by you. They sit on the same disk as the garden, so copy them somewhere else now and then.
+Both act on the game's own Compose project, the one `docker compose up` starts from this folder, and say so first: `Target: Compose project ..., database garden, volumes ...`. They stop before doing anything if that project's containers do not hold the volumes of that name.
 
-`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted. For a nightly run, add one line with `crontab -e`, at an hour the laptop is awake and with `docker` on the `PATH`:
+`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git, and it and the archives are readable only by you. They sit on the same disk as the garden, so copy them somewhere else now and then.
+
+`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted. For a nightly run, first run `bin/backup` once by hand, which makes `backups/` for the log below. Then add one line with `crontab -e`, at an hour the laptop is awake and with `docker` on the `PATH`:
 
 ```
 0 21 * * * cd /path/to/this/folder && PATH=/usr/local/bin:/opt/homebrew/bin:$PATH bin/backup --keep 14 >>backups/backup.log 2>&1
@@ -67,14 +69,32 @@ The garden lives in two Docker volumes on this laptop: the database and the phot
 
 `bin/restore backups/<archive>.tar` puts an archive back:
 
-- It first checks the archive: its parts, their checksums, the format, and that the code knows its schema revision. An archive made by a newer version of the game is refused; update the game first.
-- It refuses a garden that holds any plant, care log row or photo. `--replace` is the only way past that, and it first backs that garden up to `backups/<project>-pre-restore-<UTC time>.tar`, which `--keep` never deletes.
-- The archive is loaded beside the live garden and swapped in while the backend is stopped for a few seconds. When the backend starts again it migrates an older archive to the current schema.
+- It first checks the archive: its parts, their checksums, the format, that the photos are plain files, and that the code knows its schema revision. An archive made by a newer version of the game is refused; update the game first. It prints which project the archive came from, when it was made and what it holds.
+- It refuses a garden that holds any plant, care log row or photo, and one whose contents it cannot count. `--replace` is the only way past that, and it first backs that garden up to `backups/<project>-pre-restore-<UTC time>.tar`, which `--keep` never deletes.
+- "Empty" means only that: no plants, no care log rows, no photos. A garden with coins, pots, decorations or paired phones but none of those is overwritten without `--replace` and without a backup, so run `bin/backup` first if it matters.
+- Stay out of the game while it runs. Anything done in the game after the restore starts is lost.
+- The archive is loaded beside the live garden. The backend is then stopped for a few seconds, the live database and photos are moved aside, and the loaded ones take their place. When the backend starts again it migrates an older archive to the current schema. Only once it is healthy is the garden from before deleted.
 - The certificates are left alone, so phones stay paired to the same certificate. The list of paired phones comes from the archive.
 
-To rehearse, add `--dev` to either command: it acts on the development stack below instead of the game. `bin/restore --dev backups/<archive>.tar` shows what an archive holds without touching the real garden.
+To rehearse, add `--dev` to either command: it then acts on the development stack below (always the project `garden-dev`, whatever `COMPOSE_PROJECT_NAME` says) instead of the game. `bin/restore --dev backups/<archive>.tar` restores an archive into the development garden, under the same rules, without touching the real one.
 
-`tests/backup/run.sh` rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, then each refusal.
+`tests/backup/run.sh` rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, each refusal, and a restore that fails halfway.
+
+### If a restore fails
+
+Before the swap, a failure changes nothing. After it, for example when the backend cannot start on the restored garden, `bin/restore` puts the garden from before back by itself and says "The garden is as it was before the restore".
+
+If that did not happen (the laptop went down mid-restore, or it says putting the garden back failed), the garden from before is still whole: in the database `garden_outgoing`, with its photos in the media volume. `bin/restore` refuses to run again while it is there. Start the stack with `docker compose up -d`, then choose one:
+
+- Go back to the garden from before: `bin/restore --roll-back`.
+- Keep the restored garden. Do this only after `bin/restore` printed `Restored ...` and the game works, because it deletes the garden from before:
+
+  ```
+  docker compose exec postgres dropdb -U garden --if-exists garden_outgoing
+  docker compose exec backend rm -rf /data/media/.outgoing
+  ```
+
+If neither works, the `pre-restore` archive is the last copy: fix what is wrong, then `bin/restore --replace` it.
 
 ## If the upgrade says two gardens exist
 

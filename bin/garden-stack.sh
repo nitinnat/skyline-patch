@@ -1,41 +1,85 @@
 # Sourced by bin/backup and bin/restore: the Compose project they act on and how they reach its database and photos.
-# The project is whatever `docker compose` resolves in the repository root (COMPOSE_PROJECT_NAME and COMPOSE_FILE are
-# honoured), or the development stack after use_dev_stack.
 # shellcheck shell=bash
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 backup_dir=${GARDEN_BACKUP_DIR:-$root/backups}
 archive_format=1
-compose=(docker compose)
+dev_project=garden-dev
 
 die() {
   echo "$*" >&2
   exit 1
 }
 
-use_dev_stack() {
-  compose=(docker compose -f "$root/docker-compose.yml" -f "$root/docker-compose.dev.yml")
+# Pins every later `docker compose` call to one project by name, so nothing in the shell or .env can move it, then
+# checks that the containers and volumes behind that name are the ones expected. With "dev" the project is garden-dev;
+# otherwise it is the one `docker compose` resolves in the repository root, the same one `docker compose up` runs.
+target_stack() {
+  if [[ -n $1 ]]; then
+    project=$dev_project
+    compose=(docker compose -p "$project" -f "$root/docker-compose.yml" -f "$root/docker-compose.dev.yml")
+  else
+    project=$(cd "$root" && docker compose config --format json | jq -r .name)
+    [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "Refused: the game's Compose project could not be resolved. Nothing was changed."
+    [[ $project != "$dev_project" ]] || die "Refused: this shell resolves the game's project to $dev_project. Use --dev for the development stack. Nothing was changed."
+    compose=(docker compose -p "$project")
+  fi
+  expect_volume postgres /var/lib/postgresql/data postgres_data
+  expect_volume backend /data/media media
+  echo "Target: Compose project $project, database garden, volumes ${project}_postgres_data and ${project}_media"
+}
+
+expect_volume() {
+  local volume
+  volume=$(mounted_volume "$1" "$2")
+  [[ $volume == "${project}_$3" ]] ||
+    die "Refused: the $1 container of the Compose project $project should hold the volume ${project}_$3 and holds '${volume:-nothing; is the stack up?}'. Nothing was changed."
+}
+
+# The volume one of the project's services mounts at a path, read from the container itself, running or stopped.
+mounted_volume() {
+  local container
+  container=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False | head -n 1)
+  [[ -z $container ]] || docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$2\"}}{{.Name}}{{end}}{{end}}" "$container"
 }
 
 dc() {
   (cd "$root" && "${compose[@]}" "$@")
 }
 
-project_name() {
-  dc config --format json | jq -r .name
-}
-
 sql() {
   dc exec -T -e PGOPTIONS=--client-min-messages=warning postgres psql -U garden -d "${2:-garden}" -v ON_ERROR_STOP=1 -Atqc "$1"
 }
 
-# "<alembic revision> <plants> <care log rows>" of one database.
-garden_state() {
-  sql "SELECT (SELECT version_num FROM alembic_version) || ' ' || (SELECT count(*) FROM plants) || ' ' || (SELECT count(*) FROM care_logs)" "${1:-garden}"
+# Sets revision_now, plants_now and care_logs_now from one database. It fails when the state cannot be read or is not
+# a revision and two numbers, so a caller can never take an unreadable garden for an empty one.
+read_garden_state() {
+  local state shape='^([A-Za-z0-9_]+) ([0-9]+) ([0-9]+)$'
+  state=$(sql "SELECT (SELECT version_num FROM alembic_version) || ' ' || (SELECT count(*) FROM plants) || ' ' || (SELECT count(*) FROM care_logs)" "${1:-garden}") || return 1
+  [[ $state =~ $shape ]] || return 1
+  revision_now=${BASH_REMATCH[1]} plants_now=${BASH_REMATCH[2]} care_logs_now=${BASH_REMATCH[3]}
 }
 
-photo_files() {
-  dc exec -T backend find /data/media -name .incoming -prune -o -type f -print | wc -l | tr -d ' '
+# Sets photos_now, leaving out the folders a restore works in. Fails the same way as read_garden_state.
+read_photo_count() {
+  local count
+  count=$(dc exec -T backend find /data/media \( -name .incoming -o -name '.outgoing*' \) -prune -o -type f -print | wc -l | tr -d ' ') || return 1
+  [[ $count =~ ^[0-9]+$ ]] || return 1
+  photos_now=$count
+}
+
+# Prints how many photos a media.tar holds. Fails if it cannot be read or holds anything but plain files and folders
+# that stay inside it: a link named like a photo would be followed when the game serves it.
+media_tar_files() {
+  dc exec -T backend python -c '
+import sys, tarfile
+
+files = 0
+for member in tarfile.open(fileobj=sys.stdin.buffer, mode="r|"):
+    if not (member.isreg() or member.isdir()) or member.name.startswith("/") or ".." in member.name.split("/"):
+        sys.exit(f"{member.name} is not a plain file or folder inside the archive")
+    files += member.isreg()
+print(files)' <"$1"
 }
 
 sha256() {

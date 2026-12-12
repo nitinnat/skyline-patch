@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# Puts an archive from bin/backup back into the garden. The archive is checked first (its parts, checksums, format and
-# schema revision), and a garden that holds anything is left alone unless --replace is given, which backs it up first.
-# The database and photos are then loaded beside the live ones and swapped in while the backend is stopped; the
-# backend's own start-up migration brings an older archive up to date. The local_ca and local_tls volumes are never
-# touched, so phones stay paired to the same certificate.
+# Puts an archive from bin/backup back into the garden. The archive is checked first (its parts, checksums, format,
+# photos and schema revision), and a garden that holds anything is left alone unless --replace is given, which backs it
+# up first. The database and photos are loaded beside the live ones and swapped in while the backend is stopped; the
+# live ones are moved aside (database garden_outgoing, folder .outgoing in the media volume) and deleted only once the
+# backend is healthy on the new garden. A failure after the swap began puts them back. The backend's own start-up
+# migration brings an older archive up to date. The local_ca and local_tls volumes are never touched, so phones stay
+# paired to the same certificate.
 set -euo pipefail
 umask 077
 
 usage() {
   cat <<'USAGE' >&2
 Usage: bin/restore [--dev] [--replace] <archive>
-  --dev       restore into the development stack (garden-dev) instead of the game, to rehearse
-  --replace   overwrite a garden that already holds plants, care log rows or photos, after backing it up
+       bin/restore [--dev] --roll-back
+  --dev         act on the development stack (garden-dev) instead of the game, to rehearse
+  --replace     overwrite a garden that already holds plants, care log rows or photos, after backing it up
+  --roll-back   put back the garden an interrupted restore moved aside
 USAGE
   exit 1
 }
@@ -19,14 +23,12 @@ USAGE
 # shellcheck source=bin/garden-stack.sh
 source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
 
-replace="" archive="" dev=""
+replace="" archive="" dev="" roll_back=""
 while (($#)); do
   case $1 in
-    --dev)
-      dev=1
-      use_dev_stack
-      ;;
+    --dev) dev=1 ;;
     --replace) replace=1 ;;
+    --roll-back) roll_back=1 ;;
     -*) usage ;;
     *)
       [[ -z $archive ]] || usage
@@ -35,16 +37,92 @@ while (($#)); do
   esac
   shift
 done
-[[ -n $archive ]] || usage
-[[ -f $archive ]] || die "$archive is not a file."
+[[ -n $roll_back && -z $archive$replace || -z $roll_back && -n $archive ]] || usage
 
 refuse() {
   die "Refused: $*. Nothing was changed."
 }
 
-stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT
+# Prints 1 or 0, or fails: a query that did not answer is never read as "there is none".
+database_count() {
+  local count
+  count=$(sql "SELECT count(*) FROM pg_database WHERE datname = '$1'" postgres) && [[ $count =~ ^[01]$ ]] && echo "$count"
+}
 
+# Works from what is there, not from how far the swap got, so it also finishes a roll-back that was itself cut short.
+# garden_outgoing exists only between the database swap and the final clean-up, and through all of that the photos
+# from before are whole: still in place, or in .outgoing.moving (being moved aside), or in .outgoing (moved aside).
+put_garden_back() {
+  local outgoing
+  dc stop backend &&
+    sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('garden', 'garden_incoming') AND pid <> pg_backend_pid()" postgres >/dev/null &&
+    sql "DROP DATABASE IF EXISTS garden_incoming" postgres &&
+    outgoing=$(database_count garden_outgoing) &&
+    if [[ $outgoing == 1 ]]; then
+      sql "ALTER DATABASE garden RENAME TO garden_incoming; ALTER DATABASE garden_outgoing RENAME TO garden" postgres &&
+        sql "DROP DATABASE garden_incoming" postgres
+    fi &&
+    dc run --rm --no-deps -T backend sh -c '
+      cd /data/media &&
+      if [ -d .outgoing ]; then
+        find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing -exec rm -rf {} + &&
+        mv .outgoing .outgoing.moving
+      fi &&
+      if [ -d .outgoing.moving ]; then
+        find .outgoing.moving -mindepth 1 -maxdepth 1 -exec mv -t . {} + &&
+        rmdir .outgoing.moving
+      fi &&
+      rm -rf .incoming' &&
+    dc start backend &&
+    wait_for_backend
+}
+
+# checking: nothing has been written. staging: the archive is being loaded beside the live garden.
+# swapping: the backend is stopped and the live garden is being exchanged. restored: the new garden is live.
+phase=checking
+# bash 3.2 exits 0 from an unset variable once an EXIT trap is set, so success is said outright, never assumed.
+completed=""
+stage=$(mktemp -d)
+
+finish() {
+  local status=$?
+  trap - EXIT
+  [[ -n $completed ]] || ((status)) || status=1
+  rm -rf "$stage"
+  case $phase in
+    staging)
+      if sql "DROP DATABASE IF EXISTS garden_incoming" postgres && dc exec -T backend rm -rf /data/media/.incoming; then
+        echo "The restore stopped before the swap. Nothing was changed." >&2
+      fi
+      ;;
+    swapping)
+      echo "The restore failed after the swap began. Putting the garden back as it was." >&2
+      if put_garden_back; then
+        echo "The garden is as it was before the restore, and the backend is running on it again." >&2
+      else
+        echo "PUTTING IT BACK FAILED. The garden from before is kept in the database garden_outgoing and its photos. Run 'bin/restore --roll-back' to try again; see 'If a restore fails' in the README." >&2
+      fi
+      ;;
+  esac
+  [[ $phase != restored || $status == 0 ]] ||
+    echo "The archive is restored and the backend is running on it, but the garden from before could not be cleared away. See 'If a restore fails' in the README for how to discard it." >&2
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
+
+target_stack "$dev"
+
+if [[ -n $roll_back ]]; then
+  outgoing=$(database_count garden_outgoing)
+  [[ $outgoing == 1 ]] || refuse "there is no database garden_outgoing, so no restore is waiting to be rolled back"
+  put_garden_back || die "Putting the garden back failed. The garden from before is still kept in the database garden_outgoing and its photos; see 'If a restore fails' in the README."
+  echo "The garden is as it was before the restore, and the backend is running on it again."
+  completed=1
+  exit
+fi
+
+[[ -f $archive ]] || refuse "$archive is not a file"
 members=$(tar -tf "$archive" 2>/dev/null | sort | tr '\n' ' ') || refuse "$archive is not a tar archive"
 [[ $members == "garden.dump manifest.json media.tar " ]] || refuse "$archive is not a garden backup (it holds: ${members:-nothing})"
 tar -C "$stage" -xf "$archive"
@@ -53,48 +131,76 @@ jq -e 'type == "object"' "$manifest" >/dev/null 2>&1 || refuse "the archive's ma
 format=$(jq -r .format "$manifest")
 [[ $format == "$archive_format" ]] || refuse "the archive is format $format and this code reads format $archive_format"
 for part in garden.dump media.tar; do
-  [[ $(sha256 "$stage/$part") == "$(jq -r --arg part "$part" '.sha256[$part]' "$manifest")" ]] ||
+  expected=$(jq -r --arg part "$part" '.sha256[$part]' "$manifest")
+  actual=$(sha256 "$stage/$part")
+  [[ $expected =~ ^[0-9a-f]{64}$ && $actual == "$expected" ]] ||
     refuse "$part does not match its checksum in the manifest, so the archive is damaged"
 done
-revision=$(jq -r .alembic_revision "$manifest")
-read -r plants care_logs photos <<<"$(jq -r '.counts | "\(.plants) \(.care_logs) \(.photo_files)"' "$manifest")"
-[[ $(tar -tf "$stage/media.tar" | grep -cv '/$' || true) == "$photos" ]] || refuse "the archive's photos do not match its manifest"
+summary=$(jq -r '"\(.alembic_revision) \(.counts.plants) \(.counts.care_logs) \(.counts.photo_files) \(.project) \(.created_at)"' "$manifest")
+read -r revision plants care_logs photos from made <<<"$summary"
+[[ $revision =~ ^[A-Za-z0-9_]+$ && $plants =~ ^[0-9]+$ && $care_logs =~ ^[0-9]+$ && $photos =~ ^[0-9]+$ ]] ||
+  refuse "the archive's manifest does not give a revision and its counts"
+echo "Archive: from the project $from, made $made, with $plants plants, $care_logs care log rows and $photos photos at revision $revision"
+packed=$(media_tar_files "$stage/media.tar") || refuse "the archive's photos hold something that is not a plain file, or cannot be read"
+[[ $packed == "$photos" ]] || refuse "the archive's photos do not match its manifest"
 
 head=$(dc exec -T backend poetry run alembic heads | cut -d' ' -f1)
-if ! [[ $revision =~ ^[A-Za-z0-9_]+$ ]] || ! dc exec -T backend poetry run alembic show "$revision" >/dev/null 2>&1; then
-  refuse "the archive is at schema revision $revision, which this code (at revision $head) does not know. Update the game first"
+if ! dc exec -T backend poetry run alembic show "$revision" >/dev/null 2>&1; then
+  refuse "the archive is at schema revision $revision, which this code (at revision ${head:-unknown}) does not know. Update the game first"
 fi
 
-read -r _ live_plants live_care_logs <<<"$(garden_state)"
-live_photos=$(photo_files)
-if ((live_plants + live_care_logs + live_photos > 0)); then
+leftovers=$(dc exec -T backend find /data/media -maxdepth 1 -name '.outgoing*' | wc -l | tr -d ' ')
+outgoing=$(database_count garden_outgoing)
+if [[ $outgoing != 0 || $leftovers != 0 ]]; then
+  refuse "an earlier restore left the garden from before it behind (the database garden_outgoing, or the folder .outgoing among the photos). See 'If a restore fails' in the README for how to put it back or discard it"
+fi
+
+if ! read_garden_state || ! read_photo_count; then
+  refuse "this garden's plants, care log rows and photos could not be counted, so it is not taken to be empty"
+fi
+if ((plants_now + care_logs_now + photos_now > 0)); then
   [[ -n $replace ]] ||
-    refuse "this garden holds $live_plants plants, $live_care_logs care log rows and $live_photos photos. Pass --replace to back it up and overwrite it"
+    refuse "this garden holds $plants_now plants, $care_logs_now care log rows and $photos_now photos. Pass --replace to back it up and overwrite it"
   echo "Backing up the garden that is about to be replaced:"
   "$root/bin/backup" --pre-restore ${dev:+--dev}
 fi
+echo "Stay out of the game until this finishes: anything done in it from here on is lost."
 
+phase=staging
 sql "DROP DATABASE IF EXISTS garden_incoming" postgres
-sql "DROP DATABASE IF EXISTS garden_outgoing" postgres
 sql "CREATE DATABASE garden_incoming TEMPLATE template0" postgres
 dc exec -T postgres pg_restore -U garden -d garden_incoming --no-owner --exit-on-error <"$stage/garden.dump"
-[[ $(garden_state garden_incoming) == "$revision $plants $care_logs" ]] || {
-  sql "DROP DATABASE garden_incoming" postgres
-  refuse "the archive's database does not match its manifest"
-}
-dc exec -T backend sh -c 'rm -rf /data/media/.incoming && mkdir /data/media/.incoming && tar -C /data/media/.incoming -xf -' <"$stage/media.tar"
+if ! read_garden_state garden_incoming || [[ "$revision_now $plants_now $care_logs_now" != "$revision $plants $care_logs" ]]; then
+  echo "Refused: the archive's database does not match its manifest." >&2
+  exit 1
+fi
+dc exec -T backend sh -c 'rm -rf /data/media/.incoming && mkdir /data/media/.incoming &&
+  tar -C /data/media/.incoming --no-same-owner --no-same-permissions -xf -' <"$stage/media.tar"
 
+phase=swapping
 dc stop backend
 sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'garden' AND pid <> pg_backend_pid()" postgres >/dev/null
-sql "BEGIN; ALTER DATABASE garden RENAME TO garden_outgoing; ALTER DATABASE garden_incoming RENAME TO garden; COMMIT" postgres
+sql "ALTER DATABASE garden RENAME TO garden_outgoing; ALTER DATABASE garden_incoming RENAME TO garden" postgres
 dc run --rm --no-deps -T backend sh -c '
-  find /data/media -mindepth 1 -maxdepth 1 ! -name .incoming -exec rm -rf {} + &&
-  find /data/media/.incoming -mindepth 1 -maxdepth 1 -exec mv -t /data/media {} + &&
-  rmdir /data/media/.incoming'
+  cd /data/media &&
+  mkdir .outgoing.moving &&
+  find . -mindepth 1 -maxdepth 1 ! -name .incoming ! -name .outgoing.moving -exec mv -t .outgoing.moving {} + &&
+  mv .outgoing.moving .outgoing &&
+  find .incoming -mindepth 1 -maxdepth 1 -exec mv -t . {} + &&
+  rmdir .incoming'
 dc start backend
-wait_for_backend ||
-  die "The archive is in place but the backend did not come up; see 'docker compose logs backend'. The garden from before is still in the database garden_outgoing, and in the backup above if one was taken."
-sql "DROP DATABASE garden_outgoing" postgres
+if ! wait_for_backend; then
+  echo "The backend did not come up on the restored garden; the last of its log:" >&2
+  dc logs --tail 20 backend >&2 || true
+  exit 1
+fi
 
-read -r revision plants care_logs <<<"$(garden_state)"
-echo "Restored $archive: $plants plants, $care_logs care log rows, $(photo_files) photos, now at revision $revision"
+phase=restored
+sql "DROP DATABASE garden_outgoing" postgres
+dc exec -T backend rm -rf /data/media/.outgoing
+if read_garden_state && read_photo_count; then
+  echo "Restored $archive: $plants_now plants, $care_logs_now care log rows, $photos_now photos, now at revision $revision_now"
+else
+  echo "Restored $archive."
+fi
+completed=1
