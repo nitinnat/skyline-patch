@@ -30,12 +30,12 @@ export interface PlantInput {
 }
 
 // A seedling is too small to show the season, so only grown plants follow it. An authored model for the species or
-// its form stands in for the procedural plant once it has loaded.
-export function buildPlant(plant: PlantInput, stage: Stage, foliage: Foliage = 'leaf'): THREE.Object3D {
+// its form stands in for the procedural plant once it has loaded, its fruit kept inside a cloche when one is on.
+export function buildPlant(plant: PlantInput, stage: Stage, foliage: Foliage = 'leaf', sheltered = false): THREE.Object3D {
   const form = isForm(plant.form) ? plant.form : 'bushy_herb'
   const look = plant.look ?? FORM_DEFAULTS[form].look
   const shown = stage === 'seedling' ? 'leaf' : foliage
-  const authored = authoredParts({ ...plant, form }, stage, shown)
+  const authored = authoredParts({ ...plant, form }, stage, shown, sheltered)
   if (authored) return meshes(authored.parts, true, authored.atlas)
   if (isModel(plant.model)) return make(BESPOKE[plant.model], look, stage, `model:${plant.model}`, shown)
   return make(FORM_RECIPES[form], look, stage, `form:${form}`, shown)

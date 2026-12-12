@@ -48,7 +48,7 @@ const SKIES: Record<'storm' | 'clear' | 'clearNight', { sun: SunPhase; weather: 
 }
 
 // The species with authored models, grown in every pot, as the heaviest plants a pot can hold.
-const AUTHORED = ['sweet-cherry', 'lemon', 'okra', 'capsicum', 'chilli', 'banana-pepper', 'baby-brinjal', 'marble-queen-pothos']
+const AUTHORED = ['sweet-cherry', 'lemon', 'okra', 'capsicum', 'chilli', 'banana-pepper', 'baby-brinjal', 'grape-tomato', 'marble-queen-pothos']
 
 // Every decoration placed, each on the same tile whichever of them `placed` keeps, and every cottage upgrade built.
 function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm, homeLevel = base.home.length): FarmOut {

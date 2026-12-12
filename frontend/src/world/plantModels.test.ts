@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
-import { Box3, Color, DataTexture, MathUtils, Mesh, Vector3, type BufferGeometry } from 'three'
+import { Box3, Color, DataTexture, MathUtils, Matrix4, Mesh, Raycaster, Vector3, type BufferGeometry } from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import listed from 'virtual:plant-models'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { potModel } from '../farm/farmLand'
 import { disposeOwned } from '../farm/farmModels'
+import { planFarm } from '../farm/farmPlan'
 import familyPlants from '../test/familyPlants.json'
-import { server } from '../test/handlers'
+import { demoFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { freedUnder } from '../test/resources'
 import { authoredParts, modelArrived, onPlantModel, plantModelFile, plantModelFiles, plantModelReady, plantModelUrls, textureDecoder } from './plantModels'
@@ -17,7 +19,8 @@ import fruitLengths from './plants/fruitLengths.json'
 import { KEPT_LOOKS } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
 import { fruitColor, plantSize } from './plants/stage'
-import { FORMS, FRUIT_SHAPES, type PlantLook } from './types'
+import { only } from './season'
+import { FORMS, FRUIT_SHAPES, MODEL_IDS, type PlantLook } from './types'
 
 beforeEach(() => serveModels('models/plants/'))
 
@@ -292,7 +295,8 @@ describe('authoredParts', () => {
 
 describe('a plant with no model of its own', () => {
   const FAMILY: Partial<Record<string, { key: string; form: string; look: Pick<PlantLook, 'fruit_color' | 'fruit_unripe_color'> }[]>> = families
-  const inputOf = ({ key, model, form, look }: (typeof familyPlants)[number]): PlantInput & { look: PlantLook } => ({
+  type Listed = { key: string; model: string; form: string; look: Omit<Partial<PlantLook>, 'fruit_shape'> & { fruit_shape: string | null } }
+  const inputOf = ({ key, model, form, look }: Listed): PlantInput & { look: PlantLook } => ({
     model,
     form,
     catalogue_key: key,
@@ -324,13 +328,14 @@ describe('a plant with no model of its own', () => {
     expect(own.length ? own.some((folder) => first.startsWith(folder)) : first.startsWith(`models/plants/forms/${plant.form}/`)).toBe(true)
   })
 
-  test('draws the one of its family nearest it in fruit shape and then size, the namesake first', () => {
+  test('draws the one of its family nearest it in fruit size, a fruit of another shape counting further, the namesake first', () => {
     const first = (key: string) => plantModelFiles(named(key), 'blooming', 'leaf')[0]
     expect(first('desi-tomato')).toBe('models/plants/tomato/blooming-fruit.glb')
-    expect(first('yellow-pear-tomato')).toBe('models/plants/roma-tomato/blooming-fruit.glb')
     expect(first('currant-tomato')).toBe('models/plants/tomato-cherry/blooming-fruit.glb')
     expect(first('black-tomato')).toBe('models/plants/tomato/blooming-fruit.glb')
-    expect(first('green-brinjal')).toBe('models/plants/baby-brinjal/blooming-fruit.glb')
+    expect(first('green-brinjal')).toBe('models/plants/brinjal/blooming-fruit.glb')
+    expect(first('round-brinjal')).toBe('models/plants/brinjal/blooming-fruit.glb')
+    expect(first('thai-eggplant')).toBe('models/plants/baby-brinjal/blooming-fruit.glb')
     expect(first('runner-bean')).toBe('models/plants/pole-beans/blooming-fruit.glb')
     expect(first('cowpea')).toBe('models/plants/french-beans/blooming-fruit.glb')
     expect(first('patio-tomato')).toBe('models/plants/forms/low_fruiting_bush/blooming-fruit.glb')
@@ -371,7 +376,7 @@ describe('a plant with no model of its own', () => {
     expect(pairs.some(([mine]) => share(mine).distanceTo(shareOf(fruitColor(pepper.look, 1))) < 0.05)).toBe(true)
   })
 
-  const drawn = (plant: PlantInput) => authoredParts(plant, 'blooming', 'leaf')?.parts ?? []
+  const drawn = (plant: PlantInput, sheltered = false) => authoredParts(plant, 'blooming', 'leaf', sheltered)?.parts ?? []
 
   test.each(peppers)('%s draws its fruit green or its own ripe colour, at the catalogue’s lightness and never clipped', async (key) => {
     serveAll()
@@ -397,21 +402,30 @@ describe('a plant with no model of its own', () => {
     const diameter = (fruit: Vector3[]) => Math.max(...fruit.flatMap((a) => fruit.map((b) => a.distanceTo(b))))
     const lengthOf = (key: string) => Object.entries(fruitLengths).find(([plant]) => plant === key)?.[1]
     const finishOf = (name: string) => ['matte', 'waxy', 'gloss', 'petal'].find((finish) => finish === name.split('-')[1]) ?? 'matte'
-    // The plant as drawn: its height, its leaves' reach and each fruit, found from its model file's fruit meshes, which
-    // are merged per finish in the file's order.
-    const shapeOf = async (plant: PlantInput) => {
+    // Each mesh of the plant's model file as authored and as drawn, found in the drawn parts, which merge the meshes per
+    // finish in the file's order.
+    const piecesOf = async (plant: PlantInput, sheltered = false) => {
       const file = plantModelFile(plant, 'blooming', 'leaf') ?? ''
       const offsets = new Map<string, number>()
-      const shape = { height: 0, leaves: 0, fruits: [] as Vector3[][] }
-      for (const { name, geometry } of await authoredMeshes(file.split('models/plants/')[1])) {
+      return (await authoredMeshes(file.split('models/plants/')[1])).map(({ name, geometry }) => {
         const count = geometry.getAttribute('position').count
         const at = offsets.get(finishOf(name)) ?? 0
         offsets.set(finishOf(name), at + count)
-        const [[, merged]] = drawn(plant).filter(([finish]) => finish === finishOf(name))
-        const all = points(merged, Array.from({ length: count }, (_, i) => at + i))
-        shape.height = Math.max(shape.height, ...all.map(({ y }) => y))
-        if (name.toLowerCase().startsWith('fruit')) shape.fruits.push(...runs(geometry).filter((run) => run.length > 8).map((run) => run.map((i) => all[i])))
-        else if (!name.startsWith('calyx')) shape.leaves = Math.max(shape.leaves, ...all.map(across))
+        const [[, merged]] = drawn(plant, sheltered).filter(([finish]) => finish === finishOf(name))
+        return { name, geometry, shown: points(merged, Array.from({ length: count }, (_, i) => at + i)) }
+      })
+    }
+    const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
+    // The plant as drawn: its height, its leaves' reach and each fruit, with each fruit as authored.
+    const shapeOf = async (plant: PlantInput, sheltered = false) => {
+      const shape = { height: 0, leaves: 0, fruits: [] as Vector3[][], authored: [] as Vector3[][] }
+      for (const { name, geometry, shown } of await piecesOf(plant, sheltered)) {
+        shape.height = Math.max(shape.height, ...shown.map(({ y }) => y))
+        if (isFruit(name)) {
+          const found = runs(geometry).filter((run) => run.length > 8)
+          shape.fruits.push(...found.map((run) => run.map((i) => shown[i])))
+          shape.authored.push(...found.map((run) => points(geometry, run)))
+        } else if (!name.startsWith('calyx')) shape.leaves = Math.max(shape.leaves, ...shown.map(across))
       }
       return shape
     }
@@ -436,7 +450,28 @@ describe('a plant with no model of its own', () => {
       fruits.forEach((fruit, k) => expect(diameter(fruit)).toBeLessThanOrEqual(diameter(namesake.fruits[k]) + 1e-6))
     })
 
-    const sourced = fruiting.filter(({ key }) => lengthOf(key))
+    test.each(fruiting.map((plant) => [plant.key, plant] as const))('%s draws every fruit clear of the soil at the one size', async (_, plant) => {
+      serveAll()
+      const input = inputOf(plant)
+      await plantModelReady(input, 'blooming')
+      const { fruits, authored } = await shapeOf(input)
+      const namesake = Object.entries(families)
+        .find(([model]) => model === plant.model)?.[1]
+        .find(({ key }) => (plantModelFile(input, 'blooming', 'leaf') ?? '').startsWith(`models/plants/${key}/`))?.look
+      const [mine, theirs] = [input.look, { ...input.look, ...namesake }].map((look) => plantSize(look, 'blooming'))
+      const sized = (fruit: Vector3[]) =>
+        fruit.map(({ x, y, z }) => new Vector3((x * mine.spread) / theirs.spread, (y * mine.height) / theirs.height, (z * mine.spread) / theirs.spread))
+      const aloft = fruits.flatMap((fruit, k) => (Math.min(...fruit.map(({ y }) => y)) > 1e-4 ? [k] : []))
+      const ratios = aloft.map((k) => diameter(fruits[k]) / diameter(sized(authored[k])))
+      expect(ratios.length).toBeGreaterThan(0)
+      for (const ratio of ratios) expect(ratio).toBeCloseTo(ratios[0], 3)
+    })
+
+    // The plants with a model of their own that bear fruit.
+    const fruitingOwn = Object.entries(families).flatMap(([model, members]) =>
+      members.filter(({ look }) => look.fruit_shape !== 'none').map(({ key, form, look }) => ({ key, model, form, look })),
+    )
+    const sourced = [...fruiting, ...fruitingOwn].filter(({ key }) => lengthOf(key))
     test.each(sourced.map((plant) => [plant.key, plant] as const))('%s draws its longest fruit at its real length against its height', async (_, plant) => {
       serveAll()
       const input = inputOf(plant)
@@ -457,24 +492,75 @@ describe('a plant with no model of its own', () => {
       for (const i of root.keys()) found.set(find(i), [...(found.get(find(i)) ?? []), i])
       return [...found.values()]
     }
-    const baby = { model: 'brinjal', form: 'low_fruiting_bush', catalogue_key: 'baby-brinjal' }
+    const brinjal = { model: 'brinjal', form: 'low_fruiting_bush', catalogue_key: 'brinjal' }
+    const gap = (fruit: Vector3[], calyx: Vector3[]) => Math.min(...fruit.flatMap((point) => calyx.map((c) => c.distanceTo(point))))
+    // Each fruit's gap to its nearest calyx, on a model with one.
+    const calyxGaps = (pieces: Awaited<ReturnType<typeof piecesOf>>) => {
+      const calyx = pieces.filter(({ name }) => name.startsWith('calyx')).flatMap(({ shown }) => shown)
+      return calyx.length
+        ? pieces
+            .filter(({ name }) => isFruit(name))
+            .flatMap(({ geometry, shown }) => runs(geometry).filter((run) => run.length > 8).map((run) => gap(run.map((i) => shown[i]), calyx)))
+        : []
+    }
 
-    test('a resized fruit stays on its calyx, and nothing else moves or gains a triangle', async () => {
+    test('a resized fruit stays on its calyx, only fruit and calyx move, and nothing gains a triangle', async () => {
       serveAll()
-      const brinjal = named('long-brinjal')
-      await Promise.all([brinjal, baby].map((plant) => plantModelReady(plant, 'blooming')))
-      const [mine, theirs] = [brinjal, baby].map(drawn)
+      const long = named('long-brinjal')
+      await Promise.all([long, brinjal].map((plant) => plantModelReady(plant, 'blooming')))
+      const [mine, theirs] = [long, brinjal].map((plant) => drawn(plant))
       expect(mine.map(([finish, geometry]) => [finish, geometry.index?.count])).toEqual(theirs.map(([finish, geometry]) => [finish, geometry.index?.count]))
-      for (const [k, [finish, geometry]] of mine.entries()) if (finish !== 'gloss') expect(points(geometry)).toEqual(points(theirs[k][1]))
-      const calyx = (await authoredMeshes('baby-brinjal/blooming-fruit.glb')).filter(({ name }) => name === 'calyx-matte').flatMap(({ geometry }) => points(geometry))
-      const gap = (fruit: Vector3[]) => Math.min(...fruit.flatMap((point) => calyx.map((c) => c.distanceTo(point))))
-      const [[[, grown]], [[, authored]]] = [mine, theirs].map((parts) => parts.filter(([finish]) => finish === 'gloss'))
-      const fruits = runs(authored)
+      const [grown, authored] = await Promise.all([long, brinjal].map((plant) => piecesOf(plant)))
+      authored.forEach(({ name, shown }, k) => !isFruit(name) && !name.startsWith('calyx') && expect(grown[k].shown).toEqual(shown))
+      const fruit = authored.findIndex(({ name }) => isFruit(name))
+      const fruits = runs(authored[fruit].geometry)
       expect(fruits.length).toBe(3)
-      for (const fruit of fruits) {
-        expect(diameter(points(grown, fruit))).not.toBeCloseTo(diameter(points(authored, fruit)), 3)
-        expect(gap(points(grown, fruit))).toBeCloseTo(gap(points(authored, fruit)), 4)
-      }
+      for (const run of fruits) expect(diameter(run.map((i) => grown[fruit].shown[i]))).not.toBeCloseTo(diameter(run.map((i) => authored[fruit].shown[i])), 3)
+      calyxGaps(grown).forEach((apart, k) => expect(apart).toBeLessThanOrEqual(calyxGaps(authored)[k] + 1e-4))
+    })
+
+    const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
+    const [planned] = planFarm(demoFarm).pots
+    test.each([...fruiting, ...fruitingOwn].map((plant) => [plant.key, plant] as const))(
+      '%s under a cloche hangs every fruit inside its glass, on its calyx',
+      async (_, plant) => {
+        serveAll()
+        const input = inputOf(plant)
+        await plantModelReady(input, 'blooming')
+        const { fruits } = await shapeOf(input, true)
+        const open = calyxGaps(await piecesOf(input))
+        calyxGaps(await piecesOf(input, true)).forEach((apart, k) => expect(apart).toBeLessThanOrEqual(open[k] + 1e-4))
+        for (const size of ['S', 'M', 'L'] as const) {
+          const pot = potModel({ ...planned, pot: { ...planned.pot, size, sheltered: true, plants: [{ ...planned.pot.plants[0], ...input, model: MODEL_IDS.find((id) => id === input.model) ?? null, form: FORMS.find((id) => id === input.form) ?? 'bushy_herb', stage: 'blooming' }] } }, season)
+          pot.updateMatrixWorld(true)
+          const model = pot.getObjectByName(`plant-${plant.key}`)
+          const glass: Mesh[] = []
+          pot.getObjectByName('cloche')?.traverse((part) => part instanceof Mesh && glass.push(part))
+          const ray = new Raycaster()
+          const outside = fruits.flat().filter((point) => {
+            const at = point.clone().applyMatrix4(model?.matrixWorld ?? new Matrix4())
+            const flat = new Vector3(at.x, 0, at.z)
+            ray.set(new Vector3(0, at.y, 0), flat.clone().normalize())
+            return flat.length() > (ray.intersectObjects(glass)[0]?.distance ?? 0) + 1e-4
+          })
+          expect(outside).toEqual([])
+          disposeOwned(pot)
+        }
+      },
+    )
+
+    test('baby brinjal bears small fruit in clusters, and grape and yellow pear tomatoes full trusses', async () => {
+      serveAll()
+      const plants = ['baby-brinjal', 'grape-tomato', 'yellow-pear-tomato'].map((key) => inputOf(fruitingOwn.find((plant) => plant.key === key) ?? fruitingOwn[0]))
+      await Promise.all(plants.map((plant) => plantModelReady(plant, 'blooming')))
+      const [baby, grape, pear] = await Promise.all(plants.map((plant) => shapeOf(plant)))
+      const centre = (fruit: Vector3[]) => fruit.reduce((sum, point) => sum.add(point), new Vector3()).divideScalar(fruit.length)
+      const nearest = (fruits: Vector3[][]) =>
+        fruits.map((fruit) => Math.min(...fruits.filter((other) => other !== fruit).map((other) => centre(fruit).distanceTo(centre(other)))) / diameter(fruit))
+      expect(baby.fruits.length).toBeGreaterThanOrEqual(12)
+      for (const apart of nearest(baby.fruits)) expect(apart).toBeLessThan(1.5)
+      expect(grape.fruits.length).toBeGreaterThanOrEqual(60)
+      expect(pear.fruits.length).toBeGreaterThanOrEqual(40)
     })
   })
 

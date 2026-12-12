@@ -233,7 +233,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
   pot.plants.forEach((plant, i) => {
-    const model = buildPlant(plant, plant.stage, foliageFor(plant, season))
+    const model = buildPlant(plant, plant.stage, foliageFor(plant, season), pot.sheltered)
     model.name = `plant-${plant.catalogue_key}`
     const casters: THREE.Mesh[] = []
     model.traverse((part) => part instanceof THREE.Mesh && part.castShadow && casters.push(part))
