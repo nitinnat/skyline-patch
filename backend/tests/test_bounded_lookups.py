@@ -5,15 +5,16 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
+from app.catalogue.lookup import notes
 from app.deps import get_http
 from app.farm.schemas import MAX_SPOTS
 from app.gate import MAX_JSON_BYTES
 from app.main import app
 from app.outside import CALLS_A_MINUTE, KEEP_FOR, KEPT, WIKIPEDIA, Budget, Lookups
 from tests.conftest import DEFAULT_NOW
-from tests.fakes import HANDLERS, WEATHER_HOST, WIKIPEDIA_HOST, open_meteo, refuse, wikipedia
-from tests.test_lookup import ONLINE_PICK
+from tests.fakes import HANDLERS, WEATHER_HOST, WIKIPEDIA_ANSWER, WIKIPEDIA_HOST, open_meteo, refuse, wikipedia
 from tests.photos import PNG
+from tests.test_lookup import BASIL_NOTES, ONLINE_PICK, fake_client
 from tests.test_weather_now import CURRENT
 
 SEARCHES = ["/api/geocode", "/api/plant-search"]
@@ -199,6 +200,17 @@ async def test_a_failed_summary_is_asked_again(client, asked, pot, monkeypatch):
     await client.post(f"/api/pots/{pot.id}/plants", json=ONLINE_PICK)
 
     assert asked.count(WIKIPEDIA_HOST) == 2
+
+
+async def test_an_oddly_cased_name_does_not_spoil_the_kept_summary():
+    def wikipedia_titles_in_sentence_case(request: httpx.Request) -> httpx.Response:
+        title = request.url.path.rsplit("/", 1)[-1]
+        found = title[1:] == title[1:].lower()
+        return httpx.Response(200, json=WIKIPEDIA_ANSWER if found else {**WIKIPEDIA_ANSWER, "type": "disambiguation"})
+
+    async with fake_client(wikipedia_titles_in_sentence_case) as client:
+        await notes("Ocimum BASILICUM", client, DEFAULT_NOW)
+        assert await notes("Ocimum basilicum", client, DEFAULT_NOW) == BASIL_NOTES
 
 
 async def test_a_plant_added_past_wikipedias_budget_is_added_without_notes(client, asked, pot, caplog):

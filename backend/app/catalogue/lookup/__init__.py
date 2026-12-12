@@ -42,7 +42,7 @@ async def notes(scientific_name: str, client: httpx.AsyncClient, now: datetime) 
     added."""
     key = species_key(scientific_name)
     try:
-        return await NOTES.answer(key, now, lambda: fetch_summary(scientific_name, client))
+        return await NOTES.answer(key, now, lambda: fetch_summary(key, client))
     except HTTPException:
         logger.info("[lookup] Wikipedia budget spent, species=%s added without notes", key)
     except (httpx.HTTPError, ValueError, TimeoutError) as exc:
