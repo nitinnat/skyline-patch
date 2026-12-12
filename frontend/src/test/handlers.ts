@@ -6,6 +6,7 @@ import type {
   CodeLeft,
   Decoration,
   Furniture,
+  Harvests,
   LandBought,
   Landscaped,
   PickedOut,
@@ -34,6 +35,7 @@ import type {
   Place,
   PotPhotoOut,
   Sowing,
+  Stage,
   SymptomOut,
   ProfileSummary,
   TodayOut,
@@ -972,6 +974,53 @@ export const demoPostcards: Postcard[] = [
   { id: 2, season: 'autumn', year: 2026, kind: 'season', caption: null, created_at: '2026-09-01T15:00:00Z', photo_url: '/media/b.webp' },
 ]
 
+const harvested = (profile: ProfileSummary, id: number, name: string, stage: Stage) => ({ ...profile, id, name, variety: null, stage })
+
+// Two years of harvests: a bed of radishes harvested whole and a pot of basil cleared the next year, among plants
+// still growing.
+export const demoHarvests: Harvests = {
+  years: [
+    {
+      year: 2026,
+      plants: 3,
+      harvests: 7,
+      first: { name: 'Basil', day: '2026-04-28' },
+      seasons: [
+        {
+          season: 'summer',
+          start: '2026-06-01',
+          plants: [
+            { plant: harvested(tomato, 2, 'Tomato', 'blooming'), place: 'Front yard', removed: null, count: 1, first_on: '2026-06-12', last_on: '2026-06-12' },
+          ],
+        },
+        {
+          season: 'spring',
+          start: '2026-03-01',
+          plants: [
+            { plant: harvested(basil, 1, 'Basil', 'growing'), place: 'Front yard', removed: null, count: 4, first_on: '2026-04-28', last_on: '2026-05-30' },
+            { plant: harvested(basil, 90, 'Radish', 'growing'), place: 'Vegetable bed', removed: { on: '2026-05-12', how: 'harvested' }, count: 2, first_on: '2026-04-30', last_on: '2026-05-12' },
+          ],
+        },
+      ],
+    },
+    {
+      year: 2025,
+      plants: 1,
+      harvests: 3,
+      first: { name: 'Sweet basil', day: '2025-09-20' },
+      seasons: [
+        {
+          season: 'autumn',
+          start: '2025-09-01',
+          plants: [
+            { plant: harvested(basil, 91, 'Sweet basil', 'growing'), place: 'Balcony', removed: { on: '2026-01-08', how: 'cleared' }, count: 3, first_on: '2025-09-20', last_on: '2025-10-12' },
+          ],
+        },
+      ],
+    },
+  ],
+}
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -1036,6 +1085,7 @@ export const handlers = [
   http.post('/api/wrap-up/seen', noContent),
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
+  http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 } satisfies UpgradeHomeOut)),

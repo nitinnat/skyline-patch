@@ -15,7 +15,7 @@ import { PhotoInput } from './PhotoInput'
 
 const TILTS = [-2, 1.5, -1, 2.5, -1.5, 1]
 
-const onDay = (day: string, options: Intl.DateTimeFormatOptions) =>
+export const onDay = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
 const dayWords = (day: string) => onDay(day, { month: 'short', day: 'numeric', year: 'numeric' })
 
