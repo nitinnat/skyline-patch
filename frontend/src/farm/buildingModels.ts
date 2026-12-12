@@ -11,7 +11,7 @@ import { shadowChild } from './slim'
 const AUTHORED = ['shed', 'shop', 'cottage']
 
 // The parts of a model that light up in the evening, each named for the node it is in.
-const LIT = ['Window', 'Lamp', 'Lantern'] as const
+export const LIT = ['Window', 'Lamp', 'Lantern'] as const
 
 // A building as its file names it: the painted `Body`, the plain `Shadow` hull it casts its shadow from, every part by
 // its node's name (those two, its lit glass and the cottage's upgrades), the `Sign` plate its name is painted over and

@@ -2,13 +2,14 @@ import { MeshoptSimplifier } from 'meshoptimizer'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { FarmBed, FarmOut, FarmPlant } from '../api/types'
+import type { FarmBed, FarmOut, FarmPlant, Stage } from '../api/types'
 import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
 import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor, shelterPlant } from '../world'
 import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
+import { keep } from '../world/shared'
 import { plantModelFile, plantModelReady } from '../world/plantModels'
 import type { PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
@@ -170,35 +171,6 @@ function cropAt({ x, z, room, yaw }: CropSpot, width: number, { w, h }: Size, ma
   return matrix.compose(at, turn.setFromAxisAngle(UP, yaw), new THREE.Vector3(scale, scale, scale))
 }
 
-// The leafy crops the Shop pictures its beds sown with, one plant to a square.
-const SHOWN: PlantInput[] = ['lettuce', 'kale', 'swiss-chard', 'beetroot'].map((catalogue_key) => ({ catalogue_key, model: null, form: 'bushy_herb' }))
-export const showcaseReady = () => Promise.all(SHOWN.map((plant) => plantModelReady(plant, 'growing')))
-
-// A bed as the Shop pictures it: its frame sown in blocks of one crop each, a quarter of its shorter side a block, with
-// the front row of blocks left bare to show the soil and lattice. Its crops are drawn from shared parts.
-export function bedShowcase(size: Size) {
-  const group = bedGhost(size)
-  const block = Math.max(1, Math.min(size.w, size.h) / 4)
-  const widths = SHOWN.map((plant) => {
-    const model = buildPlant(plant, 'growing')
-    const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
-    letGo(model)
-    return size
-  })
-  for (let j = 0; j < size.h / block - 1; j++)
-    for (let i = 0; i < size.w / block; i++) {
-      const k = (i + 2 * j) % SHOWN.length
-      const planting = { plant_id: k * 97 + i * 13 + j, x: i * block, y: j * block, w: block, h: block, count: block * block }
-      for (const spot of cropSpots(planting)) {
-        const plant = buildPlant(SHOWN[k], 'growing')
-        plant.applyMatrix4(cropAt(spot, Math.max(widths[k].x, widths[k].z), size, new THREE.Matrix4()))
-        plant.position.y += SOIL_Y
-        group.add(plant)
-      }
-    }
-  return group
-}
-
 interface Crop {
   parts: Map<Finish, THREE.BufferGeometry>
   width: number
@@ -239,8 +211,8 @@ function simplified(source: THREE.BufferGeometry, triangles: number) {
 }
 
 // One plant of a crop at a stage, as one geometry per finish in its own space, simplified to `triangles`.
-function buildCrop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, triangles: number): Crop {
-  const model = buildPlant(plant, plant.stage, foliage)
+function buildCrop(plant: PlantInput, stage: Stage, foliage: ReturnType<typeof foliageFor>, triangles: number): Crop {
+  const model = buildPlant(plant, stage, foliage)
   model.updateMatrixWorld(true)
   const pieces = new Map<Finish, THREE.BufferGeometry[]>()
   let total = 0
@@ -270,6 +242,65 @@ function buildCrop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, tri
 
 // A power of two, so plantings of a size share their simplified crops.
 const shareOf = (plants: number) => 2 ** Math.round(Math.log2(THREE.MathUtils.clamp(BED_TRIANGLES / Math.max(plants, 1), FEWEST, MOST)))
+
+// Every plant of each crop at its spots, merged into one geometry per finish in the frame of a bed of `size`, at soil level.
+function sow(sown: { crop: Crop; spots: CropSpot[] }[], size: Size) {
+  const lists = new Map<Finish, THREE.BufferGeometry[]>()
+  const matrix = new THREE.Matrix4()
+  for (const { crop, spots } of sown)
+    for (const spot of spots) {
+      cropAt(spot, crop.width, size, matrix)
+      for (const [finish, geometry] of crop.parts) lists.set(finish, [...(lists.get(finish) ?? []), geometry.clone().applyMatrix4(matrix)])
+    }
+  return new Map(
+    [...lists].map(([finish, list]) => {
+      const merged = mergeGeometries(list)
+      list.forEach((geometry) => geometry.dispose())
+      return [finish, merged] as const
+    }),
+  )
+}
+
+// The leafy crops the Shop pictures its beds sown with, one plant to a square.
+const SHOWN: PlantInput[] = ['lettuce', 'kale', 'swiss-chard', 'beetroot'].map((catalogue_key) => ({ catalogue_key, model: null, form: 'bushy_herb' }))
+export const showcaseReady = () => Promise.all(SHOWN.map((plant) => plantModelReady(plant, 'growing')))
+// What a block's plants are sown from, so no two blocks have the same give in their rows.
+const SEED = { crop: 97, column: 13, row: 1 }
+const showcases = new Map<string, Map<Finish, THREE.BufferGeometry>>()
+
+// The crops of a bed as the Shop pictures it, sown in blocks of one crop each, a quarter of its shorter side a block,
+// with the front row of blocks left bare to show the soil and lattice. Made once for each size and kept for the page.
+function showcaseCrops(size: Size) {
+  const key = `${size.w}x${size.h}`
+  let found = showcases.get(key)
+  if (!found) {
+    const block = Math.max(1, Math.min(size.w, size.h) / 4)
+    const blocks: { k: number; spots: CropSpot[] }[] = []
+    for (let j = 0; j < size.h / block - 1; j++)
+      for (let i = 0; i < size.w / block; i++) {
+        const k = (i + 2 * j) % SHOWN.length
+        const plant_id = k * SEED.crop + i * SEED.column + j * SEED.row
+        blocks.push({ k, spots: cropSpots({ plant_id, x: i * block, y: j * block, w: block, h: block, count: block * block }) })
+      }
+    const share = shareOf(blocks.reduce((sum, { spots }) => sum + spots.length, 0))
+    const crops = SHOWN.map((plant) => buildCrop(plant, 'growing', 'leaf', share))
+    found = sow(blocks.map(({ k, spots }) => ({ crop: crops[k], spots })), size)
+    for (const { parts } of crops) parts.forEach((geometry) => geometry.dispose())
+    found.forEach(keep)
+    showcases.set(key, found)
+  }
+  return found
+}
+
+// A bed as the Shop pictures it, its frame sown in blocks of leafy crops, drawn from shared parts.
+export function bedShowcase(size: Size) {
+  const group = bedGhost(size)
+  const crops = new THREE.Group()
+  crops.position.y = SOIL_Y
+  for (const [finish, geometry] of showcaseCrops(size)) crops.add(new THREE.Mesh(geometry, finishMaterial(finish)))
+  group.add(crops)
+  return group
+}
 
 // The farm's vegetable beds, each the model of its pot: frame, soil and lattice, and every planting as rows of its crop
 // at the stage it was last confirmed. A bed's crops are merged into one mesh per plant finish, so a bed is a handful of
@@ -346,21 +377,12 @@ export class BedModels {
     body.add(frame)
     body.userData.frame = frame
     if (!this.warmed) body.add(this.speck(frame))
-    const lists = new Map<Finish, THREE.BufferGeometry[]>()
-    const matrix = new THREE.Matrix4()
-    for (const { planting, plant, foliage } of shown) {
-      const crop = this.crop(plant, foliage, share)
-      for (const spot of cropSpots(planting)) {
-        cropAt(spot, crop.width, bed, matrix)
-        for (const [finish, geometry] of crop.parts) lists.set(finish, [...(lists.get(finish) ?? []), geometry.clone().applyMatrix4(matrix)])
-      }
-    }
     const crops = new THREE.Group()
     crops.position.y = SOIL_Y
     crops.name = 'bed-crops'
-    for (const [finish, list] of lists) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), finishMaterial(finish))
-      list.forEach((geometry) => geometry.dispose())
+    const sown = shown.map(({ planting, plant, foliage }) => ({ crop: this.crop(plant, foliage, share), spots: cropSpots(planting) }))
+    for (const [finish, geometry] of sow(sown, bed)) {
+      const mesh = new THREE.Mesh(geometry, finishMaterial(finish))
       mesh.receiveShadow = true
       crops.add(mesh)
     }
@@ -388,7 +410,7 @@ export class BedModels {
     this.usedCrops.add(key)
     let crop = this.crops.get(key)
     if (!crop) {
-      crop = buildCrop(plant, foliage, share)
+      crop = buildCrop(plant, plant.stage, foliage, share)
       this.crops.set(key, crop)
     }
     return crop
