@@ -8,6 +8,7 @@ import { bridge } from './bridge'
 import { centre } from './farmPlan'
 import { shortestTurn } from './follow'
 import { arrival, type Direction, DIRECTIONS, directionTo, findPath, type Interaction, interactionAt, type Point, surfaceAt } from './grid'
+import { outline, shadowChild, VIEW_ERROR } from './slim'
 
 // Seconds a step takes: a stroll by keys and on quest visits, a hurry to whatever a tap opened.
 export const STEP_S = { stroll: 0.2, hurry: 0.12 }
@@ -21,6 +22,23 @@ export const legStep = (route: Point[]) =>
   route.length * STEP_S.stroll > ROUND_LEG_S ? Math.min(STEP_S.hurry, ROUND_LEG_S / route.length) : STEP_S.stroll
 const HERO_SCALE = 1.45
 export const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
+
+// He casts his shadow from each part's outline, riding the part through every pose: within the view's error of the
+// part itself, so the shadow keeps its shape at the closest zoom, from a tenth of the triangles.
+const outlines = new Map<string, THREE.BufferGeometry>()
+function castOutlines(hero: THREE.Object3D) {
+  hero.updateMatrixWorld()
+  const casters: THREE.Mesh[] = []
+  hero.traverse((part) => part instanceof THREE.Mesh && part.castShadow && casters.push(part))
+  const size = new THREE.Vector3()
+  for (const mesh of casters) {
+    const error = VIEW_ERROR / Math.max(...mesh.getWorldScale(size).toArray())
+    const key = `${mesh.geometry.uuid} ${error}`
+    let shape = outlines.get(key)
+    if (!shape) outlines.set(key, (shape = outline(mesh.geometry, error)))
+    shadowChild(mesh, shape)
+  }
+}
 
 // The tiles he walks: the farm's, or a building's floor inside.
 export interface Ground<I> {
@@ -77,6 +95,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
       (hero) => {
         if (this.gone) return
         hero.object.scale.setScalar(HERO_SCALE)
+        castOutlines(hero.object)
         hero.play(this.pose)
         this.body.add(hero.object)
         this.hero = hero
