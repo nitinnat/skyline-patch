@@ -114,6 +114,10 @@ test.each([
   ['laptop', 2, 1440, 900],
   ['laptop', 3, 1440, 900],
   ['laptop', 4, 1440, 900],
+  ['phone', 0, 390, 844],
+  ['phone', 1, 390, 844],
+  ['phone', 2, 390, 844],
+  ['phone', 3, 390, 844],
   ['phone', 4, 390, 844],
 ] as const)('the cottage furnished in every room stays inside its draw budget on a %s at home level %i, at night in a storm', async (_size, level, width, height) => {
   const { calls, triangles } = await measure(width, height, level, NIGHT, STORM, true)
