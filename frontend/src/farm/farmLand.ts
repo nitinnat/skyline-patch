@@ -3,7 +3,9 @@ import type { FarmOut, Yard } from '../api/types'
 import { treeLook, type WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, setPlantSway, soilHeight } from '../world'
+import { plantModelFiles } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
+import { keep } from '../world/shared'
 import { cottage, type HomeLook } from './cottage'
 import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING, TREE } from './farmModels'
 import {
@@ -22,8 +24,8 @@ import { buildDecal, buildScenery, saleMarker } from './wildLand'
 
 const MARKER_SCALE = 1.25
 const POT_FILL = 1.22
-const HIT = new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8)
-const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
+const HIT = keep(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8))
+const HIDDEN = keep(new THREE.MeshBasicMaterial({ visible: false }))
 
 const matrix = new THREE.Matrix4()
 const turnQuaternion = new THREE.Quaternion()
@@ -269,6 +271,10 @@ export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D
   })
   shadows.instanceMatrix.needsUpdate = true
 }
+
+// Whether a pot is drawn from the plant model in the file at `url`, so the farm is drawn again once it has loaded.
+export const drawnFrom = (pots: PlannedPot[], season: SeasonNow, url: string) =>
+  pots.some(({ pot }) => pot.plants.some((plant) => plantModelFiles(plant, plant.stage, foliageFor(plant, season)).includes(url)))
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const group = Object.assign(new THREE.Group(), { name: `pot-${pot.id}` })

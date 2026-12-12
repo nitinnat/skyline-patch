@@ -3,6 +3,7 @@ import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import { bridge } from '../farm/bridge'
 import { demoFarm, demoGreenhouseFarm, demoWeatherNow } from '../test/handlers'
+import { drawnFreed, freedUnder } from '../test/resources'
 import type { Stage } from '../world'
 import { InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
@@ -490,6 +491,39 @@ test('disposing frees everything it built and leaves only the stage light behind
 
   expect(stage.scene.children.map((part) => part.type)).toEqual(['DirectionalLight'])
   expect(freed.every((spy) => spy.mock.calls.length === 1)).toBe(true)
+})
+
+test('placing furniture in a room with pots frees nothing the room still draws', () => {
+  const farm = structuredClone(demoFarm)
+  const { scene, stage } = mount(farm)
+  const freed = freedUnder(stage.scene)
+
+  scene.setFarm({ ...farm, furniture: [...farm.furniture, { id: 9, item_key: 'side_table', interior: 'cottage', x: 0, y: 2, turns: 0 }] })
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, freed)).toEqual([])
+})
+
+test('a home upgrade built while inside frees nothing the room still draws', () => {
+  const farm = { ...structuredClone(demoFarm), home_level: 2 }
+  const { scene, stage } = mount(farm)
+  const freed = freedUnder(stage.scene)
+
+  scene.setFarm({ ...farm, home_level: 3 })
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, freed)).toEqual([])
+})
+
+test('leaving frees nothing the next room draws its pots and plants with', () => {
+  const { scene, stage } = mount()
+  const freed = freedUnder(stage.scene)
+
+  scene.dispose()
+  scenes.splice(0)
+
+  expect(freed.size).toBeGreaterThan(0)
+  expect(drawnFreed(mount().stage.scene, freed)).toEqual([])
 })
 
 const screenOf = (stage: Stage, x: number, y: number, z: number) => {

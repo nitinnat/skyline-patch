@@ -9,6 +9,8 @@ import App from '../App'
 import { demoGarden, demoPlaces, fictionalTown, server } from '../test/handlers'
 
 const world = vi.hoisted(() => ({ heroes: [] as unknown[] }))
+const plantThumb = vi.hoisted(() => vi.fn((_plants: { stage: string }[], ..._rest: unknown[]) => null))
+vi.mock('../components/plantThumbs', () => ({ plantThumb }))
 
 const drawn = () => screen.getByTestId('preview').querySelector('svg')?.getAttribute('aria-label')
 
@@ -314,7 +316,10 @@ test('a room takes its plants from the catalogue in Setup, since it is not a yar
   expect(screen.queryByRole('button', { name: 'Add plants to Front yard' })).not.toBeInTheDocument()
   await user.click(await screen.findByRole('button', { name: 'Add plants to Living room' }))
   await user.type(screen.getByRole('searchbox', { name: 'Search plants' }), 'tulsi')
-  await user.click(await screen.findByRole('button', { name: /Tulsi/ }))
+  const tulsi = await screen.findByRole('button', { name: /Tulsi/ })
+  await waitFor(() => expect(plantThumb).toHaveBeenCalledWith([expect.objectContaining({ catalogue_key: 'tulsi' })], null, undefined, { season: undefined, snug: true }))
+  expect(plantThumb.mock.calls.every(([[plant]]) => plant.stage === 'blooming')).toBe(true)
+  await user.click(tulsi)
   await user.click(screen.getByRole('button', { name: 'Place 1 plant' }))
 
   expect(await screen.findByText('Plants added to Living room.')).toBeInTheDocument()

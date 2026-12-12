@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { WeatherNow } from '../api/types'
 import { countDraws } from '../test/drawCount'
 import { demoFarm, demoWeatherNow, fullTrays, server } from '../test/handlers'
+import { serveModels } from '../test/models'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
 import { createLightRig, lightFor } from '../world/light'
@@ -14,6 +15,8 @@ import { INDOOR_LIGHT, InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
 import { SHELF_SLOTS } from './shed'
+
+beforeEach(() => serveModels('models/hero/'))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
