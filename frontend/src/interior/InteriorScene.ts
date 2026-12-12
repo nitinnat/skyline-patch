@@ -452,8 +452,8 @@ export class InteriorScene {
     if (hit) this.placer.follow({ x: hit.x, y: hit.z })
   }
 
-  drop() {
-    this.placer.drop()
+  drop(commit: boolean) {
+    this.placer.drop(commit)
   }
 
   setWeather(now: WeatherNow) {
@@ -751,13 +751,13 @@ export function startInterior(
     }
     scene.drag(event.clientX, event.clientY)
   }
-  // A lifted pointer taps or puts down what it dragged. A cancelled one never taps, and what it dragged goes down where
-  // it last fitted, or back.
+  // A lifted pointer taps or puts down what it dragged. A cancelled one, or one whose capture was lost without an end,
+  // never taps, and what it dragged goes back.
   const end = (event: PointerEvent, lifted: boolean) => {
     const current = gesture
     if (current.kind === 'idle' || current.id !== event.pointerId) return
     gesture = IDLE
-    if (current.kind === 'drag') return scene.drop()
+    if (current.kind === 'drag') return scene.drop(lifted)
     if (lifted && isTap(event.clientX - current.x, event.clientY - current.y, event.timeStamp - current.at)) scene.tap(event.clientX, event.clientY)
   }
   const keys = walkKeys(scene)
@@ -768,6 +768,7 @@ export function startInterior(
   canvas.addEventListener('pointermove', move, { signal })
   canvas.addEventListener('pointerup', (event) => end(event, true), { signal })
   canvas.addEventListener('pointercancel', (event) => end(event, false), { signal })
+  canvas.addEventListener('lostpointercapture', (event) => end(event, false), { signal })
   canvas.addEventListener('contextmenu', menu, { signal })
   window.addEventListener('keydown', keys.down)
   window.addEventListener('keyup', keys.up)

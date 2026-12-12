@@ -612,7 +612,7 @@ test('while placing, only a press on the preview drags it; a press elsewhere lea
   expect(scene.grab(...screenOf(stage, 1.5, 0, 5.5))).toBe(false)
   expect(scene.grab(...screenOf(stage, 4.5, 0, 3))).toBe(true)
   scene.drag(...screenOf(stage, 5.5, 0, 3))
-  scene.drop()
+  scene.drop(true)
 
   expect(aims).toHaveBeenLastCalledWith({ at: { x: 5, y: 2, turns: 1 }, fits: true })
 })
@@ -641,7 +641,7 @@ test('arranging, a piece dragged to free floor asks to be saved there, and one l
 
   expect(scene.grab(...screenOf(stage, 2.5, 0.4, 3.5))).toBe(true)
   scene.drag(...screenOf(stage, 5.5, 0, 2.5))
-  scene.drop()
+  scene.drop(true)
   expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
 
   scene.setFarm({ ...structuredClone(demoFarm), furniture: demoFarm.furniture.map((f) => (f.id === 1 ? { ...f, x: 5, y: 2 } : f)) })
@@ -649,7 +649,7 @@ test('arranging, a piece dragged to free floor asks to be saved there, and one l
   expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(true)
   scene.drag(...screenOf(stage, 6.5, 0, 2.5))
   scene.drag(...screenOf(stage, 5.5, 0, 2.5))
-  scene.drop()
+  scene.drop(true)
   run(scene, 2)
   expect(drops).toHaveBeenCalledOnce()
   expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(true)
@@ -1021,34 +1021,23 @@ test('a cancelled touch ends the drag of a preview, and its later moves no longe
   expect(aims).toHaveBeenLastCalledWith({ at: { x: 5, y: 2, turns: 1 }, fits: true })
 })
 
-test('arranging, a cancelled touch puts the piece down where it last fitted, and its later moves no longer carry it', () => {
-  const { stage, finger, run } = start({ arranging: true })
-  const drops = dropsHeard()
-  run(1)
-  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
-  finger('pointermove', screenOf(stage, 5.5, 0, 2.5))
+test.each(['pointercancel', 'lostpointercapture'])(
+  'arranging, a drag ended by %s puts the piece back unsaved, and the next finger can pick it up again',
+  (ending) => {
+    const { stage, finger, run } = start({ arranging: true })
+    const drops = dropsHeard()
+    run(1)
+    finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
+    finger('pointermove', screenOf(stage, 5.5, 0, 2.5))
 
-  finger('pointercancel', screenOf(stage, 5.5, 0, 2.5))
-  finger('pointermove', screenOf(stage, 6.5, 0, 2.5))
-  finger('pointerup', screenOf(stage, 6.5, 0, 2.5))
+    finger(ending, screenOf(stage, 5.5, 0, 2.5))
+    finger('pointermove', screenOf(stage, 6.5, 0, 2.5))
+    run(2)
+    expect(drops).not.toHaveBeenCalled()
 
-  expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
-})
-
-test('arranging, a touch cancelled over the spot a piece came from puts it back, free to be picked up again', () => {
-  const { stage, finger, run } = start({ arranging: true })
-  const drops = dropsHeard()
-  run(1)
-  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5))
-  finger('pointermove', screenOf(stage, 5.5, 0, 2.5))
-  finger('pointermove', screenOf(stage, 2.5, 0, 3.5))
-
-  finger('pointercancel', screenOf(stage, 2.5, 0, 3.5))
-  run(2)
-  expect(drops).not.toHaveBeenCalled()
-
-  finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5), 2)
-  finger('pointermove', screenOf(stage, 5.5, 0, 2.5), 2)
-  finger('pointerup', screenOf(stage, 5.5, 0, 2.5), 2)
-  expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
-})
+    finger('pointerdown', screenOf(stage, 2.5, 0.4, 3.5), 2)
+    finger('pointermove', screenOf(stage, 5.5, 0, 2.5), 2)
+    finger('pointerup', screenOf(stage, 5.5, 0, 2.5), 2)
+    expect(drops).toHaveBeenCalledExactlyOnceWith({ id: 1, at: { x: 5, y: 2, turns: 1 } })
+  },
+)

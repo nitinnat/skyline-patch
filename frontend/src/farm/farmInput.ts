@@ -95,25 +95,33 @@ export const forInteract = (event: KeyboardEvent) =>
 export function walkKeys(hero: Pick<Surface, 'press' | 'release'>) {
   const held = new Map<string, Direction>()
   const idOf = (event: KeyboardEvent) => event.code || keyName(event.key)
+  const letGo = (id: string) => {
+    const key = held.get(id)
+    if (!key) return
+    held.delete(id)
+    if (![...held.values()].includes(key)) hero.release(key)
+  }
+  // A window that loses focus never hears its keys let go, and on a Mac neither does one whose key is let go while
+  // Cmd is down.
+  const letGoAll = () => {
+    held.clear()
+    hero.release()
+  }
   return {
     down(event: KeyboardEvent) {
       const key = keyOf(event)
       if (!key || !forHero(event)) return
       event.preventDefault()
-      held.set(idOf(event), key)
+      const id = idOf(event)
+      if (held.get(id) !== key) letGo(id)
+      held.set(id, key)
       hero.press(key)
     },
     up(event: KeyboardEvent) {
-      const key = held.get(idOf(event))
-      if (!key) return
-      held.delete(idOf(event))
-      if (![...held.values()].includes(key)) hero.release(key)
+      if (event.key === 'Meta') letGoAll()
+      else letGo(idOf(event))
     },
-    // A window that loses focus never hears its keys let go.
-    blur() {
-      held.clear()
-      hero.release()
-    },
+    blur: letGoAll,
   }
 }
 
