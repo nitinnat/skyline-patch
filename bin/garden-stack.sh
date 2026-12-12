@@ -47,6 +47,23 @@ dc() {
   (cd "$root" && "${compose[@]}" "$@")
 }
 
+# Runs a command in a one-off backend container, which mounts the photos whether the backend is running or not.
+in_media() {
+  dc run --rm --no-deps -T backend "$@"
+}
+
+# Holds a lock for as long as the script runs, so no two of bin/backup and bin/restore act on one project at once. The
+# kernel drops it when the script ends, however it ends. "inherited" takes the one the calling script holds on file
+# descriptor 9, for the backups bin/restore runs.
+lock_stack() {
+  if [[ $1 != inherited ]]; then
+    mkdir -p "$backup_dir"
+    exec 9>>"$backup_dir/.$project.lock"
+  fi
+  perl -MFcntl=:flock -e 'open(LOCK, ">&=9") && flock(LOCK, LOCK_EX | LOCK_NB) or exit 1' 2>/dev/null ||
+    die "Refused: another bin/backup or bin/restore is running on $project. Nothing was changed."
+}
+
 sql() {
   dc exec -T -e PGOPTIONS=--client-min-messages=warning postgres psql -U garden -d "${2:-garden}" -v ON_ERROR_STOP=1 -Atqc "$1"
 }
@@ -72,7 +89,7 @@ read_photo_count() {
 # that stay inside it: a link named like a photo would be followed when the game serves it. The names a restore
 # works under (.incoming, .outgoing) are refused too, since unpacking one would pass for an unfinished restore.
 media_tar_files() {
-  dc exec -T backend python -c '
+  in_media python -c '
 import sys, tarfile
 
 files = 0
@@ -89,8 +106,10 @@ sha256() {
   shasum -a 256 "$1" | cut -d' ' -f1
 }
 
+# The probe's errors are dropped inside a subshell: a trap that fires during a redirected command runs with the
+# redirection in place, and bin/restore's EXIT trap would then say nothing.
 backend_healthy() {
-  dc exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)" 2>/dev/null
+  (dc exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)" 2>/dev/null)
 }
 
 wait_for_backend() {
