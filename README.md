@@ -55,7 +55,7 @@ The CA lasts ten years, and the backend logs a warning six months before it ends
 
 ## Back up and restore
 
-The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. `bin/backup` needs the game's database running and `bin/restore` the whole game; both need `jq` and `perl` on the laptop. Nothing is uploaded anywhere. Only one of them runs at a time on a project: a second one refuses with "another bin/backup or bin/restore is running", and the lock goes away with the first however it ends.
+The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. `bin/backup` needs the game's database running and `bin/restore` the whole game; both need `jq` and `perl` on the laptop. Nothing is uploaded anywhere. Only one of them runs at a time on a project: a second one refuses with "another bin/backup or bin/restore is running", and the lock goes away with the first however it ends. The lock is in `backups/` in this folder even when `GARDEN_BACKUP_DIR` points elsewhere, so runs that write to different folders still take turns.
 
 Both act on the game's own Compose project, the one `docker compose up` starts from this folder, and say so first: `Target: Compose project ..., database garden, volumes ...`. They stop before doing anything if that project's containers do not hold the volumes of that name.
 
@@ -82,18 +82,18 @@ To rehearse, add `--dev` to either command: it then acts on the development stac
 
 ### If a restore fails
 
-Before the swap, a failure changes nothing. If the restore cannot even clear away the copy it was loading, it says so; that copy is not part of the garden, and the next `bin/restore` clears it. After the swap, for example when the backend cannot start on the restored garden, `bin/restore` puts the garden from before back by itself. Ctrl-C, closing the terminal or `kill` does not stop that step: it runs the step that was cut short again and carries on. Let it finish; it ends with "The garden is as it was before the restore".
+Before the swap, a failure changes nothing. If the restore cannot even clear away the copy it was loading, it says so; that copy is not part of the garden, and the next `bin/restore` clears it. After the swap, for example when the backend cannot start on the restored garden, `bin/restore` puts the garden from before back by itself. Ctrl-C, closing the terminal or `kill` does not stop that step: it runs the step that was cut short again and carries on. Let it finish; it ends with "The garden is as it was before the restore". It moves nothing while another `docker compose run` container of the game is running, such as a shell left open, and names the ones it waits for. If any is still running after three minutes, it gives up with "Gave up waiting for the one-off containers ...", which names them, and moves nothing.
 
-If it could not finish (the laptop went down mid-restore, or it printed "PUTTING THE GARDEN BACK DID NOT FINISH"), nothing from before has been deleted. Start Docker, run `docker compose up -d postgres`, then run the same `bin/restore` command again. Before it reads the archive, and whether the game is running or not, it refuses with one of these:
+If it could not finish (the laptop went down mid-restore, or it printed "PUTTING THE GARDEN BACK DID NOT FINISH"), nothing from before has been deleted. Start Docker, run `docker compose up -d postgres`, then run the same `bin/restore` command again. Before it reads the archive, and whether the game is running or not, it refuses with one of the first three of these. If none of them applies, nothing was left behind: it checks the archive, then either refuses with the fourth or simply restores again, backing up first as before.
 
-- **"An earlier restore did not finish".** The database `garden_outgoing` exists: the garden from before is still set aside, whole. Run `bin/restore --roll-back`. It backs up the garden in place to a `pre-restore` archive, in case the game was played on it, then moves the photos back, then the database, then starts the backend. It can be run as often as needed until it succeeds. If it cannot back up the garden in place, it refuses and changes nothing.
-- **"An earlier restore went through".** `garden_outgoing` exists, but the photos were swapped whole and the backend is running on the restored garden. That happens when the laptop went down while the restore waited for the backend, or when its very last clean-up step failed. The restore worked: keep it as below, or run `bin/restore --roll-back` to go back, which backs up the restored garden first.
+- **"An earlier restore did not finish".** The database `garden_outgoing` exists: the garden from before is still set aside, whole. Run `bin/restore --roll-back`. It backs up the garden in place, as it finds it, to `backups/<project>-roll-back-<UTC time>.tar`, in case the game was played on it, then moves the photos back, then the database, then starts the backend. It can be run as often as needed until it succeeds. A `roll-back` archive is never the garden from before, and after a cut-short restore its photos can be a mix of both gardens; `--keep` never deletes it. If it cannot back up the garden in place, it refuses, changes nothing and says why; the usual cause is a full disk.
+- **"An earlier restore went through".** `garden_outgoing` exists, but the photos were swapped whole and the backend is running on the restored garden. That happens when the laptop went down while the restore waited for the backend, or when its very last clean-up step failed. The restore worked: keep it as below, or run `bin/restore --roll-back` to go back, which backs up the restored garden first. A roll-back cut short while it deleted photos leaves the folder `.outgoing.discarding`, and then reads as "did not finish" even with the backend running.
 - **"The photos it replaced were not cleared away".** There is no `garden_outgoing`, only a leftover `.outgoing` folder: that restore finished and the garden in place is the live one. The folder holds only the replaced garden's photos, which are also in that restore's `pre-restore` archive if it took one. `bin/restore` prints the one command that deletes the folder; nothing else is needed.
-- **"If the game is stopped, ... start backend starts it".** None of the above, and the backend is stopped. The garden in place is whole. `docker compose start backend` starts it, and `docker compose logs backend` says why it stopped.
+- **"If the game is stopped, ... start backend starts it".** None of the above, the archive passed its checks, and the backend is stopped. The garden in place is whole. `docker compose start backend` starts it, and `docker compose logs backend` says why it stopped.
 
 #### Keeping a restored garden
 
-When `bin/restore` says an earlier restore went through, or that the archive is restored but the garden from before could not be cleared away, the restored garden is live and the garden from before is still set aside. Clearing it away deletes the garden from before for good, so first check that the game works and that a `pre-restore` archive of the old garden is in `backups/`. Then:
+When `bin/restore` says an earlier restore went through, or that the archive is restored but the garden from before could not be cleared away, the restored garden is live and the garden from before is still set aside. Clearing it away deletes the garden from before for good, so first check that the game works and that a `pre-restore` archive of the old garden is in `backups/`; a `roll-back` archive does not count. Then:
 
 ```
 docker compose exec postgres dropdb -U garden garden_outgoing
@@ -101,6 +101,16 @@ docker compose exec backend rm -rf /data/media/.outgoing
 ```
 
 If none of this works, the `pre-restore` archive is the last copy: fix what is wrong, then `bin/restore --replace` it.
+
+## Photo locations
+
+Phones write where a photo was taken, the camera and its serial number into the file. The game strips all of that from every photo before storing it, keeping only which way up it goes; a photo it cannot read is refused. Photos stored before that, and photos put back by restoring an older archive, may still carry it. To clean them, once the game runs this version:
+
+1. Back up: `bin/backup`.
+2. See what would change: `bin/clean-photos`. It changes nothing and prints counts only: photos checked, already clean, would clean, could not be read, deleted while it ran, and temporary files an earlier run left behind.
+3. Clean them: `bin/clean-photos --write`. Each photo is written beside itself, read back and checked, then renamed over the original, so a photo is never lost or half written. Running it again changes nothing. A photo deleted while it runs is skipped, and it removes temporary files a stopped run left.
+
+Photos that could not be read are left as they are. Add `--dev` to act on the development stack instead. The archives in `backups/` still hold the old photos; once a fresh `bin/backup` has the cleaned ones, delete or move the older archives if they are kept somewhere that matters.
 
 ## If the upgrade says two gardens exist
 

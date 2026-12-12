@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Building } from '../api/types'
-import { bedGhost } from '../beds/bedModel'
+import { bedShowcase, showcaseReady } from '../beds/bedModel'
 import { boughtBed } from '../beds/layout'
 import { modelThumb } from '../components/plantThumbs'
 import { cottage } from '../farm/cottage'
@@ -12,8 +12,9 @@ import { pieceModel } from './furnitureModels'
 import type { ThumbKind } from './PieceThumb'
 import { createFinishes } from './shell'
 
-// The Shop's cards picture its authored pieces, so they are drawn once those have loaded or could not be.
-await loadDecorModels()
+// The Shop's cards picture its authored pieces and the crops its beds are sown with, so they are drawn once those have
+// loaded or could not be.
+await Promise.all([loadDecorModels(), showcaseReady()])
 
 const finishes = createFinishes()
 const glows = {
@@ -34,9 +35,13 @@ function freeMerged(model: THREE.Object3D) {
   glow.forgetLights()
 }
 
+// A bed is low and wide, so its picture looks further down on it and spans the card's width, the plot as much as the
+// smallest bed.
+const BED_VIEW = { snug: true, aspect: 1.5, toward: new THREE.Vector3(0, 0.62, 0.8).normalize() }
+
 function decorationThumb(key: string) {
   const bed = boughtBed(key)
-  if (bed) return modelThumb(`decoration-${key}`, () => bedGhost(bed))
+  if (bed) return modelThumb(`decoration-${key}`, () => bedShowcase(bed), BED_VIEW)
   if (isAnimated(key)) return modelThumb(`decoration-${key}`, () => living.preview(key))
   return modelThumb(`decoration-${key}`, () => decoration(key, glow), { free: freeMerged })
 }

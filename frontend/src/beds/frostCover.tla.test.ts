@@ -39,7 +39,7 @@ function view({ reduced, path }: Run): State {
   }
   // A build draws every bed still there, then sweeps the covers of the ones that are gone.
   const build = (sheltered?: boolean) => {
-    if (sheltered !== undefined) covers.place(POT, body, sheltered, TUNNEL)
+    if (sheltered !== undefined) covers.place(POT, body, sheltered, TUNNEL, () => {})
     covers.sweep()
   }
   const cover = () => body.getObjectByName('bed-cover')

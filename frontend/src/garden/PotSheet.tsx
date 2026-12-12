@@ -104,7 +104,7 @@ function PotCare({
           <section aria-label="Plants" className="grid gap-3">
             {pot.plants.map((plant) => (
               <div key={plant.id} className="grid gap-2">
-                <StageSelect potId={pot.id} plant={plant} />
+                <StageSelect potId={pot.id} plant={plant} offer={season && { season: season.season, day }} />
                 <Expected plant={plant} />
               </div>
             ))}

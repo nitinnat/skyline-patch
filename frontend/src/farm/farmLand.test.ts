@@ -165,8 +165,27 @@ test('in snow the soil and pot under a cloche stay clear in finishes of their ow
     expect(surfaces(root).length).toBeGreaterThan(0)
     expect(surfaces(root).map((mesh) => snowOn(mesh, scene))).toEqual(surfaces(root).map(() => 0))
   }
-  const finishes = (root: THREE.Object3D) => surfaces(root).map((mesh) => mesh.material)
-  expect(finishes(model(loose, true))).toEqual(finishes(covered[0]))
-  expect(finishes(model(loose, false))).toEqual(finishes(open[0]))
+  const sameFinishes = (root: THREE.Object3D, built: THREE.Object3D) => {
+    const [made, kept] = [root, built].map((model) => surfaces(model).map((mesh) => mesh.material))
+    expect(made).toHaveLength(kept.length)
+    made.forEach((material, i) => expect(material).toBe(kept[i]))
+  }
+  sameFinishes(model(loose, true), covered[0])
+  sameFinishes(model(loose, false), open[0])
+  weather.dispose()
+})
+
+test('in snow the land for sale lies as white as the farm, and the brook through it stays open water', () => {
+  const winter = worldLook(only('winter'))
+  const built = buildLand(planFarm(demoFarm), demoFarm, new Glow(), winter, { level: 0, season: 'winter' })
+  const brook = built.land.getObjectByName('brook')
+  const water: THREE.Mesh[] = []
+  brook?.traverse((part) => part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial && part.material.transparent && water.push(part))
+  const { scene, weather } = snowedOn(built.land)
+
+  expect(built.wild.size).toBeGreaterThan(0)
+  for (const { decal } of built.wild.values()) expect(snowOn(decal, scene)).toBeGreaterThan(0.5)
+  expect(water.length).toBeGreaterThan(0)
+  expect(water.map((mesh) => snowOn(mesh, scene))).toEqual(water.map(() => 0))
   weather.dispose()
 })

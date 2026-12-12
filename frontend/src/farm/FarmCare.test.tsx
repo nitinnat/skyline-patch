@@ -40,6 +40,7 @@ const EMPTY = 6
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  window.history.replaceState(null, '', '/')
 })
 
 function serveToday() {
@@ -717,7 +718,7 @@ function frostNight(headline = 'Frost tonight') {
   return served
 }
 
-const allShelter = (headline: string) => `${headline}: shelter both tender plants`
+const allShelter = (headline: string) => `${headline}: shelter both pots`
 
 test('a frost night with two pots to shelter offers one card above the list, for their summed pay', async () => {
   frostNight()
@@ -970,7 +971,6 @@ test('?season= previews a season in the weather sheet, at a temperature that fit
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
 
   expect(within(await screen.findByRole('dialog', { name: '30°F' })).getByText('Mid-winter')).toBeInTheDocument()
-  window.history.replaceState(null, '', '/')
 })
 
 test('with no live weather the HUD shows the forecast', async () => {
@@ -1047,19 +1047,20 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   window.localStorage.clear()
 })
 
-test('a chosen sky leaves out the live forecast on the weather sheet until Live comes back', async () => {
+test("a chosen sky keeps today's real figures on the weather sheet, and the preview's way back brings Live back", async () => {
   window.localStorage.clear()
   const user = renderFarm()
 
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
   const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
-  expect(popover.getByText('Gusts')).toBeInTheDocument()
   await user.click(popover.getByRole('button', { name: 'Heavy rain' }))
 
-  expect(popover.queryByText('Gusts')).not.toBeInTheDocument()
-  expect(popover.queryByText('Today')).not.toBeInTheDocument()
-  await user.click(popover.getByRole('button', { name: /^Live weather/ }))
-  expect(popover.getByText('Gusts')).toBeInTheDocument()
+  const today = popover.getByRole('region', { name: 'Today' })
+  expect(today).toHaveAccessibleDescription('The real weather, not the chosen sky')
+  expect(within(today).getByText('Gusts')).toBeInTheDocument()
+  await user.click(popover.getByRole('button', { name: 'Back to live weather' }))
+  expect(popover.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
+  expect(popover.queryByRole('button', { name: 'Back to live weather' })).not.toBeInTheDocument()
   window.localStorage.clear()
 })
 
@@ -1378,7 +1379,6 @@ test('a first fruit during a season preview plays on the pot but promises no pos
   expect(await screen.findByText("Tomato's first fruit")).toBeInTheDocument()
   expect(screen.queryByText(/postcard/i)).not.toBeInTheDocument()
   off()
-  window.history.replaceState(null, '', '/')
 })
 
 test('a first harvest that ends the plant during a season preview names the milestone but promises no postcard', async () => {
@@ -1409,7 +1409,6 @@ test('a first harvest that ends the plant during a season preview names the mile
   expect(screen.queryByText(/postcard/i)).not.toBeInTheDocument()
   expect(posted).not.toHaveBeenCalled()
   off()
-  window.history.replaceState(null, '', '/')
 })
 
 test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {

@@ -75,7 +75,8 @@ export type LeafShape =
   | 'frond'
   | 'split'
 export type FlowerShape = 'none' | 'star' | 'cup' | 'daisy' | 'trumpet' | 'spike' | 'cluster' | 'rose' | 'pom'
-export type FruitShape = 'none' | 'round' | 'oval' | 'long' | 'pod' | 'berry' | 'citrus'
+export const FRUIT_SHAPES = ['none', 'round', 'oval', 'long', 'pod', 'berry', 'citrus'] as const
+export type FruitShape = (typeof FRUIT_SHAPES)[number]
 
 export interface PlantLook {
   leaf: LeafShape

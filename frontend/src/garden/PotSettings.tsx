@@ -6,6 +6,7 @@ import { ShelterIcon, StageIcon } from '../components/icons'
 import { ErrorText, Segmented, Toggle } from '../components/ui'
 import { milestones } from '../farm/milestones'
 import { STAGE_LABELS } from '../labels'
+import { type Offer, StageOffer } from './StageOffer'
 
 function usePotChange<Variables, Result>(
   potId: number,
@@ -22,7 +23,8 @@ function usePotChange<Variables, Result>(
   })
 }
 
-export function StageSelect({ potId, plant, caption }: { potId: number; plant: TodayPlant; caption?: string }) {
+// `offer` is the farm's season, for a deciduous plant to be offered the stage that season brings.
+export function StageSelect({ potId, plant, caption, offer }: { potId: number; plant: TodayPlant; caption?: string; offer?: Offer }) {
   const restage = usePotChange(
     potId,
     (stage: Stage) => api.updatePlant(plant.id, { stage }),
@@ -42,6 +44,7 @@ export function StageSelect({ potId, plant, caption }: { potId: number; plant: T
         disabled={restage.isPending}
         onChange={restage.mutate}
       />
+      {offer && <StageOffer plant={plant} offer={offer} pending={restage.isPending} onMark={restage.mutate} />}
       <ErrorText error={restage.error} />
     </div>
   )

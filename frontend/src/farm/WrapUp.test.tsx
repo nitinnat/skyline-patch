@@ -21,6 +21,7 @@ beforeEach(fakeClock)
 afterEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
+  window.history.replaceState(null, '', '/')
 })
 
 function serveWrapUp(change: Partial<WrapUp> = {}) {
@@ -103,7 +104,6 @@ test('a season preview shows the wrap-up without using up the day’s', async ()
   expect(await settled(goodDay)).toBeInTheDocument()
   await pass(1000)
   expect(seen).not.toHaveBeenCalled()
-  window.history.replaceState(null, '', '/')
 })
 
 test('a wrap-up that is not due never shows', async () => {

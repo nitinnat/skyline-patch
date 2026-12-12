@@ -536,7 +536,6 @@ export class FarmScene3D implements Surface {
     const anchor = new THREE.Vector3(building.x, ROOF_TOP, building.z)
     this.floating = { event: 'home-at', anchor, until: this.time + BUILD_S + HOME_LABEL }
     const { x, y, w, h } = this.farm.layout.cottage
-    this.shot = null
     this.camera.lookAt([{ x, y: y - 2, w, h: h + 3 }], reducedMotion())
     if (reducedMotion()) return this.sendHome({ type: 'built' })
     const part = standBuilding(upgradeModel(building, this.glow, { ...this.homeLook(), level }), building, this.farm)
@@ -734,7 +733,6 @@ export class FarmScene3D implements Surface {
   // flourish. With reduced motion the opening view crossfades in instead. The page hears `tour-ended`, with the
   // postcard, or null when no picture could be taken, when it is over or skipped.
   seasonTour() {
-    this.shot = null
     this.overviewing = false
     const end = this.camera.framing(this.homeView())
     const yards = [...this.farm.layout.yards].sort((a, b) => a.x + a.y - (b.x + b.y)).slice(0, TOUR_YARDS)
@@ -823,7 +821,6 @@ export class FarmScene3D implements Surface {
   }
 
   private wholeFarm() {
-    this.shot = null
     this.overviewing = true
     this.camera.overview(() => this.overviewBoxes(), reducedMotion())
   }
@@ -835,7 +832,6 @@ export class FarmScene3D implements Surface {
   }
 
   findHero() {
-    this.shot = null
     this.overviewing = false
     this.camera.findHero()
   }
@@ -1594,10 +1590,10 @@ export class FarmScene3D implements Surface {
       if (land) this.finish(visit)
       if (!state) this.nextVisit()
     }
+    if (this.shot?.step(dt)) this.shot = null
     const touring = this.camera.touring
     if (this.camera.step(dt, { frozen: this.frozen, hero: this.walker.body.position })) this.yardInView()
     if (touring && !this.camera.touring) this.tourEnded()
-    if (this.shot?.step(dt)) this.shot = null
     const limit = this.camera.atLimit()
     if (limit.nearest !== this.zoomLimit.nearest || limit.farthest !== this.zoomLimit.farthest) {
       this.zoomLimit = limit
@@ -2122,11 +2118,11 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   const input = createInput(scene, editing)
   scene.onLost = input.lost
   if (editing) scene.setEditMode(true)
-  scene.setPlaceMode(placing)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
   if (at) scene.arriveAt(at, view?.current)
   else if (view?.current) scene.camera.resume(view.current)
   else scene.open(where.timezone)
+  scene.setPlaceMode(placing)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
   const menu = (event: Event) => event.preventDefault()
