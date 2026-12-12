@@ -145,7 +145,7 @@ test('the wrap-up keeps Tab on its card and hands focus back to where it was whe
   screen.getByRole('button', { name: 'Today' }).focus()
   const { unmount } = render(<WrapUpCard wrap={{ ...demoWrapUp, show: true }} onDone={() => {}} />)
   const dialog = screen.getByRole('dialog', { name: 'A good day in the garden' })
-  expect(dialog).toHaveFocus()
+  await waitFor(() => expect(dialog).toHaveFocus())
 
   await user.tab()
   await user.tab()

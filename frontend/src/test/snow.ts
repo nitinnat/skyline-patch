@@ -14,7 +14,7 @@ export function snowOn(mesh: THREE.Mesh, scene: THREE.Scene) {
   const renderer = Object.create(THREE.WebGLRenderer.prototype)
   material.onBeforeCompile(shader, renderer)
   material.onBeforeRender(renderer, scene, new THREE.PerspectiveCamera(), mesh.geometry, mesh, new THREE.Group())
-  return shader.uniforms.uSnowCover?.value ?? 0
+  return (shader.uniforms.uSnowCover?.value ?? 0) * (shader.uniforms.uSnowDepth?.value ?? 1)
 }
 
 // A stage that draws nothing, whose ticks `run` steps through by hand.

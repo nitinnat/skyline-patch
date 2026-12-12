@@ -5,19 +5,45 @@ import { partsLoader } from '../farm/buildingModels'
 const AUTHORED = ['cottage'] as const
 type RoomKey = (typeof AUTHORED)[number]
 
+// The Shop's Cottage pieces authored in Blender by `assets/furniture/rebuild.sh`, each a file under `models/furniture`.
+export const FURNITURE = new Set([
+  'plant_stand',
+  'side_table',
+  'landscape',
+  'braided_rug',
+  'armchair',
+  'floor_lamp',
+  'dining_chair',
+  'linen_curtains',
+  'bookshelf',
+  'coffee_table',
+  'dining_table',
+])
+
 // A room's fittings as its file names them: `Body`, `Gloss`, `Lamp` and `Ember` for what stands at every home level,
 // and `<Layer>_<role>` for what one level adds, such as the hearth's `Hearth_Flame<n>` clumps. Kept for the page; each
 // room the gardener enters merges copies.
 const rooms = partsLoader<RoomKey>('models/interiors', 'roomModels')
+const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 
-// Settles once every authored room has loaded or could not be. The farm waits for it, so a room built in code shows
-// only when its file could not be had.
-export const loadRoomModels = () => Promise.all(AUTHORED.map(rooms.ready)).then(() => undefined)
+// Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
+export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
+
+// Settles once every authored room and piece has loaded or could not be. The farm waits for it, so a room or a piece
+// built in code shows only when its file could not be had.
+export const loadRoomModels = () => Promise.all([...AUTHORED.map(rooms.ready), loadFurnitureModels()]).then(() => undefined)
 
 // The authored fittings of the room `key`, or undefined while it has none, which it then asks for again so the next
 // visit has them.
 export function roomParts(key: RoomKey) {
   const parts = rooms.parts(key)
   if (!parts) void rooms.ready(key)
+  return parts
+}
+
+// The same for the piece of furniture `key`, for those authored.
+export function pieceParts(key: string) {
+  const parts = pieces.parts(key)
+  if (!parts && FURNITURE.has(key)) void pieces.ready(key)
   return parts
 }

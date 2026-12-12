@@ -6,6 +6,7 @@ import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
+import { buildMarker, sizeMarker } from './pots'
 import { visitorAsset } from './visitorModels'
 import { type Body, VISITORS } from './visitors'
 
@@ -83,15 +84,28 @@ test('a splash throws drops big and bright enough to read at the zoom of a lapto
   expect(material instanceof THREE.MeshStandardMaterial && material.emissiveIntensity).toBeGreaterThan(0.5)
 })
 
-test('a popped marker sparkles, then leaves its parent', async () => {
+test('a popped marker sparkles round itself, as far as its size, then leaves its parent', async () => {
   const pot = new THREE.Group()
-  const marker = new THREE.Group()
+  const marker = buildMarker('water', new THREE.Box3(new THREE.Vector3(-0.1, 0, -0.1), new THREE.Vector3(0.1, 0.2, 0.1)))
+  sizeMarker(marker, 1)
   marker.scale.setScalar(1.4)
   pot.add(marker)
+  pot.updateMatrixWorld(true)
+  const shown = new THREE.Box3().setFromObject(marker)
   const done = popMarker(marker)
-  expect(drawable(pot)).toHaveLength(1)
+  const sparks = pot.children.find((part) => part instanceof THREE.InstancedMesh)
+  assert(sparks instanceof THREE.InstancedMesh)
   after(0.1)
   expect(marker.scale.x).toBeGreaterThan(1.4)
+  after(0.3)
+  sparks.computeBoundingBox()
+  pot.updateMatrixWorld(true)
+  const burst = sparks.boundingBox?.clone().applyMatrix4(sparks.matrixWorld)
+  assert(burst)
+  const middle = burst.getCenter(new THREE.Vector3()).y
+  expect(middle).toBeGreaterThan(shown.min.y)
+  expect(middle).toBeLessThan(shown.max.y)
+  expect(burst.max.x - burst.min.x).toBeLessThan(5 * (shown.max.x - shown.min.x))
   after(1)
   await done
   expect(pot.children).toEqual([])
