@@ -11,13 +11,18 @@ from _sculpt.geometry import GOLDEN, UP, direction, export_forms, gray, tangent_
 def build(s):
     s.crown = Vector((0, 0, .35)), Vector((.4, .4, .6))
     dormant = s.stage == "dormant"
-    for k in range(11):
-        a = k * GOLDEN
+    # A full fan: upright young leaves in the heart, then longer ones arching over and out to the pot's edge.
+    for k in range(20):
+        a = k * GOLDEN + s.jitter(.2)
+        outer = k / 19
         keep, tone = s.keep(max(s.leafiness, .7)), s.leaf_tone()
         if keep:
-            s.card(direction(a) * .015, direction(a, 3 - .25 * k - (2.4 if dormant else 0)), UP,
-                   .72 - .03 * k, .12, "strap", segs=(9, 2), fold=.5, curl=.7 + .12 * k - (.3 if dormant else 0),
-                   twist=s.jitter(.5), tone=tone)
+            s.card(direction(a) * (.012 + .02 * outer), direction(a, 3.4 - 2.6 * outer - (1.2 if dormant else 0)), UP,
+                   (.6 + .25 * outer) * s.rng.uniform(.85, 1.1), .1 + .05 * outer, "strap", segs=(8, 2), fold=.5,
+                   curl=.45 + 1.5 * outer - (.3 if dormant else 0), twist=s.jitter(.5), tone=tone,
+                   droop=.5 * outer)
+    neck = [UP * -.01, UP * .05, UP * .12]
+    s.tube(neck, [.055, .045, .028], sides=7, channel="leaf", palette=(.8, 1.05), cap=False)
     if dormant:
         return
     for k in range(3):

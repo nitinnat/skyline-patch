@@ -857,16 +857,21 @@ test('on a narrower laptop Today starts as a pill that opens the panel', async (
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
 })
 
-test('the farm is told which part of the view the HUD covers', async () => {
+// jsdom lays nothing out, so the header and the Today panel are given their edges and everything else sits at the
+// bottom of the window, covering nothing.
+test('the farm is told which part of the view the HUD covers: under the header, and beside the Today panel', async () => {
+  laptop(1600)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.tagName === 'HEADER') return new DOMRect(20, 16, 1560, 72)
+    if (this.tagName === 'ASIDE') return new DOMRect(20, 104, 368, 500)
+    return new DOMRect(0, window.innerHeight, 0, 0)
+  })
   const insets = vi.fn()
   const off = bridge.on('set-view-inset', insets)
   renderFarm()
 
-  await waitFor(() =>
-    expect(insets).toHaveBeenCalledWith(
-      expect.objectContaining({ left: expect.any(Number), top: expect.any(Number), bottom: expect.any(Number) }),
-    ),
-  )
+  await screen.findByRole('list', { name: "Today's quests" })
+  await waitFor(() => expect(insets).toHaveBeenLastCalledWith({ left: 388, right: 0, top: 88, bottom: 0 }))
   off()
 })
 

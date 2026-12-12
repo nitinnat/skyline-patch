@@ -15,7 +15,7 @@ def build(crop, stage, fruiting):
     if stage == "seedling":
         return sprout(crop, .05, .045, LEAF, NEEDLE, .16, pair=5, cotyledon=NEEDLE, cot_width=.25)
     size = .8 if stage == "growing" else 1
-    tips = herb(crop, 12, 1.15 * size * (.9 if stage == "dormant" else 1), LEAF, .17, .15, NEEDLE, nodes=14, pair=3,
+    tips = herb(crop, 12, 1.15 * size * (.9 if stage == "dormant" else 1), LEAF, .17, .15, NEEDLE, nodes=13, pair=3,
                 stem=WOOD, reach=.55, lean=.6, cup=.6, droop=.1, rows=2, cols=1, stem_width=.011, seed=5, vein=.4)
     if stage == "blooming":
         for k, (at, direction) in enumerate(tips):

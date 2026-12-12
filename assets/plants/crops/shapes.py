@@ -294,14 +294,15 @@ def star(target, centre, facing, size, petal, heart, count=5, reflex=.9, seed=0.
     orb(target, centre + facing * size * .12, size * .2, heart, 2.2, sides=5, rings=2, axis=facing)
 
 
-def blossom(target, centre, facing, size, petal, heart, count=5, cup=.5, seed=0.):
+def blossom(target, centre, facing, size, petal, heart, count=5, cup=.5, seed=0., heart_detail=(6, 3)):
     forward, across, _ = frame(facing)
     for i in range(count):
         angle = seed + tau * i / count
         out = cos(angle) * forward + sin(angle) * across
         leaf(target, centre, (out + facing * cup).normalized(), size, size * .9, petal, PETAL, rows=3, cols=1,
              droop=.25, cup=.35, vein=-.05, seed=i)
-    orb(target, centre + facing * size * .08, size * .3, heart, .7, sides=6, rings=3, axis=facing)
+    orb(target, centre + facing * size * .08, size * .3, heart, .7, sides=heart_detail[0], rings=heart_detail[1],
+        axis=facing)
 
 
 def trumpet(target, base, facing, length, petal, sides=10, lobes=5):
@@ -383,10 +384,9 @@ def spike(target, base, direction, length, stem, floret, whorls=5, width=.25, pe
             paint=lambda u, v, p: wash(mix(*floret, .25 + .6 * u + .3 * sin(v * tau * 6)), p, .07))
 
 
-def pod(target, start, direction, length, width, colours, bend=.15, flat=.6, bumps=0, sides=6, curl=None):
+def pod(target, start, direction, length, width, colours, bend=.15, flat=.6, bumps=0, sides=6, curl=None, steps=7):
     forward, across, pitch = frame(direction)
     normal = -sin(pitch) * forward + cos(pitch) * UP
-    steps = 7
     path, radii = [], []
     for k in range(steps + 1):
         t = k / steps

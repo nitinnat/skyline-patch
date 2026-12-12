@@ -5,6 +5,7 @@ import numpy as np
 
 SIZE = 1024
 PAD = 4
+LEVEL = .9
 CELLS = {
     "oval": (0, 0, 128, 256), "serrate": (128, 0, 128, 256), "lance": (256, 0, 128, 256),
     "heart": (384, 0, 128, 256), "round": (512, 0, 128, 256), "lobed": (640, 0, 128, 256),
@@ -247,6 +248,9 @@ def paint():
     alpha = np.zeros((SIZE, SIZE))
     for name, (x, y, w, h) in CELLS.items():
         g, a = PAINTERS[name](name, w - 2 * PAD, h - 2 * PAD)
+        if name != "solid":
+            for _ in range(3):
+                g = np.clip(g * LEVEL / np.clip(g, 0, 1)[a > .5].mean(), 0, 1)
         if name in {"bark", "solid"}:
             value[y:y + h, x:x + w] = np.pad(g, PAD, mode="edge")
             alpha[y:y + h, x:x + w] = 1
