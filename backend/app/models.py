@@ -258,6 +258,7 @@ class CareLog(Base):
     action: Mapped[LogAction] = mapped_column(str_enum(LogAction))
     note: Mapped[str | None]
     photo_path: Mapped[str | None]
+    amount: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

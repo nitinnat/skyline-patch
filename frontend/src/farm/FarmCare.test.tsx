@@ -334,7 +334,11 @@ test("the note opens from Add a note, goes with Something's off and clears after
 test('a note saves on its own, clears and closes the box, and heads the history', async () => {
   const noted = vi.fn()
   const saved: HistoryEntry = {
-    id: 9, action: 'noted', note: 'New buds on the lower stems', photo_url: null, plant_name: null, created_at: '2026-06-15T14:00:00Z',
+    ...demoHistory[0],
+    id: 9,
+    action: 'noted',
+    note: 'New buds on the lower stems',
+    created_at: '2026-06-15T14:00:00Z',
   }
   server.use(
     http.post('/api/pots/:id/note', async ({ params, request }) => {
@@ -689,7 +693,7 @@ test('an empty pot shows no care buttons', async () => {
 test('history entries render as a timeline with their words and day', async () => {
   const asked = vi.fn()
   const entries: HistoryEntry[] = [
-    { id: 9, action: 'soil_wet', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z' },
+    { ...demoHistory[0], id: 9, action: 'soil_wet' },
     ...demoHistory.slice(1),
   ]
   server.use(
@@ -1708,12 +1712,12 @@ test('an indoor piece on the level page opens the shop on the cottage', async ()
   expect(within(shop).getByRole('radio', { name: 'Cottage' })).toBeChecked()
 })
 
-test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and pays no coins', async () => {
+test('a fruiting plant takes Picked and says how many: it counts the harvest, toasts the tally and pays no coins', async () => {
   const journal = structuredClone(demoJournal)
   const picked = vi.fn()
   server.use(
-    http.post('/api/plants/:id/picked', ({ params }) => {
-      picked(params.id)
+    http.post('/api/plants/:id/picked', async ({ params, request }) => {
+      picked(params.id, await request.json())
       journal.totals.picked = 4
       return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, message: 'Tomato: 4 picked.' })
     }),
@@ -1728,13 +1732,39 @@ test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and
   expect(await harvest.findByText('3 picked')).toBeInTheDocument()
 
   await user.click(harvest.getByRole('button', { name: 'Picked' }))
+  const count = harvest.getByRole('textbox', { name: 'How many did you pick?' })
+  expect(count).toHaveValue('1')
+  await user.clear(count)
+  await user.type(count, '6')
+  await user.click(harvest.getByRole('button', { name: 'One more' }))
+  await user.click(harvest.getByRole('button', { name: 'Save' }))
 
   expect(await harvest.findByText('4 picked')).toBeInTheDocument()
-  expect(picked).toHaveBeenCalledExactlyOnceWith('2')
+  expect(picked).toHaveBeenCalledExactlyOnceWith('2', { lot: false, count: 7 })
+  expect(harvest.queryByRole('form', { name: 'How many did you pick?' })).not.toBeInTheDocument()
   expect(await screen.findByText('Tomato: 4 picked.')).toBeInTheDocument()
   expect(coins()).toHaveLength(0)
   expect(offered).not.toHaveBeenCalled()
   off()
+})
+
+test('Skip logs a pick without saying how many', async () => {
+  const sent = vi.fn()
+  server.use(
+    http.post('/api/plants/:id/picked', async ({ request }) => {
+      sent(await request.json())
+      return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, finished: false, message: 'Tomato: 4 picked.' })
+    }),
+  )
+  const user = renderFarm()
+  const harvest = within((await openPot(TOMATO, 'Tomato, Marigold')).getByRole('region', { name: 'Tomato harvest' }))
+
+  await user.click(harvest.getByRole('button', { name: 'Picked' }))
+  expect(harvest.getByRole('button', { name: 'Picked' })).toHaveAttribute('aria-expanded', 'true')
+  await user.click(harvest.getByRole('button', { name: 'Skip' }))
+
+  await waitFor(() => expect(sent).toHaveBeenCalledExactlyOnceWith({ lot: false }))
+  expect(await screen.findByText('Tomato: 4 picked.')).toBeInTheDocument()
 })
 
 test('a plant that gives no harvest has no harvest card', async () => {
@@ -1758,6 +1788,7 @@ test('a leaf crop takes Harvested, and its first harvest is celebrated as a firs
   const sheet = await openPot(BASIL, 'Basil')
 
   await user.click(within(sheet.getByRole('region', { name: 'Basil harvest' })).getByRole('button', { name: 'Harvested' }))
+  expect(sheet.queryByText('How many did you pick?')).not.toBeInTheDocument()
   await waitFor(() => expect(offered).toHaveBeenCalledOnce())
   act(() => bridge.emit('plant-grew', { ...offered.mock.calls[0][0], name: 'Basil', stage: 'growing' }))
 
@@ -1803,6 +1834,7 @@ test('a first fruit during a season preview plays on the pot but promises no pos
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
 
   await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Picked' }))
+  await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(offered).toHaveBeenCalledOnce())
   act(() => bridge.emit('plant-grew', { potId: TOMATO, plantId: 2, name: 'Tomato', stage: 'blooming' }))
 
@@ -1855,6 +1887,7 @@ test('the first pick asks the farm for the plant, and its first fruit plays on t
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
 
   await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Picked' }))
+  await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(offered).toHaveBeenCalledExactlyOnceWith({ potId: TOMATO, plantId: 2 }))
   act(() => bridge.emit('plant-grew', { potId: TOMATO, plantId: 2, name: 'Tomato', stage: 'blooming' }))
 
@@ -1885,6 +1918,7 @@ test('a first fruit the farm cannot picture, its context lost, still plays and k
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
 
   await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Picked' }))
+  await user.click(within(sheet.getByRole('region', { name: 'Tomato harvest' })).getByRole('button', { name: 'Save' }))
   act(() => bridge.emit('plant-grew', { potId: TOMATO, plantId: 2, name: 'Tomato', stage: 'blooming' }))
 
   expect(await screen.findByText("Tomato's first fruit")).toBeInTheDocument()

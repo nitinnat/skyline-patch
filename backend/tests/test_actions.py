@@ -723,12 +723,12 @@ async def test_history_newest_first(client, plant, set_now):
 
     assert r.status_code == 200
     assert r.json() == [
-        {"id": 3, "action": "sheltered", "note": None, "photo_url": None, "plant_name": None,
-         "created_at": "2026-01-15T20:00:00Z"},
-        {"id": 2, "action": "looked_off", "note": "yellow leaves", "photo_url": None, "plant_name": "basil",
-         "created_at": "2026-01-15T19:00:00Z"},
-        {"id": 1, "action": "watered", "note": None, "photo_url": None, "plant_name": None,
-         "created_at": "2026-01-15T18:00:00Z"},
+        {"id": 3, "action": "sheltered", "note": None, "photo_url": None, "plant_name": None, "count": None,
+         "countable": False, "created_at": "2026-01-15T20:00:00Z"},
+        {"id": 2, "action": "looked_off", "note": "yellow leaves", "photo_url": None, "plant_name": "basil", "count": None,
+         "countable": False, "created_at": "2026-01-15T19:00:00Z"},
+        {"id": 1, "action": "watered", "note": None, "photo_url": None, "plant_name": None, "count": None,
+         "countable": False, "created_at": "2026-01-15T18:00:00Z"},
     ]
 
 

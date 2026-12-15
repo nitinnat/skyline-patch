@@ -139,6 +139,7 @@ test.each([
 
   expect(button).toHaveClass(...looks[look].split(' '))
   await user.click(button)
+  await user.click(harvest.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(picked).toHaveBeenCalledExactlyOnceWith('41'))
 })
 
