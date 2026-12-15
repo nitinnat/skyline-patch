@@ -203,7 +203,7 @@ No job was installed."
   remove)
     unload
     rm -f -- "$plist"
-    rm -rf -- "$runner/bin" "$runner/docker-compose.yml"
+    rm -rf -- "${runner:?}/bin" "${runner:?}/docker-compose.yml"
     echo "Removed $label. Archives and the log are left where they were."
     ;;
   status)

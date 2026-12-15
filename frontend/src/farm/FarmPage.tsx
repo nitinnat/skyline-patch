@@ -54,6 +54,7 @@ import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { KeyHint } from './KeyHint'
+import { useTodayAsked } from '../notifications/openToday'
 import { WorldLabel } from './WorldLabel'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
@@ -128,6 +129,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [arrange] = useState(() => askedToArrange(location.state))
   const [{ mode, overlay }, dispatch] = useReducer(farmReducer, arrange, startState)
   const [panelOpen, setPanelOpen] = useState(() => window.innerWidth >= 1440)
+  useTodayAsked(!!today.data, () => (wide ? setPanelOpen(true) : dispatch({ type: 'open', overlay: { kind: 'today' } })))
   const [yards, setYards] = useState<{ areaId: number; name: string }[]>([])
   const [yard, setYard] = useState<number>()
   const [heroFailed, setHeroFailed] = useState(false)

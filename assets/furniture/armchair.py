@@ -48,22 +48,8 @@ throw = lit(MUSTARD, 1.02)
 roll, r = Vector((-.367, .62)), .1
 path = [Vector((-.255, .47)), Vector((-.262, .56))] + [roll + r * Vector((cos(a), sin(a))) for a in (.35, .9, 1.45, 2.0, 2.55, 3.0)] + \
        [Vector((-.47, .5)), Vector((-.468, .36))]
-cols, z0, z1 = 10, -.2, .24
-points, colors = [], []
-for k, p in enumerate(path):
-    ahead = path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]
-    out = Vector((ahead.y, -ahead.x)).normalized()
-    for c in range(cols + 1):
-        s = c / cols
-        ripple = .008 * sin(s * tau * 2.5 + k * .7) * (1 if 1 < k < len(path) - 1 else .4)
-        points.append(Vector((p.x + out.x * ripple, p.y + out.y * ripple, z0 + (z1 - z0) * s)))
-        colors.append(lit(throw, .9 + .14 * sin(s * tau * 2.5 + k * .7) - .02 * (k % 2)))
-faces = [(k * (cols + 1) + c, k * (cols + 1) + c + 1, (k + 1) * (cols + 1) + c + 1, (k + 1) * (cols + 1) + c)
-         for k in range(len(path) - 1) for c in range(cols)]
-faces = [f if (points[f[1]] - points[f[0]]).cross(points[f[3]] - points[f[0]]).dot(Vector((points[f[0]].x - roll.x, points[f[0]].y - roll.y, 0))) > 0
-         else f[::-1] for f in faces]
-chair.surface(points, faces, colors, smooth=True)
-chair.surface(points, [f[::-1] for f in faces], [lit(c, .75) for c in colors], smooth=True)
+z0, z1 = -.2, .24
+chair.throw(path, roll, z0, z1, throw)
 for k in range(12):
     z = z0 + .015 + k * (z1 - z0 - .03) / 11
     chair.box((.006, .05, .008), (-.469, .315, z), lit(throw, .85), spread=.04)
