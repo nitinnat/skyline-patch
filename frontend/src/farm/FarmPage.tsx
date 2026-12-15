@@ -13,6 +13,7 @@ import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { count, grewLine, withArticle } from '../labels'
+import { useUndo } from '../garden/care'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
@@ -144,13 +145,14 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const { add, next, visited } = rewards
   const { landed, released } = beat
   const show = useCallback(
-    (message: string, coins = 0) => add({ kind: 'toast', id: performance.now(), message, coins }),
+    (message: string, coins = 0, undo?: number[]) => add({ kind: 'toast', id: performance.now(), message, coins, undo }),
     [add],
   )
   const fail = useCallback(
     (message: string) => add({ kind: 'toast', id: performance.now(), message, coins: 0, failed: true }),
     [add],
   )
+  const undo = useUndo(show, fail)
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const editing = mode.kind === 'arranging'
@@ -336,6 +338,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
 
   const sheeted = overlay.kind !== 'none' && !placing
   const { current } = rewards
+  const undoable = current?.kind === 'toast' ? current.undo : undefined
   const hud = current?.kind === 'season' ? 'pointer-events-none opacity-0' : ''
   const unlocked =
     current?.kind === 'level'
@@ -758,6 +761,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           coins={current.coins}
           failed={current.failed}
           cover={cover}
+          onUndo={undoable && (() => undo.mutate(undoable))}
           onDone={next}
         />
       )}

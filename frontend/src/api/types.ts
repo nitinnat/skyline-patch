@@ -456,6 +456,12 @@ export interface HistoryEntry {
   photo_url: string | null
   plant_name: string | null
   created_at: string
+  can_undo: boolean
+}
+
+export interface UndoOut {
+  log_ids: number[]
+  message: string
 }
 
 export type AreaKind = 'balcony' | 'bed' | 'indoor'

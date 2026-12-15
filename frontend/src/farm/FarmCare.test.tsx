@@ -335,6 +335,7 @@ test('a note saves on its own, clears and closes the box, and heads the history'
   const noted = vi.fn()
   const saved: HistoryEntry = {
     id: 9, action: 'noted', note: 'New buds on the lower stems', photo_url: null, plant_name: null, created_at: '2026-06-15T14:00:00Z',
+    can_undo: false,
   }
   server.use(
     http.post('/api/pots/:id/note', async ({ params, request }) => {
@@ -689,7 +690,7 @@ test('an empty pot shows no care buttons', async () => {
 test('history entries render as a timeline with their words and day', async () => {
   const asked = vi.fn()
   const entries: HistoryEntry[] = [
-    { id: 9, action: 'soil_wet', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z' },
+    { id: 9, action: 'soil_wet', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z', can_undo: false },
     ...demoHistory.slice(1),
   ]
   server.use(
@@ -712,7 +713,7 @@ test('history entries render as a timeline with their words and day', async () =
   expect(asked).toHaveBeenCalledExactlyOnceWith('2', '?limit=10')
 })
 
-test('a new toast replaces the one showing, and it goes away after 4 seconds', async () => {
+test('a new toast replaces the one showing, and an answer\'s toast goes away after 6 seconds, with its Undo', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
   server.use(
     http.post('/api/quests/:id/complete', ({ params }) =>
@@ -730,13 +731,72 @@ test('a new toast replaces the one showing, and it goes away after 4 seconds', a
   expect(screen.getAllByRole('status').filter((element) => element.tagName === 'P')).toHaveLength(1)
 
   act(() => {
-    vi.advanceTimersByTime(3000)
+    vi.advanceTimersByTime(5000)
   })
   expect(screen.getByText('Quest 5 paid.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   act(() => {
     vi.advanceTimersByTime(1000)
   })
   expect(screen.queryByText('Quest 5 paid.')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+})
+
+function serveUndo(respond = () => HttpResponse.json({ log_ids: [7], message: 'Undone. The quest is open again.' })) {
+  const undone = vi.fn()
+  server.use(
+    http.post('/api/answers/undo', async ({ request }) => {
+      undone(await request.json())
+      return respond()
+    }),
+  )
+  return undone
+}
+
+test('an answer tapped by mistake is undone from its toast: one request, and the quest card comes back with no coins on offer', async () => {
+  const { today } = serveToday()
+  const [water] = today.quests
+  server.use(
+    http.post('/api/pots/:id/water', () => {
+      water.status = 'done'
+      return HttpResponse.json({ ...demoAction, message: "Good check. +10 coins. I'll wait longer next time." })
+    }),
+  )
+  const undone = serveUndo(() => {
+    Object.assign(water, { status: 'open', reward_coins: 0 })
+    return HttpResponse.json({ log_ids: [7], message: 'Undone. The quest is open again.' })
+  })
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  expect(within(sheet.getByRole('group', { name: 'Water the Basil' })).getByText('+10')).toBeInTheDocument()
+
+  await user.click(sheet.getByRole('button', { name: 'Soil still wet' }))
+  expect(await screen.findByText("Good check. +10 coins. I'll wait longer next time.")).toBeInTheDocument()
+  await waitFor(() => expect(sheet.queryByRole('group', { name: 'Water the Basil' })).not.toBeInTheDocument())
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  expect(await screen.findByText('Undone. The quest is open again.')).toBeInTheDocument()
+  expect(undone).toHaveBeenCalledExactlyOnceWith({ log_ids: [7] })
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  const card = within(await sheet.findByRole('group', { name: 'Water the Basil' }))
+  expect(card.getByRole('button', { name: 'Watered' })).toBeEnabled()
+  expect(card.queryByText(/^\+/)).not.toBeInTheDocument()
+})
+
+test('an undo the garden refuses says why in a toast, and reads today again', async () => {
+  const { reads } = serveToday()
+  serveUndo(() => HttpResponse.json({ detail: 'That was already undone.' }, { status: 409 }))
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+  const offered = await screen.findByRole('button', { name: 'Undo' })
+  reads.mockClear()
+  await user.click(offered)
+
+  const refused = await screen.findByText('That was already undone.')
+
+  expect(refused.closest('[role=status]')).toHaveAttribute('data-failed')
+  await waitFor(() => expect(reads).toHaveBeenCalled())
 })
 
 test('Today lists open quests with rewards, then resting pots, then done quests, and badges the dock', async () => {
@@ -859,6 +919,34 @@ test('sheltering them all answers in one request, sends the farm each pot and th
   expect(coins()).toHaveLength(5)
   await waitFor(() => expect(today.queryByRole('button', { name: 'Sheltered them all' })).not.toBeInTheDocument())
   expect(today.getByText(/^Shelter the Tomato/)).toBeInTheDocument()
+})
+
+test('sheltering them all is undone as one from its toast', async () => {
+  const { today: served } = frostNight()
+  const protects = served.quests.filter(({ kind }) => kind === 'protect')
+  server.use(
+    http.post('/api/quests/protect/answer-all', () => {
+      protects.forEach((quest) => (quest.status = 'done'))
+      return HttpResponse.json({
+        ...demoAction,
+        message: 'Nice work. +30 coins.',
+        answered: protects.map(({ id, pot_id }, index) => ({ quest_id: id, pot_id, result: { ...demoAction, log_id: 20 + index } })),
+      })
+    }),
+  )
+  const undone = serveUndo(() => {
+    protects.forEach((quest) => Object.assign(quest, { status: 'open', reward_coins: 0 }))
+    return HttpResponse.json({ log_ids: [20, 21], message: 'Undone. The quests are open again.' })
+  })
+  const user = renderFarm()
+  const today = await openToday(user)
+  await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
+
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  expect(await screen.findByText('Undone. The quests are open again.')).toBeInTheDocument()
+  expect(undone).toHaveBeenCalledExactlyOnceWith({ log_ids: [20, 21] })
+  expect(await today.findByRole('button', { name: 'Sheltered them all' })).toBeEnabled()
 })
 
 test('doing them one by one folds the card away and leaves the usual list', async () => {
@@ -1595,7 +1683,7 @@ test('an answer that reaches a level shows its toast, lets the visit finish, the
   expect(await screen.findByRole('status')).toHaveTextContent(demoAction.message)
   expect(card()).not.toBeInTheDocument()
 
-  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), { timeout: 5000 })
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), { timeout: 7000 })
   expect(card()).not.toBeInTheDocument()
   expect(celebrations).not.toHaveBeenCalled()
 

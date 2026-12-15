@@ -258,7 +258,7 @@ export function BedCareSheet({
             <p className="rounded-card bg-cream p-4 text-ink-soft ring-1 ring-line">Nothing grows in this bed. Tap its squares to plant.</p>
           )}
         </section>
-        <History potId={pot.id} day={day} timezone={timezone} fold={2} />
+        <History potId={pot.id} day={day} timezone={timezone} fold={2} onToast={care.onToast} />
       </div>
     </Sheet>
   )

@@ -6,6 +6,7 @@ import type { LogAction } from '../api/types'
 import { ChevronIcon } from '../components/icons'
 import { Button, ErrorText } from '../components/ui'
 import { careWords, dayLabel } from '../labels'
+import { type CareEvents, useUndo } from './care'
 
 const SHOWN = 10
 
@@ -37,10 +38,24 @@ export const usePotHistory = (potId: number) =>
 export const useWateredToday = (potId: number, day: string, timezone: string) =>
   usePotHistory(potId).data?.some(({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today')
 
-export function History({ potId, day, timezone, fold }: { potId: number; day: string; timezone: string; fold?: number }) {
+// Today's answers can be undone from here, each on its own, for the one tapped by mistake.
+export function History({
+  potId,
+  day,
+  timezone,
+  fold,
+  onToast,
+}: {
+  potId: number
+  day: string
+  timezone: string
+  fold?: number
+  onToast: CareEvents['onToast']
+}) {
   const heading = useId()
   const list = useId()
   const history = usePotHistory(potId)
+  const undo = useUndo(onToast)
   const title = useRef<HTMLHeadingElement>(null)
   // The entries a press revealed, which alone fade in: one that a new entry later pushes past the fold does not.
   const [revealed, setRevealed] = useState<ReadonlySet<number> | null>(null)
@@ -60,7 +75,7 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
       <h4 ref={title} id={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
         History
       </h4>
-      <ErrorText error={history.error} />
+      <ErrorText error={history.error ?? undo.error} />
       {history.isPending && (
         <div aria-hidden className="grid gap-3">
           {[0, 1].map((k) => (
@@ -93,6 +108,18 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
                 </p>
                 <p className="text-xs font-semibold text-ink-soft">{dayLabel(entry.created_at, day, timezone)}</p>
               </div>
+              {entry.can_undo && (
+                <Button
+                  look="ghost"
+                  size="sm"
+                  aria-label={`Undo ${careWords(entry)}`}
+                  className="-ml-3 justify-self-start"
+                  disabled={undo.isPending}
+                  onClick={() => undo.mutate([entry.id])}
+                >
+                  Undo
+                </Button>
+              )}
               {entry.action !== 'stage_changed' && entry.action !== 'grew' && entry.note && <p className="break-words text-ink-soft">{entry.note}</p>}
               {entry.photo_url && (
                 <a href={entry.photo_url} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
