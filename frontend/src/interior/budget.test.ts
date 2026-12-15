@@ -7,9 +7,10 @@ import { buildingModelReady } from '../farm/buildingModels'
 import { countDraws } from '../test/drawCount'
 import { furnitureFiles } from '../test/furniture'
 import { demoFarm, demoWeatherNow, fullTrays, server } from '../test/handlers'
+import { heroFiles } from '../test/hero'
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
-import { loadHeroParts } from '../world/hero'
+import { loadHeroModel } from '../world/heroBody'
 import { createLightRig, lightFor } from '../world/light'
 import { only } from '../world/season'
 import type { SunPhase } from '../world/sun'
@@ -47,12 +48,9 @@ const scenes: InteriorScene[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 vi.setConfig({ testTimeout: 30_000 })
 
-const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
-
 async function measure(width: number, height: number, level: number, sun: SunPhase, weather: WeatherNow, full = false, building: InteriorKey = 'cottage') {
   server.use(
-    http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
-    http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
+    heroFiles(),
     http.get('*/models/:folder/:file', ({ params }) =>
       ['interiors', 'buildings'].includes(String(params.folder))
         ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/${params.folder}/${params.file}`)).buffer)
@@ -60,7 +58,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     ),
     furnitureFiles(),
   )
-  await Promise.all([loadHeroParts(), loadRoomModels(), buildingModelReady('greenhouse')])
+  await Promise.all([loadHeroModel(), loadRoomModels(), buildingModelReady('greenhouse')])
   const scene3 = new THREE.Scene()
   scene3.userData.sun = sun
   const rig = createLightRig(scene3)
