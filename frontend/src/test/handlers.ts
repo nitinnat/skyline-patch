@@ -343,6 +343,7 @@ export const demoToday: TodayOut = {
   day: '2026-06-15',
   headline: 'Windy today',
   weather: { temp_min_f: 58, temp_max_f: 84, precip_in: 0, wind_gust_mph: 34 },
+  tonight_low_f: 58,
   areas: demoGarden.areas.map(({ pots, ...area }) => ({
     ...area,
     pots: pots.map(({ area_id, plants, ...pot }) => ({

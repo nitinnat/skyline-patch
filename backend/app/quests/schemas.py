@@ -33,7 +33,8 @@ class OutlookNote(Out):
 
 
 class OutlookDay(WeatherToday):
-    """`sky` is null when the forecast did not say."""
+    """`temp_min_f` is the low of the night that starts on `day`, 6 pm to 9 am, where the hours cover it, and the day's
+    own low beyond them. `sky` is null when the forecast did not say."""
 
     day: date
     sky: Condition | None
@@ -124,6 +125,7 @@ class TodayOut(Out):
     day: date
     headline: str | None
     weather: WeatherToday | None
+    tonight_low_f: float | None
     areas: list[AreaToday]
     quests: list[QuestOut]
 

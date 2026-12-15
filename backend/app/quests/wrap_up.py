@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,8 @@ from app.quests.rules import DAY, whole
 from app.quests.schemas import GrewOut, PickedTally, WrapUpOut
 from app.season import season_start
 from app.weather.client import DayWeather
+from app.weather.figures import night_lows
+from app.weather.service import stored_hours
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +92,8 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
             .where(WeatherDay.garden_id == garden.id, WeatherDay.day == today + DAY)
         )
     ).one_or_none()
+    # Tomorrow's low is the night that starts tomorrow, as on the Weather sheet's Tomorrow row, where the hours cover it.
+    lows = night_lows(await stored_hours(session, garden))
     return WrapUpOut(
         day=today,
         show=wrap_up_due(local, garden.wrap_up_on, answered, still_open),
@@ -97,7 +102,11 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
         xp_earned=earned,
         grew=list(grew.values()),
         picked=[PickedTally.model_validate(row, from_attributes=True) for row in picked],
-        tomorrow=forecast_line(DayWeather(*tomorrow)) if tomorrow else None,
+        tomorrow=(
+            forecast_line(replace(DayWeather(*tomorrow), temp_min_f=lows.get(today + DAY, tomorrow.temp_min_f)))
+            if tomorrow
+            else None
+        ),
     )
 
 
