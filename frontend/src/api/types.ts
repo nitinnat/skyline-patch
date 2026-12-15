@@ -817,6 +817,18 @@ export interface AccessOut {
   access: Access
 }
 
+// `on_laptop` is true on the laptop's own listener, whether or not this browser has the laptop's rights there.
+// `read_pass` comes with those rights only (api/laptop.ts).
+export interface Asking extends AccessOut {
+  on_laptop: boolean
+  read_pass?: string
+}
+
+// `key` is absent for a browser that already had the laptop's rights and keeps the key it has.
+export interface Opened extends AccessOut {
+  key?: string
+}
+
 export interface PairingCode {
   id: number
   code: string

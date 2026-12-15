@@ -16,7 +16,7 @@ from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photo
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, noticed, stories
 from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
-from app.quests.actions import add_log
+from app.quests.actions import add_log, countable
 from app.quests.sync import UNDER_GLASS
 
 logger = logging.getLogger(__name__)
@@ -123,13 +123,14 @@ async def pick(
         session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.picked, amount=body.count
     )
     story = (await stories(session, garden, [plant], now))[plant.id]
-    count = f"{body.count or story.totals.picked} {'picked' if kind is Harvest.pick else 'harvested'}"
+    harvests = story.totals.picked
+    said = f"{body.count} picked" if body.count else f"{harvests} {'harvest' if harvests == 1 else 'harvests'} so far"
     result = PickedOut(
         log_id=log_id,
-        picked=story.totals.picked,
+        picked=harvests,
         milestone=celebrated_by(story, log_id),
         finished=body.lot,
-        message=f"{plant.name}: {'the whole crop harvested' if body.lot else count}.",
+        message=f"{plant.name}: {'the whole crop harvested' if body.lot else said}.",
     )
     await session.commit()
     logger.info(
@@ -152,9 +153,15 @@ async def set_amount(
     )
     if log is None:
         raise HTTPException(404, "Harvest not found.")
-    profile = await session.scalar(select(CareProfile).join(Plant).where(Plant.id == log.plant_id))
-    if profile is None or harvest_of(profile.category, profile.catalogue_key) is not Harvest.pick:
-        raise HTTPException(409, "Only fruit picked is counted.")
+    plant = (
+        await session.execute(
+            select(CareProfile.category, CareProfile.catalogue_key, Plant.removed_at)
+            .join(Plant)
+            .where(Plant.id == log.plant_id)
+        )
+    ).one_or_none()
+    if plant is None or not countable(*plant, log.created_at):
+        raise HTTPException(409, "Only fruit picked one harvest at a time is counted.")
     log.amount = body.count
     await session.commit()
     logger.info("[picked] log=%s count=%s", log_id, body.count)

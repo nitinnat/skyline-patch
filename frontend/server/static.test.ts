@@ -336,6 +336,22 @@ test.each(forged)('the backend sees the secret for the laptop listener whatever 
   expect(seen.map((received) => received.headers[INGRESS_HEADER])).toEqual([`local ${SECRET}`])
 })
 
+// The backend gives laptop rights to the stamp together with the laptop's cookie, and to neither alone
+// (backend/tests/test_laptop.py). This server supplies the stamp, so it must never supply the cookie.
+const cookies = [undefined, 'garden_laptop=abc', 'garden_device=abc; garden_laptop=def']
+
+test.each(cookies)('the laptop listener stamps a request and leaves its cookies as they were sent (%s)', async (cookie) => {
+  seen.length = 0
+
+  await send(laptopPort, '/api/pairing/codes', { method: 'POST', headers: cookie ? { cookie } : {} })
+  await send(networkPort, '/api/pairing/codes', { method: 'POST', headers: cookie ? { cookie } : {} })
+
+  expect(seen.map(({ headers }) => [headers[INGRESS_HEADER], headers.cookie])).toEqual([
+    [`local ${SECRET}`, cookie],
+    ['lan', cookie],
+  ])
+})
+
 test('a proxied request keeps its host, path, query and body, and the answer comes back whole', async () => {
   seen.length = 0
 

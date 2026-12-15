@@ -9,9 +9,6 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.concurrency import run_in_threadpool
-from starlette.types import ASGIApp, Receive, Scope, Send
-
-from app.gate import refuse
 
 logger = logging.getLogger("app.schema")
 BACKEND = Path(__file__).resolve().parents[1]
@@ -54,16 +51,3 @@ async def ensure_schema(engine: AsyncEngine) -> str | None:
             await connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": LOCK})
     return None
 
-
-class SchemaGate:
-    """While the database and the code disagree, every request gets a 503 with the two revisions instead of a 500
-    from whichever query first trips over the difference."""
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        refusal = scope["type"] == "http" and scope["app"].state.schema_refusal
-        if refusal:
-            return await refuse(scope, receive, send, 503, refusal)
-        await self.app(scope, receive, send)

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { privateUrl } from '../api/laptop'
 import { invalidateHistory, keys } from '../api/queries'
 import type { HistoryEntry, LogAction } from '../api/types'
 import { ChevronIcon } from '../components/icons'
@@ -156,9 +157,9 @@ export function History({
               {entry.action !== 'stage_changed' && entry.action !== 'grew' && entry.note && <p className="break-words text-ink-soft">{entry.note}</p>}
               {entry.countable && <PickedCount potId={potId} entry={entry} />}
               {entry.photo_url && (
-                <a href={entry.photo_url} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
+                <a href={privateUrl(entry.photo_url)} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
                   <img
-                    src={entry.photo_url}
+                    src={privateUrl(entry.photo_url)}
                     alt="Photo"
                     className="size-16 rounded-[0.75rem] object-cover ring-1 ring-line"
                   />

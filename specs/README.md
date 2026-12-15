@@ -16,6 +16,7 @@ TLA+ models of the app's state machines, checked by TLC, and tied to the code by
 | [beds](beds/README.md) | a raised bed's squares, `backend/app/beds/service.py` | `backend/tests/test_tla_beds.py` |
 | [pairing](pairing/README.md) | the device pairing challenge, `backend/app/pairing/access.py` | `backend/tests/test_tla_pairing.py` |
 | [devices](devices/README.md) | a paired device's expiry and removal, `backend/app/pairing/access.py` and `backend/app/gate.py` | `backend/tests/test_tla_devices.py` |
+| [laptop](laptop/README.md) | the laptop's rights: the one-time link and the browsers it opens, `backend/app/pairing/access.py` and `backend/app/gate.py` | `backend/tests/test_tla_laptop.py` |
 
 ## Running
 

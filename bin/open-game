@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Opens the game in this laptop's browser with the laptop's rights. Reaching the game's port does not give them, since
+# other containers on the laptop reach it too. They take a one-time link made inside the backend's container, which
+# only someone who controls Docker here can make. The link's token is in the URL fragment, which a browser never sends;
+# the page posts it once, for a cookie and a key it keeps for its own origin, and wipes it from the address bar. The
+# token is never an argument of a command, so it is not in the process list, and it reaches the terminal only with
+# --print. Host: bash 3.2, Docker Compose, jq.
+set -euo pipefail
+umask 077
+
+usage() {
+  cat <<'USAGE' >&2
+Usage: bin/open-game [--dev] [--print]
+  --dev     open the development stack (garden-dev) instead of the game
+  --print   print the one-time link instead of opening the default browser
+USAGE
+  exit 1
+}
+
+# shellcheck source=bin/garden-stack.sh
+source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
+
+dev="" print=""
+while (($#)); do
+  case $1 in
+    --dev) dev=1 ;;
+    --print) print=1 ;;
+    *) usage ;;
+  esac
+  shift
+done
+target_stack "$dev" >/dev/null
+
+address=$(dc port frontend 5173) || die "The game is not running. Start it with: docker compose up -d"
+[[ $address =~ ^127\.0\.0\.1:([0-9]+)$ ]] ||
+  die "Refused: the laptop's port is published at '$address', not on 127.0.0.1 only. No link was made."
+port=${BASH_REMATCH[1]}
+token=$(dc exec -T backend poetry run python -m app.pairing.laptop_link) ||
+  die "The link could not be made. Is the game running?"
+[[ $token =~ ^[A-Za-z0-9_-]{43}$ ]] || die "The link could not be made: the backend did not answer with one."
+# A browser sends a host's cookies to every port of that host, so the development stack is opened by address: it is
+# then another host to the browser, and is sent none of the game's cookies.
+host=localhost
+[[ -z $dev ]] || host=127.0.0.1
+game=http://$host:$port
+url="$game/#laptop=$token"
+
+if [[ -z $print ]] && command -v osascript >/dev/null; then
+  osascript - <<SCRIPT
+open location "$url"
+SCRIPT
+  echo "Opened the game in the default browser. That browser can now open $game on its own."
+else
+  echo "Open this link in a browser on this laptop within two minutes. It works once."
+  echo "$url"
+fi
