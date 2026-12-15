@@ -23,7 +23,8 @@ from app.greenhouse.view import expected_sprouts
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus, Stage
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
 from app.weather.client import DayWeather
-from app.weather.service import get_weather, stored_days
+from app.weather.figures import Coming
+from app.weather.service import coming_weather, get_weather, stored_days
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ REWORDED = (QuestKind.protect, QuestKind.water)
 LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
 SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
-RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back")
+RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back", "cause", "forecast")
 # Pots out of the weather: in a cottage room, or in a greenhouse seed tray.
 UNDER_GLASS = (AreaKind.indoor, AreaKind.nursery)
 
@@ -47,6 +48,7 @@ class Synced:
     today: date
     weather: dict[date, DayWeather]
     pots: list[PotFacts]
+    coming: Coming | None = None
 
 
 def sheltered_spans(
@@ -213,8 +215,11 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     penalty. Watering a resting pot with no open quest still earns nothing."""
     today = garden_today(garden.timezone, now)
     weather = await get_weather(session, garden, now, http)
+    coming = await coming_weather(session, garden, now)
     pots = await load_pot_facts(session, garden, today, weather)
-    drafts = with_beds(generate_quests(pots, weather, today), pots, await bed_facts(session, garden), weather, today)
+    drafts = with_beds(
+        generate_quests(pots, weather, today, coming), pots, await bed_facts(session, garden), weather, today
+    )
     await lock_quest_writes(session, garden.id)
     await lock_quests(session, Quest.garden_id == garden.id, or_(Quest.status == QuestStatus.open, Quest.day == today))
     removed = select(Plant.id).where(Plant.removed_at.is_not(None))
@@ -257,7 +262,10 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                         and_(
                             Quest.status == QuestStatus.open,
                             Quest.kind.in_(REWORDED),
-                            Quest.reason != upsert.excluded.reason,
+                            or_(
+                                Quest.reason != upsert.excluded.reason,
+                                Quest.cause.is_distinct_from(upsert.excluded.cause),
+                            ),
                         ),
                     ),
                 ).returning(literal_column("xmax = 0"))
@@ -269,4 +277,4 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         garden.id, today, len(weather), len(drafts), sum(written), len(written) - sum(written), expired.rowcount,
         withdrawn.rowcount, reopened.rowcount,
     )
-    return Synced(today, weather, pots)
+    return Synced(today, weather, pots, coming)

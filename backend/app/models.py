@@ -68,6 +68,12 @@ class QuestKind(StrEnum):
     look_in = "look_in"
 
 
+class Limit(StrEnum):
+    cold = "cold"
+    heat = "heat"
+    wind = "wind"
+
+
 class QuestStatus(StrEnum):
     open = "open"
     done = "done"
@@ -231,6 +237,9 @@ class Quest(Base):
     answer: Mapped[str | None]
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     check_back: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # A Protect quest's limit and the weather past it, which is the first part of its reason.
+    cause: Mapped[Limit | None] = mapped_column(str_enum(Limit))
+    forecast: Mapped[str | None]
     # Stays set when an undo reopens the quest, so the quest pays once however often it is answered.
     paid: Mapped[bool] = mapped_column(default=False, server_default=false())
 
@@ -281,6 +290,16 @@ class WeatherDay(Base):
     wind_gust_mph: Mapped[float]
     weather_code: Mapped[int | None]
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class WeatherHour(Base):
+    """The forecast hour by hour from the start of the garden's day; `at` is on the garden's wall clock."""
+    __tablename__ = "weather_hours"
+
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), primary_key=True)
+    at: Mapped[datetime] = mapped_column(primary_key=True)
+    temp_f: Mapped[float]
+    gust_mph: Mapped[float]
 
 
 class OwnedDecoration(Base):

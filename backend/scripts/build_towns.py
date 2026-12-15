@@ -1,7 +1,7 @@
 """Slims GeoNames' cities15000.txt to one tab-separated line per town: name, region, country, latitude, longitude.
 Region and country codes are spelled out from admin1CodesASCII.txt and countryInfo.txt in the same folder.
 
-    docker exec backend poetry run python scripts/build_towns.py /tmp/geonames
+    docker exec garden-dev-backend poetry run python scripts/build_towns.py /tmp/geonames
 """
 
 import csv

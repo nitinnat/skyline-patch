@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from app.beds.router import router as beds_router
 from app.catalogue.router import router as catalogue_router
 from app.config import settings
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.deps import get_now, get_session
 from app.farm.router import router as farm_router
 from app.farm.service import reconcile_every_garden
@@ -30,6 +30,7 @@ from app.postcards.router import router as postcards_router
 from app.profiles.router import router as profiles_router
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
+from app.schema import SchemaGate, ensure_schema
 from app.weather.router import router as weather_router
 
 
@@ -68,12 +69,14 @@ async def keep_tls_current() -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.ingress_secret = renew_tls()
     renewing = asyncio.create_task(keep_tls_current())
-    async with SessionLocal() as session:
-        await reconcile_every_garden(session)
-        gardens = (await session.scalars(select(Garden.id).order_by(Garden.id))).all()
-        if len(gardens) > 1:
-            logger.warning("[gardens] %s gardens exist (ids %s); the game uses garden %s", len(gardens), gardens,
-                           gardens[0])
+    app.state.schema_refusal = await ensure_schema(engine)
+    if app.state.schema_refusal is None:
+        async with SessionLocal() as session:
+            await reconcile_every_garden(session)
+            gardens = (await session.scalars(select(Garden.id).order_by(Garden.id))).all()
+            if len(gardens) > 1:
+                logger.warning("[gardens] %s gardens exist (ids %s); the game uses garden %s", len(gardens), gardens,
+                               gardens[0])
     async with httpx.AsyncClient() as http:
         app.state.http = http
         yield
@@ -83,8 +86,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Garden", lifespan=lifespan)
 # Until start-up has made the secret, nothing counts as the laptop.
 app.state.ingress_secret = None
+app.state.schema_refusal = None
 app.state.sessions = SessionLocal
 app.state.clock = get_now
+app.add_middleware(SchemaGate)
 app.add_middleware(LimitBody)
 app.add_middleware(Admission)
 

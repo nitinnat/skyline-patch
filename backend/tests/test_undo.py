@@ -14,7 +14,10 @@ from tests.test_races import Held, in_order, todays_waters, water_all
 
 PAID_EARLIER = "Logged. This quest paid its coins earlier."
 TABLES = {
-    Quest: ("id", "kind", "pot_id", "plant_id", "day", "reason", "reward_coins", "status", "answer", "completed_at"),
+    Quest: (
+        "id", "kind", "pot_id", "plant_id", "day", "reason", "reward_coins", "status", "answer", "completed_at", "cause",
+        "forecast",
+    ),
     Pot: ("id", "sheltered", "interval_factor"),
     Plant: ("id", "last_looked_on"),
     CareLog: ("id", "action", "pot_id", "plant_id", "quest_id", "note", "created_at"),

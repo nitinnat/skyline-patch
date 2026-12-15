@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Says whether the running game is the built stack docker-compose.yml describes: one line for each difference, and
+# exit status 1 if there is any. It changes nothing. It reads the containers' settings, the response headers of the
+# two published ports and the database's schema revision.
+# The $names inside single quotes are jq's own variables.
+# shellcheck disable=SC2016
+set -euo pipefail
+
+# shellcheck source=bin/garden-stack.sh
+source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
+
+[[ $# -eq 0 ]] || die "Usage: bin/check-stack"
+
+laptop_port=5173
+network_port=5174
+differences=0
+
+differs() {
+  echo "DIFFERS: $*"
+  differences=$((differences + 1))
+}
+
+# One line for each way a service's container is not what `docker compose up -d --build` would make now. The
+# configuration hash is Compose's own, so it also catches a changed .env that the container was never recreated for.
+container_rules='
+  def address: if .HostIp == "" then "0.0.0.0" else .HostIp end;
+  .[0] as $c
+  | ($c.HostConfig.PortBindings // {}) as $published
+  | (select($c.State.Status != "running") | "is \($c.State.Status), not running"),
+    (select($c.Config.Labels["com.docker.compose.config-hash"] != $hash)
+      | "was not created from what docker-compose.yml and .env give now (it came from \($c.Config.Labels["com.docker.compose.project.config_files"]))"),
+    (select($c.Image != $image) | "does not run the image of the last build" + if $image == "none" then " (there is none)" else "" end),
+    (select($service != "postgres") | $c.Mounts[] | select(.Type == "bind") | "mounts \(.Source) from the laptop at \(.Destination)"),
+    (select($service != "frontend" and ($published | length) > 0) | "publishes a port"),
+    (select($service == "backend" and ($c.Config.Cmd | join(" ") | contains("--reload"))) | "reloads its code when a file changes (--reload)"),
+    (select($service == "frontend")
+      | (select($c.Config.Cmd != ["node", "server.mjs"]) | "runs \"\($c.Config.Cmd | join(" "))\", not the built game'\''s server"),
+        (select($c.HostConfig.ReadonlyRootfs != true) | "has a writable root filesystem"),
+        (select($c.HostConfig.CapDrop // [] | index("ALL") | not) | "keeps its Linux capabilities"),
+        (select($c.HostConfig.SecurityOpt // [] | any(startswith("no-new-privileges")) | not) | "may gain new privileges"),
+        (select([$published["\($laptop)/tcp"][]?.HostIp] != ["127.0.0.1"]) | "does not publish the laptop port on 127.0.0.1 alone"),
+        ([$published | to_entries[] | .key as $port | .value[] | "\(address):\(.HostPort)->\($port)"] | sort) as $now
+        | ([$ports[] | "\(.host_ip // "0.0.0.0"):\(.published)->\(.target)/\(.protocol)"] | sort) as $wanted
+        | select($now != $wanted)
+        | "publishes \($now | join(", ")), where docker-compose.yml and .env give \($wanted | join(", "))")'
+
+# The names of the headers one of the game's own answers carries. --insecure is for the network port only: it is
+# asked by address, which its certificate does not name, and the request carries nothing.
+answered_headers() {
+  curl -sS --max-time 5 -o /dev/null -D - "$@" | tr -d '\r' | tr '[:upper:]' '[:lower:]' | cut -d: -f1
+}
+
+check_headers() {
+  local headers header
+  if ! headers=$(answered_headers "${@:2}"); then
+    differs "the $1 port does not answer"
+    return
+  fi
+  for header in content-security-policy x-frame-options; do
+    grep -qx "$header" <<<"$headers" || differs "the $1 port answers without $header"
+  done
+}
+
+target_stack ""
+intended=$(dc config --format json)
+hashes=$(dc config --hash '*')
+
+for service in postgres backend frontend; do
+  container=$(service_container "$service")
+  if [[ -z $container ]]; then
+    differs "$service has no container"
+    continue
+  fi
+  # Compose names an image it builds after the project and the service.
+  image=$(docker image inspect -f '{{.Id}}' "$(jq -r --arg service "$service" '.services[$service].image // "\(.name)-\($service)"' <<<"$intended")" 2>/dev/null) ||
+    image="none"
+  while IFS= read -r line; do
+    differs "$service $line"
+  done < <(docker inspect "$container" | jq -r "$container_rules" \
+    --arg service "$service" --arg image "$image" --arg hash "$(awk -v service="$service" '$1 == service { print $2 }' <<<"$hashes")" \
+    --argjson laptop "$laptop_port" --argjson ports "$(jq --arg service "$service" '.services[$service].ports // []' <<<"$intended")")
+done
+
+frontend=$(service_container frontend)
+if [[ -n $frontend && $(docker inspect -f '{{.State.Status}}' "$frontend") == running ]]; then
+  published=$(docker inspect "$frontend" | jq -r --arg laptop "$laptop_port/tcp" --arg network "$network_port/tcp" '
+    .[0].HostConfig.PortBindings as $p
+    | "\($p[$laptop][0].HostPort // "-") \($p[$network][0].HostIp // "-" | if . == "" then "0.0.0.0" else . end) \($p[$network][0].HostPort // "-")"')
+  read -r laptop_published network_address network_published <<<"$published"
+  [[ $laptop_published == - ]] || check_headers laptop "http://127.0.0.1:$laptop_published/"
+  dc exec -T frontend test -s /secrets/ingress-secret ||
+    differs "frontend has no laptop secret, so the laptop's browser is treated as an unpaired phone"
+  if dc exec -T frontend sh -c 'test -s /secrets/server.crt && test -s /secrets/server.key'; then
+    [[ $network_address != 0.0.0.0 ]] || network_address=127.0.0.1
+    [[ $network_published == - ]] || check_headers network --insecure "https://$network_address:$network_published/"
+  elif [[ $network_address != 127.0.0.1 && $network_address != - ]]; then
+    differs "the network port is published beyond the laptop with no certificate to serve it: set LAN_HOSTS in .env for phones, or LAN_BIND=127.0.0.1 for none"
+  fi
+fi
+
+if revision=$(sql "SELECT version_num FROM alembic_version") && head=$(dc exec -T backend poetry run alembic heads | cut -d' ' -f1) && [[ -n $revision && -n $head ]]; then
+  [[ $revision == "$head" ]] || differs "the database is at schema revision $revision and the backend's code at $head"
+else
+  differs "the schema revision of the database or of the backend's code could not be read"
+fi
+
+if ((differences > 0)); then
+  die "The running game ($project) is NOT the built stack: $differences differences. 'docker compose up -d --build' in $root recreates it; see docs/switch-over.md."
+fi
+echo "The running game ($project) is the built stack, at schema revision $revision."

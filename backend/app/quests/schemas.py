@@ -9,7 +9,7 @@ from app.farm.catalogue import unlocked_between
 from app.garden.growth_model import Footing
 from app.garden.schemas import Note, Out, PlantLook, Progress
 from app.ids import RowId
-from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
+from app.models import AreaKind, Limit, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
 from app.quests.outlook import NoteKind
 from app.weather.conditions import Condition
@@ -115,6 +115,8 @@ class QuestOut(Out):
     reward_coins: int
     status: QuestStatus
     check_back: bool
+    cause: Limit | None
+    forecast: str | None
 
 
 class TodayOut(Out):
