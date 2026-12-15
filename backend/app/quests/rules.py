@@ -2,10 +2,9 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from enum import StrEnum
 
 from app.catalogue.harvest import Harvest
-from app.models import PotSize, QuestKind, Stage, Sun
+from app.models import Limit, PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
     BRING_OUT_CLEAR_DAYS,
     CHECK_BACK_DAYS,
@@ -73,6 +72,8 @@ class QuestDraft:
     reason: str
     reward_coins: int
     check_back: bool = False
+    cause: Limit | None = None
+    forecast: str | None = None
 
 
 Weather = Mapping[date, DayWeather]
@@ -167,48 +168,64 @@ def whole(value: float) -> int:
     return math.floor(value + 0.5)
 
 
-def breach(plant: PlantFacts, weather: Weather, today: date, coming: Coming | None = None) -> tuple[float, str] | None:
-    """The size of the plant's first breached limit and the reason that names it. The hours `coming` name the night
-    and the time of day; without them the day's figures stand in."""
+@dataclass(frozen=True)
+class Breach:
+    """How far the weather goes past one of a plant's limits: `forecast` says the weather, `limit` the plant's."""
+
+    by: float
+    cause: Limit
+    forecast: str
+    limit: str
+    joint: str = ","
+
+    @property
+    def reason(self) -> str:
+        return f"{self.forecast}{self.joint} {self.limit}."
+
+
+def breach(plant: PlantFacts, weather: Weather, today: date, coming: Coming | None = None) -> Breach | None:
+    """The plant's first breached limit. The hours `coming` name the night and the time of day; without them the
+    day's figures stand in."""
     now = weather.get(today)
     if coming is None:
         low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
-        cold = None if low is None else (low, f"Low of {whole(low)}°F coming,")
+        cold = None if low is None else (low, f"Low of {whole(low)}°F coming", ",")
     else:
         night = min(coming.nights, key=lambda reading: reading.value, default=None)
-        cold = None if night is None else (night.value, f"Down to {whole(night.value)}°F {night.when};")
+        cold = None if night is None else (night.value, f"Down to {whole(night.value)}°F {night.when}", ";")
     if cold is not None and cold[0] < plant.min_temp_f:
-        return plant.min_temp_f - cold[0], f"{cold[1]} it suffers below {plant.min_temp_f}°F."
+        return Breach(
+            plant.min_temp_f - cold[0], Limit.cold, cold[1], f"it suffers below {plant.min_temp_f}°F", cold[2]
+        )
     if now is not None and now.temp_max_f > plant.max_temp_f:
-        return now.temp_max_f - plant.max_temp_f, (
-            f"High of {whole(now.temp_max_f)}°F today, it suffers above {plant.max_temp_f}°F."
+        return Breach(
+            now.temp_max_f - plant.max_temp_f,
+            Limit.heat,
+            f"High of {whole(now.temp_max_f)}°F today",
+            f"it suffers above {plant.max_temp_f}°F",
         )
     if coming is None:
-        gust = None if now is None else (now.wind_gust_mph, f"Gusts of {whole(now.wind_gust_mph)} mph today,")
+        gust = None if now is None else (now.wind_gust_mph, f"Gusts of {whole(now.wind_gust_mph)} mph today", ",")
     else:
         peak = coming.gust
-        gust = None if peak is None else (peak.value, f"Gusts to {whole(peak.value)} mph {peak.when};")
+        gust = None if peak is None else (peak.value, f"Gusts to {whole(peak.value)} mph {peak.when}", ";")
     if gust is not None and gust[0] > plant.max_wind_mph:
-        return gust[0] - plant.max_wind_mph, f"{gust[1]} it suffers above {plant.max_wind_mph} mph."
+        return Breach(
+            gust[0] - plant.max_wind_mph, Limit.wind, gust[1], f"it suffers above {plant.max_wind_mph} mph", gust[2]
+        )
     return None
 
 
 def protect_reason(
     pot: PotFacts, weather: Weather, today: date, coming: Coming | None = None
-) -> tuple[int, str] | None:
+) -> tuple[int, Breach] | None:
     if pot.sheltered or pot.indoor:
         return None
     found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today, coming)) is not None}
     if not found:
         return None
-    plant_id = min(found, key=lambda plant_id: (-found[plant_id][0], plant_id))
-    return plant_id, found[plant_id][1]
-
-
-class Limit(StrEnum):
-    cold = "cold"
-    heat = "heat"
-    wind = "wind"
+    plant_id = min(found, key=lambda plant_id: (-found[plant_id].by, plant_id))
+    return plant_id, found[plant_id]
 
 
 def exceeded(plant: PlantFacts, day: DayWeather) -> dict[Limit, float]:
@@ -354,7 +371,10 @@ def generate_quests(
         if water_due(pot, weather, today):
             drafts.append(draft(QuestKind.water, pot.id, first.id, water_reason(pot, first, weather, today)))
         if (protect := protect_reason(pot, weather, today, coming)) is not None:
-            drafts.append(draft(QuestKind.protect, pot.id, *protect))
+            plant_id, hit = protect
+            drafts.append(
+                replace(draft(QuestKind.protect, pot.id, plant_id, hit.reason), cause=hit.cause, forecast=hit.forecast)
+            )
         elif bring_out_ready(pot, weather, today):
             drafts.append(
                 draft(QuestKind.bring_out, pot.id, first.id, "The forecast is clear for the next three days.")

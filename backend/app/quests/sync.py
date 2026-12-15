@@ -38,7 +38,7 @@ REWORDED = (QuestKind.protect, QuestKind.water)
 LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
 SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
-RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back")
+RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back", "cause", "forecast")
 # Pots out of the weather: in a cottage room, or in a greenhouse seed tray.
 UNDER_GLASS = (AreaKind.indoor, AreaKind.nursery)
 
@@ -262,7 +262,10 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                         and_(
                             Quest.status == QuestStatus.open,
                             Quest.kind.in_(REWORDED),
-                            Quest.reason != upsert.excluded.reason,
+                            or_(
+                                Quest.reason != upsert.excluded.reason,
+                                Quest.cause.is_distinct_from(upsert.excluded.cause),
+                            ),
                         ),
                     ),
                 ).returning(literal_column("xmax = 0"))
