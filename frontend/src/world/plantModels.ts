@@ -80,6 +80,7 @@ const formOf = (form: string) => FORMS.find((id) => id === form) ?? 'bushy_herb'
 const lookOf = ({ form, look }: PlantInput) => look ?? FORM_DEFAULTS[formOf(form)].look
 const isForm = (url: string) => url.includes('/forms/')
 const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
+const isCalyx = (name: string) => name.startsWith('calyx')
 
 // How far apart in fruit size a fruit of another shape counts as.
 const RESHAPED = 0.5
@@ -234,8 +235,10 @@ function ripening(geometry: THREE.BufferGeometry, [unripe, ripe]: [THREE.Vector3
 }
 
 // What a family model's material is shifted by, from its namesake's catalogue colours to the plant's: fruit from unripe
-// to ripe, anything else by leaf or flower. A colour the plant shares with its namesake is left as authored.
+// to ripe, a calyx by nothing, as the catalogue gives it no colour and a leaf's would dull its green, anything else by
+// leaf or flower. A colour the plant shares with its namesake is left as authored.
 function shiftsOf(name: string, geometry: THREE.BufferGeometry, from: Member['look'], to: Member['look']): Shift[] {
+  if (isCalyx(name)) return []
   const kind = SKINS.includes(name) ? 'skin' : 'fruit'
   const shifts: Shift[] = isFruit(name)
     ? [{ from: ripening(geometry, ends(fruitColor(from, 0), fruitColor(from, 1))), to: ends(fruitColor(to, 0), fruitColor(to, 1)), kind }]
@@ -329,10 +332,10 @@ function largest(low: number, high: number, holds: (value: number) => boolean) {
 function fit(pieces: Piece[], look: PlantLook, member: Member) {
   const height = Math.max(...pieces.flatMap(({ geometry }) => pointsOf(geometry).map(({ y }) => y)))
   const caps = pieces
-    .filter(({ name }) => name.startsWith('calyx'))
+    .filter(({ name }) => isCalyx(name))
     .flatMap(({ geometry }) => runsIn(geometry).map((vertices) => ({ geometry, vertices, points: pointsOf(geometry, vertices) })))
   const calyx = caps.flatMap(({ points }) => points)
-  const foliage = pieces.filter(({ name }) => !isFruit(name) && !name.startsWith('calyx')).flatMap(({ geometry }) => pointsOf(geometry))
+  const foliage = pieces.filter(({ name }) => !isFruit(name) && !isCalyx(name)).flatMap(({ geometry }) => pointsOf(geometry))
   const bound = Math.max(...foliage.map(across)) * OVERHANG
   const inside = (point: THREE.Vector3) => across(point) <= bound
   const reach = (point: THREE.Vector3) => (calyx.length ? -Math.min(...calyx.map((c) => c.distanceToSquared(point))) : point.y)

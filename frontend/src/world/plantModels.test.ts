@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import listed from 'virtual:plant-models'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import type { Stage } from '../api/types'
 import { disposeOwned } from '../farm/farmModels'
 import familyPlants from '../test/familyPlants.json'
 import { server } from '../test/handlers'
@@ -16,6 +17,7 @@ import families from './plants/families.json'
 import fruitLengths from './plants/fruitLengths.json'
 import { KEPT_LOOKS } from './plants/kit'
 import { FORM_DEFAULTS } from './plants/looks'
+import type { Foliage } from './plants/seasonal'
 import { fruitColor, plantSize, STAGE_STYLE } from './plants/stage'
 import { FORMS, FRUIT_SHAPES, type PlantLook } from './types'
 
@@ -427,27 +429,63 @@ describe('a plant with no model of its own', () => {
     expect(middle.getHSL({ h: 0, s: 0, l: 0 }).s).toBeCloseTo(ripe.getHSL({ h: 0, s: 0, l: 0 }).s, 1)
   })
 
+  const finishOf = (name: string) => ['matte', 'waxy', 'gloss', 'petal'].find((finish) => finish === name.split('-')[1]) ?? 'matte'
+  const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
+  // Each mesh of the plant's model file as authored, with its vertices in the drawn parts, which merge the meshes per
+  // finish in the file's order.
+  const meshesOf = async (plant: PlantInput, stage: Stage = 'blooming', foliage: Foliage = 'leaf') => {
+    const file = plantModelFile(plant, stage, foliage) ?? ''
+    const offsets = new Map<string, number>()
+    return (await authoredMeshes(file.split('models/plants/')[1])).map(({ name, geometry }) => {
+      const count = geometry.getAttribute('position').count
+      const at = offsets.get(finishOf(name)) ?? 0
+      offsets.set(finishOf(name), at + count)
+      const [[, merged]] = (authoredParts(plant, stage, foliage)?.parts ?? []).filter(([finish]) => finish === finishOf(name))
+      return { name, geometry, merged, vertices: Array.from({ length: count }, (_, i) => at + i) }
+    })
+  }
+  const rgbOf = (geometry: BufferGeometry, i: number) => new Vector3().fromBufferAttribute(geometry.getAttribute('color'), i).toArray()
+
+  const seasons: [Stage, Foliage][] = [
+    ['blooming', 'leaf'],
+    ['blooming', 'autumn'],
+    ['dormant', 'leaf'],
+  ]
+  test.each(fruiting.map((plant) => [plant.key, plant] as const))(
+    '%s draws its fruit near its own colours and its calyx as authored in every model it bears fruit in',
+    async (_, plant) => {
+      serveAll()
+      const input = inputOf(plant)
+      const [unripe, ripe] = [fruitColor(input.look, 0), fruitColor(input.look, 1)].map(shareOf)
+      const run = ripe.clone().sub(unripe)
+      const stray = (rgb: number[]) => {
+        const tone = share(rgb)
+        return tone.distanceTo(unripe.clone().addScaledVector(run, MathUtils.clamp(tone.clone().sub(unripe).dot(run) / (run.lengthSq() || 1), 0, 1)))
+      }
+      const recoloured = [0, 1].some((ripeness) => fruitColor(input.look, ripeness) !== fruitColor(namesakeFruit(input).look, ripeness))
+      const files = new Set<string>()
+      for (const [stage, foliage] of seasons) {
+        await plantModelReady(input, stage, foliage)
+        const file = plantModelFile(input, stage, foliage)
+        if (!file || files.has(file)) continue
+        files.add(file)
+        const meshes = await meshesOf(input, stage, foliage)
+        for (const { geometry, merged, vertices } of meshes.filter(({ name }) => name.startsWith('calyx')))
+          expect(vertices.map((i) => rgbOf(merged, i)), file).toEqual(vertices.map((_, k) => rgbOf(geometry, k).map(Math.fround)))
+        const fruit = meshes.filter(({ name }) => isFruit(name)).flatMap(({ merged, vertices }) => vertices.map((i) => stray(rgbOf(merged, i))))
+        if (recoloured && fruit.length) expect(fruit.sort((a, b) => a - b)[fruit.length >> 1], file).toBeLessThan(0.05)
+      }
+    },
+  )
+
   describe('draws its fruit at a believable size', () => {
     const points = (geometry: BufferGeometry, vertices = Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i)) =>
       vertices.map((i) => new Vector3().fromBufferAttribute(geometry.getAttribute('position'), i))
     const across = (point: Vector3) => Math.hypot(point.x, point.z)
     const diameter = (fruit: Vector3[]) => Math.max(...fruit.flatMap((a) => fruit.map((b) => a.distanceTo(b))))
     const lengthOf = (key: string) => Object.entries(fruitLengths).find(([plant]) => plant === key)?.[1]
-    const finishOf = (name: string) => ['matte', 'waxy', 'gloss', 'petal'].find((finish) => finish === name.split('-')[1]) ?? 'matte'
-    // Each mesh of the plant's model file as authored and as drawn, found in the drawn parts, which merge the meshes per
-    // finish in the file's order.
-    const piecesOf = async (plant: PlantInput) => {
-      const file = plantModelFile(plant, 'blooming', 'leaf') ?? ''
-      const offsets = new Map<string, number>()
-      return (await authoredMeshes(file.split('models/plants/')[1])).map(({ name, geometry }) => {
-        const count = geometry.getAttribute('position').count
-        const at = offsets.get(finishOf(name)) ?? 0
-        offsets.set(finishOf(name), at + count)
-        const [[, merged]] = drawn(plant).filter(([finish]) => finish === finishOf(name))
-        return { name, geometry, shown: points(merged, Array.from({ length: count }, (_, i) => at + i)) }
-      })
-    }
-    const isFruit = (name: string) => name.toLowerCase().startsWith('fruit')
+    const piecesOf = async (plant: PlantInput) =>
+      (await meshesOf(plant)).map(({ name, geometry, merged, vertices }) => ({ name, geometry, shown: points(merged, vertices) }))
     // The plant as drawn: its height, its leaves' reach and each fruit, with each fruit as authored.
     const shapeOf = async (plant: PlantInput) => {
       const shape = { height: 0, leaves: 0, fruits: [] as Vector3[][], authored: [] as Vector3[][] }
