@@ -28,6 +28,8 @@ from app.models import Garden
 from app.pairing.router import router as pairing_router
 from app.postcards.router import router as postcards_router
 from app.profiles.router import router as profiles_router
+from app.push.router import router as push_router
+from app.push.shelter import keep_watch
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
 from app.weather.router import router as weather_router
@@ -76,7 +78,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                            gardens[0])
     async with httpx.AsyncClient() as http:
         app.state.http = http
+        watching = asyncio.create_task(keep_watch(app))
         yield
+        watching.cancel()
     renewing.cancel()
 
 
@@ -89,7 +93,7 @@ app.add_middleware(LimitBody)
 app.add_middleware(Admission)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
-               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router):
+               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
 

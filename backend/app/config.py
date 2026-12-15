@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     tls_dir: Path = Path("/data/tls")
     # The laptop's names on the home network, comma separated: its .local name and private addresses.
     lan_hosts: str = ""
+    # Sent to the push service with every notification, as its way to reach whoever runs this server (RFC 8292). The
+    # default names nobody; a mailto: or https: address of the owner's choosing may replace it.
+    push_contact: str = "mailto:garden@example.com"
 
     @property
     def lan_host_list(self) -> list[str]:
