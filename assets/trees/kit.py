@@ -1,9 +1,10 @@
 import os
 import random
-from math import acos, cos, pi, sin, sqrt, tau
+from math import acos, ceil, cos, pi, sin, sqrt, tau
 from pathlib import Path
 
 import bpy
+import numpy
 from mathutils import Matrix, Vector
 
 UP = Vector((0, 0, 1))
@@ -94,19 +95,31 @@ def _octasphere():
 # Balls to shape leaf clusters from, by how many triangles they spend: 20, 32 and 80.
 BALLS = {0: _icosphere(0), 1: _octasphere(), 2: _icosphere(1)}
 BARK = [linear(rgb(c)) for c in ("483a31", "6a5747", "8b7662")]
+# The fixed-tilt farm camera looks at trees from above, and the trees stand turned every way.
+SIGHTS = numpy.array([tuple(direction(tau * k / 48, pi / 180 * lift)) for lift in range(0, 91, 5) for k in range(48)])
+# A direction is at most 2.5 degrees up and 3.75 degrees round from its nearest sample.
+SIGHT_STEP = 2 * sqrt(sin(pi / 144) ** 2 + sin(pi / 96) ** 2)
+# The tree shader bends all vertices above this height by the same shear (woods.ts). Its inverse maps
+# upward rays to upward rays, so use only faces and lobes entirely above the bend.
+BEND_START = .8
+# Every point of a triangle lies within CLEAR of one of its grid samples.
+CLEAR = .02
 
 
 # One tree: wood painted in its own colours and foliage painted as light and shade for the game to tint. A vertex's
-# colour alpha says which it is: 0 keeps the colour as painted, 1 is multiplied by twice the tree's leaf colour.
+# colour alpha says which it is: 0 keeps the colour as painted, 1 is multiplied by twice the tree's leaf colour. A `far`
+# tree is built exactly as its near twin from the same seed, and leaves out faces the camera can never see.
 class Tree:
-    def __init__(self, seed):
+    def __init__(self, seed, far=False):
         self.random = random.Random(seed)
+        self.far = far
         self.points = []
         self.faces = []
         self.flat = []
         self.paint = []
         self.leaves = []
         self.lobes = []
+        self.solids = []
 
     def _add(self, points, faces, paint, flat):
         offset = len(self.points)
@@ -168,6 +181,7 @@ class Tree:
             points.append(centre + Vector((out.x * size.x, out.y * size.y, out.z * size.z)) * reach)
             tones.append(tone + (.07 if tuft else -.02))
         offset = self._add(points, faces, [None] * len(points), False)
+        self.solids.append(range(len(self.faces) - len(faces), len(self.faces)))
         lobe = len(self.lobes)
         self.lobes.append((centre, size))
         self.leaves += [(offset + i, lobe, tones[i], hue) for i in range(len(points))]
@@ -232,23 +246,89 @@ class Tree:
             self.paint[index] = (*(min(1, max(0, light * w * h / 2)) for w, h in zip(wash, hue)), 1)
         return normals
 
-    def triangles(self):
-        return sum(len(face) - 2 for face in self.faces)
+    def samples(self, face):
+        corners = [self.points[i] for i in face]
+        middles = [(a + b) / 2 for a, b in zip(corners, corners[1:] + corners[:1])]
+        return corners + middles + [sum(corners, Vector()) / len(corners)]
+
+    # Subdivide each triangle until its longest side is at most CLEAR * sqrt(3).
+    def grid(self, triangles):
+        for triangle in triangles:
+            a, b, c = (self.points[i] for i in triangle)
+            parts = max(1, ceil(max((b - a).length, (c - b).length, (a - c).length) / (CLEAR * sqrt(3))))
+            yield from (a + (b - a) * i / parts + (c - a) * j / parts for i in range(parts + 1) for j in range(parts + 1 - i))
+
+    def hidden(self, data):
+        cores = []
+        for (centre, size), solid in zip(self.lobes, self.solids):
+            faces = [[self.points[i] for i in self.faces[k]] for k in solid]
+            if any(p.z <= BEND_START for face in faces for p in face):
+                continue
+            origin, radii = numpy.array(tuple(centre)), numpy.array(tuple(size))
+            # The smallest face-plane distance in scaled coordinates bounds an ellipsoid inside the closed lobe.
+            a, b, c = ((numpy.array(faces) - origin) / radii).transpose(1, 0, 2)
+            normals = numpy.cross(b - a, c - a)
+            reach = ((normals * a).sum(1) / numpy.linalg.norm(normals, axis=1)).min()
+            core = radii * (reach - 1e-5)
+            if core.min() > CLEAR:
+                way = SIGHTS / core
+                cores.append((origin, core, way, (way * way).sum(1)))
+
+        def blind(points):
+            points = numpy.array([tuple(p) for p in points])
+            blocked = numpy.zeros((len(points), len(SIGHTS)), dtype=bool)
+            for origin, core, way, a in cores:
+                start = (points - origin) / core
+                b = start @ way.T
+                travel = numpy.maximum(-b / a, 0)
+                gap = (start * start).sum(1)[:, None] + travel * (2 * b + travel * a)
+                # At this distance along the sampled ray, a neighboring ray can move by at most
+                # CLEAR + travel * SIGHT_STEP. Reserve that much room inside the same lobe.
+                limit = 1 - (CLEAR + travel * SIGHT_STEP) / core.min()
+                blocked |= (limit > 0) & (gap < limit ** 2)
+                if blocked.all():
+                    return True
+            return False
+
+        data.calc_loop_triangles()
+        triangles = [[] for _ in self.faces]
+        for triangle in data.loop_triangles:
+            triangles[triangle.polygon_index].append(tuple(triangle.vertices))
+        return {k for k, face in enumerate(self.faces) if all(self.points[i].z > BEND_START for i in face)
+                and blind(self.samples(face)) and blind(self.grid(triangles[k]))}
 
     def link(self, name):
         normals = self.shade()
-        data = bpy.data.meshes.new(name)
-        data.from_pydata([tuple(p) for p in self.points], [], self.faces)
-        for face, flat in zip(data.polygons, self.flat):
-            face.use_smooth = not flat
-        colors = data.color_attributes.new(name="Paint", type="FLOAT_COLOR", domain="POINT")
-        for swatch, paint in zip(colors.data, self.paint):
-            swatch.color = paint
-        data.color_attributes.active_color = colors
-        data.update()
+        data = mesh(name, self.points, self.faces, self.flat, self.paint)
         data.normals_split_custom_set_from_vertices(normals)
+        faces = self.faces
+        if self.far:
+            # Each corner of the faces kept takes the normal it has in the whole tree, wood and blossom included,
+            # whose normals Blender works out from the faces round them.
+            corners = [[tuple(data.corner_normals[loop].vector) for loop in face.loop_indices] for face in data.polygons]
+            hidden = self.hidden(data)
+            bpy.data.meshes.remove(data)
+            kept = [k for k in range(len(faces)) if k not in hidden]
+            used = sorted({i for k in kept for i in faces[k]})
+            renumber = {old: new for new, old in enumerate(used)}
+            faces = [tuple(renumber[i] for i in faces[k]) for k in kept]
+            data = mesh(name, [self.points[i] for i in used], faces, [self.flat[k] for k in kept], [self.paint[i] for i in used])
+            data.normals_split_custom_set([normal for k in kept for normal in corners[k]])
         bpy.context.collection.objects.link(bpy.data.objects.new(name, data))
-        print(f"[trees] {name} tris={self.triangles()}")
+        print(f"[trees] {name} tris={sum(len(face) - 2 for face in faces)}")
+
+
+def mesh(name, points, faces, flat, paint):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata([tuple(p) for p in points], [], faces)
+    for face, sharp in zip(data.polygons, flat):
+        face.use_smooth = not sharp
+    colors = data.color_attributes.new(name="Paint", type="FLOAT_COLOR", domain="POINT")
+    for swatch, colour in zip(colors.data, paint):
+        swatch.color = colour
+    data.color_attributes.active_color = colors
+    data.update()
+    return data
 
 
 # Builds every (name, tree) pair into one file: a mesh a tree, named for its variant and look.

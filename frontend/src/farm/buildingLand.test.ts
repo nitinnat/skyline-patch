@@ -18,6 +18,8 @@ vi.mock('../world/hero', async (importOriginal) => ({
 }))
 
 const AUTHORED = ['shed', 'shop', 'cottage'] as const
+// Every building file the farm waits for: those standing on its land, and the greenhouse built on its plot.
+const FILES = [...AUTHORED, 'greenhouse']
 
 function serveBuildings() {
   serveModels('models/buildings/')
@@ -79,7 +81,7 @@ test('with the models failing to load, the farm goes on drawing the buildings bu
   expect(AUTHORED.map(standing)).toEqual(before)
   expect(before.map((model) => painted(model, PAINTED))).toEqual([[], [], []])
   expect(before.every((model) => model.children.length > 3)).toBe(true)
-  expect(warned.mock.calls.map(([message]) => message).sort()).toEqual(AUTHORED.map((name) => `[buildingModels] Could not load ${name}`).sort())
+  expect(warned.mock.calls.map(([message]) => message).sort()).toEqual(FILES.map((name) => `[buildingModels] Could not load ${name}`).sort())
 })
 
 test('a model that failed to load is asked for again by the next farm, and the farm after that draws it', async () => {
@@ -90,14 +92,14 @@ test('a model that failed to load is asked for again by the next farm, and the f
   serveBuildings()
   const asked = asks()
   await loadBuildingModels()
-  expect(asks()).toBe(asked + AUTHORED.length)
+  expect(asks()).toBe(asked + FILES.length)
 
   const { scene } = mount()
   scene.dispose()
   scenes.length = 0
   await loadBuildingModels()
 
-  expect(asks()).toBe(asked + AUTHORED.length + 1)
+  expect(asks()).toBe(asked + FILES.length + 1)
   const { standing } = mount()
   for (const name of AUTHORED) expect(painted(standing(name), PAINTED)).toHaveLength(2)
 })

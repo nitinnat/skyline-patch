@@ -4,8 +4,11 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import func, select
 
+from app.catalogue.harvest import Harvest, growth_of, harvest_now
+from app.garden.growth_model import outlook
 from app.journal import router as journal_router
-from app.models import CareLog, Category, Garden, LogAction, Plant, Quest
+from app.models import CareLog, CareProfile, Category, Garden, LogAction, Plant, Quest, Stage
+from app.quests.rules import PlantFacts, growth_reason
 from app.season import season_start
 from tests.conftest import DEFAULT_NOW
 from tests.test_beds import bed, bed_of, plant as plant_bed  # noqa: F401
@@ -20,6 +23,7 @@ async def pepper(session, plant):
     await session.refresh(plant, ["care_profile"])
     plant.care_profile.category = Category.fruiting
     plant.name = "Banana pepper"
+    plant.stage = Stage.blooming
     await session.commit()
     return plant
 
@@ -57,8 +61,8 @@ async def test_picking_never_pays_coins_or_experience_however_often(client, sess
     assert (await pick(client, pepper))["picked"] == 61
 
 
-async def grow(client, pot, key: str) -> int:
-    r = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": key, "stage": "growing"})
+async def grow(client, pot, key: str, stage="growing") -> int:
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": key, "stage": stage})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -78,6 +82,95 @@ async def test_a_plant_with_nothing_to_harvest_is_not_picked(client, session, po
     assert (r.status_code, pothos.status_code) == (409, 409)
     assert (await client.post("/api/plants/999/picked")).status_code == 404
     assert await session.scalar(select(CareLog.id)) is None
+
+
+async def test_nothing_is_harvested_from_a_seedling_or_fruit_not_yet_in_flower(client, session, pot, pepper):
+    pepper.stage = Stage.growing
+    await session.commit()
+    lettuce = await grow(client, pot, "lettuce", stage="seedling")
+    radish = await grow(client, pot, "radish", stage="seedling")
+
+    refused = [await harvest(client, pepper.id), await harvest(client, lettuce), await harvest(client, radish, lot=True)]
+
+    assert [(r.status_code, r.json()["detail"]) for r in refused] == [
+        (409, "There is nothing to harvest from the Banana pepper today."),
+        (409, "There is nothing to harvest from the Lettuce today."),
+        (409, "There is nothing to harvest from the Radish today."),
+    ]
+    assert await harvests(session) == 0
+    assert await session.scalar(select(func.count()).select_from(Plant).where(Plant.removed_at.is_not(None))) == 0
+
+
+async def test_a_perennial_with_harvest_months_is_picked_without_being_marked_in_flower(client, pot):
+    orange = await grow(client, pot, "orange")
+
+    assert (await harvest(client, orange)).status_code == 200
+
+
+async def test_a_bare_plant_is_harvested_only_in_its_harvest_months(client, pot, other_pot):
+    peach, persimmon = await grow(client, pot, "peach"), await grow(client, other_pot, "persimmon")
+
+    assert [(await harvest(client, plant_id)).status_code for plant_id in (peach, persimmon)] == [409, 200]
+    plants = {p["name"]: p["harvest_now"] for area in (await today(client))["areas"] for pot in area["pots"] for p in pot["plants"]}
+    assert plants == {"Peach": None, "Persimmon": "pick"}
+
+
+def a_tree(key: str, stage=Stage.growing) -> Plant:
+    return Plant(id=1, stage=stage, care_profile=CareProfile(category=Category.fruiting, catalogue_key=key))
+
+
+@pytest.mark.parametrize(
+    ("key", "latitude", "day", "indoor", "expected"),
+    [
+        ("peach", 40.0, date(2027, 1, 15), False, None),
+        ("persimmon", 40.0, date(2027, 1, 15), False, Harvest.pick),
+        ("peach", -35.0, date(2027, 7, 15), False, None),
+        ("persimmon", -35.0, date(2027, 7, 15), False, Harvest.pick),
+        ("peach", -35.0, date(2027, 1, 15), False, Harvest.pick),
+        ("peach", 40.0, date(2027, 1, 15), True, Harvest.pick),
+    ],
+)
+def test_harvest_months_turn_half_a_year_in_the_south_and_an_indoor_plant_has_no_bare_winter(
+    key, latitude, day, indoor, expected
+):
+    assert harvest_now(a_tree(key), indoor, day, latitude) == expected
+
+
+@pytest.mark.parametrize(("key", "months"), [("pineapple", 15), ("ivy-gourd", 6), ("citron", 36)])
+def test_a_young_fruiting_perennial_is_neither_offered_nor_asked_after_a_harvest_it_cannot_yet_give(key, months):
+    planted, growth, plant = date(2027, 3, 1), growth_of(key), a_tree(key)
+    days = [planted + timedelta(days=n) for n in range(months * 30)]
+    harvests = [harvest_now(plant, False, day, 40.0) for day in days]
+    reasons = [
+        growth_reason(
+            PlantFacts(
+                1, key, Stage.growing, 3, 40, 95, 30, planted,
+                outlook=outlook(growth, Stage.growing, planted, day, {}, 40),
+                harvest=harvest,
+            ),
+            day,
+        )
+        for day, harvest in zip(days, harvests)
+    ]
+
+    assert set(harvests) == {None}
+    assert not [reason for reason in reasons if reason and "harvest" in reason[1]]
+
+
+def test_a_newly_planted_pineapple_is_due_to_fruit_on_its_catalogue_days():
+    planted = date(2027, 3, 1)
+
+    assert outlook(growth_of("pineapple"), Stage.growing, planted, planted, {}, 40).harvest_on == planted + timedelta(
+        days=555
+    )
+
+
+async def test_today_gives_the_harvest_there_is_to_take_today(client, session, pot, other_pot, pepper):
+    await grow(client, other_pot, "lettuce", stage="seedling")
+    await grow(client, other_pot, "mint")
+
+    plants = {p["name"]: p["harvest_now"] for area in (await today(client))["areas"] for pot in area["pots"] for p in pot["plants"]}
+    assert plants == {"Banana pepper": "pick", "Lettuce": None, "Mint": "cut"}
 
 
 async def test_a_leaf_crop_is_cut_again_and_again_and_goes_on_growing(client, session, pot):
@@ -126,7 +219,7 @@ async def test_the_lot_never_ends_a_perennial_or_a_plant_the_catalogue_does_not_
 
 
 async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(client, session, bed):
-    assert (await plant_bed(client, bed, "lettuce", w=2)).status_code == 201
+    assert (await plant_bed(client, bed, "lettuce", w=2, stage="growing")).status_code == 201
     lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
     assert (await harvest(client, lettuce)).json()["finished"] is False
 
@@ -142,7 +235,7 @@ async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(clie
 
 
 async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(client, session, bed, monkeypatch):
-    assert (await plant_bed(client, bed, "lettuce")).status_code == 201
+    assert (await plant_bed(client, bed, "lettuce", stage="growing")).status_code == 201
     lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
 
     first, second = await in_order(
@@ -156,7 +249,7 @@ async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(c
 
 
 async def test_a_harvest_that_waited_for_the_lot_finds_the_planting_gone_and_counts_nothing(client, session, bed, monkeypatch):
-    assert (await plant_bed(client, bed, "lettuce")).status_code == 201
+    assert (await plant_bed(client, bed, "lettuce", stage="growing")).status_code == 201
     lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
 
     lot, some = await in_order(
@@ -215,6 +308,8 @@ async def test_a_first_flower_is_named_once_by_the_stage_change_that_made_it(cli
         assert r.status_code == 200, r.text
         return r.json()["milestone"]
 
+    pepper.stage = Stage.growing
+    await session.commit()
     assert await restage("blooming") == "first_flower"
     assert await restage("growing") is None
     assert await restage("blooming") is None

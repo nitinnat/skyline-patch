@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import type { Building, FarmOut, Greenhouse } from '../api/types'
+import { buildingAsset, type BuildingAsset, PAINTED } from '../farm/buildingModels'
 import { ball, disposeOwned, type Glow, merged, part } from '../farm/farmModels'
+import { shadowChild } from '../farm/slim'
 import { greenhouseGlass } from './glass'
 import { glasshouse } from './glasshouse'
 import { box, seedTray } from './trays'
@@ -58,16 +60,60 @@ export function greenhouseLamps(glow: Glow): Lamps {
   return { bulb: glow.bulb, pool }
 }
 
+type Trays = Pick<Greenhouse, 'trays' | 'cells' | 'columns'>
+
+// The span of a greenhouse's glass walls on the plot `building`, and its door from the middle of the plot.
+const plan = ({ x, w, h, door }: Building) => ({ W: w - 0.4, D: h - 0.5, doorX: door[0] + 0.5 - (x + w / 2) })
+
+// The seed trays on the benches at their real stages, and the pendant bulbs, each throwing a warm pool on the gravel.
+function furnish(group: THREE.Group, material: THREE.Material, building: Building, greenhouse: Trays, lamps: Lamps) {
+  const { W, D } = plan(building)
+  const slots = SLOTS(W, D)
+  for (const tray of greenhouse.trays) {
+    const slot = slots[tray.slot]
+    if (!slot) continue
+    const look = { slot: tray.slot, cells: greenhouse.cells, columns: greenhouse.columns, sowings: tray.sowings }
+    seedTray(group, material, look, [slot.x, BENCH_TOP + 0.025, slot.z], slot.turn).scale.setScalar(TRAY_SCALE)
+  }
+  for (const bx of LAMPS) {
+    part(group, ball(0.07), lamps.bulb, bx, 2.25, 0, false)
+    part(group, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), lamps.pool, bx, PLINTH + 0.025, 0.1, false)
+  }
+}
+
+// The authored greenhouse: its walls, frame and benches with the trays on them painted as one mesh cast from its plain
+// hull, and its glass.
+function authored({ body, shadow, parts }: BuildingAsset, building: Building, greenhouse: Trays, lamps: Lamps) {
+  const solid = new THREE.Group()
+  solid.add(new THREE.Mesh(body, PAINTED))
+  furnish(solid, PAINTED, building, greenhouse, lamps)
+  solid.traverse((child) => (child.castShadow = false))
+  const model = merged(solid)
+  const [painted] = model.children
+  if (painted instanceof THREE.Mesh) shadowChild(painted, shadow)
+  const glass = new THREE.Mesh(parts.get('Glass'), greenhouseGlass(KNEE, 0.14))
+  glass.receiveShadow = true
+  model.add(glass)
+  return model
+}
+
 // A glass greenhouse on its plot: a stone plinth and a brick knee wall under a white-painted frame, glazed all round
 // and over a crested ridge, so the benches and the seed trays on them show through at their real stages. The glass
 // silvers where it is seen edge on and mists near its foot. Pendant lamps light it from dusk, each throwing a warm
-// pool on the gravel.
-export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Pick<Greenhouse, 'trays' | 'cells' | 'columns'>, lamps: Lamps) {
+// pool on the gravel. It is authored, and built in code only while the authored file cannot be had.
+export function greenhouseModel(building: Building, greenhouse: Trays, lamps: Lamps) {
+  const asset = buildingAsset('greenhouse')
+  const model = asset ? authored(asset, building, greenhouse, lamps) : built(building, greenhouse, lamps)
+  model.traverse((child) => (child.name = 'greenhouse'))
+  model.position.set(building.x + building.w / 2, 0, building.y + building.h / 2)
+  model.userData.tile = { x: building.x, y: building.y }
+  return model
+}
+
+function built(building: Building, greenhouse: Trays, lamps: Lamps) {
   const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 })
   const glass = greenhouseGlass(KNEE, 0.14)
-  const W = w - 0.4
-  const D = h - 0.5
-  const doorX = door[0] + 0.5 - (x + w / 2)
+  const { W, D, doorX } = plan(building)
   const solid = new THREE.Group()
   const panes = new THREE.Group()
   box(solid, matte, STONE, [W + 0.22, PLINTH, D + 0.22], [0, PLINTH / 2, 0])
@@ -83,23 +129,10 @@ export function greenhouseModel({ x, y, w, h, door }: Building, greenhouse: Pick
   for (const side of [-1, 1]) box(solid, matte, WOOD, [0.5, 0.05, 1.7], [side * (W / 2 - 0.3), BENCH_TOP, 0.1])
   for (const [bx, bz] of [[-W / 2 + 0.15, -D / 2 + 0.1], [W / 2 - 0.15, -D / 2 + 0.1], [-W / 2 + 0.15, 0.9], [W / 2 - 0.15, 0.9]] as const)
     box(solid, matte, WOOD, [0.05, BENCH_TOP, 0.05], [bx, BENCH_TOP / 2, bz])
-  const slots = SLOTS(W, D)
-  for (const tray of greenhouse.trays) {
-    const slot = slots[tray.slot]
-    if (!slot) continue
-    const look = { slot: tray.slot, cells: greenhouse.cells, columns: greenhouse.columns, sowings: tray.sowings }
-    seedTray(solid, matte, look, [slot.x, BENCH_TOP + 0.025, slot.z], slot.turn).scale.setScalar(TRAY_SCALE)
-  }
-  for (const bx of LAMPS) {
-    box(solid, matte, 0x3c3834, [0.01, RIDGE - 2.3, 0.01], [bx, (RIDGE + 2.3) / 2, 0], false)
-    part(solid, ball(0.07), lamps.bulb, bx, 2.25, 0, false)
-    part(solid, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), lamps.pool, bx, PLINTH + 0.025, 0.1, false)
-  }
+  for (const bx of LAMPS) box(solid, matte, 0x3c3834, [0.01, RIDGE - 2.3, 0.01], [bx, (RIDGE + 2.3) / 2, 0], false)
+  furnish(solid, matte, building, greenhouse, lamps)
   const model = merged(solid)
   model.add(...merged(panes).children)
-  model.traverse((child) => (child.name = 'greenhouse'))
-  model.position.set(x + w / 2, 0, y + h / 2)
-  model.userData.tile = { x, y }
   return model
 }
 

@@ -24,7 +24,7 @@ import { now, runMotion } from '../world/motion'
 import { authoredParts, plantModelReady, textureDecoder } from '../world/plantModels'
 import { KEPT_LOOKS } from '../world/plants/kit'
 import { MODEL_DEFAULTS } from '../world/plants/looks'
-import { buildCloche, sizeMarker } from '../world/pots'
+import { sizeMarker } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
 import { plantedBeds, plantOf, planting } from '../test/beds'
@@ -239,6 +239,22 @@ test('the pot whose sheet is open in Arrange is ringed on the ground until the s
   scene.noteSheet(null)
 
   expect(ringed()).toHaveLength(0)
+})
+
+test('a tap on the sheet\'s pot through the see-through pot in front of it opens the sheet\'s pot', () => {
+  const farm = structuredClone(demoFarm)
+  const [behind, front] = farm.pots
+  Object.assign(front, { tile_x: behind.tile_x, tile_y: behind.tile_y + 1, tiles: [[behind.tile_x, behind.tile_y + 1]] })
+  const { scene, stage } = mount(farm)
+  // The ray meets the pot in front first, then the one behind it.
+  stage.pick = (_x, _y, targets) =>
+    [front.id, behind.id].flatMap((id) => targets.filter(({ userData }) => Number(userData.potId) === id))[0] ?? null
+  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: front.id })
+
+  scene.noteSheet(behind.id)
+  scene.tick(1 / 60)
+
+  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: behind.id })
 })
 
 test('a new layout frees everything the old land made for itself and keeps what is shared', () => {
@@ -741,38 +757,33 @@ test('with reduced motion the splash lands at once, with no walk', () => {
   }
 })
 
-const cloches = (stage: Stage, size: FarmOut['pots'][number]['size']) => {
-  const meshes = (root: THREE.Object3D, among: Set<THREE.BufferGeometry> | null = null) =>
-    everything(root).filter((object) => object instanceof THREE.Mesh && (!among || among.has(object.geometry))).length
-  const cloche = buildCloche(size)
-  return meshes(stage.scene, geometries(cloche)) / meshes(cloche)
-}
+const cloches = (stage: Stage) => everything(stage.scene).filter(({ name }) => name === 'cloche').length
 
 test('a sheltered pot keeps its cloche off until the wave ends, then keeps it on while the refetch is slow', () => {
   const { scene, stage } = mount()
-  const before = cloches(stage, first.size)
+  const before = cloches(stage)
 
   scene.visit(first.id, 'protect', 'sheltered')
   run(scene, 1)
-  expect(cloches(stage, first.size)).toBe(before)
+  expect(cloches(stage)).toBe(before)
   run(scene, 12)
-  expect(cloches(stage, first.size)).toBe(before + 1)
+  expect(cloches(stage)).toBe(before + 1)
 
   const refreshed = structuredClone(demoFarm)
   refreshed.pots[0].sheltered = true
   scene.setFarm(refreshed)
-  expect(cloches(stage, first.size)).toBe(before + 1)
+  expect(cloches(stage)).toBe(before + 1)
 })
 
 test('cancelling the visits shows every answered cloche at once', () => {
   const { scene, stage } = mount()
-  const before = cloches(stage, first.size)
+  const before = cloches(stage)
 
   scene.visit(first.id, 'protect', 'sheltered')
-  expect(cloches(stage, first.size)).toBe(before)
+  expect(cloches(stage)).toBe(before)
   scene.tap(400, 300)
 
-  expect(cloches(stage, first.size)).toBe(before + 1)
+  expect(cloches(stage)).toBe(before + 1)
 })
 
 test('a refresh that takes away the visited pot moves on to the next visit', () => {
@@ -2243,6 +2254,27 @@ test('a round leg of more than a few seconds is walked at the hurried pace', () 
   expect(seconds).toBeLessThan(route.length * 0.16)
 })
 
+test('a round leg too long to hurry over in a few seconds is still walked in them, from the far side of the farm', () => {
+  const { scene } = mount()
+  const [near] = demoFarm.pots
+  const from = { x: 31, y: 2 }
+  scene['walker'].stand(from)
+  const route = visitRoute(demoFarm, blockedTiles(demoFarm), from, near) ?? []
+  const arrived: number[] = []
+  offs.push(bridge.on('round-at', (potId) => arrived.push(potId)))
+  expect(route.length * 0.12).toBeGreaterThan(4)
+
+  scene.stopAt([near.id])
+  let seconds = 0
+  while (!arrived.length && seconds < 30) {
+    scene.tick(1 / 30)
+    seconds += 1 / 30
+  }
+
+  expect(arrived).toEqual([near.id])
+  expect(seconds).toBeLessThan(4)
+})
+
 const reachOf = () => {
   const heard: ({ label: string } | null)[] = []
   offs.push(bridge.on('reach-at', (reach) => heard.push(reach && { label: reach.label })))
@@ -2332,4 +2364,29 @@ test('leaving the farm and coming back draws the authored trees at once, never t
   expect(standing).toContain('tree-broadleaf/1-summer')
   expect(trees(back.stage)).toEqual(standing)
   expect(standing.filter((name) => /trunk|crown|pine-\d|limbs/.test(name))).toEqual([])
+})
+
+test('once a retried balcony kit arrives, the next landscaping lays the farm path and the walkway authored together', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  const files = { open: false }
+  vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) =>
+    files.open && path.startsWith('models/yards/') ? new Response(new Uint8Array(readFileSync(`public/${path}`))) : new Response(null, { status: 404 }),
+  )
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const [{ FarmScene3D: Fresh }, { loadYardModels }] = await Promise.all([import('./FarmScene3D'), import('./yardModels')])
+  const stage = fakeStage()
+  const farm = structuredClone(demoFarm)
+  const scene = new Fresh(stage, document.createElement('canvas'), farm, { season: 'summer', progress: 0.5, mix: only('summer') })
+  offs.push(() => scene.dispose())
+  const gravel = (...xs: number[]) => ({ ...farm, landscape: xs.map((x) => ({ x, y: 20, layer: 'ground' as const, kind: 'gravel' })) })
+  await loadYardModels()
+  files.open = true
+  scene.setFarm(gravel(20))
+  await loadYardModels()
+  scene.setFarm(gravel(20, 21))
+
+  expect(stage.scene.getObjectByName('farm-path')).toBeDefined()
+  expect(stage.scene.getObjectByName('balcony-floor')).toBeDefined()
+  expect(stage.scene.getObjectByName('decking')).toBeUndefined()
 })

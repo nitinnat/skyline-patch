@@ -1896,7 +1896,8 @@
       "fruit_color": "#4b1f5c",
       "fruit_unripe_color": "#8a6aa0",
       "fruit_shape": "round",
-      "fruit_size": 0.5
+      "fruit_size": 0.5,
+      "fruit_length_in": 2.6
     },
     "growth": {
       "life": "annual",
@@ -2085,10 +2086,12 @@
     },
     "growth": {
       "life": "perennial",
+      "harvest_months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
       "sources": [
-        "https://plant-directory.ifas.ufl.edu/plant-directory/solanum-torvum"
+        "https://plant-directory.ifas.ufl.edu/plant-directory/solanum-torvum",
+        "https://prosea.prota4u.org/view.aspx?id=2202"
       ],
-      "note": "UF/IFAS: evergreen shrub or small tree to 16 ft; no timing figures found"
+      "note": "Evergreen shrub to 16 ft (UF/IFAS). Flowers all year, fruit picked immature (PROSEA); all-year harvest inferred, no months given"
     }
   },
   {
@@ -3872,10 +3875,12 @@
       "life": "perennial",
       "harvest_days": [80, 90],
       "flower_months": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+      "harvest_months": [3, 4, 5, 6, 7, 8, 9, 10],
       "sources": [
-        "https://cucurbitbreeding.wordpress.ncsu.edu/files/2018/04/snake-gourd-and-pointed-gourd-botany-and-horticulture.pdf"
+        "https://cucurbitbreeding.wordpress.ncsu.edu/files/2018/04/snake-gourd-and-pointed-gourd-botany-and-horticulture.pdf",
+        "https://icar.org.in/sites/default/files/2025-04/ICAR%20Annual%20Report%202023-24-english.pdf"
       ],
-      "note": "Grown from vine cuttings. Flowers Feb-Nov in South Asia; yields peak for 3-4 years."
+      "note": "Grown from vine cuttings. Flowers Feb-Nov in South Asia; fruits Mar-Oct in Uttar Pradesh (ICAR). Yields peak for 3-4 years."
     }
   },
   {
@@ -5637,12 +5642,14 @@
       "germinate_days": [10, 21],
       "transplant_days": [60, 90],
       "harvest_days": [85, 180],
+      "harvest_months": [6, 7, 8, 9],
       "sources": [
         "https://www.rareseeds.com/products/artichoke-green-globe",
         "https://www.rareseeds.com/products/artichoke-colorado-red-star",
-        "https://extension.usu.edu/yardandgarden/research/artichoke-in-the-garden"
+        "https://extension.usu.edu/yardandgarden/research/artichoke-in-the-garden",
+        "https://www.rhs.org.uk/vegetables/globe-artichokes/grow-your-own"
       ],
-      "note": "Catalogue maturity days; the starting point isn't stated. Plants need a chill period to bud in the first year."
+      "note": "Catalogue maturity days. Needs a chill to bud in year one. The bud is cut full size but still closed, before it flowers: Jun-Sep (RHS)"
     }
   },
   {

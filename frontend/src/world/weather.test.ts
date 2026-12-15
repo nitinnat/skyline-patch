@@ -120,8 +120,8 @@ test('snow lies on the farm it falls on, and the same plant drawn in a sheet pic
 test('a plant under cover stays clear of the snow that lies on open plants and still structures beside it', () => {
   const { stage, run } = fakeStage()
   const open = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy'))
-  const fence = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte', false))
-  const covered = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy', false, false, null, true))
+  const fence = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte', { sway: false }))
+  const covered = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy', { sway: false, sheltered: true }))
   stage.scene.add(open, fence, covered)
   const weather = createWeather(stage, BOUNDS)
   weather.lie(true)

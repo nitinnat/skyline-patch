@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { assert, expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
-import { addAmbientLife, animatePlantIn, playLevelBurst, playWaterSplash, popMarker } from './life'
+import { addAmbientLife, animatePlantIn, easeSpread, playLevelBurst, playWaterSplash, popMarker } from './life'
 import { now, runMotion, spring } from './motion'
 import { buildMarker, sizeMarker } from './pots'
 import { visitorAsset } from './visitorModels'
@@ -58,6 +58,27 @@ test('a plant pops in from small and ends at its own scale', () => {
   expect(plant.scale.x).toBeGreaterThan(0.6)
   after(1)
   expect(plant.scale.toArray()).toEqual([1.5, 1.5, 1.5])
+})
+
+test('a plant let out from under fleece eases back to its full spread and its place in the pot', () => {
+  const pot = (spread: number) => {
+    const plant = Object.assign(new THREE.Group(), { name: 'plant-chilli', userData: { plantId: 7 } })
+    plant.scale.set(spread, 1, spread)
+    plant.position.set(0.2 * spread, 0.1, 0)
+    return new THREE.Group().add(plant)
+  }
+  const redrawn = pot(1)
+  const plant = redrawn.getObjectByName('plant-chilli')!
+
+  easeSpread(pot(0.6), redrawn)
+  expect(plant.scale.x).toBeCloseTo(0.6)
+  expect(plant.position.x).toBeCloseTo(0.12)
+  after(0.2)
+  expect(plant.scale.x).toBeGreaterThan(0.6)
+  expect(plant.scale.x).toBeLessThan(1)
+  after(1)
+  expect(plant.scale.toArray()).toEqual([1, 1, 1])
+  expect(plant.position.toArray()).toEqual([0.2, 0.1, 0])
 })
 
 test('a splash adds droplets for a moment and then cleans up', () => {

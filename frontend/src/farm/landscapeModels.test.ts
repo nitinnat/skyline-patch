@@ -1,11 +1,19 @@
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { assert, beforeEach, expect, test, vi } from 'vitest'
 import type { FarmOut, LandscapeTile } from '../api/types'
 import { demoFarm } from '../test/handlers'
+import { serveLandscaping } from '../test/landscaping'
 import { worldLook } from '../world/palette'
 import { only, SEASONS } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
-import { Landscape } from './landscapeModels'
+import { Landscape, LANDSCAPING, loadLandscapeModels } from './landscapeModels'
+import { FAR_ONLY, NEAR_ONLY } from './slim'
+
+beforeEach(async () => {
+  serveLandscaping()
+  await loadLandscapeModels()
+})
 
 const tile = (x: number, y: number, kind: string, layer: LandscapeTile['layer'] = 'ground'): LandscapeTile => ({ x, y, layer, kind })
 const row = (kind: string, y: number, from = 20, to = 30, layer: LandscapeTile['layer'] = 'ground') =>
@@ -37,11 +45,11 @@ const build = (farm: FarmOut, season: (typeof SEASONS)[number] = 'summer') => {
   return landscape
 }
 
-const drawn = (group: THREE.Group) => group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh)
-const meshes = (group: THREE.Group) => drawn(group).filter((mesh) => mesh.layers.isEnabled(0))
+const drawn = (group: THREE.Group) =>
+  group.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.name.startsWith('landscape-'))
+// What the view draws up close.
+const meshes = (group: THREE.Group) => drawn(group).filter((mesh) => mesh.layers.isEnabled(0) || mesh.layers.isEnabled(NEAR_ONLY))
 const flat = (group: THREE.Group) => meshes(group).filter((mesh) => !(mesh instanceof THREE.InstancedMesh))
-const instancedCounts = (group: THREE.Group) =>
-  meshes(group).flatMap((mesh) => (mesh instanceof THREE.InstancedMesh ? [mesh.count] : []))
 
 test('each painted surface is one merged mesh with a quad per tile, however many tiles it covers', () => {
   const { group } = build(landscaped)
@@ -62,15 +70,18 @@ test('a path is two merged meshes, its kerb and its stones, and runs out to ever
   expect(triangles(corner)).toEqual([2 * 7, 2 * 7])
 })
 
-test('hedges, edging stones, border flowers and scenery plants are instanced, one mesh per part', () => {
+test('hedges, edging stones, border flowers and scenery plants are instanced, one mesh per part, the edging in a few runs', () => {
   const { group } = build(landscaped)
+  const instances = meshes(group).flatMap((mesh) => (mesh instanceof THREE.InstancedMesh ? [mesh] : []))
+  const [runs, others] = [true, false].map((edging) => instances.filter(({ name }) => name.startsWith('landscape-edging') === edging))
 
-  expect(instancedCounts(group).sort((a, b) => a - b)).toEqual(
+  expect(runs.length).toBeGreaterThan(1)
+  expect(runs.reduce((sum, { count }) => sum + count, 0), 'a run of edging stones a tile').toBe(10)
+  expect(others.map(({ count }) => count).sort((a, b) => a - b)).toEqual(
     [
       40, // border clumps
       70, // border flowers
       10, // hedges
-      30, // edging stones
       3, // box balls
       2, // flowering shrubs
       2, // their blossoms
@@ -82,7 +93,7 @@ test('hedges, edging stones, border flowers and scenery plants are instanced, on
   )
 })
 
-test('hedges and scenery plants cast their shadows from coarser outlines on the shadow-only layer, sharing their placements', () => {
+test('hedges and scenery plants cast their shadows from coarse authored shapes on the shadow-only layer, sharing their placements', () => {
   const { group } = build(landscaped)
   const twins = drawn(group).filter((mesh) => mesh.layers.mask === 1 << SHADOW_ONLY)
   const triangles = ({ geometry }: THREE.Mesh) => (geometry.index?.count ?? 0) / 3
@@ -96,29 +107,137 @@ test('hedges and scenery plants cast their shadows from coarser outlines on the 
     expect(twin.castShadow).toBe(true)
     expect(seen?.castShadow).toBe(false)
     expect(triangles(twin)).toBeLessThanOrEqual(seen ? triangles(seen) : 0)
+    expect(triangles(twin), twin.name).toBeLessThanOrEqual(80)
   }
   expect(casters.map(({ name }) => name)).toEqual(['landscape-trunk'])
+})
+
+test('the hedges, edging stones and border are drawn zoomed far out from coarser authored parts, sharing their placements and colours', () => {
+  const { group } = build(landscaped)
+  const triangles = ({ geometry, count }: THREE.InstancedMesh) => ((geometry.index?.count ?? 0) / 3) * count
+  const fars = drawn(group).filter((mesh): mesh is THREE.InstancedMesh => mesh instanceof THREE.InstancedMesh && mesh.layers.mask === 1 << FAR_ONLY)
+
+  expect(fars.map(({ name }) => name.replace(/landscape-|-far/g, '')).sort()).toEqual(
+    ['clump', 'flower', 'hedge', ...new Set(names(group).filter((name) => name.startsWith('edging')))].sort(),
+  )
+  for (const far of fars) {
+    const near = parts(group).find((mesh) => mesh.instanceMatrix === far.instanceMatrix)
+    expect(near?.layers.mask, far.name).toBe(1 << NEAR_ONLY)
+    expect(far.instanceColor).toBe(near?.instanceColor)
+    expect(far.count).toBe(near?.count)
+    expect(painted(far), far.name).toBe(true)
+    expect(triangles(far), far.name).toBeLessThan(near ? triangles(near) * 0.7 : 0)
+  }
 })
 
 test('every season dresses it: winter strips the border and the ornamental tree, but lays no snow of its own', () => {
   const winter = build(landscaped, 'winter')
   const summer = build(landscaped, 'summer')
 
-  expect(instancedCounts(winter.group).filter((count) => count === 10)).toHaveLength(1)
-  expect(instancedCounts(winter.group)).not.toContain(70)
-  expect(instancedCounts(summer.group)).toContain(70)
-  expect(instancedCounts(summer.group).filter((count) => count === 10)).toHaveLength(1)
+  expect(names(winter.group)).not.toContain('flower')
+  expect(names(winter.group)).not.toContain('clump')
+  expect(names(summer.group)).toEqual(expect.arrayContaining(['flower', 'clump']))
 })
 
-test('a rebuild frees what the last one made and dispose frees the rest', () => {
+const parts = (group: THREE.Group) => meshes(group).flatMap((mesh) => (mesh instanceof THREE.InstancedMesh && mesh.count ? [mesh] : []))
+const names = (group: THREE.Group) => parts(group).map(({ name }) => name.replace('landscape-', '')).sort()
+const painted = ({ geometry }: THREE.Mesh) => Math.min(...geometry.getAttribute('color').array) < 1
+
+test('each piece is drawn from its file, in the light and shade painted on it', () => {
+  const summer = build(landscaped, 'summer')
+  const winter = build(landscaped, 'winter')
+
+  expect(names(summer.group).filter((name) => !name.startsWith('edging'))).toEqual(['bloom', 'box', 'clump', 'conifer', 'crown', 'flower', 'hedge', 'shrub', 'trunk', 'tuft'])
+  expect(names(winter.group).filter((name) => !name.startsWith('edging'))).toEqual(['bare', 'box', 'conifer', 'hedge', 'trunk', 'twigs'])
+  for (const mesh of [...parts(summer.group), ...parts(winter.group)]) expect(painted(mesh), mesh.name).toBe(true)
+})
+
+test('the evergreens keep their leaves through winter, and the flowering shrub and the ornamental tree stand bare', () => {
+  const autumn = names(build(landscaped, 'autumn').group)
+  const winter = names(build(landscaped, 'winter').group)
+
+  expect(autumn).toEqual(expect.arrayContaining(['shrub', 'crown', 'tuft']))
+  expect(autumn).not.toContain('twigs')
+  expect(winter).toEqual(expect.arrayContaining(['hedge', 'box', 'conifer', 'twigs', 'bare']))
+  expect(winter.filter((name) => ['shrub', 'bloom', 'crown', 'tuft', 'flower'].includes(name))).toEqual([])
+})
+
+test("the flowering shrub's winter is its own, not the ornamental tree's", () => {
+  const winter = worldLook(only('winter'))
+  const summer = worldLook(only('summer'))
+  const shrubOf = (look: typeof winter) => {
+    const landscape = new Landscape(look)
+    landscape.set({ ...demoFarm, landscape: [tile(20, 26, 'flowering_shrub', 'plant')] })
+    return names(landscape.group)
+  }
+
+  expect(shrubOf({ ...winter, ornamental: summer.ornamental })).toContain('twigs')
+  expect(shrubOf({ ...summer, ornamental: null })).toContain('shrub')
+})
+
+test('a landscape whose files cannot be had is built in code, every part still drawn and taking the season as it is', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  vi.spyOn(modelFiles, 'fetch').mockRejectedValue(new TypeError('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await import('./landscapeModels')
+  await fresh.loadLandscapeModels()
+  const landscape = new fresh.Landscape(worldLook(only('summer')))
+  landscape.set(landscaped)
+
+  expect(names(landscape.group)).toEqual(names(build(landscaped).group))
+  for (const mesh of parts(landscape.group)) expect(painted(mesh), mesh.name).toBe(false)
+  landscape.dispose()
+})
+
+test('a file that failed is asked for again by the next load, and drawn from once it arrives', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  const asked = vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) => new Response(new Uint8Array(readFileSync(`public/${path}`))))
+  asked.mockRejectedValueOnce(new TypeError('offline'))
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const fresh = await import('./landscapeModels')
+  const hedge = () => {
+    const landscape = new fresh.Landscape(worldLook(only('summer')))
+    landscape.set({ ...demoFarm, landscape: row('hedge', 24, 20, 22, 'edge_n') })
+    return parts(landscape.group)[0]
+  }
+
+  await fresh.loadLandscapeModels()
+  expect(painted(hedge())).toBe(false)
+  await fresh.loadLandscapeModels()
+
+  const files = asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/landscaping/'))
+  expect(files).toEqual([...LANDSCAPING.map((key) => `models/landscaping/${key}.glb`), 'models/landscaping/hedge.glb'])
+  expect(painted(hedge())).toBe(true)
+})
+
+test('a rebuild frees what the last one made and dispose frees the rest, each far part once', () => {
   const landscape = build(landscaped)
   const [first] = flat(landscape.group)
   let freed = false
   first.geometry.addEventListener('dispose', () => (freed = true))
+  const far = landscape.group.getObjectByName('landscape-hedge-far')
+  assert(far instanceof THREE.InstancedMesh)
+  const [twin, shape] = [vi.fn(), vi.fn()]
+  far.addEventListener('dispose', twin)
+  far.geometry.addEventListener('dispose', shape)
 
   landscape.set({ ...demoFarm, landscape: [] })
 
   expect(freed).toBe(true)
-  expect(landscape.group.children).toHaveLength(0)
+  expect(twin).toHaveBeenCalledOnce()
+  expect(shape).not.toHaveBeenCalled()
+  expect(landscape.group.children.map(({ name }) => name)).toEqual(['ground-path'])
   landscape.dispose()
+  expect(shape).toHaveBeenCalledOnce()
+})
+
+test("the farm's own path is laid in flat tiles with the landscaping while the yard kit cannot be had", () => {
+  const { group } = build(demoFarm)
+  const path = group.getObjectByName('ground-path')
+  const tiles = demoFarm.layout.rows.join('').split('').filter((kind) => kind === 'p')
+
+  expect(path).toBeInstanceOf(THREE.InstancedMesh)
+  expect(path).toHaveProperty('count', tiles.length)
 })

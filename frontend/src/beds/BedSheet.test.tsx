@@ -774,7 +774,7 @@ test('a refused harvest of the lot shows its message once, in the confirm', asyn
 test('a crop with nothing to harvest keeps a plain card', async () => {
   const farm = plantedBeds(demoFarm)
   const pot = todayPot(farm, farm.beds[0])
-  open(farm, farm.beds[0], vi.fn(), { ...pot, plants: pot.plants.map((plant) => ({ ...plant, harvest: null })) })
+  open(farm, farm.beds[0], vi.fn(), { ...pot, plants: pot.plants.map((plant) => ({ ...plant, harvest: null, harvest_now: null })) })
 
   await userEvent.setup().click(square(5, 1))
 
@@ -808,7 +808,8 @@ test('a bed of sixteen plantings opens its journals under the bed’s name and s
   await user.click(rows[0])
   expect(rows[0]).toHaveAttribute('aria-expanded', 'true')
   expect(stagePickers()).toHaveLength(1)
-  expect(panel.getByRole('region', { name: 'Tomato harvest' })).toBeInTheDocument()
+  expect(panel.getByRole('radiogroup', { name: 'Tomato stage' })).toBeInTheDocument()
+  expect(panel.queryByRole('region', { name: 'Tomato harvest' })).toBeNull()
 
   await user.click(rows[6])
   expect(rows[0]).toHaveAttribute('aria-expanded', 'false')

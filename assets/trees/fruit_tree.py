@@ -13,9 +13,9 @@ FRUIT = [linear(rgb(c)) for c in ("c4412e", "d2572f", "b5322a")]
 LOOKS = ("leaf", "blossom", "fruit", "bare")
 
 
-def fruit_tree(variant, look, light):
+def fruit_tree(variant, look, light, far=False):
     wood = grow(variant + 20, **VARIANTS[variant])
-    tree = Tree(variant * 300 + light)
+    tree = Tree(variant * 300 + light, far)
     bare = look == "bare"
     tree.limb(*(coarse(*wood["trunk"]) if light else wood["trunk"]), sides=4 if light else 7, flare=.25)
     for path, radii in wood["limbs"]:
@@ -55,5 +55,6 @@ def fruit_tree(variant, look, light):
     return tree
 
 
-export("fruit_tree", ((f"{variant}-{look}{'-light' if light else ''}", fruit_tree(variant, look, light))
-                      for variant in VARIANTS for look in LOOKS for light in (False, True)))
+export("fruit_tree", [(f"{variant}-{look}{'-light' if light else ''}", fruit_tree(variant, look, light))
+                      for variant in VARIANTS for look in LOOKS for light in (False, True)]
+       + [(f"{variant}-{look}-far", fruit_tree(variant, look, False, True)) for variant in VARIANTS for look in LOOKS if look != "bare"])

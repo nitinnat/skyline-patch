@@ -171,23 +171,28 @@ function ripples(count: number) {
 }
 
 const SNOW_COVER = `#include <normal_fragment_maps>
-vec3 snowUp = inverseTransformDirection(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), viewMatrix);
-float snowCover = uSnowCover * uSnowDepth * smoothstep(0.3, 0.8, snowUp.y);
+vec3 snowFace = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+vec3 snowUp = inverseTransformDirection(snowFace, viewMatrix);
+float snowCover = uSnowCover * uSnowDepth * smoothstep(uSnowFloor, 0.8, snowUp.y);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), snowCover);
-roughnessFactor = mix(roughnessFactor, 0.9, snowCover);`
+roughnessFactor = mix(roughnessFactor, 0.9, snowCover);
+normal = normalize(mix(normal, snowFace, snowCover));`
 
 const snowCover = { value: 0 }
-// Lying snow covers this share of a surface's colour, so a plant or a pot still reads under it. A roof, flagged
-// `userData.roof`, is buried deeper: its dark courses showed through as a bare roof beside a white yard.
+// Lying snow covers this share of a surface's colour, so a plant or a pot still reads under it, on faces from FLOOR up
+// towards the sky. A roof or a bed's crops, flagged `userData.buried`, are buried deeper and down steeper faces: a
+// roof's dark courses and a dark-leaved crop like arugula showed through as bare beside a white yard.
 const DEEP = 0.65
-const ROOF = 0.92
+const BURIED = 0.92
+const FLOOR = 0.3
 const dusted = new WeakSet<THREE.Material>()
 
 // Snow lies in the scene the weather falls on, as its `userData.snow`. A dusted material is shared with every other
 // picture of the same thing, a sheet's thumbnail or a room, and those draw it clear. Glass and water are left open,
 // but a see-through layer of ground, flagged `userData.ground`, takes snow like the ground under it. Snow lies on the
 // faces that look up at the sky, read from the triangles themselves: authored foliage carries normals that point out
-// of the plant's mass, and a bed of it read as bare.
+// of the plant's mass, and a bed of it read as bare. For the same reason the snow takes the light as the face it lies
+// on does: lit by those normals, a bed of upright leaves lay grey under it beside the white lettuce.
 function dust(material: THREE.MeshStandardMaterial) {
   if (dusted.has(material)) return
   dusted.add(material)
@@ -201,9 +206,10 @@ function dust(material: THREE.MeshStandardMaterial) {
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer)
     shader.uniforms.uSnowCover = snowCover
-    shader.uniforms.uSnowDepth = { value: material.userData.roof ? ROOF / DEEP : 1 }
+    shader.uniforms.uSnowDepth = { value: material.userData.buried ? BURIED / DEEP : 1 }
+    shader.uniforms.uSnowFloor = { value: material.userData.buried ? 0 : FLOOR }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uSnowCover, uSnowDepth;')
+      .replace('#include <common>', '#include <common>\nuniform float uSnowCover, uSnowDepth, uSnowFloor;')
       .replace('#include <normal_fragment_maps>', SNOW_COVER)
   }
   material.customProgramCacheKey = () => `${key.call(material)}-snow`
@@ -304,7 +310,8 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
     m.envMapIntensity = o.env + 1.4 * wet
   }
 
-  // Only materials still in the scene get wet; one that has left (land that was replaced) is let go.
+  // Only materials still in the scene get wet; one that has left (land that was replaced) is let go. Painted parts
+  // stay dry but for paving flagged `userData.ground`.
   function scan(snowing: boolean) {
     if (time - scanned < 2) return
     scanned = time
@@ -313,7 +320,7 @@ export function createWeather(stage: Stage, bounds: THREE.Box3, { scale = 1 } = 
       if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial) || o.material === pools.material) return
       const m = o.material
       if (snowing && m.type === 'MeshStandardMaterial' && (!m.transparent || m.userData.ground) && m.emissive.getHex() === 0 && !m.userData.sheltered) dust(m)
-      if (!o.receiveShadow || o.castShadow || m.transparent || m.vertexColors) return
+      if (!o.receiveShadow || o.castShadow || m.transparent || (m.vertexColors && !m.userData.ground)) return
       if (!originals.has(m)) originals.set(m, { roughness: m.roughness, color: m.color.clone(), env: m.envMapIntensity })
       found.add(m)
     })

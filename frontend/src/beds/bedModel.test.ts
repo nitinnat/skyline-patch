@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { assert, expect, test } from 'vitest'
-import type { FarmOut } from '../api/types'
+import { assert, expect, test, vi } from 'vitest'
+import type { FarmOut, FarmPlant } from '../api/types'
 import { planFarm } from '../farm/farmPlan'
 import { demoFarm, server } from '../test/handlers'
 import { plantedBeds, plantOf, planting } from '../test/beds'
@@ -11,7 +11,8 @@ import { leavesOf, snowedOn, snowOn } from '../test/snow'
 import { drawnFreed, freedUnder } from '../test/resources'
 import { SHADOW_ONLY } from '../world/light'
 import { now, runMotion } from '../world/motion'
-import { plantModelReady } from '../world/plantModels'
+import { plantModelReady, textureDecoder } from '../world/plantModels'
+import { finishMaterial } from '../world/plants/kit'
 import { only } from '../world/season'
 import { BED_TRIANGLES, BedModels, bedGhost, bedShowcase, FRAME_H, MOONLIT, moonlightAt, moonlit, SOIL_Y } from './bedModel'
 
@@ -131,6 +132,31 @@ test("a bed drawn before its crop's model has loaded is rebuilt from the model o
   expect(crops(cold).every(({ geometry }) => freed.has(geometry))).toBe(true)
   expect(drawnFreed(loaded, freed)).toEqual([])
   expect(build(farm, models).children[0]).toBe(body)
+})
+
+test("a crop drawn from its form's model keeps its leaves cut out of the atlas, so a bed of it is leaves and not cards", async () => {
+  serveModels('models/plants/forms/')
+  vi.spyOn(textureDecoder, 'decode').mockResolvedValue(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
+  server.use(
+    http.get('*/models/plants/forms/grass_tuft/growing.glb', () =>
+      HttpResponse.arrayBuffer(new Uint8Array(readFileSync('public/models/plants/forms/grass_tuft/growing.glb')).buffer),
+    ),
+  )
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const chives: FarmPlant = { ...plantOf(1, 'radish'), name: 'Chives', catalogue_key: 'chives', form: 'grass_tuft' }
+  farm.beds[0] = { ...bed, plantings: [planting(1, 'radish', 0, 0, 8, 4)] }
+  farm.pots = farm.pots.map((pot) => (pot.id === bed.pot_id ? { ...pot, plants: [chives] } : pot))
+  await plantModelReady(chives, 'growing')
+
+  const leaves = build(farm).getObjectByName('bed-crops')?.children ?? []
+
+  expect(leaves.length).toBeGreaterThan(0)
+  for (const leaf of leaves) {
+    assert(leaf instanceof THREE.Mesh)
+    expect(leaf.material.map).toBeInstanceOf(THREE.Texture)
+    expect(leaf.geometry.getAttribute('uv')?.count).toBe(leaf.geometry.getAttribute('position').count)
+  }
 })
 
 test('any other pot is left to the pot models', () => {
@@ -256,6 +282,17 @@ test('in snow the crops of a bed under its frost cover are drawn clear, and thos
   expect(leavesOf(open).length).toBeGreaterThan(0)
   expect(leavesOf(open).map((leaf) => snowOn(leaf, scene))).not.toContain(0)
   expect(leavesOf(covered).map((leaf) => snowOn(leaf, scene))).toEqual(leavesOf(covered).map(() => 0))
+  weather.dispose()
+})
+
+test("in snow an open bed's crops lie buried like the yard around them, deeper than a potted plant's dusting", () => {
+  const crops = build(plantedBeds(demoFarm)).getObjectByName('bed-crops')
+  assert(crops)
+  const potted = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte'))
+  const { scene, weather } = snowedOn(crops, potted)
+
+  expect(leavesOf(crops).map((leaf) => snowOn(leaf, scene) > 0.9)).not.toContain(false)
+  expect(snowOn(potted, scene)).toBeCloseTo(0.65)
   weather.dispose()
 })
 

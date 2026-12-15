@@ -330,8 +330,8 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
         fit(plant, .4)
         return
     dormant = stage == "dormant"
-    levels = kids if stage == "blooming" else kids[:1]
-    grown = 1 if stage == "blooming" else .8
+    levels = kids[:1] if stage == "growing" else kids
+    grown = .8 if stage == "growing" else 1
     shoots = fork_bush(s, lengths=(lengths[0], lengths[1] * grown, lengths[2]), kids=levels,
                        angles=(radians(angle), radians(30)), radius=.015, stem_colors=stem_colors, lift=.2)
     deepest = len(levels)
@@ -344,7 +344,7 @@ def solanum(plant, stage, look, *, seed, height, outline, leaf_size, leaf_width,
     tip = mix(light, rgb("cfe27e"), .45)
     turn = s.rng.uniform(0, tau)
     for p, d, level, end, _ in nodes:
-        if level == 0 and not end:
+        if level == 0 and (dormant or not end):
             continue
         young = level == deepest
         for i in range(per_node + (1 if end else 0) + (1 if end and young else 0)):
@@ -495,13 +495,14 @@ def okra(plant, stage, look, *, seed, height):
     dormant = stage == "dormant"
     if dormant:
         dark, light = mix(dark, FADED, .5), mix(light, FADED, .55)
-    tall = {"growing": 1.05, "blooming": .8, "dormant": .62}[stage]
-    stem = bend(Vector((0, 0, 0)), Vector((s.jitter(.05), s.jitter(.05), 1)), tall, 7, rng=s.rng, wobble=.04)
+    stem = bend(Vector((0, 0, 0)), Vector((s.jitter(.05), s.jitter(.05), 1)), 1.05, 7, rng=s.rng, wobble=.04)
     s.stem(stem, .022, .009, stem_colors, sides=7)
     count = {"growing": 14, "blooming": 19, "dormant": 11}[stage]
     turn = s.rng.uniform(0, tau)
     axils = []
     for i in range(count):
+        if dormant and i == 0:
+            continue
         t = .12 + .88 * (i / (count - 1)) ** .85
         k = min(int(t * (len(stem) - 1)), len(stem) - 2)
         f = t * (len(stem) - 1) - k
@@ -509,7 +510,7 @@ def okra(plant, stage, look, *, seed, height):
         turn += 2.4
         young = 1 - t
         size = (.095 + .12 * young ** .7) * (1 + s.jitter(.12))
-        petiole = heading(turn, radians(50 - 25 * young + (-35 if dormant else 0))) * size * (.5 + .5 * young)
+        petiole = heading(turn, radians(58 - 25 * young + (-35 if dormant else 0))) * size * (.5 + .5 * young)
         s.stem(bend(p, petiole, petiole.length, 3, pull=DOWN * .4), .005, .0035, stem_colors, sides=3)
         withered = dormant and i < 3
         blade = (DRIED, rgb("b0945a")) if withered else (dark, light)

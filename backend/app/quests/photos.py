@@ -2,11 +2,13 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path as FilePath
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Path, UploadFile
 from fastapi.responses import FileResponse
+from PIL import Image, ImageOps
 from starlette.concurrency import run_in_threadpool
 
 from app.config import settings
@@ -16,6 +18,7 @@ MEDIA_URL = "/media"
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 STORED_NAME = r"^[0-9a-f]{32}\.(jpg|png|webp)$"
+THUMB_SIDE = 640
 
 router = APIRouter()
 # One photo is checked against the quota and written at a time, so two uploads cannot both find room for one.
@@ -79,9 +82,29 @@ async def stored_photo(file: UploadFile) -> AsyncIterator[str]:
         raise
 
 
+def thumbnail(path: FilePath) -> FilePath:
+    """Made from the stored photo, which holds no metadata but its orientation, on first asking and kept beside it.
+    The thumbnail is turned upright and saved without even that. Written aside and moved into place, so a second
+    request for it at the same moment never reads half a file."""
+    thumb = path.parent / "thumbs" / path.name
+    if thumb.is_file():
+        return thumb
+    thumb.parent.mkdir(exist_ok=True)
+    with Image.open(path) as image:
+        image.draft("RGB", (THUMB_SIDE, THUMB_SIDE))
+        small = ImageOps.exif_transpose(image)
+        small.thumbnail((THUMB_SIDE, THUMB_SIDE))
+        partial = thumb.with_name(f"{uuid4().hex}.part")
+        small.save(partial, image.format)
+    os.replace(partial, thumb)
+    return thumb
+
+
 @router.get(MEDIA_URL + "/{name}")
-async def read_photo(name: Annotated[str, Path(pattern=STORED_NAME)]) -> FileResponse:
+async def read_photo(name: Annotated[str, Path(pattern=STORED_NAME)], thumb: bool = False) -> FileResponse:
     path = settings.media_dir / name
     if not path.is_file():
         raise HTTPException(404, "Photo not found.")
+    if thumb:
+        path = await run_in_threadpool(thumbnail, path)
     return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})

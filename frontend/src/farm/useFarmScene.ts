@@ -21,6 +21,8 @@ export const sceneModules = () =>
     import('../interior/roomModels'),
     import('../world/catBody'),
     import('./potModels'),
+    import('./meadowModels'),
+    import('./landscapeModels'),
   ] as const
 
 interface SceneState {
@@ -64,8 +66,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     const offContext = bridge.on('scene-context', (context) => setGame(afterContext[context]))
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
     // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies, the cottage's fittings inside,
-    // the cat and the pots, which would otherwise stand built in code until their models arrived.
-    const [world, trees, buildings, decor, yards, rooms, cat, pots] = sceneModules()
+    // the cat, the pots, the meadow's detail and the landscaping, which would otherwise stand built in code until their
+    // models arrived.
+    const [world, trees, buildings, decor, yards, rooms, cat, pots, meadow, landscaping] = sceneModules()
     Promise.all([
       world,
       trees.then(({ loadTreeModels }) => loadTreeModels()),
@@ -75,6 +78,8 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
       rooms.then(({ loadRoomModels }) => loadRoomModels()),
       cat.then(({ loadCatModel }) => loadCatModel()),
       pots.then(({ loadPotModels }) => loadPotModels()),
+      meadow.then(({ loadMeadowModels }) => loadMeadowModels()),
+      landscaping.then(({ loadLandscapeModels }) => loadLandscapeModels()),
     ])
       .then(([{ startWorld }]) => {
         if (gone || !holder.current) return

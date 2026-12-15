@@ -8,15 +8,15 @@ import { type Glow, type Sign, TINT } from './farmModels'
 import { shadowChild } from './slim'
 
 // The buildings authored in Blender by `assets/buildings/rebuild.sh`, each a file under `models/buildings`.
-const AUTHORED = ['shed', 'shop', 'cottage']
+const AUTHORED = ['shed', 'shop', 'cottage', 'greenhouse']
 
 // The parts of a model that light up in the evening, each named for the node it is in.
 export const LIT = ['Window', 'Lamp', 'Lantern'] as const
 
 // A building as its file names it: the painted `Body`, the plain `Shadow` hull it casts its shadow from, every part by
-// its node's name (those two, its lit glass and the cottage's upgrades), the `Sign` plate its name is painted over and
-// the `Light` its lamp throws.
-interface Asset {
+// its node's name (those two, its lit glass, the cottage's upgrades, the greenhouse's clear `Glass` and its seed `Tray`),
+// the `Sign` plate its name is painted over and the `Light` its lamp throws.
+export interface BuildingAsset {
   body: THREE.BufferGeometry
   shadow: THREE.BufferGeometry
   parts: Map<string, THREE.BufferGeometry>
@@ -27,9 +27,9 @@ interface Asset {
 const LAMP = { peak: 9, reach: 9 }
 // A building's painted body, in the finish of the farm's small parts, with snow lying deep on its roof.
 export const PAINTED = keep(TINT.clone())
-PAINTED.userData.roof = true
+PAINTED.userData.buried = true
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-const assets = new Map<string, Asset>()
+const assets = new Map<string, BuildingAsset>()
 const loading = new Map<string, Promise<void>>()
 
 // The parts of an authored model file by the name of the node each hangs under, unnamed, in the model's own space, and
@@ -86,7 +86,7 @@ export function partsLoader<K extends string>(folder: string, tag: string) {
   }
 }
 
-async function fetchAsset(name: string): Promise<Asset | null> {
+async function fetchAsset(name: string): Promise<BuildingAsset | null> {
   const file = `models/buildings/${name}.glb`
   const found = await modelParts(file)
   if (!found) return null
@@ -138,7 +138,7 @@ export function buildingAsset(name: string) {
 
 // A building drawn from its parts: the painted body casting its shadow from the plain hull, its glass lit in the
 // evening, its windows by `windows`, and its lamp's light thrown from `light`.
-export function assembleBuilding({ body, shadow, parts, light }: Pick<Asset, 'body' | 'shadow' | 'parts' | 'light'>, glow: Glow, windows = glow.window) {
+export function assembleBuilding({ body, shadow, parts, light }: Pick<BuildingAsset, 'body' | 'shadow' | 'parts' | 'light'>, glow: Glow, windows = glow.window) {
   const group = new THREE.Group()
   const painted = new THREE.Mesh(body, PAINTED)
   shadowChild(painted, shadow)

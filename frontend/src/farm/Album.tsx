@@ -12,6 +12,7 @@ import { Collection } from './Collection'
 import { FieldGuidePage } from './FieldGuide'
 import { HarvestsPage } from './Harvests'
 import { LevelPage, levelRing, progressValue, Ring, toGo } from './Level'
+import { PhotosPage } from './Photos'
 import { PostcardAlbum } from './Postcards'
 
 const FILL_MS = 900
@@ -22,10 +23,11 @@ export const ALBUM_TABS = {
   postcards: 'Postcards',
   collection: 'Collection',
   harvests: 'Harvests',
+  photos: 'Photos',
 }
 export type AlbumTab = keyof typeof ALBUM_TABS
-// Five tabs share a phone's width with the close button, so there the longest name is cut to fit.
-const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide' }
+// Six tabs share a phone's width with the close button, so there the longest names are cut to fit.
+const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide', postcards: 'Cards' }
 
 // The one way into everything collected: the level ring rides around the book, and the level sits on its corner.
 export function AlbumButton({
@@ -148,6 +150,9 @@ export function AlbumSheet({
         </Tabs.Panel>
         <Tabs.Panel value="harvests" className="grid gap-4">
           <HarvestsPage />
+        </Tabs.Panel>
+        <Tabs.Panel value="photos" className="grid gap-4">
+          <PhotosPage />
         </Tabs.Panel>
       </Sheet>
     </Tabs.Root>

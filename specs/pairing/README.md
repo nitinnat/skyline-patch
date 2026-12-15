@@ -17,7 +17,7 @@ The server handles one pairing request at a time, with no `await` between checki
 - The secrets themselves. A device either gives the right one or a wrong one.
 - The limit of ten typed attempts a minute. It only refuses more, and never lets a device in.
 - A wrong token, which changes nothing.
-- The paired device's cookie and its own lifetime of 400 days.
+- The paired device's life after pairing, modelled in [devices](../devices/README.md).
 - A restart of the server, which forgets the challenge.
 
 ## Invariants

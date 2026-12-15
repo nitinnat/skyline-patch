@@ -157,33 +157,44 @@ const rim = () =>
   )
 
 const CLOCHE: Record<Size, number> = { S: 0.8, M: 1.05, L: 1.35 }
+const SHOULDER = 0.55
+const CROWN = 0.95
 
-export function buildCloche(size: Size) {
+// How wide the bell is `rise` of the way up to its crown, as a share of its width at the rim.
+export function bellWidth(rise: number) {
+  const dome = (rise * CROWN - SHOULDER) / (CROWN - SHOULDER)
+  return dome <= 0 ? 1 : dome >= 1 ? 0 : Math.cos(Math.asin(dome)) ** 0.8
+}
+
+// A glass bell `across` wide in x and z at the rim and `high` tall to its crown.
+export function buildCloche(size: Size, across?: [number, number], high = CLOCHE[size] * CROWN) {
   const radius = POT_DIMS[size].radius * 1.22
   const height = CLOCHE[size]
   const group = new THREE.Group()
   group.name = 'cloche'
+  const [wide, deep] = across ?? [radius, radius]
+  group.scale.set(wide / radius, high / (height * CROWN), deep / radius)
   const bell = geometry(`cloche-${radius.toFixed(3)}-${height.toFixed(3)}`, () => {
     const points: [number, number][] = [[radius, 0]]
     for (let i = 1; i <= 14; i++) {
       const a = (i / 14) * (Math.PI / 2)
-      points.push([radius * Math.cos(a) ** 0.8, height * 0.55 + height * 0.4 * Math.sin(a)])
+      points.push([radius * Math.cos(a) ** 0.8, height * SHOULDER + height * (CROWN - SHOULDER) * Math.sin(a)])
     }
-    points.push([0.001, height * 0.95])
+    points.push([0.001, height * CROWN])
     return lathe(points, 48)
   })
   const dome = mesh(bell, glass(), false)
   dome.renderOrder = 2
   group.add(dome)
   const wall = mesh(
-    geometry(`cloche-wall-${radius.toFixed(3)}-${height.toFixed(3)}`, () => new THREE.CylinderGeometry(radius, radius, height * 0.55, 48, 1, true).translate(0, height * 0.275, 0)),
+    geometry(`cloche-wall-${radius.toFixed(3)}-${height.toFixed(3)}`, () => new THREE.CylinderGeometry(radius, radius, height * SHOULDER, 48, 1, true).translate(0, (height * SHOULDER) / 2, 0)),
     glass(),
     false,
   )
   wall.renderOrder = 2
   group.add(wall)
   const knob = mesh(geometry('cloche-knob', () => new THREE.SphereGeometry(0.045, 16, 12)), rim(), false)
-  knob.position.y = height * 0.95 + 0.035
+  knob.position.y = height * CROWN + 0.035
   knob.renderOrder = 2
   group.add(knob)
   const lip = mesh(geometry(`cloche-lip-${radius.toFixed(3)}`, () => new THREE.TorusGeometry(radius, 0.02, 8, 48).rotateX(Math.PI / 2)), rim(), false)

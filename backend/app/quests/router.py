@@ -2,8 +2,9 @@ import logging
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, time as day_time
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, Query, UploadFile
@@ -11,21 +12,22 @@ from sqlalchemy import RowMapping, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.spacing import crops
-from app.beds.store import bed_facts, load_beds
+from app.beds.rules import next_water_on
+from app.beds.store import bed_facts
 from app.clock import garden_today
 from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
 from app.ids import RowId
-from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestKind, QuestStatus
-from app.quests.actions import add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
+from app.models import Area, CareLog, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.quests.actions import add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
-from app.quests.rules import DAY, rest_reason
+from app.quests.rules import DAY, rest_reason, water_due
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn, WaterIn,
-    WrapUpOut,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn,
+    WaterIn, WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
 from app.quests.titles import quest_title
@@ -33,7 +35,7 @@ from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
 from app.weather.conditions import condition_for
 from app.weather.figures import Coming, Reading
-from app.weather.service import OUTLOOK_DAYS, get_weather
+from app.weather.service import OUTLOOK_DAYS, get_weather, stored_days
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -82,17 +84,23 @@ async def read_today(
         .order_by(Area.sort_order, Area.id)
         .options(POTS)
     )
-    quests = await session.execute(
+    start = datetime.combine(synced.today, day_time(), ZoneInfo(garden.timezone))
+    watered_earlier = select(CareLog.id).where(
+        CareLog.pot_id == Quest.pot_id, CareLog.quest_id == Quest.id,
+        CareLog.action == LogAction.watered, CareLog.created_at < start
+    ).exists()
+    quests = (await session.execute(
         select(
             Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.reward_coins, Quest.status,
-            Quest.check_back, Plant.name.label("plant_name"),
+            Quest.check_back, Plant.name.label("plant_name"), watered_earlier.label("watered_earlier"),
         )
         .join(Plant, Plant.id == Quest.plant_id)
         .where(Quest.garden_id == garden.id, Quest.day == synced.today, Quest.status != QuestStatus.expired)
         .where(Plant.removed_at.is_(None))
         .order_by(Quest.status != QuestStatus.open, Quest.id)
-    )
-    beds = {bed.pot_id: bed.area.name for bed in await load_beds(session, garden)}
+    )).all()
+    beds = await bed_facts(session, garden)
+    names = {pot_id: bed.name for pot_id, bed in beds.items()}
     payload = TodayOut.model_validate(
         {
             "garden": garden,
@@ -101,26 +109,36 @@ async def read_today(
             "weather": synced.weather.get(synced.today),
             "areas": areas.all(),
             "quests": [
-                {**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back, beds.get(row.pot_id))}
+                {**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back, names.get(row.pot_id))}
                 for row in quests
             ],
         }
     )
+    backdated = {row.pot_id for row in quests if row.watered_earlier}
     resting = {pot.id: rest_reason(pot, synced.weather, synced.today) for pot in synced.pots}
+    for pot in synced.pots:
+        if pot.id in backdated and not resting[pot.id] and not water_due(pot, synced.weather, synced.today):
+            resting[pot.id] = "Watered recently."
+    forecast = synced.weather | await stored_days(session, garden, synced.today, synced.today + OUTLOOK_DAYS * DAY)
+    next_water = {pot.id: next_water_on(pot, beds.get(pot.id), forecast, synced.today) for pot in synced.pots}
     outlooks = {plant.id: plant.outlook for pot in synced.pots for plant in pot.plants if plant.outlook}
+    harvests = {plant.id: plant.harvest for pot in synced.pots for plant in pot.plants}
     for area in payload.areas:
         for pot in area.pots:
             # A pot another request added since the sync has no facts yet, and no plants to rest.
             pot.rest_reason = resting.get(pot.id)
+            pot.next_water_on = next_water.get(pot.id)
             for plant in pot.plants:
+                plant.harvest_now = harvests.get(plant.id)
                 if plant.id in outlooks:
                     plant.expected = expected_line(
                         outlooks[plant.id], plant.stage, plant.category is Category.fruiting, synced.today
                     )
                     plant.expected_footing = expected_footing(outlooks[plant.id], plant.stage, synced.today)
     logger.info(
-        "[read_today] garden=%s day=%s pots=%s quests=%s ms=%.0f",
-        garden.id, synced.today, len(synced.pots), len(payload.quests), (time.perf_counter() - started) * 1000,
+        "[read_today] garden=%s day=%s pots=%s quests=%s forecast_days=%s ms=%.0f",
+        garden.id, synced.today, len(synced.pots), len(payload.quests), len(forecast),
+        (time.perf_counter() - started) * 1000,
     )
     return payload
 
@@ -232,6 +250,19 @@ async def add_pot_photo_route(
     async with stored_photo(file) as photo_path:
         result = await add_pot_photo(session, garden, pot.id, photo_path, file.size, now)
         await session.commit()
+    return result
+
+
+@router.post("/pots/{pot_id}/note", response_model=NotedOut, status_code=201)
+async def add_pot_note_route(
+    body: NoteIn,
+    pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> NotedOut:
+    result = await add_pot_note(session, garden, pot, body.note, now)
+    await session.commit()
     return result
 
 

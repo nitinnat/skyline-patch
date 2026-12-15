@@ -36,10 +36,15 @@ expect_volume() {
     die "Refused: the $1 container of the Compose project $project should hold the volume ${project}_$3 and holds '${volume:-nothing; is the stack up?}'. Nothing was changed."
 }
 
+# The project's own container of a service, running or stopped, never a one-off.
+service_container() {
+  docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False | head -n 1
+}
+
 # The volume one of the project's services mounts at a path, read from the container itself, running or stopped.
 mounted_volume() {
   local container
-  container=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False | head -n 1)
+  container=$(service_container "$1")
   [[ -z $container ]] || docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$2\"}}{{.Name}}{{end}}{{end}}" "$container"
 }
 
@@ -118,12 +123,16 @@ backend_healthy() {
   (dc exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)" 2>/dev/null)
 }
 
+# Waits up to two minutes for the backend to answer. A backend that exits is restarted by Docker and never answers, so
+# the wait fails as soon as its container has stopped or restarted since the wait began; one that is merely slow to
+# start keeps running all along.
 wait_for_backend() {
-  for _ in $(seq 60); do
-    if backend_healthy; then
-      return
-    fi
-    sleep 2
+  local container restarts deadline=$((SECONDS + 120))
+  container=$(service_container backend) && [[ -n $container ]] || return 1
+  restarts=$(docker inspect -f '{{.RestartCount}}' "$container") || return 1
+  until backend_healthy; do
+    ((SECONDS < deadline)) && [[ $(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$container") == "running $restarts" ]] ||
+      return 1
+    sleep 0.5
   done
-  return 1
 }

@@ -33,7 +33,8 @@ def two_decimals(value: float) -> float:
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Variety = Annotated[str, StringConstraints(max_length=100)]
-Note = Annotated[str, StringConstraints(max_length=1000)]
+# Free text a person types: tabs and line breaks, but no other control characters.
+Note = Annotated[str, StringConstraints(max_length=1000, pattern=r"^[^\x00-\x08\x0b-\x1f\x7f]*$")]
 Latitude = Annotated[float, Field(ge=-90, le=90), AfterValidator(two_decimals)]
 Longitude = Annotated[float, Field(ge=-180, le=180), AfterValidator(two_decimals)]
 PlaceName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]

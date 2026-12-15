@@ -75,6 +75,8 @@ const COAST = 12
 const NO_INSET: ViewInset = { left: 0, right: 0, top: 0, bottom: 0 }
 // Less open height than this, as under a phone sheet raised to full height, leaves no room to show anything in.
 const OPEN_MIN_PX = 96
+// How wide a sheet's pot shows on a phone at least.
+const PICK_PX = 64
 
 export interface StepInput {
   frozen: boolean
@@ -93,9 +95,10 @@ export class FarmCamera {
   // The zoom following keeps when no visit asks for more.
   private wanted = 20
   private waiting: ViewInset | null = null
-  private sheetPot: Box | null = null
+  private sheetPot: { box: Box; tall: number } | null = null
   private beforeSheet: (() => Placed) | null = null
   private beforeVisit: (() => Placed) | null = null
+  private heldVisit = false
   private beforeMode: (() => Placed) | null = null
   // The framing the game last aimed the view at, asked again for a new screen shape, until the player moves the view.
   private resting: (() => Placed) | null = null
@@ -279,6 +282,7 @@ export class FarmCamera {
   // The view from before the first of a run of visits comes back after the last, unless the player moves it meanwhile.
   visit(box: Box | null, tall: number, hero: Ground, now: boolean) {
     this.setAlongside(box, tall)
+    this.heldVisit = !!box && !!this.sheetPot
     if (!box || this.sheetPot) return
     this.beforeVisit ??= this.back()
     if (now) this.lookAt([around(hero), box], true, tall)
@@ -347,26 +351,62 @@ export class FarmCamera {
     this.giveToPlayer()
   }
 
-  // The pot or piece a sheet is open for, or null once it closes. Opening one stops following. While it is hidden behind
-  // the sheet or the HUD, the view slides at its own zoom to show it in the uncovered area; closing the sheet slides
-  // back to the earlier view, zoom included.
-  noteSheet(pot: Box | null) {
-    const before = this.beforeSheet
-    this.sheetPot = pot
+  // The pot or piece a sheet is open for, and how tall it stands, or null once it closes. Opening one stops following.
+  // While it or its top is hidden behind the sheet or the HUD, or on a phone too small to pick out, the view slides to
+  // show it whole in the uncovered area. Closing the sheet slides back to the earlier view, zoom included. A visit the
+  // sheet held back, as a round started from the phone's Today sheet, then follows on at that view's zoom and comes
+  // back to it after the last visit.
+  noteSheet(pot: Box | null, tall = 0) {
+    const [before, open] = [this.beforeSheet, this.sheetPot]
+    this.sheetPot = pot && { box: pot, tall }
     if (pot) {
       this.stopFollowing()
       return this.showSheetPot()
     }
     this.beforeSheet = null
     if (before) this.aim(before, false)
+    if (!open || !this.alongside || !this.heldVisit) return
+    this.heldVisit = false
+    this.beforeVisit ??= this.back()
+    this.follow()
+    this.alongside.distance = this.wanted
   }
 
-  // A sheet that leaves no open area has nowhere to show its piece, so the view holds still under it.
+  // A sheet that leaves no open area has nowhere to show its piece, so the view holds still under it. On a phone the
+  // view comes in until the piece is big enough to pick out, but no closer than shows it whole, plant and cover
+  // included. Where the open strip is too short to show it whole in its middle, the view comes in and `showing` backs
+  // it out to the nearest zoom that frames it whole.
   private showSheetPot() {
-    const pot = this.sheetPot
-    if (!pot || this.panning || this.closed || this.shows(pot)) return
+    if (!this.sheetPot || this.panning || this.closed) return
+    const { box, tall } = this.sheetPot
+    if (this.shows(box, this, tall) && !this.small(box)) return
     this.beforeSheet ??= this.back()
-    this.reveal(pot)
+    const whole = (at: number) => this.shows(box, this.standing(box, tall, at), tall)
+    let zoom = this.distance
+    const closer = () => this.clamp(zoom * 0.95)
+    while (zoom > this.clamp(0) && this.small(box, this.standing(box, tall, zoom)) && (whole(closer()) || !whole(zoom))) zoom = closer()
+    this.aim(() => (whole(zoom) ? this.standing(box, tall, zoom) : this.showing(box, zoom, tall)), false)
+  }
+
+  // Where the view goes, at this distance, to show this ground and anything up to `tall` on it in the middle of the
+  // uncovered area: the middle of the screen rows between its near edge and its far top.
+  private standing({ x, y, w, h }: Box, tall: number, distance: number): Placed {
+    let { placed } = this.placeAt({ x: x + w / 2, z: y + h / 2 }, distance)
+    for (let pass = 0; pass < 3; pass++) {
+      const row = (point: Ground & { y?: number }) => screenOf(point, placed.focus, distance, this.aspect())[1]
+      const middle = (row({ x, z: y + h }) + row({ x, y: tall, z: y })) / 2
+      const under = groundAt(placed.focus, distance, this.aspect(), [0, middle])
+      if (!under) break
+      placed = this.placeAt({ x: x + w / 2, z: under.z }, distance).placed
+    }
+    return placed
+  }
+
+  // Whether a sheet's pot shows too small to pick out from the pots beside it, as on a phone framing both yards.
+  private small({ x, y, w, h }: Box, { focus, distance }: Placed = this) {
+    if (this.aspect() >= 1) return false
+    const across = (at: number) => screenOf({ x: at, z: y + h / 2 }, focus, distance, this.aspect())[0]
+    return ((across(x + w) - across(x)) / 2) * this.view().width < PICK_PX
   }
 
   // Slides this ground into the uncovered area when it is hidden, at the same zoom unless it would not fit there, or
@@ -394,6 +434,7 @@ export class FarmCamera {
     this.sheetPot = null
     this.beforeSheet = null
     this.beforeVisit = null
+    this.heldVisit = false
     this.beforeMode = null
     this.resting = null
   }
@@ -411,8 +452,8 @@ export class FarmCamera {
     return this.resting ?? (() => here)
   }
 
-  // Whether this ground shows whole in the uncovered area, now or from another view.
-  private shows({ x, y, w, h }: Box, { focus, distance }: Placed = this) {
+  // Whether this ground, and anything up to `tall` on it, shows whole in the uncovered area, now or from another view.
+  private shows({ x, y, w, h }: Box, { focus, distance }: Placed = this, tall = 0) {
     const { width, height } = this.view()
     const { left, right, top, bottom } = this.inset
     return [
@@ -420,7 +461,7 @@ export class FarmCamera {
       { x: x + w, z: y },
       { x, z: y + h },
       { x: x + w, z: y + h },
-    ].every((corner) => {
+    ].flatMap((corner) => [corner, { ...corner, y: tall }]).every((corner) => {
       const [across, up] = screenOf(corner, focus, distance, this.aspect())
       const [px, py] = [((across + 1) / 2) * width, ((1 - up) / 2) * height]
       return px >= left && px <= width - right && py >= top && py <= height - bottom
