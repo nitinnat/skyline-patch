@@ -44,15 +44,16 @@ async def pair(phone, code: str):
 async def test_a_device_on_the_network_sees_nothing_until_it_is_paired(client, phone, garden, pot, media_dir):
     (media_dir / f"{'a' * 32}.png").write_bytes(PNG)
 
-    assert (await phone.get("/api/pairing")).json() == {"access": "none"}
+    assert (await phone.get("/api/pairing")).json() == {"access": "none", "on_laptop": False}
     for path in ("/api/garden", "/api/today", "/api/farm", f"/media/{'a' * 32}.png"):
         r = await phone.get(path)
         assert r.status_code == 401 and r.json() == {"detail": "Pair this device first."}, path
     assert (await phone.delete(f"/api/pots/{pot.id}")).status_code == 401
 
 
-async def test_the_laptop_needs_no_code(client, garden):
-    assert (await client.get("/api/pairing")).json() == {"access": "local"}
+async def test_a_browser_opened_on_the_laptop_needs_no_code(client, garden):
+    asked = (await client.get("/api/pairing")).json()
+    assert asked == {"access": "local", "on_laptop": True, "read_pass": asked["read_pass"]}
     assert (await client.get("/api/garden")).status_code == 200
 
 
@@ -67,7 +68,7 @@ async def test_a_code_from_the_laptop_pairs_a_phone_for_good(client, phone, sess
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=strict" in cookie and "secure" in cookie
     assert f"max-age={400 * 24 * 3600}" in cookie
-    assert (await phone.get("/api/pairing")).json() == {"access": "paired"}
+    assert (await phone.get("/api/pairing")).json() == {"access": "paired", "on_laptop": False}
     assert (await phone.get("/api/garden")).status_code == 200
     device = await session.scalar(select(PairedDevice))
     assert (device.name, device.created_at, device.last_seen) == ("Safari on iPhone", DEFAULT_NOW, DEFAULT_NOW)
@@ -155,7 +156,7 @@ async def test_the_laptop_lists_and_removes_paired_devices(client, phone, garden
     assert (await client.delete("/api/pairing/devices/1")).status_code == 404
     assert (await client.get("/api/pairing/devices")).json() == []
     assert (await phone.get("/api/garden")).status_code == 401
-    assert (await phone.get("/api/pairing")).json() == {"access": "none"}
+    assert (await phone.get("/api/pairing")).json() == {"access": "none", "on_laptop": False}
 
 
 async def test_last_seen_moves_at_most_once_an_hour(client, phone, session, garden, set_now):
@@ -297,7 +298,7 @@ async def test_only_the_loopback_listeners_exact_secret_counts_as_the_laptop(cli
     transport = ASGITransport(app=app)
     headers = {REQUEST_HEADER: "1"} | ({} if ingress is None else {INGRESS_HEADER: ingress})
     async with AsyncClient(transport=transport, base_url="https://192.168.1.20:5181", headers=headers) as device:
-        assert (await device.get("/api/pairing")).json() == {"access": "none"}
+        assert (await device.get("/api/pairing")).json() == {"access": "none", "on_laptop": False}
         assert (await device.get("/api/garden")).status_code == 401
         assert (await device.post("/api/pairing/codes")).status_code == 403
 
@@ -347,7 +348,7 @@ async def test_a_device_unseen_for_its_idle_lifetime_is_refused_and_listed_as_ex
 
     set_now(DEFAULT_NOW + 2 * IDLE_LIFETIME - timedelta(minutes=1))
     assert (await phone.get("/api/garden")).status_code == 401
-    assert (await phone.get("/api/pairing")).json() == {"access": "none"}
+    assert (await phone.get("/api/pairing")).json() == {"access": "none", "on_laptop": False}
     assert [device["expired"] for device in (await client.get("/api/pairing/devices")).json()] == [True]
 
     assert (await pair(phone, await new_code(client))).status_code == 201

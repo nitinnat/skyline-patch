@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { privateUrl } from '../api/laptop'
 import { keys, useJournal } from '../api/queries'
 import type { CareThread, JournalPhoto, Milestone, Outcome, Stage, TodayPlant, TodayPot } from '../api/types'
 import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, FruitIcon, LeafIcon, ShieldIcon, StageIcon } from '../components/icons'
@@ -92,7 +93,7 @@ export function Print({
         'before:rotate-[-4deg] before:rounded-[2px] before:bg-[#efd99a]/75'
       }
     >
-      <img src={src} alt="" loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[0.15rem] bg-floor object-cover" />
+      <img src={privateUrl(src)} alt="" loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[0.15rem] bg-floor object-cover" />
       <span className="mt-1.5 block text-left font-display text-[0.8125rem] text-ink-soft italic">{children}</span>
     </button>
   )
@@ -198,7 +199,7 @@ export function Viewer<T extends Shot>({
                   aria-current={index === at || undefined}
                   className="flex w-full shrink-0 snap-center items-center justify-center px-4"
                 >
-                  <img src={shot.url} alt="" loading="lazy" className="max-h-full max-w-full rounded-[0.6rem] object-contain shadow-float" />
+                  <img src={privateUrl(shot.url)} alt="" loading="lazy" className="max-h-full max-w-full rounded-[0.6rem] object-contain shadow-float" />
                 </li>
               ))}
             </ul>

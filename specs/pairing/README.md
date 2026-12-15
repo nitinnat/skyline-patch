@@ -18,6 +18,7 @@ The server handles one pairing request at a time, with no `await` between checki
 - The limit of ten typed attempts a minute. It only refuses more, and never lets a device in.
 - A wrong token, which changes nothing.
 - The paired device's life after pairing, modelled in [devices](../devices/README.md).
+- Who the laptop is. Only a browser with the laptop's rights issues a challenge, and how it gets them is modelled in [laptop](../laptop/README.md).
 - A restart of the server, which forgets the challenge.
 
 ## Invariants
