@@ -456,6 +456,7 @@ describe('a plant with no model of its own', () => {
     async (_, plant) => {
       serveAll()
       const input = inputOf(plant)
+      await plantModelReady(input, 'blooming')
       const [unripe, ripe] = [fruitColor(input.look, 0), fruitColor(input.look, 1)].map(shareOf)
       const run = ripe.clone().sub(unripe)
       const stray = (rgb: number[]) => {
