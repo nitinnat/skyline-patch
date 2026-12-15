@@ -60,14 +60,14 @@ test('the weather chip names the town for live weather and drops it for a chosen
   expect(screen.getByText('Not live')).toBeInTheDocument()
 })
 
-const sheet = (choice: 'live' | 'storm', onCover?: () => void, onChoose: (choice: Choice) => void = () => {}) => (
+const sheet = (choice: 'live' | 'storm', onCover?: () => void, onChoose: (choice: Choice) => void = () => {}, today = demoToday) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <WeatherSheet
       name="Garden"
       place={null}
       latitude={40}
       longitude={-100}
-      today={demoToday}
+      today={today}
       now={weatherFor(choice, demoWeatherNow)}
       live={demoWeatherNow}
       choice={choice}
@@ -103,6 +103,24 @@ test('a low of 40.5°F reads 41° on the days ahead, as the Shelter quest for th
   render(sheet('live'))
 
   expect(await daysAhead()).toEqual(['TomorrowHigh 86°low 41°'])
+})
+
+// The backend's COLDER_TOMORROW_NIGHT fixture (tests/test_hourly.py): Shelter reads "Down to 33°F tomorrow night", and
+// /api/outlook gives the Tomorrow row that night's low.
+test('the low the Shelter quest names for tomorrow night is on the Tomorrow row', async () => {
+  const tomorrow = {
+    day: '2026-01-16',
+    temp_min_f: 33,
+    temp_max_f: 75,
+    precip_in: 0,
+    wind_gust_mph: 5,
+    sky: 'clear',
+    notes: [{ kind: 'cold', text: 'Low of about 33°F: Basil may want shelter.' }],
+  }
+  server.use(http.get('/api/outlook', () => HttpResponse.json({ week: [], days: [tomorrow] })))
+  render(sheet('live', undefined, undefined, { ...demoToday, day: '2026-01-15' }))
+
+  expect(await daysAhead()).toEqual(['TomorrowHigh 75°low 33°Low of about 33°F: Basil may want shelter.'])
 })
 
 test('what holds every day ahead is said once above the days, and no day repeats it', async () => {

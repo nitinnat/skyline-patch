@@ -8,7 +8,7 @@ from app.models import Limit, PotSize, QuestKind, Stage, Sun, WeatherHour
 from app.quests.router import headline
 from app.quests.rules import PlantFacts, PotFacts, generate_quests
 from app.weather.client import DayWeather, HourWeather, fetch_forecast
-from app.weather.figures import Coming, Reading, coming
+from app.weather.figures import Coming, Reading, coming, night_lows
 from app.weather import service as weather_service
 from tests.conftest import DEFAULT_NOW
 from tests.fakes import HANDLERS, WEATHER_HOST, forecast_body, refuse
@@ -256,3 +256,40 @@ async def test_hours_of_unequal_length_are_not_a_forecast():
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body))) as http:
         with pytest.raises(ValueError):
             await fetch_forecast(40.0, -100.0, "UTC", http)
+
+
+def test_each_night_the_hours_cover_whole_is_under_the_day_it_starts():
+    lows = night_lows(hours(d0h2=(30.0, 5.0), d0h20=(41.0, 5.0), d1h4=(39.0, 5.0), d1h12=(20.0, 5.0), d2h5=(33.0, 5.0)))
+
+    assert lows == {D: 39.0, D + timedelta(days=1): 33.0, D + timedelta(days=2): 50.0}
+    assert night_lows([hour for hour in hours() if hour.at < at(2, 8)]) == {D: 50.0}
+    assert night_lows([]) == {}
+
+
+# Tonight's pre-dawn low is 39°F and tomorrow night's 33°F, so the calendar days' lows are tomorrow's 39°F and the
+# day after's 33°F. The frontend's Weather sheet test draws this Tomorrow row.
+COLDER_TOMORROW_NIGHT = {"hours": hours(d1h4=(39.0, 5.0), d2h5=(33.0, 5.0)), "temp_min_f": {1: 39.0, 2: 33.0}}
+
+
+async def test_the_weather_sheet_shows_the_low_the_quest_names_on_the_night_it_names(client, plant, set_weather):
+    set_weather(**COLDER_TOMORROW_NIGHT)
+
+    found = await today(client)
+    days = (await client.get("/api/outlook")).json()["days"]
+
+    assert [q["reason"] for q in found["quests"] if q["kind"] == "protect"] == [
+        "Down to 33°F tomorrow night; it suffers below 40°F."
+    ]
+    assert days[0] == {
+        "day": "2026-01-16", "temp_min_f": 33.0, "temp_max_f": 75.0, "precip_in": 0.0, "wind_gust_mph": 5.0,
+        "sky": "clear", "notes": [{"kind": "cold", "text": "Low of about 33°F: Basil may want shelter."}],
+    }
+    assert [day["temp_min_f"] for day in days] == [33.0, 50.0, 50.0, 50.0, 50.0, 50.0]
+
+
+async def test_beyond_the_hours_a_day_keeps_its_own_low(client, plant, set_weather):
+    set_weather(hours=hours(), temp_min_f={3: 35.0, 4: 30.0})
+
+    days = (await client.get("/api/outlook")).json()["days"]
+
+    assert [day["temp_min_f"] for day in days] == [50.0, 50.0, 35.0, 30.0, 50.0, 50.0]

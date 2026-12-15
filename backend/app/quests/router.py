@@ -1,7 +1,7 @@
 import logging
 import time
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date, datetime, time as day_time
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -34,8 +34,8 @@ from app.quests.titles import quest_title
 from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
 from app.weather.conditions import condition_for
-from app.weather.figures import Coming, Reading
-from app.weather.service import OUTLOOK_DAYS, get_weather, stored_days
+from app.weather.figures import Coming, Reading, night_lows
+from app.weather.service import OUTLOOK_DAYS, get_weather, stored_days, stored_hours
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -157,7 +157,9 @@ async def read_outlook(
     weather = await get_weather(session, garden, now, http, OUTLOOK_DAYS)
     await session.commit()
     pots = await load_pot_facts(session, garden, today, weather, growth=False)
-    ahead = days_ahead(pots, await bed_facts(session, garden), weather, today)
+    lows = night_lows(await stored_hours(session, garden))
+    nights = {day: replace(found, temp_min_f=lows.get(day, found.temp_min_f)) for day, found in weather.items()}
+    ahead = days_ahead(pots, await bed_facts(session, garden), nights, today)
     cold = cold_crops(crops(), weather, today)
     logger.info(
         "[read_outlook] garden=%s day=%s days=%s week_notes=%s notes=%s cold_crops=%s",
