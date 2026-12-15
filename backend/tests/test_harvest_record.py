@@ -104,7 +104,7 @@ async def test_a_plant_removed_after_its_harvests_reads_cleared_or_died(client, 
 
 
 async def test_the_record_totals_what_each_plant_picked_leaving_out_picks_that_said_no_amount(
-    client, session, pot, pepper
+    client, session, pot, pepper  # noqa: F811  # a fixture imported from another test module
 ):
     lettuce = await session.get(Plant, await grow(client, pot, "lettuce"))
     for day, amount in ((date(2026, 5, 30), 5), (date(2026, 6, 2), 4), (date(2026, 6, 3), None), (date(2026, 6, 9), 2)):
@@ -121,7 +121,7 @@ async def test_the_record_totals_what_each_plant_picked_leaving_out_picks_that_s
     assert [(row["count"], row["picked"]) for row in spring["plants"]] == [(1, 5)]
 
 
-async def test_a_year_with_no_amount_said_totals_none(client, session, pot, pepper):
+async def test_a_year_with_no_amount_said_totals_none(client, session, pot, pepper):  # noqa: F811  # a fixture imported from another test module
     await log(session, pot, LogAction.picked, at(date(2026, 1, 10)), pepper)
 
     (year,) = await record(client)
