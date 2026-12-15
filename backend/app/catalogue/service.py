@@ -23,7 +23,7 @@ def unique(entries: list[Entry]) -> list[Entry]:
     problems += [f"alias {alias} used twice" for alias, n in Counter(chain.from_iterable(aliases)).items() if n > 1]
     problems += [
         f"{entry.key} has alias {alias}, the name of another entry"
-        for entry, name, own in zip(entries, names, aliases)
+        for entry, name, own in zip(entries, names, aliases, strict=True)
         for alias in own
         if alias != name and alias in names
     ]
@@ -76,11 +76,11 @@ class Catalogue:
         if not query:
             return []
         ranked = []
-        for position, (entry, texts) in enumerate(zip(self.entries, self.texts)):
+        for position, (entry, texts) in enumerate(zip(self.entries, self.texts, strict=True)):
             # Each kind of match counts three times: the name ranks above an alias, and an alias above the scientific name.
             # Of equal matches the shorter name is the closer one.
             kinds = [0, 2, *(1 for _ in entry.aliases)]
-            tiers = [3 * t + kind for kind, t in zip(kinds, (tier(query, text) for text in texts)) if t is not None]
+            tiers = [3 * t + kind for kind, t in zip(kinds, (tier(query, text) for text in texts), strict=True) if t is not None]
             if tiers:
                 ranked.append((self.sowable[position] if seeds else 0, min(tiers), len(entry.name), position, entry))
         return [entry for *_, entry in sorted(ranked)[:limit]]
@@ -121,7 +121,7 @@ def shown(field: str, stored: Any, catalogue_key: str | None, category: Category
     if entry is not None:
         return getattr(entry, field)
     if stored is None and field in ("form", "look"):
-        return dict(zip(("form", "look"), default_look(category)))[field]
+        return dict(zip(("form", "look"), default_look(category), strict=True))[field]
     return stored
 
 

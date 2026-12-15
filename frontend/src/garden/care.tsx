@@ -124,7 +124,7 @@ function rewarded(
 
 function refused(client: QueryClient) {
   play('deny')
-  client.invalidateQueries({ queryKey: keys.today })
+  void client.invalidateQueries({ queryKey: keys.today })
 }
 
 export function useCare(potId: number, events: CareEvents, onLogged?: (logId: number) => void) {

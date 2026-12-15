@@ -32,7 +32,7 @@ def sql(*statements: str) -> list:
 
 def alembic(*args: str) -> subprocess.CompletedProcess:
     env = {**os.environ, "DATABASE_URL": SCRATCH.render_as_string(hide_password=False)}
-    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=BACKEND, env=env, capture_output=True, text=True)  # noqa: S603  # this interpreter with fixed arguments
 
 
 @pytest.fixture
@@ -326,7 +326,7 @@ asyncio.run(main())
 def start_app(tmp_path) -> subprocess.CompletedProcess:
     env = {**os.environ, "DATABASE_URL": SCRATCH.render_as_string(hide_password=False),
            "CA_DIR": str(tmp_path / "ca"), "TLS_DIR": str(tmp_path / "tls")}
-    return subprocess.run([sys.executable, "-c", APP_START], cwd=BACKEND, env=env, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-c", APP_START], cwd=BACKEND, env=env, capture_output=True, text=True)  # noqa: S603  # this interpreter with fixed arguments
 
 
 def test_0005_keeps_two_gardens_from_an_old_save_and_the_app_still_starts(scratch_database, tmp_path):

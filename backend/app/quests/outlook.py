@@ -134,7 +134,7 @@ def days_ahead(pots: Sequence[PotFacts], beds: Collection[int], weather: Weather
     past = [past_limits(pots, day) for day in days]
     week = week_notes(days, past)
     found = []
-    for day, limits in zip(days, past):
+    for day, limits in zip(days, past, strict=True):
         notes = [
             Note(
                 note.kind, f"{note.figure} of about {whole(note.reading(day))}{note.unit}: {listed(names)} {note.wish}."

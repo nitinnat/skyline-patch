@@ -21,7 +21,7 @@ class Laptop:
     codes: PairingCodes = field(default_factory=PairingCodes)
     now: int = 0
     code: str = "000000"
-    token: str = "never-issued"
+    token: str = "never-issued"  # noqa: S105  # the model's placeholder, never a real token
     paired: list[set[str]] = field(default_factory=lambda: [set() for _ in range(MAX_CHALLENGES)])
 
 

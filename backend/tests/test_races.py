@@ -66,7 +66,7 @@ async def waiting_on_a_lock(session, waiters: int = 1) -> bool:
 
 async def blocked_or_done(session, task: asyncio.Task, waiters: int = 1) -> None:
     async with asyncio.timeout(5):
-        while not task.done() and not await waiting_on_a_lock(session, waiters):
+        while not task.done() and not await waiting_on_a_lock(session, waiters):  # noqa: ASYNC110  # polls PostgreSQL, which has no event to wait on
             await asyncio.sleep(0.02)
 
 
@@ -369,7 +369,7 @@ async def test_watering_them_all_leaves_out_a_pot_whose_last_plant_was_removed_w
 
 
 async def test_watering_them_all_with_a_bed_while_today_syncs_never_deadlocks(
-    client, session, bed, pot, plant, other_pot, monkeypatch
+    client, session, bed, pot, plant, other_pot, monkeypatch  # noqa: F811  # a fixture imported from another test module
 ):
     session.add(Plant(pot_id=other_pot.id, care_profile_id=plant.care_profile_id, name="basil", stage=Stage.growing))
     await session.commit()

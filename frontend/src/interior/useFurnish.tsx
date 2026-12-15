@@ -68,7 +68,7 @@ export function useFurnish(farm: FarmOut, here: Place, { onToast, onFail, onShop
         bridge.emit('furnish-refused', id)
         onFail("Couldn't set it down there, so it stayed where it was.")
       }
-      settled()
+      void settled()
     },
   })
   const turn = useMutation({

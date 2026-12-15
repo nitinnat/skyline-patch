@@ -95,22 +95,23 @@ async def look_closer(
 # transaction as its log, so the planting is counted and its squares freed once.
 @router.post("/plants/{plant_id}/picked", response_model=PickedOut)
 async def pick(
-    body: PickIn = PickIn(),
+    body: PickIn | None = None,
     plant: Plant = Depends(get_plant),
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> PickedOut:
+    lot = body is not None and body.lot
     kind = harvest_of(plant.care_profile.category, plant.care_profile.catalogue_key)
     if kind is None:
         raise HTTPException(409, "Nothing is harvested from this plant.")
     area = await session.scalar(select(Area.kind).join(Pot).where(Pot.id == plant.pot_id))
     if harvest_now(plant, area in UNDER_GLASS, garden_today(garden.timezone, now), garden.latitude) is None:
         raise HTTPException(409, f"There is nothing to harvest from the {plant.name} today.")
-    if body.lot and not ends_with_harvest(plant.care_profile.category, plant.care_profile.catalogue_key):
+    if lot and not ends_with_harvest(plant.care_profile.category, plant.care_profile.catalogue_key):
         raise HTTPException(409, "This plant grows on after its harvest.")
     await lock_pot(session, plant.pot_id)
-    if body.lot:
+    if lot:
         await remove_plant(session, plant, "removed", now)
     elif await session.scalar(select(Plant.removed_at).where(Plant.id == plant.id)) is not None:
         raise HTTPException(404, "Plant not found.")
@@ -121,13 +122,13 @@ async def pick(
         log_id=log_id,
         picked=story.totals.picked,
         milestone=celebrated_by(story, log_id),
-        finished=body.lot,
-        message=f"{plant.name}: {'the whole crop harvested' if body.lot else count}.",
+        finished=lot,
+        message=f"{plant.name}: {'the whole crop harvested' if lot else count}.",
     )
     await session.commit()
     logger.info(
         "[picked] plant=%s log=%s picked=%s milestone=%s finished=%s",
-        plant.id, log_id, result.picked, result.milestone, body.lot,
+        plant.id, log_id, result.picked, result.milestone, lot,
     )
     return result
 

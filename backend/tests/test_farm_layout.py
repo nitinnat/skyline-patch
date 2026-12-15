@@ -1,6 +1,6 @@
 from collections import deque
 from dataclasses import replace
-from itertools import combinations
+from itertools import combinations, pairwise
 
 import pytest
 
@@ -341,7 +341,7 @@ def test_yards_run_left_to_right_from_a_fixed_origin(areas):
     layout = build_layout(areas)
     yards = list(layout.yards.values())
 
-    assert all(fenced(left).x + fenced(left).w + 2 == fenced(right).x for left, right in zip(yards, yards[1:]))
+    assert all(fenced(left).x + fenced(left).w + 2 == fenced(right).x for left, right in pairwise(yards))
     assert len({yard.y for yard in yards}) <= 1
     if yards:
         assert (yards[0].x, yards[0].y) == (build_layout(TWO).yards[1].x, build_layout(TWO).yards[1].y)

@@ -247,7 +247,7 @@ export function PhoneSetupSheet({
   useEffect(() => {
     if (!gone) return
     reset()
-    client.invalidateQueries({ queryKey: pairingKeys.devices })
+    void client.invalidateQueries({ queryKey: pairingKeys.devices })
   }, [gone, reset, client])
   const code = live && !gone ? issue.data : undefined
   const paired = devices.data?.find(({ id }) => !before.has(id))
