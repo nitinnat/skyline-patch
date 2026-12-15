@@ -38,10 +38,11 @@ function NoticedPhoto({ plantId }: { plantId: number }) {
 
 // What a Look in card adds beside its answers: a camera, or at a check back the photo from the day it began.
 export function LookInPhoto({ quest }: { quest: Quest }) {
+  const name = useJournal(quest.plant_id).data?.plant.name
   if (quest.kind !== 'look_in') return null
   return quest.check_back ? (
     <NoticedPhoto plantId={quest.plant_id} />
   ) : (
-    <PlantPhoto potId={quest.pot_id} plantId={quest.plant_id} />
+    <PlantPhoto potId={quest.pot_id} plantId={quest.plant_id} name={name ?? 'plant'} />
   )
 }

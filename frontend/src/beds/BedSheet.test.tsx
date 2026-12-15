@@ -946,9 +946,8 @@ test('a note written in the bed’s panel goes with its next answer, and a photo
   await vi.waitFor(() => expect(answered).toEqual([{ answer: 'something_off', note: 'Holes in the lower leaves' }]))
   await waitFor(() => expect(panel.getByRole('textbox', { name: 'Note (optional)' })).toHaveValue(''))
 
-  const [plantPhoto, bedPhoto] = panel.getAllByLabelText('Add photo')
-  expect(within(panel.getByRole('group', { name: 'Look in on the Tomato' })).getByLabelText('Add photo')).toBe(plantPhoto)
-  await user.upload(bedPhoto, new File(['x'], 'bed.png', { type: 'image/png' }))
+  expect(await within(panel.getByRole('group', { name: 'Look in on the Tomato' })).findByLabelText('Add a photo of the Tomato')).toBeInTheDocument()
+  await user.upload(panel.getByLabelText('Add photo', { selector: '[aria-label="Add photo"]' }), new File(['x'], 'bed.png', { type: 'image/png' }))
   await vi.waitFor(() => expect(photos).toHaveBeenCalledWith(bed.pot_id))
 })
 
