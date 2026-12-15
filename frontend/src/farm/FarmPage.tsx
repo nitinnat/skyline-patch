@@ -219,7 +219,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     land.current = farm.land
   }, [farm.land])
   useEffect(() => {
-    if (arrange) navigate('.', { replace: true, state: null })
+    if (arrange) void navigate('.', { replace: true, state: null })
   }, [arrange, navigate])
   useEffect(() => {
     if (wide) dispatch({ type: 'close', kind: 'today' })

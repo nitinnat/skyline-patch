@@ -1,4 +1,5 @@
 import json
+from itertools import pairwise
 
 import pytest
 
@@ -334,7 +335,7 @@ def test_growth_milestones_come_in_order():
         growth = entry.growth
         steps = [growth.germinate_days, growth.transplant_days, growth.flower_days, growth.harvest_days]
         known = [days for days in steps if days is not None]
-        assert all(a[0] <= b[1] for a, b in zip(known, known[1:])), entry.key
+        assert all(a[0] <= b[1] for a, b in pairwise(known)), entry.key
 
 def test_the_owners_real_plants_have_a_harvest_to_expect():
     growth = {entry.key: entry.growth for entry in edibles()}

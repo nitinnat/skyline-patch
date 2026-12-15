@@ -79,7 +79,7 @@ class Tray:
         homes = {self.tray_id: "tray", self.bed_pot_id: "bed", self.pot_id: "pot"}
         found = [(homes[pot_id], first, cells, up is not None, count or 0) for first, cells, up, pot_id, count in rows]
         found += [("none", 0, 0, False, 0)] * (MAX_SEEDS - len(found))
-        home, first, cells, up, bed_count = (list(column) for column in zip(*found))
+        home, first, cells, up, bed_count = (list(column) for column in zip(*found, strict=True))
         return {"home": home, "first": first, "cells": cells, "up": up, "bedCount": bed_count, "sown": self.sown}
 
 

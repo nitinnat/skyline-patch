@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -259,7 +259,7 @@ async def create_plantings(
         profiles[key] = await get_or_create_profile(session, entry)
     free = iter(spots)
     pots = []
-    for entry, item in zip(entries, body.items):
+    for entry, item in zip(entries, body.items, strict=True):
         profile = profiles[entry.key]
         for spot in islice(free, item.count):
             plant = Plant(care_profile=profile, name=entry.name, stage=item.stage, created_at=now)

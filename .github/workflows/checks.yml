@@ -15,13 +15,17 @@ concurrency:
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -29,6 +33,8 @@ jobs:
       - name: The checked-in plant families match the catalogue
         run: node scripts/plant-families.mjs && git diff --exit-code src/world/plants/families.json src/world/plants/fruitLengths.json src/test/familyPlants.json
       - run: npm ci
+      - run: npm run lint
+      - run: npm audit --audit-level=high --omit=dev
       - run: npx tsc -b --noEmit
       - run: npx vitest run
       - run: npx vite build
@@ -38,24 +44,34 @@ jobs:
 
   specs:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - run: specs/check.sh
       - name: The checked-in state graphs match the specs
         run: git status --porcelain && test -z "$(git status --porcelain)"
 
   backup:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - run: shellcheck -x bin/backup bin/restore bin/clean-photos bin/schedule-backup bin/check-stack tests/backup/run.sh tests/backup/schedule.sh tests/stack/run.sh
       - run: tests/stack/run.sh
       - run: tests/backup/run.sh
 
   backend:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 10
     services:
       postgres:
@@ -76,14 +92,18 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - run: pip install poetry==2.5.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
           cache: poetry
           cache-dependency-path: backend/poetry.lock
-      - run: poetry install --no-interaction
+      - run: poetry install --no-interaction --with audit
+      - run: poetry run ruff check
+      - run: poetry run pip-audit --progress-spinner off
       - run: PGPASSWORD=garden psql -h localhost -U garden -d garden_test -c "CREATE DATABASE garden_ci"
       - run: poetry run alembic upgrade head
       - run: poetry run pytest -q

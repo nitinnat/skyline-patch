@@ -13,7 +13,7 @@ export function useTodayAsked(ready: boolean, open: () => void) {
   })
   useEffect(() => {
     if (!ready || hash !== ASKED) return
-    navigate({ hash: '' }, { replace: true })
+    void navigate({ hash: '' }, { replace: true })
     latest.current()
   }, [ready, hash, navigate])
   useEffect(() => {

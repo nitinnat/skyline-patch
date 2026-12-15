@@ -210,7 +210,7 @@ def for_sale(level: int, goals: list[Goal], shelf: list[Ware]) -> Goal | None:
 def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = DAYS) -> list[Day]:
     """Goals are bought one at a time in level order, which keeps the upgrades in theirs. While one is unlocked he puts
     a share of his coins by for it, and once nothing else is left to buy, all of them."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311  # a seeded, repeatable simulation, not a secret
     weather = year_of_weather(rng, start, days)
     pots = garden()
     wanted = WANTED.copy()

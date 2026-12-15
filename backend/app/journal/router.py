@@ -96,12 +96,13 @@ async def look_closer(
 # freed once.
 @router.post("/plants/{plant_id}/picked", response_model=PickedOut)
 async def pick(
-    body: PickIn = PickIn(),
+    body: PickIn | None = None,
     plant: Plant = Depends(get_plant),
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> PickedOut:
+    body = body or PickIn()
     kind = harvest_of(plant.care_profile.category, plant.care_profile.catalogue_key)
     if kind is None:
         raise HTTPException(409, "Nothing is harvested from this plant.")

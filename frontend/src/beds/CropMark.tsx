@@ -6,6 +6,7 @@ import type { Crop } from '../api/types'
 export function CropMark({ crop, className }: { crop: Pick<Crop, 'name' | 'model' | 'form' | 'look'>; className: string }) {
   const [url, setUrl] = useState<string | null>(null)
   const key = JSON.stringify([crop.model, crop.form, crop.look])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the props are new objects each render, so `key` compares them by value
   useEffect(() => {
     let gone = false
     import('../components/plantThumbs')
