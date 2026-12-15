@@ -554,7 +554,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         ref={base}
         className={`pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
       >
-        {scene.game === 'ready' && current?.kind !== 'season' && !inside && <MapControls className="absolute right-3 bottom-full mb-3" />}
+        {scene.game === 'ready' && current?.kind !== 'season' && !inside && (
+          <MapControls
+            className="absolute right-3 bottom-full mb-3 transition-transform duration-300 ease-(--ease-out)"
+            style={{ transform: `translateX(${-cover.right}px)` }}
+          />
+        )}
         {banner}
         <div className="grid w-full justify-items-center gap-3">
           {editing ? (
