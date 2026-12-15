@@ -558,13 +558,10 @@
   {
     "key": "sweet-lime",
     "name": "Sweet lime",
-    "scientific_name": "Citrus limetta",
+    "scientific_name": "Citrus limettioides",
     "aliases": [
-      "mosambi",
-      "mousambi",
-      "sathukudi",
-      "battayi",
-      "musambi"
+      "palestine sweet lime",
+      "lima dulce"
     ],
     "category": "fruiting",
     "water_interval_days": 3,
@@ -572,7 +569,7 @@
     "max_temp_f": 100,
     "max_wind_mph": 30,
     "light": "full_sun",
-    "notes": "Mild, sweet juice; pick when the skin turns yellow-green.",
+    "notes": "Non-acid, bland, faintly bitter juice; pick when the skin turns greenish to orange-yellow.",
     "model": null,
     "form": "small_tree",
     "look": {
@@ -592,9 +589,10 @@
     "growth": {
       "life": "perennial",
       "sources": [
+        "https://hort.purdue.edu/newcrop/morton/sweet_lime.html",
         "https://citrusvariety.ucr.edu/crc1482"
       ],
-      "note": "No reputable timing data found; UCR season unknown"
+      "note": "No reputable bloom or ripening months: UCR gives its season as unknown, Morton only India's late rainy season; no bearing age found"
     }
   },
   {
