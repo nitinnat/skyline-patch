@@ -391,6 +391,32 @@ export interface JournalPhoto {
   stage: Stage
 }
 
+export interface Named {
+  id: number
+  name: string
+}
+
+// A photo from anywhere in the garden. The plant is the one it names, or the one plant its pot held when it was
+// taken; a plant since removed keeps its photos.
+export interface AlbumPhoto {
+  id: number
+  url: string
+  thumb_url: string
+  day: string
+  plant: Named | null
+  area: Named | null
+}
+
+// `plants` and `areas` are every plant and area with a photo, for narrowing the list.
+export interface PhotosPage {
+  photos: AlbumPhoto[]
+  next_offset: number | null
+  plants: Named[]
+  areas: Named[]
+}
+
+export type PhotoFilter = { plant?: number; area?: number }
+
 export interface Journal {
   plant: {
     id: number

@@ -29,6 +29,8 @@ import type {
   PairedDevice,
   PairingCode,
   PhoneSetup,
+  PhotoFilter,
+  PhotosPage,
   PickedOut,
   Place,
   Plant,
@@ -156,6 +158,8 @@ export const api = {
   markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
+  getPhotos: (filter: PhotoFilter, offset: number) =>
+    json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),
   addPostcard: (image: Blob, card: Pick<Postcard, 'season' | 'year' | 'kind'> & { caption?: string }) => {
     const body = new FormData()

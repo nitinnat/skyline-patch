@@ -1,7 +1,8 @@
 import logging
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,7 +11,8 @@ from app.deps import current_garden, get_now, get_session
 from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_now, harvest_of
 from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
-from app.journal.record import HarvestsOut, read_harvests
+from app.ids import RowId
+from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, noticed, stories
 from app.models import Area, Garden, LogAction, Plant, Pot
@@ -53,6 +55,18 @@ async def harvests(
     garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> HarvestsOut:
     return await read_harvests(session, garden)
+
+
+@router.get("/photos", response_model=PhotosOut)
+async def photos(
+    offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 60,
+    plant: RowId | None = None,
+    area: RowId | None = None,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> PhotosOut:
+    return await read_photos(session, garden, offset, limit, plant, area)
 
 
 @router.post("/plants/{plant_id}/symptoms", response_model=SymptomOut)
