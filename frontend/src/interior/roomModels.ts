@@ -5,7 +5,7 @@ import type { Finishes } from './shell'
 
 // The rooms whose fittings are authored in Blender by `assets/interiors/rebuild.sh`, each a file under
 // `models/interiors`.
-const AUTHORED = ['cottage', 'shed', 'shop'] as const
+const AUTHORED = ['cottage', 'shed', 'shop', 'greenhouse'] as const
 type RoomKey = (typeof AUTHORED)[number]
 
 // The Shop's Cottage pieces authored in Blender by `assets/furniture/rebuild.sh`, each a file under `models/furniture`.
@@ -55,15 +55,17 @@ export function pieceParts(key: string) {
 const warned = new WeakSet<Map<string, THREE.BufferGeometry>>()
 
 // A room's authored fittings at the levels `layers` shows ('' for what stands at every level), each part drawn in the
-// finish or glow its role names: the matte `Body`, the glazed `Gloss`, the `Lamp` shades lit at dusk and the `Ember` of a
-// fire. The hearth's `Flame<n>` clumps flicker apart and are left to it; a part in any other role is left out.
-export function authoredFittings(parts: Map<string, THREE.BufferGeometry>, layers: string[], f: Finishes, glows: Glows) {
+// finish or glow its role names: the matte `Body`, the glazed `Gloss`, the `Lamp` shades lit at dusk, the `Ember` of a
+// fire and a glasshouse's `Glass` in `glass`. The hearth's `Flame<n>` clumps flicker apart and are left to it; a part in
+// any other role is left out.
+export function authoredFittings(parts: Map<string, THREE.BufferGeometry>, layers: string[], f: Finishes, glows: Glows, glass?: THREE.Material) {
   const paints: Record<string, [THREE.Material, boolean]> = {
     Body: [f.matte, true],
     Gloss: [f.glossy, true],
     Lamp: [glows.shade, false],
     Ember: [glows.ember, true],
   }
+  if (glass) paints.Glass = [glass, false]
   const fittings = [...parts].flatMap(([name, geometry]) => {
     const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
     if (role.startsWith('Flame')) return []
