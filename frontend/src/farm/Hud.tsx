@@ -233,7 +233,7 @@ export function WeatherSheet({
             <>
               <Row
                 label="Forecast high and low"
-                value={`High ${Math.round(forecast.temp_max_f)}°F, low ${Math.round(forecast.temp_min_f)}°F`}
+                value={`High ${Math.round(forecast.temp_max_f)}°F, low tonight ${Math.round(today?.tonight_low_f ?? forecast.temp_min_f)}°F`}
               />
               <Row label="Forecast rain" value={`${forecast.precip_in.toFixed(2)} in`} />
               <Row label="Forecast gusts" value={`${Math.round(forecast.wind_gust_mph)} mph`} />

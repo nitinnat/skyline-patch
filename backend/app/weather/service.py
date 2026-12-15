@@ -123,14 +123,18 @@ async def get_weather(
     return await stored_days(session, garden, today - timedelta(days=PAST_DAYS), today + timedelta(days=ahead))
 
 
-async def coming_weather(session: AsyncSession, garden: Garden, now: datetime) -> Coming | None:
-    """Reads the hours `get_weather` last stored, so call it after."""
+async def stored_hours(session: AsyncSession, garden: Garden) -> list[HourWeather]:
+    """The hours `get_weather` last stored, on the garden's wall clock, so call it after."""
     rows = await session.execute(
         select(WeatherHour.at, WeatherHour.temp_f, WeatherHour.gust_mph)
         .where(WeatherHour.garden_id == garden.id)
         .order_by(WeatherHour.at)
     )
-    return coming([HourWeather(*row) for row in rows], now.astimezone(ZoneInfo(garden.timezone)).replace(tzinfo=None))
+    return [HourWeather(*row) for row in rows]
+
+
+async def coming_weather(session: AsyncSession, garden: Garden, now: datetime) -> Coming | None:
+    return coming(await stored_hours(session, garden), now.astimezone(ZoneInfo(garden.timezone)).replace(tzinfo=None))
 
 
 async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, old_timezone: str) -> None:
