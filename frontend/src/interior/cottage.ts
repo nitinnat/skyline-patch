@@ -3,7 +3,7 @@ import { tinted } from '../farm/farmModels'
 import type { Hung } from './furniture'
 import { type InteriorPlan, type Opening, roomOf } from './plan'
 import type { Fixtures, Glows } from './registry'
-import { roomParts } from './roomModels'
+import { authoredFittings, roomParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The cottage inside: a living room round the hearth and a kitchen through an arch to the east, its front door in the
@@ -231,21 +231,6 @@ function rugs(group: THREE.Group, f: Finishes) {
   block(group, f.matte, 0x9c7a4c, [0.9, 0.025, 0.55], [3.5, 0.062, 5.55], 0.01)
 }
 
-// The fittings authored for the cottage at its home level, each part drawn in the finish or glow its role names: what
-// stands at every level, then the stove before the chimney or the hearth after it, and the ladder once there is a loft.
-function authored(parts: Map<string, THREE.BufferGeometry>, level: number, f: Finishes, glows: Glows) {
-  const layers = ['', level >= 3 ? 'Hearth' : 'Stove', ...(level >= 4 ? ['Ladder'] : [])]
-  const paints = new Map<string, THREE.Material>([['Body', f.matte], ['Gloss', f.glossy], ['Lamp', glows.shade], ['Ember', glows.ember]])
-  return [...parts].flatMap(([name, geometry]) => {
-    const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
-    const paint = paints.get(role)
-    if (!paint || !layers.includes(layer)) return []
-    const mesh = new THREE.Mesh(geometry, paint)
-    mesh.castShadow = role !== 'Lamp'
-    return [mesh]
-  })
-}
-
 function built(group: THREE.Group, level: number, f: Finishes, glows: Glows) {
   if (level >= 3) hearth(group, f, glows, 3.5)
   else stove(group, f, glows, 3.5)
@@ -263,7 +248,7 @@ function built(group: THREE.Group, level: number, f: Finishes, glows: Glows) {
 export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed: Opening[]): Fixtures {
   const group = new THREE.Group()
   const parts = roomParts('cottage')
-  if (parts) group.add(...authored(parts, level, f, glows))
+  if (parts) group.add(...authoredFittings(parts, ['', level >= 3 ? 'Hearth' : 'Stove', ...(level >= 4 ? ['Ladder'] : [])], f, glows))
   else built(group, level, f, glows)
   for (const opening of COTTAGE.openings)
     if (opening.kind === 'window' && opening.side !== 'south' && !dressed.includes(opening)) curtains(group, f, opening)

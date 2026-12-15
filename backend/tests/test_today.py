@@ -11,16 +11,16 @@ from app.quests import sync
 from app.quests.router import headline
 from app.quests.titles import quest_title
 from app.weather.client import DayWeather
-from tests.conftest import DEFAULT_NOW
+from tests.conftest import DEFAULT_NOW, add_log
 from tests.fakes import HERB_LOOK, OWNERS_PLANTS
 
 D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
-         "expected": None, "expected_footing": None, "harvest": None, "harvest_ends": False, "harvest_months": None,
-         "deciduous": False, **HERB_LOOK}
+         "expected": None, "expected_footing": None, "harvest": None, "harvest_now": None, "harvest_ends": False,
+         "harvest_months": None, "deciduous": False, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
-         "reason": "The basil is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
+         "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
          "check_back": False, "cause": None, "forecast": None}
 LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Look in on the basil",
            "reason": "How does the basil look today?", "reward_coins": 5, "status": "open",
@@ -98,7 +98,7 @@ async def test_today_payload(client, plant):
                 "kind": "balcony",
                 "room": None,
                 "pots": [
-                    {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "plants": [BASIL]}
+                    {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": "2026-01-16", "plants": [BASIL]}
                 ],
             }
         ],
@@ -126,7 +126,7 @@ async def test_new_pot_gets_quest_same_day(client, plant, area):
     [*kept, new] = after["quests"]
     assert before["quests"] == kept == [WATER, LOOK_IN]
     assert new == {"id": new["id"], "kind": "water", "pot_id": 2, "plant_id": 2, "title": "Water the mint",
-                   "reason": "The mint is due for water. Check the soil first.", "reward_coins": 10, "status": "open",
+                   "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
                    "check_back": False, "cause": None, "forecast": None}
     assert new["id"] > LOOK_IN["id"]
 
@@ -190,6 +190,16 @@ async def test_rest_reason_in_payload(client, session, pot, plant):
     assert kinds(payload) == {"look_in"}
 
 
+async def test_next_water_reads_the_whole_stored_forecast(client, session, pot, plant, set_weather):
+    set_weather(precip_in={2: 0.5})
+    await add_log(session, pot, LogAction.watered, timedelta(hours=2))
+
+    payload = await today(client)
+
+    assert payload["areas"][0]["pots"][0]["next_water_on"] == "2026-01-20"
+    assert kinds(payload) == {"look_in"}
+
+
 async def test_headline_frost(client, plant, frosty_http):
     payload = await today(client)
 
@@ -243,7 +253,7 @@ async def test_pot_with_no_plants(client, session, pot):
     payload = await today(client)
 
     assert payload["areas"][0]["pots"] == [
-        {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "plants": []}
+        {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": None, "plants": []}
     ]
     assert payload["quests"] == []
     assert await session.scalar(select(func.count()).select_from(Quest)) == 0
@@ -314,6 +324,18 @@ async def test_an_open_protect_quest_asked_before_causes_were_kept_gains_its_cau
     await session.commit()
 
     assert (await today(client))["quests"] == [WATER, PROTECT, LOOK_IN | {"id": 3}]
+
+
+async def test_an_open_water_quest_takes_the_rules_latest_wording(client, session, plant, set_now):
+    await today(client)
+    await session.execute(update(Quest).where(Quest.id == 1).values(reason="Wording from before an update."))
+    await session.commit()
+    set_now(FOUR)
+
+    afternoon = await today(client)
+
+    assert afternoon["quests"] == [WATER, LOOK_IN]
+    assert await quests_of(session, QuestKind.water) == [(1, QuestStatus.open)]
 
 
 async def test_a_withdrawn_protect_quest_reopens_when_the_frost_returns(

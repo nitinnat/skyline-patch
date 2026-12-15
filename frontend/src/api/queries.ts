@@ -1,5 +1,6 @@
-import { type DefaultOptions, type QueryClient, useQuery } from '@tanstack/react-query'
+import { type DefaultOptions, type QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './client'
+import type { PhotoFilter } from './types'
 
 export const keys = {
   garden: ['garden'],
@@ -10,6 +11,7 @@ export const keys = {
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
   harvests: ['harvests'],
+  photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
 }
@@ -44,6 +46,13 @@ export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getT
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
 export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
 export const useHarvests = () => useQuery({ queryKey: keys.harvests, queryFn: api.getHarvests })
+export const usePhotos = (filter: PhotoFilter) =>
+  useInfiniteQuery({
+    queryKey: keys.photos(filter),
+    queryFn: ({ pageParam }) => api.getPhotos(filter, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (page) => page.next_offset ?? undefined,
+  })
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
 export const useJournal = (plantId: number) =>
   useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })

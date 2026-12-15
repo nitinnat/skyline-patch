@@ -11,7 +11,9 @@ import {
   useAnswerAll,
   useCare,
 } from '../garden/care'
+import { EarlierDay } from '../garden/EarlierDay'
 import { count, plantNames } from '../labels'
+import { comingUp } from './comingUp'
 import { byCause, isDone, isOpen, todayJobs } from './jobs'
 
 const enter = (index: number) => ({
@@ -131,6 +133,7 @@ function AnswerAll({
   const all = useAnswerAll(kind, events)
   const group = GROUPS[kind]
   const title = group.title(which(covered(quests, beds)), headline)
+  const questIds = quests.map(({ id }) => id)
   return (
     <div
       role="group"
@@ -180,10 +183,16 @@ function AnswerAll({
           look="primary"
           size="lg"
           disabled={all.isPending}
-          onClick={(event) => all.mutate({ questIds: quests.map(({ id }) => id), from: event.currentTarget })}
+          onClick={(event) => all.mutate({ questIds, from: event.currentTarget })}
         >
           {group.done}
         </Button>
+        {kind === 'water' && (
+          <EarlierDay
+            disabled={all.isPending}
+            onPick={(on, from) => all.mutate({ questIds, from, on })}
+          />
+        )}
         <Button look="ghost" size="sm" disabled={all.isPending} onClick={onFold}>
           I'll do them one by one
         </Button>
@@ -237,7 +246,7 @@ function Row({
   )
 }
 
-function AllDone({ earned }: { earned: number }) {
+function AllDone({ earned, ahead }: { earned: number; ahead: string }) {
   return (
     <div className="relative grid justify-items-center gap-2 overflow-hidden rounded-card bg-linear-to-b from-coin-soft to-cream px-4 py-6 text-center ring-1 ring-coin/30 animate-[card-in_520ms_var(--ease-out)_both] motion-reduce:animate-none">
       <span aria-hidden className="pointer-events-none absolute inset-0">
@@ -254,6 +263,7 @@ function AllDone({ earned }: { earned: number }) {
       <p className="text-sm text-ink-soft">
         {earned ? `You earned ${count(earned, 'coin')}. ` : ''}The garden is happy. Enjoy the rest of the day.
       </p>
+      <p className="text-sm text-ink-soft">{ahead}</p>
     </div>
   )
 }
@@ -342,7 +352,7 @@ export function TodayPanel({
           <span className="text-sm font-semibold text-white/80">{tally(covered(open, beds))}</span>
         </Button>
       )}
-      {open.length === 0 && done.length > 0 && <AllDone earned={earned} />}
+      {open.length === 0 && done.length > 0 && <AllDone earned={earned} ahead={comingUp(pots, beds, today.day)} />}
       {groups.map(({ kind, quests }) => (
         <AnswerAll
           key={kind}
@@ -394,6 +404,7 @@ export function TodayPanel({
           <LeafIcon size={36} />
           <p className="font-bold">Nothing needs doing today.</p>
           <p className="text-sm text-ink-soft">Enjoy the garden.</p>
+          <p className="text-sm text-ink-soft">{comingUp(pots, beds, today.day)}</p>
         </div>
       )}
     </section>

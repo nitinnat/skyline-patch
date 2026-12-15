@@ -69,6 +69,7 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   sprouted: 'Sprouted',
   potted_up: 'Potted up',
   planted_out: 'Planted out in a bed',
+  noted: 'Note',
 }
 
 export const SYMPTOM_LABELS: Record<Symptom, string> = {
@@ -124,5 +125,9 @@ const DAY_MS = 86_400_000
 export function dayLabel(at: string, today: string, timeZone: string) {
   const days =
     (Date.parse(today) - Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at)))) / DAY_MS
-  return days < 1 ? 'Today' : days === 1 ? 'Yesterday' : `${count(days, 'day')} ago`
+  if (days < 1) return 'Today'
+  if (days === 1) return 'Yesterday'
+  return days < 7
+    ? new Date(at).toLocaleDateString('en-US', { weekday: 'long', timeZone })
+    : `${count(days, 'day')} ago`
 }

@@ -71,7 +71,7 @@ export const lathe = (key: string, points: [number, number][], segments = 32) =>
 
 // Small parts of many colours drawn with one material, the plants' own matte finish: the colour rides on the
 // geometry, which carries no uv so it merges with the plant kit's leaves and flowers.
-export const TINT = finishMaterial('matte', false)
+export const TINT = finishMaterial('matte', { sway: false })
 keep(TINT)
 export function tinted(key: string, color: number, make: () => THREE.BufferGeometry) {
   return geo(`${key}-${color}`, () => {

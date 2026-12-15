@@ -26,9 +26,10 @@ export type LogAction =
   | 'sprouted'
   | 'potted_up'
   | 'planted_out'
+  | 'noted'
 export type CareAction = Exclude<
   LogAction,
-  'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out'
+  'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out' | 'noted'
 >
 export type Symptom = 'yellow_leaves' | 'drooping' | 'spots' | 'pests' | 'crispy_edges' | 'not_growing'
 export type Outcome = 'better' | 'same' | 'worse'
@@ -150,6 +151,9 @@ export interface TodayPlant extends PlantLooks {
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null
+  // The harvest there is to take today: none from a seedling or a plant standing bare out of season, and fruit once it
+  // flowers unless the plant has harvest months.
+  harvest_now: Harvest | null
   // Whether harvesting the lot ends the plant: never a perennial, or a plant the catalogue does not know.
   harvest_ends: boolean
   // The months a perennial crops in, as the northern hemisphere has them.
@@ -167,6 +171,7 @@ export interface TodayPot {
   size: PotSize
   sheltered: boolean
   rest_reason: string | null
+  next_water_on: string | null
   plants: TodayPlant[]
 }
 
@@ -260,6 +265,7 @@ export interface TodayOut {
 export interface WaterIn {
   answer: 'watered' | 'soil_wet'
   note?: string | null
+  on?: string
 }
 
 export interface CompleteIn {
@@ -390,6 +396,32 @@ export interface JournalPhoto {
   stage: Stage
 }
 
+export interface Named {
+  id: number
+  name: string
+}
+
+// A photo from anywhere in the garden. The plant is the one it names, or the one plant its pot held when it was
+// taken; a plant since removed keeps its photos.
+export interface AlbumPhoto {
+  id: number
+  url: string
+  thumb_url: string
+  day: string
+  plant: Named | null
+  area: Named | null
+}
+
+// `plants` and `areas` are every plant and area with a photo, for narrowing the list.
+export interface PhotosPage {
+  photos: AlbumPhoto[]
+  next_offset: number | null
+  plants: Named[]
+  areas: Named[]
+}
+
+export type PhotoFilter = { plant?: number; area?: number }
+
 export interface Journal {
   plant: {
     id: number
@@ -405,6 +437,7 @@ export interface Journal {
   milestones: Milestone[]
   totals: { watered: number; sheltered: number; photos: number; picked: number }
   threads: CareThread[]
+  waterings?: string[]
 }
 
 export interface CareThread {

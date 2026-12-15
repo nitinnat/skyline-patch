@@ -29,6 +29,8 @@ import type {
   PairedDevice,
   PairingCode,
   PhoneSetup,
+  PhotoFilter,
+  PhotosPage,
   PickedOut,
   Place,
   Plant,
@@ -140,8 +142,9 @@ export const api = {
   waterPot: (potId: number, body: WaterIn) => send<ActionOut>('POST', `/pots/${potId}/water`, body),
   completeQuest: (questId: number, body: CompleteIn) => send<ActionOut>('POST', `/quests/${questId}/complete`, body),
   shelterAll: () => json<AnswerAllOut>('/quests/protect/answer-all', { method: 'POST' }),
-  waterAll: (questIds: number[]) =>
-    send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds }),
+  waterAll: (questIds: number[], on?: string) =>
+    send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds, on }),
+  addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
   getJournal: (plantId: number) => json<Journal>(`/plants/${plantId}/journal`),
@@ -155,6 +158,8 @@ export const api = {
   markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
+  getPhotos: (filter: PhotoFilter, offset: number) =>
+    json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),
   addPostcard: (image: Blob, card: Pick<Postcard, 'season' | 'year' | 'kind'> & { caption?: string }) => {
     const body = new FormData()

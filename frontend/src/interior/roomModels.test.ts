@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { beforeAll, expect, test } from 'vitest'
+import { beforeAll, expect, test, vi } from 'vitest'
 import { merged } from '../farm/farmModels'
 import { server } from '../test/handlers'
 import { serveModels, withoutModels } from '../test/models'
 import { COTTAGE, furnishCottage } from './cottage'
 import type { Opening } from './plan'
-import { loadRoomModels } from './roomModels'
+import { authoredFittings, loadRoomModels } from './roomModels'
+import { furnishShed, SHELF_SLOTS, slotAt } from './shed'
 import { createFinishes } from './shell'
+import { DISPLAYS, furnishShop } from './shop'
 
 const glows = {
   shade: new THREE.MeshStandardMaterial(),
@@ -39,10 +41,20 @@ const shown = (level: number, material: THREE.Material) => {
 }
 
 const built = new Map<number, ReturnType<typeof furnish>>()
+const ROOMS = { shed: () => furnishShed(4, finishes, glows), shop: () => furnishShop(4, finishes, glows) }
+const builtRooms = new Map<'shed' | 'shop', ReturnType<typeof furnishShed>>()
+
+// How high the first of the fittings stands straight below x, `from`, z.
+function landing(group: THREE.Group, x: number, from: number, z: number) {
+  group.updateMatrixWorld(true)
+  const [hit] = new THREE.Raycaster(new THREE.Vector3(x, from, z), new THREE.Vector3(0, -1, 0)).intersectObject(group)
+  return hit ? hit.point.y : -Infinity
+}
 
 beforeAll(async () => {
   withoutModels()
   for (const level of LEVELS) built.set(level, furnish(level))
+  for (const key of ['shed', 'shop'] as const) builtRooms.set(key, ROOMS[key]())
   await loadRoomModels()
   serveModels('models/interiors/')
   server.use(
@@ -106,4 +118,57 @@ test('the hearth burns authored flames over its logs, orange at the root and yel
     expect(low.min.y).toBeCloseTo(still.min.y)
     expect(low.max.y).toBeLessThan(still.max.y - 0.02)
   }
+})
+
+test.each(['shed', 'shop'] as const)('the %s draws its authored fittings, blocking, lighting and keeping stations where the built ones did, for no more draws', (key) => {
+  const before = builtRooms.get(key)
+  if (!before) throw new Error(`no ${key} built`)
+  const after = ROOMS[key]()
+  const [was, is] = [cost(before.group), cost(after.group)]
+  console.info(`[budget] ${key} fittings: ${was.calls} calls and ${was.triangles} triangles built, ${is.calls} and ${is.triangles} authored`)
+
+  expect(is, 'the fittings are still the ones built in code').not.toEqual(was)
+  expect({ ...after, group: null }).toEqual({ ...before, group: null })
+  expect(is.calls).toBeLessThanOrEqual(was.calls)
+  expect(is.triangles, 'fittings with this little in them are a placeholder').toBeGreaterThan(15_000)
+})
+
+test.each([
+  ['shed', [2.65, 5.35], 2.05],
+  ['shop', [2, 7.5], 2.39],
+] as const)('the %s lamps light at dusk where the room lights them', (key, xs, y) => {
+  const shades = new THREE.Box3()
+  for (const part of ROOMS[key]().group.children) if (part instanceof THREE.Mesh && part.material === glows.shade) shades.expandByObject(part)
+
+  for (const x of xs) expect(shades.containsPoint(new THREE.Vector3(x, y, shades.getCenter(new THREE.Vector3()).z))).toBe(true)
+  expect(shades.max.x - shades.min.x).toBeLessThan(xs[1] - xs[0] + 0.8)
+})
+
+test('every stored piece in the shed stands on a clear shelf board', () => {
+  const { group } = ROOMS.shed()
+  for (let k = 0; k < SHELF_SLOTS; k++) {
+    const [x, y, z] = slotAt(k)
+    for (const [dx, dz] of [[0, 0], [-0.12, -0.08], [0.12, 0.08]]) expect(landing(group, x + dx, y + 0.4, z + dz), `slot ${k}`).toBeCloseTo(y, 1)
+  }
+})
+
+test("each of the season's pieces in the shop stands on its display's cloth", () => {
+  const { group } = ROOMS.shop()
+  for (const { x, tall } of DISPLAYS) {
+    for (const [dx, dz] of [[0, 0], [-0.2, -0.2], [0.2, 0.2]]) expect(landing(group, x + 0.5 + dx, 1.5, 2.5 + dz)).toBeCloseTo(tall + 0.03, 1)
+  }
+})
+
+test('a part in a role the game does not know is left out, with one warning for its file however often and at whatever level its room is furnished', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const parts = new Map([
+    ['Body', new THREE.BoxGeometry()],
+    ['Ladder_Mystery', new THREE.BoxGeometry()],
+    ['Hearth_Flame0', new THREE.BoxGeometry()],
+  ])
+
+  expect(authoredFittings(parts, ['', 'Hearth'], finishes, glows).map((mesh) => mesh.material)).toEqual([finishes.matte])
+  expect(authoredFittings(parts, [''], finishes, glows).map((mesh) => mesh.material)).toEqual([finishes.matte])
+  expect(warn).toHaveBeenCalledExactlyOnceWith('[roomModels] Skipped part Ladder_Mystery')
+  warn.mockRestore()
 })

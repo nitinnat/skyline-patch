@@ -8,7 +8,7 @@ import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhou
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
 import { loadHeroParts } from '../world/hero'
-import { createLightRig, lightFor } from '../world/light'
+import { createLightRig, lightFor, SHADOW_ONLY } from '../world/light'
 import { now, runMotion } from '../world/motion'
 import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
@@ -28,16 +28,21 @@ import { isLiving, livingModel } from './livingModels'
 import { builtSeasonal, isSeasonal, seasonalModel } from './seasonalModels'
 import { freeForDecoration } from './grid'
 import { canLandscape } from './landscape'
+import { loadLandscapeModels } from './landscapeModels'
 import { plantedBeds } from '../test/beds'
 import { treeFiles } from '../test/trees'
 import { decorFiles } from '../test/decor'
+import { landscapingFiles } from '../test/landscaping'
 import { yardFiles } from '../test/yards'
 import { potFiles } from '../test/pots'
+import { meadowFiles } from '../test/meadow'
 import { catFiles } from '../test/cat'
 import { loadCatModel } from '../world/catBody'
 import { loadTreeModels } from './treeModels'
-import { loadYardModels } from './yardModels'
+import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
+import { tierFor } from './slim'
+import { authoredDetail, DETAIL_KINDS, loadMeadowModels } from './meadowModels'
 
 beforeEach(() => serveModels())
 
@@ -50,7 +55,7 @@ const SKIES: Record<'storm' | 'clear' | 'clearNight', { sun: SunPhase; weather: 
 }
 
 // The species with authored models, grown in every pot, as the heaviest plants a pot can hold.
-const AUTHORED = ['sweet-cherry', 'lemon', 'okra', 'capsicum', 'chilli', 'banana-pepper', 'baby-brinjal', 'marble-queen-pothos']
+const AUTHORED = ['sweet-cherry', 'lemon', 'okra', 'capsicum', 'chilli', 'banana-pepper', 'baby-brinjal', 'grape-tomato', 'marble-queen-pothos']
 
 // Every decoration placed, each on the same tile whichever of them `placed` keeps, and every cottage upgrade built.
 function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = demoFarm, homeLevel = base.home.length): FarmOut {
@@ -141,6 +146,7 @@ const seen = ({ tally }: Measured, part: RegExp) =>
   [...tally].reduce((sum, [key, { triangles }]) => (key.startsWith('view ') && part.test(key) ? sum + triangles : sum), 0)
 
 const LANDSCAPE = /landscape-/
+const TREES = /trees\/tree-|fruit-tree-/
 const GREENHOUSE = /greenhouse/
 const COTTAGE = /land\/cottage/
 const SMOKE = /chimney-smoke/
@@ -156,7 +162,7 @@ async function measure(
   height: number,
   season: Season,
   farm = fullFarm(),
-  view: 'home' | 'above' | 'farthest' | 'whole' = 'home',
+  view: 'home' | 'above' | 'nearest' | 'farthest' | 'whole' = 'home',
   react?: (scene: FarmScene3D) => void,
   sky: keyof typeof SKIES = 'storm',
 ) {
@@ -174,17 +180,19 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles())
+  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles(), meadowFiles(), landscapingFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
     loadHeroParts(),
     loadTreeModels(),
     loadDecorModels(),
+    loadLandscapeModels(),
     loadYardModels(),
     loadPotModels(),
+    loadMeadowModels(),
     loadCatModel(),
     ...VISITORS.map(({ key }) => visitorAsset(key)),
-    ...['shed', 'shop', 'cottage'].map(buildingModelReady),
+    ...['shed', 'shop', 'cottage', 'greenhouse'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
   ])
   const canvas = document.createElement('canvas')
@@ -198,24 +206,33 @@ async function measure(
   await expect.poll(() => stage.scene.getObjectByName('hero')?.children.length).toBe(1)
   for (const name of ['shed', 'shop', 'cottage'])
     expect(stage.scene.getObjectByName(name)?.children[0], `the ${name} measured is the authored one`).toHaveProperty('material', PAINTED)
-  for (const name of ['balcony-floor', 'railing', 'railing-post'])
+  if (farm.layout.greenhouse)
+    expect(stage.scene.getObjectByName('greenhouse')?.children[0]?.children[0], 'the greenhouse measured is the authored one').toHaveProperty('material', PAINTED)
+  for (const name of ['railing', 'railing-post'])
     expect(stage.scene.getObjectByName(name), `the ${name} measured is the authored one`).toHaveProperty('material', TINT)
+  for (const name of ['balcony-floor', 'farm-path'])
+    expect(stage.scene.getObjectByName(name), `the ${name} measured is the authored one`).toHaveProperty('material', PAVED)
   const vessels: THREE.Object3D[] = []
   stage.scene.traverse((part) => part.name === 'vessel' && vessels.push(part))
   expect(vessels.length).toBeGreaterThan(0)
   for (const vessel of vessels) expect(vessel.getObjectByName('soil'), 'the pots measured are the authored ones').toHaveProperty('material.vertexColors', true)
+  for (const kind of DETAIL_KINDS) expect(authoredDetail(kind), `the ${kind} measured is the authored one`).toBeDefined()
   for (const key of DECOR)
     if (isFurniture(key)) expect(furnitureModel(key), `the ${key} measured is the authored one`).not.toBe(builtFurniture(key))
     else if (isSeasonal(key)) expect(seasonalModel(key), `the ${key} measured is the authored one`).not.toBe(builtSeasonal(key))
     else if (isLiving(key)) expect(animatedModel(key), `the ${key} measured is the authored one`).not.toBe(livingModel(key))
     else expect(stage.scene.getObjectByName(key)?.children[0], `the ${key} measured is the authored one`).toHaveProperty('material', TINT)
+  stage.scene.traverse((part) => {
+    if (part instanceof THREE.InstancedMesh && part.name.startsWith('landscape-') && !part.layers.isEnabled(SHADOW_ONLY))
+      expect(Math.min(...part.geometry.getAttribute('color').array), `the ${part.name} measured is the authored one`).toBeLessThan(1)
+  })
   run(20)
   if (react) {
     react(scene)
     run(0.4)
   }
-  if (view === 'farthest') {
-    scene.zoomBy(1e6)
+  if (view === 'farthest' || view === 'nearest') {
+    scene.zoomBy(view === 'farthest' ? 1e6 : 1e-6)
     run(0.1)
   }
   if (view === 'whole') {
@@ -238,7 +255,16 @@ async function measure(
     if (part instanceof THREE.Mesh && named === stage.scene) unnamed.add(`${part.geometry.type} ${part.geometry.index?.count ?? 0}`)
   })
   const tally = new Map<string, DrawCount>()
-  return { ...countDraws(stage.scene, stage.camera, tally), visitors: authored.length, authored: authored.sort(), unnamed: [...unnamed].sort(), tally }
+  const [close, closeTally] = [stage.camera.clone(), new Map<string, DrawCount>()]
+  tierFor(close, 1)
+  return {
+    ...countDraws(stage.scene, stage.camera, tally),
+    upClose: { ...countDraws(stage.scene, close, closeTally), tally: closeTally },
+    visitors: authored.length,
+    authored: authored.sort(),
+    unnamed: [...unnamed].sort(),
+    tally,
+  }
 }
 
 test.each(
@@ -441,10 +467,22 @@ test.each([
 })
 
 
-const heaviest = (tally: Map<string, DrawCount>) =>
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('at the home view and the nearest zoom the worst farm draws no far version on a %s', async (_size, width, height) => {
+  for (const view of ['home', 'nearest'] as const) {
+    const { calls, triangles, upClose } = await measure(width, height, 'summer', underCloth(worstFarm()), view)
+    console.info(`[budget] ${view} ${width}x${height}: ${calls} calls, ${triangles} triangles`)
+
+    expect({ calls, triangles }).toEqual({ calls: upClose.calls, triangles: upClose.triangles })
+  }
+})
+
+const heaviest = (tally: Map<string, DrawCount>, by: keyof DrawCount = 'calls', top = 12) =>
   [...tally]
-    .sort((a, b) => b[1].calls - a[1].calls)
-    .slice(0, 12)
+    .sort((a, b) => b[1][by] - a[1][by])
+    .slice(0, top)
     .map(([part, { calls, triangles }]) => `${part} ${calls} (${triangles})`)
     .join(', ')
 
@@ -455,13 +493,41 @@ test.each(
   ] as const),
 )('the worst farm, every bed under cloth, zoomed all the way out and over the whole farm stays inside the draw budget on a %s in %s', async (_size, season, width, height) => {
   for (const view of ['farthest', 'whole'] as const) {
-    const { calls, triangles, tally } = await measure(width, height, season, underCloth(worstFarm()), view)
-    console.info(`[budget] zoomed out (${view}) ${season} ${width}x${height}: ${calls} calls, ${triangles} triangles`)
+    const { calls, triangles, tally, upClose } = await measure(width, height, season, underCloth(worstFarm()), view)
+    console.info(
+      `[budget] zoomed out (${view}) ${season} ${width}x${height}: ${calls} calls, ${triangles} triangles, ` +
+        `${upClose.triangles} with the near versions; trees ${seen(upClose, TREES)} -> ${seen({ triangles, calls, tally }, TREES)}; ` +
+        `most: ${heaviest(tally, 'triangles', 5)}`,
+    )
+    expect(calls, 'the far versions draw in place of the near ones, never beside them').toBe(upClose.calls)
+    expect(seen({ triangles, calls, tally }, LANDSCAPE), 'the landscaping draws its far versions').toBeLessThan(seen(upClose, LANDSCAPE) * 0.65)
+    expect(seen({ triangles, calls, tally }, TREES), 'the trees on the map draw their far versions').toBeLessThan(seen(upClose, TREES) * 0.95)
 
     expect(
       calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles * 0.9,
       `Seen ${view === 'whole' ? 'over the whole farm' : 'from the farthest zoom'} the farm draws ${calls} calls and ${triangles} ` +
         `triangles, over ${FARM_BUDGET.calls} calls or 90% of ${FARM_BUDGET.triangles} triangles. The most calls: ${heaviest(tally)}`,
     ).toBe(true)
+  }
+})
+
+const heroDraws = (tally: Map<string, DrawCount>, pass: 'view' | 'shadow') =>
+  [...tally].reduce(
+    (sum, [key, { calls, triangles }]) => (key.startsWith(`${pass} hero`) ? { calls: sum.calls + calls, triangles: sum.triangles + triangles } : sum),
+    { calls: 0, triangles: 0 },
+  )
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('the gardener casts his shadow from a tenth of his triangles, in no more calls than he is drawn in, on a %s', async (_size, width, height) => {
+  for (const view of ['home', 'farthest'] as const) {
+    const { tally } = await measure(width, height, 'summer', fullFarm(), view, undefined, 'clear')
+    const [drawn, cast] = [heroDraws(tally, 'view'), heroDraws(tally, 'shadow')]
+    console.info(`[budget] the gardener (${view}) ${width}x${height}: drawn ${drawn.calls} calls ${drawn.triangles} triangles, shadow ${cast.calls} calls ${cast.triangles} triangles`)
+
+    expect(drawn.triangles).toBeGreaterThan(90_000)
+    expect(cast.triangles).toBeLessThan(drawn.triangles / 10)
+    expect(cast.calls).toBeLessThan(drawn.calls)
   }
 })

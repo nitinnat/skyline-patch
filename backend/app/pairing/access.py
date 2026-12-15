@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +40,11 @@ class Access(StrEnum):
 def from_laptop(ingress: str | None, secret: str | None) -> bool:
     """Only an exact match with the loopback listener's value counts; anything else, or no secret, is the network."""
     return secret is not None and ingress is not None and hmac.compare_digest(ingress, f"local {secret}")
+
+
+def set_device_cookie(response: Response, token: str, max_age: int) -> None:
+    """Writes the cookie the one way, so deleting it (no token, no age) matches its name, path, domain and flags."""
+    response.set_cookie(COOKIE, token, max_age=max_age, path="/", httponly=True, samesite="strict", secure=True)
 
 
 def token_hash(token: str) -> str:

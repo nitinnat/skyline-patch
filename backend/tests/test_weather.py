@@ -14,7 +14,7 @@ from app.models import PotSize, Sun, WeatherDay
 from app.quests.economy import MAX_INTERVAL_DAYS
 from app.quests.rules import PotFacts, rained_on
 from app.weather import client
-from app.weather.client import DayWeather, fetch_daily
+from app.weather.client import DayWeather, fetch_forecast
 from app.weather.service import OUTLOOK_DAYS, QUEST_DAYS_AHEAD, forget_forecast, get_weather, retry_at
 from tests.fakes import forecast_body
 
@@ -93,8 +93,8 @@ async def cached_rows(session) -> int:
     return await session.scalar(select(func.count()).select_from(WeatherDay))
 
 
-async def test_fetch_daily_parses_open_meteo(meteo):
-    days = await fetch_daily(40.0, -100.0, "America/Chicago", meteo.http)
+async def test_fetch_forecast_parses_open_meteo(meteo):
+    days, hours = await fetch_forecast(40.0, -100.0, "America/Chicago", meteo.http)
 
     assert days == [
         DayWeather(date(2026, 1, 13), temp_min_f=25.0, temp_max_f=41.0, precip_in=0.0, wind_gust_mph=12.0, weather_code=1),
@@ -107,6 +107,7 @@ async def test_fetch_daily_parses_open_meteo(meteo):
         DayWeather(date(2026, 1, 20), temp_min_f=33.5, temp_max_f=51.0, precip_in=0.1, wind_gust_mph=20.5, weather_code=61),
         DayWeather(date(2026, 1, 21), temp_min_f=24.0, temp_max_f=39.0, precip_in=0.0, wind_gust_mph=28.0, weather_code=3),
     ]
+    assert hours == []
     [request] = meteo.requests
     assert request.method == "GET"
     assert str(request.url.copy_with(query=None)) == f"{settings.weather_base_url}/v1/forecast"
@@ -115,6 +116,7 @@ async def test_fetch_daily_parses_open_meteo(meteo):
         "longitude": "-100.0",
         "timezone": "America/Chicago",
         "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code",
+        "hourly": "temperature_2m,wind_gusts_10m",
         "past_days": "30",
         "forecast_days": "7",
         "temperature_unit": "fahrenheit",
@@ -129,7 +131,7 @@ async def test_null_values_skip_the_day(meteo, variable):
     values = FIXTURE["daily"][variable]
     meteo.answer = {**FIXTURE, "daily": {**FIXTURE["daily"], variable: [*values[:3], None, *values[4:]]}}
 
-    days = await fetch_daily(40.0, -100.0, "America/Chicago", meteo.http)
+    days, _ = await fetch_forecast(40.0, -100.0, "America/Chicago", meteo.http)
 
     assert [day.day.day for day in days] == [13, 14, 15, 17, 18, 19, 20, 21]
 
@@ -138,7 +140,7 @@ async def test_a_day_whose_sky_is_unknown_is_kept(meteo):
     codes = FIXTURE["daily"]["weather_code"]
     meteo.answer = {**FIXTURE, "daily": {**FIXTURE["daily"], "weather_code": [*codes[:3], None, *codes[4:]]}}
 
-    days = await fetch_daily(40.0, -100.0, "America/Chicago", meteo.http)
+    days, _ = await fetch_forecast(40.0, -100.0, "America/Chicago", meteo.http)
 
     assert [day.weather_code for day in days] == [1, 3, 71, None, 2, 0, 1, 61, 3]
 

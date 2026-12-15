@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from app.catalogue.schemas import Growth
 from app.garden.growth_model import middle
 from app.models import QuestKind
-from app.quests.rules import PotFacts, QuestDraft, Weather, draft, last_wet_on, rest_reason, water_due
+from app.quests.rules import PotFacts, QuestDraft, Weather, draft, last_wet_note, last_wet_on, rest_reason, water_due
 
 # Seed sown straight into a bed needs the soil kept evenly moist until it comes up, which takes one to two weeks for
 # most vegetables; a crust of dry soil over it is the commonest reason a sowing fails.
@@ -57,10 +57,22 @@ def bed_water_due(pot: PotFacts, bed: BedFacts, weather: Weather, today: date) -
     return wet is None or wet < today
 
 
-def water_reason(bed: BedFacts, today: date) -> str:
+def next_water_on(pot: PotFacts, bed: BedFacts | None, weather: Weather, today: date) -> date | None:
+    """The first forecast day after today on which the rules would ask for water, if it is not watered before then."""
+    return min(
+        (
+            day
+            for day in weather
+            if day > today and (water_due(pot, weather, day) if bed is None else bed_water_due(pot, bed, weather, day))
+        ),
+        default=None,
+    )
+
+
+def water_reason(pot: PotFacts, bed: BedFacts, weather: Weather, today: date) -> str:
     if keeping_moist(bed, today):
         return f"Fresh sowings in the {bed.name}: keep the soil moist until they come up."
-    return f"The {bed.name} is due for water. Check the soil first, then water the whole bed."
+    return f"{last_wet_note(pot, weather, today)} Check the soil first, then water the whole bed."
 
 
 def with_beds(
@@ -73,5 +85,5 @@ def with_beds(
         bed = beds.get(pot.id)
         if bed is not None and bed_water_due(pot, bed, weather, today):
             first = min(pot.plants, key=lambda plant: plant.id)
-            kept.append(draft(QuestKind.water, pot.id, first.id, water_reason(bed, today)))
+            kept.append(draft(QuestKind.water, pot.id, first.id, water_reason(pot, bed, weather, today)))
     return kept

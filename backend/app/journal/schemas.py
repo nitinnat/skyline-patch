@@ -83,3 +83,4 @@ class JournalOut(BaseModel):
     milestones: list[Milestone]
     totals: CareTotals
     threads: list[CareThread]
+    waterings: list[date]

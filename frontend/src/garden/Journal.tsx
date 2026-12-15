@@ -17,7 +17,7 @@ const TILTS = [-2, 1.5, -1, 2.5, -1.5, 1]
 
 export const onDay = (day: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
-const dayWords = (day: string) => onDay(day, { month: 'short', day: 'numeric', year: 'numeric' })
+export const dayWords = (day: string) => onDay(day, { month: 'short', day: 'numeric', year: 'numeric' })
 
 const REACHED: Record<Stage, string> = {
   seedling: 'New sprouts',
@@ -64,6 +64,40 @@ function byStage(photos: JournalPhoto[]) {
   return groups
 }
 
+// A photo drawn as a print taped into the book, each tilted its own way.
+export function Print({
+  id,
+  src,
+  label,
+  className,
+  onOpen,
+  children,
+}: {
+  id: number
+  src: string
+  label: string
+  className: string
+  onOpen: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onOpen}
+      style={{ rotate: `${TILTS[id % TILTS.length]}deg` }}
+      className={
+        `pressable relative block rounded-[0.3rem] bg-cream p-2 pb-1.5 shadow-card ring-1 ring-line ${className} ` +
+        'before:absolute before:-top-2 before:left-1/2 before:h-4 before:w-11 before:-translate-x-1/2 ' +
+        'before:rotate-[-4deg] before:rounded-[2px] before:bg-[#efd99a]/75'
+      }
+    >
+      <img src={src} alt="" loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-[0.15rem] bg-floor object-cover" />
+      <span className="mt-1.5 block text-left font-display text-[0.8125rem] text-ink-soft italic">{children}</span>
+    </button>
+  )
+}
+
 function Strip({ photos, onOpen }: { photos: JournalPhoto[]; onOpen: (index: number) => void }) {
   return (
     <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-7 overflow-x-auto px-5 pt-1 pb-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:snap-none lg:gap-5 lg:overflow-visible lg:px-0">
@@ -76,22 +110,15 @@ function Strip({ photos, onOpen }: { photos: JournalPhoto[]; onOpen: (index: num
           <ul className="flex gap-4 lg:grid lg:grid-cols-3">
             {shots.map(({ photo, index }) => (
               <li key={photo.id} className="shrink-0 snap-start pt-2">
-                <button
-                  type="button"
-                  aria-label={`Photo from ${dayWords(photo.day)}`}
-                  onClick={() => onOpen(index)}
-                  style={{ rotate: `${TILTS[photo.id % TILTS.length]}deg` }}
-                  className={
-                    'pressable relative block w-36 rounded-[0.3rem] bg-cream p-2 pb-1.5 shadow-card ring-1 ring-line lg:w-full ' +
-                    'before:absolute before:-top-2 before:left-1/2 before:h-4 before:w-11 before:-translate-x-1/2 ' +
-                    'before:rotate-[-4deg] before:rounded-[2px] before:bg-[#efd99a]/75'
-                  }
+                <Print
+                  id={photo.id}
+                  src={photo.url}
+                  label={`Photo from ${dayWords(photo.day)}`}
+                  className="w-36 lg:w-full"
+                  onOpen={() => onOpen(index)}
                 >
-                  <img src={photo.url} alt="" loading="lazy" className="aspect-[4/5] w-full rounded-[0.15rem] bg-floor object-cover" />
-                  <span className="mt-1.5 block text-left font-display text-[0.8125rem] text-ink-soft italic">
-                    {dayWords(photo.day)}
-                  </span>
-                </button>
+                  {dayWords(photo.day)}
+                </Print>
               </li>
             ))}
           </ul>
@@ -101,7 +128,23 @@ function Strip({ photos, onOpen }: { photos: JournalPhoto[]; onOpen: (index: num
   )
 }
 
-function Viewer({ name, photos, start, onClose }: { name: string; photos: JournalPhoto[]; start: number; onClose: () => void }) {
+type Shot = Pick<JournalPhoto, 'id' | 'url' | 'day'>
+
+export function Viewer<T extends Shot>({
+  title,
+  photos,
+  start,
+  detail,
+  action,
+  onClose,
+}: {
+  title: string
+  photos: T[]
+  start: number
+  detail: (photo: T) => string
+  action?: (photo: T) => ReactNode
+  onClose: () => void
+}) {
   const [open, setOpen] = useState(true)
   const [at, setAt] = useState(start)
   const list = useRef<HTMLUListElement>(null)
@@ -130,7 +173,7 @@ function Viewer({ name, photos, start, onClose }: { name: string; photos: Journa
             'data-ending-style:duration-150 data-starting-style:scale-[0.96] data-starting-style:opacity-0 motion-reduce:scale-100'
           }
         >
-          <Dialog.Title className="sr-only">Photos of {name}</Dialog.Title>
+          <Dialog.Title className="sr-only">{title}</Dialog.Title>
           <div className="flex items-center justify-between px-4 py-3">
             <p className="tabular text-sm font-bold text-cream/75">
               {at + 1} of {photos.length}
@@ -155,7 +198,7 @@ function Viewer({ name, photos, start, onClose }: { name: string; photos: Journa
                   aria-current={index === at || undefined}
                   className="flex w-full shrink-0 snap-center items-center justify-center px-4"
                 >
-                  <img src={shot.url} alt="" className="max-h-full max-w-full rounded-[0.6rem] object-contain shadow-float" />
+                  <img src={shot.url} alt="" loading="lazy" className="max-h-full max-w-full rounded-[0.6rem] object-contain shadow-float" />
                 </li>
               ))}
             </ul>
@@ -171,8 +214,9 @@ function Viewer({ name, photos, start, onClose }: { name: string; photos: Journa
           </div>
           <p className="px-4 pt-3 text-center font-display text-lg italic">
             {dayWords(photo.day)}
-            <span className="ml-2 font-sans text-sm font-bold text-cream/60 not-italic">{STAGE_LABELS[photo.stage]}</span>
+            <span className="ml-2 font-sans text-sm font-bold text-cream/60 not-italic">{detail(photo)}</span>
           </p>
+          {action?.(photo)}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -321,13 +365,34 @@ export function JournalSheet({
           </div>
           {journal.data.milestones.length > 0 && <Milestones milestones={journal.data.milestones} />}
           {journal.data.threads.length > 0 && <Threads threads={journal.data.threads} />}
+          {!!journal.data.waterings?.length && (
+            <section aria-label="Recent waterings" className="grid gap-2">
+              <h4 className="font-display text-lg font-semibold">Recent waterings</h4>
+              <ol className="grid gap-2 rounded-card bg-cream p-4 text-sm shadow-card ring-1 ring-line">
+                {journal.data.waterings.map((day, index) => (
+                  <li key={`${day}-${index}`} className="flex justify-between gap-3">
+                    <span className="font-bold">Watered</span>
+                    <time dateTime={day} className="text-ink-soft">
+                      {onDay(day, { weekday: 'long', month: 'short', day: 'numeric' })}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <p className="pt-1 text-center text-sm font-semibold text-ink-soft">
             {count(journal.data.totals.watered, 'watering')} · Sheltered {count(journal.data.totals.sheltered, 'time')} ·{' '}
             {count(journal.data.totals.photos, 'photo')}
             {journal.data.totals.picked > 0 && ` · ${journal.data.totals.picked} picked`}
           </p>
           {viewing !== null && (
-            <Viewer name={plant.name} photos={journal.data.photos} start={viewing} onClose={() => setViewing(null)} />
+            <Viewer
+              title={`Photos of ${plant.name}`}
+              photos={journal.data.photos}
+              start={viewing}
+              detail={(photo) => STAGE_LABELS[photo.stage]}
+              onClose={() => setViewing(null)}
+            />
           )}
         </>
       )}

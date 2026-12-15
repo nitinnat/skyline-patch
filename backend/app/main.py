@@ -4,7 +4,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -90,6 +92,14 @@ for router in (garden_router, profiles_router, quests_router, farm_router, catal
                pairing_router, journal_router, postcards_router, greenhouse_router, beds_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def refuse_without_echo(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """The default reply echoes each refused value, which can be private text, and a lone surrogate in it cannot
+    be encoded at all."""
+    detail = [{"type": error["type"], "loc": error["loc"], "msg": error["msg"]} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.get("/api/health")

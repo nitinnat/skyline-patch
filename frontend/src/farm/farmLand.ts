@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { FarmOut, FarmPlant, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
+import { bellWidth, buildBedPatch, buildCloche, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
@@ -19,6 +19,8 @@ import {
   type Rail,
 } from './farmPlan'
 import { RIM } from './follow'
+import { buildFleece, gatherUnder } from './fleece'
+import type { Point } from './grid'
 import { signMaker } from './lettering'
 import { meadowGround } from './meadow'
 import { shadowChild, shadowTwin } from './slim'
@@ -49,6 +51,19 @@ export function instanced(geometry: THREE.BufferGeometry, material: THREE.Materi
   mesh.count = count
   mesh.castShadow = shadow
   mesh.receiveShadow = true
+  return mesh
+}
+
+const TILE = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+
+// Flat squares of ground `height` up on `tiles`, each its own shade between the pair.
+export function groundTiles(name: string, tiles: Point[], height: number, [from, to]: [THREE.Color, THREE.Color], material: THREE.Material) {
+  const mesh = instanced(TILE, material, tiles.length, false)
+  mesh.name = `ground-${name}`
+  tiles.forEach(({ x, y }, i) => {
+    mesh.setMatrixAt(i, placed(x + 0.5, height, y + 0.5))
+    mesh.setColorAt(i, shade.copy(from).lerp(to, noise(x, y)))
+  })
   return mesh
 }
 
@@ -109,8 +124,6 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   const floor = new THREE.PlaneGeometry(right + 2 * RIM, bottom + 2 * RIM).rotateX(-Math.PI / 2)
   part(land, floor, paint(look.grass[0].getHex(), 1), right / 2, -0.03, bottom / 2, false)
 
-  const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-  const heights = { path: 0.008, soil: 0.012 }
   land.add(meadowGround(width, depth, plan.ground.grass, farm.layout.rows, look))
   const beyond = plan.wilds.flatMap(({ ground }) => ground)
   if (beyond.length) {
@@ -118,23 +131,13 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     const bottom = Math.max(...beyond.map(({ y }) => y)) + 1
     land.add(meadowGround(right, bottom, beyond, farm.layout.rows, look))
   }
-  // Without the authored walkway, the one round each yard is laid like the paths, so the decking shows the balcony's
+  // Without the authored walkway, the one round each yard is laid like the path, so the decking shows the balcony's
   // own size.
-  for (const kind of ['path', 'soil'] as const) {
-    const tiles = kind === 'path' ? [...plan.ground.path, ...(kit ? [] : plan.ground.yard)] : plan.ground.soil
-    const material = new THREE.MeshStandardMaterial({ roughness: 1 })
-    const mesh = instanced(tile, material, tiles.length, false)
-    mesh.name = `ground-${kind}`
-    const [from, to] = look.ground[kind]
-    tiles.forEach(({ x, y }, i) => {
-      mesh.setMatrixAt(i, placed(x + 0.5, heights[kind], y + 0.5))
-      mesh.setColorAt(i, shade.copy(from).lerp(to, noise(x, y)))
-    })
-    land.add(mesh)
-  }
+  if (!kit) land.add(groundTiles('yard', plan.ground.yard, 0.008, look.ground.path, new THREE.MeshStandardMaterial({ roughness: 1 })))
+  land.add(groundTiles('soil', plan.ground.soil, 0.012, look.ground.soil, new THREE.MeshStandardMaterial({ roughness: 1 })))
   const balconies = farm.layout.yards.filter(({ kind }) => kind !== 'bed')
   if (!kit) land.add(decking(balconies, look))
-  else if (balconies.length) land.add(balconyFloor(kit, balconies))
+  else if (balconies.length) land.add(balconyFloor(kit, balconies, ({ x, y }) => farm.layout.rows[y]?.[x] === 'p'))
   for (const yard of farm.layout.yards.filter(({ kind }) => kind === 'bed')) {
     const edge = paint(0x8f6238)
     const long = new THREE.BoxGeometry(yard.w + 0.12, 0.12, 0.08)
@@ -231,21 +234,41 @@ function planted(plant: FarmPlant, season: SeasonNow, { w, h }: { w: number; h: 
   return row
 }
 
+function eachPoint(root: THREE.Object3D, visit: (point: THREE.Vector3) => void) {
+  const point = new THREE.Vector3()
+  root.traverse((mesh) => {
+    if (!(mesh instanceof THREE.Mesh)) return
+    const position = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < position.count; i++) visit(point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld))
+  })
+}
+
 // The half widths of the ellipse, in the proportions of `vessel`'s box, that holds every point of it: a trough's corners
 // stand outside the ellipse through its sides.
 function holding(vessel: THREE.Object3D) {
   const { max } = new THREE.Box3().setFromObject(vessel)
-  const point = new THREE.Vector3()
   let reach = 0
-  vessel.traverse((mesh) => {
-    if (!(mesh instanceof THREE.Mesh)) return
-    const position = mesh.geometry.getAttribute('position')
-    for (let i = 0; i < position.count; i++) {
-      point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld)
-      reach = Math.max(reach, Math.hypot(point.x / max.x, point.z / max.z))
-    }
-  })
+  eachPoint(vessel, ({ x, z }) => (reach = Math.max(reach, Math.hypot(x / max.x, z / max.z))))
   return [max.x * reach, max.z * reach]
+}
+
+const RISES = [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
+const FACETED = 0.96
+const CLEAR = 0.015
+const EDGE = 0.02
+const FLEECE_ROOM = 0.04
+
+// The bell, at least `rim` wide and in its proportions, that holds every point of `plants` under its glass, `top` being
+// the highest of them: of the heights that do, the one that takes the least glass.
+function bellOver(rim: number[], plants: THREE.Object3D[], top: number) {
+  const points: number[][] = []
+  for (const plant of plants) eachPoint(plant, ({ x, y, z }) => points.push([Math.hypot(x / rim[0], z / rim[1]), y]))
+  const fits = RISES.map((rise) => {
+    const high = top / rise
+    const grow = points.reduce((most, [out, y]) => Math.max(most, out / (bellWidth(y / high) * FACETED)), 1)
+    return { across: [rim[0] * grow, rim[1] * grow] as [number, number], high }
+  })
+  return fits.reduce((best, fit) => (fit.across[0] * fit.high < best.across[0] * best.high ? fit : best))
 }
 
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
@@ -267,7 +290,7 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
   const reach = (spread * (bed ? Math.max(pot.w, pot.h) : Math.max(sx, sz))) / grown
-  pot.plants.forEach((plant, i) => {
+  const plants = pot.plants.map((plant, i) => {
     const model = planted(plant, season, pot, pot.plants.length === 1, reach)
     model.name = `plant-${plant.catalogue_key}`
     const casters: THREE.Mesh[] = []
@@ -281,22 +304,19 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     model.userData.stage = plant.stage
     group.add(model)
     leaves.expandByObject(model)
+    return model
   })
   if (pot.sheltered) {
-    const cloche = buildCloche(pot.size)
-    const bell = new THREE.Box3().setFromObject(cloche)
-    const lip = radius * 1.12
-    const held = bed ? [0, 0] : holding(vessel).map((half) => half * 1.1)
-    const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [Math.max(lip * sx, held[0]), Math.max(lip * sz, held[1])]
-    const core = (low: number, high: number) => Math.max(-low, high) * 0.72
-    const reach = leaves.isEmpty() ? [0, 0] : [core(leaves.min.x, leaves.max.x), core(leaves.min.z, leaves.max.z)]
+    const inside = [pot.w / 2 - EDGE, pot.h / 2 - EDGE]
     const top = leaves.isEmpty() ? base + 0.3 : leaves.max.y
-    cloche.scale.set(
-      Math.max(rim[0], reach[0]) / bell.max.x,
-      (top + 0.08) / bell.max.y,
-      Math.max(rim[1], reach[1]) / bell.max.z,
-    )
-    group.add(cloche)
+    const bell = bed ? null : bellOver(holding(vessel).map((half) => half + CLEAR), plants, top)
+    if (bell && bell.across.every((half, i) => half <= inside[i])) group.add(buildCloche(pot.size, bell.across, bell.high))
+    else {
+      const { max } = new THREE.Box3().setFromObject(vessel)
+      const fleece = { tie: bed ? inside : [max.x * 1.04, max.z * 1.04], round: pot.w === pot.h, tieAt: max.y - 0.03, half: inside, top: top + FLEECE_ROOM }
+      gatherUnder(fleece, plants)
+      group.add(buildFleece(fleece))
+    }
   }
   if (mark) {
     const whole = new THREE.Box3().setFromObject(group)

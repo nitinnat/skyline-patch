@@ -4,7 +4,7 @@ from typing import Annotated, Any
 from zoneinfo import available_timezones
 
 import httpx
-from pydantic import AfterValidator, BaseModel, Field, FiniteFloat, field_validator
+from pydantic import AfterValidator, BaseModel, Field, FiniteFloat, NaiveDatetime, field_validator
 
 from app.config import settings
 from app.outside import fetch
@@ -51,6 +51,13 @@ class DayWeather:
     weather_code: int | None = None
 
 
+@dataclass(frozen=True)
+class HourWeather:
+    at: datetime
+    temp_f: float
+    gust_mph: float
+
+
 class Daily(BaseModel):
     time: list[date]
     temperature_2m_min: list[FiniteFloat | None]
@@ -67,8 +74,15 @@ class Daily(BaseModel):
         return time
 
 
+class Hourly(BaseModel):
+    time: list[NaiveDatetime]
+    temperature_2m: list[FiniteFloat | None]
+    wind_gusts_10m: list[FiniteFloat | None]
+
+
 class Forecast(BaseModel):
     daily: Daily
+    hourly: Hourly | None = None
 
 
 class Current(BaseModel):
@@ -102,29 +116,39 @@ async def get_forecast(params: dict, http: httpx.AsyncClient) -> bytes:
     return await fetch(http, f"{settings.weather_base_url}/v1/forecast", FETCH_SECONDS, params=params)
 
 
-async def fetch_daily(lat: float, lon: float, tz: str, http: httpx.AsyncClient) -> list[DayWeather]:
+async def fetch_forecast(
+    lat: float, lon: float, tz: str, http: httpx.AsyncClient
+) -> tuple[list[DayWeather], list[HourWeather]]:
     """Raises as `fetch` does, and ValueError when the answer is not a daily forecast.
     Open-Meteo sends null for a value it does not have, and a day with one is left out, unless only its sky is
-    unknown."""
+    unknown; so is an hour with one. Hours are on the garden's wall clock, so an hour the clocks go back over is
+    kept once."""
     params = {
         "latitude": lat,
         "longitude": lon,
         "timezone": tz,
         "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code",
+        "hourly": "temperature_2m,wind_gusts_10m",
         "past_days": PAST_DAYS,
         "forecast_days": FORECAST_DAYS,
         "temperature_unit": "fahrenheit",
         "wind_speed_unit": "mph",
         "precipitation_unit": "inch",
     }
-    daily = Forecast.model_validate_json(await get_forecast(params, http)).daily
+    forecast = Forecast.model_validate_json(await get_forecast(params, http))
+    daily, hourly = forecast.daily, forecast.hourly
     rows = zip(daily.time, daily.temperature_2m_min, daily.temperature_2m_max, daily.precipitation_sum,
                daily.wind_gusts_10m_max, daily.weather_code, strict=True)
-    return [DayWeather(*row) for row in rows if None not in row[:-1]]
+    hours = {} if hourly is None else {
+        row[0]: HourWeather(*row)
+        for row in zip(hourly.time, hourly.temperature_2m, hourly.wind_gusts_10m, strict=True)
+        if None not in row
+    }
+    return [DayWeather(*row) for row in rows if None not in row[:-1]], list(hours.values())
 
 
 async def fetch_current(lat: float, lon: float, tz: str, http: httpx.AsyncClient) -> Current:
-    """Raises as `fetch_daily` does. A missing or null value makes the answer unusable."""
+    """Raises as `fetch_forecast` does. A missing or null value makes the answer unusable."""
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -139,6 +163,6 @@ async def fetch_current(lat: float, lon: float, tz: str, http: httpx.AsyncClient
 
 
 async def fetch_timezone(lat: float, lon: float, http: httpx.AsyncClient) -> str:
-    """The timezone Open-Meteo works out for a place. Raises as `fetch_daily` does."""
+    """The timezone Open-Meteo works out for a place. Raises as `fetch_forecast` does."""
     params = {"latitude": lat, "longitude": lon, "timezone": "auto", "current": "is_day"}
     return TimezoneAnswer.model_validate_json(await get_forecast(params, http)).timezone

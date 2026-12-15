@@ -3,6 +3,8 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.beds.rules import BedFacts, next_water_on
+from app.catalogue.harvest import Harvest
 from app.garden.growth_model import Outlook
 from app.models import Limit, PotSize, QuestKind, Stage, Sun
 from app.quests.economy import temp_factor
@@ -120,7 +122,7 @@ def test_look_in_picks_least_recently_seen():
 
 def test_generate_quests_copy_and_rewards():
     q = generate_quests([pot()], MILD, D)
-    assert QuestDraft(QuestKind.water, 1, 1, "The basil is due for water. Check the soil first.", 10) in q
+    assert QuestDraft(QuestKind.water, 1, 1, "No watering logged yet. Check the soil first.", 10) in q
     assert QuestDraft(QuestKind.look_in, 1, 1, "How does the basil look today?", 5) in q
     assert len(q) == 2
 
@@ -605,11 +607,80 @@ def test_a_bare_plant_due_for_water_is_told_it_drinks_little_and_how_dormant_wou
     bare = replace(plant(name="Sweet cherry"), bare=True)
     [water] = [found for found in generate_quests([pot(plants=(bare,))], MILD, D) if found.kind is QuestKind.water]
     assert water.reason == (
-        "The Sweet cherry is due for water. It rests bare through winter and drinks little then, so check the soil "
+        "No watering logged yet. The Sweet cherry rests bare through winter and drinks little then, so check the soil "
         "first. Marked Dormant, it is asked for water less often."
     )
     [leafy] = [found for found in generate_quests([pot()], MILD, D) if found.kind is QuestKind.water]
-    assert leafy.reason == "The basil is due for water. Check the soil first."
+    assert leafy.reason == "No watering logged yet. Check the soil first."
+
+
+def test_a_bare_plant_sharing_a_pot_with_a_thirstier_one_is_not_promised_less_watering():
+    """The pot follows its thirstiest plant, so marking the cherry Dormant would not space the pot's watering out."""
+    bare = replace(plant(name="Sweet cherry"), bare=True)
+    [water] = [
+        found
+        for found in generate_quests([pot(plants=(bare, plant(id=2, name="lemon")))], MILD, D)
+        if found.kind is QuestKind.water
+    ]
+    assert water.reason == (
+        "No watering logged yet. The Sweet cherry rests bare through winter and drinks little then, so check the soil "
+        "first."
+    )
+    [alone] = [
+        found
+        for found in generate_quests([pot(plants=(bare, plant(id=2, name="lemon", interval=20)))], MILD, D)
+        if found.kind is QuestKind.water
+    ]
+    assert alone.reason.endswith("Marked Dormant, it is asked for water less often.")
+
+
+def water_reason_of(pot, weather=MILD):
+    return next(found.reason for found in generate_quests([pot], weather, D) if found.kind is QuestKind.water)
+
+
+def test_a_water_reason_says_when_the_pot_was_last_wet_and_how_long_it_goes_in_this_weather():
+    """D is a Thursday."""
+    assert water_reason_of(pot(size=PotSize.L, watered=ago(8))) == (
+        "Last watered 8 days ago. In this weather it usually goes about 4 days between waterings. Check the soil first."
+    )
+    assert water_reason_of(pot(watered=ago(5)), {**MILD, ago(3): wx(-3, rain=0.4)}) == (
+        "Rain reached it on Monday. In this weather it usually goes about 3 days between waterings. Check the soil first."
+    )
+    assert water_reason_of(pot()) == "No watering logged yet. Check the soil first."
+    assert water_reason_of(pot(plants=(plant(interval=1),), watered=ago(1))) == (
+        "Last watered yesterday. In this weather it usually goes about a day between waterings. Check the soil first."
+    )
+    assert water_reason_of(pot(watered=ago(7))).startswith("Last watered 7 days ago.")
+
+
+def test_the_usual_interval_follows_the_same_rules_as_water_due():
+    hot = {day: replace(w, temp_max_f=90) for day, w in MILD.items()}
+    thirsty = pot(plants=(plant(1, interval=7), plant(2, interval=2)), watered=ago(2))
+    dormant = pot(plants=(plant(stage=Stage.dormant),), watered=ago(9))
+    indoor = pot(indoor=True, watered=ago(20))
+
+    assert "usually goes about 2 days between waterings" in water_reason_of(thirsty)
+    assert "usually goes about 2 days between waterings" in water_reason_of(pot(watered=ago(2)), hot)
+    assert "usually goes about 9 days between waterings" in water_reason_of(dormant)
+    assert water_reason_of(indoor) == "Last watered 20 days ago. Indoors it usually goes about 4 days between waterings. Check the soil first."
+
+
+def test_rain_a_shelter_kept_off_is_not_named_as_the_last_wet():
+    rained = {**MILD, ago(1): wx(-1, rain=0.4)}
+
+    assert water_reason_of(pot(rain=False, watered=ago(5)), rained).startswith("Last watered on Saturday.")
+    assert water_reason_of(pot(spans=((ago(2), D),), watered=ago(5)), rained).startswith("Last watered on Saturday.")
+
+
+def test_no_water_reason_counts_against_him():
+    rained = {**MILD, ago(3): wx(-3, rain=0.4)}
+    reasons = [
+        water_reason_of(found, weather)
+        for found in (pot(), pot(watered=ago(30)), pot(watered=ago(4)), pot(size=PotSize.S, watered=ago(12)))
+        for weather in (MILD, rained)
+    ]
+
+    assert not [reason for reason in reasons if any(word in reason.lower() for word in ("overdue", "late", "missed"))]
 
 
 def test_protect_skips_a_missing_day():
@@ -793,7 +864,7 @@ def test_look_in_ties_go_to_the_lowest_plant_id():
 def test_sheltered_pot_due_for_water_gets_water_and_bring_out():
     q = generate_quests([pot(sheltered=True)], MILD, D)
 
-    assert QuestDraft(QuestKind.water, 1, 1, "The basil is due for water. Check the soil first.", 10) in q
+    assert QuestDraft(QuestKind.water, 1, 1, "No watering logged yet. Check the soil first.", 10) in q
     assert QuestDraft(QuestKind.bring_out, 1, 1, "The forecast is clear for the next three days.", 10) in q
     assert QuestDraft(QuestKind.look_in, 1, 1, "How does the basil look today?", 5) in q
     assert len(q) == 3
@@ -802,7 +873,7 @@ def test_sheltered_pot_due_for_water_gets_water_and_bring_out():
 def test_exposed_pot_gets_water_and_protect():
     q = generate_quests([pot()], {**MILD, TOMORROW: wx(1, lo=30)}, D)
 
-    assert QuestDraft(QuestKind.water, 1, 1, "The basil is due for water. Check the soil first.", 10) in q
+    assert QuestDraft(QuestKind.water, 1, 1, "No watering logged yet. Check the soil first.", 10) in q
     assert QuestDraft(
         QuestKind.protect, 1, 1, "Low of 30°F coming, it suffers below 40°F.", 15, False, Limit.cold, "Low of 30°F coming"
     ) in q
@@ -833,7 +904,7 @@ def test_drafts_name_the_right_plant():
     assert sorted(q, key=lambda draft: draft.kind) == [
         QuestDraft(QuestKind.look_in, 3, 6, "How does the sage look today?", 5),
         QuestDraft(QuestKind.protect, 3, 5, "Low of 50°F coming, it suffers below 55°F.", 15, False, Limit.cold, "Low of 50°F coming"),
-        QuestDraft(QuestKind.water, 3, 4, "The fern is due for water. Check the soil first.", 10),
+        QuestDraft(QuestKind.water, 3, 4, "No watering logged yet. Check the soil first.", 10),
     ]
 
 
@@ -980,8 +1051,8 @@ def expecting(flowers=None, harvest=None, until=None):
     return Outlook(Stage.blooming, flowers, harvest, until)
 
 
-def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None):
-    return replace(plant(id, name, stage, looked=looked), outlook=outlook)
+def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None, harvest=None):
+    return replace(plant(id, name, stage, looked=looked), outlook=outlook, harvest=harvest)
 
 
 def test_a_plant_due_to_flower_gets_a_gentle_look_in():
@@ -991,9 +1062,16 @@ def test_a_plant_due_to_flower_gets_a_gentle_look_in():
 
 
 def test_a_harvest_due_takes_over_from_flowers():
-    pots = [pot(plants=(growing(stage=Stage.blooming, outlook=expecting(ago(5), ago(1), D + timedelta(days=30))),))]
+    due = expecting(ago(5), ago(1), D + timedelta(days=30))
+    pots = [pot(plants=(growing(stage=Stage.blooming, outlook=due, harvest=Harvest.pick),))]
 
     assert look_ins(pots)[0].reason == "Your okra may be ready to harvest about now; have a look."
+
+
+def test_a_plant_with_nothing_to_harvest_yet_is_asked_whether_it_flowers_instead():
+    pots = [pot(plants=(growing(outlook=expecting(ago(5), ago(1), D + timedelta(days=30))),))]
+
+    assert look_ins(pots)[0].reason == "Your okra may be flowering about now; have a look."
 
 
 def test_the_growth_look_in_asks_once_per_milestone():
@@ -1035,3 +1113,41 @@ def test_growth_look_ins_go_to_the_earliest_milestone_then_the_lowest_plant():
     ]
 
     assert growth_due(pots, D)[1].id == 3
+
+
+AHEAD = {wx(i).day: wx(i) for i in range(-2, 7)}
+
+
+def test_next_water_counts_the_interval_on_from_todays_watering():
+    assert next_water_on(pot(watered=D), None, AHEAD, D) == D + timedelta(days=3)
+
+
+def test_forecast_rain_that_reaches_the_pot_moves_its_next_water_later():
+    rain = {**AHEAD, D + timedelta(days=2): wx(2, rain=0.5)}
+
+    assert next_water_on(pot(watered=D), None, rain, D) == D + timedelta(days=5)
+    assert next_water_on(pot(watered=D), None, {day: w for day, w in rain.items() if day <= D + timedelta(days=4)}, D) is None
+
+
+def test_a_sheltered_pot_ignores_forecast_rain():
+    sheltered = pot(sheltered=True, spans=((ago(5), None),), watered=D)
+    rain = {**AHEAD, D + timedelta(days=2): wx(2, rain=0.5)}
+
+    assert next_water_on(sheltered, None, rain, D) == next_water_on(sheltered, None, AHEAD, D) == D + timedelta(days=4)
+
+
+def test_an_empty_pot_a_dormant_plant_or_no_forecast_has_no_next_water():
+    assert next_water_on(pot(plants=()), None, AHEAD, D) is None
+    assert next_water_on(pot(plants=(plant(stage=Stage.dormant),), watered=D), None, AHEAD, D) is None
+    assert next_water_on(pot(watered=D), None, {}, D) is None
+
+
+def test_a_pot_shared_by_two_plants_follows_the_thirstiest():
+    shared = pot(plants=(plant(1, interval=7), plant(2, interval=2)), watered=D)
+
+    assert next_water_on(shared, None, AHEAD, D) == D + timedelta(days=2)
+
+
+def test_a_bed_kept_moist_for_fresh_sowings_wants_water_tomorrow():
+    assert next_water_on(pot(watered=D), BedFacts("Bed", (D,)), AHEAD, D) == D + timedelta(days=1)
+    assert next_water_on(pot(watered=D), BedFacts("Bed"), AHEAD, D) == D + timedelta(days=3)

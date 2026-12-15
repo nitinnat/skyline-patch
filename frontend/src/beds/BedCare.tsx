@@ -114,7 +114,9 @@ function PlantingDetail({ pot, plant, planting, onToast }: Grown & { pot: TodayP
     <>
       <StageSelect potId={pot.id} plant={plant} caption="Stage" />
       <Expected plant={plant} />
-      {plant.harvest && <HarvestCard potId={pot.id} plant={plant} harvest={plant.harvest} planting={planting.count} onToast={onToast} />}
+      {plant.harvest_now && (
+        <HarvestCard potId={pot.id} plant={plant} harvest={plant.harvest_now} planting={planting.count} onToast={onToast} />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button className="flex-1" onClick={() => setJournal(true)}>
           <JournalIcon size={20} className="text-wood" />
@@ -230,7 +232,7 @@ export function BedCareSheet({
         <BedQuests {...care} note={draft} onNoted={() => setDraft('')} wateredToday={wateredToday} />
         <ShelterSwitch pot={pot} quests={quests} bed />
         <div className="grid grid-cols-2 gap-x-2">
-          <NoteField value={draft} onChange={setDraft} />
+          <NoteField potId={pot.id} value={draft} onChange={setDraft} onToast={care.onToast} />
           <PhotoInput potId={pot.id} />
         </div>
         <section aria-labelledby={heading} className="grid gap-2">

@@ -5,6 +5,7 @@ import type { Point } from '../farm/grid'
 import { miniature } from './miniature'
 import type { InteriorPlan, Opens, Station } from './plan'
 import type { Fixtures, Glows } from './registry'
+import { authoredFittings, roomParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The shed inside: one board-lined potting workshop on a brick floor. The workbench stands under the north window
@@ -34,7 +35,7 @@ const SACKING = 0xb79d70
 const IRON = 0x3c3834
 const HERBS = [0x8a9a6a, 0x9aa978, 0x7d8a5c, 0xa3a17a]
 const SHELF_XS = [1, 7]
-// The shelf boards' heights; decorations stand on the middle three.
+// The shelf boards' heights, as `assets/interiors/shed.py` builds them; decorations stand on the middle three.
 const BOARDS = [0.1, 0.72, 1.34, 1.96, 2.48]
 const SLOT = 0.48
 const SPOTS = 3
@@ -136,7 +137,8 @@ function shelves(group: THREE.Group, f: Finishes, x: number) {
   }
 }
 
-const slotAt = (k: number): [number, number, number] => {
+// Where the `k`th stored piece stands: the shelf units in turn, three to a board, from the lowest of the middle three.
+export const slotAt = (k: number): [number, number, number] => {
   const unit = k % SHELF_XS.length
   const spot = Math.floor(k / SHELF_XS.length) % SPOTS
   const board = 1 + Math.floor(k / (SHELF_XS.length * SPOTS))
@@ -196,13 +198,21 @@ function lamp(group: THREE.Group, f: Finishes, glows: Glows, x: number, y: numbe
   block(group, f.glossy, IRON, [0.17, 0.015, 0.015], [x, y, 0.135], 0.006)
 }
 
-export function furnishShed(_level: number, f: Finishes, glows: Glows): Fixtures {
-  const group = new THREE.Group()
+function built(group: THREE.Group, f: Finishes, glows: Glows) {
   workbench(group, f)
   for (const x of SHELF_XS) shelves(group, f, x)
   toolWall(group, f)
   floorThings(group, f)
   for (const x of [2.65, 5.35]) lamp(group, f, glows, x, 2.05)
+}
+
+// The workbench, shelves, tool wall, sacks, crates and lamps. They are authored, and built here in code only while the
+// authored file cannot be had.
+export function furnishShed(_level: number, f: Finishes, glows: Glows): Fixtures {
+  const group = new THREE.Group()
+  const parts = roomParts('shed')
+  if (parts) group.add(...authoredFittings(parts, [''], f, glows))
+  else built(group, f, glows)
   const opens: Opens = { kind: 'shed' }
   return {
     group,

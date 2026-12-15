@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -23,10 +23,18 @@ const cherry = (stage: Stage = 'growing'): TodayPlant => ({
   category: 'fruiting',
   catalogue_key: 'sweet-cherry',
   harvest: 'pick',
+  harvest_now: 'pick',
   harvest_months: [5, 6, 7, 8],
   deciduous: true,
 })
-const lemon: TodayPlant = { ...cherry(), id: 42, name: 'Lemon', catalogue_key: 'lemon', harvest_months: null, deciduous: false }
+const lemon: TodayPlant = {
+  ...cherry(),
+  id: 42,
+  name: 'Lemon',
+  catalogue_key: 'lemon',
+  harvest_months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  deciduous: false,
+}
 
 const potOf = (plant: TodayPlant): TodayPot => ({ ...basilPot, plants: [plant] })
 
@@ -62,7 +70,10 @@ function servePatches() {
 }
 
 beforeEach(() => window.localStorage.clear())
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 test('a deciduous plant growing in winter is offered Dormant, and taking it sends what the Dormant segment does', async () => {
   const patched = servePatches()
@@ -111,10 +122,10 @@ test('a deciduous plant still Dormant in spring is offered Growing', async () =>
 })
 
 test.each([
-  ['2026-12-12T18:00:00Z', 40, 'quiet'],
-  ['2026-06-12T18:00:00Z', 40, 'primary'],
-  ['2026-12-12T18:00:00Z', -33, 'primary'],
-] as const)('on %s at latitude %d the cherry harvest button is %s, and still picks', async (now, latitude, look) => {
+  ['2026-10-12T18:00:00Z', 40, 'autumn', 'quiet'],
+  ['2026-06-12T18:00:00Z', 40, 'summer', 'primary'],
+  ['2026-12-12T18:00:00Z', -33, 'summer', 'primary'],
+] as const)('on %s at latitude %d in %s the cherry harvest button is %s, and still picks', async (now, latitude, season, look) => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(now))
   const picked = vi.fn()
@@ -123,10 +134,71 @@ test.each([
     return HttpResponse.json({ log_id: 30, picked: 1, milestone: null, finished: false, message: 'Sweet cherry: 1 picked.' })
   }))
   const user = userEvent.setup()
-  const harvest = within(sheet(cherry('dormant'), 'winter', now.slice(0, 10), latitude).getByRole('region', { name: 'Sweet cherry harvest' }))
+  const harvest = within(sheet(cherry(), season, now.slice(0, 10), latitude).getByRole('region', { name: 'Sweet cherry harvest' }))
   const button = harvest.getByRole('button', { name: 'Picked' })
 
   expect(button).toHaveClass(...looks[look].split(' '))
   await user.click(button)
   await waitFor(() => expect(picked).toHaveBeenCalledExactlyOnceWith('41'))
+})
+
+const okra = (stage: Stage): TodayPlant => ({
+  ...cherry(stage),
+  id: 43,
+  name: 'Okra',
+  catalogue_key: 'okra',
+  harvest_now: null,
+  harvest_months: null,
+  harvest_ends: true,
+  deciduous: false,
+})
+const coriander = (stage: Stage): TodayPlant => ({
+  ...okra(stage),
+  id: 44,
+  name: 'Coriander',
+  catalogue_key: 'coriander',
+  category: 'leafy_herb',
+  harvest: 'cut',
+})
+
+test.each([
+  ['an okra Today has nothing to harvest from', false, okra('growing')],
+  ['a flowering okra', true, { ...okra('blooming'), harvest_now: 'pick' as const }],
+  ['a coriander seedling', false, { ...coriander('seedling'), harvest_now: null }],
+  ['a growing coriander', true, { ...coriander('growing'), harvest_now: 'cut' as const }],
+])('%s is offered a harvest: %s', (_name, offered, plant) => {
+  const pot = sheet(plant, 'winter', '2026-12-12')
+
+  expect(pot.queryByRole('button', { name: /^(Picked|Harvested)$/ }) !== null).toBe(offered)
+  expect(pot.queryByRole('button', { name: 'Harvested the lot' }) !== null).toBe(offered)
+})
+
+// Whether `pot`'s Save note sits in a box that has been scrolled into view.
+function saveShown(pot: ReturnType<typeof within>) {
+  const save = pot.getByRole('button', { name: 'Save note' })
+  return vi.mocked(Element.prototype.scrollIntoView).mock.contexts.some((box) => box instanceof Element && box.contains(save))
+}
+
+test('the note box is brought into view with its Save note once it has opened', async () => {
+  vi.spyOn(Element.prototype, 'scrollIntoView')
+  const user = userEvent.setup()
+  const pot = sheet(okra('growing'), 'winter', '2026-12-12')
+
+  await user.click(pot.getByRole('button', { name: 'Add a note' }))
+  expect(saveShown(pot)).toBe(false)
+  fireEvent.transitionEnd(pot.getByLabelText('Note (optional)'), { propertyName: 'grid-template-rows' })
+
+  expect(saveShown(pot)).toBe(true)
+})
+
+test('where motion is reduced the note box opens at once and is brought into view at once', async () => {
+  vi.spyOn(Element.prototype, 'scrollIntoView')
+  const media = window.matchMedia
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => Object.assign(media(query), { matches: query.includes('reduce') }))
+  const user = userEvent.setup()
+  const pot = sheet(okra('growing'), 'winter', '2026-12-12')
+
+  await user.click(pot.getByRole('button', { name: 'Add a note' }))
+
+  expect(saveShown(pot)).toBe(true)
 })
