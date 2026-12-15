@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 from sqlalchemy import Date, Row, cast, func, literal_column, or_, select, tuple_
-from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy.dialects.postgresql import aggregate_order_by, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -302,7 +302,7 @@ async def read_photos(
     pots = await session.execute(
         select(shots.c.pot_id, shots.c.pot_name)
         .where(shared)
-        .distinct(shots.c.pot_id)
+        .ext(distinct_on(shots.c.pot_id))
         .order_by(shots.c.pot_id, shots.c.created_at.desc())
     )
     areas = await session.execute(
