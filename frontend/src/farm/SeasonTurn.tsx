@@ -40,7 +40,7 @@ export function useSeasonTurn(
     mutationFn: api.markSeasonSeen,
     // Not returned, so the turn waits for the mark alone and not the refetch after it.
     onSuccess: () => {
-      client.invalidateQueries({ queryKey: keys.garden })
+      void client.invalidateQueries({ queryKey: keys.garden })
     },
     onError: (error, key) => console.error(`[season] ${key} was not marked seen`, error),
   })

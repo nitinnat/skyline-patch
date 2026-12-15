@@ -59,7 +59,7 @@ export function PlaceBanner({
     onError: () => {
       play('deny')
       dispatch({ type: 'refused' })
-      client.invalidateQueries({ queryKey: keys.farm })
+      void client.invalidateQueries({ queryKey: keys.farm })
     },
   })
   useTurnKey(useCallback(() => dispatch({ type: 'turn' }), [dispatch]))

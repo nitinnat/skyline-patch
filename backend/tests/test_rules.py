@@ -1051,7 +1051,10 @@ def expecting(flowers=None, harvest=None, until=None):
     return Outlook(Stage.blooming, flowers, harvest, until)
 
 
-def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None, harvest=None):
+NINE_DAYS_AGO = ago(9)
+
+
+def growing(id=1, name="okra", stage=Stage.growing, looked=NINE_DAYS_AGO, outlook=None, harvest=None):
     return replace(plant(id, name, stage, looked=looked), outlook=outlook, harvest=harvest)
 
 

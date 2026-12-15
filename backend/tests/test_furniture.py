@@ -1,4 +1,5 @@
 import asyncio
+from itertools import pairwise
 
 import pytest
 from sqlalchemy import select, update
@@ -64,7 +65,7 @@ def test_prices_start_small_and_rise_with_the_level_and_something_unlocks_every_
     first = [piece.price for piece in FURNITURE if piece.level == 1]
 
     assert levels[0] == 1 and max(first) <= 50
-    assert max(later - earlier for earlier, later in zip(levels, levels[1:])) <= 4
+    assert max(later - earlier for earlier, later in pairwise(levels)) <= 4
     assert all(30 <= piece.price <= 600 for piece in FURNITURE)
     assert all(piece.price <= 120 for piece in FURNITURE if piece.level <= 4)
     assert all(piece.price >= 120 for piece in FURNITURE if piece.level >= 16)

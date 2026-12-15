@@ -1,5 +1,6 @@
 from collections import Counter
 from datetime import timedelta
+from itertools import pairwise
 
 import pytest
 
@@ -41,7 +42,7 @@ def test_level_two_comes_on_day_two_to_four(year):
 
 def test_something_new_to_buy_every_ten_days_through_the_first_three_months(year):
     buys = [0, *(day.day for day in year[:FIRST_MONTHS] if day.bought), FIRST_MONTHS]
-    waits = [(start, end) for start, end in zip(buys, buys[1:]) if end - start > LONGEST_WAIT]
+    waits = [(start, end) for start, end in pairwise(buys) if end - start > LONGEST_WAIT]
 
     assert waits == [], f"Nothing bought between days {waits}.\n{weekly_table(year)}"
 

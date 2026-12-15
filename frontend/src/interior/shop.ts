@@ -75,7 +75,7 @@ function shelves(group: THREE.Group, f: Finishes, x0: number, x1: number, seed: 
     block(group, f.glossy, PACKETS[k % PACKETS.length], [0.24, tall, 0.2], [x, 1.92 + tall / 2, 0.24], 0.02)
     block(group, f.matte, CREAM, [0.16, 0.08, 0.005], [x, 1.94 + tall * 0.55, 0.342], 0.002)
   }
-  for (let x = x0 + 0.45, k = 0; x < x1 - 0.3; x += 0.9, k++) {
+  for (let x = x0 + 0.45; x < x1 - 0.3; x += 0.9) {
     block(group, f.matte, 0xb08a55, [0.62, 0.26, 0.36], [x, 2.65, 0.24], 0.06)
     block(group, f.matte, 0x96713f, [0.64, 0.04, 0.37], [x, 2.76, 0.24], 0.02)
   }

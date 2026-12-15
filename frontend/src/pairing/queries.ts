@@ -40,7 +40,7 @@ export function useAccessFollowsRefusals(access: Access | undefined) {
     const check = (error: unknown) => {
       if (!(error instanceof ApiError && error.status === 401)) return
       forgetPrivate(client)
-      client.invalidateQueries({ queryKey: pairingKeys.access })
+      void client.invalidateQueries({ queryKey: pairingKeys.access })
     }
     const queries = client.getQueryCache().subscribe((event) => {
       if (event.type === 'updated' && event.action.type === 'error') check(event.action.error)

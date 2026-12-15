@@ -54,7 +54,7 @@ asyncio.run(main())
 
 def start_app(tmp_path) -> subprocess.CompletedProcess:
     env = {**os.environ, "DATABASE_URL": SCRATCH_URL, "CA_DIR": str(tmp_path / "ca"), "TLS_DIR": str(tmp_path / "tls")}
-    return subprocess.run([sys.executable, "-c", START], cwd=BACKEND, env=env, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-c", START], cwd=BACKEND, env=env, capture_output=True, text=True)  # noqa: S603  # this interpreter with fixed arguments
 
 
 async def test_a_database_behind_the_code_is_upgraded_on_start_and_then_healthy(scratch_database, tmp_path):

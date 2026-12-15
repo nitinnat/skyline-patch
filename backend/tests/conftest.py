@@ -24,7 +24,7 @@ from app.weather.service import current_cache, retry_at
 from tests.fakes import HANDLERS, TOWNS, WEATHER_HOST, forecast, open_meteo, refuse
 
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
-INGRESS_SECRET = "test-ingress-secret"
+INGRESS_SECRET = "test-ingress-secret"  # noqa: S105  # a test stand-in, never a real secret
 LAPTOP = f"local {INGRESS_SECRET}"
 
 assert make_url(settings.test_database_url).database.startswith("garden_test")
