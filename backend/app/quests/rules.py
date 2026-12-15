@@ -1,9 +1,10 @@
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from enum import StrEnum
 
-from app.models import PotSize, QuestKind, Stage, Sun
+from app.catalogue.harvest import Harvest
+from app.models import Limit, PotSize, QuestKind, Stage, Sun
 from app.quests.economy import (
     BRING_OUT_CLEAR_DAYS,
     CHECK_BACK_DAYS,
@@ -23,6 +24,7 @@ from app.quests.economy import (
 from app.garden.growth_model import Outlook
 from app.journal.tips import SEEN, Symptom
 from app.weather.client import DayWeather
+from app.weather.figures import Coming
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,10 @@ class PlantFacts:
     noticed: tuple[date, Symptom] | None = None
     outlook: Outlook | None = None
     sprouts_on: date | None = None
+    # Deciduous, out in winter and not marked Dormant: the farm draws it bare.
+    bare: bool = False
+    # The harvest there is to take today, as `harvest_now` decides it.
+    harvest: Harvest | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +72,8 @@ class QuestDraft:
     reason: str
     reward_coins: int
     check_back: bool = False
+    cause: Limit | None = None
+    forecast: str | None = None
 
 
 Weather = Mapping[date, DayWeather]
@@ -155,40 +163,69 @@ def water_due(pot: PotFacts, weather: Weather, today: date) -> bool:
     return wet is None or (today - wet).days >= watering_interval_days(pot, weather, today)
 
 
-def breach(plant: PlantFacts, weather: Weather, today: date) -> tuple[float, str] | None:
-    """The size of the plant's first breached limit and the reason that names it."""
+def whole(value: float) -> int:
+    """Half up, as the Weather sheet rounds in the browser, so a quest quotes a figure the owner can see there."""
+    return math.floor(value + 0.5)
+
+
+@dataclass(frozen=True)
+class Breach:
+    """How far the weather goes past one of a plant's limits: `forecast` says the weather, `limit` the plant's."""
+
+    by: float
+    cause: Limit
+    forecast: str
+    limit: str
+    joint: str = ","
+
+    @property
+    def reason(self) -> str:
+        return f"{self.forecast}{self.joint} {self.limit}."
+
+
+def breach(plant: PlantFacts, weather: Weather, today: date, coming: Coming | None = None) -> Breach | None:
+    """The plant's first breached limit. The hours `coming` name the night and the time of day; without them the
+    day's figures stand in."""
     now = weather.get(today)
-    low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
-    if low is not None and low < plant.min_temp_f:
-        return plant.min_temp_f - low, (
-            f"Low of {round(low)}F coming, it suffers below {plant.min_temp_f}F."
+    if coming is None:
+        low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
+        cold = None if low is None else (low, f"Low of {whole(low)}°F coming", ",")
+    else:
+        night = min(coming.nights, key=lambda reading: reading.value, default=None)
+        cold = None if night is None else (night.value, f"Down to {whole(night.value)}°F {night.when}", ";")
+    if cold is not None and cold[0] < plant.min_temp_f:
+        return Breach(
+            plant.min_temp_f - cold[0], Limit.cold, cold[1], f"it suffers below {plant.min_temp_f}°F", cold[2]
         )
     if now is not None and now.temp_max_f > plant.max_temp_f:
-        return now.temp_max_f - plant.max_temp_f, (
-            f"High of {round(now.temp_max_f)}F today, it suffers above {plant.max_temp_f}F."
+        return Breach(
+            now.temp_max_f - plant.max_temp_f,
+            Limit.heat,
+            f"High of {whole(now.temp_max_f)}°F today",
+            f"it suffers above {plant.max_temp_f}°F",
         )
-    if now is not None and now.wind_gust_mph > plant.max_wind_mph:
-        return now.wind_gust_mph - plant.max_wind_mph, (
-            f"Gusts of {round(now.wind_gust_mph)} mph today, "
-            f"it suffers above {plant.max_wind_mph} mph."
+    if coming is None:
+        gust = None if now is None else (now.wind_gust_mph, f"Gusts of {whole(now.wind_gust_mph)} mph today", ",")
+    else:
+        peak = coming.gust
+        gust = None if peak is None else (peak.value, f"Gusts to {whole(peak.value)} mph {peak.when}", ";")
+    if gust is not None and gust[0] > plant.max_wind_mph:
+        return Breach(
+            gust[0] - plant.max_wind_mph, Limit.wind, gust[1], f"it suffers above {plant.max_wind_mph} mph", gust[2]
         )
     return None
 
 
-def protect_reason(pot: PotFacts, weather: Weather, today: date) -> tuple[int, str] | None:
+def protect_reason(
+    pot: PotFacts, weather: Weather, today: date, coming: Coming | None = None
+) -> tuple[int, Breach] | None:
     if pot.sheltered or pot.indoor:
         return None
-    found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today)) is not None}
+    found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today, coming)) is not None}
     if not found:
         return None
-    plant_id = min(found, key=lambda plant_id: (-found[plant_id][0], plant_id))
-    return plant_id, found[plant_id][1]
-
-
-class Limit(StrEnum):
-    cold = "cold"
-    heat = "heat"
-    wind = "wind"
+    plant_id = min(found, key=lambda plant_id: (-found[plant_id].by, plant_id))
+    return plant_id, found[plant_id]
 
 
 def exceeded(plant: PlantFacts, day: DayWeather) -> dict[Limit, float]:
@@ -267,14 +304,15 @@ def check_back_reason(plant: PlantFacts) -> str:
 def growth_reason(plant: PlantFacts, today: date) -> tuple[date, str] | None:
     """Asks once when the growth model's date for a milestone arrives, and never once the harvest window has
     passed: a plant that is slower than the estimate is never chased. Seeds in a tray are asked after once they are
-    expected up, unless the gardener has already said they are."""
+    expected up, unless the gardener has already said they are. A harvest is asked after only where there is one to
+    take today, so a fruiting plant not yet marked in flower is asked whether it flowers instead."""
     seen = plant.last_looked_on or date.min
     if plant.sprouts_on and seen < plant.sprouts_on <= today:
         return plant.sprouts_on, f"Any sprouts yet? The {plant.name} you sowed should be coming up about now."
     found = plant.outlook
     if found is None or (found.harvest_until is not None and found.harvest_until < today):
         return None
-    if found.harvest_on and seen < found.harvest_on <= today:
+    if found.harvest_on and plant.harvest and seen < found.harvest_on <= today:
         return found.harvest_on, f"Your {plant.name} may be ready to harvest about now; have a look."
     if found.flowers_on and plant.stage is not Stage.blooming and seen < found.flowers_on <= today:
         return found.flowers_on, f"Your {plant.name} may be flowering about now; have a look."
@@ -293,18 +331,50 @@ def draft(kind: QuestKind, pot_id: int, plant_id: int, reason: str) -> QuestDraf
     return QuestDraft(kind, pot_id, plant_id, reason, REWARD[kind])
 
 
-def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> list[QuestDraft]:
+def last_wet_note(pot: PotFacts, weather: Weather, today: date) -> str:
+    wet = last_wet_on(pot, weather, today)
+    if wet is None:
+        return "No watering logged yet."
+    ago = (today - wet).days
+    when = "yesterday" if ago == 1 else f"on {wet:%A}" if ago < 7 else f"{ago} days ago"
+    interval = watering_interval_days(pot, weather, today)
+    return (
+        f"{'Last watered' if wet == pot.last_watered_on else 'Rain reached it'} {when}. "
+        f"{'Indoors' if pot.indoor else 'In this weather'} it usually goes about "
+        f"{'a day' if interval == 1 else f'{interval} days'} between waterings."
+    )
+
+
+def water_reason(pot: PotFacts, plant: PlantFacts, weather: Weather, today: date) -> str:
+    """No stage changes by itself: a bare plant is told what Dormant would do, and the owner decides. A pot follows its
+    thirstiest plant, so Dormant is offered only when it would space the pot's watering out."""
+    note = last_wet_note(pot, weather, today)
+    if not plant.bare:
+        return f"{note} Check the soil first."
+    reason = f"{note} The {plant.name} rests bare through winter and drinks little then, so check the soil first."
+    resting = replace(
+        pot, plants=tuple(replace(other, stage=Stage.dormant) if other is plant else other for other in pot.plants)
+    )
+    if watering_interval_days(resting, weather, today) > watering_interval_days(pot, weather, today):
+        return f"{reason} Marked Dormant, it is asked for water less often."
+    return reason
+
+
+def generate_quests(
+    pots: Sequence[PotFacts], weather: Weather, today: date, coming: Coming | None = None
+) -> list[QuestDraft]:
     drafts = []
     for pot in pots:
         if not pot.plants:
             continue
         first = min(pot.plants, key=lambda plant: plant.id)
         if water_due(pot, weather, today):
+            drafts.append(draft(QuestKind.water, pot.id, first.id, water_reason(pot, first, weather, today)))
+        if (protect := protect_reason(pot, weather, today, coming)) is not None:
+            plant_id, hit = protect
             drafts.append(
-                draft(QuestKind.water, pot.id, first.id, f"The {first.name} is due for water. Check the soil first.")
+                replace(draft(QuestKind.protect, pot.id, plant_id, hit.reason), cause=hit.cause, forecast=hit.forecast)
             )
-        if (protect := protect_reason(pot, weather, today)) is not None:
-            drafts.append(draft(QuestKind.protect, pot.id, *protect))
         elif bring_out_ready(pot, weather, today):
             drafts.append(
                 draft(QuestKind.bring_out, pot.id, first.id, "The forecast is clear for the next three days.")

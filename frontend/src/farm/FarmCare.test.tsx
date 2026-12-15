@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { ActionOut, HistoryEntry } from '../api/types'
+import type { ActionOut, HistoryEntry, Quest } from '../api/types'
 import App from '../App'
 import {
   demoAction,
@@ -41,6 +41,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
 })
 
 function serveToday() {
@@ -153,6 +154,32 @@ test('Watered posts the answer, toasts the reward and the counter ticks to the n
   expect(posted).toHaveBeenCalledExactlyOnceWith('1', { answer: 'watered', note: null })
   act(() => bridge.emit('visit-landed', { potId: BASIL, at: null }))
   await waitFor(() => expect(coins()).toHaveLength(5))
+})
+
+test('a watering on an earlier day sends that garden day, a step past the one-tap Watered', async () => {
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/water', async ({ request }) => {
+      posted(await request.json())
+      return HttpResponse.json({ ...demoAction, message: 'Logged as watered yesterday.' })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  expect(sheet.queryByRole('list', { name: 'Watered on' })).not.toBeInTheDocument()
+  await user.click(sheet.getByRole('button', { name: 'Watered on an earlier day?' }))
+  const days = within(sheet.getByRole('list', { name: 'Watered on' }))
+  expect(days.getAllByRole('button').map((day) => day.textContent)).toEqual(['Yesterday', 'Sat', 'Fri', 'Thu', 'Wed', 'Tue'])
+  await user.click(days.getByRole('button', { name: 'Watered yesterday' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Logged as watered yesterday.')
+  await user.click(days.getByRole('button', { name: 'Watered on Wednesday' }))
+  await waitFor(() => expect(posted).toHaveBeenCalledTimes(2))
+  expect(posted.mock.calls).toEqual([
+    [{ answer: 'watered', note: null, on: '2026-06-14' }],
+    [{ answer: 'watered', note: null, on: '2026-06-10' }],
+  ])
 })
 
 test('coins wait for the visit to land, arc from the pot, then the counter ticks and the ring fills', async () => {
@@ -291,7 +318,7 @@ test("the note opens from Add a note, goes with Something's off and clears after
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
 
   await user.click(sheet.getByRole('button', { name: 'Add a note' }))
-  expect(sheet.getByText('Goes with the next thing you log.')).toBeInTheDocument()
+  expect(sheet.getByText('Save it on its own, or it goes with the next thing you log.')).toBeInTheDocument()
   await user.type(sheet.getByLabelText('Note (optional)'), ' Yellow lower leaves ')
   await user.click(
     within(sheet.getByRole('group', { name: 'Look in on the Marigold' })).getByRole('button', {
@@ -302,6 +329,37 @@ test("the note opens from Add a note, goes with Something's off and clears after
   expect(await screen.findByRole('status')).toHaveTextContent(answer.message)
   expect(posted).toHaveBeenCalledExactlyOnceWith('5', { answer: 'something_off', note: 'Yellow lower leaves' })
   expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
+})
+
+test('a note saves on its own, clears and closes the box, and heads the history', async () => {
+  const noted = vi.fn()
+  const saved: HistoryEntry = {
+    id: 9, action: 'noted', note: 'New buds on the lower stems', photo_url: null, plant_name: null, created_at: '2026-06-15T14:00:00Z',
+  }
+  server.use(
+    http.post('/api/pots/:id/note', async ({ params, request }) => {
+      noted(params.id, await request.json())
+      server.use(http.get('/api/pots/:id/history', () => HttpResponse.json([saved, ...demoHistory])))
+      return HttpResponse.json({ log_id: saved.id }, { status: 201 })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(TOMATO, 'Tomato, Marigold')
+
+  await user.click(sheet.getByRole('button', { name: 'Add a note' }))
+  const save = sheet.getByRole('button', { name: 'Save note' })
+  expect(save).toBeDisabled()
+  await user.type(sheet.getByLabelText('Note (optional)'), '   ')
+  expect(save).toBeDisabled()
+  await user.type(sheet.getByLabelText('Note (optional)'), 'New buds on the lower stems ')
+  await user.click(save)
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Note saved.')
+  expect(noted).toHaveBeenCalledExactlyOnceWith(String(TOMATO), { note: 'New buds on the lower stems' })
+  expect(sheet.getByLabelText('Note (optional)')).toHaveValue('')
+  expect(sheet.getByRole('button', { name: 'Add a note' })).toHaveAttribute('aria-expanded', 'false')
+  const history = within(await sheet.findByRole('list', { name: 'History' }))
+  await waitFor(() => expect(history.getAllByRole('listitem')[0]).toHaveTextContent(/^Note.*New buds on the lower stems$/))
 })
 
 test("something's off asks what the plant shows over the pot sheet, which stays open", async () => {
@@ -709,16 +767,35 @@ test('with every quest done the dock shows a soft check, never a 0', async () =>
   expect(button).not.toHaveTextContent('0')
 })
 
+const COLD = { cause: 'cold', forecast: 'Low of 28°F coming' } as const
+const WIND = { cause: 'wind', forecast: 'Gusts of 34 mph today' } as const
+
 function frostNight(headline = 'Frost tonight') {
   const served = serveToday()
   served.today.headline = headline
-  served.today.quests = served.today.quests.map((quest) =>
-    quest.kind === 'bring_out' ? { ...quest, kind: 'protect', title: 'Shelter the Rosemary', reward_coins: 15 } : quest,
-  )
+  served.today.quests = served.today.quests.map((quest): Quest => {
+    if (quest.kind === 'bring_out') return { ...quest, kind: 'protect', title: 'Shelter the Rosemary', reward_coins: 15, ...COLD }
+    return quest.kind === 'protect' ? { ...quest, ...COLD } : quest
+  })
   return served
 }
 
-const allShelter = (headline: string) => `${headline}: shelter both tender plants`
+// Gusts for the Tomato and the Basil, frost for the Rosemary.
+function windAndFrost() {
+  const served = frostNight()
+  const tomato = served.today.quests.find(({ pot_id, kind }) => pot_id === TOMATO && kind === 'protect')
+  if (!tomato) throw new Error('no shelter quest')
+  served.today.quests = [
+    ...served.today.quests.map((quest) => (quest === tomato ? { ...quest, ...WIND } : quest)),
+    { ...tomato, ...WIND, id: 300, pot_id: BASIL, plant_id: BASIL, title: 'Shelter the Basil' },
+  ]
+  return served
+}
+
+const chipsIn = (card: ReturnType<typeof within>, list: string) =>
+  within(card.getByRole('list', { name: list })).getAllByRole('button').map((chip) => chip.textContent)
+
+const allShelter = (headline: string) => `${headline}: shelter both pots`
 
 test('a frost night with two pots to shelter offers one card above the list, for their summed pay', async () => {
   frostNight()
@@ -741,13 +818,39 @@ test('the pots to shelter are listed in the card, not again in the list below', 
   const user = renderFarm()
   const today = await openToday(user)
 
-  const pots = within(await today.findByRole('list', { name: 'Pots to shelter' }))
+  const pots = within(await today.findByRole('list', { name: 'Low of 28°F coming' }))
   expect(pots.getAllByRole('button').map((button) => button.textContent)).toEqual([
     expect.stringMatching(/^Tomato, Marigold/),
     expect.stringMatching(/^Rosemary/),
   ])
   expect(today.queryByRole('button', { name: 'Sheltered it' })).not.toBeInTheDocument()
   expect(within(today.getByRole('list', { name: "Today's quests" })).queryByText(/^Shelter the/)).not.toBeInTheDocument()
+})
+
+test('a card for wind and frost lists each pot under its cause with the step for it, and no chip hides a reason', async () => {
+  windAndFrost()
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: allShelter('Frost tonight').replace('both pots', 'all 3 pots') }))
+  expect(chipsIn(card, 'Gusts of 34 mph today')).toEqual([expect.stringMatching(/^Tomato, Marigold/), 'Basil'])
+  expect(card.getByText('Move them out of the wind.')).toBeInTheDocument()
+  expect(chipsIn(card, 'Low of 28°F coming')).toEqual([expect.stringMatching(/^Rosemary/)])
+  expect(card.getByText('Cover them or bring them in.')).toBeInTheDocument()
+  for (const chip of card.getAllByRole('button')) expect(chip).not.toHaveAttribute('title')
+})
+
+test('pots to shelter from the wind are asked to be moved out of it, never covered', async () => {
+  const { today: served } = frostNight()
+  served.headline = null
+  served.quests = served.quests.map((quest) => (quest.kind === 'protect' ? { ...quest, ...WIND } : quest))
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: 'Shelter both pots' }))
+  expect(card.getAllByRole('list')).toHaveLength(1)
+  expect(card.getByText('Move them out of the wind.')).toBeInTheDocument()
+  expect(card.queryByText(/cover/i)).not.toBeInTheDocument()
 })
 
 test('the card says tomorrow night when the frost is tomorrow', async () => {
@@ -803,6 +906,33 @@ test('sheltering them all answers in one request, sends the farm each pot and th
   expect(today.getByText(/^Shelter the Tomato/)).toBeInTheDocument()
 })
 
+test('sheltering a card of wind and frost answers every pot in it with one request', async () => {
+  const { today: served } = windAndFrost()
+  const posted = vi.fn()
+  const answered = vi.fn()
+  offs.push(bridge.on('quests-answered', answered))
+  const paid = served.quests.filter(({ kind }) => kind === 'protect')
+  server.use(
+    http.post('/api/quests/protect/answer-all', async ({ request }) => {
+      posted(await request.text())
+      served.quests = served.quests.map((quest) => (quest.kind === 'protect' ? { ...quest, status: 'done' } : quest))
+      return HttpResponse.json({
+        ...demoAction,
+        answered: paid.map(({ id, pot_id }) => ({ quest_id: id, pot_id, result: { ...demoAction, coins_earned: 15 } })),
+      })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
+
+  await waitFor(() =>
+    expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY, BASIL], kind: 'protect', care: 'sheltered' }),
+  )
+  expect(posted).toHaveBeenCalledExactlyOnceWith('')
+})
+
 test('doing them one by one folds the card away and leaves the usual list', async () => {
   frostNight()
   const user = renderFarm()
@@ -812,6 +942,182 @@ test('doing them one by one folds the card away and leaves the usual list', asyn
 
   expect(today.queryByRole('button', { name: 'Sheltered them all' })).not.toBeInTheDocument()
   expect(today.getAllByRole('button', { name: 'Sheltered it' })).toHaveLength(2)
+})
+
+function dryDay(potIds: number[]) {
+  const served = serveToday()
+  const water = demoToday.quests[0]
+  served.today.quests = [
+    ...served.today.quests.filter(({ kind }) => kind !== 'water'),
+    ...potIds.map((potId, index) => ({ ...water, id: 100 + index, pot_id: potId, plant_id: potId, title: `Water pot ${potId}` })),
+  ]
+  return served
+}
+
+const BED = 700
+
+// A raised bed's area in Today, holding the one pot its plantings share.
+const bedArea = (served: ReturnType<typeof serveToday>) =>
+  served.today.areas.push({
+    ...served.today.areas[0],
+    id: 60,
+    name: 'Kitchen bed',
+    kind: 'bed',
+    pots: [{ ...served.today.areas[0].pots[0], id: BED, plants: [] }],
+  })
+
+test('a bed due for water beside two pots is counted as a bed, in the card and in the round', async () => {
+  bedArea(dryDay([BASIL, TOMATO, BED]))
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: 'Water 2 pots and 1 bed' }))
+  expect(within(card.getByRole('list', { name: 'Pots to water' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+    'Basil',
+    'Tomato, Marigold',
+    'Kitchen bed',
+  ])
+  expect(today.getByRole('button', { name: /Start my round/ })).toHaveTextContent('3 pots and 1 bed')
+})
+
+test('two plantings of one bed to shelter on a frost night are one bed to shelter', async () => {
+  const served = frostNight()
+  const protect = served.today.quests.find(({ kind }) => kind === 'protect')
+  if (!protect) throw new Error('no shelter quest')
+  served.today.quests = [
+    ...served.today.quests.filter(({ kind }) => kind !== 'protect'),
+    { ...protect, id: 200, pot_id: BED, plant_id: 201 },
+    { ...protect, id: 202, pot_id: BED, plant_id: 203 },
+  ]
+  bedArea(served)
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: 'Frost tonight: shelter the bed' }))
+  expect(within(card.getByRole('list', { name: 'Low of 28°F coming' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+    'Kitchen bed',
+  ])
+})
+
+test('a water group with one pot answered from its sheet stays one card for the pots still open', async () => {
+  const { today: served } = dryDay([BASIL, TOMATO, ROSEMARY])
+  served.quests = served.quests.map((quest) => (quest.pot_id === BASIL ? { ...quest, status: 'done' } : quest))
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  expect(await today.findByRole('group', { name: 'Water both pots' })).toBeInTheDocument()
+  expect(today.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+  expect(today.getByText('4 jobs today')).toBeInTheDocument()
+})
+
+test('three pots due for water offer one card above the list, for their summed pay', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: 'Water all 3 pots' }))
+  expect(card.getByText('+30')).toBeInTheDocument()
+  expect(card.getByText(/Found one still wet\? Open it from its chip\./)).toBeInTheDocument()
+  expect(card.getByRole('button', { name: 'Watered them all' })).toBeInTheDocument()
+  expect(card.getByRole('button', { name: "I'll do them one by one" })).toBeInTheDocument()
+  expect(
+    within(card.getByRole('list', { name: 'Pots to water' })).getAllByRole('button').map((chip) => chip.textContent),
+  ).toEqual(['Basil', 'Tomato, Marigold', 'Rosemary'])
+  expect(today.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+  expect(today.queryByRole('button', { name: 'Soil still wet' })).not.toBeInTheDocument()
+})
+
+test('two pots due for water keep their own cards', async () => {
+  dryDay([BASIL, TOMATO])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  expect(await today.findAllByRole('button', { name: 'Watered' })).toHaveLength(2)
+  expect(today.queryByRole('button', { name: 'Watered them all' })).not.toBeInTheDocument()
+})
+
+test('watering them all on an earlier day sends the shown quests and that garden day', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/quests/water/answer-all', async ({ request }) => {
+      posted(await request.json())
+      return HttpResponse.json({ ...demoAction, answered: [] })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+  const card = within(await today.findByRole('group', { name: 'Water all 3 pots' }))
+
+  await user.click(card.getByRole('button', { name: 'Watered on an earlier day?' }))
+  await user.click(card.getByRole('button', { name: 'Watered yesterday' }))
+
+  await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith({ quest_ids: [100, 101, 102], on: '2026-06-14' }))
+})
+
+test('watering them all answers the shown quests in one request, sends the farm each pot and the coins once', async () => {
+  const { today: served } = dryDay([BASIL, TOMATO, ROSEMARY])
+  const posted = vi.fn()
+  const answered = vi.fn()
+  offs.push(bridge.on('quests-answered', answered))
+  server.use(
+    http.post('/api/quests/water/answer-all', async ({ request }) => {
+      posted(await request.json())
+      const paid = served.quests.filter(({ kind }) => kind === 'water')
+      served.quests = served.quests.map((quest) => (quest.kind === 'water' ? { ...quest, status: 'done' } : quest))
+      return HttpResponse.json({
+        ...demoAction,
+        coins_earned: 30,
+        coins: 150,
+        xp_earned: 30,
+        message: 'Nice work. +30 coins.',
+        answered: paid.map(({ id, pot_id }) => ({ quest_id: id, pot_id, result: demoAction })),
+      })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: 'Watered them all' }))
+
+  await waitFor(() =>
+    expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [BASIL, TOMATO, ROSEMARY], kind: 'water', care: 'watered' }),
+  )
+  expect(posted).toHaveBeenCalledExactlyOnceWith({ quest_ids: [100, 101, 102] })
+  expect(await screen.findByText('Nice work. +30 coins.')).toBeInTheDocument()
+  act(() => bridge.emit('visits-pending', true))
+  act(() => bridge.emit('visit-landed', { potId: BASIL, at: { x: 120, y: 340 } }))
+  act(() => bridge.emit('visit-landed', { potId: TOMATO, at: { x: 160, y: 320 } }))
+  expect(coins()).toHaveLength(0)
+  act(() => bridge.emit('visit-landed', { potId: ROSEMARY, at: { x: 220, y: 300 } }))
+  expect(coins()).toHaveLength(5)
+  await waitFor(() => expect(today.queryByRole('group', { name: 'Water all 3 pots' })).not.toBeInTheDocument())
+  expect(['Water pot 1', 'Water pot 2', 'Water pot 4'].map((title) => today.getByText(title))).toHaveLength(3)
+  expect(today.queryByRole('button', { name: 'Watered' })).not.toBeInTheDocument()
+})
+
+test('watering one by one folds the card away and brings back each pot with its own Soil still wet', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: "I'll do them one by one" }))
+
+  expect(today.queryByRole('group', { name: 'Water all 3 pots' })).not.toBeInTheDocument()
+  expect(today.getAllByRole('button', { name: 'Watered' })).toHaveLength(3)
+  expect(today.getAllByRole('button', { name: 'Soil still wet' })).toHaveLength(3)
+})
+
+test('a chip on the water card opens its pot, where Soil still wet is answered', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const chips = within(await today.findByRole('list', { name: 'Pots to water' }))
+  await user.click(chips.getByRole('button', { name: 'Basil' }))
+
+  const sheet = within(await screen.findByRole('dialog', { name: 'Basil' }))
+  expect(sheet.getByRole('button', { name: 'Soil still wet' })).toBeInTheDocument()
 })
 
 test('the card never speaks of loss, streaks or guilt', async () => {
@@ -876,6 +1182,63 @@ test('says so kindly when today asks for nothing', async () => {
   expect(panel.getByText('Nothing needs doing today.')).toBeInTheDocument()
 })
 
+function nextWater(today: typeof demoToday, days: Partial<Record<number, string>>) {
+  for (const pot of today.areas.flatMap(({ pots }) => pots)) pot.next_water_on = days[pot.id] ?? null
+}
+
+test('an answered day says when the pots will next want water, naming the next two days', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  nextWater(today, { [BASIL]: '2026-06-16', [ALOE]: '2026-06-16', [ROSEMARY]: '2026-06-18', [TOMATO]: '2026-06-19' })
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('Coming up, if the forecast holds: water the Basil and Aloe tomorrow, the Rosemary on Thursday.')).toBeInTheDocument()
+})
+
+test('an answered day with no watering in the forecast says so', async () => {
+  const { today } = serveToday()
+  today.quests = today.quests.map((quest) => ({ ...quest, status: 'done' }))
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('No watering expected in the days ahead.')).toBeInTheDocument()
+})
+
+test('a day that asks for nothing still says what is coming up', async () => {
+  const { today } = serveToday()
+  today.quests = []
+  today.areas[0].pots[2].rest_reason = null
+  nextWater(today, { [ROSEMARY]: '2026-06-17' })
+  const user = renderFarm()
+
+  const panel = await openToday(user)
+
+  expect(panel.getByText('Nothing asked of you')).toBeInTheDocument()
+  expect(panel.getByText('Coming up, if the forecast holds: water the Rosemary on Wednesday.')).toBeInTheDocument()
+})
+
+test('a pot with no Water quest says about when it will next want water', async () => {
+  const { today } = serveToday()
+  nextWater(today, { [ALOE]: '2026-06-16' })
+  renderFarm()
+
+  const sheet = await openPot(ALOE, 'Aloe')
+
+  expect(sheet.getByText('Next water about tomorrow. Log it whenever you water.')).toBeInTheDocument()
+})
+
+test('a pot with no next water in the forecast keeps the plain wording', async () => {
+  serveToday()
+  renderFarm()
+
+  const sheet = await openPot(ALOE, 'Aloe')
+
+  expect(sheet.getByText('Log it whenever you water.')).toBeInTheDocument()
+})
+
 function laptop(width: number) {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('min-width'),
@@ -895,16 +1258,84 @@ test('on a wide laptop Today is an open side panel, not a drawer, and it can be 
   await user.click(screen.getByRole('button', { name: "Hide today's quests" }))
 
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Today, 4 to do' })).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('button', { name: 'Today, 4 jobs' })).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('on a narrower laptop Today starts as a pill that opens the panel', async () => {
   laptop(1280)
   const user = renderFarm()
 
-  await user.click(await screen.findByRole('button', { name: 'Today, 4 to do' }))
+  await user.click(await screen.findByRole('button', { name: 'Today, 4 jobs' }))
 
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
+})
+
+// Three cards: shelter all 3 pots, water all 8 pots, and one look in.
+function busyDay() {
+  const served = serveToday()
+  const [water, shelter, , look] = demoToday.quests
+  served.today.quests = [
+    ...[BASIL, TOMATO, ROSEMARY].map((potId, index) => ({ ...shelter, id: 200 + index, pot_id: potId })),
+    ...Array.from({ length: 8 }, (_, index) => ({ ...water, id: 100 + index, pot_id: 100 + index, title: `Water pot ${index}` })),
+    look,
+  ]
+  return served
+}
+
+test('Today counts the cards it shows, on the dock badge and in the header, and folding a group counts its pots', async () => {
+  busyDay()
+  const user = renderFarm()
+
+  const dock = await screen.findByRole('button', { name: 'Today, 3 jobs' })
+  expect(dock.querySelector('.tabular')).not.toHaveClass('bg-berry')
+  const today = await openToday(user)
+  expect(today.getByText('3 jobs today')).toBeInTheDocument()
+
+  await user.click(
+    within(today.getByRole('group', { name: 'Water all 8 pots' })).getByRole('button', { name: "I'll do them one by one" }),
+  )
+
+  expect(today.getByText('10 jobs today')).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(await screen.findByRole('button', { name: 'Today, 10 jobs' })).toBeInTheDocument()
+})
+
+test('the laptop pill counts the same cards in a calm badge, and keeps a folded group folded', async () => {
+  laptop(1280)
+  busyDay()
+  const user = renderFarm()
+
+  const pill = await screen.findByRole('button', { name: 'Today, 3 jobs' })
+  expect(within(pill).getByText('3')).not.toHaveClass('bg-berry')
+  await user.click(pill)
+  await user.click(
+    within(screen.getByRole('group', { name: 'Water all 8 pots' })).getByRole('button', { name: "I'll do them one by one" }),
+  )
+  await user.click(screen.getByRole('button', { name: "Hide today's quests" }))
+
+  expect(screen.getByRole('button', { name: 'Today, 10 jobs' })).toBeInTheDocument()
+})
+
+test('watering them all is one of three jobs done', async () => {
+  const { today: served } = busyDay()
+  server.use(
+    http.post('/api/quests/water/answer-all', () => {
+      const paid = served.quests.filter(({ kind }) => kind === 'water')
+      served.quests = served.quests.map((quest) => (quest.kind === 'water' ? { ...quest, status: 'done' } : quest))
+      return HttpResponse.json({
+        ...demoAction,
+        answered: paid.map(({ id, pot_id }) => ({ quest_id: id, pot_id, result: demoAction })),
+      })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: 'Watered them all' }))
+
+  expect(await today.findByText('1 of 3 done')).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+  expect(await screen.findByRole('button', { name: 'Today, 2 jobs' })).toBeInTheDocument()
 })
 
 // jsdom lays nothing out, so the header and the Today panel are given their edges and everything else sits at the
@@ -1019,7 +1450,6 @@ test('a garden with no areas points to Setup from the farm', async () => {
 })
 
 test('the weather can be set by hand: it drives the farm, shows a Not live badge and is remembered', async () => {
-  window.localStorage.clear()
   const sent = vi.fn()
   const off = bridge.on('set-weather', sent)
   const user = renderFarm()
@@ -1044,11 +1474,9 @@ test('the weather can be set by hand: it drives the farm, shows a Not live badge
   await waitFor(() => expect(sent).toHaveBeenLastCalledWith(demoWeatherNow))
   expect(screen.queryByText('Not live')).not.toBeInTheDocument()
   off()
-  window.localStorage.clear()
 })
 
 test("a chosen sky keeps today's real figures on the weather sheet, and the preview's way back brings Live back", async () => {
-  window.localStorage.clear()
   const user = renderFarm()
 
   await user.click(await screen.findByRole('button', { name: 'Weather details' }))
@@ -1057,11 +1485,13 @@ test("a chosen sky keeps today's real figures on the weather sheet, and the prev
 
   const today = popover.getByRole('region', { name: 'Today' })
   expect(today).toHaveAccessibleDescription('The real weather, not the chosen sky')
-  expect(within(today).getByText('Gusts')).toBeInTheDocument()
+  expect(within(today).getByText('Wind now').nextSibling).toHaveTextContent('8 mph')
+  expect(within(today).getByText('Forecast gusts')).toBeInTheDocument()
   await user.click(popover.getByRole('button', { name: 'Back to live weather' }))
-  expect(popover.getByRole('button', { name: /^Live weather/ })).toHaveAttribute('aria-pressed', 'true')
+  const live = popover.getByRole('button', { name: /^Live weather/ })
+  expect(live).toHaveAttribute('aria-pressed', 'true')
+  expect(live).toHaveFocus()
   expect(popover.queryByRole('button', { name: 'Back to live weather' })).not.toBeInTheDocument()
-  window.localStorage.clear()
 })
 
 test('the yard switch lists the yards the farm reports, focuses the one chosen and follows the yard in view', async () => {
@@ -1309,13 +1739,13 @@ test('a fruiting plant takes Picked: it counts the harvest, toasts the tally and
 
 test('a plant that gives no harvest has no harvest card', async () => {
   renderFarm()
-  const sheet = await openPot(BASIL, 'Basil')
-  expect(sheet.queryByRole('region', { name: 'Basil harvest' })).not.toBeInTheDocument()
+  const sheet = await openPot(ALOE, 'Aloe')
+  expect(sheet.queryByRole('region', { name: 'Aloe harvest' })).not.toBeInTheDocument()
 })
 
 test('a leaf crop takes Harvested, and its first harvest is celebrated as a first harvest', async () => {
   const cut = structuredClone(demoToday)
-  for (const area of cut.areas) for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) plant.harvest = 'cut'
+  for (const area of cut.areas) for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'cut', harvest_now: 'cut' })
   server.use(
     http.get('/api/today', () => HttpResponse.json(cut)),
     http.post('/api/plants/:id/picked', () =>
@@ -1338,7 +1768,7 @@ test('a leaf crop takes Harvested, and its first harvest is celebrated as a firs
 test('one plant taken whole has only a confirm, which harvests the lot', async () => {
   const whole = structuredClone(demoToday)
   for (const area of whole.areas)
-    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_ends: true })
+    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_now: 'whole', harvest_ends: true })
   const sent = vi.fn()
   server.use(
     http.get('/api/today', () => HttpResponse.json(whole)),
@@ -1385,7 +1815,7 @@ test('a first harvest that ends the plant during a season preview names the mile
   window.history.replaceState(null, '', '/?season=winter')
   const whole = structuredClone(demoToday)
   for (const area of whole.areas)
-    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_ends: true })
+    for (const pot of area.pots) for (const plant of pot.plants) if (pot.id === BASIL) Object.assign(plant, { harvest: 'whole', harvest_now: 'whole', harvest_ends: true })
   const posted = vi.fn()
   server.use(
     http.get('/api/today', () => HttpResponse.json(whole)),

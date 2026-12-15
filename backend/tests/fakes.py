@@ -1,4 +1,5 @@
 import json
+from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from app.clock import garden_today
 from app.deps import get_now
 from app.main import app
 from app.towns.lookup import Town
-from app.weather.client import FORECAST_DAYS, PAST_DAYS
+from app.weather.client import FORECAST_DAYS, PAST_DAYS, HourWeather
 
 # How a leafy herb profile with no catalogue link is drawn: the category default.
 HERB_LOOK = {
@@ -19,7 +20,7 @@ HERB_LOOK = {
     "form": "bushy_herb",
     "look": {"leaf": "oval", "leaf_color": "#5a9a40", "leaf_size": 1.0, "height_in": 12.0, "spread_in": 12.0,
              "density": 0.7, "flower_shape": "none", "flower_color": None, "fruit_shape": "none", "fruit_color": None,
-             "fruit_unripe_color": None, "fruit_size": None},
+             "fruit_unripe_color": None, "fruit_size": None, "fruit_length_in": None},
     "light": None,
     "notes": None,
     "estimated": False,
@@ -40,16 +41,26 @@ FORECAST_FIELDS = {"temp_min_f": ("temperature_2m_min", 50.0), "temp_max_f": ("t
                    "weather_code": ("weather_code", 1)}
 
 
-def forecast_body(today: date, past_days: int = PAST_DAYS, **overrides: dict[int, float | None]) -> dict:
-    """An Open-Meteo forecast answer for `past_days` before `today` through six days after, mild, dry and clear.
-    An override maps a DayWeather field to {days from today: value}, e.g. temp_min_f={0: 28.0, 1: None}."""
+def forecast_body(
+    today: date, past_days: int = PAST_DAYS, hours: Sequence[HourWeather] = (), **overrides: dict[int, float | None]
+) -> dict:
+    """An Open-Meteo forecast answer for `past_days` before `today` through six days after, mild, dry and clear,
+    with an hourly block when `hours` are given. An override maps a DayWeather field to {days from today: value},
+    e.g. temp_min_f={0: 28.0, 1: None}."""
     offsets = range(-past_days, FORECAST_DAYS)
     daily = {"time": [(today + timedelta(days=offset)).isoformat() for offset in offsets]}
     daily |= {name: [default] * len(offsets) for name, default in FORECAST_FIELDS.values()}
     for field, by_offset in overrides.items():
         for offset, value in by_offset.items():
             daily[FORECAST_FIELDS[field][0]][offsets.index(offset)] = value
-    return {"daily": daily}
+    if not hours:
+        return {"daily": daily}
+    hourly = {
+        "time": [hour.at.isoformat(timespec="minutes") for hour in hours],
+        "temperature_2m": [hour.temp_f for hour in hours],
+        "wind_gusts_10m": [hour.gust_mph for hour in hours],
+    }
+    return {"daily": daily, "hourly": hourly}
 
 
 OWNERS_PLANTS = ("sweet-cherry", "lemon", "banana-pepper", "chilli", "capsicum", "okra", "brinjal", "baby-brinjal")
@@ -69,13 +80,13 @@ def geocoding(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json={"results": [PLACE], "generationtime_ms": 0.5})
 
 
-def forecast(**overrides: dict[int, float | None]):
+def forecast(hours: Sequence[HourWeather] = (), **overrides: dict[int, float | None]):
     """A handler answering the days asked for around the garden date of the current `set_now` value."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         params = request.url.params
         today = garden_today(params["timezone"], app.dependency_overrides[get_now]())
-        return httpx.Response(200, json=forecast_body(today, int(params["past_days"]), **overrides))
+        return httpx.Response(200, json=forecast_body(today, int(params["past_days"]), hours, **overrides))
 
     return handler
 

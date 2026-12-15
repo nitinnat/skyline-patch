@@ -141,6 +141,38 @@ test('a lost context stops the drawing; restored, the scene has a fresh environm
   theatre.dispose()
 })
 
+test('a lost context lets go of every geometry, material, texture and shadow map in the scene, which stay to be drawn again', () => {
+  const canvas = sized()
+  const theatre = createTheatre(canvas)
+  const stage = theatre.stage(PLACE)
+  const map = new THREE.Texture()
+  const material = new THREE.MeshStandardMaterial({ map })
+  const geometry = new THREE.BoxGeometry()
+  const instanced = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2)
+  const lamp = new THREE.SpotLight()
+  stage.scene.add(new THREE.Mesh(geometry, material), instanced, lamp)
+  const released = [map, material, geometry, instanced, instanced.geometry, lamp.shadow].map((part) => vi.spyOn(part, 'dispose'))
+
+  canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+
+  for (const dispose of released) expect(dispose).toHaveBeenCalled()
+  expect(stage.scene.children).toEqual(expect.arrayContaining([instanced, lamp]))
+
+  stage.dispose()
+  theatre.dispose()
+})
+
+test('a theatre whose context is already lost is let go without losing it again', () => {
+  const made = renderers.length
+  const canvas = sized()
+  const theatre = createTheatre(canvas)
+  canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+
+  theatre.dispose()
+
+  expect(renderers.slice(made)).toEqual([{ disposed: true, lost: false }])
+})
+
 test('a context that is not restored leaves the theatre dark: nothing is drawn, on this stage or the next', () => {
   const canvas = sized()
   const lost = vi.fn()

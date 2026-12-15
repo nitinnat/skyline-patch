@@ -3,7 +3,9 @@ import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { WeatherNow } from '../api/types'
+import { buildingModelReady } from '../farm/buildingModels'
 import { countDraws } from '../test/drawCount'
+import { furnitureFiles } from '../test/furniture'
 import { demoFarm, demoWeatherNow, fullTrays, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
@@ -15,11 +17,12 @@ import { INTERIOR_BUDGET } from './budget'
 import { INDOOR_LIGHT, InteriorScene } from './InteriorScene'
 import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
+import { loadRoomModels } from './roomModels'
 import { SHELF_SLOTS } from './shed'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
-beforeEach(() => serveModels('models/hero/'))
+beforeEach(() => serveModels('models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/'))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
@@ -50,8 +53,14 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   server.use(
     http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
     http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
+    http.get('*/models/:folder/:file', ({ params }) =>
+      ['interiors', 'buildings'].includes(String(params.folder))
+        ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/${params.folder}/${params.file}`)).buffer)
+        : undefined,
+    ),
+    furnitureFiles(),
   )
-  await loadHeroParts()
+  await Promise.all([loadHeroParts(), loadRoomModels(), buildingModelReady('greenhouse')])
   const scene3 = new THREE.Scene()
   scene3.userData.sun = sun
   const rig = createLightRig(scene3)
@@ -105,11 +114,19 @@ test.each([
 })
 
 test.each([
-  ['laptop', 1440, 900],
-  ['phone', 390, 844],
-] as const)('the cottage furnished in every room stays inside its draw budget on a %s, at night in a storm', async (_size, width, height) => {
-  const { calls, triangles } = await measure(width, height, 4, NIGHT, STORM, true)
-  console.info(`[budget] cottage furnished, ${width}x${height}: ${calls} calls and ${triangles} triangles`)
+  ['laptop', 0, 1440, 900],
+  ['laptop', 1, 1440, 900],
+  ['laptop', 2, 1440, 900],
+  ['laptop', 3, 1440, 900],
+  ['laptop', 4, 1440, 900],
+  ['phone', 0, 390, 844],
+  ['phone', 1, 390, 844],
+  ['phone', 2, 390, 844],
+  ['phone', 3, 390, 844],
+  ['phone', 4, 390, 844],
+] as const)('the cottage furnished in every room stays inside its draw budget on a %s at home level %i, at night in a storm', async (_size, level, width, height) => {
+  const { calls, triangles } = await measure(width, height, level, NIGHT, STORM, true)
+  console.info(`[budget] cottage furnished, ${width}x${height}, level ${level}: ${calls} calls and ${triangles} triangles`)
 
   expect(
     calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,

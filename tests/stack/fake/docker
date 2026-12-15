@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Stands in for docker under tests/stack/run.sh: answers the calls bin/check-stack makes from the facts in
+# $STACK_FACTS, and fails on any other call, so a check that started to change something would fail its test.
+# The $names inside single quotes are jq's own variables.
+# shellcheck disable=SC2016
+set -euo pipefail
+
+fact() {
+  jq -r "$@" "$STACK_FACTS"
+}
+
+args=" $* "
+case $args in
+*" config --format json "*) fact .config ;;
+*" config --hash "*) fact '.hashes | to_entries[] | "\(.key) \(.value)"' ;;
+" ps -aq "*)
+  [[ $args =~ service=([a-z]+) ]]
+  fact --arg service "${BASH_REMATCH[1]}" 'select(.containers[$service]) | $service'
+  ;;
+" image inspect "*) fact -e --arg image "${!#}" '.images[$image] // empty' ;;
+" inspect -f "*Destination*)
+  [[ $3 =~ \"([^\"]+)\" ]]
+  fact --arg service "$4" --arg path "${BASH_REMATCH[1]}" '.containers[$service][0].Mounts[] | select(.Destination == $path) | .Name'
+  ;;
+" inspect -f "*State.Status*) fact --arg service "$4" '.containers[$service][0].State.Status' ;;
+" inspect "*) fact --arg service "$2" '.containers[$service]' ;;
+*" exec "*" psql "*) fact .revision ;;
+*" exec "*" alembic heads "*) echo "$(fact .head) (head)" ;;
+*" exec "*ingress-secret*) fact -e '.secrets | index("ingress-secret")' >/dev/null ;;
+*" exec "*server.crt*) fact -e '.secrets | index("server.crt") and index("server.key")' >/dev/null ;;
+*)
+  echo "tests/stack: bin/check-stack made a docker call the test does not know: $*" >&2
+  exit 64
+  ;;
+esac

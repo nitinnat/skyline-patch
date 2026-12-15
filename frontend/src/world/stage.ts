@@ -99,7 +99,7 @@ export function createTheatre(canvas: HTMLCanvasElement, { lost, restored }: Con
       canvas.removeEventListener('touchend', noClick)
       baked.dispose()
       renderer.dispose()
-      renderer.forceContextLoss()
+      if (!house.down) renderer.forceContextLoss()
     },
   }
 }
@@ -197,8 +197,27 @@ function stageOn(house: House, place: Place, { when = () => new Date(), tone = S
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   resize()
+  // A lost context takes every buffer, vertex array, texture and shadow map it held. The scene lets go of them while
+  // it is lost, when letting go does nothing, so the restored context uploads them afresh and nothing later deletes one
+  // the old context made.
+  const release = () =>
+    scene.traverse((part) => {
+      if (part instanceof THREE.DirectionalLight || part instanceof THREE.SpotLight || part instanceof THREE.PointLight)
+        part.shadow.dispose()
+      if (!(part instanceof THREE.Mesh || part instanceof THREE.Line || part instanceof THREE.Points || part instanceof THREE.Sprite)) return
+      part.geometry.dispose()
+      for (const material of [part.material].flat()) {
+        for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
+        material.dispose()
+      }
+      if (part instanceof THREE.InstancedMesh) part.dispose()
+      if (part instanceof THREE.SkinnedMesh) part.skeleton.dispose()
+    })
   const playing = {
-    halt: stop,
+    halt() {
+      stop()
+      release()
+    },
     wake() {
       scene.environment = house.environment
       invalidate()

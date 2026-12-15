@@ -28,6 +28,7 @@ const journal: Journal = {
   ],
   totals: { watered: 23, sheltered: 2, photos: 4, picked: 0 },
   threads: [],
+  waterings: [],
 }
 
 function serveJournal(first: Journal) {
@@ -147,8 +148,8 @@ test('each look closer reads as a gentle thread: noticed, tip, and how it went',
   serveJournal({
     ...journal,
     threads: [
-      { noticed_on: '2026-01-02', symptom: 'pests', tip: 'A firm spray of water.', check_back_on: '2026-01-05', outcome: 'better', outcome_on: '2026-01-05' },
-      { noticed_on: '2026-01-14', symptom: 'crispy_edges', tip: 'Water deeply.', check_back_on: '2026-01-17', outcome: null, outcome_on: null },
+      { noticed_on: '2026-01-02', symptom: 'pests', tip: 'A firm spray of water.', check_back_on: '2026-01-05', outcome: 'better', outcome_on: '2026-01-05', photo: null },
+      { noticed_on: '2026-01-14', symptom: 'crispy_edges', tip: 'Water deeply.', check_back_on: '2026-01-17', outcome: null, outcome_on: null, photo: null },
     ],
   })
   renderJournal()
@@ -180,4 +181,15 @@ test('a fruiting plant names its first fruit and counts what was picked', async 
 
   expect(await page.findByText('First fruit')).toBeInTheDocument()
   expect(page.getByText('23 waterings · Sheltered 2 times · 4 photos · 7 picked')).toBeInTheDocument()
+})
+
+test('the journal shows individual waterings on their garden dates', async () => {
+  serveJournal({ ...journal, waterings: ['2026-06-14', '2026-06-10'] })
+  renderJournal()
+  const page = await sheet()
+  const recent = within(await page.findByRole('region', { name: 'Recent waterings' }))
+  expect(recent.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'WateredSunday, Jun 14',
+    'WateredWednesday, Jun 10',
+  ])
 })

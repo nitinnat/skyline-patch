@@ -3,8 +3,10 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.beds.rules import BedFacts, next_water_on
+from app.catalogue.harvest import Harvest
 from app.garden.growth_model import Outlook
-from app.models import PotSize, QuestKind, Stage, Sun
+from app.models import Limit, PotSize, QuestKind, Stage, Sun
 from app.quests.economy import temp_factor
 from app.quests.rules import (
     PlantFacts,
@@ -36,6 +38,10 @@ def plant(id=1, name="basil", stage=Stage.growing, interval=3, lo=40, hi=95, win
     return PlantFacts(id, name, stage, interval, lo, hi, wind, looked, light, noticed)
 def pot(id=1, size=PotSize.M, sheltered=False, factor=1.0, sun=Sun.SE, rain=True, plants=None, watered=None, soil_wet=None, created=None, spans=(), indoor=False):
     return PotFacts(id, size, sheltered, factor, sun, rain, (plant(),) if plants is None else plants, watered, soil_wet, created, spans, indoor)
+
+def said(p, w, day):
+    found = protect_reason(p, w, day)
+    return found and (found[0], found[1].reason)
 
 def test_new_pot_is_due(): assert water_due(pot(), MILD, D)
 def test_not_due_before_interval(): assert not water_due(pot(watered=ago(2)), MILD, D)
@@ -84,17 +90,22 @@ def test_soil_wet_rests_today_and_tomorrow():
 
 def test_frost_tonight_protects():
     w = {**MILD, D + timedelta(days=1): wx(1, lo=30)}
-    assert protect_reason(pot(), w, D) == (1, "Low of 30F coming, it suffers below 40F.")
+    assert said(pot(), w, D) == (1, "Low of 30°F coming, it suffers below 40°F.")
 
 def test_heat_and_wind_reasons():
-    assert protect_reason(pot(), {**MILD, D: wx(0, hi=99)}, D)[1] == "High of 99F today, it suffers above 95F."
-    assert protect_reason(pot(), {**MILD, D: wx(0, gust=40)}, D)[1] == "Gusts of 40 mph today, it suffers above 30 mph."
+    assert said(pot(), {**MILD, D: wx(0, hi=99)}, D)[1] == "High of 99°F today, it suffers above 95°F."
+    assert said(pot(), {**MILD, D: wx(0, gust=40)}, D)[1] == "Gusts of 40 mph today, it suffers above 30 mph."
+
+def test_a_protect_quest_names_its_cause_and_forecast():
+    [shelter] = [q for q in generate_quests([pot()], {**MILD, D: wx(0, gust=40)}, D) if q.kind is QuestKind.protect]
+    assert (shelter.cause, shelter.forecast) == (Limit.wind, "Gusts of 40 mph today")
+    assert shelter.reason == "Gusts of 40 mph today, it suffers above 30 mph."
 
 def test_cold_outranks_wind():
-    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30, gust=40)}, D)[1]
+    assert "Low of 30°F" in said(pot(), {**MILD, D: wx(0, lo=30, gust=40)}, D)[1]
 
 def test_sheltered_pot_gets_no_protect():
-    assert protect_reason(pot(sheltered=True), {**MILD, D: wx(0, lo=20)}, D) is None
+    assert said(pot(sheltered=True), {**MILD, D: wx(0, lo=20)}, D) is None
 
 def test_bring_out_needs_three_clear_days():
     assert bring_out_ready(pot(sheltered=True), MILD, D)
@@ -111,7 +122,7 @@ def test_look_in_picks_least_recently_seen():
 
 def test_generate_quests_copy_and_rewards():
     q = generate_quests([pot()], MILD, D)
-    assert QuestDraft(QuestKind.water, 1, 1, "The basil is due for water. Check the soil first.", 10) in q
+    assert QuestDraft(QuestKind.water, 1, 1, "No watering logged yet. Check the soil first.", 10) in q
     assert QuestDraft(QuestKind.look_in, 1, 1, "How does the basil look today?", 5) in q
     assert len(q) == 2
 
@@ -557,7 +568,7 @@ def test_every_function_copes_with_no_weather():
     assert rest_reason(pot(soil_wet=D), {}, D) == SOIL_WET
     assert water_due(pot(watered=ago(3)), {}, D)
     assert not water_due(pot(watered=ago(2)), {}, D)
-    assert protect_reason(pot(), {}, D) is None
+    assert said(pot(), {}, D) is None
     assert not bring_out_ready(pot(sheltered=True), {}, D)
     assert [q.kind for q in generate_quests([pot(sheltered=True, watered=D)], {}, D)] == [QuestKind.look_in]
 
@@ -571,23 +582,112 @@ def test_empty_pot_gets_nothing_from_any_function():
     assert rest_reason(empty, harsh, D) is None
     assert not water_due(empty, MILD, D)
     assert not water_due(pot(plants=()), {}, D)
-    assert protect_reason(empty, harsh, D) is None
+    assert said(empty, harsh, D) is None
     assert not bring_out_ready(pot(sheltered=True, plants=()), MILD, D)
     assert pick_look_in([empty]) is None
     assert generate_quests([empty, pot(2, sheltered=True, plants=())], MILD, D) == []
 
 
 def test_cold_uses_the_lower_of_today_and_tomorrow():
-    assert "Low of 28F" in protect_reason(pot(), {**MILD, D: wx(0, lo=28), TOMORROW: wx(1, lo=33)}, D)[1]
-    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=35), TOMORROW: wx(1, lo=30)}, D)[1]
-    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30)}, D)[1]
+    assert "Low of 28°F" in said(pot(), {**MILD, D: wx(0, lo=28), TOMORROW: wx(1, lo=33)}, D)[1]
+    assert "Low of 30°F" in said(pot(), {**MILD, D: wx(0, lo=35), TOMORROW: wx(1, lo=30)}, D)[1]
+    assert "Low of 30°F" in said(pot(), {**MILD, D: wx(0, lo=30)}, D)[1]
+
+
+def test_a_figure_is_quoted_as_the_weather_sheet_shows_it():
+    """The sheet rounds half up, as the browser does, so a low of 40.5°F shows there as 41°F."""
+    cold = pot(plants=(plant(lo=50),))
+    assert "Low of 41°F" in said(cold, {**MILD, TOMORROW: wx(1, lo=40.5)}, D)[1]
+    assert "Low of 40°F" in said(cold, {**MILD, TOMORROW: wx(1, lo=40.49)}, D)[1]
+    assert "High of 97°F" in said(pot(), {**MILD, D: wx(0, hi=96.5)}, D)[1]
+    assert "Gusts of 33 mph" in said(pot(), {**MILD, D: wx(0, gust=32.5)}, D)[1]
+
+
+def test_a_bare_plant_due_for_water_is_told_it_drinks_little_and_how_dormant_would_ask_less():
+    bare = replace(plant(name="Sweet cherry"), bare=True)
+    [water] = [found for found in generate_quests([pot(plants=(bare,))], MILD, D) if found.kind is QuestKind.water]
+    assert water.reason == (
+        "No watering logged yet. The Sweet cherry rests bare through winter and drinks little then, so check the soil "
+        "first. Marked Dormant, it is asked for water less often."
+    )
+    [leafy] = [found for found in generate_quests([pot()], MILD, D) if found.kind is QuestKind.water]
+    assert leafy.reason == "No watering logged yet. Check the soil first."
+
+
+def test_a_bare_plant_sharing_a_pot_with_a_thirstier_one_is_not_promised_less_watering():
+    """The pot follows its thirstiest plant, so marking the cherry Dormant would not space the pot's watering out."""
+    bare = replace(plant(name="Sweet cherry"), bare=True)
+    [water] = [
+        found
+        for found in generate_quests([pot(plants=(bare, plant(id=2, name="lemon")))], MILD, D)
+        if found.kind is QuestKind.water
+    ]
+    assert water.reason == (
+        "No watering logged yet. The Sweet cherry rests bare through winter and drinks little then, so check the soil "
+        "first."
+    )
+    [alone] = [
+        found
+        for found in generate_quests([pot(plants=(bare, plant(id=2, name="lemon", interval=20)))], MILD, D)
+        if found.kind is QuestKind.water
+    ]
+    assert alone.reason.endswith("Marked Dormant, it is asked for water less often.")
+
+
+def water_reason_of(pot, weather=MILD):
+    return next(found.reason for found in generate_quests([pot], weather, D) if found.kind is QuestKind.water)
+
+
+def test_a_water_reason_says_when_the_pot_was_last_wet_and_how_long_it_goes_in_this_weather():
+    """D is a Thursday."""
+    assert water_reason_of(pot(size=PotSize.L, watered=ago(8))) == (
+        "Last watered 8 days ago. In this weather it usually goes about 4 days between waterings. Check the soil first."
+    )
+    assert water_reason_of(pot(watered=ago(5)), {**MILD, ago(3): wx(-3, rain=0.4)}) == (
+        "Rain reached it on Monday. In this weather it usually goes about 3 days between waterings. Check the soil first."
+    )
+    assert water_reason_of(pot()) == "No watering logged yet. Check the soil first."
+    assert water_reason_of(pot(plants=(plant(interval=1),), watered=ago(1))) == (
+        "Last watered yesterday. In this weather it usually goes about a day between waterings. Check the soil first."
+    )
+    assert water_reason_of(pot(watered=ago(7))).startswith("Last watered 7 days ago.")
+
+
+def test_the_usual_interval_follows_the_same_rules_as_water_due():
+    hot = {day: replace(w, temp_max_f=90) for day, w in MILD.items()}
+    thirsty = pot(plants=(plant(1, interval=7), plant(2, interval=2)), watered=ago(2))
+    dormant = pot(plants=(plant(stage=Stage.dormant),), watered=ago(9))
+    indoor = pot(indoor=True, watered=ago(20))
+
+    assert "usually goes about 2 days between waterings" in water_reason_of(thirsty)
+    assert "usually goes about 2 days between waterings" in water_reason_of(pot(watered=ago(2)), hot)
+    assert "usually goes about 9 days between waterings" in water_reason_of(dormant)
+    assert water_reason_of(indoor) == "Last watered 20 days ago. Indoors it usually goes about 4 days between waterings. Check the soil first."
+
+
+def test_rain_a_shelter_kept_off_is_not_named_as_the_last_wet():
+    rained = {**MILD, ago(1): wx(-1, rain=0.4)}
+
+    assert water_reason_of(pot(rain=False, watered=ago(5)), rained).startswith("Last watered on Saturday.")
+    assert water_reason_of(pot(spans=((ago(2), D),), watered=ago(5)), rained).startswith("Last watered on Saturday.")
+
+
+def test_no_water_reason_counts_against_him():
+    rained = {**MILD, ago(3): wx(-3, rain=0.4)}
+    reasons = [
+        water_reason_of(found, weather)
+        for found in (pot(), pot(watered=ago(30)), pot(watered=ago(4)), pot(size=PotSize.S, watered=ago(12)))
+        for weather in (MILD, rained)
+    ]
+
+    assert not [reason for reason in reasons if any(word in reason.lower() for word in ("overdue", "late", "missed"))]
 
 
 def test_protect_skips_a_missing_day():
-    assert "Low of 30F" in protect_reason(pot(), {D: wx(0, lo=30)}, D)[1]
-    assert "Low of 30F" in protect_reason(pot(), {TOMORROW: wx(1, lo=30, hi=120, gust=90)}, D)[1]
-    assert "High of 99F" in protect_reason(pot(), {D: wx(0, hi=99)}, D)[1]
-    assert protect_reason(pot(), {TOMORROW: wx(1, hi=120, gust=90)}, D) is None
+    assert "Low of 30°F" in said(pot(), {D: wx(0, lo=30)}, D)[1]
+    assert "Low of 30°F" in said(pot(), {TOMORROW: wx(1, lo=30, hi=120, gust=90)}, D)[1]
+    assert "High of 99°F" in said(pot(), {D: wx(0, hi=99)}, D)[1]
+    assert said(pot(), {TOMORROW: wx(1, hi=120, gust=90)}, D) is None
 
 
 def test_protect_looks_only_at_today_and_tomorrow_night():
@@ -598,74 +698,74 @@ def test_protect_looks_only_at_today_and_tomorrow_night():
         D + timedelta(days=2): wx(2, lo=0, hi=120, gust=90),
     }
 
-    assert protect_reason(pot(), harsh_elsewhere, D) is None
+    assert said(pot(), harsh_elsewhere, D) is None
 
 
 def test_a_reading_exactly_at_a_limit_is_not_a_breach():
-    assert protect_reason(pot(), {**MILD, D: wx(0, lo=40, hi=95, gust=30), TOMORROW: wx(1, lo=40)}, D) is None
+    assert said(pot(), {**MILD, D: wx(0, lo=40, hi=95, gust=30), TOMORROW: wx(1, lo=40)}, D) is None
 
 
 def test_a_fraction_past_a_limit_is_a_breach():
-    assert protect_reason(pot(), {**MILD, D: wx(0, lo=39.6)}, D) == (
+    assert said(pot(), {**MILD, D: wx(0, lo=39.6)}, D) == (
         1,
-        "Low of 40F coming, it suffers below 40F.",
+        "Low of 40°F coming, it suffers below 40°F.",
     )
-    assert protect_reason(pot(), {**MILD, D: wx(0, hi=95.4)}, D) is not None
-    assert protect_reason(pot(), {**MILD, D: wx(0, gust=30.4)}, D) is not None
+    assert said(pot(), {**MILD, D: wx(0, hi=95.4)}, D) is not None
+    assert said(pot(), {**MILD, D: wx(0, gust=30.4)}, D) is not None
 
 
 def test_reason_numbers_are_rounded_to_whole_numbers():
-    assert protect_reason(pot(), {**MILD, D: wx(0, lo=29.6)}, D)[1] == (
-        "Low of 30F coming, it suffers below 40F."
+    assert said(pot(), {**MILD, D: wx(0, lo=29.6)}, D)[1] == (
+        "Low of 30°F coming, it suffers below 40°F."
     )
-    assert protect_reason(pot(), {**MILD, D: wx(0, lo=-0.4)}, D)[1] == (
-        "Low of 0F coming, it suffers below 40F."
+    assert said(pot(), {**MILD, D: wx(0, lo=-0.4)}, D)[1] == (
+        "Low of 0°F coming, it suffers below 40°F."
     )
-    assert protect_reason(pot(), {**MILD, D: wx(0, hi=98.7)}, D)[1] == (
-        "High of 99F today, it suffers above 95F."
+    assert said(pot(), {**MILD, D: wx(0, hi=98.7)}, D)[1] == (
+        "High of 99°F today, it suffers above 95°F."
     )
-    assert protect_reason(pot(), {**MILD, D: wx(0, gust=40.4)}, D)[1] == (
+    assert said(pot(), {**MILD, D: wx(0, gust=40.4)}, D)[1] == (
         "Gusts of 40 mph today, it suffers above 30 mph."
     )
 
 
 def test_heat_outranks_wind_and_cold_outranks_heat():
-    assert "High of 99F" in protect_reason(pot(), {**MILD, D: wx(0, hi=99, gust=40)}, D)[1]
-    assert "Low of 30F" in protect_reason(pot(), {**MILD, D: wx(0, lo=30, hi=99)}, D)[1]
+    assert "High of 99°F" in said(pot(), {**MILD, D: wx(0, hi=99, gust=40)}, D)[1]
+    assert "Low of 30°F" in said(pot(), {**MILD, D: wx(0, lo=30, hi=99)}, D)[1]
 
 
 @pytest.mark.parametrize(
     ("today", "tender", "reason"),
     [
-        (wx(0, lo=45), plant(2, "fern", lo=50), "Low of 45F coming, it suffers below 50F."),
-        (wx(0, hi=90), plant(2, "fern", hi=80), "High of 90F today, it suffers above 80F."),
+        (wx(0, lo=45), plant(2, "fern", lo=50), "Low of 45°F coming, it suffers below 50°F."),
+        (wx(0, hi=90), plant(2, "fern", hi=80), "High of 90°F today, it suffers above 80°F."),
         (wx(0, gust=25), plant(2, "fern", wind=15), "Gusts of 25 mph today, it suffers above 15 mph."),
     ],
 )
 def test_one_plant_in_breach_protects_a_pot_whose_other_plant_is_fine(today, tender, reason):
     w = {**MILD, D: today}
 
-    assert protect_reason(pot(plants=(plant(), tender)), w, D) == (2, reason)
-    assert protect_reason(pot(plants=(tender, plant())), w, D) == (2, reason)
-    assert protect_reason(pot(), w, D) is None
+    assert said(pot(plants=(plant(), tender)), w, D) == (2, reason)
+    assert said(pot(plants=(tender, plant())), w, D) == (2, reason)
+    assert said(pot(), w, D) is None
 
 
 def test_largest_breach_names_the_quest():
     w = {**MILD, D: wx(0, lo=40)}
     mild_breach, large_breach = plant(1, lo=45), plant(2, "fern", lo=55)
 
-    assert protect_reason(pot(plants=(mild_breach, large_breach)), w, D) == (
+    assert said(pot(plants=(mild_breach, large_breach)), w, D) == (
         2,
-        "Low of 40F coming, it suffers below 55F.",
+        "Low of 40°F coming, it suffers below 55°F.",
     )
-    assert protect_reason(pot(plants=(large_breach, mild_breach)), w, D)[0] == 2
-    assert protect_reason(pot(plants=(plant(1, lo=55), plant(2, "fern", lo=45))), w, D)[0] == 1
+    assert said(pot(plants=(large_breach, mild_breach)), w, D)[0] == 2
+    assert said(pot(plants=(plant(1, lo=55), plant(2, "fern", lo=45))), w, D)[0] == 1
 
 
 def test_largest_breach_is_compared_across_kinds():
     w = {**MILD, D: wx(0, lo=38, gust=40)}
 
-    assert protect_reason(pot(plants=(plant(1, wind=60), plant(2, "fern", lo=30, wind=10))), w, D) == (
+    assert said(pot(plants=(plant(1, wind=60), plant(2, "fern", lo=30, wind=10))), w, D) == (
         2,
         "Gusts of 40 mph today, it suffers above 10 mph.",
     )
@@ -674,28 +774,28 @@ def test_largest_breach_is_compared_across_kinds():
 def test_a_plants_breach_is_its_first_match():
     w = {**MILD, D: wx(0, lo=39, gust=80)}
 
-    assert protect_reason(pot(plants=(plant(1), plant(2, "fern", lo=44, wind=90))), w, D) == (
+    assert said(pot(plants=(plant(1), plant(2, "fern", lo=44, wind=90))), w, D) == (
         2,
-        "Low of 39F coming, it suffers below 44F.",
+        "Low of 39°F coming, it suffers below 44°F.",
     )
 
 
 def test_equal_breaches_go_to_the_lowest_plant_id():
     w = {**MILD, D: wx(0, lo=30)}
 
-    assert protect_reason(pot(plants=(plant(3, "fern"), plant(2, "mint"))), w, D) == (
+    assert said(pot(plants=(plant(3, "fern"), plant(2, "mint"))), w, D) == (
         2,
-        "Low of 30F coming, it suffers below 40F.",
+        "Low of 30°F coming, it suffers below 40°F.",
     )
-    assert protect_reason(pot(plants=(plant(2, "mint"), plant(3, "fern"))), w, D)[0] == 2
+    assert said(pot(plants=(plant(2, "mint"), plant(3, "fern"))), w, D)[0] == 2
 
 
 def test_equal_breaches_of_different_kinds_go_to_the_lowest_plant_id():
     w = {**MILD, D: wx(0, lo=45, hi=100)}
 
-    assert protect_reason(pot(plants=(plant(2, "fern", lo=50, hi=120), plant(1))), w, D) == (
+    assert said(pot(plants=(plant(2, "fern", lo=50, hi=120), plant(1))), w, D) == (
         1,
-        "High of 100F today, it suffers above 95F.",
+        "High of 100°F today, it suffers above 95°F.",
     )
 
 
@@ -764,7 +864,7 @@ def test_look_in_ties_go_to_the_lowest_plant_id():
 def test_sheltered_pot_due_for_water_gets_water_and_bring_out():
     q = generate_quests([pot(sheltered=True)], MILD, D)
 
-    assert QuestDraft(QuestKind.water, 1, 1, "The basil is due for water. Check the soil first.", 10) in q
+    assert QuestDraft(QuestKind.water, 1, 1, "No watering logged yet. Check the soil first.", 10) in q
     assert QuestDraft(QuestKind.bring_out, 1, 1, "The forecast is clear for the next three days.", 10) in q
     assert QuestDraft(QuestKind.look_in, 1, 1, "How does the basil look today?", 5) in q
     assert len(q) == 3
@@ -773,9 +873,9 @@ def test_sheltered_pot_due_for_water_gets_water_and_bring_out():
 def test_exposed_pot_gets_water_and_protect():
     q = generate_quests([pot()], {**MILD, TOMORROW: wx(1, lo=30)}, D)
 
-    assert QuestDraft(QuestKind.water, 1, 1, "The basil is due for water. Check the soil first.", 10) in q
+    assert QuestDraft(QuestKind.water, 1, 1, "No watering logged yet. Check the soil first.", 10) in q
     assert QuestDraft(
-        QuestKind.protect, 1, 1, "Low of 30F coming, it suffers below 40F.", 15
+        QuestKind.protect, 1, 1, "Low of 30°F coming, it suffers below 40°F.", 15, False, Limit.cold, "Low of 30°F coming"
     ) in q
     assert QuestDraft(QuestKind.look_in, 1, 1, "How does the basil look today?", 5) in q
     assert len(q) == 3
@@ -803,8 +903,8 @@ def test_drafts_name_the_right_plant():
 
     assert sorted(q, key=lambda draft: draft.kind) == [
         QuestDraft(QuestKind.look_in, 3, 6, "How does the sage look today?", 5),
-        QuestDraft(QuestKind.protect, 3, 5, "Low of 50F coming, it suffers below 55F.", 15),
-        QuestDraft(QuestKind.water, 3, 4, "The fern is due for water. Check the soil first.", 10),
+        QuestDraft(QuestKind.protect, 3, 5, "Low of 50°F coming, it suffers below 55°F.", 15, False, Limit.cold, "Low of 50°F coming"),
+        QuestDraft(QuestKind.water, 3, 4, "No watering logged yet. Check the soil first.", 10),
     ]
 
 
@@ -864,7 +964,7 @@ def test_indoor_soil_found_wet_still_rests():
 def test_indoor_pot_gets_no_shelter_bring_out_or_frost_quests_and_ignores_wind():
     harsh = {**MILD, D: wx(0, lo=10, hi=110, gust=60), TOMORROW: wx(1, lo=5)}
 
-    assert protect_reason(indoor(), harsh, D) is None
+    assert said(indoor(), harsh, D) is None
     assert not bring_out_ready(indoor(sheltered=True), MILD, D)
     pots = [indoor(), indoor(id=2, sheltered=True, plants=(plant(2),))]
     assert {q.kind for q in generate_quests(pots, harsh, D)} == {QuestKind.water, QuestKind.look_in}
@@ -951,8 +1051,8 @@ def expecting(flowers=None, harvest=None, until=None):
     return Outlook(Stage.blooming, flowers, harvest, until)
 
 
-def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None):
-    return replace(plant(id, name, stage, looked=looked), outlook=outlook)
+def growing(id=1, name="okra", stage=Stage.growing, looked=ago(9), outlook=None, harvest=None):
+    return replace(plant(id, name, stage, looked=looked), outlook=outlook, harvest=harvest)
 
 
 def test_a_plant_due_to_flower_gets_a_gentle_look_in():
@@ -962,9 +1062,16 @@ def test_a_plant_due_to_flower_gets_a_gentle_look_in():
 
 
 def test_a_harvest_due_takes_over_from_flowers():
-    pots = [pot(plants=(growing(stage=Stage.blooming, outlook=expecting(ago(5), ago(1), D + timedelta(days=30))),))]
+    due = expecting(ago(5), ago(1), D + timedelta(days=30))
+    pots = [pot(plants=(growing(stage=Stage.blooming, outlook=due, harvest=Harvest.pick),))]
 
     assert look_ins(pots)[0].reason == "Your okra may be ready to harvest about now; have a look."
+
+
+def test_a_plant_with_nothing_to_harvest_yet_is_asked_whether_it_flowers_instead():
+    pots = [pot(plants=(growing(outlook=expecting(ago(5), ago(1), D + timedelta(days=30))),))]
+
+    assert look_ins(pots)[0].reason == "Your okra may be flowering about now; have a look."
 
 
 def test_the_growth_look_in_asks_once_per_milestone():
@@ -1006,3 +1113,41 @@ def test_growth_look_ins_go_to_the_earliest_milestone_then_the_lowest_plant():
     ]
 
     assert growth_due(pots, D)[1].id == 3
+
+
+AHEAD = {wx(i).day: wx(i) for i in range(-2, 7)}
+
+
+def test_next_water_counts_the_interval_on_from_todays_watering():
+    assert next_water_on(pot(watered=D), None, AHEAD, D) == D + timedelta(days=3)
+
+
+def test_forecast_rain_that_reaches_the_pot_moves_its_next_water_later():
+    rain = {**AHEAD, D + timedelta(days=2): wx(2, rain=0.5)}
+
+    assert next_water_on(pot(watered=D), None, rain, D) == D + timedelta(days=5)
+    assert next_water_on(pot(watered=D), None, {day: w for day, w in rain.items() if day <= D + timedelta(days=4)}, D) is None
+
+
+def test_a_sheltered_pot_ignores_forecast_rain():
+    sheltered = pot(sheltered=True, spans=((ago(5), None),), watered=D)
+    rain = {**AHEAD, D + timedelta(days=2): wx(2, rain=0.5)}
+
+    assert next_water_on(sheltered, None, rain, D) == next_water_on(sheltered, None, AHEAD, D) == D + timedelta(days=4)
+
+
+def test_an_empty_pot_a_dormant_plant_or_no_forecast_has_no_next_water():
+    assert next_water_on(pot(plants=()), None, AHEAD, D) is None
+    assert next_water_on(pot(plants=(plant(stage=Stage.dormant),), watered=D), None, AHEAD, D) is None
+    assert next_water_on(pot(watered=D), None, {}, D) is None
+
+
+def test_a_pot_shared_by_two_plants_follows_the_thirstiest():
+    shared = pot(plants=(plant(1, interval=7), plant(2, interval=2)), watered=D)
+
+    assert next_water_on(shared, None, AHEAD, D) == D + timedelta(days=2)
+
+
+def test_a_bed_kept_moist_for_fresh_sowings_wants_water_tomorrow():
+    assert next_water_on(pot(watered=D), BedFacts("Bed", (D,)), AHEAD, D) == D + timedelta(days=1)
+    assert next_water_on(pot(watered=D), BedFacts("Bed"), AHEAD, D) == D + timedelta(days=3)

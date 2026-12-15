@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests, invalidateGarden, invalidateHistory, keys, useGarden, useJournal } from '../api/queries'
 import type {
@@ -22,8 +23,10 @@ import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
 import { gardenDay, previewSeason, seasonNow } from '../world/season'
+import { EarlierDay } from './EarlierDay'
 
-export type Send = (note: string | null) => Promise<ActionOut>
+// `on` is the earlier garden day the care was done, for an answer that can say so.
+export type Send = (note: string | null, on?: string) => Promise<ActionOut>
 
 export type LookCloserAsk = { plantId: number; again: boolean }
 
@@ -33,6 +36,7 @@ export interface Answer {
   care: CareAction
   primary?: boolean
   closer?: LookCloserAsk
+  earlier?: boolean
 }
 
 // The answers that say something is off ask what the plant shows next. The one dialog that asks is LookCloser, which
@@ -79,7 +83,13 @@ const CHECK_BACK_ANSWERS: [CompleteIn['answer'], string, CareAction][] = [
 const LOOKS_CLOSER: CompleteIn['answer'][] = ['something_off', 'same', 'worse']
 
 export const waterAnswers = (potId: number): Answer[] => [
-  { label: 'Watered', primary: true, care: 'watered', send: (note) => api.waterPot(potId, { answer: 'watered', note }) },
+  {
+    label: 'Watered',
+    primary: true,
+    earlier: true,
+    care: 'watered',
+    send: (note, on) => api.waterPot(potId, { answer: 'watered', note, on }),
+  },
   { label: 'Soil still wet', care: 'soil_wet', send: (note) => api.waterPot(potId, { answer: 'soil_wet', note }) },
 ]
 
@@ -133,30 +143,41 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
       )
       onLogged?.(result.log_id)
       if (answer.closer) lookCloser.open(answer.closer)
-      return Promise.all([invalidateCoinsAndQuests(client), invalidateHistory(client, potId)])
+      return Promise.all([
+        invalidateCoinsAndQuests(client),
+        invalidateHistory(client, potId),
+        client.invalidateQueries({ queryKey: ['journal'] }),
+      ])
     },
     onError: () => refused(client),
   })
 }
 
-// Every open Protect quest in one answer; each pot is still paid as its own quest.
-export function useShelterAll(events: CareEvents) {
+export type Grouped = 'protect' | 'water'
+
+const ANSWER_ALL: Record<Grouped, { send: (questIds: number[], on?: string) => Promise<AnswerAllOut>; care: CareAction }> = {
+  protect: { send: () => api.shelterAll(), care: 'sheltered' },
+  water: { send: api.waterAll, care: 'watered' },
+}
+
+// Every open quest of the kind in one answer; each pot is still paid as its own quest.
+export function useAnswerAll(kind: Grouped, events: CareEvents) {
   const client = useQueryClient()
   const dip = useSheetDip()
-  return useMutation<AnswerAllOut, Error, Element>({
-    mutationFn: api.shelterAll,
+  const { send, care } = ANSWER_ALL[kind]
+  return useMutation<AnswerAllOut, Error, { questIds: number[]; from: Element; on?: string }>({
+    mutationFn: ({ questIds, on }) => send(questIds, on),
     onMutate: () => {
-      play('shelter')
+      play(SOUNDS[kind] ?? 'tap')
       buzz(10)
     },
-    onSuccess: (result, from) => {
+    onSuccess: (result, { from }) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
-      rewarded(result, potIds, from, events, dip, () =>
-        bridge.emit('quests-answered', { potIds, kind: 'protect', care: 'sheltered' }),
-      )
+      rewarded(result, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
       return Promise.all([
         invalidateCoinsAndQuests(client),
         ...potIds.map((potId) => invalidateHistory(client, potId)),
+        ...(kind === 'water' ? [client.invalidateQueries({ queryKey: ['journal'] })] : []),
       ])
     },
     onError: () => refused(client),
@@ -340,6 +361,7 @@ export function QuestCard({
   openLabel,
   compact = false,
   className = '',
+  children,
 }: {
   mark: Mark
   title: string
@@ -354,6 +376,7 @@ export function QuestCard({
   openLabel?: string
   compact?: boolean
   className?: string
+  children?: ReactNode
 }) {
   const heading = onOpen ? (
     <button type="button" aria-label={openLabel} className="-my-3 py-3 text-left hover:underline" onClick={onOpen}>
@@ -362,6 +385,9 @@ export function QuestCard({
   ) : (
     title
   )
+  const earlier = answers.find((answer) => answer.earlier)
+  const pickDay =
+    earlier && ((on: string, from: Element) => onAnswer({ ...earlier, send: (note) => earlier.send(note, on) }, from))
   // A failed answer's message lays over the reason line, so the answers never move under the finger.
   if (compact)
     return (
@@ -403,6 +429,8 @@ export function QuestCard({
             ))}
           </div>
         )}
+        {pickDay && <EarlierDay className="col-start-2" disabled={pending} onPick={pickDay} />}
+        <div className="col-start-2 min-w-0 empty:hidden">{children}</div>
       </div>
     )
   return (
@@ -437,6 +465,8 @@ export function QuestCard({
           ))}
         </div>
       )}
+      {pickDay && <EarlierDay className="-mt-1.5" disabled={pending} onPick={pickDay} />}
+      <div className="-mt-1 empty:hidden">{children}</div>
     </div>
   )
 }

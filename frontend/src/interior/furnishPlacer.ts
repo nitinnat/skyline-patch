@@ -59,7 +59,8 @@ interface Ghosting {
 // starts on it, moves it to the nearest spot it could stand at, outlined green where it fits and red where it does not,
 // with every free spot softly marked; it holds still while its spot saves, and lands once the room shows it saved
 // there. A piece dragged in Arrange is `carried` from where it stood, and goes back there if it is let go where it
-// cannot stay. Its parts are the shared piece geometry on the room's own finishes; only the marks are its own to free.
+// cannot stay or its save is refused. Its parts are the shared piece geometry on the room's own finishes; only the
+// marks are its own to free.
 export class FurnishPlacer {
   readonly group = new THREE.Group()
   private mode: FurnishMode | null = null
@@ -163,14 +164,22 @@ export class FurnishPlacer {
     if (!carried || !ghosting || carried.returning) return
     const { spot, ghost } = ghosting
     const moved = commit && this.spots.some((free) => sameSpot(free, spot)) && !sameSpot(spot, carried.start)
-    if (moved) {
-      ghost.send({ type: 'hold', at: spot })
-      bridge.emit('furnish-drop', { id: ghost.id, at: spot })
-    } else {
-      carried.returning = true
-      this.aim(carried.start)
-      ghost.send({ type: 'hold', at: carried.start })
-    }
+    if (!moved) return this.goBack(carried.start)
+    ghost.send({ type: 'hold', at: spot })
+    bridge.emit('furnish-drop', { id: ghost.id, at: spot })
+    this.mark()
+  }
+
+  // The page's answer to a dropped piece's save: one refused goes back to where the room has it.
+  refused(id: number, room: Room) {
+    const saved = room.placed.find((piece) => piece.id === id)
+    if (this.ghost?.ghost.id === id && this.ghost.ghost.held && saved) this.goBack(saved.at)
+  }
+
+  private goBack(start: Spot) {
+    this.carried = { start, returning: true }
+    this.aim(start)
+    this.ghost?.ghost.send({ type: 'hold', at: start })
     this.mark()
   }
 

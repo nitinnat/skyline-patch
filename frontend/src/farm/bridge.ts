@@ -14,6 +14,14 @@ export interface ViewInset {
   bottom: number
 }
 
+// A box on screen, in client pixels.
+export interface ScreenBox {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
 // The gap the HUD leaves open at the top of the screen, from its top edge down to `bottom`, in client pixels.
 export interface SkyGap {
   left: number
@@ -98,7 +106,7 @@ type Events = {
   'set-view-inset': ViewInset
   'set-sky-gap': SkyGap
   veiled: boolean
-  'scene-lost': boolean
+  'scene-context': 'lost' | 'gone' | 'back'
   'pot-long-press': number
   'sheet-pot': number | null
   'sheet-today': boolean
@@ -115,13 +123,15 @@ type Events = {
   'clear-stroke': null
   'enter-building': InteriorKey
   'leave-building': null
-  'door-at': { x: number; y: number; angle: number | null } | null
+  'door-at': { x: number; y: number; angle: number | null; clear: ScreenBox } | null
   'doors-at': Point[]
+  'yards-at': Point[][]
   'walk-out': null
   'place-changed': Place
   'set-furnish-mode': FurnishMode | null
   'furnish-aim': { at: FurnishSpot; fits: boolean } | null
   'furnish-drop': { id: number; at: FurnishSpot }
+  'furnish-refused': number
   'furnish-piece': { id: number; turns: number }
   'set-arranging': boolean
   'piece-picked': number | null
@@ -187,7 +197,7 @@ const listeners: Listeners = {
   'set-view-inset': new Set(),
   'set-sky-gap': new Set(),
   veiled: new Set(),
-  'scene-lost': new Set(),
+  'scene-context': new Set(),
   'pot-long-press': new Set(),
   'sheet-pot': new Set(),
   'sheet-decoration': new Set(),
@@ -206,11 +216,13 @@ const listeners: Listeners = {
   'leave-building': new Set(),
   'door-at': new Set(),
   'doors-at': new Set(),
+  'yards-at': new Set(),
   'walk-out': new Set(),
   'place-changed': new Set(),
   'set-furnish-mode': new Set(),
   'furnish-aim': new Set(),
   'furnish-drop': new Set(),
+  'furnish-refused': new Set(),
   'furnish-piece': new Set(),
   'set-arranging': new Set(),
   'piece-picked': new Set(),

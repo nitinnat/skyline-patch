@@ -20,10 +20,7 @@ const SIZES = [
 beforeEach(() => localStorage.clear())
 
 function camera(view: Viewport) {
-  const cam = new FarmCamera(
-    () => view,
-    () => {},
-  )
+  const cam = new FarmCamera(() => view)
   cam.setMap(40, 40, YARDS)
   return cam
 }
@@ -33,10 +30,12 @@ function openingShot(cam: FarmCamera) {
   return new OpeningShot(cam, HOME)
 }
 
+// As the farm does, the shot is stepped until it says it is over, and never again.
+const over = new WeakSet<OpeningShot>()
 function run(cam: FarmCamera, seconds: number, shot: OpeningShot) {
   for (let t = 0; t < seconds; t += 1 / 60) {
     cam.step(1 / 60, { frozen: false, hero: { x: 20, z: 20 } })
-    shot.step(1 / 60)
+    if (!over.has(shot) && shot.step(1 / 60)) over.add(shot)
   }
 }
 
@@ -92,6 +91,44 @@ test.each(SIZES)('another framing chosen during the shot ends it there at %s siz
   expect(cam.focus.x).toBeCloseTo(chosen.focus.x, 2)
   expect(cam.focus.z).toBeCloseTo(chosen.focus.z, 2)
   expect(shot.step(1 / 60)).toBe(true)
+})
+
+test('a phone sheet opened during the wide hold over a pot it hides comes back to the home view when it closes', () => {
+  const view = PHONE
+  const cam = camera(view)
+  const shot = openingShot(cam)
+  run(cam, 0.5, shot)
+  cam.setInset({ left: 0, right: 0, top: 60, bottom: view.height * 0.6 }, false)
+  cam.noteSheet({ x: 2, y: 30, w: 1, h: 1 })
+  run(cam, 3, shot)
+
+  cam.noteSheet(null)
+  run(cam, 5, shot)
+
+  const home = camera(view)
+  home.setInset({ left: 0, right: 0, top: 60, bottom: view.height * 0.6 }, false)
+  home.lookAt(HOME, true)
+  expect(cam.focus.x).toBeCloseTo(home.focus.x, 2)
+  expect(cam.focus.z).toBeCloseTo(home.focus.z, 2)
+  expect(cam.distance).toBeCloseTo(home.distance, 2)
+})
+
+test.each(SIZES)('Arrange opened during the wide hold comes back to the home view when it ends at %s size', (_, view) => {
+  const cam = camera(view)
+  const shot = openingShot(cam)
+  run(cam, 0.5, shot)
+  cam.holdView()
+  cam.yardZoom()
+  run(cam, 3, shot)
+
+  cam.releaseView()
+  run(cam, 5, shot)
+
+  const home = camera(view)
+  home.lookAt(HOME, true)
+  expect(cam.focus.x).toBeCloseTo(home.focus.x, 2)
+  expect(cam.focus.z).toBeCloseTo(home.focus.z, 2)
+  expect(cam.distance).toBeCloseTo(home.distance, 2)
 })
 
 test.each(SIZES)('the shot ends exactly on the home view at %s size', (_, view) => {

@@ -1,17 +1,19 @@
-import { MeshoptSimplifier } from 'meshoptimizer'
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { FarmBed, FarmOut, FarmPlant } from '../api/types'
+import type { FarmBed, FarmOut, FarmPlant, Stage } from '../api/types'
 import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
 import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor, shelterPlant } from '../world'
-import { finishMaterial, type Finish, hash, rng } from '../world/plants/kit'
+import { finishMaterial, hash, rng } from '../world/plants/kit'
+import { keep } from '../world/shared'
 import { plantModelFile, plantModelReady } from '../world/plantModels'
 import type { PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
+import { letGo } from '../world/shared'
 import { FrostCovers } from './frostCover'
 import { bedOfPot, type CropSpot, cropSpots } from './layout'
 
@@ -38,7 +40,6 @@ const INSIDE = 0.35
 export const BED_TRIANGLES = 60_000
 const FEWEST = 48
 const MOST = 1536
-const MARKER_SCALE = 1.25
 const HIT = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
 
@@ -169,119 +170,173 @@ function cropAt({ x, z, room, yaw }: CropSpot, width: number, { w, h }: Size, ma
   return matrix.compose(at, turn.setFromAxisAngle(UP, yaw), new THREE.Vector3(scale, scale, scale))
 }
 
-// The leafy crops the Shop pictures its beds sown with, one plant to a square.
-const SHOWN: PlantInput[] = ['lettuce', 'kale', 'swiss-chard', 'beetroot'].map((catalogue_key) => ({ catalogue_key, model: null, form: 'bushy_herb' }))
-export const showcaseReady = () => Promise.all(SHOWN.map((plant) => plantModelReady(plant, 'growing')))
-
-// A bed as the Shop pictures it: its frame sown in blocks of one crop each, a quarter of its shorter side a block, with
-// the front row of blocks left bare to show the soil and lattice. Its crops are drawn from shared parts.
-export function bedShowcase(size: Size) {
-  const group = bedGhost(size)
-  const block = Math.max(1, Math.min(size.w, size.h) / 4)
-  const widths = SHOWN.map((plant) => new THREE.Box3().setFromObject(buildPlant(plant, 'growing')).getSize(new THREE.Vector3()))
-  for (let j = 0; j < size.h / block - 1; j++)
-    for (let i = 0; i < size.w / block; i++) {
-      const k = (i + 2 * j) % SHOWN.length
-      const planting = { plant_id: k * 97 + i * 13 + j, x: i * block, y: j * block, w: block, h: block, count: block * block }
-      for (const spot of cropSpots(planting)) {
-        const plant = buildPlant(SHOWN[k], 'growing')
-        plant.applyMatrix4(cropAt(spot, Math.max(widths[k].x, widths[k].z), size, new THREE.Matrix4()))
-        plant.position.y += SOIL_Y
-        group.add(plant)
-      }
-    }
-  return group
-}
-
+// A crop's parts are keyed by the plain finish material each is drawn in, which carries the atlas a form model's leaves
+// are cut out of.
 interface Crop {
-  parts: Map<Finish, THREE.BufferGeometry>
+  parts: Map<THREE.MeshStandardMaterial, THREE.BufferGeometry>
   width: number
 }
 
-// `source` simplified to about `triangles`, keeping its colours where leaf meets fruit or flower.
+// How far each vertex attribute holds the simplifier back: colours where leaf meets fruit or flower, and the edges of
+// the atlas cut-outs.
+const KEEP = { normal: 0.2, color: 1, uv: 1 }
+
+// `source` simplified to about `triangles`, keeping its colours and its leaves' cut-outs.
 function simplified(source: THREE.BufferGeometry, triangles: number) {
   const welded = mergeVertices(source, 1e-5)
   const count = welded.attributes.position.count
-  const attributes = new Float32Array(count * 6)
-  for (let i = 0; i < count; i++) {
-    attributes.set([welded.attributes.normal.getX(i), welded.attributes.normal.getY(i), welded.attributes.normal.getZ(i)], i * 6)
-    attributes.set([welded.attributes.color.getX(i), welded.attributes.color.getY(i), welded.attributes.color.getZ(i)], i * 6 + 3)
-  }
-  const [kept] = MeshoptSimplifier.simplifyWithAttributes(
+  const kept = (['normal', 'color', 'uv'] as const).filter((name) => welded.hasAttribute(name))
+  const weights = kept.flatMap((name) => Array<number>(welded.getAttribute(name).itemSize).fill(KEEP[name]))
+  const attributes = new Float32Array(count * weights.length)
+  for (let i = 0, at = 0; i < count; i++)
+    for (const name of kept) {
+      const attribute = welded.getAttribute(name)
+      for (let k = 0; k < attribute.itemSize; k++) attributes[at++] = attribute.getComponent(i, k)
+    }
+  const [index] = MeshoptSimplifier.simplifyWithAttributes(
     Uint32Array.from(welded.index?.array ?? []),
     Float32Array.from(welded.attributes.position.array),
     3,
     attributes,
-    6,
-    [0.2, 0.2, 0.2, 1, 1, 1],
+    weights.length,
+    weights,
     null,
     Math.min(triangles * 3, welded.index?.count ?? 0),
     1,
     ['ErrorAbsolute'],
   )
-  const [remap, unique] = MeshoptSimplifier.compactMesh(kept)
+  const [remap, unique] = MeshoptSimplifier.compactMesh(index)
   const geometry = new THREE.BufferGeometry()
-  for (const name of ['position', 'normal', 'color']) {
+  for (const name of ['position', ...kept]) {
     const from = welded.getAttribute(name)
-    const out = new Float32Array(unique * 3)
-    remap.forEach((to, index) => {
-      if (to < unique) out.set([from.getX(index), from.getY(index), from.getZ(index)], to * 3)
+    const out = new Float32Array(unique * from.itemSize)
+    remap.forEach((to, at) => {
+      if (to < unique) for (let k = 0; k < from.itemSize; k++) out[to * from.itemSize + k] = from.getComponent(at, k)
     })
-    geometry.setAttribute(name, new THREE.BufferAttribute(out, 3))
+    geometry.setAttribute(name, new THREE.BufferAttribute(out, from.itemSize))
   }
-  return geometry.setIndex(new THREE.BufferAttribute(kept, 1))
+  return geometry.setIndex(new THREE.BufferAttribute(index, 1))
 }
 
-// One plant of a crop at a stage, as one geometry per finish in its own space, simplified to `triangles`.
-function buildCrop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, triangles: number): Crop {
-  const model = buildPlant(plant, plant.stage, foliage)
+// One plant of a crop at a stage, as one geometry per finish and atlas in its own space, simplified to `triangles`.
+function buildCrop(plant: PlantInput, stage: Stage, foliage: ReturnType<typeof foliageFor>, triangles: number): Crop {
+  const model = buildPlant(plant, stage, foliage)
   model.updateMatrixWorld(true)
-  const pieces = new Map<Finish, THREE.BufferGeometry[]>()
+  const pieces = new Map<THREE.MeshStandardMaterial, THREE.BufferGeometry[]>()
   let total = 0
   model.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return
     const [material] = [child.material].flat()
-    const finish: Finish = material.userData.finish ?? 'matte'
+    const atlas = material instanceof THREE.MeshStandardMaterial ? material.map : null
+    const look = finishMaterial(material.userData.finish ?? 'matte', { atlas })
     const shape = new THREE.BufferGeometry()
     for (const name of ['position', 'normal']) shape.setAttribute(name, child.geometry.getAttribute(name).clone())
     const fill = material instanceof THREE.MeshStandardMaterial && !material.vertexColors ? material.color : null
     const color = child.geometry.getAttribute('color')
     shape.setAttribute('color', fill || !color ? coloured(shape, () => fill ?? WHITE).getAttribute('color') : color.clone())
+    if (atlas) shape.setAttribute('uv', child.geometry.getAttribute('uv').clone())
     shape.setIndex(child.geometry.index?.clone() ?? null)
-    pieces.set(finish, [...(pieces.get(finish) ?? []), shape.applyMatrix4(child.matrixWorld)])
+    pieces.set(look, [...(pieces.get(look) ?? []), shape.applyMatrix4(child.matrixWorld)])
     total += (shape.index?.count ?? shape.attributes.position.count) / 3
   })
   const parts = new Map(
-    [...pieces].map(([finish, list]) => {
+    [...pieces].map(([look, list]) => {
       const merged = mergeGeometries(list.map((piece) => (piece.index ? piece : mergeVertices(piece))))
-      return [finish, simplified(merged, Math.max(8, Math.round((triangles * (merged.index?.count ?? 0)) / 3 / total)))]
+      return [look, simplified(merged, Math.max(8, Math.round((triangles * (merged.index?.count ?? 0)) / 3 / total)))]
     }),
   )
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
+  letGo(model)
   return { parts, width: Math.max(size.x, size.z, 0.05) }
 }
 
 // A power of two, so plantings of a size share their simplified crops.
 const shareOf = (plants: number) => 2 ** Math.round(Math.log2(THREE.MathUtils.clamp(BED_TRIANGLES / Math.max(plants, 1), FEWEST, MOST)))
 
+// Every plant of each crop at its spots, merged into one geometry per finish and atlas in the frame of a bed of `size`, at
+// soil level.
+function sow(sown: { crop: Crop; spots: CropSpot[] }[], size: Size) {
+  const lists = new Map<THREE.MeshStandardMaterial, THREE.BufferGeometry[]>()
+  const matrix = new THREE.Matrix4()
+  for (const { crop, spots } of sown)
+    for (const spot of spots) {
+      cropAt(spot, crop.width, size, matrix)
+      for (const [look, geometry] of crop.parts) lists.set(look, [...(lists.get(look) ?? []), geometry.clone().applyMatrix4(matrix)])
+    }
+  return new Map(
+    [...lists].map(([look, list]) => {
+      const merged = mergeGeometries(list)
+      list.forEach((geometry) => geometry.dispose())
+      return [look, merged] as const
+    }),
+  )
+}
+
+// The leafy crops the Shop pictures its beds sown with, one plant to a square.
+const SHOWN: PlantInput[] = ['lettuce', 'kale', 'swiss-chard', 'beetroot'].map((catalogue_key) => ({ catalogue_key, model: null, form: 'bushy_herb' }))
+export const showcaseReady = () => Promise.all(SHOWN.map((plant) => plantModelReady(plant, 'growing')))
+// What a block's plants are sown from, so no two blocks have the same give in their rows.
+const SEED = { crop: 97, column: 13, row: 1 }
+const showcases = new Map<string, Map<THREE.MeshStandardMaterial, THREE.BufferGeometry>>()
+
+// The crops of a bed as the Shop pictures it, sown in blocks of one crop each, a quarter of its shorter side a block,
+// with the front row of blocks left bare to show the soil and lattice. Made once for each size and kept for the page.
+function showcaseCrops(size: Size) {
+  const key = `${size.w}x${size.h}`
+  let found = showcases.get(key)
+  if (!found) {
+    const block = Math.max(1, Math.min(size.w, size.h) / 4)
+    const blocks: { k: number; spots: CropSpot[] }[] = []
+    for (let j = 0; j < size.h / block - 1; j++)
+      for (let i = 0; i < size.w / block; i++) {
+        const k = (i + 2 * j) % SHOWN.length
+        const plant_id = k * SEED.crop + i * SEED.column + j * SEED.row
+        blocks.push({ k, spots: cropSpots({ plant_id, x: i * block, y: j * block, w: block, h: block, count: block * block }) })
+      }
+    const share = shareOf(blocks.reduce((sum, { spots }) => sum + spots.length, 0))
+    const crops = SHOWN.map((plant) => buildCrop(plant, 'growing', 'leaf', share))
+    found = sow(blocks.map(({ k, spots }) => ({ crop: crops[k], spots })), size)
+    for (const { parts } of crops) parts.forEach((geometry) => geometry.dispose())
+    found.forEach(keep)
+    showcases.set(key, found)
+  }
+  return found
+}
+
+// A bed as the Shop pictures it, its frame sown in blocks of leafy crops, drawn from shared parts.
+export function bedShowcase(size: Size) {
+  const group = bedGhost(size)
+  const crops = new THREE.Group()
+  crops.position.y = SOIL_Y
+  for (const [look, geometry] of showcaseCrops(size)) crops.add(new THREE.Mesh(geometry, look))
+  group.add(crops)
+  return group
+}
+
 // The farm's vegetable beds, each the model of its pot: frame, soil and lattice, and every planting as rows of its crop
-// at the stage it was last confirmed. A bed's crops are merged into one mesh per plant finish, so a bed is a handful of
-// draw calls however full. Bodies and crops are kept while the bed, the season and the model files its crops are drawn
-// from are unchanged.
+// at the stage it was last confirmed. A bed's crops are merged into one mesh per plant finish and atlas, so a bed is a
+// handful of draw calls however full. Bodies and crops are kept while the bed, the season and the model files its crops
+// are drawn from are unchanged.
 export class BedModels {
   private readonly moonlight = { value: 0 }
-  private readonly frameMaterial = Object.assign(TINT.clone(), {
-    onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
-      shader.uniforms.uMoonlight = this.moonlight
-      shader.fragmentShader = moonlit(shader.fragmentShader)
-    },
-    customProgramCacheKey: () => 'bed-moonlit',
+  // The frame with its soil, open to the snow, and its twin for a bed under its frost cover, which snow never dusts.
+  private readonly frames = [false, true].map((sheltered) => {
+    const material = Object.assign(TINT.clone(), {
+      onBeforeCompile: (shader: THREE.WebGLProgramParametersWithUniforms) => {
+        shader.uniforms.uMoonlight = this.moonlight
+        shader.fragmentShader = moonlit(shader.fragmentShader)
+      },
+      customProgramCacheKey: () => 'bed-moonlit',
+    })
+    material.userData.sheltered = sheltered
+    return material
   })
   private bodies = new Map<number, { key: string; body: THREE.Group }>()
   private crops = new Map<string, Crop>()
   private usedBodies = new Set<number>()
   private usedCrops = new Set<string>()
   private readonly covers = new FrostCovers()
+  private warmed = false
 
   // The model for a planned pot that is a bed's, or null for any other pot.
   model({ pot, mark }: PlannedPot, farm: FarmOut, season: SeasonNow) {
@@ -292,13 +347,12 @@ export class BedModels {
     const body = this.body(bed, pot.plants, season)
     body.rotation.y = yawOf(decoration.turns)
     const tunnel = { length: Math.max(bed.w, bed.h), span: Math.min(bed.w, bed.h), across: bed.w > bed.h }
-    this.covers.place(pot.id, body, pot.sheltered, { ...tunnel, rim: FRAME_H, soil: SOIL_Y, top: body.userData.top })
+    const covered = (whole: boolean) => (body.userData.frame.material = this.frames[Number(whole)])
+    this.covers.place(pot.id, body, pot.sheltered, { ...tunnel, rim: FRAME_H, soil: SOIL_Y, top: body.userData.top }, covered)
     shelterPlant(body.userData.crops, pot.sheltered)
     group.add(body)
     if (mark) {
-      const marker = buildMarker(mark)
-      marker.scale.setScalar(MARKER_SCALE)
-      marker.position.y = new THREE.Box3().setFromObject(body).max.y + 0.4
+      const marker = buildMarker(mark, new THREE.Box3().setFromObject(body))
       group.add(marker)
       group.userData.marker = marker
     }
@@ -324,27 +378,20 @@ export class BedModels {
     if (kept?.key === key) return kept.body
     if (kept) this.free(kept.body)
     const body = new THREE.Group()
-    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frameMaterial)
+    const frame = new THREE.Mesh(bedFrame(bed.w, bed.h), this.frames[0])
     frame.receiveShadow = true
     shadowChild(frame, outlineOf(frame.geometry))
     frame.name = 'bed-frame'
     frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)
-    const lists = new Map<Finish, THREE.BufferGeometry[]>()
-    const matrix = new THREE.Matrix4()
-    for (const { planting, plant, foliage } of shown) {
-      const crop = this.crop(plant, foliage, share)
-      for (const spot of cropSpots(planting)) {
-        cropAt(spot, crop.width, bed, matrix)
-        for (const [finish, geometry] of crop.parts) lists.set(finish, [...(lists.get(finish) ?? []), geometry.clone().applyMatrix4(matrix)])
-      }
-    }
+    body.userData.frame = frame
+    if (!this.warmed) body.add(this.speck(frame))
     const crops = new THREE.Group()
     crops.position.y = SOIL_Y
     crops.name = 'bed-crops'
-    for (const [finish, list] of lists) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), finishMaterial(finish))
-      list.forEach((geometry) => geometry.dispose())
+    const sown = shown.map(({ planting, plant, foliage }) => ({ crop: this.crop(plant, foliage, share), spots: cropSpots(planting) }))
+    for (const [look, geometry] of sow(sown, bed)) {
+      const mesh = new THREE.Mesh(geometry, finishMaterial(look.userData.finish, { buried: true, atlas: look.map }))
       mesh.receiveShadow = true
       crops.add(mesh)
     }
@@ -355,12 +402,24 @@ export class BedModels {
     return body
   }
 
+  // A speck of the frame in its sheltered finish, drawn once, so the first bed sheltered in snow does not stall a frame
+  // compiling that finish.
+  private speck(frame: THREE.Mesh) {
+    const speck = Object.assign(new THREE.Mesh(frame.geometry, this.frames[1]), { receiveShadow: true, frustumCulled: false })
+    speck.scale.setScalar(1e-4)
+    speck.onAfterRender = () => {
+      this.warmed = true
+      speck.removeFromParent()
+    }
+    return speck
+  }
+
   private crop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, share: number) {
     const key = JSON.stringify([plant.model, plant.form, plant.look, plant.stage, foliage, share, plantModelFile(plant, plant.stage, foliage)])
     this.usedCrops.add(key)
     let crop = this.crops.get(key)
     if (!crop) {
-      crop = buildCrop(plant, foliage, share)
+      crop = buildCrop(plant, plant.stage, foliage, share)
       this.crops.set(key, crop)
     }
     return crop
@@ -392,7 +451,7 @@ export class BedModels {
   dispose() {
     this.bodies.forEach(({ body }) => this.free(body))
     this.crops.forEach((crop) => crop.parts.forEach((geometry) => geometry.dispose()))
-    this.frameMaterial.dispose()
+    this.frames.forEach((material) => material.dispose())
     this.covers.dispose()
     this.bodies.clear()
     this.crops.clear()

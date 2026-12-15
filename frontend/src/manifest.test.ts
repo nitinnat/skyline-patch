@@ -40,3 +40,8 @@ test('the page links the manifest and the home screen icon', () => {
 test('the page paints the loading splash before the app loads', () => {
   expect(page.querySelector('#root')?.textContent?.trim()).toBe('Loading...')
 })
+
+test('the page has no inline script or style, which the content security policy refuses', () => {
+  expect(page.querySelectorAll('style, [style], script:not([src])')).toHaveLength(0)
+  expect(page.querySelector('link[rel="stylesheet"]')?.getAttribute('href')).toBe('/src/boot.css')
+})

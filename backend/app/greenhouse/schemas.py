@@ -7,6 +7,7 @@ from app.catalogue.schemas import Light
 from app.garden.schemas import Variety
 from app.greenhouse.catalogue import TRAY_CELLS
 from app.greenhouse.timing import Phase
+from app.ids import RowId
 from app.models import Category
 
 
@@ -18,11 +19,11 @@ class SowIn(BaseModel):
 
 
 class PotUpIn(BaseModel):
-    pot_id: int
+    pot_id: RowId
 
 
 class PlantOutIn(BaseModel):
-    decoration_id: int
+    decoration_id: RowId
     x: int = Field(ge=0)
     y: int = Field(ge=0)
     w: int = Field(default=1, ge=1, le=16)

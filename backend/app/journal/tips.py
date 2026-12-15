@@ -75,7 +75,7 @@ def care_tip(symptom: Symptom, name: str, profile: CareProfile) -> str:
         case "crispy_edges":
             return (
                 "Crispy edges often mean the soil dried out too far between drinks, or it caught a hot spell. "
-                f"The {name} can struggle above {profile.max_temp_f}F, so water deeply once the top inch is dry."
+                f"The {name} can struggle above {profile.max_temp_f}°F, so water deeply once the top inch is dry."
             )
         case "not_growing" if profile.light == "full_sun":
             return (

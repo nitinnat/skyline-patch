@@ -7,6 +7,7 @@ import type {
   Decoration,
   Furniture,
   Harvests,
+  PhotosPage,
   LandBought,
   Landscaped,
   PickedOut,
@@ -333,6 +334,7 @@ export const demoProfile: CareProfile = {
 
 const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil still wet.' }
 const expectations: Partial<Record<number, string>> = { 2: 'first fruit around July 20' }
+const harvests: Partial<Record<string, 'pick' | 'cut'>> = { tomato: 'pick', basil: 'cut', rosemary: 'cut' }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -344,10 +346,11 @@ export const demoToday: TodayOut = {
     pots: pots.map(({ area_id, plants, ...pot }) => ({
       ...pot,
       rest_reason: restReasons[pot.id] ?? null,
+      next_water_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null
-        const harvest = looks.category === 'fruiting' ? ('pick' as const) : null
+        const harvest = harvests[looks.catalogue_key ?? ''] ?? null
         return {
           ...plant,
           ...looks,
@@ -355,6 +358,7 @@ export const demoToday: TodayOut = {
           expected,
           expected_footing: expected ? ('times' as const) : null,
           harvest,
+          harvest_now: plant.stage === 'seedling' || (harvest === 'pick' && plant.stage !== 'blooming') ? null : harvest,
           harvest_ends: false,
           harvest_months: null,
           deciduous: false,
@@ -373,6 +377,8 @@ export const demoToday: TodayOut = {
       reward_coins: 10,
       status: 'open',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
     {
       id: 3,
@@ -384,6 +390,8 @@ export const demoToday: TodayOut = {
       reward_coins: 15,
       status: 'open',
       check_back: false,
+      cause: 'wind',
+      forecast: 'Gusts of 34 mph today',
     },
     {
       id: 4,
@@ -395,6 +403,8 @@ export const demoToday: TodayOut = {
       reward_coins: 10,
       status: 'open',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
     {
       id: 5,
@@ -406,6 +416,8 @@ export const demoToday: TodayOut = {
       reward_coins: 5,
       status: 'open',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
     {
       id: 2,
@@ -417,6 +429,8 @@ export const demoToday: TodayOut = {
       reward_coins: 10,
       status: 'done',
       check_back: false,
+      cause: null,
+      forecast: null,
     },
   ],
 }
@@ -426,7 +440,7 @@ export const demoCode: PairingCode = { id: 1, code: '482913', expires_in: 300 }
 export const demoPhoneSetup = { url: 'https://garden-laptop.local:5181', fingerprint: 'AB:CD:00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D' }
 
 export const demoDevices: PairedDevice[] = [
-  { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z' },
+  { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z', expired: false },
 ]
 
 export const demoAction: ActionOut = {
@@ -451,6 +465,7 @@ export const demoThread: SymptomOut = {
   check_back_on: '2026-06-18',
   outcome: null,
   outcome_on: null,
+  photo: null,
 }
 
 export const demoJournal: Journal = {
@@ -459,6 +474,7 @@ export const demoJournal: Journal = {
   milestones: [],
   totals: { watered: 12, sheltered: 0, photos: 0, picked: 3 },
   threads: [],
+  waterings: [],
 }
 
 export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
@@ -988,6 +1004,31 @@ export const demoPostcards: Postcard[] = [
 
 const harvested = (profile: ProfileSummary, id: number, name: string, stage: Stage) => ({ ...profile, id, name, variety: null, stage })
 
+const albumPhoto = (id: number, day: string, plant: { id: number; name: string } | null) => ({
+  id,
+  url: `/media/${String(id).repeat(32).slice(0, 32)}.jpg`,
+  thumb_url: `/media/${String(id).repeat(32).slice(0, 32)}.jpg?thumb=1`,
+  day,
+  plant,
+  area: { id: 1, name: 'Front yard' },
+})
+
+// Photos across two months: the Tomato still grows, the Sweet basil was cleared, and one pot photo names no plant.
+export const demoPhotos: PhotosPage = {
+  photos: [
+    albumPhoto(14, '2026-06-12', { id: 2, name: 'Tomato' }),
+    albumPhoto(12, '2026-06-03', null),
+    albumPhoto(9, '2026-05-30', { id: 2, name: 'Tomato' }),
+    albumPhoto(7, '2026-05-02', { id: 9, name: 'Sweet basil' }),
+  ],
+  next_offset: null,
+  plants: [
+    { id: 9, name: 'Sweet basil' },
+    { id: 2, name: 'Tomato' },
+  ],
+  areas: [{ id: 1, name: 'Front yard' }],
+}
+
 // Two years of harvests: a bed of radishes harvested whole and a pot of basil cleared the next year, among plants
 // still growing.
 export const demoHarvests: Harvests = {
@@ -1098,6 +1139,7 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
+  http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
   http.post('/api/farm/home/upgrade', () => HttpResponse.json({ coins: 90, home_level: 1 } satisfies UpgradeHomeOut)),

@@ -1,6 +1,7 @@
 import logging
 from dataclasses import asdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy import delete, func, select, tuple_
@@ -8,8 +9,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
-from app.models import Garden, WeatherDay
-from app.weather.client import FORECAST_DAYS, PAST_DAYS, Current, DayWeather, fetch_current, fetch_daily
+from app.models import Garden, WeatherDay, WeatherHour
+from app.outside import OPEN_METEO
+from app.weather.client import (
+    FORECAST_DAYS, PAST_DAYS, Current, DayWeather, HourWeather, fetch_current, fetch_forecast,
+)
+from app.weather.figures import Coming, coming
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +24,9 @@ REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_
 # The quests and the growth model read this far ahead; only the days ahead read the whole forecast.
 QUEST_DAYS_AHEAD = 3
 OUTLOOK_DAYS = FORECAST_DAYS - 1
+# Hours are kept from the start of today for four days, so tomorrow night is still whole after midnight and
+# through a day of failed fetches.
+HOURLY_FOR = timedelta(days=4)
 
 # Garden id to the earliest next attempt after a failed fetch. Process memory only: a restart allows one attempt.
 retry_at: dict[int, datetime] = {}
@@ -61,8 +69,9 @@ async def stored_days(session: AsyncSession, garden: Garden, since: date, until:
 
 
 async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> None:
+    OPEN_METEO.draw(now)
     try:
-        days = await fetch_daily(garden.latitude, garden.longitude, garden.timezone, http)
+        days, hours = await fetch_forecast(garden.latitude, garden.longitude, garden.timezone, http)
     except httpx.HTTPStatusError as exc:
         failure = f"HTTPStatusError {exc.response.status_code}"
     except (httpx.HTTPError, ValueError, TimeoutError) as exc:
@@ -83,6 +92,11 @@ async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: ht
             index_elements=["garden_id", "day"], set_={name: upsert.excluded[name] for name in REFRESHED}
         )
     )
+    start = datetime.combine(garden_today(garden.timezone, now), time())
+    kept = [asdict(hour) for hour in hours if start <= hour.at < start + HOURLY_FOR]
+    await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
+    if kept:
+        await session.execute(insert(WeatherHour).values([{"garden_id": garden.id, **hour} for hour in kept]))
 
 
 async def get_weather(
@@ -109,6 +123,16 @@ async def get_weather(
     return await stored_days(session, garden, today - timedelta(days=PAST_DAYS), today + timedelta(days=ahead))
 
 
+async def coming_weather(session: AsyncSession, garden: Garden, now: datetime) -> Coming | None:
+    """Reads the hours `get_weather` last stored, so call it after."""
+    rows = await session.execute(
+        select(WeatherHour.at, WeatherHour.temp_f, WeatherHour.gust_mph)
+        .where(WeatherHour.garden_id == garden.id)
+        .order_by(WeatherHour.at)
+    )
+    return coming([HourWeather(*row) for row in rows], now.astimezone(ZoneInfo(garden.timezone)).replace(tzinfo=None))
+
+
 async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, old_timezone: str) -> None:
     """For a garden that moved: a day that is past for either the old place or the new one stays, as the rain that
     fell then is still in the pots. With every future day gone, the next read fetches the new place. The growth
@@ -116,6 +140,7 @@ async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, 
     since = max(garden_today(old_timezone, now), garden_today(garden.timezone, now))
     garden.moved_on = since
     await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= since))
+    await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
     retry_at.pop(garden.id, None)
     current_cache.pop(garden.id, None)
     logger.info("[forget_forecast] garden=%s from=%s", garden.id, since)
@@ -126,6 +151,7 @@ async def current_weather(garden: Garden, now: datetime, http: httpx.AsyncClient
     cached = current_cache.get(garden.id)
     if cached is not None and cached[0] == place and now < cached[2]:
         return cached[1]
+    OPEN_METEO.draw(now)
     try:
         current = await fetch_current(garden.latitude, garden.longitude, garden.timezone, http)
     except httpx.HTTPStatusError as exc:

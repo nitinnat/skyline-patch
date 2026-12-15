@@ -1,17 +1,18 @@
 import * as THREE from 'three'
 import type { FarmOut, WeatherNow } from '../api/types'
-import { bridge, type FurnishMode, type ViewInset } from '../farm/bridge'
+import { bridge, type FurnishMode, type ScreenBox, type ViewInset } from '../farm/bridge'
 import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
 import { walkKeys } from '../farm/farmInput'
-import { approach, eyeFor, FOV, frameGround, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
+import { approach, eyeFor, FOV, frameGround, framePoints, type Ground, groundAt, HERO_TALL, screenOf } from '../farm/follow'
 import { type Direction, directionTo, nextTo, type Point } from '../farm/grid'
 import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
 import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { playLevelBurst, type Stage, type Theatre } from '../world'
+import { lies } from '../world/frost'
 import { reducedMotion } from '../world/motion'
-import { type LightTone, lightTone } from '../world/palette'
+import { type LightTone, lightTone, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { keep } from '../world/shared'
@@ -53,13 +54,13 @@ type InteriorAct = { at: Point } | { pot: number }
 
 const TILT = 0.84
 // How much farther than the floor's depth needs the camera may stand to show the whole floor at once.
-const WHOLE_REACH = 1.7
+const WHOLE_REACH = 1.9
 // How far inside a cover's edge the gardener is kept, in pixels.
 const KEEP_CLEAR = 24
 // How far inside the edge of the uncovered view the way out's arrow sits, in pixels.
 const ARROW_INSET = 28
 const BACKDROP = 0x1b1512
-const HEDGE = { day: new THREE.Color(0x6a9550), dusk: new THREE.Color(0x46573a), night: new THREE.Color(0x141e1a) }
+type Tones = Record<'day' | 'dusk' | 'night', THREE.Color>
 const SNOW = new THREE.Color(0xeef2f5)
 const LABEL_S = 3
 // Taps on anything standing above this height mean the floor in front of it, this far back toward the camera.
@@ -69,10 +70,16 @@ const tinted = new THREE.Color()
 const dulled = new THREE.Color()
 const seen = new THREE.Vector3()
 
-const mixed = (out: THREE.Color, tones: typeof HEDGE, sun: SunPhase | undefined) =>
+const mixed = (out: THREE.Color, tones: Tones, sun: SunPhase | undefined) =>
   sun
     ? out.setRGB(0, 0, 0).add(tinted.copy(tones.day).multiplyScalar(sun.day)).add(tinted.copy(tones.dusk).multiplyScalar(sun.dusk)).add(tinted.copy(tones.night).multiplyScalar(sun.night))
     : out.copy(tones.day)
+
+// The shrubs seen through the windows take the farm's shrub colour for the season, and turn white while snow lies.
+const hedgeTones = (season: SeasonNow): Tones => {
+  const day = worldLook(season.mix).shrub
+  return { day, dusk: day.clone().multiplyScalar(0.62), night: new THREE.Color(0x141e1a) }
+}
 
 // A row of rounded shrubs along the foot of a window, the garden seen through it.
 function hedge(panes: Pane[], material: THREE.Material) {
@@ -93,7 +100,9 @@ function hedge(panes: Pane[], material: THREE.Material) {
     })
   const group = new THREE.Group()
   for (const geometry of shapes) group.add(new THREE.Mesh(geometry, material))
-  return merged(group)
+  const garden = merged(group)
+  garden.name = 'window-garden'
+  return garden
 }
 
 // A soft warm pool of light across the front doorway, brightest on the threshold, fading into the room and out onto
@@ -125,11 +134,13 @@ export class InteriorScene {
   private readonly glows: Glows = {
     shade: keep(new THREE.MeshStandardMaterial({ color: 0xe9d6b4, emissive: 0xffa94d, emissiveIntensity: 0.2, roughness: 0.6, side: THREE.DoubleSide })),
     ember: keep(new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff6a1a, emissiveIntensity: 0, roughness: 0.9 })),
-    flame: keep(new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
+    flame: keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })),
   }
   private readonly sky: SkyBackdrop
   private readonly overhead = { ...CALM }
   private readonly hedgeMaterial = new THREE.MeshBasicMaterial()
+  private readonly hedgeTones: Tones
+  private snowLies = false
   private readonly rainMaterial = new THREE.MeshBasicMaterial({ map: rainOnGlass(), transparent: true, opacity: 0, depthWrite: false })
   private readonly snowMaterial = new THREE.MeshBasicMaterial({ map: snowPast(), transparent: true, opacity: 0, depthWrite: false })
   private readonly room = new THREE.Group()
@@ -196,6 +207,7 @@ export class InteriorScene {
     this.resize.observe(canvas)
     const { plan } = interior
     this.sky = createSky(lightTone(season.mix))
+    this.hedgeTones = hedgeTones(season)
     const shell = buildShell(plan, this.finishes)
     this.walls = shell.seen
     this.glow = doorGlow(plan)
@@ -399,23 +411,28 @@ export class InteriorScene {
   private doorAt() {
     const { outside } = entrance(this.interior.plan)
     const door = this.pixel(seen.set(outside.x + 0.5, 0, outside.y + 0.3).project(this.stage.camera))
-    if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null }
+    const { clear } = this
+    if (this.uncovered(door, ARROW_INSET)) return { ...door, angle: null, clear }
     const { x, y, w, h } = this.within(this.inset)
     const cx = x + w / 2
     const cy = y + h / 2
     const dx = door.x - cx
     const dy = door.y - cy
     const reach = Math.min((w / 2 - ARROW_INSET) / Math.abs(dx), (h / 2 - ARROW_INSET) / Math.abs(dy))
-    return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI) }
+    return { x: cx + dx * reach, y: cy + dy * reach, angle: Math.atan2(dy, dx) * (180 / Math.PI), clear }
+  }
+
+  // The part of the view nothing covers, on screen.
+  private get clear(): ScreenBox {
+    const { left, right, top, bottom } = this.inset
+    const { width, height } = this.view
+    return { left, right: width - right, top, bottom: height - bottom }
   }
 
   // A point on screen, if it is in the part of the view nothing covers, at least `margin` pixels inside it.
   private uncovered(spot: { x: number; y: number } | null, margin = 0) {
-    const { left, right, top, bottom } = this.inset
-    const { width, height } = this.view
-    return spot && spot.x > left + margin && spot.x < width - right - margin && spot.y > top + margin && spot.y < height - bottom - margin
-      ? spot
-      : null
+    const { left, right, top, bottom } = this.clear
+    return spot && spot.x > left + margin && spot.x < right - margin && spot.y > top + margin && spot.y < bottom - margin ? spot : null
   }
 
   private pixel(seen: THREE.Vector3) {
@@ -458,9 +475,17 @@ export class InteriorScene {
     this.placer.drop(commit)
   }
 
+  furnishRefused(id: number) {
+    this.placer.refused(id, this.roomNow())
+  }
+
   setWeather(now: WeatherNow) {
     this.target = lookFor(now)
     this.temperature = now.temperature_f
+  }
+
+  lie(snow: boolean) {
+    this.snowLies = snow
   }
 
   // The camera fits the room to the view as it was first covered after the canvas took its size, and keeps that frame
@@ -468,7 +493,9 @@ export class InteriorScene {
   // would be hidden. A sheet open at the side, such as the Shop or the Shed on a laptop, slides the room clear of it.
   setInset(inset: ViewInset) {
     this.inset = inset
-    this.rest ??= inset
+    if (this.rest) return
+    this.rest = inset
+    this.shot = null
   }
 
   retryHero(farm: FarmOut) {
@@ -580,6 +607,8 @@ export class InteriorScene {
 
   // The floor framed whole, and its depth alone, in a view of one shape. Framing is worked out by trial, and a frame
   // asks for two shapes, the open view's and the resting one's, which change only as the view does: both are kept.
+  // The depth alone runs from the back wall's top to the gardener standing at the front, and no higher, which would
+  // leave a band of nothing above the wall.
   private shots(shape: number) {
     const kept = this.shotsKept.find((shot) => shot.shape === shape)
     if (kept) return kept
@@ -588,7 +617,17 @@ export class InteriorScene {
     const shot = {
       shape,
       whole: frameGround(floor, shape, HERO_TALL, 0.94, FOV, TILT),
-      deep: frameGround({ ...floor, left: middle, right: middle }, shape, HERO_TALL, 0.94, FOV, TILT),
+      deep: framePoints(
+        [
+          { x: middle, y: WALL_TALL, z: floor.top + WALL_TALL * Math.tan(TILT) },
+          { x: middle, z: floor.bottom },
+          { x: middle, y: HERO_TALL, z: floor.bottom },
+        ],
+        shape,
+        0.94,
+        FOV,
+        TILT,
+      ),
     }
     this.shotsKept = [shot, ...this.shotsKept.slice(0, 1)]
     return shot
@@ -663,14 +702,14 @@ export class InteriorScene {
     this.glows.ember.emissiveIntensity = this.fireOn * 1.8 * flicker
     this.glows.flame.opacity = this.fireOn * 0.85
     this.fixtures.flames?.children.forEach((flame, k) => {
-      flame.scale.y = (0.3 + 0.08 * k) * (still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2))
+      flame.scale.y = still ? 1 : 0.85 + 0.15 * Math.sin(this.time * (9 + k * 3.1) + k * 2)
     })
     this.overhead.cloud = this.look.cloud
     this.overhead.fog = this.look.fog
     this.overhead.gloom = this.look.storm * 0.6
     this.sky.tick(dt, sun, this.overhead, windEast(this.look), still)
-    const hedgeColor = mixed(this.hedgeMaterial.color, HEDGE, sun)
-    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), this.look.snow * 0.75)
+    const hedgeColor = mixed(this.hedgeMaterial.color, this.hedgeTones, sun)
+    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), (this.snowLies ? 1 : this.look.snow) * 0.75)
     this.rainMaterial.opacity = Math.min(1, this.look.rain * 1.1)
     this.snowMaterial.opacity = this.look.snow
     if (still) return
@@ -790,6 +829,7 @@ export function startInterior(
       scene.setFarm(next)
     }),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
+    bridge.on('set-ground', (ground) => scene.lie(lies(ground))),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.plants.visit(potId, kind, care)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => potIds.forEach((potId) => scene.plants.visit(potId, kind, care))),
@@ -799,6 +839,7 @@ export function startInterior(
     bridge.on('retry-hero', () => scene.retryHero(latest)),
     bridge.on('set-furnish-mode', (mode) => scene.setFurnishMode(mode)),
     bridge.on('set-arranging', (on) => scene.setArranging(on)),
+    bridge.on('furnish-refused', (id) => scene.furnishRefused(id)),
     bridge.on('walk-out', () => scene.walkOut()),
     bridge.on('act', () => scene.act()),
   ]

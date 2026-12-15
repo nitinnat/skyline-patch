@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.deps import current_garden, get_session
+from app.ids import RowId
 from app.models import Area, Garden, Plant, Pot
 
 LIVE_PLANTS = selectinload(Pot.plants.and_(Plant.removed_at.is_(None))).selectinload(Plant.care_profile)
@@ -11,7 +12,7 @@ POTS = selectinload(Area.pots.and_(Pot.removed_at.is_(None))).options(LIVE_PLANT
 
 
 async def get_area(
-    area_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+    area_id: RowId, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> Area:
     area = await session.scalar(
         select(Area).where(Area.id == area_id, Area.garden_id == garden.id, Area.removed_at.is_(None)).options(POTS)
@@ -22,7 +23,7 @@ async def get_area(
 
 
 async def get_pot(
-    pot_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+    pot_id: RowId, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> Pot:
     pot = await session.scalar(
         select(Pot)
@@ -36,7 +37,7 @@ async def get_pot(
 
 
 async def get_plant(
-    plant_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+    plant_id: RowId, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> Plant:
     plant = await session.scalar(
         select(Plant)

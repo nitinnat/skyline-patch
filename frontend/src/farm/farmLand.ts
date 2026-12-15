@@ -1,14 +1,15 @@
 import * as THREE from 'three'
-import type { FarmOut, Yard } from '../api/types'
+import type { FarmOut, FarmPlant, Yard } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
-import { buildBedPatch, buildCloche, buildMarker, buildPlant, buildPot, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
+import { bellWidth, buildBedPatch, buildCloche, buildMarker, buildPlant, foliageFor, POT_DIMS, shelterPlant, soilHeight } from '../world'
 import { modelArrived } from '../world/plantModels'
 import type { SeasonNow } from '../world/season'
 import { keep } from '../world/shared'
 import { authoredBuilding } from './buildingModels'
 import { cottage, type HomeLook } from './cottage'
-import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING } from './farmModels'
+import { buildingModel, FENCE, gate, type Glow, outlineOf, paint, part, RAILING, TINT } from './farmModels'
+import { potVessel } from './potModels'
 import {
   type FarmPlan,
   footprintScale,
@@ -18,12 +19,15 @@ import {
   type Rail,
 } from './farmPlan'
 import { RIM } from './follow'
+import { buildFleece, gatherUnder } from './fleece'
+import type { Point } from './grid'
+import { signMaker } from './lettering'
 import { meadowGround } from './meadow'
 import { shadowChild, shadowTwin } from './slim'
 import { buildDecal, buildScenery, saleMarker } from './wildLand'
 import { plantTrees } from './woods'
+import { authoredGate, balconyFloor, yardKit } from './yardModels'
 
-const MARKER_SCALE = 1.25
 const POT_FILL = 1.22
 const HIT = keep(new THREE.CylinderGeometry(0.45, 0.45, 1.4, 8))
 const HIDDEN = keep(new THREE.MeshBasicMaterial({ visible: false }))
@@ -50,41 +54,17 @@ export function instanced(geometry: THREE.BufferGeometry, material: THREE.Materi
   return mesh
 }
 
-// Painted boards for names: a pale board with dark, bold lettering, and the face lit from within as the evening
-// glow rises, so it reads by day and by night.
-function signMaker(boards: THREE.MeshStandardMaterial[]) {
-  return (text: string, w: number, h: number) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = Math.round((512 * h) / w)
-    const context = canvas.getContext('2d')
-    if (context) {
-      context.fillStyle = '#fbf3e1'
-      context.fillRect(0, 0, canvas.width, canvas.height)
-      let size = Math.round(canvas.height * 0.68)
-      context.font = `800 ${size}px system-ui, sans-serif`
-      while (context.measureText(text).width > canvas.width * 0.9 && size > 12) {
-        size -= 2
-        context.font = `800 ${size}px system-ui, sans-serif`
-      }
-      context.fillStyle = '#2b1d14'
-      context.textAlign = 'center'
-      context.textBaseline = 'middle'
-      context.fillText(text, canvas.width / 2, canvas.height * 0.54)
-    }
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.anisotropy = 4
-    const board = new THREE.MeshStandardMaterial({
-      map: texture,
-      roughness: 0.9,
-      emissive: 0xffffff,
-      emissiveMap: texture,
-      emissiveIntensity: 0.12,
-    })
-    boards.push(board)
-    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), board)
-  }
+const TILE = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+
+// Flat squares of ground `height` up on `tiles`, each its own shade between the pair.
+export function groundTiles(name: string, tiles: Point[], height: number, [from, to]: [THREE.Color, THREE.Color], material: THREE.Material) {
+  const mesh = instanced(TILE, material, tiles.length, false)
+  mesh.name = `ground-${name}`
+  tiles.forEach(({ x, y }, i) => {
+    mesh.setMatrixAt(i, placed(x + 0.5, height, y + 0.5))
+    mesh.setColorAt(i, shade.copy(from).lerp(to, noise(x, y)))
+  })
+  return mesh
 }
 
 const LIP = 0.06
@@ -136,6 +116,7 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   const land = Object.assign(new THREE.Group(), { name: 'land' })
   const boards: THREE.MeshStandardMaterial[] = []
   const sign = signMaker(boards)
+  const kit = yardKit()
   const { width, depth } = plan
   part(land, new THREE.BoxGeometry(width, 1.2, depth), paint(look.earth, 1), width / 2, -0.61, depth / 2)
   part(land, new THREE.BoxGeometry(width - 4, 1.4, depth - 4), paint(look.bedrock, 1), width / 2, -1.8, depth / 2, false)
@@ -143,8 +124,6 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   const floor = new THREE.PlaneGeometry(right + 2 * RIM, bottom + 2 * RIM).rotateX(-Math.PI / 2)
   part(land, floor, paint(look.grass[0].getHex(), 1), right / 2, -0.03, bottom / 2, false)
 
-  const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-  const heights = { path: 0.008, soil: 0.012 }
   land.add(meadowGround(width, depth, plan.ground.grass, farm.layout.rows, look))
   const beyond = plan.wilds.flatMap(({ ground }) => ground)
   if (beyond.length) {
@@ -152,21 +131,13 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     const bottom = Math.max(...beyond.map(({ y }) => y)) + 1
     land.add(meadowGround(right, bottom, beyond, farm.layout.rows, look))
   }
-  // The walkway round each yard is laid like the paths, so the decking shows the balcony's own size.
-  for (const kind of ['path', 'soil'] as const) {
-    const tiles = kind === 'path' ? [...plan.ground.path, ...plan.ground.yard] : plan.ground.soil
-    const material = new THREE.MeshStandardMaterial({ roughness: 1 })
-    const mesh = instanced(tile, material, tiles.length, false)
-    mesh.name = `ground-${kind}`
-    const [from, to] = look.ground[kind]
-    tiles.forEach(({ x, y }, i) => {
-      mesh.setMatrixAt(i, placed(x + 0.5, heights[kind], y + 0.5))
-      mesh.setColorAt(i, shade.copy(from).lerp(to, noise(x, y)))
-    })
-    land.add(mesh)
-  }
+  // Without the authored walkway, the one round each yard is laid like the path, so the decking shows the balcony's
+  // own size.
+  if (!kit) land.add(groundTiles('yard', plan.ground.yard, 0.008, look.ground.path, new THREE.MeshStandardMaterial({ roughness: 1 })))
+  land.add(groundTiles('soil', plan.ground.soil, 0.012, look.ground.soil, new THREE.MeshStandardMaterial({ roughness: 1 })))
   const balconies = farm.layout.yards.filter(({ kind }) => kind !== 'bed')
-  land.add(decking(balconies, look))
+  if (!kit) land.add(decking(balconies, look))
+  else if (balconies.length) land.add(balconyFloor(kit, balconies, ({ x, y }) => farm.layout.rows[y]?.[x] === 'p'))
   for (const yard of farm.layout.yards.filter(({ kind }) => kind === 'bed')) {
     const edge = paint(0x8f6238)
     const long = new THREE.BoxGeometry(yard.w + 0.12, 0.12, 0.08)
@@ -204,17 +175,20 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
   fence.rails.forEach(({ x, z, along }, i) =>
     [0.3, 0.58].forEach((y, k) => rails.setMatrixAt(i * 2 + k, placed(x, y, z, 1, turned(along)))),
   )
-  const newels = instanced(RAILING.post(), FENCE.material(), railing.posts.length)
+  const rail = kit
+    ? { post: kit.post, postPaint: TINT, foot: 0, span: kit.span, spanPaint: TINT }
+    : { post: RAILING.post(), postPaint: FENCE.material(), foot: 0.4, span: RAILING.span(), spanPaint: RAILING.material }
+  const newels = instanced(rail.post, rail.postPaint, railing.posts.length)
   newels.name = 'railing-post'
-  railing.posts.forEach(({ x, y }, i) => newels.setMatrixAt(i, placed(x + 0.5, 0.4, y + 0.5)))
-  const spans = instanced(RAILING.span(), RAILING.material, railing.rails.length)
+  railing.posts.forEach(({ x, y }, i) => newels.setMatrixAt(i, placed(x + 0.5, rail.foot, y + 0.5)))
+  const spans = instanced(rail.span, rail.spanPaint, railing.rails.length)
   spans.name = 'railing'
   railing.rails.forEach(({ x, z, along }, i) => spans.setMatrixAt(i, placed(x, 0, z, 1, turned(along))))
   const fences = [posts, rails, newels, spans].filter(({ count }) => count)
   land.add(...fences, ...fences.map((mesh) => shadowTwin(mesh, outlineOf(mesh.geometry))))
 
   for (const { x, z, name, side } of plan.gates) {
-    const arch = gate(name, sign, side)
+    const arch = kit ? authoredGate(kit, name, sign, side) : gate(name, sign, side)
     arch.position.set(x, 0, z)
     land.add(arch)
   }
@@ -242,18 +216,72 @@ export function groundShadows(shadows: THREE.InstancedMesh, pots: THREE.Object3D
 export const drawnFrom = (pots: Pick<PlannedPot, 'pot'>[], season: SeasonNow, url: string) =>
   pots.some(({ pot }) => pot.plants.some((plant) => modelArrived(plant, plant.stage, foliageFor(plant, season), url)))
 
+// A lone trailing vine in a long pot has its runners trained along it: until a model lays them that way, it stands in as
+// a cutting for each square of the pot's length, each turned its own way. Every other plant is drawn once, as it is.
+// `reach` is how far from the middle the soil runs, in the plant's own scale.
+function planted(plant: FarmPlant, season: SeasonNow, { w, h }: { w: number; h: number }, lone: boolean, reach: number) {
+  const foliage = foliageFor(plant, season)
+  const count = lone && plant.form === 'trailing_vine' ? Math.round(Math.max(w, h) / Math.min(w, h)) : 1
+  if (count < 2) return buildPlant(plant, plant.stage, foliage)
+  const row = new THREE.Group()
+  for (let k = 0; k < count; k++) {
+    const copy = buildPlant(plant, plant.stage, foliage)
+    const along = ((2 * k + 1) / count - 1) * reach
+    copy.position.set(w > h ? along : 0, 0, w > h ? 0 : along)
+    copy.rotation.y = k * 2.4
+    row.add(copy)
+  }
+  return row
+}
+
+function eachPoint(root: THREE.Object3D, visit: (point: THREE.Vector3) => void) {
+  const point = new THREE.Vector3()
+  root.traverse((mesh) => {
+    if (!(mesh instanceof THREE.Mesh)) return
+    const position = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < position.count; i++) visit(point.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld))
+  })
+}
+
+// The half widths of the ellipse, in the proportions of `vessel`'s box, that holds every point of it: a trough's corners
+// stand outside the ellipse through its sides.
+function holding(vessel: THREE.Object3D) {
+  const { max } = new THREE.Box3().setFromObject(vessel)
+  let reach = 0
+  eachPoint(vessel, ({ x, z }) => (reach = Math.max(reach, Math.hypot(x / max.x, z / max.z))))
+  return [max.x * reach, max.z * reach]
+}
+
+const RISES = [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
+const FACETED = 0.96
+const CLEAR = 0.015
+const EDGE = 0.02
+const FLEECE_ROOM = 0.04
+
+// The bell, at least `rim` wide and in its proportions, that holds every point of `plants` under its glass, `top` being
+// the highest of them: of the heights that do, the one that takes the least glass.
+function bellOver(rim: number[], plants: THREE.Object3D[], top: number) {
+  const points: number[][] = []
+  for (const plant of plants) eachPoint(plant, ({ x, y, z }) => points.push([Math.hypot(x / rim[0], z / rim[1]), y]))
+  const fits = RISES.map((rise) => {
+    const high = top / rise
+    const grow = points.reduce((most, [out, y]) => Math.max(most, out / (bellWidth(y / high) * FACETED)), 1)
+    return { across: [rim[0] * grow, rim[1] * grow] as [number, number], high }
+  })
+  return fits.reduce((best, fit) => (fit.across[0] * fit.high < best.across[0] * best.high ? fit : best))
+}
+
 export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const group = Object.assign(new THREE.Group(), { name: `pot-${pot.id}` })
   const { radius } = POT_DIMS[pot.size]
   const fill = Math.min(POT_FILL, 0.46 / (radius * 1.1))
   const { pot: footprint, plant: grown } = footprintScale(pot)
   const [sx, sy, sz] = footprint.map((share) => share * fill)
-  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : buildPot(pot.size, pot.id, pot.sheltered)
+  const vessel = bed ? buildBedPatch(pot.size, pot.sheltered) : potVessel(pot.size, pot.id, pot.sheltered, [sx, sy, sz])
   const across = radius * 2.5
   if (bed) vessel.scale.set((pot.w * 0.96) / across, 1, (pot.h * 0.96) / across)
   else {
     vessel.name = 'vessel'
-    vessel.scale.set(sx, sy, sz)
     group.userData.shadow = { w: radius * 3 * sx, d: radius * 3 * sz }
   }
   group.add(vessel)
@@ -261,8 +289,9 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
   const spread = bed ? 0.42 : radius * 1.1
   const spots = plantSpots(pot.plants.length)
   const leaves = new THREE.Box3()
-  pot.plants.forEach((plant, i) => {
-    const model = buildPlant(plant, plant.stage, foliageFor(plant, season))
+  const reach = (spread * (bed ? Math.max(pot.w, pot.h) : Math.max(sx, sz))) / grown
+  const plants = pot.plants.map((plant, i) => {
+    const model = planted(plant, season, pot, pot.plants.length === 1, reach)
     model.name = `plant-${plant.catalogue_key}`
     const casters: THREE.Mesh[] = []
     model.traverse((part) => part instanceof THREE.Mesh && part.castShadow && casters.push(part))
@@ -275,26 +304,23 @@ export function potModel({ pot, bed, mark }: PlannedPot, season: SeasonNow) {
     model.userData.stage = plant.stage
     group.add(model)
     leaves.expandByObject(model)
+    return model
   })
   if (pot.sheltered) {
-    const cloche = buildCloche(pot.size)
-    const bell = new THREE.Box3().setFromObject(cloche)
-    const lip = radius * 1.12
-    const rim = bed ? [pot.w * 0.48, pot.h * 0.48] : [lip * sx, lip * sz]
-    const core = (low: number, high: number) => Math.max(-low, high) * 0.72
-    const reach = leaves.isEmpty() ? [0, 0] : [core(leaves.min.x, leaves.max.x), core(leaves.min.z, leaves.max.z)]
+    const inside = [pot.w / 2 - EDGE, pot.h / 2 - EDGE]
     const top = leaves.isEmpty() ? base + 0.3 : leaves.max.y
-    cloche.scale.set(
-      Math.max(rim[0], reach[0]) / bell.max.x,
-      (top + 0.08) / bell.max.y,
-      Math.max(rim[1], reach[1]) / bell.max.z,
-    )
-    group.add(cloche)
+    const bell = bed ? null : bellOver(holding(vessel).map((half) => half + CLEAR), plants, top)
+    if (bell && bell.across.every((half, i) => half <= inside[i])) group.add(buildCloche(pot.size, bell.across, bell.high))
+    else {
+      const { max } = new THREE.Box3().setFromObject(vessel)
+      const fleece = { tie: bed ? inside : [max.x * 1.04, max.z * 1.04], round: pot.w === pot.h, tieAt: max.y - 0.03, half: inside, top: top + FLEECE_ROOM }
+      gatherUnder(fleece, plants)
+      group.add(buildFleece(fleece))
+    }
   }
   if (mark) {
-    const marker = buildMarker(mark)
-    marker.scale.setScalar(MARKER_SCALE)
-    marker.position.y = new THREE.Box3().setFromObject(group).max.y + 0.4
+    const whole = new THREE.Box3().setFromObject(group)
+    const marker = buildMarker(mark, leaves.isEmpty() ? whole : leaves, whole.max.y)
     group.add(marker)
     group.userData.marker = marker
   }

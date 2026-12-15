@@ -26,10 +26,10 @@ async def buy_bed(client, session, key: str = "veg_bed_4x4") -> OwnedDecoration:
     return await session.get(OwnedDecoration, response.json()["decoration"]["id"])
 
 
-async def plant(client, bed: OwnedDecoration, key: str, x=0, y=0, w=1, h=1, start="sow", on=TODAY):
+async def plant(client, bed: OwnedDecoration, key: str, x=0, y=0, w=1, h=1, start="sow", on=TODAY, stage="seedling"):
     return await client.post(
         f"/api/beds/{bed.id}/plantings",
-        json={"catalogue_key": key, "x": x, "y": y, "w": w, "h": h, "start": start, "on": on.isoformat()},
+        json={"catalogue_key": key, "x": x, "y": y, "w": w, "h": h, "start": start, "on": on.isoformat(), "stage": stage},
     )
 
 
@@ -297,7 +297,7 @@ async def test_three_plantings_get_one_water_quest_for_the_whole_bed(client, ses
 
     water = [quest for quest in payload["quests"] if quest["kind"] == "water"]
     assert len(water) == 1 and water[0]["title"] == "Water the Vegetable bed"
-    assert water[0]["reason"] == "The Vegetable bed is due for water. Check the soil first, then water the whole bed."
+    assert water[0]["reason"] == "No watering logged yet. Check the soil first, then water the whole bed."
     assert [quest["kind"] for quest in payload["quests"]] == ["water", "look_in"]
 
 
@@ -413,8 +413,17 @@ def test_with_beds_replaces_a_beds_water_quest_and_leaves_other_quests_alone():
 
     assert kept == [
         drafts[1], drafts[2],
-        QuestDraft(QuestKind.water, 7, 1, "The Kitchen bed is due for water. Check the soil first, then water the whole bed.", 10),
+        QuestDraft(QuestKind.water, 7, 1, "No watering logged yet. Check the soil first, then water the whole bed.", 10),
     ]
+
+
+def test_a_beds_water_reason_says_when_it_was_last_wet_and_how_long_it_goes():
+    [water] = with_beds([], [bed_pot(watered=TODAY - timedelta(days=8))], {7: BedFacts("Kitchen bed")}, {}, TODAY)
+
+    assert water.reason == (
+        "Last watered 8 days ago. In this weather it usually goes about 4 days between waterings. "
+        "Check the soil first, then water the whole bed."
+    )
 
 
 # Setup and Arrange

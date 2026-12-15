@@ -215,6 +215,57 @@ test("the game does not start until the Shop's authored pieces have answered for
   await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
 })
 
+test("the game does not start until the cottage's authored furniture has answered for its models", async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/furniture/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/furniture/armchair.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
+test('the game does not start until the balcony kit has answered for its model', async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/yards/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/yards/balcony.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
+test('the game does not start until the pots have answered for their model', async () => {
+  const { gate, release } = held()
+  vi.mocked(modelFiles.fetch).mockImplementation(async (path) => {
+    if (path.startsWith('models/pots/')) await gate
+    return new Response(null, { status: 404 })
+  })
+  render(app())
+
+  await waitFor(() => expect(vi.mocked(modelFiles.fetch).mock.calls.map(([path]) => path)).toContain('models/pots/pots.glb'))
+  expect(screen.getByText('Loading the farm...')).toBeInTheDocument()
+  expect(startFarm).not.toHaveBeenCalled()
+
+  release()
+
+  await waitFor(() => expect(startFarm).toHaveBeenCalledOnce())
+})
+
 test('a game that fails to load says so, and Try again loads it', async () => {
   loadGame(() => {
     throw new Error('offline')
@@ -233,11 +284,27 @@ test('a game that fails to load says so, and Try again loads it', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 })
 
-test('a scene whose WebGL context is lost says the farm could not load, and Try again starts a new one', async () => {
+test('a scene whose WebGL context is lost waits quietly for it, then shows the farm again when it comes back', async () => {
   await renderFarm()
 
-  act(() => bridge.emit('scene-lost', true))
+  act(() => bridge.emit('scene-context', 'lost'))
+  expect(screen.getByRole('status')).toHaveTextContent('One moment...')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+
+  act(() => bridge.emit('scene-context', 'back'))
+
+  expect(screen.queryByText('One moment...')).not.toBeInTheDocument()
+  expect(startFarm).toHaveBeenCalledOnce()
+})
+
+test('a context that does not come back says the farm could not load, and Try again starts a new scene', async () => {
+  await renderFarm()
+
+  act(() => bridge.emit('scene-context', 'lost'))
+  act(() => bridge.emit('scene-context', 'gone'))
   expect(await screen.findByRole('alert')).toHaveTextContent('The farm could not load.')
+  expect(screen.queryByText('One moment...')).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
   await waitFor(() => expect(startFarm).toHaveBeenCalledTimes(2))
@@ -247,10 +314,10 @@ test('a scene whose WebGL context is lost says the farm could not load, and Try 
 
 test('a lost context that comes back late clears the message by itself', async () => {
   await renderFarm()
-  act(() => bridge.emit('scene-lost', true))
+  act(() => bridge.emit('scene-context', 'gone'))
   await screen.findByRole('alert')
 
-  act(() => bridge.emit('scene-lost', false))
+  act(() => bridge.emit('scene-context', 'back'))
 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(startFarm).toHaveBeenCalledOnce()
@@ -494,13 +561,13 @@ test('standing at a stake opens its land, which reads its level while it is lock
   expect(screen.queryByRole('dialog', { name: 'East Meadow' })).not.toBeInTheDocument()
 })
 
-test('each plot for sale carries its price tag', async () => {
+test('each plot for sale carries a tag, with no price while it is above his level', async () => {
   await renderFarm()
 
   expect(screen.getByText('East Meadow · Level 5')).toBeInTheDocument()
   expect(screen.getByText('South Orchard Corner · Level 10')).toBeInTheDocument()
-  expect(screen.getByText('800')).toBeInTheDocument()
-  expect(screen.getByText('2000')).toBeInTheDocument()
+  expect(screen.queryByText('800')).not.toBeInTheDocument()
+  expect(screen.queryByText('2000')).not.toBeInTheDocument()
 })
 
 test('land he cannot afford yet says how many more coins it needs', async () => {
@@ -659,9 +726,9 @@ test('the shed lists what is owned, with Place for stored and Move and Put away 
 
   expect(screen.getByRole('heading', { name: 'Shed' })).toBeInTheDocument()
   expect(rows('Shed')).toEqual([
-    expect.stringMatching(/^BenchBy the .+MovePut away$/),
     'LanternIn the shedPlace',
     'SofaIn the shed, for the cottagePlace',
+    expect.stringMatching(/^BenchBy the .+MovePut away$/),
   ])
 })
 
@@ -1383,7 +1450,7 @@ async function laptopToday() {
   vi.stubGlobal('innerWidth', 1280)
   cleanups.push(() => vi.unstubAllGlobals())
   const rendered = await renderFarm()
-  await rendered.user.click(await screen.findByRole('button', { name: 'Today, 4 to do' }))
+  await rendered.user.click(await screen.findByRole('button', { name: 'Today, 4 jobs' }))
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()
   return rendered
 }
@@ -1407,7 +1474,7 @@ test('on a laptop Today collapses to its pill while another side panel is open a
   await stand(SHOP)
 
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Today, 4 to do' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Today, 4 jobs' })).toBeInTheDocument()
 
   await user.click(panel('Shop').getByRole('button', { name: 'Close' }))
 
@@ -1419,7 +1486,7 @@ test('on a laptop the collapsed Today pill closes the side panel over it and ope
   await user.click(screen.getByRole('button', { name: 'Weather' }))
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
 
-  await user.click(screen.getByRole('button', { name: 'Today, 4 to do' }))
+  await user.click(screen.getByRole('button', { name: 'Today, 4 jobs' }))
 
   expect(screen.queryByRole('dialog', { name: /Weather/ })).not.toBeInTheDocument()
   expect(screen.getByRole('list', { name: "Today's quests" })).toBeInTheDocument()

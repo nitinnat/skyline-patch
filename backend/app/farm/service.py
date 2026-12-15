@@ -30,6 +30,7 @@ from app.models import (
     Garden,
     LandPlot,
     LandscapeTile,
+    LogAction,
     OwnedDecoration,
     Plant,
     Pot,
@@ -102,7 +103,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     fresh = await fresh_milestones(session, garden, plants, now)
     latest = (
         select(CareLog.action, CareLog.created_at)
-        .where(CareLog.garden_id == garden.id, CareLog.pot_id == Pot.id)
+        .where(CareLog.garden_id == garden.id, CareLog.pot_id == Pot.id, CareLog.action != LogAction.noted)
         .order_by(CareLog.created_at.desc(), CareLog.id.desc())
         .limit(1)
         .lateral()

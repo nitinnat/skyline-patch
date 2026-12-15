@@ -1,28 +1,30 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
 import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { serveTrees } from '../test/trees'
 import { drawnFreed, freedUnder } from '../test/resources'
-import type { Stage } from '../world'
+import { buildPlant, type Stage } from '../world'
 import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
 import { loadTreeModels } from './treeModels'
 import { FarmScene3D, startFarm } from './FarmScene3D'
-import { TREE } from './farmModels'
+import { disposeOwned, TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, type Point, pointOf, visitRoute } from './grid'
 import { FACING, fadesIn } from './heroWalker'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
 import { authoredParts, plantModelReady, textureDecoder } from '../world/plantModels'
-import { buildCloche } from '../world/pots'
+import { KEPT_LOOKS } from '../world/plants/kit'
+import { MODEL_DEFAULTS } from '../world/plants/looks'
+import { sizeMarker } from '../world/pots'
 import { only, type Season } from '../world/season'
 import { SHADOW_ONLY } from '../world/light'
 import { plantedBeds, plantOf, planting } from '../test/beds'
@@ -237,6 +239,22 @@ test('the pot whose sheet is open in Arrange is ringed on the ground until the s
   scene.noteSheet(null)
 
   expect(ringed()).toHaveLength(0)
+})
+
+test('a tap on the sheet\'s pot through the see-through pot in front of it opens the sheet\'s pot', () => {
+  const farm = structuredClone(demoFarm)
+  const [behind, front] = farm.pots
+  Object.assign(front, { tile_x: behind.tile_x, tile_y: behind.tile_y + 1, tiles: [[behind.tile_x, behind.tile_y + 1]] })
+  const { scene, stage } = mount(farm)
+  // The ray meets the pot in front first, then the one behind it.
+  stage.pick = (_x, _y, targets) =>
+    [front.id, behind.id].flatMap((id) => targets.filter(({ userData }) => Number(userData.potId) === id))[0] ?? null
+  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: front.id })
+
+  scene.noteSheet(behind.id)
+  scene.tick(1 / 60)
+
+  expect(scene.thingUnder(400, 300)).toEqual({ kind: 'pot', id: behind.id })
 })
 
 test('a new layout frees everything the old land made for itself and keeps what is shared', () => {
@@ -548,6 +566,26 @@ test.each([
   expect(heard.at(-1)).toBe(yard.area_id)
 })
 
+test('a yard picked before the HUD first says what it covers stays picked once it does', () => {
+  const heard: number[] = []
+  offs.push(bridge.on('yard-focused', (areaId) => heard.push(areaId)))
+  const { scene, stage } = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  scene.frameHome()
+  const yard = demoFarm.layout.yards.find(({ area_id }) => area_id !== heard.at(-1))
+  if (!yard) throw new Error('the farm has one yard')
+  scene.focusYard(yard.area_id)
+  run(scene, 8)
+
+  scene.setInset({ left: 0, right: 0, top: 110, bottom: 160 })
+  run(scene, 8)
+
+  const chosen = mount(structuredClone(demoFarm), 'summer', [390, 844])
+  chosen.scene.setInset({ left: 0, right: 0, top: 110, bottom: 160 })
+  chosen.scene.focusYard(yard.area_id)
+  run(chosen.scene, 8)
+  expect(viewAt(stage).distanceTo(viewAt(chosen.stage))).toBeLessThan(0.05)
+})
+
 test.each([
   ['Overview', (scene: FarmScene3D) => scene.overview()],
   ['Find me', (scene: FarmScene3D) => scene.findHero()],
@@ -719,38 +757,33 @@ test('with reduced motion the splash lands at once, with no walk', () => {
   }
 })
 
-const cloches = (stage: Stage, size: FarmOut['pots'][number]['size']) => {
-  const meshes = (root: THREE.Object3D, among: Set<THREE.BufferGeometry> | null = null) =>
-    everything(root).filter((object) => object instanceof THREE.Mesh && (!among || among.has(object.geometry))).length
-  const cloche = buildCloche(size)
-  return meshes(stage.scene, geometries(cloche)) / meshes(cloche)
-}
+const cloches = (stage: Stage) => everything(stage.scene).filter(({ name }) => name === 'cloche').length
 
 test('a sheltered pot keeps its cloche off until the wave ends, then keeps it on while the refetch is slow', () => {
   const { scene, stage } = mount()
-  const before = cloches(stage, first.size)
+  const before = cloches(stage)
 
   scene.visit(first.id, 'protect', 'sheltered')
   run(scene, 1)
-  expect(cloches(stage, first.size)).toBe(before)
+  expect(cloches(stage)).toBe(before)
   run(scene, 12)
-  expect(cloches(stage, first.size)).toBe(before + 1)
+  expect(cloches(stage)).toBe(before + 1)
 
   const refreshed = structuredClone(demoFarm)
   refreshed.pots[0].sheltered = true
   scene.setFarm(refreshed)
-  expect(cloches(stage, first.size)).toBe(before + 1)
+  expect(cloches(stage)).toBe(before + 1)
 })
 
 test('cancelling the visits shows every answered cloche at once', () => {
   const { scene, stage } = mount()
-  const before = cloches(stage, first.size)
+  const before = cloches(stage)
 
   scene.visit(first.id, 'protect', 'sheltered')
-  expect(cloches(stage, first.size)).toBe(before)
+  expect(cloches(stage)).toBe(before)
   scene.tap(400, 300)
 
-  expect(cloches(stage, first.size)).toBe(before + 1)
+  expect(cloches(stage)).toBe(before + 1)
 })
 
 test('a refresh that takes away the visited pot moves on to the next visit', () => {
@@ -1042,6 +1075,22 @@ test('zooming during a visit keeps the player\'s view after it instead of going 
   expect(before.distanceTo(stage.camera.position)).toBeGreaterThan(1)
 })
 
+test('the scene tells its quest markers how far the view has drawn back, so they are smaller zoomed in than zoomed out', () => {
+  const { scene, stage } = mount()
+  const markers: THREE.Object3D[] = []
+  stage.scene.traverse((part) => part.userData.marker && markers.push(part.userData.marker))
+  const [marker] = markers
+  assert(marker)
+  const drawnTall = (ratio: number) => {
+    for (let k = 0; k < 40; k++) scene.zoomAt(400, 300, ratio)
+    run(scene, 5)
+    sizeMarker(marker, Number(stage.scene.userData.zoom))
+    return new THREE.Box3().setFromObject(marker).getSize(new THREE.Vector3()).y
+  }
+
+  expect(drawnTall(0.8)).toBeLessThan(drawnTall(1.25) * 0.8)
+})
+
 const instanced = (root: THREE.Object3D) =>
   everything(root).filter((object): object is THREE.InstancedMesh => object instanceof THREE.InstancedMesh)
 const drifts = (scene: THREE.Scene) =>
@@ -1150,6 +1199,21 @@ test('a bought pond hovers over a free two by two near the view, lands where it 
   expect(play.mock.calls.filter(([name]) => name === 'place')).toHaveLength(1)
   expect(ghost.parent).toBeNull()
   expect(water()).toHaveLength(1)
+})
+
+test('a decoration placed from inside a building is previewed in the view he walks back out to', () => {
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  const theatre = { canvas, stage: fakeStage, dispose() {} }
+  const season = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
+  const aim = listen('place-aim')
+  const door = pointOf(demoFarm.layout.shop.door)
+  const where = { latitude: 40, longitude: -100, timezone: 'America/Chicago' }
+  const view = { current: { focus: { x: door.x + 0.5, z: door.y + 2 }, distance: 14, inset: { left: 0, right: 0, top: 0, bottom: 0 } } }
+  offs.push(startFarm(theatre, structuredClone(demoFarm), where, { editing: false, placing: { id: 2, at: null, turns: 0 }, season, at: door, view }))
+
+  const [[{ at }]] = aim.mock.calls
+  expect(Math.hypot(at.x - door.x, at.y - door.y)).toBeLessThan(6)
 })
 
 test('a tap moves the ghost to that spot and says whether it fits there; it never walks and never saves', () => {
@@ -1648,6 +1712,21 @@ test('a pot whose species model fails to load is drawn from its form model, load
   expect(redraws()).toBe(1)
   expect(drawn().map((part) => part instanceof THREE.Mesh && part.geometry)).toContain(authored())
 }, 30_000)
+
+test('the plants a redraw replaces are let go of, so their parts can be freed once unused, and the drawn ones never are', () => {
+  const { scene, stage } = mount()
+  const freed = everything(stage.scene)
+    .filter(({ userData }) => userData.plantId !== undefined)
+    .map((plant) => freedUnder(plant))
+
+  scene.setFarm(staged('blooming'))
+  const { form, look } = MODEL_DEFAULTS.basil
+  for (let k = 0; k <= KEPT_LOOKS; k++) disposeOwned(buildPlant({ model: 'basil', form, look: { ...look, height_in: 1 + k / 64 } }, 'growing'))
+
+  const all = new Set(freed.flatMap((set) => [...set]))
+  expect(all.size).toBeGreaterThan(0)
+  expect(drawnFreed(stage.scene, all)).toEqual([])
+})
 
 test('walking onto the cottage door takes him inside instead of opening a panel', () => {
   const { scene } = mount()
@@ -2175,6 +2254,27 @@ test('a round leg of more than a few seconds is walked at the hurried pace', () 
   expect(seconds).toBeLessThan(route.length * 0.16)
 })
 
+test('a round leg too long to hurry over in a few seconds is still walked in them, from the far side of the farm', () => {
+  const { scene } = mount()
+  const [near] = demoFarm.pots
+  const from = { x: 31, y: 2 }
+  scene['walker'].stand(from)
+  const route = visitRoute(demoFarm, blockedTiles(demoFarm), from, near) ?? []
+  const arrived: number[] = []
+  offs.push(bridge.on('round-at', (potId) => arrived.push(potId)))
+  expect(route.length * 0.12).toBeGreaterThan(4)
+
+  scene.stopAt([near.id])
+  let seconds = 0
+  while (!arrived.length && seconds < 30) {
+    scene.tick(1 / 30)
+    seconds += 1 / 30
+  }
+
+  expect(arrived).toEqual([near.id])
+  expect(seconds).toBeLessThan(4)
+})
+
 const reachOf = () => {
   const heard: ({ label: string } | null)[] = []
   offs.push(bridge.on('reach-at', (reach) => heard.push(reach && { label: reach.label })))
@@ -2264,4 +2364,29 @@ test('leaving the farm and coming back draws the authored trees at once, never t
   expect(standing).toContain('tree-broadleaf/1-summer')
   expect(trees(back.stage)).toEqual(standing)
   expect(standing.filter((name) => /trunk|crown|pine-\d|limbs/.test(name))).toEqual([])
+})
+
+test('once a retried balcony kit arrives, the next landscaping lays the farm path and the walkway authored together', async () => {
+  vi.resetModules()
+  const { modelFiles } = await import('../world/modelFiles')
+  const files = { open: false }
+  vi.spyOn(modelFiles, 'fetch').mockImplementation(async (path) =>
+    files.open && path.startsWith('models/yards/') ? new Response(new Uint8Array(readFileSync(`public/${path}`))) : new Response(null, { status: 404 }),
+  )
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const [{ FarmScene3D: Fresh }, { loadYardModels }] = await Promise.all([import('./FarmScene3D'), import('./yardModels')])
+  const stage = fakeStage()
+  const farm = structuredClone(demoFarm)
+  const scene = new Fresh(stage, document.createElement('canvas'), farm, { season: 'summer', progress: 0.5, mix: only('summer') })
+  offs.push(() => scene.dispose())
+  const gravel = (...xs: number[]) => ({ ...farm, landscape: xs.map((x) => ({ x, y: 20, layer: 'ground' as const, kind: 'gravel' })) })
+  await loadYardModels()
+  files.open = true
+  scene.setFarm(gravel(20))
+  await loadYardModels()
+  scene.setFarm(gravel(20, 21))
+
+  expect(stage.scene.getObjectByName('farm-path')).toBeDefined()
+  expect(stage.scene.getObjectByName('balcony-floor')).toBeDefined()
+  expect(stage.scene.getObjectByName('decking')).toBeUndefined()
 })

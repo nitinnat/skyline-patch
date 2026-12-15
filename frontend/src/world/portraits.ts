@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { acquireVisitor, poseVisitor, type VisitorAsset } from './visitorModels'
+import { poseVisitor, type VisitorAsset, visitorAsset } from './visitorModels'
 import { type Body, VISITORS } from './visitors'
 
 const SIZE = 192
@@ -17,20 +17,11 @@ let plates: Promise<Map<string, string>> | undefined
 
 // A small picture of every visitor whose model loaded, drawn once from the same models as on the farm, as image URLs by key.
 export function portraits() {
-  return plates ??= renderPortraits().catch((error: unknown) => {
+  return plates ??= Promise.all(VISITORS.map(({ key }) => visitorAsset(key))).then(drawPortraits).catch((error: unknown) => {
     plates = undefined
     console.warn('[portraits] Could not render the Field guide', error)
     return new Map()
   })
-}
-
-async function renderPortraits() {
-  const leases = VISITORS.map(({ key }) => acquireVisitor(key))
-  try {
-    return drawPortraits(await Promise.all(leases.map(({ ready }) => ready)))
-  } finally {
-    for (const lease of leases) lease.release()
-  }
 }
 
 function drawPortraits(assets: (VisitorAsset | null)[]) {

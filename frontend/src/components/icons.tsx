@@ -61,6 +61,12 @@ export const CheckIcon = (p: IconProps) => (
   </Line>
 )
 
+export const AlertIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 6.5v7M12 17.5v.01" />
+  </Line>
+)
+
 export const ChevronIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M9 5l7 7-7 7" />

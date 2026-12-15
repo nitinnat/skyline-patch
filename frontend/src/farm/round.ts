@@ -27,8 +27,6 @@ const potsOf = (quests: Quest[]) => [...new Set(quests.map(({ pot_id }) => pot_i
 
 const isOpen = ({ status }: Quest) => status === 'open'
 
-export const roundStops = (quests: Quest[]) => potsOf(quests.filter(isOpen)).length
-
 export const asked = (round: Course & { potId: number }) => ahead(round).filter(({ pot_id }) => pot_id === round.potId)
 
 // Which stop he is on or walking to, of every pot in the round.

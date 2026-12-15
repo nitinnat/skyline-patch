@@ -120,8 +120,8 @@ test('snow lies on the farm it falls on, and the same plant drawn in a sheet pic
 test('a plant under cover stays clear of the snow that lies on open plants and still structures beside it', () => {
   const { stage, run } = fakeStage()
   const open = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy'))
-  const fence = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte', false))
-  const covered = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy', false, false, null, true))
+  const fence = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte', { sway: false }))
+  const covered = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('waxy', { sway: false, sheltered: true }))
   stage.scene.add(open, fence, covered)
   const weather = createWeather(stage, BOUNDS)
   weather.lie(true)
@@ -145,6 +145,21 @@ test('a surface that snow dusts keeps its own render hook', () => {
 
   expect(snowOn(floor, stage.scene)).toBeGreaterThan(0.5)
   expect(hook).toHaveBeenCalledOnce()
+  expect(hook.mock.contexts[0]).toBe(floor.material)
   expect(hook.mock.calls[0][1]).toBe(stage.scene)
   weather.dispose()
+})
+
+test('a flake falling right by the camera is drawn no wider than 12 pixels, at any pixel ratio', () => {
+  vi.stubGlobal('devicePixelRatio', 2)
+  const { stage, run } = fakeStage()
+  const weather = createWeather(stage, BOUNDS)
+  weather.set({ condition: 'snow', cloud_cover: 100, precipitation_in: 0.3 })
+  run(2)
+
+  const flakes = stage.scene.getObjectByProperty('type', 'Points')
+  if (!(flakes instanceof THREE.Points) || !(flakes.material instanceof THREE.ShaderMaterial)) throw new Error('no snow')
+  expect(flakes.material.uniforms.uLargest?.value / 2).toBeLessThanOrEqual(12)
+  weather.dispose()
+  vi.unstubAllGlobals()
 })

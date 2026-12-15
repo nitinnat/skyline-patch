@@ -5,6 +5,7 @@ import type { Point } from '../farm/grid'
 import type { InteriorPlan, Opens, Station } from '../interior/plan'
 import type { Fixtures, Glows } from '../interior/registry'
 import { pots, round, wateringCan } from '../interior/shed'
+import { authoredFittings, roomParts } from '../interior/roomModels'
 import { block, CUT, type Finishes } from '../interior/shell'
 import { SEASONS, type Season } from '../world/season'
 import { greenhouseGlass } from './glass'
@@ -119,12 +120,12 @@ function growLight(group: THREE.Group, f: Finishes, glows: Glows, x: number) {
   for (const end of [-0.55, 0.55]) block(group, f.matte, IRON, [0.008, 0.8, 0.008], [x + end, 2.27, BENCH_IN], 0.003)
 }
 
-export function furnishGreenhouse(_level: number, f: Finishes, glows: Glows): Fixtures {
-  const group = new THREE.Group()
+// The frame and glass built in code, while the authored file cannot be had.
+function builtGlazing(f: Finishes, glass: THREE.Material) {
   const frame = new THREE.Group()
   const panes = new THREE.Group()
   const [room] = GREENHOUSE.rooms
-  glasshouse(frame, panes, f.matte, greenhouseGlass(CUT, 0.06), {
+  glasshouse(frame, panes, f.matte, glass, {
     w: room.w + 2 * OUT,
     d: room.h + 2 * OUT,
     knee: CUT,
@@ -140,7 +141,31 @@ export function furnishGreenhouse(_level: number, f: Finishes, glows: Glows): Fi
   for (const part of [frame, panes]) part.position.set(room.w / 2, 0, room.h / 2)
   const glazing = merged(frame)
   glazing.add(...merged(panes).children)
+  return glazing
+}
+
+// The benches, pots, baskets, lamps and the frame and glass over them. They are authored, and built here in code only
+// while the authored file cannot be had.
+export function furnishGreenhouse(_level: number, f: Finishes, glows: Glows): Fixtures {
+  const group = new THREE.Group()
+  const glass = greenhouseGlass(CUT, 0.06)
+  const parts = roomParts('greenhouse')
+  const glazing = parts ? new THREE.Group().add(...authoredFittings(parts, ['Glazing'], f, glows, glass)) : builtGlazing(f, glass)
   glazing.traverse((part) => (part.raycast = () => {}))
+  if (parts) group.add(...authoredFittings(parts, [''], f, glows, glass))
+  else built(group, f, glows)
+  return {
+    group,
+    flames: null,
+    glazing,
+    lamps: [new THREE.Vector3(2.3, 2.3, 2.5), new THREE.Vector3(4.7, 2.3, 2.5)],
+    fire: null,
+    blocked: [...SLOTS.flatMap(({ by }) => by), { x: 0, y: 4 }, { x: 6, y: 4 }],
+    stations: [],
+  }
+}
+
+function built(group: THREE.Group, f: Finishes, glows: Glows) {
   bench(group, f, 3.5, BENCH_IN, 6.6, BENCH_DEEP)
   for (const x of [BENCH_IN, BACK]) bench(group, f, x, 2.7, BENCH_DEEP, 3.3)
   for (const [x, z] of [[1.6, 0.44], [5.1, 0.42]] as const) pots(group, f, [x, 0.27, z], 1.3, 3)
@@ -154,15 +179,6 @@ export function furnishGreenhouse(_level: number, f: Finishes, glows: Glows): Fi
   for (const [x, z] of [[0.55, 0.55], [6.45, 0.55]] as const) basket(group, f, x, z)
   for (const x of [2.3, 4.7]) pendant(group, f, glows, x, 2.5)
   for (const x of [1.85, 5.15]) growLight(group, f, glows, x)
-  return {
-    group,
-    flames: null,
-    glazing,
-    lamps: [new THREE.Vector3(2.3, 2.3, 2.5), new THREE.Vector3(4.7, 2.3, 2.5)],
-    fire: null,
-    blocked: [...SLOTS.flatMap(({ by }) => by), { x: 0, y: 4 }, { x: 6, y: 4 }],
-    stations: [],
-  }
 }
 
 type Shown = (TrayLook & { id: number; names: string[] }) | null

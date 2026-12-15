@@ -21,10 +21,10 @@ export function Keycap({ children }: { children: string }) {
 }
 
 // "E · Okra": the interact key and what it acts on, floating over the thing the gardener faces, kept on screen and
-// below the HUD. The scene says where every frame. The key acts only while the hint is up, and the page leaves the hint
-// out while a sheet is open or the farm is being arranged, so the key never fires under either. A button that a click
-// or a closing sheet left focused gives the keyboard back to the game when the key acts. It follows keyboard steps, so
-// it only fades, and never moves on its own.
+// below the HUD. The scene says where every frame, and a thing panned out of view takes its hint with it. The key acts
+// only while the hint is up, and the page leaves the hint out while a sheet is open or the farm is being arranged, so
+// the key never fires under either. A button that a click or a closing sheet left focused gives the keyboard back to
+// the game when the key acts. It follows keyboard steps, so it only fades, and never moves on its own.
 export function KeyHint() {
   const holder = useRef<HTMLDivElement>(null)
   const [label, setLabel] = useState<string | null>(null)
@@ -33,9 +33,10 @@ export function KeyHint() {
   useEffect(
     () =>
       bridge.on('reach-at', (reach) => {
-        setLabel(reach?.label ?? null)
+        const seen = reach && reach.x >= 0 && reach.x <= window.innerWidth && reach.y >= 0 && reach.y <= window.innerHeight
+        setLabel(seen ? reach.label : null)
         const node = holder.current
-        if (!reach || !node) return
+        if (!seen || !node) return
         setShown(reach.label)
         const half = node.offsetWidth / 2
         const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-bottom')) || 0
@@ -66,10 +67,12 @@ export function KeyHint() {
         'data-shown:opacity-100 [@media(hover:none)]:hidden'
       }
     >
-      <p className="glass flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1 text-sm font-extrabold whitespace-nowrap text-ink">
-        <Keycap>{capOf(key)}</Keycap>
-        {shown}
-      </p>
+      {shown && (
+        <p className="glass flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1 text-sm font-extrabold whitespace-nowrap text-ink">
+          <Keycap>{capOf(key)}</Keycap>
+          {shown}
+        </p>
+      )}
     </div>,
     document.body,
   )

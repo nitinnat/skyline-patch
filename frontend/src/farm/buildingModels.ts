@@ -3,19 +3,20 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelFiles } from '../world/modelFiles'
 import { floats } from '../world/plantModels'
+import { keep } from '../world/shared'
 import { type Glow, type Sign, TINT } from './farmModels'
 import { shadowChild } from './slim'
 
 // The buildings authored in Blender by `assets/buildings/rebuild.sh`, each a file under `models/buildings`.
-const AUTHORED = ['shed', 'shop', 'cottage']
+const AUTHORED = ['shed', 'shop', 'cottage', 'greenhouse']
 
 // The parts of a model that light up in the evening, each named for the node it is in.
-const LIT = ['Window', 'Lamp', 'Lantern'] as const
+export const LIT = ['Window', 'Lamp', 'Lantern'] as const
 
 // A building as its file names it: the painted `Body`, the plain `Shadow` hull it casts its shadow from, every part by
-// its node's name (those two, its lit glass and the cottage's upgrades), the `Sign` plate its name is painted over and
-// the `Light` its lamp throws.
-interface Asset {
+// its node's name (those two, its lit glass, the cottage's upgrades, the greenhouse's clear `Glass` and its seed `Tray`),
+// the `Sign` plate its name is painted over and the `Light` its lamp throws.
+export interface BuildingAsset {
   body: THREE.BufferGeometry
   shadow: THREE.BufferGeometry
   parts: Map<string, THREE.BufferGeometry>
@@ -24,8 +25,11 @@ interface Asset {
 }
 
 const LAMP = { peak: 9, reach: 9 }
+// A building's painted body, in the finish of the farm's small parts, with snow lying deep on its roof.
+export const PAINTED = keep(TINT.clone())
+PAINTED.userData.buried = true
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-const assets = new Map<string, Asset>()
+const assets = new Map<string, BuildingAsset>()
 const loading = new Map<string, Promise<void>>()
 
 // The parts of an authored model file by the name of the node each hangs under, unnamed, in the model's own space, and
@@ -50,7 +54,39 @@ export async function modelParts(file: string) {
   return { scene, parts }
 }
 
-async function fetchAsset(name: string): Promise<Asset | null> {
+// The models under `folder` by key, each read once with its parts kept for the page. A file with no parts or that
+// cannot be had is warned of under `tag` and asked for again by the next `ready`.
+export function partsLoader<K extends string>(folder: string, tag: string) {
+  const models = new Map<K, Map<string, THREE.BufferGeometry>>()
+  const loading = new Map<K, Promise<void>>()
+
+  async function fetchModel(key: K) {
+    try {
+      const found = await modelParts(`${folder}/${key}.glb`)
+      if (found?.parts.size) {
+        for (const geometry of found.parts.values()) keep(geometry)
+        models.set(key, found.parts)
+      }
+    } catch (error) {
+      console.warn(`[${tag}] Could not load ${key}`, error)
+    }
+    if (!models.has(key)) loading.delete(key)
+  }
+
+  return {
+    parts: (key: K) => models.get(key),
+    ready(key: K) {
+      let found = loading.get(key)
+      if (!found) {
+        found = fetchModel(key)
+        loading.set(key, found)
+      }
+      return found
+    },
+  }
+}
+
+async function fetchAsset(name: string): Promise<BuildingAsset | null> {
   const file = `models/buildings/${name}.glb`
   const found = await modelParts(file)
   if (!found) return null
@@ -102,9 +138,9 @@ export function buildingAsset(name: string) {
 
 // A building drawn from its parts: the painted body casting its shadow from the plain hull, its glass lit in the
 // evening, its windows by `windows`, and its lamp's light thrown from `light`.
-export function assembleBuilding({ body, shadow, parts, light }: Pick<Asset, 'body' | 'shadow' | 'parts' | 'light'>, glow: Glow, windows = glow.window) {
+export function assembleBuilding({ body, shadow, parts, light }: Pick<BuildingAsset, 'body' | 'shadow' | 'parts' | 'light'>, glow: Glow, windows = glow.window) {
   const group = new THREE.Group()
-  const painted = new THREE.Mesh(body, TINT)
+  const painted = new THREE.Mesh(body, PAINTED)
   shadowChild(painted, shadow)
   const lit = { Window: windows, Lamp: glow.lamp, Lantern: glow.lantern }
   group.add(painted, ...LIT.flatMap((role) => {

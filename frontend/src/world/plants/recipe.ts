@@ -2,7 +2,7 @@ import type * as THREE from 'three'
 import type { Stage } from '../../api/types'
 import type { PlantLook } from '../types'
 import { FOLIAGE } from '../palette'
-import { Builder, hash, meshes, type Rand, rng } from './kit'
+import { Builder, hash, meshes, partsCache, type Rand, rng } from './kit'
 import type { Foliage } from './seasonal'
 import { blendHex, fruitColor, plantSize, STAGE_STYLE, type StageStyle } from './stage'
 
@@ -57,17 +57,14 @@ export function context(look: PlantLook, stage: Stage, seed: string, foliage: Fo
   }
 }
 
-const built = new Map<string, ReturnType<Builder['geometries']>>()
+const built = partsCache()
 
 export function make(recipe: Recipe, look: PlantLook, stage: Stage, key: string, foliage: Foliage): THREE.Group {
-  const id = `${key}|${stage}|${foliage}|${JSON.stringify(look)}`
-  let parts = built.get(id)
-  if (!parts) {
+  const parts = built(`${key}|${stage}|${foliage}|${JSON.stringify(look)}`, () => {
     const b = new Builder(STAGE_STYLE[stage].fade)
     recipe(b, context(look, stage, key, foliage))
-    parts = b.geometries()
-    built.set(id, parts)
-  }
+    return b.geometries()
+  })
   const group = meshes(parts)
   if (stage === 'seedling') group.scale.setScalar(1.5)
   return group

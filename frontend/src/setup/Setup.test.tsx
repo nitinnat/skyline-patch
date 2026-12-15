@@ -326,6 +326,21 @@ test('a room takes its plants from the catalogue in Setup, since it is not a yar
   expect(planted).toHaveBeenCalledWith('3', { items: [{ catalogue_key: 'tulsi', stage: 'growing', size: 'M', count: 1 }] })
 })
 
+test('a long pasted place or plant search stops at 100 characters', async () => {
+  serveGarden().areas.push({ id: 3, name: 'Living room', width_ft: 8, depth_ft: 6, sun: 'W', rain_reaches: false, kind: 'indoor', room: 'living', pots: [] })
+  const user = renderSetup()
+
+  await user.click(await screen.findByRole('button', { name: 'Edit garden' }))
+  await user.click(screen.getByLabelText('Nearest town or city'))
+  await user.paste('x'.repeat(150))
+  expect(screen.getByLabelText('Nearest town or city')).toHaveValue('x'.repeat(100))
+
+  await user.click(await screen.findByRole('button', { name: 'Add plants to Living room' }))
+  await user.click(screen.getByRole('searchbox', { name: 'Search plants' }))
+  await user.paste('x'.repeat(150))
+  expect(screen.getByRole('searchbox', { name: 'Search plants' })).toHaveValue('x'.repeat(100))
+})
+
 test('removing an area says its history stays', async () => {
   const garden = serveGarden()
   const deleted = vi.fn()

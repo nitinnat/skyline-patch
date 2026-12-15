@@ -53,6 +53,8 @@ class CareThread(BaseModel):
     check_back_on: date
     outcome: Outcome | None = None
     outcome_on: date | None = None
+    # A photo of the plant from the day the thread began, to look back on when the game checks back.
+    photo: JournalPhoto | None = None
 
 
 class SymptomIn(BaseModel):
@@ -83,3 +85,4 @@ class JournalOut(BaseModel):
     milestones: list[Milestone]
     totals: CareTotals
     threads: list[CareThread]
+    waterings: list[date]

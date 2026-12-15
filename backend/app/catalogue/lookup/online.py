@@ -1,4 +1,3 @@
-import logging
 import re
 from urllib.parse import quote
 
@@ -6,8 +5,6 @@ import httpx
 from pydantic import BaseModel, Field
 
 from app.outside import fetch
-
-logger = logging.getLogger(__name__)
 
 INATURALIST_URL = "https://api.inaturalist.org/v1/taxa/autocomplete"
 WIKIPEDIA_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/"
@@ -59,14 +56,11 @@ async def search_online(q: str, client: httpx.AsyncClient) -> list[Candidate]:
 
 async def fetch_summary(scientific_name: str, client: httpx.AsyncClient) -> str | None:
     """The first two sentences of the species' Wikipedia summary, cut to MAX_NOTES characters, or None when there is
-    none or it cannot be had. The name is one path segment, so it cannot reach another page."""
-    try:
-        summary = Summary.model_validate_json(
-            await fetch(client, WIKIPEDIA_URL + quote(scientific_name.replace(" ", "_"), safe=""), FETCH_SECONDS)
-        )
-    except (httpx.HTTPError, ValueError, TimeoutError) as exc:
-        logger.warning("[fetch_summary] Wikipedia failed with %s", type(exc).__name__)
-        return None
+    none. Raises as `fetch` does, and ValueError when Wikipedia's answer is not a summary. The name is one path
+    segment, so it cannot reach another page."""
+    summary = Summary.model_validate_json(
+        await fetch(client, WIKIPEDIA_URL + quote(scientific_name.replace(" ", "_"), safe=""), FETCH_SECONDS)
+    )
     if summary.type != "standard" or not summary.extract.strip():
         return None
     notes = " ".join(SENTENCE_END.split(summary.extract.strip())[:2])

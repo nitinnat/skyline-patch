@@ -1,14 +1,19 @@
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { createLogger } from 'vite'
 import { defineConfig } from 'vitest/config'
 import { ingress } from './server/ingress'
 import { plantModels } from './server/plantModels'
+import { redactQueries } from './server/redact'
 
 // Beside this file, wherever the build is started from.
 const PLANT_MODELS = fileURLToPath(new URL('public/models/plants', import.meta.url))
 
 export default defineConfig({
+  // Not VITE_-prefixed, which would hand the path to the browser in import.meta.env.
+  cacheDir: process.env.FRONTEND_CACHE_DIR,
+  customLogger: redactQueries(createLogger()),
   plugins: [react(), tailwindcss(), ingress({ laptopPort: 5173, networkPort: 5174, dir: '/secrets' }), plantModels(PLANT_MODELS)],
   build: {
     // three.js is one large chunk that only the 3D views load, and the app shell is over the default limit too.

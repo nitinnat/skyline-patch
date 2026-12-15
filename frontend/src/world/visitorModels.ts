@@ -1,4 +1,4 @@
-import { Material, Mesh, type Object3D, Texture } from 'three'
+import type { Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { modelFiles } from './modelFiles'
@@ -14,15 +14,11 @@ export interface VisitorModel {
 
 export interface VisitorAsset {
   create: () => VisitorModel
-  dispose: () => void
 }
 
-interface Entry {
-  ready: Promise<VisitorAsset | null>
-  readers: number
-}
-
-const cache = new Map<string, Entry>()
+// Kept for the page, as the trees and buildings are, so walking out of a room asks for nothing again. One that could
+// not be loaded is asked for again by the next reader.
+const assets = new Map<string, Promise<VisitorAsset | null>>()
 
 async function load(key: string): Promise<VisitorAsset | null> {
   try {
@@ -38,25 +34,6 @@ async function load(key: string): Promise<VisitorAsset | null> {
         })
         return { body, wings }
       },
-      dispose() {
-        const geometries = new Set<Mesh['geometry']>()
-        const materials = new Set<Material>()
-        const textures = new Set<Texture>()
-        scene.traverse((part) => {
-          if (!(part instanceof Mesh)) return
-          geometries.add(part.geometry)
-          for (const material of [part.material].flat()) materials.add(material)
-        })
-        for (const material of materials) {
-          for (const value of Object.values(material)) if (value instanceof Texture) textures.add(value)
-          material.dispose()
-        }
-        for (const texture of textures) {
-          if (typeof ImageBitmap !== 'undefined' && texture.image instanceof ImageBitmap) texture.image.close()
-          texture.dispose()
-        }
-        for (const geometry of geometries) geometry.dispose()
-      },
     }
   } catch (error) {
     console.warn(`[visitorModels] Could not load ${key}`, error)
@@ -64,21 +41,16 @@ async function load(key: string): Promise<VisitorAsset | null> {
   }
 }
 
-export function acquireVisitor(key: string) {
-  const entry = cache.get(key) ?? { ready: load(key), readers: 0 }
-  cache.set(key, entry)
-  entry.readers++
-  let released = false
-  return {
-    ready: entry.ready,
-    release() {
-      if (released) return
-      released = true
-      if (--entry.readers > 0) return
-      cache.delete(key)
-      void entry.ready.then((asset) => asset?.dispose())
-    },
+export function visitorAsset(key: string) {
+  let found = assets.get(key)
+  if (!found) {
+    found = load(key).then((asset) => {
+      if (!asset) assets.delete(key)
+      return asset
+    })
+    assets.set(key, found)
   }
+  return found
 }
 
 export function poseVisitor(wings: Object3D[], body: Body, flap: number, spread: number) {

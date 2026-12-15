@@ -4,7 +4,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from app.beds.router import router as beds_router
 from app.catalogue.router import router as catalogue_router
 from app.config import settings
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.deps import get_now, get_session
 from app.farm.router import router as farm_router
 from app.farm.service import reconcile_every_garden
@@ -28,6 +30,7 @@ from app.postcards.router import router as postcards_router
 from app.profiles.router import router as profiles_router
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
+from app.schema import SchemaGate, ensure_schema
 from app.weather.router import router as weather_router
 
 
@@ -66,12 +69,14 @@ async def keep_tls_current() -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.ingress_secret = renew_tls()
     renewing = asyncio.create_task(keep_tls_current())
-    async with SessionLocal() as session:
-        await reconcile_every_garden(session)
-        gardens = (await session.scalars(select(Garden.id).order_by(Garden.id))).all()
-        if len(gardens) > 1:
-            logger.warning("[gardens] %s gardens exist (ids %s); the game uses garden %s", len(gardens), gardens,
-                           gardens[0])
+    app.state.schema_refusal = await ensure_schema(engine)
+    if app.state.schema_refusal is None:
+        async with SessionLocal() as session:
+            await reconcile_every_garden(session)
+            gardens = (await session.scalars(select(Garden.id).order_by(Garden.id))).all()
+            if len(gardens) > 1:
+                logger.warning("[gardens] %s gardens exist (ids %s); the game uses garden %s", len(gardens), gardens,
+                               gardens[0])
     async with httpx.AsyncClient() as http:
         app.state.http = http
         yield
@@ -81,8 +86,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Garden", lifespan=lifespan)
 # Until start-up has made the secret, nothing counts as the laptop.
 app.state.ingress_secret = None
+app.state.schema_refusal = None
 app.state.sessions = SessionLocal
 app.state.clock = get_now
+app.add_middleware(SchemaGate)
 app.add_middleware(LimitBody)
 app.add_middleware(Admission)
 
@@ -90,6 +97,14 @@ for router in (garden_router, profiles_router, quests_router, farm_router, catal
                pairing_router, journal_router, postcards_router, greenhouse_router, beds_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def refuse_without_echo(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """The default reply echoes each refused value, which can be private text, and a lone surrogate in it cannot
+    be encoded at all."""
+    detail = [{"type": error["type"], "loc": error["loc"], "msg": error["msg"]} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.get("/api/health")

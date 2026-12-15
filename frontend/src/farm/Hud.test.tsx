@@ -97,6 +97,14 @@ test('the weather sheet lists the six days ahead, each with its high and low and
   expect(screen.queryByText('The real forecast, not the chosen sky')).not.toBeInTheDocument()
 })
 
+test('a low of 40.5°F reads 41° on the days ahead, as the Shelter quest for that night quotes it', async () => {
+  const tomorrow = { ...demoOutlook.days[0], temp_min_f: 40.5 }
+  server.use(http.get('/api/outlook', () => HttpResponse.json({ week: [], days: [tomorrow] })))
+  render(sheet('live'))
+
+  expect(await daysAhead()).toEqual(['TomorrowHigh 86°low 41°'])
+})
+
 test('what holds every day ahead is said once above the days, and no day repeats it', async () => {
   render(sheet('live'))
 
@@ -146,13 +154,27 @@ test("under a chosen sky today's real figures stay, said to be the real weather 
   const row = (label: string) => within(today).getByText(label).nextSibling?.textContent
 
   expect(today).toHaveAccessibleDescription('The real weather, not the chosen sky')
-  expect([row('Wind'), row('Temperature'), row('Rain'), row('Gusts')]).toEqual([
+  expect([row('Wind now'), row('Forecast high and low'), row('Forecast rain'), row('Forecast gusts')]).toEqual([
     '8 mph',
     'High 84°F, low 58°F',
     '0.00 in',
     '34 mph',
   ])
   expect(within(today).getByText('Windy today')).toBeInTheDocument()
+})
+
+test('the live weather sheet says the wind is a reading now and the other figures are the forecast', () => {
+  render(sheet('live'))
+  const today = screen.getByRole('region', { name: 'Today' })
+
+  expect(today).toHaveAccessibleDescription('The real weather')
+  expect(within(today).getAllByRole('term').map((term) => term.textContent)).toEqual([
+    'Wind now',
+    'Forecast high and low',
+    'Forecast rain',
+    'Forecast gusts',
+    'Season',
+  ])
 })
 
 test('the sky tiles say they only change how the farm looks, and the quests follow the real weather', () => {
@@ -174,6 +196,7 @@ test('a chosen sky is marked as a preview with a way back to the live weather, w
 
   await user.click(screen.getByRole('button', { name: 'Back to live weather' }))
   expect(onChoose).toHaveBeenCalledWith('live')
+  expect(screen.getByRole('button', { name: /^Live weather/ })).toHaveFocus()
 
   rerender(sheet('live'))
   expect(screen.queryByText(/Sky preview/)).not.toBeInTheDocument()

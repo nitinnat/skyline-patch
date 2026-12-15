@@ -19,6 +19,7 @@ from app.quests.photos import photo_url
 logger = logging.getLogger(__name__)
 
 WATERINGS = (50, 100)
+RECENT_WATERINGS = 10
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
 MOVES = (LogAction.sheltered, LogAction.unsheltered)
 CELEBRATED = ("first_flower", "first_fruit", "first_harvest")
@@ -32,6 +33,7 @@ class Story:
     milestones: list[Milestone]
     totals: CareTotals
     threads: list[CareThread]
+    waterings: list[date]
 
 
 @dataclass(frozen=True)
@@ -78,13 +80,14 @@ def tell(
     stages = [log for log in logs if log.action in STAGE_LOGS]
     stage = stage_before(stages[0].action, Stage(stages[0].note)) if stages else plant.stage
     reached = {stage}
-    photos, milestones, shelter, threads = [], [], [], []
+    photos, milestones, shelter, threads, waterings = [], [], [], [], []
     watered, picked = earlier.watered, earlier.picked
     for log in logs:
         day = log.created_at.astimezone(zone).date()
         match log.action:
             case LogAction.watered:
                 watered += 1
+                waterings.append(day)
                 if watered == 1:
                     milestones.append(Milestone(kind="first_watered", day=day))
                 if watered in WATERINGS:
@@ -110,6 +113,8 @@ def tell(
                 threads and threads[-1].outcome is None
             ):
                 threads[-1].outcome, threads[-1].outcome_on = OUTCOMES[log.action], day
+    for thread in threads:
+        thread.photo = next((photo for photo in reversed(photos) if photo.day == thread.noticed_on), None)
     since = earlier.since or (logs[0].created_at.astimezone(zone).date() if logs else None)
     # No frost before the first move can have been spent under shelter, and there may be years of them.
     if shelter and (frost := frost_night(shelter, (day for day in frosts if shelter[0][0] <= day <= today))):
@@ -119,7 +124,7 @@ def tell(
     milestones.sort(key=lambda milestone: milestone.day)
     totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos),
                         picked=picked)
-    return Story(since, photos, milestones, totals, threads)
+    return Story(since, photos, milestones, totals, threads, list(reversed(waterings[-RECENT_WATERINGS:])))
 
 
 # A log is a plant's when it names the plant, or names no plant and was made on its pot since the plant arrived: a

@@ -1,12 +1,13 @@
 import asyncio
 import re
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from sqlalchemy import update
 from starlette.datastructures import MutableHeaders
-from python_multipart.multipart import parse_options_header
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.models import PairedDevice
 from app.pairing.access import (
     COOKIE,
     INGRESS_HEADER,
@@ -16,6 +17,7 @@ from app.pairing.access import (
     cross_site,
     from_laptop,
     paired_device,
+    set_device_cookie,
 )
 from app.quests.photos import MAX_PHOTO_BYTES
 
@@ -27,8 +29,10 @@ PLAIN_GETS = {"/api/health", "/api/pairing/phone.svg", "/api/pairing/ca.crt", "/
 # The game's own fetches send this header. A page on another site cannot add it without a CORS preflight, which
 # nothing here answers, and a link or form cannot add it at all, so no navigation can trigger a write or a sync.
 REQUEST_HEADER = "x-garden-request"
-PHOTO_UPLOAD = re.compile(r"^/api/pots/[^/]+/photo$")
-MAX_BODY_BYTES = MAX_PHOTO_BYTES + 64 * 1024
+UPLOADS = re.compile(r"^/api/((pots|plants)/[^/]+/photo|postcards)$")
+MAX_UPLOAD_BYTES = MAX_PHOTO_BYTES + 64 * 1024
+# The largest JSON body is a landscaping stroke of MAX_SPOTS spots, about 40 bytes each: some 330 KB.
+MAX_JSON_BYTES = 512 * 1024
 MAX_PAIRING_BYTES = 1024
 UPLOADS_AT_ONCE = 2
 UPLOAD_SECONDS = 60
@@ -65,6 +69,8 @@ class Admission:
             return await refuse(scope, receive, send, 405, "Method not allowed.")
         access = Access.local if local else await device_access(request)
         scope.setdefault("state", {})["access"] = access
+        if access is Access.none and COOKIE in request.cookies:
+            send = forgetting(send)
         if path.startswith(PRIVATE) and not path.startswith(OPEN) and access is Access.none:
             return await refuse(scope, receive, send, 401, "Pair this device first.")
         if not path.startswith(PRIVATE):
@@ -78,6 +84,20 @@ class Admission:
         await self.app(scope, receive, private)
 
 
+def forgetting(send: Send) -> Send:
+    """A refused device's 401 deletes its cookie, so the browser stops sending a token that will not be let in.
+    Only the 401: a pairing answers 201 and sets the new cookie, which a deletion after it would undo."""
+    deleted = Response()
+    set_device_cookie(deleted, "", 0)
+
+    async def send_forgetting(message: Message) -> None:
+        if message["type"] == "http.response.start" and message["status"] == 401:
+            MutableHeaders(scope=message).append("set-cookie", deleted.headers["set-cookie"])
+        await send(message)
+
+    return send_forgetting
+
+
 async def device_access(request: Request) -> Access:
     token = request.cookies.get(COOKIE)
     if token is None:
@@ -88,17 +108,19 @@ async def device_access(request: Request) -> Access:
         if device is None:
             return Access.none
         if now - device.last_seen >= SEEN_EVERY:
-            device.last_seen = now
+            # The laptop may remove the device after the read: the update then matches no row, and it is refused.
+            seen = await session.execute(update(PairedDevice).where(PairedDevice.id == device.id).values(last_seen=now))
             await session.commit()
+            if seen.rowcount == 0:
+                return Access.none
     return Access.paired
 
 
 class LimitBody:
-    """Caps a body before it is parsed or spooled to disk, whether or not it states its length: small for pairing,
-    a photo's worth elsewhere. A body must arrive within BODY_SECONDS; an upload, which is the photo route or any
-    multipart body as the form parser itself recognises one, gets UPLOAD_SECONDS and one of a few slots. Pairing is
-    open to a device that is not paired, so it never counts as an upload, whatever it says it sends. Raising
-    HTTPException from `receive` lets FastAPI answer it, where any other error becomes a 400."""
+    """Caps a body before it is parsed or spooled to disk, whether or not it states its length: a photo's worth for
+    the photo and postcard uploads, far less for every other body, and less still for pairing, which is open to a
+    device that is not paired. A body must arrive within BODY_SECONDS; an upload gets UPLOAD_SECONDS and one of a
+    few slots. Raising HTTPException from `receive` lets FastAPI answer it, where any other error becomes a 400."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -107,15 +129,14 @@ class LimitBody:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        headers = dict(scope["headers"])
-        pairing = scope["path"].startswith(PAIRING)
-        limit = MAX_PAIRING_BYTES if pairing else MAX_BODY_BYTES
-        length = headers.get(b"content-length")
+        path = scope["path"]
+        upload = UPLOADS.match(path)
+        limit = MAX_UPLOAD_BYTES if upload else MAX_PAIRING_BYTES if path.startswith(PAIRING) else MAX_JSON_BYTES
+        length = dict(scope["headers"]).get(b"content-length")
         if length is not None and int(length) > limit:
             return await refuse(scope, receive, send, 413, TOO_LARGE)
-        media_type, _ = parse_options_header(headers.get(b"content-type", b""))
         now = asyncio.get_running_loop().time()
-        if pairing or not (PHOTO_UPLOAD.match(scope["path"]) or media_type.startswith(b"multipart/")):
+        if not upload:
             return await self.app(scope, limited(receive, limit, now + BODY_SECONDS), send)
         if self.uploads.locked():
             return await refuse(scope, receive, send, 503, "Another upload is in progress. Try again in a moment.")

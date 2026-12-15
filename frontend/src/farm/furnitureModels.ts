@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { authoredFurniture } from './decorModels'
+import { authoredLiving } from './decorModels'
 import { cylinder, geo, lathe, paint, part, rounded } from './farmModels'
 import {
   type Baked,
@@ -1450,4 +1450,4 @@ export function builtFurniture(key: FurnitureKey) {
 }
 
 // The authored piece once its model has loaded, otherwise the one built in code.
-export const furnitureModel = (key: FurnitureKey) => authoredFurniture(key) ?? builtFurniture(key)
+export const furnitureModel = (key: FurnitureKey) => authoredLiving(key) ?? builtFurniture(key)

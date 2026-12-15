@@ -1,12 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, WeatherNow } from '../api/types'
+import type { InteriorKey } from '../interior/plan'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { SeasonNow } from '../world/season'
 import { bridge, type PlaceMode } from './bridge'
 import type { CameraView } from './farmCamera'
 
-export type Game = 'loading' | 'ready' | 'failed' | 'no-webgl'
+export type Game = 'loading' | 'ready' | 'recovering' | 'failed' | 'no-webgl'
+
+const afterContext = { lost: 'recovering', gone: 'failed', back: 'ready' } as const satisfies Record<string, Game>
+
+export const sceneModules = () =>
+  [
+    import('./world'),
+    import('./treeModels'),
+    import('./buildingModels'),
+    import('./decorModels'),
+    import('./yardModels'),
+    import('../interior/roomModels'),
+    import('../world/catBody'),
+    import('./potModels'),
+    import('./meadowModels'),
+    import('./landscapeModels'),
+  ] as const
 
 interface SceneState {
   farm: FarmOut
@@ -21,12 +38,14 @@ interface SceneState {
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
 // the page. Each start takes the page's current state, so nothing sent before the scene listens is lost. `generation`
-// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view. A
-// scene whose WebGL context is lost counts as failed until the context is back or Try again starts a new one.
+// counts the starts, for effects that must repeat themselves to every new scene. A restart keeps the farm's view, and
+// the building he was in. A scene whose WebGL context is lost is recovering until the context is back, or failed once it
+// has not soon come back, until it does or Try again starts a new one.
 export function useFarmScene(where: { latitude: number; longitude: number; timezone: string }, state: SceneState) {
   const holder = useRef<HTMLDivElement>(null)
   const latest = useRef(state)
   const view = useRef<CameraView>(undefined)
+  const room = useRef<InteriorKey>(undefined)
   const [game, setGame] = useState<Game>('loading')
   const [generation, setGeneration] = useState(0)
   const [attempt, setAttempt] = useState(0)
@@ -40,22 +59,39 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     let stop: (() => void) | undefined
     let gone = false
-    const off = bridge.on('place-changed', setPlace)
-    const offLost = bridge.on('scene-lost', (lost) => setGame(lost ? 'failed' : 'ready'))
+    const off = bridge.on('place-changed', (next) => {
+      room.current = next.kind === 'inside' ? next.key : undefined
+      setPlace(next)
+    })
+    const offContext = bridge.on('scene-context', (context) => setGame(afterContext[context]))
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
-    // for the shed, the shop, the cottage and the Shop's authored pieces, which would otherwise stand built in code until
-    // their models arrived.
+    // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies, the cottage's fittings inside,
+    // the cat, the pots, the meadow's detail and the landscaping, which would otherwise stand built in code until their
+    // models arrived.
+    const [world, trees, buildings, decor, yards, rooms, cat, pots, meadow, landscaping] = sceneModules()
     Promise.all([
-      import('./world'),
-      import('./treeModels').then(({ loadTreeModels }) => loadTreeModels()),
-      import('./buildingModels').then(({ loadBuildingModels }) => loadBuildingModels()),
-      import('./decorModels').then(({ loadDecorModels }) => loadDecorModels()),
+      world,
+      trees.then(({ loadTreeModels }) => loadTreeModels()),
+      buildings.then(({ loadBuildingModels }) => loadBuildingModels()),
+      decor.then(({ loadDecorModels }) => loadDecorModels()),
+      yards.then(({ loadYardModels }) => loadYardModels()),
+      rooms.then(({ loadRoomModels }) => loadRoomModels()),
+      cat.then(({ loadCatModel }) => loadCatModel()),
+      pots.then(({ loadPotModels }) => loadPotModels()),
+      meadow.then(({ loadMeadowModels }) => loadMeadowModels()),
+      landscaping.then(({ loadLandscapeModels }) => loadLandscapeModels()),
     ])
       .then(([{ startWorld }]) => {
         if (gone || !holder.current) return
         const { farm: current, editing: arranging, placing: chosen, season } = latest.current
         setPlace({ kind: 'farm' })
-        stop = startWorld(holder.current, current, { latitude, longitude, timezone }, { editing: arranging, placing: chosen, season, view })
+        stop = startWorld(
+          holder.current,
+          current,
+          { latitude, longitude, timezone },
+          { editing: arranging, placing: chosen, season, view },
+          room.current,
+        )
         setGame('ready')
         setGeneration((count) => count + 1)
       })
@@ -66,7 +102,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     return () => {
       gone = true
       off()
-      offLost()
+      offContext()
       stop?.()
     }
   }, [attempt, latitude, longitude, timezone])

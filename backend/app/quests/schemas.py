@@ -1,13 +1,15 @@
+import re
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, computed_field, model_validator
 
 from app.catalogue.harvest import Harvest, ends_with_harvest, growth_of, harvest_of
 from app.farm.catalogue import unlocked_between
 from app.garden.growth_model import Footing
 from app.garden.schemas import Note, Out, PlantLook, Progress
-from app.models import AreaKind, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
+from app.ids import RowId
+from app.models import AreaKind, Limit, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
 from app.quests.outlook import NoteKind
 from app.weather.conditions import Condition
@@ -61,6 +63,8 @@ class PlantToday(PlantLook):
     profile_id: int = Field(validation_alias="care_profile_id")
     expected: str | None = None
     expected_footing: Footing | None = None
+    # The harvest there is to take today, as `harvest_now` decides it.
+    harvest_now: Harvest | None = None
 
     @computed_field
     def harvest(self) -> Harvest | None:
@@ -85,6 +89,7 @@ class PotToday(Out):
     size: PotSize
     sheltered: bool
     rest_reason: str | None = None
+    next_water_on: date | None = None
     plants: list[PlantToday]
 
 
@@ -110,6 +115,8 @@ class QuestOut(Out):
     reward_coins: int
     status: QuestStatus
     check_back: bool
+    cause: Limit | None
+    forecast: str | None
 
 
 class TodayOut(Out):
@@ -121,14 +128,47 @@ class TodayOut(Out):
     quests: list[QuestOut]
 
 
+def calendar_day(value: object) -> object:
+    if type(value) is date:
+        return value
+    if not (isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value)):
+        raise ValueError("A day is written YYYY-MM-DD.")
+    return value
+
+
+WateringDay = Annotated[date, BeforeValidator(calendar_day)]
+
+
 class WaterIn(BaseModel):
     answer: Literal["watered", "soil_wet"]
     note: Note | None = None
+    on: WateringDay | None = None
+
+    @model_validator(mode="after")
+    def wet_today(self) -> Self:
+        if self.on is not None and self.answer == "soil_wet":
+            raise ValueError("Soil still wet is logged for today only.")
+        return self
+
+
+class WaterAllIn(BaseModel):
+    """The water quests the gardener saw on the card, so a pot that came due since is not logged as watered."""
+
+    quest_ids: Annotated[list[RowId], Field(min_length=1, max_length=200)]
+    on: WateringDay | None = None
 
 
 class CompleteIn(BaseModel):
     answer: Literal["done", "looks_good", "something_off", "better", "same", "worse"]
     note: Note | None = None
+
+
+class NoteIn(BaseModel):
+    note: Annotated[Note, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class NotedOut(BaseModel):
+    log_id: int
 
 
 class Paid(Progress):

@@ -127,6 +127,7 @@ interface Cover {
   tunnel: Tunnel
   mesh: THREE.Mesh
   stop: () => void
+  covered: (whole: boolean) => void
 }
 
 const COVER_S = 0.55
@@ -165,13 +166,16 @@ export class FrostCovers {
   }
 
   // Puts the cover of the bed whose pot is `potId` on its `body` while it is sheltered, easing it on or off when the
-  // shelter changes. A bed seen for the first time shows its cover as it is.
-  place(potId: number, body: THREE.Object3D, sheltered: boolean, tunnel: Tunnel) {
+  // shelter changes. A bed seen for the first time shows its cover as it is. `covered` hears whether the bed is under
+  // its cover: yes once the cover has finished unrolling, and no once it has finished rolling off.
+  place(potId: number, body: THREE.Object3D, sheltered: boolean, tunnel: Tunnel, covered: (whole: boolean) => void) {
     this.used.add(potId)
     const cover = this.cover(potId, tunnel, sheltered)
+    cover.covered = covered
     if (sheltered !== (cover.mode === 'on' || cover.mode === 'covering')) this.ease(cover, sheltered)
     if (cover.mode === 'off') cover.mesh.removeFromParent()
     else body.add(cover.mesh)
+    covered(cover.mode === 'on' || cover.mode === 'uncovering')
   }
 
   private cover(potId: number, tunnel: Tunnel, sheltered: boolean) {
@@ -183,7 +187,12 @@ export class FrostCovers {
     mesh.geometry = tunnelGeometry(tunnel)
     mesh.rotation.y = tunnel.across ? Math.PI / 2 : 0
     mesh.onBeforeRender = (_renderer, scene) => (this.moonlight.value = Number(scene.userData.glow ?? 0))
-    const fresh: Pick<Cover, 'mode' | 'shown' | 'stop'> = { mode: sheltered ? 'on' : 'off', shown: sheltered ? 1 : 0, stop: () => {} }
+    const fresh: Pick<Cover, 'mode' | 'shown' | 'stop' | 'covered'> = {
+      mode: sheltered ? 'on' : 'off',
+      shown: sheltered ? 1 : 0,
+      stop: () => {},
+      covered: () => {},
+    }
     const cover = Object.assign(kept ?? fresh, { key, tunnel, mesh })
     this.covers.set(potId, cover)
     unroll(cover)
@@ -198,6 +207,7 @@ export class FrostCovers {
       cover.shown = target
       unroll(cover)
       if (!sheltered) cover.mesh.removeFromParent()
+      cover.covered(sheltered)
     }
     if (reducedMotion()) return settle()
     cover.mode = sheltered ? 'covering' : 'uncovering'

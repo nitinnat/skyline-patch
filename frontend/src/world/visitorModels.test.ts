@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
-import { BufferGeometry, Material, Mesh } from 'three'
+import { Group, Mesh } from 'three'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { server } from '../test/handlers'
 import { serveModels } from '../test/models'
-import { acquireVisitor, poseVisitor } from './visitorModels'
+import { loadVisitorFlock } from './visitorFlock'
+import { poseVisitor, visitorAsset } from './visitorModels'
 import { VISITORS } from './visitors'
 
 beforeEach(() => serveModels('models/visitors/'))
@@ -16,8 +17,7 @@ test.each(VISITORS.map(({ key }) => key))('%s loads a small meshopt asset with s
   const bytes = files(key)
   expect(new TextDecoder().decode(bytes)).toContain('meshopt_compression')
   server.use(http.get(`*/models/visitors/${key}.glb`, () => HttpResponse.arrayBuffer(bytes)))
-  const model = acquireVisitor(key)
-  const asset = await model.ready
+  const asset = await visitorAsset(key)
   if (!asset) throw new Error(`Missing visitor model for ${key}`)
   const { body, wings } = asset.create()
   let triangles = 0
@@ -34,36 +34,28 @@ test.each(VISITORS.map(({ key }) => key))('%s loads a small meshopt asset with s
   expect(wings).toHaveLength(2)
   expect(wings[0].rotation.z).toBeCloseTo(-wings[1].rotation.z)
   expect(asset.create().wings[0].rotation.z).toBeCloseTo(0)
-  model.release()
 })
 
-test('shares one request and disposes the asset after its last reader leaves', async () => {
-  const get = vi.fn(() => HttpResponse.arrayBuffer(files('monarch')))
-  server.use(http.get('*/models/visitors/monarch.glb', get))
-  const disposeGeometry = vi.spyOn(BufferGeometry.prototype, 'dispose')
-  const disposeMaterial = vi.spyOn(Material.prototype, 'dispose')
+test('a flock made again after the last one left asks for nothing again', async () => {
+  const first = loadVisitorFlock(new Group())
+  const kept = await Promise.all(VISITORS.map(({ key }) => visitorAsset(key)))
+  first.dispose()
+  const get = vi.fn()
+  server.events.on('request:start', get)
   try {
-    const farm = acquireVisitor('monarch')
-    const card = acquireVisitor('monarch')
-    expect(await farm.ready).toBe(await card.ready)
-    expect(get).toHaveBeenCalledTimes(1)
-    farm.release()
-    expect(disposeGeometry).not.toHaveBeenCalled()
-    card.release()
-    await card.ready
-    expect(disposeGeometry).toHaveBeenCalledTimes(3)
-    expect(disposeMaterial).toHaveBeenCalledTimes(1)
+    const again = loadVisitorFlock(new Group())
+    expect(await Promise.all(VISITORS.map(({ key }) => visitorAsset(key)))).toEqual(kept)
+    again.dispose()
+    expect(get).not.toHaveBeenCalled()
   } finally {
-    disposeGeometry.mockRestore()
-    disposeMaterial.mockRestore()
+    server.events.removeListener('request:start', get)
   }
 })
 
-test('a visitor whose asset fails to load has no model', async () => {
+test('a visitor whose asset fails to load has no model, and is asked for again', async () => {
   const get = vi.fn(() => new HttpResponse(null, { status: 404 }))
   server.use(http.get('*/models/visitors/:key', get))
-  const missing = acquireVisitor('monarch')
-  expect(await missing.ready).toBeNull()
-  expect(get).toHaveBeenCalledTimes(1)
-  missing.release()
+  expect(await visitorAsset('dodo')).toBeNull()
+  expect(await visitorAsset('dodo')).toBeNull()
+  expect(get).toHaveBeenCalledTimes(2)
 })

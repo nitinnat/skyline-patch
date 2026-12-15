@@ -1,9 +1,13 @@
 import * as THREE from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BLINK, type Cat, type CatHome, type CatSky, createCat, STRETCH } from './cat'
 import type { Spot } from './flock'
+import { modelFiles } from './modelFiles'
 import { play, reducedMotion } from './motion'
 import { hash, rng } from './plants/kit'
+import { keep } from './shared'
 
 // The cat's skeleton. Every bone hangs straight down or runs along the body in the bind pose, so a leg joint's angle is
 // a plain turn about its own x axis: 0 points the next bone straight down and a positive angle swings it back.
@@ -315,6 +319,53 @@ function legs() {
   })
 }
 
+const FILE = 'models/cat/cat.glb'
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+let authored: THREE.BufferGeometry | undefined
+let loading: Promise<void> | undefined
+const UNTURNED = new THREE.Quaternion()
+
+// The authored cat's mesh, its joints renumbered in the order of BONES. Its skeleton must be this one at rest, so
+// every pose below drives it as it drives the cat built here.
+async function fetchCat() {
+  const response = await modelFiles.fetch(FILE)
+  if (!response.ok) return undefined
+  const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
+  const mesh = scene.getObjectByName('Cat')
+  if (!(mesh instanceof THREE.SkinnedMesh)) throw new Error(`${FILE} has no skinned cat`)
+  const joints = mesh.skeleton.bones.map((bone) =>
+    BONES.findIndex(
+      ([name, , x, y, z]) => name === bone.name && bone.position.distanceTo(v.set(x, y, z)) < 1e-4 && bone.quaternion.angleTo(UNTURNED) < 1e-4,
+    ),
+  )
+  if (joints.length !== BONES.length || new Set(joints).size !== BONES.length || joints.includes(-1))
+    throw new Error(`${FILE} is not rigged on the cat's skeleton`)
+  const { array } = mesh.geometry.getAttribute('skinIndex')
+  for (let i = 0; i < array.length; i++) array[i] = joints[array[i]]
+  return keep(mesh.geometry)
+}
+
+// Settles once the authored cat has loaded or could not be. The farm waits for it before its first land, so the cat
+// built in code shows only when the file could not be had; then the next cat asks for it again.
+export function loadCatModel() {
+  loading ??= fetchCat()
+    .then((found) => {
+      authored = found
+    })
+    .catch((error: unknown) => console.warn('[catBody] Could not load the cat', error))
+    .finally(() => {
+      if (!authored) loading = undefined
+    })
+  return loading
+}
+
+function builtGeometry() {
+  const parts = [body(), neck(), ...head(), tail(), ...legs()]
+  const geometry = mergeGeometries(parts)
+  parts.forEach((part) => part.dispose())
+  return geometry
+}
+
 function skeleton() {
   const bones = BONES.map(([name, , x, y, z]) => {
     const bone = new THREE.Bone()
@@ -497,12 +548,12 @@ function stretch(pose: Pose, time: number) {
 const BLEND = 0.55
 const S = 0.5
 
-// The farm cat drawn: one skinned, vertex-coloured mesh on one material. Poses are channel sets; a change of mode
-// eases from wherever the body is to the new pose, and the legs reach their paw targets by two-bone IK each frame.
+// The farm cat drawn: one skinned, vertex-coloured mesh on one material, the authored one once its file has loaded.
+// Poses are channel sets; a change of mode eases from wherever the body is to the new pose, and the legs reach their
+// paw targets by two-bone IK each frame.
 export function buildCat() {
-  const parts = [body(), neck(), ...head(), tail(), ...legs()]
-  const geometry = mergeGeometries(parts)
-  parts.forEach((part) => part.dispose())
+  if (!authored) void loadCatModel()
+  const geometry = authored ?? builtGeometry()
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })
   const mesh = new THREE.SkinnedMesh(geometry, material)
   const bones = skeleton()
@@ -601,7 +652,7 @@ export function buildCat() {
       apply(time)
     },
     dispose() {
-      geometry.dispose()
+      if (geometry !== authored) geometry.dispose()
       material.dispose()
       mesh.skeleton.dispose()
     },

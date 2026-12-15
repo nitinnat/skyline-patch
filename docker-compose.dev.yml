@@ -1,20 +1,32 @@
 # Development, only when this file is named: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d`.
 # The source is mounted, the backend reloads on change and the frontend is the Vite dev server, published on the
 # laptop only at http://localhost:5190. It is a project of its own with its own database, media and certificates,
-# so it runs beside the game and never touches the real garden. Its containers are `backend` and `frontend`.
+# so it runs beside the game and never touches the real garden. It reads no .env, so it holds none of the game's
+# settings or keys. Its containers are `garden-dev-postgres`, `garden-dev-backend` and `garden-dev-frontend`.
 name: garden-dev
 
 services:
+  postgres:
+    container_name: garden-dev-postgres
+
   backend:
-    container_name: backend
+    container_name: garden-dev-backend
+    env_file: !reset []
+    environment:
+      DATABASE_URL: postgresql+asyncpg://garden:garden@postgres:5432/garden
+      TEST_DATABASE_URL: postgresql+asyncpg://garden:garden@postgres:5432/garden_test
+      LAN_HOSTS: garden-laptop.local
     command: ["sh", "-c", "poetry run alembic upgrade head && exec poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
     volumes:
       - ./backend:/app
 
   frontend:
-    container_name: frontend
+    container_name: garden-dev-frontend
     build:
       target: dev
+    # Only the dev server process gets this cache folder, outside the source mount and the node_modules volume, so a
+    # test run or build started in the container keeps its own cache and cannot rewrite the dev server's.
+    command: ["env", "FRONTEND_CACHE_DIR=/var/cache/vite", "npx", "vite", "--host", "0.0.0.0"]
     read_only: false
     cap_drop: !reset []
     ports: !override

@@ -34,6 +34,8 @@ const quest = (id: number, status: Quest['status'] = 'open'): Quest => ({
   reward_coins: REWARD[id - 1],
   status,
   check_back: false,
+  cause: null,
+  forecast: null,
 })
 
 const ALL = POT_OF.map((_, index) => index + 1)

@@ -23,6 +23,28 @@ test('the hint names the interact key and what he faces, over it, and fades when
   expect(hint).not.toHaveAttribute('data-shown')
 })
 
+test('a thing panned out of view takes its hint with it, and the key no longer acts on it', () => {
+  const acted = vi.fn()
+  const off = bridge.on('act', acted)
+  render(<KeyHint />)
+  reach('Kitchen bed')
+  const hint = screen.getByText('Kitchen bed').closest('div')
+
+  act(() => bridge.emit('reach-at', { label: 'Kitchen bed', x: window.innerWidth + 40, y: window.innerHeight + 30 }))
+  fireEvent.keyDown(window, { key: 'e' })
+
+  expect(hint).not.toHaveAttribute('data-shown')
+  expect(acted).not.toHaveBeenCalled()
+  off()
+})
+
+test('before anything is in reach there is no empty key hint', () => {
+  render(<KeyHint />)
+  reach(null)
+
+  expect(screen.queryByText('E')).toBeNull()
+})
+
 test('the interact key acts only while the hint is up', () => {
   const acted = vi.fn()
   const off = bridge.on('act', acted)

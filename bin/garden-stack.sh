@@ -19,14 +19,18 @@ target_stack() {
     project=$dev_project
     compose=(docker compose -p "$project" -f "$root/docker-compose.yml" -f "$root/docker-compose.dev.yml")
   else
-    project=$(cd "$root" && docker compose config --format json | jq -r .name)
-    [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "Refused: the game's Compose project could not be resolved. Nothing was changed."
-    [[ $project != "$dev_project" ]] || die "Refused: this shell resolves the game's project to $dev_project. Use --dev for the development stack. Nothing was changed."
+    game_project
     compose=(docker compose -p "$project")
   fi
   expect_volume postgres /var/lib/postgresql/data postgres_data
   expect_volume backend /data/media media
   echo "Target: Compose project $project, database garden, volumes ${project}_postgres_data and ${project}_media"
+}
+
+game_project() {
+  project=$(cd "$root" && docker compose config --format json | jq -r .name)
+  [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "Refused: the game's Compose project could not be resolved. Nothing was changed."
+  [[ $project != "$dev_project" ]] || die "Refused: this shell resolves the game's project to $dev_project. Use --dev for the development stack. Nothing was changed."
 }
 
 expect_volume() {
@@ -36,10 +40,15 @@ expect_volume() {
     die "Refused: the $1 container of the Compose project $project should hold the volume ${project}_$3 and holds '${volume:-nothing; is the stack up?}'. Nothing was changed."
 }
 
+# The project's own container of a service, running or stopped, never a one-off.
+service_container() {
+  docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False | head -n 1
+}
+
 # The volume one of the project's services mounts at a path, read from the container itself, running or stopped.
 mounted_volume() {
   local container
-  container=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False | head -n 1)
+  container=$(service_container "$1")
   [[ -z $container ]] || docker inspect -f "{{range .Mounts}}{{if eq .Destination \"$2\"}}{{.Name}}{{end}}{{end}}" "$container"
 }
 
@@ -53,16 +62,18 @@ in_media() {
 }
 
 # Holds a lock for as long as the script runs, so no two of bin/backup and bin/restore act on one project at once. The
-# kernel drops it when the script ends, however it ends. It lives in the repository, not under GARDEN_BACKUP_DIR, so
-# runs that write their archives to different folders still exclude each other. "inherited" takes the one the calling
-# script holds on file descriptor 9, for the backups bin/restore runs.
+# kernel drops it when the script ends, however it ends. It is named after the project in a folder of the user's, not
+# in a checkout or under GARDEN_BACKUP_DIR, so runs from two checkouts, or that write their archives to different
+# folders, still exclude each other. The folder ignores XDG_STATE_HOME, which cron and launchd would not see. "inherited" takes the one the calling script holds on file descriptor 9, for the
+# backups bin/restore runs.
 lock_stack() {
   if [[ $1 == inherited ]]; then
     { : >&9; } 2>/dev/null ||
       die "Refused: --pre-restore and --roll-back are only for bin/restore, which runs bin/backup with them. Run bin/backup without them. Nothing was written."
   else
-    mkdir -p "$root/backups"
-    exec 9>>"$root/backups/.$project.lock"
+    local locks=$HOME/.local/state/skyline-patch
+    mkdir -p "$locks"
+    exec 9>>"$locks/$project.lock"
   fi
   perl -MFcntl=:flock -e 'open(LOCK, ">&=9") && flock(LOCK, LOCK_EX | LOCK_NB) or exit 1' 2>/dev/null ||
     die "Refused: another bin/backup or bin/restore is running on $project. Nothing was changed."
@@ -116,12 +127,16 @@ backend_healthy() {
   (dc exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)" 2>/dev/null)
 }
 
+# Waits up to two minutes for the backend to answer. A backend that exits is restarted by Docker and never answers, so
+# the wait fails as soon as its container has stopped or restarted since the wait began; one that is merely slow to
+# start keeps running all along.
 wait_for_backend() {
-  for _ in $(seq 60); do
-    if backend_healthy; then
-      return
-    fi
-    sleep 2
+  local container restarts deadline=$((SECONDS + 120))
+  container=$(service_container backend) && [[ -n $container ]] || return 1
+  restarts=$(docker inspect -f '{{.RestartCount}}' "$container") || return 1
+  until backend_healthy; do
+    ((SECONDS < deadline)) && [[ $(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$container") == "running $restarts" ]] ||
+      return 1
+    sleep 0.5
   done
-  return 1
 }

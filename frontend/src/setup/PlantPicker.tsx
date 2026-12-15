@@ -261,6 +261,7 @@ export function PlantPicker({
           placeholder="Tulsi, tomato, money plant..."
           autoComplete="off"
           enterKeyHint="search"
+          maxLength={100}
           value={term}
           onChange={(event) => setTerm(event.target.value)}
           className="min-h-13 w-full rounded-full bg-cream pr-4 pl-11 text-base font-semibold ring-1 ring-line outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60"

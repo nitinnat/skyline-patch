@@ -256,9 +256,7 @@ def expected_footing(found: Outlook, stage: Stage, today: date) -> Footing | Non
 def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
     def around(day: date) -> str:
         footing = footing_on(found, day)
-        if found.seasonal:
-            return f"{day:%B}"
-        if footing is Footing.seasons:
+        if found.seasonal or footing is Footing.seasons:
             named, year = f"{day:%B}", f" {day.year}"
         elif footing is Footing.records:
             named, year = f"{PARTS[min((day.day - 1) // 10, 2)]} {day:%B}", f" {day.year}"

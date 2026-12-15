@@ -11,16 +11,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.rules import emerged_on, with_beds
 from app.beds.store import bed_facts, planting_starts
+from app.catalogue import Entry
 from app.catalogue import get as catalogue_entry
+from app.catalogue.harvest import harvest_now, leafless
 from app.clock import garden_today
 from app.garden.climate import typical_means
 from app.garden.deps import LIVE_PLANTS
 from app.garden.growth_model import Outlook, outlook
+from app.garden.service import lock_quest_writes, lock_quests
 from app.greenhouse.view import expected_sprouts
-from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus, Stage
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
 from app.weather.client import DayWeather
-from app.weather.service import get_weather, stored_days
+from app.weather.figures import Coming
+from app.weather.service import coming_weather, get_weather, stored_days
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +34,11 @@ MOVES = (LogAction.sheltered, LogAction.unsheltered)
 CHECKED_BACK = (LogAction.looked_better, LogAction.looked_same, LogAction.looked_worse)
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
 MOVE_QUESTS = (QuestKind.protect, QuestKind.bring_out)
+REWORDED = (QuestKind.protect, QuestKind.water)
 LOOK_IN_SLOT = ["garden_id", "day"]
 # The two unique indexes on quests: one row per kind, pot and day, and one Look in a day.
 SLOTS = ((["garden_id", "day", "kind", "pot_id"], "kind != 'look_in'"), (LOOK_IN_SLOT, "kind = 'look_in'"))
-RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back")
+RETARGETED = ("pot_id", "plant_id", "reason", "reward_coins", "check_back", "cause", "forecast")
 # Pots out of the weather: in a cottage room, or in a greenhouse seed tray.
 UNDER_GLASS = (AreaKind.indoor, AreaKind.nursery)
 
@@ -43,6 +48,7 @@ class Synced:
     today: date
     weather: dict[date, DayWeather]
     pots: list[PotFacts]
+    coming: Coming | None = None
 
 
 def sheltered_spans(
@@ -124,8 +130,7 @@ async def load_pot_facts(
     )
     typical = typical_means(recorded, garden.latitude) if recorded or garden.moved_on else None
 
-    def growth_outlook(plant: Plant, pot: Pot, indoor: bool) -> Outlook | None:
-        entry = catalogue_entry(plant.care_profile.catalogue_key) if plant.care_profile.catalogue_key else None
+    def growth_outlook(plant: Plant, pot: Pot, indoor: bool, entry: Entry | None) -> Outlook | None:
         growth = entry and entry.growth
         planting = started.get(plant.id)
         emerged = planting and min(emerged_on(planting, growth), today)
@@ -141,6 +146,28 @@ async def load_pot_facts(
         )
 
     sprouts = await expected_sprouts(session, garden, today)
+
+    def plant_facts(plant: Plant, pot: Pot, indoor: bool) -> PlantFacts:
+        key = plant.care_profile.catalogue_key
+        entry = catalogue_entry(key) if key else None
+        winter = leafless(key, indoor, today, garden.latitude, plant.id)
+        return PlantFacts(
+            id=plant.id,
+            name=plant.name,
+            stage=plant.stage,
+            water_interval_days=plant.care_profile.water_interval_days,
+            min_temp_f=plant.care_profile.min_temp_f,
+            max_temp_f=plant.care_profile.max_temp_f,
+            max_wind_mph=plant.care_profile.max_wind_mph,
+            last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
+            light=plant.care_profile.light,
+            noticed=noticed.get(plant.id),
+            outlook=growth_outlook(plant, pot, indoor, entry) if growth else None,
+            sprouts_on=sprouts.get(plant.id),
+            bare=winter and plant.stage is not Stage.dormant,
+            harvest=harvest_now(plant, indoor, today, garden.latitude),
+        )
+
     pots = await session.execute(
         select(Pot, Area.sun, Area.rain_reaches, Area.kind)
         .join(Area)
@@ -156,23 +183,7 @@ async def load_pot_facts(
             interval_factor=pot.interval_factor,
             sun=sun,
             rain_reaches=rain_reaches,
-            plants=tuple(
-                PlantFacts(
-                    id=plant.id,
-                    name=plant.name,
-                    stage=plant.stage,
-                    water_interval_days=plant.care_profile.water_interval_days,
-                    min_temp_f=plant.care_profile.min_temp_f,
-                    max_temp_f=plant.care_profile.max_temp_f,
-                    max_wind_mph=plant.care_profile.max_wind_mph,
-                    last_looked_on=plant.last_looked_on and min(plant.last_looked_on, today),
-                    light=plant.care_profile.light,
-                    noticed=noticed.get(plant.id),
-                    outlook=growth_outlook(plant, pot, kind in UNDER_GLASS) if growth else None,
-                    sprouts_on=sprouts.get(plant.id),
-                )
-                for plant in pot.plants
-            ),
+            plants=tuple(plant_facts(plant, pot, kind in UNDER_GLASS) for plant in pot.plants),
             last_watered_on=latest.get((pot.id, LogAction.watered)),
             last_soil_wet_on=latest.get((pot.id, LogAction.soil_wet)),
             created_on=day_of(pot.created_at),
@@ -185,14 +196,18 @@ async def load_pot_facts(
 
 
 async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http: httpx.AsyncClient) -> Synced:
-    """Leaves the commit to the caller, which commits before taking any pot or plant lock: the upsert below locks
-    every conflicting quest row, even one it does not change. The weather is read before anything is written, so a
-    slow fetch holds no row locks.
+    """Leaves the commit to the caller, which commits before taking any pot or plant lock. The weather and the facts
+    are read before anything is written, so a slow fetch holds no lock. Then syncs write one at a time, and each locks
+    every quest row it may write in `lock_quests` order before writing any, as the actions that lock several do: the
+    statements below lock rows in no order of their own, and the upsert locks every conflicting row, even one it does
+    not change. Only a sync adds quests, so the rows it adds itself are the only ones it locks later.
 
     A Protect or Bring back out quest follows the forecast through the day: it is withdrawn when the rules stop
     asking for it and reopened when they ask again. Both unique indexes cover every status, so a kind and pot has
     one row a day: the insert below never adds a second one beside a withdrawn or done quest, and reopening only
-    ever turns an expired row back to open, so a quest is paid at most once. A quest that expired because its plant
+    ever turns an expired row back to open, so a quest is paid at most once. An open Protect or Water quest's reason
+    is rewritten from the latest facts, so it never quotes the morning's figures beside the afternoon's, and a quest
+    drafted before an update to the rules takes their new wording. A quest that expired because its plant
     was removed is retargeted to the plant the rules now pick, so the slot it holds is not lost for the day.
 
     An open Water quest stays payable all day, even when a forecast later in the day gives the pot a Rest marker:
@@ -200,6 +215,13 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     penalty. Watering a resting pot with no open quest still earns nothing."""
     today = garden_today(garden.timezone, now)
     weather = await get_weather(session, garden, now, http)
+    coming = await coming_weather(session, garden, now)
+    pots = await load_pot_facts(session, garden, today, weather)
+    drafts = with_beds(
+        generate_quests(pots, weather, today, coming), pots, await bed_facts(session, garden), weather, today
+    )
+    await lock_quest_writes(session, garden.id)
+    await lock_quests(session, Quest.garden_id == garden.id, or_(Quest.status == QuestStatus.open, Quest.day == today))
     removed = select(Plant.id).where(Plant.removed_at.is_not(None))
     expired = await session.execute(
         update(Quest)
@@ -208,8 +230,6 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         .values(status=QuestStatus.expired)
         .execution_options(synchronize_session=False)
     )
-    pots = await load_pot_facts(session, garden, today, weather)
-    drafts = with_beds(generate_quests(pots, weather, today), pots, await bed_facts(session, garden), weather, today)
     todays_moves = (
         update(Quest)
         .where(Quest.garden_id == garden.id, Quest.day == today, Quest.kind.in_(MOVE_QUESTS))
@@ -237,7 +257,17 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                     index_elements=keys,
                     index_where=text(where),
                     set_={**{name: upsert.excluded[name] for name in RETARGETED}, "status": QuestStatus.open},
-                    where=and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
+                    where=or_(
+                        and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),
+                        and_(
+                            Quest.status == QuestStatus.open,
+                            Quest.kind.in_(REWORDED),
+                            or_(
+                                Quest.reason != upsert.excluded.reason,
+                                Quest.cause.is_distinct_from(upsert.excluded.cause),
+                            ),
+                        ),
+                    ),
                 ).returning(literal_column("xmax = 0"))
             )
             written += result.scalars().all()
@@ -247,4 +277,4 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         garden.id, today, len(weather), len(drafts), sum(written), len(written) - sum(written), expired.rowcount,
         withdrawn.rowcount, reopened.rowcount,
     )
-    return Synced(today, weather, pots)
+    return Synced(today, weather, pots, coming)

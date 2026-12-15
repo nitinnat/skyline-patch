@@ -1,12 +1,15 @@
+import logging
 from datetime import timedelta
+from http.cookies import SimpleCookie
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import asyncio
 
-from app.gate import MAX_BODY_BYTES, REQUEST_HEADER
+from app.gate import MAX_UPLOAD_BYTES, REQUEST_HEADER
 from app.main import app
 from app.models import PairedDevice, Quest
 import segno
@@ -14,11 +17,11 @@ import segno
 from app import gate as gate_module
 from app.pairing import access
 from app.pairing import router as pairing_router
-from app.pairing.access import INGRESS_HEADER, allowed_host, device_name
+from app.pairing.access import COOKIE, DEVICE_LIFETIME, IDLE_LIFETIME, INGRESS_HEADER, allowed_host, device_name
 from tests.conftest import DEFAULT_NOW, INGRESS_SECRET
+from tests.photos import PNG
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1"
-PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
 
 
 @pytest.fixture
@@ -146,7 +149,7 @@ async def test_the_laptop_lists_and_removes_paired_devices(client, phone, garden
 
     devices = (await client.get("/api/pairing/devices")).json()
     assert devices == [{"id": 1, "name": "Safari on iPhone", "created_at": "2026-01-15T18:00:00Z",
-                        "last_seen": "2026-01-15T18:00:00Z"}]
+                        "last_seen": "2026-01-15T18:00:00Z", "expired": False}]
 
     assert (await client.delete("/api/pairing/devices/1")).status_code == 204
     assert (await client.delete("/api/pairing/devices/1")).status_code == 404
@@ -249,7 +252,7 @@ async def test_a_phone_origin_must_be_https(client, phone):
 
 
 async def test_a_body_that_says_it_is_too_large_is_refused_unread(client, pot, media_dir):
-    r = await client.post(f"/api/pots/{pot.id}/photo", content=b"x", headers={"content-length": str(MAX_BODY_BYTES + 1)})
+    r = await client.post(f"/api/pots/{pot.id}/photo", content=b"x", headers={"content-length": str(MAX_UPLOAD_BYTES + 1)})
 
     assert r.status_code == 413 and r.json() == {"detail": "The request is too large."}
 
@@ -334,6 +337,91 @@ async def test_a_device_paired_longer_ago_than_its_lifetime_is_refused(client, p
     set_now(DEFAULT_NOW + timedelta(days=401))
 
     assert (await phone.get("/api/garden")).status_code == 401
+
+
+async def test_a_device_unseen_for_its_idle_lifetime_is_refused_and_listed_as_expired(client, phone, garden, set_now):
+    await pair(phone, await new_code(client))
+
+    set_now(DEFAULT_NOW + IDLE_LIFETIME - timedelta(minutes=1))
+    assert (await phone.get("/api/garden")).status_code == 200
+
+    set_now(DEFAULT_NOW + 2 * IDLE_LIFETIME - timedelta(minutes=1))
+    assert (await phone.get("/api/garden")).status_code == 401
+    assert (await phone.get("/api/pairing")).json() == {"access": "none"}
+    assert [device["expired"] for device in (await client.get("/api/pairing/devices")).json()] == [True]
+
+    assert (await pair(phone, await new_code(client))).status_code == 201
+    assert (await phone.get("/api/garden")).status_code == 200
+
+
+async def test_a_device_last_seen_exactly_its_idle_lifetime_ago_is_refused(client, phone, garden, set_now):
+    await pair(phone, await new_code(client))
+
+    set_now(DEFAULT_NOW + IDLE_LIFETIME)
+
+    assert (await phone.get("/api/garden")).status_code == 401
+
+
+def flags(header: str) -> dict:
+    cookie = SimpleCookie(header)[COOKIE]
+    return {name: cookie[name] for name in ("path", "domain", "httponly", "samesite", "secure")}
+
+
+async def test_a_refused_device_has_its_cookie_deleted_as_it_was_set(client, phone, garden, set_now):
+    paired = await pair(phone, await new_code(client))
+    set_now(DEFAULT_NOW + IDLE_LIFETIME)
+
+    for path in ("/api/garden", "/api/pairing/devices"):
+        r = await phone.get(path, headers={"cookie": f"{COOKIE}={paired.cookies[COOKIE]}"})
+        deleted = SimpleCookie(r.headers["set-cookie"])[COOKIE]
+        assert r.status_code == 401 and (deleted.value, deleted["max-age"]) == ("", "0"), path
+        assert flags(r.headers["set-cookie"]) == flags(paired.headers["set-cookie"]), path
+    assert COOKIE not in phone.cookies
+
+
+async def test_only_a_refused_cookie_is_deleted(client, phone, garden):
+    assert "set-cookie" not in (await phone.get("/api/garden")).headers
+
+    dead = {"cookie": f"{COOKIE}=dead"}
+    assert "set-cookie" not in (await phone.get("/api/pairing", headers=dead)).headers
+    r = await phone.post("/api/pairing", json={"code": await new_code(client)}, headers=dead)
+
+    assert r.status_code == 201 and len(r.headers.get_list("set-cookie")) == 1 and r.cookies[COOKIE]
+    assert (await phone.get("/api/garden")).status_code == 200
+
+
+async def test_the_lifetime_limit_holds_for_a_device_seen_yesterday(client, phone, garden, set_now):
+    await pair(phone, await new_code(client))
+    for days in (50, 100, 150, 200, 250, 300, 350, 399):
+        set_now(DEFAULT_NOW + timedelta(days=days))
+        assert (await phone.get("/api/garden")).status_code == 200, days
+
+    set_now(DEFAULT_NOW + DEVICE_LIFETIME)
+
+    assert (await phone.get("/api/garden")).status_code == 401
+    assert [device["expired"] for device in (await client.get("/api/pairing/devices")).json()] == [True]
+
+
+async def test_a_device_removed_while_its_request_is_admitted_is_refused_without_an_error(
+    client, phone, session, garden, set_now, monkeypatch, caplog
+):
+    await pair(phone, await new_code(client))
+    set_now(DEFAULT_NOW + timedelta(hours=2))
+    read = gate_module.paired_device
+
+    async def removed_after_the_read(*args):
+        device = await read(*args)
+        async with AsyncSession(session.bind) as laptop:
+            await laptop.execute(delete(PairedDevice))
+            await laptop.commit()
+        return device
+
+    monkeypatch.setattr(gate_module, "paired_device", removed_after_the_read)
+
+    r = await phone.get("/api/garden")
+
+    assert r.status_code == 401 and r.json() == {"detail": "Pair this device first."}
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
 
 
 async def test_private_answers_are_never_cached(client, phone, garden, media_dir):

@@ -1,19 +1,57 @@
-import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
+import { api } from '../api/client'
+import { invalidateHistory } from '../api/queries'
 import type { ExpectedFooting, Quest, TodayPlant, TodayPot } from '../api/types'
 import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
-import { ErrorText, Pill } from '../components/ui'
+import { play } from '../components/sound'
+import { Button, ErrorText, Pill } from '../components/ui'
+import { nextWaterDay } from '../farm/comingUp'
 import { LIGHT_LABELS, plantNames } from '../labels'
+import { reducedMotion } from '../world/motion'
 import type { SeasonNow } from '../world/season'
 import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
+import { LookInPhoto } from './LookInPhoto'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
 
-export function NoteField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+const LOG_IT = 'Log it whenever you water.'
+
+export function NoteField({
+  potId,
+  value,
+  onChange,
+  onToast,
+}: {
+  potId: number
+  value: string
+  onChange: (value: string) => void
+  onToast: CareEvents['onToast']
+}) {
+  const client = useQueryClient()
   const [open, setOpen] = useState(false)
+  const save = useMutation({
+    mutationFn: (note: string) => api.addPotNote(potId, note),
+    onSuccess: () => {
+      play('pick')
+      onToast('Note saved.')
+      onChange('')
+      setOpen(false)
+      return invalidateHistory(client, potId)
+    },
+    onError: () => play('deny'),
+  })
+  // The box grows open at the foot of the sheet, so once it has, it is brought into view with its Save note: at once
+  // where motion is reduced and it does not grow.
+  const box = useRef<HTMLDivElement>(null)
+  const reveal = () => box.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' })
+  useEffect(() => {
+    if (open && reducedMotion()) reveal()
+  }, [open])
   return (
     <div className="contents">
       <button
@@ -28,17 +66,20 @@ export function NoteField({ value, onChange }: { value: string; onChange: (value
         {open ? 'Hide the note' : value ? 'Edit the note' : 'Add a note'}
       </button>
       <div
+        ref={box}
         className={
           'order-3 col-span-2 grid transition-[grid-template-rows,opacity] duration-300 ease-(--ease-out) motion-reduce:transition-none ' +
           (open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')
         }
         inert={!open}
+        onTransitionEnd={(event) => open && event.propertyName === 'grid-template-rows' && reveal()}
       >
         <div className="overflow-hidden">
           <label className="mt-1 grid gap-1.5 px-0.5 pb-1 text-[0.8125rem] font-bold text-ink-soft">
             Note (optional)
             <textarea
               rows={2}
+              maxLength={1000}
               value={value}
               onChange={(event) => onChange(event.target.value)}
               placeholder="Yellow lower leaves, new buds..."
@@ -48,7 +89,18 @@ export function NoteField({ value, onChange }: { value: string; onChange: (value
               }
             />
           </label>
-          <p className="px-0.5 pb-3 text-[0.8125rem] font-semibold text-ink-soft">Goes with the next thing you log.</p>
+          <Button
+            size="sm"
+            className="mx-0.5 mt-1"
+            disabled={!value.trim() || save.isPending}
+            onClick={() => save.mutate(value.trim())}
+          >
+            {save.isPending ? 'Saving...' : 'Save note'}
+          </Button>
+          <ErrorText error={save.error} />
+          <p className="px-0.5 pt-2 pb-3 text-[0.8125rem] font-semibold text-ink-soft">
+            Save it on its own, or it goes with the next thing you log.
+          </p>
         </div>
       </div>
     </div>
@@ -131,12 +183,17 @@ function PotCare({
                   answers={questAnswers(quest)}
                   pending={care.isPending}
                   onAnswer={answer(quest)}
-                />
+                >
+                  <LookInPhoto quest={quest} />
+                </QuestCard>
               ))}
             <QuestCard
               mark="water"
               title={water ? water.title : 'Watering'}
-              reason={water ? water.reason : 'Log it whenever you water.'}
+              reason={
+                water?.reason ??
+                (pot.next_water_on ? `Next water about ${nextWaterDay(pot.next_water_on, day)}. ${LOG_IT}` : LOG_IT)
+              }
               note={wateredToday ? 'Watered today.' : undefined}
               reward={water?.reward_coins}
               answers={waterAnswers(pot.id)}
@@ -148,12 +205,12 @@ function PotCare({
           <ErrorText error={care.error} />
           {pot.plants.map(
             (plant) =>
-              plant.harvest && (
-                <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={plant.harvest} onToast={onToast} />
+              plant.harvest_now && (
+                <HarvestCard key={plant.id} potId={pot.id} plant={plant} harvest={plant.harvest_now} onToast={onToast} />
               ),
           )}
           <div className="grid grid-cols-2 gap-x-2">
-            <NoteField value={draft} onChange={setDraft} />
+            <NoteField potId={pot.id} value={draft} onChange={setDraft} onToast={onToast} />
             <PhotoInput potId={pot.id} />
           </div>
           <section aria-label="Journals" className="grid gap-2">

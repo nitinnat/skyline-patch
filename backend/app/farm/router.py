@@ -32,6 +32,7 @@ from app.farm.service import (
     store_decoration,
     upgrade_home,
 )
+from app.ids import RowId
 from app.interior.models import OwnedFurniture
 from app.interior.service import buy_piece, place_piece, store_piece
 from app.models import Garden, OwnedDecoration, Sighting
@@ -90,7 +91,7 @@ async def lay(
 
 @router.post("/decorations/{decoration_id}/place", response_model=DecorationOut)
 async def place(
-    decoration_id: int,
+    decoration_id: RowId,
     body: PlaceIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
@@ -102,7 +103,7 @@ async def place(
 
 @router.post("/decorations/{decoration_id}/store", response_model=DecorationOut)
 async def store(
-    decoration_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+    decoration_id: RowId, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> OwnedDecoration:
     decoration = await store_decoration(session, garden, decoration_id)
     await session.commit()
@@ -120,7 +121,7 @@ async def buy_furniture(
 
 @router.post("/furniture/{furniture_id}/place", response_model=FurnitureOut)
 async def place_furniture(
-    furniture_id: int,
+    furniture_id: RowId,
     body: PlacePieceIn,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
@@ -132,7 +133,7 @@ async def place_furniture(
 
 @router.post("/furniture/{furniture_id}/store", response_model=FurnitureOut)
 async def store_furniture(
-    furniture_id: int, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+    furniture_id: RowId, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
 ) -> OwnedFurniture:
     furniture = await store_piece(session, garden, furniture_id)
     await session.commit()

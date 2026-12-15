@@ -55,15 +55,15 @@ FLOWER = palette("e0a81c", "ffe169")
 
 # One vine tied to a stake by default. `leaders` above one makes a bush of stems leaning out of the crown, `nodes` is
 # how many leaves the plant carries, `pairs` and `leaf_size` shape each leaf, `girth` thickens the stems and `reach`
-# is how far a truss stands off its stem.
+# is how far a truss stands off its stem. `ripe` and `turning` colour the ripe and ripening fruit.
 def tomato(radius, height=1., ribs=0, rib=0., dimple=.12, taper=0., per_truss=6, trusses=3, size=1.67, hang=1.,
-           leaders=1, nodes=11, pairs=3, leaf_size=1., girth=1., reach=.22):
+           leaders=1, nodes=11, pairs=3, leaf_size=1., girth=1., reach=.22, ripe=RIPE, turning=TURNING):
     small = radius < .052
 
-    def fruit(crop, centre, ripe, scale, seed):
-        colours = mix(RIPE[0], GREEN_FRUIT[0], 1 - ripe), mix(RIPE[1], GREEN_FRUIT[1], 1 - ripe)
-        if .25 < ripe < .75:
-            colours = TURNING
+    def fruit(crop, centre, ripeness, scale, seed):
+        colours = mix(ripe[0], GREEN_FRUIT[0], 1 - ripeness), mix(ripe[1], GREEN_FRUIT[1], 1 - ripeness)
+        if .25 < ripeness < .75:
+            colours = turning
         r = radius * scale
         orb(crop.gloss, centre, r, colours, height, sides=10 if ribs else 6 if small else 8,
             rings=6 if ribs else 4 if small else 5, ribs=ribs, rib=rib, dimple=dimple, taper=taper)

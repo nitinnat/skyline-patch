@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Category, Sowing, Tray } from '../api/types'
-import { tinted } from '../farm/farmModels'
+import { buildingAsset } from '../farm/buildingModels'
+import { part, tinted } from '../farm/farmModels'
 
 // A tray as it is drawn: the cells it is cut into, in rows of `columns`, and what is sown in them.
 export type TrayLook = Pick<Tray, 'slot'> & {
@@ -69,19 +70,23 @@ function seedling(parent: THREE.Object3D, material: THREE.Material, sown: TrayLo
 
 // A seed tray of `cells`, its footprint centred at x, y, z and turned `turn`: dark plastic, dark soil in an empty cell
 // and fresh, paler compost in a sown one, a white label at the start of each sowing, and a seedling in each cell of
-// seeds that are up.
+// seeds that are up. The tray itself is the greenhouse file's authored `Tray`, built here only while it cannot be had.
 export function seedTray(parent: THREE.Object3D, material: THREE.Material, tray: TrayLook, [x, y, z]: [number, number, number], turn = 0) {
   const holder = Object.assign(new THREE.Group(), { name: 'seed-tray' })
   holder.position.set(x, y, z)
   holder.rotation.y = turn
   const rows = Math.ceil(tray.cells / tray.columns)
   const cell = { across: TRAY.across / tray.columns, deep: TRAY.deep / rows }
-  box(holder, material, PLASTIC, [TRAY.across + 0.02, TRAY.tall, TRAY.deep + 0.02], [0, TRAY.tall / 2, 0])
-  box(holder, material, SOIL, [TRAY.across - 0.02, 0.004, TRAY.deep - 0.02], [0, TRAY.tall + 0.002, 0], false)
-  for (let c = 1; c < tray.columns; c++)
-    box(holder, material, PLASTIC, [0.008, 0.012, TRAY.deep], [-TRAY.across / 2 + c * cell.across, TRAY.tall + 0.004, 0], false)
-  for (let r = 1; r < rows; r++)
-    box(holder, material, PLASTIC, [TRAY.across, 0.012, 0.008], [0, TRAY.tall + 0.004, -TRAY.deep / 2 + r * cell.deep], false)
+  const authored = buildingAsset('greenhouse')?.parts.get('Tray')
+  if (authored) part(holder, authored, material)
+  else {
+    box(holder, material, PLASTIC, [TRAY.across + 0.02, TRAY.tall, TRAY.deep + 0.02], [0, TRAY.tall / 2, 0])
+    box(holder, material, SOIL, [TRAY.across - 0.02, 0.004, TRAY.deep - 0.02], [0, TRAY.tall + 0.002, 0], false)
+    for (let c = 1; c < tray.columns; c++)
+      box(holder, material, PLASTIC, [0.008, 0.012, TRAY.deep], [-TRAY.across / 2 + c * cell.across, TRAY.tall + 0.004, 0], false)
+    for (let r = 1; r < rows; r++)
+      box(holder, material, PLASTIC, [TRAY.across, 0.012, 0.008], [0, TRAY.tall + 0.004, -TRAY.deep / 2 + r * cell.deep], false)
+  }
   const centre = (at: number) => ({
     x: -TRAY.across / 2 + ((at % tray.columns) + 0.5) * cell.across,
     z: -TRAY.deep / 2 + (Math.floor(at / tray.columns) + 0.5) * cell.deep,

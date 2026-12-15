@@ -12,7 +12,7 @@ import { play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
-import { grewLine, withArticle } from '../labels'
+import { count, grewLine, withArticle } from '../labels'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
@@ -47,6 +47,7 @@ import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
 import { RoundCard, RoundFinish, useRound } from './MorningRound'
 import { useFarmScene } from './useFarmScene'
+import { isOpen, todayJobs, useFolded } from './jobs'
 import { useFurnish } from '../interior/useFurnish'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
@@ -146,6 +147,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     (message: string, coins = 0) => add({ kind: 'toast', id: performance.now(), message, coins }),
     [add],
   )
+  const fail = useCallback(
+    (message: string) => add({ kind: 'toast', id: performance.now(), message, coins: 0, failed: true }),
+    [add],
+  )
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const editing = mode.kind === 'arranging'
@@ -171,6 +176,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'
   const furnish = useFurnish(farm, scene.place, {
     onToast: show,
+    onFail: fail,
     onShop: () => dispatch({ type: 'open', overlay: { kind: 'shop', tab: 'cottage' } }),
     onGarden: () => dispatch({ type: 'edit' }),
   })
@@ -314,7 +320,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       observer.disconnect()
       window.removeEventListener('resize', report)
     }
-  }, [scene.generation, panelShown, pillShown, editing, cover])
+  }, [scene.generation, panelShown, pillShown, editing, cover, inside])
   useEffect(() => {
     const phase = () => ambience.set('farm', sunPhase(latitude, longitude, new Date()).phase)
     phase()
@@ -341,7 +347,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
   const bed = pot && bedOfPot(farm, pot.id)
-  const open = today.data?.quests.filter(({ status }) => status === 'open').length
+  const { folded, fold } = useFolded(today.data?.day)
+  const open = today.data && todayJobs(today.data.quests, folded).filter(isOpen).length
   const events = {
     onToast: show,
     onPaid: (pots: number[], from: Element | null) => {
@@ -425,7 +432,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       <ErrorBoundary label="Today">
         <TodayPanel
           today={today.data}
+          folded={folded}
           inSheet={inSheet}
+          onFold={fold}
           onOpen={(id) => {
             play('open')
             dispatch({ type: 'open', overlay: { kind: 'pot', id } })
@@ -448,12 +457,18 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     <div className="fixed inset-0 overflow-hidden bg-[#9cc58f]">
       <div ref={scene.holder} className="size-full touch-none [&_canvas]:block [&_canvas]:touch-none" />
       {scene.game !== 'ready' && (
-        <Splash className="absolute inset-0">
+        <Splash
+          className={`absolute inset-0 ${scene.game === 'recovering' ? 'animate-[fade-in_400ms_var(--ease-out)_both] motion-reduce:animate-none' : ''}`}
+        >
           {scene.game === 'loading' ? (
             <>
               <Spinner />
               <p className="font-display text-xl font-semibold">Loading the farm...</p>
             </>
+          ) : scene.game === 'recovering' ? (
+            <p role="status" className="font-display text-xl font-semibold">
+              One moment...
+            </p>
           ) : scene.game === 'no-webgl' ? (
             <p role="alert" className="max-w-xs font-bold">
               This device cannot show the 3D farm.
@@ -499,7 +514,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           ref={pill}
           type="button"
           aria-expanded={false}
-          aria-label={open ? `Today, ${open} to do` : 'Today, all done'}
+          aria-label={open ? `Today, ${count(open, 'job')}` : 'Today, all done'}
           className={`glass pressable absolute top-[calc(var(--spacing-safe-t)+6.5rem)] left-5 z-10 flex min-h-11 w-fit items-center gap-2 rounded-full py-1 pr-4 pl-1.5 font-extrabold animate-[card-in_280ms_var(--ease-out)_both] motion-reduce:animate-none ${hud}`}
           onClick={() => {
             play('open')
@@ -512,7 +527,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           </span>
           Today
           {open ? (
-            <span className="tabular rounded-full bg-berry px-2 py-0.5 text-xs text-white">{open}</span>
+            <span className="tabular rounded-full bg-leaf-soft px-2 py-0.5 text-xs text-ink">{open}</span>
           ) : (
             <span className="grid size-6 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
               <CheckIcon size={14} strokeWidth={3} />
@@ -714,7 +729,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               onSnap: () => {
                 play('tap')
                 bridge.emit('snap-postcard', (shot) =>
-                  shot ? snapPostcard(shot, 'manual') : show("Couldn't take the picture, try again in a moment."),
+                  shot ? snapPostcard(shot, 'manual') : fail("Couldn't take the picture, try again in a moment."),
                 )
               },
             }}
@@ -736,7 +751,16 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       )}
       <LookCloser />
-      {current?.kind === 'toast' && <Toast key={current.id} message={current.message} coins={current.coins} cover={cover} onDone={next} />}
+      {current?.kind === 'toast' && (
+        <Toast
+          key={current.id}
+          message={current.message}
+          coins={current.coins}
+          failed={current.failed}
+          cover={cover}
+          onDone={next}
+        />
+      )}
       {current?.kind === 'level' && (
         <LevelUpCard
           key={current.level}
@@ -746,7 +770,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
-      {!inside && !editing && <LandTags land={farm.land} />}
+      {!inside && !editing && <LandTags land={farm.land} level={farm.level} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}

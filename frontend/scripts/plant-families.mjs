@@ -1,5 +1,6 @@
 // Writes, from the catalogue, the plants with an authored model that a family's other plants are drawn as
-// (src/world/plants/families.json), and every such other plant (src/test/familyPlants.json) for the tests.
+// (src/world/plants/families.json), every plant's real fruit length (src/world/plants/fruitLengths.json), and every such
+// other plant (src/test/familyPlants.json) for the tests.
 // Rerun after adding a plant model or changing the catalogue.
 // Usage: plant-families.mjs [catalogue folder]
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -28,7 +29,15 @@ const others = plants
   .filter(({ key, model }) => families[model] && !folders.has(key))
   .map(({ key, model, form, look }) => ({ key, model, form, look: kept(look) }))
 
+const lengths = Object.fromEntries(
+  plants
+    .filter(({ look }) => look.fruit_length_in)
+    .map(({ key, look }) => [key, look.fruit_length_in])
+    .sort(([a], [b]) => a.localeCompare(b)),
+)
+
 const write = (path, value) => writeFileSync(at(path), `${JSON.stringify(value, null, 2)}\n`)
 write('../src/world/plants/families.json', families)
+write('../src/world/plants/fruitLengths.json', lengths)
 write('../src/test/familyPlants.json', others)
 console.log(`[plant-families] families=${Object.keys(families).length} authored=${authored.length} others=${others.length}`)

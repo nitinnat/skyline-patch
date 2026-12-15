@@ -13,9 +13,9 @@ AXES = {
     "+z": Vector((0, 0, 1)), "-z": Vector((0, 0, -1)),
 }
 # The parts the game draws with its own materials, or uses and never draws: glass that lights at dusk, lamp and lantern
-# glass, the plate its sign is painted on, and the plain hull that casts the building's shadow. Everything else is the
-# Body, or painted by the game in colours of its choosing.
-DRIVEN = ("Window", "Lamp", "Lantern", "Sign", "Shadow")
+# glass, the plate its sign is painted on, a glasshouse's clear glass, and the plain hull that casts the building's
+# shadow. Everything else is the Body, or painted by the game in colours of its choosing.
+DRIVEN = ("Window", "Lamp", "Lantern", "Sign", "Glass", "Shadow")
 
 
 def rgb(color):
@@ -207,7 +207,7 @@ class Building:
         slope = run / cos(pitch)
         tiles = round(length / .32)
         caps = [self.tone(lit(colors[0], 1.12), .1) for _ in range(tiles)]
-        self.box((length, .1, .07), ridge + along * length / 2 + UP * .02, lit(colors[1], .62),
+        self.box((length, .1, .07), ridge + along * length / 2 - UP * .03, lit(colors[0], .92),
                  Matrix.Rotation(atan2(-along.z, along.x), 4, "Y"), skip=("-y",), spread=0)
         for side, width in zip((1, -1), widths):
             flat = along.cross(UP) * side

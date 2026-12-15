@@ -71,3 +71,13 @@ test("the shop's shed count is the number of Place buttons in the shed", () => {
 
   expect(shed(demoFarm).getAllByRole('button', { name: /^Place / })).toHaveLength(Number(count))
 })
+
+test('the Stored tab lists what is truly stored before what is out on the farm', () => {
+  const rows = shed(withSideTable).getAllByRole('listitem')
+
+  expect(rows.map((row) => within(row).getAllByRole('button')[0].getAttribute('aria-label'))).toEqual([
+    'Place Lantern',
+    'Place Side table',
+    'Move Bench',
+  ])
+})

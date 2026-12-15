@@ -10,10 +10,7 @@ from app.config import settings
 from app.models import CareLog, Garden, LogAction, Quest, QuestKind, QuestStatus
 from app.quests import photos, router
 from tests.conftest import DEFAULT_NOW
-
-PNG = b"\x89PNG\r\n\x1a\n" + bytes(32)
-JPEG = b"\xff\xd8\xff\xe0" + bytes(32)
-WEBP = b"RIFF" + (36).to_bytes(4, "little") + b"WEBP" + bytes(28)
+from tests.photos import JPEG, PNG, WEBP
 
 
 async def snap(client, pot_id: int, body: bytes = PNG, content_type: str = "image/png", name: str = "leaf.png"):
@@ -121,7 +118,7 @@ async def test_a_photo_at_the_size_limit_is_kept(client, pot, media_dir):
     assert (await snap(client, pot.id, PNG + bytes(limit - len(PNG)))).status_code == 201
 
     assert r.status_code == 413 and r.json() == {"detail": "Photos can be at most 10 MB."}
-    assert [path.stat().st_size for path in media_dir.iterdir()] == [limit]
+    assert [path.read_bytes() for path in media_dir.iterdir()] == [PNG]
 
 
 async def test_a_photo_whose_entry_fails_to_save_leaves_no_file(failing_client, pot, media_dir, monkeypatch):

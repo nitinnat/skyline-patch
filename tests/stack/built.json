@@ -1,0 +1,190 @@
+{
+  "config": {
+    "name": "game",
+    "services": {
+      "backend": {},
+      "frontend": {
+        "ports": [
+          {
+            "mode": "ingress",
+            "host_ip": "127.0.0.1",
+            "target": 5173,
+            "published": "5180",
+            "protocol": "tcp"
+          },
+          {
+            "mode": "ingress",
+            "target": 5174,
+            "published": "5181",
+            "protocol": "tcp"
+          }
+        ]
+      },
+      "postgres": {
+        "image": "postgres:16"
+      }
+    }
+  },
+  "hashes": {
+    "backend": "d0c0506d3cc19e42efdfd2b8bc49376c7e6f64e5008dd03dace45954b7582aff",
+    "frontend": "d2b018f3b09a490d619607436b57245f08f3b1fc1b4b3d77f515fa5c1119a27c",
+    "postgres": "69c719ddf9c596658b0a2b339ecee6197aefe5dfd9fec6c5812edf8313d0c299"
+  },
+  "images": {
+    "postgres:16": "sha256:23fdb7b8156ad34bc663ed911f360764c5a5e237d6d70d1e379e025f63439a2f",
+    "game-backend": "sha256:71075eafc2b9f3a7ea8be084ec90659ce422ad30ec4249f5b18c2aeff950a658",
+    "game-frontend": "sha256:5454e03f0d8753024e3ec23ed8f43d3993ab44f5f42f6dfac3effff3ccd7ff84"
+  },
+  "containers": {
+    "postgres": [
+      {
+        "Image": "sha256:23fdb7b8156ad34bc663ed911f360764c5a5e237d6d70d1e379e025f63439a2f",
+        "State": {
+          "Status": "running"
+        },
+        "Config": {
+          "Cmd": [
+            "postgres"
+          ],
+          "Labels": {
+            "com.docker.compose.config-hash": "69c719ddf9c596658b0a2b339ecee6197aefe5dfd9fec6c5812edf8313d0c299",
+            "com.docker.compose.project.config_files": "/game/docker-compose.yml"
+          }
+        },
+        "HostConfig": {
+          "ReadonlyRootfs": false,
+          "CapDrop": null,
+          "SecurityOpt": null,
+          "PortBindings": {}
+        },
+        "Mounts": [
+          {
+            "Type": "bind",
+            "Name": null,
+            "Source": "/game/docker/postgres-init.sql",
+            "Destination": "/docker-entrypoint-initdb.d/init.sql"
+          },
+          {
+            "Type": "volume",
+            "Name": "game_postgres_data",
+            "Source": "/var/lib/docker/volumes/game_postgres_data/_data",
+            "Destination": "/var/lib/postgresql/data"
+          }
+        ]
+      }
+    ],
+    "backend": [
+      {
+        "Image": "sha256:71075eafc2b9f3a7ea8be084ec90659ce422ad30ec4249f5b18c2aeff950a658",
+        "State": {
+          "Status": "running"
+        },
+        "Config": {
+          "Cmd": [
+            "sh",
+            "-c",
+            "poetry run alembic upgrade head && exec poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000"
+          ],
+          "Labels": {
+            "com.docker.compose.config-hash": "d0c0506d3cc19e42efdfd2b8bc49376c7e6f64e5008dd03dace45954b7582aff",
+            "com.docker.compose.project.config_files": "/game/docker-compose.yml"
+          }
+        },
+        "HostConfig": {
+          "ReadonlyRootfs": false,
+          "CapDrop": null,
+          "SecurityOpt": null,
+          "PortBindings": {}
+        },
+        "Mounts": [
+          {
+            "Type": "volume",
+            "Name": "game_local_ca",
+            "Source": "/var/lib/docker/volumes/game_local_ca/_data",
+            "Destination": "/data/ca"
+          },
+          {
+            "Type": "volume",
+            "Name": "game_local_tls",
+            "Source": "/var/lib/docker/volumes/game_local_tls/_data",
+            "Destination": "/data/tls"
+          },
+          {
+            "Type": "volume",
+            "Name": "game_media",
+            "Source": "/var/lib/docker/volumes/game_media/_data",
+            "Destination": "/data/media"
+          }
+        ]
+      }
+    ],
+    "frontend": [
+      {
+        "Image": "sha256:5454e03f0d8753024e3ec23ed8f43d3993ab44f5f42f6dfac3effff3ccd7ff84",
+        "State": {
+          "Status": "running"
+        },
+        "Config": {
+          "Cmd": [
+            "node",
+            "server.mjs"
+          ],
+          "Labels": {
+            "com.docker.compose.config-hash": "d2b018f3b09a490d619607436b57245f08f3b1fc1b4b3d77f515fa5c1119a27c",
+            "com.docker.compose.project.config_files": "/game/docker-compose.yml"
+          }
+        },
+        "HostConfig": {
+          "ReadonlyRootfs": true,
+          "CapDrop": [
+            "ALL"
+          ],
+          "SecurityOpt": [
+            "no-new-privileges:true"
+          ],
+          "PortBindings": {
+            "5173/tcp": [
+              {
+                "HostIp": "127.0.0.1",
+                "HostPort": "5180"
+              }
+            ],
+            "5174/tcp": [
+              {
+                "HostIp": "",
+                "HostPort": "5181"
+              }
+            ]
+          }
+        },
+        "Mounts": [
+          {
+            "Type": "volume",
+            "Name": "game_local_tls",
+            "Source": "/var/lib/docker/volumes/game_local_tls/_data",
+            "Destination": "/secrets"
+          }
+        ]
+      }
+    ]
+  },
+  "revision": "0024",
+  "head": "0024",
+  "secrets": [
+    "ingress-secret",
+    "server.crt",
+    "server.key"
+  ],
+  "headers": {
+    "http://127.0.0.1:5180/": [
+      "Content-Security-Policy",
+      "X-Frame-Options",
+      "Content-Type"
+    ],
+    "https://127.0.0.1:5181/": [
+      "Content-Security-Policy",
+      "X-Frame-Options",
+      "Content-Type"
+    ]
+  }
+}

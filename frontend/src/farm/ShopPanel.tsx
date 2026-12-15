@@ -288,29 +288,25 @@ export function ShopPanel({
             {openQuests > 0 && [...shelf, ...beds, ...stock].some((item) => !locked(item) && item.price > farm.coins) && (
               <QuestsHint onToday={onToday} />
             )}
-            <section aria-labelledby="shop-season" className={`grid gap-2.5 rounded-panel px-3 pb-3 ring-1 ${SEASON_TINTS[season]}`}>
-              <div className="grid gap-0.5">
-                <ShelfTitle id="shop-season" className="-mx-3 rounded-t-panel bg-inherit px-4 pt-3">
-                  This season
-                </ShelfTitle>
-                <p className="px-1 text-sm font-semibold text-ink-soft">
-                  {SEASON_NAMES[season]} pieces. They come back to the shelf every {season}.
-                </p>
-              </div>
-              <ul className="grid grid-cols-2 gap-2.5">{shelf.map(card)}</ul>
+            <section aria-labelledby="shop-season" className={`grid gap-0.5 rounded-panel px-3 pb-3 ring-1 ${SEASON_TINTS[season]}`}>
+              <ShelfTitle id="shop-season" className={`-mx-3 rounded-t-panel px-4 pt-3 ${SEASON_TINTS[season]}`}>
+                This season
+              </ShelfTitle>
+              <p className="px-1 text-sm font-semibold text-ink-soft">
+                {SEASON_NAMES[season]} pieces. They come back to the shelf every {season}.
+              </p>
+              <ul className="mt-2 grid grid-cols-2 gap-2.5">{shelf.map(card)}</ul>
             </section>
             {beds.length > 0 && (
-              <section aria-labelledby="shop-beds" className="grid gap-2.5 rounded-panel bg-[#f0f0df] px-3 pb-3 ring-1 ring-leaf/20">
-                <div className="grid gap-0.5">
-                  <ShelfTitle id="shop-beds" className="-mx-3 rounded-t-panel bg-inherit px-4 pt-3">
-                    Vegetable beds
-                  </ShelfTitle>
-                  <p className="px-1 text-sm font-semibold text-ink-soft">
-                    Real beds you plant square by square with what you grow, each with its own watering and harvest quests.
-                    The Raised bed under All year is a decoration.
-                  </p>
-                </div>
-                <ul className="grid grid-cols-2 gap-2.5">{beds.map(card)}</ul>
+              <section aria-labelledby="shop-beds" className="grid gap-0.5 rounded-panel bg-[#f0f0df] px-3 pb-3 ring-1 ring-leaf/20">
+                <ShelfTitle id="shop-beds" className="-mx-3 rounded-t-panel bg-[#f0f0df] px-4 pt-3">
+                  Vegetable beds
+                </ShelfTitle>
+                <p className="px-1 text-sm font-semibold text-ink-soft">
+                  Real beds you plant square by square with what you grow, each with its own watering and harvest quests.
+                  The Raised bed under All year is a decoration.
+                </p>
+                <ul className="mt-2 grid grid-cols-2 gap-2.5">{beds.map(card)}</ul>
               </section>
             )}
             <section aria-labelledby="shop-all-year" className="grid gap-2.5">

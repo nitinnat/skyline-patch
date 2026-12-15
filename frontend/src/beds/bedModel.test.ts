@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
-import { assert, expect, test } from 'vitest'
-import type { FarmOut } from '../api/types'
+import { assert, expect, test, vi } from 'vitest'
+import type { FarmOut, FarmPlant } from '../api/types'
 import { planFarm } from '../farm/farmPlan'
 import { demoFarm, server } from '../test/handlers'
 import { plantedBeds, plantOf, planting } from '../test/beds'
@@ -10,7 +10,9 @@ import { serveModels } from '../test/models'
 import { leavesOf, snowedOn, snowOn } from '../test/snow'
 import { drawnFreed, freedUnder } from '../test/resources'
 import { SHADOW_ONLY } from '../world/light'
-import { plantModelReady } from '../world/plantModels'
+import { now, runMotion } from '../world/motion'
+import { plantModelReady, textureDecoder } from '../world/plantModels'
+import { finishMaterial } from '../world/plants/kit'
 import { only } from '../world/season'
 import { BED_TRIANGLES, BedModels, bedGhost, bedShowcase, FRAME_H, MOONLIT, moonlightAt, moonlit, SOIL_Y } from './bedModel'
 
@@ -79,7 +81,7 @@ test('a bed with a quest open carries its marker above its tallest crop', () => 
   const model = build(farm)
 
   const marker = model.userData.marker as THREE.Object3D
-  expect(marker.position.y).toBeGreaterThan(new THREE.Box3().setFromObject(model.children[0]).max.y)
+  expect(new THREE.Box3().setFromObject(marker).min.y).toBeGreaterThan(new THREE.Box3().setFromObject(model.children[0]).max.y)
 })
 
 test('an unchanged bed keeps its body between builds, and a changed one is rebuilt and the old freed', () => {
@@ -132,6 +134,31 @@ test("a bed drawn before its crop's model has loaded is rebuilt from the model o
   expect(build(farm, models).children[0]).toBe(body)
 })
 
+test("a crop drawn from its form's model keeps its leaves cut out of the atlas, so a bed of it is leaves and not cards", async () => {
+  serveModels('models/plants/forms/')
+  vi.spyOn(textureDecoder, 'decode').mockResolvedValue(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
+  server.use(
+    http.get('*/models/plants/forms/grass_tuft/growing.glb', () =>
+      HttpResponse.arrayBuffer(new Uint8Array(readFileSync('public/models/plants/forms/grass_tuft/growing.glb')).buffer),
+    ),
+  )
+  const farm = plantedBeds(demoFarm)
+  const [bed] = farm.beds
+  const chives: FarmPlant = { ...plantOf(1, 'radish'), name: 'Chives', catalogue_key: 'chives', form: 'grass_tuft' }
+  farm.beds[0] = { ...bed, plantings: [planting(1, 'radish', 0, 0, 8, 4)] }
+  farm.pots = farm.pots.map((pot) => (pot.id === bed.pot_id ? { ...pot, plants: [chives] } : pot))
+  await plantModelReady(chives, 'growing')
+
+  const leaves = build(farm).getObjectByName('bed-crops')?.children ?? []
+
+  expect(leaves.length).toBeGreaterThan(0)
+  for (const leaf of leaves) {
+    assert(leaf instanceof THREE.Mesh)
+    expect(leaf.material.map).toBeInstanceOf(THREE.Texture)
+    expect(leaf.geometry.getAttribute('uv')?.count).toBe(leaf.geometry.getAttribute('position').count)
+  }
+})
+
 test('any other pot is left to the pot models', () => {
   const planned = planFarm(demoFarm).pots[0]
 
@@ -144,17 +171,44 @@ test('the preview of a bed being placed is its frame at its size', () => {
   expect(Math.round(size.x * 100) / 100).toBe(4)
 })
 
+// How far the outermost leaves of a sown bed may spill over its frame.
+const LEAF = 0.25
+
+const meshesOf = (root: THREE.Object3D) => {
+  const found: THREE.Mesh[] = []
+  root.traverse((child) => child instanceof THREE.Mesh && found.push(child))
+  return found
+}
+
 test.each([
   [4, 4],
   [8, 4],
   [8, 8],
   [16, 16],
-])('the Shop pictures a %i by %i bed sown in its frame, its front row of blocks bare to show the soil', (w, h) => {
-  const [, ...crops] = bedShowcase({ w, h }).children
-  const block = Math.min(w, h) / 4
+])('the Shop pictures a %i by %i bed sown in its frame in a few meshes, its front row of blocks bare to show the soil', (w, h) => {
+  const picture = bedShowcase({ w, h })
+  picture.updateMatrixWorld(true)
+  const [, ...crops] = meshesOf(picture)
+  const box = new THREE.Box3()
+  for (const crop of crops) box.expandByObject(crop)
+  const block = Math.max(1, Math.min(w, h) / 4)
+  const sown = crops.reduce((sum, { geometry }) => sum + (geometry.index?.count ?? geometry.attributes.position.count) / 3, 0)
 
-  expect(crops.length).toBeGreaterThanOrEqual((w * h) / 2)
-  expect(crops.every(({ position: { x, y, z } }) => Math.abs(x) < w / 2 && z > -h / 2 && z < h / 2 - block && y === SOIL_Y)).toBe(true)
+  expect(meshesOf(picture).length).toBeLessThanOrEqual(4)
+  expect(sown).toBeLessThanOrEqual(BED_TRIANGLES)
+  expect(box.min.x).toBeGreaterThan(-w / 2 - LEAF)
+  expect(box.max.x).toBeLessThan(w / 2 + LEAF)
+  expect(box.min.z).toBeGreaterThan(-h / 2 - LEAF)
+  expect(box.max.z).toBeLessThan(h / 2 - block / 2)
+  expect(box.min.y).toBeGreaterThanOrEqual(SOIL_Y - 0.05)
+})
+
+test('the Shop shares one sown picture of each size of bed', () => {
+  const first = meshesOf(bedShowcase({ w: 16, h: 16 }))
+  const second = meshesOf(bedShowcase({ w: 16, h: 16 }))
+
+  expect(second.length).toBe(first.length)
+  second.forEach((mesh, i) => expect(mesh.geometry).toBe(first[i].geometry))
 })
 
 test('after dark a bed lifts a little by its own colour, to read against the moonlit grass, in a material freed with the beds', () => {
@@ -229,4 +283,56 @@ test('in snow the crops of a bed under its frost cover are drawn clear, and thos
   expect(leavesOf(open).map((leaf) => snowOn(leaf, scene))).not.toContain(0)
   expect(leavesOf(covered).map((leaf) => snowOn(leaf, scene))).toEqual(leavesOf(covered).map(() => 0))
   weather.dispose()
+})
+
+test("in snow an open bed's crops lie buried like the yard around them, deeper than a potted plant's dusting", () => {
+  const crops = build(plantedBeds(demoFarm)).getObjectByName('bed-crops')
+  assert(crops)
+  const potted = new THREE.Mesh(new THREE.BoxGeometry(), finishMaterial('matte'))
+  const { scene, weather } = snowedOn(crops, potted)
+
+  expect(leavesOf(crops).map((leaf) => snowOn(leaf, scene) > 0.9)).not.toContain(false)
+  expect(snowOn(potted, scene)).toBeCloseTo(0.65)
+  weather.dispose()
+})
+
+test('in snow the soil and frame of a bed under its frost cover stay clear, in one finish however often it is covered', () => {
+  const farm = plantedBeds(demoFarm)
+  const frame = (sheltered: boolean, models = new BedModels()) => {
+    const found = build({ ...farm, pots: farm.pots.map((pot) => ({ ...pot, sheltered })) }, models).getObjectByName('bed-frame')
+    assert(found instanceof THREE.Mesh)
+    return found
+  }
+  const open = frame(false)
+  const covered = frame(true)
+  const { scene, weather } = snowedOn(open, covered)
+
+  expect(snowOn(open, scene)).toBeGreaterThan(0.5)
+  expect(snowOn(covered, scene)).toBe(0)
+  weather.dispose()
+
+  const models = new BedModels()
+  const finishes = [true, false, true, false, true].map((sheltered) => frame(sheltered, models).material)
+  expect(new Set(finishes).size).toBe(2)
+  models.dispose()
+})
+
+test('in snow a bed’s soil clears once its frost cover has unrolled, and is snowed on again once the cover has rolled off', () => {
+  const farm = plantedBeds(demoFarm)
+  const models = new BedModels()
+  const bed = (sheltered: boolean) => build({ ...farm, pots: farm.pots.map((pot) => ({ ...pot, sheltered })) }, models)
+  const { scene, weather } = snowedOn(bed(false))
+  const snowAfter = (sheltered: boolean, seconds: number) => {
+    const frame = scene.add(bed(sheltered)).getObjectByName('bed-frame')
+    assert(frame instanceof THREE.Mesh)
+    runMotion(now() + seconds)
+    return snowOn(frame, scene)
+  }
+
+  expect(snowAfter(true, 0.1)).toBeGreaterThan(0.5)
+  expect(snowAfter(true, 1)).toBe(0)
+  expect(snowAfter(false, 0.1)).toBe(0)
+  expect(snowAfter(false, 1)).toBeGreaterThan(0.5)
+  weather.dispose()
+  models.dispose()
 })

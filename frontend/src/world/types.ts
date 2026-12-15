@@ -91,6 +91,7 @@ export interface PlantLook {
   fruit_color?: string | null
   fruit_unripe_color?: string | null
   fruit_size?: number | null
+  fruit_length_in?: number | null
 }
 
 export interface PlantKind {

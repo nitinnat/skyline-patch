@@ -7,6 +7,7 @@ import {
   addAmbientLife,
   animatePlantIn,
   createWeather,
+  easeSpread,
   liftCloche,
   playGrowth,
   playLevelBurst,
@@ -29,6 +30,7 @@ import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
+import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
 import { bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
@@ -58,7 +60,7 @@ import { decoration } from './decorModels'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
-import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON } from './follow'
+import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON, nearestFor } from './follow'
 import {
   blockedTiles,
   BUILDINGS,
@@ -80,7 +82,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
-import { FACING, fadesIn, farmGround, HeroWalker, legGait } from './heroWalker'
+import { FACING, fadesIn, farmGround, HeroWalker, legStep, STEP_S } from './heroWalker'
 import { farmTargets, Reach, type Target } from './interact'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
@@ -88,9 +90,12 @@ import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeSte
 import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
 import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
+import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
+import { heightOf, Sightline } from './sightline'
+import { tierFor } from './slim'
 import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
 import { BedFlash } from '../beds/bedFlash'
@@ -99,6 +104,7 @@ import { bedOfDecoration, bedOfPot } from '../beds/layout'
 import { POSTCARD } from './postcard'
 import type { Placed } from './tour'
 import { frontOf } from './wildLand'
+import { yardKit } from './yardModels'
 import {
   act,
   actionFor,
@@ -169,6 +175,8 @@ const nearPot = ({ x, z }: THREE.Vector3) => ({
 })
 const HOME_LABEL = 3
 const ROOF_TOP = 4.4
+// The top of a yard's gate sign, the tallest thing on its fence line.
+const YARD_TOP = 1.35
 const growthBox = new THREE.Box3()
 const growthAt = new THREE.Vector3()
 const growthNdc = new THREE.Vector3()
@@ -231,6 +239,7 @@ export class FarmScene3D implements Surface {
   private readonly living = new LivingDecorations(this.glow)
   private readonly beds = new BedModels()
   private readonly bedFlash = new BedFlash()
+  private readonly sightline = new Sightline()
   private readonly greenhouse = new GreenhouseOnFarm(this.glow)
   private readonly inReach = new Reach(() => farmTargets(this.farm), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
@@ -312,12 +321,7 @@ export class FarmScene3D implements Surface {
     this.view = canvas.getBoundingClientRect()
     this.resize = new ResizeObserver(() => (this.view = canvas.getBoundingClientRect()))
     this.resize.observe(canvas)
-    this.camera = new FarmCamera(
-      () => this.view,
-      () => {
-        if (!this.shot) this.frameHome()
-      },
-    )
+    this.camera = new FarmCamera(() => this.view)
     this.walker = new HeroWalker(
       farmGround(farm, this.blocked),
       pointOf(farm.layout.spawn),
@@ -634,7 +638,7 @@ export class FarmScene3D implements Surface {
 
   noteSheet(potId: number | null) {
     this.sheeted = potId
-    this.camera.noteSheet(this.sheetSubject())
+    this.camera.noteSheet(this.sheetSubject(), this.sheetTall())
     this.overlay.select(this.selectedBox())
   }
 
@@ -642,12 +646,17 @@ export class FarmScene3D implements Surface {
   // takes over, keeping the view from before Today to come back to.
   noteToday(open: boolean) {
     this.todaySheet = open
-    this.camera.noteSheet(this.sheetSubject())
+    this.camera.noteSheet(this.sheetSubject(), this.sheetTall())
   }
 
   private sheetSubject() {
     const yards = chipYards(this.farm)
     return this.potBox() ?? (this.todaySheet && yards.length ? spanning(yards) : null)
+  }
+
+  private sheetTall() {
+    const model = this.sheeted === null ? undefined : this.models.get(this.sheeted)
+    return model ? heightOf(model) : 0
   }
 
   noteDecorationSheet(id: number | null) {
@@ -791,6 +800,7 @@ export class FarmScene3D implements Surface {
     camera.position.set(eye.x, eye.y, eye.z)
     camera.lookAt(focus.x, 0, focus.z)
     camera.updateMatrixWorld()
+    tierFor(camera, distance / nearestFor(aspect))
     const marks = pot ? [...this.models.values()].flatMap(({ userData }) => userData.marker ?? []) : []
     return this.stage.snapshot(camera, POSTCARD.width, POSTCARD.height, {
       hide: [this.overlay.group, ...marks],
@@ -863,7 +873,7 @@ export class FarmScene3D implements Surface {
   }
 
   private potUnder(clientX: number, clientY: number, tile: Point | null) {
-    const picked = this.stage.pick(clientX, clientY, [...this.models.values()])
+    const picked = this.stage.pick(clientX, clientY, [...this.models.values()].filter((model) => !this.sightline.seesThrough(model)))
     if (picked) return Number(picked.userData.potId)
     return (tile && this.farm.pots.find(({ tiles }) => tiles.some(([x, y]) => x === tile.x && y === tile.y))?.id) ?? null
   }
@@ -973,8 +983,8 @@ export class FarmScene3D implements Surface {
     else if (inside) this.camera.stopFollowing()
     else this.camera.follow()
     if (opened && !inside) bridge.emit('interact', opened)
-    const gait = opened || 'open' in action ? 'hurry' : 'stroll'
-    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, gait)
+    const step = opened || 'open' in action ? STEP_S.hurry : STEP_S.stroll
+    this.walker.walkTo(action.route ?? ('open' in action ? [] : undefined), inside ? null : opened, step)
     this.overlay.walkTo(this.walker.destination)
     if (inside && action.route && fadesIn(action.route)) this.interact(opened, true)
     else if (inside && action.route?.length === 0 && !this.walker.moving) this.interact(opened)
@@ -1047,10 +1057,13 @@ export class FarmScene3D implements Surface {
   }
 
   // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
-  // while the stake is off the canvas. Where each building's door is goes with it, so the page keeps tags off the doors.
+  // while the stake is off the canvas. Where each building's door and each yard are go with it, so the page keeps tags
+  // off them; a yard's outline runs from its fence out to its gate sign, a tile beyond.
   private placeLandTags() {
     const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(doorAt.set(x + door, 0, z + d / 2)))
     bridge.emit('doors-at', doors)
+    const yards = this.farm.layout.yards.map(({ x, y, w, h }) => ({ x: x - 1, y: y - 2, w: w + 2, h: h + 3 }))
+    bridge.emit('yards-at', yards.map((yard) => screenOutline(yard, YARD_TOP, this.stage.camera, this.view)))
     for (const [key, { stake }] of this.wild) {
       const anchor = stake.getWorldPosition(landAt).setY(1.6)
       const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)
@@ -1147,7 +1160,7 @@ export class FarmScene3D implements Surface {
       this.finish(visit)
       return this.nextVisit()
     }
-    this.walker.walkTo(route, null, visit.kind === 'stop' ? legGait(route) : 'stroll')
+    this.walker.walkTo(route, null, visit.kind === 'stop' ? legStep(route) : STEP_S.stroll)
     this.overlay.walkTo(this.walker.destination)
     if (!route.length && !this.walker.moving) this.reach()
   }
@@ -1188,11 +1201,14 @@ export class FarmScene3D implements Surface {
     this.landed(potId)
     if (kind === 'water') this.splash(potId)
     if (!this.showCloche(visit)) return this.react(visit)
-    const off = kind === 'bring_out' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    const was = this.models.get(potId)
+    const off = kind === 'bring_out' ? was?.getObjectByName('cloche') : undefined
     this.draw()
-    const on = kind === 'protect' ? this.models.get(potId)?.getObjectByName('cloche') : undefined
+    const redrawn = this.models.get(potId)
+    const on = kind === 'protect' ? redrawn?.getObjectByName('cloche') : undefined
     if (off) liftCloche(this.stage.scene, off)
     if (on) settleCloche(on)
+    if (was && redrawn) easeSpread(was, redrawn)
     this.react(visit)
   }
 
@@ -1607,9 +1623,12 @@ export class FarmScene3D implements Surface {
     camera.near = 0.3
     camera.far = distance * 6
     camera.updateProjectionMatrix()
+    scene.userData.zoom = distance / nearestFor(this.camera.aspect())
+    tierFor(camera, scene.userData.zoom)
     if (scene.fog instanceof THREE.Fog) fogFor(scene.fog, focus, distance, this.weather?.sky.cloud ?? 0)
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)
+    this.sightline.tick(this.sheeted, this.farm.pots, this.models, this.camera)
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()
@@ -1670,9 +1689,7 @@ export class FarmScene3D implements Surface {
   }
 
   private toClient(point: THREE.Vector3) {
-    const ndc = growthNdc.copy(point).project(this.stage.camera)
-    const { left, top, width, height } = this.view
-    return { x: left + ((ndc.x + 1) / 2) * width, y: top + ((1 - ndc.y) / 2) * height }
+    return clientOf(growthNdc.copy(point).project(this.stage.camera), this.view)
   }
 
   // On the canvas and not under any sheet, card or HUD control.
@@ -1684,12 +1701,14 @@ export class FarmScene3D implements Surface {
 
   private draw() {
     this.inReach.stale()
-    const key = JSON.stringify(this.farm.layout)
+    // The walkway and the farm path are both authored once the balcony kit arrives, so its arrival rebuilds them together.
+    const kit = Boolean(yardKit())
+    const key = JSON.stringify([this.farm.layout, kit])
     if (key !== this.landKey) {
       this.landKey = key
       this.rebuildLand()
     }
-    const laid = JSON.stringify([this.farm.landscape, this.farm.layout.rows])
+    const laid = JSON.stringify([this.farm.landscape, this.farm.layout.rows, kit])
     if (laid !== this.landscapeKey) {
       this.landscapeKey = laid
       this.landscape.set(this.farm)
@@ -1699,7 +1718,8 @@ export class FarmScene3D implements Surface {
     const before = new Map([...this.models].map(([id, model]) => [id, model.userData.marker as THREE.Object3D | undefined]))
     const held = this.lifted && this.models.get(this.lifted.potId)?.position.clone()
     const first = !this.stages.size && !this.models.size
-    this.stage.scene.remove(this.things)
+    const old = this.things
+    this.stage.scene.remove(old)
     this.things = new THREE.Group()
     this.settling.clear()
     this.models = new Map()
@@ -1719,6 +1739,7 @@ export class FarmScene3D implements Surface {
       return model
     })
     this.beds.sweep()
+    letGo(old)
     const stages = new Map<number, Growth>()
     for (const [potId, model] of this.models)
       for (const plant of model.children) {
@@ -2047,6 +2068,7 @@ export class FarmScene3D implements Surface {
     this.living.dispose()
     this.beds.dispose()
     this.bedFlash.dispose()
+    this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
     this.cat?.dispose()
@@ -2068,6 +2090,7 @@ export class FarmScene3D implements Surface {
     this.overgrowth.dispose()
     this.landscape.dispose()
     disposeOwned(this.land)
+    letGo(this.things)
     this.glow.dispose()
   }
 }
@@ -2118,11 +2141,11 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   const input = createInput(scene, editing)
   scene.onLost = input.lost
   if (editing) scene.setEditMode(true)
-  scene.setPlaceMode(placing)
   const stopTick = stage.onTick((dt) => scene.tick(dt))
   if (at) scene.arriveAt(at, view?.current)
   else if (view?.current) scene.camera.resume(view.current)
   else scene.open(where.timezone)
+  scene.setPlaceMode(placing)
   const stopRate = new URLSearchParams(window.location.search).has('fps') ? frameRate(canvas, stage) : () => {}
 
   const menu = (event: Event) => event.preventDefault()

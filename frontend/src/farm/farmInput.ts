@@ -6,6 +6,10 @@ import type { Direction, Point } from './grid'
 import type { Stroke } from './landscape'
 
 export const LONG_PRESS_MS = 400
+// A pinch zooms by the fingers' spread ratio softened by `gain`: a short spread from fingers close together is a step in,
+// and one full spread across a phone still crosses the whole range. One move zooms by a factor of `step` at most, in or
+// out, and owes the rest to the moves after it, so a jumpy reading never leaps and spreading out and back returns.
+const PINCH = { gain: 0.8, step: Math.log(1.15) }
 
 // What a press can pick up: a pot anywhere, and a placed decoration in Arrange.
 export type Thing = { kind: 'pot' | 'decoration'; id: number }
@@ -51,7 +55,7 @@ export type Gesture =
   | { kind: 'idle' }
   | { kind: 'press'; id: number; x: number; y: number; at: number; thing: Thing | null; tile: Point | null; timer: number }
   | { kind: 'pan'; id: number }
-  | { kind: 'pinch'; spread: number }
+  | { kind: 'pinch'; spread: number; owed: number }
   | { kind: 'lift'; id: number; thing: Thing }
   | { kind: 'select'; id: number }
   | { kind: 'stroke'; id: number }
@@ -140,7 +144,7 @@ export function createInput(surface: Surface, editing = false) {
     surface.panEnd(false)
     const centre = middle()
     surface.panStart(centre.x, centre.y)
-    return { kind: 'pinch', spread: centre.spread }
+    return { kind: 'pinch', spread: centre.spread, owed: 0 }
   }
   const leave = () => {
     surface.hover(null)
@@ -236,9 +240,12 @@ export function createInput(surface: Surface, editing = false) {
     if (gesture.kind === 'pinch') {
       if (touches.size < 2) return
       const centre = middle()
-      surface.zoomAt(centre.x, centre.y, gesture.spread / Math.max(centre.spread, 1))
+      const owed = gesture.owed + PINCH.gain * Math.log(gesture.spread / Math.max(centre.spread, 1))
+      const step = Math.min(Math.max(owed, -PINCH.step), PINCH.step)
+      surface.zoomAt(centre.x, centre.y, Math.exp(step))
       surface.panMove(centre.x, centre.y)
       gesture.spread = centre.spread
+      gesture.owed = owed - step
       return
     }
     if (gesture.kind === 'pan' && gesture.id === id) return surface.panMove(x, y)

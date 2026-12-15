@@ -9,6 +9,7 @@ import { serveModels } from '../test/models'
 import { drawnFreed, freedUnder, resourcesOf } from '../test/resources'
 import type { Stage } from '../world'
 import { authoredParts, plantModelReady } from '../world/plantModels'
+import { worldLook } from '../world/palette'
 import { only } from '../world/season'
 import { InteriorScene, startInterior } from './InteriorScene'
 import type { InteriorKey } from './plan'
@@ -17,7 +18,8 @@ import { SHADOW_ONLY } from './shell'
 import { extent, roomAt } from './plan'
 import { DIRECTIONS, type Direction, directionTo, type Point } from '../farm/grid'
 import { FACING } from '../farm/heroWalker'
-import { FOV, screenOf as shownAt } from '../farm/follow'
+import { fireLit } from '../farm/home'
+import { FOV, HERO_TALL, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
 import { BENCH_TOP } from '../greenhouse/interior'
 
@@ -183,7 +185,7 @@ test('the way out is placed over the front door, and hidden while arranging', ()
   const door = vi.fn()
   offs.push(bridge.on('door-at', door))
   run(scene, 1)
-  expect(door).toHaveBeenLastCalledWith({ x: expect.any(Number), y: expect.any(Number), angle: null })
+  expect(door).toHaveBeenLastCalledWith({ x: expect.any(Number), y: expect.any(Number), angle: null, clear: { left: 0, right: 800, top: 0, bottom: 600 } })
 
   scene.setArranging(true)
   run(scene, 0.1)
@@ -202,7 +204,7 @@ test('with a sheet over the door, the way out is pinned to the edge of the view 
   run(scene, 1)
 
   const at = door.mock.lastCall?.[0]
-  expect(at).toEqual({ x: expect.any(Number), y: expect.any(Number), angle: expect.any(Number) })
+  expect(at).toEqual({ x: expect.any(Number), y: expect.any(Number), angle: expect.any(Number), clear: { left: 0, right: 800, top: 0, bottom: 120 } })
   expect(at?.y).toBeLessThanOrEqual(120)
 })
 
@@ -237,6 +239,48 @@ test('the hearth and the loft ladder are built in as the home level reaches them
   scene.setFarm({ ...structuredClone(demoFarm), home_level: 4 })
 
   expect(triangles()).toBeGreaterThan(before)
+})
+
+const NIGHT = { elevation: -30, azimuth: 0, phase: 'night' as const, day: 0, dusk: 0, night: 1 }
+
+test.each([
+  [0, 'a warm day', 75, false, false],
+  [4, 'a warm day', 75, false, false],
+  [0, 'a cold day', 40, false, true],
+  [4, 'a cold day', 40, false, true],
+  [0, 'a warm night', 75, true, true],
+  [4, 'a warm night', 75, true, true],
+])('at home level %i on %s, the fire is lit as it is outside', (level, _when, temperature_f, night, burning) => {
+  const { scene, stage } = mount({ ...structuredClone(demoFarm), home_level: level })
+  if (night) stage.scene.userData.sun = NIGHT
+  scene.setWeather({ ...demoWeatherNow, temperature_f })
+  run(scene, 3)
+  const fire = stage.scene.children.find((part) => part instanceof THREE.PointLight && part.color.getHex() === 0xff8a3a)
+
+  expect(fire instanceof THREE.PointLight && fire.intensity > 0).toBe(burning)
+  expect(fireLit(night ? NIGHT : undefined, temperature_f)).toBe(burning)
+})
+
+test('the garden through the windows takes the season, and turns white while snow lies outside', () => {
+  const canvas = document.createElement('canvas')
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600)
+  const winter = { season: 'winter' as const, progress: 0.5, mix: only('winter') }
+  const shrubs = (season: typeof SUMMER | typeof winter, snow: boolean) => {
+    const stage = fakeStage()
+    const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, structuredClone(demoFarm), season)
+    scenes.push(scene)
+    scene.lie(snow)
+    run(scene, 0.1)
+    const garden = stage.scene.getObjectByName('window-garden')?.children[0]
+    assert(garden instanceof THREE.Mesh && garden.material instanceof THREE.MeshBasicMaterial)
+    return garden.material.color
+  }
+  const snowy = shrubs(winter, true)
+  const bare = shrubs(winter, false)
+
+  expect(shrubs(SUMMER, false).getHex()).toBe(worldLook(SUMMER.mix).shrub.getHex())
+  expect(bare.getHex()).toBe(worldLook(winter.mix).shrub.getHex())
+  expect(Math.min(snowy.r, snowy.g, snowy.b)).toBeGreaterThan(Math.max(bare.r, bare.g, bare.b))
 })
 
 test('the front walls and the ceiling only cast shadows, and the sun sees them', () => {
@@ -293,7 +337,8 @@ test.each(['cottage', 'shed', 'shop'] as const)('on a phone held upright the %s 
 
   expect(top).toBeGreaterThan(PHONE_INSET.top)
   expect(bottom).toBeLessThan(844 - PHONE_INSET.bottom)
-  expect((bottom - top) / (844 - PHONE_INSET.top - PHONE_INSET.bottom)).toBeGreaterThan(0.75)
+  expect((bottom - top) / (844 - PHONE_INSET.top - PHONE_INSET.bottom)).toBeGreaterThan(0.85)
+  expect(pixelOf(framing, PHONE, { x: width / 2, y: HERO_TALL, z: 0.5 }).y).toBeGreaterThan(PHONE_INSET.top)
 })
 
 test.each([
@@ -656,6 +701,24 @@ test('arranging, a piece dragged to free floor asks to be saved there, and one l
   run(scene, 2)
   expect(drops).toHaveBeenCalledOnce()
   expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(true)
+})
+
+test('arranging, a dropped piece whose save is refused glides back to where it stood, and the spot it was dropped on stays free', () => {
+  const { scene, stage } = mount()
+  run(scene, 1)
+  scene.setArranging(true)
+  expect(scene.grab(...screenOf(stage, 2.5, 0.4, 3.5))).toBe(true)
+  scene.drag(...screenOf(stage, 5.5, 0, 2.5))
+  scene.drop(true)
+  const at = { x: 5, y: 2, turns: 1 }
+  scene.setFurnishMode({ id: 1, turns: 1, at })
+
+  scene.furnishRefused(1)
+  scene.setFurnishMode(null)
+  run(scene, 2)
+
+  expect(scene.grab(...screenOf(stage, 5.5, 0.4, 2.5))).toBe(false)
+  expect(scene.grab(...screenOf(stage, 2.5, 0.4, 3.5))).toBe(true)
 })
 
 test('arranging, a slim plant stand is picked by a tap a little beside it, as a chair would be', () => {

@@ -1,12 +1,13 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { keep } from '../world/shared'
-import { modelParts } from './buildingModels'
-import { builtDecoration, type Glow, outlineOf, TINT } from './farmModels'
-import { type Baked, MOVE } from './livingModels'
+import { partsLoader } from './buildingModels'
+import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
+import { type Baked, lightPool, MOVE } from './livingModels'
 import { outline, shadowChild } from './slim'
 
-// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, each a file under `models/decor`. The last three
-// are garden furniture, drawn in the living decorations' layers.
+// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, each a file under `models/decor`. The garden
+// furniture and the seasonal pieces among them are drawn in the living decorations' layers.
 export const DECOR = [
   'fence',
   'stepping_stone',
@@ -19,45 +20,37 @@ export const DECOR = [
   'mailbox',
   'garden_chair',
   'watering_can_stand',
+  'frosted_evergreen',
+  'brazier',
+  'woodpile',
+  'blossom_planter',
+  'birdhouse',
+  'bulb_basket',
+  'garden_table',
+  'picnic_blanket',
+  'large_planter',
+  'bird_feeder',
+  'raised_bed',
+  'adirondack_chair',
+  'wind_chime',
 ] as const
 
-// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, and the `Sway` of leaves
-// and flowers that move in the wind. Every geometry is shared by every placed copy and kept for the page.
-type Parts = Map<string, THREE.BufferGeometry>
-const pieces = new Map<string, Parts>()
-const furniture = new Map<string, Baked>()
-const loading = new Map<string, Promise<void>>()
-
-async function fetchPiece(key: string) {
-  try {
-    const found = await modelParts(`models/decor/${key}.glb`)
-    if (found?.parts.has('Body')) {
-      for (const geometry of found.parts.values()) keep(geometry)
-      pieces.set(key, found.parts)
-    }
-  } catch (error) {
-    console.warn(`[decorModels] Could not load ${key}`, error)
-  }
-  if (!pieces.has(key)) loading.delete(key)
-}
-
-function pieceReady(key: string) {
-  let found = loading.get(key)
-  if (!found) {
-    found = fetchPiece(key)
-    loading.set(key, found)
-  }
-  return found
-}
+// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
+// and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
+// `Flame`, a tongue of that fire licking about its own foot, and each part named from `Hang`, a chime or feeder that
+// swings whole from the middle of the top of its bounds, where its hook must be. Every geometry is shared by every
+// placed copy and kept for the page.
+const pieces = partsLoader<string>('models/decor', 'decorModels')
+const living = new Map<string, Baked>()
 
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
-export const loadDecorModels = () => Promise.all(DECOR.map(pieceReady)).then(() => undefined)
+export const loadDecorModels = () => Promise.all(DECOR.map(pieces.ready)).then(() => undefined)
 
 // The decoration `key`, authored when its model has loaded and built in code when it has not. The stepping stone
 // casts no shadow; every other piece casts its outline's.
 export function decoration(key: string, glow: Glow): THREE.Object3D {
-  const parts = pieces.get(key)
+  const parts = pieces.parts(key)
   const body = parts?.get('Body')
   if (!parts || !body) return builtDecoration(key, glow)
   const group = new THREE.Group()
@@ -70,41 +63,69 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
   return group
 }
 
-// One of the living layers from an authored part: every vertex of `code`, moving about the ground under it at `foot`.
-function layer(source: THREE.BufferGeometry, code: number, foot = 0) {
+// One of the living layers from an authored part: every vertex of `code`, moving about the point `pivot` gives it.
+// Lamp glass carries no colour of its own; it is given the lamp's, which only a Shop picture reads.
+function layer(source: THREE.BufferGeometry, code: number, pivot: (x: number, z: number) => number[]) {
   const geometry = source.clone()
   const position = geometry.getAttribute('position')
   const moves = new Float32Array(position.count * 4)
-  for (let i = 0; i < position.count; i++) moves.set([position.getX(i), foot, position.getZ(i), code], i * 4)
+  for (let i = 0; i < position.count; i++) moves.set([...pivot(position.getX(i), position.getZ(i)), code], i * 4)
+  if (!geometry.hasAttribute('color')) {
+    const lamp = new THREE.Color(LAMP[0]).toArray()
+    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: position.count * 3 }, (_, i) => lamp[i % 3]), 3))
+  }
   geometry.setAttribute('aRough', new THREE.BufferAttribute(new Float32Array(position.count).fill(0.85), 1))
   geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
   geometry.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3))
   geometry.computeBoundingBox()
-  return keep(geometry)
+  return geometry
 }
 
-// The authored piece of garden furniture `key` as the living decorations draw it, or undefined while it has none.
-export function authoredFurniture(key: string): Baked | undefined {
-  const parts = pieces.get(key)
+function boxOf(source: THREE.BufferGeometry) {
+  source.computeBoundingBox()
+  return source.boundingBox ?? new THREE.Box3()
+}
+
+// The authored piece `key` as the living decorations draw it, or undefined while it has none. Leaves and flowers bend
+// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire casts a pool
+// of light round it at night.
+export function authoredLiving(key: string): Baked | undefined {
+  const parts = pieces.parts(key)
   const body = parts?.get('Body')
   if (!parts || !body) return undefined
-  let found = furniture.get(key)
+  let found = living.get(key)
   if (!found) {
-    const swaying = parts.get('Sway')
-    swaying?.computeBoundingBox()
-    const solid = layer(body, MOVE.still)
-    const detail = swaying ? layer(swaying, MOVE.stalk, swaying.boundingBox?.min.y) : null
+    const footed = (name: string, code: number) => {
+      const source = parts.get(name)
+      if (!source) return null
+      const foot = boxOf(source).min.y
+      return keep(layer(source, code, (x, z) => [x, foot, z]))
+    }
+    const whole = (prefix: string, code: number, top: boolean) =>
+      [...parts].flatMap(([name, source]) => {
+        if (!name.startsWith(prefix)) return []
+        const { min, max } = boxOf(source)
+        return [layer(source, code, () => [(min.x + max.x) / 2, top ? max.y : min.y, (min.z + max.z) / 2])]
+      })
+    const hung = whole('Hang', MOVE.hang, true)
+    const still = layer(body, MOVE.still, (x, z) => [x, 0, z])
+    const solid = keep(hung.length ? mergeGeometries([still, ...hung]) : still)
+    solid.computeBoundingBox()
+    const detail = footed('Sway', MOVE.stalk)
+    const coals = footed('Ember', MOVE.flame)
+    const flames = whole('Flame', MOVE.flame, false)
+    const ember = coals && keep(flames.length ? mergeGeometries([coals, ...flames]) : coals)
     found = {
       solid,
       detail,
       shadow: keep(outline(solid)),
       water: null,
-      glass: null,
-      ember: null,
-      pool: null,
+      glass: footed('Lamp', MOVE.still),
+      ember,
+      pool: ember && keep(lightPool()),
       height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
     }
-    furniture.set(key, found)
+    living.set(key, found)
   }
   return found
 }

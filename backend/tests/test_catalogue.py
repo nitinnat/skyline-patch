@@ -108,6 +108,8 @@ def test_entries_outside_the_contract_are_rejected(bad):
         with_look(fruit_shape="squash"),
         {**TOMATO, "look": {**LEAFY, "fruit_size": 1.0}},
         {**TOMATO, "look": {**LEAFY, "fruit_unripe_color": "#7fae4a"}},
+        {**TOMATO, "look": {**LEAFY, "fruit_length_in": 2.0}},
+        with_look(fruit_length_in=0),
         {**TOMATO, "look": {**LEAFY, "petals": 5}},
     ],
 )
@@ -397,10 +399,10 @@ def test_tender_perennials_grown_as_annuals_end_at_harvest():
 
 
 DECIDUOUS = {
-    "apple", "apricot", "blackberry", "blueberry", "boston-ivy", "butterfly-bush", "confederate-rose", "crepe-myrtle",
-    "dwarf-pomegranate", "goji-berry", "gooseberry", "grapes", "green-grapes", "hardy-hibiscus", "hydrangea",
-    "japanese-maple", "jujube", "lilac", "low-chill-apple", "peach", "pear", "persimmon", "plum", "pomegranate",
-    "raspberry", "rose-of-sharon", "sweet-cherry", "trumpet-vine", "winter-jasmine", "wisteria",
+    "apple", "apricot", "blackberry", "blueberry", "boston-ivy", "butterfly-bush", "clematis", "confederate-rose",
+    "crepe-myrtle", "dwarf-pomegranate", "goji-berry", "gooseberry", "grapes", "green-grapes", "hardy-hibiscus",
+    "hydrangea", "japanese-maple", "jujube", "lilac", "low-chill-apple", "peach", "pear", "persimmon", "plum",
+    "pomegranate", "raspberry", "rose-of-sharon", "sweet-cherry", "trumpet-vine", "winter-jasmine", "wisteria",
 }
 
 

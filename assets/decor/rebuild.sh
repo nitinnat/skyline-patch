@@ -4,7 +4,9 @@ cd "$(dirname "$0")/../.."
 docker build -q -t skyline-visitor-tools assets/visitors
 docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" skyline-visitor-tools sh -eu -c '
   if [ "$#" -eq 0 ]; then
-    set -- fence stepping_stone flower_bed signpost barrel lantern bench well mailbox garden_chair watering_can_stand
+    set -- fence stepping_stone flower_bed signpost barrel lantern bench well mailbox garden_chair watering_can_stand \
+      frosted_evergreen brazier woodpile blossom_planter birdhouse bulb_basket \
+      garden_table picnic_blanket large_planter bird_feeder raised_bed adirondack_chair wind_chime
   fi
   out=frontend/public/models/decor
   mkdir -p "$out"

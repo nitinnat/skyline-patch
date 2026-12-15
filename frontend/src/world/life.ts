@@ -124,6 +124,27 @@ export function liftCloche(scene: THREE.Object3D, cloche: THREE.Object3D) {
   })
 }
 
+// The plants of a pot redrawn as fleece goes on or comes off ease from where and how widely they stood to where they now do.
+export function easeSpread(was: THREE.Object3D, redrawn: THREE.Object3D) {
+  if (reducedMotion()) return
+  const plants = redrawn.children.flatMap((plant) => {
+    const before = plant.name.startsWith('plant-') && was.children.find(({ userData }) => userData.plantId === plant.userData.plantId)
+    if (!before || (before.scale.equals(plant.scale) && before.position.equals(plant.position))) return []
+    return [{ plant, from: [before.position.clone(), before.scale.clone()], to: [plant.position.clone(), plant.scale.clone()] }]
+  })
+  if (!plants.length) return
+  const ease = (t: number) => {
+    const k = 1 - (1 - Math.min(t / 0.7, 1)) ** 3
+    plants.forEach(({ plant, from, to }) => {
+      plant.position.lerpVectors(from[0], to[0], k)
+      plant.scale.lerpVectors(from[1], to[1], k)
+    })
+    return t < 0.7
+  }
+  ease(0)
+  play(ease)
+}
+
 export function playLevelBurst(parent: THREE.Object3D, height = 1.7) {
   const reduced = reducedMotion()
   const count = reduced ? 10 : 36
@@ -271,13 +292,15 @@ export function popMarker(marker: THREE.Object3D) {
     return Promise.resolve()
   }
   const base = marker.scale.clone()
+  const [pivot] = marker.children
+  const drawn = base.x * pivot.scale.x
   const material = new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, depthWrite: false })
   const count = 14
   const sparks = new THREE.InstancedMesh(sparkGeo, material, count)
   sparks.frustumCulled = false
-  sparks.position.copy(marker.position)
+  sparks.position.copy(marker.position).addScaledVector(pivot.position, base.y)
   parent.add(sparks)
-  const reach = 0.5 * base.x
+  const reach = 0.5 * drawn
   return new Promise<void>((resolve) => {
     play((t) => {
       if (t >= 0.7) {
@@ -294,8 +317,8 @@ export function popMarker(marker: THREE.Object3D) {
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2
         const r = reach * Math.sin(Math.min(1, t / 0.5) * Math.PI * 0.5)
-        at.set(Math.cos(a) * r, Math.sin(a * 3) * r * 0.4 + t * 0.3 * base.y, Math.sin(a) * r)
-        const s = 0.035 * base.x * (1 - t / 0.7)
+        at.set(Math.cos(a) * r, Math.sin(a * 3) * r * 0.4 + t * 0.3 * drawn, Math.sin(a) * r)
+        const s = 0.035 * drawn * (1 - t / 0.7)
         sparks.setMatrixAt(i, matrix.compose(at, spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, t * 8 + i), size.set(s, s * 1.6, s)))
       }
       sparks.instanceMatrix.needsUpdate = true

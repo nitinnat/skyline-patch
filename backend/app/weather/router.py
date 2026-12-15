@@ -8,12 +8,14 @@ from pydantic import BaseModel
 
 from app.deps import current_garden, get_http, get_now
 from app.models import Garden
+from app.outside import OPEN_METEO, Lookups
 from app.weather.client import fetch_timezone
 from app.weather.conditions import Condition, condition_for
 from app.weather.service import current_weather
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+TIMEZONES = Lookups[str](OPEN_METEO)
 
 
 class WeatherNow(BaseModel):
@@ -56,10 +58,12 @@ async def weather_now(
 async def timezone_at(
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
+    now: datetime = Depends(get_now),
     http: httpx.AsyncClient = Depends(get_http),
 ) -> TimezoneOut:
+    place = round(lat, 2), round(lon, 2)
     try:
-        return TimezoneOut(timezone=await fetch_timezone(lat, lon, http))
+        return TimezoneOut(timezone=await TIMEZONES.answer(place, now, lambda: fetch_timezone(*place, http)))
     except (httpx.HTTPError, ValueError, TimeoutError) as exc:
         logger.warning("[timezone] lookup failed with %s", type(exc).__name__)
         raise HTTPException(502, "Timezone lookup is unavailable.") from None

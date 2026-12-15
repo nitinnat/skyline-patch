@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from urllib.parse import urlsplit
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,7 @@ from app.models import PairedDevice
 INGRESS_HEADER = "x-garden-ingress"
 COOKIE = "garden_device"
 DEVICE_LIFETIME = timedelta(days=400)
+IDLE_LIFETIME = timedelta(days=60)
 SEEN_EVERY = timedelta(hours=1)
 CODE_LIFETIME = timedelta(minutes=5)
 WRONG_GUESSES = 5
@@ -39,6 +40,11 @@ class Access(StrEnum):
 def from_laptop(ingress: str | None, secret: str | None) -> bool:
     """Only an exact match with the loopback listener's value counts; anything else, or no secret, is the network."""
     return secret is not None and ingress is not None and hmac.compare_digest(ingress, f"local {secret}")
+
+
+def set_device_cookie(response: Response, token: str, max_age: int) -> None:
+    """Writes the cookie the one way, so deleting it (no token, no age) matches its name, path, domain and flags."""
+    response.set_cookie(COOKIE, token, max_age=max_age, path="/", httponly=True, samesite="strict", secure=True)
 
 
 def token_hash(token: str) -> str:
@@ -137,13 +143,15 @@ class PairingCodes:
 codes = PairingCodes()
 
 
+def expired(device: PairedDevice, now: datetime) -> bool:
+    """A device pairs for DEVICE_LIFETIME, and lapses sooner if it goes unseen for IDLE_LIFETIME, so a lost phone
+    does not keep its way in for a year."""
+    return now - device.created_at >= DEVICE_LIFETIME or now - device.last_seen >= IDLE_LIFETIME
+
+
 async def paired_device(session: AsyncSession, token: str, now: datetime) -> PairedDevice | None:
-    """A device pairs for DEVICE_LIFETIME; a token older than that is refused even if a browser still sends it."""
-    return await session.scalar(
-        select(PairedDevice).where(
-            PairedDevice.token_hash == token_hash(token), PairedDevice.created_at > now - DEVICE_LIFETIME
-        )
-    )
+    device = await session.scalar(select(PairedDevice).where(PairedDevice.token_hash == token_hash(token)))
+    return None if device is None or expired(device, now) else device
 
 
 def require_local(request: Request) -> None:

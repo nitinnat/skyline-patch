@@ -59,6 +59,21 @@ test('the farm runs alone until he walks in; the fade covers the swap, then the 
   expect(veil().style.opacity).toBe('0')
 })
 
+test('started again while he was in the shop, the world begins inside it and walks out to its door', () => {
+  const places = vi.fn()
+  offs.push(bridge.on('place-changed', places))
+  stop = startWorld(document.createElement('div'), demoFarm, WHERE, START, 'shop')
+
+  expect(startFarm).not.toHaveBeenCalled()
+  expect(startInterior).toHaveBeenCalledExactlyOnceWith(theatre, 'shop', demoFarm, WHERE, expect.anything())
+  expect(places).toHaveBeenCalledExactlyOnceWith({ kind: 'inside', key: 'shop', name: 'Shop' })
+
+  bridge.emit('leave-building', null)
+  vi.advanceTimersByTime(FADE_MS)
+  expect(stopInterior).toHaveBeenCalledOnce()
+  expect(startFarm).toHaveBeenCalledWith(theatre, demoFarm, WHERE, expect.objectContaining({ at: expect.anything() }))
+})
+
 test('the page hears the veil is down from the start of a fade until it has lifted', () => {
   world()
   const veiled = vi.fn()
@@ -181,7 +196,7 @@ test('a second walk in during the fade, or a leave from the farm, does nothing',
   expect(startFarm).toHaveBeenCalledOnce()
 })
 
-test('the scene started after a fade hears the latest weather and view inset, and the latest farm', () => {
+test('the scene started after a fade hears the latest weather and the latest farm, and a building waits for the page to say what covers it', () => {
   world()
   const farm = { ...structuredClone(demoFarm), coins: 999 }
   bridge.emit('set-farm', farm)
@@ -195,6 +210,9 @@ test('the scene started after a fade hears the latest weather and view inset, an
 
   expect(startInterior).toHaveBeenCalledWith(expect.anything(), 'cottage', farm, WHERE, expect.anything())
   expect(weather).toHaveBeenCalledExactlyOnceWith(demoWeatherNow)
+  expect(inset).not.toHaveBeenCalled()
+  bridge.emit('leave-building', null)
+  vi.advanceTimersByTime(FADE_MS)
   expect(inset).toHaveBeenCalledExactlyOnceWith({ left: 10, right: 0, top: 20, bottom: 30 })
 })
 
@@ -272,26 +290,27 @@ test('every scene of a visit plays in the one theatre, on its one canvas, until 
   expect(theatre.dispose).toHaveBeenCalledOnce()
 })
 
-test('a context lost and not soon restored is told to the page, and a restore, however late, is told too', () => {
+test('a lost context is told to the page at once, as gone once it has not soon come back, and its return however late', () => {
   world()
-  const lost = vi.fn()
-  offs.push(bridge.on('scene-lost', lost))
+  const heard = vi.fn()
+  offs.push(bridge.on('scene-context', heard))
   const [, context] = vi.mocked(createTheatre).mock.calls[0]
 
   context?.lost?.()
+  expect(heard.mock.calls).toEqual([['lost']])
   vi.advanceTimersByTime(RESTORE_MS - 1)
-  expect(lost).not.toHaveBeenCalled()
+  expect(heard).toHaveBeenCalledOnce()
   vi.advanceTimersByTime(1)
-  expect(lost).toHaveBeenCalledExactlyOnceWith(true)
+  expect(heard).toHaveBeenLastCalledWith('gone')
 
   context?.restored?.()
-  expect(lost).toHaveBeenLastCalledWith(false)
+  expect(heard).toHaveBeenLastCalledWith('back')
 })
 
-test('a context restored in time, or a world stopped while it waits, never tells the page it was lost', () => {
+test('a context restored in time, or a world stopped while it waits, is never told to the page as gone', () => {
   world()
-  const lost = vi.fn()
-  offs.push(bridge.on('scene-lost', lost))
+  const heard = vi.fn()
+  offs.push(bridge.on('scene-context', heard))
   const [, context] = vi.mocked(createTheatre).mock.calls[0]
 
   context?.lost?.()
@@ -302,7 +321,7 @@ test('a context restored in time, or a world stopped while it waits, never tells
   stop = () => {}
   vi.advanceTimersByTime(RESTORE_MS * 2)
 
-  expect(lost.mock.calls).toEqual([[false]])
+  expect(heard.mock.calls).toEqual([['lost'], ['back'], ['lost']])
 })
 
 test.each([
