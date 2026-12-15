@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { ActionOut, HistoryEntry } from '../api/types'
+import type { ActionOut, HistoryEntry, Quest } from '../api/types'
 import App from '../App'
 import {
   demoAction,
@@ -767,14 +767,33 @@ test('with every quest done the dock shows a soft check, never a 0', async () =>
   expect(button).not.toHaveTextContent('0')
 })
 
+const COLD = { cause: 'cold', forecast: 'Low of 28°F coming' } as const
+const WIND = { cause: 'wind', forecast: 'Gusts of 34 mph today' } as const
+
 function frostNight(headline = 'Frost tonight') {
   const served = serveToday()
   served.today.headline = headline
-  served.today.quests = served.today.quests.map((quest) =>
-    quest.kind === 'bring_out' ? { ...quest, kind: 'protect', title: 'Shelter the Rosemary', reward_coins: 15 } : quest,
-  )
+  served.today.quests = served.today.quests.map((quest): Quest => {
+    if (quest.kind === 'bring_out') return { ...quest, kind: 'protect', title: 'Shelter the Rosemary', reward_coins: 15, ...COLD }
+    return quest.kind === 'protect' ? { ...quest, ...COLD } : quest
+  })
   return served
 }
+
+// Gusts for the Tomato and the Basil, frost for the Rosemary.
+function windAndFrost() {
+  const served = frostNight()
+  const tomato = served.today.quests.find(({ pot_id, kind }) => pot_id === TOMATO && kind === 'protect')
+  if (!tomato) throw new Error('no shelter quest')
+  served.today.quests = [
+    ...served.today.quests.map((quest) => (quest === tomato ? { ...quest, ...WIND } : quest)),
+    { ...tomato, ...WIND, id: 300, pot_id: BASIL, plant_id: BASIL, title: 'Shelter the Basil' },
+  ]
+  return served
+}
+
+const chipsIn = (card: ReturnType<typeof within>, list: string) =>
+  within(card.getByRole('list', { name: list })).getAllByRole('button').map((chip) => chip.textContent)
 
 const allShelter = (headline: string) => `${headline}: shelter both pots`
 
@@ -799,13 +818,39 @@ test('the pots to shelter are listed in the card, not again in the list below', 
   const user = renderFarm()
   const today = await openToday(user)
 
-  const pots = within(await today.findByRole('list', { name: 'Pots to shelter' }))
+  const pots = within(await today.findByRole('list', { name: 'Low of 28°F coming' }))
   expect(pots.getAllByRole('button').map((button) => button.textContent)).toEqual([
     expect.stringMatching(/^Tomato, Marigold/),
     expect.stringMatching(/^Rosemary/),
   ])
   expect(today.queryByRole('button', { name: 'Sheltered it' })).not.toBeInTheDocument()
   expect(within(today.getByRole('list', { name: "Today's quests" })).queryByText(/^Shelter the/)).not.toBeInTheDocument()
+})
+
+test('a card for wind and frost lists each pot under its cause with the step for it, and no chip hides a reason', async () => {
+  windAndFrost()
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: allShelter('Frost tonight').replace('both pots', 'all 3 pots') }))
+  expect(chipsIn(card, 'Gusts of 34 mph today')).toEqual([expect.stringMatching(/^Tomato, Marigold/), 'Basil'])
+  expect(card.getByText('Move them out of the wind.')).toBeInTheDocument()
+  expect(chipsIn(card, 'Low of 28°F coming')).toEqual([expect.stringMatching(/^Rosemary/)])
+  expect(card.getByText('Cover them or bring them in.')).toBeInTheDocument()
+  for (const chip of card.getAllByRole('button')) expect(chip).not.toHaveAttribute('title')
+})
+
+test('pots to shelter from the wind are asked to be moved out of it, never covered', async () => {
+  const { today: served } = frostNight()
+  served.headline = null
+  served.quests = served.quests.map((quest) => (quest.kind === 'protect' ? { ...quest, ...WIND } : quest))
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const card = within(await today.findByRole('group', { name: 'Shelter both pots' }))
+  expect(card.getAllByRole('list')).toHaveLength(1)
+  expect(card.getByText('Move them out of the wind.')).toBeInTheDocument()
+  expect(card.queryByText(/cover/i)).not.toBeInTheDocument()
 })
 
 test('the card says tomorrow night when the frost is tomorrow', async () => {
@@ -859,6 +904,33 @@ test('sheltering them all answers in one request, sends the farm each pot and th
   expect(coins()).toHaveLength(5)
   await waitFor(() => expect(today.queryByRole('button', { name: 'Sheltered them all' })).not.toBeInTheDocument())
   expect(today.getByText(/^Shelter the Tomato/)).toBeInTheDocument()
+})
+
+test('sheltering a card of wind and frost answers every pot in it with one request', async () => {
+  const { today: served } = windAndFrost()
+  const posted = vi.fn()
+  const answered = vi.fn()
+  offs.push(bridge.on('quests-answered', answered))
+  const paid = served.quests.filter(({ kind }) => kind === 'protect')
+  server.use(
+    http.post('/api/quests/protect/answer-all', async ({ request }) => {
+      posted(await request.text())
+      served.quests = served.quests.map((quest) => (quest.kind === 'protect' ? { ...quest, status: 'done' } : quest))
+      return HttpResponse.json({
+        ...demoAction,
+        answered: paid.map(({ id, pot_id }) => ({ quest_id: id, pot_id, result: { ...demoAction, coins_earned: 15 } })),
+      })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
+
+  await waitFor(() =>
+    expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY, BASIL], kind: 'protect', care: 'sheltered' }),
+  )
+  expect(posted).toHaveBeenCalledExactlyOnceWith('')
 })
 
 test('doing them one by one folds the card away and leaves the usual list', async () => {
@@ -922,7 +994,7 @@ test('two plantings of one bed to shelter on a frost night are one bed to shelte
   const today = await openToday(user)
 
   const card = within(await today.findByRole('group', { name: 'Frost tonight: shelter the bed' }))
-  expect(within(card.getByRole('list', { name: 'Pots to shelter' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+  expect(within(card.getByRole('list', { name: 'Low of 28°F coming' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
     'Kitchen bed',
   ])
 })

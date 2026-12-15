@@ -34,15 +34,24 @@ from app.quests.titles import quest_title
 from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
 from app.weather.conditions import condition_for
+from app.weather.figures import Coming, Reading
 from app.weather.service import OUTLOOK_DAYS, get_weather, stored_days
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-def headline(weather: Mapping[date, DayWeather], today: date) -> str | None:
-    for day, frost in ((today, "Frost tonight"), (today + DAY, "Frost tomorrow night")):
-        if day in weather and weather[day].temp_min_f <= FROST_F:
-            return frost
+def headline(weather: Mapping[date, DayWeather], today: date, coming: Coming | None = None) -> str | None:
+    if coming is None:
+        nights = [
+            Reading(weather[day].temp_min_f, when)
+            for day, when in ((today, "tonight"), (today + DAY, "tomorrow night"))
+            if day in weather
+        ]
+    else:
+        nights = coming.nights
+    for night in nights:
+        if night.value <= FROST_F:
+            return f"Frost {night.when}"
     if today not in weather:
         return None
     now = weather[today]
@@ -50,7 +59,11 @@ def headline(weather: Mapping[date, DayWeather], today: date) -> str | None:
         return "Rain today"
     if now.temp_max_f >= HEAT_F:
         return "Heat today"
-    if now.wind_gust_mph >= WINDY_MPH:
+    if coming is None:
+        gust = now.wind_gust_mph
+    else:
+        gust = None if coming.gust is None else coming.gust.value
+    if gust is not None and gust >= WINDY_MPH:
         return "Windy today"
     return None
 
@@ -79,7 +92,8 @@ async def read_today(
     quests = (await session.execute(
         select(
             Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.reward_coins, Quest.status,
-            Quest.check_back, Plant.name.label("plant_name"), watered_earlier.label("watered_earlier"),
+            Quest.check_back, Quest.cause, Quest.forecast, Plant.name.label("plant_name"),
+            watered_earlier.label("watered_earlier"),
         )
         .join(Plant, Plant.id == Quest.plant_id)
         .where(Quest.garden_id == garden.id, Quest.day == synced.today, Quest.status != QuestStatus.expired)
@@ -92,7 +106,7 @@ async def read_today(
         {
             "garden": garden,
             "day": synced.today,
-            "headline": headline(synced.weather, synced.today),
+            "headline": headline(synced.weather, synced.today, synced.coming),
             "weather": synced.weather.get(synced.today),
             "areas": areas.all(),
             "quests": [

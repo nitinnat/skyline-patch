@@ -237,6 +237,8 @@ export interface WeatherNow {
   observed_at: string | null
 }
 
+export type Limit = 'cold' | 'heat' | 'wind'
+
 export interface Quest {
   id: number
   kind: QuestKind
@@ -247,6 +249,8 @@ export interface Quest {
   reward_coins: number
   status: QuestStatus
   check_back: boolean
+  cause: Limit | null
+  forecast: string | null
 }
 
 export interface TodayOut {

@@ -136,7 +136,7 @@ def test_harvest_months_turn_half_a_year_in_the_south_and_an_indoor_plant_has_no
     assert harvest_now(a_tree(key), indoor, day, latitude) == expected
 
 
-@pytest.mark.parametrize(("key", "months"), [("pineapple", 15), ("ivy-gourd", 6), ("citron", 36)])
+@pytest.mark.parametrize(("key", "months"), [("pineapple", 15), ("ivy-gourd", 6), ("citron", 36), ("sweet-lime", 36)])
 def test_a_young_fruiting_perennial_is_neither_offered_nor_asked_after_a_harvest_it_cannot_yet_give(key, months):
     planted, growth, plant = date(2027, 3, 1), growth_of(key), a_tree(key)
     days = [planted + timedelta(days=n) for n in range(months * 30)]

@@ -15,6 +15,8 @@ const checkBack: Quest = {
   title: 'Check back on the Marigold',
   reason: 'Is the Marigold perking up? A few days ago you noticed yellow leaves.',
   check_back: true,
+  cause: null,
+  forecast: null,
 }
 
 function serve(today: TodayOut) {

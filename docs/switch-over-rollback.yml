@@ -1,0 +1,26 @@
+# Only for the rollback in docs/switch-over.md: on top of docker-compose.yml, the game as it ran before the
+# switch-over, on the same project and volumes. The source is mounted, the backend reloads on change and the frontend
+# is the Vite dev server. Both images are built from the checkout, not taken from before the switch-over: the old
+# backend image lacks packages that were later installed inside its running container.
+#   docker compose -f docker-compose.yml -f docs/switch-over-rollback.yml up -d --build
+services:
+  backend:
+    container_name: backend
+    command: ["sh", "-c", "poetry run alembic upgrade head && exec poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    container_name: frontend
+    build:
+      target: dev
+    command: ["npx", "vite", "--host", "0.0.0.0"]
+    read_only: false
+    cap_drop: !reset []
+    security_opt: !reset []
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+
+volumes:
+  frontend_node_modules:
