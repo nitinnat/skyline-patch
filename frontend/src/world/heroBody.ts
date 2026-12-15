@@ -27,7 +27,8 @@ const BONES = [
         [`foot${side}`, `shin${side}`, 0, -0.335, 0],
       ] as const,
   ),
-  ['can', 'hand-1', -0.022, -0.072, 0.015],
+  ['fingers-1', 'hand-1', -0.023, -0.071, 0],
+  ['can', 'hand-1', -0.005, -0.068, 0],
 ] as const
 
 const HIPS = 0.8
@@ -41,6 +42,8 @@ const FLAT = 0.7
 // The poses swing a leg as far as the short-legged figure built in code needs; his long legs take less of it.
 const STRIDE = 0.72
 const SPOUT = new THREE.Vector3(0, -0.009, 0.2)
+// How far the hand that carries the can turns its fingers in to close them on the handle.
+const GRIP = 1.35
 const GONE = 1e-4
 
 const FILE = 'models/hero/hero.glb'
@@ -52,6 +55,8 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const material = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }))
 const at = new THREE.Vector3()
 const UNTURNED = new THREE.Quaternion()
+const WHOLE = new THREE.Vector3(1, 1, 1)
+const UNMOVED = new THREE.Matrix4()
 let loading: Promise<Model | undefined> | undefined
 
 // The authored gardener's parts, their joints renumbered in the order of BONES. The file's skeleton must be this one at
@@ -60,6 +65,7 @@ async function fetchHero() {
   const response = await modelFiles.fetch(FILE)
   if (!response.ok) return undefined
   const { scene } = await loader.parseAsync(await response.arrayBuffer(), '')
+  scene.updateMatrixWorld(true)
   const model: Model = new Map()
   for (const name of PARTS) {
     const mesh = scene.getObjectByName(name)
@@ -70,10 +76,12 @@ async function fetchHero() {
           bone_ === bone.name &&
           (parent === null || bone.parent?.name === parent) &&
           bone.position.distanceTo(at.set(x, y, z)) < 1e-4 &&
-          bone.quaternion.angleTo(UNTURNED) < 1e-4,
+          bone.quaternion.angleTo(UNTURNED) < 1e-4 &&
+          bone.scale.distanceTo(WHOLE) < 1e-4,
       ),
     )
-    if (joints.length !== BONES.length || new Set(joints).size !== BONES.length || joints.includes(-1))
+    const moved = mesh.matrixWorld.elements.some((value, i) => Math.abs(value - UNMOVED.elements[i]) > 1e-4)
+    if (moved || joints.length !== BONES.length || new Set(joints).size !== BONES.length || joints.includes(-1))
       throw new Error(`${FILE} is not rigged on the gardener's skeleton`)
     const { array } = mesh.geometry.getAttribute('skinIndex')
     for (let i = 0; i < array.length; i++) array[i] = joints[array[i]]
@@ -138,9 +146,11 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
   // The skeleton's bone texture is his alone, and goes when he is taken out of his scene.
   root.addEventListener('removed', () => mesh.skeleton.dispose())
 
-  const [hips, neck, head, eyes, can] = ['hips', 'neck', 'head', 'eyes', 'can'].map(bone)
-  const limbs = SIDES.map((side) => ({
-    side,
+  const [hips, neck, head, eyes, fingers, can] = ['hips', 'neck', 'head', 'eyes', 'fingers-1', 'can'].map(bone)
+  const limbs = ([[-1, 'legL', 'kneeL', 'elbowL'], [1, 'legR', 'kneeR', 'elbowR']] as const).map(([side, leg, knee, elbow]) => ({
+    leg,
+    knee,
+    elbow,
     arm: bone(`arm${side}`),
     forearm: bone(`forearm${side}`),
     thigh: bone(`thigh${side}`),
@@ -153,24 +163,25 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
     face: mesh,
     faceAt: new THREE.Vector3(0, 1.37, 0),
     pose(j, waving) {
-      const swings = [j.legL * STRIDE, j.legR * STRIDE]
-      const knees = [j.kneeL, j.kneeR]
-      const elbows = [j.elbowL, j.elbowR]
       // He stands on whichever leg is straighter, so his hips ride as low as that leg's swing takes them.
-      const standing = knees[0] < knees[1] ? 0 : 1
-      hips.position.y = HIPS + Math.min(j.bodyY, SWAY) - LEG * (1 - Math.cos(swings[standing]))
+      const standing = (j.kneeL < j.kneeR ? j.legL : j.legR) * STRIDE
+      hips.position.y = HIPS + Math.min(j.bodyY, SWAY) - LEG * (1 - Math.cos(standing))
       hips.rotation.x = j.bodyX
       neck.rotation.set(j.neckX * 0.4, j.neckY * 0.4, j.neckZ * 0.4)
       head.rotation.set(j.neckX * 0.6, j.neckY * 0.6, j.neckZ * 0.6)
-      limbs.forEach(({ side, arm, forearm, thigh, shin, foot }, k) => {
-        thigh.rotation.x = swings[k] - j.bodyX
-        shin.rotation.x = knees[k]
-        foot.rotation.x = -(swings[k] + knees[k]) * FLAT
-        arm.rotation.set(k === 0 ? j.armLX : j.armRX, 0, (k === 0 ? j.armLZ : 0.1) - side * ARMS_OUT)
-        forearm.rotation.x = -elbows[k]
-      })
-      can.rotation.x = j.canX
+      for (const { leg, knee, elbow, forearm, thigh, shin, foot } of limbs) {
+        const swing = j[leg] * STRIDE
+        thigh.rotation.x = swing - j.bodyX
+        shin.rotation.x = j[knee]
+        foot.rotation.x = -(swing + j[knee]) * FLAT
+        forearm.rotation.x = -j[elbow]
+      }
+      limbs[0].arm.rotation.set(j.armLX, 0, j.armLZ + ARMS_OUT)
+      limbs[1].arm.rotation.set(j.armRX, 0, 0.1 - ARMS_OUT)
+      // The can hangs plumb from his hand however his arm swings, and tips by its own angle alone.
+      can.rotation.x = j.canX - j.bodyX - j.armLX + j.elbowL
       can.scale.setScalar(waving ? GONE : 1)
+      fingers.rotation.z = waving ? 0 : GRIP
     },
     blink(shut) {
       eyes.scale.y = shut ? 0.1 : 1

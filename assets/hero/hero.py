@@ -29,16 +29,17 @@ BONES = [
         (f"shin{side}", f"thigh{side}", (0, -.37, 0)),
         (f"foot{side}", f"shin{side}", (0, -.335, 0)),
     )],
-    ("can", "hand-1", (-.022, -.072, .015)),
+    ("fingers-1", "hand-1", (-.023, -.071, 0)),
+    ("can", "hand-1", (-.005, -.068, 0)),
 ]
 JOINT = {}
 for name, parent, offset in BONES:
     JOINT[name] = Vector(offset) + (JOINT[parent] if parent else Vector())
 
 OUTFITS = {
-    "Everyday": dict(top="6b7550", pants="2e3a55", hem=.775, sleeve=.21, shoe="sneaker", cuff=.085, buttons=3, trim="e3dccb"),
+    "Everyday": dict(top="6b7550", pants="2e3a55", hem=.745, sleeve=.21, shoe="sneaker", cuff=.085, buttons=3, trim="e3dccb"),
     "Weekend": dict(top="34497a", pants="c9b48d", hem=.6, sleeve=.36, shoe="sandal", cuff=.12, buttons=4, trim="e8dcc1"),
-    "Gardening": dict(top="9b9d9f", pants="5d5a47", hem=.79, sleeve=.17, shoe="boot", cuff=.15, over="8a4334", cargo=True),
+    "Gardening": dict(top="9b9d9f", pants="5d5a47", hem=.76, sleeve=.17, shoe="boot", cuff=.15, over="8a4334", cargo=True),
 }
 
 
@@ -316,34 +317,66 @@ def stroke(found, path, widths, color, lift=.0015, toward=(0, 0, -1), sides=6):
     return outward(solid("Stroke", points, faces, color))
 
 
-def shell(source, cover, name):
-    # A coat over part of `source`: each covered vertex lifted off the surface by `cover` (its thickness there, None
-    # where there is none), its edge sunk just under the skin.
-    mesh = bmesh.new()
-    mesh.from_mesh(source.data)
-    thickness = {}
-    for vertex in mesh.verts:
-        found = cover(game(vertex.co), game(vertex.normal))
-        if found is not None:
-            thickness[vertex.index] = found
-    points, index = [], {}
-    faces = []
-    for face in mesh.faces:
-        if not any(v.index in thickness for v in face.verts):
-            continue
-        for vertex in face.verts:
-            if vertex.index not in index:
-                index[vertex.index] = len(points)
-                points.append(game(vertex.co) + game(vertex.normal) * thickness.get(vertex.index, -.003))
-        faces.append(tuple(index[v.index] for v in face.verts))
-    mesh.free()
-    part = solid(name, points, faces, (0, 0, 0))
+def shell(source, cover, name, edge=.0015, skirt=.005):
+    # A coat over part of `source`, cut along the line where `cover` (how far inside the coat a point is, 0 to 1, and
+    # the coat's thickness there) crosses a half, and turned down into the skin all along that edge.
+    at = [game(vertex.co) for vertex in source.data.vertices]
+    normals = [game(vertex.normal) for vertex in source.data.vertices]
+    found = [cover(p) for p in at]
+    points, sunk, index, faces = [], [], {}, []
+
+    def corner(a, b=None):
+        key = (a, b) if b is None or a < b else (b, a)
+        if key not in index:
+            index[key] = len(points)
+            if b is None:
+                inside, thick = found[a]
+                points.append(at[a] + normals[a] * (edge + thick * smooth(.5, 1, inside)))
+                sunk.append(at[a] - normals[a] * skirt)
+            else:
+                out, t, step = (a, b) if found[a][0] < .5 else (b, a), .5, .25
+                for _ in range(10):
+                    t += step if cover(at[out[0]].lerp(at[out[1]], t))[0] < .5 else -step
+                    step /= 2
+                normal = normals[out[0]].lerp(normals[out[1]], t).normalized()
+                points.append(at[out[0]].lerp(at[out[1]], t) + normal * edge)
+                sunk.append(at[out[0]].lerp(at[out[1]], t) - normal * skirt)
+        return index[key]
+
+    for polygon in source.data.polygons:
+        ring, kept = list(polygon.vertices), []
+        for a, b in zip(ring, [*ring[1:], ring[0]]):
+            if found[a][0] >= .5:
+                kept.append(corner(a))
+            if (found[a][0] >= .5) != (found[b][0] >= .5):
+                kept.append(corner(a, b))
+        if len(kept) > 2:
+            faces.append(tuple(kept))
+    edges = {(a, b) for face in faces for a, b in zip(face, [*face[1:], face[0]])}
+    low = {}
+    for a, b in sorted(edges):
+        if (b, a) not in edges:
+            for k in (a, b):
+                low.setdefault(k, len(points) + len(low))
+            faces.append((b, a, low[a], low[b]))
+    part = solid(name, [*points, *[sunk[k] for k in low]], faces, (0, 0, 0))
     part.data.color_attributes.remove(part.data.color_attributes[0])
+    return part
+
+
+def bare(part, cover):
+    # Takes away the skin that lies wholly under a coat.
+    mesh = bmesh.new()
+    mesh.from_mesh(part.data)
+    bmesh.ops.delete(mesh, geom=[face for face in mesh.faces if all(cover(game(v.co))[0] >= .5 for v in face.verts)], context="FACES")
+    mesh.to_mesh(part.data)
+    mesh.free()
     return part
 
 
 EYE = Vector((.031, 1.378, 0))
 CROWN = Vector((0, 1.405, -.012))
+EAR = Vector((.079, 1.366, -.015))
 
 
 def head_field():
@@ -357,76 +390,92 @@ def head_field():
     field.ellipsoid((0, 1.311, .081), (.016, .006, .008))
     for side in (1, -1):
         field.ellipsoid((side * .035, 1.318, .012), (.029, .034, .044))
-        field.ellipsoid((side * .04, 1.358, .046), (.018, .015, .018))
+        field.ellipsoid((side * .041, 1.356, .047), (.019, .016, .019))
         field.ellipsoid((side * .028, 1.398, .069), (.024, .01, .013))
         field.ellipsoid((side * .012, 1.3455, .084), (.007, .0065, .008))
         field.ellipsoid((side * EYE.x, EYE.y, .086), (.017, .0105, .012), negative=True)
-        field.ellipsoid((side * .079, 1.368, -.012), (.011, .03, .018), turn=((0, 1, 0), side * .4))
-        field.ellipsoid((side * .092, 1.37, -.003), (.007, .018, .01), negative=True)
+        field.ellipsoid((side * (EAR.x - .003), EAR.y + .003, EAR.z), (.009, .027, .016), turn=((0, 1, 0), side * .3))
+        field.ellipsoid((side * (EAR.x - .004), EAR.y - .021, EAR.z + .005), (.007, .01, .008))
+        field.ellipsoid((side * (EAR.x + .008), EAR.y + .003, EAR.z + .006), (.006, .015, .008), negative=True)
     field.capsule((0, 1.15, -.016), (0, 1.31, -.006), .041)
     return field.cast()
 
 
+def near_ear(p):
+    return smooth(1.2, .9, (((p.y - EAR.y) / .04) ** 2 + ((p.z - EAR.z) / .027) ** 2) ** .5) * smooth(.058, .066, abs(p.x))
+
+
+def edge_of(inside):
+    return 4 * inside * (1 - inside)
+
+
 def face_detail(p):
-    return smooth(.0, .05, p.z) * smooth(1.27, 1.3, p.y) * smooth(1.44, 1.41, p.y) + .5 * smooth(.06, .075, abs(p.x)) * smooth(1.33, 1.345, p.y) * smooth(1.41, 1.395, p.y)
+    face = smooth(.0, .05, p.z) * smooth(1.27, 1.3, p.y) * smooth(1.44, 1.41, p.y)
+    return max(face, .8 * near_ear(p), .7 * edge_of(hair_cover(p)[0]), .7 * edge_of(beard_cover(p)[0]), .3 * smooth(1.3, 1.36, p.y))
 
 
 def complexion(p, normal):
     across = abs(p.x)
-    color = skin
-    mouth = smooth(.0045, .0015, abs(p.y - 1.3105)) * smooth(.017, .011, across) * smooth(.07, .078, p.z)
-    color = blend(color, lip, .55 * mouth)
+    color = blend(skin, rgb("3d2c22"), .55 * smooth(0, .5, hair_cover(p)[0]))
+    lips = smooth(.0075, .003, abs(p.y - 1.3135 - 9 * across * across)) * smooth(.021, .015, across) * smooth(.07, .078, p.z)
+    color = blend(color, lip, .85 * lips)
     cheek = exp(-((across - .04) / .016) ** 2 - ((p.y - 1.35) / .014) ** 2) * smooth(.03, .05, p.z)
     color = blend(color, rgb("b9765a"), .3 * cheek)
     socket = exp(-((across - EYE.x) / .02) ** 2 - ((p.y - EYE.y) / .012) ** 2) * smooth(.05, .07, p.z)
     color = blend(color, rgb("8f5f41"), .45 * socket)
     under = smooth(1.275, 1.262, p.y) * smooth(-.03, .02, p.z) * smooth(1.2, 1.24, p.y)
     color = blend(color, rgb("7d5238"), .5 * under)
+    color = blend(color, rgb("a96c4e"), .5 * near_ear(p) * smooth(.07, .08, across))
     nostril = exp(-((across - .0075) / .0035) ** 2 - ((p.y - 1.3395) / .003) ** 2) * smooth(.085, .092, p.z)
     return blend(color, rgb("6b4330"), .6 * nostril)
 
 
-def hair_cover(p, normal):
+# His hairline as the angle it stands above the crown's level, round the head from the brow to the nape: down in front
+# of each ear as a sideburn, up over the ear and down again behind it.
+HAIRLINE = ((0, .47), (.45, .5), (.8, .46), (1.0, .28), (1.1, -.4), (1.27, -.46), (1.4, .2), (1.75, .12), (1.98, -.5), (2.3, -.9), (2.8, -1.04), (pi, -1.07))
+
+
+def hair_cover(p):
     u = (p - CROWN).normalized()
     rise = asin(max(-1, min(1, u.y)))
     turn = atan2(abs(u.x), u.z)
-    line = table(((0, .47), (.45, .5), (.8, .46), (1.02, .28), (1.12, -.42), (1.3, -.46), (1.42, .22), (1.7, .1), (1.92, -.55), (2.2, -.85), (pi, -.95)), turn)
-    inside = smooth(line - .012, line + .035, rise)
-    inside *= 1 - smooth(.064, .07, abs(p.x)) * smooth(1.328, 1.336, p.y) * smooth(1.402, 1.394, p.y) * smooth(-.037, -.031, p.z) * smooth(.014, .008, p.z)
-    if inside <= 0:
-        return None
+    line = table(HAIRLINE, turn)
+    soft = .03 + .09 * smooth(1.8, 2.5, turn)
+    inside = smooth(line - soft, line + soft, rise) * (1 - near_ear(p))
     top = smooth(.25, .9, rise)
     front = smooth(1.2, .2, turn) * smooth(.25, .75, rise)
-    thick = .0065 + .0165 * top + .01 * front * (1 - .3 * smooth(.02, -.04, p.x)) + .004 * smooth(1.9, 2.6, turn) * (1 - top)
+    thick = .005 + .018 * top + .01 * front * (1 - .3 * smooth(.02, -.04, p.x)) + .004 * smooth(1.9, 2.6, turn) * (1 - top)
     part = exp(-((p.x - .036) / .006) ** 2) * smooth(-.05, .04, p.z) * smooth(.4, .7, rise)
-    return inside * (thick + strands(p) * (.3 + .5 * top) - .004 * part) - .003 * (1 - inside)
+    return inside, thick * smooth(line, line + .5, rise) ** .5 + strands(p) * (.3 + .5 * top) - .004 * part
 
 
 def strands(p):
-    flow = (p.x - .036) * 190 + sin(p.z * 45) * 1.1
-    return .002 * sin(flow) + .0009 * sin(flow * 2.7 + 1)
+    flow = (p.x - .036) * 120 + sin(p.z * 40) * 1.1
+    return .002 * sin(flow) + .0008 * sin(flow * 2.1 + 1)
 
 
 def hair_paint(p, normal):
     return blend(hair_ink, rgb("2e231d"), smooth(-.0015, .0025, strands(p)) * smooth(-.2, .6, normal.y) * .5)
 
 
-def beard_cover(p, normal):
-    # A short boxed beard: up the jaw to the sideburns, round the mouth and across the lip, the cheeks left clear.
+# The top of his beard as a height, round the face from the middle of the lip to the sideburn it runs up into.
+CHEEK = ((0, 1.3), (.25, 1.305), (.42, 1.318), (.7, 1.322), (.9, 1.33), (1.0, 1.352), (1.07, 1.41))
+
+
+def beard_cover(p):
+    # A short boxed beard: along the jaw and up in front of each ear to the sideburn, round the mouth and across the lip,
+    # the cheeks and the lips left clear.
     across = abs(p.x)
-    if p.y > 1.385:
-        return None
     round_face = atan2(across, max(p.z, -.05) + .02)
-    cheek_line = table(((0, 1.31), (.45, 1.313), (.85, 1.322), (1.15, 1.338), (1.32, 1.392)), round_face)
-    back = smooth(1.46, 1.4, round_face - 1.2 * max(0, 1.335 - p.y))
-    under = smooth(1.266, 1.272, p.y + .3 * max(0, .035 - p.z))
-    jaw = smooth(cheek_line + .002, cheek_line - .003, p.y) * under * back
-    tash = smooth(1.3375, 1.3335, p.y) * smooth(1.318, 1.322, p.y) * smooth(.029, .023, across) * smooth(.07, .078, p.z)
-    mouth = smooth(.0195, .016, across) * smooth(1.3, 1.305, p.y) * smooth(1.324, 1.32, p.y) * smooth(.06, .07, p.z)
-    cover = max(jaw * (1 - mouth), tash)
-    if cover <= .02:
-        return None
-    return cover * (.0045 + .0016 * smooth(.04, 0, across) * smooth(1.3, 1.28, p.y)) - .0025 * (1 - cover)
+    cheek_line = table(CHEEK, round_face)
+    back = smooth(-.004, .004, p.z - table(((1.285, -.014), (1.325, -.004), (1.35, .005), (1.4, .005)), p.y))
+    under = smooth(1.264, 1.274, p.y - .5 * max(0, .03 - p.z))
+    jaw = smooth(cheek_line + .004, cheek_line - .004, p.y) * under * back * smooth(1.392, 1.38, p.y)
+    lip_line = 1.3295 - 13 * across * across
+    tash = smooth(.0075, .0035, abs(p.y - lip_line)) * smooth(.04, .034, across) * smooth(.06, .07, p.z)
+    mouth = smooth(.0235, .0195, across) * smooth(1.2975, 1.3025, p.y) * smooth(.06, .07, p.z)
+    inside = max(jaw * (1 - mouth), tash) * (1 - near_ear(p))
+    return inside, .0035 + .003 * smooth(.04, 0, across) * smooth(1.305, 1.285, p.y)
 
 
 def table(points, v):
@@ -437,20 +486,21 @@ def table(points, v):
 
 
 def eye(found, side):
-    # An almond eye sat in its socket: the white, a dark brown iris, the pupil, a catchlight and the lash line over it,
-    # each its own layer so they stay crisp however few vertices they have.
+    # An almond eye sat in its socket: the white, a wide dark brown iris, the pupil and a catchlight, with the upper
+    # lid and its lash line resting over the top of the iris. Each is its own layer, so they stay crisp however few
+    # vertices they have.
     center, normal = surface(found, (side * EYE.x, EYE.y, 1), (0, 0, -1))
-    out = normal.lerp(Vector((0, 0, 1)), .65).normalized()
+    out = (normal.lerp(Vector((0, 0, 1)), .65).normalized() + Vector((0, .24, 0))).normalized()
     across = Vector((0, 1, 0)).cross(out).normalized()
     up = out.cross(across).normalized()
     frame = (across, up, out)
-    base = center + out * .0012
+    base = center + out * .002
     points, faces, colors = [], [], []
     for lift, at, radii, dome, swatches in (
-        (0, (0, 0), (.0138, .0074), .003, [white, white, rgb("d9cfc2"), rgb("3a2a20")]),
-        (.0031, (side * -.0008, .0002), (.0066, .0066), .0012, [iris, iris, rgb("24150d")]),
-        (.0044, (side * -.0008, .0002), (.0031, .0031), .0004, [ink, ink]),
-        (.005, (-.0026, .0026), (.0013, .0013), .0002, [white, white]),
+        (0, (0, 0), (.0142, .0078), .003, [rgb("e6dfd4"), rgb("e6dfd4"), rgb("cfc5b8"), rgb("3a2a20")]),
+        (.0031, (side * -.0006, .0008), (.0078, .0078), .0012, [iris, iris, rgb("24150d")]),
+        (.0044, (side * -.0006, .0008), (.0034, .0034), .0004, [ink, ink]),
+        (.005, (-.0028, .0026), (.0014, .0014), .0002, [white, white]),
     ):
         middle = base + out * lift + across * at[0] + up * at[1]
         ring_points, ring_faces, ring_colors = disc(middle, frame, radii, dome, swatches)
@@ -458,24 +508,26 @@ def eye(found, side):
         points.extend(ring_points)
         faces.extend(tuple(start + i for i in face) for face in ring_faces)
         colors.extend(ring_colors)
-    lash = [base + out * (.0034 - .0022 * (t * 2 - 1) ** 2 + .0016) + across * (.0148 * (t * 2 - 1)) + up * (.0062 - .0064 * (t * 2 - 1) ** 2 + w)
-            for t in (k / 8 for k in range(9)) for w in (-.0012, .0016)]
-    start = len(points)
-    points.extend(lash)
-    faces.extend((start + 2 * k, start + 2 * k + 2, start + 2 * k + 3, start + 2 * k + 1) for k in range(8))
-    colors.extend([rgb("1c1410")] * len(lash))
+    lid = blend(skin, rgb("8f5f41"), .5)
+    for k in range(11):
+        s = k / 5 - 1
+        lash, crease = .0062 - .0068 * s * s, .0114 - .0098 * s * s
+        for height, lift, color in ((lash - .0012, .0042, rgb("1c1410")), (lash + .0008, .0046, rgb("1c1410")), (lash + .0012, .0046, lid), (crease, .0005, lid)):
+            points.append(base + across * (.0156 * s) + up * height + out * (lift - .002 * s * s))
+            colors.append(color)
+    start = len(points) - 44
+    faces.extend((start + 4 * k + r, start + 4 * k + 4 + r, start + 4 * k + 5 + r, start + 4 * k + 1 + r) for k in range(10) for r in range(3))
     return outward(solid("Eye", points, faces, colors), out)
 
 
 def brow(found, side):
-    path = [(side * x, y, 1) for x, y in ((.0115, 1.3975), (.021, 1.4005), (.031, 1.402), (.041, 1.4005), (.049, 1.3965))]
-    return stroke(found, path, [(.0034, .0022), (.0038, .0026), (.0036, .0026), (.003, .0022), (.0018, .0014)], hair_ink)
+    path = [(side * x, y, 1) for x, y in ((.0115, 1.4005), (.021, 1.4035), (.031, 1.4045), (.041, 1.403), (.05, 1.3995))]
+    return stroke(found, path, [(.003, .002), (.0034, .0024), (.0033, .0024), (.0028, .002), (.0017, .0013)], hair_ink)
 
 
 def mouth(found):
-    path = [(x, 1.3155 + 10 * x * x, 1) for x in (-.016, -.011, -.005, 0, .005, .011, .016)]
-    return stroke(found, path, [(.0008, .0004), (.0012, .0006), (.0013, .0006), (.0013, .0006), (.0013, .0006), (.0012, .0006), (.0008, .0004)],
-                  rgb("4a2a20"), lift=.0006)
+    path = [(x, 1.3145 + 11 * x * x, 1) for x in (-.019, -.015, -.01, -.005, 0, .005, .01, .015, .019)]
+    return stroke(found, path, [(.0008, .0004), (.0014, .0007), *[(.0016, .0007)] * 5, (.0014, .0007), (.0008, .0004)], rgb("4a2a20"), lift=.0006)
 
 
 # The head is sculpted at life size about the chin and set on the shoulders a little larger, as a stylised figure's is.
@@ -485,12 +537,11 @@ LARGER = 1.15
 
 
 def head():
-    dense = head_field()
-    scalp = slim(shell(dense, hair_cover, "Hair"), 3000, symmetric=False, relax=1)
+    face = slim(head_field(), 8000, face_detail)
+    scalp, whiskers = shell(face, hair_cover, "Hair"), shell(face, beard_cover, "Beard", edge=.002)
+    bare(face, hair_cover)
     paint(scalp, hair_paint, mix=.3, wash=.01, shadow=.35)
-    whiskers = slim(shell(dense, beard_cover, "Beard"), 2000, relax=0)
     paint(whiskers, lambda p, n: beard_ink, mix=0, wash=.012, shadow=.2)
-    face = slim(dense, 5200, face_detail)
     paint(face, complexion, mix=.3, wash=.006, shadow=.45)
     found = tree(face)
     features = [mouth(found), *[brow(found, side) for side in (1, -1)]]
@@ -515,13 +566,17 @@ NECK = Vector((0, 1.25, -.014))
 
 def torso_field(name, grow=0, long=False):
     field = Field(name, .006)
-    field.ellipsoid((0, 1.07, -.004), (.14 + grow, .11, .088 + grow))
-    field.capsule((-.122, 1.16, -.01), (.122, 1.16, -.01), .044 + grow)
+    field.ellipsoid((0, 1.07, -.004), (.142 + grow, .11, .088 + grow))
     field.ellipsoid((0, 1.19, -.02), (.08 + grow, .04 + grow, .06 + grow))
-    field.ellipsoid((0, .93, -.002), (.112 + grow, .12, .078 + grow))
-    field.ellipsoid((0, .82, -.002), (.118 + grow, .07, .088 + grow))
+    for side in (1, -1):
+        # The shoulder falls from the neck to the arm, and the sleeve hangs from under its end.
+        field.limb((side * .04, 1.196, -.014), (side * .15, 1.166, -.01), (.04 + grow, .04 + grow, .037 + grow))
+    field.ellipsoid((0, .93, -.002), (.118 + grow, .12, .08 + grow))
     if long:
-        field.ellipsoid((0, .68, -.002), (.182 + grow, .22, .12))
+        field.ellipsoid((0, .8, -.002), (.14 + grow, .13, .094))
+        field.ellipsoid((0, .63, -.002), (.166 + grow, .14, .106))
+    else:
+        field.ellipsoid((0, .77, -.002), (.152 + grow, .11, .092 + grow))
     field.ellipsoid(NECK, (.062 + grow, .05, .056 + grow), negative=True)
     return field.cast()
 
@@ -573,7 +628,7 @@ def collar(found, color, radii, radius):
         a = tau * k / 20
         at, _ = surface(found, (NECK.x + radii[0] * cos(a), 2, NECK.z + radii[1] * sin(a) * (1 if sin(a) > 0 else .8)), (0, -1, 0))
         ring.append(at + Vector((0, .003, 0)))
-    return tube(ring, radius, color, flat=1.25)
+    return tube(ring, radius, color, flat=1.7)
 
 
 def shirt(look):
@@ -589,7 +644,7 @@ def shirt(look):
     paint(body, cloth(top, lambda p: smooth(.064, .052, ((p.x - NECK.x) ** 2 + (p.z - NECK.z) ** 2) ** .5) * smooth(1.15, 1.19, p.y)))
     parts.append((body, weigh))
     found = tree(body)
-    parts.append((collar(found, blend(top, (0, 0, 0), .12), (.07, .066), .0075 if not long else .0095), body_weights))
+    parts.append((collar(found, blend(top, (0, 0, 0), .12), (.068, .064), .0045), body_weights))
     if look.get("buttons"):
         count = look["buttons"]
         path = [(0, 1.172 - .034 * k, 1) for k in range(count + 1)]
@@ -606,8 +661,8 @@ def shirt(look):
 
 def sleeve(side, length, color):
     field = Field("Sleeve", .006)
-    field.ellipsoid(JOINT[f"arm{side}"], (.047, .047, .047))
-    field.limb(along_arm(side, .02), along_arm(side, length + .09), (.047, .046, .046, .046) if length < .3 else (.047, .046, .045, .045, .044, .043, .042, .042))
+    field.ellipsoid(JOINT[f"arm{side}"] + Vector((side * -.006, -.012, 0)), (.041, .04, .043))
+    field.limb(along_arm(side, .03), along_arm(side, length + .09), (.043, .043, .042, .042) if length < .3 else (.043, .043, .042, .041, .04, .039, .038, .038))
     part = slim(field.cast(), 420, symmetric=False)
     cut(part, along_arm(side, length), arm_axis(side))
     weigh = arm_weights(side)
@@ -625,21 +680,32 @@ ELBOW, WRIST = .245, .46
 def arm(side, bare_from):
     field = Field("Arm", .004)
     if bare_from < ELBOW:
-        field.limb(along_arm(side, bare_from - .05), along_arm(side, ELBOW), (.041, .04, .039))
+        field.limb(along_arm(side, bare_from - .025), along_arm(side, ELBOW), (.038, .038, .038))
         field.ellipsoid(along_arm(side, ELBOW + .035, 0, .003), (.034, .05, .036), turn=((0, 0, 1), side * .3))
         field.limb(along_arm(side, ELBOW + .03), along_arm(side, WRIST - .005), (.039, .036, .032, .028))
     else:
         field.limb(along_arm(side, bare_from - .04), along_arm(side, WRIST - .005), (.031, .028, .026))
     field.ellipsoid(along_arm(side, WRIST + .038, .004), (.0145, .038, .032), turn=((0, 0, 1), side * .3))
-    for forward, reach in ((.0225, .06), (.008, .068), (-.007, .062), (-.021, .047)):
-        knuckle = along_arm(side, WRIST + .07, forward + .004)
-        middle = along_arm(side, WRIST + .07 + reach * .55, forward * .9 + .01, -.006)
-        field.limb(knuckle, middle, (.0094, .009))
-        field.limb(middle, along_arm(side, WRIST + .07 + reach * .92, forward * .85 + .012, -.02), (.009, .0084))
     field.limb(along_arm(side, WRIST + .02, .027, -.004), along_arm(side, WRIST + .078, .046, -.012), (.012, .0105, .0095))
     part = slim(field.cast(), 900, symmetric=False, relax=1)
     paint(part, lambda p, n: skin, shadow=.5)
-    return [(part, arm_weights(side))]
+    return [(part, arm_weights(side)), *fingers(side)]
+
+
+def fingers(side):
+    # Four fingers hanging loosely curled from the knuckles. The hand that carries the can turns its own about them to
+    # close on the handle.
+    axis = arm_axis(side)
+    palm = Vector((-axis.y, axis.x, 0)) * -side
+    knuckles = Vector((-side * JOINT["fingers-1"].x, JOINT["fingers-1"].y, JOINT["fingers-1"].z))
+    parts = []
+    for forward, length in ((.024, .058), (.008, .066), (-.008, .061), (-.023, .048)):
+        path = [knuckles + Vector((0, 0, forward)) - axis * .01]
+        for bend, share in ((.1, .15), (.2, .4), (.7, .33), (1.2, .24)):
+            path.append(path[-1] + (axis * cos(bend) + palm * sin(bend) + Vector((0, 0, forward * 4))) * (length * share))
+        finger = sweep(path, (.0078, .0078, .0074, .0068, .0052), blend(skin, (0, 0, 0), .07), 6, Vector((0, 0, 1)))
+        parts.append((finger, lambda p: {"fingers-1": 1} if side < 0 else {"hand1": 1}))
+    return parts
 
 
 def watch():
@@ -647,9 +713,9 @@ def watch():
     at = along_arm(side, WRIST - .022)
     axis = arm_axis(side)
     out = Vector((-axis.y, axis.x, 0)) * side
-    ring = [at + (out * cos(a) + Vector((0, 0, 1)) * sin(a)) * .0285 for a in (tau * k / 14 for k in range(14))]
+    ring = [at + (out * cos(a) + Vector((0, 0, 1)) * sin(a)) * .0305 for a in (tau * k / 14 for k in range(14))]
     band = tube(ring, .0055, strap, flat=1.9)
-    points, faces, colors = disc(at + out * .031, (Vector((0, 0, 1)), axis, out), (.012, .012), .003, [watch_face, watch_face, strap], 12)
+    points, faces, colors = disc(at + out * .033, (Vector((0, 0, 1)), axis, out), (.012, .012), .003, [watch_face, watch_face, strap], 12)
     weigh = arm_weights(side)
     return [(band, weigh), (solid("Watch", points, faces, colors), weigh)]
 
@@ -660,7 +726,7 @@ def trousers(look):
     field.ellipsoid((0, .82, -.004), (.112, .09, .078))
     for side in (1, -1):
         x = side * .085
-        field.limb((x * .92, .73, 0), (x, .42, .004), (.074, .07, .065, .061))
+        field.limb((x * .92, .73, 0), (x, .42, .004), (.064, .064, .062, .06))
         field.limb((x, .42, .004), (x, look["cuff"] - .09, -.002), (.06, .058, .056, .055, .055, .055))
         if look.get("cargo"):
             field.ellipsoid((side * .14, .52, .0), (.016, .05, .042))
@@ -785,22 +851,22 @@ def overshirt(look):
     return [*parts, (body, body_weights)]
 
 
-def sweep(path, radii, color, sides=8):
+def sweep(path, radii, color, sides=8, across=Vector((1, 0, 0))):
     points, faces = [], []
     for k, at in enumerate(path):
         along = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
-        across = Vector((1, 0, 0))
-        up = along.cross(across).normalized()
+        side = (across - along * across.dot(along)).normalized()
+        up = along.cross(side)
         for s in range(sides):
             a = tau * s / sides
-            points.append(at + (across * cos(a) + up * sin(a)) * radii[k])
+            points.append(at + (side * cos(a) + up * sin(a)) * radii[k])
     for k in range(len(path) - 1):
         for s in range(sides):
             a, b = k * sides + s, k * sides + (s + 1) % sides
             faces.append((a, b, b + sides, a + sides))
     faces.append(tuple(range(sides)))
     faces.append(tuple(range((len(path) - 1) * sides, len(path) * sides)))
-    return outward(solid("Can part", points, faces, color))
+    return outward(solid("Rod", points, faces, color))
 
 
 def can():

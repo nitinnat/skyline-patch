@@ -281,7 +281,7 @@ export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
       fill.intensity = FILL * dark * scale * scale
       state = advance(state, dt)
       const mix = weights(state)
-      figure.pose(blendPose(mix, t), (mix.wave ?? 0) >= 0.5)
+      figure.pose(blendPose(mix, t), (mix.wave ?? 0) > 0)
 
       const since = t - blinkAt
       if (since > 0.13) blinkAt = t + 2.5 + Math.random() * 3
