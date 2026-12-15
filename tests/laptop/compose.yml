@@ -1,0 +1,6 @@
+# Added to tests/backup/compose.yml for the bin/open-game rehearsal: the frontend too, with the laptop's port on a spare
+# number and no port for phones, so it can run beside the game.
+services:
+  frontend:
+    ports: !override
+      - "127.0.0.1:${LAPTOP_TEST_PORT:-5187}:5173"

@@ -4,8 +4,9 @@ import { useGarden } from './api/queries'
 import { Splash, Spinner } from './components/Splash'
 import { Button } from './components/ui'
 import { FarmPage } from './farm/FarmPage'
+import { LaptopScreen } from './pairing/LaptopScreen'
 import { PairingScreen } from './pairing/PairingScreen'
-import { useAccess, useAccessFollowsRefusals } from './pairing/queries'
+import { useAccess, useAccessFollowsRefusals, useLaptopLink, useOnLaptop } from './pairing/queries'
 import { Setup } from './setup/Setup'
 
 const GalleryPage = lazy(() => import('./gallery/GalleryPage'))
@@ -18,10 +19,13 @@ const loading = (
   </Splash>
 )
 
-// A device that is neither the laptop nor paired gets the pairing screen; if the check itself fails, the garden's
-// own request shows the error, since every garden route is behind the same check.
+// A device that is neither the laptop nor paired gets the pairing screen, or on the laptop's own address the screen
+// that says how to open the game there; if the check itself fails, the garden's own request shows the error, since
+// every garden route is behind the same check.
 export default function App() {
   const access = useAccess()
+  const onLaptop = useOnLaptop().data
+  const link = useLaptopLink()
   const { pathname } = useLocation()
   useAccessFollowsRefusals(access.data)
   if (pathname === '/gallery' || pathname === '/sound')
@@ -30,13 +34,8 @@ export default function App() {
         {pathname === '/sound' ? <SoundPage /> : <GalleryPage />}
       </Suspense>
     )
-  if (access.isPending) return loading
-  if (access.data === 'none')
-    return (
-      <Splash>
-        <PairingScreen />
-      </Splash>
-    )
+  if (access.isPending || link.isPending) return loading
+  if (access.data === 'none') return <Splash>{onLaptop ? <LaptopScreen error={link.error} /> : <PairingScreen />}</Splash>
   return <Game />
 }
 

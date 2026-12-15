@@ -7,12 +7,14 @@ from sqlalchemy import update
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.models import PairedDevice
+from app.models import LaptopBrowser, PairedDevice
 from app.pairing.access import (
     COOKIE,
     INGRESS_HEADER,
+    LAPTOP_COOKIE,
     SEEN_EVERY,
     Access,
+    Device,
     allowed_host,
     cross_site,
     from_laptop,
@@ -47,7 +49,8 @@ async def refuse(scope: Scope, receive: Receive, send: Send, status: int, detail
 class Admission:
     """Decides who is asking before any route runs or any body is read: the laptop, a paired device, or nobody.
     Refuses unknown hosts, anything another site sends, and private paths for nobody. Private answers are never
-    cached, so a removed phone cannot show them again."""
+    cached, so a removed phone cannot show them again. Arriving on the laptop's listener is not being the laptop:
+    that takes the cookie of a browser opened with bin/open-game as well."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -59,18 +62,19 @@ class Admission:
         headers, state = request.headers, request.app.state
         if not allowed_host(headers.get("host", "")):
             return await refuse(scope, receive, send, 400, "Unknown host.")
-        local = from_laptop(headers.get(INGRESS_HEADER), state.ingress_secret)
-        if cross_site(headers.get("sec-fetch-site"), headers.get("origin"), headers.get("host"), local):
+        on_laptop = from_laptop(headers.get(INGRESS_HEADER), state.ingress_secret)
+        if cross_site(headers.get("sec-fetch-site"), headers.get("origin"), headers.get("host"), on_laptop):
             return await refuse(scope, receive, send, 403, "Requests from other sites are refused.")
         path = scope["path"]
         if path.startswith("/api/") and path not in PLAIN_GETS and headers.get(REQUEST_HEADER) != "1":
             return await refuse(scope, receive, send, 403, "Requests must come from the game.")
         if path in PLAIN_GETS and scope["method"] not in ("GET", "HEAD"):
             return await refuse(scope, receive, send, 405, "Method not allowed.")
-        access = Access.local if local else await device_access(request)
-        scope.setdefault("state", {})["access"] = access
-        if access is Access.none and COOKIE in request.cookies:
-            send = forgetting(send)
+        access = await device_access(request, on_laptop)
+        scope.setdefault("state", {}).update(access=access, on_laptop=on_laptop)
+        refused = [name for name in sent_cookies(on_laptop) if name in request.cookies]
+        if access is Access.none and refused:
+            send = forgetting(send, refused)
         if path.startswith(PRIVATE) and not path.startswith(OPEN) and access is Access.none:
             return await refuse(scope, receive, send, 401, "Pair this device first.")
         if not path.startswith(PRIVATE):
@@ -84,36 +88,48 @@ class Admission:
         await self.app(scope, receive, private)
 
 
-def forgetting(send: Send) -> Send:
+def sent_cookies(on_laptop: bool) -> dict[str, tuple[type[Device], Access]]:
+    """The cookies that count on a listener, the laptop's first. The laptop's cookie is not even read on the
+    network's listener, and a phone's never gives more than a phone's rights."""
+    laptop = {LAPTOP_COOKIE: (LaptopBrowser, Access.local)} if on_laptop else {}
+    return laptop | {COOKIE: (PairedDevice, Access.paired)}
+
+
+def forgetting(send: Send, cookies: list[str]) -> Send:
     """A refused device's 401 deletes its cookie, so the browser stops sending a token that will not be let in.
     Only the 401: a pairing answers 201 and sets the new cookie, which a deletion after it would undo."""
     deleted = Response()
-    set_device_cookie(deleted, "", 0)
+    for name in cookies:
+        set_device_cookie(deleted, "", 0, name)
 
     async def send_forgetting(message: Message) -> None:
         if message["type"] == "http.response.start" and message["status"] == 401:
-            MutableHeaders(scope=message).append("set-cookie", deleted.headers["set-cookie"])
+            for cookie in deleted.headers.getlist("set-cookie"):
+                MutableHeaders(scope=message).append("set-cookie", cookie)
         await send(message)
 
     return send_forgetting
 
 
-async def device_access(request: Request) -> Access:
-    token = request.cookies.get(COOKIE)
-    if token is None:
+async def device_access(request: Request, on_laptop: bool) -> Access:
+    cookies = request.cookies
+    sent = [(cookies[name], *known) for name, known in sent_cookies(on_laptop).items() if name in cookies]
+    if not sent:
         return Access.none
     now = request.app.state.clock()
     async with request.app.state.sessions() as session:
-        device = await paired_device(session, token, now)
-        if device is None:
-            return Access.none
-        if now - device.last_seen >= SEEN_EVERY:
-            # The laptop may remove the device after the read: the update then matches no row, and it is refused.
-            seen = await session.execute(update(PairedDevice).where(PairedDevice.id == device.id).values(last_seen=now))
-            await session.commit()
-            if seen.rowcount == 0:
-                return Access.none
-    return Access.paired
+        for token, kind, access in sent:
+            device = await paired_device(session, kind, token, now)
+            if device is None:
+                continue
+            if now - device.last_seen >= SEEN_EVERY:
+                # The laptop may remove the device after the read: the update then matches no row, and it is refused.
+                seen = await session.execute(update(kind).where(kind.id == device.id).values(last_seen=now))
+                await session.commit()
+                if seen.rowcount == 0:
+                    continue
+            return access
+    return Access.none
 
 
 class LimitBody:

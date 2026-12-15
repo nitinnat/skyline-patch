@@ -1,6 +1,5 @@
 import io
 import logging
-import secrets
 from datetime import datetime
 from typing import Annotated, Self
 
@@ -14,10 +13,10 @@ from app.config import settings
 from app.deps import get_now, get_session
 from app.ids import RowId
 from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
-from app.models import PairedDevice
+from app.models import LaptopBrowser, PairedDevice
 from app.pairing.access import (
-    DEVICE_LIFETIME, Access, codes, device_name, expired, require_local, require_paired, set_device_cookie,
-    token_hash,
+    DEVICE_LIFETIME, LAPTOP_COOKIE, Access, Device, codes, expired, link_attempts, new_device, redeem_link,
+    require_laptop_listener, require_local, require_paired, set_device_cookie,
 )
 
 NETWORK_PORT = 5181
@@ -30,15 +29,29 @@ class AccessOut(BaseModel):
     access: Access
 
 
+class Asking(AccessOut):
+    """`on_laptop` tells the laptop's own listener from the network's, so a browser there that has not been opened
+    with bin/open-game is told to do that instead of being asked for a phone's code."""
+
+    on_laptop: bool
+
+
+Token = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
 class CodeIn(BaseModel):
     code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")] | None = None
-    token: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")] | None = None
+    token: Token | None = None
 
     @model_validator(mode="after")
     def one_secret(self) -> Self:
         if (self.code is None) == (self.token is None):
             raise ValueError("Give the code or the QR token.")
         return self
+
+
+class LinkIn(BaseModel):
+    token: Token
 
 
 class CodeOut(BaseModel):
@@ -67,9 +80,9 @@ class DeviceOut(BaseModel):
     expired: bool
 
 
-@router.get("", response_model=AccessOut)
-async def read_access(request: Request) -> AccessOut:
-    return AccessOut(access=request.state.access)
+@router.get("", response_model=Asking)
+async def read_access(request: Request) -> Asking:
+    return Asking(access=request.state.access, on_laptop=request.state.on_laptop)
 
 
 @router.post("", response_model=AccessOut, status_code=201)
@@ -84,16 +97,33 @@ async def pair(
     if not redeemed:
         logger.info("[pair] refused by=%s wrong_guesses=%s", "token" if body.token else "code", codes.wrong)
         raise HTTPException(403, "That code is not right, or it has expired. Ask the laptop for a new one.")
-    token = secrets.token_urlsafe(32)
-    device = PairedDevice(
-        token_hash=token_hash(token), name=device_name(request.headers.get("user-agent", "")),
-        created_at=now, last_seen=now,
-    )
-    session.add(device)
+    device, token = await new_device(session, PairedDevice, request.headers.get("user-agent", ""), now)
     await session.commit()
     set_device_cookie(response, token, int(DEVICE_LIFETIME.total_seconds()))
     logger.info("[pair] device=%s name=%s", device.id, device.name)
     return AccessOut(access=Access.paired)
+
+
+@router.post("/laptop", response_model=AccessOut, status_code=201, dependencies=[Depends(require_laptop_listener)])
+async def open_on_laptop(
+    body: LinkIn,
+    request: Request,
+    response: Response,
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> AccessOut:
+    """Exchanges the one-time link bin/open-game made for the laptop cookie. A browser that already has it uses the
+    link up and keeps the cookie it has."""
+    link_attempts.take(now)
+    if not await redeem_link(session, body.token, now):
+        logger.info("[laptop] link refused")
+        raise HTTPException(403, "That link has been used or has expired. Run bin/open-game again.")
+    if request.state.access is not Access.local:
+        browser, token = await new_device(session, LaptopBrowser, request.headers.get("user-agent", ""), now)
+        set_device_cookie(response, token, int(DEVICE_LIFETIME.total_seconds()), LAPTOP_COOKIE)
+        logger.info("[laptop] browser=%s name=%s", browser.id, browser.name)
+    await session.commit()
+    return AccessOut(access=Access.local)
 
 
 @router.post("/codes", response_model=CodeOut, status_code=201, dependencies=[Depends(require_local)])
@@ -153,20 +183,41 @@ async def ca_mobileconfig() -> Response:
     )
 
 
+async def listed(session: AsyncSession, kind: type[Device], now: datetime) -> list[DeviceOut]:
+    return [
+        DeviceOut(id=d.id, name=d.name, created_at=d.created_at, last_seen=d.last_seen, expired=expired(d, now))
+        for d in await session.scalars(select(kind).order_by(kind.created_at, kind.id))
+    ]
+
+
+async def remove(session: AsyncSession, kind: type[Device], device_id: int) -> None:
+    gone = await session.execute(delete(kind).where(kind.id == device_id))
+    if gone.rowcount == 0:
+        raise HTTPException(404, "Device not found.")
+    await session.commit()
+
+
 @router.get("/devices", response_model=list[DeviceOut], dependencies=[Depends(require_paired)])
 async def read_devices(
     session: AsyncSession = Depends(get_session), now: datetime = Depends(get_now)
 ) -> list[DeviceOut]:
-    return [
-        DeviceOut(id=d.id, name=d.name, created_at=d.created_at, last_seen=d.last_seen, expired=expired(d, now))
-        for d in await session.scalars(select(PairedDevice).order_by(PairedDevice.created_at, PairedDevice.id))
-    ]
+    return await listed(session, PairedDevice, now)
 
 
 @router.delete("/devices/{device_id}", status_code=204, dependencies=[Depends(require_local)])
 async def remove_device(device_id: RowId, session: AsyncSession = Depends(get_session)) -> None:
-    removed = await session.execute(delete(PairedDevice).where(PairedDevice.id == device_id))
-    if removed.rowcount == 0:
-        raise HTTPException(404, "Device not found.")
-    await session.commit()
+    await remove(session, PairedDevice, device_id)
     logger.info("[unpair] device=%s", device_id)
+
+
+@router.get("/browsers", response_model=list[DeviceOut], dependencies=[Depends(require_local)])
+async def read_browsers(
+    session: AsyncSession = Depends(get_session), now: datetime = Depends(get_now)
+) -> list[DeviceOut]:
+    return await listed(session, LaptopBrowser, now)
+
+
+@router.delete("/browsers/{browser_id}", status_code=204, dependencies=[Depends(require_local)])
+async def remove_browser(browser_id: RowId, session: AsyncSession = Depends(get_session)) -> None:
+    await remove(session, LaptopBrowser, browser_id)
+    logger.info("[laptop] removed browser=%s", browser_id)

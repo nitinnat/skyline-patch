@@ -343,3 +343,26 @@ class PairedDevice(Base):
     name: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LaptopBrowser(Base):
+    """A browser on the laptop that exchanged a link from bin/open-game. Kept apart from paired_devices, so a phone's
+    token is never looked up as the laptop's, nor the laptop's as a phone's."""
+
+    __tablename__ = "laptop_browsers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LaptopLink(Base):
+    """The one-time link bin/open-game made, until a browser exchanges it or it expires."""
+
+    __tablename__ = "laptop_links"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

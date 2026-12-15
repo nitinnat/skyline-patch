@@ -85,6 +85,18 @@ test.each(forged)('a request through the laptop listener carries the secret what
   expect(seen.map((received) => received[INGRESS_HEADER])).toEqual([`local ${SECRET}`])
 })
 
+// The backend gives laptop rights to the stamp together with the laptop's cookie, and to neither alone
+// (backend/tests/test_laptop.py). The dev server supplies the stamp, so it must never supply the cookie.
+const sentCookies: Record<string, string>[] = [{}, { cookie: 'garden_laptop=abc' }]
+
+test.each(sentCookies)('the laptop listener leaves cookies as they were sent (%o)', async (headers) => {
+  seen.length = 0
+
+  await send(laptopPort, headers)
+
+  expect(seen.map((received) => [received[INGRESS_HEADER], received.cookie])).toEqual([[`local ${SECRET}`, headers.cookie]])
+})
+
 test('a running server notices when the backend publishes a renewed certificate', async () => {
   const dir = mkdtempSync(`${tmpdir()}/renew-`)
   writeFileSync(`${dir}/server.crt`, 'old')

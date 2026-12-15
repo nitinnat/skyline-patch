@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
   AccessOut,
+  Asking,
   Area,
   CodeLeft,
   Decoration,
@@ -431,6 +432,10 @@ export const demoPhoneSetup = { url: 'https://garden-laptop.local:5181', fingerp
 
 export const demoDevices: PairedDevice[] = [
   { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z', expired: false },
+]
+
+export const demoBrowsers: PairedDevice[] = [
+  { id: 1, name: 'Chrome on Mac', created_at: '2026-06-01T18:00:00Z', last_seen: '2026-06-15T08:30:00Z', expired: false },
 ]
 
 export const demoAction: ActionOut = {
@@ -1155,13 +1160,15 @@ export const handlers = [
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/outlook', () => HttpResponse.json(demoOutlook)),
-  http.get('/api/pairing', () => HttpResponse.json({ access: 'local' } satisfies AccessOut)),
+  http.get('/api/pairing', () => HttpResponse.json({ access: 'local', on_laptop: true } satisfies Asking)),
   http.post('/api/pairing', () => HttpResponse.json({ access: 'paired' } satisfies AccessOut, { status: 201 })),
   http.post('/api/pairing/codes', () => HttpResponse.json(demoCode, { status: 201 })),
   http.get('/api/pairing/codes/:id', () => HttpResponse.json({ expires_in: 300, code_works: true } satisfies CodeLeft)),
   http.get('/api/pairing/phone', () => HttpResponse.json(demoPhoneSetup)),
   http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
   http.delete('/api/pairing/devices/:id', noContent),
+  http.get('/api/pairing/browsers', () => HttpResponse.json(demoBrowsers)),
+  http.delete('/api/pairing/browsers/:id', noContent),
   http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),
   http.get('/api/town', () => HttpResponse.json(null)),
 ]

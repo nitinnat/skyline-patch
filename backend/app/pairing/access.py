@@ -10,16 +10,20 @@ from enum import StrEnum
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import PairedDevice
+from app.models import LaptopBrowser, LaptopLink, PairedDevice
 
 # Docker Desktop hides the client's address, so the frontend server says which of its two listeners a request came
 # in on. It replaces this header on every request before proxying: the loopback listener's value carries a secret
 # the backend made at start-up, so it cannot be forged by a client, and every other request is marked "lan".
+# The listener alone grants nothing: other containers on the laptop can reach it too. Laptop rights also need the
+# cookie a browser gets by exchanging a link from bin/open-game, which only someone who runs Docker here can make.
 INGRESS_HEADER = "x-garden-ingress"
 COOKIE = "garden_device"
+LAPTOP_COOKIE = "garden_laptop"
+LINK_LIFETIME = timedelta(minutes=2)
 DEVICE_LIFETIME = timedelta(days=400)
 IDLE_LIFETIME = timedelta(days=60)
 SEEN_EVERY = timedelta(hours=1)
@@ -42,9 +46,11 @@ def from_laptop(ingress: str | None, secret: str | None) -> bool:
     return secret is not None and ingress is not None and hmac.compare_digest(ingress, f"local {secret}")
 
 
-def set_device_cookie(response: Response, token: str, max_age: int) -> None:
-    """Writes the cookie the one way, so deleting it (no token, no age) matches its name, path, domain and flags."""
-    response.set_cookie(COOKIE, token, max_age=max_age, path="/", httponly=True, samesite="strict", secure=True)
+def set_device_cookie(response: Response, token: str, max_age: int, name: str = COOKIE) -> None:
+    """Writes a cookie the one way, so deleting it (no token, no age) matches its name, path, domain and flags.
+    A phone's is Secure. The laptop's is set and sent on its plain-HTTP loopback listener only, where some browsers
+    drop a Secure cookie."""
+    response.set_cookie(name, token, max_age=max_age, path="/", httponly=True, samesite="strict", secure=name == COOKIE)
 
 
 def token_hash(token: str) -> str:
@@ -87,6 +93,21 @@ def device_name(user_agent: str) -> str:
 
 
 @dataclass
+class Attempts:
+    """Every client reaches the backend through the same proxy with no address of its own, so tries are limited
+    across all of them."""
+
+    times: deque[datetime] = field(default_factory=deque)
+
+    def take(self, now: datetime) -> None:
+        while self.times and now - self.times[0] >= timedelta(minutes=1):
+            self.times.popleft()
+        if len(self.times) >= ATTEMPTS_PER_MINUTE:
+            raise HTTPException(429, "Too many tries. Wait a minute and try again.")
+        self.times.append(now)
+
+
+@dataclass
 class PairingCodes:
     """One challenge at a time, in process memory: a restart forgets it and the laptop shows a new one. It has two
     secrets. The 6-digit code is typed on the phone; every device reaches the backend through the same proxy with no
@@ -100,13 +121,13 @@ class PairingCodes:
     token: str | None = None
     expires_at: datetime | None = None
     wrong: int = 0
-    attempts: deque[datetime] = field(default_factory=deque)
+    attempts: Attempts = field(default_factory=Attempts)
 
     def issue(self, now: datetime) -> tuple[int, str, str, datetime]:
         self.challenge += 1
         self.code, self.token = f"{secrets.randbelow(10**6):06d}", secrets.token_urlsafe(32)
         self.expires_at, self.wrong = now + CODE_LIFETIME, 0
-        self.attempts.clear()
+        self.attempts.times.clear()
         return self.challenge, self.code, self.token, self.expires_at
 
     def seconds_left(self, now: datetime, challenge: int | None = None) -> int | None:
@@ -124,11 +145,7 @@ class PairingCodes:
         return True
 
     def redeem(self, code: str, now: datetime) -> bool:
-        while self.attempts and now - self.attempts[0] >= timedelta(minutes=1):
-            self.attempts.popleft()
-        if len(self.attempts) >= ATTEMPTS_PER_MINUTE:
-            raise HTTPException(429, "Too many tries. Wait a minute and try again.")
-        self.attempts.append(now)
+        self.attempts.take(now)
         if self.seconds_left(now) is None or self.code is None:
             return False
         if hmac.compare_digest(code.encode(), self.code.encode()):
@@ -141,22 +158,60 @@ class PairingCodes:
 
 
 codes = PairingCodes()
+link_attempts = Attempts()
+
+type Device = PairedDevice | LaptopBrowser
 
 
-def expired(device: PairedDevice, now: datetime) -> bool:
+def expired(device: Device, now: datetime) -> bool:
     """A device pairs for DEVICE_LIFETIME, and lapses sooner if it goes unseen for IDLE_LIFETIME, so a lost phone
-    does not keep its way in for a year."""
+    does not keep its way in for a year. A browser on the laptop lapses the same way."""
     return now - device.created_at >= DEVICE_LIFETIME or now - device.last_seen >= IDLE_LIFETIME
 
 
-async def paired_device(session: AsyncSession, token: str, now: datetime) -> PairedDevice | None:
-    device = await session.scalar(select(PairedDevice).where(PairedDevice.token_hash == token_hash(token)))
+async def paired_device[D: Device](session: AsyncSession, kind: type[D], token: str, now: datetime) -> D | None:
+    device = await session.scalar(select(kind).where(kind.token_hash == token_hash(token)))
     return None if device is None or expired(device, now) else device
+
+
+async def new_device[D: Device](session: AsyncSession, kind: type[D], user_agent: str, now: datetime) -> tuple[D, str]:
+    """Stores a device under the hash of a new token and returns it with the token, which only its cookie keeps."""
+    token = secrets.token_urlsafe(32)
+    device = kind(token_hash=token_hash(token), name=device_name(user_agent), created_at=now, last_seen=now)
+    session.add(device)
+    await session.flush()
+    return device, token
+
+
+async def new_link(session: AsyncSession, now: datetime) -> str:
+    """The token of a new one-time link, which replaces any earlier one. Only its hash is stored. This is run by
+    bin/open-game inside the backend's container and has no route."""
+    token = secrets.token_urlsafe(32)
+    await session.execute(delete(LaptopLink))
+    session.add(LaptopLink(token_hash=token_hash(token), expires_at=now + LINK_LIFETIME))
+    await session.commit()
+    return token
+
+
+async def redeem_link(session: AsyncSession, token: str, now: datetime) -> bool:
+    """Uses the link up in the caller's transaction. Of two requests with the same token, the second one's delete
+    waits for the first and then finds no row."""
+    given = token_hash(token)
+    for link in (await session.scalars(select(LaptopLink).where(LaptopLink.expires_at > now))).all():
+        if hmac.compare_digest(link.token_hash, given):
+            used = await session.execute(delete(LaptopLink).where(LaptopLink.id == link.id))
+            return used.rowcount == 1
+    return False
 
 
 def require_local(request: Request) -> None:
     if request.state.access is not Access.local:
         raise HTTPException(403, "Pairing is managed from the laptop.")
+
+
+def require_laptop_listener(request: Request) -> None:
+    if not request.state.on_laptop:
+        raise HTTPException(403, "The game is opened from the laptop.")
 
 
 def require_paired(request: Request) -> None:

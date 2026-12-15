@@ -6,11 +6,23 @@ A small cozy game that turns looking after real potted plants into daily quests.
 
 1. Copy `.env.example` to `.env`. Add `LAN_HOSTS` with this laptop's name on the home network, then any private addresses phones use, for example `LAN_HOSTS=my-laptop.local,192.168.1.20`. On a Mac the name is in System Settings, General, Sharing, under Local hostname. Only `.local` names and private IPv4 addresses (10.x, 172.16-31.x, 192.168.x) are used; the first usable one is the phone address.
 2. `docker compose up -d --build`. This builds the game and runs the built images: the frontend container holds only the built files and a small server for them, with no source tree and no dev server. The backend migrates the database on start. Run the same command again after pulling a newer version.
-3. Open `http://localhost:5180` on the laptop. No sign-in is needed there.
+3. Run `bin/open-game` on the laptop. It opens the game in the default browser at `http://localhost:5180`. Do this once for each browser; after that the address opens the game by itself (see The laptop's browser).
 
 After changing `LAN_HOSTS`, recreate both services so the backend reads the new value and remakes the certificate before the frontend starts: `docker compose up -d --force-recreate backend frontend`. (`docker compose restart` keeps the old environment.)
 
 Nothing in the running game follows the working tree. Changing a file or checking out another branch has no effect until the next `docker compose up -d --build`. For hot reload, see Development below.
+
+## The laptop's browser
+
+`bin/open-game` is how a browser on the laptop gets in. The address alone is not enough: port 5180 is published on the laptop only, but other software on the laptop, other Docker containers included, can reach it as well, so reaching it proves nothing. The command asks the game's own backend container for a one-time link and opens it. Only someone who can run Docker on the laptop can do that.
+
+- The link works once and for two minutes. The browser swaps it for a cookie and removes it from the address bar. Only a hash of the link, and of the cookie, is stored.
+- The browser then stays signed in for 400 days, or 60 days without a visit. Run the command again when it lapses, or for another browser.
+- `bin/open-game --print` prints the link instead of opening the default browser, to paste into another one on the laptop. On a system without `osascript` it always prints.
+- Setup lists the laptop's browsers under Phones, This laptop, and removes one with Remove. A removed browser is refused on its next request.
+- A browser that has not been opened this way sees a screen that names the command, and nothing of the garden. It cannot make pairing codes, show the pairing QR code or hand out the certificate.
+
+The command needs `jq` on the laptop, like `bin/backup`.
 
 ## Phones
 
@@ -30,7 +42,7 @@ A phone stays paired for 400 days, or until it is removed in the Phones panel.
 
 To play full screen, add the secure address to the home screen (iPhone: Share, Add to Home Screen; Android: Install app). An iPhone keeps a home screen app's cookies apart from Safari's, so the app opens on the pairing screen once: make a new code on the laptop and type it there.
 
-The laptop boundary relies on port 5180 being published on the laptop's loopback only. Use Docker Desktop, or Docker Engine 28 or later.
+Port 5180 is published on the laptop's loopback only, which keeps other machines away from it: use Docker Desktop, or Docker Engine 28 or later. The laptop's rights, pairing a phone among them, also need a browser opened with `bin/open-game`.
 
 ### Which networks can reach port 5181
 
@@ -74,7 +86,7 @@ Both act on the game's own Compose project, the one `docker compose up` starts f
 - "Empty" means only that: no plants, no care log rows, no photos. A garden with coins, pots, decorations or paired phones but none of those is overwritten without `--replace` and without a backup, so run `bin/backup` first if it matters.
 - Stay out of the game while it runs. Anything done in the game after the restore starts is lost.
 - The archive is loaded beside the live garden. The backend is then stopped for a few seconds, the live database and photos are moved aside, and the loaded ones take their place. When the backend starts again it migrates an older archive to the current schema. Only once it is healthy is the garden from before deleted.
-- The certificates are left alone, so phones stay paired to the same certificate. The list of paired phones comes from the archive.
+- The certificates are left alone, so phones stay paired to the same certificate. The lists of paired phones and of the laptop's browsers come from the archive, so one removed since the backup can get in again: remove it once more after a restore.
 
 To rehearse, add `--dev` to either command: it then acts on the development stack below (always the project `garden-dev`, whatever `COMPOSE_PROJECT_NAME` says) instead of the game. `bin/restore --dev backups/<archive>.tar` restores an archive into the development garden, under the same rules, without touching the real one.
 
@@ -127,7 +139,7 @@ A save from before one garden was enforced may hold two (a double tap at first r
 `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` starts a second, separate stack for working on the code:
 
 - The source is mounted. The backend runs `uvicorn --reload` and the frontend is the Vite dev server with hot reload.
-- It is at `http://localhost:5190`, on the laptop only. Phones cannot reach it.
+- It is at `http://localhost:5190`, on the laptop only. Phones cannot reach it. Open it with `bin/open-game --dev`, which uses `http://127.0.0.1:5190`: a browser keeps one set of cookies for `localhost` whatever the port, and this keeps the development stack's apart from the game's.
 - It is its own Compose project, `garden-dev`, with its own database, media and certificates. It runs beside the game and never reads or writes the real garden. `docker exec backend poetry run python -m app.dev.seed` fills it with a demo garden.
 - The dev server keeps Vite's dependency cache in `/var/cache/vite`, named by `FRONTEND_CACHE_DIR` on its command only. Test runs and builds in the container keep Vite's default `node_modules/.vite` under their own folder, so they cannot rewrite it.
 - Its containers are named `backend` and `frontend`, and its database container is `garden-dev-postgres-1`. The game's own containers carry the project's name instead, so reach those with `docker compose exec <service>`.
