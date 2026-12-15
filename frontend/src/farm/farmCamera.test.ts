@@ -225,6 +225,23 @@ test('a visit under an open pot sheet keeps the view on the pot and never chases
   expect(at(cam)).toEqual(shown)
 })
 
+test('a zoom under an open sheet still keeps a later visit from chasing the hero away from it', () => {
+  const { cam } = camera({ left: 0, top: 0, width: 1280, height: 800 })
+  cam.setInset({ left: 0, right: 420, top: 0, bottom: 0 }, false)
+  cam.noteSheet(YARD)
+  run(cam, 3)
+  cam.zoomAt(430, 400, 0.6, false)
+  run(cam, 1)
+  const zoomed = at(cam)
+
+  cam.visit(YARD, 0, { x: 2, z: 36 }, false)
+  cam.follow()
+  run(cam, 3, { frozen: false, hero: { x: 2, z: 36 } })
+
+  expect(cam.mode.kind).not.toBe('follow')
+  expect(at(cam)).toEqual(zoomed)
+})
+
 test('with reduced motion a visit under an open sheet leaves the view on the sheet\'s piece', () => {
   const { cam } = camera()
   cam.noteSheet(YARD)

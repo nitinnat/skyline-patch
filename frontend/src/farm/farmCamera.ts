@@ -96,6 +96,9 @@ export class FarmCamera {
   private wanted = 20
   private waiting: ViewInset | null = null
   private sheetPot: { box: Box; tall: number } | null = null
+  // A sheet is open: no visit or walk chases the hero away from it, even once a pan or a zoom has made the view the
+  // player's and `sheetPot` is gone. Only Find me takes the view back from under it.
+  private sheetOpen = false
   private beforeSheet: (() => Placed) | null = null
   private beforeVisit: (() => Placed) | null = null
   private heldVisit = false
@@ -214,7 +217,7 @@ export class FarmCamera {
   // A pan or pinch owns the camera until the pointer lets go: walking or Find me meanwhile does not take it over. While a
   // sheet is open the view stays on its piece instead of chasing the hero.
   follow() {
-    if (this.panning || this.sheetPot || this.mode.kind === 'follow') return
+    if (this.panning || this.sheetOpen || this.mode.kind === 'follow') return
     this.wanted = this.mode.kind === 'glide' ? this.mode.goal().distance : this.distance
     this.mode = { kind: 'follow' }
     this.resting = null
@@ -224,6 +227,7 @@ export class FarmCamera {
   findHero() {
     if (this.panning) return
     this.giveToPlayer()
+    this.sheetOpen = false
     this.follow()
     this.wanted = this.clamp(2.5 * nearestFor(this.aspect()))
   }
@@ -282,8 +286,8 @@ export class FarmCamera {
   // The view from before the first of a run of visits comes back after the last, unless the player moves it meanwhile.
   visit(box: Box | null, tall: number, hero: Ground, now: boolean) {
     this.setAlongside(box, tall)
-    this.heldVisit = !!box && !!this.sheetPot
-    if (!box || this.sheetPot) return
+    this.heldVisit = !!box && this.sheetOpen
+    if (!box || this.sheetOpen) return
     this.beforeVisit ??= this.back()
     if (now) this.lookAt([around(hero), box], true, tall)
     else this.follow()
@@ -359,6 +363,7 @@ export class FarmCamera {
   noteSheet(pot: Box | null, tall = 0) {
     const [before, open] = [this.beforeSheet, this.sheetPot]
     this.sheetPot = pot && { box: pot, tall }
+    this.sheetOpen = !!pot
     if (pot) {
       this.stopFollowing()
       return this.showSheetPot()
