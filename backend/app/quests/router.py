@@ -1,6 +1,6 @@
 import logging
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import asdict
 from datetime import date, datetime, time as day_time
 from typing import Annotated
@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, Query, UploadFile
-from sqlalchemy import RowMapping, and_, case, select
+from sqlalchemy import and_, case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.spacing import crops
@@ -323,5 +323,5 @@ async def read_history(
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
-) -> Sequence[RowMapping]:
+) -> list[HistoryEntry]:
     return await pot_history(session, garden, pot.id, limit, now)

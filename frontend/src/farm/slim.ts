@@ -47,12 +47,15 @@ export function slim(source: THREE.BufferGeometry, error = VIEW_ERROR) {
 
 // The shape `source` casts into the shadow map: welded into one surface whatever its normals, simplified until it
 // strays `error` from the original and with the bits too small to show pruned away, positions only.
+// A skinned source keeps its bones, so its outline takes every pose it does.
+const CAST = ['position', 'skinIndex', 'skinWeight']
 export function outline(source: THREE.BufferGeometry, error = SHADOW_ERROR) {
-  const shape = new THREE.BufferGeometry().setAttribute('position', source.getAttribute('position')).setIndex(source.index)
+  const shape = new THREE.BufferGeometry().setIndex(source.index)
+  for (const name of CAST) if (source.hasAttribute(name)) shape.setAttribute(name, source.getAttribute(name))
   const welded = mergeVertices(shape, 1e-4)
   const positions = Float32Array.from(welded.getAttribute('position').array)
   const [kept] = MeshoptSimplifier.simplify(Uint32Array.from(welded.index?.array ?? []), positions, 3, 0, error, ['ErrorAbsolute', 'Prune'])
-  return compacted(welded, kept, ['position'])
+  return compacted(welded, kept, Object.keys(welded.attributes))
 }
 
 // Hands `mesh`'s shadow to a twin drawn from `shape` on the layer only the sun's shadow camera sees, sharing its
@@ -99,7 +102,9 @@ export function tierFor(camera: THREE.Camera, zoom: number) {
 
 // The same for a single mesh: the twin rides as its child, so it follows every pose the mesh takes.
 export function shadowChild(mesh: THREE.Mesh, shape: THREE.BufferGeometry) {
-  const twin = new THREE.Mesh(shape, mesh.material)
+  const twin = mesh instanceof THREE.SkinnedMesh ? new THREE.SkinnedMesh(shape, mesh.material) : new THREE.Mesh(shape, mesh.material)
+  if (twin instanceof THREE.SkinnedMesh && mesh instanceof THREE.SkinnedMesh) twin.bind(mesh.skeleton, mesh.bindMatrix)
+  twin.frustumCulled = mesh.frustumCulled
   twin.layers.set(SHADOW_ONLY)
   twin.castShadow = true
   mesh.castShadow = false

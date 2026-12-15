@@ -152,9 +152,10 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
                 Harvested this season
               </span>
               <span className="flex flex-wrap gap-x-3 gap-y-1 text-[0.9375rem]">
-                {picked.map(({ plant_id, name, count }) => (
+                {picked.map(({ plant_id, name, count, picked: amount }) => (
                   <span key={plant_id}>
-                    <span className="font-bold">{name}</span> <span className="tabular text-ink-soft">{count}</span>
+                    <span className="font-bold">{name}</span>{' '}
+                    <span className="tabular text-ink-soft">{amount === null ? count : `${amount} picked`}</span>
                   </span>
                 ))}
               </span>

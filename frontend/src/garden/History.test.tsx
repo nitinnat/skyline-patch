@@ -14,6 +14,8 @@ const entry = (id: number): HistoryEntry => ({
   note: `Entry ${id}`,
   photo_url: null,
   plant_name: null,
+  count: null,
+  countable: false,
   created_at: `2026-01-${String(id).padStart(2, '0')}T15:00:00Z`,
   can_undo: false,
 })
@@ -121,4 +123,39 @@ test('an undo the garden refuses shows its reason above the list', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Undo Watered' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('A later entry for this pot replaced it')
+})
+
+test('a pick of fruit says how many from the History, and the amount can be changed or cleared', async () => {
+  const picked: HistoryEntry = { ...entry(3), action: 'picked', note: null, plant_name: 'Okra', countable: true }
+  const leafy: HistoryEntry = { ...entry(2), action: 'picked', note: null, plant_name: 'Basil' }
+  const served = { count: null as number | null }
+  const sent = vi.fn()
+  server.use(
+    http.get('/api/pots/1/history', () => HttpResponse.json([{ ...picked, count: served.count }, leafy])),
+    http.patch<{ logId: string }, { count: number | null }>('/api/picked/:logId', async ({ params, request }) => {
+      const { count } = await request.json()
+      sent(params.logId, count)
+      served.count = count
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <History potId={1} day="2026-01-20" timezone="UTC" onToast={onToast} />
+    </QueryClientProvider>,
+  )
+  const user = userEvent.setup()
+
+  expect(await screen.findAllByRole('button', { name: 'Say how many' })).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Say how many' }))
+  await user.type(screen.getByRole('textbox', { name: 'How many did you pick?' }), '{Backspace}12')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('12 picked')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Change' }))
+  expect(screen.getByRole('textbox', { name: 'How many did you pick?' })).toHaveValue('12')
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(await screen.findByRole('button', { name: 'Say how many' })).toBeInTheDocument()
+  expect(screen.queryByText(/picked$/)).not.toBeInTheDocument()
+  expect(sent.mock.calls).toEqual([['3', 12], ['3', null]])
 })

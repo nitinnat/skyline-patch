@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { expect, test } from 'vitest'
 import { SHADOW_ONLY } from '../world/light'
-import { FAR_ONLY, FAR_ZOOM, farTwin, NEAR_ONLY, outline, SHADOW_ERROR, shadowTwin, slim, tierFor, VIEW_ERROR } from './slim'
+import { FAR_ONLY, FAR_ZOOM, farTwin, NEAR_ONLY, outline, SHADOW_ERROR, shadowChild, shadowTwin, slim, tierFor, VIEW_ERROR } from './slim'
 
 const triangles = (geometry: THREE.BufferGeometry) => (geometry.index?.count ?? geometry.getAttribute('position').count) / 3
 const boxOf = (geometry: THREE.BufferGeometry) => new THREE.Box3().setFromObject(new THREE.Mesh(geometry))
@@ -117,4 +117,37 @@ test('the view draws the far versions past the far zoom, and the near ones again
   expect([1, 2.5, FAR_ZOOM].map(shown)).toEqual(['near', 'near', 'near'])
   expect([FAR_ZOOM * 1.01, FAR_ZOOM * 0.95, FAR_ZOOM * 0.91, FAR_ZOOM * 0.89, FAR_ZOOM * 0.95].map(shown)).toEqual(['far', 'far', 'far', 'near', 'near'])
   expect(camera.layers.isEnabled(0)).toBe(true)
+})
+
+test('a skinned mesh casts its shadow from a slimmer twin on its own skeleton, so the shadow takes every pose', () => {
+  const geometry = new THREE.CylinderGeometry(0.1, 0.1, 1, 24, 24)
+  const { count } = geometry.getAttribute('position')
+  const indices = new Uint16Array(count * 4)
+  const weights = new Float32Array(count * 4)
+  for (let i = 0; i < count; i++) {
+    indices[i * 4] = geometry.getAttribute('position').getY(i) > 0 ? 1 : 0
+    weights[i * 4] = 1
+  }
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4))
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4))
+  const bones = [new THREE.Bone(), new THREE.Bone()]
+  bones[0].add(bones[1])
+  const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial())
+  mesh.add(bones[0])
+  mesh.bind(new THREE.Skeleton(bones))
+  mesh.castShadow = true
+
+  const shape = outline(geometry, 0.01)
+  shadowChild(mesh, shape)
+
+  const twin = mesh.children.find((child) => child instanceof THREE.SkinnedMesh)
+  expect(triangles(shape)).toBeLessThan(triangles(geometry) / 4)
+  expect(Object.keys(shape.attributes).sort()).toEqual(['position', 'skinIndex', 'skinWeight'])
+  expect(twin?.skeleton).toBe(mesh.skeleton)
+  expect(twin?.layers.isEnabled(SHADOW_ONLY)).toBe(true)
+  expect(twin?.castShadow).toBe(true)
+  expect(mesh.castShadow).toBe(false)
+  const above = Array.from({ length: shape.getAttribute('position').count }, (_, i) => i).filter((i) => shape.getAttribute('position').getY(i) > 0.01)
+  expect(above.length).toBeGreaterThan(0)
+  for (const i of above) expect(shape.getAttribute('skinIndex').getX(i), 'each kept vertex follows the bone it did').toBe(1)
 })

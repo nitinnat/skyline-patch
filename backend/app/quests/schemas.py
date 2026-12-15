@@ -214,10 +214,13 @@ class PotPhotoOut(BaseModel):
     photo_url: str
 
 
+# `countable` is a pick of fruit, whose `count` can be said or corrected.
 class HistoryEntry(Out):
     id: int
     action: LogAction
     note: str | None
+    count: int | None
+    countable: bool
     photo_url: str | None
     plant_name: str | None
     created_at: datetime
@@ -230,10 +233,12 @@ class GrewOut(BaseModel):
     stage: Stage
 
 
+# `count` is the season's harvests, and `picked` the fruit counted in them, or None where none was.
 class PickedTally(BaseModel):
     plant_id: int
     name: str
     count: int
+    picked: int | None
 
 
 class WrapUpOut(BaseModel):
