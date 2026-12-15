@@ -321,6 +321,7 @@ async def test_looking_closer_logs_the_symptom_and_gives_a_tip_without_coins(cli
         "check_back_on": "2026-01-18",
         "outcome": None,
         "outcome_on": None,
+        "photo": None,
     }
     row = (await session.execute(select(CareLog.action, CareLog.plant_id, CareLog.pot_id, CareLog.note))).one()
     assert tuple(row) == (LogAction.noticed, plant.id, pot.id, "drooping")
@@ -349,3 +350,20 @@ async def test_the_journal_tells_each_look_closer_as_a_thread(client, session, g
         ("2026-01-14", "crispy_edges", "2026-01-17", None, None),
     ]
     assert all(t["tip"] for t in threads)
+
+
+async def test_a_thread_carries_the_last_photo_from_the_day_it_was_noticed(client, session, garden, pot, plant):
+    await log(session, pot, LogAction.photo, at(date(2026, 1, 1)), plant, photo=photo("a"))
+    await log(session, pot, LogAction.noticed, at(date(2026, 1, 2)), plant, "pests")
+    await log(session, pot, LogAction.photo, at(date(2026, 1, 2), hour=13), plant, photo=photo("b"))
+    await log(session, pot, LogAction.photo, at(date(2026, 1, 2), hour=14), photo=photo("c"))
+    await log(session, pot, LogAction.looked_better, at(date(2026, 1, 5)), plant)
+    await log(session, pot, LogAction.noticed, at(date(2026, 1, 9)), plant, "spots")
+    await log(session, pot, LogAction.photo, at(date(2026, 1, 10)), plant, photo=photo("d"))
+
+    threads = (await journal(client, plant))["threads"]
+
+    assert [t["photo"] and (t["photo"]["url"], t["photo"]["day"]) for t in threads] == [
+        (f"/media/{photo('c')}", "2026-01-02"),
+        None,
+    ]
