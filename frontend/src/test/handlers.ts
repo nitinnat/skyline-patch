@@ -11,6 +11,7 @@ import type {
   LandBought,
   Landscaped,
   PickedOut,
+  PushOut,
   PlantChanged,
   Pot,
   Sighting,
@@ -438,6 +439,8 @@ export const demoToday: TodayOut = {
 export const demoCode: PairingCode = { id: 1, code: '482913', expires_in: 300 }
 
 export const demoPhoneSetup = { url: 'https://garden-laptop.local:5181', fingerprint: 'AB:CD:00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D' }
+
+export const demoPush: PushOut = { public_key: 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8', subscribed: [], refused: [] }
 
 export const demoDevices: PairedDevice[] = [
   { id: 1, name: 'Safari on iPhone', created_at: '2026-06-10T18:00:00Z', last_seen: '2026-06-15T08:30:00Z', expired: false },
@@ -1189,6 +1192,9 @@ export const handlers = [
   http.get('/api/pairing/phone', () => HttpResponse.json(demoPhoneSetup)),
   http.get('/api/pairing/devices', () => HttpResponse.json(demoDevices)),
   http.delete('/api/pairing/devices/:id', noContent),
+  http.get('/api/push', () => HttpResponse.json(demoPush)),
+  http.put('/api/push/subscription', noContent),
+  http.delete('/api/push/subscription', noContent),
   http.get('/api/timezone', () => HttpResponse.json({ timezone: 'America/Chicago' })),
   http.get('/api/town', () => HttpResponse.json(null)),
 ]

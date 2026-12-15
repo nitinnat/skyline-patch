@@ -828,6 +828,12 @@ export interface PairedDevice {
   expired: boolean
 }
 
+export interface PushOut {
+  public_key: string
+  subscribed: string[]
+  refused: string[]
+}
+
 export interface UpgradeHomeOut {
   coins: number
   home_level: number

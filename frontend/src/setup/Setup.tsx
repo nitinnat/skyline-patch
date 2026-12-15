@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast'
 import { Button, Confirm } from '../components/ui'
 import { ControlsPanel } from '../controls/ControlsPanel'
 import { count, KIND_LABELS, SUN_LABELS } from '../labels'
+import { NotificationsPanel } from '../notifications/NotificationsPanel'
 import { PairingPanel } from '../pairing/PairingPanel'
 import { sunPhase } from '../world/sun'
 import { AreaForm, type Draft, draftOf, NEW_AREA, ROOM_LABELS } from './AreaForm'
@@ -348,6 +349,7 @@ export function Setup({ garden }: { garden: Garden | null }) {
           >
             <Areas garden={garden} onSaved={(message) => show(message)} />
             <PairingPanel className={panel} />
+            <NotificationsPanel className={panel} />
             <ControlsPanel className={panel} />
           </GardenDetails>
         </div>
