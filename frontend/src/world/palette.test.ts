@@ -94,3 +94,11 @@ test('winter light is warmer, lower and lights the lamps earlier in the evening'
   expect(winter.dusky).toBeGreaterThan(SUMMER_LIGHT.dusky)
   expect(winter.day.sun & 255).toBeLessThan(SUMMER_LIGHT.day.sun & 255)
 })
+
+test('the flowering shrub, a bigleaf hydrangea, blooms blue and white in summer only, turns gold in autumn and stands bare in winter', () => {
+  const [spring, summer, autumn, winter] = (['spring', 'summer', 'autumn', 'winter'] as const).map((season) => worldLook(only(season)))
+  expect(summer.bloomShrub).toEqual([0xa9c4ef, 0xf4f1fb, 0x8fb0e6])
+  expect([spring, autumn, winter].map(({ bloomShrub }) => bloomShrub)).toEqual([[], [], []])
+  expect(autumn.shrub.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).h * 360).toBeGreaterThan(38)
+  expect([spring, summer, autumn, winter].map(({ bareShrub }) => bareShrub)).toEqual([false, false, false, true])
+})

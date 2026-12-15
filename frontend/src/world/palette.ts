@@ -66,6 +66,8 @@ const SUMMER: Look = {
   shrub: 0x5f9a4a,
   hedge: [0x3d7a3e, 0x4f8c45],
   border: [0xb48ad8, 0xf2d04a, 0xe8738a, 0xf6f1e4],
+  // The flowering shrub is a bigleaf hydrangea: blue and white domes in summer only, gold leaves in autumn and bare in
+  // winter (https://plants.ces.ncsu.edu/plants/hydrangea-macrophylla/).
   bloomShrub: [0xa9c4ef, 0xf4f1fb, 0x8fb0e6],
   bareShrub: false,
   ornamental: [0x4f8a3c, 0x62a046, 0x7bb455],
@@ -97,7 +99,7 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     shrub: 0x6aa84f,
     hedge: [0x4f9145, 0x66a84f],
     border: [0xf08fb0, 0xf6d24a, 0xf7f3ea, 0xa996dc],
-    bloomShrub: [0xf2a7c3, 0xf7c6d8, 0xe885a8],
+    bloomShrub: [],
     ornamental: BLOSSOM[1],
     crowns: [
       [0x55a445, 0x6fbb50, 0x93d26a],
@@ -115,7 +117,7 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     grass: [0x84953f, 0x9ba248, 0xb5ae56],
     worn: 0xc9b47a,
     wild: [0xa98a42, 0xc6a352, 0xdcc174],
-    shrub: 0xd98a40,
+    shrub: 0xd0a23a,
     hedge: [0x4d7a3a, 0x6b8a3e],
     border: [0xc2552c, 0xe0a428, 0x8e2f3c, 0xd8833a],
     bloomShrub: [],
