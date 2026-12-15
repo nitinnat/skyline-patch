@@ -455,6 +455,7 @@ export const demoThread: SymptomOut = {
   check_back_on: '2026-06-18',
   outcome: null,
   outcome_on: null,
+  photo: null,
 }
 
 export const demoJournal: Journal = {

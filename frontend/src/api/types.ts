@@ -443,6 +443,7 @@ export interface CareThread {
   check_back_on: string
   outcome: Outcome | null
   outcome_on: string | null
+  photo: JournalPhoto | null
 }
 
 export interface SymptomOut extends CareThread {

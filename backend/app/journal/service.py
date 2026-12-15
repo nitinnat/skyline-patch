@@ -113,6 +113,8 @@ def tell(
                 threads and threads[-1].outcome is None
             ):
                 threads[-1].outcome, threads[-1].outcome_on = OUTCOMES[log.action], day
+    for thread in threads:
+        thread.photo = next((photo for photo in reversed(photos) if photo.day == thread.noticed_on), None)
     since = earlier.since or (logs[0].created_at.astimezone(zone).date() if logs else None)
     # No frost before the first move can have been spent under shelter, and there may be years of them.
     if shelter and (frost := frost_night(shelter, (day for day in frosts if shelter[0][0] <= day <= today))):
