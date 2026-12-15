@@ -56,7 +56,7 @@ export function HowMany({
             value={count}
             onChange={(event) => setCount(event.target.value.replace(/\D/g, ''))}
             onFocus={(event) => event.target.select()}
-            className="tabular h-11 w-14 rounded-full bg-transparent text-center text-lg font-extrabold outline-none focus-visible:ring-2 focus-visible:ring-leaf"
+            className="tabular h-11 max-w-28 min-w-14 rounded-full bg-transparent px-2 text-center field-sizing-content text-lg font-extrabold outline-none focus-visible:ring-2 focus-visible:ring-leaf"
           />
           <button type="button" aria-label="One more" className={round} disabled={valid && value >= MOST} onClick={() => step(1)}>
             <PlusIcon size={18} />
