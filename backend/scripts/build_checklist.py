@@ -1,7 +1,7 @@
 """Slims Kew's World Checklist of Vascular Plants (wcvp_names.csv, pipe-separated) to the accepted species, one
 tab-separated line each: family, genus, species, life form, climate. Hybrid marks are dropped from the names.
 
-    docker exec backend poetry run python scripts/build_checklist.py /tmp/wcvp_names.csv
+    docker exec garden-dev-backend poetry run python scripts/build_checklist.py /tmp/wcvp_names.csv
 """
 
 import csv

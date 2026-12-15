@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Stands in for curl under tests/stack/run.sh: the headers $STACK_FACTS gives for the address, or no answer.
+set -euo pipefail
+jq -e --arg url "${!#}" '.headers[$url]' "$STACK_FACTS" >/dev/null || exit 7
+echo "HTTP/1.1 200 OK"
+jq -r --arg url "${!#}" '.headers[$url][] | "\(.): canned"' "$STACK_FACTS"
