@@ -1,6 +1,7 @@
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 ARG SNAPSHOT=20261123T000000Z
 RUN sed -i "s#^URIs: http://deb.debian.org/\(.*\)#URIs: http://snapshot.debian.org/archive/\1/$SNAPSHOT#" /etc/apt/sources.list.d/debian.sources \
+    && ! grep -q deb.debian.org /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::Check-Valid-Until=false update \
     && cd /tmp \
     && apt-get download blender=4.3.2+dfsg-2 gltfpack=0.22+dfsg-1 python3-numpy=1:2.2.4+ds-1 \
