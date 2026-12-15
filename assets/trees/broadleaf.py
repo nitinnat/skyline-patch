@@ -43,10 +43,10 @@ def bare(variant, light):
     return tree
 
 
-def leafy(variant, look, light):
+def leafy(variant, look, light, far=False):
     spec, crown = VARIANTS[variant], LOOKS[look]
     wood = grow(variant, **{k: v for k, v in spec.items() if k != "puff"})
-    tree = Tree(variant * 100 + light)
+    tree = Tree(variant * 100 + light, far)
     wood_of(tree, wood, light, crown["seconds"] and not light, False)
     # The crown has its own seed, so every look of a variant billows the same way.
     tree.random = random.Random(variant * 1000 + list(LOOKS).index(look))
@@ -75,6 +75,8 @@ def trees():
             for look in LOOKS:
                 yield f"{variant}-{look}{suffix}", leafy(variant, look, light)
             yield f"{variant}-bare{suffix}", bare(variant, light)
+        for look in LOOKS:
+            yield f"{variant}-{look}-far", leafy(variant, look, False, True)
 
 
 export("broadleaf", trees())

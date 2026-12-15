@@ -146,6 +146,7 @@ const seen = ({ tally }: Measured, part: RegExp) =>
   [...tally].reduce((sum, [key, { triangles }]) => (key.startsWith('view ') && part.test(key) ? sum + triangles : sum), 0)
 
 const LANDSCAPE = /landscape-/
+const TREES = /trees\/tree-|fruit-tree-/
 const GREENHOUSE = /greenhouse/
 const COTTAGE = /land\/cottage/
 const SMOKE = /chimney-smoke/
@@ -493,10 +494,12 @@ test.each(
     const { calls, triangles, tally, upClose } = await measure(width, height, season, underCloth(worstFarm()), view)
     console.info(
       `[budget] zoomed out (${view}) ${season} ${width}x${height}: ${calls} calls, ${triangles} triangles, ` +
-        `${upClose.triangles} with the near versions; most: ${heaviest(tally, 'triangles', 5)}`,
+        `${upClose.triangles} with the near versions; trees ${seen(upClose, TREES)} -> ${seen({ triangles, calls, tally }, TREES)}; ` +
+        `most: ${heaviest(tally, 'triangles', 5)}`,
     )
     expect(calls, 'the far versions draw in place of the near ones, never beside them').toBe(upClose.calls)
     expect(seen({ triangles, calls, tally }, LANDSCAPE), 'the landscaping draws its far versions').toBeLessThan(seen(upClose, LANDSCAPE) * 0.65)
+    expect(seen({ triangles, calls, tally }, TREES), 'the trees on the map draw their far versions').toBeLessThan(seen(upClose, TREES) * 0.95)
 
     expect(
       calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles * 0.9,

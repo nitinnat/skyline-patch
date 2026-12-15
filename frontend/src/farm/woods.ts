@@ -5,7 +5,7 @@ import { swayAmp } from '../world/plants/kit'
 import { type Season, type SeasonMix, SEASONS } from '../world/season'
 import { outlineOf, paint, TREE } from './farmModels'
 import type { FarmPlan, Tree } from './farmPlan'
-import { shadowTwin } from './slim'
+import { farTwin, shadowTwin } from './slim'
 import { TREE_KINDS, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
 
 const SWAY = `#include <begin_vertex>
@@ -82,7 +82,8 @@ const keyOf = (tree: Standing, season: Season) =>
     : treeKey('broadleaf', variantOf(tree, TREE_KINDS.broadleaf.variants), tree.bare ? 'bare' : LEAFY[season])
 
 // The authored trees: an instanced mesh for each variant and look standing, each tree turned and stretched its own
-// way and its foliage in its own colour for the season. A tree on the map casts its shadow from its far version.
+// way and its foliage in its own colour for the season. A tree on the map casts its shadow from its light version and,
+// if it has a crown, is drawn from its far one zoomed out.
 function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light: boolean, models: TreeModels, material: THREE.Material) {
   const season = mainSeason(look.mix)
   const stands = new Map<string, Standing[]>()
@@ -91,16 +92,16 @@ function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light:
     stands.set(key, [...(stands.get(key) ?? []), tree])
   }
   return [...stands].flatMap(([key, standing]) => {
-    const [geometry, far] = [models.get(key), models.get(`${key}-light`)]
-    if (!geometry || !far) return []
-    const mesh = instances(light ? far : geometry, material, standing.length, `${light ? 'woods' : 'tree'}-${key}`)
+    const [geometry, coarse, far] = [models.get(key), models.get(`${key}-light`), models.get(`${key}-far`)]
+    if (!geometry || !coarse) return []
+    const mesh = instances(light ? coarse : geometry, material, standing.length, `${light ? 'woods' : 'tree'}-${key}`)
     standing.forEach((tree, i) => {
       mesh.setMatrixAt(i, placed(tree))
       mesh.setColorAt(i, tree.crown(season === 'winter' && !tree.pine ? 2 : 1, shade))
     })
     group.add(mesh)
     if (light) mesh.castShadow = false
-    else group.add(shadowTwin(mesh, far))
+    else group.add(shadowTwin(mesh, coarse), ...(far ? [farTwin(mesh, far)] : []))
     return [mesh]
   })
 }

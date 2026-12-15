@@ -7,6 +7,7 @@ import { worldLook } from '../world/palette'
 import { only, SEASONS, type Season } from '../world/season'
 import { disposeOwned } from './farmModels'
 import { planFarm } from './farmPlan'
+import { FAR_ONLY, NEAR_ONLY } from './slim'
 import { loadTreeModels } from './treeModels'
 import { buildScenery } from './wildLand'
 import { plantTrees, variantOf } from './woods'
@@ -29,9 +30,9 @@ const drawn = (land: THREE.Object3D) => {
   })
   return found
 }
-// What the trees cost a frame: a mesh is drawn once in view, unless it is only a shadow's stand-in, and once more into
-// the shadow map if it casts.
-const passes = (mesh: THREE.InstancedMesh) => (mesh.layers.mask === 1 ? 1 : 0) + (mesh.castShadow ? 1 : 0)
+// What the trees cost a frame up close: a mesh is drawn once in view, unless it is only a shadow's stand-in or the far
+// version, and once more into the shadow map if it casts.
+const passes = (mesh: THREE.InstancedMesh) => ([1, 1 << NEAR_ONLY].includes(mesh.layers.mask) ? 1 : 0) + (mesh.castShadow ? 1 : 0)
 const cost = (land: THREE.Object3D) => ({
   calls: drawn(land).reduce((sum, mesh) => sum + passes(mesh), 0),
   triangles: drawn(land).reduce((sum, mesh) => sum + (passes(mesh) * mesh.count * (mesh.geometry.index?.count ?? 0)) / 3, 0),
@@ -93,7 +94,7 @@ test.each(SEASONS)('in %s every tree stands once, in the look the season gives i
   )
 })
 
-test('the trees on the map cast their shadows from their far versions and the woods off it cast nothing', () => {
+test('the trees on the map cast their shadows from their light versions and the woods off it cast nothing', () => {
   const { land } = planted('summer')
   const casting = drawn(land).filter(({ castShadow }) => castShadow)
 
@@ -103,6 +104,28 @@ test('the trees on the map cast their shadows from their far versions and the wo
     const shown = land.getObjectByName(twin.name.replace(/-shadow$/, ''))
     expect(shown instanceof THREE.InstancedMesh && twin.geometry.index && shown.geometry.index && twin.geometry.index.count < shown.geometry.index.count).toBe(true)
   }
+})
+
+test.each(SEASONS)('in %s every crowned tree on the map has a far version in its place and no other tree has one', (season) => {
+  const { land } = planted(season)
+  const shown = drawn(land).filter(({ layers }) => layers.mask === 1 << NEAR_ONLY)
+  const trees = drawn(land).filter(({ name }) => /^(tree|fruit-tree)-/.test(name) && !/-(shadow|far)$/.test(name))
+
+  expect(shown.map(({ name }) => name).sort()).toEqual(
+    trees
+      .map(({ name }) => name)
+      .filter((name) => !/conifer|bare/.test(name))
+      .sort(),
+  )
+  expect(trees.filter((mesh) => !shown.includes(mesh)).every(({ layers }) => layers.mask === 1)).toBe(true)
+  for (const mesh of shown) {
+    const far = land.getObjectByName(`${mesh.name}-far`)
+    if (!(far instanceof THREE.InstancedMesh)) throw new Error(`${mesh.name} has no far version`)
+    expect(far.layers.mask).toBe(1 << FAR_ONLY)
+    for (const part of ['instanceMatrix', 'instanceColor', 'count', 'material'] as const) expect(far[part], `${mesh.name} ${part}`).toBe(mesh[part])
+    expect(far.castShadow).toBe(false)
+  }
+  expect(drawn(land).filter(({ name }) => name.endsWith('-far')).length).toBe(shown.length)
 })
 
 test('freeing the land frees its trees, their instances and their materials', () => {
