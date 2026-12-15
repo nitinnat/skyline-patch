@@ -328,13 +328,19 @@ async def test_nothing_is_the_laptop_before_start_up_makes_the_secret(client, ga
     assert (await client.post("/api/pairing/laptop", json={"token": "a" * 43})).status_code == 403
 
 
-async def test_while_the_schema_disagrees_nobody_is_looked_up(client, browser, monkeypatch):
-    monkeypatch.setattr(app.state, "schema_refusal", "schema 0026, code 0027")
+@pytest.fixture
+def schema_refusal():
+    app.state.schema_refusal = "schema 0026, code 0027"
+    yield app.state.schema_refusal
+    app.state.schema_refusal = None
+
+
+async def test_while_the_schema_disagrees_nobody_is_looked_up(client, browser, schema_refusal, monkeypatch):
     monkeypatch.setattr(gate, "paired_device", None)
 
     for asking in (client, browser):
         r = await asking.get("/api/garden", headers={"cookie": f"{LAPTOP_COOKIE}=stale"})
-        assert r.status_code == 503 and r.json() == {"detail": "schema 0026, code 0027"}
+        assert r.status_code == 503 and r.json() == {"detail": schema_refusal}
 
 
 async def test_the_command_prints_one_token_and_stores_only_its_hash(client, session):
