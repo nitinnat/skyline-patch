@@ -165,6 +165,15 @@ class CompleteIn(BaseModel):
     note: Note | None = None
 
 
+class UndoIn(BaseModel):
+    log_ids: Annotated[list[RowId], Field(min_length=1, max_length=200)]
+
+
+class UndoOut(BaseModel):
+    log_ids: list[int]
+    message: str
+
+
 class NoteIn(BaseModel):
     note: Annotated[Note, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -217,6 +226,7 @@ class HistoryEntry(Out):
     photo_url: str | None
     plant_name: str | None
     created_at: datetime
+    can_undo: bool
 
 
 class GrewOut(BaseModel):

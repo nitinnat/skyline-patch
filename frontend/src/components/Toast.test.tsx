@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Toast } from './Toast'
 
@@ -55,6 +56,42 @@ test('a failure shows its own mark, not the success check', () => {
 
   expect(failed).toHaveAttribute('data-failed')
   expect(failed.querySelector('path')).not.toHaveAttribute('d', 'M5 12.5l4.5 4.5L19 7.5')
+})
+
+test('a toast that can be undone carries Undo, the one thing in it that takes a press', async () => {
+  const onUndo = vi.fn()
+  const onDone = vi.fn()
+  render(<Toast message="Nice work. +10 coins." coins={10} onUndo={onUndo} onDone={onDone} />)
+  const shown = screen.getByRole('status')
+  expect(shown.className).toContain('pointer-events-none')
+
+  const undo = within(shown).getByRole('button', { name: 'Undo' })
+  expect(undo.className).toContain('pointer-events-auto')
+  await userEvent.click(undo)
+
+  expect(onUndo).toHaveBeenCalledOnce()
+  expect(onDone).toHaveBeenCalledOnce()
+})
+
+test('a toast with nothing to undo has no button', () => {
+  toast()
+
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+test('a toast stays 4 seconds, and 6 when it can be undone', () => {
+  vi.useFakeTimers()
+  const plain = vi.fn()
+  const undoable = vi.fn()
+  render(<Toast message="Note saved." coins={0} onDone={plain} />)
+  render(<Toast message="Nice work. +10 coins." coins={10} onUndo={() => {}} onDone={undoable} />)
+
+  vi.advanceTimersByTime(4000)
+  expect(plain).toHaveBeenCalledOnce()
+  expect(undoable).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(2000)
+  expect(undoable).toHaveBeenCalledOnce()
+  vi.useRealTimers()
 })
 
 test('a done toast keeps the success check', () => {

@@ -15,6 +15,7 @@ import type {
   PlantChanged,
   Pot,
   Sighting,
+  UndoOut,
   UpgradeHomeOut,
   BuyPieceOut,
   Postcard,
@@ -493,6 +494,7 @@ export const demoHistory: HistoryEntry[] = [
     count: null,
     countable: false,
     created_at: '2026-06-15T13:05:00Z',
+    can_undo: false,
   },
   {
     id: 4,
@@ -503,6 +505,7 @@ export const demoHistory: HistoryEntry[] = [
     count: null,
     countable: false,
     created_at: '2026-06-12T23:40:00Z',
+    can_undo: false,
   },
   {
     id: 2,
@@ -513,6 +516,7 @@ export const demoHistory: HistoryEntry[] = [
     count: null,
     countable: false,
     created_at: '2026-06-10T15:00:00Z',
+    can_undo: false,
   },
 ]
 
@@ -1148,6 +1152,9 @@ export const handlers = [
   http.get('/api/today', () => HttpResponse.json(demoToday)),
   http.post('/api/pots/:id/water', () => HttpResponse.json(demoAction)),
   http.post('/api/quests/:id/complete', () => HttpResponse.json(demoAction)),
+  http.post('/api/answers/undo', () =>
+    HttpResponse.json({ log_ids: [demoAction.log_id], message: 'Undone. The quest is open again.' } satisfies UndoOut),
+  ),
   http.get('/api/plants/:id/journal', () => HttpResponse.json(demoJournal)),
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),

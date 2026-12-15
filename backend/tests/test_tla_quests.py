@@ -1,5 +1,5 @@
-"""Conformance with specs/quests: the quest lifecycle and the coins, replayed against the real sync, answer and buy,
-and the two-request interleavings of Quests.race.cfg played with two real transactions."""
+"""Conformance with specs/quests: the quest lifecycle and the coins, replayed against the real sync, answer, undo and
+buy, and the two-request interleavings of Quests.race.cfg and Quests.undo.cfg played with two real transactions."""
 
 import asyncio
 import json
@@ -16,9 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import garden_today
 from app.farm.catalogue import ITEMS
 from app.farm.service import buy_item
-from app.models import CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestKind
+from app.models import AnswerUndo, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestKind
 from app.quests import sync as sync_module
-from app.quests.actions import complete_quest
+from app.quests.actions import complete_quest, undo_answers
 from app.quests.economy import REWARD
 from app.quests.rules import draft
 from app.quests.schemas import CompleteIn
@@ -56,7 +56,7 @@ class Game:
     async def reset(self, start: dict) -> None:
         self.wind(DEFAULT_NOW)
         async with self.session() as session:
-            for table in (CareLog, Quest, OwnedDecoration):
+            for table in (CareLog, AnswerUndo, Quest, OwnedDecoration):
                 await session.execute(delete(table))
             await session.execute(update(Garden).values(coins=start["coins"], xp=0))
             await session.execute(update(Pot).values(sheltered=False))
@@ -81,6 +81,17 @@ class Game:
         synced = Synced(garden_today(garden.timezone, self.now), {}, [])
         await complete_quest(session, garden, synced, quest_id, CompleteIn(answer=ANSWER[slot]), self.now)
 
+    async def undo(self, session: AsyncSession, slot: str, day: int) -> None:
+        """The spec undoes a quest's answer, and the code the care log row that answer added."""
+        log_id = await session.scalar(
+            select(CareLog.id)
+            .join(Quest, Quest.id == CareLog.quest_id)
+            .where(Quest.kind == QuestKind(slot), Quest.day == self.day(day))
+        )
+        if log_id is None:
+            raise HTTPException(404, "Entry not found.")
+        await undo_answers(session, await session.scalar(select(Garden)), [log_id], self.now)
+
     async def buy(self, session: AsyncSession) -> None:
         await buy_item(session, await session.scalar(select(Garden)), ITEM.key, uuid4(), self.now)
 
@@ -93,7 +104,10 @@ class Game:
         else:
             async with self.session() as session:
                 try:
-                    await (self.buy(session) if action["type"] == "buy" else self.answer(session, action["slot"], action["day"]))
+                    if action["type"] == "buy":
+                        await self.buy(session)
+                    else:
+                        await getattr(self, action["type"])(session, action["slot"], action["day"])
                     await session.commit()
                 except HTTPException:
                     await session.rollback()
@@ -101,9 +115,6 @@ class Game:
     async def view(self, slots: list[str]) -> dict:
         async with self.session() as session:
             quests = {(quest.kind, quest.day): quest for quest in await session.scalars(select(Quest))}
-            logged = dict(
-                (await session.execute(select(CareLog.quest_id, func.count()).group_by(CareLog.quest_id))).all()
-            )
             rows = {
                 json.dumps([slot, day]): quests.get((QuestKind(slot), self.day(day)))
                 for slot in slots
@@ -112,7 +123,7 @@ class Game:
             return {
                 "today": (garden_today("America/Chicago", self.now) - self.day(1)).days + 1,
                 "status": {row: quest.status.value if quest else "none" for row, quest in rows.items()},
-                "paid": {row: logged.get(quest.id, 0) if quest else 0 for row, quest in rows.items()},
+                "paid": {row: int(quest.paid) if quest else 0 for row, quest in rows.items()},
                 "coins": await session.scalar(select(Garden.coins)),
                 "bought": await session.scalar(select(func.count()).select_from(OwnedDecoration)),
             }
@@ -124,7 +135,7 @@ def game(engine, session, monkeypatch, set_now, garden, pot, plant) -> Game:
 
 
 @pytest.mark.parametrize(
-    ("name", "slot", "states", "transitions"), [("quests", "protect", 35, 64), ("quests_steady", "look_in", 26, 41)]
+    ("name", "slot", "states", "transitions"), [("quests", "protect", 70, 150), ("quests_steady", "look_in", 44, 82)]
 )
 async def test_quests_and_coins_follow_the_spec(game, name, slot, states, transitions):
     graph = whole_requests(load(GRAPHS / f"{name}.tla.json"), LOCKS)
@@ -186,4 +197,49 @@ async def test_two_answers_at_once_pay_the_quest_once(game, session):
                 await waiting
 
     assert (await game.view(["protect"]))["paid"] == {'["protect", 1]': 1, '["protect", 2]': 0}
+    assert await balance(session) == (REWARD[QuestKind.protect], 0)
+
+
+# Quests.undo.cfg: an undo beside another request for the same quest.
+
+
+async def answered_protect(game) -> None:
+    await game.reset({"coins": 0})
+    await game.sync(["protect"])
+    async with game.session() as session:
+        await game.answer(session, "protect", 1)
+        await session.commit()
+
+
+async def test_two_undos_at_once_reopen_the_quest_once(game, session):
+    await answered_protect(game)
+    async with game.session() as first, game.session() as second:
+        await game.undo(first, "protect", 1)  # Undo(t1) takes the quest row
+        waiting = asyncio.create_task(game.undo(second, "protect", 1))
+        await blocked_or_done(session, waiting)
+        assert not waiting.done()  # Undo(t2) is not enabled while t1 holds the quest
+        await first.commit()  # UndoCommit(t1)
+        with pytest.raises(HTTPException, match="already undone"):  # Undo(t2) finds it open
+            async with asyncio.timeout(5):
+                await waiting
+
+    view = await game.view(["protect"])
+    assert (view["status"]['["protect", 1]'], view["paid"]['["protect", 1]']) == ("open", 1)
+    assert await balance(session) == (REWARD[QuestKind.protect], 0)
+
+
+async def test_an_answer_waits_for_an_undo_and_then_earns_nothing(game, session):
+    await answered_protect(game)
+    async with game.session() as first, game.session() as second:
+        await game.undo(first, "protect", 1)  # Undo(t1) takes the quest row
+        waiting = asyncio.create_task(game.answer(second, "protect", 1))
+        await blocked_or_done(session, waiting)
+        assert not waiting.done()  # Answer(t2) is not enabled while t1 holds the quest
+        await first.commit()  # UndoCommit(t1)
+        async with asyncio.timeout(5):
+            await waiting  # Answer(t2) finds it open and paid, and Pay(t2) adds nothing
+        await second.commit()  # AnswerCommit(t2)
+
+    view = await game.view(["protect"])
+    assert (view["status"]['["protect", 1]'], view["paid"]['["protect", 1]']) == ("done", 1)
     assert await balance(session) == (REWARD[QuestKind.protect], 0)

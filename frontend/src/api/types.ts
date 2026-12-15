@@ -475,6 +475,12 @@ export interface HistoryEntry {
   count: number | null
   countable: boolean
   created_at: string
+  can_undo: boolean
+}
+
+export interface UndoOut {
+  log_ids: number[]
+  message: string
 }
 
 export type AreaKind = 'balcony' | 'bed' | 'indoor'
