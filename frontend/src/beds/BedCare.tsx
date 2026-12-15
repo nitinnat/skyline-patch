@@ -7,6 +7,7 @@ import { Button, Confirm, ErrorText, Pill } from '../components/ui'
 import { type Answer, type CareEvents, HarvestCard, QuestCard, questAnswers, useCare, waterAnswers } from '../garden/care'
 import { History, useWateredToday } from '../garden/History'
 import { JournalSheet } from '../garden/Journal'
+import { LookInPhoto } from '../garden/LookInPhoto'
 import { PhotoInput } from '../garden/PhotoInput'
 import { ShelterSwitch, StageSelect } from '../garden/PotSettings'
 import { Expected, NoteField } from '../garden/PotSheet'
@@ -52,7 +53,9 @@ export function BedQuests({
             answers={questAnswers(quest)}
             pending={care.isPending}
             onAnswer={answer(quest)}
-          />
+          >
+            <LookInPhoto quest={quest} />
+          </QuestCard>
         ))}
       <QuestCard
         compact

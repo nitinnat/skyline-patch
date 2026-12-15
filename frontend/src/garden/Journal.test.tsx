@@ -148,8 +148,8 @@ test('each look closer reads as a gentle thread: noticed, tip, and how it went',
   serveJournal({
     ...journal,
     threads: [
-      { noticed_on: '2026-01-02', symptom: 'pests', tip: 'A firm spray of water.', check_back_on: '2026-01-05', outcome: 'better', outcome_on: '2026-01-05' },
-      { noticed_on: '2026-01-14', symptom: 'crispy_edges', tip: 'Water deeply.', check_back_on: '2026-01-17', outcome: null, outcome_on: null },
+      { noticed_on: '2026-01-02', symptom: 'pests', tip: 'A firm spray of water.', check_back_on: '2026-01-05', outcome: 'better', outcome_on: '2026-01-05', photo: null },
+      { noticed_on: '2026-01-14', symptom: 'crispy_edges', tip: 'Water deeply.', check_back_on: '2026-01-17', outcome: null, outcome_on: null, photo: null },
     ],
   })
   renderJournal()

@@ -9,6 +9,7 @@ import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { keysOf, SYMPTOM_LABELS } from '../labels'
 import { type LookCloserAsk, lookCloser, MarkBadge } from './care'
+import { PlantPhoto } from './PhotoInput'
 
 const SWATCHES: Record<Symptom, string> = {
   yellow_leaves: 'bg-sun',
@@ -61,6 +62,7 @@ function Steps({ ask, name, potId, onDone }: { ask: LookCloserAsk; name: string;
             Saved to the {name}'s journal. I'll check back with you on {checkBackWords(step.thread.check_back_on)}.
           </span>
         </p>
+        <PlantPhoto potId={potId} plantId={ask.plantId} line="A photo now makes it easy to compare when I check back." />
         <Button look="primary" size="lg" onClick={onDone}>
           Got it
         </Button>

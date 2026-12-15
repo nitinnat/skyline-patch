@@ -15,6 +15,7 @@ import type { SeasonNow } from '../world/season'
 import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
+import { LookInPhoto } from './LookInPhoto'
 import { PhotoInput } from './PhotoInput'
 import { ShelterSwitch, StageSelect } from './PotSettings'
 
@@ -182,7 +183,9 @@ function PotCare({
                   answers={questAnswers(quest)}
                   pending={care.isPending}
                   onAnswer={answer(quest)}
-                />
+                >
+                  <LookInPhoto quest={quest} />
+                </QuestCard>
               ))}
             <QuestCard
               mark="water"
