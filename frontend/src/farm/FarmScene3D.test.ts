@@ -953,6 +953,42 @@ test('sheltering them all covers each pot in turn in walking order, then the coi
   expect(beats).toEqual([{ id: 1, phase: 'flying', from: landed.at(-1)?.at ?? button }])
 })
 
+test('an undo stops him short of the undone pots: no splash, no landing, and he says he is done', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+  const landed: number[] = []
+  const pending: boolean[] = []
+  offs.push(
+    bridge.on('visit-landed', ({ potId }) => landed.push(potId)),
+    bridge.on('visits-pending', (now) => pending.push(now)),
+  )
+
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
+  run(scene, 0.5)
+  scene.withdrawVisits([first.id, second.id])
+  run(scene, 30)
+
+  expect(splash).not.toHaveBeenCalled()
+  expect(landed).toEqual([])
+  expect(pending).toEqual([true, false])
+})
+
+test('an undo of one pot leaves the visit to the other to play out', () => {
+  const { scene } = mount()
+  const [, second] = demoFarm.pots
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(second.id, 'water', 'watered')
+  run(scene, 0.5)
+  scene.withdrawVisits([first.id])
+  run(scene, 30)
+
+  expect(splash.mock.calls).toEqual([[second.id]])
+})
+
 test('cancelled visits land at once, but a pot whose can has already tipped does not land twice', () => {
   const { scene } = mount()
   const [, second] = demoFarm.pots

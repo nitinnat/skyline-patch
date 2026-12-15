@@ -39,7 +39,11 @@ NOTE_SAVED = "Thanks for looking. +{} coins. Your note is saved."
 LOGGED = "Logged."
 PAID_EARLIER = "Logged. This quest paid its coins earlier."
 # By how many quests the undo reopened: none, one, or more.
-UNDONE = ("Undone.", "Undone. The quest is open again.", "Undone. The quests are open again.")
+UNDONE = (
+    "Undone.",
+    "Undone. The quest is open again, and its coins stay yours.",
+    "Undone. The quests are open again, and their coins stay yours.",
+)
 NOTE_KEPT = " Your note is kept."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."

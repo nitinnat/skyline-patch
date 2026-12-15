@@ -72,3 +72,11 @@ test('the visits ending part way through a round send its coins from the answer'
     { id: 1, phase: 'flying', from: button },
   ])
 })
+
+test('an undo drops the coins still waiting on its pots without a flight, and leaves coins already flying', () => {
+  const flying = run([paid(1, 7), { type: 'landed', potId: 7, at: pot }])
+
+  expect(run([paid(2, [8, 9]), { type: 'withdrawn', pots: [8, 9] }], flying)).toEqual(flying)
+  expect(run([paid(2, [8, 9]), { type: 'withdrawn', pots: [8] }])).toEqual(run([paid(2, 9)]))
+  expect(holding(run([paid(2, 8), { type: 'withdrawn', pots: [8] }]))).toBe(false)
+})

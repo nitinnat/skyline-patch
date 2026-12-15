@@ -171,7 +171,7 @@ export function History({
                   aria-label={`Undo ${careWords(entry)}`}
                   className="-ml-3 justify-self-start"
                   disabled={undo.isPending}
-                  onClick={() => undo.mutate([entry.id])}
+                  onClick={() => undo.mutate({ logIds: [entry.id], potIds: [potId] })}
                 >
                   Undo
                 </Button>

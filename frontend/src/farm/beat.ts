@@ -16,6 +16,7 @@ export type BeatAction =
   | { type: 'landed'; potId: number; at: Spot | null }
   | { type: 'released' }
   | { type: 'arrived' | 'done'; id: number }
+  | { type: 'withdrawn'; pots: number[] }
 
 const fly = ({ id, from }: Beat, at: Spot | null): Beat[] => {
   const start = at ?? from
@@ -45,13 +46,22 @@ export function beatReducer(beats: Beat[], action: BeatAction): Beat[] {
       return beats.map((beat) => (beat.id === action.id && beat.phase === 'flying' ? { ...beat, phase: 'settling' } : beat))
     case 'done':
       return beats.filter(({ id }) => id !== action.id)
+    case 'withdrawn':
+      return beats.flatMap((beat): Beat[] => {
+        if (beat.phase !== 'waiting') return [beat]
+        const pots = beat.pots.filter((id) => !action.pots.includes(id))
+        return pots.length ? [{ ...beat, pots }] : []
+      })
   }
 }
 
-// The farm as the header shows it: coins tick up once the last flight arrives, and the ring fills as they finish.
+// The farm as the header shows it: coins tick up once the last flight arrives, and the ring fills as they finish. An
+// undone answer's coins stay but are not celebrated: its waiting flight is dropped and the counter shows the balance
+// at once, `settled` changing so it does not count up.
 export function useAnswerBeat(farm: FarmOut) {
   const [beats, dispatch] = useReducer(beatReducer, [])
   const [held, setHeld] = useState<FarmOut | null>(null)
+  const [settled, setSettled] = useState(0)
   const holds = holding(beats)
   const latest = useRef({ farm, holds })
   useEffect(() => {
@@ -67,6 +77,7 @@ export function useAnswerBeat(farm: FarmOut) {
     busy: beats.length > 0 || held !== null,
     coins: holds && held ? held.coins : farm.coins,
     progress: held ?? farm,
+    settled,
     paid: useCallback((beat: { id: number; pots: number[]; from: Spot | null }) => {
       setHeld((current) => (current && latest.current.holds ? current : latest.current.farm))
       dispatch({ type: 'paid', ...beat })
@@ -78,5 +89,10 @@ export function useAnswerBeat(farm: FarmOut) {
       dispatch({ type: 'arrived', id })
     }, []),
     done: useCallback((id: number) => dispatch({ type: 'done', id }), []),
+    withdraw: useCallback((pots: number[]) => {
+      dispatch({ type: 'withdrawn', pots })
+      setHeld(null)
+      setSettled((n) => n + 1)
+    }, []),
   }
 }

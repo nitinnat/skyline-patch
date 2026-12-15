@@ -76,6 +76,7 @@ type Events = {
   'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
+  'answers-undone': number[]
   'round-to': number[]
   'round-next': number
   'round-at': number
@@ -167,6 +168,7 @@ const listeners: Listeners = {
   'visit-landed': new Set(),
   'visits-pending': new Set(),
   'resolve-visits': new Set(),
+  'answers-undone': new Set(),
   'round-to': new Set(),
   'round-next': new Set(),
   'round-at': new Set(),

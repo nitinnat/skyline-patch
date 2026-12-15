@@ -11,6 +11,7 @@ from app.models import AnswerUndo, CareLog, Garden, LogAction, Plant, Pot, Quest
 from app.quests import actions, sync
 from tests.conftest import DEFAULT_NOW, add_log
 from tests.test_actions import complete, notice, open_quest, planted_days_ago, todays_look_in, water
+from tests.test_harvests import pepper, pick  # noqa: F401
 from tests.test_races import Held, in_order, todays_waters, water_all
 
 PAID_EARLIER = "Logged. This quest paid its coins earlier."
@@ -135,7 +136,7 @@ async def test_an_undone_check_back_reopens_the_thread(client, session, plant, s
 async def test_a_reopened_quest_offers_no_coins_and_pays_nothing_when_answered_again(client, session, pot, plant):
     await client.get("/api/today")
     first = (await water(client)).json()
-    assert (await undo(client, first["log_id"])).json()["message"] == "Undone. The quest is open again."
+    assert (await undo(client, first["log_id"])).json()["message"] == "Undone. The quest is open again, and its coins stay yours."
     reopened = await open_quest(client, "water")
 
     again = (await water(client, "soil_wet")).json()
@@ -315,7 +316,7 @@ async def test_watering_them_all_is_undone_as_one(client, session, tender_pots):
 
     r = await undo(client, *log_ids)
 
-    assert (r.status_code, r.json()) == (200, {"log_ids": log_ids, "message": "Undone. The quests are open again."})
+    assert (r.status_code, r.json()) == (200, {"log_ids": log_ids, "message": "Undone. The quests are open again, and their coins stay yours."})
     assert await state(client, session) == before
     assert await balance(session) == (30, 30)
     again = (await water_all(client, await todays_waters(client))).json()
@@ -458,7 +459,7 @@ async def test_an_undone_answer_keeps_its_typed_note_as_a_note(client, session, 
 
     r = await undo(client, answered["log_id"])
 
-    assert r.json()["message"] == "Undone. The quest is open again. Your note is kept."
+    assert r.json()["message"] == "Undone. The quest is open again, and its coins stay yours. Your note is kept."
     [entry] = (await client.get("/api/pots/1/history")).json()
     assert (entry["id"], entry["action"], entry["note"], entry["can_undo"]) == (
         answered["log_id"], "noted", "yellow leaves", False,
@@ -590,3 +591,11 @@ async def test_a_pot_removed_while_its_answer_is_undone_leaves_the_quest_expired
         ("expired", True)
     ]
     assert await balance(session) == (10, 10)
+
+
+async def test_a_pick_offers_no_undo(client, session, pepper):  # noqa: F811  # a fixture imported from another test module
+    picked = await pick(client, pepper)
+
+    [entry] = (await client.get("/api/pots/1/history")).json()
+    assert (entry["action"], entry["can_undo"]) == ("picked", False)
+    assert (await undo(client, picked["log_id"])).json()["detail"] == "That entry can't be undone."

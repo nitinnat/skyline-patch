@@ -33,6 +33,10 @@ export function act<V extends Visit>(
   return { state: elapsed >= lasts(state.visit.kind) ? null : { ...state, elapsed }, land }
 }
 
+// The visits left once answers at `potIds` are undone; a morning round's stops stay.
+export const withdrawn = (visits: Visit[], potIds: number[]) =>
+  visits.filter((visit) => visit.kind === 'stop' || !potIds.includes(visit.potId))
+
 // The pot tile next to him, if any: he acts only from beside the pot, not wherever a route lost to a refetch left him.
 export function touching(tile: Point, pot: Pick<FarmPot, 'tiles'>): Point | undefined {
   const near = pot.tiles.find(([x, y]) => Math.abs(x - tile.x) + Math.abs(y - tile.y) === 1)
