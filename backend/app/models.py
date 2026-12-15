@@ -265,6 +265,16 @@ class WeatherDay(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class WeatherHour(Base):
+    """The forecast hour by hour from the start of the garden's day; `at` is on the garden's wall clock."""
+    __tablename__ = "weather_hours"
+
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), primary_key=True)
+    at: Mapped[datetime] = mapped_column(primary_key=True)
+    temp_f: Mapped[float]
+    gust_mph: Mapped[float]
+
+
 class OwnedDecoration(Base):
     __tablename__ = "owned_decorations"
     __table_args__ = (UniqueConstraint("garden_id", "request_id"),)

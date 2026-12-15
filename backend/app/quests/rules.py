@@ -25,6 +25,7 @@ from app.quests.economy import (
 from app.garden.growth_model import Outlook
 from app.journal.tips import SEEN, Symptom
 from app.weather.client import DayWeather
+from app.weather.figures import Coming
 
 
 @dataclass(frozen=True)
@@ -166,30 +167,38 @@ def whole(value: float) -> int:
     return math.floor(value + 0.5)
 
 
-def breach(plant: PlantFacts, weather: Weather, today: date) -> tuple[float, str] | None:
-    """The size of the plant's first breached limit and the reason that names it."""
+def breach(plant: PlantFacts, weather: Weather, today: date, coming: Coming | None = None) -> tuple[float, str] | None:
+    """The size of the plant's first breached limit and the reason that names it. The hours `coming` name the night
+    and the time of day; without them the day's figures stand in."""
     now = weather.get(today)
-    low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
-    if low is not None and low < plant.min_temp_f:
-        return plant.min_temp_f - low, (
-            f"Low of {whole(low)}°F coming, it suffers below {plant.min_temp_f}°F."
-        )
+    if coming is None:
+        low = min((weather[day].temp_min_f for day in (today, today + DAY) if day in weather), default=None)
+        cold = None if low is None else (low, f"Low of {whole(low)}°F coming,")
+    else:
+        night = min(coming.nights, key=lambda reading: reading.value, default=None)
+        cold = None if night is None else (night.value, f"Down to {whole(night.value)}°F {night.when};")
+    if cold is not None and cold[0] < plant.min_temp_f:
+        return plant.min_temp_f - cold[0], f"{cold[1]} it suffers below {plant.min_temp_f}°F."
     if now is not None and now.temp_max_f > plant.max_temp_f:
         return now.temp_max_f - plant.max_temp_f, (
             f"High of {whole(now.temp_max_f)}°F today, it suffers above {plant.max_temp_f}°F."
         )
-    if now is not None and now.wind_gust_mph > plant.max_wind_mph:
-        return now.wind_gust_mph - plant.max_wind_mph, (
-            f"Gusts of {whole(now.wind_gust_mph)} mph today, "
-            f"it suffers above {plant.max_wind_mph} mph."
-        )
+    if coming is None:
+        gust = None if now is None else (now.wind_gust_mph, f"Gusts of {whole(now.wind_gust_mph)} mph today,")
+    else:
+        peak = coming.gust
+        gust = None if peak is None else (peak.value, f"Gusts to {whole(peak.value)} mph {peak.when};")
+    if gust is not None and gust[0] > plant.max_wind_mph:
+        return gust[0] - plant.max_wind_mph, f"{gust[1]} it suffers above {plant.max_wind_mph} mph."
     return None
 
 
-def protect_reason(pot: PotFacts, weather: Weather, today: date) -> tuple[int, str] | None:
+def protect_reason(
+    pot: PotFacts, weather: Weather, today: date, coming: Coming | None = None
+) -> tuple[int, str] | None:
     if pot.sheltered or pot.indoor:
         return None
-    found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today)) is not None}
+    found = {plant.id: hit for plant in pot.plants if (hit := breach(plant, weather, today, coming)) is not None}
     if not found:
         return None
     plant_id = min(found, key=lambda plant_id: (-found[plant_id][0], plant_id))
@@ -334,7 +343,9 @@ def water_reason(pot: PotFacts, plant: PlantFacts, weather: Weather, today: date
     return reason
 
 
-def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> list[QuestDraft]:
+def generate_quests(
+    pots: Sequence[PotFacts], weather: Weather, today: date, coming: Coming | None = None
+) -> list[QuestDraft]:
     drafts = []
     for pot in pots:
         if not pot.plants:
@@ -342,7 +353,7 @@ def generate_quests(pots: Sequence[PotFacts], weather: Weather, today: date) -> 
         first = min(pot.plants, key=lambda plant: plant.id)
         if water_due(pot, weather, today):
             drafts.append(draft(QuestKind.water, pot.id, first.id, water_reason(pot, first, weather, today)))
-        if (protect := protect_reason(pot, weather, today)) is not None:
+        if (protect := protect_reason(pot, weather, today, coming)) is not None:
             drafts.append(draft(QuestKind.protect, pot.id, *protect))
         elif bring_out_ready(pot, weather, today):
             drafts.append(
