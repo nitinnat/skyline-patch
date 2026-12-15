@@ -4,16 +4,17 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, Row, RowMapping, Select, and_, func, literal, select, update
+from sqlalchemy import ColumnElement, Row, Select, and_, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalogue.harvest import Harvest, harvest_of
 from app.clock import garden_today
-from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.models import CareLog, CareProfile, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
 from app.quests.photos import MEDIA_URL, photo_url
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
-    ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, NotedOut, PotPhotoOut, WaterAllIn, WaterIn,
+    ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, PotPhotoOut, WaterAllIn, WaterIn,
 )
 from app.quests.sync import WETTINGS, Synced
 
@@ -332,19 +333,29 @@ async def add_pot_note(session: AsyncSession, garden: Garden, pot: Pot, note: st
     return NotedOut(log_id=log_id)
 
 
-async def pot_history(session: AsyncSession, pot_id: int, limit: int) -> Sequence[RowMapping]:
+async def pot_history(session: AsyncSession, pot_id: int, limit: int) -> list[HistoryEntry]:
     rows = await session.execute(
         select(
             CareLog.id,
             CareLog.action,
             CareLog.note,
+            CareLog.amount.label("count"),
             (literal(f"{MEDIA_URL}/") + CareLog.photo_path).label("photo_url"),
             Plant.name.label("plant_name"),
             CareLog.created_at,
+            CareProfile.category,
+            CareProfile.catalogue_key,
         )
         .outerjoin(Plant, Plant.id == CareLog.plant_id)
+        .outerjoin(CareProfile, CareProfile.id == Plant.care_profile_id)
         .where(CareLog.pot_id == pot_id)
         .order_by(CareLog.created_at.desc(), CareLog.id.desc())
         .limit(limit)
     )
-    return rows.mappings().all()
+    return [
+        HistoryEntry(
+            **row._mapping,
+            countable=row.action is LogAction.picked and harvest_of(row.category, row.catalogue_key) is Harvest.pick,
+        )
+        for row in rows
+    ]

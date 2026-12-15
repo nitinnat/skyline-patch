@@ -18,9 +18,11 @@ def at(day: date, hour: int = 12) -> datetime:
     return datetime(day.year, day.month, day.day, hour, tzinfo=ZONE)
 
 
-async def log(session, pot, action: LogAction, when: datetime, plant=None, note=None, photo=None) -> None:
+async def log(
+    session, pot, action: LogAction, when: datetime, plant=None, note=None, photo=None, amount=None
+) -> None:
     session.add(CareLog(garden_id=1, pot_id=pot.id, plant_id=plant and plant.id, action=action, note=note,
-                        photo_path=photo, created_at=when))
+                        photo_path=photo, amount=amount, created_at=when))
     await session.commit()
 
 

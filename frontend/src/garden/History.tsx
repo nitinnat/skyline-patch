@@ -1,11 +1,12 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useRef, useState } from 'react'
 import { api } from '../api/client'
-import { keys } from '../api/queries'
-import type { LogAction } from '../api/types'
+import { invalidateHistory, keys } from '../api/queries'
+import type { HistoryEntry, LogAction } from '../api/types'
 import { ChevronIcon } from '../components/icons'
 import { Button, ErrorText } from '../components/ui'
 import { careWords, dayLabel } from '../labels'
+import { HowMany } from './HowMany'
 
 const SHOWN = 10
 
@@ -36,6 +37,50 @@ export const usePotHistory = (potId: number) =>
 
 export const useWateredToday = (potId: number, day: string, timezone: string) =>
   usePotHistory(potId).data?.some(({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today')
+
+// How many a pick of fruit took, said at the time or later, corrected, or cleared. It pays nothing either way.
+function PickedCount({ potId, entry }: { potId: number; entry: HistoryEntry }) {
+  const client = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const save = useMutation({
+    mutationFn: (count: number | null) => api.setPickedCount(entry.id, count),
+    onSuccess: () => {
+      setEditing(false)
+      return Promise.all([
+        invalidateHistory(client, potId),
+        client.invalidateQueries({ queryKey: keys.harvests }),
+        client.invalidateQueries({ queryKey: keys.wrapUp }),
+      ])
+    },
+  })
+  return (
+    <div className="grid gap-2">
+      <p className="flex flex-wrap items-center gap-x-2">
+        {entry.count !== null && <span className="tabular font-semibold text-ink">{entry.count} picked</span>}
+        <Button
+          look="ghost"
+          size="sm"
+          className="-ml-3"
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+        >
+          {entry.count === null ? 'Say how many' : 'Change'}
+        </Button>
+      </p>
+      {editing && (
+        <HowMany
+          question="How many did you pick?"
+          start={entry.count ?? 1}
+          other={entry.count === null ? 'Cancel' : 'Clear'}
+          disabled={save.isPending}
+          onSave={(count) => save.mutate(count)}
+          onOther={() => (entry.count === null ? setEditing(false) : save.mutate(null))}
+        />
+      )}
+      <ErrorText error={save.error} />
+    </div>
+  )
+}
 
 export function History({ potId, day, timezone, fold }: { potId: number; day: string; timezone: string; fold?: number }) {
   const heading = useId()
@@ -94,6 +139,7 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
                 <p className="text-xs font-semibold text-ink-soft">{dayLabel(entry.created_at, day, timezone)}</p>
               </div>
               {entry.action !== 'stage_changed' && entry.action !== 'grew' && entry.note && <p className="break-words text-ink-soft">{entry.note}</p>}
+              {entry.countable && <PickedCount potId={potId} entry={entry} />}
               {entry.photo_url && (
                 <a href={entry.photo_url} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
                   <img
