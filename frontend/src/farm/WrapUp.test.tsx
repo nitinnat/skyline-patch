@@ -126,14 +126,14 @@ test('a quiet day shows no zero tallies, only the evening and tomorrow', () => {
   expect(dialog).toHaveTextContent('Tomorrow: dry')
 })
 
-test("the wrap-up tallies the season's harvest per plant, and leaves it out when nothing was picked", () => {
+test("the wrap-up tallies the season's harvest per plant, names what was counted, and leaves it out when nothing was picked", () => {
   const picked = [
-    { plant_id: 2, name: 'Cherry tomato', count: 12 },
-    { plant_id: 5, name: 'Banana pepper', count: 7 },
+    { plant_id: 2, name: 'Cherry tomato', count: 12, picked: null },
+    { plant_id: 5, name: 'Okra', count: 3, picked: 6 },
   ]
   const { unmount } = render(<WrapUpCard wrap={{ ...demoWrapUp, show: true, picked }} onDone={() => {}} />)
 
-  expect(screen.getByText('Harvested this season').parentElement).toHaveTextContent('Cherry tomato 12Banana pepper 7')
+  expect(screen.getByText('Harvested this season').parentElement).toHaveTextContent('Cherry tomato 12Okra 6 picked')
   unmount()
   render(<WrapUpCard wrap={{ ...demoWrapUp, show: true }} onDone={() => {}} />)
   expect(screen.queryByText('Harvested this season')).not.toBeInTheDocument()

@@ -29,7 +29,11 @@ test('the record is kept by year, newest first, and by season, each year with it
     'BasilApr 28 to May 30Front yard4harvests',
     'RadishApr 30 to May 12Vegetable bed, harvested whole May 122harvests',
   ])
-  expect(within(year.getByRole('region', { name: 'Summer 2026' })).getByRole('listitem')).toHaveTextContent('TomatoJun 12Front yard1harvest')
+  expect(within(year.getByRole('region', { name: 'Summer 2026' })).getByRole('listitem')).toHaveTextContent(
+    'TomatoJun 12, 1 harvestFront yard4picked',
+  )
+  expect(year.getByText('4 picked')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: '2025' })).queryByText(/picked/)).not.toBeInTheDocument()
 })
 
 test('a plant since removed stays, marked with where it grew and when it went, and opens nothing', async () => {

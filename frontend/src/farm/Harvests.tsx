@@ -24,9 +24,10 @@ const seasonName = (season: Season, start: string, year: number) =>
 const card = 'flex min-h-[4.5rem] w-full items-center gap-3 rounded-card p-2 text-left ring-1 ring-line'
 
 // Every row says where the plant grows or grew. A plant that still grows opens its journal. One since removed opens
-// nothing, so it shows its whole name, and says how it ended.
+// nothing, so it shows its whole name, and says how it ended. Where picks said how many, the row totals them, and the
+// harvests that did not are counted among the harvests only.
 function Row({ row, year, onOpen }: { row: Harvested; year: number; onOpen?: () => void }) {
-  const { plant, place, removed, first_on, last_on } = row
+  const { plant, place, removed, first_on, last_on, picked } = row
   const facts = (
     <>
       <PlantThumb plants={[plant]} className="size-14" />
@@ -34,15 +35,16 @@ function Row({ row, year, onOpen }: { row: Harvested; year: number; onOpen?: () 
         <span className={removed ? 'font-bold' : 'line-clamp-2 font-bold'}>{plant.name}</span>
         <span className="text-xs font-bold text-ink-soft">
           {first_on === last_on ? day(first_on) : `${day(first_on)} to ${day(last_on)}`}
+          {picked !== null && `, ${count(row.count, 'harvest')}`}
         </span>
         <span className="text-xs text-pretty text-ink-soft">
           {removed ? `${place}, ${REMOVED[removed.how]} ${dayIn(removed.on, year)}` : place}
         </span>
       </span>
       <span className="grid shrink-0 justify-items-end gap-0.5">
-        <span className="tabular font-display text-xl leading-none font-semibold">{row.count}</span>
+        <span className="tabular font-display text-xl leading-none font-semibold">{picked ?? row.count}</span>
         <span className="text-[0.6875rem] leading-none font-extrabold tracking-wide text-ink-soft uppercase">
-          {row.count === 1 ? 'harvest' : 'harvests'}
+          {picked !== null ? 'picked' : row.count === 1 ? 'harvest' : 'harvests'}
         </span>
       </span>
     </>
@@ -92,7 +94,7 @@ export function HarvestsPage() {
           </p>
         </div>
       )}
-      {years.map(({ year, plants, harvests: logged, first, seasons }) => (
+      {years.map(({ year, plants, harvests: logged, picked, first, seasons }) => (
         <section key={year} aria-label={String(year)} className="grid gap-3">
           <h3 className="flex items-center gap-3 font-display text-lg font-semibold text-wood after:h-px after:flex-1 after:bg-line">
             {year}
@@ -100,6 +102,7 @@ export function HarvestsPage() {
           <p className="flex flex-wrap gap-1.5">
             <Pill className="bg-leaf/12 text-leaf-deep">{count(plants, 'plant')}</Pill>
             <Pill className="bg-coin-soft text-wood">{count(logged, 'harvest')}</Pill>
+            {picked !== null && <Pill className="bg-berry/10 text-berry">{picked} picked</Pill>}
             <Pill className="bg-ink/[0.06] text-ink-soft">
               First: {first.name}, {day(first.day)}
             </Pill>

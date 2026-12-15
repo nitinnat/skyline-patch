@@ -48,7 +48,7 @@ async def test_the_first_pick_is_the_first_fruit_and_each_pick_counts(client, se
     }
     rows = (await session.execute(select(CareLog.action, CareLog.plant_id, CareLog.pot_id))).all()
     assert [tuple(row) for row in rows] == [(LogAction.picked, pepper.id, pot.id)] * 2
-    assert "[picked] plant=1 log=1 picked=1 milestone=first_fruit finished=False" in caplog.messages
+    assert "[picked] plant=1 log=1 picked=1 count=None milestone=first_fruit finished=False" in caplog.messages
 
 
 async def test_picking_never_pays_coins_or_experience_however_often(client, session, pepper, set_now):
@@ -59,6 +59,61 @@ async def test_picking_never_pays_coins_or_experience_however_often(client, sess
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
     assert await session.scalar(select(func.count()).select_from(Quest)) == 0
     assert (await pick(client, pepper))["picked"] == 61
+
+
+async def test_a_pick_can_say_how_many_and_pays_the_same_either_way(client, session, pepper, set_now):
+    counted = await harvest(client, pepper.id, count=6)
+    set_now(DEFAULT_NOW + timedelta(seconds=1))
+    uncounted = await harvest(client, pepper.id)
+
+    assert counted.json()["message"] == "Banana pepper: 6 picked."
+    assert uncounted.json()["message"] == "Banana pepper: 2 picked."
+    assert [amount for (amount,) in await session.execute(select(CareLog.amount).order_by(CareLog.id))] == [6, None]
+    assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
+
+
+@pytest.mark.parametrize("count", [0, -1, 1000, 2.5, 6.0, "6", True])
+async def test_a_count_outside_one_to_999_whole_fruit_is_refused(client, session, pepper, count):
+    assert (await harvest(client, pepper.id, count=count)).status_code == 422
+    assert await harvests(session) == 0
+
+
+async def test_only_fruit_picked_one_harvest_at_a_time_is_counted(client, session, pot):
+    lettuce = await grow(client, pot, "lettuce")
+    assert (await harvest(client, lettuce, count=3)).status_code == 422
+    assert (await harvest(client, lettuce, count=None)).status_code == 200
+    assert await harvests(session) == 1
+
+
+async def history(client, pot) -> list[tuple]:
+    r = await client.get(f"/api/pots/{pot.id}/history")
+    assert r.status_code == 200, r.text
+    return [(entry["action"], entry["count"], entry["countable"]) for entry in r.json()]
+
+
+async def test_how_many_a_pick_took_is_said_corrected_and_cleared_from_the_pots_history(
+    client, session, pot, pepper, set_now
+):
+    log_id = (await pick(client, pepper))["log_id"]
+    set_now(DEFAULT_NOW + timedelta(seconds=1))
+    lettuce = (await harvest(client, await grow(client, pot, "lettuce"))).json()["log_id"]
+    await log(session, pot, LogAction.watered, DEFAULT_NOW, pepper)
+    watered = await session.scalar(select(CareLog.id).where(CareLog.action == LogAction.watered))
+    amount = f"/api/picked/{log_id}"
+
+    assert (await client.patch(amount, json={"count": 7})).status_code == 204
+    assert ("picked", 7, True) in await history(client, pot)
+    assert (await client.patch(amount, json={"count": 3})).status_code == 204
+    assert (await client.patch(amount, json={"count": None})).status_code == 204
+    assert await history(client, pot) == [("picked", None, False), ("watered", None, False), ("picked", None, True)]
+    for count in (0, 1000, 2.5, "4"):
+        assert (await client.patch(amount, json={"count": count})).status_code == 422
+    assert (await client.patch(amount, json={})).status_code == 422
+    assert (await client.patch(f"/api/picked/{watered}", json={"count": 2})).status_code == 404
+    assert (await client.patch("/api/picked/99", json={"count": 2})).status_code == 404
+    assert (await client.patch(f"/api/picked/{lettuce}", json={"count": 2})).status_code == 409
+    assert [amount for (amount,) in await session.execute(select(CareLog.amount))] == [None] * 3
+    assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
 
 
 async def grow(client, pot, key: str, stage="growing") -> int:
@@ -204,7 +259,7 @@ async def test_a_root_crop_is_lifted_one_at_a_time_until_the_lot_ends_it(client,
     assert (await harvest(client, radish)).status_code == 404
     assert await harvests(session) == 2
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
-    assert "[picked] plant=1 log=2 picked=2 milestone=None finished=True" in caplog.messages
+    assert "[picked] plant=1 log=2 picked=2 count=None milestone=None finished=True" in caplog.messages
 
 
 async def test_the_lot_never_ends_a_perennial_or_a_plant_the_catalogue_does_not_know(client, session, pot, pepper):
@@ -231,7 +286,9 @@ async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(clie
     assert (await harvest(client, lettuce, lot=True)).status_code == 404
     assert await harvests(session) == 2
     assert (await plant_bed(client, bed, "radish", w=2)).status_code == 201
-    assert (await client.get("/api/wrap-up")).json()["picked"] == [{"plant_id": lettuce, "name": "Lettuce", "count": 2}]
+    assert (await client.get("/api/wrap-up")).json()["picked"] == [
+        {"plant_id": lettuce, "name": "Lettuce", "count": 2, "picked": None},
+    ]
 
 
 async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(client, session, bed, monkeypatch):
@@ -343,8 +400,17 @@ async def test_the_wrap_up_tallies_this_seasons_picks_per_plant(client, session,
     wrap = (await client.get("/api/wrap-up")).json()
 
     assert wrap["picked"] == [
-        {"plant_id": tomato.id, "name": "Cherry tomato", "count": 5},
-        {"plant_id": pepper.id, "name": "Banana pepper", "count": 3},
+        {"plant_id": tomato.id, "name": "Cherry tomato", "count": 5, "picked": None},
+        {"plant_id": pepper.id, "name": "Banana pepper", "count": 3, "picked": None},
+    ]
+
+
+async def test_the_wrap_up_names_how_many_were_picked_where_a_pick_said(client, session, pepper):
+    for count in (4, None, 2):
+        assert (await harvest(client, pepper.id, count=count)).status_code == 200
+
+    assert (await client.get("/api/wrap-up")).json()["picked"] == [
+        {"plant_id": pepper.id, "name": "Banana pepper", "count": 3, "picked": 6},
     ]
 
 
