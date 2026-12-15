@@ -12,6 +12,7 @@ import {
   useCare,
 } from '../garden/care'
 import { EarlierDay } from '../garden/EarlierDay'
+import { LookInPhoto } from '../garden/LookInPhoto'
 import { count, plantNames } from '../labels'
 import { comingUp } from './comingUp'
 import { byCause, isDone, isOpen, todayJobs } from './jobs'
@@ -50,7 +51,9 @@ function OpenQuest({
         onOpen={pot && (() => onOpen(pot.id))}
         error={care.error?.message}
         compact
-      />
+      >
+        <LookInPhoto quest={quest} />
+      </QuestCard>
     </li>
   )
 }

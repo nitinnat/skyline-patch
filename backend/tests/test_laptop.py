@@ -330,7 +330,7 @@ async def test_nothing_is_the_laptop_before_start_up_makes_the_secret(client, ga
 
 @pytest.fixture
 def schema_refusal():
-    app.state.schema_refusal = "schema 0026, code 0027"
+    app.state.schema_refusal = "schema 0027, code 0028"
     yield app.state.schema_refusal
     app.state.schema_refusal = None
 

@@ -28,6 +28,8 @@ from app.models import Garden
 from app.pairing.router import router as pairing_router
 from app.postcards.router import router as postcards_router
 from app.profiles.router import router as profiles_router
+from app.push.router import router as push_router
+from app.push.shelter import keep_watch
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
 from app.schema import SchemaGate, ensure_schema
@@ -43,8 +45,10 @@ class NoQueryStrings(logging.Filter):
         return True
 
 
-# INFO for the app's own lines only: httpx logs each request URL at INFO, and the weather URL holds the coordinates.
+# INFO for the app's own lines only: httpx logs each request URL at INFO. The weather URL holds the coordinates and
+# a push endpoint is a secret, so httpx is held at WARNING whatever the root logger is set to.
 logging.basicConfig()
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("app").setLevel(logging.INFO)
 logging.getLogger("uvicorn.access").addFilter(NoQueryStrings())
 logger = logging.getLogger("app.main")
@@ -79,7 +83,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                                gardens[0])
     async with httpx.AsyncClient() as http:
         app.state.http = http
+        watching = asyncio.create_task(keep_watch(app))
         yield
+        watching.cancel()
     renewing.cancel()
 
 
@@ -95,7 +101,7 @@ app.add_middleware(Admission)
 app.add_middleware(SchemaGate)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
-               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router):
+               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
 

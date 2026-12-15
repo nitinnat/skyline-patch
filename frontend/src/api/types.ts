@@ -447,6 +447,7 @@ export interface CareThread {
   check_back_on: string
   outcome: Outcome | null
   outcome_on: string | null
+  photo: JournalPhoto | null
 }
 
 export interface SymptomOut extends CareThread {
@@ -818,6 +819,12 @@ export interface PairedDevice {
   created_at: string
   last_seen: string
   expired: boolean
+}
+
+export interface PushOut {
+  public_key: string
+  subscribed: string[]
+  refused: string[]
 }
 
 export interface UpgradeHomeOut {
