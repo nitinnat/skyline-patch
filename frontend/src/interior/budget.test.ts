@@ -36,7 +36,7 @@ const FURNISHED: [string, number, number, number][] = [
   ['wall_clock', 0, 1, 3], ['linen_curtains', 6, 0, 0], ['velvet_curtains', 0, 3, 3], ['dining_table', 10, 3, 0],
   ['dining_chair', 10, 2, 0], ['dining_chair', 11, 4, 2], ['kitchen_dresser', 12, 1, 0], ['butcher_block', 9, 1, 0],
   ['striped_runner', 9, 4, 0], ['wood_stove', 13, 4, 0], ['wall_shelf', 8, 4, 3], ['botanical_prints', 13, 5, 1],
-  ['bookshelf', 4, 5, 0], ['upright_piano', 9, 5, 0],
+  ['bookshelf', 4, 5, 0], ['upright_piano', 9, 5, 0], ['blanket_chest', 6, 3, 0], ['kitchen_stool', 8, 2, 0],
 ]
 const furnished = FURNISHED.map(([item_key, x, y, turns], k) => ({ id: 100 + k, item_key, interior: 'cottage' as const, x, y, turns }))
 // A shed with every shelf full, the heaviest decorations first.

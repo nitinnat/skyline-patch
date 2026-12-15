@@ -50,6 +50,21 @@ test('the lamp shade lights on the shared glow, a rug and a canvas cast no shado
   expect(boxOf(landscape).max.z).toBeLessThan(0.08)
 })
 
+test.each(['round_mirror', 'wall_clock', 'wall_shelf'])('the %s hangs on the wall behind it, its glazed parts on the glossy finish', (key) => {
+  const model = pieceModel(key, finishes, glows)
+
+  expect(boxOf(model).min.z).toBeGreaterThan(-1e-6)
+  expect(boxOf(model).min.y).toBeGreaterThan(1.2)
+  expect(meshes(model).some(({ material }) => material === finishes.glossy)).toBe(true)
+})
+
+test('the striped runner lies flat and casts no shadow', () => {
+  const runner = pieceModel('striped_runner', finishes, glows)
+
+  expect(meshes(runner).every(({ castShadow }) => !castShadow)).toBe(true)
+  expect(boxOf(runner).max.y).toBeLessThan(0.08)
+})
+
 test('curtains stand either side of a window of any width, their pole spanning it', () => {
   const across = (span: number) => boxOf(pieceModel('linen_curtains', finishes, glows, span))
   const [narrow, wide] = [across(1), across(2.4)]
