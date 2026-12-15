@@ -50,6 +50,55 @@ BOOKS = [rgb(c) for c in (0x8c5a46, 0x5f7468, 0xc2a36b, 0x6d6f8a, 0xa8806b, 0x4f
 # the origin and the floor boards' top at FLOOR. Its parts are those of the room's fittings, and `Flat` is painted like
 # the Body but casts no shadow: a rug, a painted canvas. A picture or curtains has its back on the wall at z = 0.
 class Piece(interiors.Room):
+    # A shape turned about the axis out of the wall through `at`, or about that axis turned by `spin`: rings of
+    # (radius, depth, colour) from the wall out, lighter towards the top, closed at its front if `cap`.
+    def roundel(self, rings, at, sides=24, part="Body", spin=Matrix(), cap=True):
+        place = Matrix.Translation(Vector(at)) @ spin.to_4x4()
+        vertices, colors, faces = [], [], []
+        for k, (radius, depth, color) in enumerate(rings):
+            for i in range(sides):
+                angle = tau * (i + .5) / sides
+                vertices.append(place @ Vector((radius * cos(angle), -radius * sin(angle), depth)))
+                colors.append(lit(color, .92 - .12 * sin(angle - .5)))
+                if k:
+                    a, b = k * sides + i, k * sides + (i + 1) % sides
+                    faces.append((a, b, b - sides, a - sides))
+        if cap:
+            faces.append(tuple(reversed(range(len(vertices) - sides, len(vertices)))))
+        self.surface(vertices, faces, colors, part, smooth=True)
+
+    # A mug `tall` hanging by its handle from a brass hook screwed in under `at`, tipped as its weight leaves it.
+    def hung_mug(self, at, color, tall=.075, radius=.031):
+        at = Vector(at)
+        self.tube([at, at - Vector((0, .016, 0)), at + Vector((.009, -.027, 0)), at + Vector((.017, -.02, 0))], [.003] * 4, BRASS, sides=4,
+                  part="Gloss", flat=Vector((0, 0, 1)))
+        spin = spun(1.95, "Z") @ spun(-pi / 2, "X")
+        foot = at + Vector((.009, -.024, 0)) - spin.to_3x3() @ Vector((radius + .02, 0, tall * .55))
+        self.roundel([(radius * .84, 0, lit(color, .85)), (radius * .96, .008, color), (radius * 1.05, tall, lit(color, 1.05)),
+                      (radius * .95, tall, color), (radius * .88, .014, lit(color, .55))], foot, sides=12, part="Gloss", spin=spin)
+        grip = [(radius * .98, 0, tall * .28), (radius + .018, 0, tall * .32), (radius + .02, 0, tall * .78), (radius * 1.02, 0, tall * .84)]
+        self.tube([foot + spin.to_3x3() @ Vector(p) for p in grip], [.005] * 4, color, sides=5, part="Gloss", spread=0,
+                  flat=spin.to_3x3() @ Vector((0, 1, 0)))
+
+    # A throw folded over a rolled arm or a rail whose middle is at `roll`: a cloth along `path` in x and y, from z0 to
+    # z1, rippled along its length and seen from both sides.
+    def throw(self, path, roll, z0, z1, color, cols=10):
+        points, colors = [], []
+        for k, p in enumerate(path):
+            ahead = path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]
+            out = Vector((ahead.y, -ahead.x)).normalized()
+            for c in range(cols + 1):
+                s = c / cols
+                ripple = .008 * sin(s * tau * 2.5 + k * .7) * (1 if 1 < k < len(path) - 1 else .4)
+                points.append(Vector((p.x + out.x * ripple, p.y + out.y * ripple, z0 + (z1 - z0) * s)))
+                colors.append(lit(color, .9 + .14 * sin(s * tau * 2.5 + k * .7) - .02 * (k % 2)))
+        faces = [(k * (cols + 1) + c, k * (cols + 1) + c + 1, (k + 1) * (cols + 1) + c + 1, (k + 1) * (cols + 1) + c)
+                 for k in range(len(path) - 1) for c in range(cols)]
+        faces = [f if (points[f[1]] - points[f[0]]).cross(points[f[3]] - points[f[0]]).dot(Vector((points[f[0]].x - roll.x, points[f[0]].y - roll.y, 0))) > 0
+                 else f[::-1] for f in faces]
+        self.surface(points, faces, colors, smooth=True)
+        self.surface(points, [f[::-1] for f in faces], [lit(c, .75) for c in colors], smooth=True)
+
     # A soft upholstered block `size` across, centred at `at`: rounded at its edges, its top and bottom swelling by
     # `puff` in the middle, and darker into the creases along its edges.
     def cushion(self, size, at, color, spin=Matrix(), round=.04, puff=.02):

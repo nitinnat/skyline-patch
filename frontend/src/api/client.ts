@@ -46,6 +46,7 @@ import type {
   Postcard,
   PotPhotoOut,
   ProfilePatch,
+  PushOut,
   Sighting,
   SowIn,
   Symptom,
@@ -204,4 +205,7 @@ export const api = {
   getPhoneSetup: () => json<PhoneSetup>('/pairing/phone'),
   getPairedDevices: () => json<PairedDevice[]>('/pairing/devices'),
   removePairedDevice: (id: number) => remove(`/pairing/devices/${id}`),
+  getPush: () => json<PushOut>('/push'),
+  subscribePush: (subscription: PushSubscriptionJSON) => request('/push/subscription', jsonBody('PUT', subscription)),
+  unsubscribePush: (endpoint: string) => request('/push/subscription', jsonBody('DELETE', { endpoint })),
 }
