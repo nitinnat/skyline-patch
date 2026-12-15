@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { furnitureFiles } from '../test/furniture'
@@ -16,6 +17,12 @@ const meshes = (root: THREE.Object3D) => {
   return found
 }
 const boxOf = (model: THREE.Object3D) => new THREE.Box3().setFromObject(model)
+
+test('every authored furniture file the game ships is one the game draws', () => {
+  const shipped = readdirSync('public/models/furniture').map((file) => file.replace(/\.glb$/, ''))
+
+  expect(new Set(shipped)).toEqual(FURNITURE)
+})
 
 test.each([...FURNITURE])('the %s is drawn from its authored file, standing on its own tiles', async (key) => {
   serveModels('models/furniture/')
@@ -48,6 +55,21 @@ test('the lamp shade lights on the shared glow, a rug and a canvas cast no shado
   expect(meshes(pieceModel('braided_rug', finishes, glows)).every(({ castShadow }) => !castShadow)).toBe(true)
   expect(boxOf(landscape).min.z).toBeGreaterThanOrEqual(0)
   expect(boxOf(landscape).max.z).toBeLessThan(0.08)
+})
+
+test.each(['round_mirror', 'wall_clock', 'wall_shelf'])('the %s hangs on the wall behind it, its glazed parts on the glossy finish', (key) => {
+  const model = pieceModel(key, finishes, glows)
+
+  expect(boxOf(model).min.z).toBeGreaterThan(-1e-6)
+  expect(boxOf(model).min.y).toBeGreaterThan(1.2)
+  expect(meshes(model).some(({ material }) => material === finishes.glossy)).toBe(true)
+})
+
+test('the striped runner lies flat and casts no shadow', () => {
+  const runner = pieceModel('striped_runner', finishes, glows)
+
+  expect(meshes(runner).every(({ castShadow }) => !castShadow)).toBe(true)
+  expect(boxOf(runner).max.y).toBeLessThan(0.08)
 })
 
 test('curtains stand either side of a window of any width, their pole spanning it', () => {
