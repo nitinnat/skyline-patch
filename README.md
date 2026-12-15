@@ -5,7 +5,7 @@ A small cozy game that turns looking after real potted plants into daily quests.
 ## Run it
 
 1. Copy `.env.example` to `.env`. Add `LAN_HOSTS` with this laptop's name on the home network, then any private addresses phones use, for example `LAN_HOSTS=my-laptop.local,192.168.1.20`. On a Mac the name is in System Settings, General, Sharing, under Local hostname. Only `.local` names and private IPv4 addresses (10.x, 172.16-31.x, 192.168.x) are used; the first usable one is the phone address.
-2. `docker compose up -d --build`. This builds the game and runs the built images: the frontend container holds only the built files and a small server for them, with no source tree and no dev server. The backend migrates the database on start. Run the same command again after pulling a newer version.
+2. `docker compose up -d --build`. This builds the game and runs the built images: the frontend container holds only the built files and a small server for them, with no source tree and no dev server. The backend migrates the database forward on every start, and on every code reload in development, so pulling a merge with a new migration needs no manual step. A database newer than the code is never changed: the backend then answers every request, `/api/health` included, with a 503 naming both revisions. Run the same command again after pulling a newer version.
 3. Open `http://localhost:5180` on the laptop. No sign-in is needed there.
 
 After changing `LAN_HOSTS`, recreate both services so the backend reads the new value and remakes the certificate before the frontend starts: `docker compose up -d --force-recreate backend frontend`. (`docker compose restart` keeps the old environment.)
