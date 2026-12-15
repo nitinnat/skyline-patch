@@ -2,6 +2,11 @@
 # Schedules bin/backup --keep 14 once a day as a per-user launchd agent for the game's Compose project. launchd runs a
 # run the laptop slept through when it wakes (several missed runs become one), which cron does not; a run missed while
 # the laptop was off is not made up, which --status shows. Host: macOS, bash 3.2, Docker Compose, jq and perl.
+#
+# macOS keeps jobs that launchd starts out of Desktop, Documents, Downloads and iCloud Drive, so the job never reads
+# this folder: --install copies the scripts and the resolved Compose settings to a runner folder under Application
+# Support and the job runs from there. When a probe job finds this folder unreadable, the archives live there too, and
+# backups/ here becomes a link to them, so a backup or restore by hand uses the same folder.
 set -euo pipefail
 umask 077
 
@@ -9,9 +14,9 @@ usage() {
   cat <<'USAGE' >&2
 Usage: bin/schedule-backup --install | --remove | --status [--max-age HOURS]
   --install         install the daily backup (21:00) for the game's Compose project, replacing an earlier one
-  --remove          unload it and delete its plist; archives and the log are left as they are
-  --status          print whether it is loaded and the newest archive's age; exit 1 if that is older than
-                    --max-age hours (default 36) or there is none
+  --remove          unload it and delete its plist and runner; archives and the log are left as they are
+  --status          print whether it is loaded, whether its copies match this folder, and the newest archive's
+                    age; exit 1 on any problem, or if that is older than --max-age hours (default 36) or there is none
 USAGE
   exit 1
 }
@@ -22,7 +27,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
 action="" max_age=36
 while (($#)); do
   case $1 in
-    --install | --remove | --status) [[ -z $action ]] || usage; action=${1#--} ;;
+    --install | --remove | --status | --run) [[ -z $action ]] || usage; action=${1#--} ;;
     --max-age)
       max_age=${2:-}
       [[ $max_age =~ ^[1-9][0-9]{0,5}$ ]] || usage
@@ -34,9 +39,23 @@ while (($#)); do
 done
 [[ -n $action ]] || usage
 
+# What the job itself runs, from the runner folder: it keeps the log to its last 1000 lines, then backs up.
+if [[ $action == run ]]; then
+  log=$backup_dir/backup.log
+  if [[ -f $log && $(wc -l <"$log") -gt 2000 ]]; then
+    tail -n 1000 "$log" >"$log.partial"
+    mv "$log.partial" "$log"
+  fi
+  exec >>"$log" 2>&1
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) scheduled backup"
+  exec "$root/bin/backup" --keep 14
+fi
+
 game_project
 label=com.skyline-patch.backup.$project
 plist=$HOME/Library/LaunchAgents/$label.plist
+runner=$HOME/Library/Application\ Support/skyline-patch/$project
+runner_files=(backup garden-stack.sh schedule-backup)
 domain=gui/$(id -u)
 
 # launchd gives a job a bare PATH, so the plist names the folders this shell finds docker, jq and perl in.
@@ -52,81 +71,165 @@ job_path() {
   echo "${path#:}"
 }
 
+xml_safe() {
+  local value
+  for value; do
+    [[ $value != *[\&\<\>]* ]] || die "Refused: $value holds &, < or >, which a plist would need escaped. No job was installed."
+  done
+}
+
 env_entry() {
   printf "\n    <key>%s</key><string>%s</string>" "$1" "$2"
 }
 
+# Writes a plist to $1 for the label $2 that logs to $3, with the extra keys $4, running the arguments after those.
 write_plist() {
-  local path env value
-  path=$(job_path)
-  for value in "$root" "$backup_dir" "$path"; do
-    [[ $value != *[\&\<\>]* ]] || die "Refused: $value holds &, < or >, which the plist would need escaped. No job was installed."
+  local file=$1 label=$2 log=$3 keys=$4 args="" arg
+  shift 4
+  for arg; do
+    args+=$(printf "\n    <string>%s</string>" "$arg")
   done
-  env=$(env_entry COMPOSE_PROJECT_NAME "$project")$(env_entry PATH "$path")
-  [[ -z ${GARDEN_BACKUP_DIR:-} ]] || env+=$(env_entry GARDEN_BACKUP_DIR "$backup_dir")
-  mkdir -p "$(dirname "$plist")"
-  cat >"$plist.partial" <<PLIST
+  cat >"$file.partial" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key><string>$label</string>
   <key>ProgramArguments</key>
-  <array>
-    <string>$root/bin/backup</string>
-    <string>--keep</string>
-    <string>14</string>
-  </array>
-  <key>WorkingDirectory</key><string>$root</string>
-  <key>EnvironmentVariables</key>
-  <dict>$env
-  </dict>
-  <key>StartCalendarInterval</key>
-  <dict>
-    <key>Hour</key><integer>21</integer>
-    <key>Minute</key><integer>0</integer>
-  </dict>
+  <array>$args
+  </array>$keys
   <key>StandardOutPath</key><string>$log</string>
   <key>StandardErrorPath</key><string>$log</string>
 </dict>
 </plist>
 PLIST
-  chmod 600 "$plist.partial"
-  mv "$plist.partial" "$plist"
+  chmod 600 "$file.partial"
+  mv "$file.partial" "$file"
+}
+
+# Whether a job launchd starts can list the folder $1. Only trying tells, so a one-off job runs ls on it once from a
+# temporary folder and is removed again.
+launchd_can_read() {
+  local probe=$label.probe dir first i
+  dir=$(mktemp -d)
+  : >"$dir/out"
+  write_plist "$dir/probe.plist" "$probe" "$dir/out" "
+  <key>RunAtLoad</key><true/>" /bin/ls -a "$1"
+  launchctl bootout "$domain/$probe" 2>/dev/null || true
+  launchctl bootstrap "$domain" "$dir/probe.plist"
+  for ((i = 0; i < 50; i++)); do
+    [[ ! -s $dir/out ]] || break
+    sleep 0.2
+  done
+  launchctl bootout "$domain/$probe" 2>/dev/null || true
+  first=$(head -n 1 "$dir/out")
+  rm -rf -- "$dir"
+  [[ $first == . ]]
+}
+
+plist_backup_dir() {
+  sed -n 's|.*<key>GARDEN_BACKUP_DIR</key><string>\(.*\)</string>.*|\1|p' "$plist"
 }
 
 unload() {
   launchctl bootout "$domain/$label" 2>/dev/null || true
 }
 
+problems=""
+warn() {
+  echo "$*" >&2
+  problems=1
+}
+
 case $action in
   install)
-    # launchd would create the log readable by everyone; made here first, it stays the owner's.
-    mkdir -p "$backup_dir"
+    path=$(job_path)
+    [[ $backup_dir == /* ]] || backup_dir=$PWD/$backup_dir
+    xml_safe "$root" "$runner" "$path" "$backup_dir"
+    link=""
+    if [[ -n ${GARDEN_BACKUP_DIR:-} ]]; then
+      existing=$backup_dir
+      until [[ -d $existing ]]; do existing=$(dirname "$existing"); done
+      launchd_can_read "$existing" ||
+        die "Refused: a job launchd starts cannot read $backup_dir. Choose a GARDEN_BACKUP_DIR outside Desktop, Documents, Downloads and iCloud Drive. No job was installed."
+    elif ! launchd_can_read "$root"; then
+      backup_dir=$runner/backups link=$root/backups
+      if [[ -L $link ]]; then
+        [[ $(readlink "$link") == "$backup_dir" ]] || die "Refused: $link links to $(readlink "$link"), not $backup_dir. No job was installed."
+      elif [[ -e $link && (! -d $link || -n $(ls -A "$link")) ]]; then
+        die "Refused: a job launchd starts cannot read $root, so the archives will live in $backup_dir and $link must become a link to it, for bin/backup, bin/restore and --status to use the same folder. Move what $link holds first, then install again:
+  mkdir -p \"$backup_dir\" && mv -n \"$link\"/* \"$backup_dir\"/ && rmdir \"$link\"
+No job was installed."
+      fi
+    fi
+
+    mkdir -p "$runner/bin" "$backup_dir"
+    chmod 700 "$(dirname "$runner")" "$runner"
+    for file in "${runner_files[@]}"; do
+      cp "$root/bin/$file" "$runner/bin/$file"
+    done
+    # The resolved settings hold what .env sets, secrets included, so they are the owner's alone and never printed.
+    (cd "$root" && docker compose config) >"$runner/docker-compose.yml"
+    chmod 600 "$runner/docker-compose.yml"
+    if [[ -n $link ]]; then
+      chmod 700 "$backup_dir"
+      [[ ! -d $link || -L $link ]] || rmdir "$link"
+      [[ -L $link ]] || ln -s "$backup_dir" "$link"
+    fi
     backup_dir=$(cd "$backup_dir" && pwd)
+    xml_safe "$backup_dir"
+
+    # launchd would create the log readable by everyone; made here first, it stays the owner's.
     log=$backup_dir/backup.log
     touch "$log"
     chmod 600 "$log"
-    write_plist
+    mkdir -p "$(dirname "$plist")"
+    write_plist "$plist" "$label" "$log" "
+  <key>WorkingDirectory</key><string>$runner</string>
+  <key>EnvironmentVariables</key>
+  <dict>$(env_entry COMPOSE_PROJECT_NAME "$project")$(env_entry PATH "$path")$(env_entry GARDEN_BACKUP_DIR "$backup_dir")
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>21</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>" "$runner/bin/schedule-backup" --run
     unload
     launchctl bootstrap "$domain" "$plist"
-    echo "Installed $label: $root/bin/backup --keep 14 daily at 21:00, logging to $log"
+    echo "Installed $label: bin/backup --keep 14 daily at 21:00, run from $runner"
+    echo "Archives and the log: $backup_dir${link:+ ($link links there)}"
+    echo "After a git pull that changes bin/ or the Compose settings, run bin/schedule-backup --install again; --status says when."
     ;;
   remove)
     unload
     rm -f -- "$plist"
-    echo "Removed $label"
+    rm -rf -- "$runner/bin" "$runner/docker-compose.yml"
+    echo "Removed $label. Archives and the log are left where they were."
     ;;
   status)
+    [[ -f $plist ]] || die "$label is not installed."
+    backup_dir=$(plist_backup_dir)
     if launchctl print "$domain/$label" >/dev/null 2>&1; then
       echo "$label is loaded"
     else
-      echo "$label is not loaded"
+      warn "$label is not loaded: run bin/schedule-backup --install again."
     fi
+    stale=""
+    for file in "${runner_files[@]}"; do
+      cmp -s "$root/bin/$file" "$runner/bin/$file" || stale=1
+    done
+    (cd "$root" && docker compose config) | cmp -s - "$runner/docker-compose.yml" || stale=1
+    [[ -z $stale ]] ||
+      warn "The job runs copies of bin/ and the Compose settings that differ from this folder's: run bin/schedule-backup --install again."
+    echo "Archives: $backup_dir"
     newest=$(find "$backup_dir" -maxdepth 1 -name "$project-[0-9]*Z.tar" 2>/dev/null | sort | tail -n 1)
-    [[ -n $newest ]] || die "No archive of $project in $backup_dir."
-    hours=$(perl -e 'print int((time - (stat shift)[9]) / 3600)' "$newest")
-    echo "Newest archive: $newest ($(du -h "$newest" | cut -f1 | tr -d ' ')), $hours hours old"
-    ((hours < max_age)) || die "It is older than $max_age hours."
+    if [[ -z $newest ]]; then
+      warn "No archive of $project in $backup_dir."
+    else
+      hours=$(perl -e 'print int((time - (stat shift)[9]) / 3600)' "$newest")
+      echo "Newest archive: $newest ($(du -h "$newest" | cut -f1 | tr -d ' ')), $hours hours old"
+      ((hours < max_age)) || warn "It is older than $max_age hours."
+    fi
+    [[ -z $problems ]]
     ;;
 esac
