@@ -47,7 +47,7 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
     tally = {
         row.status: row
         for row in await session.execute(
-            select(Quest.status, func.count().label("count"), func.sum(Quest.reward_coins).label("coins"))
+            select(Quest.status, func.count().label("count"))
             .join(Plant, Plant.id == Quest.plant_id)
             .where(Quest.garden_id == garden.id, Quest.day == today)
             .where(
@@ -59,9 +59,13 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
             .group_by(Quest.status)
         )
     }
-    done = tally.get(QuestStatus.done)
-    answered, earned = (done.count, done.coins) if done else (0, 0)
+    answered = tally[QuestStatus.done].count if QuestStatus.done in tally else 0
     still_open = tally[QuestStatus.open].count if QuestStatus.open in tally else 0
+    # What today's quests have paid, which an undone answer keeps.
+    earned = await session.scalar(
+        select(func.coalesce(func.sum(Quest.reward_coins), 0))
+        .where(Quest.garden_id == garden.id, Quest.day == today, Quest.paid)
+    )
     # A plant that grew twice today is named once, at its newest stage.
     grew = {
         row.plant_id: GrewOut(plant_id=row.plant_id, name=row.name, stage=row.note)

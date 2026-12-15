@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, Query, UploadFile
-from sqlalchemy import RowMapping, select
+from sqlalchemy import RowMapping, and_, case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.spacing import crops
@@ -20,14 +20,16 @@ from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
 from app.ids import RowId
 from app.models import Area, CareLog, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
-from app.quests.actions import add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
+from app.quests.actions import (
+    add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, undo_answers, water_pot,
+)
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason, water_due
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn,
-    WaterIn, WrapUpOut,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, UndoIn,
+    UndoOut, WaterAllIn, WaterIn, WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
 from app.quests.titles import quest_title
@@ -78,7 +80,9 @@ async def read_today(
     ).exists()
     quests = (await session.execute(
         select(
-            Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.reward_coins, Quest.status,
+            Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.status,
+            # A quest an undo reopened has paid, and offers nothing for a second answer.
+            case((and_(Quest.paid, Quest.status == QuestStatus.open), 0), else_=Quest.reward_coins).label("reward_coins"),
             Quest.check_back, Plant.name.label("plant_name"), watered_earlier.label("watered_earlier"),
         )
         .join(Plant, Plant.id == Quest.plant_id)
@@ -226,6 +230,18 @@ async def complete(
     return result
 
 
+@router.post("/answers/undo", response_model=UndoOut)
+async def undo(
+    body: UndoIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> UndoOut:
+    result = await undo_answers(session, garden, body.log_ids, now)
+    await session.commit()
+    return result
+
+
 @router.post("/pots/{pot_id}/photo", response_model=PotPhotoOut, status_code=201)
 async def add_pot_photo_route(
     file: UploadFile,
@@ -290,6 +306,8 @@ async def mark_wrap_up_seen_route(
 async def read_history(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
 ) -> Sequence[RowMapping]:
-    return await pot_history(session, pot.id, limit)
+    return await pot_history(session, garden, pot.id, limit, now)

@@ -461,3 +461,29 @@ def test_0016_adds_furniture_and_its_downgrade_refuses_while_any_is_owned(scratc
     sql("DELETE FROM owned_furniture")
     assert alembic("downgrade", "0015").returncode == 0
     assert sql(VERSION) == [("0015",)]
+
+
+def test_the_undo_migration_marks_done_quests_paid_and_refuses_to_downgrade_while_a_paid_quest_is_open(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0024").returncode == 0
+    sql(
+        "INSERT INTO plants (pot_id, care_profile_id, name, stage) VALUES (1, 1, 'Mint', 'growing')",
+        "INSERT INTO quests (garden_id, day, kind, pot_id, plant_id, reason, reward_coins, status) VALUES "
+        "(1, '2026-01-14', 'water', 1, 1, 'Dry.', 10, 'done'), (1, '2026-01-15', 'water', 1, 1, 'Dry.', 10, 'open'), "
+        "(1, '2026-01-13', 'water', 1, 1, 'Dry.', 10, 'expired')",
+    )
+
+    assert alembic("upgrade", "head").returncode == 0
+
+    assert sql("SELECT status, paid FROM quests ORDER BY id") == [("done", True), ("open", False), ("expired", False)]
+    assert sql("SELECT count(*) FROM answer_undos") == [(0,)]
+    sql("UPDATE quests SET paid = true WHERE status = 'open'")
+    head = sql(VERSION)
+
+    refused = alembic("downgrade", "0024")
+
+    assert refused.returncode != 0 and "1 quests are open again after an undo" in refused.stderr
+    assert sql(VERSION) == head
+    sql("UPDATE quests SET status = 'done' WHERE status = 'open'")
+    assert alembic("downgrade", "0024").returncode == 0
+    assert sql(VERSION) == [("0024",)]

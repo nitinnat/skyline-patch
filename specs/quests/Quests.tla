@@ -2,7 +2,8 @@
 (* The life of a quest row of backend/app/quests and the coins it pays, with *)
 (* the shop of backend/app/farm that spends them. Answering and buying are   *)
 (* database transactions that can interleave:                                *)
-(* each takes row locks, writes, and commits.                                *)
+(* each takes row locks, writes, and commits. An answer can be undone the    *)
+(* same day: the quest opens again and keeps what it paid.                   *)
 EXTENDS Integers, FiniteSets
 
 CONSTANTS
@@ -11,14 +12,15 @@ CONSTANTS
     MaxDay,
     Txs,         \* concurrent requests
     Reward, Price, StartCoins,
-    RowLocks     \* TRUE: PostgreSQL's row locks. FALSE: no locks, kept to show what they prevent.
+    RowLocks,    \* TRUE: PostgreSQL's row locks. FALSE: no locks, kept to show what they prevent.
+    Undos        \* TRUE: an answer can be undone. FALSE leaves undo out, which keeps the two-slot race small.
 
 ASSUME Moves \subseteq Slots
 
 VARIABLES
     today,
     status,      \* each row: none (not asked yet), open, done or expired
-    paid,        \* how many times each row has paid its reward
+    paid,        \* how many times each row has paid its reward, which an undo leaves
     coins,       \* the garden's committed balance
     bought,      \* how many purchases have committed
     questLock,   \* which request holds each quest row
@@ -31,7 +33,7 @@ vars == <<today, status, paid, coins, bought, questLock, gardenLock, tx, act>>
 None == "none"
 Days == 1..MaxDay
 Rows == Slots \X Days
-Idle == [pc |-> "idle", op |-> None, row |-> None, coins |-> 0]
+Idle == [pc |-> "idle", op |-> None, row |-> None, coins |-> 0, earns |-> 0]
 
 Init ==
     /\ today = 1
@@ -75,16 +77,18 @@ NextDay ==
 
 (* complete_quest: the quest row is locked and read. A closed quest is        *)
 (* refused. An open one is closed and paid by a second statement, which       *)
-(* locks the garden row.                                                      *)
+(* locks the garden row. A quest that has paid, which an undo reopened,       *)
+(* earns nothing: the same statement adds no coins.                           *)
 Answer(t, r) ==
     /\ tx[t].pc = "idle"
     /\ status[r] # "none"
     /\ Free(questLock[r])
     /\ IF status[r] = "open"
        THEN /\ questLock' = [questLock EXCEPT ![r] = Take(@, t)]
-            /\ tx' = [tx EXCEPT ![t] = [pc |-> "pay", op |-> "answer", row |-> r, coins |-> 0]]
+            /\ tx' = [tx EXCEPT ![t] = [Idle EXCEPT !.pc = "pay", !.op = "answer", !.row = r,
+                                                    !.earns = IF paid[r] = 0 THEN 1 ELSE 0]]
        ELSE /\ questLock' = questLock
-            /\ tx' = [tx EXCEPT ![t] = [pc |-> "refused", op |-> "answer", row |-> r, coins |-> 0]]
+            /\ tx' = [tx EXCEPT ![t] = [Idle EXCEPT !.pc = "refused", !.op = "answer", !.row = r]]
     /\ act' = [type |-> "answer", tx |-> t, slot |-> r[1], day |-> r[2]]
     /\ UNCHANGED <<today, status, paid, coins, bought, gardenLock>>
 
@@ -92,20 +96,44 @@ Pay(t) ==
     /\ tx[t].pc = "pay"
     /\ Free(gardenLock)
     /\ gardenLock' = Take(gardenLock, t)
-    /\ tx' = [tx EXCEPT ![t].pc = "write", ![t].coins = coins + Reward]
+    /\ tx' = [tx EXCEPT ![t].pc = "write", ![t].coins = coins + Reward * tx[t].earns]
     /\ act' = [type |-> "pay", tx |-> t]
     /\ UNCHANGED <<today, status, paid, coins, bought, questLock>>
 
 AnswerCommit(t) ==
     /\ tx[t].pc = "write" /\ tx[t].op = "answer"
     /\ status' = [status EXCEPT ![tx[t].row] = "done"]
-    /\ paid' = [paid EXCEPT ![tx[t].row] = @ + 1]
+    /\ paid' = [paid EXCEPT ![tx[t].row] = @ + tx[t].earns]
     /\ coins' = tx[t].coins
     /\ questLock' = [r \in Rows |-> IF questLock[r] = t THEN None ELSE questLock[r]]
     /\ gardenLock' = IF gardenLock = t THEN None ELSE gardenLock
     /\ tx' = [tx EXCEPT ![t].pc = "done"]
     /\ act' = [type |-> "commit", tx |-> t]
     /\ UNCHANGED <<today, bought>>
+
+(* undo_answers: the quest row is locked and read. Only a done quest of       *)
+(* today is reopened; any other is refused. The commit opens it again and     *)
+(* touches neither the coins nor what the row has paid.                       *)
+Undo(t, r) ==
+    /\ Undos
+    /\ tx[t].pc = "idle"
+    /\ status[r] # "none"
+    /\ Free(questLock[r])
+    /\ IF status[r] = "done" /\ r[2] = today
+       THEN /\ questLock' = [questLock EXCEPT ![r] = Take(@, t)]
+            /\ tx' = [tx EXCEPT ![t] = [Idle EXCEPT !.pc = "write", !.op = "undo", !.row = r]]
+       ELSE /\ questLock' = questLock
+            /\ tx' = [tx EXCEPT ![t] = [Idle EXCEPT !.pc = "refused", !.op = "undo", !.row = r]]
+    /\ act' = [type |-> "undo", tx |-> t, slot |-> r[1], day |-> r[2]]
+    /\ UNCHANGED <<today, status, paid, coins, bought, gardenLock>>
+
+UndoCommit(t) ==
+    /\ tx[t].pc = "write" /\ tx[t].op = "undo"
+    /\ status' = [status EXCEPT ![tx[t].row] = "open"]
+    /\ questLock' = [r \in Rows |-> IF questLock[r] = t THEN None ELSE questLock[r]]
+    /\ tx' = [tx EXCEPT ![t].pc = "done"]
+    /\ act' = [type |-> "commit", tx |-> t]
+    /\ UNCHANGED <<today, paid, coins, bought, gardenLock>>
 
 (* buy_item: one UPDATE that lowers the balance only where it covers the      *)
 (* price. A balance too low is refused without waiting. Otherwise the         *)
@@ -114,10 +142,10 @@ Buy(t) ==
     /\ tx[t].pc = "idle"
     /\ IF coins < Price
        THEN /\ gardenLock' = gardenLock
-            /\ tx' = [tx EXCEPT ![t] = [pc |-> "refused", op |-> "buy", row |-> None, coins |-> 0]]
+            /\ tx' = [tx EXCEPT ![t] = [Idle EXCEPT !.pc = "refused", !.op = "buy"]]
        ELSE /\ Free(gardenLock)
             /\ gardenLock' = Take(gardenLock, t)
-            /\ tx' = [tx EXCEPT ![t] = [pc |-> "write", op |-> "buy", row |-> None, coins |-> coins - Price]]
+            /\ tx' = [tx EXCEPT ![t] = [Idle EXCEPT !.pc = "write", !.op = "buy", !.coins = coins - Price]]
     /\ act' = [type |-> "buy", tx |-> t]
     /\ UNCHANGED <<today, status, paid, coins, bought, questLock>>
 
@@ -142,6 +170,8 @@ Next ==
     \/ \E t \in Txs :
         \/ \E r \in Rows : Answer(t, r)
         \/ Pay(t) \/ AnswerCommit(t)
+        \/ \E r \in Rows : Undo(t, r)
+        \/ UndoCommit(t)
         \/ Buy(t) \/ BuyCommit(t)
         \/ Finish(t)
 
@@ -162,13 +192,22 @@ TypeOK ==
     /\ \A t \in Txs : tx[t].pc \in {"idle", "pay", "write", "done", "refused"}
 
 PaidAtMostOnce == \A r \in Rows : paid[r] <= 1
-PaidOnlyWhenDone == \A r \in Rows : paid[r] > 0 <=> status[r] = "done"
+DoneHasPaid == \A r \in Rows : status[r] = "done" => paid[r] = 1
 CoinsNeverNegative == coins >= 0
 (* Every coin is accounted for: nothing is spent that was not earned.         *)
 NoOverspend == coins = StartCoins + Reward * Sum(paid, Rows) - Price * bought
 NoQuestAhead == \A r \in Rows : r[2] > today => status[r] = "none"
 
-DoneIsFinal == [][\A r \in Rows : status[r] = "done" => status'[r] = "done"]_vars
+(* A done quest stays done unless an undo that holds its row reopens it.      *)
+DoneReopensOnlyByUndo ==
+    [][\A r \in Rows : status[r] = "done" /\ status'[r] # "done" =>
+        /\ status'[r] = "open"
+        /\ \E t \in Txs : tx[t].pc = "write" /\ tx[t].op = "undo" /\ tx[t].row = r]_vars
+(* A row pays only as an answer closes it, and nothing takes the pay back:    *)
+(* the coins only ever fall by a purchase.                                    *)
+PaidOnlyByAnswering == [][\A r \in Rows : paid'[r] > paid[r] => status'[r] = "done" /\ status[r] # "done"]_vars
+PaidIsKept == [][\A r \in Rows : paid'[r] >= paid[r]]_vars
+CoinsFallOnlyByBuying == [][coins' < coins => bought' > bought]_vars
 PastDaysStayClosed ==
     [][\A r \in Rows : r[2] < today /\ status[r] = "expired" => status'[r] = "expired"]_vars
 
@@ -181,7 +220,7 @@ DaysPass == WF_vars(NextDay) /\ WF_vars(\E asked \in SUBSET Slots : Sync(asked))
 RequestsRun ==
     \A t \in Txs :
         /\ SF_vars(Pay(t))
-        /\ WF_vars(AnswerCommit(t)) /\ WF_vars(BuyCommit(t)) /\ WF_vars(Finish(t))
+        /\ WF_vars(AnswerCommit(t)) /\ WF_vars(UndoCommit(t)) /\ WF_vars(BuyCommit(t)) /\ WF_vars(Finish(t))
 
 (* The last day never ends in the model, so its quests are left out.          *)
 EveryQuestCloses ==
