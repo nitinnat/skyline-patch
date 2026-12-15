@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../.."
-docker build -q -t skyline-visitor-tools assets/visitors
-docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" skyline-visitor-tools sh -eu -c '
+. assets/tools-image.sh
+docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c '
   if [ "$#" -eq 0 ]; then
     set -- hedge edging flower_border box_shrub flowering_shrub conifer ornamental_tree
   fi

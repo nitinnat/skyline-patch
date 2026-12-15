@@ -107,3 +107,60 @@ jobs:
       - run: PGPASSWORD=garden psql -h localhost -U garden -d garden_test -c "CREATE DATABASE garden_ci"
       - run: poetry run alembic upgrade head
       - run: poetry run pytest -q
+
+  asset-changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: diff
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- assets frontend/public/models .github/workflows/checks.yml; then
+            echo changed=false >> "$GITHUB_OUTPUT"
+          else
+            echo changed=true >> "$GITHUB_OUTPUT"
+          fi
+
+  models:
+    needs: asset-changes
+    if: needs.asset-changes.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: image-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/visitor-tools.tar
+          key: visitor-tools-${{ runner.arch }}-${{ hashFiles('assets/visitors/Dockerfile') }}
+      - if: steps.image-cache.outputs.cache-hit == 'true'
+        run: docker load -i ~/visitor-tools.tar
+      - if: steps.image-cache.outputs.cache-hit != 'true'
+        run: . assets/tools-image.sh && docker save -o ~/visitor-tools.tar "$image"
+      - if: steps.image-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/visitor-tools.tar
+          key: ${{ steps.image-cache.outputs.cache-primary-key }}
+      - name: Rebuild every asset pipeline
+        run: |
+          echo "| Pipeline | Seconds |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          for script in assets/*/rebuild.sh; do
+            start=$SECONDS
+            "$script"
+            echo "| $script | $((SECONDS - start)) |" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: The committed models match their sources
+        run: git status --porcelain -- frontend/public/models && test -z "$(git status --porcelain -- frontend/public/models)"
