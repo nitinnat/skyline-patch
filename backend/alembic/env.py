@@ -14,7 +14,8 @@ from app.push import models as push_models  # noqa: F401
 from app.config import settings
 from app.db import Base
 
-fileConfig(context.config.config_file_name)
+if context.config.attributes.get("configure_logger", True):
+    fileConfig(context.config.config_file_name)
 
 target_metadata = Base.metadata
 

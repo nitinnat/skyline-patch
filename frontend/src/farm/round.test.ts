@@ -12,6 +12,8 @@ const quest = (id: number, potId: number, coins = 10, status: Quest['status'] = 
   reward_coins: coins,
   status,
   check_back: false,
+  cause: null,
+  forecast: null,
 })
 
 const today = [quest(1, 7), quest(2, 8, 15), quest(3, 8, 5), quest(4, 9)]
