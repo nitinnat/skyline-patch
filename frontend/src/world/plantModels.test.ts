@@ -350,7 +350,8 @@ describe('a plant with no model of its own', () => {
     paired(plant, other)
       .filter(([mine, theirs]) => mine.some((value, k) => Math.abs(value - theirs[k]) > 0.01))
       .map(([mine]) => mine)
-  const namesakeFruit = (plant: PlantInput & { look: PlantLook }) => {
+  const namesakeFruit = async (plant: PlantInput & { look: PlantLook }) => {
+    await plantModelReady(plant, 'blooming')
     const file = plantModelFile(plant, 'blooming', 'leaf') ?? ''
     const namesake = FAMILY[plant.model ?? '']?.find((member) => file.startsWith(`models/plants/${member.key}/`))?.look
     return { ...plant, look: { ...plant.look, fruit_color: namesake?.fruit_color, fruit_unripe_color: namesake?.fruit_unripe_color } }
@@ -379,8 +380,7 @@ describe('a plant with no model of its own', () => {
   test.each(fruiting.map((plant) => [plant.key, plant] as const))('%s carries its own fruit colour on its family fruit', async (_, plant) => {
     serveAll()
     const input = inputOf(plant)
-    await plantModelReady(input, 'blooming')
-    const theirs = namesakeFruit(input)
+    const theirs = await namesakeFruit(input)
     const moved = changed(input, theirs)
     const [unripe, ripe] = [fruitColor(input.look, 0), fruitColor(input.look, 1)].map(shareOf)
     const run = ripe.clone().sub(unripe)
@@ -403,7 +403,7 @@ describe('a plant with no model of its own', () => {
       .filter(({ name }) => name === 'calyx-matte')
       .map(({ geometry }) => geometry.getAttribute('color'))
     const green = new Set(Array.from({ length: calyx.count }, (_, i) => new Vector3().fromBufferAttribute(calyx, i).toArray().map(Math.fround).join()))
-    const pairs = paired(pepper, namesakeFruit(pepper))
+    const pairs = paired(pepper, await namesakeFruit(pepper))
     const caps = pairs.filter(([, theirs]) => green.has(theirs.join()))
     expect(caps.length).toBeGreaterThanOrEqual(calyx.count)
     expect(caps.filter(([mine, theirs]) => mine.join() !== theirs.join())).toEqual([])
@@ -456,14 +456,14 @@ describe('a plant with no model of its own', () => {
     async (_, plant) => {
       serveAll()
       const input = inputOf(plant)
-      await plantModelReady(input, 'blooming')
+      const namesake = await namesakeFruit(input)
       const [unripe, ripe] = [fruitColor(input.look, 0), fruitColor(input.look, 1)].map(shareOf)
       const run = ripe.clone().sub(unripe)
       const stray = (rgb: number[]) => {
         const tone = share(rgb)
         return tone.distanceTo(unripe.clone().addScaledVector(run, MathUtils.clamp(tone.clone().sub(unripe).dot(run) / (run.lengthSq() || 1), 0, 1)))
       }
-      const recoloured = [0, 1].some((ripeness) => fruitColor(input.look, ripeness) !== fruitColor(namesakeFruit(input).look, ripeness))
+      const recoloured = [0, 1].some((ripeness) => fruitColor(input.look, ripeness) !== fruitColor(namesake.look, ripeness))
       const files = new Set<string>()
       for (const [stage, foliage] of seasons) {
         await plantModelReady(input, stage, foliage)
