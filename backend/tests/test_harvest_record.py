@@ -103,6 +103,31 @@ async def test_a_plant_removed_after_its_harvests_reads_cleared_or_died(client, 
     ]
 
 
+async def test_the_record_totals_what_each_plant_picked_leaving_out_picks_that_said_no_amount(
+    client, session, pot, pepper
+):
+    lettuce = await session.get(Plant, await grow(client, pot, "lettuce"))
+    for day, amount in ((date(2026, 5, 30), 5), (date(2026, 6, 2), 4), (date(2026, 6, 3), None), (date(2026, 6, 9), 2)):
+        await log(session, pot, LogAction.picked, at(day), pepper, amount=amount)
+    await log(session, pot, LogAction.picked, at(date(2026, 6, 4)), lettuce)
+
+    (year,) = await record(client)
+
+    assert (year["harvests"], year["picked"]) == (5, 11)
+    summer, spring = year["seasons"]
+    assert [(row["plant"]["name"], row["count"], row["picked"]) for row in summer["plants"]] == [
+        ("Banana pepper", 3, 6), ("Lettuce", 1, None),
+    ]
+    assert [(row["count"], row["picked"]) for row in spring["plants"]] == [(1, 5)]
+
+
+async def test_a_year_with_no_amount_said_totals_none(client, session, pot, pepper):
+    await log(session, pot, LogAction.picked, at(date(2026, 1, 10)), pepper)
+
+    (year,) = await record(client)
+
+    assert (year["harvests"], year["picked"], year["seasons"][0]["plants"][0]["picked"]) == (1, None, None)
+
 
 async def test_reading_the_record_writes_nothing_and_pays_nothing(client, session, pot, pepper):  # noqa: F811  # a fixture imported from another test module
     for day in (date(2025, 8, 1), date(2026, 1, 10)):

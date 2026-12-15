@@ -10,6 +10,7 @@ from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
+from app.schema import SCRIPTS
 
 BACKEND = Path(__file__).resolve().parents[1]
 URL = make_url(settings.test_database_url)
@@ -461,3 +462,53 @@ def test_0016_adds_furniture_and_its_downgrade_refuses_while_any_is_owned(scratc
     sql("DELETE FROM owned_furniture")
     assert alembic("downgrade", "0015").returncode == 0
     assert sql(VERSION) == [("0015",)]
+
+
+def test_0028_adds_an_empty_amount_to_every_harvest_and_its_downgrade_refuses_while_one_is_counted(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "0028").returncode == 0
+    sql(
+        "INSERT INTO care_logs (garden_id, pot_id, action, created_at) VALUES (1, 1, 'picked', now())",
+        "INSERT INTO care_logs (garden_id, pot_id, action, amount, created_at) VALUES (1, 1, 'picked', 6, now())",
+    )
+    assert sql("SELECT amount FROM care_logs ORDER BY id") == [(None,), (6,)]
+
+    refused = alembic("downgrade", "0027")
+
+    assert refused.returncode != 0 and "1 harvests say how many were picked" in refused.stderr
+    assert sql(VERSION) == [("0028",)]
+    sql("UPDATE care_logs SET amount = NULL")
+    assert alembic("downgrade", "0027").returncode == 0
+    assert sql(VERSION) == [("0027",)]
+
+
+# Found by its file, so the test holds when the migration is renumbered at merge.
+BEFORE_UNDO = next(
+    script.down_revision for script in SCRIPTS.walk_revisions() if script.path.endswith("_answer_undos.py")
+)
+
+
+def test_the_undo_migration_marks_done_quests_paid_and_refuses_to_downgrade_while_a_paid_quest_is_open(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", BEFORE_UNDO).returncode == 0
+    sql(
+        "INSERT INTO plants (pot_id, care_profile_id, name, stage) VALUES (1, 1, 'Mint', 'growing')",
+        "INSERT INTO quests (garden_id, day, kind, pot_id, plant_id, reason, reward_coins, status) VALUES "
+        "(1, '2026-01-14', 'water', 1, 1, 'Dry.', 10, 'done'), (1, '2026-01-15', 'water', 1, 1, 'Dry.', 10, 'open'), "
+        "(1, '2026-01-13', 'water', 1, 1, 'Dry.', 10, 'expired')",
+    )
+
+    assert alembic("upgrade", "head").returncode == 0
+
+    assert sql("SELECT status, paid FROM quests ORDER BY id") == [("done", True), ("open", False), ("expired", False)]
+    assert sql("SELECT count(*) FROM answer_undos") == [(0,)]
+    sql("UPDATE quests SET paid = true WHERE status = 'open'")
+    head = sql(VERSION)
+
+    refused = alembic("downgrade", BEFORE_UNDO)
+
+    assert refused.returncode != 0 and "1 quests are open again after an undo" in refused.stderr
+    assert sql(VERSION) == head
+    sql("UPDATE quests SET status = 'done' WHERE status = 'open'")
+    assert alembic("downgrade", BEFORE_UNDO).returncode == 0
+    assert sql(VERSION) == [(BEFORE_UNDO,)]

@@ -33,7 +33,8 @@ class OutlookNote(Out):
 
 
 class OutlookDay(WeatherToday):
-    """`sky` is null when the forecast did not say."""
+    """`temp_min_f` is the low of the night that starts on `day`, 6 pm to 9 am, where the hours cover it, and the day's
+    own low beyond them. `sky` is null when the forecast did not say."""
 
     day: date
     sky: Condition | None
@@ -124,6 +125,7 @@ class TodayOut(Out):
     day: date
     headline: str | None
     weather: WeatherToday | None
+    tonight_low_f: float | None
     areas: list[AreaToday]
     quests: list[QuestOut]
 
@@ -161,6 +163,15 @@ class WaterAllIn(BaseModel):
 class CompleteIn(BaseModel):
     answer: Literal["done", "looks_good", "something_off", "better", "same", "worse"]
     note: Note | None = None
+
+
+class UndoIn(BaseModel):
+    log_ids: Annotated[list[RowId], Field(min_length=1, max_length=200)]
+
+
+class UndoOut(BaseModel):
+    log_ids: list[int]
+    message: str
 
 
 class NoteIn(BaseModel):
@@ -205,13 +216,17 @@ class PotPhotoOut(BaseModel):
     photo_url: str
 
 
+# `countable` is a pick of fruit, whose `count` can be said or corrected.
 class HistoryEntry(Out):
     id: int
     action: LogAction
     note: str | None
+    count: int | None
+    countable: bool
     photo_url: str | None
     plant_name: str | None
     created_at: datetime
+    can_undo: bool
 
 
 class GrewOut(BaseModel):
@@ -220,10 +235,12 @@ class GrewOut(BaseModel):
     stage: Stage
 
 
+# `count` is the season's harvests, and `picked` the fruit counted in them, or None where none was.
 class PickedTally(BaseModel):
     plant_id: int
     name: str
     count: int
+    picked: int | None
 
 
 class WrapUpOut(BaseModel):

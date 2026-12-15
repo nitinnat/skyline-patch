@@ -258,6 +258,8 @@ export interface TodayOut {
   day: string
   headline: string | null
   weather: Weather | null
+  // The low of the night ahead, or without the forecast's hours, today's.
+  tonight_low_f: number | null
   areas: TodayArea[]
   quests: Quest[]
 }
@@ -296,10 +298,12 @@ export interface GrewPlant {
   stage: Stage
 }
 
+// `count` is the season's harvests, and `picked` the fruit counted in them, or null where none was.
 export interface PickedTally {
   plant_id: number
   name: string
   count: number
+  picked: number | null
 }
 
 export interface WrapUp {
@@ -332,6 +336,7 @@ export interface Harvested {
   place: string
   removed: Removal | null
   count: number
+  picked: number | null
   first_on: string
   last_on: string
 }
@@ -346,6 +351,7 @@ export interface YearHarvests {
   year: number
   plants: number
   harvests: number
+  picked: number | null
   first: { name: string; day: string }
   seasons: SeasonHarvests[]
 }
@@ -380,6 +386,12 @@ export type Milestone =
   | { kind: 'first_flower' | 'stage'; day: string; stage: Stage }
 
 export type Celebrated = 'first_flower' | 'first_fruit' | 'first_harvest'
+
+// `count` is how many fruit a pick took, from 1 to 999; a pick of the lot or of a leaf or root crop has none.
+export interface PickIn {
+  lot: boolean
+  count?: number
+}
 
 export interface PickedOut {
   log_id: number
@@ -460,7 +472,15 @@ export interface HistoryEntry {
   note: string | null
   photo_url: string | null
   plant_name: string | null
+  count: number | null
+  countable: boolean
   created_at: string
+  can_undo: boolean
+}
+
+export interface UndoOut {
+  log_ids: number[]
+  message: string
 }
 
 export type AreaKind = 'balcony' | 'bed' | 'indoor'

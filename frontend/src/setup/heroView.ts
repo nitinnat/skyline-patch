@@ -1,8 +1,36 @@
 import * as THREE from 'three'
 import { buildHero, createStage, type Hero, NoWebGL, type Stage } from '../world'
+import { FADE_SECONDS } from '../world/heroAnim'
 import type { Outfit } from '../world/types'
 
 const WAVE_EVERY = 5
+
+// The room he takes up standing and through a whole wave, his hand over his head.
+export function reach(hero: Hero) {
+  const box = new THREE.Box3()
+  hero.play('wave')
+  for (let k = 0; k < 8; k++) {
+    hero.update(k ? 0.1 : FADE_SECONDS)
+    hero.object.updateMatrixWorld(true)
+    box.expandByObject(hero.object, true)
+  }
+  hero.play('idle')
+  hero.update(FADE_SECONDS)
+  hero.object.updateMatrixWorld(true)
+  return box.expandByObject(hero.object, true)
+}
+
+// Puts `camera` where the whole of `box` shows, with a little air round it.
+export function frame(camera: THREE.PerspectiveCamera, box: THREE.Box3) {
+  const size = box.getSize(new THREE.Vector3())
+  const aim = box.getCenter(new THREE.Vector3())
+  const halfV = (camera.fov * Math.PI) / 360
+  const halfH = Math.atan(Math.tan(halfV) * camera.aspect)
+  const distance = Math.max((size.y * 0.56) / Math.tan(halfV), (size.x * 0.68) / Math.tan(halfH)) + size.z / 2
+  camera.position.copy(aim).add(new THREE.Vector3().setFromSphericalCoords(distance, 1.32, 0))
+  camera.lookAt(aim)
+  camera.updateProjectionMatrix()
+}
 
 // Each mount draws on a canvas of its own: a disposed stage forces its context lost, and a lost context cannot be
 // drawn on again.
@@ -33,15 +61,7 @@ export function mountHero(parent: HTMLElement, place: { latitude: number; longit
   let gone = false
 
   const place3d = () => {
-    const camera = stage.camera
-    const size = box.getSize(new THREE.Vector3())
-    const aim = box.getCenter(new THREE.Vector3()).setY(size.y * 0.52)
-    const halfV = (camera.fov * Math.PI) / 360
-    const halfH = Math.atan(Math.tan(halfV) * camera.aspect)
-    const distance = Math.max((size.y * 0.62) / Math.tan(halfV), (size.x * 0.9) / Math.tan(halfH))
-    camera.position.copy(aim).add(new THREE.Vector3().setFromSphericalCoords(distance, 1.32, 0))
-    camera.lookAt(aim)
-    camera.updateProjectionMatrix()
+    frame(stage.camera, box)
     stage.invalidate()
   }
   const observer = new ResizeObserver(place3d)
@@ -65,7 +85,7 @@ export function mountHero(parent: HTMLElement, place: { latitude: number; longit
         hero = next
         next.object.rotation.y = 0.35
         stage.scene.add(next.object)
-        box = new THREE.Box3().setFromObject(next.object)
+        box = reach(next)
         stage.frame(box.clone().union(new THREE.Box3().setFromObject(floor)))
         place3d()
         clock = 0
@@ -76,6 +96,7 @@ export function mountHero(parent: HTMLElement, place: { latitude: number; longit
       gone = true
       observer.disconnect()
       stopTick()
+      if (hero) stage.scene.remove(hero.object)
       floor.geometry.dispose()
       floor.material.dispose()
       stage.dispose()

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { HistoryEntry } from '../api/types'
 import { keys } from '../api/queries'
 import { server } from '../test/handlers'
@@ -14,8 +14,14 @@ const entry = (id: number): HistoryEntry => ({
   note: `Entry ${id}`,
   photo_url: null,
   plant_name: null,
+  count: null,
+  countable: false,
   created_at: `2026-01-${String(id).padStart(2, '0')}T15:00:00Z`,
+  can_undo: false,
 })
+
+const onToast = vi.fn()
+afterEach(() => onToast.mockClear())
 
 function serveHistory(ids: number[]) {
   const served = { ids }
@@ -23,7 +29,7 @@ function serveHistory(ids: number[]) {
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
-      <History potId={1} day="2026-01-20" timezone="UTC" fold={2} />
+      <History potId={1} day="2026-01-20" timezone="UTC" fold={2} onToast={onToast} />
     </QueryClientProvider>,
   )
   const refetch = async (next: number[]) => {
@@ -66,4 +72,90 @@ test('a list that drops to two while open closes, keeps focus in the section, an
   await refetch([6, 5, 4])
   await waitFor(() => expect(screen.getByRole('button', { name: 'Show 1 more' })).toHaveAttribute('aria-expanded', 'false'))
   expect(items()).toHaveLength(2)
+})
+
+function serveUndoable() {
+  const served = { entries: [{ ...entry(19), can_undo: true }, entry(18)] }
+  const undone = vi.fn()
+  server.use(
+    http.get('/api/pots/1/history', () => HttpResponse.json(served.entries)),
+    http.post('/api/answers/undo', async ({ request }) => {
+      undone(await request.json())
+      served.entries = [entry(18)]
+      return HttpResponse.json({ log_ids: [19], message: 'Undone. The quest is open again.' })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <History potId={1} day="2026-01-19" timezone="UTC" onToast={onToast} />
+    </QueryClientProvider>,
+  )
+  return undone
+}
+
+test('only an entry that can still be undone offers Undo, named for what it takes back', async () => {
+  serveUndoable()
+
+  const [latest, older] = await screen.findAllByRole('listitem')
+
+  expect(within(latest).getByRole('button', { name: 'Undo Watered' })).toHaveTextContent('Undo')
+  expect(within(older).queryByRole('button')).not.toBeInTheDocument()
+})
+
+test('Undo on an entry sends that entry once, says so and takes it off the list', async () => {
+  const undone = serveUndoable()
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Undo Watered' }))
+
+  await waitFor(() => expect(items()).toHaveLength(1))
+  expect(undone).toHaveBeenCalledExactlyOnceWith({ log_ids: [19] })
+  expect(onToast).toHaveBeenCalledExactlyOnceWith('Undone. The quest is open again.')
+})
+
+test('an undo the garden refuses shows its reason above the list', async () => {
+  serveUndoable()
+  server.use(
+    http.post('/api/answers/undo', () =>
+      HttpResponse.json({ detail: 'A later entry for this pot replaced it, so it can no longer be undone.' }, { status: 409 }),
+    ),
+  )
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Undo Watered' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('A later entry for this pot replaced it')
+})
+
+test('a pick of fruit says how many from the History, and the amount can be changed or cleared', async () => {
+  const picked: HistoryEntry = { ...entry(3), action: 'picked', note: null, plant_name: 'Okra', countable: true }
+  const leafy: HistoryEntry = { ...entry(2), action: 'picked', note: null, plant_name: 'Basil' }
+  const served = { count: null as number | null }
+  const sent = vi.fn()
+  server.use(
+    http.get('/api/pots/1/history', () => HttpResponse.json([{ ...picked, count: served.count }, leafy])),
+    http.patch<{ logId: string }, { count: number | null }>('/api/picked/:logId', async ({ params, request }) => {
+      const { count } = await request.json()
+      sent(params.logId, count)
+      served.count = count
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <History potId={1} day="2026-01-20" timezone="UTC" onToast={onToast} />
+    </QueryClientProvider>,
+  )
+  const user = userEvent.setup()
+
+  expect(await screen.findAllByRole('button', { name: 'Say how many' })).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Say how many' }))
+  await user.type(screen.getByRole('textbox', { name: 'How many did you pick?' }), '{Backspace}12')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('12 picked')).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Change' }))
+  expect(screen.getByRole('textbox', { name: 'How many did you pick?' })).toHaveValue('12')
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(await screen.findByRole('button', { name: 'Say how many' })).toBeInTheDocument()
+  expect(screen.queryByText(/picked$/)).not.toBeInTheDocument()
+  expect(sent.mock.calls).toEqual([['3', 12], ['3', null]])
 })

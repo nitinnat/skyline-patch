@@ -38,10 +38,12 @@ function Pick({
   photo: { upload, preview, choose },
   className,
   icon,
+  label = 'Add photo',
 }: {
   photo: ReturnType<typeof usePhoto>
   className: string
   icon: { box: string; size: number }
+  label?: string
 }) {
   return (
     <label
@@ -70,7 +72,7 @@ function Pick({
         type="file"
         accept="image/*"
         capture="environment"
-        aria-label="Add photo"
+        aria-label={label}
         className="sr-only"
         disabled={upload.isPending}
         onChange={(event) => {
@@ -106,7 +108,7 @@ export function PhotoInput({ potId, plantId }: { potId: number; plantId?: number
 
 // A quiet camera chip for the moment he is already looking at one plant: it saves to the plant's journal and answers
 // nothing, so skipping it changes nothing.
-export function PlantPhoto({ potId, plantId, line }: { potId: number; plantId: number; line?: string }) {
+export function PlantPhoto({ potId, plantId, name, line }: { potId: number; plantId: number; name: string; line?: string }) {
   const photo = usePhoto(potId, plantId)
   return (
     <div className="grid justify-items-start gap-1.5">
@@ -115,6 +117,7 @@ export function PlantPhoto({ potId, plantId, line }: { potId: number; plantId: n
         photo={photo}
         className="min-h-10 bg-ink/[0.05] py-1 pr-3.5 pl-1 text-sm [@media(hover:hover)]:hover:bg-ink/[0.09]"
         icon={{ box: 'size-8 bg-leaf-soft text-leaf-deep', size: 18 }}
+        label={`Add a photo of the ${name}`}
       />
       <ErrorText error={photo.upload.error} />
     </div>

@@ -1,14 +1,14 @@
 import logging
 import time
-from collections.abc import Mapping, Sequence
-from dataclasses import asdict
+from collections.abc import Mapping
+from dataclasses import asdict, replace
 from datetime import date, datetime, time as day_time
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, Query, UploadFile
-from sqlalchemy import RowMapping, select
+from sqlalchemy import and_, case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.spacing import crops
@@ -20,25 +20,34 @@ from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
 from app.ids import RowId
 from app.models import Area, CareLog, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
-from app.quests.actions import add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
+from app.quests.actions import (
+    add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, undo_answers, water_pot,
+)
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason, water_due
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn,
-    WaterIn, WrapUpOut,
+    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, UndoIn,
+    UndoOut, WaterAllIn, WaterIn, WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
 from app.quests.titles import quest_title
 from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
 from app.weather.conditions import condition_for
-from app.weather.figures import Coming, Reading
-from app.weather.service import OUTLOOK_DAYS, get_weather, stored_days
+from app.weather.figures import Coming, Reading, night_lows
+from app.weather.service import OUTLOOK_DAYS, get_weather, stored_days, stored_hours
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+def tonight_low(weather: Mapping[date, DayWeather], today: date, coming: Coming | None = None) -> float | None:
+    """The low `coming` calls tonight's, or without the hours, today's low, as `headline` reads it."""
+    if coming is None:
+        return weather[today].temp_min_f if today in weather else None
+    return next((night.value for night in coming.nights if night.when == "tonight"), None)
+
 
 def headline(weather: Mapping[date, DayWeather], today: date, coming: Coming | None = None) -> str | None:
     if coming is None:
@@ -91,7 +100,9 @@ async def read_today(
     ).exists()
     quests = (await session.execute(
         select(
-            Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.reward_coins, Quest.status,
+            Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.status,
+            # A quest an undo reopened has paid, and offers nothing for a second answer.
+            case((and_(Quest.paid, Quest.status == QuestStatus.open), 0), else_=Quest.reward_coins).label("reward_coins"),
             Quest.check_back, Quest.cause, Quest.forecast, Plant.name.label("plant_name"),
             watered_earlier.label("watered_earlier"),
         )
@@ -108,6 +119,7 @@ async def read_today(
             "day": synced.today,
             "headline": headline(synced.weather, synced.today, synced.coming),
             "weather": synced.weather.get(synced.today),
+            "tonight_low_f": tonight_low(synced.weather, synced.today, synced.coming),
             "areas": areas.all(),
             "quests": [
                 {**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back, names.get(row.pot_id))}
@@ -157,7 +169,9 @@ async def read_outlook(
     weather = await get_weather(session, garden, now, http, OUTLOOK_DAYS)
     await session.commit()
     pots = await load_pot_facts(session, garden, today, weather, growth=False)
-    ahead = days_ahead(pots, await bed_facts(session, garden), weather, today)
+    lows = night_lows(await stored_hours(session, garden))
+    nights = {day: replace(found, temp_min_f=lows.get(day, found.temp_min_f)) for day, found in weather.items()}
+    ahead = days_ahead(pots, await bed_facts(session, garden), nights, today)
     cold = cold_crops(crops(), weather, today)
     logger.info(
         "[read_outlook] garden=%s day=%s days=%s week_notes=%s notes=%s cold_crops=%s",
@@ -240,6 +254,18 @@ async def complete(
     return result
 
 
+@router.post("/answers/undo", response_model=UndoOut)
+async def undo(
+    body: UndoIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> UndoOut:
+    result = await undo_answers(session, garden, body.log_ids, now)
+    await session.commit()
+    return result
+
+
 @router.post("/pots/{pot_id}/photo", response_model=PotPhotoOut, status_code=201)
 async def add_pot_photo_route(
     file: UploadFile,
@@ -304,6 +330,8 @@ async def mark_wrap_up_seen_route(
 async def read_history(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
-) -> Sequence[RowMapping]:
-    return await pot_history(session, pot.id, limit)
+    now: datetime = Depends(get_now),
+) -> list[HistoryEntry]:
+    return await pot_history(session, garden, pot.id, limit, now)

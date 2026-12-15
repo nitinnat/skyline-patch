@@ -13,9 +13,9 @@ from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
-from app.journal.schemas import JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
+from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, noticed, stories
-from app.models import Area, Garden, LogAction, Plant, Pot
+from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
 from app.quests.actions import add_log
 from app.quests.sync import UNDER_GLASS
 
@@ -90,9 +90,10 @@ async def look_closer(
     return result
 
 
-# A harvest is counted, never paid: coins come only from quests. Every harvest queues on the pot and reads the plant
-# again under its lock, so none is logged for a plant that has gone. Harvesting the lot ends the plant in the same
-# transaction as its log, so the planting is counted and its squares freed once.
+# A harvest is counted, never paid: coins come only from quests, and how many fruit a pick took changes nothing.
+# Every harvest queues on the pot and reads the plant again under its lock, so none is logged for a plant that has gone.
+# Harvesting the lot ends the plant in the same transaction as its log, so the planting is counted and its squares
+# freed once.
 @router.post("/plants/{plant_id}/picked", response_model=PickedOut)
 async def pick(
     body: PickIn | None = None,
@@ -101,36 +102,61 @@ async def pick(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> PickedOut:
-    lot = body is not None and body.lot
+    body = body or PickIn()
     kind = harvest_of(plant.care_profile.category, plant.care_profile.catalogue_key)
     if kind is None:
         raise HTTPException(409, "Nothing is harvested from this plant.")
     area = await session.scalar(select(Area.kind).join(Pot).where(Pot.id == plant.pot_id))
     if harvest_now(plant, area in UNDER_GLASS, garden_today(garden.timezone, now), garden.latitude) is None:
         raise HTTPException(409, f"There is nothing to harvest from the {plant.name} today.")
-    if lot and not ends_with_harvest(plant.care_profile.category, plant.care_profile.catalogue_key):
+    if body.lot and not ends_with_harvest(plant.care_profile.category, plant.care_profile.catalogue_key):
         raise HTTPException(409, "This plant grows on after its harvest.")
+    if body.count is not None and (body.lot or kind is not Harvest.pick):
+        raise HTTPException(422, "Only fruit picked one harvest at a time is counted.")
     await lock_pot(session, plant.pot_id)
-    if lot:
+    if body.lot:
         await remove_plant(session, plant, "removed", now)
     elif await session.scalar(select(Plant.removed_at).where(Plant.id == plant.id)) is not None:
         raise HTTPException(404, "Plant not found.")
-    log_id = await add_log(session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.picked)
+    log_id = await add_log(
+        session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.picked, amount=body.count
+    )
     story = (await stories(session, garden, [plant], now))[plant.id]
-    count = f"{story.totals.picked} {'picked' if kind is Harvest.pick else 'harvested'}"
+    count = f"{body.count or story.totals.picked} {'picked' if kind is Harvest.pick else 'harvested'}"
     result = PickedOut(
         log_id=log_id,
         picked=story.totals.picked,
         milestone=celebrated_by(story, log_id),
-        finished=lot,
-        message=f"{plant.name}: {'the whole crop harvested' if lot else count}.",
+        finished=body.lot,
+        message=f"{plant.name}: {'the whole crop harvested' if body.lot else count}.",
     )
     await session.commit()
     logger.info(
-        "[picked] plant=%s log=%s picked=%s milestone=%s finished=%s",
-        plant.id, log_id, result.picked, result.milestone, lot,
+        "[picked] plant=%s log=%s picked=%s count=%s milestone=%s finished=%s",
+        plant.id, log_id, result.picked, body.count, result.milestone, body.lot,
     )
     return result
+
+
+# How many a pick took can be said or corrected later from the pot's History, and cleared again. It pays nothing.
+@router.patch("/picked/{log_id}", status_code=204)
+async def set_amount(
+    log_id: RowId,
+    body: AmountIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    log = await session.scalar(
+        select(CareLog).where(CareLog.id == log_id, CareLog.garden_id == garden.id, CareLog.action == LogAction.picked)
+    )
+    if log is None:
+        raise HTTPException(404, "Harvest not found.")
+    profile = await session.scalar(select(CareProfile).join(Plant).where(Plant.id == log.plant_id))
+    if profile is None or harvest_of(profile.category, profile.catalogue_key) is not Harvest.pick:
+        raise HTTPException(409, "Only fruit picked is counted.")
+    log.amount = body.count
+    await session.commit()
+    logger.info("[picked] log=%s count=%s", log_id, body.count)
 
 
 @router.post("/plants/{plant_id}/journal/seen", status_code=204)

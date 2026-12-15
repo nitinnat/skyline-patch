@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,8 @@ from app.quests.rules import DAY, whole
 from app.quests.schemas import GrewOut, PickedTally, WrapUpOut
 from app.season import season_start
 from app.weather.client import DayWeather
+from app.weather.figures import night_lows
+from app.weather.service import stored_hours
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +50,7 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
     tally = {
         row.status: row
         for row in await session.execute(
-            select(Quest.status, func.count().label("count"), func.sum(Quest.reward_coins).label("coins"))
+            select(Quest.status, func.count().label("count"))
             .join(Plant, Plant.id == Quest.plant_id)
             .where(Quest.garden_id == garden.id, Quest.day == today)
             .where(
@@ -59,9 +62,13 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
             .group_by(Quest.status)
         )
     }
-    done = tally.get(QuestStatus.done)
-    answered, earned = (done.count, done.coins) if done else (0, 0)
+    answered = tally[QuestStatus.done].count if QuestStatus.done in tally else 0
     still_open = tally[QuestStatus.open].count if QuestStatus.open in tally else 0
+    # What today's quests have paid, which an undone answer keeps.
+    earned = await session.scalar(
+        select(func.coalesce(func.sum(Quest.reward_coins), 0))
+        .where(Quest.garden_id == garden.id, Quest.day == today, Quest.paid)
+    )
     # A plant that grew twice today is named once, at its newest stage.
     grew = {
         row.plant_id: GrewOut(plant_id=row.plant_id, name=row.name, stage=row.note)
@@ -75,7 +82,7 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
         )
     }
     picked = await session.execute(
-        select(CareLog.plant_id, Plant.name, func.count().label("count"))
+        select(CareLog.plant_id, Plant.name, func.count().label("count"), func.sum(CareLog.amount).label("picked"))
         .join(Plant, Plant.id == CareLog.plant_id)
         .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.picked)
         .where(CareLog.created_at >= datetime.combine(season_start(today), time(), zone))
@@ -89,6 +96,8 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
             .where(WeatherDay.garden_id == garden.id, WeatherDay.day == today + DAY)
         )
     ).one_or_none()
+    # Tomorrow's low is the night that starts tomorrow, as on the Weather sheet's Tomorrow row, where the hours cover it.
+    lows = night_lows(await stored_hours(session, garden))
     return WrapUpOut(
         day=today,
         show=wrap_up_due(local, garden.wrap_up_on, answered, still_open),
@@ -97,7 +106,11 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
         xp_earned=earned,
         grew=list(grew.values()),
         picked=[PickedTally.model_validate(row, from_attributes=True) for row in picked],
-        tomorrow=forecast_line(DayWeather(*tomorrow)) if tomorrow else None,
+        tomorrow=(
+            forecast_line(replace(DayWeather(*tomorrow), temp_min_f=lows.get(today + DAY, tomorrow.temp_min_f)))
+            if tomorrow
+            else None
+        ),
     )
 
 

@@ -1,5 +1,5 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests, invalidateGarden, invalidateHistory, keys, useGarden, useJournal } from '../api/queries'
 import type {
@@ -10,6 +10,7 @@ import type {
   Harvest,
   Journal,
   Paid,
+  PickIn,
   Quest,
   QuestKind,
   TodayPlant,
@@ -24,6 +25,7 @@ import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
 import { gardenDay, previewSeason, seasonNow } from '../world/season'
 import { EarlierDay } from './EarlierDay'
+import { HowMany } from './HowMany'
 
 // `on` is the earlier garden day the care was done, for an answer that can say so.
 export type Send = (note: string | null, on?: string) => Promise<ActionOut>
@@ -53,8 +55,9 @@ export const lookCloser = {
   },
 }
 
+// `undo` is the care log entries the toast's answer added, which its Undo takes back.
 export interface CareEvents {
-  onToast: (message: string, coins?: number) => void
+  onToast: (message: string, coins?: number, undo?: number[]) => void
   onPaid: (potIds: number[], from: Element | null) => void
 }
 
@@ -107,6 +110,7 @@ export const questAnswers = (quest: Quest): Answer[] =>
 // The coins are owed before the farm hears of the answer, so a visit that lands at once still sends them.
 function rewarded(
   { message, coins_earned, leveled_up, level, unlocked }: Paid,
+  logIds: number[],
   potIds: number[],
   from: Element | null,
   { onToast, onPaid }: CareEvents,
@@ -118,7 +122,7 @@ function rewarded(
     dip()
   }
   visit()
-  onToast(message, coins_earned)
+  onToast(message, coins_earned, logIds.length ? logIds : undefined)
   if (leveled_up) bridge.emit('level-up', { level, unlocked })
 }
 
@@ -138,7 +142,7 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
       buzz(10)
     },
     onSuccess: (result, { answer, from, kind }) => {
-      rewarded(result, [potId], from, events, dip, () =>
+      rewarded(result, [result.log_id], [potId], from, events, dip, () =>
         bridge.emit('quest-answered', { potId, kind, care: answer.care }),
       )
       onLogged?.(result.log_id)
@@ -173,7 +177,8 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
     },
     onSuccess: (result, { from }) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
-      rewarded(result, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
+      const logIds = result.answered.map(({ result }) => result.log_id)
+      rewarded(result, logIds, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
       return Promise.all([
         invalidateCoinsAndQuests(client),
         ...potIds.map((potId) => invalidateHistory(client, potId)),
@@ -181,6 +186,31 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
       ])
     },
     onError: () => refused(client),
+  })
+}
+
+// An answer tapped by mistake is taken back: its entries go and its quests open again. The coins it paid stay, so
+// nothing counts down, and the quest pays nothing when it is answered again. `onFail` hears a refusal where no
+// error line shows it.
+export function useUndo(onToast: CareEvents['onToast'], onFail?: (message: string) => void) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: api.undoAnswers,
+    onMutate: () => {
+      play('tap')
+      buzz(10)
+    },
+    onSuccess: ({ message }) => onToast(message),
+    onError: (error) => {
+      play('deny')
+      onFail?.(error.message)
+    },
+    onSettled: () =>
+      Promise.all([
+        invalidateCoinsAndQuests(client),
+        client.invalidateQueries({ queryKey: ['history'] }),
+        client.invalidateQueries({ queryKey: ['journal'] }),
+      ]),
   })
 }
 
@@ -199,11 +229,11 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
   const before = useJournal(plant.id).data?.totals.picked
   const { mutate: savePostcard } = useSavePostcard()
   return useMutation({
-    mutationFn: async (lot: boolean) => {
+    mutationFn: async (pick: PickIn) => {
       let shot: HTMLCanvasElement | null | undefined
-      if (lot && (!before || milestones.waiting(plant.id)))
+      if (pick.lot && (!before || milestones.waiting(plant.id)))
         bridge.emit('snap-moment', { potId, take: (taken) => (shot = taken) })
-      return { ...(await api.pickPlant(plant.id, lot)), shot }
+      return { ...(await api.pickPlant(plant.id, pick)), shot }
     },
     onMutate: () => {
       play('pick')
@@ -248,7 +278,8 @@ function inHarvest(months: number[] | null, day: string, latitude: number) {
 
 // Some of a crop is harvested with its button, again and again. Where harvesting can end the plant, the lot is
 // harvested behind a confirm. One plant taken whole, a potted radish or a bed's single cabbage, has only that. Out of
-// its harvest months the button stays, quieter, for a crop that comes early or late.
+// its harvest months the button stays, quieter, for a crop that comes early or late. Fruit asks how many were picked,
+// which Skip leaves unsaid; it never changes what a pick pays.
 // `planting` is how many plants a bed planting holds.
 export function HarvestCard({
   potId,
@@ -266,6 +297,8 @@ export function HarvestCard({
   const picked = useJournal(plant.id).data?.totals.picked
   const garden = useGarden().data
   const take = useHarvest(potId, plant, onToast)
+  const [asking, setAsking] = useState(false)
+  const pick = (count?: number) => take.mutate({ lot: false, count }, { onSuccess: () => setAsking(false) })
   const words = HARVEST_WORDS[harvest]
   const Icon = harvest === 'pick' ? FruitIcon : LeafIcon
   const one = harvest === 'whole' && (planting ?? 1) === 1
@@ -300,26 +333,38 @@ export function HarvestCard({
             look={garden && !inHarvest(plant.harvest_months, gardenDay(garden.timezone, new Date()), garden.latitude) ? 'quiet' : 'primary'}
             size="sm"
             disabled={take.isPending}
-            onClick={() => take.mutate(false)}
+            aria-expanded={harvest === 'pick' ? asking : undefined}
+            onClick={() => (harvest === 'pick' ? setAsking(!asking) : take.mutate({ lot: false }))}
           >
             {words.done}
           </Button>
         )}
       </div>
+      {asking && (
+        <HowMany
+          question="How many did you pick?"
+          other="Skip"
+          disabled={take.isPending}
+          onSave={pick}
+          onOther={() => pick()}
+        />
+      )}
       {plant.harvest_ends && (
         <Confirm
           look={one ? 'primary' : 'quiet'}
           label={all}
           question={`Harvested ${one ? 'the' : 'all the'} ${plant.name}? ${ends}`}
-          choices={{ [all]: () => take.mutateAsync(true).then(() => undefined) }}
+          choices={{ [all]: () => take.mutateAsync({ lot: true }).then(() => undefined) }}
         />
       )}
-      {take.variables === false && <ErrorText error={take.error} />}
+      {take.variables?.lot === false && <ErrorText error={take.error} />}
     </section>
   )
 }
 
+// A quest that an undo reopened has paid, and offers nothing: it shows no pill.
 export function CoinPill({ coins, done }: { coins: number; done?: boolean }) {
+  if (!coins && !done) return null
   return (
     <span
       className={

@@ -240,6 +240,8 @@ class Quest(Base):
     # A Protect quest's limit and the weather past it, which is the first part of its reason.
     cause: Mapped[Limit | None] = mapped_column(str_enum(Limit))
     forecast: Mapped[str | None]
+    # Stays set when an undo reopens the quest, so the quest pays once however often it is answered.
+    paid: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class CareLog(Base):
@@ -258,7 +260,24 @@ class CareLog(Base):
     action: Mapped[LogAction] = mapped_column(str_enum(LogAction))
     note: Mapped[str | None]
     photo_path: Mapped[str | None]
+    amount: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AnswerUndo(Base):
+    """What a care answer replaced, kept so the answer can be taken back: each fact is the pot's or plant's value
+    before the answer, and empty where the answer left it alone. `log_id` is the care log row the answer added. An
+    undo deletes that row and this one stays, so it is no foreign key."""
+
+    __tablename__ = "answer_undos"
+
+    log_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    interval_factor: Mapped[float | None]
+    sheltered: Mapped[bool | None]
+    last_looked_on: Mapped[date | None]
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WeatherDay(Base):

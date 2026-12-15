@@ -40,6 +40,7 @@ class Harvested(BaseModel):
     place: str
     removed: Removal | None
     count: int
+    picked: int | None
     first_on: date
     last_on: date
 
@@ -59,6 +60,7 @@ class YearHarvests(BaseModel):
     year: int
     plants: int
     harvests: int
+    picked: int | None
     first: FirstHarvest
     seasons: list[SeasonHarvests]
 
@@ -74,27 +76,35 @@ def removal(plant: Plant, last_harvest: datetime, zone: ZoneInfo) -> Removal | N
     return Removal(on=plant.removed_at.astimezone(zone).date(), how=how)
 
 
+# What was counted, leaving out the picks that said no amount; None where none did.
+def counted(days: Sequence[Row]) -> int | None:
+    amounts = [day.picked for day in days if day.picked is not None]
+    return sum(amounts) if amounts else None
+
+
 def harvested(plant: Plant, area: Area, days: Sequence[Row], last_harvest: datetime, zone: ZoneInfo) -> Harvested:
     return Harvested(
         plant=HarvestedPlant.model_validate(plant),
         place=area.name,
         removed=removal(plant, last_harvest, zone),
         count=sum(day.count for day in days),
+        picked=counted(days),
         first_on=days[0].day,
         last_on=days[-1].day,
     )
 
 
 # Every harvest the gardener logged, whether its plant still grows or not: a calendar year at a time, newest first,
-# and within it the seasons the harvests fell in. Only what the care log holds is counted.
+# and within it the seasons the harvests fell in. Only what the care log holds is counted: a pick that said how many
+# adds to what was picked, and one that did not adds only to the harvests.
 async def read_harvests(session: AsyncSession, garden: Garden) -> HarvestsOut:
     zone = ZoneInfo(garden.timezone)
     day = cast(func.timezone(garden.timezone, CareLog.created_at), Date).label("day")
     days = (
         await session.execute(
             select(
-                CareLog.plant_id, day, func.count().label("count"), func.min(CareLog.id).label("first_log"),
-                func.max(CareLog.created_at).label("last_at"),
+                CareLog.plant_id, day, func.count().label("count"), func.sum(CareLog.amount).label("picked"),
+                func.min(CareLog.id).label("first_log"), func.max(CareLog.created_at).label("last_at"),
             )
             .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.picked, CareLog.plant_id.is_not(None))
             .group_by(CareLog.plant_id, "day")
@@ -132,6 +142,7 @@ async def read_harvests(session: AsyncSession, garden: Garden) -> HarvestsOut:
                 year=year,
                 plants=len({row.plant_id for row in in_year}),
                 harvests=sum(row.count for row in in_year),
+                picked=counted(in_year),
                 first=FirstHarvest(name=grown[in_year[0].plant_id][0].name, day=in_year[0].day),
                 seasons=seasons[::-1],
             )

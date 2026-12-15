@@ -22,7 +22,7 @@ function serve(threads: CareThread[] = []) {
   const uploaded = vi.fn()
   server.use(
     http.get('/api/today', () => HttpResponse.json(demoToday)),
-    http.get('/api/plants/3/journal', () => HttpResponse.json({ ...demoJournal, threads })),
+    http.get('/api/plants/3/journal', () => HttpResponse.json({ ...demoJournal, plant: { ...demoJournal.plant, name: 'Marigold' }, threads })),
     http.post('/api/quests/:id/complete', () => {
       answered()
       return HttpResponse.json(demoAction)
@@ -60,7 +60,7 @@ test("a Look in card's camera saves a photo to the plant's journal and answers n
   const user = renderPanel([look])
   const card = within(screen.getByRole('group', { name: look.title }))
 
-  await user.upload(card.getByLabelText('Add photo'), leaf())
+  await user.upload(await card.findByLabelText('Add a photo of the Marigold'), leaf())
 
   expect(await card.findByText('Photo saved')).toBeInTheDocument()
   expect(uploaded).toHaveBeenCalledTimes(1)
@@ -77,7 +77,7 @@ test("the Try this step after something's off offers the camera", async () => {
   await user.click(step.getByRole('button', { name: 'Yellow leaves' }))
 
   expect(await step.findByText('A photo now makes it easy to compare when I check back.')).toBeInTheDocument()
-  await user.upload(step.getByLabelText('Add photo'), leaf())
+  await user.upload(step.getByLabelText('Add a photo of the Marigold'), leaf())
   expect(await step.findByText('Photo saved')).toBeInTheDocument()
   expect(uploaded).toHaveBeenCalledTimes(1)
 })
@@ -89,7 +89,7 @@ test('a check back shows the photo from the day the problem was noticed', async 
 
   const print = await card.findByRole('button', { name: 'Photo from Jun 12, 2026' })
   expect(print.querySelector('img')).toHaveAttribute('src', '/media/noticed.jpg?thumb=1')
-  expect(card.queryByLabelText('Add photo')).not.toBeInTheDocument()
+  expect(card.queryByLabelText(/^Add (a )?photo/)).not.toBeInTheDocument()
 })
 
 test('a check back without a photo from that day looks as it did', async () => {

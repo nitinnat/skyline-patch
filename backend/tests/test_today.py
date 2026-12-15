@@ -87,6 +87,7 @@ async def test_today_payload(client, plant):
         "day": "2026-01-15",
         "headline": None,
         "weather": {"temp_min_f": 50.0, "temp_max_f": 75.0, "precip_in": 0.0, "wind_gust_mph": 5.0},
+        "tonight_low_f": 50.0,
         "areas": [
             {
                 "id": 1,

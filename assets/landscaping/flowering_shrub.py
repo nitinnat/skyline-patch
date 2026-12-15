@@ -1,7 +1,8 @@
 from kit import Plot, Vector, cos, sin, tau
 
-# A flowering shrub, deciduous: a loose mound of broad leaves on a few stems, its `Bloom` of domed flower heads held
-# over the leaves in season, and the bare `Twigs` it stands as in winter. Leaves, flowers and twigs are light and shade
+# A flowering shrub, a bigleaf hydrangea (Hydrangea macrophylla), deciduous: a loose mound of broad leaves on a few
+# stems, its `Bloom` of domed flower heads held over the leaves in summer, and the bare `Twigs` it stands as in winter
+# (https://plants.ces.ncsu.edu/plants/hydrangea-macrophylla/). Leaves, flowers and twigs are light and shade
 # for the season's leaf, bloom and bark colours. Its leaves cast their shadow from a plain mound.
 shrub = Plot(450)
 pick = shrub.random

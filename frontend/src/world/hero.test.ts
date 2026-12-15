@@ -6,7 +6,10 @@ import { serveModels } from '../test/models'
 import { buildHero } from './hero'
 import { encodeParts } from './heroParts'
 
-beforeEach(() => serveModels('models/hero/'))
+beforeEach(() => {
+  serveModels('models/hero/')
+  server.use(http.get('*/models/hero/hero.glb', () => new HttpResponse(null, { status: 404 })))
+})
 
 const NAMES = ['face', 'hair', 'beard', 'brows', 'pelvis', 'arm', 'leg-0', 'leg--1', 'leg-1']
 NAMES.push('sneaker', 'sole', 'foot', 'sandal', 'boot', 'over-gardening')
@@ -17,7 +20,7 @@ function bakedParts() {
   return encodeParts(parts, { eyeZ: 0.25, mouthZ: 0.22 })
 }
 
-test('the hero is assembled from the baked parts, with the beard as an option', async () => {
+test('without his sculpted file the hero is assembled from the baked parts, with the beard as an option', async () => {
   const { manifest, buffer } = bakedParts()
   let fetched = 0
   server.use(

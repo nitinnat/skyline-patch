@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useRef, useState } from 'react'
 import { api } from '../api/client'
-import { keys } from '../api/queries'
-import type { LogAction } from '../api/types'
+import { invalidateHistory, keys } from '../api/queries'
+import type { HistoryEntry, LogAction } from '../api/types'
 import { ChevronIcon } from '../components/icons'
 import { Button, ErrorText } from '../components/ui'
 import { careWords, dayLabel } from '../labels'
+import { type CareEvents, useUndo } from './care'
+import { HowMany } from './HowMany'
 
 const SHOWN = 10
 
@@ -37,10 +39,68 @@ export const usePotHistory = (potId: number) =>
 export const useWateredToday = (potId: number, day: string, timezone: string) =>
   usePotHistory(potId).data?.some(({ action, created_at }) => action === 'watered' && dayLabel(created_at, day, timezone) === 'Today')
 
-export function History({ potId, day, timezone, fold }: { potId: number; day: string; timezone: string; fold?: number }) {
+// How many a pick of fruit took, said at the time or later, corrected, or cleared. It pays nothing either way.
+function PickedCount({ potId, entry }: { potId: number; entry: HistoryEntry }) {
+  const client = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const save = useMutation({
+    mutationFn: (count: number | null) => api.setPickedCount(entry.id, count),
+    onSuccess: () => {
+      setEditing(false)
+      return Promise.all([
+        invalidateHistory(client, potId),
+        client.invalidateQueries({ queryKey: keys.harvests }),
+        client.invalidateQueries({ queryKey: keys.wrapUp }),
+      ])
+    },
+  })
+  return (
+    <div className="grid gap-2">
+      <p className="flex flex-wrap items-center gap-x-2">
+        {entry.count !== null && <span className="tabular font-semibold text-ink">{entry.count} picked</span>}
+        <Button
+          look="ghost"
+          size="sm"
+          className="-ml-3"
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+        >
+          {entry.count === null ? 'Say how many' : 'Change'}
+        </Button>
+      </p>
+      {editing && (
+        <HowMany
+          question="How many did you pick?"
+          start={entry.count ?? 1}
+          other={entry.count === null ? 'Cancel' : 'Clear'}
+          disabled={save.isPending}
+          onSave={(count) => save.mutate(count)}
+          onOther={() => (entry.count === null ? setEditing(false) : save.mutate(null))}
+        />
+      )}
+      <ErrorText error={save.error} />
+    </div>
+  )
+}
+
+// Today's answers can be undone from here, each on its own, for the one tapped by mistake.
+export function History({
+  potId,
+  day,
+  timezone,
+  fold,
+  onToast,
+}: {
+  potId: number
+  day: string
+  timezone: string
+  fold?: number
+  onToast: CareEvents['onToast']
+}) {
   const heading = useId()
   const list = useId()
   const history = usePotHistory(potId)
+  const undo = useUndo(onToast)
   const title = useRef<HTMLHeadingElement>(null)
   // The entries a press revealed, which alone fade in: one that a new entry later pushes past the fold does not.
   const [revealed, setRevealed] = useState<ReadonlySet<number> | null>(null)
@@ -60,7 +120,7 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
       <h4 ref={title} id={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
         History
       </h4>
-      <ErrorText error={history.error} />
+      <ErrorText error={history.error ?? undo.error} />
       {history.isPending && (
         <div aria-hidden className="grid gap-3">
           {[0, 1].map((k) => (
@@ -94,6 +154,7 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
                 <p className="text-xs font-semibold text-ink-soft">{dayLabel(entry.created_at, day, timezone)}</p>
               </div>
               {entry.action !== 'stage_changed' && entry.action !== 'grew' && entry.note && <p className="break-words text-ink-soft">{entry.note}</p>}
+              {entry.countable && <PickedCount potId={potId} entry={entry} />}
               {entry.photo_url && (
                 <a href={entry.photo_url} target="_blank" rel="noreferrer" className="mt-1 block w-fit">
                   <img
@@ -102,6 +163,18 @@ export function History({ potId, day, timezone, fold }: { potId: number; day: st
                     className="size-16 rounded-[0.75rem] object-cover ring-1 ring-line"
                   />
                 </a>
+              )}
+              {entry.can_undo && (
+                <Button
+                  look="ghost"
+                  size="sm"
+                  aria-label={`Undo ${careWords(entry)}`}
+                  className="-ml-3 justify-self-start"
+                  disabled={undo.isPending}
+                  onClick={() => undo.mutate([entry.id])}
+                >
+                  Undo
+                </Button>
               )}
             </div>
           </li>
