@@ -135,7 +135,8 @@ function AnswerAll({
 }) {
   const all = useAnswerAll(kind, events)
   const group = GROUPS[kind]
-  const title = group.title(which(covered(quests, beds)), headline)
+  // The frost headline names the job only when frost is what every pot is sheltered from.
+  const title = group.title(which(covered(quests, beds)), quests.every(({ cause }) => cause === 'cold') ? headline : null)
   const questIds = quests.map(({ id }) => id)
   return (
     <div
@@ -192,6 +193,7 @@ function AnswerAll({
         </Button>
         {kind === 'water' && (
           <EarlierDay
+            potIds={quests.map(({ pot_id }) => pot_id)}
             disabled={all.isPending}
             onPick={(on, from) => all.mutate({ questIds, from, on })}
           />

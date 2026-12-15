@@ -182,6 +182,31 @@ test('a watering on an earlier day sends that garden day, a step past the one-ta
   ])
 })
 
+function plantedOn(today: typeof demoToday, potId: number, day: string) {
+  for (const pot of today.areas.flatMap(({ pots }) => pots)) if (pot.id === potId) pot.planted_on = day
+}
+
+test('an earlier day is offered only from the day the pot was planted', async () => {
+  plantedOn(serveToday().today, BASIL, '2026-06-13')
+  const user = renderFarm()
+
+  const sheet = await openPot(BASIL, 'Basil')
+  await user.click(sheet.getByRole('button', { name: 'Watered on an earlier day?' }))
+
+  const days = within(sheet.getByRole('list', { name: 'Watered on' }))
+  expect(days.getAllByRole('button').map((day) => day.textContent)).toEqual(['Yesterday', 'Sat'])
+})
+
+test('a pot planted today offers no earlier day', async () => {
+  plantedOn(serveToday().today, BASIL, '2026-06-15')
+  renderFarm()
+
+  const sheet = await openPot(BASIL, 'Basil')
+
+  expect(sheet.getByRole('button', { name: 'Watered' })).toBeInTheDocument()
+  expect(sheet.queryByRole('button', { name: 'Watered on an earlier day?' })).not.toBeInTheDocument()
+})
+
 test('coins wait for the visit to land, arc from the pot, then the counter ticks and the ring fills', async () => {
   const farm = structuredClone(demoFarm)
   const reads = vi.fn()
@@ -895,7 +920,7 @@ test('a card for wind and frost lists each pot under its cause with the step for
   const user = renderFarm()
   const today = await openToday(user)
 
-  const card = within(await today.findByRole('group', { name: allShelter('Frost tonight').replace('both pots', 'all 3 pots') }))
+  const card = within(await today.findByRole('group', { name: 'Shelter all 3 pots' }))
   expect(chipsIn(card, 'Gusts of 34 mph today')).toEqual([expect.stringMatching(/^Tomato, Marigold/), 'Basil'])
   expect(card.getByText('Move them out of the wind.')).toBeInTheDocument()
   expect(chipsIn(card, 'Low of 28°F coming')).toEqual([expect.stringMatching(/^Rosemary/)])

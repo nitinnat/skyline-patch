@@ -1,12 +1,19 @@
+import argparse
 import asyncio
-from datetime import datetime
+import shutil
+import socket
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import make_url, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogue import match_name
+from app.config import settings
 from app.db import SessionLocal, engine
 from app.deps import get_now
+from app.dev.established import COINS, LEVEL, WEEKS, establish, xp_for
 from app.models import Area, CareProfile, Category, Garden, Plant, Pot, PotSize, Stage, Sun
 from app.profiles.data import species_key
 
@@ -48,8 +55,59 @@ AREAS = [
 ]
 
 
+# --reset empties the database, so it runs only on the development stack's: the database it names must be
+# DEV_DATABASE, on a server that is the container DEV_SERVER. That name resolves only on the garden-dev Compose
+# network, never from the game's containers.
+DEV_DATABASE = "garden"
+DEV_SERVER = "garden-dev-postgres"
+PROFILES_SEEDED = ("demo", "established")
+
+
 class GardenExists(Exception):
     pass
+
+
+class NotDevelopment(Exception):
+    pass
+
+
+def addresses(host: str) -> set[str]:
+    try:
+        return {info[4][0] for info in socket.getaddrinfo(host, None)}
+    except socket.gaierror:
+        return set()
+
+
+def require_development(database_url: str, resolve: Callable[[str], set[str]] = addresses) -> None:
+    url = make_url(database_url)
+    if url.database != DEV_DATABASE:
+        raise NotDevelopment(
+            f"Refused: --reset works only on the development database '{DEV_DATABASE}', not '{url.database}'. "
+            "Nothing was changed."
+        )
+    server = resolve(DEV_SERVER)
+    if not server or resolve(url.host or "") != server:
+        raise NotDevelopment(
+            f"Refused: --reset works only on the development stack's database server, {DEV_SERVER}, and "
+            f"'{url.host}' is not it. Nothing was changed."
+        )
+
+
+async def wipe(session: AsyncSession) -> None:
+    tables = await session.scalars(
+        text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> 'alembic_version'")
+    )
+    quote = session.bind.dialect.identifier_preparer.quote
+    await session.execute(text(f"TRUNCATE {', '.join(map(quote, tables))} RESTART IDENTITY CASCADE"))
+
+
+def clear_photos(media: Path) -> None:
+    if not media.is_dir():
+        return
+    for entry in media.iterdir():
+        if entry.is_file() or entry.is_symlink():
+            entry.unlink()
+    shutil.rmtree(media / "thumbs", ignore_errors=True)
 
 
 def catalogue_key(name: str) -> str | None:
@@ -57,7 +115,7 @@ def catalogue_key(name: str) -> str | None:
     return entry.key if entry else None
 
 
-async def seed(session: AsyncSession, now: datetime) -> None:
+async def seed(session: AsyncSession, now: datetime, profile: str = "demo") -> None:
     if await session.scalar(select(Garden.id).limit(1)) is not None:
         raise GardenExists("A garden already exists. Nothing was seeded.")
     profiles = {
@@ -75,50 +133,66 @@ async def seed(session: AsyncSession, now: datetime) -> None:
         )
         for name, (category, interval, coldest, hottest, gust) in PROFILES.items()
     }
-    session.add(
-        Garden(
-            name="Demo garden",
-            latitude=40.0,
-            longitude=-100.0,
-            timezone="America/Chicago",
-            areas=[
-                Area(
-                    name=name,
-                    width_ft=width,
-                    depth_ft=depth,
-                    sun=sun,
-                    rain_reaches=rain_reaches,
-                    sort_order=sort_order,
-                    pots=[
-                        Pot(
-                            x=x,
-                            y=y,
-                            size=size,
-                            created_at=now,
-                            plants=[
-                                Plant(name=plant, stage=stage, care_profile=profiles[plant], created_at=now)
-                                for plant, stage in plants
-                            ],
-                        )
-                        for x, y, size, plants in pots
-                    ],
-                )
-                for sort_order, (name, width, depth, sun, rain_reaches, pots) in enumerate(AREAS)
-            ],
-        )
+    established = profile == "established"
+    added = now - timedelta(weeks=WEEKS) if established else now
+    garden = Garden(
+        name="Demo garden",
+        latitude=40.0,
+        longitude=-100.0,
+        timezone="America/Chicago",
+        xp=xp_for(LEVEL) if established else 0,
+        coins=10 * COINS if established else 0,
+        areas=[
+            Area(
+                name=name,
+                width_ft=width,
+                depth_ft=depth,
+                sun=sun,
+                rain_reaches=rain_reaches,
+                sort_order=sort_order,
+                pots=[
+                    Pot(
+                        x=x,
+                        y=y,
+                        size=size,
+                        created_at=added,
+                        plants=[
+                            Plant(name=plant, stage=stage, care_profile=profiles[plant], created_at=added)
+                            for plant, stage in plants
+                        ],
+                    )
+                    for x, y, size, plants in pots
+                ],
+            )
+            for sort_order, (name, width, depth, sun, rain_reaches, pots) in enumerate(AREAS)
+        ],
     )
+    session.add(garden)
     await session.flush()
+    if established:
+        await establish(session, garden, now)
+        await session.flush()
 
 
-async def main() -> None:
-    async with SessionLocal() as session:
-        try:
-            await seed(session, get_now())
-        except GardenExists as refusal:
-            raise SystemExit(str(refusal)) from None
-        await session.commit()
-    await engine.dispose()
-    print("Seeded the demo garden: 2 areas, 6 pots, 7 plants.")
+async def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="seed")
+    parser.add_argument("--reset", action="store_true", help="empty the development garden and its photos first")
+    parser.add_argument("--profile", choices=PROFILES_SEEDED, default="demo")
+    args = parser.parse_args(argv)
+    try:
+        if args.reset:
+            require_development(settings.database_url)
+            clear_photos(settings.media_dir)
+        async with SessionLocal() as session:
+            if args.reset:
+                await wipe(session)
+            await seed(session, get_now(), args.profile)
+            await session.commit()
+    except (NotDevelopment, GardenExists) as refusal:
+        raise SystemExit(str(refusal)) from None
+    finally:
+        await engine.dispose()
+    print(f"Seeded the {args.profile} garden.")
 
 
 if __name__ == "__main__":

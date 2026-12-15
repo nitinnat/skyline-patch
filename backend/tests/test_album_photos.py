@@ -21,7 +21,7 @@ async def photos(client, **params) -> dict:
 
 def shot(name: str, day: str, plant: dict | None, area: dict | None, stage: Stage | None = None) -> dict:
     url = f"/media/{photo(name)}"
-    return {"url": url, "thumb_url": f"{url}?thumb=1", "day": day, "plant": plant, "area": area, "stage": stage}
+    return {"url": url, "thumb_url": f"{url}?thumb=1", "day": day, "plant": plant, "pot": None, "area": area, "stage": stage}
 
 
 def shown(body: dict) -> list[dict]:
@@ -59,7 +59,7 @@ async def test_every_photo_of_the_garden_newest_first_with_its_plant_and_area(
         shot("b", "2025-05-09", basil, balcony, Stage.growing),
         shot("a", "2025-03-02", basil, balcony, Stage.growing),
     ]
-    assert (body["next_offset"], body["plants"], body["areas"]) == (None, [basil], [balcony])
+    assert (body["next_offset"], body["plants"], body["pots"], body["areas"]) == (None, [basil], [], [balcony])
 
 
 async def test_a_pot_photo_names_a_plant_only_when_it_was_the_one_plant_on_the_pot(
@@ -73,6 +73,26 @@ async def test_a_pot_photo_names_a_plant_only_when_it_was_the_one_plant_on_the_p
 
     shots = (await photos(client))["photos"]
     assert [(p["plant"], p["stage"]) for p in shots] == [(None, None), ({"id": plant.id, "name": "basil"}, None)]
+
+
+async def test_a_photo_of_a_pot_with_several_plants_is_filed_under_that_pot_by_their_names(
+    client, session, garden, area, pot, plant, mint
+):
+    plant.created_at = at(date(2025, 1, 1))
+    await session.commit()
+    await log(session, pot, LogAction.photo, at(date(2025, 5, 1)), photo=photo("a"))
+    await log(session, pot, LogAction.photo, at(date(2025, 6, 2)), photo=photo("b"))
+    await log(session, pot, LogAction.photo, at(date(2025, 6, 3)), plant, photo=photo("c"))
+
+    body = await photos(client)
+    by_pot = await photos(client, pot=pot.id)
+
+    shared = {"id": pot.id, "name": "basil, Mint"}
+    assert [(p["plant"], p["pot"]) for p in body["photos"]] == [
+        ({"id": plant.id, "name": "basil"}, None), (None, shared), ({"id": plant.id, "name": "basil"}, None),
+    ]
+    assert body["pots"] == [shared]
+    assert [p["url"] for p in by_pot["photos"]] == [f"/media/{photo('b')}"]
 
 
 @pytest.mark.parametrize(
@@ -141,7 +161,7 @@ async def test_photos_page_by_a_bounded_limit(client, session, garden, pot, plan
 
 @pytest.mark.parametrize(
     "params",
-    [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"offset": 2**31}, {"plant": 0}, {"area": 2**31}, {"plant": "x"}],
+    [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"offset": 2**31}, {"plant": 0}, {"area": 2**31}, {"plant": "x"}, {"pot": -1}],
 )
 async def test_out_of_range_paging_or_filters_are_refused(client, garden, params):
     assert (await client.get("/api/photos", params=params)).status_code == 422
@@ -171,7 +191,7 @@ async def test_photos_narrow_to_one_plant_or_one_area(client, session, garden, a
 async def test_a_garden_without_photos_has_an_empty_page(client, session, garden, pot, plant):
     await log(session, pot, LogAction.watered, at(date(2025, 6, 2)))
 
-    assert await photos(client) == {"photos": [], "next_offset": None, "plants": [], "areas": []}
+    assert await photos(client) == {"photos": [], "next_offset": None, "plants": [], "pots": [], "areas": []}
 
 
 @contextmanager

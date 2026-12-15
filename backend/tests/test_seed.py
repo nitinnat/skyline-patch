@@ -1,10 +1,37 @@
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.beds.models import BedPlanting
 from app.catalogue import match_name
-from app.dev.seed import GardenExists, seed
-from app.models import Area, CareLog, CareProfile, Category, Garden, Plant, Pot, Quest, Stage, Sun
+from app.config import settings
+from app.dev import seed as seed_module
+from app.dev.established import COINS, FURNITURE, LEVEL, WEEKS
+from app.dev.seed import DEV_SERVER, GardenExists, NotDevelopment, require_development, seed
+from app.farm.catalogue import HOME
+from app.greenhouse.models import Sowing
+from app.interior.models import OwnedFurniture
+from app.models import (
+    Area,
+    AreaKind,
+    CareLog,
+    CareProfile,
+    Category,
+    Garden,
+    LandPlot,
+    LandscapeTile,
+    LogAction,
+    OwnedDecoration,
+    Plant,
+    Pot,
+    Quest,
+    Stage,
+    Sun,
+)
+from app.quests.economy import level_progress
 from app.profiles.data import ProfileData, species_key
 from tests.conftest import DEFAULT_NOW
 
@@ -113,3 +140,120 @@ async def test_seeded_garden_gets_a_water_quest_for_every_pot_and_one_look_in(cl
 
     assert sorted(quest["pot_id"] for quest in quests if quest["kind"] == "water") == [1, 2, 3, 4, 5, 6]
     assert [quest["kind"] for quest in quests if quest["kind"] != "water"] == ["look_in"]
+
+
+DEV_URL = "postgresql+asyncpg://garden:garden@postgres:5432/garden"
+
+
+def network(**hosts: str):
+    return lambda host: {hosts[host]} if host in hosts else set()
+
+
+def test_reset_is_refused_on_any_other_database_name():
+    with pytest.raises(NotDevelopment, match="not 'garden_year'. Nothing was changed."):
+        require_development(DEV_URL.replace("/garden", "/garden_year"), network(postgres="10.0.0.2", **{DEV_SERVER: "10.0.0.2"}))
+
+
+@pytest.mark.parametrize(
+    "resolve",
+    [network(postgres="10.0.0.2"), network(postgres="10.0.0.2", **{DEV_SERVER: "10.0.9.9"}), network()],
+    ids=["not-on-the-dev-network", "another-server", "nothing-resolves"],
+)
+def test_reset_is_refused_unless_the_server_is_the_development_stacks(resolve):
+    with pytest.raises(NotDevelopment, match=f"{DEV_SERVER}, and 'postgres' is not it. Nothing was changed."):
+        require_development(DEV_URL, resolve)
+
+
+def test_reset_is_allowed_on_the_development_database():
+    require_development(DEV_URL, network(postgres="10.0.0.2", **{DEV_SERVER: "10.0.0.2"}))
+
+
+async def test_reset_on_a_test_database_exits_before_connecting(session, seeded, monkeypatch):
+    monkeypatch.setattr(settings, "database_url", settings.test_database_url)
+    monkeypatch.setattr(seed_module, "SessionLocal", None)
+    before = await counts(session)
+
+    with pytest.raises(SystemExit, match="Refused: --reset works only on the development database"):
+        await seed_module.main(["--reset"])
+
+    assert await counts(session) == before
+
+
+@pytest.fixture
+def development(session, monkeypatch):
+    """Points the command at the test database and passes the guard, as on the development stack."""
+    monkeypatch.setattr(settings, "database_url", settings.test_database_url)
+    monkeypatch.setattr(seed_module, "require_development", lambda url: None)
+    monkeypatch.setattr(seed_module, "SessionLocal", lambda: AsyncSession(session.bind, expire_on_commit=False))
+    monkeypatch.setattr(seed_module, "engine", session.bind)
+
+
+async def test_without_reset_a_garden_still_refuses(session, seeded, development):
+    with pytest.raises(SystemExit, match="A garden already exists. Nothing was seeded."):
+        await seed_module.main([])
+
+
+async def test_reset_empties_the_garden_and_its_photos_then_seeds(session, seeded, development, media_dir):
+    (media_dir / "thumbs").mkdir()
+    (media_dir / "thumbs" / "old.jpg").write_bytes(b"x")
+    (media_dir / "old.jpg").write_bytes(b"x")
+    session.add(CareLog(garden_id=1, action=LogAction.noted, note="old", created_at=DEFAULT_NOW))
+    await session.commit()
+
+    await seed_module.main(["--reset"])
+
+    assert await counts(session) == [1, 2, 6, 7, 7, 0, 0]
+    assert await session.scalar(select(Garden.id)) == 1
+    assert list(media_dir.iterdir()) == []
+
+
+@pytest.fixture
+async def established(session):
+    await seed(session, DEFAULT_NOW, "established")
+    await session.commit()
+
+
+async def rows(session, table, *where) -> list:
+    return list(await session.scalars(select(table).where(*where)))
+
+
+async def test_established_garden_is_a_kept_one(session, established):
+    garden = (await session.scalars(select(Garden).execution_options(populate_existing=True))).one()
+
+    assert (level_progress(garden.xp)[0], garden.coins, garden.home_level) == (LEVEL, COINS, len(HOME))
+    assert set(await session.scalars(select(Pot.created_at).join(Area).where(Area.kind == AreaKind.balcony))) == {
+        DEFAULT_NOW - timedelta(weeks=WEEKS)
+    }
+    assert [plot.plot_key for plot in await rows(session, LandPlot)] == ["east_meadow"]
+
+
+async def test_established_garden_has_a_greenhouse_bed_landscaping_and_furniture(session, established):
+    assert len(await rows(session, Area, Area.kind == AreaKind.nursery)) == 1
+    assert len(await rows(session, Sowing, Sowing.sprouted_on.is_not(None))) == 1
+    assert all(decoration.x is not None for decoration in await rows(session, OwnedDecoration))
+    assert len(await rows(session, OwnedDecoration)) == 5
+    assert len(await rows(session, BedPlanting)) == 3
+    assert {tile.kind for tile in await rows(session, LandscapeTile)} == {
+        "hedge", "edging", "gravel_path", "mulch", "box_shrub", "flowering_shrub"
+    }
+    furniture = await rows(session, OwnedFurniture)
+    assert len(furniture) == len(FURNITURE)
+    assert {piece.interior for piece in furniture} == {"cottage"}
+
+
+async def test_established_garden_has_weeks_of_care_photos_and_sheltered_pots(session, established, media_dir):
+    logs = await rows(session, CareLog)
+    actions = {log.action for log in logs}
+    photos = [log.photo_path for log in logs if log.action is LogAction.photo]
+
+    assert {LogAction.watered, LogAction.looked_ok, LogAction.grew, LogAction.picked, LogAction.noted} <= actions
+    assert min(log.created_at for log in logs if log.action is LogAction.watered) < DEFAULT_NOW - timedelta(weeks=5)
+    assert sorted(log.amount for log in logs if log.action is LogAction.picked and log.amount) == [4, 6]
+    assert len(photos) == 3
+    assert all((media_dir / name).read_bytes().startswith(b"\xff\xd8\xff") for name in photos)
+    assert len(await rows(session, Pot, Pot.sheltered)) == 2
+
+
+async def test_established_garden_plays(client, established):
+    assert (await client.get("/api/today")).status_code == 200
+    assert (await client.get("/api/farm")).status_code == 200
