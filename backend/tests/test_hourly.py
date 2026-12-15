@@ -165,6 +165,8 @@ async def test_the_today_panel_names_the_night(client, plant, set_weather):
     assert [q["reason"] for q in found["quests"] if q["kind"] == "protect"] == [
         "Down to 35°F tonight; it suffers below 40°F."
     ]
+    assert (found["weather"]["temp_min_f"], found["tonight_low_f"]) == (50.0, 35.0)
+    assert (await client.get("/api/outlook")).json()["days"][0]["temp_min_f"] == 50.0
 
 
 async def test_the_today_panel_keeps_the_daily_wording_without_hours(client, plant, set_weather):
@@ -175,6 +177,8 @@ async def test_the_today_panel_keeps_the_daily_wording_without_hours(client, pla
     assert [q["reason"] for q in found["quests"] if q["kind"] == "protect"] == [
         "Low of 35°F coming, it suffers below 40°F."
     ]
+    assert found["tonight_low_f"] == 50.0
+    assert (await client.get("/api/outlook")).json()["days"][0]["temp_min_f"] == 35.0
 
 
 async def test_only_four_days_of_hours_from_today_are_kept(client, session, plant, set_weather):
@@ -285,6 +289,7 @@ async def test_the_weather_sheet_shows_the_low_the_quest_names_on_the_night_it_n
         "sky": "clear", "notes": [{"kind": "cold", "text": "Low of about 33°F: Basil may want shelter."}],
     }
     assert [day["temp_min_f"] for day in days] == [33.0, 50.0, 50.0, 50.0, 50.0, 50.0]
+    assert (await client.get("/api/wrap-up")).json()["tomorrow"] == "Tomorrow: dry, 75°F high and 33°F low."
 
 
 async def test_beyond_the_hours_a_day_keeps_its_own_low(client, plant, set_weather):

@@ -258,6 +258,8 @@ export interface TodayOut {
   day: string
   headline: string | null
   weather: Weather | null
+  // The low of the night ahead, or without the forecast's hours, today's.
+  tonight_low_f: number | null
   areas: TodayArea[]
   quests: Quest[]
 }

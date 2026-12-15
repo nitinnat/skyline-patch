@@ -166,6 +166,16 @@ test('the weather sheet leads with the real weather, and the sky tiles come afte
     expect(forecast.compareDocumentPosition(sky) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
+// The backend's COLD_TONIGHT fixture (tests/test_hourly.py): Shelter reads "Down to 35°F tonight", the day's own low is
+// this morning's 50°F, and the Tomorrow row is tomorrow night's.
+test('the low the Shelter quest names for tonight is in the Today section', () => {
+  const weather = { temp_min_f: 50, temp_max_f: 75, precip_in: 0, wind_gust_mph: 5 }
+  render(sheet('live', undefined, undefined, { ...demoToday, weather, tonight_low_f: 35 }))
+  const today = screen.getByRole('region', { name: 'Today' })
+
+  expect(within(today).getByText('Forecast high and low').nextSibling?.textContent).toBe('High 75°F, low tonight 35°F')
+})
+
 test("under a chosen sky today's real figures stay, said to be the real weather and not the chosen sky", () => {
   render(sheet('storm'))
   const today = screen.getByRole('region', { name: 'Today' })
@@ -174,7 +184,7 @@ test("under a chosen sky today's real figures stay, said to be the real weather 
   expect(today).toHaveAccessibleDescription('The real weather, not the chosen sky')
   expect([row('Wind now'), row('Forecast high and low'), row('Forecast rain'), row('Forecast gusts')]).toEqual([
     '8 mph',
-    'High 84°F, low 58°F',
+    'High 84°F, low tonight 58°F',
     '0.00 in',
     '34 mph',
   ])

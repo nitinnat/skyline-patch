@@ -125,6 +125,7 @@ class TodayOut(Out):
     day: date
     headline: str | None
     weather: WeatherToday | None
+    tonight_low_f: float | None
     areas: list[AreaToday]
     quests: list[QuestOut]
 

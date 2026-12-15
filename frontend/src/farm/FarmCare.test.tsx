@@ -1390,7 +1390,7 @@ test('the HUD shows the live temperature and condition, and its popover the day 
   await user.click(screen.getByRole('button', { name: 'Weather details' }))
 
   const popover = within(await screen.findByRole('dialog', { name: '72°F' }))
-  expect(popover.getByText('High 84°F, low 58°F')).toBeInTheDocument()
+  expect(popover.getByText('High 84°F, low tonight 58°F')).toBeInTheDocument()
   expect(popover.getByText('8 mph')).toBeInTheDocument()
   expect(popover.getByText('Season')).toBeInTheDocument()
   expect(popover.getByText(seasonLabel(seasonNow(40, 'America/Chicago')))).toBeInTheDocument()

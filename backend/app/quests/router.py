@@ -40,6 +40,13 @@ from app.weather.service import OUTLOOK_DAYS, get_weather, stored_days, stored_h
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
+def tonight_low(weather: Mapping[date, DayWeather], today: date, coming: Coming | None = None) -> float | None:
+    """The low `coming` calls tonight's, or without the hours, today's low, as `headline` reads it."""
+    if coming is None:
+        return weather[today].temp_min_f if today in weather else None
+    return next((night.value for night in coming.nights if night.when == "tonight"), None)
+
+
 def headline(weather: Mapping[date, DayWeather], today: date, coming: Coming | None = None) -> str | None:
     if coming is None:
         nights = [
@@ -108,6 +115,7 @@ async def read_today(
             "day": synced.today,
             "headline": headline(synced.weather, synced.today, synced.coming),
             "weather": synced.weather.get(synced.today),
+            "tonight_low_f": tonight_low(synced.weather, synced.today, synced.coming),
             "areas": areas.all(),
             "quests": [
                 {**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back, names.get(row.pot_id))}
