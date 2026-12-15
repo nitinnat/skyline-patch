@@ -25,11 +25,6 @@
       }
     }
   },
-  "hashes": {
-    "backend": "d0c0506d3cc19e42efdfd2b8bc49376c7e6f64e5008dd03dace45954b7582aff",
-    "frontend": "d2b018f3b09a490d619607436b57245f08f3b1fc1b4b3d77f515fa5c1119a27c",
-    "postgres": "69c719ddf9c596658b0a2b339ecee6197aefe5dfd9fec6c5812edf8313d0c299"
-  },
   "images": {
     "postgres:16": "sha256:23fdb7b8156ad34bc663ed911f360764c5a5e237d6d70d1e379e025f63439a2f",
     "game-backend": "sha256:71075eafc2b9f3a7ea8be084ec90659ce422ad30ec4249f5b18c2aeff950a658",
@@ -47,7 +42,6 @@
             "postgres"
           ],
           "Labels": {
-            "com.docker.compose.config-hash": "69c719ddf9c596658b0a2b339ecee6197aefe5dfd9fec6c5812edf8313d0c299",
             "com.docker.compose.project.config_files": "/game/docker-compose.yml"
           }
         },
@@ -70,7 +64,8 @@
             "Source": "/var/lib/docker/volumes/game_postgres_data/_data",
             "Destination": "/var/lib/postgresql/data"
           }
-        ]
+        ],
+        "Name": "/game-postgres-1"
       }
     ],
     "backend": [
@@ -86,7 +81,6 @@
             "poetry run alembic upgrade head && exec poetry run uvicorn app.main:app --host 0.0.0.0 --port 8000"
           ],
           "Labels": {
-            "com.docker.compose.config-hash": "d0c0506d3cc19e42efdfd2b8bc49376c7e6f64e5008dd03dace45954b7582aff",
             "com.docker.compose.project.config_files": "/game/docker-compose.yml"
           }
         },
@@ -115,7 +109,8 @@
             "Source": "/var/lib/docker/volumes/game_media/_data",
             "Destination": "/data/media"
           }
-        ]
+        ],
+        "Name": "/game-backend-1"
       }
     ],
     "frontend": [
@@ -130,7 +125,6 @@
             "server.mjs"
           ],
           "Labels": {
-            "com.docker.compose.config-hash": "d2b018f3b09a490d619607436b57245f08f3b1fc1b4b3d77f515fa5c1119a27c",
             "com.docker.compose.project.config_files": "/game/docker-compose.yml"
           }
         },
@@ -164,7 +158,8 @@
             "Source": "/var/lib/docker/volumes/game_local_tls/_data",
             "Destination": "/secrets"
           }
-        ]
+        ],
+        "Name": "/game-frontend-1"
       }
     ]
   },
@@ -186,5 +181,22 @@
       "X-Frame-Options",
       "Content-Type"
     ]
-  }
+  },
+  "plan": [
+    {
+      "id": "Container game-postgres-1",
+      "status": "Done",
+      "text": "Running"
+    },
+    {
+      "id": "Container game-backend-1",
+      "status": "Done",
+      "text": "Running"
+    },
+    {
+      "id": "Container game-frontend-1",
+      "status": "Done",
+      "text": "Running"
+    }
+  ]
 }
