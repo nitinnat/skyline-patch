@@ -20,6 +20,7 @@ export function PlantThumb({
 }) {
   const [url, setUrl] = useState<string | null>()
   const key = JSON.stringify([plants, size, glaze, season])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the props are new objects each render, so `key` compares them by value
   useEffect(() => {
     let gone = false
     import('./plantThumbs')

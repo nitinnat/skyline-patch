@@ -37,7 +37,7 @@ async def test_the_certificate_check_goes_on_after_a_failure_of_any_kind(monkeyp
     monkeypatch.setattr(main, "renew_tls", renew)
     checking = asyncio.create_task(main.keep_tls_current())
     async with asyncio.timeout(5):
-        while len(checks) < 2 and not checking.done():
+        while len(checks) < 2 and not checking.done():  # noqa: ASYNC110  # renew runs on a worker thread, which cannot set an asyncio.Event
             await asyncio.sleep(0.01)
     checking.cancel()
 

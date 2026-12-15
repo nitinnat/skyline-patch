@@ -231,7 +231,7 @@ def test_only_known_push_services_are_ever_posted_to(endpoint, host):
     assert push_host(endpoint) == host
 
 
-async def test_a_device_that_is_not_paired_cannot_ask_about_notifications(client, phone, service, session):
+async def test_a_device_that_is_not_paired_cannot_ask_about_notifications(client, phone, service, session):  # noqa: F811  # a fixture imported from another test module
     for method, body in (("GET", None), ("PUT", Browser().subscription), ("DELETE", {"endpoint": ENDPOINT})):
         r = await phone.request(method, PATH if body else "/api/push", json=body)
         assert r.status_code == 401, method
@@ -285,7 +285,7 @@ async def test_a_subscription_that_is_not_one_is_refused(client, service, sessio
     assert await count(session, PushSubscription) == 0
 
 
-async def test_a_paired_browser_keeps_one_subscription_and_the_laptop_a_few(client, phone, service, session):
+async def test_a_paired_browser_keeps_one_subscription_and_the_laptop_a_few(client, phone, service, session):  # noqa: F811  # a fixture imported from another test module
     assert (await pair(phone, await new_code(client))).status_code == 201
     for n in range(3):
         assert (await phone.put(PATH, json=Browser(f"{APPLE}-{n}").subscription)).status_code == 204
@@ -298,7 +298,7 @@ async def test_a_paired_browser_keeps_one_subscription_and_the_laptop_a_few(clie
 
 
 async def test_one_device_cannot_read_remove_or_take_over_another_s_subscription(
-    client, phone, browser, service, session
+    client, phone, browser, service, session  # noqa: F811  # a fixture imported from another test module
 ):
     assert (await pair(phone, await new_code(client))).status_code == 201
     assert (await phone.get("/api/push")).json()["subscribed"] == []
@@ -373,7 +373,7 @@ async def test_a_note_the_service_could_not_be_asked_about_is_not_called_refused
     assert len(service.pushes) == ATTEMPTS and (await client.get("/api/push")).json()["refused"] == []
 
 
-async def test_removing_a_device_removes_its_subscription(client, phone, service, session, tender_pots, watch):
+async def test_removing_a_device_removes_its_subscription(client, phone, service, session, tender_pots, watch):  # noqa: F811  # a fixture imported from another test module
     assert (await pair(phone, await new_code(client))).status_code == 201
     assert (await phone.put(PATH, json=Browser(APPLE).subscription)).status_code == 204
     [device] = (await client.get("/api/pairing/devices")).json()
@@ -387,7 +387,7 @@ async def test_removing_a_device_removes_its_subscription(client, phone, service
 
 
 async def test_a_lapsed_device_s_subscription_goes_before_anything_is_sent(
-    client, phone, service, session, tender_pots, watch
+    client, phone, service, session, tender_pots, watch  # noqa: F811  # a fixture imported from another test module
 ):
     assert (await pair(phone, await new_code(client))).status_code == 201
     assert (await phone.put(PATH, json=Browser(APPLE).subscription)).status_code == 204

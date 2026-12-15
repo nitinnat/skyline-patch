@@ -1734,7 +1734,7 @@ export class FarmScene3D implements Surface {
       const gone = before.get(pot.id)
       if (gone && !model.userData.marker) {
         model.add(gone)
-        popMarker(gone)
+        void popMarker(gone)
       }
       return model
     })

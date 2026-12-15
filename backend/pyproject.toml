@@ -22,10 +22,17 @@ dev = [
     "pytest (>=9.2.0,<10.0.0)",
     "pytest-asyncio (>=1.5.0,<2.0.0)",
     "pillow (==13.0.0)",
+    "ruff (==0.17.6)",
+]
+audit = [
+    "pip-audit (==2.10.1)",
 ]
 
 [tool.poetry]
 package-mode = false
+
+[tool.poetry.group.audit]
+optional = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -33,3 +40,15 @@ asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F", "E9", "B", "ASYNC", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]

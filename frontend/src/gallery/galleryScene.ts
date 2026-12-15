@@ -167,7 +167,7 @@ export async function mountCard(canvas: HTMLCanvasElement, entry: Entry, when: D
               slots.forEach((slot, k) => {
                 const marker = slot.getObjectByName('marker')
                 if (marker)
-                  popMarker(marker).then(() => {
+                  void popMarker(marker).then(() => {
                     if (stopped) return
                     const timer = window.setTimeout(() => {
                       timers.delete(timer)

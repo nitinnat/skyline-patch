@@ -23,7 +23,7 @@ ANSWERS = {200: "admitted", 401: "refused"}
 
 
 class Phone:
-    def __init__(self, laptop, phone, session, set_now) -> None:
+    def __init__(self, laptop, phone, session, set_now) -> None:  # noqa: F811  # a fixture imported from another test module
         self.laptop, self.phone, self.session, self.set_now = laptop, phone, session, set_now
         self.now = DEFAULT_NOW
         self.answer = "none"
@@ -72,7 +72,7 @@ def shrunk_lifetimes(monkeypatch):
     monkeypatch.setattr(access, "DEVICE_LIFETIME", LIFE * TICK)
 
 
-async def test_a_paired_device_follows_the_spec(client, phone, session, set_now, shrunk_lifetimes):
+async def test_a_paired_device_follows_the_spec(client, phone, session, set_now, shrunk_lifetimes):  # noqa: F811  # a fixture imported from another test module
     device = Phone(client, phone, session, set_now)
 
     replayed = await follow(whole_requests(load(GRAPH)), device.reset, device.step, device.view)

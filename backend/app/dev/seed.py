@@ -115,7 +115,7 @@ async def main() -> None:
         try:
             await seed(session, get_now())
         except GardenExists as refusal:
-            raise SystemExit(str(refusal))
+            raise SystemExit(str(refusal)) from None
         await session.commit()
     await engine.dispose()
     print("Seeded the demo garden: 2 areas, 6 pots, 7 plants.")

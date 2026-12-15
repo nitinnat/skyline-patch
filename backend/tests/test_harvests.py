@@ -205,7 +205,7 @@ def test_a_young_fruiting_perennial_is_neither_offered_nor_asked_after_a_harvest
             ),
             day,
         )
-        for day, harvest in zip(days, harvests)
+        for day, harvest in zip(days, harvests, strict=True)
     ]
 
     assert set(harvests) == {None}
@@ -273,7 +273,7 @@ async def test_the_lot_never_ends_a_perennial_or_a_plant_the_catalogue_does_not_
     assert await session.scalar(select(func.count()).select_from(Plant).where(Plant.removed_at.is_not(None))) == 0
 
 
-async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(client, session, bed):
+async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(client, session, bed):  # noqa: F811  # a fixture imported from another test module
     assert (await plant_bed(client, bed, "lettuce", w=2, stage="growing")).status_code == 201
     lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
     assert (await harvest(client, lettuce)).json()["finished"] is False
@@ -291,7 +291,7 @@ async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(clie
     ]
 
 
-async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(client, session, bed, monkeypatch):
+async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(client, session, bed, monkeypatch):  # noqa: F811  # a fixture imported from another test module
     assert (await plant_bed(client, bed, "lettuce", stage="growing")).status_code == 201
     lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
 
@@ -305,7 +305,7 @@ async def test_two_harvests_of_the_lot_at_once_end_the_planting_and_count_once(c
     assert await harvests(session) == 1
 
 
-async def test_a_harvest_that_waited_for_the_lot_finds_the_planting_gone_and_counts_nothing(client, session, bed, monkeypatch):
+async def test_a_harvest_that_waited_for_the_lot_finds_the_planting_gone_and_counts_nothing(client, session, bed, monkeypatch):  # noqa: F811  # a fixture imported from another test module
     assert (await plant_bed(client, bed, "lettuce", stage="growing")).status_code == 201
     lettuce = (await bed_of(client, bed))["plantings"][0]["plant_id"]
 

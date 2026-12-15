@@ -1,5 +1,6 @@
 import logging
 from datetime import timedelta
+from functools import partial
 
 import httpx
 import pytest
@@ -131,7 +132,7 @@ async def test_only_the_most_recently_used_answers_are_kept():
 
     for key in range(KEPT + 1):
         lookups.budget.__init__()
-        await lookups.answer(key, DEFAULT_NOW, lambda: ask(key))
+        await lookups.answer(key, DEFAULT_NOW, partial(ask, key))
     await lookups.answer(1, DEFAULT_NOW, lambda: ask(1))
     await lookups.answer(0, DEFAULT_NOW, lambda: ask(0))
 

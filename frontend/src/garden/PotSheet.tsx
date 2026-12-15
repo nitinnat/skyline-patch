@@ -50,7 +50,7 @@ export function NoteField({
   const box = useRef<HTMLDivElement>(null)
   const reveal = () => box.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' })
   useEffect(() => {
-    if (open && reducedMotion()) reveal()
+    if (open && reducedMotion()) box.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [open])
   return (
     <div className="contents">
