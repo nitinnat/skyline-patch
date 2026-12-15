@@ -20,14 +20,15 @@ differs() {
   differences=$((differences + 1))
 }
 
-# One line for each way a service's container is not what `docker compose up -d --build` would make now. The
-# configuration hash is Compose's own, so it also catches a changed .env that the container was never recreated for.
+# One line for each way a service's container is not what `docker compose up -d --build` would make now. Whether
+# `up` would recreate it is Compose's own answer, so it also catches a changed .env that the container was never
+# recreated for.
 container_rules='
   def address: if .HostIp == "" then "0.0.0.0" else .HostIp end;
   .[0] as $c
   | ($c.HostConfig.PortBindings // {}) as $published
   | (select($c.State.Status != "running") | "is \($c.State.Status), not running"),
-    (select($c.Config.Labels["com.docker.compose.config-hash"] != $hash)
+    (select($recreated | index($c.Name | ltrimstr("/")))
       | "was not created from what docker-compose.yml and .env give now (it came from \($c.Config.Labels["com.docker.compose.project.config_files"]))"),
     (select($c.Image != $image) | "does not run the image of the last build" + if $image == "none" then " (there is none)" else "" end),
     (select($service != "postgres") | $c.Mounts[] | select(.Type == "bind") | "mounts \(.Source) from the laptop at \(.Destination)"),
@@ -63,7 +64,15 @@ check_headers() {
 
 target_stack ""
 intended=$(dc config --format json)
-hashes=$(dc config --hash '*')
+# The containers `docker compose up -d` would recreate, from its dry run. `docker compose config --hash` is no
+# substitute: it hashes a service with its env_file unread, where `up` hashes the environment read from .env, so the
+# two never agree on the backend.
+if plan=$(dc --progress json --dry-run up -d --no-build --pull never 2>&1); then
+  recreated=$(jq -Rn '[inputs | fromjson? | select(.text == "Recreate") | .id | ltrimstr("Container ")]' <<<"$plan")
+else
+  differs "docker compose up -d --dry-run failed, so whether it would recreate a container is unknown"
+  recreated=[]
+fi
 
 for service in postgres backend frontend; do
   container=$(service_container "$service")
@@ -77,7 +86,7 @@ for service in postgres backend frontend; do
   while IFS= read -r line; do
     differs "$service $line"
   done < <(docker inspect "$container" | jq -r "$container_rules" \
-    --arg service "$service" --arg image "$image" --arg hash "$(awk -v service="$service" '$1 == service { print $2 }' <<<"$hashes")" \
+    --arg service "$service" --arg image "$image" --argjson recreated "$recreated" \
     --argjson laptop "$laptop_port" --argjson ports "$(jq --arg service "$service" '.services[$service].ports // []' <<<"$intended")")
 done
 

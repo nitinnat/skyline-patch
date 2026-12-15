@@ -1,6 +1,7 @@
 # Development, only when this file is named: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d`.
 # The source is mounted, the backend reloads on change and the frontend is the Vite dev server, published on the
-# laptop only at http://localhost:5190. It is a project of its own with its own database, media and certificates,
+# laptop only at http://127.0.0.1:5190 (open it with `bin/open-game --dev`, never as localhost: a browser would send
+# it the game's cookies). It is a project of its own with its own database, media and certificates,
 # so it runs beside the game and never touches the real garden. It reads no .env, so it holds none of the game's
 # settings or keys. Its containers are `garden-dev-postgres`, `garden-dev-backend` and `garden-dev-frontend`.
 name: garden-dev

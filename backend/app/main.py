@@ -32,7 +32,7 @@ from app.push.router import router as push_router
 from app.push.shelter import keep_watch
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
-from app.schema import SchemaGate, ensure_schema
+from app.schema import ensure_schema
 from app.weather.router import router as weather_router
 
 
@@ -95,7 +95,6 @@ app.state.ingress_secret = None
 app.state.schema_refusal = None
 app.state.sessions = SessionLocal
 app.state.clock = get_now
-app.add_middleware(SchemaGate)
 app.add_middleware(LimitBody)
 app.add_middleware(Admission)
 

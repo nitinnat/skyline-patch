@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { privateUrl } from '../api/laptop'
 import { keys, usePostcards } from '../api/queries'
 import type { Postcard, PostcardKind } from '../api/types'
 import { CameraIcon, CheckIcon, ChevronIcon, CloseIcon, PostcardIcon, SaveIcon } from '../components/icons'
@@ -35,7 +36,7 @@ export function useSavePostcard() {
 // A phone hands the picture to the share sheet, where "Save Image" puts it in Photos; a laptop downloads it. False
 // when the share sheet was put away without saving.
 async function saveToDevice(card: Postcard) {
-  const image = await (await fetch(card.photo_url)).blob()
+  const image = await (await fetch(privateUrl(card.photo_url))).blob()
   const file = new File([image], `${postcardTitle(card.season, card.year).replace(' ', '-').toLowerCase()}-${card.id}.${image.type.split('/')[1]}`, {
     type: image.type,
   })
@@ -85,7 +86,7 @@ function Enlarged({ card, open, onClose }: { card: Postcard | null; open: boolea
           {card && (
             <figure className="grid w-full max-w-5xl justify-items-center gap-4">
               <img
-                src={card.photo_url}
+                src={privateUrl(card.photo_url)}
                 alt={card.caption ?? `The farm, ${postcardTitle(card.season, card.year)}`}
                 className="max-h-[calc(100dvh-12rem)] w-auto max-w-full rounded-[0.35rem] object-contain shadow-[0_2px_4px_rgb(0_0_0/0.18),0_30px_80px_rgb(0_0_0/0.45)]"
               />
@@ -201,7 +202,7 @@ export function PostcardAlbum({ canSnap, snapping, onSnap }: { canSnap: boolean;
                       setEnlarged({ card, open: true })
                     }}
                   >
-                    <img src={card.photo_url} alt="" loading="lazy" className="block aspect-[1500/1068] w-full rounded-[0.25rem] bg-cream" />
+                    <img src={privateUrl(card.photo_url)} alt="" loading="lazy" className="block aspect-[1500/1068] w-full rounded-[0.25rem] bg-cream" />
                   </button>
                   <p className="mt-1.5 px-0.5 text-[0.6875rem] font-extrabold tracking-wide text-ink-soft uppercase">
                     {card.kind === 'season' ? `${card.season} turned` : (card.caption ?? taken(card))}
