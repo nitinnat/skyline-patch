@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { furnitureFiles } from '../test/furniture'
@@ -16,6 +17,12 @@ const meshes = (root: THREE.Object3D) => {
   return found
 }
 const boxOf = (model: THREE.Object3D) => new THREE.Box3().setFromObject(model)
+
+test('every authored furniture file the game ships is one the game draws', () => {
+  const shipped = readdirSync('public/models/furniture').map((file) => file.replace(/\.glb$/, ''))
+
+  expect(new Set(shipped)).toEqual(FURNITURE)
+})
 
 test.each([...FURNITURE])('the %s is drawn from its authored file, standing on its own tiles', async (key) => {
   serveModels('models/furniture/')
