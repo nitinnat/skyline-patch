@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { bridge } from './bridge'
+import { clearOfHud } from './hudClear'
 
 const SHOWN_MS = 2800
 const LEAVE_MS = 300
@@ -36,7 +37,7 @@ export function WorldLabel({
         const half = node.offsetWidth / 2
         const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-bottom')) || 0
         const left = Math.min(Math.max(x, half + EDGE), window.innerWidth - half - EDGE)
-        const bottom = Math.max(y, hud + node.offsetHeight + EDGE)
+        const bottom = clearOfHud(left, Math.max(y, hud + node.offsetHeight + EDGE), node.offsetWidth, node.offsetHeight, EDGE)
         node.style.transform = `translate3d(${left}px, ${bottom}px, 0) translate(-50%, -100%)`
         node.style.visibility = 'visible'
       }),

@@ -517,6 +517,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {pillShown && (
         <button
           ref={pill}
+          data-hint-clear
           type="button"
           aria-expanded={false}
           aria-label={open ? `Today, ${count(open, 'job')}` : 'Today, all done'}
