@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, Row, Select, and_, delete, func, literal, or_, select, update
+from sqlalchemy import ColumnElement, Row, Select, and_, delete, func, literal, or_, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -40,6 +40,7 @@ LOGGED = "Logged."
 PAID_EARLIER = "Logged. This quest paid its coins earlier."
 # By how many quests the undo reopened: none, one, or more.
 UNDONE = ("Undone.", "Undone. The quest is open again.", "Undone. The quests are open again.")
+NOTE_KEPT = " Your note is kept."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."
 WATERED_ON = "Logged as watered {}."
@@ -168,7 +169,10 @@ async def water_pot(
     if duplicate is not None:
         logger.info("[water] pot=%s answer=%s duplicate_of=%s", pot_id, body.answer, duplicate)
         coins, xp = (await session.execute(balance)).one()
-        return ActionOut(log_id=duplicate, coins_earned=0, coins=coins, xp_earned=0, xp=xp, message=LOGGED)
+        return ActionOut(
+            log_id=duplicate, can_undo=await can_undo(session, garden, duplicate, now), coins_earned=0, coins=coins,
+            xp_earned=0, xp=xp, message=LOGGED,
+        )
     # An open Water quest pays even after a Rest marker appeared later the same day; see `sync_quests`.
     quest = await session.scalar(
         select(Quest)
@@ -198,7 +202,10 @@ async def water_pot(
         session, garden, now, at, {"interval_factor": factor} if nudged != factor else {},
         pot_id=pot_id, quest_id=quest and quest.id, action=LogAction(body.answer), note=body.note,
     )
-    result = ActionOut(log_id=log_id, coins_earned=earned, coins=coins, xp_earned=earned, xp=xp, message=message)
+    result = ActionOut(
+        log_id=log_id, can_undo=await can_undo(session, garden, log_id, now), coins_earned=earned, coins=coins,
+        xp_earned=earned, xp=xp, message=message,
+    )
     logger.info(
         "[water] pot=%s answer=%s on=%s quest=%s coins=%s xp=%s level=%s factor=%.2f",
         pot_id, body.answer, on, quest and quest.id, earned, earned, result.level, nudged,
@@ -331,7 +338,8 @@ async def answer_quest(
     else:
         message = PAID_FOR_ANSWER.get(body.answer, PAID)
     result = ActionOut(
-        log_id=log_id, coins_earned=earned, coins=coins, xp_earned=earned, xp=xp, message=message.format(earned)
+        log_id=log_id, can_undo=await can_undo(session, garden, log_id, now), coins_earned=earned, coins=coins,
+        xp_earned=earned, xp=xp, message=message.format(earned),
     )
     logger.info(
         "[complete] quest=%s kind=%s answer=%s pot=%s plant=%s coins=%s xp=%s level=%s",
@@ -345,9 +353,11 @@ Later = aliased(CareLog)
 
 def superseded() -> ColumnElement[bool]:
     """A later entry of the same pot about the same fact, an answer or a cover put on by hand: undoing the earlier
-    one would put back what the later one replaced."""
+    one would put back what the later one replaced. Later by when the care was done, so a watering logged now for an
+    earlier day, which replaces no pot fact, does not stand in front of today's."""
     same = or_(*(and_(CareLog.action.in_(fact), Later.action.in_(fact)) for fact in FACTS))
-    return select(Later.id).where(Later.pot_id == CareLog.pot_id, Later.id > CareLog.id, same).exists()
+    later = tuple_(Later.created_at, Later.id) > tuple_(CareLog.created_at, CareLog.id)
+    return select(Later.id).where(Later.pot_id == CareLog.pot_id, later, same).exists()
 
 
 def day_start(garden: Garden, now: datetime) -> datetime:
@@ -355,12 +365,29 @@ def day_start(garden: Garden, now: datetime) -> datetime:
     return datetime.combine(now.astimezone(zone).date(), time(), zone)
 
 
+def undoable(garden: Garden, now: datetime) -> ColumnElement[bool]:
+    """Whether `undo_answers` would take back a care log row now, with its `AnswerUndo` outer-joined."""
+    return func.coalesce(
+        and_(AnswerUndo.answered_at >= day_start(garden, now), AnswerUndo.undone_at.is_(None), ~superseded()), False
+    )
+
+
+async def can_undo(session: AsyncSession, garden: Garden, log_id: int, now: datetime) -> bool:
+    return await session.scalar(
+        select(undoable(garden, now))
+        .select_from(CareLog)
+        .outerjoin(AnswerUndo, AnswerUndo.log_id == CareLog.id)
+        .where(CareLog.id == log_id)
+    )
+
+
 async def undo_answers(session: AsyncSession, garden: Garden, log_ids: Sequence[int], now: datetime) -> UndoOut:
     """Takes back answers given today, all of them or none: each care log row goes, its quest opens again, and the
     pot or plant gets back what the answer replaced. The coins and experience stay, and the quest stays paid, so
     answering it again earns nothing. The pots are locked first, as every answer does, so an undo and an answer to
     the same pot run one after the other, and a second undo finds the first one's mark. Then the plants and the
-    quests, in the global lock order, and no garden row: the coins are not touched."""
+    quests, in the global lock order, and no garden row: the coins are not touched. An answer's typed note stays,
+    as a note of its own."""
     wanted = CareLog.garden_id == garden.id, CareLog.id.in_(log_ids)
     pot_ids = set(await session.scalars(select(CareLog.pot_id).where(*wanted, CareLog.pot_id.is_not(None))))
     await lock_pots(session, list(pot_ids))
@@ -412,12 +439,14 @@ async def undo_answers(session: AsyncSession, garden: Garden, log_ids: Sequence[
                 update(Plant).where(Plant.id == log.plant_id).values(last_looked_on=undo.last_looked_on)
             )
         undo.undone_at = now
-    await session.execute(delete(CareLog).where(CareLog.id.in_(log_ids)))
+    noted = [log_id for log_id in log_ids if logs[log_id].note]
+    await session.execute(update(CareLog).where(CareLog.id.in_(noted)).values(action=LogAction.noted, quest_id=None))
+    await session.execute(delete(CareLog).where(CareLog.id.in_(log_ids), CareLog.id.not_in(noted)))
     logger.info(
-        "[undo] logs=%s pots=%s quests=%s day=%s",
-        list(log_ids), sorted({log.pot_id for log in logs.values()}), sorted(quests), today,
+        "[undo] logs=%s pots=%s quests=%s day=%s notes_kept=%s",
+        list(log_ids), sorted({log.pot_id for log in logs.values()}), sorted(quests), today, noted,
     )
-    return UndoOut(log_ids=list(log_ids), message=UNDONE[min(len(quests), 2)])
+    return UndoOut(log_ids=list(log_ids), message=UNDONE[min(len(quests), 2)] + (NOTE_KEPT if noted else ""))
 
 
 async def add_pot_photo(
@@ -451,7 +480,7 @@ async def pot_history(
             (literal(f"{MEDIA_URL}/") + CareLog.photo_path).label("photo_url"),
             Plant.name.label("plant_name"),
             CareLog.created_at,
-            func.coalesce(and_(AnswerUndo.answered_at >= day_start(garden, now), ~superseded()), False).label("can_undo"),
+            undoable(garden, now).label("can_undo"),
             CareProfile.category,
             CareProfile.catalogue_key,
         )

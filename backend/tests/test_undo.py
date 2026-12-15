@@ -6,8 +6,9 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select, update
 
-from app.models import AnswerUndo, CareLog, Garden, LogAction, Plant, Pot, Quest
-from app.quests import actions
+from app.garden import router as garden_router
+from app.models import AnswerUndo, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind
+from app.quests import actions, sync
 from tests.conftest import DEFAULT_NOW, add_log
 from tests.test_actions import complete, notice, open_quest, planted_days_ago, todays_look_in, water
 from tests.test_races import Held, in_order, todays_waters, water_all
@@ -91,7 +92,7 @@ async def looking_in(client, session, set_weather):
 async def looking_in_again(client, session, set_weather):
     await session.execute(update(Plant).values(last_looked_on=DEFAULT_NOW.date() - timedelta(days=9)))
     await session.commit()
-    return complete(client, (await open_quest(client, "look_in"))["id"], "something_off", note="yellow leaves")
+    return complete(client, (await open_quest(client, "look_in"))["id"], "something_off")
 
 
 ANSWERS = [
@@ -363,7 +364,7 @@ async def test_an_undo_logs_one_line(client, session, plant, caplog):
         await undo(client, answered["log_id"])
 
     assert [record.getMessage() for record in caplog.records if record.name == "app.quests.actions"] == [
-        "[undo] logs=[1] pots=[1] quests=[1] day=2026-01-15"
+        "[undo] logs=[1] pots=[1] quests=[1] day=2026-01-15 notes_kept=[]"
     ]
 
 
@@ -450,3 +451,142 @@ async def test_watering_them_all_while_one_pot_is_undone_pays_each_quest_once_an
     assert [row["pot_id"] for row in every.json()["answered"]] == [tender_pots[0], tender_pots[2]]
     assert await balance(session) == (30, 30)
     assert [q["pot_id"] for q in await todays_waters(client) if q["status"] == "open"] == [tender_pots[1]]
+
+
+async def test_an_undone_answer_keeps_its_typed_note_as_a_note(client, session, plant):
+    answered = (await complete(client, (await open_quest(client, "look_in"))["id"], "something_off", note="yellow leaves")).json()
+
+    r = await undo(client, answered["log_id"])
+
+    assert r.json()["message"] == "Undone. The quest is open again. Your note is kept."
+    [entry] = (await client.get("/api/pots/1/history")).json()
+    assert (entry["id"], entry["action"], entry["note"], entry["can_undo"]) == (
+        answered["log_id"], "noted", "yellow leaves", False,
+    )
+    assert (await open_quest(client, "look_in"))["reward_coins"] == 0
+    assert (await undo(client, answered["log_id"])).json()["detail"] == "That was already undone."
+
+
+async def test_an_answer_says_whether_its_entry_can_be_undone(client, session, pot, plant):
+    await client.get("/api/today")
+    await add_log(session, pot, LogAction.watered, timedelta(seconds=5))
+
+    by_hand = (await water(client)).json()
+    assert (by_hand["log_id"], by_hand["can_undo"]) == (1, False)
+    assert (await undo(client, by_hand["log_id"])).status_code == 409
+
+    answered = (await complete(client, (await open_quest(client, "look_in"))["id"], "looks_good")).json()
+    assert answered["can_undo"] is True
+
+
+async def test_a_watering_logged_for_yesterday_does_not_block_undoing_todays(client, session, plant, set_now):
+    await planted_days_ago(session, 10)
+    await client.get("/api/today")
+    today = (await water(client, "soil_wet")).json()
+    set_now(DEFAULT_NOW + timedelta(minutes=5))
+
+    yesterday = (await water(client, on="2026-01-14")).json()
+
+    assert (today["can_undo"], yesterday["can_undo"]) == (True, False)
+    assert (await undo(client, yesterday["log_id"])).status_code == 409
+    assert (await undo(client, today["log_id"])).status_code == 200
+    assert await session.scalar(select(Pot.interval_factor)) == 1.0
+    assert (await undo(client, yesterday["log_id"])).status_code == 200
+
+
+async def test_a_retargeted_look_in_pays_for_its_new_plant(client, session, plant, other_pot):
+    await client.post(f"/api/pots/{other_pot.id}/plants", json={"name": "mint", "stage": "growing"})
+    look = await open_quest(client, "look_in")
+    answered = (await complete(client, look["id"], "looks_good")).json()
+    await undo(client, answered["log_id"])
+
+    await client.delete(f"/api/plants/{plant.id}", params={"reason": "removed"})
+    moved = await open_quest(client, "look_in")
+    again = (await complete(client, moved["id"], "looks_good")).json()
+
+    assert (moved["id"], moved["plant_id"], moved["reward_coins"]) == (look["id"], 2, 5)
+    assert again["coins_earned"] == 5
+    assert await balance(session) == (10, 10)
+
+
+async def test_a_retargeted_pot_quest_stays_paid(client, session, pot, plant, frosty_http):
+    await client.post(f"/api/pots/{pot.id}/plants", json={"name": "mystery cutting", "stage": "growing"})
+    protect = await open_quest(client, "protect")
+    answered = (await complete(client, protect["id"], "done")).json()
+    await undo(client, answered["log_id"])
+
+    await client.delete(f"/api/plants/{plant.id}", params={"reason": "died"})
+    moved = await open_quest(client, "protect")
+    again = (await complete(client, moved["id"], "done")).json()
+
+    assert (moved["id"], moved["plant_id"], moved["reward_coins"]) == (protect["id"], 2, 0)
+    assert again["coins_earned"] == 0
+    assert await balance(session) == (15, 15)
+
+
+async def test_the_wrap_up_counts_what_a_reworded_quest_paid(client, session, plant):
+    await client.get("/api/today")
+    await session.execute(update(Quest).where(Quest.kind == QuestKind.water).values(reward_coins=7))
+    await session.commit()
+    answered = (await water(client)).json()
+    await undo(client, answered["log_id"])
+    await session.execute(update(Quest).where(Quest.kind == QuestKind.water).values(reason="the morning's wording"))
+    await session.commit()
+
+    await client.get("/api/today")
+
+    assert answered["coins_earned"] == 7
+    assert await session.scalar(select(Quest.reason).where(Quest.kind == QuestKind.water)) != "the morning's wording"
+    assert (await client.get("/api/wrap-up")).json()["coins_earned"] == 7
+
+
+# A sync that read its facts before an undo committed writes from them; the next read puts it right.
+
+
+async def test_a_sync_that_read_before_an_undo_withdraws_the_reopened_protect_until_the_next_read(
+    client, session, plant, frosty_http, monkeypatch
+):
+    protect = await open_quest(client, "protect")
+    answered = (await complete(client, protect["id"], "done")).json()
+
+    stale, undone = await in_order(
+        session, Held(monkeypatch, "lock_quest_writes", sync), client.get("/api/today"), undo(client, answered["log_id"])
+    )
+
+    assert (stale.status_code, undone.status_code) == (200, 200)
+    assert [q["status"] for q in stale.json()["quests"] if q["id"] == protect["id"]] in ([], ["expired"])
+    reopened = await open_quest(client, "protect")
+    assert (reopened["id"], reopened["reward_coins"]) == (protect["id"], 0)
+    assert await session.scalar(select(Pot.sheltered)) is False
+    assert (await complete(client, protect["id"], "done")).json()["coins_earned"] == 0
+    assert await balance(session) == (15, 15)
+
+
+async def test_an_undo_sent_while_its_pot_is_removed_is_refused(client, session, plant, monkeypatch):
+    await client.get("/api/today")
+    answered = (await water(client)).json()
+
+    removed, undone = await in_order(
+        session, Held(monkeypatch, "lock_pot", garden_router), client.delete("/api/pots/1"), undo(client, answered["log_id"])
+    )
+
+    assert (removed.status_code, undone.status_code) == (204, 409)
+    assert undone.json()["detail"] == "This pot has been removed."
+    assert await session.scalar(select(func.count()).select_from(CareLog)) == 1
+
+
+async def test_a_pot_removed_while_its_answer_is_undone_leaves_the_quest_expired_and_paid(
+    client, session, plant, monkeypatch
+):
+    await client.get("/api/today")
+    answered = (await water(client)).json()
+
+    undone, removed = await in_order(
+        session, Held(monkeypatch, "lock_pots", actions), undo(client, answered["log_id"]), client.delete("/api/pots/1")
+    )
+
+    assert (undone.status_code, removed.status_code) == (200, 204)
+    assert list(await session.execute(select(Quest.status, Quest.paid).where(Quest.kind == QuestKind.water))) == [
+        ("expired", True)
+    ]
+    assert await balance(session) == (10, 10)

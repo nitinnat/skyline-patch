@@ -13,7 +13,7 @@ The life of a quest row and the coins it pays: `sync_quests` in `backend/app/que
   - `Buy` is one `UPDATE` that lowers the balance only where it covers the price. A balance that is too low is refused without waiting. Otherwise the statement waits for the garden row and checks the balance it finds there.
 - The coins: the committed balance, how often each row has paid (`quests.paid` in the database, which an undo leaves set), and how many purchases have committed.
 
-Four configs check it:
+Five configs check it:
 
 | Config | Checks | Distinct states |
 |---|---|---|
@@ -21,8 +21,9 @@ Four configs check it:
 | `Quests.steady.cfg` | one request at a time, a Look in quest, which is never withdrawn | 724 |
 | `Quests.race.cfg` | two requests at once, both kinds, without undo | 90,535 |
 | `Quests.undo.cfg` | two requests at once on a Protect quest, with undo | 18,786 |
+| `Quests.race.undo.cfg` | two requests at once, both kinds, with undo, over one day | 32,080 |
 
-`Undos = FALSE` leaves undo out of `Quests.race.cfg`. With it, two slots and two requests reach 1,696,964 states, which pass, in thirteen minutes rather than one.
+`Undos = FALSE` leaves undo out of `Quests.race.cfg`. With it, two slots and two requests reach 1,696,964 states, which pass, in thirteen minutes rather than one. `Quests.race.undo.cfg` checks the same with undo over a single day (`MaxDay = 1`), so an undo of one quest beside an answer or undo of the other is still checked, in seconds.
 
 Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then finds two buys that both pass the balance check, in five steps, and `NoOverspend` fails. That is the race the locks prevent.
 

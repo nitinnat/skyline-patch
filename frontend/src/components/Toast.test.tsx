@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Toast } from './Toast'
@@ -99,4 +99,48 @@ test('a done toast keeps the success check', () => {
 
   expect(done).not.toHaveAttribute('data-failed')
   expect(done.querySelector('path')).toHaveAttribute('d', 'M5 12.5l4.5 4.5L19 7.5')
+})
+
+test('Undo is the first stop of a Tab pressed after the answer’s button went, and the toast waits while it is focused or hovered', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+  const onDone = vi.fn()
+  render(
+    <>
+      <button type="button">Watered</button>
+      <Toast message="Nice work. +10 coins." coins={10} onUndo={() => {}} onDone={onDone} />
+    </>,
+  )
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const undo = screen.getByRole('button', { name: 'Undo' })
+  expect(document.activeElement).toBe(document.body)
+
+  await user.tab()
+  expect(undo).toHaveFocus()
+  act(() => vi.advanceTimersByTime(10_000))
+  expect(onDone).not.toHaveBeenCalled()
+
+  await user.hover(undo)
+  act(() => undo.blur())
+  act(() => vi.advanceTimersByTime(10_000))
+  expect(onDone).not.toHaveBeenCalled()
+
+  await user.unhover(undo)
+  act(() => vi.advanceTimersByTime(6000))
+  expect(onDone).toHaveBeenCalledOnce()
+  vi.useRealTimers()
+})
+
+test('a Tab from a control that is still there moves on as usual', async () => {
+  render(
+    <>
+      <button type="button">Watered</button>
+      <button type="button">Soil still wet</button>
+      <Toast message="Nice work. +10 coins." coins={10} onUndo={() => {}} onDone={() => {}} />
+    </>,
+  )
+  screen.getByRole('button', { name: 'Watered' }).focus()
+
+  await userEvent.tab()
+
+  expect(screen.getByRole('button', { name: 'Soil still wet' })).toHaveFocus()
 })

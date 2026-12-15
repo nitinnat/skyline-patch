@@ -488,7 +488,7 @@ BEFORE_UNDO = next(
 )
 
 
-def test_the_undo_migration_marks_done_quests_paid_and_refuses_to_downgrade_while_a_paid_quest_is_open(scratch_database):
+def test_the_undo_migration_marks_done_quests_paid_and_refuses_to_downgrade_while_a_paid_quest_is_not_done(scratch_database):
     stage_one_garden()
     assert alembic("upgrade", BEFORE_UNDO).returncode == 0
     sql(
@@ -502,13 +502,15 @@ def test_the_undo_migration_marks_done_quests_paid_and_refuses_to_downgrade_whil
 
     assert sql("SELECT status, paid FROM quests ORDER BY id") == [("done", True), ("open", False), ("expired", False)]
     assert sql("SELECT count(*) FROM answer_undos") == [(0,)]
-    sql("UPDATE quests SET paid = true WHERE status = 'open'")
+    sql("UPDATE quests SET paid = true WHERE status <> 'done'")
     head = sql(VERSION)
 
     refused = alembic("downgrade", BEFORE_UNDO)
 
-    assert refused.returncode != 0 and "1 quests are open again after an undo" in refused.stderr
+    assert refused.returncode != 0 and "2 quests were reopened by an undo" in refused.stderr
     assert sql(VERSION) == head
     sql("UPDATE quests SET status = 'done' WHERE status = 'open'")
+    assert "1 quests were reopened by an undo" in alembic("downgrade", BEFORE_UNDO).stderr
+    sql("UPDATE quests SET paid = false WHERE status = 'expired'")
     assert alembic("downgrade", BEFORE_UNDO).returncode == 0
     assert sql(VERSION) == [(BEFORE_UNDO,)]

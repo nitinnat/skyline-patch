@@ -997,6 +997,39 @@ test('sheltering them all is undone as one from its toast', async () => {
   expect(await today.findByRole('button', { name: 'Sheltered them all' })).toBeEnabled()
 })
 
+test('a toast offers Undo only for the entries the garden would take back', async () => {
+  const { today: served } = frostNight()
+  const protects = served.quests.filter(({ kind }) => kind === 'protect')
+  server.use(
+    http.post('/api/pots/:id/water', () => HttpResponse.json({ ...demoAction, coins_earned: 0, can_undo: false, message: 'Logged.' })),
+    http.post('/api/quests/protect/answer-all', () =>
+      HttpResponse.json({
+        ...demoAction,
+        message: 'Nice work. +15 coins.',
+        answered: protects.map(({ id, pot_id }, index) => ({
+          quest_id: id,
+          pot_id,
+          result: { ...demoAction, log_id: 20 + index, can_undo: index > 0 },
+        })),
+      }),
+    ),
+  )
+  const undone = serveUndo()
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+  expect(await screen.findByText('Logged.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+  const today = await openToday(user)
+  await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  await waitFor(() => expect(undone).toHaveBeenCalledExactlyOnceWith({ log_ids: [21] }))
+})
+
 test('sheltering a card of wind and frost answers every pot in it with one request', async () => {
   const { today: served } = windAndFrost()
   const posted = vi.fn()

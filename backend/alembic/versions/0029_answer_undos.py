@@ -5,15 +5,15 @@ Revises: 0028
 Create Date: 2026-12-15 12:00:00
 
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
 revision: str = '0029'
-down_revision: Union[str, Sequence[str], None] = '0028'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = '0028'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -34,10 +34,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    reopened = op.get_bind().execute(sa.text("SELECT count(*) FROM quests WHERE paid AND status = 'open'")).scalar_one()
+    # A paid quest that is not done was reopened by an undo, and may since have been withdrawn by a sync, which can
+    # open it again the same day.
+    reopened = op.get_bind().execute(sa.text("SELECT count(*) FROM quests WHERE paid AND status <> 'done'")).scalar_one()
     if reopened:
         raise RuntimeError(
-            f"Refusing to downgrade: {reopened} quests are open again after an undo and have paid, and would pay again. "
+            f"Refusing to downgrade: {reopened} quests were reopened by an undo and have paid, and would pay again. "
             "Nothing was changed."
         )
     op.drop_table('answer_undos')

@@ -142,7 +142,7 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
       buzz(10)
     },
     onSuccess: (result, { answer, from, kind }) => {
-      rewarded(result, [result.log_id], [potId], from, events, dip, () =>
+      rewarded(result, result.can_undo ? [result.log_id] : [], [potId], from, events, dip, () =>
         bridge.emit('quest-answered', { potId, kind, care: answer.care }),
       )
       onLogged?.(result.log_id)
@@ -177,7 +177,7 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
     },
     onSuccess: (result, { from }) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
-      const logIds = result.answered.map(({ result }) => result.log_id)
+      const logIds = result.answered.filter(({ result }) => result.can_undo).map(({ result }) => result.log_id)
       rewarded(result, logIds, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
       return Promise.all([
         invalidateCoinsAndQuests(client),

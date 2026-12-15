@@ -12,7 +12,9 @@ const GAP = 8
 // A toast drops in below the HUD. Beside a sheet open at the side it is centred over the farm left uncovered, and when a
 // phone sheet reaches up into its place it shows at the foot of the screen instead, never over the sheet's title or
 // Close. A failure shows its own mark, never the success check. A toast that can be undone stays longer and carries
-// the one thing in it that takes a press; the press undoes it and the toast goes at once, so it is pressed once.
+// the one thing in it that takes a press; the press undoes it and the toast goes at once, so it is pressed once. It
+// waits while Undo is hovered or focused, and a Tab pressed after the answer's button went takes focus to Undo first,
+// since the toast lies outside the sheet the answer came from.
 export function Toast({
   message,
   coins,
@@ -30,13 +32,32 @@ export function Toast({
 }) {
   const [leaving, setLeaving] = useState(false)
   const [low, setLow] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const node = useRef<HTMLParagraphElement>(null)
+  const undo = useRef<HTMLButtonElement>(null)
   const spoken = useLiveBeat()
-  const shown = onUndo ? UNDO_MS : SHOWN_MS
+  const undoable = !!onUndo
+  const shown = undoable ? UNDO_MS : SHOWN_MS
+  const held = hovered || focused
   useEffect(() => {
+    if (held) {
+      setLeaving(false)
+      return
+    }
     const timers = [setTimeout(() => setLeaving(true), shown - LEAVE_MS), setTimeout(onDone, shown)]
     return () => timers.forEach(clearTimeout)
-  }, [onDone, shown])
+  }, [onDone, shown, held])
+  useEffect(() => {
+    if (!undoable) return
+    const reach = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || document.activeElement !== document.body) return
+      event.preventDefault()
+      undo.current?.focus()
+    }
+    document.addEventListener('keydown', reach, true)
+    return () => document.removeEventListener('keydown', reach, true)
+  }, [undoable])
   useLayoutEffect(() => {
     const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-bottom')) || 0
     setLow(!!cover && window.innerHeight - cover.bottom < hud + 2 * GAP + (node.current?.offsetHeight ?? 0))
@@ -75,7 +96,12 @@ export function Toast({
       <span aria-hidden={spoken ? undefined : true}>{message}</span>
       {onUndo && (
         <button
+          ref={undo}
           type="button"
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           className="pressable pointer-events-auto relative min-h-9 shrink-0 rounded-full bg-ink/[0.07] px-3.5 text-sm font-extrabold text-ink after:absolute after:-inset-2 hover:bg-ink/12"
           onClick={() => {
             onUndo()
