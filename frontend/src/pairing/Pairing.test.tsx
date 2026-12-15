@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { Access } from '../api/types'
 import App from '../App'
 import { demoCode, demoGarden, server } from '../test/handlers'
@@ -11,6 +11,8 @@ import { demoCode, demoGarden, server } from '../test/handlers'
 vi.mock('../farm/FarmScene3D', () => ({ startFarm: () => () => {} }))
 vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('../setup/HeroPreview', () => ({ HeroPreview: () => null }))
+
+afterEach(() => window.localStorage.clear())
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -360,11 +362,18 @@ test('a link from bin/open-game opens the garden, without the other screen passi
   const state = serveLaptop('none')
   const sent: unknown[] = []
   const shown: boolean[] = []
+  const keys: (string | null)[] = []
+  const key = 'k'.repeat(43)
   server.use(
     http.post('/api/pairing/laptop', async ({ request }) => {
       sent.push(await request.json())
+      keys.push(request.headers.get('X-Garden-Laptop'))
       state.access = 'local'
-      return HttpResponse.json({ access: 'local' }, { status: 201 })
+      return HttpResponse.json({ access: 'local', key }, { status: 201 })
+    }),
+    http.get('/api/garden', ({ request }) => {
+      keys.push(request.headers.get('X-Garden-Laptop'))
+      return HttpResponse.json(demoGarden)
     }),
   )
   const token = 'b'.repeat(43)
@@ -380,6 +389,33 @@ test('a link from bin/open-game opens the garden, without the other screen passi
   expect(sent).toEqual([{ token }])
   expect(window.location.hash).toBe('')
   expect(shown).not.toContain(true)
+  expect(keys[0]).toBeNull()
+  expect(new Set(keys.slice(1))).toEqual(new Set([key]))
+  expect(window.localStorage.getItem('garden.laptop-key')).toBe(key)
+})
+
+test('a browser that already has the laptop\'s rights keeps its key when it opens another link', async () => {
+  serveLaptop('local')
+  window.localStorage.setItem('garden.laptop-key', 'kept')
+  server.use(http.post('/api/pairing/laptop', () => HttpResponse.json({ access: 'local' }, { status: 201 })))
+  window.history.replaceState(null, '', `/#laptop=${'b'.repeat(43)}`)
+  renderApp()
+
+  expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
+  expect(window.localStorage.getItem('garden.laptop-key')).toBe('kept')
+})
+
+test("on the laptop the QR code and the certificate downloads carry the page's pass, which no header-less fetch could replace", async () => {
+  server.use(http.get('/api/pairing', () => HttpResponse.json({ access: 'local', on_laptop: true, read_pass: '99.abc' })))
+  const user = renderApp('/setup')
+  const sheet = await openSetup(user)
+
+  expect(within(sheet).getByRole('link', { name: /iPhone or iPad profile/ })).toHaveAttribute(
+    'href',
+    '/api/pairing/ca.mobileconfig?pass=99.abc',
+  )
+  await user.click(within(sheet).getByRole('link', { name: /Android certificate/ }))
+  expect(within(sheet).getByRole('link', { name: /Android certificate/ })).toHaveAttribute('href', '/api/pairing/ca.crt?pass=99.abc')
 })
 
 test('a link that was used or has expired says so, and the address is wiped all the same', async () => {

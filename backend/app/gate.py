@@ -1,5 +1,6 @@
 import asyncio
 import re
+from dataclasses import dataclass, field
 
 from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -11,13 +12,17 @@ from app.models import LaptopBrowser, PairedDevice
 from app.pairing.access import (
     COOKIE,
     INGRESS_HEADER,
-    LAPTOP_COOKIE,
+    KEY_HEADER,
+    READ_PARAM,
     SEEN_EVERY,
     Access,
     Device,
     allowed_host,
     cross_site,
     from_laptop,
+    holds_key,
+    holds_read_pass,
+    laptop_cookie,
     paired_device,
     set_device_cookie,
 )
@@ -28,6 +33,7 @@ OPEN = ("/api/pairing", "/api/health")
 PAIRING = "/api/pairing"
 # Fetched by an <img> or a download link, which cannot add a header; read-only, and laptop-only where not public.
 PLAIN_GETS = {"/api/health", "/api/pairing/phone.svg", "/api/pairing/ca.crt", "/api/pairing/ca.mobileconfig"}
+MEDIA = "/media/"
 # The game's own fetches send this header. A page on another site cannot add it without a CORS preflight, which
 # nothing here answers, and a link or form cannot add it at all, so no navigation can trigger a write or a sync.
 REQUEST_HEADER = "x-garden-request"
@@ -50,7 +56,8 @@ class Admission:
     """Decides who is asking before any route runs or any body is read: the laptop, a paired device, or nobody.
     Refuses unknown hosts, anything another site sends, and private paths for nobody. Private answers are never
     cached, so a removed phone cannot show them again. Arriving on the laptop's listener is not being the laptop:
-    that takes the cookie of a browser opened with bin/open-game as well."""
+    that takes the cookie of a browser opened with bin/open-game as well, and with it the key that browser's page
+    keeps for this origin alone, since the cookie by itself reaches every other port of the host."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -70,11 +77,16 @@ class Admission:
             return await refuse(scope, receive, send, 403, "Requests must come from the game.")
         if path in PLAIN_GETS and scope["method"] not in ("GET", "HEAD"):
             return await refuse(scope, receive, send, 405, "Method not allowed.")
-        access = await device_access(request, on_laptop)
-        scope.setdefault("state", {}).update(access=access, on_laptop=on_laptop)
-        refused = [name for name in sent_cookies(on_laptop) if name in request.cookies]
-        if access is Access.none and refused:
-            send = forgetting(send, refused)
+        # While the database and the code disagree, every request gets a 503 with the two revisions instead of a
+        # 500 from whichever query first trips over the difference. Looking a cookie up is such a query, so this
+        # comes before it, and after the checks above, so an unknown host or another site learns nothing from it.
+        if state.schema_refusal:
+            return await refuse(scope, receive, send, 503, state.schema_refusal)
+        asking = await device_access(request, on_laptop)
+        access = asking.access
+        scope.setdefault("state", {}).update(access=access, on_laptop=on_laptop, browser=asking.browser)
+        if access is Access.none and asking.unknown:
+            send = forgetting(send, asking.unknown)
         if path.startswith(PRIVATE) and not path.startswith(OPEN) and access is Access.none:
             return await refuse(scope, receive, send, 401, "Pair this device first.")
         if not path.startswith(PRIVATE):
@@ -88,16 +100,18 @@ class Admission:
         await self.app(scope, receive, private)
 
 
-def sent_cookies(on_laptop: bool) -> dict[str, tuple[type[Device], Access]]:
+def sent_cookies(request: Request, on_laptop: bool) -> dict[str, tuple[type[Device], Access]]:
     """The cookies that count on a listener, the laptop's first. The laptop's cookie is not even read on the
     network's listener, and a phone's never gives more than a phone's rights."""
-    laptop = {LAPTOP_COOKIE: (LaptopBrowser, Access.local)} if on_laptop else {}
+    laptop = {laptop_cookie(request.headers["host"]): (LaptopBrowser, Access.local)} if on_laptop else {}
     return laptop | {COOKIE: (PairedDevice, Access.paired)}
 
 
 def forgetting(send: Send, cookies: list[str]) -> Send:
     """A refused device's 401 deletes its cookie, so the browser stops sending a token that will not be let in.
-    Only the 401: a pairing answers 201 and sets the new cookie, which a deletion after it would undo."""
+    Only the 401: a pairing answers 201 and sets the new cookie, which a deletion after it would undo. Only a
+    cookie of this stack's own that names no device: another stack's cookie is never touched, and a laptop cookie
+    that came without its key stays, since the owner's own browser sends it that way with every <img>."""
     deleted = Response()
     for name in cookies:
         set_device_cookie(deleted, "", 0, name)
@@ -111,25 +125,51 @@ def forgetting(send: Send, cookies: list[str]) -> Send:
     return send_forgetting
 
 
-async def device_access(request: Request, on_laptop: bool) -> Access:
-    cookies = request.cookies
-    sent = [(cookies[name], *known) for name, known in sent_cookies(on_laptop).items() if name in cookies]
+@dataclass
+class Asking:
+    """Who a request is from: its access, the laptop browser that gave it, and the cookies it sent that name no
+    device."""
+
+    access: Access = Access.none
+    browser: LaptopBrowser | None = None
+    unknown: list[str] = field(default_factory=list)
+
+
+def proves_origin(request: Request, browser: LaptopBrowser) -> bool:
+    """A laptop cookie counts only with proof that the request comes from the game's own page: the key in its
+    header, or on a read that cannot carry a header, a pass in the URL that the page was given for a while."""
+    key = request.headers.get(KEY_HEADER)
+    if key is not None:
+        return holds_key(browser, key)
+    path = request.scope["path"]
+    return (request.method in ("GET", "HEAD") and (path.startswith(MEDIA) or path in PLAIN_GETS)
+            and holds_read_pass(browser, request.query_params.get(READ_PARAM, ""), request.app.state.clock()))
+
+
+async def device_access(request: Request, on_laptop: bool) -> Asking:
+    cookies, asking = request.cookies, Asking()
+    sent = [(name, *known) for name, known in sent_cookies(request, on_laptop).items() if name in cookies]
     if not sent:
-        return Access.none
+        return asking
     now = request.app.state.clock()
     async with request.app.state.sessions() as session:
-        for token, kind, access in sent:
-            device = await paired_device(session, kind, token, now)
+        for name, kind, access in sent:
+            device = await paired_device(session, kind, cookies[name], now)
             if device is None:
+                asking.unknown.append(name)
+                continue
+            if kind is LaptopBrowser and not proves_origin(request, device):
                 continue
             if now - device.last_seen >= SEEN_EVERY:
                 # The laptop may remove the device after the read: the update then matches no row, and it is refused.
                 seen = await session.execute(update(kind).where(kind.id == device.id).values(last_seen=now))
                 await session.commit()
                 if seen.rowcount == 0:
+                    asking.unknown.append(name)
                     continue
-            return access
-    return Access.none
+            asking.access, asking.browser = access, device if kind is LaptopBrowser else None
+            return asking
+    return asking
 
 
 class LimitBody:

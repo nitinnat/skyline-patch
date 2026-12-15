@@ -367,12 +367,15 @@ class PairedDevice(Base):
 
 class LaptopBrowser(Base):
     """A browser on the laptop that exchanged a link from bin/open-game. Kept apart from paired_devices, so a phone's
-    token is never looked up as the laptop's, nor the laptop's as a phone's."""
+    token is never looked up as the laptop's, nor the laptop's as a phone's. It has two secrets, both stored as
+    hashes: the cookie's token, which the browser sends to every port of the host, and a key the game's page keeps
+    in storage only its own origin can read."""
 
     __tablename__ = "laptop_browsers"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     token_hash: Mapped[str] = mapped_column(unique=True)
+    key_hash: Mapped[str]
     name: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))

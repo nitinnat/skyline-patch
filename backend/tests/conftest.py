@@ -19,7 +19,7 @@ from app.models import (
     Area, CareLog, CareProfile, Category, Garden, LaptopBrowser, LogAction, Plant, Pot, PotSize, Stage, Sun,
 )
 from app.outside import INATURALIST, OPEN_METEO, WIKIPEDIA
-from app.pairing.access import INGRESS_HEADER, LAPTOP_COOKIE, codes, link_attempts, token_hash
+from app.pairing.access import INGRESS_HEADER, KEY_HEADER, codes, laptop_cookie, token_hash
 from app.towns.lookup import get_towns
 from app.weather.router import TIMEZONES
 from app.weather.service import current_cache, retry_at
@@ -28,7 +28,9 @@ from tests.fakes import HANDLERS, TOWNS, WEATHER_HOST, forecast, open_meteo, ref
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 INGRESS_SECRET = "test-ingress-secret"
 LAPTOP = f"local {INGRESS_SECRET}"
-LAPTOP_TOKEN = "test-laptop-token"
+# Test stand-ins for the two halves of the laptop's rights, never real secrets.
+LAPTOP_TOKEN = "test-laptop-token"  # noqa: S105
+LAPTOP_KEY = "test-laptop-key"
 
 assert make_url(settings.test_database_url).database.startswith("garden_test")
 
@@ -58,7 +60,6 @@ def forget_process_state():
     retry_at.clear()
     current_cache.clear()
     codes.__init__()
-    link_attempts.__init__()
     for budget in (OPEN_METEO, INATURALIST, WIKIPEDIA):
         budget.__init__()
     for lookups in (PLACES, PLANTS, TIMEZONES, NOTES):
@@ -128,15 +129,16 @@ async def client(session, set_now):
             await opening.commit()
         opened_at = now
 
-    session.add(LaptopBrowser(token_hash=token_hash(LAPTOP_TOKEN), name="Chrome on Mac", created_at=DEFAULT_NOW,
-                              last_seen=DEFAULT_NOW))
+    session.add(LaptopBrowser(token_hash=token_hash(LAPTOP_TOKEN), key_hash=token_hash(LAPTOP_KEY),
+                              name="Chrome on Mac", created_at=DEFAULT_NOW, last_seen=DEFAULT_NOW))
     await session.commit()
     overrides = {get_session: get_request_session, get_http: get_mock_http}
     app.dependency_overrides.update(overrides)
     transport = ASGITransport(app=app)
     async with AsyncClient(
-        transport=transport, base_url="http://localhost", headers={INGRESS_HEADER: LAPTOP, REQUEST_HEADER: "1"},
-        cookies={LAPTOP_COOKIE: LAPTOP_TOKEN}, event_hooks={"request": [opened_just_now]},
+        transport=transport, base_url="http://localhost",
+        headers={INGRESS_HEADER: LAPTOP, REQUEST_HEADER: "1", KEY_HEADER: LAPTOP_KEY},
+        cookies={laptop_cookie("localhost"): LAPTOP_TOKEN}, event_hooks={"request": [opened_just_now]},
     ) as client:
         yield client
     for dependency in overrides:

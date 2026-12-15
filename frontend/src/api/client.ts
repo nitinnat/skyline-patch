@@ -27,6 +27,7 @@ import type {
   Landscaped,
   LandscapeTile,
   OnlinePlant,
+  Opened,
   PairedDevice,
   PairingCode,
   PhoneSetup,
@@ -63,6 +64,7 @@ import type {
 } from './types'
 import type { InteriorKey } from '../interior/plan'
 import { oncePerWish } from './buyRequests'
+import { KEY_HEADER, keepLaptopKey, keepReadPass, laptopKey } from './laptop'
 
 export class ApiError extends Error {
   constructor(
@@ -85,10 +87,12 @@ async function errorDetail(response: Response): Promise<string> {
 }
 
 // The backend refuses API requests without this header: another site cannot add it to a request it makes, and a
-// link or form cannot add it at all.
+// link or form cannot add it at all. A browser opened with bin/open-game also sends the laptop's key.
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers)
   headers.set('X-Garden-Request', '1')
+  const key = laptopKey()
+  if (key) headers.set(KEY_HEADER, key)
   const response = await fetch(`/api${path}`, { ...init, headers }).catch(() => {
     throw new ApiError(0, 'Could not reach the garden. Check your connection.')
   })
@@ -201,8 +205,16 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
-  getAccess: () => json<Asking>('/pairing'),
-  openOnLaptop: (token: string) => send<AccessOut>('POST', '/pairing/laptop', { token }),
+  getAccess: async () => {
+    const asking = await json<Asking>('/pairing')
+    keepReadPass(asking.read_pass)
+    return asking
+  },
+  openOnLaptop: async (token: string) => {
+    const opened = await send<Opened>('POST', '/pairing/laptop', { token })
+    if (opened.key) keepLaptopKey(opened.key)
+    return opened
+  },
   pair: (secret: { code: string } | { token: string }) => send<AccessOut>('POST', '/pairing', secret),
   newPairingCode: () => json<PairingCode>('/pairing/codes', { method: 'POST' }),
   getCodeLeft: (challenge: number) => json<CodeLeft>(`/pairing/codes/${challenge}`),

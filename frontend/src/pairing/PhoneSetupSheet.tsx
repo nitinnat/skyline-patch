@@ -2,6 +2,7 @@ import { Drawer } from '@base-ui/react/drawer'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { privateUrl } from '../api/laptop'
 import type { PairingCode } from '../api/types'
 import { CheckIcon } from '../components/icons'
 import { Sheet } from '../components/Sheet'
@@ -102,13 +103,13 @@ function Certificate({ phone, onPhone }: { phone: Phone | null; onPhone: (phone:
       </Lead>
       <div className="grid grid-cols-2 gap-2">
         <Download
-          href="/api/pairing/ca.mobileconfig"
+          href={privateUrl('/api/pairing/ca.mobileconfig')}
           label="iPhone or iPad profile"
           hint="For AirDrop"
           onPick={() => onPhone('iphone')}
         />
         <Download
-          href="/api/pairing/ca.crt"
+          href={privateUrl('/api/pairing/ca.crt')}
           label="Android certificate"
           hint="For Nearby Share"
           onPick={() => onPhone('android')}
@@ -285,7 +286,7 @@ export function PhoneSetupSheet({
                 Point the phone's camera at the code. It opens <Address url={url} /> and pairs in one step.
               </Lead>
               <img
-                src={`/api/pairing/phone.svg?challenge=${code?.id ?? 0}`}
+                src={privateUrl(`/api/pairing/phone.svg?challenge=${code?.id ?? 0}`)}
                 alt={`QR code for ${url}`}
                 className="mx-auto size-48 rounded-card bg-white p-2 shadow-card ring-1 ring-line"
               />

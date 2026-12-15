@@ -4,6 +4,9 @@
 (* bin/open-game makes, on the laptop's own listener. Reaching that listener *)
 (* is not enough: other containers on the laptop reach it too. The exchange  *)
 (* uses the link up in one database transaction, so every step is atomic.    *)
+(* It gives the browser a cookie and a key. A browser sends the cookie to    *)
+(* every port of its host, so another server there can copy it; the key      *)
+(* stays in the page's storage, which only the game's own origin reads.      *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS
@@ -18,17 +21,28 @@ VARIABLES
     live,      \* the link has not been used or replaced
     expires,
     holds,     \* the browsers whose cookie names a stored browser
+    copied,    \* the browsers whose cookie another server has been sent
     opened,    \* the browsers each link has opened
     act        \* the step just taken
 
-vars == <<now, link, live, expires, holds, opened, act>>
+vars == <<now, link, live, expires, holds, copied, opened, act>>
 
 Links == 1..MaxLinks
 Listeners == {"laptop", "network"}
 Open == live /\ now < expires
+NoKey == "no key"
+ASSUME NoKey \notin Browsers
 
-(* What the gate answers a browser on a listener.                            *)
-Rights(b, at) == IF at = "laptop" /\ b \in holds THEN "local" ELSE "none"
+(* What the gate answers a request on a listener that sends the cookie of    *)
+(* browser c with the key of browser k, or with no key.                      *)
+Answer(c, k, at) == IF at = "laptop" /\ c \in holds /\ k = c THEN "local" ELSE "none"
+
+(* A browser sends its own cookie and its own key.                           *)
+Rights(b, at) == Answer(b, b, at)
+
+(* Whoever copied a browser's cookie sends it with any key but that          *)
+(* browser's own, which never left the game's origin, on either listener.    *)
+Replays(b) == {Answer(b, k, at) : k \in (Browsers \ {b}) \cup {NoKey}, at \in Listeners}
 
 Init ==
     /\ now = 0
@@ -36,6 +50,7 @@ Init ==
     /\ live = FALSE
     /\ expires = 0
     /\ holds = {}
+    /\ copied = {}
     /\ opened = [l \in Links |-> {}]
     /\ act = [type |-> "init"]
 
@@ -48,7 +63,7 @@ Mint ==
     /\ live' = TRUE
     /\ expires' = now + Life
     /\ act' = [type |-> "mint"]
-    /\ UNCHANGED <<now, holds, opened>>
+    /\ UNCHANGED <<now, holds, copied, opened>>
 
 (* A browser posts the link's token. On the laptop's listener, while the     *)
 (* link is open, that uses the link up and the browser holds a cookie from   *)
@@ -64,23 +79,33 @@ Exchange(b, at) ==
             /\ opened' = [opened EXCEPT ![link] = @ \cup {b}]
             /\ UNCHANGED <<now, link>>
        ELSE UNCHANGED <<now, link, live, expires, holds, opened>>
+    /\ UNCHANGED copied
+
+(* The browser visits another port of the laptop's host and sends its cookie *)
+(* there, as it does to every port. The copy outlives the browser's removal. *)
+Copy(b) ==
+    /\ b \in holds
+    /\ b \notin copied
+    /\ copied' = copied \cup {b}
+    /\ act' = [type |-> "copy", browser |-> b]
+    /\ UNCHANGED <<now, link, live, expires, holds, opened>>
 
 (* The laptop removes a browser in Setup.                                    *)
 Remove(b) ==
     /\ b \in holds
     /\ holds' = holds \ {b}
     /\ act' = [type |-> "remove", browser |-> b]
-    /\ UNCHANGED <<now, link, live, expires, opened>>
+    /\ UNCHANGED <<now, link, live, expires, copied, opened>>
 
 Tick ==
     /\ now < MaxTime
     /\ now' = now + 1
     /\ act' = [type |-> "tick"]
-    /\ UNCHANGED <<link, live, expires, holds, opened>>
+    /\ UNCHANGED <<link, live, expires, holds, copied, opened>>
 
 Next ==
     \/ Mint
-    \/ \E b \in Browsers : (\E at \in Listeners : Exchange(b, at)) \/ Remove(b)
+    \/ \E b \in Browsers : (\E at \in Listeners : Exchange(b, at)) \/ Remove(b) \/ Copy(b)
     \/ Tick
 
 Spec == Init /\ [][Next]_vars
@@ -93,6 +118,7 @@ TypeOK ==
     /\ live \in BOOLEAN
     /\ expires \in 0..MaxTime
     /\ holds \subseteq Browsers
+    /\ copied \subseteq Browsers
     /\ opened \in [Links -> SUBSET Browsers]
 
 SingleUse == \A l \in Links : Cardinality(opened[l]) <= 1
@@ -104,6 +130,11 @@ NoRightsWithoutALink ==
     \A b \in Browsers : \A at \in Listeners :
         Rights(b, at) = "local" => \E l \in Links : b \in opened[l]
 NeverOnTheNetwork == \A b \in Browsers : Rights(b, "network") = "none"
+
+(* A copied cookie gives nothing, on any listener, with any key the copier   *)
+(* can have.                                                                 *)
+CopiedCookieOpensNothing == \A b \in copied : Replays(b) = {"none"}
+OnlyHeldCookiesAreCopied == [][~(copied' \subseteq copied) => \E b \in holds : copied' = copied \cup {b}]_vars
 
 (* A browser comes to hold a cookie only by an open link on the laptop.      *)
 OpensOnlyOnTheLaptopWhileOpen ==

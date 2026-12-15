@@ -1,5 +1,6 @@
 import io
 import logging
+import secrets
 from datetime import datetime
 from typing import Annotated, Self
 
@@ -15,8 +16,8 @@ from app.ids import RowId
 from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
 from app.models import LaptopBrowser, PairedDevice
 from app.pairing.access import (
-    DEVICE_LIFETIME, LAPTOP_COOKIE, Access, Device, codes, expired, link_attempts, new_device, redeem_link,
-    require_laptop_listener, require_local, require_paired, set_device_cookie,
+    DEVICE_LIFETIME, Access, Device, codes, expired, laptop_cookie, new_device, new_read_pass, redeem_link,
+    require_laptop_listener, require_local, require_paired, set_device_cookie, token_hash,
 )
 
 NETWORK_PORT = 5181
@@ -31,9 +32,18 @@ class AccessOut(BaseModel):
 
 class Asking(AccessOut):
     """`on_laptop` tells the laptop's own listener from the network's, so a browser there that has not been opened
-    with bin/open-game is told to do that instead of being asked for a phone's code."""
+    with bin/open-game is told to do that instead of being asked for a phone's code. `read_pass` goes in the URL of
+    the laptop's images and downloads, which cannot send the laptop's key; a phone gets none and needs none."""
 
     on_laptop: bool
+    read_pass: str | None = None
+
+
+class Opened(AccessOut):
+    """`key` is the new browser's half of the laptop's rights that is not a cookie. The page keeps it in storage
+    only its own origin reads. None for a browser that already had the rights and keeps the key it has."""
+
+    key: str | None = None
 
 
 Token = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{43}$")]
@@ -80,9 +90,11 @@ class DeviceOut(BaseModel):
     expired: bool
 
 
-@router.get("", response_model=Asking)
-async def read_access(request: Request) -> Asking:
-    return Asking(access=request.state.access, on_laptop=request.state.on_laptop)
+@router.get("", response_model=Asking, response_model_exclude_none=True)
+async def read_access(request: Request, now: datetime = Depends(get_now)) -> Asking:
+    browser = request.state.browser
+    return Asking(access=request.state.access, on_laptop=request.state.on_laptop,
+                  read_pass=new_read_pass(browser, now) if browser else None)
 
 
 @router.post("", response_model=AccessOut, status_code=201)
@@ -104,26 +116,34 @@ async def pair(
     return AccessOut(access=Access.paired)
 
 
-@router.post("/laptop", response_model=AccessOut, status_code=201, dependencies=[Depends(require_laptop_listener)])
+@router.post("/laptop", response_model=Opened, response_model_exclude_none=True, status_code=201,
+             dependencies=[Depends(require_laptop_listener)])
 async def open_on_laptop(
     body: LinkIn,
     request: Request,
     response: Response,
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
-) -> AccessOut:
-    """Exchanges the one-time link bin/open-game made for the laptop cookie. A browser that already has it uses the
-    link up and keeps the cookie it has."""
-    link_attempts.take(now)
+) -> Opened:
+    """Exchanges the one-time link bin/open-game made for the laptop's cookie and key. A browser that already has
+    both uses the link up and keeps them. One that has the cookie and lost the key gets both anew, in place of the
+    browser it was."""
     if not await redeem_link(session, body.token, now):
         logger.info("[laptop] link refused")
         raise HTTPException(403, "That link has been used or has expired. Run bin/open-game again.")
+    key = None
     if request.state.access is not Access.local:
-        browser, token = await new_device(session, LaptopBrowser, request.headers.get("user-agent", ""), now)
-        set_device_cookie(response, token, int(DEVICE_LIFETIME.total_seconds()), LAPTOP_COOKIE)
+        cookie, key = laptop_cookie(request.headers["host"]), secrets.token_urlsafe(32)
+        await session.execute(
+            delete(LaptopBrowser).where(LaptopBrowser.token_hash == token_hash(request.cookies.get(cookie, "")))
+        )
+        browser, token = await new_device(
+            session, LaptopBrowser, request.headers.get("user-agent", ""), now, key_hash=token_hash(key)
+        )
+        set_device_cookie(response, token, int(DEVICE_LIFETIME.total_seconds()), cookie)
         logger.info("[laptop] browser=%s name=%s", browser.id, browser.name)
     await session.commit()
-    return AccessOut(access=Access.local)
+    return Opened(access=Access.local, key=key)
 
 
 @router.post("/codes", response_model=CodeOut, status_code=201, dependencies=[Depends(require_local)])

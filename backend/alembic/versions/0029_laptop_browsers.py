@@ -1,19 +1,19 @@
 """the laptop's browsers and their one-time links
 
-Revision ID: 0028
-Revises: 0027
+Revision ID: 0029
+Revises: 0028
 Create Date: 2026-12-15 12:00:00
 
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = '0028'
-down_revision: Union[str, Sequence[str], None] = '0027'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+revision: str = '0029'
+down_revision: str | Sequence[str] | None = '0028'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -21,6 +21,7 @@ def upgrade() -> None:
         'laptop_browsers',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('token_hash', sa.String(), nullable=False),
+        sa.Column('key_hash', sa.String(), nullable=False),
         sa.Column('name', sa.String(), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('last_seen', sa.DateTime(timezone=True), nullable=False),

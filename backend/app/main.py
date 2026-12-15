@@ -32,7 +32,7 @@ from app.push.router import router as push_router
 from app.push.shelter import keep_watch
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
-from app.schema import SchemaGate, ensure_schema
+from app.schema import ensure_schema
 from app.weather.router import router as weather_router
 
 
@@ -97,8 +97,6 @@ app.state.sessions = SessionLocal
 app.state.clock = get_now
 app.add_middleware(LimitBody)
 app.add_middleware(Admission)
-# Outermost: admission looks cookies up in the database, which it must not do while the schema is not the code's.
-app.add_middleware(SchemaGate)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
                pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router):

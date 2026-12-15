@@ -52,7 +52,8 @@ async def test_a_device_on_the_network_sees_nothing_until_it_is_paired(client, p
 
 
 async def test_a_browser_opened_on_the_laptop_needs_no_code(client, garden):
-    assert (await client.get("/api/pairing")).json() == {"access": "local", "on_laptop": True}
+    asked = (await client.get("/api/pairing")).json()
+    assert asked == {"access": "local", "on_laptop": True, "read_pass": asked["read_pass"]}
     assert (await client.get("/api/garden")).status_code == 200
 
 

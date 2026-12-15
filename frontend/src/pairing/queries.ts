@@ -11,15 +11,22 @@ export const pairingKeys = {
   phone: ['phone-setup'],
 }
 
-export const useAccess = () =>
-  useQuery({ queryKey: pairingKeys.access, queryFn: api.getAccess, select: ({ access }) => access })
+// On the laptop the answer carries the pass that image URLs need, which lasts twelve hours: it is asked for again
+// well inside that, in a hidden tab too, so a photo opened after a long while still loads.
+const asking = {
+  queryKey: pairingKeys.access,
+  queryFn: api.getAccess,
+  refetchInterval: 15 * 60 * 1000,
+  refetchIntervalInBackground: true,
+}
 
-export const useOnLaptop = () =>
-  useQuery({ queryKey: pairingKeys.access, queryFn: api.getAccess, select: ({ on_laptop }) => on_laptop })
+export const useAccess = () => useQuery({ ...asking, select: ({ access }) => access })
+
+export const useOnLaptop = () => useQuery({ ...asking, select: ({ on_laptop }) => on_laptop })
 
 // bin/open-game opens the game at a link with a one-time token in the fragment, which the browser never sends: it is
-// wiped from the address bar and posted once, for the laptop's cookie. The exchange stays pending until access has
-// been asked again, so the screen for a browser without the cookie never flashes by.
+// wiped from the address bar and posted once, for the laptop's cookie and key. The exchange stays pending until
+// access has been asked again, so the screen for a browser without them never flashes by.
 const LAPTOP_LINK = /^#laptop=([A-Za-z0-9_-]{43})$/
 
 export function useLaptopLink() {
