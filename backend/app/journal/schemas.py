@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -12,6 +12,8 @@ MilestoneKind = Literal[
     "year",
 ]
 Celebrated = Literal["first_flower", "first_fruit", "first_harvest"]
+# How many fruit one pick took. Only fruit is counted, and the count never changes what a pick pays.
+Amount = Annotated[int, Field(strict=True, ge=1, le=999)]
 
 
 class JournalPlant(BaseModel):
@@ -67,6 +69,11 @@ class PickIn(BaseModel):
     """`lot` harvests all that is left of the plant or planting, which ends it."""
 
     lot: bool = False
+    count: Amount | None = None
+
+
+class AmountIn(BaseModel):
+    count: Amount | None
 
 
 class PickedOut(BaseModel):

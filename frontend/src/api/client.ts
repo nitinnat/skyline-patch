@@ -32,6 +32,7 @@ import type {
   PhotoFilter,
   PhotosPage,
   PickedOut,
+  PickIn,
   Place,
   Plant,
   PlantChanged,
@@ -150,7 +151,10 @@ export const api = {
   getJournal: (plantId: number) => json<Journal>(`/plants/${plantId}/journal`),
   lookCloser: (plantId: number, symptom: Symptom) =>
     send<SymptomOut>('POST', `/plants/${plantId}/symptoms`, { symptom }),
-  pickPlant: (plantId: number, lot: boolean) => send<PickedOut>('POST', `/plants/${plantId}/picked`, { lot }),
+  pickPlant: (plantId: number, body: PickIn) => send<PickedOut>('POST', `/plants/${plantId}/picked`, body),
+  setPickedCount: async (potId: number, logId: number, count: number | null) => {
+    await request(`/pots/${potId}/picked/${logId}`, jsonBody('PATCH', { count }))
+  },
   markJournalSeen: (plantId: number) => request(`/plants/${plantId}/journal/seen`, { method: 'POST' }),
   getHistory: (potId: number, limit?: number) =>
     json<HistoryEntry[]>(`/pots/${potId}/history${limit ? `?limit=${limit}` : ''}`),

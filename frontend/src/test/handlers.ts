@@ -479,13 +479,24 @@ export const demoJournal: Journal = {
 export const demoPhoto: Pick<PotPhotoOut, 'photo_url'> = { photo_url: '/media/demo.jpg' }
 
 export const demoHistory: HistoryEntry[] = [
-  { id: 6, action: 'watered', note: null, photo_url: null, plant_name: null, created_at: '2026-06-15T13:05:00Z' },
+  {
+    id: 6,
+    action: 'watered',
+    note: null,
+    photo_url: null,
+    plant_name: null,
+    count: null,
+    countable: false,
+    created_at: '2026-06-15T13:05:00Z',
+  },
   {
     id: 4,
     action: 'looked_off',
     note: 'Yellow lower leaves.',
     photo_url: demoPhoto.photo_url,
     plant_name: 'Tomato',
+    count: null,
+    countable: false,
     created_at: '2026-06-12T23:40:00Z',
   },
   {
@@ -494,6 +505,8 @@ export const demoHistory: HistoryEntry[] = [
     note: 'blooming',
     photo_url: null,
     plant_name: 'Tomato',
+    count: null,
+    countable: false,
     created_at: '2026-06-10T15:00:00Z',
   },
 ]
@@ -1036,21 +1049,22 @@ export const demoHarvests: Harvests = {
       year: 2026,
       plants: 3,
       harvests: 7,
+      picked: 4,
       first: { name: 'Basil', day: '2026-04-28' },
       seasons: [
         {
           season: 'summer',
           start: '2026-06-01',
           plants: [
-            { plant: harvested(tomato, 2, 'Tomato', 'blooming'), place: 'Front yard', removed: null, count: 1, first_on: '2026-06-12', last_on: '2026-06-12' },
+            { plant: harvested(tomato, 2, 'Tomato', 'blooming'), place: 'Front yard', removed: null, count: 1, picked: 4, first_on: '2026-06-12', last_on: '2026-06-12' },
           ],
         },
         {
           season: 'spring',
           start: '2026-03-01',
           plants: [
-            { plant: harvested(basil, 1, 'Basil', 'growing'), place: 'Front yard', removed: null, count: 4, first_on: '2026-04-28', last_on: '2026-05-30' },
-            { plant: harvested(basil, 90, 'Radish', 'growing'), place: 'Vegetable bed', removed: { on: '2026-05-12', how: 'harvested' }, count: 2, first_on: '2026-04-30', last_on: '2026-05-12' },
+            { plant: harvested(basil, 1, 'Basil', 'growing'), place: 'Front yard', removed: null, count: 4, picked: null, first_on: '2026-04-28', last_on: '2026-05-30' },
+            { plant: harvested(basil, 90, 'Radish', 'growing'), place: 'Vegetable bed', removed: { on: '2026-05-12', how: 'harvested' }, count: 2, picked: null, first_on: '2026-04-30', last_on: '2026-05-12' },
           ],
         },
       ],
@@ -1059,13 +1073,14 @@ export const demoHarvests: Harvests = {
       year: 2025,
       plants: 1,
       harvests: 3,
+      picked: null,
       first: { name: 'Sweet basil', day: '2025-09-20' },
       seasons: [
         {
           season: 'autumn',
           start: '2025-09-01',
           plants: [
-            { plant: harvested(basil, 91, 'Sweet basil', 'growing'), place: 'Balcony', removed: { on: '2026-01-08', how: 'cleared' }, count: 3, first_on: '2025-09-20', last_on: '2025-10-12' },
+            { plant: harvested(basil, 91, 'Sweet basil', 'growing'), place: 'Balcony', removed: { on: '2026-01-08', how: 'cleared' }, count: 3, picked: null, first_on: '2025-09-20', last_on: '2025-10-12' },
           ],
         },
       ],
@@ -1132,6 +1147,7 @@ export const handlers = [
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
+  http.patch('/api/pots/:id/picked/:logId', noContent),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),

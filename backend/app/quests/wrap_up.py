@@ -75,7 +75,7 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
         )
     }
     picked = await session.execute(
-        select(CareLog.plant_id, Plant.name, func.count().label("count"))
+        select(CareLog.plant_id, Plant.name, func.count().label("count"), func.sum(CareLog.amount).label("picked"))
         .join(Plant, Plant.id == CareLog.plant_id)
         .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.picked)
         .where(CareLog.created_at >= datetime.combine(season_start(today), time(), zone))
