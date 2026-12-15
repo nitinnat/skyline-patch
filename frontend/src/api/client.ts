@@ -56,6 +56,7 @@ import type {
   SymptomOut,
   TodayOut,
   Town,
+  UndoOut,
   UpgradeHomeOut,
   WaterIn,
   Outlook,
@@ -151,6 +152,7 @@ export const api = {
   shelterAll: () => json<AnswerAllOut>('/quests/protect/answer-all', { method: 'POST' }),
   waterAll: (questIds: number[], on?: string) =>
     send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds, on }),
+  undoAnswers: (logIds: number[]) => send<UndoOut>('POST', '/answers/undo', { log_ids: logIds }),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),

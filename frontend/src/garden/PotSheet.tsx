@@ -240,7 +240,7 @@ function PotCare({
         </p>
       )}
       <ShelterSwitch pot={pot} quests={quests} />
-      <History potId={pot.id} day={day} timezone={timezone} />
+      <History potId={pot.id} day={day} timezone={timezone} onToast={onToast} />
     </>
   )
 }

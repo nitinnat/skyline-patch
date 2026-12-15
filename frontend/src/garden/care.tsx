@@ -55,8 +55,9 @@ export const lookCloser = {
   },
 }
 
+// `undo` is the care log entries the toast's answer added, which its Undo takes back.
 export interface CareEvents {
-  onToast: (message: string, coins?: number) => void
+  onToast: (message: string, coins?: number, undo?: number[]) => void
   onPaid: (potIds: number[], from: Element | null) => void
 }
 
@@ -109,6 +110,7 @@ export const questAnswers = (quest: Quest): Answer[] =>
 // The coins are owed before the farm hears of the answer, so a visit that lands at once still sends them.
 function rewarded(
   { message, coins_earned, leveled_up, level, unlocked }: Paid,
+  logIds: number[],
   potIds: number[],
   from: Element | null,
   { onToast, onPaid }: CareEvents,
@@ -120,7 +122,7 @@ function rewarded(
     dip()
   }
   visit()
-  onToast(message, coins_earned)
+  onToast(message, coins_earned, logIds.length ? logIds : undefined)
   if (leveled_up) bridge.emit('level-up', { level, unlocked })
 }
 
@@ -140,7 +142,7 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
       buzz(10)
     },
     onSuccess: (result, { answer, from, kind }) => {
-      rewarded(result, [potId], from, events, dip, () =>
+      rewarded(result, [result.log_id], [potId], from, events, dip, () =>
         bridge.emit('quest-answered', { potId, kind, care: answer.care }),
       )
       onLogged?.(result.log_id)
@@ -175,7 +177,8 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
     },
     onSuccess: (result, { from }) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
-      rewarded(result, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
+      const logIds = result.answered.map(({ result }) => result.log_id)
+      rewarded(result, logIds, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
       return Promise.all([
         invalidateCoinsAndQuests(client),
         ...potIds.map((potId) => invalidateHistory(client, potId)),
@@ -183,6 +186,31 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
       ])
     },
     onError: () => refused(client),
+  })
+}
+
+// An answer tapped by mistake is taken back: its entries go and its quests open again. The coins it paid stay, so
+// nothing counts down, and the quest pays nothing when it is answered again. `onFail` hears a refusal where no
+// error line shows it.
+export function useUndo(onToast: CareEvents['onToast'], onFail?: (message: string) => void) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: api.undoAnswers,
+    onMutate: () => {
+      play('tap')
+      buzz(10)
+    },
+    onSuccess: ({ message }) => onToast(message),
+    onError: (error) => {
+      play('deny')
+      onFail?.(error.message)
+    },
+    onSettled: () =>
+      Promise.all([
+        invalidateCoinsAndQuests(client),
+        client.invalidateQueries({ queryKey: ['history'] }),
+        client.invalidateQueries({ queryKey: ['journal'] }),
+      ]),
   })
 }
 
@@ -334,7 +362,9 @@ export function HarvestCard({
   )
 }
 
+// A quest that an undo reopened has paid, and offers nothing: it shows no pill.
 export function CoinPill({ coins, done }: { coins: number; done?: boolean }) {
+  if (!coins && !done) return null
   return (
     <span
       className={
