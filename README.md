@@ -32,6 +32,20 @@ To play full screen, add the secure address to the home screen (iPhone: Share, A
 
 The laptop boundary relies on port 5180 being published on the laptop's loopback only. Use Docker Desktop, or Docker Engine 28 or later.
 
+### Notifications on frost and gale nights
+
+Off until asked for, one device at a time: in Setup, Notifications, turn on "Tell me on frost and gale nights". The browser asks for permission on that tap and never before. After that the server sends one short note the first time the forecast shows pots left out in cold a plant cannot take ("Frost tonight", "3 pots may want shelter.") or in strong gusts, at most once for each night and cause, and nothing on ordinary days. Tapping a note opens Today.
+
+- **iPhone or iPad (iOS 16.4 or later):** set the phone up as above, add the secure address to the Home Screen (Share, Add to Home Screen), open the game from that icon, pair it there, then turn the switch on in that app. Safari itself does not offer notifications to a website on an iPhone, and the switch says so.
+- **Android (Chrome):** the switch works at the secure address in the browser or in the installed app.
+- **Laptop:** the switch works at `http://localhost:5180`, which browsers treat as secure.
+
+Browsers allow notifications only on a secure address. The phone address already is one (HTTPS on 5181 with the local CA), provided the phone fully trusts the CA as the set-up steps say; no plain-HTTP address can use the switch. A note reaches the phone anywhere, but the server only sends while the laptop is awake and online, between 8 am and 9 pm in the garden's timezone; a need found at night is told in the morning. Opening the game from a note needs the home Wi-Fi as before.
+
+What leaves the house: the note goes to the browser maker's notification service (Apple, Google, Mozilla or Microsoft), encrypted so that only the browser can read it, and holds only the cause, the night and a count of pots: no place, no coordinates, no garden or plant names. The service does learn that this server sent that browser something, and when. The backend posts only to those services' known hosts. With the switch on somewhere, the server also checks the forecast in the background every few hours, as it otherwise does only while the game is open.
+
+The signing key is made on first use in the backend's `local_ca` volume (`push-vapid.key`, readable only by its owner) and is never in the repository or the logs. Each note also carries a contact address for the push service, `mailto:garden@example.com` by default, which names nobody; set `PUSH_CONTACT` in `.env` to a `mailto:` or `https:` address to change it. Turning the switch off, removing the device in Phones, a device lapsing, or the push service saying the browser unsubscribed each delete the subscription.
+
 ### Which networks can reach port 5181
 
 By default Docker publishes 5181 on every network interface, so the game is offered to whatever network the laptop joins, a café's or an office's included. A device there still has to pair before it can read or change anything, and it gets only the built game's public files, but it can reach the pairing screen and try codes while a pairing challenge is open.
