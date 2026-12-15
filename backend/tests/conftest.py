@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import make_url, text
+from sqlalchemy import make_url, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.catalogue.lookup import NOTES
@@ -15,9 +15,11 @@ from app.garden.router import PLACES
 from app.gate import REQUEST_HEADER
 from app.local_tls import ensure_local_tls
 from app.main import app
-from app.models import Area, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, PotSize, Stage, Sun
+from app.models import (
+    Area, CareLog, CareProfile, Category, Garden, LaptopBrowser, LogAction, Plant, Pot, PotSize, Stage, Sun,
+)
 from app.outside import INATURALIST, OPEN_METEO, WIKIPEDIA
-from app.pairing.access import INGRESS_HEADER, codes
+from app.pairing.access import INGRESS_HEADER, LAPTOP_COOKIE, codes, link_attempts, token_hash
 from app.towns.lookup import get_towns
 from app.weather.router import TIMEZONES
 from app.weather.service import current_cache, retry_at
@@ -26,6 +28,7 @@ from tests.fakes import HANDLERS, TOWNS, WEATHER_HOST, forecast, open_meteo, ref
 DEFAULT_NOW = datetime(2026, 1, 15, 18, 0, tzinfo=UTC)
 INGRESS_SECRET = "test-ingress-secret"
 LAPTOP = f"local {INGRESS_SECRET}"
+LAPTOP_TOKEN = "test-laptop-token"
 
 assert make_url(settings.test_database_url).database.startswith("garden_test")
 
@@ -55,6 +58,7 @@ def forget_process_state():
     retry_at.clear()
     current_cache.clear()
     codes.__init__()
+    link_attempts.__init__()
     for budget in (OPEN_METEO, INATURALIST, WIKIPEDIA):
         budget.__init__()
     for lookups in (PLACES, PLANTS, TIMEZONES, NOTES):
@@ -109,10 +113,31 @@ async def client(session, set_now):
         async with httpx.AsyncClient(transport=httpx.MockTransport(open_meteo)) as http:
             yield http
 
+    opened_at = DEFAULT_NOW
+
+    async def opened_just_now(_request: httpx.Request) -> None:
+        """This client is the owner's browser, opened with bin/open-game a moment ago wherever a test puts the clock,
+        so a test that jumps a season ahead is still the laptop. tests/test_laptop.py covers a browser that lapses."""
+        nonlocal opened_at
+        now = app.state.clock()
+        if now == opened_at:
+            return
+        async with app.state.sessions() as opening:
+            await opening.execute(update(LaptopBrowser).where(LaptopBrowser.token_hash == token_hash(LAPTOP_TOKEN))
+                                  .values(created_at=now, last_seen=now))
+            await opening.commit()
+        opened_at = now
+
+    session.add(LaptopBrowser(token_hash=token_hash(LAPTOP_TOKEN), name="Chrome on Mac", created_at=DEFAULT_NOW,
+                              last_seen=DEFAULT_NOW))
+    await session.commit()
     overrides = {get_session: get_request_session, get_http: get_mock_http}
     app.dependency_overrides.update(overrides)
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://localhost", headers={INGRESS_HEADER: LAPTOP, REQUEST_HEADER: "1"}) as client:
+    async with AsyncClient(
+        transport=transport, base_url="http://localhost", headers={INGRESS_HEADER: LAPTOP, REQUEST_HEADER: "1"},
+        cookies={LAPTOP_COOKIE: LAPTOP_TOKEN}, event_hooks={"request": [opened_just_now]},
+    ) as client:
         yield client
     for dependency in overrides:
         del app.dependency_overrides[dependency]
@@ -124,7 +149,10 @@ async def failing_client(client):
     """For a route that is meant to fail: the error becomes a 500 answer, and the request's session is closed,
     instead of the exception reaching the test with the session left open."""
     transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(transport=transport, base_url="http://localhost", headers=client.headers) as failing:
+    async with AsyncClient(
+        transport=transport, base_url="http://localhost", headers=client.headers, cookies=client.cookies,
+        event_hooks=client.event_hooks,
+    ) as failing:
         yield failing
 
 

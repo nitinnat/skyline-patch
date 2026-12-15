@@ -792,6 +792,11 @@ export interface AccessOut {
   access: Access
 }
 
+// `on_laptop` is true on the laptop's own listener, whether or not this browser has the laptop's rights there.
+export interface Asking extends AccessOut {
+  on_laptop: boolean
+}
+
 export interface PairingCode {
   id: number
   code: string

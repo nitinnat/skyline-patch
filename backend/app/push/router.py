@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.deps import get_http, get_now, get_session
+from app.models import PairedDevice
 from app.pairing.access import COOKIE, Access, paired_device
 from app.push.models import PushSubscription
 from app.push.send import Sent, push_host, send, subscriber_key
@@ -78,7 +79,7 @@ async def asking_device(
     """The paired device that is asking; None is the laptop."""
     if request.state.access is Access.local:
         return None
-    device = await paired_device(session, request.cookies.get(COOKIE, ""), now)
+    device = await paired_device(session, PairedDevice, request.cookies.get(COOKIE, ""), now)
     if device is None:
         raise HTTPException(401, UNPAIRED)
     return device.id

@@ -95,9 +95,10 @@ app.state.ingress_secret = None
 app.state.schema_refusal = None
 app.state.sessions = SessionLocal
 app.state.clock = get_now
-app.add_middleware(SchemaGate)
 app.add_middleware(LimitBody)
 app.add_middleware(Admission)
+# Outermost: admission looks cookies up in the database, which it must not do while the schema is not the code's.
+app.add_middleware(SchemaGate)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
                pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router):
