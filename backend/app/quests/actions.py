@@ -1,11 +1,13 @@
 import logging
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, Row, RowMapping, literal, select, update
+from sqlalchemy import ColumnElement, Row, RowMapping, Select, and_, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.clock import garden_today
 from app.models import CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
 from app.quests.photos import MEDIA_URL, photo_url
@@ -18,6 +20,7 @@ from app.quests.sync import WETTINGS, Synced
 logger = logging.getLogger(__name__)
 
 DUPLICATE_WINDOW = timedelta(seconds=10)
+EARLIER_DAYS = 6
 PAID = "Nice work. +{} coins."
 PAID_FOR_ANSWER = {
     "soil_wet": "Good check. +{} coins. I'll wait longer next time.",
@@ -30,6 +33,7 @@ NOTE_SAVED = "Thanks for looking. +{} coins. Your note is saved."
 LOGGED = "Logged."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."
+WATERED_ON = "Logged as watered {}."
 ANSWERS = {
     QuestKind.water: {"watered": LogAction.watered},
     QuestKind.protect: {"done": LogAction.sheltered},
@@ -74,6 +78,38 @@ async def add_log(session: AsyncSession, garden: Garden, now: datetime, **fields
     return log.id
 
 
+def watered_at(garden: Garden, today: date, on: date, now: datetime) -> tuple[datetime, ColumnElement[bool]]:
+    """Use the end of an earlier garden day so plants added that day share the pot's watering in their journals."""
+    if not today - EARLIER_DAYS * DAY <= on <= today:
+        raise HTTPException(422, f"A watering can be logged for today or up to {EARLIER_DAYS} days back.")
+    if on == today:
+        return now, and_(CareLog.action.in_(WETTINGS), CareLog.created_at >= now - DUPLICATE_WINDOW)
+    zone = ZoneInfo(garden.timezone)
+    start = datetime.combine(on, time(), zone)
+    end = datetime.combine(on + DAY, time(), zone)
+    return datetime.combine(on, time.max, zone), and_(
+        CareLog.action == LogAction.watered, CareLog.created_at >= start, CareLog.created_at < end
+    )
+
+
+async def planted_since(session: AsyncSession, pot_ids: Select | list[int]) -> datetime | None:
+    """The latest of the pots' first live plants, or None when none has a plant."""
+    first = (
+        select(func.min(func.coalesce(Plant.created_at, Pot.created_at)).label("at"))
+        .select_from(Plant)
+        .join(Pot)
+        .where(Plant.pot_id.in_(pot_ids), Plant.removed_at.is_(None))
+        .group_by(Plant.pot_id)
+        .subquery()
+    )
+    return await session.scalar(select(func.max(first.c.at)))
+
+
+def check_planted_by(garden: Garden, planted: datetime, on: date) -> None:
+    if garden_today(garden.timezone, planted) > on:
+        raise HTTPException(422, "That day is before the plant was added.")
+
+
 async def water_pot(
     session: AsyncSession, garden: Garden, synced: Synced, pot_id: int, body: WaterIn, now: datetime
 ) -> ActionOut:
@@ -82,6 +118,8 @@ async def water_pot(
         raise HTTPException(404, "Pot not found.")
     if not facts.plants:
         raise HTTPException(409, "This pot has no plant.")
+    on = body.on or synced.today
+    at, repeat = watered_at(garden, synced.today, on, now)
     # Taps on one pot queue on its row, so the second of two at once finds the first one's log below. The lock is
     # FOR NO KEY UPDATE: a plain FOR UPDATE would block another action's care log insert, which key-share locks the
     # pot it references, and deadlock with it once both reach the garden's coins.
@@ -91,12 +129,14 @@ async def water_pot(
     if factor is None:
         raise HTTPException(404, "Pot not found.")
     # Removing a plant takes this lock too, so the pot's plants are counted as they are now, not as sync saw them.
-    live = select(Plant.id).where(Plant.pot_id == pot_id, Plant.removed_at.is_(None)).exists()
-    if not await session.scalar(select(live)):
+    planted = await planted_since(session, [pot_id])
+    if planted is None:
         raise HTTPException(409, "This pot has no plant.")
+    if on < synced.today:
+        check_planted_by(garden, planted, on)
     duplicate = await session.scalar(
         select(CareLog.id)
-        .where(CareLog.pot_id == pot_id, CareLog.action.in_(WETTINGS), CareLog.created_at >= now - DUPLICATE_WINDOW)
+        .where(CareLog.pot_id == pot_id, repeat)
         .order_by(CareLog.created_at.desc(), CareLog.id.desc())
         .limit(1)
     )
@@ -121,7 +161,9 @@ async def water_pot(
             nudged = min(MAX_FACTOR, factor * SOIL_WET_NUDGE)
     else:
         coins, xp = (await session.execute(balance)).one()
-        if body.answer == "watered" and rest_reason(facts, synced.weather, synced.today) is not None:
+        if on < synced.today:
+            message = WATERED_ON.format("yesterday" if on == synced.today - DAY else f"on {on:%A}")
+        elif body.answer == "watered" and rest_reason(facts, synced.weather, synced.today) is not None:
             message = MOIST
         elif body.answer == "watered":
             message = UNASKED
@@ -130,12 +172,12 @@ async def water_pot(
     if nudged != factor:
         await session.execute(update(Pot).where(Pot.id == pot_id).values(interval_factor=nudged))
     log_id = await add_log(
-        session, garden, now, pot_id=pot_id, quest_id=quest and quest.id, action=LogAction(body.answer), note=body.note
+        session, garden, at, pot_id=pot_id, quest_id=quest and quest.id, action=LogAction(body.answer), note=body.note
     )
     result = ActionOut(log_id=log_id, coins_earned=earned, coins=coins, xp_earned=earned, xp=xp, message=message)
     logger.info(
-        "[water] pot=%s answer=%s quest=%s coins=%s xp=%s level=%s factor=%.2f",
-        pot_id, body.answer, quest and quest.id, earned, earned, result.level, nudged,
+        "[water] pot=%s answer=%s on=%s quest=%s coins=%s xp=%s level=%s factor=%.2f",
+        pot_id, body.answer, on, quest and quest.id, earned, earned, result.level, nudged,
     )
     return result
 
@@ -168,7 +210,13 @@ async def complete_quest(
 
 
 async def answer_all(
-    session: AsyncSession, garden: Garden, synced: Synced, kind: QuestKind, now: datetime, *only: ColumnElement[bool]
+    session: AsyncSession,
+    garden: Garden,
+    synced: Synced,
+    kind: QuestKind,
+    now: datetime,
+    *only: ColumnElement[bool],
+    on: date | None = None,
 ) -> AnswerAllOut:
     """Every open quest of the kind today, each answered and paid as a single answer would be. The pots are locked
     before any quest, so a single answer that got its pot first has committed by the time its quest is read."""
@@ -178,13 +226,23 @@ async def answer_all(
         .where(Quest.garden_id == garden.id, Quest.day == synced.today)
         .where(Quest.kind == kind, Quest.status == QuestStatus.open, *only)
     )
-    await lock_pots(session, list(await session.scalars(todays.with_only_columns(Quest.pot_id))))
+    at, repeat = watered_at(garden, synced.today, on or synced.today, now)
+    pot_ids = list(await session.scalars(todays.with_only_columns(Quest.pot_id)))
+    await lock_pots(session, pot_ids)
+    todays = todays.where(Quest.pot_id.in_(pot_ids))
+    if on is not None and on < synced.today:
+        if (planted := await planted_since(session, todays.with_only_columns(Quest.pot_id))) is not None:
+            check_planted_by(garden, planted, on)
+        already_logged = select(CareLog.id).where(CareLog.pot_id == Quest.pot_id, repeat).exists()
+        todays = todays.where(~already_logged)
     quests = await session.scalars(
         todays.order_by(Quest.pot_id).with_for_update().execution_options(populate_existing=True)
     )
     answered = [
         AnsweredOut(
-            quest_id=quest.id, pot_id=quest.pot_id, result=await answer_quest(session, garden, synced, quest, body, now)
+            quest_id=quest.id,
+            pot_id=quest.pot_id,
+            result=await answer_quest(session, garden, synced, quest, body, now, at),
         )
         for quest in quests.all()
     ]
@@ -199,8 +257,8 @@ async def answer_all(
         message=PAID.format(earned) if answered else nothing,
     )
     logger.info(
-        "[answer_all] kind=%s quests=%s coins=%s xp=%s level=%s",
-        kind, [row.quest_id for row in answered], earned, earned, result.level,
+        "[answer_all] kind=%s day=%s quests=%s coins=%s xp=%s level=%s",
+        kind, on or synced.today, [row.quest_id for row in answered], earned, earned, result.level,
     )
     return result
 
@@ -209,14 +267,23 @@ async def answer_all_water(
     session: AsyncSession, garden: Garden, synced: Synced, body: WaterAllIn, now: datetime
 ) -> AnswerAllOut:
     """Only the quests asked for. A pot whose last plant has gone is left out, as `water_pot` refuses it; the check
-    runs after the pot locks, which removing a plant takes too."""
+    runs after the pot locks, which removing a plant takes too. All of them are logged on the one day given."""
     live = select(Plant.id).where(Plant.pot_id == Quest.pot_id, Plant.removed_at.is_(None)).exists()
-    return await answer_all(session, garden, synced, QuestKind.water, now, Quest.id.in_(body.quest_ids), live)
+    return await answer_all(
+        session, garden, synced, QuestKind.water, now, Quest.id.in_(body.quest_ids), live, on=body.on
+    )
 
 
 async def answer_quest(
-    session: AsyncSession, garden: Garden, synced: Synced, quest: Quest, body: CompleteIn | WaterIn, now: datetime
+    session: AsyncSession,
+    garden: Garden,
+    synced: Synced,
+    quest: Quest,
+    body: CompleteIn | WaterIn,
+    now: datetime,
+    at: datetime | None = None,
 ) -> ActionOut:
+    """`at` is when the care was done, if earlier than the answer: the quest is still closed and paid now."""
     action = answers_for(quest)[body.answer]
     plant_id = None
     if quest.kind is QuestKind.look_in:
@@ -228,7 +295,7 @@ async def answer_quest(
         )
     coins, xp = await close_and_pay(session, garden, quest, body.answer, now)
     log_id = await add_log(
-        session, garden, now, pot_id=quest.pot_id, plant_id=plant_id, quest_id=quest.id, action=action, note=body.note
+        session, garden, at or now, pot_id=quest.pot_id, plant_id=plant_id, quest_id=quest.id, action=action, note=body.note
     )
     message = NOTE_SAVED if body.answer == "something_off" and body.note else PAID_FOR_ANSWER.get(body.answer, PAID)
     result = ActionOut(

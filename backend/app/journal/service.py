@@ -19,6 +19,7 @@ from app.quests.photos import photo_url
 logger = logging.getLogger(__name__)
 
 WATERINGS = (50, 100)
+RECENT_WATERINGS = 10
 STAGE_LOGS = (LogAction.grew, LogAction.stage_changed)
 MOVES = (LogAction.sheltered, LogAction.unsheltered)
 CELEBRATED = ("first_flower", "first_fruit", "first_harvest")
@@ -32,6 +33,7 @@ class Story:
     milestones: list[Milestone]
     totals: CareTotals
     threads: list[CareThread]
+    waterings: list[date]
 
 
 @dataclass(frozen=True)
@@ -78,13 +80,14 @@ def tell(
     stages = [log for log in logs if log.action in STAGE_LOGS]
     stage = stage_before(stages[0].action, Stage(stages[0].note)) if stages else plant.stage
     reached = {stage}
-    photos, milestones, shelter, threads = [], [], [], []
+    photos, milestones, shelter, threads, waterings = [], [], [], [], []
     watered, picked = earlier.watered, earlier.picked
     for log in logs:
         day = log.created_at.astimezone(zone).date()
         match log.action:
             case LogAction.watered:
                 watered += 1
+                waterings.append(day)
                 if watered == 1:
                     milestones.append(Milestone(kind="first_watered", day=day))
                 if watered in WATERINGS:
@@ -119,7 +122,7 @@ def tell(
     milestones.sort(key=lambda milestone: milestone.day)
     totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos),
                         picked=picked)
-    return Story(since, photos, milestones, totals, threads)
+    return Story(since, photos, milestones, totals, threads, list(reversed(waterings[-RECENT_WATERINGS:])))
 
 
 # A log is a plant's when it names the plant, or names no plant and was made on its pot since the plant arrived: a

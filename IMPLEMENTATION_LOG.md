@@ -435,3 +435,9 @@ Six round-4 play-test fixes, each with a test written first. Shop: the "Shed, N 
 - Pot notes (#454, PR #463): `POST /api/pots/{id}/note` logs a `noted` action that pays nothing and is ignored by sync, journal and last-care; the shared `Note` type now refuses control characters (NUL caused a 500 that logged the note text). Lone-surrogate JSON bodies are #468.
 - Covers (#433, PR #440): a sheltered pot's cover never leaves its tile and never covers an unsheltered pot; small plants get a glass bell holding every vertex, bigger plants and beds a sheer fleece (0.68) that draws the plant in toward the pot's axis (one bounded pass), tied at the rim, unlit at night.
 - Process: the shared `/tmp/vitest.lock` was held 35+ minutes by a hung run (an unbounded draw-in loop in #440's first version); the controller stopped that run in its throwaway folder. Tokens must never go on a command line (added to the security brief after two reviewers used `$(gh auth token)` in curl). PR #436 (hourly weather, migration 0025) and #449 (Shelter card by cause, migration 0026 after rebase) are held for an owner-approved deploy: the live stack only migrates at container start, which already broke the game once on 2026-12-05 (#464). PM cycle 4 found the real garden has never been backed up (#465); both wait on the owner.
+
+## 2026-12-12 (backdated watering, #497)
+
+- Recovered the interrupted implementation and added the garden-day picker to pot care, rounds and grouped watering. The main Watered button still submits immediately.
+- Earlier logs use the end of their garden day, so schedules, pot History and plant journals read the watering on that date. The API validates the selected day against plant arrival while holding pot locks. Today's existing quest can still close and pay once.
+- Verified dated watering, reward and duplicate handling with isolated PostgreSQL, along with focused frontend tests and a production build.

@@ -47,6 +47,7 @@ async def read_journal(
         milestones=story.milestones,
         totals=story.totals,
         threads=story.threads,
+        waterings=story.waterings,
     )
 
 

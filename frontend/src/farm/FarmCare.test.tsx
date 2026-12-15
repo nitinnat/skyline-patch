@@ -156,6 +156,32 @@ test('Watered posts the answer, toasts the reward and the counter ticks to the n
   await waitFor(() => expect(coins()).toHaveLength(5))
 })
 
+test('a watering on an earlier day sends that garden day, a step past the one-tap Watered', async () => {
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/water', async ({ request }) => {
+      posted(await request.json())
+      return HttpResponse.json({ ...demoAction, message: 'Logged as watered yesterday.' })
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  expect(sheet.queryByRole('list', { name: 'Watered on' })).not.toBeInTheDocument()
+  await user.click(sheet.getByRole('button', { name: 'Watered on an earlier day?' }))
+  const days = within(sheet.getByRole('list', { name: 'Watered on' }))
+  expect(days.getAllByRole('button').map((day) => day.textContent)).toEqual(['Yesterday', 'Sat', 'Fri', 'Thu', 'Wed', 'Tue'])
+  await user.click(days.getByRole('button', { name: 'Watered yesterday' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Logged as watered yesterday.')
+  await user.click(days.getByRole('button', { name: 'Watered on Wednesday' }))
+  await waitFor(() => expect(posted).toHaveBeenCalledTimes(2))
+  expect(posted.mock.calls).toEqual([
+    [{ answer: 'watered', note: null, on: '2026-06-14' }],
+    [{ answer: 'watered', note: null, on: '2026-06-10' }],
+  ])
+})
+
 test('coins wait for the visit to land, arc from the pot, then the counter ticks and the ring fills', async () => {
   const farm = structuredClone(demoFarm)
   const reads = vi.fn()
@@ -936,6 +962,25 @@ test('two pots due for water keep their own cards', async () => {
 
   expect(await today.findAllByRole('button', { name: 'Watered' })).toHaveLength(2)
   expect(today.queryByRole('button', { name: 'Watered them all' })).not.toBeInTheDocument()
+})
+
+test('watering them all on an earlier day sends the shown quests and that garden day', async () => {
+  dryDay([BASIL, TOMATO, ROSEMARY])
+  const posted = vi.fn()
+  server.use(
+    http.post('/api/quests/water/answer-all', async ({ request }) => {
+      posted(await request.json())
+      return HttpResponse.json({ ...demoAction, answered: [] })
+    }),
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+  const card = within(await today.findByRole('group', { name: 'Water all 3 pots' }))
+
+  await user.click(card.getByRole('button', { name: 'Watered on an earlier day?' }))
+  await user.click(card.getByRole('button', { name: 'Watered yesterday' }))
+
+  await waitFor(() => expect(posted).toHaveBeenCalledExactlyOnceWith({ quest_ids: [100, 101, 102], on: '2026-06-14' }))
 })
 
 test('watering them all answers the shown quests in one request, sends the farm each pot and the coins once', async () => {

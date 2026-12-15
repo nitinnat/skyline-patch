@@ -261,6 +261,7 @@ export interface TodayOut {
 export interface WaterIn {
   answer: 'watered' | 'soil_wet'
   note?: string | null
+  on?: string
 }
 
 export interface CompleteIn {
@@ -432,6 +433,7 @@ export interface Journal {
   milestones: Milestone[]
   totals: { watered: number; sheltered: number; photos: number; picked: number }
   threads: CareThread[]
+  waterings?: string[]
 }
 
 export interface CareThread {

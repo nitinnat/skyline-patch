@@ -2,8 +2,9 @@ import logging
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import date, datetime, time as day_time
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import APIRouter, Depends, Query, UploadFile
@@ -18,12 +19,12 @@ from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
 from app.ids import RowId
-from app.models import Area, Category, Garden, Plant, Pot, Quest, QuestKind, QuestStatus
+from app.models import Area, CareLog, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.actions import add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, water_pot
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
-from app.quests.rules import DAY, rest_reason
+from app.quests.rules import DAY, rest_reason, water_due
 from app.quests.schemas import (
     ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, WaterAllIn,
     WaterIn, WrapUpOut,
@@ -70,16 +71,21 @@ async def read_today(
         .order_by(Area.sort_order, Area.id)
         .options(POTS)
     )
-    quests = await session.execute(
+    start = datetime.combine(synced.today, day_time(), ZoneInfo(garden.timezone))
+    watered_earlier = select(CareLog.id).where(
+        CareLog.pot_id == Quest.pot_id, CareLog.quest_id == Quest.id,
+        CareLog.action == LogAction.watered, CareLog.created_at < start
+    ).exists()
+    quests = (await session.execute(
         select(
             Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.reward_coins, Quest.status,
-            Quest.check_back, Plant.name.label("plant_name"),
+            Quest.check_back, Plant.name.label("plant_name"), watered_earlier.label("watered_earlier"),
         )
         .join(Plant, Plant.id == Quest.plant_id)
         .where(Quest.garden_id == garden.id, Quest.day == synced.today, Quest.status != QuestStatus.expired)
         .where(Plant.removed_at.is_(None))
         .order_by(Quest.status != QuestStatus.open, Quest.id)
-    )
+    )).all()
     beds = await bed_facts(session, garden)
     names = {pot_id: bed.name for pot_id, bed in beds.items()}
     payload = TodayOut.model_validate(
@@ -95,7 +101,11 @@ async def read_today(
             ],
         }
     )
+    backdated = {row.pot_id for row in quests if row.watered_earlier}
     resting = {pot.id: rest_reason(pot, synced.weather, synced.today) for pot in synced.pots}
+    for pot in synced.pots:
+        if pot.id in backdated and not resting[pot.id] and not water_due(pot, synced.weather, synced.today):
+            resting[pot.id] = "Watered recently."
     forecast = synced.weather | await stored_days(session, garden, synced.today, synced.today + OUTLOOK_DAYS * DAY)
     next_water = {pot.id: next_water_on(pot, beds.get(pot.id), forecast, synced.today) for pot in synced.pots}
     outlooks = {plant.id: plant.outlook for pot in synced.pots for plant in pot.plants if plant.outlook}

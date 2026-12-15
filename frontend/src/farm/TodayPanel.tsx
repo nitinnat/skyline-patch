@@ -11,6 +11,7 @@ import {
   useAnswerAll,
   useCare,
 } from '../garden/care'
+import { EarlierDay } from '../garden/EarlierDay'
 import { count, plantNames } from '../labels'
 import { comingUp } from './comingUp'
 import { isDone, isOpen, todayJobs } from './jobs'
@@ -126,6 +127,7 @@ function AnswerAll({
   const all = useAnswerAll(kind, events)
   const group = GROUPS[kind]
   const title = group.title(which(covered(quests, beds)), headline)
+  const questIds = quests.map(({ id }) => id)
   return (
     <div
       role="group"
@@ -169,10 +171,16 @@ function AnswerAll({
           look="primary"
           size="lg"
           disabled={all.isPending}
-          onClick={(event) => all.mutate({ questIds: quests.map(({ id }) => id), from: event.currentTarget })}
+          onClick={(event) => all.mutate({ questIds, from: event.currentTarget })}
         >
           {group.done}
         </Button>
+        {kind === 'water' && (
+          <EarlierDay
+            disabled={all.isPending}
+            onPick={(on, from) => all.mutate({ questIds, from, on })}
+          />
+        )}
         <Button look="ghost" size="sm" disabled={all.isPending} onClick={onFold}>
           I'll do them one by one
         </Button>
