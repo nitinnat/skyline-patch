@@ -19,6 +19,8 @@ class PushSubscription(Base):
     p256dh: Mapped[str]
     auth: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # When its push service last answered no to a note; cleared by the next note it takes.
+    refused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # A night and a cause the garden has already been told about: the row is written before anything is sent, so each

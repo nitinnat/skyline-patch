@@ -818,6 +818,7 @@ export interface PairedDevice {
 export interface PushOut {
   public_key: string
   subscribed: string[]
+  refused: string[]
 }
 
 export interface UpgradeHomeOut {

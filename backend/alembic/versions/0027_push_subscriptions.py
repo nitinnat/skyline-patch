@@ -1,7 +1,10 @@
 """push subscriptions and the shelter notices already sent
 
+A downgrade is not refused: it drops every browser's subscription, so each device has to turn the switch on again,
+and the record of nights already told, so a night may be told once more.
+
 Revision ID: 0027
-Revises: 0024
+Revises: 0026
 Create Date: 2026-12-15 12:00:00
 
 """
@@ -11,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '0027'
-down_revision: Union[str, Sequence[str], None] = '0024'
+down_revision: Union[str, Sequence[str], None] = '0026'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -25,6 +28,7 @@ def upgrade() -> None:
         sa.Column('p256dh', sa.String(), nullable=False),
         sa.Column('auth', sa.String(), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+        sa.Column('refused_at', sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(['device_id'], ['paired_devices.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint('endpoint'),

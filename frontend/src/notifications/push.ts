@@ -1,7 +1,7 @@
 import { api } from '../api/client'
 
 // Why the switch cannot be used here, or where it stands.
-export type PushState = 'unsupported' | 'needs-install' | 'blocked' | 'off' | 'on'
+export type PushState = 'unsupported' | 'needs-install' | 'blocked' | 'off' | 'on' | 'undelivered'
 
 export const pushKey = ['push']
 
@@ -28,18 +28,21 @@ async function subscription() {
 }
 
 // On only when this browser is subscribed and the server still holds that subscription: a device removed on the
-// laptop and paired again starts off.
+// laptop and paired again starts off. Undelivered is on, with the last note refused by the push service.
 export async function readPush(): Promise<PushState> {
   if (!supported()) return onIos() && !installed() ? 'needs-install' : 'unsupported'
   if (Notification.permission === 'denied') return 'blocked'
   const mine = await subscription()
   if (!mine) return 'off'
-  const { subscribed } = await api.getPush()
-  return subscribed.includes(await sha256(mine.endpoint)) ? 'on' : 'off'
+  const { subscribed, refused } = await api.getPush()
+  const digest = await sha256(mine.endpoint)
+  if (!subscribed.includes(digest)) return 'off'
+  return refused.includes(digest) ? 'undelivered' : 'on'
 }
 
 // `asked` is the browser's permission prompt, which the tap itself must open. The worker is registered only now, so a
-// device that never turns this on runs none.
+// device that never turns this on runs none. The server sends one note as it stores the subscription and refuses it
+// if the push service does not take that note; the browser then drops the subscription too.
 export async function turnOn(asked: Promise<NotificationPermission>): Promise<PushState> {
   const permission = await asked
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off'
@@ -49,7 +52,12 @@ export async function turnOn(asked: Promise<NotificationPermission>): Promise<Pu
   // A subscription left from an earlier key cannot be reused.
   await (await registration.pushManager.getSubscription())?.unsubscribe()
   const made = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(public_key) })
-  await api.subscribePush(made.toJSON())
+  try {
+    await api.subscribePush(made.toJSON())
+  } catch (error) {
+    await made.unsubscribe()
+    throw error
+  }
   return 'on'
 }
 

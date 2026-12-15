@@ -152,6 +152,32 @@ test('it is on only while the server still holds this browser, and turning it of
   expect(state.subscription).toBeNull()
 })
 
+test('a push service that refuses the first note leaves it off and says so', async () => {
+  const state = browser()
+  const detail = 'The notification service did not take the first note, so notifications are still off. Try again.'
+  server.use(http.put('/api/push/subscription', () => HttpResponse.json({ detail }, { status: 502 })))
+  const { user, toggle } = renderPanel()
+  await waitFor(() => expect(toggle()).toBeEnabled())
+
+  await user.click(toggle())
+
+  expect(await screen.findByText(detail)).toBeVisible()
+  expect(toggle()).not.toBeChecked()
+  expect(toggle()).toBeEnabled()
+  expect(state.subscription).toBeNull()
+})
+
+test('a browser whose last note was refused stays on and offers off and on again', async () => {
+  browser({ permission: 'granted', subscribed: true })
+  const mine = [await digest(ENDPOINT)]
+  server.use(http.get('/api/push', () => HttpResponse.json({ ...demoPush, subscribed: mine, refused: mine })))
+  const { toggle } = renderPanel()
+
+  expect(await screen.findByText(/last note could not be delivered to this device. Turn this off and on again/)).toBeVisible()
+  expect(toggle()).toBeChecked()
+  expect(toggle()).toBeEnabled()
+})
+
 test('a browser the server no longer holds shows off', async () => {
   browser({ permission: 'granted', subscribed: true })
   const { toggle } = renderPanel()
@@ -208,16 +234,24 @@ function worker(windows: Record<string, unknown>[] = []) {
 
 test('the worker shows a pushed note and nothing else', async () => {
   const { scope, listeners, fire } = worker()
-  const note = { title: 'Frost tonight', body: '3 pots may want shelter.', tag: 'shelter-cold' }
+  const note = { title: 'Frost tonight', body: '3 pots may want shelter.', tag: 'shelter-cold-2026-12-15' }
 
   await fire('push', { data: { json: () => note } })
 
   expect(scope.shown).toEqual([
-    ['Frost tonight', { body: '3 pots may want shelter.', tag: 'shelter-cold', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' }],
+    ['Frost tonight', { body: '3 pots may want shelter.', tag: 'shelter-cold-2026-12-15', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' }],
   ])
   // No fetch handler and no cache: it never stores an answer or a photo.
   expect(Object.keys(listeners).sort()).toEqual(['activate', 'install', 'notificationclick', 'push'])
   expect(readFileSync('public/sw.js', 'utf8')).not.toMatch(/caches|fetch\(|importScripts/)
+})
+
+test('a push that arrives empty still shows a note', async () => {
+  const { scope, fire } = worker()
+
+  await fire('push', { data: null })
+
+  expect(scope.shown).toEqual([['Skyline Patch', expect.objectContaining({ icon: '/icons/icon-192.png' })]])
 })
 
 test('tapping a note opens Today, in the open game if there is one', async () => {

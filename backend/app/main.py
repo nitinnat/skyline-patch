@@ -45,8 +45,10 @@ class NoQueryStrings(logging.Filter):
         return True
 
 
-# INFO for the app's own lines only: httpx logs each request URL at INFO, and the weather URL holds the coordinates.
+# INFO for the app's own lines only: httpx logs each request URL at INFO. The weather URL holds the coordinates and
+# a push endpoint is a secret, so httpx is held at WARNING whatever the root logger is set to.
 logging.basicConfig()
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("app").setLevel(logging.INFO)
 logging.getLogger("uvicorn.access").addFilter(NoQueryStrings())
 logger = logging.getLogger("app.main")

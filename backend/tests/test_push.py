@@ -2,13 +2,14 @@
 sent to a real one."""
 
 import asyncio
-import base64
 import hashlib
 import json
 import logging
 import stat
 import struct
+from contextlib import nullcontext
 from datetime import timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -16,24 +17,35 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
-from app.models import Pot, Quest, QuestKind, QuestStatus
+from app.config import Settings, settings
+from app.models import Limit, Pot, Quest, QuestKind, QuestStatus
 from app.pairing.access import IDLE_LIFETIME
 from app.push import send as send_module
+from app.push import shelter
 from app.push.models import PushSubscription, ShelterNotice
-from app.push.send import ATTEMPTS, derive, encrypt, push_host
-from app.push.shelter import notify_shelter
+from app.push.router import CONFIRMATION
+from app.push.send import ATTEMPTS, PADDED, derive, encrypt, push_host, seal
+from app.push.shelter import Need, message, notify_shelter, shelter_needs
 from app.push.vapid import KEY_FILE, authorization, b64url, point, public_key, unb64url, vapid_key
+from app.weather.client import DayWeather
+from app.weather.figures import Coming, Reading
 from tests.conftest import DEFAULT_NOW
-from tests.fakes import HANDLERS, WEATHER_HOST
+from tests.fakes import HANDLERS, WEATHER_HOST, forecast
+from tests.test_hourly import MILD, D, basil, hours
 from tests.test_pairing import new_code, pair, phone  # noqa: F401
 
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/stand-in-registration"
 APPLE = "https://web.push.apple.com/stand-in-registration"
 PATH = "/api/push/subscription"
+ON = {"title": "Notifications are on", "body": "The game will tell you here on frost and gale nights.", "tag": "notifications-on"}
+
+
+def digest(endpoint: str) -> str:
+    return hashlib.sha256(endpoint.encode()).hexdigest()
 
 
 class Browser:
@@ -58,15 +70,17 @@ class Browser:
         key = derive(16, salt, b"Content-Encoding: aes128gcm\x00", shared)
         nonce = derive(12, salt, b"Content-Encoding: nonce\x00", shared)
         plain = AESGCM(key).decrypt(nonce, sealed, None)
-        assert plain.endswith(b"\x02")
-        return json.loads(plain[:-1])
+        assert len(plain) == PADDED and plain.rstrip(b"\x00").endswith(b"\x02")
+        return json.loads(plain.rstrip(b"\x00")[:-1])
 
 
 class Service:
-    """Stands in for the forecast and for every push service. `answers` are the statuses of the next pushes."""
+    """Stands in for the forecast and for every push service. `answers` are the statuses of the next pushes.
+    `confirmations` are the notes sent when the switch is turned on, `pushes` every other one."""
 
     def __init__(self) -> None:
         self.pushes: list[httpx.Request] = []
+        self.confirmations: list[httpx.Request] = []
         self.forecasts = 0
         self.answers: list[int | Exception] = []
 
@@ -75,7 +89,7 @@ class Service:
             self.forecasts += 1
             return HANDLERS[WEATHER_HOST](request)
         assert push_host(str(request.url)) is not None
-        self.pushes.append(request)
+        (self.confirmations if request.headers["topic"] == "notifications-on" else self.pushes).append(request)
         answer = self.answers.pop(0) if self.answers else 201
         if isinstance(answer, Exception):
             raise answer
@@ -86,7 +100,10 @@ class Service:
 def service(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "ca_dir", tmp_path / "ca")
     monkeypatch.setattr(send_module, "WAITS", (0, 0))
-    return Service()
+    service = Service()
+    for host in ("fcm.googleapis.com", "web.push.apple.com"):
+        monkeypatch.setitem(HANDLERS, host, service)
+    return service
 
 
 @pytest.fixture
@@ -116,8 +133,8 @@ async def count(session, model) -> int:
 def test_the_message_is_encrypted_as_the_web_push_standard_s_worked_example():
     """RFC 8291, section 5 and appendix A."""
     sender = ec.derive_private_key(int.from_bytes(unb64url("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")), ec.SECP256R1())
-    sealed = encrypt(
-        b"When I grow up, I want to be a watermelon",
+    sealed = seal(
+        b"When I grow up, I want to be a watermelon\x02",
         "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
         "BTBZMqHH6r4Tts7J_aSIgg",
         sender,
@@ -133,6 +150,26 @@ def test_each_message_has_its_own_key_and_salt():
     keys = browser.subscription["keys"]
     first, second = (encrypt(b"{}", keys["p256dh"], keys["auth"]) for _ in range(2))
     assert first != second and browser.read(first) == browser.read(second) == {}
+
+
+def test_every_note_is_the_same_size_to_the_push_service():
+    keys = Browser().subscription["keys"]
+    notes = [
+        message(Need(Limit.cold, D, "Frost tonight", 1)),
+        message(Need(Limit.cold, D, "Frost tomorrow night", 999)),
+        message(Need(Limit.wind, D, "Strong gusts this afternoon", 999)),
+        CONFIRMATION,
+    ]
+    assert all(len(note) < PADDED for note in notes)
+    assert len({len(encrypt(note, keys["p256dh"], keys["auth"])) for note in notes}) == 1
+    assert len(encrypt(notes[0], keys["p256dh"], keys["auth"])) < 2000 and len(unb64url(keys["auth"])) == 16
+
+
+@pytest.mark.parametrize("contact", ["garden@example.com", "mailto:garden", "http://example.com/contact", ""])
+def test_a_contact_no_push_service_would_take_is_refused_at_start(contact):
+    with pytest.raises(ValidationError):
+        Settings(database_url="postgresql+asyncpg://stand-in", push_contact=contact)
+    assert Settings(database_url="postgresql+asyncpg://stand-in", push_contact="https://example.com/contact")
 
 
 def test_the_signing_key_is_made_once_and_only_its_owner_can_read_it(tmp_path, caplog):
@@ -211,7 +248,7 @@ async def test_the_switch_stores_this_browser_and_turns_off_again(client, servic
     assert (await client.put(PATH, json=browser.subscription)).status_code == 204
 
     after = (await client.get("/api/push")).json()
-    assert after == {"public_key": before["public_key"], "subscribed": [hashlib.sha256(ENDPOINT.encode()).hexdigest()]}
+    assert after == {"public_key": before["public_key"], "subscribed": [digest(ENDPOINT)], "refused": []}
     assert await count(session, PushSubscription) == 1
 
     assert (await client.request("DELETE", PATH, json={"endpoint": ENDPOINT})).status_code == 204
@@ -260,11 +297,80 @@ async def test_a_paired_browser_keeps_one_subscription_and_the_laptop_a_few(clie
     assert sorted(endpoint for device, endpoint in kept if device is None) == [f"{ENDPOINT}-{n}" for n in range(2, 6)]
 
 
-async def test_one_device_cannot_read_or_remove_another_s_subscription(client, phone, browser, session):
+async def test_one_device_cannot_read_remove_or_take_over_another_s_subscription(
+    client, phone, browser, service, session
+):
     assert (await pair(phone, await new_code(client))).status_code == 201
     assert (await phone.get("/api/push")).json()["subscribed"] == []
     assert (await phone.request("DELETE", PATH, json={"endpoint": ENDPOINT})).status_code == 204
+    assert (await phone.put(PATH, json=Browser().subscription)).status_code == 409
+
+    [kept] = await session.scalars(select(PushSubscription))
+    assert kept.device_id is None and kept.p256dh == browser.subscription["keys"]["p256dh"]
+    assert len(service.confirmations) == 1
+
+
+async def test_turning_it_on_sends_this_browser_one_note_to_say_so(client, service, session):
+    browser = Browser()
+
+    assert (await client.put(PATH, json=browser.subscription)).status_code == 204
+
+    [note] = service.confirmations
+    assert str(note.url) == ENDPOINT and browser.read(note.content) == ON
+    assert service.pushes == []
+
+
+@pytest.mark.parametrize("answers", [[403], [400], [410], [500, 503, 500], [httpx.ConnectError("down")] * 3])
+async def test_a_push_service_that_does_not_take_the_first_note_leaves_it_off(client, service, session, answers):
+    service.answers = list(answers)
+
+    r = await client.put(PATH, json=Browser().subscription)
+
+    assert r.status_code == 502
+    assert r.json() == {
+        "detail": "The notification service did not take the first note, so notifications are still off. Try again."
+    }
+    assert await count(session, PushSubscription) == 0
+    assert (await client.get("/api/push")).json()["subscribed"] == []
+
+
+async def test_the_same_browser_stored_twice_at_once_is_stored_once(client, service, session):
+    browser = Browser()
+
+    answers = await asyncio.gather(*(client.put(PATH, json=browser.subscription) for _ in range(2)))
+
+    assert [r.status_code for r in answers] == [204, 204]
     assert await count(session, PushSubscription) == 1
+
+
+async def test_a_refused_note_is_remembered_until_one_is_taken_or_the_switch_is_turned_on_again(
+    client, session, garden, browser, tender_pots, service, watch, set_weather
+):
+    service.answers = [403]
+    await watch()
+    assert (await client.get("/api/push")).json()["refused"] == [digest(ENDPOINT)]
+
+    # Tomorrow's own frost is a new night, and this time the service takes it.
+    await watch(DEFAULT_NOW + timedelta(days=1))
+    assert len(service.pushes) == 2 and (await client.get("/api/push")).json()["refused"] == []
+
+    service.answers = [403]
+    await watch(DEFAULT_NOW + timedelta(days=2))
+    assert (await client.get("/api/push")).json()["refused"] == [digest(ENDPOINT)]
+    assert (await client.put(PATH, json=browser.subscription)).status_code == 204
+    assert (await client.get("/api/push")).json() | {"public_key": ""} == {
+        "public_key": "", "subscribed": [digest(ENDPOINT)], "refused": [],
+    }
+
+
+async def test_a_note_the_service_could_not_be_asked_about_is_not_called_refused(
+    client, session, garden, browser, tender_pots, service, watch
+):
+    service.answers = [500, httpx.ConnectError("down"), 429]
+
+    await watch()
+
+    assert len(service.pushes) == ATTEMPTS and (await client.get("/api/push")).json()["refused"] == []
 
 
 async def test_removing_a_device_removes_its_subscription(client, phone, service, session, tender_pots, watch):
@@ -307,10 +413,11 @@ async def test_frost_tells_once_and_counts_only_the_pots_left_out(
     assert push.headers["content-encoding"] == "aes128gcm" and push.headers["ttl"] == "21600"
     assert push.headers["topic"] == "shelter-cold" and push.headers["authorization"].startswith("vapid t=")
     assert browser.read(push.content) == {
-        "title": "Frost tomorrow night", "body": "2 pots may want shelter.", "tag": "shelter-cold",
+        "title": "Frost tomorrow night", "body": "2 pots may want shelter.", "tag": "shelter-cold-2026-01-16",
     }
     for private in (b"basil", b"Test Garden", b"Balcony", b"40.0", b"-100.0", b"Chicago", b"shelter"):
         assert private not in push.content
+    assert len(push.content) == len(service.confirmations[0].content)
     assert "stand-in-registration" not in caplog.text
 
     await watch()
@@ -378,10 +485,73 @@ async def test_cold_and_wind_are_told_apart_and_one_each(
     await watch()
 
     assert [browser.read(push.content) for push in service.pushes] == [
-        {"title": "Cold tonight", "body": "1 pot may want shelter.", "tag": "shelter-cold"},
-        {"title": "Strong gusts today", "body": "1 pot may want shelter.", "tag": "shelter-wind"},
+        {"title": "Cold tonight", "body": "1 pot may want shelter.", "tag": "shelter-cold-2026-01-15"},
+        {"title": "Strong gusts today", "body": "1 pot may want shelter.", "tag": "shelter-wind-2026-01-15"},
     ]
-    assert await count(session, ShelterNotice) == 3
+    # Tomorrow night is left unclaimed, so it is told tomorrow, when the pot may be out again.
+    assert await count(session, ShelterNotice) == 2
+
+    set_weather(temp_min_f={0: 36.0})
+    await watch(DEFAULT_NOW + timedelta(days=1))
+    await watch(DEFAULT_NOW + timedelta(days=1, hours=1))
+
+    assert [browser.read(push.content) for push in service.pushes[2:]] == [
+        {"title": "Cold tonight", "body": "1 pot may want shelter.", "tag": "shelter-cold-2026-01-16"},
+    ]
+
+
+def test_needs_are_read_from_the_hours_when_they_reach_and_from_the_days_when_they_do_not():
+    by_hour = Coming((Reading(38.0, "tonight"), Reading(30.0, "tomorrow night")), Reading(41.0, "this afternoon"))
+    tomorrow = D + timedelta(days=1)
+
+    assert shelter_needs([basil()], MILD, D, by_hour) == [
+        Need(Limit.cold, D, "Cold tonight", 1),
+        Need(Limit.cold, tomorrow, "Frost tomorrow night", 1),
+        Need(Limit.wind, D, "Strong gusts this afternoon", 1),
+    ]
+    assert shelter_needs([basil()], MILD, D, Coming((Reading(44.0, "tonight"),), None)) == []
+    frosty = MILD | {tomorrow: DayWeather(tomorrow, 28, 75, 0.0, 5)}
+    assert shelter_needs([basil()], frosty, D, None) == [Need(Limit.cold, tomorrow, "Frost tomorrow night", 1)]
+    gusty = MILD | {D: DayWeather(D, 50, 75, 0.0, 41)}
+    assert shelter_needs([basil()], gusty, D, None) == [Need(Limit.wind, D, "Strong gusts today", 1)]
+
+
+async def test_the_watch_names_the_night_the_hours_put_the_frost_in(
+    client, session, garden, browser, tender_pots, service, watch, monkeypatch
+):
+    # The day's low for tomorrow is its 5 am, which is the end of tonight.
+    monkeypatch.setitem(HANDLERS, WEATHER_HOST, forecast(hours(d1h5=(28.0, 5.0)), temp_min_f={1: 28.0}))
+
+    await watch()
+    assert (await client.get("/api/today")).status_code == 200
+
+    assert [browser.read(push.content) for push in service.pushes] == [
+        {"title": "Frost tonight", "body": "3 pots may want shelter.", "tag": "shelter-cold-2026-01-15"},
+    ]
+    asked = await session.scalars(
+        select(Quest.pot_id).where(Quest.kind == QuestKind.protect, Quest.status == QuestStatus.open)
+    )
+    assert sorted(asked) == tender_pots
+
+
+async def test_the_watch_first_looks_soon_after_start_and_not_while_the_schema_is_refused(monkeypatch):
+    looked = asyncio.Event()
+
+    async def look(*args) -> None:
+        looked.set()
+
+    monkeypatch.setattr(shelter, "notify_shelter", look)
+    monkeypatch.setattr(shelter, "FIRST_LOOK_SECONDS", 0)
+    state = SimpleNamespace(schema_refusal="schema 0099, code 0027", sessions=nullcontext, clock=lambda: DEFAULT_NOW, http=None)
+
+    await asyncio.wait_for(shelter.keep_watch(SimpleNamespace(state=state)), 1)
+    assert not looked.is_set()
+
+    state.schema_refusal = None
+    watching = asyncio.create_task(shelter.keep_watch(SimpleNamespace(state=state)))
+    await asyncio.wait_for(looked.wait(), 1)
+    watching.cancel()
+    assert shelter.FIRST_LOOK_SECONDS < shelter.WATCH_SECONDS
 
 
 async def test_heat_is_not_a_night_to_tell_about(client, session, garden, browser, pot, plant, set_weather, service, watch):
@@ -420,7 +590,7 @@ async def test_a_failed_send_is_retried_a_few_times_and_never_told_twice(
 
     assert len(service.pushes) == tries
     assert await count(session, PushSubscription) == 1
-    assert ("not delivered" in caplog.text) == (answers[-1] != 201)
+    assert ("not delivered" in caplog.text or "refused" in caplog.text) == (answers[-1] != 201)
     assert "stand-in-registration" not in caplog.text
 
 
@@ -436,10 +606,3 @@ async def test_a_push_service_is_never_followed_to_another_address(client, sessi
             await notify_shelter(own, DEFAULT_NOW, http)
 
     assert [request.url.host for request in service.pushes] == ["fcm.googleapis.com"]
-
-
-def test_the_payload_stays_far_below_what_every_push_service_takes():
-    keys = Browser().subscription["keys"]
-    body = json.dumps({"title": "Frost tomorrow night", "body": "999 pots may want shelter.", "tag": "shelter-cold"})
-    assert len(encrypt(body.encode(), keys["p256dh"], keys["auth"])) < 2000
-    assert len(base64.urlsafe_b64decode(keys["auth"] + "==")) == 16

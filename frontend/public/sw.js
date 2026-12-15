@@ -3,8 +3,9 @@
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 
+// A push that shows nothing counts against the subscription, so one that arrives empty still shows a note.
 self.addEventListener('push', (event) => {
-  const { title, body, tag } = event.data.json()
+  const { title = 'Skyline Patch', body, tag } = event.data?.json() ?? {}
   event.waitUntil(
     self.registration.showNotification(title, { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' }),
   )

@@ -29,11 +29,16 @@ SEND_SECONDS = 10
 # A phone that is off for the night is not told the next day about a night that has passed.
 TTL_SECONDS = 6 * 3600
 RECORD_SIZE = 4096
+# Every message is padded to this many bytes before it is sealed, so its size does not tell the push service which
+# note it carries.
+PADDED = 256
 
 
 class Sent(StrEnum):
     delivered = "delivered"
     gone = "gone"
+    # The service answered no, which trying again will not change. `failed` is no answer, or one that may pass.
+    refused = "refused"
     failed = "failed"
 
 
@@ -55,15 +60,10 @@ def derive(length: int, salt: bytes, info: bytes, secret: bytes) -> bytes:
     return HKDF(hashes.SHA256(), length, salt, info).derive(secret)
 
 
-def encrypt(
-    plaintext: bytes, p256dh: str, auth: str, sender: ec.EllipticCurvePrivateKey | None = None,
-    salt: bytes | None = None,
-) -> bytes:
-    """One aes128gcm record only the subscribed browser can read (RFC 8291): the push service that carries it sees
-    its size and nothing else. A fresh sender key and salt each time; they are arguments so the RFC's worked example
-    can be checked."""
-    sender = sender or ec.generate_private_key(ec.SECP256R1())
-    salt = salt or os.urandom(16)
+def seal(record: bytes, p256dh: str, auth: str, sender: ec.EllipticCurvePrivateKey, salt: bytes) -> bytes:
+    """One aes128gcm record only the subscribed browser can read (RFC 8291). `record` is the message, its 0x02
+    delimiter and any padding. A sender key and salt used twice repeat the nonce, so only `encrypt`, which makes
+    both afresh, and the check against the RFC's worked example call this."""
     receiver = subscriber_key(p256dh)
     sent_by = point(sender.public_key())
     shared = derive(
@@ -71,8 +71,14 @@ def encrypt(
     )
     key = derive(16, salt, b"Content-Encoding: aes128gcm\x00", shared)
     nonce = derive(12, salt, b"Content-Encoding: nonce\x00", shared)
-    return salt + struct.pack(">IB", RECORD_SIZE, len(sent_by)) + sent_by + AESGCM(key).encrypt(
-        nonce, plaintext + b"\x02", None
+    return salt + struct.pack(">IB", RECORD_SIZE, len(sent_by)) + sent_by + AESGCM(key).encrypt(nonce, record, None)
+
+
+def encrypt(plaintext: bytes, p256dh: str, auth: str) -> bytes:
+    """The push service that carries it sees a size that is the same for every note, and nothing else."""
+    return seal(
+        (plaintext + b"\x02").ljust(PADDED, b"\x00"), p256dh, auth, ec.generate_private_key(ec.SECP256R1()),
+        os.urandom(16),
     )
 
 
@@ -82,7 +88,8 @@ async def send(
 ) -> Sent:
     """Posts one encrypted message to the subscription's push service, to that host only and never on to a
     redirect. A refusal that may pass (429, 5xx, no answer in time) is tried ATTEMPTS times in all; 404 or 410 says
-    the browser unsubscribed. The log names the host and the status, never the endpoint."""
+    the browser unsubscribed; any other 4xx is a refusal. The log names the host and the status, never the
+    endpoint."""
     host = push_host(subscription.endpoint)
     if host is None or httpx.URL(subscription.endpoint).host != host:
         return Sent.gone
@@ -113,6 +120,7 @@ async def send(
             return Sent.delivered
         failure = f"status {answer.status_code}"
         if answer.status_code != 429 and answer.status_code < 500:
-            break
+            logger.warning("[push] subscription=%s host=%s refused (%s)", subscription.id, host, failure)
+            return Sent.refused
     logger.warning("[push] subscription=%s host=%s not delivered (%s)", subscription.id, host, failure)
     return Sent.failed
