@@ -394,6 +394,19 @@ async def test_a_browser_that_lost_its_key_is_opened_anew_in_place_of_what_it_wa
     )
 
 
+async def test_a_browser_whose_cookie_was_overwritten_is_opened_anew_in_place_of_what_it_was(browser, opened, session):
+    browser.cookies.clear()
+    browser.cookies.set(LAPTOP_COOKIE, "junk")
+    assert (await browser.get("/api/garden")).status_code == 401
+
+    again = await open_game(browser, session)
+
+    assert (await browser.get("/api/garden")).status_code == 200
+    assert await count(session, LaptopBrowser) == 2
+    keys = set(await session.scalars(select(LaptopBrowser.key_hash)))
+    assert token_hash(again.json()["key"]) in keys and token_hash(opened.json()["key"]) not in keys
+
+
 async def test_a_wrong_link_removes_no_browser(thief, session):
     assert (await exchange(thief, "a" * 43)).status_code == 403
     assert await count(session, LaptopBrowser) == 2

@@ -394,6 +394,27 @@ test('a link from bin/open-game opens the garden, without the other screen passi
   expect(window.localStorage.getItem('garden.laptop-key')).toBe(key)
 })
 
+test('a link pasted into a tab already showing the game opens the garden and leaves no token', async () => {
+  const state = serveLaptop('none')
+  const sent: unknown[] = []
+  server.use(
+    http.post('/api/pairing/laptop', async ({ request }) => {
+      sent.push(await request.json())
+      state.access = 'local'
+      return HttpResponse.json({ access: 'local', key: 'k'.repeat(43) }, { status: 201 })
+    }),
+  )
+  renderApp()
+  await screen.findByRole('region', { name: 'Open the game on this laptop' })
+
+  const token = 'd'.repeat(43)
+  window.location.hash = `#laptop=${token}`
+
+  expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
+  expect(sent).toEqual([{ token }])
+  expect(window.location.hash).toBe('')
+})
+
 test('a browser that already has the laptop\'s rights keeps its key when it opens another link', async () => {
   serveLaptop('local')
   window.localStorage.setItem('garden.laptop-key', 'kept')

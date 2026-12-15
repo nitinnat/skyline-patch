@@ -25,7 +25,8 @@ export const useAccess = () => useQuery({ ...asking, select: ({ access }) => acc
 export const useOnLaptop = () => useQuery({ ...asking, select: ({ on_laptop }) => on_laptop })
 
 // bin/open-game opens the game at a link with a one-time token in the fragment, which the browser never sends: it is
-// wiped from the address bar and posted once, for the laptop's cookie and key. The exchange stays pending until
+// wiped from the address bar and posted once, for the laptop's cookie and key. A link pasted into a tab already
+// showing the game changes only the fragment, so it is also read on hashchange. The exchange stays pending until
 // access has been asked again, so the screen for a browser without them never flashes by.
 const LAPTOP_LINK = /^#laptop=([A-Za-z0-9_-]{43})$/
 
@@ -37,10 +38,15 @@ export function useLaptopLink() {
   })
   const { mutate } = open
   useEffect(() => {
-    const token = LAPTOP_LINK.exec(window.location.hash)?.[1]
-    if (!token) return
-    window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    mutate(token)
+    const exchange = () => {
+      const token = LAPTOP_LINK.exec(window.location.hash)?.[1]
+      if (!token) return
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      mutate(token)
+    }
+    exchange()
+    window.addEventListener('hashchange', exchange)
+    return () => window.removeEventListener('hashchange', exchange)
   }, [mutate])
   return open
 }

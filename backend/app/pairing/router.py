@@ -7,7 +7,7 @@ from typing import Annotated, Self
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints, model_validator
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
@@ -16,7 +16,7 @@ from app.ids import RowId
 from app.local_tls import ca_der, ca_fingerprint, ca_profile, usable_hosts
 from app.models import LaptopBrowser, PairedDevice
 from app.pairing.access import (
-    DEVICE_LIFETIME, Access, Device, codes, expired, laptop_cookie, new_device, new_read_pass, redeem_link,
+    DEVICE_LIFETIME, KEY_HEADER, Access, Device, codes, expired, laptop_cookie, new_device, new_read_pass, redeem_link,
     require_laptop_listener, require_local, require_paired, set_device_cookie, token_hash,
 )
 
@@ -126,17 +126,18 @@ async def open_on_laptop(
     now: datetime = Depends(get_now),
 ) -> Opened:
     """Exchanges the one-time link bin/open-game made for the laptop's cookie and key. A browser that already has
-    both uses the link up and keeps them. One that has the cookie and lost the key gets both anew, in place of the
-    browser it was."""
+    both uses the link up and keeps them. One that kept only one of the two, its cookie or its key, gets both anew in
+    place of the browser it was: the cookie can be lost to another local server overwriting it."""
     if not await redeem_link(session, body.token, now):
         logger.info("[laptop] link refused")
         raise HTTPException(403, "That link has been used or has expired. Run bin/open-game again.")
     key = None
     if request.state.access is not Access.local:
         cookie, key = laptop_cookie(request.headers["host"]), secrets.token_urlsafe(32)
-        await session.execute(
-            delete(LaptopBrowser).where(LaptopBrowser.token_hash == token_hash(request.cookies.get(cookie, "")))
-        )
+        await session.execute(delete(LaptopBrowser).where(or_(
+            LaptopBrowser.token_hash == token_hash(request.cookies.get(cookie, "")),
+            LaptopBrowser.key_hash == token_hash(request.headers.get(KEY_HEADER, "")),
+        )))
         browser, token = await new_device(
             session, LaptopBrowser, request.headers.get("user-agent", ""), now, key_hash=token_hash(key)
         )
