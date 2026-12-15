@@ -50,6 +50,7 @@ import {
   yardAt,
 } from './edit'
 import { chimneyTop, cottage, type HomeLook, porchNook, upgradeModel } from './cottage'
+import { liftClocheToWater } from './clocheLift'
 import { playClearing } from './clearing'
 import { claimShot, OpeningShot } from './establishing'
 import { type Box, type CameraView, FarmCamera, groundBox, spanning, widened } from './farmCamera'
@@ -1080,6 +1081,8 @@ export class FarmScene3D implements Surface {
     const at = new THREE.Vector3(model.position.x, (soil?.position.y ?? 0.3) + model.position.y, model.position.z)
     const top = soil ? new THREE.Box3().setFromObject(soil).max.y : 0
     playWaterSplash(this.stage.scene, at, Math.max(pot.w, pot.h), Math.max(0.6, top - at.y))
+    const cloche = model.getObjectByName('cloche')
+    if (cloche) liftClocheToWater(cloche)
   }
 
   celebrate() {
@@ -1191,7 +1194,9 @@ export class FarmScene3D implements Surface {
     }
     const yard = yardAt(this.farm, toward)
     if (yard) this.reportYard(yard.area_id)
-    this.walker.act(actionFor(visit.kind), stance(this.walker.tile, pot, ({ x, y }) => !this.blocked.has(`${x},${y}`)))
+    const { left, right } = this.camera.inset
+    const free = ({ x, y }: Point) => !this.blocked.has(`${x},${y}`)
+    this.walker.act(actionFor(visit.kind), stance(this.walker.tile, pot, free, right > left ? -1 : 1))
     this.visiting = { visit, phase: 'acting', elapsed: 0 }
   }
 
