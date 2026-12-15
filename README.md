@@ -12,6 +12,17 @@ After changing `LAN_HOSTS`, recreate both services so the backend reads the new 
 
 Nothing in the running game follows the working tree. Changing a file or checking out another branch has no effect until the next `docker compose up -d --build`. For hot reload, see Development below.
 
+After any `docker compose up`, run `bin/check-stack`. It changes nothing and prints one `DIFFERS:` line, with exit status 1, for each way the running game is not the built stack this file describes:
+
+- a container that was made from other settings than `docker-compose.yml` and `.env` give now, or that does not run the image of the last build;
+- a frontend that is not the built game's server, has a writable root filesystem, or keeps capabilities;
+- a backend that reloads its code, or any mount of the source tree;
+- a port published on another interface than intended (5180 on anything but 127.0.0.1, or 5181 beyond the laptop with no certificate to serve it);
+- an answer on either port without the `content-security-policy` and `x-frame-options` headers;
+- a database whose schema revision is not the one the backend's code is at.
+
+It ends with `The running game (<project>) is the built stack` when there is none. It needs `jq` and `curl` on the laptop. `docs/switch-over.md` is the runbook for moving a game that still runs the old development set-up onto the built stack.
+
 ## Phones
 
 Phones use `https://<first LAN_HOSTS name>:5181`, HTTPS only. The certificate comes from a local certificate authority (CA) the backend makes on its first start. The CA's key stays in the backend's own `local_ca` volume. Only the server certificate, its key and the laptop secret are shared with the frontend, in `local_tls`. None of it is committed. The CA is limited to `.local` names and private addresses on phones that honour certificate name constraints, as current iPhones and Android phones do.
@@ -35,6 +46,8 @@ The laptop boundary relies on port 5180 being published on the laptop's loopback
 ### Which networks can reach port 5181
 
 By default Docker publishes 5181 on every network interface, so the game is offered to whatever network the laptop joins, a café's or an office's included. A device there still has to pair before it can read or change anything, and it gets only the built game's public files, but it can reach the pairing screen and try codes while a pairing challenge is open.
+
+With no phones at all, set `LAN_BIND=127.0.0.1` in `.env`: the port then stays on the laptop. `bin/check-stack` reports a 5181 that is published beyond the laptop while the backend has made no certificate for it (no usable `LAN_HOSTS`).
 
 To offer it at home only, set `LAN_BIND` in `.env` to the laptop's own private address on the home network, one of the addresses in `LAN_HOSTS`, for example `LAN_BIND=192.168.1.20`, then `docker compose up -d`. Phones keep using the same address or `.local` name.
 
@@ -135,9 +148,9 @@ A save from before one garden was enforced may hold two (a double tap at first r
 
 - The source is mounted. The backend runs `uvicorn --reload` and the frontend is the Vite dev server with hot reload.
 - It is at `http://localhost:5190`, on the laptop only. Phones cannot reach it.
-- It is its own Compose project, `garden-dev`, with its own database, media and certificates. It runs beside the game and never reads or writes the real garden. `docker exec backend poetry run python -m app.dev.seed` fills it with a demo garden.
+- It is its own Compose project, `garden-dev`, with its own database, media and certificates. It runs beside the game and never reads or writes the real garden. It does not read `.env` either, so none of the game's settings or keys are in its containers. `docker exec garden-dev-backend poetry run python -m app.dev.seed` fills it with a demo garden.
 - The dev server keeps Vite's dependency cache in `/var/cache/vite`, named by `FRONTEND_CACHE_DIR` on its command only. Test runs and builds in the container keep Vite's default `node_modules/.vite` under their own folder, so they cannot rewrite it.
-- Its containers are named `backend` and `frontend`, and its database container is `garden-dev-postgres-1`. The game's own containers carry the project's name instead, so reach those with `docker compose exec <service>`.
+- Its containers are named `garden-dev-backend`, `garden-dev-frontend` and `garden-dev-postgres`. The game's own containers carry the game project's name instead, and hold no source tree and no test tools: reach those with `docker compose exec <service>`, and run every test, script and throwaway copy in the `garden-dev` ones.
 
 Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml stop`.
 
@@ -145,9 +158,10 @@ Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml sto
 
 These run in the development stack, which has the source and the test tools.
 
-- Backend: `docker exec backend flock /tmp/pytest.lock poetry run pytest -q`
-- Frontend: `docker exec frontend npx vitest run` and `docker exec frontend npx tsc`
-- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build`, the bundle budget and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. The backup job runs `shellcheck` and `tests/backup/run.sh`. The jobs run in parallel and need no secrets.
+- Backend: `docker exec garden-dev-backend flock /tmp/pytest.lock poetry run pytest -q`
+- Frontend: `docker exec garden-dev-frontend npx vitest run` and `docker exec garden-dev-frontend npx tsc`
+- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build`, the bundle budget and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. The backup job runs `shellcheck` and `tests/backup/run.sh`.
+- Stack check: `tests/stack/run.sh` runs `bin/check-stack` against canned Docker answers, a built stack and then one difference at a time. It needs only `jq` and starts no container. The jobs run in parallel and need no secrets.
 - Bundle budget: `npm run budget` fails when the built JavaScript, gzipped, passes a limit in `frontend/bundle-budget.json`. To raise the limits on purpose, run `npm run budget -- --update` after `npx vite build` and commit the file.
 
 More: `docs/superpowers/specs/2026-11-18-garden-game-design.md` (design) and `IMPLEMENTATION_LOG.md` (what was built, in order).
