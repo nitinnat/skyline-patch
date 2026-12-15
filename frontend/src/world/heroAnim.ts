@@ -67,12 +67,16 @@ export interface Joints {
   armLZ: number
   armRX: number
   canX: number
+  kneeL: number
+  kneeR: number
+  elbowL: number
+  elbowR: number
 }
 
 export function poseAt(pose: Pose, t: number): Joints {
   const c = t * 7
   const look = { neckX: Math.sin(t * 0.8) * 0.025, neckY: Math.sin(t * 0.5) * 0.1, neckZ: 0 }
-  const rest = { bodyY: Math.sin(t * 2) * 0.005, bodyX: 0, legL: 0, legR: 0, armLX: 0.02, armLZ: -0.1, armRX: 0.02, canX: 0 }
+  const rest = { bodyY: Math.sin(t * 2) * 0.005, bodyX: 0, legL: 0, legR: 0, armLX: 0.02, armLZ: -0.1, armRX: 0.02, canX: 0, kneeL: 0, kneeR: 0, elbowL: 0.14, elbowR: 0.14 }
   if (pose === 'walk')
     return {
       ...look,
@@ -80,21 +84,26 @@ export function poseAt(pose: Pose, t: number): Joints {
       bodyX: 0.05,
       legL: -Math.sin(c) * 0.5,
       legR: Math.sin(c) * 0.5,
-      armLX: -Math.sin(c) * 0.45,
+      armLX: Math.sin(c) * 0.3,
       armLZ: -0.1,
-      armRX: Math.sin(c) * 0.45,
+      armRX: -Math.sin(c) * 0.45,
       canX: 0,
+      // A knee folds while its leg swings forward under him and is straight while he stands on it.
+      kneeL: 0.08 + 0.75 * Math.max(0, Math.cos(c)) ** 2,
+      kneeR: 0.08 + 0.75 * Math.max(0, -Math.cos(c)) ** 2,
+      elbowL: 0.3 + 0.2 * Math.max(0, -Math.sin(c)),
+      elbowR: 0.3 + 0.3 * Math.max(0, Math.sin(c)),
     }
-  if (pose === 'water') return { ...rest, ...look, bodyX: 0.08, neckX: 0.3, armLX: -0.9, canX: 1 + Math.sin(t * 3) * 0.06 }
-  if (pose === 'wave') return { ...rest, ...look, neckY: 0.15, neckZ: 0.08, armLZ: -2.55 + Math.sin(t * 8) * 0.25 }
+  if (pose === 'water') return { ...rest, ...look, bodyX: 0.08, neckX: 0.3, armLX: -0.9, canX: 1 + Math.sin(t * 3) * 0.06, elbowL: 0.4 }
+  if (pose === 'wave') return { ...rest, ...look, neckY: 0.15, neckZ: 0.08, armLZ: -2.55 + Math.sin(t * 8) * 0.25, elbowL: 0.25 }
   return { ...rest, ...look }
 }
 
 const POSES: Pose[] = ['idle', 'walk', 'water', 'wave']
-const JOINTS = ['bodyY', 'bodyX', 'neckX', 'neckY', 'neckZ', 'legL', 'legR', 'armLX', 'armLZ', 'armRX', 'canX'] as const
+const JOINTS = ['bodyY', 'bodyX', 'neckX', 'neckY', 'neckZ', 'legL', 'legR', 'armLX', 'armLZ', 'armRX', 'canX', 'kneeL', 'kneeR', 'elbowL', 'elbowR'] as const
 
 export function blendPose(mix: Partial<Record<Pose, number>>, t: number): Joints {
-  const out: Joints = { bodyY: 0, bodyX: 0, neckX: 0, neckY: 0, neckZ: 0, legL: 0, legR: 0, armLX: 0, armLZ: 0, armRX: 0, canX: 0 }
+  const out: Joints = { bodyY: 0, bodyX: 0, neckX: 0, neckY: 0, neckZ: 0, legL: 0, legR: 0, armLX: 0, armLZ: 0, armRX: 0, canX: 0, kneeL: 0, kneeR: 0, elbowL: 0, elbowR: 0 }
   for (const pose of POSES) {
     const weight = mix[pose]
     if (!weight) continue

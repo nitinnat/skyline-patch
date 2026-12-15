@@ -27,7 +27,7 @@ const HERO_SCALE = 1.45
 export const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
 
 // He casts his shadow from each part's outline, riding the part through every pose: within the view's error of the
-// part itself, so the shadow keeps its shape at the closest zoom, from a tenth of the triangles.
+// part itself, so the shadow keeps its shape at the closest zoom, from a fraction of the triangles.
 const outlines = new Map<string, THREE.BufferGeometry>()
 function castOutlines(hero: THREE.Object3D) {
   hero.updateMatrixWorld()
@@ -252,5 +252,6 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
 
   dispose() {
     this.gone = true
+    if (this.hero) this.body.remove(this.hero.object)
   }
 }

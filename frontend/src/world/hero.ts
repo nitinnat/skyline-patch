@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { advance, type AnimState, blendPose, initialAnim, play, type Pose, weights } from './heroAnim'
+import { type Figure, loadHeroModel, sculptedFigure } from './heroBody'
 import { decodeParts, type Manifest } from './heroParts'
 import { modelFiles } from './modelFiles'
 import type { Outfit } from './types'
@@ -156,7 +157,7 @@ const OUTFITS: Record<Outfit, OutfitSpec> = {
   },
 }
 
-function character(key: Outfit, { geometries, anchors }: Parts) {
+function builtFigure(key: Outfit, beard: boolean, { geometries, anchors }: Parts): Figure {
   const part = (name: string) => {
     const found = geometries.get(name)
     if (!found) throw new Error(`The baked hero has no ${name}.`)
@@ -207,10 +208,31 @@ function character(key: Outfit, { geometries, anchors }: Parts) {
   place(can, cached('can-handle', () => new THREE.TorusGeometry(0.055, 0.011, 10, 28, Math.PI)), mat(0x4c7a68, 0.35), 0, 0.02, 0.02)
   place(can, cached('can-spout', () => new THREE.CylinderGeometry(0.009, 0.018, 0.2, 14)), mat(0x5d8f7b, 0.35), 0, -0.05, 0.13).rotation.x = 1.05
 
-  return { root, body, neck, arms, legs, face, eyes: eyeGroups, beard: beardMesh, can }
+  beardMesh.visible = beard
+
+  return {
+    root,
+    face,
+    faceAt: new THREE.Vector3(0, 1.13, 0),
+    pose(j, waving) {
+      body.position.y = j.bodyY
+      body.rotation.x = j.bodyX
+      neck.rotation.set(j.neckX, j.neckY, j.neckZ)
+      legs[0].rotation.x = j.legL
+      legs[1].rotation.x = j.legR
+      arms[0].shoulder.rotation.x = j.armLX
+      arms[0].shoulder.rotation.z = j.armLZ
+      arms[1].shoulder.rotation.x = j.armRX
+      can.rotation.x = j.canX
+      can.visible = !waving
+    },
+    blink(shut) {
+      for (const eye of eyeGroups) eye.scale.y = shut ? 0.1 : 1
+    },
+    spout: (into) => can.localToWorld(into.set(0, -0.12, 0.23)),
+  }
 }
 
-const FACE = new THREE.Vector3(0, 1.13, 0)
 const FILL = 1.2
 const dropGeo = new THREE.SphereGeometry(0.011, 8, 6)
 const dropMat = new THREE.MeshStandardMaterial({ color: 0x9ad3ff, roughness: 0.2, transparent: true, opacity: 0.85 })
@@ -226,19 +248,20 @@ export interface Hero {
   update(dt: number): void
 }
 
+// The sculpted gardener, or the one built in code when his file could not be had.
 export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
-  const rig = character(outfit, await loadHeroParts())
-  const { root, body, neck, arms, legs, can } = rig
+  const model = await loadHeroModel()
+  const figure = model ? sculptedFigure(model, outfit, beard) : builtFigure(outfit, beard, await loadHeroParts())
+  const { root, faceAt } = figure
   const fill = new THREE.PointLight(0xffd6ae, 0, 2, 2)
   root.add(fill)
-  const viewer = new THREE.Vector3(0, FACE.y, 1)
+  const viewer = new THREE.Vector3(0, faceAt.y, 1)
   const size = new THREE.Vector3()
   let dark = 0
-  rig.face.onBeforeRender = (_renderer, scene, camera) => {
+  figure.face.onBeforeRender = (_renderer, scene, camera) => {
     root.worldToLocal(viewer.setFromMatrixPosition(camera.matrixWorld))
     dark = Number(scene.userData.glow ?? 0)
   }
-  rig.beard.visible = beard
   let state: AnimState = initialAnim()
   let t = 0
   let blinkAt = 1 + Math.random() * 3
@@ -253,32 +276,21 @@ export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
     update(dt: number) {
       t += dt
       const scale = root.getWorldScale(size).x
-      fill.position.copy(viewer).setY(Math.max(viewer.y, FACE.y)).sub(FACE).setLength(0.8).add(FACE)
+      fill.position.copy(viewer).setY(Math.max(viewer.y, faceAt.y)).sub(faceAt).setLength(0.8).add(faceAt)
       fill.distance = 2 * scale
       fill.intensity = FILL * dark * scale * scale
       state = advance(state, dt)
       const mix = weights(state)
-      const j = blendPose(mix, t)
-      body.position.y = j.bodyY
-      body.rotation.x = j.bodyX
-      neck.rotation.set(j.neckX, j.neckY, j.neckZ)
-      legs[0].rotation.x = j.legL
-      legs[1].rotation.x = j.legR
-      arms[0].shoulder.rotation.x = j.armLX
-      arms[0].shoulder.rotation.z = j.armLZ
-      arms[1].shoulder.rotation.x = j.armRX
-      can.rotation.x = j.canX
-      can.visible = (mix.wave ?? 0) < 0.5
+      figure.pose(blendPose(mix, t), (mix.wave ?? 0) > 0)
 
       const since = t - blinkAt
       if (since > 0.13) blinkAt = t + 2.5 + Math.random() * 3
-      for (const eye of rig.eyes) eye.scale.y = since > 0 && since < 0.13 ? 0.1 : 1
+      figure.blink(since > 0 && since < 0.13)
 
       if ((mix.water ?? 0) > 0.7 && Math.random() < dt * 25) {
         const mesh = new THREE.Mesh(dropGeo, dropMat)
         root.updateMatrixWorld()
-        can.localToWorld(spout.set(0, -0.12, 0.23))
-        root.worldToLocal(mesh.position.copy(spout))
+        root.worldToLocal(mesh.position.copy(figure.spout(spout)))
         root.add(mesh)
         drops.push({ mesh, v: new THREE.Vector3(0, -0.2, 0.5) })
       }
@@ -294,4 +306,3 @@ export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
     },
   }
 }
-

@@ -7,7 +7,7 @@ import { countDraws, type DrawCount } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
-import { loadHeroParts } from '../world/hero'
+import { loadHeroModel } from '../world/heroBody'
 import { createLightRig, lightFor, SHADOW_ONLY } from '../world/light'
 import { now, runMotion } from '../world/motion'
 import { only, SEASONS, type Season } from '../world/season'
@@ -37,6 +37,7 @@ import { yardFiles } from '../test/yards'
 import { potFiles } from '../test/pots'
 import { meadowFiles } from '../test/meadow'
 import { catFiles } from '../test/cat'
+import { heroFiles } from '../test/hero'
 import { loadCatModel } from '../world/catBody'
 import { loadTreeModels } from './treeModels'
 import { loadYardModels, PAVED } from './yardModels'
@@ -137,8 +138,6 @@ afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 vi.setConfig({ testTimeout: 30_000 })
 vi.spyOn(textureDecoder, 'decode').mockResolvedValue(new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1))
 
-const heroFile = (file: string) => readFileSync(`public/models/hero/${file}`)
-
 type Measured = DrawCount & { tally: Map<string, DrawCount> }
 
 // The triangles drawn in the view, shadow passes left out, under parts whose names match.
@@ -166,10 +165,6 @@ async function measure(
   react?: (scene: FarmScene3D) => void,
   sky: keyof typeof SKIES = 'storm',
 ) {
-  server.use(
-    http.get('*/models/hero/hero.json', () => HttpResponse.json(JSON.parse(heroFile('hero.json').toString()))),
-    http.get('*/models/hero/hero.bin', () => HttpResponse.arrayBuffer(new Uint8Array(heroFile('hero.bin')).buffer)),
-  )
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer),
   ))
@@ -180,10 +175,10 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles(), meadowFiles(), landscapingFiles())
+  server.use(heroFiles(), treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles(), meadowFiles(), landscapingFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
-    loadHeroParts(),
+    loadHeroModel(),
     loadTreeModels(),
     loadDecorModels(),
     loadLandscapeModels(),
@@ -520,14 +515,16 @@ const heroDraws = (tally: Map<string, DrawCount>, pass: 'view' | 'shadow') =>
 test.each([
   ['laptop', 1440, 900],
   ['phone', 390, 844],
-] as const)('the gardener casts his shadow from a tenth of his triangles, in no more calls than he is drawn in, on a %s', async (_size, width, height) => {
+] as const)('the gardener is one call of under 30,000 triangles and casts his shadow from a third of them in one more, on a %s', async (_size, width, height) => {
   for (const view of ['home', 'farthest'] as const) {
     const { tally } = await measure(width, height, 'summer', fullFarm(), view, undefined, 'clear')
     const [drawn, cast] = [heroDraws(tally, 'view'), heroDraws(tally, 'shadow')]
     console.info(`[budget] the gardener (${view}) ${width}x${height}: drawn ${drawn.calls} calls ${drawn.triangles} triangles, shadow ${cast.calls} calls ${cast.triangles} triangles`)
 
-    expect(drawn.triangles).toBeGreaterThan(90_000)
-    expect(cast.triangles).toBeLessThan(drawn.triangles / 10)
-    expect(cast.calls).toBeLessThan(drawn.calls)
+    expect(drawn).toMatchObject({ calls: 1 })
+    expect(drawn.triangles).toBeGreaterThan(15_000)
+    expect(drawn.triangles).toBeLessThan(30_000)
+    expect(cast.triangles).toBeLessThan(drawn.triangles / 3)
+    expect(cast.calls).toBe(1)
   }
 })
