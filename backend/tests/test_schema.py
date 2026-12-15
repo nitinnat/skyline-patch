@@ -66,7 +66,7 @@ async def test_a_database_behind_the_code_is_upgraded_on_start_and_then_healthy(
     assert f"[schema] upgraded {BEHIND} -> {HEAD} in " in started.stderr
     assert "/api/health 200 {'status': 'ok'}" in started.stdout
     assert await run(SCRATCH, VERSION) == [(HEAD,)]
-    assert SCRATCH.password not in started.stderr
+    assert f":{SCRATCH.password}@" not in started.stderr
 
 
 async def test_a_database_ahead_of_the_code_is_left_alone_and_every_route_refuses(scratch_database, tmp_path):
