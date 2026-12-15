@@ -355,12 +355,17 @@ async def undo_answers(session: AsyncSession, garden: Garden, log_ids: Sequence[
     """Takes back answers given today, all of them or none: each care log row goes, its quest opens again, and the
     pot or plant gets back what the answer replaced. The coins and experience stay, and the quest stays paid, so
     answering it again earns nothing. The pots are locked first, as every answer does, so an undo and an answer to
-    the same pot run one after the other, and a second undo finds the first one's mark."""
+    the same pot run one after the other, and a second undo finds the first one's mark. Then the plants and the
+    quests, in the global lock order, and no garden row: the coins are not touched."""
     wanted = CareLog.garden_id == garden.id, CareLog.id.in_(log_ids)
     pot_ids = set(await session.scalars(select(CareLog.pot_id).where(*wanted, CareLog.pot_id.is_not(None))))
     await lock_pots(session, list(pot_ids))
     live = set(await session.scalars(select(Pot.id).where(Pot.id.in_(pot_ids), Pot.removed_at.is_(None))))
     logs = {log.id: log for log in await session.scalars(select(CareLog).where(*wanted))}
+    # A plant that was looked at gets its last look back below. It is locked here, before any quest, as the lock
+    # order has it: the plant may have moved to a pot this request does not hold.
+    looked = [log.plant_id for log in logs.values() if log.action in LOOKS]
+    await session.execute(select(Plant.id).where(Plant.id.in_(looked)).order_by(Plant.id).with_for_update(key_share=True))
     undos = {
         undo.log_id: undo
         for undo in await session.scalars(

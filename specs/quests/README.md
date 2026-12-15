@@ -32,7 +32,7 @@ Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then f
 - Water quests. They are answered from the pot by `water_pot`, which looks for today's open quest under the same quest lock and pays through the same `close_and_pay`.
 - What an undo puts back besides the quest: the care log row, the pot's watering interval and shelter, and the day the plant was last looked at. `answer_undos` keeps what each answer replaced, and `backend/tests/test_undo.py` checks that each kind of answer comes back to the state before it.
 - An undo of an answer that had no quest, an unasked watering. No quest row is read or written.
-- Undoing a group, `undo_answers` with several rows (Watered them all, Sheltered them all): several undos in one transaction, all of them or none. It locks the pots in id order, then the quests through `lock_quests`, and writes exactly the rows it locked.
+- Undoing a group, `undo_answers` with several rows (Watered them all, Sheltered them all): several undos in one transaction, all of them or none. It locks the pots in id order, then the plant a look-in gives its last look back to, then the quests through `lock_quests`, and writes exactly the rows it locked.
 - Answering them all, `answer_all` (Shelter them all and Watered them all): several answers in one transaction. It locks the pots in id order, then each open quest, and answers each through `answer_quest` and `close_and_pay`, so each row takes the spec's `Answer` and `Pay` steps, and they all commit together. A second call finds the rows done and answers nothing.
 - A quest retargeted to another plant after its plant is removed.
 - The pot lock that `complete_quest` and `undo_answers` take before the quest lock. It orders answers and undos against each other and against removing the pot. The spec's quest lock stands for both.
@@ -50,7 +50,7 @@ Every transaction takes its locks in this order, skipping the ones it does not n
 | 1 | Weather advisory lock `(1, garden)` | a forecast refresh, and moving the garden |
 | 2 | Area row | removing an area, placing a pot in it |
 | 3 | Pot rows, by id | every action on a pot, answering them all, undoing answers, removing pots |
-| 4 | Plant rows | planting, removing plants, removing pots |
+| 4 | Plant rows | planting, removing plants, removing pots, undoing a look-in |
 | 5 | Quest write advisory lock `(2, garden)` | `sync`, and removing pots |
 | 6 | Quest rows, by pot, kind and id (`lock_quests`) | `sync`, answering quests, undoing answers, removing pots |
 | 7 | Garden row | paying, spending, moving the garden |
