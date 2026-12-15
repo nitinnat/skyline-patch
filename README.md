@@ -5,12 +5,23 @@ A small cozy game that turns looking after real potted plants into daily quests.
 ## Run it
 
 1. Copy `.env.example` to `.env`. Add `LAN_HOSTS` with this laptop's name on the home network, then any private addresses phones use, for example `LAN_HOSTS=my-laptop.local,192.168.1.20`. On a Mac the name is in System Settings, General, Sharing, under Local hostname. Only `.local` names and private IPv4 addresses (10.x, 172.16-31.x, 192.168.x) are used; the first usable one is the phone address.
-2. `docker compose up -d --build`. This builds the game and runs the built images: the frontend container holds only the built files and a small server for them, with no source tree and no dev server. The backend migrates the database on start. Run the same command again after pulling a newer version.
+2. `docker compose up -d --build`. This builds the game and runs the built images: the frontend container holds only the built files and a small server for them, with no source tree and no dev server. The backend migrates the database forward on every start, and on every code reload in development, so pulling a merge with a new migration needs no manual step. A database newer than the code is never changed: the backend then answers every request, `/api/health` included, with a 503 naming both revisions. Run the same command again after pulling a newer version.
 3. Open `http://localhost:5180` on the laptop. No sign-in is needed there.
 
 After changing `LAN_HOSTS`, recreate both services so the backend reads the new value and remakes the certificate before the frontend starts: `docker compose up -d --force-recreate backend frontend`. (`docker compose restart` keeps the old environment.)
 
 Nothing in the running game follows the working tree. Changing a file or checking out another branch has no effect until the next `docker compose up -d --build`. For hot reload, see Development below.
+
+After any `docker compose up`, run `bin/check-stack`. It changes nothing and prints one `DIFFERS:` line, with exit status 1, for each way the running game is not the built stack this file describes:
+
+- a container that was made from other settings than `docker-compose.yml` and `.env` give now, or that does not run the image of the last build;
+- a frontend that is not the built game's server, has a writable root filesystem, or keeps capabilities;
+- a backend that reloads its code, or any mount of the source tree;
+- a port published on another interface than intended (5180 on anything but 127.0.0.1, or 5181 beyond the laptop with no certificate to serve it);
+- an answer on either port without the `content-security-policy` and `x-frame-options` headers;
+- a database whose schema revision is not the one the backend's code is at.
+
+It ends with `The running game (<project>) is the built stack` when there is none. It needs `jq` and `curl` on the laptop. `docs/switch-over.md` is the runbook for moving a game that still runs the old development set-up onto the built stack.
 
 ## Phones
 
@@ -32,9 +43,25 @@ To play full screen, add the secure address to the home screen (iPhone: Share, A
 
 The laptop boundary relies on port 5180 being published on the laptop's loopback only. Use Docker Desktop, or Docker Engine 28 or later.
 
+### Notifications on frost and gale nights
+
+Off until asked for, one device at a time: in Setup, Notifications, turn on "Tell me on frost and gale nights". The browser asks for permission on that tap and never before, and the server sends that device one note straight away ("Notifications are on"); if the browser maker's service does not take it, the switch stays off and says so. After that the server sends one short note the first time the forecast shows pots left out in cold a plant cannot take ("Frost tonight", "3 pots may want shelter.") or in strong gusts, at most once for each night and cause, and nothing on ordinary days. Tapping a note opens Today.
+
+- **iPhone or iPad (iOS 16.4 or later):** set the phone up as above, open the address Setup, Phones shows in Safari (the `.local` name where there is one: the installed app, its pairing and its subscription all belong to that exact address, and a numeric address can change), add it to the Home Screen (Share, Add to Home Screen) and open the game from that icon. If it shows the pairing screen, make a code on the laptop and type it in; the QR code would open Safari, not the app. Then turn the switch on in that app. Safari itself does not offer notifications to a website on an iPhone, and the switch says so.
+- **Android (Chrome):** the switch works at the secure address in the browser or in the installed app.
+- **Laptop:** the switch works at `http://localhost:5180`, which browsers treat as secure. Chrome and Firefox show a note only while the browser is running.
+
+Browsers allow notifications only on a secure address. The phone address already is one (HTTPS on 5181 with the local CA), provided the phone fully trusts the CA as the set-up steps say; no plain-HTTP address can use the switch. A note reaches the phone anywhere, but the server only sends while the laptop is awake and online, between 8 am and 9 pm in the garden's timezone; a need found at night is told in the morning. Opening the game from a note needs the home Wi-Fi as before.
+
+What leaves the house: the note goes to the browser maker's notification service (Apple, Google, Mozilla or Microsoft), encrypted so that only the browser can read it, and holds only the cause, the night and a count of pots: no place, no coordinates, no garden or plant names. The service does learn that this server sent that browser something, and when, and it sees the public internet address the laptop sends from, which places the house roughly, as it does for any site the laptop visits. Every note is padded to the same size, so the size does not say which note it is. The backend posts only to those services' known hosts. With the switch on somewhere, the server also checks the forecast in the background every few hours, as it otherwise does only while the game is open.
+
+The signing key is made on first use in the backend's `local_ca` volume (`push-vapid.key`, readable only by its owner) and is never in the repository or the logs. Each note also carries a contact address for the push service, `mailto:garden@example.com` by default, which names nobody; set `PUSH_CONTACT` in `.env` to a `mailto:` or `https:` address to change it (the backend refuses to start with anything else). If a push service later refuses a note, the panel on that device says the last note could not be delivered; turning the switch off and on again sets it up afresh. Turning the switch off, removing the device in Phones, a device lapsing, or the push service saying the browser unsubscribed each delete the subscription.
+
 ### Which networks can reach port 5181
 
 By default Docker publishes 5181 on every network interface, so the game is offered to whatever network the laptop joins, a café's or an office's included. A device there still has to pair before it can read or change anything, and it gets only the built game's public files, but it can reach the pairing screen and try codes while a pairing challenge is open.
+
+With no phones at all, set `LAN_BIND=127.0.0.1` in `.env`: the port then stays on the laptop. `bin/check-stack` reports a 5181 that is published beyond the laptop while the backend has made no certificate for it (no usable `LAN_HOSTS`).
 
 To offer it at home only, set `LAN_BIND` in `.env` to the laptop's own private address on the home network, one of the addresses in `LAN_HOSTS`, for example `LAN_BIND=192.168.1.20`, then `docker compose up -d`. Phones keep using the same address or `.local` name.
 
@@ -55,17 +82,24 @@ The CA lasts ten years, and the backend logs a warning six months before it ends
 
 ## Back up and restore
 
-The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. `bin/backup` needs the game's database running and `bin/restore` the whole game; both need `jq` and `perl` on the laptop. Nothing is uploaded anywhere. Only one of them runs at a time on a project: a second one refuses with "another bin/backup or bin/restore is running", and the lock goes away with the first however it ends. The lock is named after the Compose project, always in `~/.local/state/skyline-patch/` whatever `XDG_STATE_HOME` says, so runs from two checkouts of the game, from a shell or from cron, or that write to different folders, still take turns.
+The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. `bin/backup` needs the game's database running and `bin/restore` the whole game; both need `jq` and `perl` on the laptop. Nothing is uploaded anywhere. Only one of them runs at a time on a project: a second one refuses with "another bin/backup or bin/restore is running", and the lock goes away with the first however it ends. The lock is named after the Compose project, always in `~/.local/state/skyline-patch/` whatever `XDG_STATE_HOME` says, so runs from two checkouts of the game, from a shell or from launchd, or that write to different folders, still take turns.
 
 Both act on the game's own Compose project, the one `docker compose up` starts from this folder, and say so first: `Target: Compose project ..., database garden, volumes ...`. They stop before doing anything if that project's containers do not hold the volumes of that name.
 
-`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git. `bin/backup` makes it readable only by you, and every archive is readable only by you whatever the folder's mode. Set `GARDEN_BACKUP_DIR` to write somewhere else; give it a folder of its own, since `--keep` deletes from it, and note that the mode of a folder you made yourself is left as it is. The archives sit on the same disk as the garden unless you move them, so copy them somewhere else now and then.
+`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git. `bin/backup` makes it readable only by you, and every archive is readable only by you whatever the folder's mode. Set `GARDEN_BACKUP_DIR` to write somewhere else; give it a folder of its own, since `--keep` deletes from it, and note that the mode of a folder you made yourself is left as it is.
 
-`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted. For a nightly run, first run `bin/backup` once by hand, which makes `backups/` for the log below. Then add one line with `crontab -e`, at an hour the laptop is awake and with `docker` on the `PATH`:
+`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted.
 
-```
-0 21 * * * cd /path/to/this/folder && PATH=/usr/local/bin:/opt/homebrew/bin:$PATH bin/backup --keep 14 >>backups/backup.log 2>&1
-```
+For a daily backup, first run `bin/backup` once by hand and check that it succeeds, then run `bin/schedule-backup --install` from this folder. It installs a launchd agent for your user, `~/Library/LaunchAgents/com.skyline-patch.backup.<project>.plist` (readable only by you), that runs `bin/backup --keep 14` at 21:00 every day. Running it again replaces the job rather than adding a second. If the laptop sleeps through 21:00, launchd runs the backup when it wakes, once however many days were missed; a backup missed while the laptop was off is not made up. A scheduled run takes the same lock as any other, so it waits its turn with a backup or restore you started yourself.
+
+macOS does not let a job that launchd starts read Desktop, Documents, Downloads or iCloud Drive, so the job never reads this folder. `--install` copies `bin/backup`, `bin/garden-stack.sh` and `bin/schedule-backup` to `~/Library/Application Support/skyline-patch/<project>/`, with the game's Compose settings as `docker compose config` resolves them here (they include what `.env` sets, so the folder and file are readable only by you), and the job runs from there. After a `git pull` that changes `bin/` or the Compose settings, or after moving `docker`, `jq` or `perl` (the job's `PATH` is fixed at install), run `bin/schedule-backup --install` again; `--status` says when the copies differ.
+
+Where the archives go depends on what the job can reach, which `--install` tests with a one-off probe job and then prints. If it can read this folder, they stay in `backups/`. If it cannot, as for a checkout under `~/Documents`, they go to `~/Library/Application Support/skyline-patch/<project>/backups/` and `backups/` here becomes a link to it, so `bin/backup`, `bin/restore backups/<archive>.tar` and `--status` by hand all use that one folder. `--install` refuses to replace a `backups/` that holds anything, and prints the command that moves it across. A `GARDEN_BACKUP_DIR` set when you install is used as it is, and refused if the job cannot read it; set it the same way when you run `bin/backup` by hand. Each run adds to `backup.log` in that folder, readable only by you, and keeps it to its last 1000 lines.
+
+- `bin/schedule-backup --status` says whether the job is loaded, whether its copies match this folder, where the archives are and how old the newest is. It reads that folder from the plist, and exits non-zero when the job is not loaded, the copies differ, or there is no archive younger than 36 hours (`--max-age HOURS` to change that). It changes nothing.
+- `bin/schedule-backup --remove` unloads the job and deletes its plist and the copies under Application Support. Archives and the log stay.
+
+The archives sit on the same disk as the garden, so a failed disk loses both: copy the newest one somewhere else now and then.
 
 `bin/restore backups/<archive>.tar` puts an archive back:
 
@@ -78,7 +112,7 @@ Both act on the game's own Compose project, the one `docker compose up` starts f
 
 To rehearse, add `--dev` to either command: it then acts on the development stack below (always the project `garden-dev`, whatever `COMPOSE_PROJECT_NAME` says) instead of the game. `bin/restore --dev backups/<archive>.tar` restores an archive into the development garden, under the same rules, without touching the real one.
 
-`tests/backup/run.sh` rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, each refusal, a restore that fails halfway, and real signals sent to a running restore and roll-back.
+`tests/backup/schedule.sh` checks `bin/schedule-backup` on a temporary checkout and `HOME` with `launchctl` and `docker` stubbed, so it loads no job. `tests/backup/run.sh` runs it first, then rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, each refusal, a restore that fails halfway, and real signals sent to a running restore and roll-back.
 
 ### If a restore fails
 
@@ -128,9 +162,9 @@ A save from before one garden was enforced may hold two (a double tap at first r
 
 - The source is mounted. The backend runs `uvicorn --reload` and the frontend is the Vite dev server with hot reload.
 - It is at `http://localhost:5190`, on the laptop only. Phones cannot reach it.
-- It is its own Compose project, `garden-dev`, with its own database, media and certificates. It runs beside the game and never reads or writes the real garden. `docker exec backend poetry run python -m app.dev.seed` fills it with a demo garden.
+- It is its own Compose project, `garden-dev`, with its own database, media and certificates. It runs beside the game and never reads or writes the real garden. It does not read `.env` either, so none of the game's settings or keys are in its containers. `docker exec garden-dev-backend poetry run python -m app.dev.seed` fills it with a demo garden.
 - The dev server keeps Vite's dependency cache in `/var/cache/vite`, named by `FRONTEND_CACHE_DIR` on its command only. Test runs and builds in the container keep Vite's default `node_modules/.vite` under their own folder, so they cannot rewrite it.
-- Its containers are named `backend` and `frontend`, and its database container is `garden-dev-postgres-1`. The game's own containers carry the project's name instead, so reach those with `docker compose exec <service>`.
+- Its containers are named `garden-dev-backend`, `garden-dev-frontend` and `garden-dev-postgres`. The game's own containers carry the game project's name instead, and hold no source tree and no test tools: reach those with `docker compose exec <service>`, and run every test, script and throwaway copy in the `garden-dev` ones.
 
 Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml stop`.
 
@@ -138,9 +172,10 @@ Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml sto
 
 These run in the development stack, which has the source and the test tools.
 
-- Backend: `docker exec backend flock /tmp/pytest.lock poetry run pytest -q`
-- Frontend: `docker exec frontend npx vitest run` and `docker exec frontend npx tsc`
-- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build`, the bundle budget and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. The backup job runs `shellcheck` and `tests/backup/run.sh`. The jobs run in parallel and need no secrets.
+- Backend: `docker exec garden-dev-backend flock /tmp/pytest.lock poetry run pytest -q`
+- Frontend: `docker exec garden-dev-frontend npx vitest run` and `docker exec garden-dev-frontend npx tsc`
+- PR checks: `.github/workflows/checks.yml` runs on every pull request and on pushes to main. The frontend job runs `tsc -b`, vitest (including the render budget and filename case-collision tests, and the static server's tests), `vite build`, the bundle budget and the server bundle. The backend job runs `alembic upgrade head` on an empty Postgres 16 database, then pytest. The backup job runs `shellcheck` and `tests/backup/run.sh`.
+- Stack check: `tests/stack/run.sh` runs `bin/check-stack` against canned Docker answers, a built stack and then one difference at a time. It needs only `jq` and starts no container. The jobs run in parallel and need no secrets.
 - Bundle budget: `npm run budget` fails when the built JavaScript, gzipped, passes a limit in `frontend/bundle-budget.json`. To raise the limits on purpose, run `npm run budget -- --update` after `npx vite build` and commit the file.
 
 More: `docs/superpowers/specs/2026-11-18-garden-game-design.md` (design) and `IMPLEMENTATION_LOG.md` (what was built, in order).

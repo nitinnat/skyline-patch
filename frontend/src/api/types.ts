@@ -237,6 +237,8 @@ export interface WeatherNow {
   observed_at: string | null
 }
 
+export type Limit = 'cold' | 'heat' | 'wind'
+
 export interface Quest {
   id: number
   kind: QuestKind
@@ -247,6 +249,8 @@ export interface Quest {
   reward_coins: number
   status: QuestStatus
   check_back: boolean
+  cause: Limit | null
+  forecast: string | null
 }
 
 export interface TodayOut {
@@ -443,6 +447,7 @@ export interface CareThread {
   check_back_on: string
   outcome: Outcome | null
   outcome_on: string | null
+  photo: JournalPhoto | null
 }
 
 export interface SymptomOut extends CareThread {
@@ -809,6 +814,12 @@ export interface PairedDevice {
   created_at: string
   last_seen: string
   expired: boolean
+}
+
+export interface PushOut {
+  public_key: string
+  subscribed: string[]
+  refused: string[]
 }
 
 export interface UpgradeHomeOut {

@@ -120,10 +120,10 @@ export const bedQuests = (bed: FarmBed): Quest[] => [
   {
     id: 51, kind: 'water', pot_id: bed.pot_id, plant_id: bed.plantings[0].plant_id, title: `Water the ${bed.name}`,
     reason: `The ${bed.name} is due for water. Check the soil first, then water the whole bed.`, reward_coins: 10,
-    status: 'open', check_back: false,
+    status: 'open', check_back: false, cause: null, forecast: null,
   },
   {
     id: 52, kind: 'look_in', pot_id: bed.pot_id, plant_id: bed.plantings[0].plant_id, title: 'Look in on the Tomato',
-    reason: 'How does the Tomato look today?', reward_coins: 5, status: 'open', check_back: false,
+    reason: 'How does the Tomato look today?', reward_coins: 5, status: 'open', check_back: false, cause: null, forecast: null,
   },
 ]

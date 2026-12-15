@@ -8,6 +8,7 @@ import { useLiveBeat } from '../components/liveRegion'
 import { buzz, play } from '../components/sound'
 import { Button } from '../components/ui'
 import { type CareEvents, QuestCard, questAnswers, useCare } from '../garden/care'
+import { LookInPhoto } from '../garden/LookInPhoto'
 import { count, plantNames } from '../labels'
 import { bridge } from './bridge'
 import type { Moment } from './rewards'
@@ -102,7 +103,9 @@ function RoundQuest({ quest, events }: { quest: Quest; events: CareEvents }) {
       onAnswer={(answer, from) => care.mutate({ answer, note: null, from, kind: quest.kind })}
       error={care.error?.message}
       compact
-    />
+    >
+      <LookInPhoto quest={quest} />
+    </QuestCard>
   )
 }
 

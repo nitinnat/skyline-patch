@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests, invalidateGarden, invalidateHistory, keys, useGarden, useJournal } from '../api/queries'
 import type {
@@ -360,6 +361,7 @@ export function QuestCard({
   openLabel,
   compact = false,
   className = '',
+  children,
 }: {
   mark: Mark
   title: string
@@ -374,6 +376,7 @@ export function QuestCard({
   openLabel?: string
   compact?: boolean
   className?: string
+  children?: ReactNode
 }) {
   const heading = onOpen ? (
     <button type="button" aria-label={openLabel} className="-my-3 py-3 text-left hover:underline" onClick={onOpen}>
@@ -427,6 +430,7 @@ export function QuestCard({
           </div>
         )}
         {pickDay && <EarlierDay className="col-start-2" disabled={pending} onPick={pickDay} />}
+        <div className="col-start-2 min-w-0 empty:hidden">{children}</div>
       </div>
     )
   return (
@@ -462,6 +466,7 @@ export function QuestCard({
         </div>
       )}
       {pickDay && <EarlierDay className="-mt-1.5" disabled={pending} onPick={pickDay} />}
+      <div className="-mt-1 empty:hidden">{children}</div>
     </div>
   )
 }
