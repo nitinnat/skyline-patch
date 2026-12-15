@@ -45,6 +45,7 @@ export function Toast({
     <p
       ref={node}
       role="status"
+      data-toast
       data-low={low || undefined}
       data-failed={failed || undefined}
       style={cover?.right ? { right: `calc(1rem + ${cover.right}px)` } : undefined}

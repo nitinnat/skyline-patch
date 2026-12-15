@@ -238,8 +238,9 @@ export function Sheet({
           : undefined
       }
       swipeDirection={wide ? 'right' : 'down'}
-      onOpenChange={(next) => {
-        if (!next) shut()
+      onOpenChange={(next, { event }) => {
+        // A toast lies over the backdrop, and a press on it is for the toast: its Undo leaves the sheet open.
+        if (!next && !(event.target instanceof Element && event.target.closest('[data-toast]'))) shut()
       }}
       onOpenChangeComplete={(next) => next || onClose()}
     >
